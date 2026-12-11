@@ -176,6 +176,23 @@ TEST_CASE("resolver: an authored tier that runs off the grid takes the nearest t
     }
 }
 
+TEST_CASE("resolver: a null grid placement leaves a slot off that grid",
+          "[default_layout_resolver]") {
+    const json t = parse(R"json({"anchors": [
+      {"id": "printer_image", "placements": {
+        "xlarge": {"col": 0, "row": 0, "colspan": 4, "rowspan": 4}}},
+      {"slot": "s", "placements": {
+        "xlarge": {"col": 8, "row": 0, "colspan": 4, "rowspan": 2},
+        "xlarge@14x10": null},
+       "alternatives": [{"cells": [{"candidates": ["clock"], "at": [0, 0, 4, 2]}]}]}]})json");
+
+    const auto off = resolve(t, "xlarge", {}, 14, 10);
+    REQUIRE(off.ok);
+    require_cell(off, "printer_image", 0, 0, 4, 4);
+    CHECK(placed_entry(off, "clock") == nullptr);
+    require_cell(resolve(t, "xlarge", {}, 16, 10), "clock", 8, 0, 4, 2);
+}
+
 TEST_CASE("resolver: SPOOL_ENV slot picks by capability", "[default_layout_resolver]") {
     const json table = parse(kSlotTable);
 

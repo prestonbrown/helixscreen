@@ -683,15 +683,21 @@ the fallback warning above for why leaving one out is dangerous rather than mere
 its fallback chain, or whose tier does not fit the measured grid, resolves as a whole at the
 nearest tier it does author that fits (the smaller tier on a tie). A tier fits when every fixed
 anchor it places stays on the grid and every slot has an alternative that does, leaving out
-the anchors that tier disables: an iPad's 14x12 grid cannot hold xlarge's 16 columns and
-resolves at medium, and the iPad Pro 13's 16x14 resolves at xlarge. A tier that fits nowhere
+the anchors that tier disables: a 14x12 grid with no table of its own cannot hold xlarge's
+16 columns and resolves at medium. A tier that fits nowhere
 resolves at its own placements when it has any; only when the table authors none that fit does
 the caller fall back to `build_default_grid`'s hardcoded printer image, print status and tips. The xxlarge landscape table is authored on the 12x7-cell grid
-(portrait xxlarge is 14 tracks wide). Four grids carry grid-qualified tables of their own:
-the 320x240 micro panel (`micro@8x6`), the two ultratall portrait strips, 320x1480
-(`tiny@8x34`) and 440x1920 (`small@10x44`), and the 1080x2400 portrait panel
-(`xxlarge@14x32`), whose eight rows past the 14x24 table hold a taller temperature graph and
-a declared empty block.
+(portrait xxlarge is 14 tracks wide). Grids that carry grid-qualified tables of their own:
+
+- the 320x240 micro panel (`micro@8x6`)
+- the two ultratall portrait strips, 320x1480 (`tiny@8x34`) and 440x1920 (`small@10x44`)
+- the 1080x2400 portrait panel (`xxlarge@14x32`), whose eight rows past the 14x24 table hold a
+  taller temperature graph and a declared empty block
+- the landscape iPhone and iPad grids: `tiny@14x10` (iPhone SE), `medium@14x8` (iPhone 16
+  class), `xlarge@14x10` (iPad mini), `xlarge@14x12` (iPad and iPad Air 11) and `xxlarge@16x14`
+  (iPad Pro 13). Each widens the printer image to 6 columns (8 on the iPad Pro) with the
+  temperature tiles, fans and notifications along the top beside it, and gives the temperature
+  graph the right-hand column.
 
 What every table shares: notifications in the top-right corner; temperatures, fans and the
 spool slot (the AMS tile, or a pair of `ENV_FIL` readouts) beside the printer image;
@@ -784,7 +790,9 @@ switches off printer_image and fan_stack so print_status can be two cells tall (
 no room for its progress ring) under a top row of nozzle, bed, one `ENV_FIL` readout and
 notifications in the corner; 480x272 keeps both. Every entry with a bare key for the tier
 needs a grid-qualified placement or a place in that list, or it inherits the bare key's
-coordinates off the smaller grid. The "every measured grid is covered or declared empty" case
+coordinates off the smaller grid. A slot has no place in `disabled`: a grid with no room for
+one gives it a `null` placement (`"xlarge@14x10": null`), which leaves it off that grid and
+stops the bare key's region applying there. The "every measured grid is covered or declared empty" case
 in `test_default_layout.cpp` resolves each measured grid with every gate open, every gate
 open but no AMS, every gate open but no tool changer, and every gate closed. With gates open
 the empty tracks must be exactly the grid's declared `gaps`; with no tool changer or gates

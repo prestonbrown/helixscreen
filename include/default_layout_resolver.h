@@ -22,7 +22,8 @@
 ///
 /// - a fixed anchor `{"id", "placements": {tier: {col,row,colspan,rowspan}}}`,
 ///   placed wherever its tier key says;
-/// - a slot `{"slot", "placements": {tier: region}, "alternatives": [...]}`,
+/// - a slot `{"slot", "placements": {tier: region}, "alternatives": [...]}` (a null region
+///   leaves it off that key's grid),
 ///   whose region is filled by the first alternative whose lead cell has a
 ///   qualifying candidate; the last alternative needs none. Each alternative is `{"cells":
 ///   [{"candidates", "at"}]}`, `at` being `[col, row, colspan, rowspan]` relative to the region,
