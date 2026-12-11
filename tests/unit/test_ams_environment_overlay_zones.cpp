@@ -1280,11 +1280,11 @@ TEST_CASE_METHOD(XMLTestFixture, "A standalone zone shows its dryer's drawing, a
     // No caption to show: its line takes no room under the picture.
     lv_obj_t* caption = lv_obj_find_by_name(lv_screen_active(), "zone_slots_label");
     REQUIRE(caption != nullptr);
-    CHECK(lv_obj_has_flag(caption, LV_OBJ_FLAG_HIDDEN));
+    CHECK(lv_obj_is_hidden(caption));
 
     overlay.select_zone(1);
     CHECK(subject_int("ams_env_overlay_unit_art_visible") == 0);
-    CHECK_FALSE(lv_obj_has_flag(caption, LV_OBJ_FLAG_HIDDEN));
+    CHECK_FALSE(lv_obj_is_hidden(caption));
 
     overlay.select_zone(0);
     CHECK(subject_int("ams_env_overlay_unit_art_visible") == 1);
