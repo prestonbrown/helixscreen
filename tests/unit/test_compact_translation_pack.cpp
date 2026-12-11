@@ -119,6 +119,24 @@ TEST_CASE_METHOD(LVGLTestFixture, "A language reads its own key table when it ha
     CHECK(std::string(lv_tr("Cancel")) == "Abbrechen");
 }
 
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "A leftover own key table that does not pair falls back to the shared one",
+                 "[compact_pack][translation][i18n]") {
+    // A language that was once sparse kept _keys.<lang>.hxtr on a device whose
+    // updates only add files; its value table now pairs with _keys.hxtr.
+    ScopedEnglish restore;
+    helix::test::ScopedTempDir dir("compact_pack_stale_own");
+    REQUIRE(helix::text_io::write_file(dir.file(std::string(cp::kKeysFile)),
+                                       fixture_bytes(std::string(cp::kKeysFile))));
+    REQUIRE(helix::text_io::write_file(dir.file("qs.hxtr"), fixture_bytes("qx.hxtr")));
+    REQUIRE(helix::text_io::write_file(dir.file(cp::own_keys_file("qs")),
+                                       fixture_bytes(cp::own_keys_file("qv"))));
+
+    REQUIRE(cp::register_language("qs", dir.file("")));
+    lv_translation_set_language("qs");
+    CHECK(std::string(lv_tr("Cancel")) == "Annuler");
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "A damaged compact pack registers nothing and reads English",
                  "[compact_pack][translation][i18n]") {
     ScopedEnglish restore;
