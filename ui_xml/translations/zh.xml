@@ -463,6 +463,7 @@
   <translation tag="Animations" zh="动画"/>
   <translation tag="Anonymous data to help improve HelixScreen" zh="匿名数据以帮助改进 HelixScreen"/>
   <translation tag="Anonymous usage statistics" zh="匿名使用统计"/>
+  <translation tag="Another client has been running a command for {} — try again when it finishes" zh="另一个客户端已运行命令 {} — 请在其完成后重试"/>
   <translation tag="Another extruder found. Is it a tool?" zh="发现另一个挤出机。它是工具吗？"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." zh="工具头内已有其他耗材，料盒不会送入 {}。"/>
   <translation tag="Another filament operation is heating the nozzle." zh="其他耗材操作正在加热喷嘴。"/>

@@ -463,6 +463,7 @@
   <translation tag="Animations" en="Animations"/>
   <translation tag="Anonymous data to help improve HelixScreen" en="Anonymous data to help improve HelixScreen"/>
   <translation tag="Anonymous usage statistics" en="Anonymous usage statistics"/>
+  <translation tag="Another client has been running a command for {} — try again when it finishes" en="Another client has been running a command for {} — try again when it finishes"/>
   <translation tag="Another extruder found. Is it a tool?" en="Another extruder found. Is it a tool?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." en="Another filament is already in the toolhead, so the Box will not feed {}."/>
   <translation tag="Another filament operation is heating the nozzle." en="Another filament operation is heating the nozzle."/>

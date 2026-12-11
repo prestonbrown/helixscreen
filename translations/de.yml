@@ -496,6 +496,7 @@ translations:
   Animations: Animationen
   Anonymous data to help improve HelixScreen: Anonyme Daten zur Verbesserung von HelixScreen
   Anonymous usage statistics: Anonyme Nutzungsstatistiken
+  Another client has been running a command for {} — try again when it finishes: 'Ein anderer Client führt seit {} einen Befehl aus — versuche es erneut, wenn er fertig ist'
   Another extruder found. Is it a tool?: 'Weiterer Extruder gefunden. Ist er ein Werkzeug?'
   Another filament is already in the toolhead, so the Box will not feed {}.: Im Werkzeugkopf ist bereits ein anderes Filament, daher führt die Box {} nicht zu.
   Another filament operation is heating the nozzle.: "Ein anderer Filamentvorgang heizt die Düse."

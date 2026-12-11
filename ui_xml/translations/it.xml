@@ -463,6 +463,7 @@
   <translation tag="Animations" it="Animazioni"/>
   <translation tag="Anonymous data to help improve HelixScreen" it="Dati anonimi per migliorare HelixScreen"/>
   <translation tag="Anonymous usage statistics" it="Statistiche di utilizzo anonime"/>
+  <translation tag="Another client has been running a command for {} — try again when it finishes" it="Un altro client sta eseguendo un comando da {} — riprova quando ha finito"/>
   <translation tag="Another extruder found. Is it a tool?" it="Trovato un altro estrusore. È uno strumento?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." it="Nella testina c&apos;è già un altro filamento, quindi il Box non alimenterà {}."/>
   <translation tag="Another filament operation is heating the nozzle." it="Un&apos;altra operazione sul filamento sta riscaldando l&apos;ugello."/>

@@ -45,6 +45,11 @@ bool reject_homing_during_active_print(
     const std::string& gcode, helix::PrinterState& state, bool silent,
     const helix::SharedCallback<void(const MoonrakerError&)>& on_error, const char* log_tag);
 
+/// The refusal for a discretionary command while the printer is busy. Names
+/// another client, and how long its command has run, when the busy episode is
+/// neither a print starting, a manual probe, nor one this screen started.
+MoonrakerError busy_refusal(helix::PrinterState& state, const std::string& method);
+
 /// Reject a script while spools lie on the bed, unless every line is on the
 /// spool latch allowlist (spool_latch_gate.h). Same contract as the homing
 /// guard: true means refused and @p on_error already called

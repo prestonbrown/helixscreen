@@ -496,6 +496,7 @@ translations:
   Animations: Анимации
   Anonymous data to help improve HelixScreen: Анонимные данные для улучшения HelixScreen
   Anonymous usage statistics: Анонимная статистика использования
+  Another client has been running a command for {} — try again when it finishes: 'Другой клиент выполняет команду уже {} — повторите попытку, когда она завершится'
   Another extruder found. Is it a tool?: 'Найден ещё один экструдер. Это инструмент?'
   Another filament is already in the toolhead, so the Box will not feed {}.: В печатающей головке уже есть другой филамент, поэтому Бокс не будет подавать {}.
   Another filament operation is heating the nozzle.: "Другая операция с филаментом нагревает сопло."

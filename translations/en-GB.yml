@@ -503,6 +503,7 @@ translations:
   Animations: ''
   Anonymous data to help improve HelixScreen: ''
   Anonymous usage statistics: ''
+  Another client has been running a command for {} — try again when it finishes: ''
   Another extruder found. Is it a tool?: ''
   Another filament is already in the toolhead, so the Box will not feed {}.: ''
   Another filament operation is heating the nozzle.: ''

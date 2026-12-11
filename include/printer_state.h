@@ -24,6 +24,7 @@
 #include "subject_managed_panel.h"
 
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <map>
 #include <memory>
@@ -744,6 +745,14 @@ class PrinterState {
      * hold a settled busy episode up on an idle printer. Toast attribution only.
      */
     bool is_busy_episode_app_initiated();
+
+    /**
+     * @brief How long another client's command has held Klipper
+     *
+     * Set while the busy episode is neither a print starting, a manual probe,
+     * nor one this screen started; nullopt otherwise.
+     */
+    std::optional<std::chrono::seconds> other_client_busy_for();
 
     /**
      * @brief Get the configured (saved) z-offset in microns

@@ -463,6 +463,7 @@
   <translation tag="Animations" tr="Animasyonlar"/>
   <translation tag="Anonymous data to help improve HelixScreen" tr="HelixScreen geliştirmelerine yardımcı olacak anonim veriler"/>
   <translation tag="Anonymous usage statistics" tr="Anonim kullanım istatistikleri"/>
+  <translation tag="Another client has been running a command for {} — try again when it finishes" tr="Başka bir istemci {} süredir bir komut çalıştırıyor — bittiğinde yeniden deneyin"/>
   <translation tag="Another extruder found. Is it a tool?" tr="Başka bir ekstrüder bulundu. Bu bir baskı kafası mı?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." tr="Baskı kafasında başka bir filament bulunduğundan Box, {} filamentini beslemeyecek."/>
   <translation tag="Another filament operation is heating the nozzle." tr="Başka bir filament işlemi nozulu ısıtıyor."/>
