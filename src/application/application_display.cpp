@@ -78,11 +78,16 @@ helix::ScaleDecision decide_display_scale(lv_display_t* display) {
     if (SDL_GetDisplayDPI(0, &ddpi, &hdpi, &vdpi) == 0 && ddpi > 0) {
         native_dpi = static_cast<double>(ddpi);
     }
-    // The SDL driver draws at an integer fraction of the native resolution and
-    // upscales, so the DPI is reported per native pixel while the UI lays out
-    // in logical ones.
+    // The SDL driver draws at a fraction of the native resolution and upscales,
+    // so the DPI is reported per native pixel while the UI lays out in logical
+    // ones. The native size is the drawn area, logical times the render scale:
+    // on iOS the canvas leaves out the safe-area insets, so the whole renderer
+    // output would overstate the scale.
     if (auto* renderer = static_cast<SDL_Renderer*>(lv_sdl_window_get_renderer(display))) {
-        SDL_GetRendererOutputSize(renderer, &native_w, &native_h);
+        float sx = 0, sy = 0;
+        SDL_RenderGetScale(renderer, &sx, &sy);
+        native_w = static_cast<int>(static_cast<float>(logical_w) * sx + 0.5f);
+        native_h = static_cast<int>(static_cast<float>(logical_h) * sy + 0.5f);
     }
     spdlog::info("[Application] App display DPI: diagonal={:.0f} h={:.0f} v={:.0f}; "
                  "{}x{} logical, {}x{} native",

@@ -1,5 +1,5 @@
 diff --git a/src/drivers/sdl/lv_sdl_window.c b/src/drivers/sdl/lv_sdl_window.c
-index 21d1de0a9..f3cb8ddc8 100644
+index 21d1de0a9..e6c3a5556 100644
 --- a/src/drivers/sdl/lv_sdl_window.c
 +++ b/src/drivers/sdl/lv_sdl_window.c
 @@ -20,6 +20,16 @@
@@ -180,7 +180,7 @@ index 21d1de0a9..f3cb8ddc8 100644
                      break;
                  case SDL_WINDOWEVENT_CLOSE:
                      lv_display_delete(disp);
-@@ -278,16 +381,121 @@ static void sdl_event_handler(lv_timer_t * t)
+@@ -278,16 +381,133 @@ static void sdl_event_handler(lv_timer_t * t)
              }
          }
          if(event.type == SDL_QUIT) {
@@ -265,6 +265,18 @@ index 21d1de0a9..f3cb8ddc8 100644
 +    if(SDL_GetDisplayDPI(0, &ddpi, NULL, NULL) != 0) ddpi = 0.0f;
 +
 +    const float scale = helix_render_scale_for_density(native_w, ddpi);
++#ifdef HELIX_PLATFORM_IOS
++    /* The UI keeps clear of the notch or Dynamic Island: the canvas narrows by the
++     * side insets, and SDL's logical-size scaling centres it, which in landscape,
++     * where the two insets are equal, puts it exactly inside the safe area. */
++    {
++        extern void helix_ios_safe_area_side_insets(SDL_Window * window, int * left, int * right);
++        int inset_l = 0, inset_r = 0;
++        lv_sdl_window_t * win = lv_display_get_driver_data(disp);
++        helix_ios_safe_area_side_insets(win->window, &inset_l, &inset_r);
++        native_w -= inset_l + inset_r;
++    }
++#endif
 +    int32_t logical_w = helix_render_logical_size(native_w, scale);
 +    int32_t logical_h = helix_render_logical_size(native_h, scale);
 +    int32_t prev_w = lv_display_get_horizontal_resolution(disp);
@@ -305,7 +317,7 @@ index 21d1de0a9..f3cb8ddc8 100644
  static lv_result_t window_create(lv_display_t * disp)
  {
      LV_ASSERT(disp != NULL);
-@@ -303,24 +511,124 @@ static lv_result_t window_create(lv_display_t * disp)
+@@ -303,24 +523,124 @@ static lv_result_t window_create(lv_display_t * disp)
  #if LV_SDL_FULLSCREEN
      flag |= SDL_WINDOW_FULLSCREEN;
  #endif
@@ -432,7 +444,7 @@ index 21d1de0a9..f3cb8ddc8 100644
      return LV_RESULT_OK;
  }
  
-@@ -345,19 +653,24 @@ static void res_chg_event_cb(lv_event_t * e)
+@@ -345,19 +665,24 @@ static void res_chg_event_cb(lv_event_t * e)
  
  static void release_disp_cb(lv_event_t * e)
  {

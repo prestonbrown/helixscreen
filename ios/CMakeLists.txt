@@ -50,6 +50,7 @@ target_compile_definitions(main PRIVATE
 # LVGL's SDL driver sizes the window to the device screen for an app build
 # (patches/lvgl_sdl_window.patch).
 target_compile_definitions(lvgl PRIVATE HELIX_PLATFORM_IOS)
+target_sources(main PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ios_safe_area.m")
 
 find_library(z-lib z)
 target_link_libraries(main
