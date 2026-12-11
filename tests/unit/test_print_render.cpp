@@ -923,6 +923,94 @@ TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
     helix::ui::gcode_viewer_clear(viewer);
 }
 
+namespace {
+
+int live_timer_count() {
+    int n = 0;
+    for (lv_timer_t* t = lv_timer_get_next(nullptr); t; t = lv_timer_get_next(t)) {
+        ++n;
+    }
+    return n;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture, "a tile appearing mid-print starts the hidden render",
+                 "[print_render][print_status]") {
+    constexpr const char* kFile = "tower.gcode";
+    helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    auto& render = ActivePrintRender::instance();
+    REQUIRE(render.view_count() == 0);
+
+    lv_obj_t* thumb = lv_image_create(test_screen());
+    lv_obj_t* viewer = make_2d_viewer(test_screen());
+    lv_obj_t* src = make_2d_viewer(test_screen());
+    PrintLifecycleState lifecycle;
+    lifecycle.on_job_state_changed(helix::PrintJobState::PRINTING, helix::PrintOutcome::NONE);
+    auto controller = std::make_unique<helix::ui::PrintPreviewController>(
+        "TestPrintRenderViews", get_printer_state(), lifecycle,
+        helix::ui::PrintPreviewController::Host{
+            .show_viewer = [](bool) {},
+            .parsed_file_loaded = []() {},
+            .is_active = []() { return false; },
+        });
+    controller->attach_widgets(thumb, viewer, nullptr);
+    get_printer_state().print_state().begin_preparing(helix::PrintJobRef{kFile, "", ""});
+
+    helix::test_access::gcode_viewer_install_loaded_file(src, make_tower(kFile));
+    const std::string dir = get_helix_cache_dir("gcode_temp");
+    std::filesystem::create_directories(dir);
+    const std::string temp_path =
+        dir + "/" + helix::gcode::preview_cache_file_name(helix::gcode::kPreviewCachePrefix, kFile);
+    std::ofstream(temp_path, std::ios::binary | std::ios::trunc) << "G1 X10 Y0 E1\n";
+    REQUIRE(helix::ui::gcode_viewer_park_handoff(src, kFile, temp_path));
+
+    controller->ensure_current();
+    REQUIRE_FALSE(helix::ui::gcode_viewer_has_content(viewer));
+
+    // Nothing but the tile count changes.
+    render.add_view();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(helix::ui::gcode_viewer_has_content(viewer));
+    CHECK(controller->background_pump_running());
+
+    // What the tile draws is that viewer's render.
+    helix::ui::gcode_viewer_set_paused(viewer, true);
+    REQUIRE(pump_viewer(viewer));
+    const auto draw = [&render](lv_layer_t* layer, const lv_area_t& a) {
+        return render.draw(layer, a);
+    };
+    CHECK(draw_on_canvas(32, 32, draw).drew);
+
+    SECTION("the tile going away stops the tick") {
+        render.remove_view();
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK_FALSE(controller->background_pump_running());
+        controller->detach_widgets();
+    }
+    SECTION("a controller destroyed mid-print takes its tick with it") {
+        // Teardown is the point: a tick left behind fires into freed memory.
+        lv_timer_handler();
+        const int with_tick = live_timer_count();
+        controller.reset();
+        lv_timer_handler();
+        CHECK(live_timer_count() < with_tick);
+        render.remove_view();
+    }
+
+    controller.reset();
+    render.set_source(nullptr);
+    helix::ui::gcode_viewer_discard_handoff();
+    helix::ui::UpdateQueue::instance().drain();
+    std::filesystem::remove(temp_path);
+    helix::ui::gcode_viewer_clear(viewer);
+    helix::ui::gcode_viewer_clear(src);
+    lv_obj_delete(viewer);
+    lv_obj_delete(src);
+    lv_obj_delete(thumb);
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture, "a job ending takes the tile's render down", "[print_render]") {
     helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
     helix::ui::UpdateQueue::instance().drain_until_empty();
