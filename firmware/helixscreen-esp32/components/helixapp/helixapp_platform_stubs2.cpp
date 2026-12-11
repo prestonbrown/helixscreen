@@ -97,6 +97,9 @@ namespace helix {
 bool is_android_platform() {
     return false;
 }
+bool is_sandboxed_app_platform() {
+    return false;
+}
 // src/platform/platform_info.cpp is not in this cut. The panel cannot power
 // itself (no SystemPower in the firmware), so its power dialog is printer-only:
 // machine.shutdown/reboot over WiFi.

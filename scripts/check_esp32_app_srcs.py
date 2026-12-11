@@ -155,7 +155,10 @@ EXCEPTION_CONSTRUCT = re.compile(r"\btry\s*\{|\bcatch\s*\(|\bthrow\b(?!_)")
 STRING_LITERAL = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
 # Defined by the toolchain or IDF on every firmware compile, or never defined there.
 FIRMWARE_TOOLCHAIN_DEFINES = {"ESP_PLATFORM": "1"}
-FIRMWARE_UNDEFINED = {"__cpp_exceptions", "HELIX_ENABLE_MOCKS", "__APPLE__", "__ANDROID__"}
+# include/platform_build.h derives HELIX_SANDBOXED_APP_BUILD and HELIX_MACOS_BUILD from
+# __ANDROID__, __APPLE__ and HELIX_PLATFORM_IOS alone, so none of them is set there.
+FIRMWARE_UNDEFINED = {"__cpp_exceptions", "HELIX_ENABLE_MOCKS", "__APPLE__", "__ANDROID__",
+                      "HELIX_PLATFORM_IOS", "HELIX_SANDBOXED_APP_BUILD", "HELIX_MACOS_BUILD"}
 
 
 def native_only_flags(repo: Path, cmake_text: str) -> set[str]:

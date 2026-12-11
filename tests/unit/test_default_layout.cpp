@@ -1477,7 +1477,7 @@ AnchorRect rect_of(const std::string& id, const nlohmann::json& p) {
     return {id, p.value("col", 0), p.value("row", 0), p.value("colspan", 1), p.value("rowspan", 1)};
 }
 
-bool cells_fit(const nlohmann::json& alternative, int w, int h) {
+bool alternative_fits(const nlohmann::json& alternative, int w, int h) {
     for (const auto& cell : alternative["cells"]) {
         const auto& at = cell["at"];
         if (at[0].get<int>() + at[2].get<int>() > w || at[1].get<int>() + at[3].get<int>() > h) {
@@ -1532,7 +1532,7 @@ TEST_CASE("default_layout: every shipped slot alternative stays inside its regio
                 bool any_fits = false;
                 for (const auto& alt : entry["alternatives"]) {
                     REQUIRE_FALSE(alt["cells"].empty());
-                    if (!cells_fit(alt, region.colspan, region.rowspan)) {
+                    if (!alternative_fits(alt, region.colspan, region.rowspan)) {
                         continue; // the resolver passes over it for this region
                     }
                     any_fits = true;
@@ -1725,7 +1725,7 @@ TEST_CASE("default_layout: every shipped slot's last alternative fits every regi
                     const AnchorRect region = rect_of("region", entry["placements"][key]);
                     INFO("table " << t.name << " slot " << entry["slot"].get<std::string>()
                                   << " tier " << kBpNames[bp] << " key " << key);
-                    CHECK(cells_fit(last, region.colspan, region.rowspan));
+                    CHECK(alternative_fits(last, region.colspan, region.rowspan));
                     ++checked;
                 }
             }
