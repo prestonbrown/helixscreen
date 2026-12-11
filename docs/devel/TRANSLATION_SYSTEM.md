@@ -15,7 +15,6 @@ HelixScreen's translation system is built on LVGL's native XML translations. Sou
 | pl   | Polish     |
 | pt   | Portuguese |
 | ru   | Russian    |
-| tr   | Turkish    |
 | zh   | Chinese    |
 
 ## Architecture
@@ -173,7 +172,7 @@ each `<lang>.xml` and writes:
 - `ui_xml/translations/<lang>.hxtr`: string i translates key i; empty where the
   language has no value.
 - `ui_xml/translations/_keys.<lang>.hxtr`: the own key table of a language
-  translating under half the keys (en-GB), so choosing it never loads the shared one.
+  translating under half the keys (a regional variant), so choosing it never loads the shared one.
 
 Both are a 16-byte header, then exactly `count` NUL-terminated UTF-8 strings:
 

@@ -138,9 +138,8 @@ def test_stage_translations_ships_every_language_but_the_identity_en(tmp_path):
     _, included = stage_translations(tmp_path / "ui_xml", tmp_path / "out")
 
     staged = tmp_path / "out" / "ui_xml" / "translations"
-    assert included == ["de", "fr", "tr"]
-    assert sorted(p.name for p in staged.iterdir()) == ["_keys.hxtr", "de.hxtr", "fr.hxtr",
-                                                         "tr.hxtr"]
+    assert included == ["de", "fr"]
+    assert sorted(p.name for p in staged.iterdir()) == ["_keys.hxtr", "de.hxtr", "fr.hxtr"]
 
 
 def test_stage_translations_ships_cjk_only_when_asked(tmp_path):

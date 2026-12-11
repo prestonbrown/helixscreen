@@ -50,7 +50,7 @@ def test_keys_are_shared_and_a_missing_value_stays_missing():
 
 
 def test_a_sparse_language_has_a_key_table_of_its_own(tmp_path):
-    """A language translating under half the keys (en-GB) must not need the
+    """A language translating under half the keys (a regional variant) must not need the
     shared key table, which would cost more than its own strings."""
     ctp.write_packs(_fixture_xml(), tmp_path)
     own_keys = (tmp_path / ctp.own_keys_file("qv")).read_bytes()

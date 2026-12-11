@@ -6,7 +6,7 @@ Every <lang>.xml pack repeats the English tags, which are about half its bytes.
 The firmware stores them once instead: one key table (`_keys.hxtr`) holding each
 tag once, and per language a value table (`<lang>.hxtr`) holding only the
 translations, string i translating key i. A language translating under half the
-keys (a regional variant such as en-GB) gets a key table of its own
+keys (a regional variant) gets a key table of its own
 (`_keys.<lang>.hxtr`), so choosing it never loads the shared one. The loader is
 src/system/compact_translation_pack.cpp; docs/devel/TRANSLATION_SYSTEM.md
 § "Compact packs (ESP32)" describes the format.
