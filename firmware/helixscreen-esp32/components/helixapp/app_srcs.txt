@@ -478,6 +478,7 @@ src/ui/controls/chamber_assignment_options.cpp
 src/ui/controls/fan_spin_animation.cpp
 src/ui/notify/fault_modal_registry.cpp
 src/ui/notify/recovery_hub_block.cpp
+src/ui/notify/fault_surface_correlation.cpp
 src/ui/filament/filament_action_set.cpp
 src/ui/filament/filament_op_execute.cpp
 src/ui/filament/filament_op_heater.cpp

@@ -101,7 +101,6 @@ src/application/bench_gcode_cmd.cpp  # desktop/Linux measurement CLI, no meaning
 src/application/bench_pin_kdf_cmd.cpp  # desktop/Linux measurement CLI, no meaning on the firmware
 src/application/printer_session.cpp  # not in the v1 Core+AMS cut
 src/application/error_classify.cpp  # not in the v1 Core+AMS cut
-src/application/fault_surface_correlation.cpp  # not in the v1 Core+AMS cut
 src/application/gcode_error_router.cpp  # not in the v1 Core+AMS cut
 src/application/gcode_narration_router.cpp  # not in the v1 Core+AMS cut
 src/application/gcode_response_routing.cpp  # not in the v1 Core+AMS cut

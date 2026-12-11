@@ -230,7 +230,7 @@ wins and the caller's report becomes the fallback.
   (`[resume][error-router]`).
 
 Do not confuse this ledger with `fault_surface_correlation`
-(`src/application/fault_surface_correlation.cpp`, 3 s). They are different pairs: this one
+(`src/ui/notify/fault_surface_correlation.cpp`, 3 s). They are different pairs: this one
 dedups RPC↔`!!`; that one dedups the AMS error channels A↔B. See
 `FILAMENT_MANAGEMENT.md` § "Two error channels".
 

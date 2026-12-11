@@ -31,6 +31,7 @@
 #include "ams_types.h"
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
+#include "fault_surface_correlation.h"
 #include "filament_op_heater.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "moonraker_client_mock.h"
@@ -680,6 +681,15 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         hh.feed_mmu({{"action", "Idle"}});
         settle();
         CHECK(api_.sent.empty());
+    }
+    SECTION("the firmware's load failed with a console fault: nothing is sent") {
+        // Happy Hare's failure goes Loading -> Idle; its `!!` reached the user.
+        helix::fault_surface_correlation::record_surfaced(
+            "Load sequence failed: filament did not reach the extruder");
+        hh.feed_mmu({{"action", "Idle"}});
+        settle();
+        CHECK(api_.sent.empty());
+        CHECK_FALSE(held());
     }
     CHECK(errors.empty());
     helix::ui::set_test_notification_error_hook(nullptr);
