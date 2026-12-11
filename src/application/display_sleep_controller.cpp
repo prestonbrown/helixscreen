@@ -151,11 +151,9 @@ static void android_set_window_dim(bool dim) {
 #endif // __ANDROID__
 
 #ifdef HELIX_PLATFORM_IOS
-#include <SDL.h>
+#include "application.h"
 
-// Application advances it on every return to the foreground. Locking the screen
-// backgrounds an iOS app and unlocking brings it back.
-extern "C" int helix_app_foreground_seq();
+#include <SDL.h>
 #endif
 
 #ifdef HELIX_SANDBOXED_APP_BUILD
@@ -164,7 +162,8 @@ static int host_resume_seq() {
 #ifdef __ANDROID__
     return android_get_resume_seq();
 #else
-    return helix_app_foreground_seq();
+    // Locking the screen backgrounds an iOS app and unlocking brings it back.
+    return Application::foreground_seq();
 #endif
 }
 #endif

@@ -90,6 +90,10 @@ class Application {
      */
     int run(int argc, char** argv);
 
+    /// Advances on every return to the foreground. On iOS an unlock is one, so
+    /// display sleep reads it to wake after the OS turned the screen off.
+    static int foreground_seq();
+
   private:
     /// Allow test-only accessor to reach protected/private members
     friend class ApplicationTestAccess;
