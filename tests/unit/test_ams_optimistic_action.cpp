@@ -682,6 +682,16 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         settle();
         CHECK(api_.sent.empty());
     }
+    SECTION("the printer is switched during the wait: nothing reaches the new one") {
+        // Another printer's filament system: a new backend generation.
+        auto owned = std::make_unique<helix::HhOptimisticBackend>(&api_);
+        auto& other = *owned;
+        AmsState::instance().set_backend(std::move(owned));
+        AmsState::instance().sync_from_backend();
+        other.feed_mmu({{"action", "Idle"}});
+        settle();
+        CHECK(api_.sent.empty());
+    }
     SECTION("the firmware never returns to Idle: the load is dropped, not sent") {
         process_lvgl(helix::ui::AmsOperationSidebar::kBackendBusyWaitMs + 200);
         settle();

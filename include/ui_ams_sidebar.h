@@ -463,4 +463,8 @@ class AmsOperationSidebar {
     static void on_settings_clicked_cb(lv_event_t* e);
 };
 
+/// Forget a load waiting on the filament system's own operation, sending
+/// nothing. The test fixture's reset; production lets a wait end on its own.
+void drop_busy_load_wait();
+
 } // namespace helix::ui

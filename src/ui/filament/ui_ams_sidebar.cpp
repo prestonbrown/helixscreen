@@ -125,6 +125,9 @@ struct BusyLoadWait {
     uint64_t generation = 0;
     /// fault_surface_correlation::surfaced_count() when the wait began.
     uint64_t faults_at_start = 0;
+    /// AmsState::backend_generation() when the wait began: a printer switch
+    /// meanwhile means the load belongs to a backend that is gone.
+    uint64_t backend_generation = 0;
     ObserverGuard action_watch;
     LvglTimerGuard cap_timer;
 };
@@ -141,8 +144,17 @@ void finish_busy_load_wait(uint64_t generation, bool capped) {
     const int slot_index = wait->slot_index;
     const FilamentOpTicket ticket = wait->ticket;
     const bool faulted = fault_surface_correlation::surfaced_count() != wait->faults_at_start;
+    const bool switched = AmsState::instance().backend_generation() != wait->backend_generation;
     g_busy_load_wait = nullptr;
     delete wait;
+    if (switched) {
+        spdlog::info("[AmsSidebar] The printer's filament system changed during the wait; slot "
+                     "{} not loaded",
+                     slot_index);
+        backend_refused(ticket);
+        release_operation();
+        return;
+    }
     if (capped) {
         NOTIFY_WARNING(lv_tr("The filament system is still busy, so the load was not sent"));
         backend_refused(ticket);
@@ -161,6 +173,15 @@ void finish_busy_load_wait(uint64_t generation, bool capped) {
     dispatch_backend_load(slot_index, ticket, /*waited=*/true);
 }
 
+} // namespace
+
+void drop_busy_load_wait() {
+    delete g_busy_load_wait;
+    g_busy_load_wait = nullptr;
+}
+
+namespace {
+
 /// The filament system is running an operation of its own: dispatch once its
 /// action reaches IDLE or ERROR, or once kBackendBusyWaitMs passes.
 void wait_for_backend_then_load(int slot_index, FilamentOpTicket ticket) {
@@ -172,9 +193,12 @@ void wait_for_backend_then_load(int slot_index, FilamentOpTicket ticket) {
     spdlog::info("[AmsSidebar] Filament system busy with its own operation; slot {} loads once "
                  "it finishes",
                  slot_index);
-    auto* wait = new BusyLoadWait{
-        slot_index, ticket, ++g_busy_load_generation, fault_surface_correlation::surfaced_count(),
-        {},         {}};
+    auto* wait = new BusyLoadWait{};
+    wait->slot_index = slot_index;
+    wait->ticket = ticket;
+    wait->generation = ++g_busy_load_generation;
+    wait->faults_at_start = fault_surface_correlation::surfaced_count();
+    wait->backend_generation = AmsState::instance().backend_generation();
     g_busy_load_wait = wait;
     const uint64_t generation = wait->generation;
 
