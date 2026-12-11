@@ -5941,6 +5941,7 @@ translations:
   This AFC system does not support bypass mode: 'この AFC システムはバイパスモードに対応していません'
   This CFS firmware exposes no external spool slot: 'この CFS ファームウェアには外部スプール用スロットがありません'
   This Happy Hare system does not support bypass mode: 'この Happy Hare システムはバイパスモードに対応していません'
+  Needs a bigger tile: 'もっと大きなタイルが必要です'
   Needs a newer Moonraker to hold uploads.: "アップロードを保留するには新しいMoonrakerが必要です。"
   This also stops the running cycle.: '実行中のサイクルも停止します。'
   This applies now. Klipper's extrusion limit follows at its next restart.: "すぐに適用されます。Klipper の押出し上限は次回の再起動で反映されます。"

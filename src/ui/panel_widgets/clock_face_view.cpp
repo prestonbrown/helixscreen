@@ -49,7 +49,7 @@ ui::AnalogFace ClockFaceView::analog_face() const {
 
 bool ClockFaceView::show(lv_obj_t* parent, ClockFace face, int32_t w, int32_t h,
                          const ClockFaceTempo& tempo, const ui::ClockInput& in, ui::Rgb backdrop,
-                         bool run_timer) {
+                         ClockFaceHost host) {
     hide();
     if (face == ClockFace::TEXT || parent == nullptr || w <= 0 || h <= 0) {
         return false;
@@ -110,6 +110,7 @@ bool ClockFaceView::show(lv_obj_t* parent, ClockFace face, int32_t w, int32_t h,
         options.backdrop = surround;
         // A text box no font can fill legibly is left out, frame and all.
         options.min_text_px = theme_manager_get_font_height(ui::clock_font_fitting(1));
+        options.min_subdial_dial_px = host == ClockFaceHost::TILE ? kClockMinChronoSubdialPx : 0;
         analog_->set_options(options);
         analog_->init(frame, tempo.level, analog_face());
         text_canvas_.reset(lv_canvas_create(parent));
@@ -123,7 +124,7 @@ bool ClockFaceView::show(lv_obj_t* parent, ClockFace face, int32_t w, int32_t h,
     lv_obj_invalidate(canvas_.obj());
 
     last_tick_ = lv_tick_get();
-    if (run_timer) {
+    if (host == ClockFaceHost::TILE) {
         timer_.reset(lv_timer_create(timer_cb, tempo.period_ms, this));
         schedule(tempo_.seconds);
     }

@@ -128,21 +128,6 @@ void ClockWidget::on_deactivate() {
 
 namespace {
 
-/// The widest the time ever renders in @p font, over every hour, so whether the
-/// date fits does not change as the clock ticks.
-int widest_time_px(const lv_font_t* font,
-                   std::string (*format)(const struct tm*) = helix::display_format::format_time) {
-    struct tm t {};
-    t.tm_min = 58;
-    int widest = 0;
-    for (int hour = 0; hour < 24; ++hour) {
-        t.tm_hour = hour;
-        widest =
-            std::max(widest, static_cast<int>(helix::ui::text_width(format(&t).c_str(), font)));
-    }
-    return widest;
-}
-
 /// The widest the date ever renders in @p font: every weekday against every
 /// month, on a two-digit day.
 int widest_date_px(const lv_font_t* font) {
@@ -207,7 +192,7 @@ bool ClockWidget::time_and_date_fit(int width_px, int height_px, bool with_uptim
                                     lv_obj_get_style_pad_bottom(widget_obj_, LV_PART_MAIN) +
                                     lv_obj_get_style_pad_row(widget_obj_, LV_PART_MAIN));
     }
-    int need_w = std::max(widest_time_px(time_font), widest_date_px(date_font));
+    int need_w = std::max(clock_widest_time_px(time_font), widest_date_px(date_font));
     int need_h = line_height_px(time_font) + line_height_px(date_font);
     if (with_uptime) {
         need_w = std::max(need_w, widest_uptime_px(uptime_font));
@@ -263,9 +248,9 @@ void ClockWidget::on_size_changed(int colspan, int rowspan, int width_px, int he
         for (const bool with_period : {true, false}) {
             for (const char* token : kCompactTimeFonts) {
                 const lv_font_t* f = theme_manager_get_font(token);
-                const int need = with_period
-                                     ? widest_time_px(f)
-                                     : widest_time_px(f, helix::display_format::format_time_short);
+                const int need =
+                    with_period ? clock_widest_time_px(f)
+                                : clock_widest_time_px(f, helix::display_format::format_time_short);
                 if (f && need <= time_w) {
                     time_font = f;
                     short_time = !with_period;
@@ -310,7 +295,13 @@ bool ClockWidget::has_edit_configure() const {
 
 bool ClockWidget::on_edit_configure() {
 #if HELIX_ENABLE_SCREENSAVER
-    picker_.show_for(parent_screen_, widget_obj_, face_, [this](ClockFace f) { select_face(f); });
+    picker_.show_for(
+        parent_screen_, widget_obj_, face_,
+        [this](ClockFace f) {
+            ClockCanvasSize canvas;
+            return face_on_tile(f, canvas) == f;
+        },
+        [this](ClockFace f) { select_face(f); });
 #endif
     return false; // no rebuild: the face is applied in place
 }
@@ -332,6 +323,26 @@ void ClockWidget::on_display_sleep(bool sleeping) {
 #endif
 }
 
+#if HELIX_ENABLE_SCREENSAVER
+ClockFace ClockWidget::face_on_tile(ClockFace face, ClockCanvasSize& canvas) const {
+    canvas = {};
+    const lv_obj_t* root = widget_obj_.get();
+    if (root == nullptr || !has_granted_size()) {
+        return ClockFace::TEXT;
+    }
+    // The face fills the tile inside its padding, within the board's memory budget.
+    const int32_t w =
+        granted_width_px() - static_cast<int32_t>(lv_obj_get_style_pad_left(root, LV_PART_MAIN) +
+                                                  lv_obj_get_style_pad_right(root, LV_PART_MAIN));
+    const int32_t h =
+        granted_height_px() - static_cast<int32_t>(lv_obj_get_style_pad_top(root, LV_PART_MAIN) +
+                                                   lv_obj_get_style_pad_bottom(root, LV_PART_MAIN));
+    canvas = clock_face_canvas(face, w, h,
+                               clock_face_area_budget_px(PlatformCapabilities::cached().tier));
+    return clock_face_shown(face, canvas.w, canvas.h);
+}
+#endif
+
 void ClockWidget::apply_face() {
 #if HELIX_ENABLE_SCREENSAVER
     lv_obj_t* root = widget_obj_.get();
@@ -340,20 +351,8 @@ void ClockWidget::apply_face() {
         face_view_.pause();
         return;
     }
-    ClockFace shown = ClockFace::TEXT;
     ClockCanvasSize canvas{};
-    if (root != nullptr && has_granted_size()) {
-        // The face fills the tile inside its padding, within the board's memory budget.
-        const int32_t w = granted_width_px() -
-                          static_cast<int32_t>(lv_obj_get_style_pad_left(root, LV_PART_MAIN) +
-                                               lv_obj_get_style_pad_right(root, LV_PART_MAIN));
-        const int32_t h = granted_height_px() -
-                          static_cast<int32_t>(lv_obj_get_style_pad_top(root, LV_PART_MAIN) +
-                                               lv_obj_get_style_pad_bottom(root, LV_PART_MAIN));
-        canvas = clock_face_canvas(face_, w, h,
-                                   clock_face_area_budget_px(PlatformCapabilities::cached().tier));
-        shown = clock_face_shown(face_, canvas.w, canvas.h);
-    }
+    const ClockFace shown = face_on_tile(face_, canvas);
     if (shown == ClockFace::TEXT) {
         face_view_.hide();
         lv_subject_set_int(&face_subject_, 0);

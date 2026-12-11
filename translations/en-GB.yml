@@ -5908,6 +5908,7 @@ translations:
   This AFC system does not support bypass mode: ''
   This CFS firmware exposes no external spool slot: ''
   This Happy Hare system does not support bypass mode: ''
+  Needs a bigger tile: ''
   Needs a newer Moonraker to hold uploads.: ""
   This also stops the running cycle.: ''
   This applies now. Klipper's extrusion limit follows at its next restart.: ''

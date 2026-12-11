@@ -2,6 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "display_format.h"
+#include "lvgl/lvgl.h"
+
+#include <ctime>
+#include <string>
+
 namespace helix {
 
 /// The time, date and uptime texts every clock tile shows: `clock_time_text`,
@@ -21,5 +27,10 @@ void clock_model_release_ticking();
 
 /// Whether the one-second tick is running.
 bool clock_model_ticking();
+
+/// The widest the time ever renders in `font`, over every hour of the day, so a box sized
+/// to it never changes as the clock ticks. `format` is format_time or format_time_short.
+int clock_widest_time_px(const lv_font_t* font, std::string (*format)(const struct tm*) =
+                                                    helix::display_format::format_time);
 
 } // namespace helix

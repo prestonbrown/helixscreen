@@ -5849,6 +5849,7 @@ translations:
   "This AFC system does not support bypass mode": "Bu AFC sistemi baypas modunu desteklemiyor"
   "This CFS firmware exposes no external spool slot": "Bu CFS ürün yazılımında harici makara yuvası yok"
   "This Happy Hare system does not support bypass mode": "Bu Happy Hare sistemi baypas modunu desteklemiyor"
+  Needs a bigger tile: 'Daha büyük bir kutucuk gerekir'
   "Needs a newer Moonraker to hold uploads.": "Yüklemelerin bekletilebilmesi için daha yeni bir Moonraker sürümü gerekli."
   "This applies now. Klipper's extrusion limit follows at its next restart.": "Bu değişiklik şimdi uygulanır. Klipper'ın ekstrüzyon sınırı bir sonraki yeniden başlatmada güncellenir."
   "This button controls": "Bu düğme şunu kontrol eder:"

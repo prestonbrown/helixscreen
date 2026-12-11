@@ -78,6 +78,12 @@ class ClockWidget : public PanelWidget {
     }
 #endif
 
+#if HELIX_ENABLE_SCREENSAVER
+    /// What the tile shows for `face` at its granted size: `face` where it fits, else Text (also
+    /// before a size is granted). `canvas` gets the face's canvas size.
+    ClockFace face_on_tile(ClockFace face, ClockCanvasSize& canvas) const;
+#endif
+
   private:
     /// Shows the face that fits the granted size, or Text, while the panel is active.
     void apply_face();

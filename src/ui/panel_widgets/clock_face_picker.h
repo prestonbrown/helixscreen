@@ -30,12 +30,16 @@ class ClockFacePicker : public helix::ui::ContextMenu {
 
   public:
     using OnPick = std::function<void(ClockFace face)>;
+    /// Whether the tile shows `face` at its current size.
+    using Fits = std::function<bool(ClockFace face)>;
 
     ~ClockFacePicker() override;
 
-    /// Opens below `anchor` with `current` highlighted. A row tap hides the picker, then hands
-    /// its face to `on_pick`.
-    void show_for(lv_obj_t* parent, lv_obj_t* anchor, ClockFace current, OnPick on_pick);
+    /// Opens below `anchor` with `current` highlighted, and a note on each painted face `fits`
+    /// says the tile is too small for. A row tap, noted or not, hides the picker, then hands its
+    /// face to `on_pick`.
+    void show_for(lv_obj_t* parent, lv_obj_t* anchor, ClockFace current, const Fits& fits,
+                  OnPick on_pick);
 
     static void row_cb(lv_event_t* e);
 
