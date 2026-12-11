@@ -16,14 +16,14 @@ CHAMBERS = [(0.008, W / 2 - GAP), (W / 2 + GAP, W - 0.008)]
 SPOOL_Y, SPOOL_Z, SPOOL_R = D / 2, 135 * MM, 0.25
 BODY, PLINTH, FLOOR = "#232428", "#151619", "#0d0e10"
 PANEL, SCREEN, READOUT = "#2d2f34", "#0a0b0d", "#d8dbdf"
-SMOKE, EDGE = "#24282e", "#9aa0a8"
+SMOKE, EDGE = "#15171b", "#8d939b"
 LATCH, LATCH_EDGE = "#c4c7cc", "#7d8188"
 TRAY_PX_PER_UNIT = 46.2 / SPOOL_R
 _REPO = Path(__file__).resolve().parents[3]
 
 
 def _lid_profile():
-    return kit.arch_profile(LID_Y0, LID_Y1, BODY_Z, H, flat=0.2, riser=0.04)
+    return kit.arch_profile(LID_Y0, LID_Y1, BODY_Z, H, flat=0.12, riser=0.09)
 
 
 def draw_art(sc, colors, tier):
@@ -37,7 +37,7 @@ def draw_art(sc, colors, tier):
 
     sc.poly([(0.0, 0.02, 0), (W + 0.03, 0.02, 0), (W + 0.03, D + 0.03, 0), (0, D + 0.03, 0)], "#000", 0.55, blur=True)
     for x0, x1 in CHAMBERS:
-        kit.lid_back(sc, prof, x0, x1, SMOKE, 0.7, 0.62)
+        kit.lid_back(sc, prof, x0, x1, SMOKE, 0.85, 0.8)
         sc.poly([(x0, LID_Y0, BODY_Z), (x1, LID_Y0, BODY_Z), (x1, LID_Y1, BODY_Z), (x0, LID_Y1, BODY_Z)], FLOOR)
 
     for lane, ((x0, x1), col) in enumerate(zip(CHAMBERS, colors)):
@@ -67,7 +67,7 @@ def draw_art(sc, colors, tier):
             sc.poly(kit.rrect_front(lx1 - 0.035, lx1 - 0.012, BODY_Z - 0.017, BODY_Z - 0.008, 0.002, y - 0.004), "#4a4d53", 0.8)
 
     for x0, x1 in CHAMBERS:
-        kit.lid_front(sc, prof, x0, x1, SMOKE, 0.42 if detail else 0.32, 0.36 if detail else 0.26)
+        kit.lid_front(sc, prof, x0, x1, SMOKE, 0.55 if detail else 0.4, 0.5 if detail else 0.36)
         sc.line([(x1, y1, z) for y1, z in prof], EDGE, 0.004 * thick, 0.7)
         sc.line([(x0, y1, z) for y1, z in prof[: len(prof) // 2]], EDGE, 0.003 * thick, 0.45)
 
