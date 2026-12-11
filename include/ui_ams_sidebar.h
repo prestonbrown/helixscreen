@@ -64,6 +64,11 @@ std::string preheat_status_text(bool step_list_shows_temp, int current_c, int ta
 
 class AmsOperationSidebar {
   public:
+    /// How long a load whose preheat has finished waits for an operation the
+    /// firmware started on its own before giving it up. A Happy Hare load or
+    /// unload on a QIDI Box runs 13-19 s, so 60 s covers one with room to spare.
+    static constexpr uint32_t kBackendBusyWaitMs = 60000;
+
     explicit AmsOperationSidebar(PrinterState& ps);
 
     /// A sidebar set up on @p panel with its observers registered; what an AMS

@@ -5486,6 +5486,7 @@ translations:
   "The filament stopped moving on its way to the head.": "Filament baskı kafasına giderken hareket etmeyi durdurdu."
   The filament system didn't start the operation. Check the console.: 'Filament sistemi işlemi başlatmadı. Konsolu kontrol edin.'
   "The filament system is busy. Try again when it is idle.": "Filament sistemi meşgul. Boşa çıktığında tekrar deneyin."
+  The filament system is still busy, so the load was not sent: 'Filament sistemi hâlâ meşgul, bu yüzden yükleme gönderilmedi'
   "The filament system needs attention": "Filament sistemi kontrol gerektiriyor"
   "The filament system reported an error": "Filament sistemi hata bildirdi"
   "The file asks for more extrusion than the head allows.": "Dosya, baskı kafasının izin verdiğinden fazla ekstrüzyon istiyor."

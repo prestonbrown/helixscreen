@@ -682,6 +682,15 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         settle();
         CHECK(api_.sent.empty());
     }
+    SECTION("the firmware never returns to Idle: the load is dropped, not sent") {
+        process_lvgl(helix::ui::AmsOperationSidebar::kBackendBusyWaitMs + 200);
+        settle();
+        CHECK(api_.sent.empty());
+        CHECK_FALSE(held());
+        hh.feed_mmu({{"action", "Idle"}});
+        settle();
+        CHECK(api_.sent.empty());
+    }
     SECTION("the firmware's load failed with a console fault: nothing is sent") {
         // Happy Hare's failure goes Loading -> Idle; its `!!` reached the user.
         helix::fault_surface_correlation::record_surfaced(

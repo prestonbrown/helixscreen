@@ -5569,6 +5569,7 @@ translations:
   The filament stopped moving on its way to the head.: 'Das Filament hat sich auf dem Weg zum Kopf nicht mehr bewegt.'
   The filament system didn't start the operation. Check the console.: 'Das Filamentsystem hat den Vorgang nicht gestartet. Prüfe die Konsole.'
   The filament system is busy. Try again when it is idle.: 'Das Filamentsystem ist beschäftigt. Versuchen Sie es erneut, wenn es frei ist.'
+  The filament system is still busy, so the load was not sent: 'Das Filamentsystem ist noch beschäftigt, daher wurde das Laden nicht gesendet'
   The filament system needs attention: 'Das Filamentsystem erfordert Aufmerksamkeit'
   The filament system reported an error: Das Filamentsystem meldete einen Fehler
   The file asks for more extrusion than the head allows.: 'Die Datei verlangt mehr Extrusion, als der Kopf zulässt.'

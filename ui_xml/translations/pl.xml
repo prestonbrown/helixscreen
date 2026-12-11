@@ -5450,6 +5450,7 @@
   <translation tag="The filament stopped moving on its way to the head." pl="Filament przestał się przesuwać w drodze do głowicy."/>
   <translation tag="The filament system didn&apos;t start the operation. Check the console." pl="System filamentu nie rozpoczął operacji. Sprawdź konsolę."/>
   <translation tag="The filament system is busy. Try again when it is idle." pl="System filamentu jest zajęty. Spróbuj ponownie, gdy będzie wolny."/>
+  <translation tag="The filament system is still busy, so the load was not sent" pl="System filamentu jest nadal zajęty, więc ładowanie nie zostało wysłane"/>
   <translation tag="The filament system needs attention" pl="System filamentu wymaga uwagi"/>
   <translation tag="The filament system reported an error" pl="System filamentu zgłosił błąd"/>
   <translation tag="The filament system went away" pl="System filamentu jest niedostępny"/>

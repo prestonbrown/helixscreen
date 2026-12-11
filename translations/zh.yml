@@ -5569,6 +5569,7 @@ translations:
   The filament stopped moving on its way to the head.: '耗材在送往工具头的途中停止移动。'
   The filament system didn't start the operation. Check the console.: '耗材系统未开始该操作。请查看控制台。'
   The filament system is busy. Try again when it is idle.: '耗材系统正忙，请在空闲后重试。'
+  The filament system is still busy, so the load was not sent: '耗材系统仍在忙碌，因此未发送进料'
   The filament system needs attention: '耗材系统需要处理'
   The filament system reported an error: 耗材系统报告错误
   The file asks for more extrusion than the head allows.: '文件要求的挤出量超过工具头允许范围。'

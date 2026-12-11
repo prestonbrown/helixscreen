@@ -112,11 +112,7 @@ void release_operation() {
     AmsState::instance().sync_from_backend();
 }
 
-/// How long a load whose preheat has finished waits for an operation the
-/// firmware started on its own. A Happy Hare load or unload on a QIDI Box runs
-/// 13-19 s, so 60 s covers one with room to spare and still gives up on a
-/// firmware that never returns to idle.
-constexpr uint32_t kBackendBusyWaitMs = 60000;
+constexpr uint32_t kBackendBusyWaitMs = AmsOperationSidebar::kBackendBusyWaitMs;
 
 void dispatch_backend_load(int slot_index, FilamentOpTicket ticket, bool waited);
 
@@ -136,8 +132,8 @@ BusyLoadWait* g_busy_load_wait = nullptr;
 uint64_t g_busy_load_generation = 0;
 
 /// End the wait @p generation names, if it is still the live one, and dispatch
-/// its load once.
-void finish_busy_load_wait(uint64_t generation) {
+/// its load once; @p capped (the firmware never came back) sends nothing.
+void finish_busy_load_wait(uint64_t generation, bool capped) {
     BusyLoadWait* wait = g_busy_load_wait;
     if (!wait || wait->generation != generation) {
         return;
@@ -147,6 +143,12 @@ void finish_busy_load_wait(uint64_t generation) {
     const bool faulted = fault_surface_correlation::surfaced_count() != wait->faults_at_start;
     g_busy_load_wait = nullptr;
     delete wait;
+    if (capped) {
+        NOTIFY_WARNING(lv_tr("The filament system is still busy, so the load was not sent"));
+        backend_refused(ticket);
+        release_operation();
+        return;
+    }
     if (faulted) {
         // Happy Hare's failed load goes Loading -> Idle with only a console
         // fault; loading into it would run under that fault's dialog.
@@ -183,7 +185,7 @@ void wait_for_backend_then_load(int slot_index, FilamentOpTicket ticket) {
                 return;
             }
             helix::ui::queue_update("AmsSidebar::busy_load_wait",
-                                    [generation]() { finish_busy_load_wait(generation); });
+                                    [generation]() { finish_busy_load_wait(generation, false); });
         },
         AmsState::instance().get_subjects_lifetime());
 
@@ -194,10 +196,10 @@ void wait_for_backend_then_load(int slot_index, FilamentOpTicket ticket) {
             if (g_busy_load_wait && g_busy_load_wait->generation == gen) {
                 g_busy_load_wait->cap_timer.release(); // repeat_count 1: LVGL frees it
             }
-            spdlog::warn("[AmsSidebar] Filament system still busy after {} ms; loading anyway",
+            spdlog::warn("[AmsSidebar] Filament system still busy after {} ms; load not sent",
                          kBackendBusyWaitMs);
             helix::ui::queue_update("AmsSidebar::busy_load_cap",
-                                    [gen]() { finish_busy_load_wait(gen); });
+                                    [gen]() { finish_busy_load_wait(gen, true); });
         },
         kBackendBusyWaitMs, reinterpret_cast<void*>(static_cast<uintptr_t>(generation)));
     lv_timer_set_repeat_count(t, 1);

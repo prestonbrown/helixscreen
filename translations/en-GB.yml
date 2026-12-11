@@ -5539,6 +5539,7 @@ translations:
   The filament stopped moving on its way to the head.: ''
   The filament system didn't start the operation. Check the console.: ''
   The filament system is busy. Try again when it is idle.: ''
+  The filament system is still busy, so the load was not sent: ''
   The filament system needs attention: ''
   The filament system reported an error: ''
   The file asks for more extrusion than the head allows.: ''
