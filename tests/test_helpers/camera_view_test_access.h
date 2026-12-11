@@ -27,6 +27,10 @@ class CameraViewTestAccess {
         return CameraView::leaked_streams_.load();
     }
 
+    static const CameraStream* stream(const CameraView& v) {
+        return v.stream_.get();
+    }
+
     static void adopt(CameraView& v, std::unique_ptr<CameraStream> stream, WebcamInfo feed) {
         v.stream_ = std::move(stream);
         v.feed_ = std::move(feed);

@@ -183,3 +183,18 @@ TEST_CASE_METHOD(CameraViewFixture, "CameraView: starting a camera stops other v
 }
 
 #endif // HELIX_HAS_CAMERA
+
+TEST_CASE_METHOD(CameraViewFixture,
+                 "CameraView: a feed started for a tile decodes at the tile's size",
+                 "[camera][camera_view][printer-dashboard]") {
+    CameraView view;
+    lv_obj_t* image = lv_image_create(lv_screen_active());
+    REQUIRE(view.start_feed(feed(), nlohmann::json::object(), {image}, nullptr, nullptr, 200, 150));
+    const CameraStream* stream = CameraViewTestAccess::stream(view);
+    REQUIRE(stream != nullptr);
+    CHECK(CameraStreamTestAccess::target_size(*stream) == std::make_pair(200, 150));
+
+    view.stop({image});
+    lv_obj_delete(image);
+    drain();
+}
