@@ -227,6 +227,7 @@ class AmsEnvironmentOverlay : public OverlayBase {
     void show_art(const helix::printer::EnvironmentZone& zone, const AmsSystemInfo* info);
     /// Fits the shown drawing again after its frame changed size.
     void refit_art();
+    void refit_art_now();
     /// Offer a chip per heated gate on the acting unit when its dryer takes a gate
     /// selection, and the rotate chip when it can turn spools; none otherwise.
     void publish_dry_gates();

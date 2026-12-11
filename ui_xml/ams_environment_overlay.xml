@@ -107,7 +107,7 @@
                       width="100%" height="100%" align="center" style_pad_all="#space_lg" style_bg_opa="0"
                       style_border_width="0" clickable="false" scrollable="false">
                 <event_cb trigger="size_changed" callback="on_ams_env_art_frame_resized"/>
-                <unit_art name="unit_art_picture" width="100%" height="100%" align="center" tier="full">
+                <unit_art name="unit_art_picture" width="100%" height="100%" align="center" tier="full" fit="drawing">
                   <bind_flag_if_eq subject="ams_env_overlay_unit_art_visible" flag="hidden" ref_value="0"/>
                 </unit_art>
                 <!-- A unit without a drawing shows its logo in the drawing's place. -->
@@ -173,7 +173,7 @@
               </lv_obj>
               <progress_bar name="drying_progress_bar" bind_value="ams_env_overlay_drying_progress">
                 <bind_style_if name="styles.invisible"
-                               cond="env_zone_state eq 1 or ams_env_overlay_drying_progress lt 0"/>
+                               cond="env_zone_state eq 1 or ams_env_overlay_drying_progress le 0"/>
               </progress_bar>
             </lv_obj>
 
@@ -274,8 +274,8 @@
               <!-- One control height for the dropdown, the fields and the buttons; a
                    button is never shorter than a finger's target. -->
               <lv_obj name="dryer_action_row"
-                      width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm"
-                      scrollable="false">
+                      width="100%" height="content" style_pad_all="0" flex_flow="row_wrap" style_pad_column="#space_sm"
+                      style_pad_row="#space_xs" scrollable="false">
                 <ui_button name="btn_apply_cycle"
                            width="1" height="#input_height" flex_grow="1" style_min_height="#touch_target_min"
                            style_pad_ver="0" text="Apply" variant="primary" hidden="true">
@@ -291,32 +291,38 @@
                   <bind_state_if_eq subject="ams_env_overlay_controls_enabled" state="disabled" ref_value="0"/>
                   <event_cb trigger="clicked" callback="on_ams_env_start_stop_clicked"/>
                 </ui_button>
+                <!-- "Stop", not "Stop Drying": mid-cycle it shares the row with Apply and Keep
+                     dry, and the status line above already says the box is drying. -->
                 <ui_button name="btn_stop"
                            width="1" height="#input_height" flex_grow="1" style_min_height="#touch_target_min"
-                           style_pad_ver="0" text="Stop Drying" variant="outline" hidden="true">
+                           style_pad_ver="0" text="Stop" variant="outline" hidden="true">
                   <bind_flag_if_eq subject="ams_env_overlay_drying_active" flag="hidden" ref_value="0"/>
                   <bind_state_if_eq subject="ams_env_overlay_stop_enabled" state="disabled" ref_value="0"/>
                   <event_cb trigger="clicked" callback="on_ams_env_start_stop_clicked"/>
                 </ui_button>
                 <!-- The dryer's own keep-dry mode: it starts a cycle by itself whenever the box
-                     gets humid. Shown only for a dryer that has one, beside Start so it costs the
-                     column no height. Stays usable while the dryer is faulted or offline, so
+                     gets humid. Shown only for a dryer that has one. A medium screen or larger
+                     has the height for it on a row of its own; smaller ones keep it beside Start. Stays usable while the dryer is faulted or offline, so
                      keep-dry can still be turned off; disables only once the dryer's owner has
                      gone and nothing is left to tell. -->
                 <lv_obj name="keep_dry_group"
                         width="content" height="content" style_pad_all="0" flex_flow="row"
                         style_flex_cross_place="center" style_pad_gap="#space_xxs" scrollable="false" hidden="true">
                   <bind_flag_if_eq subject="ams_env_overlay_keep_dry_visible" flag="hidden" ref_value="0"/>
+                  <bind_flag_if_ge subject="ui_breakpoint" flag="flex_in_new_track" ref_value="3"/>
                   <choice_chip name="keep_dry_chip"
-                               height="#input_height" style_min_height="#touch_target_min"
-                               callback="on_ams_env_keep_dry_clicked" selected_subject="ams_env_overlay_keep_dry_on"
+                               height="#touch_target_min" callback="on_ams_env_keep_dry_clicked"
+                               selected_subject="ams_env_overlay_keep_dry_on"
                                label_subject="ams_env_overlay_keep_dry_label" radius="#border_radius"
                                min_width="#touch_target_min" pad_hor="#space_md">
                     <bind_state_if_eq subject="ams_env_overlay_stop_enabled" state="disabled" ref_value="0"/>
                   </choice_chip>
+                  <!-- The extended hit area brings the small icon up to a full touch target
+                       without widening the row. -->
                   <lv_obj name="keep_dry_info_btn"
                           width="content" height="content" style_pad_all="#space_xxs" style_bg_opa="0"
-                          style_border_width="0" clickable="true" scrollable="false">
+                          style_border_width="0" style_min_height="#touch_target_min" clickable="true"
+                          scrollable="false" ext_click_area="#space_md">
                     <icon src="info_outline" size="sm" variant="muted" clickable="false" event_bubble="true"/>
                     <event_cb trigger="clicked" callback="on_ams_env_keep_dry_info_clicked"/>
                   </lv_obj>

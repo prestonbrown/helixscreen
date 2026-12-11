@@ -611,6 +611,8 @@ void AmsEnvironmentOverlay::publish_dry_gates() {
 
     snprintf(dry_rotate_label_buf_, sizeof(dry_rotate_label_buf_), "%s", lv_tr("Rotate"));
     lv_subject_set_string(&dry_rotate_label_subject_, dry_rotate_label_buf_);
+    snprintf(keep_dry_label_buf_, sizeof(keep_dry_label_buf_), "%s", lv_tr("Keep dry"));
+    lv_subject_set_string(&keep_dry_label_subject_, keep_dry_label_buf_);
     // A dryer that picks its gates rotates the picked ones; one shared heater
     // rotates every empty gate, so Rotate stands alone there.
     const bool rotate_offered =
@@ -1389,29 +1391,25 @@ void AmsEnvironmentOverlay::show_art(const helix::printer::EnvironmentZone& zone
         overlay_root_ ? lv_obj_find_by_name(overlay_root_, "unit_art_picture") : nullptr;
     if (!unit_art)
         return;
-    auto show = [&] {
-        if (zone.host == helix::printer::ZoneHostKind::FilamentSystem) {
-            if (info)
-                helix::ui::unit_art_set_unit(unit_art, *info, zone.unit_index,
-                                             helix::ui::unit_reports_climate(zone.unit_index),
-                                             helix::ui::UnitArtScope::Device);
-        } else {
-            helix::ui::unit_art_set_drawing(unit_art, zone.drawing);
-        }
-    };
-    // The drawing's bounds are known once it is shown; a fit that resizes the widget shows
-    // it again, so the drawing is built at the size it is seen at.
-    show();
-    const int32_t w = lv_obj_get_width(unit_art);
-    const int32_t h = lv_obj_get_height(unit_art);
-    if (helix::ui::unit_art_fit_drawing(unit_art)) {
-        lv_obj_update_layout(unit_art);
-        if (lv_obj_get_width(unit_art) != w || lv_obj_get_height(unit_art) != h)
-            show();
+    // The widget fits its drawing to the frame (fit="drawing") as it shows it.
+    if (zone.host == helix::printer::ZoneHostKind::FilamentSystem) {
+        if (info)
+            helix::ui::unit_art_set_unit(unit_art, *info, zone.unit_index,
+                                         helix::ui::unit_reports_climate(zone.unit_index),
+                                         helix::ui::UnitArtScope::Device);
+    } else {
+        helix::ui::unit_art_set_drawing(unit_art, zone.drawing);
     }
 }
 
 void AmsEnvironmentOverlay::refit_art() {
+    // The frame reports its new size from inside LVGL's layout pass, where nothing can be
+    // measured or laid out again, so the drawing is shown afresh once the pass is over. A
+    // second show at an unchanged size reuses the image it already has.
+    lifetime_.defer("AmsEnvironmentOverlay::refit_art", [this]() { refit_art_now(); });
+}
+
+void AmsEnvironmentOverlay::refit_art_now() {
     if (selected_zone_ >= zones_.size() || lv_subject_get_int(&unit_art_visible_subject_) == 0)
         return;
     AmsBackend* backend = AmsState::instance().get_backend();
