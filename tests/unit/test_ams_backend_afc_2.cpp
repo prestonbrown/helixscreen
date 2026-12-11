@@ -1212,7 +1212,8 @@ TEST_CASE("AFC retires the stale marking once Moonraker accepts RESET_FAILURE",
     afc.wire().respond_to("printer.gcode.script", "ok");
     afc.set_discovered_lanes({"lane1", "lane2", "lane3"}, {});
     REQUIRE(afc.start().success());
-    helix::ui::UpdateQueue::instance().drain();
+    // Start's config fetches (each failure retried once) settle before the reset is timed.
+    helix::ui::UpdateQueue::instance().drain_until_empty();
     afc.fire_status({{"AFC", {{"current_state", "Error"}, {"error_state", true}}},
                      {"AFC_stepper lane3", {{"status", "Error"}}}});
     REQUIRE(afc.get_slot_info(2).error.has_value());

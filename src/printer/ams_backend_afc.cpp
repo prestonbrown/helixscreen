@@ -7496,7 +7496,12 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     bool loaded = configs_loaded_.load(std::memory_order_acquire);
     bool cfg_ready = loaded && afc_config_ && afc_config_->is_loaded();
     bool macro_ready = loaded && macro_vars_config_ && macro_vars_config_->is_loaded();
-    std::string not_loaded_reason = TR_NOOP("Loading configuration...");
+    using LoadState = AfcConfigManager::LoadState;
+    const auto state_of = [loaded](const std::unique_ptr<AfcConfigManager>& m) {
+        return loaded && m ? m->load_state() : LoadState::Pending;
+    };
+    const LoadState cfg_state = state_of(afc_config_);
+    const LoadState macro_state = state_of(macro_vars_config_);
 
     std::string hub_section;
     if (cfg_ready) {
@@ -7520,7 +7525,9 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
                                                                 : cfg_ready;
         a.enabled = ready;
         if (!ready) {
-            a.disable_reason = not_loaded_reason;
+            const LoadState state = row->source == ConfigSource::Macro ? macro_state : cfg_state;
+            a.disable_reason = state == LoadState::Failed ? TR_NOOP("Could not read the AFC config")
+                                                          : TR_NOOP("Loading configuration...");
             continue;
         }
         if (row->source == ConfigSource::Macro) {
@@ -7536,16 +7543,23 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
         }
     }
 
-    // Once the loads have finished, a setting whose file or section is missing has nothing
-    // to edit (COSMOS keeps AFC's config read-only elsewhere, with no AFC/AFC.cfg), so it
-    // goes rather than waiting on a load that already ended.
-    if (loaded) {
-        actions.erase(std::remove_if(actions.begin(), actions.end(),
-                                     [](const DeviceAction& a) {
-                                         return !a.enabled && find_config_backed_action(a.id);
-                                     }),
-                      actions.end());
-    }
+    // A setting whose file the printer does not have, or whose [AFC_hub] section the file
+    // lacks, has nothing to edit (COSMOS keeps AFC's config read-only elsewhere, with no
+    // AFC/AFC.cfg), so it goes. A fetch that failed keeps it, disabled, saying so.
+    actions.erase(std::remove_if(actions.begin(), actions.end(),
+                                 [&](const DeviceAction& a) {
+                                     const auto* row = find_config_backed_action(a.id);
+                                     if (!row || a.enabled) {
+                                         return false;
+                                     }
+                                     if (row->source == ConfigSource::Macro) {
+                                         return macro_state == LoadState::Missing;
+                                     }
+                                     return cfg_state == LoadState::Missing ||
+                                            (row->source == ConfigSource::Hub && cfg_ready &&
+                                             !hub_ready);
+                                 }),
+                  actions.end());
 
     // Until its hub states its bowden length a slider has none to edit, and a default shown
     // in its place would be sent on the first touch.

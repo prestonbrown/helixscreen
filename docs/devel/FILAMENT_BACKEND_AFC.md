@@ -1128,9 +1128,11 @@ AFC: `suchmememanyskill/AFC-Klipper-Add-On` branch `DEV`, pinned by COSMOS's
 (`AFCCanvasLane(AFCLane)`, a DC motor per lane with a hall odometer, white and red LEDs).
 COSMOS includes `canvas.cfg` (per model, under `klipper-afc-addon/files/centauri-carbon-{1,2}/`)
 when `elegoo_canvas = True` in `cosmos.conf`; it keeps AFC's config read-only in
-`/etc/klipper/config/extras-readonly/`, so there is no `AFC/AFC.cfg`: once the config loads
-finish, a config-backed device action whose file or `[AFC_hub]` section is missing is dropped,
-on any AFC install, rather than left disabled as "Loading configuration...".
+`/etc/klipper/config/extras-readonly/`, so there is no `AFC/AFC.cfg`. On any AFC install, a
+config-backed device action whose file the printer answers is not there (`AfcConfigManager`
+`LoadState::Missing`), or whose `[AFC_hub]` section that file lacks, is dropped. A fetch that
+fails for another reason is retried once, and then its actions stay, disabled with "Could not
+read the AFC config"; while a fetch is pending they read "Loading configuration...".
 
 | Object | What it is |
 |--------|------------|

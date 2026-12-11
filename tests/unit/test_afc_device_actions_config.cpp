@@ -13,9 +13,13 @@
  * - Tip forming section visibility based on TipMethod
  */
 
+#include "../lvgl_test_fixture.h"
 #include "afc_config_manager.h"
 #include "ams_backend_afc.h"
 #include "ams_types.h"
+#include "moonraker_api_mock.h"
+#include "moonraker_client_mock.h"
+#include "printer_state.h"
 #include "test_helpers/afc_test_access.h"
 
 #include <algorithm>
@@ -269,22 +273,74 @@ TEST_CASE("Hub actions disabled when config not loaded", "[ams][afc][device_acti
     }
 }
 
-TEST_CASE("A printer with no AFC.cfg drops the settings it would hold, never shows them loading",
-          "[ams][afc][device_actions][config]") {
-    // COSMOS keeps AFC's config read-only beside Klipper's: the loads finish and find no file.
-    AmsBackendAfc backend(nullptr, nullptr);
-    AmsBackendAfcConfigHelper::create_configs(backend);
-    AmsBackendAfcConfigHelper::set_configs_loaded(backend, true);
+namespace {
 
-    const auto actions = backend.get_device_actions();
+/// A backend whose AFC.cfg and AFC_Macro_Vars.cfg were fetched from a mock printer.
+struct ConfigFetchFixture : LVGLTestFixture {
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    helix::PrinterState state;
+    std::unique_ptr<MoonrakerAPIMock> api;
+    AmsBackendAfc backend{nullptr, nullptr};
 
-    for (const char* id : {"hub_cut_enabled", "hub_cut_dist", "hub_bowden_length",
-                           "assisted_retract", "purge_enabled", "purge_length", "brush_enabled"}) {
-        INFO(id);
-        CHECK(find_action(actions, id) == nullptr);
+    ConfigFetchFixture() {
+        state.init_subjects(false);
+        api = std::make_unique<MoonrakerAPIMock>(client, state);
+        // A config root holding other files: AFC's own answer 404.
+        api->transfers_mock().set_config_files({{"printer.cfg", "[printer]\n"}});
     }
+
+    std::vector<DeviceAction> fetch() {
+        for (auto* slot :
+             {&AfcTestAccess::afc_config(backend), &AfcTestAccess::macro_vars_config(backend)}) {
+            *slot = std::make_unique<AfcConfigManager>(api.get());
+        }
+        AfcTestAccess::afc_config(backend)->load("AFC/AFC.cfg", nullptr);
+        AfcTestAccess::macro_vars_config(backend)->load("AFC/AFC_Macro_Vars.cfg", nullptr);
+        AmsBackendAfcConfigHelper::set_configs_loaded(backend, true);
+        return backend.get_device_actions();
+    }
+
+    [[nodiscard]] size_t downloads_of(const std::string& path) const {
+        const auto& all = api->transfers_mock().config_downloads();
+        return static_cast<size_t>(std::count(all.begin(), all.end(), path));
+    }
+};
+
+constexpr const char* kConfigBackedIds[] = {
+    "hub_cut_enabled", "hub_cut_dist", "hub_bowden_length", "assisted_retract",
+    "purge_enabled",   "purge_length", "brush_enabled"};
+
+} // namespace
+
+TEST_CASE_METHOD(ConfigFetchFixture, "A printer with no AFC.cfg drops the settings it would hold",
+                 "[ams][afc][device_actions][config]") {
+    // COSMOS keeps AFC's config read-only beside Klipper's: the fetch finds no file.
+    const auto actions = fetch();
+
+    CHECK(downloads_of("AFC/AFC.cfg") == 1);
+    size_t present = 0;
+    for (const char* id : kConfigBackedIds) {
+        present += find_action(actions, id) != nullptr ? 1 : 0;
+    }
+    CHECK(present == 0);
     // Actions that need no config file stay.
     CHECK(find_action(actions, "calibration_wizard") != nullptr);
+}
+
+TEST_CASE_METHOD(ConfigFetchFixture,
+                 "A failed AFC.cfg fetch is retried once, then its settings say so",
+                 "[ams][afc][device_actions][config]") {
+    for (const char* path : {"AFC/AFC.cfg", "AFC/AFC_Macro_Vars.cfg"}) {
+        api->transfers_mock().set_config_file_error(path,
+                                                    MoonrakerError::timeout("download_file", 5000));
+    }
+    const auto actions = fetch();
+
+    CHECK(downloads_of("AFC/AFC.cfg") == 2);
+    const auto* purge = find_action(actions, "purge_length");
+    REQUIRE(purge != nullptr);
+    CHECK_FALSE(purge->enabled);
+    CHECK(purge->disable_reason == "Could not read the AFC config");
 }
 
 TEST_CASE("Device sections show tip_forming when AFC both cuts and forms tips",
