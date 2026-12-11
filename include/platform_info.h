@@ -26,6 +26,11 @@ bool is_android_platform();
 /// somewhere else on the network. The question for every such rule.
 bool is_sandboxed_app_platform();
 
+/// True when this build may follow the Beta and Dev update channels. False in the iOS app,
+/// which updates only through the App Store, where the stable release is all there is to
+/// deliver: the update check follows Stable and the channel picker is hidden.
+bool platform_update_channels_supported();
+
 /// True when this screen can shut down or reboot the host it runs on (logind,
 /// systemctl or busybox through SystemPower). False in an app-store build, where an
 /// app cannot power off its phone, tablet or TV, and on the ESP32 panel. The

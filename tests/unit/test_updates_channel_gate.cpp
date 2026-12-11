@@ -25,10 +25,13 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/widget_in_tree.h"
+#include "../test_helpers/xml_stand_in_subject.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "platform_info.h"
 #include "system/auto_update_schedule.h"
+#include "system/update_checker.h"
 #include "system_settings_manager.h"
 
 #include <lvgl.h>
@@ -50,6 +53,7 @@ namespace {
 /// assertion is not the production one.
 struct UpdatesChannelGateFixture : public LVGLUITestFixture {
     UpdatesChannelGateFixture() {
+        helix::test::xml_stand_in("platform_update_channels_supported", 1);
         get_global_settings_panel().init_subjects();
         helix::settings::get_updates_settings_overlay().init_subjects();
         // XML binds an event callback by name when the tree is created, so the
@@ -67,6 +71,14 @@ struct UpdatesChannelGateFixture : public LVGLUITestFixture {
         UpdateQueue::instance().drain();
         get_global_settings_panel().deinit_subjects();
         UpdateQueue::instance().drain();
+    }
+
+    /// Drive the channel-support subject, then let the observers land.
+    void set_channels_supported(int supported) {
+        lv_subject_t* s = lv_xml_get_subject(nullptr, "platform_update_channels_supported");
+        REQUIRE(s != nullptr);
+        lv_subject_set_int(s, supported);
+        process_lvgl(10);
     }
 
     /// Drive the gate subject, then let the observers land.
@@ -122,6 +134,15 @@ TEST_CASE_METHOD(UpdatesChannelGateFixture, "Updates overlay update-surface visi
         CHECK_FALSE(hidden("container_check_updates"));
     }
 
+    SECTION("a build that follows only Stable hides the channel picker") {
+        set_gates(/*update_settings=*/1);
+        set_channels_supported(0);
+        CHECK(hidden("container_update_channel"));
+        CHECK_FALSE(hidden("container_check_updates"));
+        set_channels_supported(1);
+        CHECK_FALSE(hidden("container_update_channel"));
+    }
+
     SECTION("firmware-managed hides the channel picker") {
         // Checking is suppressed, so the picker has nothing to pick between: it
         // goes with the rest of the update surface.
@@ -129,6 +150,21 @@ TEST_CASE_METHOD(UpdatesChannelGateFixture, "Updates overlay update-surface visi
         CHECK(hidden("container_update_channel"));
         CHECK(hidden("container_check_updates"));
     }
+}
+
+TEST_CASE("The iOS app follows Stable whatever channel is stored",
+          "[settings][updates][update][channel][ios]") {
+    auto& system = SystemSettingsManager::instance();
+    const int before = system.get_update_channel();
+    system.set_update_channel(2);
+
+    helix::set_app_platform_override(std::nullopt);
+    CHECK(UpdateChecker::instance().get_channel() == UpdateChecker::UpdateChannel::Dev);
+    helix::set_app_platform_override(helix::AppPlatform::Ios);
+    CHECK(UpdateChecker::instance().get_channel() == UpdateChecker::UpdateChannel::Stable);
+
+    helix::set_platform_override(-1);
+    system.set_update_channel(before);
 }
 
 TEST_CASE_METHOD(UpdatesChannelGateFixture, "The update channel picker offers every channel",

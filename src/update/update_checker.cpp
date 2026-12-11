@@ -4205,6 +4205,9 @@ UpdateChecker::UpdateChannel UpdateChecker::effective_channel(int stored) {
 }
 
 UpdateChecker::UpdateChannel UpdateChecker::get_channel() const {
+    if (!helix::platform_update_channels_supported()) {
+        return UpdateChannel::Stable;
+    }
     auto* config = Config::get_instance();
     return effective_channel(config->get<int>("/update/channel", 0));
 }

@@ -128,6 +128,7 @@ static helix::Subject g_camera_supported_subject;
 static helix::Subject g_console_supported_subject;
 static helix::Subject g_host_terminal_supported_subject;
 static helix::Subject g_timelapse_viewer_supported_subject;
+static helix::Subject g_update_channels_supported_subject;
 static helix::Subject g_u1_restore_stock_offered_subject;
 static bool g_subjects_initialized = false;
 
@@ -193,6 +194,10 @@ void app_globals_init_subjects() {
     g_timelapse_viewer_supported_subject.init_int(0);
     lv_xml_register_subject(nullptr, "platform_timelapse_viewer_supported",
                             &g_timelapse_viewer_supported_subject);
+    // The firmware follows every channel the picker offers.
+    g_update_channels_supported_subject.init_int(1);
+    lv_xml_register_subject(nullptr, "platform_update_channels_supported",
+                            &g_update_channels_supported_subject);
     // No pty on the firmware (HELIX_HAS_HOST_TERMINAL=0): the Host Terminal rows bind hidden.
     g_host_terminal_supported_subject.init_int(0);
     lv_xml_register_subject(nullptr, "platform_host_terminal_supported",

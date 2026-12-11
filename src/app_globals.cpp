@@ -91,6 +91,7 @@ static helix::Subject g_camera_supported_subject;
 static helix::Subject g_console_supported_subject;
 static helix::Subject g_host_terminal_supported_subject;
 static helix::Subject g_timelapse_viewer_supported_subject;
+static helix::Subject g_update_channels_supported_subject;
 static helix::Subject g_u1_restore_stock_offered_subject;
 static helix::Subject g_platform_tier_subject;
 static helix::Subject g_wizard_active_subject;
@@ -286,6 +287,12 @@ void app_globals_init_subjects() {
     g_timelapse_viewer_supported_subject.init_int(HELIX_HAS_TIMELAPSE_VIEWER ? 1 : 0);
     g_subjects.publish("platform_timelapse_viewer_supported",
                        &g_timelapse_viewer_supported_subject);
+
+    // Whether this build may follow Beta and Dev (helix::platform_update_channels_supported()).
+    // The update channel picker hides on 0.
+    g_update_channels_supported_subject.init_int(helix::platform_update_channels_supported() ? 1
+                                                                                             : 0);
+    g_subjects.publish("platform_update_channels_supported", &g_update_channels_supported_subject);
 
     // Whether the Host Terminal can run here (helix::platform_host_terminal_supported()).
     // Its Advanced rows bind hidden on 0, whatever the opt-in setting says.
