@@ -335,15 +335,17 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_OFF);
     lv_obj_t* art = unit_art_create(box, UnitArtTier::Full);
     lv_obj_align(art, LV_ALIGN_CENTER, 0, 0);
+    unit_art_set_fit_drawing(art, true);
 
     // A wide, short box and a narrow, tall one: the drawing meets the limiting side each time.
     for (const auto& [box_w, box_h] : {std::pair{300, 100}, std::pair{120, 300}}) {
         lv_obj_set_size(box, box_w, box_h);
         lv_obj_set_size(art, lv_pct(100), lv_pct(100));
         unit_art_set_unit(art, info, 0);
-        REQUIRE(unit_art_fit_drawing(art));
-        unit_art_set_unit(art, info, 0);
         lv_obj_update_layout(box);
+        // Rendered once, at the fitted size.
+        std::vector<int32_t> rows;
+        CHECK(unit_art_row_right_edges(art, rows));
 
         lv_area_t drawn;
         REQUIRE(unit_art_drawn_area(art, drawn));

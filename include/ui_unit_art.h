@@ -141,10 +141,11 @@ bool unit_art_draws_prep(lv_obj_t* art);
 /// What the drawing covers at @p art's current size, relative to the widget.
 bool unit_art_drawn_area(lv_obj_t* art, lv_area_t& out);
 
-/// Size a center-aligned @p art so the drawing itself, not the frame it is baked in, is as
-/// large as its parent's content box allows and centered in it. The widget's transparent
-/// margin may then reach past the parent. False when nothing is shown or there is no room.
-bool unit_art_fit_drawing(lv_obj_t* art);
+/// Whether each show sizes a center-aligned @p art so the drawing itself, not the frame it is
+/// baked in, is as large as its parent's content box allows and centered in it; XML
+/// `fit="drawing"`. The widget's transparent margin may then reach past the parent. Takes effect
+/// at the next show, which a parent that changes size must call once its layout has settled.
+void unit_art_set_fit_drawing(lv_obj_t* art, bool fit);
 
 /// The rightmost x the unit covers in each row of @p art, relative to the widget, read from
 /// its flattened image (its soft shadow does not count): -1 where a row is empty. False while the

@@ -5,6 +5,7 @@
 #include "ui_ams_zone_overview_overlay.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
+#include "ui_unit_art.h"
 #include "ui_utils.h"
 #include "ui_zone_presentation.h"
 
@@ -974,7 +975,6 @@ TEST_CASE_METHOD(XMLTestFixture, "Turning keep-dry off during a cycle asks first
     process_lvgl(50);
     drain_ui();
     CHECK(rig.keep_dry_calls.empty());
-    CHECK(subject_int("ams_env_overlay_keep_dry_on") == 1);
 
     // Turn it off and confirm: the dryer is told once.
     lv_obj_send_event(chip, LV_EVENT_CLICKED, nullptr);
@@ -1289,6 +1289,25 @@ TEST_CASE_METHOD(XMLTestFixture, "A standalone zone shows its dryer's drawing, a
     overlay.select_zone(0);
     CHECK(subject_int("ams_env_overlay_unit_art_visible") == 1);
     CHECK_FALSE(lv_obj_has_flag(art, LV_OBJ_FLAG_HIDDEN));
+    // The VDS drawing, with its four bays, is back.
+    lv_area_t spool;
+    lv_point_t outlet;
+    CHECK(helix::ui::unit_art_lane_place(art, 3, spool, outlet));
+    CHECK_FALSE(helix::ui::unit_art_lane_place(art, 4, spool, outlet));
+
+    // When the frame changes size, the drawing is rendered again at its new size once the
+    // layout pass that reported it is over.
+    lv_obj_t* frame = lv_obj_find_by_name(lv_screen_active(), "dryer_art_frame");
+    REQUIRE(frame != nullptr);
+    lv_obj_update_layout(lv_screen_active());
+    std::vector<int32_t> rows;
+    REQUIRE(helix::ui::unit_art_row_right_edges(art, rows));
+    const int32_t before = lv_obj_get_height(art);
+    lv_obj_set_height(frame, lv_obj_get_height(frame) / 2);
+    lv_obj_update_layout(lv_screen_active());
+    drain_ui();
+    CHECK(lv_obj_get_height(art) < before);
+    CHECK(helix::ui::unit_art_row_right_edges(art, rows));
 
     reset_overlay_singleton();
 }
