@@ -1452,6 +1452,7 @@ translations:
   Could not pick up head T{1}: Could not pick up head T{1}
   Could not prepare a folder for the update log: Could not prepare a folder for the update log
   Could not reach Spoolman at: Could not reach Spoolman at
+  Could not read the AFC config: Could not read the AFC config
   Could not read the current IPv4 settings.: Could not read the current IPv4 settings.
   Could not read the free space on the printer: Could not read the free space on the printer
   "Could not read the printer's limits: {}": "Could not read the printer's limits: {}"

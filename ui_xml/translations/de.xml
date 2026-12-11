@@ -1344,10 +1344,12 @@
   <translation tag="Could not move the plate" de="Heizbett konnte nicht bewegt werden"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." de="Der Beschleunigungssensor-Stream von Klipper konnte nicht geöffnet werden. Prüfen Sie, ob Klipper läuft, und versuchen Sie es erneut."/>
   <translation tag="Could not open a browser for the update" de="Browser für das Update konnte nicht geöffnet werden"/>
+  <translation tag="Could not open the App Store" de="Der App Store konnte nicht geöffnet werden"/>
   <translation tag="Could not parse tips database" de="Tipps-Datenbank konnte nicht ausgelesen werden"/>
   <translation tag="Could not pick up head T{1}" de="Kopf T{1} konnte nicht aufgenommen werden"/>
   <translation tag="Could not prepare a folder for the update log" de="Der Ordner für das Update-Protokoll konnte nicht angelegt werden"/>
   <translation tag="Could not reach Spoolman at" de="Spoolman nicht erreichbar unter:"/>
+  <translation tag="Could not read the AFC config" de="AFC-Konfiguration konnte nicht gelesen werden"/>
   <translation tag="Could not read the current IPv4 settings." de="Die aktuellen IPv4-Einstellungen konnten nicht gelesen werden."/>
   <translation tag="Could not read the free space on the printer" de="Der freie Speicher des Druckers konnte nicht gelesen werden"/>
   <translation tag="Could not read the printer&apos;s limits: {}" de="Die Grenzwerte des Druckers konnten nicht gelesen werden: {}"/>

@@ -1389,10 +1389,12 @@
   <translation tag="Could not move the plate" ru="Не удалось переместить стол"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." ru="Не удалось открыть поток акселерометра Klipper. Проверьте, что Klipper запущен, и повторите."/>
   <translation tag="Could not open a browser for the update" ru="Не удалось открыть браузер для обновления"/>
+  <translation tag="Could not open the App Store" ru="Не удалось открыть App Store"/>
   <translation tag="Could not parse tips database" ru="Не удалось разобрать базу данных советов"/>
   <translation tag="Could not pick up head T{1}" ru="Не удалось взять головку T{1}"/>
   <translation tag="Could not prepare a folder for the update log" ru="Не удалось подготовить папку для журнала обновления"/>
   <translation tag="Could not reach Spoolman at" ru="Не удалось связаться со Spoolman по адресу"/>
+  <translation tag="Could not read the AFC config" ru="Не удалось прочитать конфигурацию AFC"/>
   <translation tag="Could not read the current IPv4 settings." ru="Не удалось прочитать текущие настройки IPv4."/>
   <translation tag="Could not read the free space on the printer" ru="Не удалось прочитать свободное место на принтере"/>
   <translation tag="Could not read the printer&apos;s limits: {}" ru="Не удалось прочитать пределы принтера: {}"/>

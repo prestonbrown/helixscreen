@@ -1451,6 +1451,7 @@ translations:
   Could not pick up head T{1}: Не удалось взять головку T{1}
   Could not prepare a folder for the update log: 'Не удалось подготовить папку для журнала обновления'
   Could not reach Spoolman at: Не удалось связаться со Spoolman по адресу
+  Could not read the AFC config: 'Не удалось прочитать конфигурацию AFC'
   Could not read the current IPv4 settings.: 'Не удалось прочитать текущие настройки IPv4.'
   Could not read the free space on the printer: 'Не удалось прочитать свободное место на принтере'
   "Could not read the printer's limits: {}": 'Не удалось прочитать пределы принтера: {}'

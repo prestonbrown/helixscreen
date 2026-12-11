@@ -1344,10 +1344,12 @@
   <translation tag="Could not move the plate" en="Could not move the plate"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." en="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry."/>
   <translation tag="Could not open a browser for the update" en="Could not open a browser for the update"/>
+  <translation tag="Could not open the App Store" en="Could not open the App Store"/>
   <translation tag="Could not parse tips database" en="Could not parse tips database"/>
   <translation tag="Could not pick up head T{1}" en="Could not pick up head T{1}"/>
   <translation tag="Could not prepare a folder for the update log" en="Could not prepare a folder for the update log"/>
   <translation tag="Could not reach Spoolman at" en="Could not reach Spoolman at"/>
+  <translation tag="Could not read the AFC config" en="Could not read the AFC config"/>
   <translation tag="Could not read the current IPv4 settings." en="Could not read the current IPv4 settings."/>
   <translation tag="Could not read the free space on the printer" en="Could not read the free space on the printer"/>
   <translation tag="Could not read the printer&apos;s limits: {}" en="Could not read the printer&apos;s limits: {}"/>

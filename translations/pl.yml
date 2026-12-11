@@ -1456,6 +1456,7 @@ translations:
   Could not pick up head T{1}: Nie udało się pobrać głowicy T{1}
   Could not prepare a folder for the update log: Nie udało się przygotować folderu na log aktualizacji
   Could not reach Spoolman at: Nie udało się połączyć ze Spoolman pod
+  Could not read the AFC config: 'Nie udało się odczytać konfiguracji AFC'
   Could not read the current IPv4 settings.: Nie udało się odczytać bieżących ustawień IPv4.
   Could not read the free space on the printer: Nie udało się odczytać wolnego miejsca na drukarce
   'Could not read the printer''s limits: {}': 'Nie udało się odczytać limitów drukarki: {}'

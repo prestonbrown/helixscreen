@@ -1451,6 +1451,7 @@ translations:
   Could not pick up head T{1}: ヘッド T{1} を取り上げられませんでした
   Could not prepare a folder for the update log: '更新ログ用のフォルダーを作成できませんでした'
   Could not reach Spoolman at: 'Spoolman に接続できません:'
+  Could not read the AFC config: 'AFCの設定を読み込めませんでした'
   Could not read the current IPv4 settings.: '現在のIPv4設定を読み取れませんでした。'
   Could not read the free space on the printer: 'プリンターの空き容量を読み取れませんでした'
   "Could not read the printer's limits: {}": 'プリンターの限界値を読み取れませんでした: {}'

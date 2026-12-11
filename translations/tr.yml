@@ -1442,6 +1442,7 @@ translations:
   "Could not pick up head T{1}": "T{1} kafası alınamadı"
   "Could not prepare a folder for the update log": "Güncelleme günlüğü için klasör hazırlanamadı"
   "Could not reach Spoolman at": "Spoolman adresine ulaşılamadı:"
+  Could not read the AFC config: 'AFC yapılandırması okunamadı'
   "Could not read the current IPv4 settings.": "Mevcut IPv4 ayarları okunamadı."
   "Could not read the free space on the printer": "Yazıcının boş alanı okunamadı"
   "Could not read the printer's limits: {}": "Yazıcının sınırları okunamadı: {}"

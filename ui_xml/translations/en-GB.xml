@@ -44,6 +44,7 @@
   <translation tag="Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes." en-GB="Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes."/>
   <translation tag="Could not analyze PRINT_START macro. Some print options may be unavailable." en-GB="Could not analyse PRINT_START macro. Some print options may be unavailable."/>
   <translation tag="Could not initialize WiFi hardware. Check system configuration." en-GB="Could not initialise WiFi hardware. Check system configuration."/>
+  <translation tag="Could not read the AFC config" en-GB="Could not read the AFC config"/>
   <translation tag="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here." en-GB="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here."/>
   <translation tag="Currency" en-GB="Currency"/>
   <translation tag="Customize Macro Button" en-GB="Customise Macro Button"/>

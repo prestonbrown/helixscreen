@@ -1344,10 +1344,12 @@
   <translation tag="Could not move the plate" it="Impossibile spostare il piano"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." it="Impossibile aprire il flusso dell&apos;accelerometro di Klipper. Controlla che Klipper sia in esecuzione, poi riprova."/>
   <translation tag="Could not open a browser for the update" it="Impossibile aprire un browser per l&apos;aggiornamento"/>
+  <translation tag="Could not open the App Store" it="Impossibile aprire l&apos;App Store"/>
   <translation tag="Could not parse tips database" it="Impossibile analizzare il database dei suggerimenti"/>
   <translation tag="Could not pick up head T{1}" it="Impossibile prelevare la testina T{1}"/>
   <translation tag="Could not prepare a folder for the update log" it="Impossibile preparare una cartella per il registro dell&apos;aggiornamento"/>
   <translation tag="Could not reach Spoolman at" it="Impossibile raggiungere Spoolman a"/>
+  <translation tag="Could not read the AFC config" it="Impossibile leggere la configurazione AFC"/>
   <translation tag="Could not read the current IPv4 settings." it="Impossibile leggere le impostazioni IPv4 attuali."/>
   <translation tag="Could not read the free space on the printer" it="Impossibile leggere lo spazio libero della stampante"/>
   <translation tag="Could not read the printer&apos;s limits: {}" it="Impossibile leggere i limiti della stampante: {}"/>

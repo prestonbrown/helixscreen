@@ -1451,6 +1451,7 @@ translations:
   Could not pick up head T{1}: 无法拾取工具头 T{1}
   Could not prepare a folder for the update log: '无法为更新日志准备文件夹'
   Could not reach Spoolman at: 无法连接 Spoolman：
+  Could not read the AFC config: '无法读取 AFC 配置'
   Could not read the current IPv4 settings.: '无法读取当前的 IPv4 设置。'
   Could not read the free space on the printer: '无法读取打印机的可用空间'
   "Could not read the printer's limits: {}": '无法读取打印机的限制：{}'

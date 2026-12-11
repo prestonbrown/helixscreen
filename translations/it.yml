@@ -1451,6 +1451,7 @@ translations:
   Could not pick up head T{1}: Impossibile prelevare la testina T{1}
   Could not prepare a folder for the update log: 'Impossibile preparare una cartella per il registro dell''aggiornamento'
   Could not reach Spoolman at: Impossibile raggiungere Spoolman a
+  Could not read the AFC config: 'Impossibile leggere la configurazione AFC'
   Could not read the current IPv4 settings.: 'Impossibile leggere le impostazioni IPv4 attuali.'
   Could not read the free space on the printer: 'Impossibile leggere lo spazio libero della stampante'
   "Could not read the printer's limits: {}": 'Impossibile leggere i limiti della stampante: {}'

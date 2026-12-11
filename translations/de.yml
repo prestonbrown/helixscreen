@@ -1451,6 +1451,7 @@ translations:
   Could not pick up head T{1}: Kopf T{1} konnte nicht aufgenommen werden
   Could not prepare a folder for the update log: 'Der Ordner für das Update-Protokoll konnte nicht angelegt werden'
   Could not reach Spoolman at: 'Spoolman nicht erreichbar unter:'
+  Could not read the AFC config: 'AFC-Konfiguration konnte nicht gelesen werden'
   Could not read the current IPv4 settings.: 'Die aktuellen IPv4-Einstellungen konnten nicht gelesen werden.'
   Could not read the free space on the printer: 'Der freie Speicher des Druckers konnte nicht gelesen werden'
   "Could not read the printer's limits: {}": 'Die Grenzwerte des Druckers konnten nicht gelesen werden: {}'
