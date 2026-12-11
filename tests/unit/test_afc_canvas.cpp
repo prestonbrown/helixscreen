@@ -65,6 +65,12 @@ class AfcCanvasHelper : public AmsBackendAfc {
         helix::ui::UpdateQueue::instance().drain();
     }
 
+    std::vector<std::string> gcodes;
+    AmsError execute_gcode(const std::string& gcode) override {
+        gcodes.push_back(gcode);
+        return AmsErrorHelper::success();
+    }
+
     void feed(const nlohmann::json& params) {
         nlohmann::json notification;
         notification["params"] = nlohmann::json::array({params, 0.0});
@@ -163,8 +169,14 @@ TEST_CASE_METHOD(LVGLTestFixture, "CANVAS: no control sends calibration or a bow
     AfcCanvasHelper backend(hw);
     backend.feed_fixture(hw);
 
-    // The hub sits 8 mm from the gears; the bowden slider starts at 100 mm.
+    // The hub sits 8 mm from the gears; the bowden slider starts at 100 mm. No length the
+    // slider could offer reaches the hub.
     CHECK(backend.action("bowden_length") == nullptr);
+    for (const float length : {100.0f, 450.0f}) {
+        CHECK_FALSE(backend.execute_device_action("bowden_length", std::any(length)));
+    }
+    CHECK(std::none_of(backend.gcodes.begin(), backend.gcodes.end(),
+                       [](const std::string& g) { return g.rfind("SET_BOWDEN_LENGTH", 0) == 0; }));
     const auto* wizard = backend.action("calibration_wizard");
     REQUIRE(wizard != nullptr);
     CHECK_FALSE(wizard->enabled);
