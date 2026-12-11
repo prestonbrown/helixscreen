@@ -72,6 +72,13 @@ bool is_ace_unit_type(const std::string& type) {
     return type.rfind("ACE", 0) == 0;
 }
 
+/// Whether an AFC.units type token names a unit whose calibration AFC refuses: the
+/// CANVAS's UNIT_CALIBRATION and lane/bowden calibrations only answer that it has none
+/// (AFC_canvas.py, CALIBRATION_UNSUPPORTED).
+bool unit_type_refuses_calibration(const std::string& type) {
+    return type == "canvas";
+}
+
 /// The section of AFC_Macro_Vars.cfg holding the tip-forming variables.
 constexpr const char* kMacroVarsSection = "gcode_macro AFC_MacroVars";
 
@@ -427,7 +434,7 @@ nlohmann::json AmsBackendAfc::required_status_objects(const std::vector<std::str
     static const json unit_fields = afc::unit_object_fields();
 
     json objects = json::object();
-    for (const auto& name : afc_objects) {
+    for (const auto& name : afc::distinct_status_objects(afc_objects)) {
         if (name == "AFC" || name == "afc") {
             objects[name] = state_fields;
         } else if (name.rfind("AFC_stepper ", 0) == 0 || name.rfind("AFC_lane ", 0) == 0) {
@@ -7464,6 +7471,31 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
             a.current_value = std::any(parser.get_bool(section, row->key, row->fallback != 0.0f));
         } else {
             a.current_value = std::any(parser.get_float(section, row->key, row->fallback));
+        }
+    }
+
+    // A slider cannot show a value outside its range, and the first touch would send
+    // one inside it: a CANVAS's hub sits at the toolhead, 8 mm from the gears, under a
+    // bowden slider that starts at 100 mm.
+    actions.erase(std::remove_if(actions.begin(), actions.end(),
+                                 [](const DeviceAction& a) {
+                                     if (a.type != ActionType::SLIDER) {
+                                         return false;
+                                     }
+                                     const auto* v = std::any_cast<float>(&a.current_value);
+                                     return v && (*v < a.min_value || *v > a.max_value);
+                                 }),
+                  actions.end());
+
+    // AFC answers a calibration request on these units with a prompt saying they have none.
+    if (!unit_infos_.empty() &&
+        std::all_of(unit_infos_.begin(), unit_infos_.end(),
+                    [](const AfcUnitInfo& u) { return unit_type_refuses_calibration(u.type); })) {
+        for (auto& a : actions) {
+            if (a.id == "calibration_wizard") {
+                a.enabled = false;
+                a.disable_reason = TR_NOOP("This unit has no calibration");
+            }
         }
     }
 

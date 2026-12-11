@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+/**
+ * @file test_afc_canvas.cpp
+ * @brief An Elegoo CANVAS run by COSMOS's AFC fork: one AFC_canvas unit whose lanes
+ *        are published three times over (AFC_canvas_lane, and the AFC_lane and
+ *        AFC_stepper aliases), feeding a 4-way hub at the toolhead.
+ *
+ * tests/fixtures/afc_canvas_cc2.json is built from COSMOS's canvas.cfg and the fork's
+ * get_status() methods; its provenance block names each source.
+ */
+
+#include "../lvgl_test_fixture.h"
+#include "afc_status_parse.h"
+#include "ams_backend_afc.h"
+#include "ams_types.h"
+#include "ams_unit_shell.h"
+#include "core/update_queue.h"
+#include "printer_discovery.h"
+#include "test_helpers/afc_test_access.h"
+
+#include <algorithm>
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include "../catch_amalgamated.hpp"
+
+using namespace helix;
+
+namespace {
+
+nlohmann::json canvas_fixture() {
+    std::string src = __FILE__;
+    const auto pos = src.rfind("/tests/unit/");
+    const std::string dir = pos != std::string::npos ? src.substr(0, pos) + "/tests/fixtures/"
+                                                     : std::string("tests/fixtures/");
+    std::ifstream f(dir + "afc_canvas_cc2.json");
+    REQUIRE(f.is_open());
+    nlohmann::json j;
+    f >> j;
+    return j;
+}
+
+PrinterDiscovery discovered(const nlohmann::json& fixture) {
+    PrinterDiscovery hw;
+    hw.parse_objects(fixture["object_list"]);
+    return hw;
+}
+
+} // namespace
+
+namespace helix {
+
+class AfcCanvasHelper : public AmsBackendAfc {
+  public:
+    explicit AfcCanvasHelper(const PrinterDiscovery& hw) : AmsBackendAfc(nullptr, nullptr) {
+        // As start() does: the discovered lanes become the slots before the first frame.
+        set_discovered_lanes(hw.afc_lane_names(), hw.afc_hub_names());
+        AfcTestAccess::initialize_slots(*this, hw.afc_lane_names());
+        running_ = true;
+    }
+    ~AfcCanvasHelper() override {
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
+    void feed(const nlohmann::json& params) {
+        nlohmann::json notification;
+        notification["params"] = nlohmann::json::array({params, 0.0});
+        handle_status_update(notification);
+    }
+
+    /// The fixture's status, as Moonraker delivers it: only the subscribed objects.
+    void feed_fixture(const PrinterDiscovery& hw) {
+        const nlohmann::json status = canvas_fixture()["status"];
+        nlohmann::json frame = nlohmann::json::object();
+        const nlohmann::json subscribed = AmsBackendAfc::required_status_objects(hw);
+        for (const auto& [key, fields] : subscribed.items()) {
+            if (status.contains(key)) {
+                frame[key] = status[key];
+            }
+        }
+        feed(frame);
+    }
+
+    [[nodiscard]] const helix::printer::DeviceAction* action(const std::string& id) const {
+        actions_ = get_device_actions();
+        for (const auto& a : actions_) {
+            if (a.id == id) {
+                return &a;
+            }
+        }
+        return nullptr;
+    }
+
+  private:
+    mutable std::vector<helix::printer::DeviceAction> actions_;
+};
+
+} // namespace helix
+
+TEST_CASE("CANVAS: discovery counts each lane once and finds one unit", "[afc][afc_canvas]") {
+    const auto hw = discovered(canvas_fixture());
+
+    CHECK(hw.afc_lane_names() ==
+          std::vector<std::string>{"CANVAS_1", "CANVAS_2", "CANVAS_3", "CANVAS_4"});
+    CHECK(hw.afc_unit_object_names() == std::vector<std::string>{"AFC_canvas CANVAS_1"});
+    CHECK(hw.afc_hub_names() == std::vector<std::string>{"toolhead_4way_hub"});
+}
+
+TEST_CASE("CANVAS: the subscription names each lane object once", "[afc][afc_canvas]") {
+    const nlohmann::json objects =
+        AmsBackendAfc::required_status_objects(discovered(canvas_fixture()));
+
+    int lane_objects = 0;
+    for (const auto& [key, fields] : objects.items()) {
+        if (key.rfind("AFC_lane ", 0) == 0 || key.rfind("AFC_stepper ", 0) == 0 ||
+            key.rfind("AFC_canvas_lane ", 0) == 0) {
+            ++lane_objects;
+        }
+    }
+    CHECK(lane_objects == 4);
+    CHECK(objects.contains("AFC_canvas CANVAS_1"));
+    CHECK(objects.contains("AFC_hub toolhead_4way_hub"));
+}
+
+TEST_CASE("CANVAS: a Box Turtle beside other lanes keeps its AFC_stepper lanes",
+          "[afc][afc_canvas]") {
+    PrinterDiscovery hw;
+    hw.parse_objects(nlohmann::json::array({"AFC", "AFC_BoxTurtle Turtle_1", "AFC_stepper lane1",
+                                            "AFC_OpenAMS AMS_1", "AFC_lane lane5"}));
+    const nlohmann::json objects = AmsBackendAfc::required_status_objects(hw);
+
+    CHECK(objects.contains("AFC_stepper lane1"));
+    CHECK(objects.contains("AFC_lane lane5"));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "CANVAS: the unit is one four-lane hub unit drawn as the CANVAS",
+                 "[afc][afc_canvas][ams][tray]") {
+    const auto hw = discovered(canvas_fixture());
+    AfcCanvasHelper backend(hw);
+    backend.feed_fixture(hw);
+
+    const AmsSystemInfo info = backend.get_system_info();
+    REQUIRE(info.units.size() == 1);
+    const AmsUnit& unit = info.units[0];
+    CHECK(unit.slot_count == 4);
+    CHECK(unit.topology == PathTopology::HUB);
+    CHECK(unit.has_hub_sensor);
+    CHECK(info.current_slot == 0);
+    CHECK(unit.slots.at(1).color_rgb == 0xE53935u);
+    CHECK(unit.slots.at(2).material == "PETG");
+
+    const auto* shell = helix::ui::tray::unit_shell_for(info, 0);
+    REQUIRE(shell != nullptr);
+    CHECK(std::string(shell->id) == "elegoo_canvas");
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "CANVAS: no control sends calibration or a bowden it cannot hold",
+                 "[afc][afc_canvas]") {
+    const auto hw = discovered(canvas_fixture());
+    AfcCanvasHelper backend(hw);
+    backend.feed_fixture(hw);
+
+    // The hub sits 8 mm from the gears; the bowden slider starts at 100 mm.
+    CHECK(backend.action("bowden_length") == nullptr);
+    const auto* wizard = backend.action("calibration_wizard");
+    REQUIRE(wizard != nullptr);
+    CHECK_FALSE(wizard->enabled);
+    CHECK_FALSE(wizard->disable_reason.empty());
+}
