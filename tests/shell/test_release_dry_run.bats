@@ -62,7 +62,7 @@ PUBLISH_ACTIONS = ("softprops/action-gh-release", "r0adkll/upload-google-play",
 MUTATING = [r"\bs3api\b", r"\bwrangler\b", r"\brclone\b", r"\bgh\s+release\b",
             r"\bgh\s+api\b.*\s(-X|--method)\b",
             r"\bcurl\b.*\s(-X|--request)\s*['\"]?(POST|PUT|DELETE|PATCH)\b",
-            r"\bdocker\s+(push|login)\b"]
+            r"\bdocker\s+(push|login)\b", r"\baltool\b"]
 SIGNING = {("build-android", "Materialize upload keystore"),
            ("build-android", "Build Android APKs (release)"),
            ("build-android", "Build Android AAB (release)"),
