@@ -34,6 +34,10 @@ namespace helix {
  * The timer repaints at the tempo's period while something moves (a seconds hand, a flip, a
  * fade) and otherwise sleeps to the next whole minute. Main thread only.
  */
+/// Where a ClockFaceView shows: a home tile, which repaints on its own timer, or a still
+/// preview in the Face picker, which keeps the chronograph's subdials at any size.
+enum class ClockFaceHost : uint8_t { TILE, PREVIEW };
+
 class ClockFaceView {
   public:
     ClockFaceView() = default;
@@ -45,12 +49,12 @@ class ClockFaceView {
      * @brief Shows `face` on a `w` x `h` canvas created in `parent`, painted for `in`
      *
      * Replaces whatever showed. `backdrop` is the color the face sits on (the card behind
-     * it), painted round the dial or cards so no square shows. With `run_timer` false the face
-     * repaints only through step() or resume(): a still preview, or a tile not on screen.
-     * False, showing nothing, for Text or when the canvas cannot be allocated.
+     * it), painted round the dial or cards so no square shows. A PREVIEW `host` runs no timer
+     * and repaints only through step() or resume(). False, showing nothing, for Text or when
+     * the canvas cannot be allocated.
      */
     bool show(lv_obj_t* parent, ClockFace face, int32_t w, int32_t h, const ClockFaceTempo& tempo,
-              const ui::ClockInput& in, ui::Rgb backdrop, bool run_timer = true);
+              const ui::ClockInput& in, ui::Rgb backdrop, ClockFaceHost host = ClockFaceHost::TILE);
 
     /// Moves the face on by `dt_ms` to `in` and repaints what changed. True while something
     /// still moves and wants the next frame at the tempo's period.

@@ -130,7 +130,7 @@ void ClockFacePicker::on_created(lv_obj_t* menu_obj) {
         ClockFaceTempo still;
         previews_[i].show(box, face, w, h, still, now,
                           ui::Rgb{surround.red, surround.green, surround.blue},
-                          /*run_timer=*/false);
+                          ClockFaceHost::PREVIEW);
     }
     // The Text row's preview box lines its name up with the painted rows' names.
     if (lv_obj_t* text_box = lv_obj_find_by_name(menu_obj, "clock_face_preview_text")) {

@@ -180,13 +180,18 @@ void chrono_subdial(APainter& p, APt s, float r, float hand_deg, Rgb hand, float
     p.disc(s, 4.0f * k, hand);
 }
 
-void chrono_dial(APainter& p, const AnalogGeom& g, const ClockReading& rd, int32_t min_text_px,
-                 std::vector<AnalogText>& texts) {
+void chrono_dial(APainter& p, const AnalogGeom& g, const ClockReading& rd,
+                 const AnalogClockOptions& options, std::vector<AnalogText>& texts) {
     const float k = scale_of(AnalogStyle::CHRONOGRAPH, g);
-    // A box shorter than the smallest legible text is left out with the frame drawn for it: the
-    // date window, and a subdial, whose reading sits inside its radius.
-    const auto legible = [min_text_px](float box_h) {
-        return box_h >= static_cast<float>(min_text_px);
+    // A text box shorter than the smallest legible text is left out.
+    const auto legible = [&options](float box_h) {
+        return box_h >= static_cast<float>(options.min_text_px);
+    };
+    const auto text = [&](AnalogTextRole role, float x, float y, float w, float h, Rgb color,
+                          uint8_t index = 0) {
+        if (legible(h)) {
+            add_text(texts, role, x, y, w, h, color, AnalogAlign::CENTER, index);
+        }
     };
     const APt c{g.cx, g.cy};
     const float R = 225.0f * k;
@@ -238,32 +243,32 @@ void chrono_dial(APainter& p, const AnalogGeom& g, const ClockReading& rd, int32
     const float val_h = 24.0f * k;
     const auto captions = !g.compact;
 
-    // Where the side subdials have no room for a reading, the chronograph is a plain dial.
-    const bool subdials = legible(sr);
+    // Below its smallest subdial dial the chronograph is a plain dial; each subdial's texts go
+    // on their own where they would not be legible.
+    const bool subdials = 2.0f * g.r >= static_cast<float>(options.min_subdial_dial_px);
 
     if (subdials && !printing) {
         const float day_deg = static_cast<float>(rd.time.hour_of_day * 60 + rd.time.minute) * 0.25f;
         chrono_subdial(p, left, sr, day_deg, chrono::kSubIdleHand, k, true);
         if (captions) {
-            add_text(texts, AnalogTextRole::CAPTION_24H, left.x, left.y - sr * 0.42f, sr * 1.3f,
-                     cap_h, chrono::kSubTick);
+            text(AnalogTextRole::CAPTION_24H, left.x, left.y - sr * 0.42f, sr * 1.3f, cap_h,
+                 chrono::kSubTick);
         }
         chrono_subdial(p, right, sr, rd.date.weekday * (360.0f / 7.0f), chrono::kSubIdleHand, k,
                        false);
         for (uint8_t d = 0; d < 7; d++) {
             const APt at = polar(right.x, right.y, sr - 10.0f * k, d * (360.0f / 7.0f));
-            add_text(texts, AnalogTextRole::WEEKDAY_LETTER, at.x, at.y, 14.0f * k, 13.0f * k,
-                     chrono::kSubTick, AnalogAlign::CENTER, d);
+            text(AnalogTextRole::WEEKDAY_LETTER, at.x, at.y, 14.0f * k, 13.0f * k, chrono::kSubTick,
+                 d);
         }
     } else if (subdials) {
         const int32_t pct = shown_progress(rd);
         chrono_subdial(p, left, sr, pct * 3.6f, accent, k, true);
         if (captions) {
-            add_text(texts, AnalogTextRole::CAPTION_PRINT, left.x, left.y - sr * 0.42f, sr * 1.3f,
-                     cap_h, chrono::kSubTick);
+            text(AnalogTextRole::CAPTION_PRINT, left.x, left.y - sr * 0.42f, sr * 1.3f, cap_h,
+                 chrono::kSubTick);
         }
-        add_text(texts, AnalogTextRole::VALUE_PRINT, left.x, left.y + sr * 0.45f, sr * 1.5f, val_h,
-                 accent);
+        text(AnalogTextRole::VALUE_PRINT, left.x, left.y + sr * 0.45f, sr * 1.5f, val_h, accent);
 
         const bool counts =
             rd.has_countdown && (rd.mode == ClockMode::COUNTDOWN || rd.mode == ClockMode::PAUSED);
@@ -272,28 +277,26 @@ void chrono_dial(APainter& p, const AnalogGeom& g, const ClockReading& rd, int32
         chrono_subdial(p, right, sr, left_deg, counts ? accent : chrono::kSubRim, k, true);
         if (counts) {
             if (captions) {
-                add_text(texts, AnalogTextRole::CAPTION_LEFT, right.x, right.y - sr * 0.42f,
-                         sr * 1.3f, cap_h, chrono::kSubTick);
+                text(AnalogTextRole::CAPTION_LEFT, right.x, right.y - sr * 0.42f, sr * 1.3f, cap_h,
+                     chrono::kSubTick);
             }
-            add_text(texts, AnalogTextRole::VALUE_LEFT, right.x, right.y + sr * 0.45f, sr * 1.5f,
-                     val_h, accent);
+            text(AnalogTextRole::VALUE_LEFT, right.x, right.y + sr * 0.45f, sr * 1.5f, val_h,
+                 accent);
         }
 
-        // The smaller subdial above 6 shows where it has room for its reading.
-        const bool bottom_dial = legible(br);
-        if (bottom_dial && knows_end(rd)) {
+        if (knows_end(rd)) {
             const float eta_deg = static_cast<float>(rd.eta_minute_of_day % 720) * 0.5f;
             chrono_subdial(p, bottom, br, eta_deg, accent, k, true);
             if (captions) {
-                add_text(texts, AnalogTextRole::CAPTION_ENDS, bottom.x, bottom.y - br * 0.42f,
-                         br * 1.4f, cap_h * 0.9f, chrono::kSubTick);
+                text(AnalogTextRole::CAPTION_ENDS, bottom.x, bottom.y - br * 0.42f, br * 1.4f,
+                     cap_h * 0.9f, chrono::kSubTick);
             }
-            add_text(texts, AnalogTextRole::VALUE_ENDS, bottom.x, bottom.y + br * 0.42f, br * 1.7f,
-                     val_h * 0.9f, accent);
-        } else if (bottom_dial && rd.mode != ClockMode::PROGRESS) {
+            text(AnalogTextRole::VALUE_ENDS, bottom.x, bottom.y + br * 0.42f, br * 1.7f,
+                 val_h * 0.9f, accent);
+        } else if (rd.mode != ClockMode::PROGRESS) {
             chrono_subdial(p, bottom, br, 0.0f, accent, k, true);
-            add_text(texts, AnalogTextRole::STATE_WORD, bottom.x, bottom.y + br * 0.42f, br * 1.8f,
-                     val_h * 0.9f, accent);
+            text(AnalogTextRole::STATE_WORD, bottom.x, bottom.y + br * 0.42f, br * 1.8f,
+                 val_h * 0.9f, accent);
         }
     }
 
@@ -687,7 +690,7 @@ void analog_draw_dial(APainter& p, AnalogStyle style, const AnalogGeom& g,
     }
     switch (style) {
     case AnalogStyle::CHRONOGRAPH:
-        chrono_dial(p, g, reading, options.min_text_px, texts);
+        chrono_dial(p, g, reading, options, texts);
         break;
     case AnalogStyle::STATION:
         station_dial(p, g, reading);

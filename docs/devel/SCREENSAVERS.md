@@ -637,8 +637,10 @@ face is drawn by one copy of its code. The tile asks the sims for what a saver d
 - **No text that cannot fit.** A dial text or AM/PM marker the smallest font overflows is left
   out (`analog_write_dial_texts(..., drop_unfit)`, `CardClockMarkers::set_drop_unfit`), and a
   box shorter than the smallest font is not drawn at all, frame included
-  (`AnalogClockOptions::min_text_px`: the chronograph's date window, and its subdials where
-  their radius is shorter, leaving a plain dial).
+  (`AnalogClockOptions::min_text_px`: the chronograph's date window, and each subdial text).
+- **A plain chronograph on a small tile.** Under a 110 px dial (`kClockMinChronoSubdialPx`,
+  `AnalogClockOptions::min_subdial_dial_px`) a tile's chronograph draws no subdials. The
+  picker's previews keep them at any size (`ClockFaceHost::PREVIEW`), to tell the face apart.
 
 **Size.** Each face has a minimum in pixels of the tile's content box (`clock_face_min_px`): a
 dial diameter of 72 px, a flip card 18 px wide or a nixie tube 16 px wide with HH:MM in one row

@@ -274,64 +274,95 @@ TEST_CASE("Bauhaus without its column centers the dial and places no column text
 
 namespace {
 
-/// A still chronograph on a `side` square, leaving out text boxes under `min_text_px`.
+/// A still tile chronograph on a `side` square reading `reading`, leaving out text boxes under
+/// `min_text_px`.
 struct ChronoRun {
-    ChronoRun(int32_t side, int32_t min_text_px) : frame(side, side, PixelFormat::XRGB8888) {
+    ChronoRun(int32_t side, int32_t min_text_px,
+              helix::ui::ClockReading reading = reading_at(hms(15, 0, 0)))
+        : frame(side, side, PixelFormat::XRGB8888) {
         AnalogClockOptions options;
         options.drift = false;
         options.side_column = false;
         options.min_text_px = min_text_px;
+        options.min_subdial_dial_px = helix::kClockMinChronoSubdialPx;
         sim.set_options(options);
-        // Three o'clock: the hands stand clear of the weekday subdial's left half.
-        sim.init(frame.target, 2, AnalogFace{AnalogStyle::CHRONOGRAPH, reading_at(hms(15, 0, 0))});
+        // Three o'clock by default: the hands stand clear of the weekday subdial's left half.
+        sim.init(frame.target, 2, AnalogFace{AnalogStyle::CHRONOGRAPH, reading});
     }
     size_t count(AnalogTextRole role) const {
         return static_cast<size_t>(
             std::count_if(sim.texts().begin(), sim.texts().end(),
                           [role](const AnalogText& t) { return t.role == role; }));
     }
+    /// The box round every text of `role`.
+    DirtyRect box_of(AnalogTextRole role) const {
+        DirtyRect box{static_cast<int32_t>(frame.target.w), static_cast<int32_t>(frame.target.h),
+                      -1, -1};
+        for (const AnalogText& t : sim.texts()) {
+            if (t.role == role) {
+                box.x1 = std::min(box.x1, t.box.x1);
+                box.y1 = std::min(box.y1, t.box.y1);
+                box.x2 = std::max(box.x2, t.box.x2);
+                box.y2 = std::max(box.y2, t.box.y2);
+            }
+        }
+        return box;
+    }
     TestFrame frame;
     AnalogClockSim sim;
 };
 
+/// The smallest clock text's line height on an 800x480 screen.
+constexpr int32_t kMinText = 16;
+/// A 2x1 tile's dial at 800x480, under the subdials' size; an EMBEDDED board's capped canvas,
+/// over it.
+constexpr int32_t kTileDial = 98;
+constexpr int32_t kCappedDial = 128;
+
 } // namespace
 
-TEST_CASE("a chronograph too small for legible text draws a plain dial, and a large one its "
-          "subdials",
+TEST_CASE("a tile chronograph under its subdial size is a plain dial, and over it keeps its "
+          "subdials whose texts are too small to read",
           "[clock_face]") {
-    // The smallest clock text's line height on an 800x480 screen.
-    constexpr int32_t kMinText = 16;
+    // Under the size, no subdial, even where its weekday letters would be legible.
+    CHECK(ChronoRun(kTileDial, 0).count(AnalogTextRole::WEEKDAY_LETTER) == 0);
 
-    const ChronoRun large(480, kMinText);
-    CHECK(large.count(AnalogTextRole::WEEKDAY_LETTER) == 7);
-    CHECK(large.count(AnalogTextRole::DATE_WINDOW) == 1);
-
-    // A 2x1 tile's dial.
-    const ChronoRun small(98, kMinText);
-    CHECK(small.count(AnalogTextRole::WEEKDAY_LETTER) == 0);
-    CHECK(small.count(AnalogTextRole::DATE_WINDOW) == 0);
-
-    // The same dial keeping every box shows where the weekday subdial sits; held to legible text
-    // nothing of it is painted there.
-    const ChronoRun every(98, 0);
+    // Over it, the subdials are drawn; their letters only where legible.
+    const ChronoRun every(kCappedDial, 0);
     REQUIRE(every.count(AnalogTextRole::WEEKDAY_LETTER) == 7);
-    DirtyRect sub{static_cast<int32_t>(every.frame.target.w),
-                  static_cast<int32_t>(every.frame.target.h), -1, -1};
-    for (const AnalogText& t : every.sim.texts()) {
-        if (t.role == AnalogTextRole::WEEKDAY_LETTER) {
-            sub.x1 = std::min(sub.x1, t.box.x1);
-            sub.y1 = std::min(sub.y1, t.box.y1);
-            sub.x2 = std::max(sub.x2, t.box.x2);
-            sub.y2 = std::max(sub.y2, t.box.y2);
-        }
-    }
+    const ChronoRun capped(kCappedDial, kMinText);
+    CHECK(capped.count(AnalogTextRole::WEEKDAY_LETTER) == 0);
+    // The weekday subdial is painted the same with its letters left out.
+    const DirtyRect sub = every.box_of(AnalogTextRole::WEEKDAY_LETTER);
     size_t differ = 0;
     for (int32_t y = sub.y1; y <= sub.y2; ++y) {
         for (int32_t x = sub.x1; x <= sub.x2; ++x) {
-            differ += every.frame.at(x, y) == small.frame.at(x, y) ? 0 : 1;
+            differ += every.frame.at(x, y) == capped.frame.at(x, y) ? 0 : 1;
         }
     }
-    CHECK(differ > 0);
+    CHECK(differ == 0);
+
+    // A dial large enough for the letters at that height.
+    const ChronoRun large(800, kMinText);
+    CHECK(large.count(AnalogTextRole::WEEKDAY_LETTER) == 7);
+    CHECK(large.count(AnalogTextRole::DATE_WINDOW) == 1);
+}
+
+TEST_CASE("a tile chronograph under its subdial size shows no print reading", "[clock_face]") {
+    using helix::test::print_reading_for;
+    using helix::ui::ClockMode;
+    const auto counting = print_reading_for(ClockMode::COUNTDOWN, 62, hms(15, 0, 0));
+    const auto done = print_reading_for(ClockMode::DONE, 100, hms(15, 0, 0));
+
+    const ChronoRun plain(kTileDial, 0, counting);
+    CHECK(plain.count(AnalogTextRole::VALUE_PRINT) == 0);
+    CHECK(plain.count(AnalogTextRole::VALUE_ENDS) == 0);
+    CHECK(ChronoRun(kTileDial, 0, done).count(AnalogTextRole::STATE_WORD) == 0);
+
+    const ChronoRun dials(kCappedDial, 0, counting);
+    CHECK(dials.count(AnalogTextRole::VALUE_PRINT) == 1);
+    CHECK(dials.count(AnalogTextRole::VALUE_ENDS) == 1);
+    CHECK(ChronoRun(kCappedDial, 0, done).count(AnalogTextRole::STATE_WORD) == 1);
 }
 
 #endif // HELIX_ENABLE_SCREENSAVER
