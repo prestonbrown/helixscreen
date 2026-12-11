@@ -935,7 +935,7 @@ Select the mock AMS topology/type.
 
 | Property | Value |
 |----------|-------|
-| **Values** | `none`, `happy_hare` / `hh`, `ace`, `afc`, `afc_ace`, `afc_ace2`, `afc_cfs`, `afc_bmcu`, `toolchanger` / `tc`, `mixed`, `multi`, `torture`, `stealth`, `afc_direct`, `vivid`, `ifs`, `htlf`, `snapmaker`, `medusahc` / `medusahc-ktc` / `medusahc-tn`, `ifs-module`, `cfs`, `openams`, `multiace`, `indx`, `lane_status` |
+| **Values** | `none`, `happy_hare` / `hh`, `ace`, `afc`, `afc_ace`, `afc_ace2`, `afc_cfs`, `afc_bmcu`, `toolchanger` / `tc`, `mixed`, `multi`, `torture`, `stealth`, `afc_direct`, `canvas`, `vivid`, `ifs`, `htlf`, `snapmaker`, `medusahc` / `medusahc-ktc` / `medusahc-tn`, `ifs-module`, `cfs`, `openams`, `multiace`, `indx`, `lane_status` |
 | **Default** | The persona's own (`helix::mock::effective_mock_ams`): `toolchanger` on `creator5`, `ifs` on `ad5x`, `cfs` on `k2`, `snapmaker` on `snapmaker_u1`; Happy Hare mock hardware (production backend) on every other persona that publishes `mmu` |
 | **File** | `src/printer/ams_backend.cpp` |
 
@@ -970,6 +970,7 @@ Select the mock AMS topology/type.
 | `torture` | **5** | AFC. **Its unit-card row overflows.** See below |
 | `stealth` | 5 | AFC StealthChanger-style toolchanger: an ACE 2 (`AFC_ACE2 Ace2_1`) straight to T0-T3 (its unit object carries AFC_ACE.py's state, dryer at rest and climate), four hub units on T4-T6 (two four-lane Bambu AMS, run as AFC runs them, through OpenAMS, share T6), 7 toolheads close together, the mock printer listing all 7 extruders. Exercises the overview's mini-hub row and the head chooser on a hub-fed rig |
 | `afc_direct` | 6 | AFC toolchanger with five hub units on 3 extruders plus a one-lane "Tools" unit wired straight to a fourth, the mock printer listing all 4 extruders, so the overview shows whether a direct unit gets a hub box |
+| `canvas` | 1 | **An Elegoo CANVAS under COSMOS's AFC fork - mock HARDWARE, real backend.** As COSMOS's centauri-carbon-2 `canvas.cfg` configures it: `AFC_canvas CANVAS_1`, its four lanes `CANVAS_1`..`CANVAS_4` (T0-T3, `dist_hub` 1200) each published three times, as `AFC_canvas_lane`, `AFC_lane` and `AFC_stepper` (one Python object), into `AFC_hub toolhead_4way_hub` at the toolhead (`afc_bowden_length` 8, a hub switch), and `AFC_extruder extruder` with only a pre-gear sensor (`tool_stn` 43.5, `tool_stn_unload` 32). `[AFC] tool_cut` is on and no `AFC/AFC.cfg` is served, since COSMOS keeps AFC's config read-only. Lane 1 tooled. The `cc2` persona's default. Alias: `afc_canvas` |
 | `vivid` | 3 | AFC: 2x Box Turtle + ViViD, each through its own hub to one extruder, 12 lanes |
 | `ifs` | 1 | **Native Z-Mod AD5X IFS - mock HARDWARE, real backend.** `zmod_ifs` / `zmod_color` for the stock four ports (black PLA, white PETG, purple PLA, brown ABS; port 1 in the head) with the commands `ifs-jacker` answers, so the production `AmsBackendAd5xIfs` runs. `HELIX_MOCK_IFS_OFFLINE=1` publishes `zmod_ifs.available: false` with the port reading kept, as Z-Mod does when the IFS stops answering on its serial link (also in `ifs-jacker`); `HELIX_MOCK_IFS_OFFLINE_AFTER_MS=<ms>` answers for that long first, so the lane seated meanwhile stays seated through the outage. Aliases: `ad5x`, `ad5x_ifs`; the `ad5x` persona's default |
 | `htlf_toolchanger` | 2 | AFC HTLF + Toolchanger, after `tests/fixtures/afc_toolchanger_multiunit.json`: 4 HTLF lanes (2 direct, 2 hub→shared extruder) + a Tools unit of 3 heads. Tests MIXED topology. Aliases: `htlf_tc`, `htlf` |
@@ -1733,7 +1734,7 @@ Select which printer the mock Moonraker client impersonates. Drives the mock's r
 
 | Property | Value |
 |----------|-------|
-| **Values** | see `include/mock_persona.h#find_persona`: currently `voron_24`, `voron_trident`, `k1`, `k1max`, `ad5m`, `creator5`, `creator5_zmod`, `creator5_afc`, `generic_corexy`, `generic_bedslinger`, `multi_extruder`, `delta`, `snapmaker_u1`, `cc1`, `ad5x`, `k2`. Matched exactly (case-sensitive); an unrecognised value falls back to `voron_24` with a warning listing the valid ids |
+| **Values** | see `include/mock_persona.h#find_persona`: currently `voron_24`, `voron_trident`, `k1`, `k1max`, `ad5m`, `creator5`, `creator5_zmod`, `creator5_afc`, `generic_corexy`, `generic_bedslinger`, `multi_extruder`, `delta`, `snapmaker_u1`, `cc1`, `cc2`, `ad5x`, `k2`. Matched exactly (case-sensitive); an unrecognised value falls back to `voron_24` with a warning listing the valid ids |
 | **Default** | `voron_24` (Voron 2.4); unset and empty both select it silently |
 | **File** | `include/mock_persona.h` |
 
@@ -1762,6 +1763,9 @@ HELIX_MOCK_PRINTER=creator5_afc ./build/bin/helix-screen --test -vv
 # Elegoo Centauri Carbon on COSMOS, at the CC1's own 480x272 screen size
 HELIX_MOCK_PRINTER=cc1 ./build/bin/helix-screen --test -s micro -vv
 
+# Elegoo Centauri Carbon 2 Combo on COSMOS, its CANVAS run through AFC
+HELIX_MOCK_PRINTER=cc2 ./build/bin/helix-screen --test -vv
+
 # FlashForge Adventurer 5X with native Z-Mod's IFS (4 slots)
 HELIX_MOCK_PRINTER=ad5x ./build/bin/helix-screen --test -vv
 
@@ -1774,6 +1778,15 @@ bench CC1 capture (`tests/fixtures/printers/elegoo_centauri_carbon.json`): hostn
 `cosmos`, a 256x265x258 CoreXY volume, the mainline `load_cell_probe` (probe type
 `load_cell_probe`), the chassis switch `filament_switch_sensor filament_sensor`,
 LEDs `led case` / `led hotend`, and the COSMOS macros that name the machine.
+
+`cc2`: the Centauri Carbon 2 **Combo**, built from COSMOS's `centauri-carbon-2`
+configs (no capture exists): hostname `centauri-carbon-2` (COSMOS's machine name), a
+256.5x270x258 CoreXY volume, `load_cell_probe`, the enclosed model's `led case`, chamber
+sensor and aux/case fans, the shared COSMOS macros plus the CC2's own `M6211` / `G180`,
+and `gcode_button toolhead_front_cover_detection`. Its default `HELIX_MOCK_AMS` is
+`canvas`. With any other AMS mode it publishes the CC2's own runout sensors
+(`canvas_filament_sensor`, `filament_switch_sensor filament_sensor`,
+`filament_motion_sensor filament_motion`), which COSMOS's canvas.cfg removes.
 
 `ad5x`: hostname `ad5x-mock`, a 220x220x220 CoreXY volume, the fans and heaters
 `assets/config/presets/ad5x.json` maps, the Flashforge `loadcell`

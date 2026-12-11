@@ -613,9 +613,9 @@ TEST_CASE_METHOD(HelixTestFixture, "every mock-backend fixture material resolves
 
     // The AFC rigs the --test printer publishes carry their lanes' materials in AFC's own
     // status objects.
-    constexpr const char* kAfcRigs[] = {"afc",     "multi",   "mixed",    "vivid",
-                                        "htlf",    "torture", "stealth",  "afc_direct",
-                                        "afc_ace", "afc_cfs", "afc_bmcu", "quattro_box"};
+    constexpr const char* kAfcRigs[] = {
+        "afc",        "multi",   "mixed",   "vivid",    "htlf",        "torture", "stealth",
+        "afc_direct", "afc_ace", "afc_cfs", "afc_bmcu", "quattro_box", "canvas"};
     for (const char* rig : kAfcRigs) {
         const size_t before = checked;
         const auto status = helix::test::afc_rig(rig).status;

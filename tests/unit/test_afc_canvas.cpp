@@ -18,6 +18,7 @@
 #include "core/update_queue.h"
 #include "printer_discovery.h"
 #include "test_helpers/afc_test_access.h"
+#include "test_helpers/afc_wire.h"
 
 #include <algorithm>
 #include <fstream>
@@ -168,4 +169,24 @@ TEST_CASE_METHOD(LVGLTestFixture, "CANVAS: no control sends calibration or a bow
     REQUIRE(wizard != nullptr);
     CHECK_FALSE(wizard->enabled);
     CHECK_FALSE(wizard->disable_reason.empty());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "CANVAS: the --test rig is the fixture's machine",
+                 "[afc][afc_canvas][mock]") {
+    // HELIX_MOCK_AMS=canvas publishes the CANVAS objects canvas.cfg configures, aliases and all.
+    const auto rig = helix::test::afc_rig("canvas");
+    const auto fixture = discovered(canvas_fixture());
+    CHECK(rig.discovery.afc_lane_names() == fixture.afc_lane_names());
+    CHECK(rig.discovery.afc_unit_object_names() == fixture.afc_unit_object_names());
+    CHECK(rig.discovery.afc_hub_names() == fixture.afc_hub_names());
+    CHECK(rig.status.contains("AFC_canvas_lane CANVAS_1"));
+    CHECK(rig.status.contains("AFC_stepper CANVAS_1"));
+
+    helix::test::StartedAfc<> backend(rig);
+    const AmsSystemInfo info = backend.get_system_info();
+    REQUIRE(info.units.size() == 1);
+    CHECK(info.units[0].slot_count == 4);
+    const auto* shell = helix::ui::tray::unit_shell_for(info, 0);
+    REQUIRE(shell != nullptr);
+    CHECK(std::string(shell->id) == "elegoo_canvas");
 }
