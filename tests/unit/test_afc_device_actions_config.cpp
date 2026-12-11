@@ -269,6 +269,24 @@ TEST_CASE("Hub actions disabled when config not loaded", "[ams][afc][device_acti
     }
 }
 
+TEST_CASE("A printer with no AFC.cfg drops the settings it would hold, never shows them loading",
+          "[ams][afc][device_actions][config]") {
+    // COSMOS keeps AFC's config read-only beside Klipper's: the loads finish and find no file.
+    AmsBackendAfc backend(nullptr, nullptr);
+    AmsBackendAfcConfigHelper::create_configs(backend);
+    AmsBackendAfcConfigHelper::set_configs_loaded(backend, true);
+
+    const auto actions = backend.get_device_actions();
+
+    for (const char* id : {"hub_cut_enabled", "hub_cut_dist", "hub_bowden_length",
+                           "assisted_retract", "purge_enabled", "purge_length", "brush_enabled"}) {
+        INFO(id);
+        CHECK(find_action(actions, id) == nullptr);
+    }
+    // Actions that need no config file stay.
+    CHECK(find_action(actions, "calibration_wizard") != nullptr);
+}
+
 TEST_CASE("Device sections show tip_forming when AFC both cuts and forms tips",
           "[ams][afc][device_actions][config][tip_method]") {
     AmsBackendAfc backend(nullptr, nullptr);

@@ -72,11 +72,37 @@ bool is_ace_unit_type(const std::string& type) {
     return type.rfind("ACE", 0) == 0;
 }
 
-/// Whether an AFC.units type token names a unit whose calibration AFC refuses: the
-/// CANVAS's UNIT_CALIBRATION and lane/bowden calibrations only answer that it has none
-/// (AFC_canvas.py, CALIBRATION_UNSUPPORTED).
-bool unit_type_refuses_calibration(const std::string& type) {
-    return type == "canvas";
+/// What an AFC unit type differs in from AFC's defaults. A type with no row has none.
+struct AfcUnitTypeRow {
+    const char* type; ///< AFC.units' type token
+    /// UNIT_CALIBRATION and the lane, bowden and TD-1 calibrations only answer that the
+    /// unit has none.
+    bool refuses_calibration;
+    /// The unit prints its lanes 1 to N, as its lane names count them.
+    bool lanes_count_from_one;
+};
+
+constexpr AfcUnitTypeRow kAfcUnitTypeRows[] = {
+    // Elegoo CANVAS (COSMOS's AFC_canvas.py): CALIBRATION_UNSUPPORTED; its lanes are
+    // CANVAS_1..4 under labels 1-4 on its front.
+    {"canvas", true, true},
+};
+
+const AfcUnitTypeRow* afc_unit_type_row(const std::string& type) {
+    for (const auto& row : kAfcUnitTypeRows) {
+        if (type == row.type) {
+            return &row;
+        }
+    }
+    return nullptr;
+}
+
+/// Whether every unit in @p units is a type whose row says @p field.
+bool every_unit_type(const std::vector<AfcUnitInfo>& units, bool AfcUnitTypeRow::*field) {
+    return !units.empty() && std::all_of(units.begin(), units.end(), [field](const AfcUnitInfo& u) {
+        const AfcUnitTypeRow* row = afc_unit_type_row(u.type);
+        return row && row->*field;
+    });
 }
 
 /// The section of AFC_Macro_Vars.cfg holding the tip-forming variables.
@@ -4044,6 +4070,11 @@ void AmsBackendAfc::rebuild_unit_map_from_klipper() {
 
             spdlog::debug("[AMS AFC] Reorganized {} units from unit-level objects",
                           unit_infos_.size());
+            if (every_unit_type(unit_infos_, &AfcUnitTypeRow::lanes_count_from_one)) {
+                system_info_.lanes_count_from_zero = false;
+            } else {
+                system_info_.lanes_count_from_zero.reset();
+            }
         }
     }
 }
@@ -7474,6 +7505,17 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
         }
     }
 
+    // Once the loads have finished, a setting whose file or section is missing has nothing
+    // to edit (COSMOS keeps AFC's config read-only elsewhere, with no AFC/AFC.cfg), so it
+    // goes rather than waiting on a load that already ended.
+    if (loaded) {
+        actions.erase(std::remove_if(actions.begin(), actions.end(),
+                                     [](const DeviceAction& a) {
+                                         return !a.enabled && find_config_backed_action(a.id);
+                                     }),
+                      actions.end());
+    }
+
     // A slider cannot show a value outside its range, and the first touch would send
     // one inside it: a CANVAS's hub sits at the toolhead, 8 mm from the gears, under a
     // bowden slider that starts at 100 mm.
@@ -7488,9 +7530,7 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
                   actions.end());
 
     // AFC answers a calibration request on these units with a prompt saying they have none.
-    if (!unit_infos_.empty() &&
-        std::all_of(unit_infos_.begin(), unit_infos_.end(),
-                    [](const AfcUnitInfo& u) { return unit_type_refuses_calibration(u.type); })) {
+    if (every_unit_type(unit_infos_, &AfcUnitTypeRow::refuses_calibration)) {
         for (auto& a : actions) {
             if (a.id == "calibration_wizard") {
                 a.enabled = false;

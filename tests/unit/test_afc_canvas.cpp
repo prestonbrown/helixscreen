@@ -13,10 +13,13 @@
 #include "../lvgl_test_fixture.h"
 #include "afc_status_parse.h"
 #include "ams_backend_afc.h"
+#include "ams_state.h"
 #include "ams_types.h"
 #include "ams_unit_shell.h"
 #include "core/update_queue.h"
+#include "display_numbering.h"
 #include "printer_discovery.h"
+#include "settings_manager.h"
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/afc_wire.h"
 
@@ -201,4 +204,26 @@ TEST_CASE_METHOD(LVGLTestFixture, "CANVAS: the --test rig is the fixture's machi
     const auto* shell = helix::ui::tray::unit_shell_for(info, 0);
     REQUIRE(shell != nullptr);
     CHECK(std::string(shell->id) == "elegoo_canvas");
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "CANVAS: lanes are numbered 1-4 as the unit prints them",
+                 "[afc][afc_canvas][ams][lane-numbering]") {
+    struct DefaultReset {
+        ~DefaultReset() {
+            SettingsManager::instance().set_lane_numbering_default(false);
+        }
+    } reset;
+    auto& ams = AmsState::instance();
+    ams.init_subjects(false);
+
+    SECTION("a CANVAS counts from 1") {
+        helix::test::RegisteredAfc<> canvas(helix::test::afc_rig("canvas"));
+        ams.sync_from_backend();
+        CHECK(helix::ui::lane_number(0) == 1);
+    }
+    SECTION("a Box Turtle keeps AFC's count from 0") {
+        helix::test::RegisteredAfc<> turtle(helix::test::afc_rig("afc"));
+        ams.sync_from_backend();
+        CHECK(helix::ui::lane_number(0) == 0);
+    }
 }

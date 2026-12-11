@@ -1128,8 +1128,9 @@ AFC: `suchmememanyskill/AFC-Klipper-Add-On` branch `DEV`, pinned by COSMOS's
 (`AFCCanvasLane(AFCLane)`, a DC motor per lane with a hall odometer, white and red LEDs).
 COSMOS includes `canvas.cfg` (per model, under `klipper-afc-addon/files/centauri-carbon-{1,2}/`)
 when `elegoo_canvas = True` in `cosmos.conf`; it keeps AFC's config read-only in
-`/etc/klipper/config/extras-readonly/`, so there is no `AFC/AFC.cfg` and the config-backed
-device actions stay disabled.
+`/etc/klipper/config/extras-readonly/`, so there is no `AFC/AFC.cfg`: once the config loads
+finish, a config-backed device action whose file or `[AFC_hub]` section is missing is dropped,
+on any AFC install, rather than left disabled as "Loading configuration...".
 
 | Object | What it is |
 |--------|------------|
@@ -1144,10 +1145,13 @@ What HelixScreen does with it:
 - **Each lane once.** `afc::is_unit_lane_class_object` keeps `AFC_<type>_lane <name>` out of
   the unit objects in discovery, and `afc::distinct_status_objects` subscribes each lane under
   `AFC_lane` only (`src/printer/afc_status_parse.cpp#distinct_status_objects`).
+- **Lanes numbered 1-4.** The unit prints 1-4 over its lanes and names them `CANVAS_1`..`_4`,
+  so an all-CANVAS system sets `AmsSystemInfo::lanes_count_from_zero` false over AFC's
+  count-from-0 default (the user's own choice still wins). One row of `kAfcUnitTypeRows` in
+  `src/printer/ams_backend_afc.cpp` holds what a unit type differs in.
 - **No calibration.** AFC_canvas answers `UNIT_CALIBRATION`, lane, bowden and TD-1
   calibration with "Canvas does not support calibration", so the calibration wizard is
-  disabled when every unit is a CANVAS (`unit_type_refuses_calibration` in
-  `src/printer/ams_backend_afc.cpp`).
+  disabled when every unit is a CANVAS (the same row).
 - **No bowden slider.** The 8 mm hub-to-gears length lies below the bowden slider's
   100-2000 mm range, and CANVAS co-feeds that length past the toolhead sensor on every load,
   so a slider whose value is outside its range is dropped rather than shown at its minimum.

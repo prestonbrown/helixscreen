@@ -239,11 +239,11 @@ HelixScreen shows one filament system per printer. When a printer has more than 
 
 The CANVAS, the four-color unit of the Centauri Carbon 2 Combo (also sold for the Centauri Carbon), works when the printer runs the [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware with CANVAS turned on (`elegoo_canvas = True` in COSMOS's settings). COSMOS runs it through AFC, so it appears as an AFC unit named **CANVAS 1** and is drawn as the CANVAS.
 
-- **Four lanes, T0 to T3**, meeting at a four-way hub on the toolhead.
+- **Four lanes, numbered 1 to 4** as on the unit's front, feeding tools T0 to T3 and meeting at a four-way hub on the toolhead.
 - **Load, unload and eject** work as on other AFC units. COSMOS cuts the filament at the toolhead and can unload with a cold nozzle when the printer is idle.
 - **RFID spool tags:** when you load a lane within two minutes of scanning a spool, COSMOS fills in that lane's material, color, weight and temperature. HelixScreen shows them like any other lane details. COSMOS's own pop-up for a scan also appears on the screen.
 - **No calibration:** the CANVAS has none, so **Run Calibration Wizard** is grayed out. The bowden length setting is hidden, because the CANVAS hub sits a few millimeters from the extruder.
-- **Settings saved by AFC.cfg are read-only:** COSMOS keeps AFC's configuration in its read-only firmware files, so the AFC settings that HelixScreen saves to `AFC.cfg` stay grayed out.
+- **No AFC.cfg settings:** COSMOS keeps AFC's configuration in its read-only firmware files, so the settings HelixScreen edits in `AFC.cfg` (hub cutter, purge, brush) are not shown.
 
 This support is **Preliminary**: it was built from the COSMOS configuration and has not been tested on a real CANVAS. [Tell us](settings/help-about.md) how it works for you.
 

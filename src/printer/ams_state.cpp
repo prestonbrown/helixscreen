@@ -730,7 +730,7 @@ void AmsState::sync_system_subjects(const AmsSystemInfo& info) {
     int new_tool_changer = is_tool_changer(presented) ? 1 : 0;
     // Lanes count in the system's own numbering until the user picks one.
     SettingsManager::instance().set_lane_numbering_default(
-        ams_type_traits(presented).lanes_count_from_zero);
+        info.lanes_count_from_zero.value_or(ams_type_traits(presented).lanes_count_from_zero));
     lv_subject_set_int(&ams_is_tool_changer_, new_tool_changer);
     int new_filament_system = is_filament_system(presented) ? 1 : 0;
     lv_subject_set_int(&ams_is_filament_system_, new_filament_system);
