@@ -207,6 +207,46 @@ TEST_CASE_METHOD(LVGLTestFixture, "2D frame version moves only when the picture 
     CHECK(renderer.frame_version() > settled);
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "2D frame version moves with each kind of change to the picture",
+                 "[print_render][gcode_layer_renderer]") {
+    GCodeLayerRenderer renderer;
+    auto tower = make_tower();
+    renderer.set_gcode(tower.get());
+    renderer.set_canvas_size(64, 64);
+    renderer.set_ghost_mode(false);
+    renderer.set_ssao_enabled(false);
+    renderer.set_current_layer(3);
+    REQUIRE(advance_until_settled(renderer));
+
+    SECTION("a new layer drawn with the outline pass off") {
+        const uint32_t before = renderer.frame_version();
+        renderer.set_current_layer(4);
+        REQUIRE(advance_until_settled(renderer));
+        CHECK(renderer.frame_version() > before);
+    }
+    SECTION("the outline pass switched on over a finished stack") {
+        const uint32_t before = renderer.frame_version();
+        renderer.set_ssao_enabled(true);
+        REQUIRE(advance_until_settled(renderer));
+        CHECK(renderer.frame_version() > before);
+    }
+    SECTION("the outline pass switched off over a finished stack") {
+        renderer.set_ssao_enabled(true);
+        REQUIRE(advance_until_settled(renderer));
+        const uint32_t before = renderer.frame_version();
+        renderer.set_ssao_enabled(false);
+        REQUIRE(advance_until_settled(renderer));
+        CHECK(renderer.frame_version() > before);
+    }
+    SECTION("the ghost arriving after the stack is finished") {
+        renderer.set_ghost_mode(true);
+        const uint32_t before = renderer.frame_version();
+        REQUIRE(advance_until_settled(renderer));
+        REQUIRE(renderer.memory_report().bytes_for("ghost_cache") > 0);
+        CHECK(renderer.frame_version() > before);
+    }
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "a scaled draw of the 2D frame leaves the owner's buffer size",
                  "[print_render][gcode_layer_renderer]") {
     GCodeLayerRenderer renderer;
