@@ -522,9 +522,6 @@
     },
     {
       "id": "print_status",
-      "config": {
-        "layout_style": "detailed"
-      },
       "placements": {
         "micro": {
           "col": 0,
@@ -1552,9 +1549,6 @@
         },
         {
           "id": "print_status",
-          "config": {
-            "layout_style": "detailed"
-          },
           "placements": {
             "tiny": {
               "col": 0,
@@ -2206,9 +2200,6 @@
         },
         {
           "id": "print_status",
-          "config": {
-            "layout_style": "detailed"
-          },
           "placements": {
             "micro": {
               "col": 0,

@@ -116,6 +116,10 @@ class ControlsPanel : public PanelBase {
      */
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
+    /// The panel itself sends nothing on deactivation; the hosted guest decides.
+    [[nodiscard]] bool rebuild_safe() const override {
+        return side_band_.rebuild_safe();
+    }
 
     /// On ultrawide the Motion panel fills the side band beside the content.
     [[nodiscard]] bool uses_full_content_width() const override {

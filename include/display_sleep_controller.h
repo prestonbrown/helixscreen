@@ -181,6 +181,10 @@ class DisplaySleepController {
     /// The print lifecycle the previous tick read. Idle at construction, before any
     /// connection, so a job the screen first hears of mid-print counts as a start.
     PrintState m_last_print_lifecycle = PrintState::Idle;
+    /// Lapses the awake holds after a long Moonraker or Klipper outage; see
+    /// helix::DisconnectedHoldLapse.
+    DisconnectedHoldLapse m_disconnected_hold_lapse;
+    bool m_holds_applied = true; // the previous tick's verdict, for the transition log
     // The next wake ends panel power-off for this session: touch was lost under it.
     bool m_stop_power_off_on_wake = false;
     int m_dim_timeout_sec = 600;

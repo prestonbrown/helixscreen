@@ -21,9 +21,6 @@ import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from translation_packs import UNLOADED_TRANSLATION_FILES  # noqa: E402
-
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "translations"))
 import cjk_filename_fonts  # noqa: E402
 
@@ -288,14 +285,6 @@ def prune_assets(manifest, platform_id, root, dry_run=False, max_font_tier=None)
             for dirpath, _dirnames, filenames in os.walk(sounds):
                 doomed.extend(os.path.join(dirpath, n) for n in filenames)
             notes.append("dropped assets/sounds: no tracker player on this platform")
-
-    # Translation files no locale loads (translation_packs.py).
-    translations = os.path.join(root, "ui_xml", "translations")
-    for name in UNLOADED_TRANSLATION_FILES:
-        path = os.path.join(translations, name)
-        if os.path.isfile(path):
-            doomed.append(path)
-            notes.append(f"dropped ui_xml/translations/{name}: no locale loads it")
 
     for font_doomed, font_notes in (_prune_cjk_filename_fonts(manifest, platform_id, root, max_font_tier),
                                     _prune_cjk_ui_fonts(platform_id, root, max_font_tier)):

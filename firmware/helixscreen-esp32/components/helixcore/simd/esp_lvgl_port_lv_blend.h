@@ -15,12 +15,11 @@
  */
 
 /* LVGL 9.6 includes this header twice: at the end of lv_conf_internal.h, before
- * any LVGL type exists, and again from the SW draw sources, inside the
- * lv_draw_sw_blend.h / lv_draw_sw_mask.h include cycle where the blend dsc
- * structs are not complete yet. So the hook macros are defined on whichever pass
- * comes first, the wrapper prototypes only once LVGL's types exist (LV_UNUSED is
- * defined in lv_types.h after them), and the bodies live in
- * esp_lvgl_port_lv_blend.c.
+ * any LVGL type exists, and again from lv_draw_sw_blend_private.h in every SW
+ * blend source (patches/lvgl_draw_sw_asm_custom_include.patch). So the hook
+ * macros are defined on whichever pass comes first, the wrapper prototypes only
+ * once LVGL's types exist (LV_UNUSED is defined in lv_types.h after them), and
+ * the bodies live in esp_lvgl_port_lv_blend.c.
  *
  * Every hook names esp_lvgl_port_lv_blend_declared, which only the prototype
  * pass declares: a blend source that expands a hook without the prototypes in

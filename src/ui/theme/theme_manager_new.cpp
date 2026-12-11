@@ -56,11 +56,12 @@ void ThemeManager::init() {
 
     register_style_configs();
 
-    // If palettes weren't explicitly set, apply sensible Nord defaults
-    // This ensures tests and fallback scenarios have readable colors
+    // A palette nobody set gets Nord defaults, so tests and fallbacks have readable colors.
+    // One color alone cannot tell: a theme may set black text on a light background.
     auto is_palette_empty = [](const ThemePalette& p) {
-        // Check if text color is unset (all zeros = black = likely uninitialized)
-        return p.text.red == 0 && p.text.green == 0 && p.text.blue == 0;
+        auto black = [](lv_color_t c) { return c.red == 0 && c.green == 0 && c.blue == 0; };
+        return black(p.text) && black(p.screen_bg) && black(p.card_bg) && black(p.primary) &&
+               black(p.danger);
     };
 
     if (is_palette_empty(dark_palette_)) {
@@ -158,6 +159,18 @@ void ThemeManager::register_style_configs() {
     styles_[static_cast<size_t>(StyleRole::ButtonOutline)].configure = configure_button_outline;
     styles_[static_cast<size_t>(StyleRole::ButtonSuccess)].configure = configure_button_success;
     styles_[static_cast<size_t>(StyleRole::ButtonWarning)].configure = configure_button_warning;
+    styles_[static_cast<size_t>(StyleRole::ButtonPrimarySolid)].configure =
+        helix::configure_button_solid<&ThemePalette::primary>;
+    styles_[static_cast<size_t>(StyleRole::ButtonSecondarySolid)].configure =
+        helix::configure_button_solid<&ThemePalette::secondary>;
+    styles_[static_cast<size_t>(StyleRole::ButtonTertiarySolid)].configure =
+        helix::configure_button_solid<&ThemePalette::tertiary>;
+    styles_[static_cast<size_t>(StyleRole::ButtonDangerSolid)].configure =
+        helix::configure_button_solid<&ThemePalette::danger>;
+    styles_[static_cast<size_t>(StyleRole::ButtonSuccessSolid)].configure =
+        helix::configure_button_solid<&ThemePalette::success>;
+    styles_[static_cast<size_t>(StyleRole::ButtonWarningSolid)].configure =
+        helix::configure_button_solid<&ThemePalette::warning>;
     styles_[static_cast<size_t>(StyleRole::ButtonDisabled)].configure = configure_button_disabled;
     styles_[static_cast<size_t>(StyleRole::ButtonPressed)].configure = configure_button_pressed;
 
@@ -172,6 +185,10 @@ void ThemeManager::register_style_configs() {
     styles_[static_cast<size_t>(StyleRole::Slider)].configure = configure_slider;
     styles_[static_cast<size_t>(StyleRole::Spinner)].configure = configure_spinner;
     styles_[static_cast<size_t>(StyleRole::Arc)].configure = configure_arc;
+    styles_[static_cast<size_t>(StyleRole::ProgressTrack)].configure =
+        helix::configure_progress_track;
+    styles_[static_cast<size_t>(StyleRole::ProgressIndicator)].configure =
+        helix::configure_progress_indicator;
 }
 
 void ThemeManager::apply_palette(const ThemePalette& palette) {

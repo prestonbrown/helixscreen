@@ -29,9 +29,8 @@ void open_motion_controls(lv_obj_t* parent_screen) {
 
 MotionWidget::MotionWidget(const std::string& instance_id)
     : TiledPanelWidget(instance_id, TileSizing::Content{"", "", "Motion", false}),
-      instance_id_(instance_id), full_page_(sizing_, kMotionFunction, []() -> OverlayBase& {
-          return get_global_motion_panel();
-      }) {}
+      full_page_(sizing_, kMotionFunction,
+                 []() -> OverlayBase& { return get_global_motion_panel(); }) {}
 
 MotionWidget::~MotionWidget() {
     detach();

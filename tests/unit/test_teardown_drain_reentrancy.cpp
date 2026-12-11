@@ -58,11 +58,9 @@ namespace {
 
 class ChromeWidget : public PanelWidget {
   public:
+    ChromeWidget() : PanelWidget("humidity") {}
     void attach(lv_obj_t*, lv_obj_t*) override {}
     void detach() override {}
-    const char* id() const override {
-        return "humidity";
-    }
     bool has_edit_configure() const override {
         return true;
     }
@@ -302,7 +300,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog meter, bar and widget teardown run no 
 
     SECTION("clog_detection widget") {
         std::optional<PanelWidgetHarness<ClogDetectionWidget>> h;
-        h.emplace(test_screen());
+        h.emplace(test_screen(), "clog_detection");
         check_runs_no_queued_callback("detach", [&] { h.reset(); });
     }
 }

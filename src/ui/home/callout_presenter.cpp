@@ -111,6 +111,9 @@ CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* re
     in.gap = config.gap;
     in.min_line = config.min_line;
     in.leader_min_distance = config.leader_min_distance;
+    if (config.chips_in_padding)
+        in.edge_pad = std::min(lv_obj_get_style_pad_left(parts.area, LV_PART_MAIN),
+                               lv_obj_get_style_pad_right(parts.area, LV_PART_MAIN));
 
     const auto anchor = [&](CalloutKind k) -> std::optional<NormPoint> {
         return regions ? region_anchor(*regions, k) : std::nullopt;
@@ -134,14 +137,16 @@ CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* re
         std::string widths;
         for (const auto& c : in.budget) {
             widest = std::max(widest, c.w);
-            widths +=
-                fmt::format(" {}:{}/{}/{}", static_cast<int>(c.kind), c.w, c.w_unlabeled, c.w_row);
+            widths += fmt::format(" {}:{}/{}/{}/{}", static_cast<int>(c.kind), c.w, c.w_unlabeled,
+                                  c.w_row, c.w_compact);
         }
         spdlog::trace(
-            "[CalloutPresenter] area {}x{}, row {} gap {} taken {}, image {}x{} at {},{}, "
-            "widest budget chip {}, mode {}, budget kind:w/unlabeled/row{}",
-            in.area_w, in.area_h, in.row.w, in.row.gap, in.row.taken, out.image.w, out.image.h,
-            out.image.x, out.image.y, widest, static_cast<int>(out.mode), widths);
+            "[CalloutPresenter] area {}x{}, row {} gap {} taken {}, chip gap {} line {} h {}/{}, "
+            "image {}x{} at {},{}, "
+            "widest budget chip {}, mode {}, budget kind:w/unlabeled/row/compact{}",
+            in.area_w, in.area_h, in.row.w, in.row.gap, in.row.taken, in.gap, in.min_line,
+            in.chip_h, in.compact_chip_h, out.image.w, out.image.h, out.image.x, out.image.y,
+            widest, static_cast<int>(out.mode), widths);
     }
     if (out.mode == CalloutMode::Pinned) {
         // The budget decided the mode; the chips placed on the picture are
@@ -181,10 +186,11 @@ CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* re
     }
     spdlog::trace("[CalloutPresenter] placed {} chips, chip_h {}", out.chips.size(), in.chip_h);
 
-    // A one-side or shrunk image leaves the container's contain-fit rect.
-    const bool fitted = out.image.w == fit_image(in.area_w, in.area_h, in.image_w, in.image_h).w;
-    image_changed_ = place_image(
-        parts.image, out.mode == CalloutMode::OneSide || !fitted ? &out.image : nullptr);
+    // A moved or shrunk image leaves the container's contain-fit rect.
+    const CalloutRect fit = fit_image(in.area_w, in.area_h, in.image_w, in.image_h);
+    const bool fitted = out.image.x == fit.x && out.image.y == fit.y && out.image.w == fit.w &&
+                        out.image.h == fit.h;
+    image_changed_ = place_image(parts.image, fitted ? nullptr : &out.image);
 
     if (regions) {
         for (const Chip& c : parts.chips)

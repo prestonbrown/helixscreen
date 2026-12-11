@@ -514,8 +514,7 @@ TEST_CASE("an out-of-range setting falls back to Automatic rather than clamping"
     // A value this far out is corrupt or hand-edited. Clamping it would pin
     // the UI to a size nobody picked and look like the setting was ignored;
     // falling back to the measurement is the recoverable answer.
-    REQUIRE(DisplayMetrics::scale_for_setting(50, 1.578) == Catch::Approx(1.578));
-    REQUIRE(DisplayMetrics::scale_for_setting(99, 1.578) == Catch::Approx(1.578));
+    REQUIRE(DisplayMetrics::scale_for_setting(49, 1.578) == Catch::Approx(1.578));
     REQUIRE(DisplayMetrics::scale_for_setting(201, 1.578) == Catch::Approx(1.578));
     REQUIRE(DisplayMetrics::scale_for_setting(-1, 1.578) == Catch::Approx(1.578));
 
@@ -525,6 +524,37 @@ TEST_CASE("an out-of-range setting falls back to Automatic rather than clamping"
             static_cast<int>(DisplayMetrics::kMaxScale * 100));
     REQUIRE(DisplayMetrics::scale_for_setting(DisplayMetrics::kMaxScaleSettingPercent, 1.0) ==
             Catch::Approx(DisplayMetrics::kMaxScale));
+}
+
+TEST_CASE("a stored setting is a percentage of the device's normal size",
+          "[display_metrics][scale]") {
+    // A factor-2 Android TV: 100% is its normal size, 75% and 50% shrink it.
+    CHECK(DisplayMetrics::scale_for_setting(100, 2.0, 2.0) == Catch::Approx(2.0));
+    CHECK(DisplayMetrics::scale_for_setting(75, 2.0, 2.0) == Catch::Approx(1.5));
+    CHECK(DisplayMetrics::scale_for_setting(50, 2.0, 2.0) == Catch::Approx(1.0));
+    // The effective scale is clamped to [1, kMaxScale].
+    CHECK(DisplayMetrics::scale_for_setting(150, 2.0, 2.0) ==
+          Catch::Approx(DisplayMetrics::kMaxScale));
+    CHECK(DisplayMetrics::scale_for_setting(50, 1.0, 1.0) == Catch::Approx(1.0));
+    // A printer (factor 1) keeps the absolute meaning.
+    CHECK(DisplayMetrics::scale_for_setting(150, 1.0) == Catch::Approx(1.5));
+}
+
+TEST_CASE("a DPI override names the drawn surface and takes no layout factor",
+          "[display_metrics][decide_scale]") {
+    constexpr int kAuto = DisplayMetrics::kScaleSettingAutomatic;
+    const auto low = DisplayMetrics::decide_scale(160, 320.0, 1920, 1080, 1920, 1080,
+                                                  Board::Generic, kAuto, 2.0);
+    CHECK(low.ui_scale == Catch::Approx(1.0));
+    const auto high = DisplayMetrics::decide_scale(450, 320.0, 1920, 1080, 1920, 1080,
+                                                   Board::Generic, kAuto, 2.0);
+    CHECK(high.ui_scale == Catch::Approx(2.0));
+    // Measured DPI still takes the factor, and the stored percent is relative to it.
+    const auto measured =
+        DisplayMetrics::decide_scale(0, 320.0, 1920, 1080, 1920, 1080, Board::Generic, 75, 2.0);
+    CHECK(measured.auto_scale == Catch::Approx(2.0));
+    CHECK(measured.ui_scale == Catch::Approx(1.5));
+    CHECK(measured.layout_factor == Catch::Approx(2.0));
 }
 
 TEST_CASE("a bad auto scale cannot shrink the UI below authored size", "[display_metrics][scale]") {
@@ -614,6 +644,40 @@ TEST_CASE("the scale decision follows the drawing surface it is given",
     CHECK(linux_panel.lvgl_dpi == 160);
 }
 
+TEST_CASE("a layout factor keeps the UI the size a pixel-doubling upscale gave it",
+          "[display_metrics][decide_scale]") {
+    constexpr int kAuto = DisplayMetrics::kScaleSettingAutomatic;
+
+    // A 320 DPI 1080p TV drawn 2x lays out at 1.0; drawn natively with a layout
+    // factor of 2 it lays out at 2.0, the same size at twice the pixels.
+    const auto upscaled =
+        DisplayMetrics::decide_scale(0, 320.0, 1920, 1080, 960, 540, Board::Generic, kAuto);
+    CHECK(upscaled.ui_scale == Catch::Approx(1.0));
+    const auto native =
+        DisplayMetrics::decide_scale(0, 320.0, 1920, 1080, 1920, 1080, Board::Generic, kAuto, 2.0);
+    CHECK(native.ui_scale == Catch::Approx(2.0));
+    CHECK(native.lvgl_dpi == 320);
+
+    // An hdpi tablet's layout scale of 1.5 becomes UI scale 1.5.
+    const auto tablet =
+        DisplayMetrics::decide_scale(0, 240.0, 1920, 1200, 1920, 1200, Board::Generic, kAuto, 1.5);
+    CHECK(tablet.ui_scale == Catch::Approx(1.5));
+
+    // Phones: the DPI left per layout pixel can only add growth, up to the ceiling.
+    const auto phone =
+        DisplayMetrics::decide_scale(0, 420.0, 2400, 1080, 2400, 1080, Board::Generic, kAuto, 2.0);
+    CHECK(phone.ui_scale == Catch::Approx(2.0));
+    const auto dense =
+        DisplayMetrics::decide_scale(0, 480.0, 3200, 1440, 3200, 1440, Board::Generic, kAuto, 2.0);
+    CHECK(dense.ui_scale == Catch::Approx(DisplayMetrics::kMaxScale));
+
+    // A stored percentage is relative to the factor.
+    const auto fixed =
+        DisplayMetrics::decide_scale(0, 320.0, 1920, 1080, 1920, 1080, Board::Generic, 50, 2.0);
+    CHECK(fixed.ui_scale == Catch::Approx(1.0));
+    CHECK(fixed.auto_scale == Catch::Approx(2.0));
+}
+
 // scripts/translations/font_scale_reach.txt records, for every face that takes a
 // CJK fallback, each face scaled_font_name() can step it up to at a UI scale in
 // [1, kMaxScale]: the stored setting takes any percent in that range and the
@@ -629,7 +693,7 @@ TEST_CASE("DisplayMetrics: the scaled-font reach file matches scaled_font_name",
 #define HELIX_CJK_FACE(face, bin, px) faces.emplace_back(#face);
 #include "cjk_font_faces.inc"
 #undef HELIX_CJK_FACE
-    REQUIRE(faces.size() == 35);
+    REQUIRE(faces.size() == 37);
 
     auto px_of = [](const std::string& face) {
         return std::stoi(face.substr(face.rfind('_') + 1));

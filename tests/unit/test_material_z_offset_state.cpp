@@ -350,7 +350,8 @@ TEST_CASE_METHOD(MaterialStateFixture,
     SECTION("per material: the home tile's Save goes through too") {
         enable();
         helix::PanelWidgetManager::instance().init_widget_subjects();
-        helix::PanelWidgetHarness<helix::ZOffsetWidget> tile(test_screen(), get_printer_state());
+        helix::PanelWidgetHarness<helix::ZOffsetWidget> tile(test_screen(), "z_offset",
+                                                             get_printer_state());
         tile.resize(1, 1, helix::test::kFull.w, helix::test::kFull.h);
         lv_obj_t* save_btn = tile.child("z_offset_save_full");
         REQUIRE(save_btn != nullptr);

@@ -737,6 +737,11 @@ class MoonrakerAPIMock : public MoonrakerAPI {
                          std::function<void(const std::vector<GcodeStoreEntry>&)> on_success,
                          helix::SharedCallback<void(const MoonrakerError&)> on_error) override;
 
+    /// Test spy: how many times get_gcode_store() was called.
+    [[nodiscard]] size_t gcode_store_calls() const {
+        return gcode_store_calls_;
+    }
+
     // ========================================================================
     // Overridden Power Device Methods (return mock data)
     // ========================================================================
@@ -908,4 +913,6 @@ class MoonrakerAPIMock : public MoonrakerAPI {
     // Test spy state for suppress_disconnect_modal()
     size_t suppress_disconnect_modal_calls_ = 0;
     uint32_t last_suppress_disconnect_modal_ms_ = 0;
+    // Test spy state for get_gcode_store()
+    size_t gcode_store_calls_ = 0;
 };

@@ -33,7 +33,7 @@ namespace helix {
  */
 class ClockWidget : public PanelWidget {
   public:
-    explicit ClockWidget(const std::string& instance_id = "clock");
+    explicit ClockWidget(const std::string& instance_id);
     ~ClockWidget() override;
 
     void set_config(const nlohmann::json& config) override;
@@ -42,13 +42,7 @@ class ClockWidget : public PanelWidget {
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     void on_activate() override;
     void on_deactivate() override;
-    const char* id() const override {
-        return instance_id_.c_str();
-    }
     /// Every instance builds the one clock component, whatever its instance suffix.
-    std::string get_component_name() const override {
-        return "panel_widget_clock";
-    }
     const char** xml_attrs() const override {
         return const_cast<const char**>(attrs_.data());
     }
@@ -67,6 +61,9 @@ class ClockWidget : public PanelWidget {
     const std::string& size_subject_name() const {
         return size_subject_name_;
     }
+    const std::string& short_subject_name() const {
+        return short_subject_name_;
+    }
     const std::string& face_subject_name() const {
         return face_subject_name_;
     }
@@ -81,24 +78,32 @@ class ClockWidget : public PanelWidget {
     }
 #endif
 
+#if HELIX_ENABLE_SCREENSAVER
+    /// What the tile shows for `face` at its granted size: `face` where it fits, else Text (also
+    /// before a size is granted). `canvas` gets the face's canvas size.
+    ClockFace face_on_tile(ClockFace face, ClockCanvasSize& canvas) const;
+#endif
+
   private:
     /// Shows the face that fits the granted size, or Text, while the panel is active.
     void apply_face();
 
-    std::string instance_id_;
     nlohmann::json config_ = nlohmann::json::object();
     ClockFace face_ = ClockFace::TEXT;
     bool active_ = false;
 
     helix::ui::WidgetRef widget_obj_;
     helix::ui::WidgetRef parent_screen_;
-    lv_timer_t* clock_timer_ = nullptr;
+    /// Whether this copy holds the clock model's tick (while on screen).
+    bool ticking_ = false;
 
     SubjectManager subjects_;
     helix::Subject size_subject_{};
     helix::Subject face_subject_{};
+    helix::Subject short_subject_{};
     std::string size_subject_name_;
     std::string face_subject_name_;
+    std::string short_subject_name_;
     std::vector<std::string> attr_storage_;
     std::vector<const char*> attrs_;
 
@@ -109,8 +114,7 @@ class ClockWidget : public PanelWidget {
     bool display_asleep_ = false;
 #endif
 
-    // Update all clock subjects with current time/date/uptime
-    void update_clock();
+    void stop_ticking();
 
     // Whether the time over the date (and, with @p with_uptime, the uptime under
     // them) fits this box at their widest, inside the widget's own padding
@@ -119,8 +123,6 @@ class ClockWidget : public PanelWidget {
     // Whether the date and the uptime fit on one line at their widest, inside the
     // widget's own padding
     bool date_and_uptime_fit(int width_px) const;
-
-    static void clock_timer_cb(lv_timer_t* timer);
 };
 
 } // namespace helix

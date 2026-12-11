@@ -30,6 +30,7 @@
 #include "memory_monitor.h"
 #include "moonraker_manager.h"
 #include "platform_build.h"
+#include "render_scale.h"
 #include "rotation_probe.h"
 #include "runtime_config.h"
 #include "splash_screen.h"
@@ -74,6 +75,7 @@ helix::ScaleDecision decide_display_scale(lv_display_t* display) {
     int native_w = 0, native_h = 0;
     const int logical_w = lv_display_get_horizontal_resolution(display);
     const int logical_h = lv_display_get_vertical_resolution(display);
+    double layout_factor = 1.0;
 #ifdef HELIX_SANDBOXED_APP_BUILD
     float ddpi = 0, hdpi = 0, vdpi = 0;
     const bool have_dpi = SDL_GetDisplayDPI(0, &ddpi, &hdpi, &vdpi) == 0;
@@ -87,24 +89,33 @@ helix::ScaleDecision decide_display_scale(lv_display_t* display) {
     if (have_dpi && panel_dpi > 0) {
         native_dpi = static_cast<double>(panel_dpi);
     }
-    // The SDL driver draws at a fraction of the native resolution and upscales,
-    // so the DPI is reported per native pixel while the UI lays out in logical
-    // ones. The native size is the drawn area, logical times the render scale:
-    // on iOS the canvas leaves out the safe-area insets, so the whole renderer
-    // output would overstate the scale.
     if (auto* renderer = static_cast<SDL_Renderer*>(lv_sdl_window_get_renderer(display))) {
+#ifdef HELIX_PLATFORM_IOS
+        // The iOS SDL driver draws at a fraction of the native resolution and
+        // upscales, so the DPI is per native pixel while the UI lays out in
+        // logical ones. The native size is the drawn area, logical times the
+        // render scale: the canvas leaves out the safe-area insets, so the whole
+        // renderer output would overstate the scale.
         float sx = 0, sy = 0;
         SDL_RenderGetScale(renderer, &sx, &sy);
         native_w = static_cast<int>(static_cast<float>(logical_w) * sx + 0.5f);
         native_h = static_cast<int>(static_cast<float>(logical_h) * sy + 0.5f);
+#else
+        // The Android SDL driver draws at the native resolution, and the
+        // density's layout scale (how large the UI reads) is the UI scale's to draw.
+        SDL_GetRendererOutputSize(renderer, &native_w, &native_h);
+#endif
     }
+#ifdef __ANDROID__
+    layout_factor = helix::android_layout_scale(native_w, native_h, ddpi);
+#endif
     spdlog::info("[Application] App display DPI: diagonal={:.0f} h={:.0f} v={:.0f}; "
-                 "{}x{} logical, {}x{} native",
-                 ddpi, hdpi, vdpi, logical_w, logical_h, native_w, native_h);
+                 "{}x{} logical, {}x{} native, layout factor {:.2f}",
+                 ddpi, hdpi, vdpi, logical_w, logical_h, native_w, native_h, layout_factor);
 #endif
     return helix::DisplayMetrics::decide_scale(s_user_override_dpi, native_dpi, native_w, native_h,
                                                logical_w, logical_h, helix::board::current(),
-                                               s_scale_setting);
+                                               s_scale_setting, layout_factor);
 }
 
 /// Make @p d the process-wide scale: design tokens and fonts read it the next
@@ -112,6 +123,7 @@ helix::ScaleDecision decide_display_scale(lv_display_t* display) {
 /// chrome follows the display DPI.
 void apply_display_scale(lv_display_t* display, const helix::ScaleDecision& d) {
     helix::DisplayMetrics::set_auto_scale(d.auto_scale);
+    helix::DisplayMetrics::set_layout_factor(d.layout_factor);
     helix::DisplayMetrics::set_active_scale(d.ui_scale);
     lv_display_set_dpi(display, d.lvgl_dpi);
     spdlog::info("[Application] Display metrics: dpi={:.0f} (source={}) → ui_scale={:.3f} "
@@ -333,13 +345,15 @@ bool Application::init_display() {
         // Built widgets keep the tokens, fonts and layout variant they were built
         // with. Only a change to one of those rebuilds them, so a window drag
         // rebuilds at a tier crossing rather than at every debounced step (#1214).
-        const bool rebuild = tokens_moved || scale_moved || layout.type() != layout_before;
+        const helix::LayoutChange change =
+            helix::classify_layout_change(layout_before, layout.type(), tokens_moved, scale_moved);
+        const bool rebuild = change != helix::LayoutChange::None;
         // Components register with the tokens and layout variant of the moment;
         // idle ones register again at the new geometry on their next use. A
         // rebuild registers the live ones again too, then rebuilds the views.
         if (rebuild) {
             helix::reregister_xml_components_for_rebuild();
-            NavigationManager::instance().rebuild_for_layout_change();
+            NavigationManager::instance().rebuild_for_layout_change(change);
         } else {
             helix::unregister_idle_xml_components();
         }

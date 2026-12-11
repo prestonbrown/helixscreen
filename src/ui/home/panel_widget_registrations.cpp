@@ -28,6 +28,7 @@ void register_printer_image_widget();
 void register_print_status_widget();
 void register_shutdown_widget();
 void register_lock_widget();
+void register_files_widget();
 void register_macros_widget();
 void register_motion_widget();
 void register_filament_ops_widget();
@@ -62,6 +63,7 @@ void register_exclude_map_widget();
 void register_active_spool_widget();
 void register_bypass_widget();
 void register_display_message_widget();
+void register_printer_state_widget();
 #if HELIX_HAS_CAMERA
 void register_camera_widget();
 #endif
@@ -95,6 +97,7 @@ void init_widget_registrations() {
     register_unit_tile_widgets();
     register_shutdown_widget();
     register_lock_widget();
+    register_files_widget();
     register_clog_detection_widget();
     register_filament_buffer_widget();
     register_print_stats_widget();
@@ -110,6 +113,7 @@ void init_widget_registrations() {
     register_active_spool_widget();
     register_bypass_widget();
     register_display_message_widget();
+    register_printer_state_widget();
     register_tool_switcher_widget();
     register_nozzle_temps_widget();
     register_speed_flow_widget();

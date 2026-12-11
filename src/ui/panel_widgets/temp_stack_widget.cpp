@@ -82,10 +82,10 @@ using helix::ui::measure_text_px;
 
 TempStackWidget::TempStackWidget(const std::string& instance_id, PrinterState& printer_state,
                                  TemperatureService* temp_panel)
-    : instance_id_(instance_id), printer_state_(printer_state), temp_control_panel_(temp_panel) {
+    : PanelWidget(instance_id), printer_state_(printer_state), temp_control_panel_(temp_panel) {
     // Published before the manager parses the component, which drops a
     // binding whose subject is missing at parse time.
-    shape_.publish(subjects_, instance_id_ + "_shape", attr_storage_, true);
+    shape_.publish(subjects_, std::string(id()) + "_shape", attr_storage_, true);
     for (const auto& a : attr_storage_) {
         attrs_.push_back(a.c_str());
     }
@@ -266,9 +266,13 @@ void TempStackWidget::on_size_changed(int colspan, int rowspan, int width_px, in
     // tier. Side by side, then big rows, each take the largest text tier whose
     // arrangement fits the width and height, with the largest glyph that suits
     // that text, so a wider or taller box reads bigger.
+    const lv_font_t* icon_16 = helix::theme_scaled_face("mdi_icons_16", &mdi_icons_16);
+    const lv_font_t* icon_24 = helix::theme_scaled_face("mdi_icons_24", &mdi_icons_24);
+    const lv_font_t* icon_32 = helix::theme_scaled_face("mdi_icons_32", &mdi_icons_32);
+    const lv_font_t* icon_48 = helix::theme_scaled_face("mdi_icons_48", &mdi_icons_48);
     const char* big_size = kSizeStacked;
-    const lv_font_t* big_icon = &mdi_icons_24;
-    StackLayout layout = decide(kSizeStacked, &mdi_icons_24);
+    const lv_font_t* big_icon = icon_24;
+    StackLayout layout = decide(kSizeStacked, icon_24);
     // The stacked tier says which side-by-side shape the box takes, if any; the
     // search below then only decides how big it can be drawn.
     const bool big_shape = layout.shape == StackShape::Columns || layout.shape == StackShape::Rows;
@@ -280,10 +284,10 @@ void TempStackWidget::on_size_changed(int colspan, int rowspan, int width_px, in
                 theme_manager_get_font(theme_manager_size_to_font_token(tier, "xs"));
             if (!font)
                 continue;
-            for (lv_font_t* icon : {&mdi_icons_48, &mdi_icons_32, &mdi_icons_24}) {
+            for (const lv_font_t* icon : {icon_48, icon_32, icon_24}) {
                 // A glyph more than twice the text's height reads as a pictogram
                 // with a caption, not a temperature with a label.
-                if (icon->line_height > 2 * font->line_height && icon != &mdi_icons_24)
+                if (icon->line_height > 2 * font->line_height && icon != icon_24)
                     continue;
                 const StackLayout candidate = decide(tier, icon);
                 if (candidate.shape == want) {
@@ -320,8 +324,7 @@ void TempStackWidget::on_size_changed(int colspan, int rowspan, int width_px, in
     // rows, and in columns or big rows the largest glyph (48, 32 or 24px) that
     // is at most twice the text's height and fits the box.
     const lv_font_t* icon_font =
-        (columns || rows_big) ? big_icon
-                              : ((icon_above || tall_pixels) ? &mdi_icons_24 : &mdi_icons_16);
+        (columns || rows_big) ? big_icon : ((icon_above || tall_pixels) ? icon_24 : icon_16);
 
     // The component binds the flow, column sharing and captions to these.
     shape_.apply(layout);

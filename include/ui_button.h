@@ -3,8 +3,9 @@
 
 #pragma once
 
-struct _lv_obj_t;
-typedef struct _lv_obj_t lv_obj_t;
+#include "lvgl/lvgl.h"
+
+#include <optional>
 
 /**
  * @file ui_button.h
@@ -35,6 +36,10 @@ typedef struct _lv_obj_t lv_obj_t;
  *   - tertiary: ThemeManager::get_style(StyleRole::ButtonTertiary) (tertiary color bg)
  *   - warning: ThemeManager::get_style(StyleRole::ButtonWarning) (warning/amber color bg)
  *   - ghost: ThemeManager::get_style(StyleRole::ButtonGhost) (transparent bg)
+ *   The theme's button_style draws the accent variants solid, tonal, tinted or outline.
+ *
+ * - solid: "true" keeps an accent variant solid whatever the theme's button_style,
+ *   for a dialog's confirming action.
  *
  * - text: Button label text (optional, can be empty for icon-only buttons)
  *
@@ -185,3 +190,24 @@ lv_obj_t* ui_button_get_op_spinner(lv_obj_t* btn);
  * sentinel (see #1111).
  */
 bool ui_button_owns_user_data(const lv_obj_t* obj);
+
+/**
+ * @brief The shared variant style a button of @p variant wears
+ *
+ * @p solid picks an accent variant's solid twin, which ignores the theme's
+ * button_style (XML solid="true"). An unknown variant is primary. Shared by
+ * every button widget that takes a variant= attribute.
+ */
+// NAMESPACE_OK: joins this header's global ui_button_* free-function API
+lv_style_t* ui_button_variant_style(const char* variant, bool solid = false);
+
+/**
+ * @brief The label colour the theme's button_style gives @p btn's accent variant
+ *
+ * Tonal, tinted and outline letter an accent button in its own colour, already
+ * readable on the fill. Empty for a solid look, a neutral or non-accent variant,
+ * or a button whose fill something else changed: the caller then picks a
+ * colour readable on the fill.
+ */
+// NAMESPACE_OK: joins this header's global ui_button_* free-function API
+std::optional<lv_color_t> ui_button_themed_text_color(lv_obj_t* btn);

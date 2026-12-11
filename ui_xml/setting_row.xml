@@ -42,20 +42,21 @@
     <icon name="row_icon" src="$icon" size="sm" variant="secondary" hidden_if_empty="$icon"/>
     <!-- Label and optional description -->
     <lv_obj width="0"
-            height="content" style_pad_all="0" flex_flow="column" style_pad_gap="#space_sm" flex_grow="1"
-            scrollable="false">
+            height="content" style_pad_all="0" flex_flow="column" style_pad_gap="0" flex_grow="1" scrollable="false">
       <text_body name="label" width="100%" text="$label" translation_tag="$label_tag" long_mode="wrap">
         <bind_style_if_not_eq name="label_enabled" subject="$disabled" ref_value="$disabled_ref_value"/>
         <bind_style_if_eq name="label_disabled" subject="$disabled" ref_value="$disabled_ref_value"/>
       </text_body>
       <!-- Description wrapper: collapsed at parse time when there is no description or
            hide_description="true", so the reactive breakpoint bind below cannot bring back
-           an empty line. The label then centers vertically against the control. -->
+           an empty line. The label then centers vertically against the control. The space
+           above the description is its own padding, so a hidden description leaves none. -->
       <lv_obj width="100%"
               height="content" style_pad_all="0" style_border_width="0" scrollable="false"
               hidden_if_empty="$description" hidden_if_prop_eq="$hide_description|true">
         <text_small name="description"
-                    width="100%" text="$description" translation_tag="$description_tag" long_mode="wrap">
+                    width="100%" text="$description" translation_tag="$description_tag" long_mode="wrap"
+                    style_pad_top="#space_sm">
           <bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="2"/>
         </text_small>
       </lv_obj>

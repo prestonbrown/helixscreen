@@ -124,17 +124,18 @@ void submit_bounded_get(const std::string& url, const std::string& path, uint64_
         // this slow-lane worker for the full transfer.
         std::string body;
         uint64_t skip = 0;
-        bool first_chunk = true;
-        req->http_cb = [&req, &body, &skip, &first_chunk, offset,
-                        len](HttpMessage* msg, http_parser_state state, const char* data,
-                             size_t size) {
-            if (state != HP_BODY || data == nullptr || size == 0) {
-                return;
-            }
-            if (first_chunk) {
-                first_chunk = false;
+        req->http_cb = [&req, &body, &skip, offset, len](HttpMessage* msg, http_parser_state state,
+                                                         const char* data, size_t size) {
+            if (state == HP_HEADERS_COMPLETE) {
+                // libhv re-sends a request once when its connection drops, and the new
+                // response's body starts over from its first byte.
+                body.clear();
                 // The client parses responses, so the message is one.
                 skip = static_cast<HttpResponse*>(msg)->status_code == HTTP_STATUS_OK ? offset : 0;
+                return;
+            }
+            if (state != HP_BODY || data == nullptr || size == 0) {
+                return;
             }
             if (skip >= size) {
                 skip -= size;
@@ -417,6 +418,13 @@ void stream_to_file(const std::string& url, const std::string& path, const std::
         fail(MoonrakerErrorType::UNKNOWN, "Could not write the local copy (disk full?)");
         return;
     }
+    if (rc == ERR_RECV && status != 0) {
+        std::string of_total =
+            content_length != 0 ? " of " + std::to_string(content_length) : std::string();
+        fail(MoonrakerErrorType::CONNECTION_LOST,
+             "Transfer ended after " + std::to_string(received) + of_total + " bytes");
+        return;
+    }
     if (rc != 0) {
         fail(MoonrakerErrorType::CONNECTION_LOST,
              rc == ERR_TASK_TIMEOUT ? "The server stopped sending" : "No response received");
@@ -429,12 +437,6 @@ void stream_to_file(const std::string& url, const std::string& path, const std::
     }
     if (received == 0) {
         fail(MoonrakerErrorType::CONNECTION_LOST, "The server sent no file");
-        return;
-    }
-    if (content_length != 0 && received != content_length) {
-        fail(MoonrakerErrorType::CONNECTION_LOST, "Transfer ended after " +
-                                                      std::to_string(received) + " of " +
-                                                      std::to_string(content_length) + " bytes");
         return;
     }
     if (std::rename(part_path.c_str(), dest_path.c_str()) != 0) {

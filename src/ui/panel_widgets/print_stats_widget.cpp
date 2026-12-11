@@ -9,9 +9,6 @@
 
 #include "app_globals.h"
 #include "core/observer_factory.h"
-#include "core/subject.h"
-#include "helix_psram_attr.h"
-#include "i_moonraker_api.h"
 #include "locale_formats.h"
 #include "lvgl.h"
 #include "observe_language.h"
@@ -19,12 +16,10 @@
 #include "panel_widget_size.h"
 #include "print_activity.h"
 #include "src/ui/panel_widgets/content_chrome.h"
-#include "src/ui/panel_widgets/live_tile_owner.h"
-#include "subject_managed_panel.h"
+#include "src/ui/panel_widgets/print_stats_model.h"
 #include "system/subject_registry.h"
 #include "text_measure.h"
 #include "theme_manager.h"
-#include "widget_subjects.h"
 
 #include <spdlog/spdlog.h>
 
@@ -35,73 +30,6 @@
 using helix::ui::measure_text_px;
 
 namespace {
-
-// The verdict and texts the widget publishes, read by panel_widget_print_stats.xml.
-// Module-level because the widget is single-instance and registration rides
-// SubjectInitializer's panel-subject phase, so the subjects exist before any XML that
-// binds them is parsed.
-struct Subjects {
-    helix::Subject rung{};
-    helix::Subject content{};
-    helix::Subject support{};
-    helix::Subject show_bars{};
-    helix::Subject show_day_labels{};
-    helix::Subject side_by_side{};
-    helix::Subject strip_text{};
-    helix::Subject hero{};
-    helix::Subject hero_label{};
-    helix::Subject support_text{};
-    helix::Subject day[helix::kActivityDays]{};
-    helix::Subject day_label[helix::kActivityDays]{};
-    char hero_buf[24]{};
-    char hero_label_buf[96]{};
-    char support_text_buf[160]{};
-    char day_label_buf[helix::kActivityDays][16]{};
-};
-HELIX_PSRAM_BSS Subjects s_subj;
-helix::WidgetSubjects s_subjects{"PrintStatsWidgetSubjects"};
-// The instance bound to the live tile. Only it publishes: a transient instance (a
-// rebuild's outgoing widget) must not overwrite the tile's verdict.
-helix::LiveTileOwner<helix::PrintStatsWidget> s_tile;
-
-void print_stats_init_subjects() {
-    s_subjects.ensure_init([] {
-        UI_MANAGED_SUBJECT_INT(s_subj.rung, static_cast<int>(helix::SizeRung::Cell),
-                               "print_stats_rung", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_subj.content, static_cast<int>(helix::PrintStatsContent::Loading),
-                               "print_stats_content", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_subj.support, static_cast<int>(helix::PrintStatsSupport::None),
-                               "print_stats_support", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_subj.show_bars, 0, "print_stats_show_bars", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_subj.show_day_labels, 0, "print_stats_show_day_labels",
-                               s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_subj.side_by_side, 0, "print_stats_side_by_side", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_subj.strip_text,
-                               static_cast<int>(helix::PrintStatsStripText::HeadingWeek),
-                               "print_stats_strip_text", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_subj.hero, s_subj.hero_buf, "--", "print_stats_hero",
-                                  s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_subj.hero_label, s_subj.hero_label_buf, "",
-                                  "print_stats_hero_label", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_subj.support_text, s_subj.support_text_buf, "",
-                                  "print_stats_support_text", s_subjects);
-        // Subject names are held by pointer, so they must outlive this function.
-        static const char* const kDayNames[helix::kActivityDays] = {
-            "print_stats_day_0", "print_stats_day_1", "print_stats_day_2", "print_stats_day_3",
-            "print_stats_day_4", "print_stats_day_5", "print_stats_day_6"};
-        static const char* const kDayLabelNames[helix::kActivityDays] = {
-            "print_stats_day_label_0", "print_stats_day_label_1", "print_stats_day_label_2",
-            "print_stats_day_label_3", "print_stats_day_label_4", "print_stats_day_label_5",
-            "print_stats_day_label_6"};
-        for (int i = 0; i < helix::kActivityDays; ++i) {
-            UI_MANAGED_SUBJECT_INT(s_subj.day[i], 0, kDayNames[i], s_subjects);
-            UI_MANAGED_SUBJECT_STRING(s_subj.day_label[i], s_subj.day_label_buf[i], "",
-                                      kDayLabelNames[i], s_subjects);
-        }
-
-        spdlog::debug("[PrintStatsWidget] Subjects initialized");
-    });
-}
 
 using helix::line_px;
 
@@ -157,14 +85,32 @@ helix::RungNeeds measure_needs(const helix::ContentChrome& chrome) {
 namespace helix {
 
 void register_print_stats_widget() {
-    register_widget_factory(
-        "print_stats", [](const std::string&) { return std::make_unique<PrintStatsWidget>(); });
-    register_widget_subjects("print_stats", print_stats_init_subjects);
+    register_widget_factory("print_stats", [](const std::string& instance_id) {
+        return std::make_unique<PrintStatsWidget>(instance_id);
+    });
     lv_xml_register_event_cb(nullptr, "print_stats_clicked_cb",
                              PrintStatsWidget::print_stats_clicked_cb);
 }
 
-PrintStatsWidget::PrintStatsWidget() = default;
+PrintStatsWidget::PrintStatsWidget(const std::string& instance_id) : PanelWidget(instance_id) {
+    auto& own = instance_subjects();
+    subj_.rung = own.add_int("rung", static_cast<int>(SizeRung::Cell));
+    subj_.content = own.add_int("content", static_cast<int>(PrintStatsContent::Loading));
+    subj_.support = own.add_int("support", static_cast<int>(PrintStatsSupport::None));
+    subj_.show_bars = own.add_int("show_bars", 0);
+    subj_.show_day_labels = own.add_int("show_day_labels", 0);
+    subj_.side_by_side = own.add_int("side_by_side", 0);
+    subj_.strip_text =
+        own.add_int("strip_text", static_cast<int>(PrintStatsStripText::HeadingWeek));
+    subj_.hero = own.add_string("hero", 24, "--");
+    subj_.hero_label = own.add_string("hero_label", 96, "");
+    subj_.support_text = own.add_string("support_text", 160, "");
+    for (int i = 0; i < kActivityDays; ++i) {
+        const std::string n = std::to_string(i);
+        subj_.day[i] = own.add_int(("day_" + n).c_str(), 0);
+        subj_.day_label[i] = own.add_string(("day_label_" + n).c_str(), 16, "");
+    }
+}
 
 PrintStatsWidget::~PrintStatsWidget() {
     detach();
@@ -215,29 +161,41 @@ PrintStatsTileVerdict PrintStatsWidget::decide(int width_px, int height_px,
 }
 
 std::string PrintStatsWidget::count_line() const {
-    return format_print_count(lifetime_totals_.total_jobs);
+    const PrintHistoryTotals* totals = print_stats_model::lifetime_totals();
+    return totals ? format_print_count(totals->total_jobs) : std::string();
 }
 
 std::string PrintStatsWidget::full_line() const {
-    return format_lifetime_line(lifetime_totals_, true);
+    const PrintHistoryTotals* totals = print_stats_model::lifetime_totals();
+    return totals ? format_lifetime_line(*totals, true) : std::string();
 }
 
 void PrintStatsWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     widget_obj_ = widget_obj;
     parent_screen_ = parent_screen;
 
-    s_tile.claim(this);
     install_delete_hook(widget_obj_);
 
     // Nothing is fetched here; data loading waits for on_activate(), which runs
     // when the tile's page becomes visible.
+    if (!holds_totals_) {
+        holds_totals_ = true;
+        print_stats_model::hold();
+    }
+    const auto token = lifetime_.token();
+    totals_listener_ = [this, token]() {
+        if (token.expired())
+            return;
+        refresh();
+    };
+    print_stats_model::add_listener(&totals_listener_);
+
     if (auto* hm = get_print_history_manager()) {
-        auto token = lifetime_.token();
         history_observer_ = [this, token]() {
             if (token.expired())
                 return;
             // A finished print changes the server totals too, so re-ask.
-            fetch_lifetime_totals();
+            print_stats_model::fetch_lifetime_totals();
             refresh();
         };
         hm->add_observer(&history_observer_);
@@ -253,9 +211,10 @@ void PrintStatsWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
 
 void PrintStatsWidget::on_activate() {
     // Instances are recycled across grid rebuilds, so this runs again on every
-    // activation: the totals request is the only thing that re-seeds a fresh
-    // instance's lifetime figures (attach() cannot, see above).
-    fetch_lifetime_totals();
+    // activation: the totals request is the only thing that re-seeds the lifetime
+    // figures once the last copy let them go (attach() cannot, see above). Copies
+    // activated together send one request.
+    print_stats_model::fetch_lifetime_totals();
 
     auto* hm = get_print_history_manager();
     if (!hm)
@@ -280,10 +239,12 @@ void PrintStatsWidget::on_activate() {
 
 void PrintStatsWidget::detach() {
     lifetime_.invalidate();
-    // invalidate() drops any totals callback still in flight, so the guard has
-    // to be cleared by hand: this instance may be recycled into the next grid
-    // rebuild, and a stale flag would block its refetch forever.
-    lifetime_totals_in_flight_ = false;
+    print_stats_model::remove_listener(&totals_listener_);
+    totals_listener_ = nullptr;
+    if (holds_totals_) {
+        holds_totals_ = false;
+        print_stats_model::release();
+    }
     if (auto* hm = get_print_history_manager()) {
         hm->remove_observer(&history_observer_);
     }
@@ -295,21 +256,17 @@ void PrintStatsWidget::detach() {
     widget_obj_ = nullptr;
     parent_screen_ = nullptr;
 
-    if (PrintStatsWidget* displaced = s_tile.release(this))
-        displaced->refresh();
-
     spdlog::debug("[PrintStatsWidget] Detached");
 }
 
 void PrintStatsWidget::on_hooked_root_deleted() {
     // Runs inside LVGL's delete event: drop pointers and expire the guard only.
     //
-    // refresh() publishes through static lv_subject_t values rather than into the
-    // tile tree, so a drained totals callback is harmless on its own. What is not
-    // harmless is widget_obj_ outliving the object it names: a later detach() would
-    // call lv_obj_set_user_data() on freed memory.
+    // refresh() publishes through this copy's subjects rather than into the tile tree,
+    // so a drained totals notification is harmless on its own. What is not harmless is
+    // widget_obj_ outliving the object it names: a later detach() would call
+    // lv_obj_set_user_data() on freed memory.
     lifetime_.invalidate();
-    lifetime_totals_in_flight_ = false;
     widget_obj_ = nullptr;
     parent_screen_ = nullptr;
 }
@@ -325,45 +282,15 @@ bool PrintStatsWidget::fits_at(int width_px, int height_px) const {
     return decide(width_px, height_px, PrintStatsContent::Activity, false).fits;
 }
 
-void PrintStatsWidget::fetch_lifetime_totals() {
-    if (lifetime_totals_in_flight_)
-        return;
-
-    IMoonrakerAPI* api = get_moonraker_api();
-    if (!api)
-        return;
-
-    lifetime_totals_in_flight_ = true;
-
-    // Both callbacks fire on the HTTP/WebSocket thread and touch members, so
-    // both go through bg_cb: it marshals the whole body to the main thread and
-    // drops it if the widget was torn down while the request was in flight.
-    api->history().get_history_totals(
-        lifetime_.bg_cb("PrintStatsWidget::get_history_totals",
-                        [this](const PrintHistoryTotals& totals) {
-                            lifetime_totals_in_flight_ = false;
-                            lifetime_totals_ = totals;
-                            lifetime_totals_valid_ = true;
-                            refresh();
-                        }),
-        lifetime_.bg_cb("PrintStatsWidget::get_history_totals_error",
-                        [this](const MoonrakerError& error) {
-                            lifetime_totals_in_flight_ = false;
-                            spdlog::warn("[PrintStatsWidget] Totals fetch failed, the lifetime "
-                                         "line stays hidden: {}",
-                                         error.message);
-                        }));
-}
-
 void PrintStatsWidget::refresh() {
-    if (granted_w_ <= 0 || granted_h_ <= 0 || !s_tile.is_owner(this))
+    if (granted_w_ <= 0 || granted_h_ <= 0)
         return;
 
     auto* hm = get_print_history_manager();
     const bool loaded = hm && hm->is_loaded(helix::HistoryScope::RECENT);
     const int cached_jobs = hm ? static_cast<int>(hm->get_jobs().size()) : 0;
-    const int64_t lifetime_prints =
-        lifetime_totals_valid_ ? static_cast<int64_t>(lifetime_totals_.total_jobs) : -1;
+    const PrintHistoryTotals* totals = print_stats_model::lifetime_totals();
+    const int64_t lifetime_prints = totals ? static_cast<int64_t>(totals->total_jobs) : -1;
     const PrintStatsContent content = print_stats_content(loaded, cached_jobs, lifetime_prints);
     const ActivityDayStarts starts = local_day_starts(std::time(nullptr));
     const WeekActivity week = hm ? summarize_week(hm->get_jobs(), starts) : WeekActivity{};
@@ -381,7 +308,7 @@ void PrintStatsWidget::refresh() {
     }
 
     const PrintStatsTileVerdict verdict =
-        decide(granted_w_, granted_h_, content, lifetime_totals_valid_, hero, hero_label);
+        decide(granted_w_, granted_h_, content, totals != nullptr, hero, hero_label);
     if (verdict.strip_text >= PrintStatsStripText::HeadingShort)
         hero_label = strip_short_label(content, hero_label);
 
@@ -392,23 +319,23 @@ void PrintStatsWidget::refresh() {
         support_text = full_line();
     }
 
-    helix::ui::set_int_if_changed(&s_subj.rung, static_cast<int>(verdict.rung));
-    helix::ui::set_int_if_changed(&s_subj.content, static_cast<int>(content));
-    helix::ui::set_int_if_changed(&s_subj.support, static_cast<int>(verdict.support));
-    helix::ui::set_int_if_changed(&s_subj.show_bars, verdict.show_bars ? 1 : 0);
-    helix::ui::set_int_if_changed(&s_subj.show_day_labels, verdict.show_day_labels ? 1 : 0);
-    helix::ui::set_int_if_changed(&s_subj.side_by_side, verdict.side_by_side ? 1 : 0);
-    helix::ui::set_int_if_changed(&s_subj.strip_text, static_cast<int>(verdict.strip_text));
-    helix::ui::copy_string_if_changed(&s_subj.hero, hero.c_str());
-    helix::ui::copy_string_if_changed(&s_subj.hero_label, hero_label.c_str());
-    helix::ui::copy_string_if_changed(&s_subj.support_text, support_text.c_str());
+    helix::ui::set_int_if_changed(subj_.rung, static_cast<int>(verdict.rung));
+    helix::ui::set_int_if_changed(subj_.content, static_cast<int>(content));
+    helix::ui::set_int_if_changed(subj_.support, static_cast<int>(verdict.support));
+    helix::ui::set_int_if_changed(subj_.show_bars, verdict.show_bars ? 1 : 0);
+    helix::ui::set_int_if_changed(subj_.show_day_labels, verdict.show_day_labels ? 1 : 0);
+    helix::ui::set_int_if_changed(subj_.side_by_side, verdict.side_by_side ? 1 : 0);
+    helix::ui::set_int_if_changed(subj_.strip_text, static_cast<int>(verdict.strip_text));
+    helix::ui::copy_string_if_changed(subj_.hero, hero.c_str());
+    helix::ui::copy_string_if_changed(subj_.hero_label, hero_label.c_str());
+    helix::ui::copy_string_if_changed(subj_.support_text, support_text.c_str());
     for (int i = 0; i < kActivityDays; ++i) {
         const std::time_t day_start = static_cast<std::time_t>(starts[static_cast<size_t>(i)]);
         std::tm local{};
         localtime_r(&day_start, &local);
-        helix::ui::set_int_if_changed(&s_subj.day[i], bars[static_cast<size_t>(i)]);
+        helix::ui::set_int_if_changed(subj_.day[i], bars[static_cast<size_t>(i)]);
         helix::ui::copy_string_if_changed(
-            &s_subj.day_label[i],
+            subj_.day_label[i],
             weekday_initial(helix::locale::format_localized_weekday_abbr(&local)).c_str());
     }
 

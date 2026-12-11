@@ -37,9 +37,6 @@ class TempStackWidget : public PanelWidget {
         return true;
     }
     bool on_edit_configure() override;
-    const char* id() const override {
-        return "temp_stack";
-    }
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     /// The stack component's per-instance arrangement subjects; the carousel binds none.
     const char** xml_attrs() const override {
@@ -47,7 +44,6 @@ class TempStackWidget : public PanelWidget {
     }
 
   private:
-    std::string instance_id_;
     PrinterState& printer_state_;
     TemperatureService* temp_control_panel_;
     nlohmann::json config_;

@@ -85,7 +85,7 @@ keeps_gate() {
 @test "the APK leaves out every compiled font source" {
   # The fonts/*.c arrays are linked into libmain.so through CMake's FONT_SOURCES
   # glob; the glob exclusion in copyAssets keeps any new one out of the APK too.
-  grep -qE '^file\(GLOB FONT_SOURCES "\$\{PROJECT_ROOT\}/assets/fonts/\*\.c"\)$' "$CMAKE"
+  grep -qE '^file\(GLOB FONT_SOURCES (CONFIGURE_DEPENDS )?"\$\{PROJECT_ROOT\}/assets/fonts/\*\.c"\)$' "$CMAKE"
   grep -qE "^def compiledFontSources = 'fonts/\*\.c'$" android/app/build.gradle
   sed -n "/^task copyAssets/,/^}/p" android/app/build.gradle | grep -qE '^[[:space:]]+exclude compiledFontSources$'
   # Nothing reads a font C source at runtime: the only runtime font loader takes

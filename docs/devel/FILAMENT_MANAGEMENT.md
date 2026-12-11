@@ -2139,8 +2139,10 @@ Per-slot error indicators and per-unit error badges, driven by `SlotInfo.error` 
 Three backend sources (encoder, Flowguard, AFC buffer) feed one set of `clog_meter_*`
 subjects, derived in `AmsState::sync_clog_meter_from_info()`
 (`src/printer/ams_state_clog.cpp`). Source precedence is **flowguard > encoder > AFC
-buffer** (then the legacy `clog_detection` flag), overridable per widget via
-`set_source_override()` (0 auto, 1 encoder, 2 flowguard, 3 AFC). A buffer's
+buffer** (then the legacy `clog_detection` flag). Those subjects carry the unconfigured
+reading; each Clog Detection widget copy publishes its own reading under its configured
+source (0 auto, 1 encoder, 2 flowguard, 3 AFC) and danger threshold through
+`AmsState::publish_clog_meter()`, from the inputs of the last sync. A buffer's
 position is not clog detection and never reaches these subjects; see
 [Filament buffer reading](#filament-buffer-reading).
 
@@ -2467,7 +2469,7 @@ spinner on the panel). The other three surfaces share one execution layer instea
 | Filament panel | `FilamentPanel::execute_load()` / `execute_unload()` | The Load / Unload buttons on the Filament nav panel | Yes - full ladder, `ParamPolicy::Prompt`, own execution |
 | AMS operation sidebar | `AmsOperationSidebar::handle_load_with_preheat(slot)` / `handle_unload(slot)` | Slot grid + context menu on the AMS panel and the AMS Overview panel (both own a `unique_ptr` to one) | Yes - full ladder, `ParamPolicy::Prompt`, own execution |
 | Mid-print runout dialog | `FilamentRunoutHandler::dispatch_load()` | `RunoutGuidanceModal`'s Load button during a print or runout pause | Yes - full ladder, `ParamPolicy::Suppress`, via `filament_op_execute.h` |
-| Idle runout dialog | `PrintStatusWidget::show_idle_runout_modal()` | A real runout detected while STANDBY / COMPLETE / CANCELLED | Yes - `PrintStatusWidget::dispatch_load()` calls `filament_op_execute.h` directly (`src/ui/panel_widgets/print_status_widget.cpp#set_config`); it does not hand off to the Filament panel |
+| Idle runout dialog | `PrintStatusWidget::show_idle_runout_modal()` | A real runout detected while STANDBY / COMPLETE / CANCELLED | Yes - `PrintStatusWidget::dispatch_load()` calls `filament_op_execute.h` directly (`src/ui/panel_widgets/print_status_widget.cpp#dispatch_load`); it does not hand off to the Filament panel |
 | Home tile | `FilamentSensorWidget::handle_click()` | Tap on the "Filament Sensor" home-panel tile | Depends on state - disabled sensor opens `SensorSettingsOverlay` (no dispatch); printing shows `RunoutGuidanceModal` status-only (no dispatch); otherwise the full Load/Unload/Purge modal dispatches via `filament_op_execute.h`, same as the runout dialogs |
 
 None of the five surfaces navigate away to dispatch anymore. `plan_load()` /

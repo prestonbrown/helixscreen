@@ -84,7 +84,7 @@
         <text_small name="preparing_eta"
                     bind_text="print_start_time_left" style_text_color="#text_muted" flex_grow="1" long_mode="dots"/>
       </lv_obj>
-      <progress_bar name="print_progress" bind_value="print_progress_display">
+      <progress_bar name="print_progress" bind_value="print_progress_display" sheen="true">
         <bind_flag_if_eq subject="preparing_visible" flag="hidden" ref_value="1"/>
       </progress_bar>
       <!-- Its sweep runs at every value, 0 included, because the value is an
@@ -94,7 +94,9 @@
       </progress_bar_estimate>
       <!-- Filament: the runout glyph, or the active lane with an AMS, and tool changes. -->
       <print_status_filament_row width="100%"/>
-      <print_status_up_next name="up_next_row" width="100%"/>
+      <print_status_up_next name="up_next_row" width="100%">
+        <bind_flag_if cond="job_queue_count eq 0 or (ui_breakpoint eq 0 and ps_strip_stacked eq 0)" flag="hidden"/>
+      </print_status_up_next>
     </lv_obj>
 
     <!-- Pause, Tune, More, Cancel / Reprint. -->

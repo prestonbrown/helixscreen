@@ -569,6 +569,7 @@ translations:
   Auto refill failed: Automatyczne doładowanie nieudane
   Auto refill found no other slot with the same vendor, color and type.: Automatyczne doładowanie nie znalazło innego slotu z tym samym producentem, kolorem i typem.
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: Automatyczne doładowanie wymaga ustawienia producenta, koloru i typu dla pustego slotu, a nie są ustawione.
+  Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: 'Auto obraca ekran razem z urządzeniem. Poziomo lub Pionowo blokuje go.'
   Auto-Detect: Wykryj automatycznie
   Auto-Heat on Load: Automatyczne grzanie przy ładowaniu
   Auto-Replenish: Auto-Replenish
@@ -767,6 +768,9 @@ translations:
   'Building preview: %d%%': 'Budowanie podglądu: %d%%'
   Bundle Uploaded: Pakiet wysłany
   Busy: Zajęta
+  Button Radius: 'Zaokrąglenie przycisków'
+  Button Style: 'Styl przycisków'
+  Button corner roundness: 'Zaokrąglenie rogów przycisków'
   Button taps and navigation sounds: Dźwięki dotknięć i nawigacji
   Buzz Servo: Brzęczenie serwa
   Buzzing the motor of {}: Brzęczenie silnika {}
@@ -2224,6 +2228,7 @@ translations:
   File not found on printer.: Nie znaleziono pliku na drukarce.
   'File not found: {}': 'Nie znaleziono pliku: {}'
   Filename: Nazwa pliku
+  Files: Pliki
   Filter: Filtr
   Filter Fan: Wentylator filtra
   Find the print speeds that shake the printer: Znajdź prędkości druku, które trzęsą drukarką
@@ -2269,6 +2274,7 @@ translations:
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
   Flashforge VDS: 'Flashforge VDS'
+  Flat: 'Płaski'
   Flat, lines fused, smooth: Płaska, linie zlane, gładka
   Flip: Odwróć
   Flip Clock: Zegar klapkowy
@@ -2350,6 +2356,7 @@ translations:
 
     Dotknij, aby zagrać ponownie'
   Gantry leveling failed: Poziomowanie bramy nieudane
+  Gap between home screen widgets: Odstęp między widżetami ekranu głównego
   Gate: Gate
   Gates: Gate'y
   Gateway: Brama
@@ -2367,9 +2374,12 @@ translations:
   GitHub response too large: 'Odpowiedź GitHub jest zbyt duża'
   Give a material your slicer sends its own offset: "Nadaj osobny offset materiałowi wysyłanemu przez slicer"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Daj każdej funkcji własny pin i sprawdź pisownię z przykładową konfiguracją płyty, potem uruchom ponownie Klippera.
+  Give each home screen widget its own card: Każdy widżet ekranu głównego na osobnej karcie
+  Glass: 'Szkło'
   Glass Effects: Efekty szkła
   Global: Globalny
   Global Z offset: Globalny offset Z
+  Glow: 'Poświata'
   Good: Dobry
   Good Accuracy: Dobra dokładność
   Good Enough: Wystarczająco
@@ -2608,6 +2618,7 @@ translations:
   Hours: Godziny
   Hours left: 'Pozostałe godziny'
   How Z-axis movement is displayed: Jak wyświetlany jest ruch osi Z
+  How action buttons are drawn: 'Wygląd przycisków akcji'
   How far and how fast a lane ejects: Jak daleko i jak szybko tor wysuwa filament
   How far filament is pushed back into the box on eject: Jak daleko filament jest cofany do boxa przy wysuwaniu
   How far filament is pushed back into the box on eject (mm): Jak daleko filament jest cofany do boxa przy wysuwaniu (mm)
@@ -2618,6 +2629,7 @@ translations:
   : Jak długo trzymać, zanim dotknięcie liczy się jako przytrzymanie, w ms (zwiększ, jeśli tryb edycji lub inne akcje przytrzymania uruchamiają się przypadkiem)
   How many labels to print: Ile etykiet wydrukować
   How much a load pushes through the nozzle: Ile filamentu ładowanie przepycha przez dyszę
+  How progress bars are drawn: 'Jak rysowane są paski postępu'
   How the Jog tab arranges its buttons: Jak zakładka Ruch układa przyciski
   ? How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   : Jak napędzane są osie drukarki według konfiguracji Klippera. HelixScreen na tej podstawie decyduje, jak działa bazowanie i które narzędzia pasków i ruchu mają zastosowanie.
@@ -2910,6 +2922,7 @@ translations:
   Label printed: Wydrukowano etykietę
   Labels: Etykiety
   Labels Per Sheet: Etykiet na arkuszu
+  Landscape: 'Poziomo'
   Lane: Tor
   Lane Settings: Ustawienia toru
   Lane name contains invalid characters: Nazwa toru zawiera niedozwolone znaki
@@ -3806,6 +3819,7 @@ translations:
   'Off:': 'Wył.:'
   'Off: runs with these values without asking': 'Wył.: uruchamia z tymi wartościami bez pytania'
   Offer to save Z-offset changes to the printer config: Proponuj zapis zmian offsetu Z w konfiguracji drukarki
+  Offline: 'Offline'
   Offset: Offset
   Offset per material: Offset dla materiału
   Offsets Saved: Offsety zapisane
@@ -3847,6 +3861,7 @@ translations:
   Open the door or lid to let it cool, check the exhaust fan, then resume.: Otwórz drzwi lub pokrywę, aby ostudzić, sprawdź wentylator wyciągowy, potem wznów.
   Open the extruder as your manual shows.: Otwórz ekstruder zgodnie z instrukcją.
   Open the slot editor when you load a new spool: Otwieraj edytor slotu po załadowaniu nowej szpuli
+  Open your print files: Otwórz swoje pliki do druku
   OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here: OpenAMS trzyma tę szpulę w Spoolman, który przyjmuje tu tylko materiał, kolor, markę i wagę
   OpenAMS manages this spool's link: OpenAMS zarządza powiązaniem tej szpuli
   This filament system has no tip forming to tune: 'Ten system filamentu nie ma formowania końcówki do dostrojenia'
@@ -3872,6 +3887,7 @@ translations:
   Other: Inny
   Other…: Inne…
   Outcome: Wynik
+  Outline: 'Kontur'
   Output Device: Urządzenie wyjściowe
   Output Mode: Tryb wyjścia
   Output Pin: Pin wyjściowy
@@ -4049,6 +4065,7 @@ translations:
   Poor Accuracy: Słaba dokładność
   Poor match: Słabe dopasowanie
   Port: Port
+  Portrait: 'Pionowo'
   Position: Pozycja
   Position unknown: Nieznana pozycja
   Post-Sensor Clear: Dystans po zwolnieniu czujnika
@@ -4220,6 +4237,7 @@ translations:
   'Printer Setup: Review': 'Konfiguracja drukarki: podsumowanie'
   'Printer Setup: Touch Calibration': 'Konfiguracja drukarki: kalibracja dotyku'
   Printer Shutdown: Wyłączenie drukarki
+  Printer State: 'Stan drukarki'
   Printer Type: Typ drukarki
   Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X}): Drukarka przyjęła zadanie, ale nie drukuje — sprawdź pokrywę, papier i typ etykiety (firmware status=0x{:02X} error=0x{:02X})
   'Printer command ''{}'' failed: {}': 'Polecenie drukarki „{}” nieudane: {}'
@@ -4260,6 +4278,7 @@ translations:
   Printing now: Teraz drukuje
   Printing test label...: Drukowanie etykiety testowej...
   Printing with the wrong material can cause clogs, poor adhesion, or failed prints.: Druk złym materiałem może powodować zatory, słabą przyczepność lub nieudane wydruki.
+  Printing, paused, idle or offline at a glance: 'Drukuje, wstrzymana, bezczynna czy offline na pierwszy rzut oka'
   'Printing: start after this job': 'Drukuje: start po tym zadaniu'
   Prints: Wydruki
   Prints Trend: Trend wydruków
@@ -4303,6 +4322,7 @@ translations:
   Profile renamed: Zmieniono nazwę profilu
   Profiles: Profile
   Progress: Postęp
+  Progress Style: 'Styl postępu'
   Progress, file, and time remaining: Postęp, plik i pozostały czas
   Prompt before running this macro: Pytaj przed uruchomieniem tego makra
   Provide a boolean {}: Podaj wartość logiczną {}
@@ -4610,6 +4630,7 @@ translations:
   Restart to apply: 'Uruchom ponownie, aby zastosować'
   Restart, seat the toolhead again and check that the hotend is fully inserted.: Uruchom ponownie, osadź ponownie głowicę i sprawdź, czy hotend jest całkowicie wsunięty.
   Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide: Uruchom ponownie drukarkę. Jeśli SSH nadal odmawia, zobacz poradnik instalacji Snapmaker U1
+  Restarting: 'Restart'
   Restarting HelixScreen...: Restart HelixScreen...
   Restarting Klipper to drop the results...: Restart Klippera w celu odrzucenia wyników...
   Restarting Klipper...: Restart Klippera...
@@ -4681,6 +4702,7 @@ translations:
   Right: Prawo
   Right belt: Prawy pasek
   'Role:': 'Rola:'
+  Roomy: Przestronny
   Rotate: Obróć
   Rotating tips for using your printer: Zmieniające się wskazówki korzystania z drukarki
   Rotation: Obrót
@@ -4869,6 +4891,7 @@ translations:
   Screen & Power: Ekran i zasilanie
   Screen Blank: Wygaszanie ekranu
   Screen Dim: Przyciemnianie ekranu
+  Screen Orientation: 'Orientacja ekranu'
   Screen Rotation: Obrót ekranu
   Screen Sharing: Udostępnianie ekranu
   Screen dims to lower brightness after period of inactivity: Ekran przyciemnia się po okresie bezczynności
@@ -4965,6 +4988,7 @@ translations:
   Sensors: Czujniki
   Sensors that detect filament running out or jamming. Set what each one does in the sensor settings.: Czujniki wykrywające koniec lub zator filamentu. Ustaw działanie każdego w ustawieniach czujników.
   Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings.: Czujniki mierzące średnicę podawanego filamentu. Skonfiguruj je w ustawieniach czujników.
+  Separate Cards: Oddzielne karty
   Separate on/off macros. HelixScreen tracks the state.: Osobne makra wł./wył. HelixScreen śledzi stan.
   Server Setup: Konfiguracja serwera
   Server-side edits: Edycje po stronie serwera
@@ -5121,6 +5145,7 @@ translations:
   Soft: Miękki
   Soft filament is never unloaded: Miękki filament nigdy nie jest rozładowywany
   Software Updates: Aktualizacje oprogramowania
+  Solid: 'Pełny'
   Some filaments don't match the slicer's intent.: Niektóre filamenty nie zgadzają się z ustawieniami slicera.
   'Some mapped slots are short on filament:': 'Niektórym przypisanym slotom brakuje filamentu:'
   Some settings will take effect after restart.: Niektóre ustawienia zadziałają po restarcie.
@@ -5132,6 +5157,7 @@ translations:
   Sounds: Dźwięki
   Source: Źródło
   Space Debris mod by Markus 'Captain' Kaarlonen: Moduł Space Debris autorstwa Markusa „Captain” Kaarlonena
+  Spacious: Obszerny
   Spaghetti Detection: Wykrywanie spaghetti
   Spaghetti detected: Wykryto spaghetti
   Spaghetti detected (%d%%): Wykryto spaghetti (%d%%)
@@ -5231,6 +5257,7 @@ translations:
   Start the calibration again: Rozpocznij kalibrację ponownie
   Start the calibration again from the screen.: Rozpocznij kalibrację ponownie z ekranu.
   Started: Rozpoczęto
+  Starting: 'Uruchamianie'
   Starting Print...: Rozpoczynanie druku...
   Starting download...: Rozpoczynanie pobierania...
   Starting nozzle clean...: Rozpoczynanie czyszczenia dyszy...
@@ -5996,6 +6023,7 @@ translations:
   This AFC system does not support bypass mode: Ten system AFC nie obsługuje trybu obejścia
   This CFS firmware exposes no external spool slot: To firmware CFS nie udostępnia slotu szpuli zewnętrznej
   This Happy Hare system does not support bypass mode: Ten system Happy Hare nie obsługuje trybu obejścia
+  Needs a bigger tile: 'Wymaga większego kafelka'
   Needs a newer Moonraker to hold uploads.: Wymaga nowszego Moonrakera do przechowywania przesłanych plików.
   This also stops the running cycle.: 'To także zatrzyma trwający cykl.'
   This applies now. Klipper's extrusion limit follows at its next restart.: "Zmiana działa od razu. Limit ekstruzji Klippera zmieni się przy następnym restarcie."
@@ -6202,6 +6230,7 @@ translations:
   Timeout: Limit czasu
   Times: Czasy
   Timezone: Strefa czasowa
+  Tinted: 'Barwiony'
   Tip Forming: Formowanie końcówki
   Tip Forming Failed: Formowanie końcówki nieudane
   Tip forming: 'Formowanie końcówki'
@@ -6236,6 +6265,7 @@ translations:
   Toggle this tool's toolhead LED: Przełącz LED głowicy tego narzędzia
   Toggle toolhead LED for an extruder: Przełącz LED głowicy dla ekstrudera
   'Toggle:': 'Przełącz:'
+  Tonal: 'Tonalny'
   Too high: Za wysoko
   'Too high: lines not sticking': 'Za wysoko: linie nie trzymają'
   Too humid: Za wilgotno
@@ -6687,6 +6717,7 @@ translations:
   WiFi unavailable. Cannot scan for networks.: WiFi niedostępne. Nie można wyszukać sieci.
   WiFi was configured but hardware is not available. Check system configuration.: WiFi było skonfigurowane, ale sprzęt jest niedostępny. Sprawdź konfigurację systemu.
   Widget Labels: Etykiety widżetów
+  Widget Spacing: Odstęp widżetów
   Widget removed: Usunięto widżet
   Width: Szerokość
   Width Sensor: Czujnik szerokości

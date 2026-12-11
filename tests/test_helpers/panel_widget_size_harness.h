@@ -147,7 +147,8 @@ class PanelWidgetHarnessBase {
         // reach its XML, so every binding on them is dropped at parse time and
         // the tile cannot answer its own sizing verdict: it measures as though
         // the feature were absent.
-        obj_ = static_cast<lv_obj_t*>(lv_xml_create(screen, component.c_str(), widget.xml_attrs()));
+        std::vector<const char*> attrs = widget.component_attrs();
+        obj_ = static_cast<lv_obj_t*>(lv_xml_create(screen, component.c_str(), attrs.data()));
         if (require) {
             REQUIRE(obj_ != nullptr);
         }
@@ -238,19 +239,23 @@ template <typename W> class PanelWidgetHarness : public PanelWidgetHarnessBase {
 /// created, there is just no instance to attach or resize.
 class RegistryWidgetHarness : public PanelWidgetHarnessBase {
   public:
+    /// @p instance_id names the copy, as the layout would ("fan:2"); empty
+    /// builds the first copy, whose instance id is the registry id.
     RegistryWidgetHarness(lv_obj_t* screen, const PanelWidgetDef& def,
-                          const helix::CellMetrics* metrics = nullptr) {
+                          const helix::CellMetrics* metrics = nullptr,
+                          const std::string& instance_id = {}) {
         if (metrics) {
             set_cell_metrics(*metrics);
         }
+        const std::string id = instance_id.empty() ? std::string(def.id) : instance_id;
         if (def.factory) {
-            owned_ = def.factory(def.id);
+            owned_ = def.factory(id);
         }
         if (owned_) {
             owned_->set_config(nlohmann::json::object());
             created_ = create_and_attach(screen, *owned_, /*require=*/false);
         } else {
-            created_ = create_only(screen, (std::string("panel_widget_") + def.id).c_str());
+            created_ = create_only(screen, widget_component_name(id).c_str());
         }
     }
 

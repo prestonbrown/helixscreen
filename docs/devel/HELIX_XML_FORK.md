@@ -43,7 +43,7 @@ deleted. It is the highest-water-mark MIT XML engine that has ever existed. "Ext
 9.4" is a useful shorthand but undersells the base by 358 commits, which is where slots, `bind_style_prop`, the imagebutton parser, blur styles,
 local style selectors, color/opa animation, and the `state_changed` trigger came from.
 
-The LVGL submodule itself is pinned at **v9.6.0** with XML and expat excluded from
+The LVGL submodule itself is pinned at **v9.6.0 plus the `release/v9.6` backports** with XML and expat excluded from
 the build (`LVGL_SRCS` in the `Makefile` filters them out). So we run new LVGL core with the last MIT XML engine bolted on.
 
 ## Licensing

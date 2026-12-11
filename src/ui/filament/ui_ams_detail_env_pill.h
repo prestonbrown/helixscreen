@@ -61,7 +61,9 @@ bool env_pill_over_unit(int32_t w, int32_t h, const EnvPillRoom& room, UnitTop u
 }
 
 /// Where the tray's layout stands the environment pill, recorded for update_env_pill(): its
-/// place against the unit, absolute. All zero until the tray lays a unit out.
+/// place against the unit, absolute as the pill's parent stood at @p frame. A parent that moves
+/// since (the panel sliding in) carries the place with it. All zero until the tray lays a unit
+/// out.
 struct EnvPillPlan {
     bool valid = false;
     int32_t left = 0;         ///< its left edge at its place
@@ -71,6 +73,7 @@ struct EnvPillPlan {
     bool in_view = false;     ///< held whole inside what shows of the unit view
     bool over_unit = false;   ///< over a drawn unit: in the labels' row where that holds it
     bool in_row = false;      ///< the unit view's row keeps its width beside the unit
+    lv_point_t frame{0, 0};   ///< the pill's parent's content origin when the place was recorded
 };
 
 /// Where the environment pill @p w by @p h (its own height) stands, absolute: at @p plan's place
@@ -103,6 +106,9 @@ lv_area_t env_pill_spot(const EnvPillPlan& plan, int32_t w, int32_t h, const lv_
     return spot;
 }
 
+/// Notes where @p pill's parent stands as @p plan is recorded, then places the pill: every
+/// writer of a plan ends here.
+void record_env_pill_plan(EnvPillPlan& plan, lv_obj_t* pill);
 /// Places the environment pill from the tray's recorded plan, the labels over the unit and the
 /// bypass spool's kept room, and keeps its width in the unit view's row where the plan asks.
 /// The one writer of its place, hidden or shown; run whenever any of those moves.

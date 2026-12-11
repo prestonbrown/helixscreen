@@ -192,10 +192,10 @@ endif()
 # (CMake won't glob them with *.cpp anyway, but be explicit)
 
 # Glob font sources
-file(GLOB FONT_SOURCES "${PROJECT_ROOT}/assets/fonts/*.c")
+file(GLOB FONT_SOURCES CONFIGURE_DEPENDS "${PROJECT_ROOT}/assets/fonts/*.c")
 
 # Glob generated translation source
-file(GLOB TRANS_SOURCES "${PROJECT_ROOT}/src/generated/*.c")
+file(GLOB TRANS_SOURCES CONFIGURE_DEPENDS "${PROJECT_ROOT}/src/generated/*.c")
 
 # Quirc QR decoder library (vendored)
 file(GLOB QUIRC_SOURCES "${PROJECT_ROOT}/lib/quirc/lib/*.c")

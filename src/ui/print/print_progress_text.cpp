@@ -13,12 +13,23 @@
 #include "printer_state.h"
 #include "tune_controller.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <cstdio>
 #include <cstring>
 
 namespace helix::ui {
+
+std::string finish_text(const helix::format::FinishClock& clock) {
+    if (clock.time.empty())
+        return {};
+    // The day count stays outside the sentence: "+1" reads the same in every locale.
+    std::string text = fmt::format(lv_tr("Done {}"), clock.time);
+    if (clock.days_later > 0)
+        text += fmt::format(" +{}", clock.days_later);
+    return text;
+}
 
 void PrintProgressText::init_subjects(SubjectManager& subjects) {
     UI_MANAGED_SUBJECT_STRING(layer_text_subject_, layer_text_buf_, "0 / 0", "print_layer_text",
@@ -29,6 +40,7 @@ void PrintProgressText::init_subjects(SubjectManager& subjects) {
     UI_MANAGED_SUBJECT_STRING(remaining_subject_, remaining_buf_, "0h 00m", "print_remaining",
                               subjects);
     UI_MANAGED_SUBJECT_STRING(eta_subject_, eta_buf_, "", "print_eta", subjects);
+    UI_MANAGED_SUBJECT_STRING(finish_subject_, finish_buf_, "", "print_finish_text", subjects);
     helix::print_cost::ActivePrintCost::instance().init_subjects();
 }
 
@@ -80,11 +92,16 @@ void PrintProgressText::refresh_speed_flow() {
 void PrintProgressText::show_elapsed(int seconds) {
     std::string formatted = helix::format::duration_padded(seconds);
     lv_subject_set_string(&elapsed_subject_, formatted.c_str());
+    // The elapsed clock ticks through a pause, when the time left stands still
+    // and the finish time slides later.
+    refresh_finish();
 }
 
 void PrintProgressText::show_remaining(int seconds) {
     std::string formatted = helix::format::duration_padded(seconds);
     lv_subject_set_string(&remaining_subject_, formatted.c_str());
+    remaining_seconds_ = seconds;
+    refresh_finish();
 }
 
 void PrintProgressText::show_time_left(int seconds) {
@@ -95,6 +112,16 @@ void PrintProgressText::show_time_left(int seconds) {
     lv_subject_set_string(&eta_subject_, eta_str.c_str());
     spdlog::trace("[PrintProgressText] Time remaining updated: {}s, ETA: {}", seconds,
                   lv_subject_get_string(&eta_subject_));
+}
+
+void PrintProgressText::refresh_finish(std::time_t now) {
+    const bool use_24h =
+        DisplaySettingsManager::instance().get_time_format() == TimeFormat::HOUR_24;
+    const std::string text =
+        finish_text(helix::format::finish_clock(remaining_seconds_, now, use_24h));
+    if (text != lv_subject_get_string(&finish_subject_)) {
+        lv_subject_set_string(&finish_subject_, text.c_str());
+    }
 }
 
 } // namespace helix::ui

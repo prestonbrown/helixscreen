@@ -89,19 +89,19 @@ using namespace helix;
 using helix::ui::measure_text_px;
 
 FanStackWidget::FanStackWidget(const std::string& instance_id, PrinterState& printer_state)
-    : instance_id_(instance_id), printer_state_(printer_state) {
+    : PanelWidget(instance_id), printer_state_(printer_state) {
     // Published before the manager parses the component, which drops a binding
     // whose subject is missing at parse time.
     publish_row(part_text_, "part", "P");
     publish_row(hotend_text_, "hotend", "H");
     publish_row(aux_text_, "aux", "A");
     has_aux_subject_.init_int(0);
-    const std::string has_aux = instance_id_ + "_has_aux";
+    const std::string has_aux = std::string(id()) + "_has_aux";
     subjects_.publish(has_aux.c_str(), &has_aux_subject_);
     attr_storage_.insert(attr_storage_.end(), {"has_aux_subject", has_aux});
-    shape_.publish(subjects_, instance_id_ + "_shape", attr_storage_, false);
+    shape_.publish(subjects_, std::string(id()) + "_shape", attr_storage_, false);
     value_flow_subject_.init_int(0);
-    const std::string value_flow = instance_id_ + "_value_flow";
+    const std::string value_flow = std::string(id()) + "_value_flow";
     subjects_.publish(value_flow.c_str(), &value_flow_subject_);
     attr_storage_.insert(attr_storage_.end(), {"value_flow_subject", value_flow});
     for (const auto& a : attr_storage_) {
@@ -112,10 +112,10 @@ FanStackWidget::FanStackWidget(const std::string& instance_id, PrinterState& pri
 
 void FanStackWidget::publish_row(RowText& row, const char* role, const char* initial_name) {
     row.name.init_string(row.name_buf, nullptr, sizeof(row.name_buf), initial_name);
-    const std::string name = instance_id_ + "_" + role + "_name";
+    const std::string name = std::string(id()) + "_" + role + "_name";
     subjects_.publish(name.c_str(), &row.name);
     row.speed.init_string(row.speed_buf, nullptr, sizeof(row.speed_buf), "");
-    const std::string speed = instance_id_ + "_" + role + "_speed";
+    const std::string speed = std::string(id()) + "_" + role + "_speed";
     subjects_.publish(speed.c_str(), &row.speed);
     attr_storage_.insert(attr_storage_.end(), {std::string(role) + "_name_subject", name,
                                                std::string(role) + "_speed_subject", speed});
@@ -129,7 +129,7 @@ void FanStackWidget::set_config(const nlohmann::json& config) {
     config_ = config;
     selected_fan_ = json_util::read_field<std::string>(config, "fan").value_or(selected_fan_);
     icon_name_ = json_util::read_field<std::string>(config, "icon").value_or(icon_name_);
-    spdlog::debug("[FanStackWidget] Config: {} fan={} icon={}", instance_id_,
+    spdlog::debug("[FanStackWidget] Config: {} fan={} icon={}", id(),
                   selected_fan_.empty() ? "(auto)" : selected_fan_,
                   icon_name_.empty() ? "fan (default)" : icon_name_);
 }
@@ -142,7 +142,7 @@ std::string FanStackWidget::get_component_name() const {
 }
 
 bool FanStackWidget::on_edit_configure() {
-    spdlog::info("[FanStackWidget] {} configure requested - showing picker", instance_id_);
+    spdlog::info("[FanStackWidget] {} configure requested - showing picker", id());
     show_fan_picker();
     return false;
 }
@@ -298,11 +298,15 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     const int icon_gap_px = static_cast<int>(theme_manager_get_spacing("space_xxs"));
     const int row_gap_px = static_cast<int>(theme_manager_get_spacing("space_xs"));
 
+    const lv_font_t* icon_16 = helix::theme_scaled_face("mdi_icons_16", &mdi_icons_16);
+    const lv_font_t* icon_24 = helix::theme_scaled_face("mdi_icons_24", &mdi_icons_24);
+    const lv_font_t* icon_32 = helix::theme_scaled_face("mdi_icons_32", &mdi_icons_32);
+
     // Measure the layout being considered, not the one on screen: stacking
     // buys its vertical room back as type, so ask whether the LARGER text fits.
     const lv_font_t* stacked_font = theme_manager_get_font(kFontStacked);
     const StackedRowMetrics stacked_row{
-        static_cast<int>(mdi_icons_24.line_height),
+        static_cast<int>(icon_24->line_height),
         stacked_font ? static_cast<int>(stacked_font->line_height) : 0, icon_gap_px};
 
     // The vertical answer (or Beside) is the fallback. Side by side, each fan
@@ -323,15 +327,15 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     struct BigPick {
         StackLayout layout;
         const lv_font_t* speed_font = nullptr;
-        const lv_font_t* icon = &mdi_icons_24;
+        const lv_font_t* icon = nullptr;
     };
     auto pick_big = [&](auto fits) -> std::optional<BigPick> {
         for (const char* token : kFontColumnSpeed) {
             const lv_font_t* speed_font = theme_manager_get_font(token);
             if (!speed_font)
                 continue;
-            for (const lv_font_t* icon : {&mdi_icons_32, &mdi_icons_24}) {
-                if (icon != &mdi_icons_24 && icon->line_height > 2 * speed_font->line_height)
+            for (const lv_font_t* icon : {icon_32, icon_24}) {
+                if (icon != icon_24 && icon->line_height > 2 * speed_font->line_height)
                     continue;
                 if (const std::optional<StackLayout> found = fits(speed_font, icon))
                     return BigPick{*found, speed_font, icon};
@@ -413,8 +417,7 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     // rows, and in columns the largest glyph (32px or 24px) that suits the
     // speed font. The spin pivot is LV_PCT(50) (set_icon_pivot), so it stays
     // centered at any glyph size.
-    const lv_font_t* icon_font =
-        big ? big->icon : ((bigger || icon_above) ? &mdi_icons_24 : &mdi_icons_16);
+    const lv_font_t* icon_font = big ? big->icon : ((bigger || icon_above) ? icon_24 : icon_16);
 
     for (lv_obj_t* label : {part_label_.get(), hotend_label_.get(), aux_label_.get()}) {
         if (label)
@@ -1149,7 +1152,7 @@ void FanStackWidget::ConfigurePicker::on_created(lv_obj_t* backdrop) {
                 } else {
                     owner.config_.erase("display_mode");
                 }
-                spdlog::info("[FanStackWidget] {} display_mode -> {}", owner.instance_id_, mode);
+                spdlog::info("[FanStackWidget] {} display_mode -> {}", owner.id(), mode);
                 owner.save_fan_config();
                 picker->hide();
                 LVGL_SAFE_EVENT_CB_END();
@@ -1203,7 +1206,7 @@ void FanStackWidget::select_fan(const std::string& object_name) {
     selected_fan_ = object_name;
     save_fan_config();
     picker_.hide();
-    spdlog::info("[FanStackWidget] {} selected fan: {}", instance_id_, object_name);
+    spdlog::info("[FanStackWidget] {} selected fan: {}", id(), object_name);
 }
 
 void FanStackWidget::apply_icon() {
@@ -1222,7 +1225,7 @@ void FanStackWidget::select_icon(const std::string& name) {
     save_fan_config();
     picker_.refresh_icon_highlights();
 
-    spdlog::info("[FanStackWidget] {} selected icon: {}", instance_id_,
+    spdlog::info("[FanStackWidget] {} selected icon: {}", id(),
                  icon_name_.empty() ? "fan (default)" : icon_name_);
 }
 
@@ -1233,7 +1236,7 @@ void FanStackWidget::save_fan_config() {
     if (!icon_name_.empty())
         config["icon"] = icon_name_;
     save_widget_config(config);
-    spdlog::debug("[FanStackWidget] Saved config: {} fan={} icon={}", instance_id_,
+    spdlog::debug("[FanStackWidget] Saved config: {} fan={} icon={}", id(),
                   selected_fan_.empty() ? "(auto)" : selected_fan_,
                   icon_name_.empty() ? kDefaultFanIcon : icon_name_);
 }

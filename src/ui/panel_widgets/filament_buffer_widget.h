@@ -18,7 +18,7 @@ class UiBufferSlider;
 /// Gated on a proportional reading existing (buffer_present).
 class FilamentBufferWidget : public PanelWidget {
   public:
-    FilamentBufferWidget();
+    explicit FilamentBufferWidget(const std::string& instance_id);
     ~FilamentBufferWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
@@ -26,12 +26,11 @@ class FilamentBufferWidget : public PanelWidget {
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     /// Refuses a width that cannot stand the slider beside the widest reading.
     bool fits_at(int width_px, int height_px) const override;
-    const char* id() const override {
-        return "filament_buffer";
-    }
 
   private:
     std::unique_ptr<ui::UiBufferSlider> slider_;
+    /// `${inst}_wide`: 1 while this copy is two cells wide.
+    lv_subject_t* wide_subject_ = nullptr;
 };
 
 } // namespace helix

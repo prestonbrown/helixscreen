@@ -11,6 +11,8 @@
 #include "src/ui/panel_widgets/clock_face_view.h"
 #include "src/ui/panel_widgets/clock_widget.h"
 
+#include <algorithm>
+#include <array>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -62,7 +64,9 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(view.heap_bytes() == 0);
     CHECK(view.timer() == nullptr);
     CHECK(subject_int(w.face_subject_name()) == 0);
-    CHECK_FALSE(lv_obj_is_hidden(h.child("clock_time")));
+    // A box this narrow shows the time without its AM/PM marker, as text all the same.
+    CHECK((!lv_obj_is_hidden(h.child("clock_time")) ||
+           !lv_obj_is_hidden(h.child("clock_time_short"))));
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -159,7 +163,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     ClockFacePicker picker;
     ClockFace picked = ClockFace::TEXT;
-    picker.show_for(test_screen(), h.root(), w.face(), [&](ClockFace f) { picked = f; });
+    picker.show_for(test_screen(), h.root(), w.face(), {}, [&](ClockFace f) { picked = f; });
     REQUIRE(picker.is_visible());
     for (size_t i = 1; i < kClockFaceCount; ++i) {
         const auto face = static_cast<ClockFace>(i);
@@ -202,7 +206,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     SECTION("the backdrop") {
         ClockFacePicker picker;
-        picker.show_for(test_screen(), h.root(), ClockFace::TEXT, [](ClockFace) {});
+        picker.show_for(test_screen(), h.root(), ClockFace::TEXT, {}, [](ClockFace) {});
         REQUIRE_FALSE(all_freed(picker));
         lv_obj_t* backdrop = lv_obj_find_by_name(test_screen(), "clock_face_picker");
         REQUIRE(backdrop != nullptr);
@@ -212,7 +216,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
     SECTION("a screen swap deleting the menu without hide()") {
         ClockFacePicker picker;
-        picker.show_for(test_screen(), h.root(), ClockFace::TEXT, [](ClockFace) {});
+        picker.show_for(test_screen(), h.root(), ClockFace::TEXT, {}, [](ClockFace) {});
         REQUIRE_FALSE(all_freed(picker));
         lv_obj_t* menu = lv_obj_find_by_name(test_screen(), "clock_face_list");
         REQUIRE(menu != nullptr);
@@ -230,6 +234,76 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         CHECK_FALSE(w.face_picker().is_visible());
         CHECK(all_freed(w.face_picker()));
     }
+    process_lvgl(20);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "a Chronograph picked on a 2x1 clock tile shows on it, as a plain dial",
+                 "[clock_widget][clock_face]") {
+    PanelWidgetHarness<ClockWidget> h(test_screen(), face_config("text"), std::string("clock:12"));
+    ClockWidget& w = h.widget();
+    w.on_activate();
+    // The widget catalog's clock: two columns by one row at 800x480.
+    h.resize(4, 2, 233, 113);
+    REQUIRE_FALSE(w.face_view().showing());
+
+    w.on_edit_configure();
+    REQUIRE(w.face_picker().is_visible());
+    lv_obj_t* chrono_row = lv_obj_find_by_name(test_screen(), "clock_face_row_0");
+    REQUIRE(chrono_row != nullptr);
+    lv_obj_send_event(chrono_row, LV_EVENT_CLICKED, nullptr);
+
+    CHECK(w.face() == ClockFace::CHRONOGRAPH);
+    CHECK(w.face_view().showing());
+    CHECK(w.face_view().face() == ClockFace::CHRONOGRAPH);
+    CHECK(subject_int(w.face_subject_name()) == 1);
+    process_lvgl(20);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "the face picker notes each face too big for the tile, and only those",
+                 "[clock_widget][clock_face]") {
+    PanelWidgetHarness<ClockWidget> h(test_screen(), face_config("text"), std::string("clock:13"));
+    ClockWidget& w = h.widget();
+    w.on_activate();
+    // A one-cell tile a little under 800x480's: the dials and nixie tubes fit, the row of flip
+    // cards does not.
+    h.resize(2, 2, 92, 92);
+
+    // What the tile really shows for each face.
+    std::array<bool, kClockFaceCount> shows{};
+    for (size_t i = 1; i < kClockFaceCount; ++i) {
+        w.select_face(static_cast<ClockFace>(i));
+        shows[i] = w.face_view().showing();
+    }
+    w.select_face(ClockFace::TEXT);
+    const auto shown = std::count(shows.begin() + 1, shows.end(), true);
+    REQUIRE(shown > 0);
+    REQUIRE(shown < static_cast<long>(kClockFaceCount - 1));
+
+    w.on_edit_configure();
+    REQUIRE(w.face_picker().is_visible());
+    for (size_t i = 1; i < kClockFaceCount; ++i) {
+        CAPTURE(clock_face_id(static_cast<ClockFace>(i)));
+        const std::string name = "clock_face_note_" + std::to_string(i - 1);
+        lv_obj_t* note = lv_obj_find_by_name(test_screen(), name.c_str());
+        REQUIRE(note != nullptr);
+        CHECK(lv_obj_is_hidden(note) == shows[i]);
+    }
+
+    // A face too big for the tile stays a pick: the tile shows it once it is large enough.
+    size_t unfit = 1;
+    while (shows[unfit]) {
+        ++unfit;
+    }
+    lv_obj_t* row =
+        lv_obj_find_by_name(test_screen(), ("clock_face_row_" + std::to_string(unfit - 1)).c_str());
+    REQUIRE(row != nullptr);
+    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
+    CHECK(w.face() == static_cast<ClockFace>(unfit));
+    CHECK_FALSE(w.face_view().showing());
+    h.resize(4, 4, 240, 240);
+    CHECK(w.face_view().face() == static_cast<ClockFace>(unfit));
     process_lvgl(20);
 }
 

@@ -69,10 +69,7 @@
                     text="Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.">
           <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
         </text_small>
-        <!-- SIZE_OK: a fixed hairline track, as the other progress bars. -->
-        <lv_bar name="bp_quiet_bar"
-                width="100%" height="6" bind_value="bp_quiet_pct" min_value="0" max_value="100"
-                style_radius="#border_radius" style_radius-indicator="#border_radius"/>
+        <progress_bar name="bp_quiet_bar" bind_value="bp_quiet_pct"/>
       </lv_obj>
       <lv_obj name="bp_taps_card"
               width="100%" height="content" style_radius="#border_radius" style_bg_color="#elevated_bg"

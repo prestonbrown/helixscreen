@@ -64,7 +64,6 @@ struct AuthoredAnchor {
 class DefaultPlacementFixture : public LVGLUITestFixture {
   public:
     ~DefaultPlacementFixture() override {
-        PrintStatusWidget::destroy_formatter_for_test();
         ToolState::instance().deinit_subjects();
         helix::ui::UpdateQueue::instance().drain_until_empty();
         if (lv_display_t* d = lv_display_get_default()) {

@@ -110,5 +110,24 @@ lv_draw_buf_t* gradient_canvas_create_opaque_buf(int32_t width, int32_t height, 
  * opaque; @p buf may be ARGB8888, XRGB8888 or RGB565.
  */
 void gradient_canvas_render(lv_draw_buf_t* buf, lv_color_t start, lv_color_t end, bool dither);
+
+/// The two ends of the preview gradient: top-right (bright) and bottom-left.
+struct GradientEnds {
+    lv_color_t start;
+    lv_color_t end;
+};
+
+/**
+ * @brief The preview gradient for a theme, from its card and text colors
+ *
+ * Both ends are the card color pulled toward the text color, so every theme
+ * tints its own backdrop. Dark mode lifts the top-right well off the card so
+ * dark filament reads against it; light mode keeps both ends near the card.
+ */
+GradientEnds theme_gradient_ends(lv_color_t card, lv_color_t text, bool dark);
+
+/// The gradient every canvas draws now: the loaded theme's ends, or the
+/// widget's untinted grays when no theme is loaded.
+GradientEnds gradient_canvas_theme_ends(bool dark);
 } // namespace helix::ui
 #endif

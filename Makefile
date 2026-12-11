@@ -1663,7 +1663,7 @@ compile-prereqs: lv_conf.h $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(
 # Layout:
 #   $(DESTDIR)/opt/helixscreen/
 #     bin/          helix-screen, helix-splash, helix-watchdog, libhelix-bluetooth.so (if built)
-#     ui_xml/       runtime XML layouts (components, panels, translations)
+#     ui_xml/       runtime XML layouts (components, panels) and compact translation packs
 #     assets/
 #       fonts/      (only tiers enabled for this platform)
 #       images/     LVGL bitmaps, SVGs
@@ -1675,7 +1675,7 @@ compile-prereqs: lv_conf.h $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(
 # create /data/helixscreen/{config,cache,log}/ on first boot.
 # =============================================================================
 .PHONY: install
-install:
+install: translation-packs
 	@if [ -z "$(DESTDIR)" ]; then \
 		echo "$(RED)error: DESTDIR is required (e.g. make install DESTDIR=/tmp/staging)$(RESET)" >&2; \
 		exit 1; \
@@ -1708,6 +1708,8 @@ install:
 	@find "$(DESTDIR)/opt/helixscreen/ui_xml" \
 		\( -name '*.c' -o -name '*.h' -o -name 'CMakeLists.txt' -o -name '*.cmake' \) \
 		-type f -delete
+	@# The app reads the compact translation packs; the XML they come from stays behind.
+	@python3 scripts/compact_translation_pack.py ship ui_xml/translations "$(DESTDIR)/opt/helixscreen/ui_xml/translations"
 	@echo "  → ui_xml/"
 	@# assets: fonts, images, sounds, config, plus root-level runtime files
 	@install -d "$(DESTDIR)/opt/helixscreen/assets"

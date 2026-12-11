@@ -5,6 +5,7 @@
 #include "panel_widget.h"
 #include "src/ui/panel_widgets/tile_sizing.h"
 
+#include <string>
 #include <utility>
 
 namespace helix {
@@ -36,9 +37,10 @@ class TiledPanelWidget : public PanelWidget {
     }
 
   protected:
-    /// Arguments are TileSizing's: (instance_id) or (instance_id, Content).
-    template <typename... Args>
-    explicit TiledPanelWidget(Args&&... args) : sizing_(std::forward<Args>(args)...) {}
+    /// @p rest is TileSizing's Content, when the tile has one.
+    template <typename... Rest>
+    explicit TiledPanelWidget(const std::string& instance_id, Rest&&... rest)
+        : PanelWidget(instance_id), sizing_(instance_id, std::forward<Rest>(rest)...) {}
 
     TileSizing sizing_;
 };

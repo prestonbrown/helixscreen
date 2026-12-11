@@ -566,6 +566,7 @@ translations:
   Auto refill failed: 自動補充に失敗しました
   Auto refill found no other slot with the same vendor, color and type.: 自動補充で、ベンダー・色・種類が同じ他のスロットが見つかりませんでした。
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: 自動補充には空のスロットのベンダー・色・種類の設定が必要ですが、設定されていません。
+  Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: '自動では端末に合わせて画面が回転します。横向きまたは縦向きで固定します。'
   Auto-Detect: 自動検出
   Auto-Heat on Load: 装填時に自動加熱
   Auto-Replenish: 自動補充
@@ -764,6 +765,9 @@ translations:
   'Building preview: %d%%': 'プレビューを作成中: %d%%'
   Bundle Uploaded: バンドルをアップロードしました
   Busy: 'ビジー状態'
+  Button Radius: 'ボタンの角の丸み'
+  Button Style: 'ボタンのスタイル'
+  Button corner roundness: 'ボタンの角の丸み'
   Button taps and navigation sounds: ボタンタップとナビゲーション音
   Buzz Servo: 'サーボを小刻みに動かす'
   Buzzing the motor of {}: "{}のモーターを振動中"
@@ -2213,6 +2217,7 @@ translations:
   File not found on printer.: プリンター上にファイルが見つかりません。
   'File not found: {}': 'ファイルが見つかりません: {}'
   Filename: ファイル名
+  Files: ファイル
   Filter: "フィルター"
   Filter Fan: 'フィルターファン'
   Find the print speeds that shake the printer: 'プリンターを揺らす印刷速度を見つけます'
@@ -2258,6 +2263,7 @@ translations:
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
   Flashforge VDS: 'Flashforge VDS'
+  Flat: 'フラット'
   Flat, lines fused, smooth: 平ら、線が融合、なめらか
   Flip: 反転
   Flip Clock: パタパタ時計
@@ -2332,6 +2338,7 @@ translations:
   ? "Game Over!\nScore: {}\nTap to restart"
   : "ゲームオーバー！\nスコア: {}\nタップでリスタート"
   Gantry leveling failed: ガントリーレベリングに失敗しました
+  Gap between home screen widgets: ホーム画面ウィジェット間の余白
   Gate: ゲート
   Gates: ゲート
   Gateway: 'ゲートウェイ'
@@ -2349,9 +2356,12 @@ translations:
   GitHub response too large: 'GitHubのレスポンスが大きすぎます'
   Give a material your slicer sends its own offset: "スライサーが送る素材に専用のオフセットを設定します"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: 機能ごとに別のピンを割り当て、ボードのサンプル設定と綴りを照らし合わせてから、Klipper を再起動してください。
+  Give each home screen widget its own card: ホーム画面の各ウィジェットに個別のカードを付ける
+  Glass: 'ガラス'
   Glass Effects: ガラス効果
   Global: グローバル
   Global Z offset: グローバルZオフセット
+  Glow: 'グロー'
   Good: 良好
   Good Accuracy: 良好な精度
   Good Enough: "これで十分"
@@ -2591,6 +2601,7 @@ translations:
   Hours: 時間
   Hours left: '残り時間'
   How Z-axis movement is displayed: Z軸の移動表示方法
+  How action buttons are drawn: '操作ボタンの表示方法'
   How far and how fast a lane ejects: "レーンの取り出し距離と速度"
   How far filament is pushed back into the box on eject: "取り出し時にフィラメントをボックスへ押し戻す距離"
   How far filament is pushed back into the box on eject (mm): 取り出し時にフィラメントをボックスへ押し戻す距離 (mm)
@@ -2601,6 +2612,7 @@ translations:
   : '長押しと判定されるまでの保持時間（ミリ秒）。編集モードなどが誤動作する場合は大きくしてください'
   How many labels to print: 印刷するラベル枚数
   How much a load pushes through the nozzle: 'ロード時にノズルから押し出す量'
+  How progress bars are drawn: '進捗バーの描き方'
   How the Jog tab arranges its buttons: 'ジョグタブのボタン配置'
   ? How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   : 'Klipper設定で宣言されている、プリンターの軸の駆動方式。HelixScreenはこれを使って、ホーミングの動作と、適用するベルトや動作のツールを決めます。'
@@ -2892,6 +2904,7 @@ translations:
   Label printed: ラベル印刷完了
   Labels: ラベル
   Labels Per Sheet: シートあたりのラベル数
+  Landscape: '横向き'
   Lane: レーン
   Lane Settings: レーン設定
   Lane name contains invalid characters: 'レーン名に無効な文字が含まれています'
@@ -3726,6 +3739,7 @@ translations:
   'Off:': 'オフ:'
   'Off: runs with these values without asking': 'オフ: これらの値で確認なしに実行'
   Offer to save Z-offset changes to the printer config: 'Z-Offset の変更をプリンター設定に保存する操作を表示します'
+  Offline: 'オフライン'
   Offset: オフセット
   Offset per material: "素材ごとのオフセット"
   Offsets Saved: オフセットを保存しました
@@ -3768,6 +3782,7 @@ translations:
   Open the door or lid to let it cool, check the exhaust fan, then resume.: 'ドアまたはふたを開けて冷まし、排気ファンを確認してから再開してください。'
   Open the extruder as your manual shows.: "マニュアルに従ってエクストルーダーを開きます。"
   Open the slot editor when you load a new spool: '新しいスプールを装填したときにスロットエディタを開く'
+  Open your print files: 印刷ファイルを開く
   OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here: "OpenAMS はこのスプールを Spoolman で管理しており、ここでは素材、色、ブランド、重量のみ変更できます"
   OpenAMS manages this spool's link: "このスプールのリンクは OpenAMS が管理しています"
   This filament system has no tip forming to tune: 'このフィラメントシステムには調整できる先端成形がありません'
@@ -3793,6 +3808,7 @@ translations:
   Other: その他
   Other…: 'その他…'
   Outcome: 結果
+  Outline: 'アウトライン'
   Output Device: 出力デバイス
   Output Mode: 出力モード
   Output Pin: 出力ピン
@@ -3967,6 +3983,7 @@ translations:
   Poor Accuracy: 精度不良
   Poor match: "不十分な一致"
   Port: ポート
+  Portrait: '縦向き'
   Position: 位置
   Position unknown: "位置が不明です"
   Post-Sensor Clear: 'センサー通過後の追加移動'
@@ -4136,6 +4153,7 @@ translations:
   'Printer Setup: Review': 'プリンター設定: 確認'
   'Printer Setup: Touch Calibration': 'プリンター設定: タッチキャリブレーション'
   Printer Shutdown: プリンターシャットダウン
+  Printer State: 'プリンター状態'
   Printer Type: プリンタータイプ
   Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X}): プリンターはジョブを受け付けましたが印刷していません — カバー、用紙、ラベルの種類を確認してください (firmware status=0x{:02X} error=0x{:02X})
   'Printer command ''{}'' failed: {}': 'プリンターコマンド ''{}'' が失敗しました: {}'
@@ -4176,6 +4194,7 @@ translations:
   Printing now: 印刷中
   Printing test label...: テストラベル印刷中...
   Printing with the wrong material can cause clogs, poor adhesion, or failed prints.: 誤った素材で印刷すると、詰まり、密着不良、または印刷失敗の原因となる可能性があります。
+  Printing, paused, idle or offline at a glance: '印刷中・一時停止・待機中・オフラインがひと目でわかる'
   'Printing: start after this job': '印刷中：このジョブ後に開始'
   Prints: 印刷
   Prints Trend: 印刷傾向
@@ -4220,6 +4239,7 @@ translations:
   Profile renamed: プロファイル名を変更しました
   Profiles: プロファイル
   Progress: '進行状況'
+  Progress Style: '進捗スタイル'
   Progress, file, and time remaining: 進行状況、ファイル、残り時間
   Prompt before running this macro: このマクロの実行前に確認する
   Provide a boolean {}: '{} を真偽値で入力してください'
@@ -4523,6 +4543,7 @@ translations:
   Restart to apply: '再起動して適用'
   Restart, seat the toolhead again and check that the hotend is fully inserted.: '再起動し、ツールヘッドを装着し直して、ホットエンドが奥まで挿入されているか確認してください。'
   Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide: 'プリンターを再起動してください。それでもSSHが接続を拒否する場合は、Snapmaker U1のインストールガイドを参照してください'
+  Restarting: '再起動中'
   Restarting HelixScreen...: HelixScreenを再起動中...
   Restarting Klipper to drop the results...: '結果を破棄するため Klipper を再起動中...'
   Restarting Klipper...: Klipper を再起動中...
@@ -4594,6 +4615,7 @@ translations:
   Right: '右'
   Right belt: "右ベルト"
   'Role:': '役割:'
+  Roomy: ゆったり
   Rotate: 回転
   Rotating tips for using your printer: プリンターの使い方のヒントを順に表示
   Rotation: 回転
@@ -4782,6 +4804,7 @@ translations:
   Screen & Power: '画面と電源'
   Screen Blank: 画面消灯
   Screen Dim: 画面減光
+  Screen Orientation: '画面の向き'
   Screen Rotation: 画面の回転
   Screen Sharing: '画面共有'
   Screen dims to lower brightness after period of inactivity: 一定時間操作がないと画面の明るさが下がります
@@ -4878,6 +4901,7 @@ translations:
   Sensors: センサー
   Sensors that detect filament running out or jamming. Set what each one does in the sensor settings.: 'フィラメントの切れや詰まりを検知するセンサー。各センサーの動作はセンサー設定で決められます。'
   Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings.: '送り出し中のフィラメント径を測るセンサー。センサー設定で構成できます。'
+  Separate Cards: カードを分ける
   Separate on/off macros. HelixScreen tracks the state.: 個別のオン/オフマクロ。HelixScreenが状態を追跡します。
   Server Setup: サーバー設定
   Server-side edits: 'サーバー側の編集'
@@ -5034,6 +5058,7 @@ translations:
   Soft: ソフト
   Soft filament is never unloaded: "ソフトフィラメントは排出されません"
   Software Updates: ソフトウェア更新
+  Solid: '塗りつぶし'
   Some filaments don't match the slicer's intent.: 一部のフィラメントがスライサーの意図と一致しません。
   'Some mapped slots are short on filament:': '一部の割り当て済みスロットのフィラメントが不足しています:'
   Some settings will take effect after restart.: 一部の設定は再起動後に有効になります。
@@ -5045,6 +5070,7 @@ translations:
   Sounds: サウンド
   Source: ソース
   Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris mod by Markus 'Captain' Kaarlonen
+  Spacious: 広め
   Spaghetti Detection: スパゲッティ検出
   Spaghetti detected: スパゲッティを検出しました
   Spaghetti detected (%d%%): スパゲッティを検出しました（%d%%）
@@ -5148,6 +5174,7 @@ translations:
   Start the calibration again: キャリブレーションをやり直してください
   Start the calibration again from the screen.: '画面からキャリブレーションをやり直してください。'
   Started: 開始
+  Starting: '起動中'
   Starting Print...: 印刷開始中...
   Starting download...: ダウンロードを開始中...
   Starting nozzle clean...: ノズル清掃を開始中...
@@ -5914,6 +5941,7 @@ translations:
   This AFC system does not support bypass mode: 'この AFC システムはバイパスモードに対応していません'
   This CFS firmware exposes no external spool slot: 'この CFS ファームウェアには外部スプール用スロットがありません'
   This Happy Hare system does not support bypass mode: 'この Happy Hare システムはバイパスモードに対応していません'
+  Needs a bigger tile: 'もっと大きなタイルが必要です'
   Needs a newer Moonraker to hold uploads.: "アップロードを保留するには新しいMoonrakerが必要です。"
   This also stops the running cycle.: '実行中のサイクルも停止します。'
   This applies now. Klipper's extrusion limit follows at its next restart.: "すぐに適用されます。Klipper の押出し上限は次回の再起動で反映されます。"
@@ -6109,6 +6137,7 @@ translations:
   Timeout: 'タイムアウト'
   Times: '回数'
   Timezone: タイムゾーン
+  Tinted: 'ティント'
   Tip Forming: 'チップ形成'
   Tip Forming Failed: '先端形成に失敗しました'
   Tip forming: '先端成形'
@@ -6137,6 +6166,7 @@ translations:
   Toggle this tool's toolhead LED: "このツールのツールヘッドLEDを切り替え"
   Toggle toolhead LED for an extruder: 'エクストルーダーのツールヘッドLEDを切り替え'
   'Toggle:': '切り替え:'
+  Tonal: 'トーン'
   Too high: 高すぎ
   'Too high: lines not sticking': '高すぎ: 線が定着しない'
   Too humid: 湿度が高すぎます
@@ -6582,6 +6612,7 @@ translations:
   WiFi unavailable. Cannot scan for networks.: WiFi を利用できません。ネットワークをスキャンできません。
   WiFi was configured but hardware is not available. Check system configuration.: WiFi は設定されていますが、ハードウェアが利用できません。システム設定を確認してください。
   Widget Labels: ウィジェットラベル
+  Widget Spacing: ウィジェットの間隔
   Widget removed: 'ウィジェットを削除しました'
   Width: 幅
   Width Sensor: '幅センサー'

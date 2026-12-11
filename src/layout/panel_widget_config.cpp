@@ -719,6 +719,10 @@ std::string PanelWidgetConfig::mint_instance_id(const std::string& base_id) {
     return base_id + ":" + std::to_string(max_n + 1);
 }
 
+std::string PanelWidgetConfig::next_placeable_id(const std::string& base_id) {
+    return is_placed(base_id) ? mint_instance_id(base_id) : base_id;
+}
+
 void PanelWidgetConfig::delete_entry(const std::string& id) {
     // Search all pages, remove first match
     for (auto& page : pages_) {
@@ -770,6 +774,18 @@ bool PanelWidgetConfig::is_placed(const std::string& id) const {
     for (const auto& page : pages_) {
         if (std::any_of(page.widgets.begin(), page.widgets.end(),
                         [&id](const PanelWidgetEntry& e) { return e.id == id && e.is_placed(); })) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool PanelWidgetConfig::is_any_copy_placed(std::string_view type_id) const {
+    for (const auto& page : pages_) {
+        if (std::any_of(page.widgets.begin(), page.widgets.end(),
+                        [type_id](const PanelWidgetEntry& e) {
+                            return e.is_placed() && widget_type_id(e.id) == type_id;
+                        })) {
             return true;
         }
     }

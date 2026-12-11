@@ -315,10 +315,10 @@ TEST_CASE_METHOD(DryerModelFixture,
     PanelWidgetManager::instance().init_widget_subjects();
     drain();
 
-    PanelWidgetHarness<DryerWidget> tile(test_screen());
+    PanelWidgetHarness<DryerWidget> tile(test_screen(), "dryer");
     tile.resize(1, 1, 234, 232);
     drain();
-    lv_subject_t* rows = lv_xml_get_subject(nullptr, "home_dryer_row_count");
+    lv_subject_t* rows = lv_xml_get_subject(nullptr, "dryer_row_count");
     REQUIRE(rows != nullptr);
     CHECK(lv_subject_get_int(rows) == 1);
 
@@ -428,7 +428,7 @@ TEST_CASE_METHOD(
 
     // A row's tap opens that dryer's own box screen.
     PanelWidgetManager::instance().init_widget_subjects();
-    PanelWidgetHarness<DryerWidget> tile(test_screen());
+    PanelWidgetHarness<DryerWidget> tile(test_screen(), "dryer");
     tile.resize(1, 1, 234, 232);
     drain();
     lv_obj_t* row = lv_obj_find_by_name(tile.root(), "dryer_row_0");

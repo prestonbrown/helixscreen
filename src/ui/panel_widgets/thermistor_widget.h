@@ -37,9 +37,6 @@ class ThermistorWidget : public TiledPanelWidget {
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
     std::string get_component_name() const override;
-    const char* id() const override {
-        return instance_id_.c_str();
-    }
     bool has_edit_configure() const override {
         return true;
     }
@@ -166,8 +163,6 @@ class ThermistorWidget : public TiledPanelWidget {
 
         ThermistorWidget& owner_;
     };
-
-    std::string instance_id_;
 
     std::string icon_name_;                    // Custom icon, empty = "thermometer" default
     std::optional<std::string> unit_override_; ///< nullopt = the default unit

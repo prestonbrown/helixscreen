@@ -92,7 +92,7 @@ A **Search widgets...** box at the top matches widget names and descriptions. Ty
 
 Widgets this printer cannot use (missing hardware or an unsupported platform) are in their own **Unavailable on this printer** section at the bottom of the category list, each with the reason in parentheses after its name. In search results they appear inline, dimmed, with the same reason. A category whose widgets are all unavailable is hidden.
 
-Inside a category, each entry shows the widget's name and description and a size badge in cells (for example "2x1" is two cells wide and one tall). Widgets already on your dashboard are dimmed and labeled **Placed**.
+Inside a category, each entry shows the widget's name and description and a size badge in cells (for example "2x1" is two cells wide and one tall). A widget already on your dashboard shows how many copies are placed, such as **(2 Placed)**, and tapping it adds another. The Camera widget goes on once, so once it is placed it is dimmed and labeled **Placed**.
 
 Tap an available widget to add it. HelixScreen places it near where you long-pressed, or in the best free spot if that area is taken. If there is no room at the widget's usual size, it tries smaller sizes down to the widget's minimum before telling you there is not enough room.
 
@@ -108,7 +108,7 @@ The **Reset** button in the catalog header resets the whole dashboard (see [Rese
 2. Tap **Remove** in the menu.
 3. The widget is removed, and a **Widget removed** message appears for a few seconds with an **Undo** button. Tap **Undo** to put the widget back where it was, with its settings. If something has taken its spot, it goes to a free space on its page, and if there is no room it stays removed and says so. Opening the Widget Catalog, deleting a page or tapping **Done** ends the chance to undo.
 
-Removing a widget you can add only once keeps its settings, so adding it back from the catalog brings them back. A widget you can add more than once, such as Fan, Macro Button or LED Light, is added as a new copy each time, and removing a copy you added deletes that copy with its settings.
+Removing the Camera widget keeps its settings, so adding it back from the catalog brings them back. Every other widget is added as a new copy each time, and removing a copy you added deletes that copy with its settings.
 
 ![The Temperature Graph widget's menu, with Configure and Remove](../../images/user/home-widget-trash.png)
 

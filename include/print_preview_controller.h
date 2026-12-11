@@ -19,6 +19,7 @@
 #include "ui_widget_ref.h"
 
 #include "async_lifetime_guard.h"
+#include "core/observer_guard.h"
 #include "gcode_preview_fetcher.h"
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
@@ -76,6 +77,11 @@ class PrintPreviewController {
     /// markers, so the next open reloads everything.
     void on_tree_destroyed();
 
+    /// The tree is being re-created at once (a layout change): park the parsed
+    /// G-code the viewer holds, so the new tree's load adopts it instead of
+    /// downloading and parsing the file again. Call before on_tree_destroyed().
+    void park_for_new_tree();
+
     /// Reconcile the thumbnail and the G-code viewer against the effective
     /// print. Reads the ACTUAL widget state, so it is safe and idempotent to
     /// call at any time and self-heals after a destroy-on-close.
@@ -124,6 +130,30 @@ class PrintPreviewController {
     /// Delete a queued debounced load.
     void cancel_pending_load();
 
+    /// Whether the G-code loads, and its render keeps up, while the panel is
+    /// hidden: a viewer whose frames can be shared (gcode_viewer_shares_frames),
+    /// while a job holds the machine and a print_render_view exists to show
+    /// it. A 3D viewer on a constrained device never does (frames_shareable).
+    bool load_while_hidden() const;
+
+    /// Keep the shared render current: a tick that advances the hidden
+    /// viewer's render and republishes it to ActivePrintRender. Runs while
+    /// background_pump_wanted(); stops itself otherwise.
+    void ensure_background_pump();
+
+    /// Stop that tick. Safe from a destructor and from inside lv_timer_handler.
+    void cancel_background_pump();
+
+    /// One tick: sync a paused viewer to the print's layer, advance its
+    /// render (gcode_viewer_pump_offscreen_progress), and republish it. The panel forwards layers
+    /// only while shown.
+    void pump_background_render();
+
+    /// The tick is armed.
+    bool background_pump_running() const {
+        return background_pump_timer_ != nullptr;
+    }
+
     /// Delete the G-code copy this controller downloaded.
     void discard_file() {
         fetcher_.discard_file();
@@ -144,6 +174,8 @@ class PrintPreviewController {
 
   private:
     bool is_load_for_effective_print(const std::string& print_filename) const;
+    /// load_while_hidden() and the viewer holds a loaded file.
+    bool background_pump_wanted() const;
     bool try_adopt_handoff(const std::string& filename);
     void schedule_deferred_load();
     static void on_viewer_loaded(lv_obj_t* viewer, void* user_data, bool success);
@@ -173,6 +205,11 @@ class PrintPreviewController {
     /// One-shot debounce for the G-code load: a longer delay while the printer
     /// is still homing and heating keeps the download out of that memory spike.
     lv_timer_t* gcode_load_timer_ = nullptr;
+
+    /// Repeating tick of the shared render (kBackgroundPumpMs).
+    lv_timer_t* background_pump_timer_ = nullptr;
+    /// ActivePrintRender's view count: a tile appearing restarts the hidden render.
+    ObserverGuard views_observer_;
 
 #if defined(HELIX_PLATFORM_ESP32)
     /// PSRAM-resident thumbnail shown in print_thumbnail_. There is no cache

@@ -674,6 +674,7 @@ bool HomePanel::populate_page(int page_index, bool force) {
     pages_[idx].config_saves = helix::PanelWidgetManager::instance().widget_config_saves();
     pages_[idx].visible_ids = std::move(snapshot_ids);
     pages_[idx].widget_gen = helix::runtime_widget_generation();
+    pages_[idx].look = helix::GridLayout::current_look();
 
     populating_widgets_ = false;
     return true;
@@ -987,8 +988,41 @@ void HomePanel::finalize_setup() {
 
     register_config_rebuild_callback();
     wire_grid_edit_page_callbacks();
+    observe_theme_look();
 
     spdlog::debug("[{}] Finalize complete", get_name());
+}
+
+void HomePanel::observe_theme_look() {
+    // The theme's spacing and card style shape the grid itself, so a theme that
+    // changes either re-lays the pages. The subject also fires on subscription
+    // and on every palette-only change; those match the built look and do nothing.
+    theme_observer_ = helix::ui::observe<int>(
+        theme_manager_get_changed_subject(), this,
+        [](HomePanel* self, int /*generation*/) {
+            helix::ui::run_next_tick(self->lifetime_.token(),
+                                     [self]() { self->rebuild_for_theme_look(); });
+        },
+        subject_never_freed());
+}
+
+void HomePanel::rebuild_for_theme_look() {
+    const auto look = helix::GridLayout::current_look();
+    const bool stale = std::any_of(pages_.begin(), pages_.end(), [&look](const CarouselPage& p) {
+        return p.look && *p.look != look;
+    });
+    if (!stale) {
+        return;
+    }
+    if (grid_edit_mode_.is_active()) {
+        spdlog::debug("[{}] Deferring theme grid rebuild until edit mode ends", get_name());
+        config_rebuild_deferred_ = true;
+        return;
+    }
+    spdlog::debug("[{}] Theme grid look now gutter {}px, {} cards; rebuilding the pages",
+                  get_name(), look.gutter,
+                  look.cards == helix::CardStyle::Separate ? "separate" : "fused");
+    populate_widgets(/*force=*/true);
 }
 
 void HomePanel::register_config_rebuild_callback() {
@@ -1094,28 +1128,28 @@ void HomePanel::apply_printer_config() {
 }
 
 void HomePanel::refresh_printer_image() {
-    // Search all pages for the PrinterImageWidget.
+    // Every copy of the printer image, on every page.
     //
-    // id() is the widget's factory-registration key, and the registry is a
-    // one-to-one map: an id names exactly one concrete PanelWidget subclass.
-    // Matching on it and then static_cast'ing is therefore equivalent to the
-    // dynamic_cast this replaces, and works under -fno-rtti (firmware).
+    // type_id() is the widget's factory-registration key, and the registry is a
+    // one-to-one map: a type id names exactly one concrete PanelWidget subclass.
+    // Matching on it and then static_cast'ing is therefore equivalent to a
+    // dynamic_cast, and works under -fno-rtti (firmware).
     for (auto& page : pages_) {
         for (auto& w : page.widgets) {
-            if (w && std::strcmp(w->id(), helix::PrinterImageWidget::kWidgetId) == 0) {
+            if (w && w->type_id() == helix::PrinterImageWidget::kWidgetId) {
                 static_cast<helix::PrinterImageWidget*>(w.get())->refresh_printer_image();
-                return;
             }
         }
     }
 }
 
 void HomePanel::trigger_idle_runout_check() {
-    // Search all pages for the PrintStatusWidget (see refresh_printer_image()
-    // for why the id() match stands in for a dynamic_cast).
+    // The first PrintStatusWidget on any page: the check raises one prompt
+    // however many copies are placed (see refresh_printer_image() for why the
+    // type_id() match stands in for a dynamic_cast).
     for (auto& page : pages_) {
         for (auto& w : page.widgets) {
-            if (w && std::strcmp(w->id(), helix::PrintStatusWidget::kWidgetId) == 0) {
+            if (w && w->type_id() == helix::PrintStatusWidget::kWidgetId) {
                 static_cast<helix::PrintStatusWidget*>(w.get())->trigger_idle_runout_check();
                 return;
             }

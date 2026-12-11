@@ -292,3 +292,28 @@ TEST_CASE_METHOD(CameraToggleFixture, "Print status G-code viewer pauses under t
         CHECK_FALSE(helix::ui::gcode_viewer_is_paused(viewer));
     }
 }
+
+TEST_CASE_METHOD(CameraToggleFixture,
+                 "Print status keeps a hidden viewer paused when its load shows it",
+                 "[print_status][print_render]") {
+    open();
+    lv_obj_t* viewer = PrintStatusPanelTestAccess::gcode_viewer(panel());
+    REQUIRE(viewer != nullptr);
+    PrintStatusPanelTestAccess::show_gcode_viewer(panel(), true);
+    drain();
+    REQUIRE_FALSE(helix::ui::gcode_viewer_is_paused(viewer));
+
+    panel().on_deactivate(DeactivateReason::NavigateAway);
+    drain();
+    REQUIRE(helix::ui::gcode_viewer_is_paused(viewer));
+
+    // What a G-code load landing while the panel is hidden does.
+    PrintStatusPanelTestAccess::show_gcode_viewer(panel(), true);
+    CHECK(helix::ui::gcode_viewer_is_paused(viewer));
+
+    // Shown again, the same call draws it.
+    panel().on_activate();
+    drain();
+    PrintStatusPanelTestAccess::show_gcode_viewer(panel(), true);
+    CHECK_FALSE(helix::ui::gcode_viewer_is_paused(viewer));
+}

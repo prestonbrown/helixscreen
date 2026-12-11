@@ -566,6 +566,7 @@ translations:
   Auto refill failed: Automatisches Nachfüllen fehlgeschlagen
   Auto refill found no other slot with the same vendor, color and type.: Automatisches Nachfüllen hat keinen anderen Slot mit demselben Hersteller, derselben Farbe und demselben Typ gefunden.
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: Automatisches Nachfüllen benötigt Hersteller, Farbe und Typ für den leeren Slot, und diese sind nicht gesetzt.
+  Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: 'Automatisch dreht den Bildschirm mit dem Gerät. Querformat oder Hochformat hält ihn fest.'
   Auto-Detect: Auto-Erkennung
   Auto-Heat on Load: Automatisches Heizen beim Laden
   Auto-Replenish: Automatisch nachfüllen
@@ -764,6 +765,9 @@ translations:
   'Building preview: %d%%': 'Vorschau wird erstellt: %d%%'
   Bundle Uploaded: Paket hochgeladen
   Busy: 'Beschäftigt'
+  Button Radius: 'Tastenradius'
+  Button Style: 'Tastenstil'
+  Button corner roundness: 'Eckenrundung der Tasten'
   Button taps and navigation sounds: Tastentöne und Navigationstöne
   Buzz Servo: 'Servo antippen'
   Buzzing the motor of {}: "Motor von {} summt"
@@ -2213,6 +2217,7 @@ translations:
   File not found on printer.: Datei auf dem Drucker nicht gefunden.
   'File not found: {}': 'Datei nicht gefunden: {}'
   Filename: Dateiname
+  Files: Dateien
   Filter: "Filter"
   Filter Fan: 'Filterlüfter'
   Find the print speeds that shake the printer: 'Finde die Druckgeschwindigkeiten, bei denen der Drucker vibriert'
@@ -2258,6 +2263,7 @@ translations:
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
   Flashforge VDS: 'Flashforge VDS'
+  Flat: 'Flach'
   Flat, lines fused, smooth: Flach, Linien verschmolzen, glatt
   Flip: Spiegeln
   Flip Clock: Klappzahluhr
@@ -2332,6 +2338,7 @@ translations:
   ? "Game Over!\nScore: {}\nTap to restart"
   : "Spiel vorbei!\nPunkte: {}\nZum Neustart tippen"
   Gantry leveling failed: Gantry-Nivellierung fehlgeschlagen
+  Gap between home screen widgets: Abstand zwischen den Widgets des Startbildschirms
   Gate: Gate
   Gates: Gates
   Gateway: 'Gateway'
@@ -2349,9 +2356,12 @@ translations:
   GitHub response too large: 'GitHub-Antwort zu groß'
   Give a material your slicer sends its own offset: "Einem Material, das dein Slicer sendet, einen eigenen Offset geben"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Jeder Funktion einen eigenen Pin geben und die Schreibweise mit der Beispielkonfiguration der Platine vergleichen, dann Klipper neu starten.
+  Give each home screen widget its own card: Jedem Widget des Startbildschirms eine eigene Karte geben
+  Glass: 'Glas'
   Glass Effects: Glaseffekte
   Global: Global
   Global Z offset: Globaler Z-Versatz
+  Glow: 'Leuchten'
   Good: Gut
   Good Accuracy: Gute Genauigkeit
   Good Enough: "Gut genug"
@@ -2591,6 +2601,7 @@ translations:
   Hours: Stunden
   Hours left: 'Stunden übrig'
   How Z-axis movement is displayed: Wie Z-Achsen-Bewegung angezeigt wird
+  How action buttons are drawn: 'Wie Aktionstasten dargestellt werden'
   How far and how fast a lane ejects: "Wie weit und wie schnell eine Spur auswirft"
   How far filament is pushed back into the box on eject: "Wie weit das Filament beim Auswerfen in die Box zurückgeschoben wird"
   How far filament is pushed back into the box on eject (mm): Wie weit das Filament beim Auswerfen in die Box zurückgeschoben wird (mm)
@@ -2601,6 +2612,7 @@ translations:
   : 'Wie lange gedrückt werden muss, damit es als langes Drücken zählt, in ms (erhöhen, wenn der Bearbeitungsmodus oder andere Aktionen versehentlich auslösen)'
   How many labels to print: Wie viele Etiketten drucken
   How much a load pushes through the nozzle: 'Wie viel ein Ladevorgang durch die Düse drückt'
+  How progress bars are drawn: 'Wie Fortschrittsbalken gezeichnet werden'
   How the Jog tab arranges its buttons: 'Wie der Verfahren-Tab seine Tasten anordnet'
   ? How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   : 'Wie die Achsen des Druckers angetrieben werden, so wie die Klipper-Konfiguration es angibt. HelixScreen entscheidet damit, wie das Homing funktioniert und welche Riemen- und Bewegungswerkzeuge passen.'
@@ -2892,6 +2904,7 @@ translations:
   Label printed: Etikett gedruckt
   Labels: Etiketten
   Labels Per Sheet: Etiketten pro Blatt
+  Landscape: 'Querformat'
   Lane: Spur
   Lane Settings: Spur-Einstellungen
   Lane name contains invalid characters: 'Der Spurname enthält ungültige Zeichen'
@@ -3726,6 +3739,7 @@ translations:
   'Off:': 'Aus:'
   'Off: runs with these values without asking': 'Aus: führt diese Werte aus, ohne zu fragen'
   Offer to save Z-offset changes to the printer config: 'Anbieten, Z-Offset-Änderungen in der Druckerkonfiguration zu speichern'
+  Offline: 'Offline'
   Offset: Versatz
   Offset per material: "Offset pro Material"
   Offsets Saved: Offsets gespeichert
@@ -3768,6 +3782,7 @@ translations:
   Open the door or lid to let it cool, check the exhaust fan, then resume.: 'Tür oder Deckel zum Abkühlen öffnen, den Abluftlüfter prüfen, dann fortsetzen.'
   Open the extruder as your manual shows.: "Extruder wie im Handbuch gezeigt öffnen."
   Open the slot editor when you load a new spool: 'Slot-Editor öffnen, wenn eine neue Spule eingelegt wird'
+  Open your print files: Deine Druckdateien öffnen
   OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here: "OpenAMS verwaltet diese Spule in Spoolman, das hier nur Material, Farbe, Marke und Gewicht annimmt"
   OpenAMS manages this spool's link: "OpenAMS verwaltet die Verknüpfung dieser Spule"
   This filament system has no tip forming to tune: 'Dieses Filamentsystem hat keine einstellbare Spitzenformung'
@@ -3793,6 +3808,7 @@ translations:
   Other: Andere
   Other…: 'Andere…'
   Outcome: Ergebnis
+  Outline: 'Umriss'
   Output Device: Ausgabegerät
   Output Mode: Ausgabemodus
   Output Pin: Ausgangspin
@@ -3967,6 +3983,7 @@ translations:
   Poor Accuracy: Schlechte Genauigkeit
   Poor match: "Schlechte Passung"
   Port: Port
+  Portrait: 'Hochformat'
   Position: Position
   Position unknown: "Position unbekannt"
   Post-Sensor Clear: 'Nachlauf nach Sensor'
@@ -4136,6 +4153,7 @@ translations:
   'Printer Setup: Review': 'Druckereinrichtung: Überprüfung'
   'Printer Setup: Touch Calibration': 'Druckereinrichtung: Touch-Kalibrierung'
   Printer Shutdown: Drucker-Abschaltung
+  Printer State: 'Druckerstatus'
   Printer Type: Druckertyp
   Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X}): Drucker hat Auftrag angenommen, druckt aber nicht – prüfen Sie Abdeckung, Papier und Etikettentyp (firmware status=0x{:02X} error=0x{:02X})
   'Printer command ''{}'' failed: {}': 'Druckerbefehl ''{}'' fehlgeschlagen: {}'
@@ -4176,6 +4194,7 @@ translations:
   Printing now: Drucken
   Printing test label...: Testetikett wird gedruckt...
   Printing with the wrong material can cause clogs, poor adhesion, or failed prints.: Das Drucken mit dem falschen Material kann zu Verstopfungen, schlechter Haftung oder fehlgeschlagenen Drucken führen.
+  Printing, paused, idle or offline at a glance: 'Druckt, pausiert, bereit oder offline auf einen Blick'
   'Printing: start after this job': 'Druck läuft: nach diesem Auftrag starten'
   Prints: Drucke
   Prints Trend: Drucktrend
@@ -4220,6 +4239,7 @@ translations:
   Profile renamed: Profil umbenannt
   Profiles: Profile
   Progress: 'Fortschritt'
+  Progress Style: 'Fortschrittsstil'
   Progress, file, and time remaining: Fortschritt, Datei und Restzeit
   Prompt before running this macro: Vor dem Ausführen dieses Makros nachfragen
   Provide a boolean {}: 'Geben Sie einen booleschen Wert für {} an'
@@ -4523,6 +4543,7 @@ translations:
   Restart to apply: 'Neustart zum Übernehmen'
   Restart, seat the toolhead again and check that the hotend is fully inserted.: 'Neu starten, den Werkzeugkopf neu einsetzen und prüfen, ob das Hotend vollständig eingesetzt ist.'
   Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide: 'Drucker neu starten. Wird SSH weiterhin abgelehnt, siehe die Installationsanleitung für den Snapmaker U1'
+  Restarting: 'Neustart'
   Restarting HelixScreen...: HelixScreen wird neu gestartet...
   Restarting Klipper to drop the results...: 'Klipper wird neu gestartet, um die Ergebnisse zu verwerfen...'
   Restarting Klipper...: Klipper wird neu gestartet...
@@ -4594,6 +4615,7 @@ translations:
   Right: 'Rechts'
   Right belt: "Riemen rechts"
   'Role:': 'Rolle:'
+  Roomy: Geräumig
   Rotate: Drehen
   Rotating tips for using your printer: Wechselnde Tipps zu Ihrem Drucker
   Rotation: Drehung
@@ -4782,6 +4804,7 @@ translations:
   Screen & Power: 'Bildschirm & Energie'
   Screen Blank: Bildschirm aus
   Screen Dim: Bildschirm dimmen
+  Screen Orientation: 'Bildschirmausrichtung'
   Screen Rotation: Bildschirmdrehung
   Screen Sharing: 'Bildschirmfreigabe'
   Screen dims to lower brightness after period of inactivity: Bildschirm dimmt nach Inaktivitätszeitraum auf niedrigere Helligkeit
@@ -4878,6 +4901,7 @@ translations:
   Sensors: Sensoren
   Sensors that detect filament running out or jamming. Set what each one does in the sensor settings.: 'Sensoren, die erkennen, wenn das Filament ausgeht oder klemmt. Lege in den Sensoreinstellungen fest, was jeder bewirkt.'
   Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings.: 'Sensoren, die den Filamentdurchmesser beim Einzug messen. Konfiguriere sie in den Sensoreinstellungen.'
+  Separate Cards: Getrennte Karten
   Separate on/off macros. HelixScreen tracks the state.: Separate Ein-/Aus-Makros. HelixScreen verfolgt den Status.
   Server Setup: Server-Einrichtung
   Server-side edits: 'Bearbeitung auf dem Server'
@@ -5034,6 +5058,7 @@ translations:
   Soft: Weich
   Soft filament is never unloaded: "Weiches Filament wird nie entladen"
   Software Updates: Software-Updates
+  Solid: 'Gefüllt'
   Some filaments don't match the slicer's intent.: Einige Filamente stimmen nicht mit der Vorgabe des Slicers überein.
   'Some mapped slots are short on filament:': 'Einige zugeordnete Slots haben zu wenig Filament:'
   Some settings will take effect after restart.: Einige Einstellungen werden nach dem Neustart wirksam.
@@ -5045,6 +5070,7 @@ translations:
   Sounds: Töne
   Source: Quelle
   Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris Mod von Markus 'Captain' Kaarlonen
+  Spacious: Großzügig
   Spaghetti Detection: Spaghetti-Erkennung
   Spaghetti detected: Spaghetti erkannt
   Spaghetti detected (%d%%): Spaghetti erkannt (%d%%)
@@ -5148,6 +5174,7 @@ translations:
   Start the calibration again: Starten Sie die Kalibrierung erneut
   Start the calibration again from the screen.: 'Kalibrierung erneut am Bildschirm starten.'
   Started: Gestartet
+  Starting: 'Startet'
   Starting Print...: Druck starten...
   Starting download...: Download wird gestartet...
   Starting nozzle clean...: Düsenreinigung starten...
@@ -5914,6 +5941,7 @@ translations:
   This AFC system does not support bypass mode: 'Dieses AFC-System unterstützt den Bypass-Modus nicht'
   This CFS firmware exposes no external spool slot: 'Diese CFS-Firmware bietet keinen externen Spulen-Slot'
   This Happy Hare system does not support bypass mode: 'Dieses Happy-Hare-System unterstützt den Bypass-Modus nicht'
+  Needs a bigger tile: 'Braucht eine größere Kachel'
   Needs a newer Moonraker to hold uploads.: "Benötigt ein neueres Moonraker, um Uploads anzuhalten."
   This also stops the running cycle.: 'Dadurch wird auch der laufende Zyklus gestoppt.'
   This applies now. Klipper's extrusion limit follows at its next restart.: "Das gilt sofort. Das Extrusionslimit von Klipper folgt beim nächsten Neustart."
@@ -6109,6 +6137,7 @@ translations:
   Timeout: 'Zeitüberschreitung'
   Times: 'Anzahl'
   Timezone: Zeitzone
+  Tinted: 'Getönt'
   Tip Forming: 'Spitzenformung'
   Tip Forming Failed: 'Spitzenformung fehlgeschlagen'
   Tip forming: 'Spitzenformung'
@@ -6137,6 +6166,7 @@ translations:
   Toggle this tool's toolhead LED: "Werkzeugkopf-LED dieses Werkzeugs umschalten"
   Toggle toolhead LED for an extruder: 'Werkzeugkopf-LED für einen Extruder umschalten'
   'Toggle:': 'Umschalten:'
+  Tonal: 'Tonal'
   Too high: Zu hoch
   'Too high: lines not sticking': 'Zu hoch: Linien haften nicht'
   Too humid: Zu feucht
@@ -6582,6 +6612,7 @@ translations:
   WiFi unavailable. Cannot scan for networks.: WiFi nicht verfügbar. Netzwerksuche nicht möglich.
   WiFi was configured but hardware is not available. Check system configuration.: WiFi wurde konfiguriert, aber die Hardware ist nicht verfügbar. Prüfen Sie die Systemkonfiguration.
   Widget Labels: Widget-Beschriftungen
+  Widget Spacing: Widget-Abstand
   Widget removed: 'Widget entfernt'
   Width: Breite
   Width Sensor: 'Breitensensor'

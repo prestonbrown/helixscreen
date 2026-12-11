@@ -47,9 +47,9 @@ static constexpr int kPresetCount = helix::presets::kPresetCount;
 namespace helix {
 
 void register_preheat_widget() {
-    register_widget_factory("preheat", [](const std::string&) {
+    register_widget_factory("preheat", [](const std::string& instance_id) {
         auto& ps = get_printer_state();
-        return std::make_unique<PreheatWidget>(ps);
+        return std::make_unique<PreheatWidget>(instance_id, ps);
     });
 
     lv_xml_register_event_cb(nullptr, "preheat_widget_apply_cb", PreheatWidget::preheat_apply_cb);
@@ -60,12 +60,11 @@ void register_preheat_widget() {
     lv_xml_register_event_cb(nullptr, "preheat_tool_target_cb", PreheatWidget::tool_target_cb);
 }
 
-PreheatWidget::PreheatWidget(PrinterState& printer_state) : printer_state_(printer_state) {
+PreheatWidget::PreheatWidget(const std::string& instance_id, PrinterState& printer_state)
+    : PanelWidget(instance_id), printer_state_(printer_state) {
     // Published before the manager parses the component, which drops a binding
     // whose subject is missing at parse time.
-    tool_target_text_.init_string(tool_target_text_buf_, nullptr, sizeof(tool_target_text_buf_),
-                                  "");
-    subjects_.publish("preheat_tool_target_text", &tool_target_text_);
+    tool_target_text_ = instance_subjects().add_string("tool_target_text", 64, "");
 }
 
 PreheatWidget::~PreheatWidget() {
@@ -246,7 +245,7 @@ void PreheatWidget::update_tool_target_label() {
     } else {
         label[0] = '\0';
     }
-    lv_subject_set_string(&tool_target_text_, label);
+    lv_subject_set_string(tool_target_text_, label);
 }
 
 void PreheatWidget::handle_selection_changed() {

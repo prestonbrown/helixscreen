@@ -564,7 +564,6 @@ The table has two kinds of entry in `anchors`.
 
 ```json
 { "id": "print_status",
-  "config": { "layout_style": "detailed" },
   "placements": {
     "medium": { "col": 0, "row": 2, "colspan": 8, "rowspan": 4 }
   } }
@@ -662,8 +661,8 @@ in that table's `disabled` map, unless a candidate list names it (the resolver s
 losers off itself). The guard is the "no shipped table mixes authored and inherited
 placements" case in `test_default_layout.cpp`.
 
-**`config` on an anchor** seeds that widget's per-instance settings, so a layout can ship
-`print_status` in its Detailed style without a C++ branch. Anchor-level config is merged
+**`config` on an anchor** seeds that widget's per-instance settings, so a layout can ship a
+widget preconfigured without a C++ branch. Anchor-level config is merged
 *under* placement-level config.
 
 **No default places `toolhead`, `host_health` or `exclude_map`.** They stay in the catalog.
@@ -1259,5 +1258,5 @@ else
 | Detection | Auto with override | Users shouldn't need to configure, but can |
 | One file per panel | Branch in place on the layout subjects | Two copies of a panel drift unless someone keeps them in step by hand |
 | globals.xml | Never overridden; new responsive tokens still go there | Design tokens are universal across all layouts, and discovery only reads the top level of `ui_xml/` |
-| Runtime layout switching | Rebuilds the views | A resize that changes the layout type, a token or the scale calls `NavigationManager::rebuild_for_layout_change()` |
+| Runtime layout switching | Rebuilds the views | A resize that changes the layout type, a token or the scale calls `NavigationManager::rebuild_for_layout_change()`; a portrait/landscape crossing also rebuilds the open overlays in place (UI_CONTRIBUTOR_GUIDE.md, "Built widgets keep their tokens") |
 | Runtime breakpoint/token refresh | Supported on resize | `theme_manager_refresh_layout_constants()` re-registers tokens and moves the `ui_breakpoint` subject; driven by the resize callback in `src/application/application_display.cpp` (desktop SDL, Android fold/unfold). On-device rotation is fixed at startup, so nothing fires there |

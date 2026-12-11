@@ -68,7 +68,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix::init_widget_registrations();
     helix::PanelWidgetManager::instance().init_widget_subjects();
 
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     REQUIRE(h.child("callout_layer"));
     for (const char* n : {"callout_chip_nozzle", "callout_chip_bed", "callout_chip_chamber",
                           "callout_chip_fan", "callout_chip_light", "callout_chip_toolhead"}) {
@@ -105,7 +105,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "printer image: the light chip has no text l
     helix::init_widget_registrations();
     helix::PanelWidgetManager::instance().init_widget_subjects();
 
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     lv_obj_t* light = h.child("callout_chip_light");
     REQUIRE(light);
     CHECK(lv_obj_find_by_name(light, "chip_text") == nullptr);
@@ -196,7 +196,7 @@ struct ScopedLedStrips {
 };
 
 int mode_now() {
-    return lv_subject_get_int(lv_xml_get_subject(nullptr, "printer_callout_mode"));
+    return lv_subject_get_int(lv_xml_get_subject(nullptr, "printer_image_callout_mode"));
 }
 
 } // namespace
@@ -205,7 +205,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "callouts: bed heating shows the bed chip with heater_display text",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(8, 4, 480, 160);
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 400);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
@@ -213,25 +213,52 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(lv_obj_is_hidden(h.child("callout_layer")));
     CHECK(shown(h, "callout_chip_bed"));
     CHECK(text_of(h, "callout_chip_bed") == helix::ui::temperature::heater_display(400, 600).temp);
-    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "callout_bed_heating")) == 1);
+    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "printer_image_callout_bed_heating")) ==
+          1);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "callouts: two copies each lay out callouts for their own box",
+                 "[printer_image][callouts][multi_instance]") {
+    const auto regions = prepare_tagged_widget();
+    PanelWidgetHarness<PrinterImageWidget> wide(test_screen(), "printer_image");
+    PanelWidgetHarness<PrinterImageWidget> small(test_screen(), "printer_image:2");
+    wide.resize(8, 4, 480, 160);
+    small.resize(4, 4, 160, 160);
+    lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 640);
+    lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 0);
+    settle();
+
+    const auto mode_of = [](const char* name) {
+        return static_cast<helix::CalloutMode>(
+            lv_subject_get_int(lv_xml_get_subject(nullptr, name)));
+    };
+    CHECK_FALSE(helix::callout_mode_is_compact(mode_of("printer_image_callout_mode")));
+    CHECK(helix::callout_mode_is_compact(mode_of("printer_image_2_callout_mode")));
+    // Each tree reads its own copy's text: a compact chip drops the unit letter.
+    CHECK(shown(wide, "callout_chip_bed"));
+    CHECK(shown(small, "callout_chip_bed"));
+    CHECK(text_of(small, "callout_chip_bed") == "64°");
+    CHECK(text_of(wide, "callout_chip_bed") != text_of(small, "callout_chip_bed"));
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a warm chamber glows at its level",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(8, 4, 480, 160);
     lv_subject_set_int(state().capabilities_state().subject(Capability::HasChamber), 1);
     lv_subject_set_int(state().temperature_state().get_chamber_temp_subject(), 500);
     settle();
-    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "callout_chamber_glow_level")) == 2);
+    CHECK(lv_subject_get_int(
+              lv_xml_get_subject(nullptr, "printer_image_callout_chamber_glow_level")) == 2);
     lv_obj_t* glow = h.child("callout_chamber_glow");
     CHECK_FALSE(lv_obj_is_hidden(glow));
     CHECK(lv_image_get_src(glow) != nullptr);
 
     lv_subject_set_int(state().temperature_state().get_chamber_temp_subject(), 250);
     settle();
-    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "callout_chamber_glow_level")) == 0);
+    CHECK(lv_subject_get_int(
+              lv_xml_get_subject(nullptr, "printer_image_callout_chamber_glow_level")) == 0);
     CHECK(lv_obj_is_hidden(glow));
     lv_subject_set_int(state().capabilities_state().subject(Capability::HasChamber), 0);
 }
@@ -239,7 +266,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a warm chamber glows at its level
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: idle cold printer shows no chips",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 250);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 0);
@@ -256,7 +283,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: idle cold printer shows no chips"
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: heater off but hot keeps the chip until 50C",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 0);
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 640);
@@ -273,7 +300,7 @@ TEST_CASE_METHOD(
     "callouts: a watched screen holds the bed chip through jitter, as before otherwise",
     "[printer_image][callouts][remote_viewer]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     auto& watch = helix::RemoteScreenSettingsManager::instance();
     struct Unwatch {
@@ -316,9 +343,9 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a heater off but still hot greys its chip text",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
-    lv_subject_t* bed_shown = lv_xml_get_subject(nullptr, "callout_bed_shown");
+    lv_subject_t* bed_shown = lv_xml_get_subject(nullptr, "printer_image_callout_bed_shown");
     lv_obj_t* label = lv_obj_find_by_name(h.child("callout_chip_bed"), "chip_text");
     REQUIRE(label);
     const lv_color_t inactive = theme_manager_get_color("text_subtle");
@@ -344,7 +371,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
     const ScopedLedStrips leds;
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_t* has_led = lv_xml_get_subject(nullptr, "printer_has_led");
     REQUIRE(has_led);
@@ -414,7 +441,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
     const ScopedLedStrips leds;
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_t* has_led = lv_xml_get_subject(nullptr, "printer_has_led");
     REQUIRE(has_led);
@@ -451,7 +478,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     ctrl.init(nullptr, nullptr);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_has_led"), 1);
     lv_subject_set_int(state().capabilities_state().subject(Capability::HasChamberHeater), 1);
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(8, 4, 480, 160);
     settle();
     REQUIRE(ctrl.chamber_light().empty());
@@ -464,7 +491,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "callouts: a small tile staggers the nozzle and fan chips at its edges",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(state().temperature_state().get_active_extruder_temp_subject(), 1800);
     lv_subject_set_int(state().temperature_state().get_active_extruder_target_subject(), 2200);
@@ -489,7 +516,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "callouts: compact chips: no icon, no unit letter, a smaller font",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 400);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
@@ -525,7 +552,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: single cell hides the whole layer",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
     settle();
@@ -538,28 +565,30 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: single cell hides the whole layer
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a chip sits inside the image container",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
     settle();
     lv_obj_update_layout(h.root());
-    lv_obj_t* chip = h.child("callout_chip_bed");
-    lv_obj_t* layer = h.child("callout_layer");
-    CHECK(lv_obj_get_x(chip) > 0);
-    CHECK(lv_obj_get_y(chip) > 0);
-    CHECK(lv_obj_get_x(chip) + lv_obj_get_width(chip) <= lv_obj_get_width(layer));
-    CHECK(lv_obj_get_y(chip) + lv_obj_get_height(chip) <= lv_obj_get_height(layer));
+    // A side-band chip may stand in the container's padding, never past its edge.
+    lv_area_t chip, box;
+    lv_obj_get_coords(h.child("callout_chip_bed"), &chip);
+    lv_obj_get_coords(h.child("printer_container"), &box);
+    CHECK(chip.x1 > box.x1);
+    CHECK(chip.y1 > box.y1);
+    CHECK(chip.x2 < box.x2);
+    CHECK(chip.y2 < box.y2);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a detached widget stops publishing",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 0);
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 250);
     settle();
-    lv_subject_t* bed_shown = lv_xml_get_subject(nullptr, "callout_bed_shown");
+    lv_subject_t* bed_shown = lv_xml_get_subject(nullptr, "printer_image_callout_bed_shown");
     REQUIRE(lv_subject_get_int(bed_shown) == 0);
     h.widget().detach();
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
@@ -572,7 +601,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a chip narrower than its text dot
     // A tall image in a narrow tile: pinned, but the area is narrower than the
     // bed chip, so clamp_into shrinks the chip below its text.
     const auto regions = prepare_tagged_widget(400, 1600);
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 48, 320);
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 400);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
@@ -593,7 +622,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a chip narrower than its text dot
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a laid-out chip is not narrower than its text",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 400);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
@@ -610,7 +639,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "rect after it",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 400);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
@@ -650,7 +679,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: the nozzle chip budgets the tool 
     auto& tools = ToolState::instance();
     lv_subject_set_string(tools.get_tool_badge_text_subject(), "12");
     lv_subject_set_int(tools.get_show_tool_badge_subject(), 1);
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(state().fan_state().get_fan_speed_subject(), 0);
     lv_subject_set_int(state().temperature_state().get_active_extruder_temp_subject(), 1800);
@@ -678,7 +707,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a recycled instance drives its ne
     auto& display = DisplaySettingsManager::instance();
     const bool prev_animations = display.get_animations_enabled();
     display.set_animations_enabled(true);
-    PrinterImageWidget widget;
+    PrinterImageWidget widget("printer_image");
     auto* comp1 =
         static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "panel_widget_printer_image", nullptr));
     REQUIRE(comp1);
@@ -732,7 +761,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "printer manager",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
     settle();
@@ -791,7 +820,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
     LightChipRig rig(state());
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_has_led"), 1);
     ScopedLedStrips::report("neopixel chamber_light", true);
@@ -823,7 +852,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
     LightChipRig rig(state());
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_has_led"), 1);
     settle();
@@ -864,7 +893,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     settle();
     REQUIRE(get_led_control_overlay().focused_device() == other);
 
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), HarnessConfig{{{"led", key}}});
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), HarnessConfig{{{"led", key}}},
+                                             "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_has_led"), 1);
     ScopedLedStrips::report("neopixel chamber_light", true);
@@ -908,7 +938,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: the light chip's targets follow i
                  "[printer_image][callouts][light_chip]") {
     const ScopedLedStrips leds;
     const auto& ctrl = helix::led::LedController::instance();
-    PrinterImageWidget w;
+    PrinterImageWidget w("printer_image");
     CHECK(w.has_edit_configure());
 
     w.set_config(nlohmann::json::object());
@@ -932,7 +962,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a light chip set to All lights sw
                  "[printer_image][callouts][light_chip]") {
     const auto regions = prepare_tagged_widget();
     LightChipRig rig(state());
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), HarnessConfig{{{"led", "all"}}});
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), HarnessConfig{{{"led", "all"}}},
+                                             "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_has_led"), 1);
     ScopedLedStrips::report("neopixel chamber_light", false);
@@ -953,8 +984,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a light chip set to one strip swi
                  "[printer_image][callouts][light_chip]") {
     const auto regions = prepare_tagged_widget();
     LightChipRig rig(state());
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen(),
-                                             HarnessConfig{{{"led", "neopixel sb_leds"}}});
+    PanelWidgetHarness<PrinterImageWidget> h(
+        test_screen(), HarnessConfig{{{"led", "neopixel sb_leds"}}}, "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_has_led"), 1);
     ScopedLedStrips::report("neopixel chamber_light", false);
@@ -977,7 +1008,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: the light chip reads lit from the
     const ScopedLedStrips leds;
     const std::string key = GENERATE(std::string("all"), std::string("neopixel sb_leds"));
     INFO("led: " << key);
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), HarnessConfig{{{"led", key}}});
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), HarnessConfig{{{"led", key}}},
+                                             "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_has_led"), 1);
     const auto lit = [&] {
@@ -1010,7 +1042,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     const ScopedLedStrips leds;
     helix::test::ScopedHomeLayout layout(nlohmann::json::array(
         {{{"id", "printer_image"}, {"enabled", true}, {"col", 0}, {"row", 0}}}));
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.widget().set_panel_id("home");
     h.resize(4, 4, 160, 160);
     settle();
@@ -1063,7 +1095,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // With no API nothing ever reports the strips' state.
     const auto regions = prepare_tagged_widget();
     const ScopedLedStrips leds;
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_has_led"), 1);
     settle();
@@ -1093,7 +1125,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
     LightChipRig rig(state());
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_has_led"), 1);
     ScopedLedStrips::report("neopixel chamber_light", false);
@@ -1137,7 +1169,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         p = lv_obj_create(test_screen());
     }
     NavigationManager::instance().set_panels(panels.data());
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_has_led"), 1);
     ScopedLedStrips::report("neopixel chamber_light", true);
@@ -1172,7 +1204,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "control",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
     settle();
@@ -1194,7 +1226,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "callouts: a tap on the bare printer image still opens the printer manager",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     settle();
     helix::ui::set_event_bubble_recursive(h.root());
@@ -1209,7 +1241,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "callouts: a long-press on a chip still bubbles to the home grid",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
     settle();
@@ -1252,7 +1284,7 @@ void forget_cache_entry(const std::string& path) {
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: wide widget draws a line to the bed chip",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(8, 4, 480, 160);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 400);
@@ -1262,7 +1294,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: wide widget draws a line to the b
     CHECK(lv_obj_is_hidden(h.child("callout_line_nozzle")));
     // 40°C is too cool to glow, though the bed is climbing.
     const auto level = [] {
-        return lv_subject_get_int(lv_xml_get_subject(nullptr, "callout_bed_glow_level"));
+        return lv_subject_get_int(
+            lv_xml_get_subject(nullptr, "printer_image_callout_bed_glow_level"));
     };
     CHECK(level() == 0);
     CHECK(lv_obj_is_hidden(h.child("callout_bed_glow")));
@@ -1284,7 +1317,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: pinned mode draws no lines",
                  "[printer_image][callouts]") {
     // A tile narrower than the bed chip has no edge to stagger it against: it pins.
     const auto regions = prepare_tagged_widget(400, 1600);
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 48, 320);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
     settle();
@@ -1295,7 +1328,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: pinned mode draws no lines",
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: the bed line runs from the bed point to the chip",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(8, 4, 480, 160);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 400);
@@ -1323,7 +1356,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "callouts: a one-side layout moves the image aside; a wider tile restores it",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(8, 4, 400, 160);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 400);
@@ -1355,7 +1388,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // Too short to stack the three budget chips on one side, so only both sides
     // draws lines; narrowing the tile reaches the widths where that needs the shrink.
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     lv_obj_t* img = h.child("printer_image");
     lv_obj_t* container = h.child("printer_container");
     bool shrunk_seen = false;
@@ -1385,7 +1418,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "callouts: a moved image drops the exact-size copy cut for its old rect",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(8, 4, 480, 160);
     settle();
     lv_obj_t* img = h.child("printer_image");
@@ -1416,7 +1449,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     const auto regions = prepare_tagged_widget();
     const std::string source = printer_images::default_printer_image_path();
 
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(8, 4, 480, 160);
     lv_obj_t* img = h.child("printer_image");
     lv_obj_t* container = h.child("printer_container");
@@ -1468,7 +1501,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
     const std::string source = printer_images::default_printer_image_path();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(8, 4, 400, 160);
     lv_obj_t* img = h.child("printer_image");
     lv_obj_t* container = h.child("printer_container");
@@ -1508,7 +1541,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a tile with no area puts a moved image back",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(8, 4, 400, 160);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
     settle();
@@ -1525,7 +1558,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a tile with no area puts a moved 
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: the disconnected overlay is centred on the image",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(8, 4, 480, 160);
     lv_subject_set_int(state().network_state().get_printer_connection_state_subject(), 0);
     settle();
@@ -1544,7 +1577,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     auto& display = DisplaySettingsManager::instance();
     const bool prev = display.get_animations_enabled();
     display.set_animations_enabled(true);
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(8, 4, 480, 160);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 1000);
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 600);
@@ -1580,13 +1613,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: an untagged image draws no bed gl
     helix::init_widget_registrations();
     helix::PanelWidgetManager::instance().init_widget_subjects();
     const ScopedImageRegions untagged({});
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(8, 4, 480, 160);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 1000);
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 600);
     settle();
     REQUIRE(mode_now() == static_cast<int>(CalloutMode::Docked));
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "callout_bed_glow_level")) > 0);
+    REQUIRE(lv_subject_get_int(
+                lv_xml_get_subject(nullptr, "printer_image_callout_bed_glow_level")) > 0);
     CHECK(lv_obj_is_hidden(h.child("callout_bed_glow")));
 }
 
@@ -1602,7 +1636,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_subject_set_int(has_led, 1);
     lv_subject_set_int(has_chamber, 0);
     const ScopedLedStrips leds;
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(8, 4, 480, 160);
     settle();
     REQUIRE(mode_now() == static_cast<int>(CalloutMode::BothSides));
@@ -1649,7 +1683,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     write_image(40, 160); // tall: a side band holds the docked chips
     cfg->set<std::string>(key, "custom:reimport");
 
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(8, 4, 480, 160);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 400);
@@ -1711,7 +1745,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     };
 
     write_user_tags(nat_w);
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
     settle();

@@ -82,6 +82,10 @@ class CalloutPresenter {
         int leader_min_distance = 0; ///< CalloutLayoutInput::leader_min_distance
         int row_gap = 0;             ///< CalloutRowBelow::gap: between the area and `row`
         bool offer_row = false;      ///< lets the layout choose CalloutMode::RowBelow
+        /// Side-band chips may stand in the area's left and right padding
+        /// (CalloutLayoutInput::edge_pad); the chips' layer must draw and take
+        /// touches past its own box.
+        bool chips_in_padding = false;
     };
 
     /// Decide, then position. `regions` is nullptr for an untagged image. Returns the

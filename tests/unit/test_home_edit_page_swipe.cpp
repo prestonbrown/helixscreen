@@ -194,13 +194,11 @@ class ScopedHomeConfig {
 /// carries the configure button beside the remove button.
 class ConfigurableTestWidget : public helix::PanelWidget {
   public:
+    ConfigurableTestWidget() : PanelWidget("temperature") {}
     void attach(lv_obj_t* /*widget_obj*/, lv_obj_t* /*parent_screen*/) override {}
     void detach() override {}
     bool has_edit_configure() const override {
         return true;
-    }
-    const char* id() const override {
-        return "temperature";
     }
     /// Counts the configure requests; false asks for no rebuild.
     bool on_edit_configure() override {
@@ -298,13 +296,9 @@ constexpr const char* kFocusControl = "focus_control";
 /// created from @p component.
 class StandInWidget : public helix::PanelWidget {
   public:
-    StandInWidget(std::string id, const char* component)
-        : id_(std::move(id)), component_(component) {}
+    StandInWidget(std::string id, const char* component) : PanelWidget(id), component_(component) {}
     void attach(lv_obj_t* /*widget_obj*/, lv_obj_t* /*parent_screen*/) override {}
     void detach() override {}
-    const char* id() const override {
-        return id_.c_str();
-    }
     void on_edit_mode_exited() override {
         ++edit_mode_exits;
     }
@@ -323,7 +317,6 @@ class StandInWidget : public helix::PanelWidget {
     }
 
   private:
-    std::string id_;
     const char* component_;
 };
 

@@ -35,6 +35,7 @@ HELIX_CJK_FACE(noto_sans_32, "noto_sans_cjk_32.bin", 32)
 #if HELIX_MAX_FONT_TIER >= 6
 HELIX_CJK_FACE(noto_sans_40, "noto_sans_cjk_40.bin", 40)
 #if HELIX_HAS_HIDPI_FONTS
+HELIX_CJK_FACE(noto_sans_36, "noto_sans_cjk_36.bin", 36)
 HELIX_CJK_FACE(noto_sans_48, "noto_sans_cjk_48.bin", 48)
 HELIX_CJK_FACE(noto_sans_64, "noto_sans_cjk_64.bin", 64)
 #endif
@@ -52,6 +53,7 @@ HELIX_CJK_FACE(noto_sans_bold_32, "noto_sans_cjk_bold_32.bin", 32)
 #if HELIX_MAX_FONT_TIER >= 6
 HELIX_CJK_FACE(noto_sans_bold_40, "noto_sans_cjk_bold_40.bin", 40)
 #if HELIX_HAS_HIDPI_FONTS
+HELIX_CJK_FACE(noto_sans_bold_36, "noto_sans_cjk_bold_36.bin", 36)
 HELIX_CJK_FACE(noto_sans_bold_48, "noto_sans_cjk_bold_48.bin", 48)
 HELIX_CJK_FACE(noto_sans_bold_64, "noto_sans_cjk_bold_64.bin", 64)
 #endif

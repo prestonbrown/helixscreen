@@ -61,13 +61,6 @@ class HeaterTempWidget : public TiledPanelWidget {
     void on_hooked_root_deleted() override;
 
   public:
-    std::string get_component_name() const override {
-        return std::string("panel_widget_") + cfg_.widget_id;
-    }
-    const char* id() const override {
-        return instance_id_.c_str();
-    }
-
     const FullPageHost& full_page() const {
         return full_page_;
     }
@@ -83,7 +76,6 @@ class HeaterTempWidget : public TiledPanelWidget {
     PrinterState& printer_state_;
     TemperatureService* temp_control_panel_;
     Config cfg_;
-    std::string instance_id_;
     /// The heater's temperature overlay, hosted in place when this instance
     /// covers an extra page.
     FullPageHost full_page_;

@@ -37,6 +37,7 @@ bool asset_extraction_succeeded(int dirs_requested, int dirs_extracted, int file
 bool is_non_shippable_config_file(const std::string& filename);
 bool asset_dir_is_user_layer(const std::string& asset_path);
 int remove_compiled_font_sources(const std::string& fonts_dir);
+void remove_extracted_translations(const std::string& target_dir);
 } // namespace helix
 
 // ============================================================================
@@ -497,6 +498,20 @@ TEST_CASE("Only font C sources are removed from an extracted fonts dir",
     CHECK(fs::exists(fonts / "cjk" / "noto_sans_cjk_16.bin"));
     CHECK(fs::exists(fonts / "NotoSans-Regular.ttf"));
     CHECK(fs::exists(fonts / "custom_icons" / "spoolman.svg"));
+}
+
+TEST_CASE("Extracted translations are cleared before the APK's packs refill them",
+          "[android][asset][translation]") {
+    TempDir tmp("translations_reclaim");
+    const fs::path ui_xml = tmp.path() / "ui_xml";
+    write_file(ui_xml / "translations" / "de.xml", "<translations/>");
+    write_file(ui_xml / "translations" / "_keys.de.hxtr", "stale own key table");
+    write_file(ui_xml / "translations" / "de.hxtr", "values");
+    write_file(ui_xml / "home_panel.xml", "<component/>");
+
+    remove_extracted_translations(tmp.path().string());
+    CHECK_FALSE(fs::exists(ui_xml / "translations"));
+    CHECK(fs::exists(ui_xml / "home_panel.xml"));
 }
 
 TEST_CASE("A missing fonts dir removes nothing", "[android][asset][fonts]") {

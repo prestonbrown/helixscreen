@@ -113,7 +113,7 @@ TEST_CASE("control buttons: a tall two-cell-wide tile stacks labelled buttons",
 
 TEST_CASE_METHOD(LVGLUITestFixture, "control buttons tile lays its buttons out for its size",
                  "[control_buttons][panel_widget]") {
-    PanelWidgetHarness<ControlButtonsWidget> h(test_screen());
+    PanelWidgetHarness<ControlButtonsWidget> h(test_screen(), "control_buttons");
     lv_obj_t* primary = h.child("btn_primary");
     lv_obj_t* stop = h.child("btn_stop");
     REQUIRE(primary != nullptr);
@@ -170,7 +170,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "control buttons tile lays its buttons out f
 
 TEST_CASE_METHOD(LVGLUITestFixture, "control buttons size labels for the transient labels too",
                  "[control_buttons][panel_widget]") {
-    PanelWidgetHarness<ControlButtonsWidget> h(test_screen());
+    PanelWidgetHarness<ControlButtonsWidget> h(test_screen(), "control_buttons");
     lv_obj_t* primary = h.child("btn_primary");
     REQUIRE(primary != nullptr);
     lv_obj_t* label = text_label(primary);
@@ -190,7 +190,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "control buttons size labels for the transie
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "control buttons re-take the label verdict on a language change",
                  "[control_buttons][panel_widget]") {
-    PanelWidgetHarness<ControlButtonsWidget> h(test_screen());
+    PanelWidgetHarness<ControlButtonsWidget> h(test_screen(), "control_buttons");
     h.resize(4, 2, 300, 120);
     lv_subject_t* labels = lv_xml_get_subject(nullptr, "control_buttons_labels");
     REQUIRE(labels != nullptr);

@@ -182,7 +182,8 @@ void AdvancedPanel::refresh_notification_history_row() {
     // The home layout is only edited on the home screen, so reading it on
     // activation is always current while this panel is up.
     const bool bell_on_home =
-        PanelWidgetManager::instance().get_widget_config("home").is_placed("notifications");
+        PanelWidgetManager::instance().get_widget_config("home").is_any_copy_placed(
+            "notifications");
     lv_subject_set_int(&show_notification_history_subject_, bell_on_home ? 0 : 1);
 }
 

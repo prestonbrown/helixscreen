@@ -566,6 +566,7 @@ translations:
   Auto refill failed: 自动续料失败
   Auto refill found no other slot with the same vendor, color and type.: 自动续料未找到供应商、颜色和类型相同的其他槽位。
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: 自动续料需要为空槽位设置供应商、颜色和类型，但尚未设置。
+  Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: '自动：屏幕随设备旋转。横屏或竖屏：固定方向。'
   Auto-Detect: 自动检测
   Auto-Heat on Load: 加载时自动加热
   Auto-Replenish: 自动补充
@@ -764,6 +765,9 @@ translations:
   'Building preview: %d%%': '正在生成预览：%d%%'
   Bundle Uploaded: 捆绑包已上传
   Busy: '正忙'
+  Button Radius: '按钮圆角'
+  Button Style: '按钮样式'
+  Button corner roundness: '按钮圆角程度'
   Button taps and navigation sounds: 按钮点击和导航声音
   Buzz Servo: '轻动舵机'
   Buzzing the motor of {}: "正在振动{}的电机"
@@ -2213,6 +2217,7 @@ translations:
   File not found on printer.: 打印机上未找到文件。
   'File not found: {}': '未找到文件: {}'
   Filename: 文件名
+  Files: 文件
   Filter: "滤网"
   Filter Fan: '过滤风扇'
   Find the print speeds that shake the printer: '找出使打印机抖动的打印速度'
@@ -2258,6 +2263,7 @@ translations:
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
   Flashforge VDS: 'Flashforge VDS'
+  Flat: '纯色'
   Flat, lines fused, smooth: 平整、线条融合、光滑
   Flip: 翻转
   Flip Clock: 翻页时钟
@@ -2332,6 +2338,7 @@ translations:
   ? "Game Over!\nScore: {}\nTap to restart"
   : "游戏结束！\n得分：{}\n点按重新开始"
   Gantry leveling failed: 龙门调平失败
+  Gap between home screen widgets: 主屏小组件之间的间隙
   Gate: 通道
   Gates: 通道
   Gateway: '网关'
@@ -2349,9 +2356,12 @@ translations:
   GitHub response too large: 'GitHub 响应过大'
   Give a material your slicer sends its own offset: "为切片软件发送的材料设置单独的偏移"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: 请为每个功能分配独立的引脚，并对照主板的示例配置检查拼写，然后重启 Klipper。
+  Give each home screen widget its own card: 为每个主屏小组件提供独立卡片
+  Glass: '玻璃'
   Glass Effects: 玻璃效果
   Global: 全局
   Global Z offset: 全局Z偏移
+  Glow: '发光'
   Good: 良好
   Good Accuracy: 精度良好
   Good Enough: "足够了"
@@ -2591,6 +2601,7 @@ translations:
   Hours: 小时
   Hours left: '剩余小时'
   How Z-axis movement is displayed: Z 轴移动的显示方式
+  How action buttons are drawn: '操作按钮的显示方式'
   How far and how fast a lane ejects: "料道弹出的距离和速度"
   How far filament is pushed back into the box on eject: "弹出时耗材被推回料盒的距离"
   How far filament is pushed back into the box on eject (mm): 弹出时耗材被推回料盒的距离（mm）
@@ -2601,6 +2612,7 @@ translations:
   : '按住多久才算长按（毫秒）。若编辑模式等误触发，请调大'
   How many labels to print: 打印多少张标签
   How much a load pushes through the nozzle: '装载时从喷嘴挤出多少耗材'
+  How progress bars are drawn: '进度条的绘制方式'
   How the Jog tab arranges its buttons: '点动页按钮的排列方式'
   ? How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   : '打印机各轴的驱动方式,取自其 Klipper 配置。HelixScreen 据此决定归零方式,以及适用哪些皮带和运动工具。'
@@ -2892,6 +2904,7 @@ translations:
   Label printed: 标签已打印
   Labels: 标签
   Labels Per Sheet: 每页标签数
+  Landscape: '横屏'
   Lane: 耗材通道
   Lane Settings: 耗材通道设置
   Lane name contains invalid characters: '耗材通道名称包含无效字符'
@@ -3726,6 +3739,7 @@ translations:
   'Off:': '关:'
   'Off: runs with these values without asking': '关: 不询问,直接以这些值运行'
   Offer to save Z-offset changes to the printer config: '提供将 Z 偏移更改保存到打印机配置的选项'
+  Offline: '离线'
   Offset: 偏移
   Offset per material: "按材料的偏移"
   Offsets Saved: 偏移已保存
@@ -3768,6 +3782,7 @@ translations:
   Open the door or lid to let it cool, check the exhaust fan, then resume.: '请打开门或顶盖降温，检查排风扇，然后恢复。'
   Open the extruder as your manual shows.: "按手册打开挤出机。"
   Open the slot editor when you load a new spool: '装入新料盘时打开槽位编辑器'
+  Open your print files: 打开你的打印文件
   OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here: "OpenAMS 在 Spoolman 中管理此料盘，此处只能更改材料、颜色、品牌和重量"
   OpenAMS manages this spool's link: "此料盘的关联由 OpenAMS 管理"
   This filament system has no tip forming to tune: '此耗材系统没有可调整的尖端成型'
@@ -3793,6 +3808,7 @@ translations:
   Other: 其他
   Other…: '其他…'
   Outcome: 结果
+  Outline: '线框'
   Output Device: 输出设备
   Output Mode: 输出模式
   Output Pin: 输出引脚
@@ -3967,6 +3983,7 @@ translations:
   Poor Accuracy: 精度较差
   Poor match: "匹配较差"
   Port: 端口
+  Portrait: '竖屏'
   Position: 位置
   Position unknown: "位置未知"
   Post-Sensor Clear: '传感器触发后额外移动'
@@ -4136,6 +4153,7 @@ translations:
   'Printer Setup: Review': 打印机设置：检查
   'Printer Setup: Touch Calibration': 打印机设置：触摸校准
   Printer Shutdown: 打印机关机
+  Printer State: '打印机状态'
   Printer Type: 打印机类型
   Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X}): 打印机已接受作业但未开始打印 — 请检查盖板、纸张和标签类型 (firmware status=0x{:02X} error=0x{:02X})
   'Printer command ''{}'' failed: {}': '打印机命令 ''{}'' 失败: {}'
@@ -4176,6 +4194,7 @@ translations:
   Printing now: 正在打印
   Printing test label...: 正在打印测试标签...
   Printing with the wrong material can cause clogs, poor adhesion, or failed prints.: 使用错误的耗材打印可能导致堵塞、附着力差或打印失败。
+  Printing, paused, idle or offline at a glance: '一眼看出打印中、已暂停、空闲或离线'
   'Printing: start after this job': '打印中：本次打印完成后开始'
   Prints: 打印次数
   Prints Trend: 打印趋势
@@ -4220,6 +4239,7 @@ translations:
   Profile renamed: 配置文件已重命名
   Profiles: 配置
   Progress: '进度'
+  Progress Style: '进度样式'
   Progress, file, and time remaining: 进度、文件和剩余时间
   Prompt before running this macro: 运行此宏前询问
   Provide a boolean {}: '请为 {} 提供布尔值'
@@ -4523,6 +4543,7 @@ translations:
   Restart to apply: '重启以应用'
   Restart, seat the toolhead again and check that the hotend is fully inserted.: '请重启，重新安装工具头并检查热端已完全插入。'
   Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide: '请重启打印机。如果 SSH 仍然拒绝连接，请参阅 Snapmaker U1 安装指南'
+  Restarting: '正在重启'
   Restarting HelixScreen...: 正在重启 HelixScreen…
   Restarting Klipper to drop the results...: '正在重启 Klipper 以丢弃结果...'
   Restarting Klipper...: 正在重启 Klipper...
@@ -4594,6 +4615,7 @@ translations:
   Right: '右'
   Right belt: "右皮带"
   'Role:': 角色：
+  Roomy: 宽松
   Rotate: 旋转
   Rotating tips for using your printer: 轮播的打印机使用提示
   Rotation: 旋转
@@ -4782,6 +4804,7 @@ translations:
   Screen & Power: '屏幕与电源'
   Screen Blank: 屏幕熄灭
   Screen Dim: 屏幕变暗
+  Screen Orientation: '屏幕方向'
   Screen Rotation: 屏幕旋转
   Screen Sharing: '屏幕共享'
   Screen dims to lower brightness after period of inactivity: 一段时间不活动后屏幕会降低亮度
@@ -4878,6 +4901,7 @@ translations:
   Sensors: 传感器
   Sensors that detect filament running out or jamming. Set what each one does in the sensor settings.: '检测耗材用尽或卡住的传感器。在传感器设置中设定各自的动作。'
   Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings.: '测量送料时耗材直径的传感器。在传感器设置中配置。'
+  Separate Cards: 独立卡片
   Separate on/off macros. HelixScreen tracks the state.: 独立的开/关宏。HelixScreen 跟踪状态。
   Server Setup: 服务器设置
   Server-side edits: '服务器端编辑'
@@ -5034,6 +5058,7 @@ translations:
   Soft: 柔和
   Soft filament is never unloaded: "软性耗材不会卸载"
   Software Updates: 软件更新
+  Solid: '实心'
   Some filaments don't match the slicer's intent.: 部分耗材与切片软件的意图不符。
   'Some mapped slots are short on filament:': '部分已映射槽位耗材不足：'
   Some settings will take effect after restart.: 某些设置将在重启后生效。
@@ -5045,6 +5070,7 @@ translations:
   Sounds: 声音
   Source: 来源
   Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris mod by Markus 'Captain' Kaarlonen
+  Spacious: 宽敞
   Spaghetti Detection: 拉丝故障检测
   Spaghetti detected: 检测到拉丝故障
   Spaghetti detected (%d%%): 检测到拉丝故障（%d%%）
@@ -5148,6 +5174,7 @@ translations:
   Start the calibration again: 请重新开始校准
   Start the calibration again from the screen.: '请从屏幕重新开始校准。'
   Started: 已开始
+  Starting: '正在启动'
   Starting Print...: 正在启动打印...
   Starting download...: 正在开始下载...
   Starting nozzle clean...: 正在开始清洁喷嘴...
@@ -5914,6 +5941,7 @@ translations:
   This AFC system does not support bypass mode: '此 AFC 系统不支持旁通模式'
   This CFS firmware exposes no external spool slot: '此 CFS 固件没有外部料盘槽位'
   This Happy Hare system does not support bypass mode: '此 Happy Hare 系统不支持旁通模式'
+  Needs a bigger tile: '需要更大的磁贴'
   Needs a newer Moonraker to hold uploads.: "需要更新的 Moonraker 才能暂缓上传。"
   This also stops the running cycle.: '这也会停止正在运行的周期。'
   This applies now. Klipper's extrusion limit follows at its next restart.: "立即生效。Klipper 的挤出限制将在下次重启时更新。"
@@ -6109,6 +6137,7 @@ translations:
   Timeout: '超时'
   Times: '次数'
   Timezone: 时区
+  Tinted: '浅色'
   Tip Forming: '尖端成型'
   Tip Forming Failed: '料尖成型失败'
   Tip forming: '尖端成型'
@@ -6137,6 +6166,7 @@ translations:
   Toggle this tool's toolhead LED: "切换此工具的工具头 LED"
   Toggle toolhead LED for an extruder: '切换某个挤出机的工具头 LED'
   'Toggle:': '切换:'
+  Tonal: '色调'
   Too high: 太高
   'Too high: lines not sticking': 太高：线条不粘
   Too humid: 湿度过高
@@ -6582,6 +6612,7 @@ translations:
   WiFi unavailable. Cannot scan for networks.: WiFi 不可用。无法扫描网络。
   WiFi was configured but hardware is not available. Check system configuration.: 已配置 WiFi 但硬件不可用。请检查系统配置。
   Widget Labels: 小组件标签
+  Widget Spacing: 小组件间距
   Widget removed: '已移除小组件'
   Width: 宽度
   Width Sensor: '宽度传感器'

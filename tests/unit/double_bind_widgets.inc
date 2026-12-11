@@ -15,7 +15,7 @@
 // held one at a time, so only the each-alone phase applies to that row.
 //
 // Rows left out are counted at the bottom - a cond= expression, a subject
-// the instantiating parent supplies as $param, a ref_value that is a
+// the instantiating parent supplies as a $param with no default, a ref_value that is a
 // per-iteration ${...} substitution, or an <if> branch whose cond is more than
 // one comparison.
 
@@ -30,6 +30,7 @@ static const BindGroup kDoubleBindWidgets[] = {
     {"components/home_axis_bar", "btn_home_all", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"controls_operation_in_progress", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
     {"components/home_axis_bar", "btn_home_x", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"controls_operation_in_progress", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
     {"components/home_axis_bar", "btn_home_y", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"controls_operation_in_progress", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
+    {"components/home_axis_bar", "btn_home_xy", 0, {}, 0, BindKind::Flag, "hidden", {{"printer_has_individual_xyz_homing", -1}}, 1, {{0, 0}, {0, 0}}, 2, false},
     {"components/home_axis_bar", "btn_home_xy", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"controls_operation_in_progress", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
     {"components/home_axis_bar", "btn_home_z", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"controls_operation_in_progress", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
     {"components/motion_leveling_row", "leveling_qgl", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"controls_operation_in_progress", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
@@ -80,6 +81,6 @@ static const BindGroup kDoubleBindWidgets[] = {
 };
 // clang-format on
 
-// Groups in ui_xml/: 56 drivable, 72 that no test can drive (see the header
-// comment), 128 total. qc_double_binds fails a commit that leaves this file
+// Groups in ui_xml/: 57 drivable, 73 that no test can drive (see the header
+// comment), 130 total. qc_double_binds fails a commit that leaves this file
 // behind ui_xml/.

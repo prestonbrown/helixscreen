@@ -43,8 +43,7 @@ void FanWidget::on_size_changed(int colspan, int rowspan, int width_px, int heig
 
 using namespace helix;
 
-FanWidget::FanWidget(const std::string& instance_id)
-    : TiledPanelWidget(instance_id), instance_id_(instance_id) {
+FanWidget::FanWidget(const std::string& instance_id) : TiledPanelWidget(instance_id) {
     // Worst cases, not a live reading: a size accepted while the fan reads 5%
     // must still draw 100%.
     TileSizing::Content content{"100%",
@@ -77,10 +76,6 @@ void FanWidget::set_config(const nlohmann::json& config) {
         selected_fan_ = *fan;
         spdlog::debug("[FanWidget] Config: fan={}", selected_fan_);
     }
-}
-
-std::string FanWidget::get_component_name() const {
-    return "panel_widget_fan";
 }
 
 void FanWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {

@@ -231,6 +231,7 @@ tests/shell/test_translation_duplicate_keys.bats	scripts/code_lint.sh scripts/tr
 tests/shell/test_translation_format_specifiers_gate.bats	scripts/check_translation_format_specifiers.py scripts/translations/plural_forms.py
 tests/shell/test_translation_files_gate.bats	scripts/check_translation_files.py scripts/qc/translation_files.sh scripts/quality-checks.sh scripts/translations/plural_forms.py scripts/translations/yaml_manager.py
 tests/shell/test_translation_identity_gate.bats	scripts/check_translation_identity.py translations/en.yml
+tests/shell/test_translation_packs_make.bats	mk/translations.mk scripts/compact_translation_pack.py scripts/translation_packs.py tests/fixtures/compact_translation/
 tests/shell/test_translations_mk.bats	Makefile mk/translations.mk
 tests/shell/test_tree_stamp.bats	docs/README.md scripts/tree_stamp.sh tests/test_helpers/stale_binary_check.h
 tests/shell/test_triage_shard.bats	scripts/triage_shard.sh scripts/catch2_shard_tests.py

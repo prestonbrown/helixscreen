@@ -55,6 +55,44 @@ struct IdleDecision {
     bool sleep_held = false;
 };
 
+/// Moonraker unreachable or Klipper not ready this long without a break: a job or a waiting
+/// view no longer keeps the screen awake, because the screen can no longer see the job (#2215).
+constexpr uint32_t kDisconnectedHoldLapseMs = 10U * 60U * 1000U;
+
+/**
+ * @brief Whether the screen-awake holds (a job holding the machine, display_awake_hold())
+ *        still apply, given how long the screen has been unable to see the job.
+ *
+ * A hold applies while the job is visible (Moonraker up, Klipper ready) and for
+ * kDisconnectedHoldLapseMs of a continuous outage; past that it lapses until the job is
+ * visible again. Times are on any wrapping millisecond clock.
+ */
+class DisconnectedHoldLapse {
+  public:
+    /// One tick: @p job_visible now, at @p now_ms. Returns whether the holds still apply.
+    bool holds_apply(bool job_visible, uint32_t now_ms) {
+        if (job_visible) {
+            m_disconnected = false;
+            m_lapsed = false;
+            return true;
+        }
+        if (!m_disconnected) {
+            m_disconnected = true;
+            m_since_ms = now_ms;
+        }
+        // Latched: an outage longer than the clock's wrap must not read as a fresh one.
+        if (now_ms - m_since_ms >= kDisconnectedHoldLapseMs) {
+            m_lapsed = true;
+        }
+        return !m_lapsed;
+    }
+
+  private:
+    bool m_disconnected = false;
+    bool m_lapsed = false;
+    uint32_t m_since_ms = 0;
+};
+
 /// Activity means input within this many milliseconds.
 constexpr uint32_t kIdleActivityWindowMs = 500;
 /// A preview ignores activity this long, so the click that launched it cannot close it.

@@ -83,7 +83,6 @@ class ToolHeadsModel {
     [[nodiscard]] const HeadFilament& filament(int i) const;
     /// Head @p i's temperature, empty while unknown.
     [[nodiscard]] std::string head_temp_text(int i) const;
-    [[nodiscard]] bool head_hot(int i) const;
     /// Whether a changer whose heads dock reports a fault.
     [[nodiscard]] static bool changer_fault();
 
@@ -107,8 +106,6 @@ class ToolHeadsModel {
     void fit_row_labels(const std::string& key, int cell_w);
 
     /// The pools a surface writes for its own cells.
-    xml::IndexedSubjectPool& label_pool();
-    xml::IndexedSubjectPool& sub_pool();
     xml::IndexedSubjectPool& pick_pool();
     xml::IndexedSubjectPool& pick_sub_pool();
     xml::IndexedSubjectPool& pick_state_pool();

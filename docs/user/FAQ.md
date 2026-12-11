@@ -257,11 +257,11 @@ Yes. Besides the Advanced screen's **Shutdown** and **Reboot** rows, you can put
 
 ### Can I customize the colors or layout?
 
-Yes. HelixScreen has a theme editor with 18 presets:
+Yes. HelixScreen has a theme editor with 19 presets:
 
 1. Go to **Settings > Appearance**.
 2. Tap **Theme Colors** to open the theme editor.
-3. Pick a preset: Ayu, Catppuccin, ChatGPT, Cupertino, Dracula, Everforest, Gruvbox, Hazard, HelixScreen (the default), Kanagawa, Material Design, Midnight, Nord, One Dark, Rose Pine, Solarized, Tokyo Night or Yami.
+3. Pick a preset: Ayu, Bamboo, Catppuccin, ChatGPT, Cupertino, Dracula, Everforest, Gruvbox, Hazard, HelixScreen (the default), Kanagawa, Material Design, Midnight, Nord, One Dark, Rose Pine, Solarized, Tokyo Night or Yami.
 4. Switch between dark and light mode, and change individual colors if you like.
 
 For layout, use Edit Mode on the Home screen. **Settings > Display** also has a **UI Scale** choice, and each scale keeps its own home layout. See [Appearance](guide/settings/appearance.md).

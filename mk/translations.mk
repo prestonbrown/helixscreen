@@ -37,7 +37,7 @@ TRANS_LANG_STAMP := $(TRANS_GEN_DIR)/.helix-lang-stamp
 .PHONY: $(TRANS_LANG_STAMP)-update
 $(TRANS_LANG_STAMP): $(TRANS_LANG_STAMP)-update
 	@mkdir -p $(TRANS_GEN_DIR)
-	@if [ "$$(cat $@ 2>/dev/null)" != "$(HELIX_LANG)" ]; then \
+	@if [ ! -f $@ ] || [ "$$(cat $@)" != "$(HELIX_LANG)" ]; then \
 		printf '%s' '$(HELIX_LANG)' > $@; \
 	fi
 $(TRANS_LANG_STAMP)-update:
@@ -67,6 +67,23 @@ $(TRANS_XML): $(TRANS_YAML) $(TRANS_SCRIPT) $(TRANS_VARIANTS) $(TRANS_LANG_STAMP
 		exit 1; \
 	fi
 
+# The compact packs the app loads (<lang>.hxtr beside each <lang>.xml), written
+# from the per-locale XML by scripts/compact_translation_pack.py. Build output,
+# gitignored: every goal that runs or ships the app depends on this, so editing
+# a translation and running `make` is enough. The writer moves the shared key
+# table in last, so its mtime stands for the whole set. Standard-library python.
+TRANS_HXTR := ui_xml/translations/_keys.hxtr
+TRANS_PACK_SCRIPT := scripts/compact_translation_pack.py
+TRANS_PACK_INPUTS := $(filter-out ui_xml/translations/translations.xml,$(wildcard ui_xml/translations/*.xml)) \
+	$(TRANS_PACK_SCRIPT) scripts/translation_packs.py include/translation_loader.h
+
+$(TRANS_HXTR): $(TRANS_XML) $(TRANS_PACK_INPUTS)
+	$(ECHO) "$(CYAN)Writing compact translation packs...$(RESET)"
+	$(Q)python3 $(TRANS_PACK_SCRIPT) write ui_xml/translations
+
+.PHONY: translation-packs
+translation-packs: $(TRANS_HXTR)
+
 # Phony target for manual regeneration
 .PHONY: translations
 translations:
@@ -74,6 +91,7 @@ translations:
 	$(Q)mkdir -p $(TRANS_GEN_DIR)
 	$(Q)if [ -x "$(VENV_PYTHON_TRANS)" ]; then \
 		$(VENV_PYTHON_TRANS) $(TRANS_SCRIPT) && \
+		python3 $(TRANS_PACK_SCRIPT) write ui_xml/translations && \
 		echo "$(GREEN)✓ Translations regenerated$(RESET)"; \
 	else \
 		echo "$(RED)✗ Python venv not available - run 'make venv-setup'$(RESET)"; \

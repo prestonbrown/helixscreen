@@ -461,6 +461,11 @@ class FilamentPanel : public PanelBase {
     void handle_target_tool_action();
     /// Drops a pickup's waiting step when the panel leaves the screen.
     void on_deactivating(DeactivateReason reason) override;
+    /// Deactivating withdraws a step waiting on a tool pickup; otherwise the
+    /// hosted guest decides.
+    [[nodiscard]] bool rebuild_safe() const override {
+        return !tool_arrival_.armed() && !pickup_step_pending_ && side_band_.rebuild_safe();
+    }
     helix::ui::SideBand side_band_{helix::ui::SideBandContent::Ams,
                                    helix::ui::make_ams_side_band_guest(), "filament_side_band",
                                    "ams_in_side_band"};

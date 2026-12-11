@@ -29,7 +29,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     ext.material = "PLA Silk";
     helix::AmsStateTestAccess::seed_external_spool(ext);
 
-    PanelWidgetHarness<BypassWidget> h(test_screen());
+    PanelWidgetHarness<BypassWidget> h(test_screen(), "bypass");
     process_lvgl(30);
 
     lv_obj_t* dot = h.child("bypass_color_dot");

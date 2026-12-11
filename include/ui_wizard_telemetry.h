@@ -3,6 +3,7 @@
 
 #include "core/subject.h"
 #include "lvgl/lvgl.h"
+#include "subject_managed_panel.h"
 #include "wizard_step.h"
 
 /**
@@ -55,6 +56,9 @@ class WizardTelemetryStep : public helix::wizard::Step {
   private:
     lv_obj_t* root_ = nullptr;
 
+    /// Owns the names the subjects below are published under, and withdraws them when
+    /// this step is destroyed.
+    SubjectManager subjects_;
     helix::Subject telemetry_info_text_{};
     char telemetry_info_text_buffer_[2048];
     bool subjects_initialized_ = false;

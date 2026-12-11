@@ -137,7 +137,7 @@ The unit view draws both the same way, Preston's call: the lanes leave the unit 
 |----------|-------|
 | internal | Box Turtle (open and enclosed), Bambu AMS 2 Pro, original Bambu AMS, OpenAMS, YAMMU, Creality CFS, Night Owl, ERCF and Tradrack (selectors) |
 | external | ACE Pro and ACE Pro 2 (each ACE under multiACE too), QIDI Box, HTLF, AD5X IFS, Elegoo Canvas, EMU, BTT ViViD, BMCU, MMX, 3MS, KMS, Quattro Box, Bambu AMS Lite |
-| none | AMS HT (one lane) |
+| none | AMS HT (one lane), Flashforge VDS (a standalone dryer: each chamber feeds on its own) |
 | no combiner at all | Toolchangers, the Snapmaker U1's SnapSwap, INDX, MedusaHC: every lane runs to its own head |
 
 **A unit not in this table: ask Preston, don't guess.** `build.py` refuses a unit that leaves `combiner` unset.
@@ -177,5 +177,7 @@ Follow `.claude/skills/unit-art/SKILL.md`. In outline:
 4. Run `make unit-art` and commit the baked layers and the regenerated `src/generated/ams_unit_shells_gen.cpp`.
 5. Run `python3 -m pytest tests/python/test_unit_art_kit.py -q` and `make t F='[ams][tray],[unit-art]'`, then check `build/unit-art/contact_sheet.png` on dark and light at real size.
 6. Look at it in the mock with the unit's `HELIX_MOCK_AMS` value (`docs/devel/MOCK_ENVIRONMENT_VARIABLES.md`).
+
+A standalone dryer is drawn the same way but connected differently: it gets no `kShellRows` or `kShellChoices` row, since no filament unit is one. Its row in `src/printer/standalone_dryer_providers.cpp` names the drawing (`DryerSpec::drawing`), the registry hands it to each of the dryer's zones (`EnvironmentZone::drawing`), and the dryer page shows it with `unit_art_set_drawing`, a bare reel in every chamber since nothing reports what the dryer holds. The Flashforge VDS (`ff_vds`) is the first.
 
 The baked layers add to install size (about 6 MB across all units at present), so a new unit's `full` and `thumb` sizes are worth checking before it is committed.

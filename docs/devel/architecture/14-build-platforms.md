@@ -73,7 +73,7 @@ actually trips on.
 ### One Makefile, three build verbs
 
 `make -j` and `make test` build disjoint artifacts. `make -j` (the default `all`
-target, [`mk/rules.mk#"all: apply-patches generate-fonts $(TRANS_XML) splash watchdog $(TARGET) strip"`](../../../mk/rules.mk)) builds **only** `helix-screen`: patches, generated fonts, translations,
+target, [`mk/rules.mk#"all: apply-patches generate-fonts $(TRANS_XML) translation-packs splash watchdog $(TARGET) strip"`](../../../mk/rules.mk)) builds **only** `helix-screen`: patches, generated fonts, translations and their compact packs,
 splash, watchdog, the binary, stripping, and the optional Bluetooth plugin. `make test`
 ([`mk/tests.mk#test`](../../../mk/tests.mk)) builds **only** `helix-tests`; `make unit-sweep` builds it and
 runs it as Catch2 shards, three per slot of `helix-claim jobs`, with the `~[.] ~[slow]` filter, and `make full-test-run`

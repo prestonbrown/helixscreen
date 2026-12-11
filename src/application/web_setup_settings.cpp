@@ -253,6 +253,8 @@ const std::vector<SettingAction> kActions = {
      [](int i) { input().set_keypad_layout(static_cast<KeypadLayout>(i)); }, nullptr},
     {"row_system_keyboard", "/display/use_system_keyboard",
      [](int v) { display().set_use_system_keyboard(v != 0); }, nullptr},
+    {"row_screen_orientation", "/display/screen_orientation",
+     [](int i) { display().set_screen_orientation(i); }, nullptr},
     {"row_hide_keyboard_with_hardware", "/display/hide_keyboard_with_hardware",
      [](int v) { display().set_hide_keyboard_with_hardware(v != 0); }, nullptr},
     {"row_keep_navbar", "/display/keep_navbar_visible",

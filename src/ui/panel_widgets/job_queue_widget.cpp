@@ -11,7 +11,7 @@
 #include "core/observer_factory.h"
 #include "core/subject.h"
 #include "core/text_io.h"
-#include "helix_psram_attr.h"
+#include "core/update_queue.h"
 #include "job_queue_start.h"
 #include "job_queue_state.h"
 #include "lvgl.h"
@@ -22,17 +22,16 @@
 #include "printer_state.h"
 #include "queued_job_start.h"
 #include "src/ui/panel_widgets/content_chrome.h"
-#include "src/ui/panel_widgets/live_tile_owner.h"
 #include "subject_managed_panel.h"
 #include "system/subject_registry.h"
 #include "text_measure.h"
 #include "theme_manager.h"
-#include "widget_subjects.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <memory>
 #include <string>
 
 using helix::ui::measure_text_px;
@@ -40,70 +39,20 @@ using helix::ui::widest_word_px;
 
 namespace {
 
-// The verdict and texts the widget publishes, read by panel_widget_job_queue.xml.
-// Module-level because the widget is single-instance and registration rides
-// SubjectInitializer's panel-subject phase, so the subjects exist before any XML that
-// binds them is parsed.
-struct Subjects {
-    helix::Subject state{};
-    helix::Subject action{};
-    helix::Subject rung{};
-    helix::Subject show_thumb{};
-    helix::Subject show_detail{};
-    helix::Subject show_auto{};
-    helix::Subject show_more{};
-    helix::Subject list_rows{};
-    helix::Subject hero{};
-    helix::Subject count{};
-    helix::Subject cell_name{};
-    helix::Subject detail{};
-    helix::Subject more{};
-    helix::Subject action_text{};
-    helix::Subject after[helix::kJobQueueTileListRows]{};
-    char hero_buf[320]{};
-    char count_buf[16]{};
-    char cell_name_buf[320]{};
-    char detail_buf[320]{};
-    char more_buf[64]{};
-    char action_text_buf[96]{};
-    char after_buf[helix::kJobQueueTileListRows][320]{};
-};
-HELIX_PSRAM_BSS Subjects s_subj;
-helix::WidgetSubjects s_subjects{"JobQueueWidgetSubjects"};
-// The instance bound to the live tile. Only it publishes: a transient instance (a
-// rebuild's outgoing widget) must not overwrite the tile's verdict.
-helix::LiveTileOwner<helix::JobQueueWidget> s_tile;
+// Every copy asks for the queue when its page activates; one fetch answers them all.
+bool s_fetch_queued = false;
 
-void job_queue_init_subjects() {
-    helix::JobQueueModal::register_callbacks();
-    s_subjects.ensure_init([] {
-        UI_MANAGED_SUBJECT_INT(s_subj.state, static_cast<int>(helix::JobQueueTileState::NotLoaded),
-                               "jq_tile_state", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_subj.action, static_cast<int>(helix::JobQueueTileAction::None),
-                               "jq_tile_action", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_subj.rung, static_cast<int>(helix::SizeRung::Cell), "jq_tile_rung",
-                               s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_subj.show_thumb, 0, "jq_tile_show_thumb", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_subj.show_detail, 0, "jq_tile_show_detail", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_subj.show_auto, 0, "jq_tile_show_auto", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_subj.show_more, 0, "jq_tile_show_more", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_subj.list_rows, 0, "jq_tile_list_rows", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_subj.hero, s_subj.hero_buf, "", "jq_tile_hero", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_subj.count, s_subj.count_buf, "", "jq_tile_count", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_subj.cell_name, s_subj.cell_name_buf, "", "jq_tile_cell_name",
-                                  s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_subj.detail, s_subj.detail_buf, "", "jq_tile_detail",
-                                  s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_subj.more, s_subj.more_buf, "", "jq_tile_more", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_subj.action_text, s_subj.action_text_buf, "",
-                                  "jq_tile_action_text", s_subjects);
-        // Subject names are held by pointer, so they must outlive this function.
-        static const char* const kAfterNames[helix::kJobQueueTileListRows] = {
-            "jq_tile_after_0", "jq_tile_after_1", "jq_tile_after_2"};
-        for (int i = 0; i < helix::kJobQueueTileListRows; ++i) {
-            UI_MANAGED_SUBJECT_STRING(s_subj.after[i], s_subj.after_buf[i], "", kAfterNames[i],
-                                      s_subjects);
-        }
+void request_queue_fetch() {
+    if (s_fetch_queued)
+        return;
+    s_fetch_queued = true;
+    // Cleared when the queued fetch is destroyed, whether it ran or a queue
+    // shutdown dropped it, so a dropped one cannot block every later fetch.
+    std::shared_ptr<void> clear(nullptr, [](void*) { s_fetch_queued = false; });
+    helix::ui::queue_update("JobQueueWidget::fetch", [clear] {
+        s_fetch_queued = false;
+        if (auto* jqs = get_job_queue_state())
+            jqs->fetch();
     });
 }
 
@@ -235,7 +184,26 @@ std::string next_display_name(const JobQueueState* jqs, size_t index) {
 
 namespace helix {
 
-JobQueueWidget::JobQueueWidget() = default;
+JobQueueWidget::JobQueueWidget(const std::string& instance_id) : PanelWidget(instance_id) {
+    auto& own = instance_subjects();
+    subj_.state = own.add_int("tile_state", static_cast<int>(JobQueueTileState::NotLoaded));
+    subj_.action = own.add_int("tile_action", static_cast<int>(JobQueueTileAction::None));
+    subj_.rung = own.add_int("tile_rung", static_cast<int>(SizeRung::Cell));
+    subj_.show_thumb = own.add_int("tile_show_thumb", 0);
+    subj_.show_detail = own.add_int("tile_show_detail", 0);
+    subj_.show_auto = own.add_int("tile_show_auto", 0);
+    subj_.show_more = own.add_int("tile_show_more", 0);
+    subj_.list_rows = own.add_int("tile_list_rows", 0);
+    subj_.hero = own.add_string("tile_hero", 320, "");
+    subj_.count = own.add_string("tile_count", 16, "");
+    subj_.cell_name = own.add_string("tile_cell_name", 320, "");
+    subj_.detail = own.add_string("tile_detail", 320, "");
+    subj_.more = own.add_string("tile_more", 64, "");
+    subj_.action_text = own.add_string("tile_action_text", 96, "");
+    for (int i = 0; i < kJobQueueTileListRows; ++i)
+        subj_.after[static_cast<size_t>(i)] =
+            own.add_string(fmt::format("tile_after_{}", i).c_str(), 320, "");
+}
 
 JobQueueWidget::~JobQueueWidget() {
     detach();
@@ -303,7 +271,6 @@ JobQueueTileVerdict JobQueueWidget::decide(int width_px, int height_px,
 }
 
 void JobQueueWidget::attach(lv_obj_t* widget_obj, lv_obj_t* /*parent_screen*/) {
-    s_tile.claim(this);
     install_delete_hook(widget_obj);
 
     const auto token = lifetime_.token();
@@ -350,8 +317,6 @@ void JobQueueWidget::detach() {
     estimate_observer_.reset();
     print_active_observer_.reset();
     language_observer_.reset();
-    if (JobQueueWidget* displaced = s_tile.release(this))
-        displaced->refresh();
     spdlog::debug("[JobQueueWidget] Detached");
 }
 
@@ -361,8 +326,7 @@ void JobQueueWidget::on_hooked_root_deleted() {
 }
 
 void JobQueueWidget::on_activate() {
-    if (auto* jqs = get_job_queue_state())
-        jqs->fetch();
+    request_queue_fetch();
 }
 
 void JobQueueWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int width_px,
@@ -393,8 +357,6 @@ void JobQueueWidget::refresh() {
         return;
     const JobQueueTileInputs in = read_inputs();
     verdict_ = decide(granted_w_, granted_h_, in, &cell_name_);
-    if (!s_tile.is_owner(this))
-        return;
     publish(in);
     spdlog::debug("[JobQueueWidget] refresh {}x{} state={} rung={} fits={} rows={}", granted_w_,
                   granted_h_, static_cast<int>(job_queue_tile_state(in)),
@@ -408,28 +370,28 @@ void JobQueueWidget::publish(const JobQueueTileInputs& in) {
         compose_job_queue_tile_text(state, next_display_name(jqs, 0), in.job_count,
                                     jqs ? jqs->next_estimated_seconds() : 0, verdict_.more_count);
 
-    helix::ui::set_int_if_changed(&s_subj.state, static_cast<int>(state));
-    helix::ui::set_int_if_changed(&s_subj.action, static_cast<int>(job_queue_tile_action(state)));
-    helix::ui::set_int_if_changed(&s_subj.rung, static_cast<int>(verdict_.rung));
+    helix::ui::set_int_if_changed(subj_.state, static_cast<int>(state));
+    helix::ui::set_int_if_changed(subj_.action, static_cast<int>(job_queue_tile_action(state)));
+    helix::ui::set_int_if_changed(subj_.rung, static_cast<int>(verdict_.rung));
     // A part with no text would still take a line of the column.
-    helix::ui::set_int_if_changed(&s_subj.show_thumb, verdict_.show_thumbnail ? 1 : 0);
-    helix::ui::set_int_if_changed(&s_subj.show_detail,
+    helix::ui::set_int_if_changed(subj_.show_thumb, verdict_.show_thumbnail ? 1 : 0);
+    helix::ui::set_int_if_changed(subj_.show_detail,
                                   verdict_.show_detail && !text.detail.empty() ? 1 : 0);
-    helix::ui::set_int_if_changed(&s_subj.show_auto, verdict_.show_auto_line ? 1 : 0);
-    helix::ui::set_int_if_changed(&s_subj.show_more,
+    helix::ui::set_int_if_changed(subj_.show_auto, verdict_.show_auto_line ? 1 : 0);
+    helix::ui::set_int_if_changed(subj_.show_more,
                                   verdict_.show_more && !text.more.empty() ? 1 : 0);
-    helix::ui::set_int_if_changed(&s_subj.list_rows, verdict_.list_rows);
-    helix::ui::copy_string_if_changed(&s_subj.hero, text.hero.c_str());
-    helix::ui::copy_string_if_changed(&s_subj.count, text.count.c_str());
-    helix::ui::copy_string_if_changed(&s_subj.detail, text.detail.c_str());
-    helix::ui::copy_string_if_changed(&s_subj.cell_name, cell_name_.c_str());
-    helix::ui::copy_string_if_changed(&s_subj.more, text.more.c_str());
+    helix::ui::set_int_if_changed(subj_.list_rows, verdict_.list_rows);
+    helix::ui::copy_string_if_changed(subj_.hero, text.hero.c_str());
+    helix::ui::copy_string_if_changed(subj_.count, text.count.c_str());
+    helix::ui::copy_string_if_changed(subj_.detail, text.detail.c_str());
+    helix::ui::copy_string_if_changed(subj_.cell_name, cell_name_.c_str());
+    helix::ui::copy_string_if_changed(subj_.more, text.more.c_str());
     helix::ui::copy_string_if_changed(
-        &s_subj.action_text,
+        subj_.action_text,
         std::string(verdict_.rung == SizeRung::Cell ? text.action_short : text.action).c_str());
     for (int i = 0; i < kJobQueueTileListRows; ++i)
         helix::ui::copy_string_if_changed(
-            &s_subj.after[i],
+            subj_.after[static_cast<size_t>(i)],
             std::string(next_display_name(jqs, static_cast<size_t>(i) + 1)).c_str());
 }
 
@@ -446,7 +408,9 @@ void JobQueueWidget::on_action_clicked(lv_event_t* e) {
     // A start tap is not a tap on the tile, which opens the queue modal. The button
     // does not bubble today; this guards against it ever gaining event_bubble.
     lv_event_stop_bubbling(e);
-    if (lv_subject_get_int(&s_subj.action) != static_cast<int>(JobQueueTileAction::StartNext))
+    auto* self = panel_widget_from_event<JobQueueWidget>(e);
+    if (!self ||
+        lv_subject_get_int(self->subj_.action) != static_cast<int>(JobQueueTileAction::StartNext))
         return;
     auto* jqs = get_job_queue_state();
     if (!jqs || jqs->get_jobs().empty())
@@ -457,9 +421,10 @@ void JobQueueWidget::on_action_clicked(lv_event_t* e) {
 }
 
 void register_job_queue_widget() {
-    register_widget_factory("job_queue",
-                            [](const std::string&) { return std::make_unique<JobQueueWidget>(); });
-    register_widget_subjects("job_queue", job_queue_init_subjects);
+    register_widget_factory("job_queue", [](const std::string& instance_id) {
+        return std::make_unique<JobQueueWidget>(instance_id);
+    });
+    JobQueueModal::register_callbacks();
 
     lv_xml_register_event_cb(nullptr, "on_job_queue_widget_clicked",
                              JobQueueWidget::on_tile_clicked);

@@ -9,7 +9,7 @@
  *
  * `on_size_changed` (nozzle_temps_widget.cpp) measures text, computes
  * `decide_nozzle_layout()`, and publishes the whole verdict as three subjects
- * (`nozzle_row_label_mode`, `nozzle_row_columns`, `nozzle_row_compact`).
+ * (`<inst>_row_label_mode`, `<inst>_row_columns`, `<inst>_row_compact`).
  * Everything the rows show is bound off them in XML: which of the three
  * spelling labels is hidden, the row width, the container flow, the compact
  * font. `PanelWidgetManager` always calls `on_size_changed()` synchronously
@@ -44,7 +44,6 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "ams_state.h"
-#include "core/static_subject_registry.h"
 #include "core/temp_unit_subject.h"
 #include "core/temperature_units.h"
 #include "core/update_queue.h"
@@ -154,10 +153,9 @@ lv_obj_t* nth_row_label(lv_obj_t* container, int index, const char* name) {
     return label;
 }
 
-/// The published label-mode subject. Requires the widget to have been
-/// constructed at least once in this process (the ctor registers it).
+/// The label-mode subject the first copy publishes.
 int label_mode_subject_value() {
-    lv_subject_t* subject = lv_xml_get_subject(nullptr, "nozzle_row_label_mode");
+    lv_subject_t* subject = lv_xml_get_subject(nullptr, "nozzle_temps_row_label_mode");
     REQUIRE(subject != nullptr);
     return lv_subject_get_int(subject);
 }
@@ -282,7 +280,7 @@ TEST_CASE_METHOD(
     "[widget_size][nozzle_temps]") {
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
     REQUIRE(lv_obj_get_child_count(container) == 2); // 1 extruder row + bed row
@@ -327,7 +325,7 @@ TEST_CASE_METHOD(
     "[widget_size][nozzle_temps]") {
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
     REQUIRE(lv_obj_get_child_count(container) == 2);
@@ -368,7 +366,7 @@ TEST_CASE_METHOD(
     lv_obj_t* bed_target = lv_obj_find_by_name(bed_row, "bed_target_label");
     REQUIRE(bed_label != nullptr);
     REQUIRE(bed_target != nullptr);
-    lv_subject_t* mode_subject = lv_xml_get_subject(nullptr, "nozzle_row_label_mode");
+    lv_subject_t* mode_subject = lv_xml_get_subject(nullptr, "nozzle_temps_row_label_mode");
     REQUIRE(mode_subject != nullptr);
     lv_subject_set_int(mode_subject, 0);
     CHECK(lv_obj_is_hidden(bed_label));
@@ -397,7 +395,7 @@ TEST_CASE_METHOD(NozzleTempsFixture,
                  "[widget_size][nozzle_temps]") {
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
 
@@ -408,7 +406,7 @@ TEST_CASE_METHOD(NozzleTempsFixture,
     // fit (nozzle_layout.h: avail_px >= 2*short_row_px + gap_px).
     h.resize(1, 1, 600, 300);
 
-    lv_subject_t* columns = lv_xml_get_subject(nullptr, "nozzle_row_columns");
+    lv_subject_t* columns = lv_xml_get_subject(nullptr, "nozzle_temps_row_columns");
     REQUIRE(columns != nullptr);
     REQUIRE(lv_subject_get_int(columns) == 2);
     // The layout must be ACTIVE, not just the flow style value: a style
@@ -436,7 +434,7 @@ TEST_CASE_METHOD(NozzleTempsFixture,
                  "nozzle_temps: a row built by a late rebuild joins the two-column layout",
                  "[widget_size][nozzle_temps][1490]") {
     configure_one_extruder(state());
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
 
@@ -472,7 +470,7 @@ TEST_CASE_METHOD(NozzleTempsFixture,
                  "[widget_size][nozzle_temps][1613]") {
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
 
@@ -518,7 +516,7 @@ TEST_CASE_METHOD(NozzleTempsFixture,
 
     configure_one_extruder(state());
     {
-        PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+        PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
         lv_obj_t* container = h.child("nozzle_temps_container");
         REQUIRE(container != nullptr);
         add_second_extruder(state());
@@ -543,8 +541,8 @@ TEST_CASE_METHOD(NozzleTempsFixture,
 }
 
 // --- The value itself: what a row shows for a reading, and in which color. A row's
-// labels bind subjects NozzleTempsWidget publishes (nozzle_row_<i>_*, and
-// nozzle_bed_* for the bed); no C++ writes a label.
+// labels bind subjects NozzleTempsWidget publishes (<inst>_row_<i>_*, and
+// <inst>_bed_* for the bed); no C++ writes a label.
 
 TEST_CASE_METHOD(
     NozzleTempsFixture,
@@ -553,7 +551,7 @@ TEST_CASE_METHOD(
     CelsiusUnit celsius;
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
 
@@ -570,7 +568,7 @@ TEST_CASE_METHOD(
     CelsiusUnit celsius;
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
 
@@ -590,7 +588,7 @@ TEST_CASE_METHOD(NozzleTempsFixture,
     CelsiusUnit celsius;
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
     report(state(), "extruder", 100.0, 220.0);
@@ -617,7 +615,7 @@ TEST_CASE_METHOD(NozzleTempsFixture,
                  "[nozzle_temps][heater_value][remote_viewer]") {
     CelsiusUnit celsius;
     configure_one_extruder(state());
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
     lv_obj_t* bed_temp = bed_part(container, "bed_temp_label");
@@ -658,7 +656,7 @@ TEST_CASE_METHOD(
     CelsiusUnit celsius;
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
 
@@ -706,7 +704,7 @@ TEST_CASE_METHOD(
     "[nozzle_temps][observer_hold][sleep]") {
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     REQUIRE(h.child("nozzle_temps_container") != nullptr);
 
     // Sized while idle: the nozzle-name spelling fits the column.
@@ -733,7 +731,7 @@ TEST_CASE_METHOD(NozzleTempsFixture,
                  "[widget_size][nozzle_temps]") {
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     REQUIRE(h.child("nozzle_temps_container") != nullptr);
 
     // Sized while idle: the nozzle-name spelling fits the column.
@@ -748,28 +746,52 @@ TEST_CASE_METHOD(NozzleTempsFixture,
     CHECK(label_mode_subject_value() == static_cast<int>(NozzleLabelMode::Number));
 }
 
-TEST_CASE_METHOD(
-    NozzleTempsFixture,
-    "nozzle_temps: a rebuild while the widget's subjects are torn down refills nothing",
-    "[nozzle_temps][lifetime]") {
+TEST_CASE_METHOD(NozzleTempsFixture, "nozzle_temps: two copies each lay out for their own box",
+                 "[widget_size][nozzle_temps][multi_instance]") {
     configure_one_extruder(state());
-    {
-        PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
-        REQUIRE(h.child("nozzle_temps_container") != nullptr);
-        REQUIRE(lv_xml_get_subject(nullptr, "nozzle_row_0_temp_text") != nullptr);
+    add_second_extruder(state());
 
-        // A printer switch tears the widget's subjects down, and the next init
-        // brings them back. A rebuild that lands in between must not refill the
-        // row pools: with no teardown left to reclaim them, they would outlive
-        // LVGL if the process ended first.
-        REQUIRE(StaticSubjectRegistry::instance().deinit_one("NozzleTempsWidgetSubjects"));
-        REQUIRE(lv_xml_get_subject(nullptr, "nozzle_row_0_temp_text") == nullptr);
+    PanelWidgetHarness<NozzleTempsWidget> wide(test_screen(), "nozzle_temps", state());
+    PanelWidgetHarness<NozzleTempsWidget> narrow(test_screen(), "nozzle_temps:2", state());
+    lv_obj_t* wide_rows = wide.child("nozzle_temps_container");
+    lv_obj_t* narrow_rows = narrow.child("nozzle_temps_container");
+    REQUIRE(lv_obj_get_child_count(wide_rows) == 3);
+    REQUIRE(lv_obj_get_child_count(narrow_rows) == 3);
 
-        add_second_extruder(state());
+    wide.resize(1, 1, 600, 300);
+    narrow.resize(1, 1, 147, 300);
 
-        CHECK(lv_xml_get_subject(nullptr, "nozzle_row_0_temp_text") == nullptr);
-    }
-    // The next init pass, as the app runs it after a printer switch.
-    PanelWidgetManager::instance().init_widget_subjects();
-    REQUIRE(lv_xml_get_subject(nullptr, "nozzle_row_label_mode") != nullptr);
+    auto subject_int = [](const char* name) {
+        lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
+        REQUIRE(subject != nullptr);
+        return lv_subject_get_int(subject);
+    };
+    CHECK(subject_int("nozzle_temps_row_columns") == 2);
+    CHECK(subject_int("nozzle_temps_2_row_columns") == 1);
+    // Each copy's rows bind their own copy's verdict.
+    CHECK(nth_row_width(wide_rows, 0) == lv_pct(48));
+    CHECK(nth_row_width(narrow_rows, 0) == lv_pct(100));
+
+    // Each copy's rows show values off their own subjects.
+    lv_subject_t* target = state().temperature_state().get_extruder_target_subject("extruder1");
+    REQUIRE(target != nullptr);
+    lv_subject_set_int(target, 2100);
+    auto target_text = [](lv_obj_t* rows) {
+        return std::string(lv_label_get_text(nth_row_label(rows, 1, "target_label")));
+    };
+    CHECK(target_text(wide_rows) == target_text(narrow_rows));
+    CHECK(target_text(narrow_rows).find("210") != std::string::npos);
+}
+
+TEST_CASE_METHOD(NozzleTempsFixture, "nozzle_temps: a second copy's bed row reads its own copy",
+                 "[widget_size][nozzle_temps][multi_instance]") {
+    configure_one_extruder(state());
+
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps:2", state());
+    state().update_from_status(nlohmann::json{{"heater_bed", {{"temperature", 61.0}}}});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    lv_obj_t* bed_temp = h.child("bed_temp_label");
+    REQUIRE(bed_temp != nullptr);
+    CHECK(std::string(lv_label_get_text(bed_temp)).find("61") != std::string::npos);
 }

@@ -7,6 +7,8 @@
  *        widget placement, collision detection, and breakpoint adaptation.
  */
 
+#include "../test_fixtures.h"
+#include "active_theme.h"
 #include "grid_layout.h"
 #include "panel_widget.h"
 #include "panel_widget_registry.h"
@@ -459,6 +461,7 @@ TEST_CASE("PanelWidgetDef: half-cell capability is classified per widget",
         {"job_queue", {true, true}},         // list rows
         {"print_stats", {true, true}},       // stat rows
         {"display_message", {true, true}},   // one scrolling line to wrapped text
+        {"printer_state", {true, true}},     // decide_printer_state_layout() is measured
         {"ams", {true, true}},               // lane slots side by side
         {"active_spool", {true, true}},      // measured compact/wide switch
         {"nozzle_temps", {true, true}},      // decide_nozzle_layout() is measured
@@ -482,6 +485,7 @@ TEST_CASE("PanelWidgetDef: half-cell capability is classified per widget",
         {"favorite_macro", {true, true}},    // badge scales with the box
         {"shutdown", {true, true}},          // fixed 1x1: placement only
         {"lock", {true, true}},              // fixed 1x1: placement only
+        {"files", {true, true}},             // fixed 1x1: placement only
         {"firmware_restart", {true, true}},
         {"led_controls", {true, true}},
         {"clock", {true, true}}, // digits and date reflow on both axes
@@ -800,4 +804,28 @@ TEST_CASE("GridLayout grow_to_targets: same input, same result",
     for (int i = 0; i < 5; ++i) {
         CHECK(run() == first);
     }
+}
+
+TEST_CASE("GridLayout spaced_gutter: each spacing step adds one step, up to the top step",
+          "[grid_layout][gutter]") {
+    CHECK(GridLayout::spaced_gutter(5, 5, 0) == 5);
+    CHECK(GridLayout::spaced_gutter(5, 5, 1) == 10);
+    CHECK(GridLayout::spaced_gutter(5, 5, 2) == 15);
+    CHECK(GridLayout::spaced_gutter(5, 5, 7) == 15);
+    CHECK(GridLayout::spaced_gutter(2, 2, -3) == 2);
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "GridLayout gutter_px: the active theme's spacing widens the gap",
+                 "[grid_layout][gutter][theme]") {
+    // 800x480 is the medium class: home_grid_gap 5, space_xs 5.
+    ThemeData theme = active_theme();
+    theme.properties.widget_spacing = 0;
+    set_active_theme(theme);
+    CHECK(GridLayout::gutter_px() == 5);
+    theme.properties.widget_spacing = 1;
+    set_active_theme(theme);
+    CHECK(GridLayout::gutter_px() == 10);
+    theme.properties.widget_spacing = 2;
+    set_active_theme(theme);
+    CHECK(GridLayout::gutter_px() == 15);
 }

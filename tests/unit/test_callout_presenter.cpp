@@ -284,10 +284,12 @@ TEST_CASE_METHOD(PresenterFixture,
     CalloutPresenter::Parts parts;
     parts.area = area;
     parts.image = image;
-    // Too tall for a band above or below the picture, so it staggers compact (60px).
+    // Too tall for a band above or below the picture, and too wide for a
+    // column beside it, in either form, so it staggers compact (130px).
     CalloutPresenter::Chip nozzle = chip(CalloutKind::Nozzle, true);
-    nozzle.h = 120;
-    nozzle.w_compact_budget = 60;
+    nozzle.h = nozzle.h_compact = 250;
+    nozzle.w_budget = nozzle.w_full = 260;
+    nozzle.w_compact = nozzle.w_compact_budget = 130;
     nozzle.line = lv_line_create(area);
     const std::array<lv_point_precise_t, 3> stale = {{{1, 1}, {2, 2}, {3, 3}}};
     lv_line_set_points(nozzle.line, stale.data(), stale.size());
@@ -301,4 +303,54 @@ TEST_CASE_METHOD(PresenterFixture,
     r.nozzle = {0.5f, 0.3f}; // well clear of it
     REQUIRE(presenter.apply(parts, &r, 1601, 1204, config()).mode == CalloutMode::Staggered);
     CHECK(lv_line_get_point_count(nozzle.line) == 3);
+}
+
+TEST_CASE_METHOD(PresenterFixture,
+                 "a compact column beside a full-size picture moves the picture aside",
+                 "[callout_presenter]") {
+    CalloutPresenter::Parts parts;
+    parts.area = area;
+    parts.image = image;
+    // A tall picture leaves 135px beside it: room for a column of 60px compact
+    // chips, not of 340px full ones, which fit no row above or below it either.
+    CalloutPresenter::Chip nozzle = chip(CalloutKind::Nozzle, true);
+    nozzle.w_budget = nozzle.w_full = 340;
+    nozzle.w_compact_budget = 60;
+    parts.chips = {nozzle};
+    ImageRegions r = k1c_regions();
+    r.src_w = 710;
+    r.src_h = 923;
+    CalloutPresenter presenter;
+    const CalloutLayout out = presenter.apply(parts, &r, 710, 923, config());
+    REQUIRE(out.mode == CalloutMode::Staggered);
+    const CalloutRect fit = fit_image(kAreaW, kAreaH, 710, 923);
+    REQUIRE(out.image.w == fit.w);
+    REQUIRE(out.image.x != fit.x);
+    CHECK(lv_obj_get_style_x(image, LV_PART_MAIN) == out.image.x);
+    CHECK(lv_obj_get_style_width(image, LV_PART_MAIN) == out.image.w);
+}
+
+TEST_CASE_METHOD(PresenterFixture, "side-band chips may stand in the container's padding",
+                 "[callout_presenter]") {
+    constexpr int kPad = 17;
+    lv_obj_set_style_pad_all(area, kPad, 0);
+    lv_obj_update_layout(area);
+    const int content_w = lv_obj_get_content_width(area);
+    CalloutPresenter::Parts parts;
+    parts.area = area;
+    parts.image = image;
+    parts.chips = {chip(CalloutKind::Nozzle, true)};
+    ImageRegions r = k1c_regions();
+    r.src_w = 710;
+    r.src_h = 923;
+    CalloutPresenter presenter;
+    auto cfg = config();
+    const CalloutLayout bare = presenter.apply(parts, &r, 710, 923, cfg);
+    REQUIRE(bare.chips.size() == 1);
+    CHECK(bare.chips[0].rect.x + bare.chips[0].rect.w == content_w - cfg.gap);
+
+    cfg.chips_in_padding = true;
+    const CalloutLayout padded = presenter.apply(parts, &r, 710, 923, cfg);
+    REQUIRE(padded.chips.size() == 1);
+    CHECK(padded.chips[0].rect.x + padded.chips[0].rect.w == content_w + kPad - cfg.gap);
 }

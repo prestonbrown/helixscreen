@@ -114,7 +114,7 @@ std::string subject_text(const char* name) {
 }
 
 int rung_subject() {
-    return subject_int("home_dryer_rung");
+    return subject_int("dryer_rung");
 }
 
 bool hidden(lv_obj_t* obj) {
@@ -140,7 +140,7 @@ lv_obj_t* part(PanelWidgetHarness<DryerWidget>& h, const char* name) {
 
 TEST_CASE_METHOD(DryerFixture, "dryer: medium-tier budgets land on their rung, idle and drying",
                  "[widget_size][dryer]") {
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
     for (const auto& input : {one_box_idle(), one_box_drying(), two_drying()}) {
         publish(input);
         for (const auto& b : test::kMediumLadder) {
@@ -156,10 +156,10 @@ TEST_CASE_METHOD(DryerFixture, "dryer: idle shows the highest humidity, then the
     DryerSummaryInput in = one_box_idle();
     in.zones.push_back(box(1, "Box 2", 52.0f));
     publish(in);
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
 
     h.resize(1, 1, 55, 54);
-    CHECK(subject_text("home_dryer_rh_text") == "52%");
+    CHECK(subject_text("dryer_rh_text") == "52%");
     CHECK(shown(part(h, "dryer_drop")));
     CHECK(humidity_drop_value(part(h, "dryer_drop")) == 520);
     CHECK_FALSE(shown(part(h, "dryer_icon")));
@@ -168,12 +168,12 @@ TEST_CASE_METHOD(DryerFixture, "dryer: idle shows the highest humidity, then the
     CHECK_FALSE(shown(part(h, "dryer_ring_box")));
 
     h.resize(1, 1, 114, 113);
-    CHECK(subject_text("home_dryer_rh_text") == "52% RH");
-    CHECK_FALSE(subject_text("home_dryer_status_text").empty());
+    CHECK(subject_text("dryer_rh_text") == "52% RH");
+    CHECK_FALSE(subject_text("dryer_status_text").empty());
     CHECK(shown(part(h, "dryer_status")));
 
     h.resize(1, 1, 234, 113);
-    CHECK(subject_text("home_dryer_rh_text") == "52% RH");
+    CHECK(subject_text("dryer_rh_text") == "52% RH");
     CHECK(shown(part(h, "dryer_status")));
     CHECK(shown(part(h, "dryer_drop")));
     CHECK_FALSE(shown(part(h, "dryer_icon")));
@@ -181,25 +181,25 @@ TEST_CASE_METHOD(DryerFixture, "dryer: idle shows the highest humidity, then the
 
 TEST_CASE_METHOD(DryerFixture, "dryer: the idle drop grows with the tile", "[widget_size][dryer]") {
     publish(one_box_idle());
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
 
     // Wide: the drop stands at least as tall as the two lines of text beside it.
     h.resize(1, 1, kWide.w, kWide.h);
     lv_obj_update_layout(test_screen());
-    const int wide_rung = subject_int("home_dryer_drop_rung");
+    const int wide_rung = subject_int("dryer_drop_rung");
     const int text_h =
         lv_obj_get_height(part(h, "dryer_rh")) + lv_obj_get_height(part(h, "dryer_status"));
     CHECK(lv_obj_get_height(part(h, "dryer_drop")) >= text_h);
 
     // A Cell stacks it over the text and still grows it past the smallest face.
     h.resize(1, 1, kCell.w, kCell.h);
-    const int cell_rung = subject_int("home_dryer_drop_rung");
+    const int cell_rung = subject_int("dryer_drop_rung");
     CHECK(cell_rung > 0);
     CHECK(cell_rung <= wide_rung);
 
     // A half cell draws it no larger than a full one.
     h.resize(1, 1, kGlance.w, kGlance.h);
-    CHECK(subject_int("home_dryer_drop_rung") <= cell_rung);
+    CHECK(subject_int("dryer_drop_rung") <= cell_rung);
 
     // The drop never overflows the tile it grew into.
     for (const auto& b : {kGlance, kStrip, kColumn, kCell, kWide}) {
@@ -222,10 +222,10 @@ TEST_CASE_METHOD(DryerFixture, "dryer: no humidity source leaves Not drying alon
     DryerSummaryInput in;
     in.zones = {box(0, "Box 1", -1.0f)};
     publish(in);
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
 
     h.resize(1, 1, 114, 113);
-    CHECK(subject_text("home_dryer_rh_text").empty());
+    CHECK(subject_text("dryer_rh_text").empty());
     CHECK_FALSE(shown(part(h, "dryer_rh")));
     CHECK(shown(part(h, "dryer_status")));
 
@@ -238,12 +238,12 @@ TEST_CASE_METHOD(DryerFixture, "dryer: no humidity source leaves Not drying alon
 TEST_CASE_METHOD(DryerFixture, "dryer: drying draws the ring at Glance, Cell and Wide",
                  "[widget_size][dryer]") {
     publish(one_box_drying());
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
 
     h.resize(1, 1, 55, 54);
     CHECK(shown(part(h, "dryer_ring_box")));
-    CHECK(subject_text("home_dryer_time_text") == "2:30");
-    CHECK(subject_int("home_dryer_ring_pct") == 38);
+    CHECK(subject_text("dryer_time_left_text") == "2:30");
+    CHECK(subject_int("dryer_ring_pct") == 38);
     CHECK_FALSE(shown(part(h, "dryer_icon")));
     CHECK_FALSE(shown(part(h, "dryer_drop")));
     CHECK_FALSE(shown(part(h, "dryer_time"))); // the ring carries it
@@ -252,15 +252,15 @@ TEST_CASE_METHOD(DryerFixture, "dryer: drying draws the ring at Glance, Cell and
     CHECK_FALSE(shown(part(h, "dryer_ring_box")));
     CHECK(shown(part(h, "dryer_time")));
     CHECK(shown(part(h, "dryer_temp")));
-    CHECK(subject_text("home_dryer_temp_text") == "47 / 55\xC2\xB0"
-                                                  "C");
+    CHECK(subject_text("dryer_temp_text") == "47 / 55\xC2\xB0"
+                                             "C");
 
     h.resize(1, 1, 55, 113);
     CHECK_FALSE(shown(part(h, "dryer_ring_box")));
     CHECK(shown(part(h, "dryer_icon"))); // the heater, not the humidity
     CHECK_FALSE(shown(part(h, "dryer_drop")));
-    CHECK(subject_text("home_dryer_temp_text") == "47\xC2\xB0"
-                                                  "C");
+    CHECK(subject_text("dryer_temp_text") == "47\xC2\xB0"
+                                             "C");
 
     h.resize(1, 1, 114, 113);
     CHECK(shown(part(h, "dryer_ring_box")));
@@ -270,8 +270,8 @@ TEST_CASE_METHOD(DryerFixture, "dryer: drying draws the ring at Glance, Cell and
     h.resize(1, 1, 234, 113);
     CHECK(shown(part(h, "dryer_ring_box")));
     CHECK(shown(part(h, "dryer_name")));
-    CHECK(subject_text("home_dryer_name_text") == "Box 1");
-    CHECK(subject_text("home_dryer_rh_detail_text") == "31% RH");
+    CHECK(subject_text("dryer_name_text") == "Box 1");
+    CHECK(subject_text("dryer_rh_detail_text") == "31% RH");
     CHECK(shown(part(h, "dryer_rh_detail")));
     CHECK(shown(part(h, "dryer_end")));
     CHECK_FALSE(shown(part(h, "dryer_count")));
@@ -281,13 +281,13 @@ TEST_CASE_METHOD(DryerFixture, "dryer: drying draws the ring at Glance, Cell and
     DryerSummaryInput nameless = one_box_drying();
     nameless.zones[0].label.clear();
     publish(nameless);
-    CHECK(subject_text("home_dryer_name_text") == "Box 1");
+    CHECK(subject_text("dryer_name_text") == "Box 1");
 }
 
 TEST_CASE_METHOD(DryerFixture, "dryer: the drying temperature fits its tile on one line",
                  "[widget_size][dryer]") {
     publish(one_box_drying());
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
 
     for (const auto& b : {kGlance, kStrip, kColumn, kCell, kWide}) {
         INFO(b.w << "x" << b.h);
@@ -314,26 +314,26 @@ TEST_CASE_METHOD(DryerFixture, "dryer: an unknown progress draws the time with n
     DryerSummaryInput in;
     in.zones = {box(0, "Box 1", 31.0f, 90, 0)};
     publish(in);
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
 
     for (const auto& b : {kGlance, kCell, kWide}) {
         INFO(b.w << "x" << b.h);
         h.resize(1, 1, b.w, b.h);
         CHECK_FALSE(shown(part(h, "dryer_ring_box")));
         CHECK(shown(part(h, "dryer_time")));
-        CHECK(subject_text("home_dryer_time_text") == "1:30");
+        CHECK(subject_text("dryer_time_left_text") == "1:30");
     }
 }
 
 TEST_CASE_METHOD(DryerFixture, "dryer: two sources drying list their times at Wide",
                  "[widget_size][dryer]") {
     publish(two_drying());
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
 
     h.resize(1, 1, 234, 113);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Wide));
-    CHECK(subject_text("home_dryer_count_text") == "2 drying");
-    CHECK(subject_text("home_dryer_times_text") == "2:30  45m");
+    CHECK(subject_text("dryer_count_text") == "2 drying");
+    CHECK(subject_text("dryer_times_text") == "2:30  45m");
     CHECK(shown(part(h, "dryer_count")));
     CHECK(shown(part(h, "dryer_times")));
     CHECK_FALSE(shown(part(h, "dryer_ring_box")));
@@ -341,7 +341,7 @@ TEST_CASE_METHOD(DryerFixture, "dryer: two sources drying list their times at Wi
 
     // Below Wide the tile shows the source that ends first.
     h.resize(1, 1, 114, 113);
-    CHECK(subject_text("home_dryer_time_text") == "45m");
+    CHECK(subject_text("dryer_time_left_text") == "45m");
     CHECK_FALSE(shown(part(h, "dryer_count")));
 }
 
@@ -353,34 +353,34 @@ TEST_CASE_METHOD(DryerFixture, "dryer: Full lists a row per source, as many as f
     in.chamber.available = true;
     in.bed.available = true;
     publish(in);
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
 
     h.resize(1, 1, 234, 232);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
-    const int rows = subject_int("home_dryer_row_count");
+    const int rows = subject_int("dryer_row_count");
     CHECK(rows >= 3);
     CHECK(rows < 7);
     CHECK(shown(part(h, "dryer_row_0")));
     CHECK_FALSE(shown(part(h, std::string("dryer_row_" + std::to_string(rows)).c_str())));
-    CHECK(subject_text("home_dryer_row_0_name") == "Box 1");
-    CHECK(subject_text("home_dryer_row_0_time") == "2:30");
-    CHECK(subject_int("home_dryer_row_0_pct") == 38);
-    CHECK_FALSE(subject_text("home_dryer_row_1_time").empty());
-    CHECK(subject_text("home_dryer_row_1_time") != subject_text("home_dryer_row_0_time"));
-    CHECK(subject_int("home_dryer_row_1_pct") == -1);
+    CHECK(subject_text("dryer_row_0_name") == "Box 1");
+    CHECK(subject_text("dryer_row_0_time") == "2:30");
+    CHECK(subject_int("dryer_row_0_pct") == 38);
+    CHECK_FALSE(subject_text("dryer_row_1_time").empty());
+    CHECK(subject_text("dryer_row_1_time") != subject_text("dryer_row_0_time"));
+    CHECK(subject_int("dryer_row_1_pct") == -1);
     CHECK_FALSE(shown(part(h, "dryer_row_bar_1")));
     CHECK_FALSE(shown(part(h, "dryer_single")));
 
     // More height, more rows, never more than there are sources.
     h.resize(1, 1, 234, 480);
-    CHECK(subject_int("home_dryer_row_count") > rows);
-    CHECK(subject_int("home_dryer_row_count") <= 7);
+    CHECK(subject_int("dryer_row_count") > rows);
+    CHECK(subject_int("dryer_row_count") <= 7);
 }
 
 TEST_CASE_METHOD(DryerFixture, "dryer: the drying state re-decides the rung",
                  "[widget_size][dryer]") {
     publish(one_box_idle());
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
     // A box that holds the idle Cell but is read as a Strip while drying: the ring and
     // the temperature cost more height.
     h.resize(1, 1, 114, 80);
@@ -392,68 +392,61 @@ TEST_CASE_METHOD(DryerFixture, "dryer: the drying state re-decides the rung",
     CHECK(rung_subject() == static_cast<int>(SizeRung::Cell));
 }
 
-TEST_CASE_METHOD(DryerFixture, "dryer: only the live tile publishes, even after a transient one",
-                 "[widget_size][dryer]") {
+TEST_CASE_METHOD(DryerFixture, "dryer: two copies each draw the rung of their own box",
+                 "[widget_size][dryer][multi_instance]") {
     publish(one_box_drying());
-    PanelWidgetHarness<DryerWidget> live(test_screen());
-    live.resize(1, 1, 234, 232);
-    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
+    PanelWidgetHarness<DryerWidget> big(test_screen(), "dryer");
+    PanelWidgetHarness<DryerWidget> small(test_screen(), "dryer:2");
+    big.resize(1, 1, 234, 232);
+    small.resize(1, 1, 55, 54);
 
-    {
-        // A rebuild's incoming widget attaches and takes the subjects over.
-        PanelWidgetHarness<DryerWidget> transient(test_screen());
-        transient.resize(1, 1, 55, 54);
-        CHECK(rung_subject() == static_cast<int>(SizeRung::Glance));
-    }
-    // It detaches; the tile that is still on screen publishes again, texts included.
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Full));
-    CHECK(subject_text("home_dryer_row_0_name") == "Box 1");
-    CHECK(subject_int("home_dryer_row_count") >= 1);
+    CHECK(subject_int("dryer_rung") == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("dryer_2_rung") == static_cast<int>(SizeRung::Glance));
+    CHECK(shown(part(big, "dryer_list")));
+    CHECK_FALSE(shown(part(big, "dryer_single")));
+    CHECK(shown(part(small, "dryer_single")));
+    CHECK_FALSE(shown(part(small, "dryer_list")));
+    // Each copy composes the texts its own rung draws.
+    CHECK(subject_text("dryer_row_0_name") == "Box 1");
+    CHECK(subject_text("dryer_2_row_0_name").empty());
+    CHECK(subject_text("dryer_2_time_left_text") == "2:30");
+    CHECK(lv_label_get_text(part(small, "dryer_ring_time")) == std::string("2:30"));
 
-    publish(two_drying());
-    CHECK(subject_int("home_dryer_row_count") == 2);
-    CHECK(subject_text("home_dryer_row_1_name") == "Chamber");
-
-    // The rows still take taps.
+    // A row tap on either copy still routes to its source.
     std::vector<DryerTap> taps;
     set_dryer_open_hook_for_test([&taps](const DryerTap& tap) { taps.push_back(tap); });
-    lv_obj_send_event(part(live, "dryer_row_0"), LV_EVENT_CLICKED, nullptr);
+    lv_obj_send_event(part(big, "dryer_row_0"), LV_EVENT_CLICKED, nullptr);
     REQUIRE(taps.size() == 1);
     CHECK(taps[0].target == DryerTapTarget::Environment);
-
-    // An instance that was never attached does not publish at all.
-    DryerWidget probe;
-    probe.notify_size_changed(1, 1, 55, 54);
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Full));
 }
 
 TEST_CASE_METHOD(DryerFixture, "dryer: nothing is composed for a rung that does not draw it",
                  "[widget_size][dryer]") {
     publish(one_box_drying());
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
 
     h.resize(1, 1, 55, 54);
-    CHECK(subject_text("home_dryer_name_text").empty());
-    CHECK(subject_text("home_dryer_end_text").empty());
-    CHECK(subject_text("home_dryer_row_0_name").empty());
+    CHECK(subject_text("dryer_name_text").empty());
+    CHECK(subject_text("dryer_end_text").empty());
+    CHECK(subject_text("dryer_row_0_name").empty());
 
     // A tick while at Glance leaves the Wide and Full texts alone.
     DryerSummaryInput ticked;
     ticked.zones = {box(0, "Box 1", 33.0f, 149, 240)};
     publish(ticked);
-    CHECK(subject_text("home_dryer_time_text") == "2:29");
-    CHECK(subject_text("home_dryer_name_text").empty());
-    CHECK(subject_text("home_dryer_rh_detail_text").empty());
-    CHECK(subject_text("home_dryer_row_0_name").empty());
+    CHECK(subject_text("dryer_time_left_text") == "2:29");
+    CHECK(subject_text("dryer_name_text").empty());
+    CHECK(subject_text("dryer_rh_detail_text").empty());
+    CHECK(subject_text("dryer_row_0_name").empty());
 
     h.resize(1, 1, 234, 113);
-    CHECK(subject_text("home_dryer_name_text") == "Box 1");
-    CHECK(subject_text("home_dryer_row_0_name").empty());
+    CHECK(subject_text("dryer_name_text") == "Box 1");
+    CHECK(subject_text("dryer_row_0_name").empty());
 }
 
 TEST_CASE_METHOD(DryerFixture, "dryer: fits_at refuses what Glance cannot draw",
                  "[widget_size][dryer]") {
-    DryerWidget widget;
+    DryerWidget widget("dryer");
     CHECK(widget.fits_at(55, 54));
     CHECK(widget.fits_at(51, 53));
     CHECK_FALSE(widget.fits_at(20, 20));
@@ -479,8 +472,8 @@ TEST_CASE_METHOD(DryerFixture, "dryer: fits_at refuses what Glance cannot draw",
 TEST_CASE_METHOD(DryerFixture, "dryer: half-cell boxes at large and micro land on a rung",
                  "[widget_size][dryer]") {
     publish(one_box_drying());
-    PanelWidgetHarness<DryerWidget> h(test_screen());
-    DryerWidget probe;
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
+    DryerWidget probe("dryer");
     for (const auto& b : {Box{51, 53, SizeRung::Glance}, Box{108, 53, SizeRung::Strip},
                           Box{51, 112, SizeRung::Column}, Box{70, 64, SizeRung::Glance}}) {
         INFO(b.w << "x" << b.h);
@@ -492,7 +485,7 @@ TEST_CASE_METHOD(DryerFixture, "dryer: content sits at the vertical centre of th
                  "[widget_size][dryer]") {
     for (const auto& input : {one_box_idle(), one_box_drying()}) {
         publish(input);
-        PanelWidgetHarness<DryerWidget> h(test_screen());
+        PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
         for (const auto& b : test::kMediumLadder) {
             if (b.rung == SizeRung::Full)
                 continue;
@@ -526,7 +519,7 @@ TEST_CASE_METHOD(DryerTapFixture, "dryer: a tile tap opens the environment overl
     in.zones.push_back(box(3, "Box 4", 20.0f, 60, 240));
     in.chamber.available = true;
     publish(in);
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
     h.resize(1, 1, 114, 113);
 
     lv_obj_send_event(h.root(), LV_EVENT_CLICKED, nullptr);
@@ -541,7 +534,7 @@ TEST_CASE_METHOD(DryerTapFixture,
     DryerSummaryInput in;
     in.bed.available = true;
     publish(in);
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
     h.resize(1, 1, 114, 113);
 
     lv_obj_send_event(h.root(), LV_EVENT_CLICKED, nullptr);
@@ -562,10 +555,10 @@ TEST_CASE_METHOD(DryerTapFixture, "dryer: a row tap opens that row's source and 
     in.chamber.available = true;
     in.bed.available = true;
     publish(in);
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
     h.resize(1, 1, 234, 232);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
-    REQUIRE(subject_int("home_dryer_row_count") >= 4);
+    REQUIRE(subject_int("dryer_row_count") >= 4);
 
     lv_obj_send_event(part(h, "dryer_row_1"), LV_EVENT_CLICKED, nullptr);
     REQUIRE(taps.size() == 1);
@@ -584,7 +577,7 @@ TEST_CASE_METHOD(DryerTapFixture, "dryer: a row tap opens that row's source and 
 TEST_CASE_METHOD(DryerTapFixture, "dryer: a tap on a row that is not listed does nothing",
                  "[widget_size][dryer][actions]") {
     publish(one_box_idle());
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
     h.resize(1, 1, 234, 232);
 
     lv_obj_send_event(part(h, "dryer_row_5"), LV_EVENT_CLICKED, nullptr);
@@ -597,12 +590,12 @@ TEST_CASE_METHOD(DryerFixture, "dryer: Wide lists at most four drying times",
     in.zones = {box(0, "Box 1", 31.0f, 150), box(1, "Box 2", 30.0f, 120),
                 box(2, "Box 3", 29.0f, 90), box(3, "Box 4", 28.0f, 60), box(4, "Box 5", 27.0f, 45)};
     publish(in);
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
 
     h.resize(1, 1, 234, 113);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Wide));
-    CHECK(subject_text("home_dryer_count_text") == "5 drying");
-    const std::string times = subject_text("home_dryer_times_text");
+    CHECK(subject_text("dryer_count_text") == "5 drying");
+    const std::string times = subject_text("dryer_times_text");
     size_t separators = 0;
     for (size_t at = times.find("  "); at != std::string::npos; at = times.find("  ", at + 2))
         ++separators;
@@ -614,14 +607,14 @@ TEST_CASE_METHOD(DryerFixture, "dryer: a row names its box, or numbers it, and c
     DryerSummaryInput in;
     in.zones = {box(0, "Left Box", 31.0f, 150), box(2, "", 40.0f)};
     publish(in);
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
 
     h.resize(1, 1, 234, 232);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
-    REQUIRE(subject_int("home_dryer_row_count") >= 2);
-    CHECK(subject_text("home_dryer_row_0_name") == "Left Box");
-    CHECK(subject_text("home_dryer_row_1_name") == "Box 3");
-    CHECK(subject_text("home_dryer_row_1_detail").find("40% RH") != std::string::npos);
+    REQUIRE(subject_int("dryer_row_count") >= 2);
+    CHECK(subject_text("dryer_row_0_name") == "Left Box");
+    CHECK(subject_text("dryer_row_1_name") == "Box 3");
+    CHECK(subject_text("dryer_row_1_detail").find("40% RH") != std::string::npos);
 }
 
 TEST_CASE_METHOD(DryerFixture, "dryer: a dryer that does not answer shows no stale reading",
@@ -632,18 +625,18 @@ TEST_CASE_METHOD(DryerFixture, "dryer: a dryer that does not answer shows no sta
         z.dryer.offline = true;
     }
     publish(in);
-    PanelWidgetHarness<DryerWidget> h(test_screen());
+    PanelWidgetHarness<DryerWidget> h(test_screen(), "dryer");
 
     h.resize(1, 1, 234, 232);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
-    REQUIRE(subject_int("home_dryer_row_count") >= 2);
-    CHECK(subject_text("home_dryer_row_0_time") == lv_tr("Not connected"));
-    CHECK(subject_text("home_dryer_row_0_detail").empty());
+    REQUIRE(subject_int("dryer_row_count") >= 2);
+    CHECK(subject_text("dryer_row_0_time") == lv_tr("Not connected"));
+    CHECK(subject_text("dryer_row_0_detail").empty());
 
     // One source, idle: the tile's status says it is unreachable, not merely idle.
     in.zones.pop_back();
     publish(in);
     h.resize(1, 1, 234, 113);
-    REQUIRE(subject_int("home_dryer_show_status") == 1);
-    CHECK(subject_text("home_dryer_status_text") == lv_tr("Not connected"));
+    REQUIRE(subject_int("dryer_show_status") == 1);
+    CHECK(subject_text("dryer_status_text") == lv_tr("Not connected"));
 }

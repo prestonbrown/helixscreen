@@ -104,7 +104,7 @@ using namespace helix;
 // drawn whatever show_widget_labels says, and the glyph sits in a disc that
 // scales with it.
 PowerDeviceWidget::PowerDeviceWidget(const std::string& instance_id)
-    : TiledPanelWidget(instance_id, status_content(false)), instance_id_(instance_id) {
+    : TiledPanelWidget(instance_id, status_content(false)) {
     // Registered before the manager parses the component, which drops a
     // binding whose subject is missing at parse time. The initial values are
     // the component's own defaults, so a tile reads the same before its first
@@ -159,7 +159,7 @@ void PowerDeviceWidget::set_config(const nlohmann::json& config) {
     icon_name_ = json_util::read_field<std::string>(config, "icon").value_or(icon_name_);
     sensor_id_ = json_util::read_field<std::string>(config, "sensor").value_or(sensor_id_);
     color_ = tile_color::color_from_config(config);
-    spdlog::debug("[PowerDeviceWidget] Config: {}={} icon={} color=0x{:06X}", instance_id_,
+    spdlog::debug("[PowerDeviceWidget] Config: {}={} icon={} color=0x{:06X}", id(),
                   device_name_.empty() ? "(unconfigured)" : device_name_,
                   icon_name_.empty() ? kDefaultIcon : icon_name_, color_);
     apply_status_presence();
@@ -243,7 +243,7 @@ void PowerDeviceWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     });
     show_energy_page();
 
-    spdlog::debug("[PowerDeviceWidget] Attached {} (device: {})", instance_id_,
+    spdlog::debug("[PowerDeviceWidget] Attached {} (device: {})", id(),
                   device_name_.empty() ? "none" : device_name_);
 }
 
@@ -337,8 +337,7 @@ void PowerDeviceWidget::apply_state_colors(int status) {
 
 void PowerDeviceWidget::handle_clicked() {
     if (device_name_.empty()) {
-        spdlog::info("[PowerDeviceWidget] {} clicked (unconfigured) - showing picker",
-                     instance_id_);
+        spdlog::info("[PowerDeviceWidget] {} clicked (unconfigured) - showing picker", id());
         show_device_picker();
         return;
     }
@@ -354,8 +353,8 @@ void PowerDeviceWidget::handle_clicked() {
     if (subj) {
         int status = lv_subject_get_int(subj);
         if (status == 2) {
-            spdlog::debug("[PowerDeviceWidget] {} - device '{}' is locked, ignoring click",
-                          instance_id_, device_name_);
+            spdlog::debug("[PowerDeviceWidget] {} - device '{}' is locked, ignoring click", id(),
+                          device_name_);
             return;
         }
     }
@@ -378,7 +377,7 @@ void PowerDeviceWidget::handle_clicked() {
         }
     }
 
-    spdlog::info("[PowerDeviceWidget] {} toggling device '{}'", instance_id_, device_name_);
+    spdlog::info("[PowerDeviceWidget] {} toggling device '{}'", id(), device_name_);
     auto token = lifetime_.token();
     api->set_device_power(
         device_name_, "toggle",
@@ -424,7 +423,7 @@ void PowerDeviceWidget::power_device_clicked_cb(lv_event_t* e) {
 }
 
 bool PowerDeviceWidget::on_edit_configure() {
-    spdlog::info("[PowerDeviceWidget] {} configure requested - showing picker", instance_id_);
+    spdlog::info("[PowerDeviceWidget] {} configure requested - showing picker", id());
     show_device_picker();
     return false;
 }
@@ -617,7 +616,7 @@ void PowerDeviceWidget::select_device(const std::string& name) {
         }
     }
 
-    spdlog::info("[PowerDeviceWidget] {} selected device: {}", instance_id_, name);
+    spdlog::info("[PowerDeviceWidget] {} selected device: {}", id(), name);
 }
 
 void PowerDeviceWidget::select_icon(const std::string& name) {
@@ -637,7 +636,7 @@ void PowerDeviceWidget::select_icon(const std::string& name) {
     picker_.refresh_icon_highlights();
     tile_color::publish_icon(icon_name_.empty() ? kDefaultIcon : icon_name_.c_str());
 
-    spdlog::info("[PowerDeviceWidget] {} selected icon: {}", instance_id_,
+    spdlog::info("[PowerDeviceWidget] {} selected icon: {}", id(),
                  icon_name_.empty() ? "power_cycle (default)" : icon_name_);
 }
 
@@ -646,7 +645,7 @@ void PowerDeviceWidget::select_color(uint32_t rgb) {
     save_config();
     apply_state_colors(last_status_);
     tile_color::publish_selection(color_);
-    spdlog::info("[PowerDeviceWidget] {} selected color: 0x{:06X}", instance_id_, color_);
+    spdlog::info("[PowerDeviceWidget] {} selected color: 0x{:06X}", id(), color_);
 }
 
 void PowerDeviceWidget::save_config() {
@@ -659,8 +658,8 @@ void PowerDeviceWidget::save_config() {
     if (color_ != 0)
         config["color"] = color_;
     save_widget_config(config);
-    spdlog::debug("[PowerDeviceWidget] Saved config: {}={} icon={} sensor={}", instance_id_,
-                  device_name_, icon_name_.empty() ? kDefaultIcon : icon_name_,
+    spdlog::debug("[PowerDeviceWidget] Saved config: {}={} icon={} sensor={}", id(), device_name_,
+                  icon_name_.empty() ? kDefaultIcon : icon_name_,
                   sensor_id_.empty() ? "(none)" : sensor_id_);
 }
 
@@ -720,7 +719,7 @@ void PowerDeviceWidget::handle_all_devices_toggle() {
         EmergencyStopOverlay::instance().suppress_recovery_dialog(recovery_suppression::NORMAL);
     }
 
-    spdlog::info("[PowerDeviceWidget] {} toggling all selected devices {}", instance_id_, action);
+    spdlog::info("[PowerDeviceWidget] {} toggling all selected devices {}", id(), action);
     auto token = lifetime_.token();
     for (const auto& device : selected) {
         api->set_device_power(

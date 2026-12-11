@@ -37,10 +37,6 @@ class TempGraphWidget : public PanelWidget {
     void set_config(const nlohmann::json& config) override;
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
-    std::string get_component_name() const override;
-    const char* id() const override {
-        return instance_id_.c_str();
-    }
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     void on_activate() override;
     void on_deactivate() override;
@@ -124,7 +120,6 @@ class TempGraphWidget : public PanelWidget {
     /// instance does not rebuild on behalf of its previous attach.
     void cancel_discovery_rebuild();
 
-    std::string instance_id_;
     nlohmann::json config_;
 
     helix::ui::WidgetRef widget_obj_;

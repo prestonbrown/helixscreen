@@ -146,7 +146,7 @@ TEST_CASE_METHOD(
     "preset assumes",
     "[preheat][chamber][presets]") {
     K2PreheatCooldownHarness h;
-    helix::PreheatWidget widget(get_printer_state());
+    helix::PreheatWidget widget("preheat", get_printer_state());
 
     h.discover("auto", {"temperature_fan chamber_fan", "temperature_sensor chamber_temp",
                         "extruder", "heater_bed"});
@@ -163,7 +163,7 @@ TEST_CASE_METHOD(
     "k2 preset",
     "[preheat][chamber][presets]") {
     K2PreheatCooldownHarness h;
-    helix::PreheatWidget widget(get_printer_state());
+    helix::PreheatWidget widget("preheat", get_printer_state());
 
     h.discover("auto", {"heater_generic chamber_heater", "extruder", "heater_bed"});
     TA::handle_cooldown(widget);
@@ -179,7 +179,7 @@ TEST_CASE_METHOD(
     "chamber heater",
     "[preheat][chamber][presets]") {
     K2PreheatCooldownHarness h;
-    helix::PreheatWidget widget(get_printer_state());
+    helix::PreheatWidget widget("preheat", get_printer_state());
 
     // A user edited their Cool Down macro after the k2 preset installed it.
     helix::ConfigTestAccess::data(h.config)["printers"]["default"]["default_macros"]["cooldown"] =
@@ -196,7 +196,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "PreheatWidget Cool Down on a toolchanger turns off every extruder heater",
                  "[preheat][cooldown][presets]") {
     K2PreheatCooldownHarness h;
-    helix::PreheatWidget widget(get_printer_state());
+    helix::PreheatWidget widget("preheat", get_printer_state());
 
     h.discover("auto", {"extruder", "extruder1", "extruder2", "heater_bed"});
     auto& temps = get_printer_state().temperature_state();

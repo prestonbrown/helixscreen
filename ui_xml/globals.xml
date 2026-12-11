@@ -729,6 +729,9 @@
     <!-- components/progress_bar.xml's height, read by the print status layout
          fitter to estimate the strip before it is laid out. -->
     <px name="progress_bar_height" value="12"/>
+    <!-- Heights of the glow and glass progress styles (theme progress_style). -->
+    <px name="progress_bar_height_glow" value="4"/>
+    <px name="progress_bar_height_glass" value="10"/>
 
     <!-- Other component dimensions -->
     <!-- header_height is responsive: _small/_medium/_large registered as header_height based on screen height -->

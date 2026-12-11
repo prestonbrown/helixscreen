@@ -43,7 +43,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     const bool prev_animations = display.get_animations_enabled();
     display.set_animations_enabled(true);
 
-    PrinterImageWidget widget;
+    PrinterImageWidget widget("printer_image");
     auto* comp =
         static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "panel_widget_printer_image", nullptr));
     REQUIRE(comp);

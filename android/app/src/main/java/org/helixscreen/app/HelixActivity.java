@@ -4,6 +4,7 @@ import android.annotation.TargetApi;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -85,6 +86,23 @@ public class HelixActivity extends SDLActivity {
      * activity recreation and can be pushed before onResume.
      */
     private static volatile boolean sNavBarAlwaysVisible = false;
+
+    /** Screen orientation choices, as DisplaySettingsManager stores them. */
+    static final int ORIENTATION_AUTO = 0;
+    static final int ORIENTATION_LANDSCAPE = 1;
+    static final int ORIENTATION_PORTRAIT = 2;
+
+    /** SharedPreferences file and key that keep the orientation choice across launches. */
+    private static final String DISPLAY_PREFS = "helix_display";
+    private static final String PREF_ORIENTATION = "screen_orientation";
+
+    /**
+     * The user's screen orientation choice, pushed from the C++
+     * DisplaySettingsManager through {@link #setOrientationPolicy(int)} and kept in
+     * SharedPreferences: the window is created, and a recreated activity starts,
+     * before native code has read its settings.
+     */
+    private static volatile int sOrientationPolicy = ORIENTATION_AUTO;
 
     /**
      * True when the active app theme is light (= system bar icons should be
@@ -419,6 +437,9 @@ public class HelixActivity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // The saved choice applies from the first frame, before native code starts.
+        sOrientationPolicy = savedOrientationPolicy(this);
+        setRequestedOrientation(requestedOrientationFor(sOrientationPolicy));
         super.onCreate(savedInstanceState);
         // A dim left by a native exit that skipped its wake must not return on this launch.
         sWindowDim = false;
@@ -445,6 +466,7 @@ public class HelixActivity extends SDLActivity {
         // the desired keep-screen-on state. We are already on the UI thread here.
         applyKeepScreenOn();
         applyWindowDim();
+        setRequestedOrientation(requestedOrientationFor(sOrientationPolicy));
         // SDL's COMMAND_CHANGE_WINDOW_STYLE handler applies immersive-sticky
         // flags asynchronously on the main thread during startup.  Post our
         // reapply to run after those messages drain so we win the race.
@@ -500,6 +522,63 @@ public class HelixActivity extends SDLActivity {
     // =========================================================================
     // JNI theme bridge — called from native theme_manager
     // =========================================================================
+
+    /**
+     * The requested orientation for a screen orientation choice. Auto follows the
+     * sensor and respects the system rotation lock; a lock turns between the two
+     * sides of its orientation only.
+     */
+    static int requestedOrientationFor(int policy) {
+        switch (policy) {
+            case ORIENTATION_LANDSCAPE:
+                return ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+            case ORIENTATION_PORTRAIT:
+                return ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT;
+            default:
+                return ActivityInfo.SCREEN_ORIENTATION_FULL_USER;
+        }
+    }
+
+    /**
+     * SDL requests an orientation from the shape of the window it creates, which
+     * would lock a landscape window to landscape. The user's choice decides instead.
+     */
+    @Override
+    public void setOrientationBis(int w, int h, boolean resizable, String hint) {
+        sOrientationPolicy = savedOrientationPolicy(this);
+        applyOrientationPolicy();
+    }
+
+    private static int savedOrientationPolicy(Context ctx) {
+        return ctx.getSharedPreferences(DISPLAY_PREFS, Context.MODE_PRIVATE)
+                .getInt(PREF_ORIENTATION, ORIENTATION_AUTO);
+    }
+
+    private void applyOrientationPolicy() {
+        final int requested = requestedOrientationFor(sOrientationPolicy);
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                setRequestedOrientation(requested);
+            }
+        });
+    }
+
+    /**
+     * Set the screen orientation choice (0 Auto, 1 Landscape, 2 Portrait). Called
+     * from native code via JNI once at startup with the saved value and whenever
+     * the user changes it. A rotation reaches native code as a surface resize.
+     */
+    public static void setOrientationPolicy(final int policy) {
+        sOrientationPolicy = policy;
+        final Context ctx = SDLActivity.getContext();
+        if (!(ctx instanceof HelixActivity)) return;
+        ctx.getSharedPreferences(DISPLAY_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putInt(PREF_ORIENTATION, policy)
+                .apply();
+        ((HelixActivity) ctx).applyOrientationPolicy();
+    }
 
     /**
      * Toggle the "keep navigation bar onscreen" preference (issue #908).

@@ -386,7 +386,7 @@ TEST_CASE_METHOD(LedPickerFixture, "PrinterImageWidget: detaching closes its lig
     helix::PanelWidgetManager::instance().init_widget_subjects();
     lv_obj_t* widget_obj = lv_obj_create(test_screen());
     lv_obj_set_name(lv_image_create(widget_obj), "printer_image");
-    helix::PrinterImageWidget w;
+    helix::PrinterImageWidget w("printer_image");
     w.attach(widget_obj, test_screen());
     w.on_edit_configure();
     REQUIRE(lv_obj_find_by_name(test_screen(), "led_picker_row_1") != nullptr);

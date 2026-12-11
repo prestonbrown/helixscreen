@@ -12,7 +12,6 @@
 
 #include "app_globals.h"
 #include "core/observer_factory.h"
-#include "core/subject.h"
 #include "display_settings_manager.h"
 #include "lvgl.h"
 #include "panel_widget_registry.h"
@@ -21,14 +20,11 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/content_chrome.h"
-#include "src/ui/panel_widgets/live_tile_owner.h"
 #include "src/ui/panel_widgets/panel_widget_fonts.h"
-#include "subject_managed_panel.h"
 #include "text_measure.h"
 #include "theme_manager.h"
 #include "tune_controller.h"
 #include "value_status.h"
-#include "widget_subjects.h"
 
 #include <spdlog/spdlog.h>
 
@@ -40,47 +36,6 @@ using helix::ui::measure_text_px;
 namespace {
 
 constexpr int kResetPct = 100;
-
-// The verdict and readings the widget publishes, read by speed_flow_part.xml and
-// panel_widget_speed_flow.xml. Module-level because the widget is single-instance and
-// registration rides SubjectInitializer's panel-subject phase, so the subjects exist
-// before any XML that binds them is parsed.
-helix::Subject s_rung_subject{};
-helix::Subject s_show_measured_subject{};
-helix::Subject s_show_steppers_subject{};
-helix::Subject s_speed_status_subject{};
-helix::Subject s_flow_status_subject{};
-helix::Subject s_speed_text_subject{};
-helix::Subject s_flow_text_subject{};
-helix::Subject s_speed_measured_subject{};
-helix::Subject s_flow_measured_subject{};
-char s_speed_text_buf[32];
-char s_flow_text_buf[32];
-char s_speed_measured_buf[32];
-char s_flow_measured_buf[32];
-helix::WidgetSubjects s_subjects{"SpeedFlowWidgetSubjects"};
-// The instance bound to the live tile. Only it publishes: a transient instance (a
-// rebuild's outgoing widget) must not overwrite the tile's verdict.
-helix::LiveTileOwner<helix::SpeedFlowWidget> s_tile;
-
-void speed_flow_init_subjects() {
-    s_subjects.ensure_init([] {
-        UI_MANAGED_SUBJECT_INT(s_rung_subject, static_cast<int>(helix::SizeRung::Wide),
-                               "speed_flow_rung", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_measured_subject, 0, "speed_flow_show_measured", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_steppers_subject, 0, "speed_flow_show_steppers", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_speed_status_subject, 0, "speed_flow_speed_status", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_flow_status_subject, 0, "speed_flow_flow_status", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_speed_text_subject, s_speed_text_buf, "",
-                                  "speed_flow_speed_text", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_flow_text_subject, s_flow_text_buf, "", "speed_flow_flow_text",
-                                  s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_speed_measured_subject, s_speed_measured_buf, "",
-                                  "speed_flow_speed_measured", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_flow_measured_subject, s_flow_measured_buf, "",
-                                  "speed_flow_flow_measured", s_subjects);
-    });
-}
 
 /// The four readings every text is composed from.
 struct Readings {
@@ -223,7 +178,19 @@ struct SpeedFlowWidget::LiveState {
     bool physical = false;
 };
 
-SpeedFlowWidget::SpeedFlowWidget(PrinterState& printer_state) : printer_state_(printer_state) {}
+SpeedFlowWidget::SpeedFlowWidget(const std::string& instance_id, PrinterState& printer_state)
+    : PanelWidget(instance_id), printer_state_(printer_state) {
+    auto& own = instance_subjects();
+    subj_.rung = own.add_int("rung", static_cast<int>(SizeRung::Wide));
+    subj_.show_measured = own.add_int("show_measured", 0);
+    subj_.show_steppers = own.add_int("show_steppers", 0);
+    subj_.speed_status = own.add_int("speed_status", 0);
+    subj_.flow_status = own.add_int("flow_status", 0);
+    subj_.speed_text = own.add_string("speed_text", 32, "");
+    subj_.flow_text = own.add_string("flow_text", 32, "");
+    subj_.speed_measured = own.add_string("speed_measured", 32, "");
+    subj_.flow_measured = own.add_string("flow_measured", 32, "");
+}
 
 SpeedFlowWidget::~SpeedFlowWidget() {
     detach();
@@ -282,7 +249,6 @@ SpeedFlowVerdict SpeedFlowWidget::decide(int width_px, int height_px, bool print
 void SpeedFlowWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     widget_obj_ = widget_obj;
     parent_screen_ = parent_screen;
-    s_tile.claim(this);
     install_delete_hook(widget_obj);
 
     auto& motion = printer_state_.motion_state();
@@ -327,10 +293,6 @@ void SpeedFlowWidget::detach() {
     extruder_velocity_observer_.reset();
     print_active_observer_.reset();
     units_observer_.reset();
-    if (SpeedFlowWidget* displaced = s_tile.release(this)) {
-        displaced->relayout_for_granted_size();
-        displaced->publish_texts();
-    }
     widget_obj_ = nullptr;
     parent_screen_ = nullptr;
 }
@@ -341,12 +303,10 @@ void SpeedFlowWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int widt
     verdict_ = decide(width_px, height_px, live.printing, live.physical);
     decided_printing_ = live.printing;
     decided_physical_ = live.physical;
-    if (!s_tile.is_owner(this))
-        return;
 
-    lv_subject_set_int(&s_rung_subject, static_cast<int>(verdict_.rung));
-    lv_subject_set_int(&s_show_measured_subject, verdict_.show_measured ? 1 : 0);
-    lv_subject_set_int(&s_show_steppers_subject, verdict_.show_steppers ? 1 : 0);
+    lv_subject_set_int(subj_.rung, static_cast<int>(verdict_.rung));
+    lv_subject_set_int(subj_.show_measured, verdict_.show_measured ? 1 : 0);
+    lv_subject_set_int(subj_.show_steppers, verdict_.show_steppers ? 1 : 0);
     publish_texts();
 
     spdlog::debug("[SpeedFlowWidget] on_size_changed {}x{} rung={} measured={} replaced={} "
@@ -365,21 +325,19 @@ bool SpeedFlowWidget::fits_at(int width_px, int height_px) const {
 }
 
 void SpeedFlowWidget::publish_texts() {
-    if (!s_tile.is_owner(this))
-        return;
     const LiveState live = read_live();
     const Texts t = compose_texts(live.readings, verdict_.rung, verdict_.value_is_measured);
     const auto set = [](lv_subject_t* subject, const std::string& text) {
         if (text != lv_subject_get_string(subject))
             lv_subject_set_string(subject, text.c_str());
     };
-    set(&s_speed_text_subject, t.speed);
-    set(&s_flow_text_subject, t.flow);
-    set(&s_speed_measured_subject, t.speed_measured);
-    set(&s_flow_measured_subject, t.flow_measured);
-    lv_subject_set_int(&s_speed_status_subject,
+    set(subj_.speed_text, t.speed);
+    set(subj_.flow_text, t.flow);
+    set(subj_.speed_measured, t.speed_measured);
+    set(subj_.flow_measured, t.flow_measured);
+    lv_subject_set_int(subj_.speed_status,
                        static_cast<int>(status::override_status(live.readings.speed_pct)));
-    lv_subject_set_int(&s_flow_status_subject,
+    lv_subject_set_int(subj_.flow_status,
                        static_cast<int>(status::override_status(live.readings.flow_pct)));
 }
 
@@ -406,20 +364,20 @@ void SpeedFlowWidget::clicked_cb(lv_event_t* e) {
 
 namespace {
 
-/// Steppers and long-press only act while the Full rung shows them, so a stray
-/// long-press on the read-only value does nothing and its release still opens
-/// the Tune overlay. A reset ends the press, so the lift opens nothing.
-bool steppers_shown() {
-    return lv_subject_get_int(&s_show_steppers_subject) != 0;
+/// Steppers and long-press only act while the Full rung of the copy pressed shows
+/// them, so a stray long-press on the read-only value does nothing and its release
+/// still opens the Tune overlay. A reset ends the press, so the lift opens nothing.
+bool steppers_shown(lv_event_t* e) {
+    const auto* self = panel_widget_from_event<SpeedFlowWidget>(e);
+    return self && self->steppers_shown();
 }
 
 } // namespace
 
 void register_speed_flow_widget() {
-    register_widget_factory("speed_flow", [](const std::string&) {
-        return std::make_unique<SpeedFlowWidget>(get_printer_state());
+    register_widget_factory("speed_flow", [](const std::string& instance_id) {
+        return std::make_unique<SpeedFlowWidget>(instance_id, get_printer_state());
     });
-    register_widget_subjects("speed_flow", speed_flow_init_subjects);
 
     lv_xml_register_event_cb(nullptr, "speed_flow_clicked_cb", SpeedFlowWidget::clicked_cb);
     lv_xml_register_event_cb(nullptr, "speed_flow_speed_step_cb", [](lv_event_t* e) {
@@ -453,7 +411,7 @@ void register_speed_flow_widget() {
     lv_xml_register_event_cb(nullptr, "speed_flow_speed_reset_cb", [](lv_event_t* e) {
         LVGL_SAFE_EVENT_CB_BEGIN("[SpeedFlowWidget] speed_reset_cb");
         lv_event_stop_bubbling(e);
-        if (steppers_shown()) {
+        if (steppers_shown(e)) {
             ui::end_press(e);
             tune::set_speed_percent(get_moonraker_api(), kResetPct);
         }
@@ -462,7 +420,7 @@ void register_speed_flow_widget() {
     lv_xml_register_event_cb(nullptr, "speed_flow_flow_reset_cb", [](lv_event_t* e) {
         LVGL_SAFE_EVENT_CB_BEGIN("[SpeedFlowWidget] flow_reset_cb");
         lv_event_stop_bubbling(e);
-        if (steppers_shown()) {
+        if (steppers_shown(e)) {
             ui::end_press(e);
             tune::set_flow_percent(get_moonraker_api(), kResetPct);
         }

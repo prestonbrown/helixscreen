@@ -201,7 +201,7 @@ TEST_CASE_METHOD(StandaloneViewerFixture,
                  "[camera][camera_view][standalone_viewer]") {
     lv_obj_t* tile = lv_obj_create(test_screen());
     {
-        CameraWidget widget;
+        CameraWidget widget("camera");
         widget.attach(tile, test_screen());
 
         REQUIRE(open_standalone_camera_fullscreen(test_screen()));
@@ -209,6 +209,52 @@ TEST_CASE_METHOD(StandaloneViewerFixture,
         CHECK(CameraWidgetTestAccess::standalone_view() == nullptr);
         CHECK(CameraWidgetTestAccess::fullscreen_overlay(widget) != nullptr);
         CHECK(CameraWidgetTestAccess::has_stream(widget));
+
+        widget.detach();
+    }
+    lv_obj_delete(tile);
+    drain();
+}
+
+namespace {
+
+size_t live_timer_count() {
+    size_t n = 0;
+    for (lv_timer_t* t = lv_timer_get_next(nullptr); t; t = lv_timer_get_next(t)) {
+        ++n;
+    }
+    return n;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(StandaloneViewerFixture,
+                 "A camera tile stopped while an overlay covers it leaves nothing ticking",
+                 "[camera][camera_widget][slow]") {
+    lv_obj_t* cover = lv_obj_create(test_screen());
+    NavigationManager::instance().register_overlay_instance(cover, nullptr);
+    NavigationManager::instance().push_overlay(cover);
+    drain();
+    process_lvgl(20);
+    REQUIRE(NavigationManager::instance().has_open_overlays());
+
+    lv_obj_t* tile = lv_obj_create(test_screen());
+    {
+        CameraWidget widget("camera");
+        widget.attach(tile, test_screen());
+        drain();
+        const size_t idle = live_timer_count();
+
+        // The stream starts paused under the overlay and polls for it to close.
+        widget.on_activate();
+        drain();
+        REQUIRE(CameraWidgetTestAccess::has_stream(widget));
+        REQUIRE(live_timer_count() > idle);
+
+        widget.on_deactivate();
+        drain();
+        REQUIRE_FALSE(CameraWidgetTestAccess::has_stream(widget));
+        CHECK(live_timer_count() == idle);
 
         widget.detach();
     }

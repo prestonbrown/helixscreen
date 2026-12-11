@@ -121,7 +121,7 @@ static constexpr settings::PersistedSetting SETTINGS[] = {
      2, "tool_number_style"},
     {"show_printer_switcher", "/printers/show_printer_switcher", Scope::Global, true, 0, 0, 1,
      "show_printer_switcher"},
-    {"show_widget_labels", "/appearance/show_widget_labels", Scope::Global, true, 0, 0, 1,
+    {"show_widget_labels", "/appearance/show_widget_labels", Scope::Global, true, 1, 0, 1,
      "show_widget_labels"},
     // Off: positional filament mapping
     {"auto_color_map", "filament/auto_color_map", Scope::PerPrinter, true, 0, 0, 1,

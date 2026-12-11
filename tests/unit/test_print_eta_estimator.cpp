@@ -18,7 +18,9 @@
 #include "../helix_test_fixture.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
+#include "core/update_queue.h"
 #include "print_eta_estimator.h"
+#include "print_lifecycle_state.h"
 #include "printer_cache_registry.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -389,4 +391,168 @@ TEST_CASE_METHOD(HelixTestFixture,
     helix::PrinterCacheRegistry::instance().invalidate_all();
     state.update_from_status(tick);
     CHECK(lv_subject_get_int(time_left) == 600);
+}
+
+namespace {
+
+/// A sample from a job whose preparation ended at prep_clock_s of print_duration
+/// with the file prep_file_fraction of the way through. Unless the sample says
+/// otherwise, its progress is the file's byte position.
+PrintEtaInputs after_prep(PrintEtaInputs in, int prep_clock_s, double prep_file_fraction = 0.0) {
+    in.prep_clock_s = prep_clock_s;
+    in.prep_file_fraction = prep_file_fraction;
+    if (in.file_fraction < 0.0) {
+        in.file_fraction =
+            in.progress_fraction >= 0.0 ? in.progress_fraction : in.progress_pct / 100.0;
+    }
+    return in;
+}
+
+} // namespace
+
+TEST_CASE("ETA: preparation on the print clock is not extrapolated as printing",
+          "[print][eta][prep_clock]") {
+    PrintEtaEstimator est;
+    // Ten minutes of preparation, then 500 seconds printing half the job.
+    CHECK(est.remaining_seconds(after_prep(job(50, 1100, 1000), 600)) == 500);
+}
+
+TEST_CASE("ETA: progress already made when preparation ended is not credited to printing",
+          "[print][eta][prep_clock]") {
+    PrintEtaEstimator est;
+    // Thumbnails put the file 10% in before the first printed move: 400s
+    // printed the 40 points from 10% to 50%, 10s per point, 50 points left.
+    CHECK(est.remaining_seconds(after_prep(fine_job(0.5, 1000), 600, 0.10)) == 500);
+}
+
+TEST_CASE("ETA: the printed span is measured in file bytes when M73 takes over from them",
+          "[print][eta][prep_clock]") {
+    PrintEtaEstimator est;
+    // Preparation ends with the file 10% in, read off display_status while M73
+    // had lapsed. Printing then reaches byte 22% while M73 reads 12%: 500s
+    // printed 12 byte points, so the 78 points left take 3250s. Measured from
+    // the 10% mark to M73's 12%, the same 500s would read as 2 points.
+    PrintEtaInputs in = fine_job(0.12, 1100);
+    in.file_fraction = 0.22;
+    CHECK(est.remaining_seconds(after_prep(in, 600, 0.10)) == 3250);
+}
+
+TEST_CASE("ETA: a clock below the end of preparation is another job's sample",
+          "[print][eta][prep_clock]") {
+    PrintEtaEstimator est;
+    // 500s at 50% with no offset taken: 500s left, not a negative rate.
+    CHECK(est.remaining_seconds(after_prep(job(50, 500, 1000), 600)) == 500);
+}
+
+TEST_CASE("ETA: a sliver of progress past preparation leaves the rate uncorrected",
+          "[print][eta][prep_clock]") {
+    PrintEtaEstimator est;
+    // 0.0001 points of the file past the end of preparation. Divided by that, 3000s of
+    // printing reads as billions of seconds; the whole clock over 1% stands
+    // instead: 3600s per point, 99 points left.
+    CHECK(est.remaining_seconds(after_prep(fine_job(0.01, 3600), 600, 0.009999)) == 356400);
+}
+
+TEST_CASE("ETA: an exclusion a sliver past preparation scales the uncorrected rate",
+          "[print][eta][prep_clock][exclude_object]") {
+    PrintEtaEstimator est;
+    (void)est.remaining_seconds(after_prep(fine_job(0.01, 3600), 600, 0.009999));
+    // Half the work excluded at that same moment: 3600s per point over the
+    // 99 points left, halved.
+    CHECK(est.remaining_seconds(excluded(after_prep(fine_job(0.01, 3600), 600, 0.009999), 0.5)) ==
+          178200);
+}
+
+TEST_CASE("ETA: object exclusion scales observed printing rather than preparation",
+          "[print][eta][prep_clock][exclude_object]") {
+    PrintEtaEstimator est;
+    REQUIRE(est.remaining_seconds(after_prep(job(50, 1100, 1000), 600)) == 500);
+    CHECK(est.remaining_seconds(excluded(after_prep(job(50, 1100, 1000), 600), 0.5)) == 250);
+}
+
+namespace {
+
+nlohmann::json clock_frame(double print_duration_s) {
+    return {{"print_stats",
+             {{"print_duration", print_duration_s}, {"total_duration", print_duration_s + 100}}}};
+}
+
+nlohmann::json bytes_frame(double progress) {
+    return {{"virtual_sdcard", {{"progress", progress}}}};
+}
+
+nlohmann::json progress_frame(double print_duration_s, double progress) {
+    nlohmann::json frame = clock_frame(print_duration_s);
+    frame["virtual_sdcard"] = {{"progress", progress}};
+    return frame;
+}
+
+void set_phase(helix::PrinterState& state, helix::PrintStartPhase phase) {
+    state.print_state().set_print_start_state(phase, "", 0);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+}
+
+/// A job whose PRINT_START extrudes a prime blob and then spends ten minutes
+/// loading lanes on print_duration's clock, then prints from byte 3% to 53% in
+/// 500s: 10s per point, 470s for the 47 points left.
+void run_prep_then_print(helix::PrinterState& state) {
+    state.update_from_status(nlohmann::json{{"print_stats", {{"state", "standby"}}}});
+    nlohmann::json start = progress_frame(0, 0.0);
+    start["print_stats"]["state"] = "printing";
+    state.update_from_status(start);
+    set_phase(state, helix::PrintStartPhase::HOMING);
+    REQUIRE(state.print_state().get_print_lifecycle() == PrintState::Preparing);
+    state.update_from_status(clock_frame(600));
+    set_phase(state, helix::PrintStartPhase::IDLE);
+    REQUIRE(state.print_state().get_print_lifecycle() == PrintState::Printing);
+    // The byte position stood still through PRINT_START, so its first move
+    // after the reset arrives once printing starts.
+    state.update_from_status(bytes_frame(0.03));
+    state.update_from_status(bytes_frame(0.53));
+    state.update_from_status(clock_frame(1100));
+}
+
+} // namespace
+
+TEST_CASE_METHOD(HelixTestFixture,
+                 "ETA: a PRINT_START that extrudes and keeps preparing does not inflate the time "
+                 "left, this print or the next",
+                 "[print][eta][prep_clock][printer_state]") {
+    lv_init_safe();
+    helix::PrinterState& state = get_printer_state();
+    state.init_subjects(false);
+    auto* time_left = state.print_state().get_print_time_left_subject();
+    run_prep_then_print(state);
+    CHECK(lv_subject_get_int(time_left) == 470);
+
+    // The next job, with no preparation this app saw, is 800s in at 40%:
+    // 20s per point over 60 points. The first job's mark (600s at byte 3%) would
+    // say 324s.
+    state.update_from_status(nlohmann::json{{"print_stats", {{"state", "complete"}}}});
+    state.update_from_status(nlohmann::json{{"print_stats", {{"state", "standby"}}}});
+    nlohmann::json next = progress_frame(0, 0.0);
+    next["print_stats"]["state"] = "printing";
+    state.update_from_status(next);
+    state.update_from_status(bytes_frame(0.4));
+    state.update_from_status(clock_frame(800));
+    CHECK(lv_subject_get_int(time_left) == 1200);
+}
+
+TEST_CASE_METHOD(HelixTestFixture,
+                 "ETA: a new print's reset forgets where the last preparation ended",
+                 "[print][eta][prep_clock][printer_state]") {
+    lv_init_safe();
+    helix::PrinterState& state = get_printer_state();
+    state.init_subjects(false);
+    auto* time_left = state.print_state().get_print_time_left_subject();
+    run_prep_then_print(state);
+    REQUIRE(lv_subject_get_int(time_left) == 470);
+
+    // The reset every new print runs, with no job-state edge after it: 800s at
+    // 40% is 1200s left. The last preparation's mark (600s at byte 3%) would
+    // say 324s.
+    state.print_state().reset_for_new_print();
+    state.update_from_status(bytes_frame(0.4));
+    state.update_from_status(clock_frame(800));
+    CHECK(lv_subject_get_int(time_left) == 1200);
 }

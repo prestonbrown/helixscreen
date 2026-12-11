@@ -19,7 +19,7 @@
            at 480x272 it sits whole on the card with nothing to scroll to. -->
       <ui_button name="abort_estop_btn"
                  width="100%" height="#button_height_lg" style_min_height="#modal_button_height" variant="danger"
-                 icon="alert_octagon" text="EMERGENCY STOP">
+                 solid="true" icon="alert_octagon" text="EMERGENCY STOP">
         <event_cb trigger="clicked" callback="on_abort_emergency_stop"/>
       </ui_button>
     </dialog_frame-body>

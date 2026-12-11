@@ -3,6 +3,7 @@
 
 #include "translation_loader.h"
 
+#include "compact_translation_pack.h"
 #include "core/data_root_resolver.h"
 #include "helix_regex.h"
 #include "lvgl/src/misc/lv_text_private.h"
@@ -45,16 +46,20 @@ void ensure_translation_loaded(const std::string& lang) {
     if (loaded_locales().count(lang) > 0)
         return;
 
-    std::string path = "A:" + helix::asset_path("ui_xml/translations/" + lang + ".xml");
-    lv_result_t res = lv_xml_register_translation_from_file(path.c_str());
-    if (res != LV_RESULT_OK) {
-        spdlog::warn("[TranslationLoader] Failed to load '{}' — UI will fall back to English",
-                     path);
+    // The packs are compact (compact_translation_pack.h): the English tags once
+    // for every language. The build writes them from ui_xml/translations/*.xml,
+    // which the app never reads.
+    const std::string dir = helix::asset_path("ui_xml/translations/");
+    const std::string path = dir + lang + std::string(compact_pack::kExtension);
+    if (!compact_pack::register_language(lang, dir)) {
+        spdlog::error("[TranslationLoader] No usable translation pack '{}': UI stays English "
+                      "(make writes the packs; a package missing one was built wrong)",
+                      path);
         return;
     }
 
     loaded_locales().insert(lang);
-    spdlog::debug("[TranslationLoader] Loaded translation pack for '{}'", lang);
+    spdlog::info("[TranslationLoader] Loaded translation pack '{}'", path);
 }
 
 namespace {

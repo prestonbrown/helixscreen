@@ -296,6 +296,15 @@ class DisplaySettingsManager {
     /** @brief Set keep-navbar-visible preference (updates subject + persists + JNI push) */
     void set_keep_navbar_visible(bool enabled);
 
+    /// How the screen follows the device's orientation, where the platform lets the app
+    /// choose (Android): 0 Auto (follows the sensor and the system rotation lock),
+    /// 1 locked to Landscape, 2 locked to Portrait. Elsewhere it is stored and unused.
+    int get_screen_orientation() const {
+        return std::clamp(settings_.get(Key::ScreenOrientation), 0, 2);
+    }
+    /// Stores the choice and hands it to the platform, which applies it at once.
+    void set_screen_orientation(int orientation);
+
     /** @brief The saved Glass Effects choice; glass shows only where the gate also passes */
     bool get_glass_effects() const {
         return settings_.get_bool(Key::GlassEffects);
@@ -664,6 +673,11 @@ class DisplaySettingsManager {
         return settings_.subject(Key::PrintStatusShowCamera);
     }
 
+    /** @brief Screen orientation subject (integer: 0=Auto, 1=Landscape, 2=Portrait) */
+    lv_subject_t* subject_screen_orientation() {
+        return settings_.subject(Key::ScreenOrientation);
+    }
+
     /** @brief Keep navbar visible subject (integer: 0=immersive, 1=always show) */
     lv_subject_t* subject_keep_navbar_visible() {
         return settings_.subject(Key::KeepNavbarVisible);
@@ -783,6 +797,7 @@ class DisplaySettingsManager {
         ScreensaverClockFace,
         ChamberLightSleep,
         ChamberLightSleepDelay,
+        ScreenOrientation,
         COUNT
     };
     settings::PersistedSettings<Key, static_cast<size_t>(Key::COUNT)> settings_;

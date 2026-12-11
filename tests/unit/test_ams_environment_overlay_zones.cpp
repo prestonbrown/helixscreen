@@ -5,6 +5,7 @@
 #include "ui_ams_zone_overview_overlay.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
+#include "ui_unit_art.h"
 #include "ui_utils.h"
 #include "ui_zone_presentation.h"
 
@@ -961,15 +962,11 @@ TEST_CASE_METHOD(XMLTestFixture, "Turning keep-dry off during a cycle asks first
     drain_ui();
     REQUIRE(subject_int("ams_env_overlay_keep_dry_on") == 1);
 
-    lv_obj_t* row = lv_obj_find_by_name(lv_screen_active(), "keep_dry_row");
-    REQUIRE(row != nullptr);
-    lv_obj_t* toggle = lv_obj_find_by_name(row, "toggle");
-    REQUIRE(toggle != nullptr);
-    REQUIRE(lv_obj_has_state(toggle, LV_STATE_CHECKED));
+    lv_obj_t* chip = lv_obj_find_by_name(lv_screen_active(), "keep_dry_chip");
+    REQUIRE(chip != nullptr);
 
-    // Turn it off and cancel: nothing was sent, and the switch is back on.
-    lv_obj_remove_state(toggle, LV_STATE_CHECKED);
-    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+    // Turn it off and cancel: nothing was sent, and the chip still shows it on.
+    lv_obj_send_event(chip, LV_EVENT_CLICKED, nullptr);
     drain_ui();
     lv_obj_t* dialog = ModalStack::instance().top_dialog();
     REQUIRE(dialog != nullptr);
@@ -978,11 +975,9 @@ TEST_CASE_METHOD(XMLTestFixture, "Turning keep-dry off during a cycle asks first
     process_lvgl(50);
     drain_ui();
     CHECK(rig.keep_dry_calls.empty());
-    CHECK(lv_obj_has_state(toggle, LV_STATE_CHECKED));
 
     // Turn it off and confirm: the dryer is told once.
-    lv_obj_remove_state(toggle, LV_STATE_CHECKED);
-    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+    lv_obj_send_event(chip, LV_EVENT_CLICKED, nullptr);
     drain_ui();
     dialog = ModalStack::instance().top_dialog();
     REQUIRE(dialog != nullptr);
@@ -992,6 +987,13 @@ TEST_CASE_METHOD(XMLTestFixture, "Turning keep-dry off during a cycle asks first
     REQUIRE(rig.keep_dry_calls.size() == 1);
     CHECK(rig.keep_dry_calls[0].first == "b");
     CHECK_FALSE(rig.keep_dry_calls[0].second);
+
+    // The (i) beside the chip explains it in a dialog, so the column never grows.
+    REQUIRE(ModalStack::instance().top_dialog() == nullptr);
+    lv_obj_send_event(lv_obj_find_by_name(lv_screen_active(), "keep_dry_info_btn"),
+                      LV_EVENT_CLICKED, nullptr);
+    drain_ui();
+    CHECK(ModalStack::instance().top_dialog() != nullptr);
 
     reset_overlay_singleton();
 }
@@ -1179,22 +1181,28 @@ TEST_CASE_METHOD(XMLTestFixture, "A faulted dryer can still have keep-dry turned
     open_environment_for_unit(StandaloneRig::handle("a"), ZoneHostKind::Standalone);
     drain_ui();
 
-    // Start is blocked, but the keep-dry switch is not.
+    // Start is blocked, but the keep-dry chip is not.
     REQUIRE(subject_int("ams_env_overlay_controls_enabled") == 0);
-    lv_obj_t* toggle =
-        lv_obj_find_by_name(lv_obj_find_by_name(lv_screen_active(), "keep_dry_row"), "toggle");
-    REQUIRE(toggle != nullptr);
-    CHECK_FALSE(lv_obj_has_state(toggle, LV_STATE_DISABLED));
+    lv_obj_t* chip = lv_obj_find_by_name(lv_screen_active(), "keep_dry_chip");
+    REQUIRE(chip != nullptr);
+    CHECK_FALSE(lv_obj_has_state(chip, LV_STATE_DISABLED));
 
-    lv_obj_remove_state(toggle, LV_STATE_CHECKED);
-    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+    lv_obj_send_event(chip, LV_EVENT_CLICKED, nullptr);
     drain_ui();
     REQUIRE(rig.keep_dry_calls.size() == 1);
     CHECK_FALSE(rig.keep_dry_calls[0].second);
 
-    // Turning it back on is refused: nothing is sent.
-    lv_obj_add_state(toggle, LV_STATE_CHECKED);
-    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+    // With keep-dry off, turning it on is refused: nothing is sent.
+    {
+        standalone_dryer::ZoneReading reading;
+        reading.keep_dry = false;
+        reading.faults = std::vector<HeaterFault>{HeaterFault::SensorFault};
+        StandaloneRig::report("a", reading);
+    }
+    get_ams_environment_overlay().refresh();
+    drain_ui();
+    REQUIRE(subject_int("ams_env_overlay_keep_dry_on") == 0);
+    lv_obj_send_event(chip, LV_EVENT_CLICKED, nullptr);
     drain_ui();
     CHECK(rig.keep_dry_calls.size() == 1);
 
@@ -1243,6 +1251,63 @@ TEST_CASE_METHOD(XMLTestFixture,
     CHECK(subject_int("zone_ov_slots_hidden_0") == 1);
     CHECK(subject_int("zone_ov_slots_hidden_1") == 0);
     CHECK(subject_text("zone_ov_slots_1") == "Plugin: Demo");
+
+    reset_overlay_singleton();
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "A standalone zone shows its dryer's drawing, and only its own",
+                 "[ams][zones][overlay][standalone][unit-art]") {
+    reset_overlay_singleton();
+    auto standalone = [](const char* id, const char* drawing) {
+        EnvironmentZone z;
+        z.id = id;
+        z.label = id;
+        z.host = ZoneHostKind::Standalone;
+        z.drawing = drawing;
+        return z;
+    };
+    // A provider's dryer with a drawing beside a plugin dryer that names none.
+    std::vector<EnvironmentZone> zones{standalone("vds/a", "ff_vds"), standalone("plugin/a", "")};
+    zones[1].source_note = "Plugin: Demo";
+
+    auto& overlay = get_ams_environment_overlay();
+    overlay.show_zone(lv_screen_active(), zones, 0, true);
+    drain_ui();
+    lv_obj_t* art = lv_obj_find_by_name(lv_screen_active(), "unit_art_picture");
+    REQUIRE(art != nullptr);
+    CHECK(subject_int("ams_env_overlay_unit_art_visible") == 1);
+    CHECK_FALSE(lv_obj_has_flag(art, LV_OBJ_FLAG_HIDDEN));
+    // No caption to show: its line takes no room under the picture.
+    lv_obj_t* caption = lv_obj_find_by_name(lv_screen_active(), "zone_slots_label");
+    REQUIRE(caption != nullptr);
+    CHECK(lv_obj_is_hidden(caption));
+
+    overlay.select_zone(1);
+    CHECK(subject_int("ams_env_overlay_unit_art_visible") == 0);
+    CHECK_FALSE(lv_obj_is_hidden(caption));
+
+    overlay.select_zone(0);
+    CHECK(subject_int("ams_env_overlay_unit_art_visible") == 1);
+    CHECK_FALSE(lv_obj_has_flag(art, LV_OBJ_FLAG_HIDDEN));
+    // The VDS drawing, with its four bays, is back.
+    lv_area_t spool;
+    lv_point_t outlet;
+    CHECK(helix::ui::unit_art_lane_place(art, 3, spool, outlet));
+    CHECK_FALSE(helix::ui::unit_art_lane_place(art, 4, spool, outlet));
+
+    // When the frame changes size, the drawing is rendered again at its new size once the
+    // layout pass that reported it is over.
+    lv_obj_t* frame = lv_obj_find_by_name(lv_screen_active(), "dryer_art_frame");
+    REQUIRE(frame != nullptr);
+    lv_obj_update_layout(lv_screen_active());
+    std::vector<int32_t> rows;
+    REQUIRE(helix::ui::unit_art_row_right_edges(art, rows));
+    const int32_t before = lv_obj_get_height(art);
+    lv_obj_set_height(frame, lv_obj_get_height(frame) / 2);
+    lv_obj_update_layout(lv_screen_active());
+    drain_ui();
+    CHECK(lv_obj_get_height(art) < before);
+    CHECK(helix::ui::unit_art_row_right_edges(art, rows));
 
     reset_overlay_singleton();
 }

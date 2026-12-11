@@ -6,11 +6,14 @@
 #include "gcode_layer_renderer.h"
 
 #include "config.h"
+#include "frame_contain_fit.h"
 #include "gcode_ghost_sampling.h"
 #include "gcode_parser.h"
 #include "gcode_selection_style.h"
 #include "helix_thread.h"
 #include "lv_draw_buf_guard.h"
+#include "lvgl/src/misc/cache/instance/lv_image_cache.h" // not in the lvgl.h umbrella
+#include "lvgl/src/misc/lv_area_private.h"               // lv_area_intersect
 #include "memory_monitor.h"
 #include "memory_utils.h"
 #include "render_theme.h"
@@ -22,6 +25,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <limits>
 #include <new>
@@ -49,6 +53,8 @@ constexpr int kGhostWallBrightPercent = 100;  // solid surfaces = visible washed
 /// Ghost wash factor: % blend of the base/tool color toward white. Kept low so the ghost
 /// keeps its hue (teal stays teal) rather than graying out — just a touch of lift.
 constexpr int kGhostWashPercent = 15;
+// The ghost is drawn translucent over the background, under the solid build.
+constexpr lv_opa_t kGhostOpa = LV_OPA_30;
 
 /// Lerp a single 8-bit channel toward white (255) by pct%.
 inline uint8_t wash_to_white(uint8_t c, int pct) {
@@ -550,6 +556,7 @@ void GCodeLayerRenderer::destroy_cache() {
         helix::safe_draw_buf_destroy(cache_buf_, "cache_buf");
         // Offsets into a buffer that no longer exists.
         ssao_undo_.clear();
+        note_pixels_changed();
     }
     cached_up_to_layer_ = -1;
     cached_width_ = 0;
@@ -559,6 +566,7 @@ void GCodeLayerRenderer::destroy_cache() {
 void GCodeLayerRenderer::invalidate_solid_cache() {
     if (cache_buf_) {
         lv_draw_buf_clear(cache_buf_, nullptr);
+        note_pixels_changed();
     }
     // The pixels the undo log describes are gone, so there is nothing to put
     // back. Replaying here would paint the old shading onto a cleared canvas.
@@ -753,6 +761,7 @@ void GCodeLayerRenderer::restore_ssao_shading() {
         for (const auto& e : ssao_undo_) {
             px[e.offset_px] = e.original;
         }
+        note_pixels_changed();
     }
     ssao_undo_.clear();
     ssao_cache_valid_ = false;
@@ -838,6 +847,9 @@ void GCodeLayerRenderer::apply_ssao() {
                   elapsed, w, h, ssao_undo_.size(), filled_px,
                   (ssao_undo_.size() * sizeof(SsaoUndoEntry) + 1023) / 1024);
 
+    if (!ssao_undo_.empty()) {
+        note_pixels_changed();
+    }
     ssao_cache_valid_ = true;
 }
 
@@ -862,6 +874,7 @@ void GCodeLayerRenderer::ensure_cache(int width, int height) {
         cached_width_ = width;
         cached_height_ = height;
         cached_up_to_layer_ = -1;
+        note_pixels_changed();
 
         spdlog::debug("[GCodeLayerRenderer] Created cache buffer: {}x{}", width, height);
         helix::MemoryMonitor::log_now("gcode_cache_buffer_created");
@@ -1098,6 +1111,9 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
                   from_layer, to_layer, segments_rendered, cached_width_, cached_height_,
                   cache_buf_ ? cache_buf_->header.stride : 0);
 
+    if (last_rendered >= from_layer) {
+        note_pixels_changed();
+    }
     // Cache content changed, so the shading is stale. apply_ssao() restores
     // before it re-scans, so simply marking it invalid is enough here.
     ssao_cache_valid_ = false;
@@ -1124,6 +1140,9 @@ void GCodeLayerRenderer::blit_cache(lv_layer_t* target) {
 // Ghost Cache (faded preview of all layers)
 
 void GCodeLayerRenderer::destroy_ghost_cache() {
+    if (ghost_buf_) {
+        note_pixels_changed();
+    }
     // ghost_buf_ feeds dsc.src in blit_ghost_cache() — same parallel-render
     // UAF pattern as cache_buf_ (#929). Its pixels are ghost_raw_buffer_, which
     // the next build draws into, so no draw unit may still be reading them.
@@ -1146,7 +1165,7 @@ void GCodeLayerRenderer::blit_ghost_cache(lv_layer_t* target) {
     lv_draw_image_dsc_t dsc;
     lv_draw_image_dsc_init(&dsc);
     dsc.src = ghost_buf_;
-    dsc.opa = LV_OPA_30; // translucent ghost overlay (see-through)
+    dsc.opa = kGhostOpa;
 
     lv_area_t coords = {widget_offset_x_, widget_offset_y_,
                         widget_offset_x_ + ghost_cached_width_ - 1,
@@ -1155,36 +1174,42 @@ void GCodeLayerRenderer::blit_ghost_cache(lv_layer_t* target) {
     lv_draw_image(target, &dsc, &coords);
 }
 
-void GCodeLayerRenderer::render(lv_layer_t* layer, const lv_area_t* widget_area) {
+bool GCodeLayerRenderer::advance_cache() {
+    const uint32_t start_time = lv_tick_get();
+    bool built = false;
+    const bool changed = advance_cache_step(built);
+    // Called on its own, the advance is the whole frame's cost.
+    if (built) {
+        last_frame_render_ms_ = lv_tick_get() - start_time;
+        adapt_layers_per_frame();
+    }
+    return changed;
+}
+
+bool GCodeLayerRenderer::advance_cache_step(bool& built) {
+    built = false;
     int layer_count = get_layer_count();
     if (layer_count == 0) {
-        spdlog::debug("[GCodeLayerRenderer] render(): no gcode data");
-        return;
+        spdlog::debug("[GCodeLayerRenderer] advance_cache(): no gcode data");
+        return false;
     }
 
     if (current_layer_ < 0 || current_layer_ >= layer_count) {
-        spdlog::debug("[GCodeLayerRenderer] render(): layer out of range ({} / {})", current_layer_,
-                      layer_count);
-        return;
+        spdlog::debug("[GCodeLayerRenderer] advance_cache(): layer out of range ({} / {})",
+                      current_layer_, layer_count);
+        return false;
     }
 
-    uint32_t start_time = lv_tick_get();
+    const uint32_t version_before = frame_version_;
 
     // Selection classification runs off an index map snapshotted from the data
     // source's name table; refresh it before anything classifies, and before the
     // background ghost worker is handed its copy below.
     refresh_selection_index_map();
 
-    if (widget_area) {
-        widget_offset_x_ = widget_area->x1;
-        widget_offset_y_ = widget_area->y1;
-    }
-
     if (!bounds_valid_) {
         auto_fit();
     }
-
-    size_t segments_rendered = 0;
 
     int target_layer = std::min(current_layer_, layer_count - 1);
 
@@ -1210,13 +1235,8 @@ void GCodeLayerRenderer::render(lv_layer_t* layer, const lv_area_t* widget_area)
     // WARM-UP FRAMES: Skip heavy rendering to let panel layout complete
     if (warmup_frames_remaining_ > 0) {
         warmup_frames_remaining_--;
-        // Just blit ghost cache (if available) and return - no heavy caching yet
-        if (ghost_enabled && ghost_buf_) {
-            blit_ghost_cache(layer);
-        }
-        // Request another frame to continue after warmup
         last_frame_render_ms_ = 1; // Minimal time so adaptation doesn't spike
-        return;
+        return frame_version_ != version_before;
     }
 
     // SOLID CACHE: Progressive rendering up to current print layer
@@ -1242,7 +1262,7 @@ void GCodeLayerRenderer::render(lv_layer_t* layer, const lv_area_t* widget_area)
             cached_up_to_layer_ = render_layers_to_cache(from_layer, to_layer);
 
             // If we haven't caught up yet, caller should check needs_more_frames()
-            // and invalidate the widget to trigger another frame
+            // and advance again
             if (cached_up_to_layer_ < target_layer) {
                 spdlog::trace(
                     "[GCodeLayerRenderer] Progressive: rendered to layer {}/{}, more needed",
@@ -1260,13 +1280,8 @@ void GCodeLayerRenderer::render(lv_layer_t* layer, const lv_area_t* widget_area)
             cached_up_to_layer_ = render_layers_to_cache(0, to_layer);
             // Caller checks needs_more_frames() for continuation
         }
-        // else: same layer, just blit cached image
+        // else: same layer, nothing to add
 
-        // SELECTION RIM: derive the white silhouette from the alpha tag.
-        //
-        // Only on a complete cache — a rim over a half-built stack would
-        // trace the top of whatever has been drawn so far. Runs once per
-        // build, and only while something is selected.
         if (!cache_build_reported_ && cached_up_to_layer_ >= target_layer &&
             cache_build_start_ms_ != 0) {
             cache_build_reported_ = true;
@@ -1288,8 +1303,14 @@ void GCodeLayerRenderer::render(lv_layer_t* layer, const lv_area_t* widget_area)
                                                  helix::gcode::RowOrder::TopDown);
             exclusion_hatch_stamped_ = true;
             ssao_cache_valid_ = false;
+            note_pixels_changed();
         }
 
+        // SELECTION RIM: derive the white silhouette from the alpha tag.
+        //
+        // Only on a complete cache — a rim over a half-built stack would
+        // trace the top of whatever has been drawn so far. Runs once per
+        // build, and only while something is selected.
         if (selection_.any_highlighted() && !selection_rim_stamped_ &&
             cached_up_to_layer_ >= target_layer) {
             const int rim = selection::outline_width_px(cached_width_);
@@ -1297,11 +1318,7 @@ void GCodeLayerRenderer::render(lv_layer_t* layer, const lv_area_t* widget_area)
                                                helix::gcode::ChannelOrder::Bgra);
             selection_rim_stamped_ = true;
             ssao_cache_valid_ = false;
-        }
-
-        // BLIT: Ghost first (underneath), then solid on top
-        if (ghost_enabled && ghost_buf_) {
-            blit_ghost_cache(layer);
+            note_pixels_changed();
         }
 
         // Apply SSAO post-processing when enabled and cache is fully built.
@@ -1318,26 +1335,141 @@ void GCodeLayerRenderer::render(lv_layer_t* layer, const lv_area_t* widget_area)
                                           [](const CreaseSlot& c) { return c.layer >= 0; })) {
             reset_crease_grids();
         }
-        blit_cache(layer);
-        segments_rendered = last_segment_count_;
     }
+
+    built = true;
+
+    const bool changed = frame_version_ != version_before;
+    if (changed) {
+        // An image source with changed pixels must not be served from a decoded copy.
+        if (cache_buf_) {
+            lv_image_cache_drop(cache_buf_);
+        }
+        if (ghost_buf_) {
+            lv_image_cache_drop(ghost_buf_);
+        }
+    }
+    return changed;
+}
+
+void GCodeLayerRenderer::render(lv_layer_t* layer, const lv_area_t* widget_area) {
+    if (widget_area) {
+        widget_offset_x_ = widget_area->x1;
+        widget_offset_y_ = widget_area->y1;
+    }
+
+    const uint32_t start_time = lv_tick_get();
+    const bool warming_up = warmup_frames_remaining_ > 0;
+    bool built = false;
+    advance_cache_step(built);
+
+    const int layer_count = get_layer_count();
+    if (layer_count == 0 || current_layer_ < 0 || current_layer_ >= layer_count) {
+        return;
+    }
+
+    // BLIT: Ghost first (underneath), then solid on top. A warm-up frame shows
+    // only the ghost: the solid cache has not started.
+    const bool ghost_enabled = ghost_mode_enabled_.load(std::memory_order_relaxed);
+    if (ghost_enabled && ghost_buf_) {
+        blit_ghost_cache(layer);
+    }
+    if (warming_up) {
+        return;
+    }
+    blit_cache(layer);
 
     render_selection_brackets(layer);
 
     last_render_time_ms_ = lv_tick_get() - start_time;
-    last_frame_render_ms_ = last_render_time_ms_;
-    last_segment_count_ = segments_rendered;
-
-    // Adapt layers_per_frame for next frame (if in adaptive mode)
-    if (config_layers_per_frame_ == 0) {
+    // The batch size adapts to the whole frame, blits included: on a board
+    // with software blits they are most of it.
+    if (built) {
+        last_frame_render_ms_ = last_render_time_ms_;
         adapt_layers_per_frame();
     }
-
     if (current_layer_ != last_rendered_layer_ || last_render_time_ms_ > 50) {
         spdlog::trace("[GCodeLayerRenderer] Layer {}: {}ms (cached_up_to={}, lpf={})",
                       current_layer_, last_render_time_ms_, cached_up_to_layer_, layers_per_frame_);
         last_rendered_layer_ = current_layer_;
     }
+}
+
+lv_area_t GCodeLayerRenderer::model_frame_area() const {
+    const int32_t src_w = cache_buf_ ? cached_width_ : ghost_cached_width_;
+    const int32_t src_h = cache_buf_ ? cached_height_ : ghost_cached_height_;
+    const lv_area_t whole = {0, 0, std::max<int32_t>(0, src_w - 1),
+                             std::max<int32_t>(0, src_h - 1)};
+    if (!bounds_valid_ || src_w <= 0 || src_h <= 0) {
+        return whole;
+    }
+    if (model_area_valid_ && model_area_version_ == frame_version_) {
+        return model_area_;
+    }
+    // The corners of the box auto_fit() framed, through the projection the
+    // cache was drawn with.
+    const AABB box{glm::vec3(bounds_min_x_, bounds_min_y_, bounds_min_z_),
+                   glm::vec3(bounds_max_x_, bounds_max_y_, bounds_max_z_)};
+    const TransformParams transform = capture_transform_params();
+    lv_area_t area = {INT32_MAX, INT32_MAX, INT32_MIN, INT32_MIN};
+    for (const glm::vec3& corner : box.corners()) {
+        const glm::ivec2 p = world_to_screen_raw(transform, corner.x, corner.y, corner.z);
+        area.x1 = std::min(area.x1, p.x);
+        area.y1 = std::min(area.y1, p.y);
+        area.x2 = std::max(area.x2, p.x);
+        area.y2 = std::max(area.y2, p.y);
+    }
+    if (!lv_area_intersect(&area, &area, &whole)) {
+        area = whole;
+    }
+    model_area_ = area;
+    model_area_version_ = frame_version_;
+    model_area_valid_ = true;
+    return area;
+}
+
+bool GCodeLayerRenderer::draw_frame_scaled(lv_layer_t* layer, const lv_area_t& dest) const {
+    const bool solid_ready = cache_buf_ && cached_up_to_layer_ >= 0;
+    const bool ghost_ready = ghost_buf_ && ghost_mode_enabled_.load(std::memory_order_relaxed) &&
+                             (!cache_buf_ || (ghost_cached_width_ == cached_width_ &&
+                                              ghost_cached_height_ == cached_height_));
+    if (!layer || (!solid_ready && !ghost_ready)) {
+        return false;
+    }
+    const int32_t src_w = solid_ready ? cached_width_ : ghost_cached_width_;
+    const int32_t src_h = solid_ready ? cached_height_ : ghost_cached_height_;
+    const ContainPlacement place = contain_fit_crop(model_frame_area(), src_w, src_h, dest);
+    if (!place.valid) {
+        return false;
+    }
+    const int32_t scale = place.scale;
+    const lv_area_t& coords = place.coords;
+
+    lv_area_t clip;
+    if (!lv_area_intersect(&clip, &layer->_clip_area, &dest)) {
+        return true;
+    }
+    const lv_area_t saved_clip = layer->_clip_area;
+    layer->_clip_area = clip;
+    auto blit = [&](const lv_draw_buf_t* buf, lv_opa_t opa) {
+        lv_draw_image_dsc_t dsc;
+        lv_draw_image_dsc_init(&dsc);
+        dsc.src = buf;
+        dsc.opa = opa;
+        dsc.scale_x = scale;
+        dsc.scale_y = scale;
+        dsc.pivot.x = 0;
+        dsc.pivot.y = 0;
+        lv_draw_image(layer, &dsc, &coords);
+    };
+    if (ghost_ready) {
+        blit(ghost_buf_, kGhostOpa);
+    }
+    if (solid_ready) {
+        blit(cache_buf_, LV_OPA_COVER);
+    }
+    layer->_clip_area = saved_clip;
+    return true;
 }
 
 bool GCodeLayerRenderer::needs_more_frames() const {
@@ -2171,6 +2303,7 @@ void GCodeLayerRenderer::publish_ghost_build() {
     ghost_cached_width_ = ghost_raw_width_;
     ghost_cached_height_ = ghost_raw_height_;
     ghost_cache_valid_ = true;
+    note_pixels_changed();
 
     spdlog::debug("[GCodeLayerRenderer] Published ghost ({}x{})", ghost_cached_width_,
                   ghost_cached_height_);

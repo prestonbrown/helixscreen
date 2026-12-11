@@ -110,7 +110,7 @@ bool shown(PanelWidgetHarness<PrintStatsWidget>& h, const char* name) {
 TEST_CASE_METHOD(PrintStatsTileFixture, "print stats tile: medium-tier budgets land on their rung",
                  "[widget_size][print_stats]") {
     seed({job(0, 3600)});
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen());
+    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
     for (const Box& b : {kStrip, kCell, kWide, kFull}) {
         INFO(b.w << "x" << b.h);
         h.resize(1, 1, b.w, b.h);
@@ -122,7 +122,7 @@ TEST_CASE_METHOD(PrintStatsTileFixture,
                  "print stats tile: a box draws the same parts whatever it was before",
                  "[widget_size][print_stats]") {
     seed({job(0, 3600)});
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen());
+    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
     h.resize(1, 1, kWide.w, kWide.h);
     h.widget().on_activate();
     settle();
@@ -137,7 +137,7 @@ TEST_CASE_METHOD(PrintStatsTileFixture,
                  "print stats tile: the hero sums print_duration over the seven bars",
                  "[widget_size][print_stats]") {
     seed({job(0, 3600, 99999), job(0, 5400, 99999)});
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen());
+    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
     h.resize(1, 1, kFull.w, kFull.h);
     CHECK(subject_text("print_stats_hero") == format_print_hours(2.5));
     CHECK(subject_text("print_stats_hero_label") == "this week");
@@ -150,7 +150,7 @@ TEST_CASE_METHOD(PrintStatsTileFixture,
                  "print stats tile: no prints this week keeps the lifetime line",
                  "[widget_size][print_stats]") {
     seed({job(10, 3600)});
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen());
+    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
     h.resize(1, 1, kWide.w, kWide.h);
     h.widget().on_activate();
     settle();
@@ -164,7 +164,7 @@ TEST_CASE_METHOD(PrintStatsTileFixture, "print stats tile: no history at all",
                  "[widget_size][print_stats]") {
     history_client.fail_next("server.history.totals");
     seed({});
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen());
+    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
     h.resize(1, 1, kFull.w, kFull.h);
     h.widget().on_activate();
     settle();
@@ -181,7 +181,7 @@ TEST_CASE_METHOD(PrintStatsTileFixture,
     const PrintHistoryTotals totals = mock_totals();
     seed({job(0, 3600)});
     history_client.defer_next("server.history.totals");
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen());
+    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
     h.resize(1, 1, kWide.w, kWide.h);
     h.widget().on_activate();
     settle();
@@ -203,7 +203,7 @@ TEST_CASE_METHOD(PrintStatsTileFixture,
                  "[widget_size][print_stats]") {
     history_client.fail_next("server.history.totals");
     seed({job(0, 3600), job(1, 3600), job(2, 3600)});
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen());
+    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
     h.widget().on_activate();
     for (const Box& b : {kCell, kWide}) {
         INFO(b.w << "x" << b.h);
@@ -223,7 +223,7 @@ TEST_CASE_METHOD(PrintStatsTileFixture, "print stats tile: filament shows from W
     totals.total_filament_used = 412300.0;
     history_api->totals_api().totals = totals;
     seed({job(0, 3600)});
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen());
+    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
     h.resize(1, 1, kWide.w, kWide.h);
     h.widget().on_activate();
     settle();
@@ -238,7 +238,7 @@ TEST_CASE_METHOD(PrintStatsTileFixture, "print stats tile: filament shows from W
 TEST_CASE_METHOD(PrintStatsTileFixture, "print stats tile: day labels only at Full",
                  "[widget_size][print_stats]") {
     seed({job(0, 3600)});
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen());
+    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
     h.resize(1, 1, kWide.w, kWide.h);
     CHECK(subject_int("print_stats_show_day_labels") == 0);
     CHECK_FALSE(shown(h, "ps_day_label_6"));
@@ -263,7 +263,7 @@ TEST_CASE_METHOD(PrintStatsTileFixture, "print stats tile: tap opens the history
 
     seed({job(0, 3600)});
     {
-        PanelWidgetHarness<PrintStatsWidget> h(test_screen());
+        PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
         h.resize(1, 1, kWide.w, kWide.h);
         REQUIRE(NavigationManager::instance().overlay_stack_names().empty());
         lv_obj_send_event(h.root(), LV_EVENT_CLICKED, nullptr);
@@ -278,7 +278,7 @@ TEST_CASE_METHOD(PrintStatsTileFixture, "print stats tile: tap opens the history
 TEST_CASE_METHOD(PrintStatsTileFixture, "print stats tile: a language switch recomposes the label",
                  "[widget_size][print_stats][i18n]") {
     seed({job(0, 3600)});
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen());
+    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
     h.resize(1, 1, kWide.w, kWide.h);
     REQUIRE(subject_text("print_stats_hero_label") == "this week");
 
@@ -301,7 +301,7 @@ TEST_CASE_METHOD(PrintStatsTileFixture, "print stats tile: bars and lines stay i
     totals.total_filament_used = 88888000.0;
     history_api->totals_api().totals = totals;
     seed({job(0, 3600), job(1, 7200), job(3, 1800)});
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen());
+    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
     h.widget().on_activate();
     for (const Box& b : {kCell, kWide, kFull}) {
         INFO(b.w << "x" << b.h);
@@ -334,7 +334,7 @@ TEST_CASE_METHOD(PrintStatsTileFixture, "print stats tile: bars and lines stay i
 
 TEST_CASE_METHOD(PrintStatsTileFixture, "print stats tile: fits_at refuses below the strip",
                  "[widget_size][print_stats]") {
-    PrintStatsWidget probe;
+    PrintStatsWidget probe("print_stats");
     CHECK_FALSE(probe.fits_at(60, 30));
     CHECK(probe.fits_at(kStrip.w, kStrip.h));
 }
@@ -343,7 +343,7 @@ TEST_CASE_METHOD(PrintStatsTileFixture,
                  "print stats tile: the Strip shows hero and label on one line",
                  "[widget_size][print_stats]") {
     seed({job(0, 3600)});
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen());
+    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
     h.resize(1, 1, kStrip.w, kStrip.h);
     settle();
     h.resize(1, 1, kStrip.w, kStrip.h);
@@ -361,7 +361,7 @@ TEST_CASE_METHOD(PrintStatsTileFixture,
                  "print stats tile: the Cell stacks the hours over this week and the count",
                  "[widget_size][print_stats]") {
     seed({job(0, 3600)});
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen());
+    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
     h.widget().on_activate();
     h.resize(1, 1, kCell.w, kCell.h);
     settle();
@@ -383,7 +383,7 @@ TEST_CASE_METHOD(PrintStatsTileFixture,
                  "print stats tile: Full labels the hours and draws today on the baseline",
                  "[widget_size][print_stats]") {
     seed({job(1, 3600)});
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen());
+    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
     h.resize(1, 1, kFull.w, kFull.h);
     REQUIRE(subject_int("print_stats_rung") == static_cast<int>(SizeRung::Full));
     CHECK(shown(h.child("ps_hero_label")));
@@ -403,7 +403,7 @@ TEST_CASE_METHOD(PrintStatsTileFixture,
                  "print stats tile: the Strip shrinks its fonts until the line fits whole",
                  "[widget_size][print_stats]") {
     seed({job(0, 3600)});
-    PanelWidgetHarness<PrintStatsWidget> h(test_screen());
+    PanelWidgetHarness<PrintStatsWidget> h(test_screen(), "print_stats");
     h.resize(1, 1, kStrip.w, kStrip.h);
     settle();
     h.resize(1, 1, kStrip.w, kStrip.h);
@@ -422,4 +422,47 @@ TEST_CASE_METHOD(PrintStatsTileFixture,
     h.resize(1, 1, kFull.w, kFull.h);
     CHECK(subject_int("print_stats_strip_text") ==
           static_cast<int>(PrintStatsStripText::HeadingWeek));
+}
+
+TEST_CASE_METHOD(PrintStatsTileFixture,
+                 "print stats tile: two copies each draw the rung of their own box",
+                 "[widget_size][print_stats][multi_instance]") {
+    seed({job(0, 3600)});
+    PanelWidgetHarness<PrintStatsWidget> big(test_screen(), "print_stats");
+    PanelWidgetHarness<PrintStatsWidget> small(test_screen(), "print_stats:2");
+    big.resize(1, 1, kFull.w, kFull.h);
+    small.resize(1, 1, kStrip.w, kStrip.h);
+
+    CHECK(subject_int("print_stats_rung") == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("print_stats_2_rung") == static_cast<int>(SizeRung::Strip));
+    CHECK(shown(big, "ps_bars"));
+    CHECK(shown(big, "ps_day_label_6"));
+    CHECK_FALSE(shown(small, "ps_bars"));
+    // Both copies show the same week.
+    CHECK(subject_text("print_stats_2_hero") == subject_text("print_stats_hero"));
+    CHECK(subject_int("print_stats_2_day_6") == subject_int("print_stats_day_6"));
+}
+
+TEST_CASE_METHOD(PrintStatsTileFixture,
+                 "print stats tile: two copies ask the server for the lifetime totals once",
+                 "[widget_size][print_stats][multi_instance]") {
+    PrintHistoryTotals totals;
+    totals.total_jobs = 128;
+    totals.total_time = 412 * 3600;
+    history_api->totals_api().totals = totals;
+    seed({job(0, 3600)});
+    PanelWidgetHarness<PrintStatsWidget> wide(test_screen(), "print_stats");
+    PanelWidgetHarness<PrintStatsWidget> cell(test_screen(), "print_stats:2");
+    wide.resize(1, 1, kWide.w, kWide.h);
+    cell.resize(1, 1, kCell.w, kCell.h);
+    const int before = history_api->totals_api().totals_requests;
+
+    wide.widget().on_activate();
+    cell.widget().on_activate();
+    settle();
+
+    CHECK(history_api->totals_api().totals_requests - before == 1);
+    // One answer, each copy's line drawn for its own box.
+    CHECK(subject_text("print_stats_support_text") == format_lifetime_line(totals, true));
+    CHECK(subject_text("print_stats_2_support_text") == format_print_count(128));
 }

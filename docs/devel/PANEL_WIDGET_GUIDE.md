@@ -77,10 +77,10 @@ values the rows are ACTUALLY showing, not worst-case glyphs: an "888°" budget
 excludes normal-font rungs from tiles where every real value fits.
 
 **3. Publish the verdict as subjects.** One int subject per axis
-(`nozzle_row_label_mode`, `nozzle_row_columns`, `nozzle_row_compact`),
-registered via `register_widget_subjects("<id>", fn)` so they exist before
-any XML that binds them is parsed - the parser permanently skips a binding
-whose subject does not exist at parse time. `on_size_changed()` becomes
+(`row_label_mode`, `row_columns`, `row_compact`), added to the copy's
+`instance_subjects()` in the constructor so they exist before any XML that
+binds them (`${inst}_row_label_mode`) is parsed - the parser permanently skips
+a binding whose subject does not exist at parse time. `on_size_changed()` becomes
 measure-and-publish with zero widget calls. Enum values ARE the subject ints
 (`NozzleLabelMode`), so XML `ref_value`s cannot drift from C++. The row's
 value is published the same way: `publish_row()` writes each row's two text
@@ -151,17 +151,20 @@ tree does not exist yet when the load path asks `fits_at()`, so each widget's `d
 falls back to the root's padding from `theme_manager_get_spacing()` until `root()` is
 set (`src/ui/panel_widgets/speed_flow_widget.cpp#decide`).
 
-**`src/ui/panel_widgets/live_tile_owner.h`** says which instance of a single-instance
-widget publishes. These widgets keep their subjects at module level, so only the instance
-bound to the tile on screen may write them. A second instance exists briefly: a
-`fits_at()` probe is never attached and so never claims, and a rebuild's incoming and
-outgoing instances can overlap.
-`helix::LiveTileOwner<W>` is a stack: `claim()` in `attach()`, `release()` in `detach()`.
-When the releasing instance was the owner and another is still attached, `release()`
-returns that instance and the caller has it republish, so the tile beneath a transient one
-does not go dead (`src/ui/panel_widgets/speed_flow_widget.cpp#detach`). A method that
-publishes opens with `if (!s_tile.is_owner(this)) return;`, and `on_size_changed()` stores
-its verdict first and publishes only when it owns.
+**Every copy publishes its own presentation.** A widget can be placed more than once, at
+different sizes, so what a copy decides for its own box or config (a rung, a show flag, a
+text composed for that box) lives in the copy's `instance_subjects()` (`include/panel_widget.h`),
+created in the constructor with `add_int()` / `add_string()`. Each name is the instance id's
+expression-safe prefix plus a suffix (`host_health_rung`, `host_health_2_rung`), so the first
+copy keeps the type id's names. The component declares `<prop name="inst">` defaulting to its
+type id and binds `${inst}_rung`; the manager passes `inst` through `component_attrs()`.
+Data every copy shows the same way has one writer: a printer or manager subject, or a
+`<widget>_model.{h,cpp}` beside the widget with module subjects and one refresh
+(`src/ui/panel_widgets/clock_model.cpp`). Repeated work (a fetch, a poll, a command guard)
+has one owner the copies hold and release, never one per copy
+(`src/ui/panel_widgets/print_stats_model.cpp`). Callbacks find their copy with
+`panel_widget_from_event<W>(e)`. `tests/unit/test_panel_widget_copies.cpp` builds two copies
+of every widget and fails when the widget's own code publishes a subject both bind.
 
 **`include/value_status.h`** is the one classification for a reading a widget colours.
 `helix::ValueStatus` is `Normal = 0`, `Warn = 1`, `Danger = 2`, the same ints as the
@@ -197,13 +200,15 @@ How speed/flow uses them (`src/ui/panel_widgets/speed_flow_widget.cpp`):
   fixed ceilings for the measured readings), so the rung holds still while the numbers
   move; it re-decides when the print starts or ends or the units setting flips, because
   those change what each rung draws.
-- **Publish.** Module-level subjects registered through `register_widget_subjects()`,
-  written only by the `LiveTileOwner`'s owner.
+- **Publish.** Each copy's own subjects from `instance_subjects()`, named
+  `<instance id>_<name>`, so the first copy publishes `speed_flow_rung` and a second
+  `speed_flow_2_rung`.
 - **Refuse.** `fits_at()` accepts a size only when the `Glance` content fits both idle
   and printing; the units setting never refuses a size.
 - **Bind.** `speed_flow_part.xml` binds every part's visibility, flow and font off
-  `speed_flow_rung`, `speed_flow_show_measured` and `speed_flow_show_steppers`, and
-  the value colour off `speed_flow_speed_status` / `speed_flow_flow_status`.
+  `${inst}_rung`, `${inst}_show_measured` and `${inst}_show_steppers`, and the value
+  colour off `${inst}_speed_status` / `${inst}_flow_status`; the widget's XML passes
+  its `inst` prop down to both parts.
 
 ### The sized-widget family
 
@@ -419,6 +424,9 @@ On the XML side, every part of a tile binds its face with
 (`include/ui_tile_rung.h`). The ladders there are the one table TileSizing measures in
 and the binding draws in, and each rung names a TOKEN (`#icon_font_*`, `font_*`), never a
 literal face, because a literal face a platform did not link renders tofu.
+A part that stands where a glyph would (the ams tile's spool view) binds
+`ladder="glyph_height"`: the glyph box's height at the icon rung, width left alone. A
+caption under a tile's content is `<home_tile_caption>`, the one `home_action_tile` draws.
 The icon's top rung, xxl, is a size rather than a token (`#tile_icon_xxl_size`, twice the
 tier's xl): it draws in the largest MDI face the build links at or below that size and scales
 it up to reach it, at most 2x (`ui::TileFace`), so a tile grows past a cell and a half on every
@@ -472,7 +480,7 @@ which returns a `CalloutMode`, the image rect, and each chip's rect and leader l
   `compact_callout_chip_h(..., lines)`, because every stack, band slot, dock and pinned
   spot is sized from it; its width is its widest line.
 - **Pinned chips are compact.** A pinned chip sits on the picture, so it drops its icon
-  and unit letter and sets its text in `font_xs` (`printer_callout_mode` bindings in the
+  and unit letter and sets its text in `font_xs` (`${inst}_callout_mode` bindings in the
   XML). The text and the chip's width and height come from
   `src/ui/panel_widgets/callout_chip.h`, which the image tagger's review uses too, so its
   preview is the home chip. The budget pass still measures full chips to pick the mode; a
@@ -555,13 +563,17 @@ cell gap, the body and small line heights and the action cells the backend offer
 the first that fits: a segment per head plus every action cell (`RailWithActions`), a segment per head (`Rail`), the mounted head's face beside Park
 (`Pair`), or the face alone (`Single`). Every cell it hands back clears the floor on both
 axes, and `fits_at()` refuses a tile whose content box cannot hold one face, so no size
-draws a target a finger cannot hit. The widget publishes the verdict as
-`tool_switcher_mode` (the `ToolSwitcherMode` ints), `_cols`, `_rows`, `_cell_w`,
-`_cell_h`, `_rail_h`, `_detail` and `_two_line`, plus per-head pools (`tool_switcher_seg_<i>_*`)
-and the face's text (`tool_switcher_face_label`, `_sub`, `_color`, `_has_color`), and the
-XML (`ui_xml/components/panel_widget_tool_switcher.xml`) sizes segments with
-`bind_style_prop` off `_cell_w`/`_cell_h`. The face sizes itself off `tool_switcher_face_w`
-and `tool_switcher_face_h`: its cell along a `Pair`'s long axis, the whole view across it.
+draws a target a finger cannot hit. Each copy publishes its verdict on its own subjects
+(`${inst}_mode`, the `ToolSwitcherMode` ints, then `_cols`, `_rows`, `_cell_w`, `_cell_h`,
+`_rail_h`, `_detail` and `_two_line`), its detail rows (`${inst}_detail_<row>_*`), its
+segment texts (`tool_switcher_seg_<i>_label<copy>`, `_sub<copy>`, where `<copy>` is empty for
+the first copy and `_2` for `tool_switcher:2`) and the face's text (`${inst}_face_label`,
+`_sub`, `_color`, `_has_color`), and the XML (`ui_xml/components/panel_widget_tool_switcher.xml`)
+sizes segments with `bind_style_prop` off `_cell_w`/`_cell_h`. The face sizes itself off
+`${inst}_face_w` and `${inst}_face_h`: its cell along a `Pair`'s long axis, the whole view
+across it. What every copy shows alike lives in `src/ui/panel_widgets/tool_switcher_model.h`:
+whether a change is blocked, the action cells offered, and the rail's and detail block's
+slot counts its `<repeat>`s expand over (each copy hides the detail rows it has no room for).
 Every cell carries its filament colour as one band (`ui_xml/components/tool_switcher_band.xml`),
 sized per surface by the pure `tool_switcher_band()`: the lower part of the cell with the
 material name on it where one small line fits, else a plain bar. Each head's look follows

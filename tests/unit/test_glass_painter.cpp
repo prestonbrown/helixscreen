@@ -501,6 +501,22 @@ TEST_CASE_METHOD(LVGLTestFixture, "glass: a ghost or outline button given its ow
     CHECK(glass_family_of(transparent, LV_PART_MAIN) == GlassFamily::None);
 }
 
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "glass: an accent button an outline theme leaves unfilled is flat",
+                 "[glass][button_style]") {
+    ThemeManager::instance().init();
+    ThemePalette outline = ThemeManager::instance().current_palette();
+    outline.button_style = helix::ButtonStyle::Outline;
+    ThemeManager::instance().preview_palette(outline);
+
+    lv_obj_t* b = lv_button_create(test_screen());
+    lv_obj_add_style(b, role(StyleRole::ButtonPrimary), LV_PART_MAIN);
+    REQUIRE(lv_obj_get_style_bg_opa(b, LV_PART_MAIN) == LV_OPA_TRANSP);
+    CHECK(glass_family_of(b, LV_PART_MAIN) == GlassFamily::None);
+
+    ThemeManager::instance().cancel_preview();
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "glass: a faded widget is shaded, a translucent fill is not",
                  "[glass]") {
     ThemeManager::instance().init();

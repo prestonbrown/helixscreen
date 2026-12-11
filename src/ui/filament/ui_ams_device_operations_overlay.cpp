@@ -378,6 +378,11 @@ void AmsDeviceOperationsOverlay::on_ui_destroyed() {
     can_cancel_observer_.reset();
     hidden_operation_observer_.reset();
     revision_observer_.reset();
+    // A tree re-created for a layout change is the same open view: the bypass
+    // the user was promised still follows the unload.
+    if (rebuilding_tree()) {
+        return;
+    }
     // The user was told the unload leads to bypass, so closing must say it no longer will.
     if (bypass_toggle_.pending_enable()) {
         NOTIFY_INFO("{}", lv_tr("Bypass canceled"));

@@ -20,8 +20,11 @@
  * well under a second.
  */
 
+#include "../test_helpers/scripted_http_responder.h"
+#include "../test_helpers/thumbnail_cache_test_access.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_file_transfer_api.h"
+#include "thumbnail_cache.h"
 #include "thumbnail_rules.h"
 
 #include <algorithm>
@@ -38,20 +41,18 @@
 #include <iterator>
 #include <memory>
 #include <netinet/in.h>
+#include <optional>
 #include <string>
 #include <sys/socket.h>
 #include <thread>
 #include <unistd.h>
-
-// Not every platform has MSG_NOSIGNAL; the loopback responder needs it so a
-// client hangup fails send() instead of killing the test process with SIGPIPE.
-#ifndef MSG_NOSIGNAL
-#define MSG_NOSIGNAL 0
-#endif
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
 namespace {
+
+using helix::test::ScriptedResponder;
 
 std::string make_payload(size_t size) {
     std::string s(size, '\0');
@@ -266,69 +267,6 @@ struct TransferHarness {
         : base_url(url) {
         api = std::make_unique<MoonrakerFileTransferAPI>(client, base_url, idle_timeout_ms);
     }
-};
-
-/// Answers one connection with @p raw, a whole HTTP response as bytes, then
-/// closes it, or with hold_open keeps it open and silent until destroyed.
-class ScriptedResponder {
-  public:
-    ScriptedResponder(std::string raw, bool hold_open) : raw_(std::move(raw)), hold_(hold_open) {
-        listen_fd_ = ::socket(AF_INET, SOCK_STREAM, 0);
-        REQUIRE(listen_fd_ >= 0);
-        sockaddr_in addr{};
-        addr.sin_family = AF_INET;
-        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-        REQUIRE(::bind(listen_fd_, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
-        REQUIRE(::listen(listen_fd_, 4) == 0);
-        socklen_t len = sizeof(addr);
-        REQUIRE(::getsockname(listen_fd_, reinterpret_cast<sockaddr*>(&addr), &len) == 0);
-        port_ = ntohs(addr.sin_port);
-        thread_ = std::thread([this] { serve(); });
-    }
-    ~ScriptedResponder() {
-        ::shutdown(listen_fd_, SHUT_RDWR);
-        ::close(listen_fd_);
-        const int conn = conn_.exchange(-1);
-        if (conn >= 0) {
-            ::shutdown(conn, SHUT_RDWR);
-        }
-        thread_.join();
-    }
-    [[nodiscard]] std::string base_url() const {
-        return "http://127.0.0.1:" + std::to_string(port_);
-    }
-
-  private:
-    void serve() {
-        const int conn = ::accept(listen_fd_, nullptr, nullptr);
-        if (conn < 0) {
-            return;
-        }
-        char buf[2048];
-        std::string request;
-        while (request.find("\r\n\r\n") == std::string::npos) {
-            const ssize_t n = ::recv(conn, buf, sizeof(buf), 0);
-            if (n <= 0) {
-                break;
-            }
-            request.append(buf, static_cast<size_t>(n));
-        }
-        ::send(conn, raw_.data(), raw_.size(), MSG_NOSIGNAL);
-        if (hold_) {
-            conn_ = conn;
-            // Silent until the destructor shuts the socket down.
-            while (::recv(conn, buf, sizeof(buf), 0) > 0) {
-            }
-        }
-        ::close(conn);
-    }
-
-    std::string raw_;
-    bool hold_;
-    int listen_fd_ = -1;
-    int port_ = 0;
-    std::atomic<int> conn_{-1};
-    std::thread thread_;
 };
 
 /// A dir under /tmp for one case, removed with it.
@@ -572,6 +510,114 @@ TEST_CASE("thumbnail download stores PNG bytes whatever the server's format",
     std::filesystem::remove_all(dir);
 }
 
+// The cache records "{hash}.unsupported" only for an image that arrived whole and
+// still could not be decoded. A body the connection cut short is a network failure,
+// so the next fetch downloads it again.
+TEST_CASE("a thumbnail cut short is retried, a whole undecodable one is refused",
+          "[api][transfer][thumbnail][unsupported][slow]") {
+    const std::string png = read_fixture("assets/images/benchy_thumbnail_white.png");
+    REQUIRE(png.size() > 100);
+    std::string raw;
+    bool expect_refused = false;
+    SECTION("a PNG cut short of its Content-Length") {
+        raw = "HTTP/1.1 200 OK\r\nContent-Length: " + std::to_string(png.size()) + "\r\n\r\n" +
+              png.substr(0, png.size() / 2);
+    }
+    SECTION("a whole body that is no image") {
+        const std::string body(1024, 'x');
+        raw = "HTTP/1.1 200 OK\r\nContent-Length: 1024\r\nConnection: close\r\n\r\n" + body;
+        expect_refused = true;
+    }
+    DownloadDir dir;
+    const std::string cache_path = dir.path + "/thumb.png";
+    // libhv reconnects once when a body stops short, so every connection gets the same reply.
+    ScriptedResponder server(raw, false, /*every_connection=*/true);
+    TransferHarness harness(server.base_url());
+
+    auto promise = std::make_shared<std::promise<std::optional<MoonrakerError>>>();
+    auto future = promise->get_future();
+    harness.api->download_thumbnail(
+        ".thumbs/cut.png", cache_path,
+        [promise](const std::string&) { promise->set_value(std::nullopt); },
+        [promise](const MoonrakerError& e) { promise->set_value(e); });
+    REQUIRE(future.wait_for(std::chrono::seconds(10)) == std::future_status::ready);
+    const auto error = future.get();
+    REQUIRE(error.has_value());
+    CHECK_FALSE(std::filesystem::exists(cache_path));
+
+    ThumbnailCache cache;
+    const std::string id = ".thumbs/cut_" + std::to_string(::getpid()) + ".png";
+    ThumbnailCacheTestAccess::note_download_error(cache, id, *error);
+    CHECK(ThumbnailCacheTestAccess::is_refused(cache, id) == expect_refused);
+    cache.invalidate(id);
+}
+
+TEST_CASE("a whole-file download cut off before its body ends fails",
+          "[api][transfer][download][slow]") {
+    std::string raw;
+    SECTION("short of its Content-Length") {
+        raw = "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n" + std::string(10, 'a');
+    }
+    SECTION("before its last chunk") {
+        raw = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\na\r\naaaaaaaaaa\r\n";
+    }
+    ScriptedResponder server(raw, false, /*every_connection=*/true);
+    TransferHarness harness(server.base_url());
+    const auto out = await(
+        [&](auto ok, auto err) { harness.api->download_file("gcodes", "cut.gcode", ok, err); });
+    CHECK_FALSE(out.ok);
+}
+
+TEST_CASE("a whole-file download with no length ends where the server hangs up",
+          "[api][transfer][download]") {
+    const std::string body = "G28\nG1 X10\n";
+    ScriptedResponder server("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + body, false);
+    TransferHarness harness(server.base_url());
+    const auto out =
+        await([&](auto ok, auto err) { harness.api->download_file("gcodes", "a.gcode", ok, err); });
+    REQUIRE(out.ok);
+    CHECK(out.body == body);
+}
+
+TEST_CASE("a ranged read whose first response drops returns only the retried one's bytes",
+          "[api][transfer][range][slow]") {
+    const std::string payload = make_payload(kPayloadSize);
+    const uint64_t offset = 1000;
+    const size_t len = 3000;
+    std::string full;
+    SECTION("a 206") {
+        full = "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 1000-3999/" +
+               std::to_string(kPayloadSize) + "\r\nContent-Length: 3000\r\n\r\n" +
+               payload.substr(offset, len);
+    }
+    SECTION("a 200 that ignores the Range") {
+        full = "HTTP/1.1 200 OK\r\nContent-Length: " + std::to_string(kPayloadSize) + "\r\n\r\n" +
+               payload;
+    }
+    // The first reply stops part-way into the bytes the read keeps.
+    const size_t head_end = full.find("\r\n\r\n") + 4;
+    const size_t cut = full.substr(head_end).size() == len ? 1200 : offset + 1200;
+    ScriptedResponder server(std::vector<std::string>{full.substr(0, head_end + cut), full});
+    TransferHarness harness(server.base_url());
+    const auto out = await([&](auto ok, auto err) {
+        harness.api->download_file_range("gcodes", "a.gcode.3mf", offset, len, ok, err);
+    });
+    REQUIRE(out.ok);
+    CHECK(out.body == payload.substr(offset, len));
+}
+
+TEST_CASE("a ranged 206 cut short of its Content-Length fails", "[api][transfer][range][slow]") {
+    const std::string raw = "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-99/1000\r\n"
+                            "Content-Length: 100\r\n\r\n" +
+                            std::string(10, 'a');
+    ScriptedResponder server(raw, false, /*every_connection=*/true);
+    TransferHarness harness(server.base_url());
+    const auto out = await([&](auto ok, auto err) {
+        harness.api->download_file_partial("gcodes", "a.gcode", 100, ok, err);
+    });
+    CHECK_FALSE(out.ok);
+}
+
 namespace {
 bool has_partial_file(const std::string& dir) {
     const std::string_view suffix = helix::ITransfersAPI::kPartialSuffix;
@@ -660,11 +706,13 @@ TEST_CASE("a file download refuses a destination that climbs out of its folder",
 TEST_CASE("a file download refuses an error, a short body, a redirect and an empty 200",
           "[api][transfer][download]") {
     std::string raw;
+    std::string names;
     SECTION("404") {
         raw = "HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\nConnection: close\r\n\r\nnot found";
     }
     SECTION("a body shorter than its Content-Length") {
         raw = "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\nConnection: close\r\n\r\n0123456789";
+        names = "10 of 1000";
     }
     SECTION("a redirect") {
         raw = "HTTP/1.1 302 Found\r\nLocation: /elsewhere.mp4\r\nContent-Length: 0\r\n"
@@ -683,6 +731,8 @@ TEST_CASE("a file download refuses an error, a short body, a redirect and an emp
         harness.api->download_file_to_path("timelapse", "video.mp4", dest, ok, err);
     });
     CHECK_FALSE(out.ok);
+    // A cut-off body says how much of it arrived.
+    CHECK(out.error.find(names) != std::string::npos);
     CHECK_FALSE(std::filesystem::exists(dest));
     CHECK_FALSE(has_partial_file(dir.path));
 }

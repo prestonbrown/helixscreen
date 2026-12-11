@@ -22,20 +22,17 @@ namespace helix {
  * Tap routing lives in filament_widget_tap_policy.h; this class only executes
  * the decision.
  *
- * The XML binds one subject (filament_tile_state) which this class mirrors from
- * whichever role subject the user picked. That is a runtime source mux, not a
- * compound condition, so <subject_expr> cannot express it.
+ * The XML binds one subject per copy (`${inst}_tile_state`) which this class
+ * mirrors from whichever role subject that copy's config picked. That is a runtime source mux, not
+ * a compound condition, so <subject_expr> cannot express it.
  */
 class FilamentSensorWidget : public TiledPanelWidget {
   public:
-    FilamentSensorWidget();
+    explicit FilamentSensorWidget(const std::string& instance_id);
     ~FilamentSensorWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
-    const char* id() const override {
-        return "filament";
-    }
 
     void set_config(const nlohmann::json& config) override;
 
@@ -111,6 +108,10 @@ class FilamentSensorWidget : public TiledPanelWidget {
     /// it on each rebind, after reset()ing this guard.
     ObserverGuard source_observer_;
 
+    /// Mirror of this copy's selected role subject; the XML's binding target.
+    /// Owned by instance_subjects().
+    lv_subject_t* tile_state_subject_ = nullptr;
+
     // MUST stay the LAST non-static member (the statics below are never torn
     // down with the instance, so they do not count): reverse-declaration
     // destruction makes this the
@@ -121,8 +122,6 @@ class FilamentSensorWidget : public TiledPanelWidget {
     // thermistor_widget.h and temp_stack_widget.h.
     helix::AsyncLifetimeGuard lifetime_;
 
-    /// Mirror of the selected role subject; the XML's single binding target.
-    static inline helix::Subject tile_state_subject_{};
     /// Which row the source picker's check icon sits on; mirrors source_ so the
     /// picker reflects the current selection whenever it is reopened. int, 0-3,
     /// matching ui::FilamentTileSource's enum order - see the static_assert next

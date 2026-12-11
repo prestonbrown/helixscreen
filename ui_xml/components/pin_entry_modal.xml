@@ -170,8 +170,9 @@
         <bind_style_if_le name="pin_keypad_compact" subject="ui_breakpoint" ref_value="1"/>
         <bind_style_if_ge name="pin_keypad_stacked" subject="ui_breakpoint" ref_value="2"/>
 
-        <!-- Row 1: 1 2 3 -->
-        <ui_button name="pin_digit_1" width="30%" height="#pin_btn_height" text="1" variant="secondary">
+        <!-- Row 1: 1 2 3. Keys start at 1, never the header's close button. -->
+        <ui_button name="pin_digit_1"
+                   width="30%" height="#pin_btn_height" text="1" variant="secondary" key_nav_start="true">
           <event_cb trigger="clicked" callback="pin_modal_digit_clicked"/>
         </ui_button>
         <ui_button name="pin_digit_2" width="30%" height="#pin_btn_height" text="2" variant="secondary">

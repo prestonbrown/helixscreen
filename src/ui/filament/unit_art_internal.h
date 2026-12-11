@@ -107,6 +107,8 @@ struct ArtData {
 
     /// The user's unit colors the layers were built with (unit_color_layers_key); 0 for none.
     uint64_t built_colors = 0;
+    /// Each show sizes the widget so the drawing itself fills its parent (fit="drawing").
+    bool fit_drawing = false;
 };
 
 /// Build @p art's layers for @p shell at @p lane_count lanes, with @p regions (unit_color_layers)

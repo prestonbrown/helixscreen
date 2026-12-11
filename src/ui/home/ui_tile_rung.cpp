@@ -111,6 +111,11 @@ void rung_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
         lv_obj_set_size(obj, edge, edge);
         return;
     }
+    if (ladder == TileLadder::GlyphHeight) {
+        // DECLARATIVE_OK: measured from the computed face, which XML cannot name.
+        lv_obj_set_height(obj, tile_glyph_box(face).h);
+        return;
+    }
     apply_font_style(obj, font);
     if (ladder == TileLadder::Icon) {
         apply_face_scale(obj, face);
@@ -147,6 +152,8 @@ void bind_tile_rung_apply(lv_xml_parser_state_t* state, const char** attrs) {
         ladder = TileLadder::Label;
     } else if (ladder_name && std::strcmp(ladder_name, "disc") == 0) {
         ladder = TileLadder::Disc;
+    } else if (ladder_name && std::strcmp(ladder_name, "glyph_height") == 0) {
+        ladder = TileLadder::GlyphHeight;
     } else if (ladder_name && std::strcmp(ladder_name, "icon") != 0) {
         spdlog::warn("[TileRung] unknown ladder '{}'; binding the icon ladder", ladder_name);
     }
@@ -166,7 +173,7 @@ void bind_tile_rung_apply(lv_xml_parser_state_t* state, const char** attrs) {
 
 const char* tile_rung_font_token(TileLadder ladder, int rung) {
     int row = static_cast<int>(ladder);
-    if (ladder == TileLadder::Disc) {
+    if (ladder == TileLadder::Disc || ladder == TileLadder::GlyphHeight) {
         row = static_cast<int>(TileLadder::Icon);
     }
     return kLadders[row][std::clamp(rung, 0, kTileRungs - 1)];
@@ -174,7 +181,8 @@ const char* tile_rung_font_token(TileLadder ladder, int rung) {
 
 TileFace tile_rung_face(TileLadder ladder, int rung, int32_t max_scale) {
     rung = std::clamp(rung, 0, kTileRungs - 1);
-    const bool icon = ladder == TileLadder::Icon || ladder == TileLadder::Disc;
+    const bool icon = ladder == TileLadder::Icon || ladder == TileLadder::Disc ||
+                      ladder == TileLadder::GlyphHeight;
     if (icon && rung == kXxl) {
         return xxl_icon_face(max_scale);
     }

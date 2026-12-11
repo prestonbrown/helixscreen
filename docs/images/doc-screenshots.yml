@@ -37,6 +37,22 @@ images:
     kind: manual
     source: captured by hand before the manifest existed
     recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+  - path: docs/images/readme-print-status.png
+    kind: manual
+    source: "Print Status (demo print-status) in tokyonight dark; the README's release shots: the headless app at 800x480 under HELIX_MOCK_AUTO_PRINT=1, paused at 43% into the mock print, with the 12x8 home layout (print_status 6x4, files/ams/tool_switcher 2x3, printer_image 6x7)"
+    recapture: "retake each release with HELIX_THEME and --dark/--light per shot, then ctl freeze + screenshot --stable"
+  - path: docs/images/readme-theme-editor.png
+    kind: manual
+    source: "Settings > Appearance > Theme > Edit in material-design light, idle; the README's release shots: the headless app at 800x480 under HELIX_MOCK_AUTO_PRINT=1, paused at 43% into the mock print, with the 12x8 home layout (print_status 6x4, files/ams/tool_switcher 2x3, printer_image 6x7)"
+    recapture: "retake each release with HELIX_THEME and --dark/--light per shot, then ctl freeze + screenshot --stable"
+  - path: docs/images/readme-theme-preview.png
+    kind: manual
+    source: "Settings > Appearance > Theme in material-design light, idle; the README's release shots: the headless app at 800x480 under HELIX_MOCK_AUTO_PRINT=1, paused at 43% into the mock print, with the 12x8 home layout (print_status 6x4, files/ams/tool_switcher 2x3, printer_image 6x7)"
+    recapture: "retake each release with HELIX_THEME and --dark/--light per shot, then ctl freeze + screenshot --stable"
+  - path: docs/images/readme-themes.png
+    kind: manual
+    source: "a 2x2 montage (ImageMagick, 6 px gaps) of the home screen in bamboo dark, tokyonight dark, catppuccin light, gruvbox dark; the README's release shots: the headless app at 800x480 under HELIX_MOCK_AUTO_PRINT=1, paused at 43% into the mock print, with the 12x8 home layout (print_status 6x4, files/ams/tool_switcher 2x3, printer_image 6x7)"
+    recapture: "retake each release with HELIX_THEME and --dark/--light per shot, then ctl freeze + screenshot --stable"
   - path: docs/images/screenshot-ams-panel.png
     kind: app
     recipe: ams

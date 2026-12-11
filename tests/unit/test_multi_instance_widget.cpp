@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/scoped_single_instance_def.h"
 #include "config.h"
 #include "panel_widget.h"
 #include "panel_widget_config.h"
@@ -18,11 +19,8 @@ TEST_CASE("find_widget_def resolves multi-instance IDs", "[panel_widget][multi_i
     }
 
     SECTION("Colon on non-multi_instance def returns nullptr") {
-        // "shutdown" exists but is not multi_instance, so "shutdown:1" should fail
-        auto* shutdown_def = find_widget_def("shutdown");
-        REQUIRE(shutdown_def != nullptr);
-        REQUIRE(shutdown_def->multi_instance == false);
-
+        ScopedSingleInstanceDef single("shutdown");
+        REQUIRE(find_widget_def("shutdown") != nullptr);
         REQUIRE(find_widget_def("shutdown:1") == nullptr);
         REQUIRE(find_widget_def("shutdown:42") == nullptr);
     }
@@ -237,6 +235,67 @@ TEST_CASE_METHOD(helix::MultiInstanceMigrationFixture,
 
         REQUIRE(pwc.mint_instance_id("favorite_macro") == "favorite_macro:6");
     }
+}
+
+TEST_CASE_METHOD(helix::MultiInstanceMigrationFixture,
+                 "the catalog places a removed first copy again, with its settings",
+                 "[panel_widget][multi_instance]") {
+    json widgets = json::array();
+    widgets.push_back({{"id", "clock"},
+                       {"enabled", false},
+                       {"col", -1},
+                       {"row", -1},
+                       {"colspan", 2},
+                       {"rowspan", 2}});
+    setup_with_widgets(widgets);
+    PanelWidgetConfig pwc("home", config);
+    pwc.load();
+    pwc.set_widget_config("clock", json{{"face", "analog"}});
+
+    const std::string id = pwc.next_placeable_id("clock");
+    CHECK(id == "clock");
+    CHECK(pwc.get_widget_config(id).value("face", "") == "analog");
+}
+
+TEST_CASE_METHOD(helix::MultiInstanceMigrationFixture,
+                 "the catalog mints a new copy while the first is on the grid",
+                 "[panel_widget][multi_instance]") {
+    json widgets = json::array();
+    widgets.push_back({{"id", "clock"},
+                       {"enabled", true},
+                       {"col", 0},
+                       {"row", 0},
+                       {"colspan", 2},
+                       {"rowspan", 2}});
+    setup_with_widgets(widgets);
+    PanelWidgetConfig pwc("home", config);
+    pwc.load();
+
+    CHECK(pwc.next_placeable_id("clock") == "clock:1");
+}
+
+TEST_CASE_METHOD(helix::MultiInstanceMigrationFixture,
+                 "a widget is on the grid while any copy of it is",
+                 "[panel_widget][multi_instance]") {
+    json widgets = json::array();
+    widgets.push_back({{"id", "notifications"},
+                       {"enabled", false},
+                       {"col", -1},
+                       {"row", -1},
+                       {"colspan", 1},
+                       {"rowspan", 1}});
+    widgets.push_back({{"id", "notifications:2"},
+                       {"enabled", true},
+                       {"col", 0},
+                       {"row", 0},
+                       {"colspan", 1},
+                       {"rowspan", 1}});
+    setup_with_widgets(widgets);
+    PanelWidgetConfig pwc("home", config);
+    pwc.load();
+
+    CHECK(pwc.is_any_copy_placed("notifications"));
+    CHECK_FALSE(pwc.is_any_copy_placed("network"));
 }
 
 TEST_CASE_METHOD(helix::MultiInstanceMigrationFixture, "delete_entry removes entry entirely",

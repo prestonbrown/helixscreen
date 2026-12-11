@@ -5,7 +5,7 @@
   Helix Progress Arc — shared lv_arc with proportional stroke thickness.
 
   Encapsulates the common arc styling shared by
-  print_status_detailed_active, fan_arc_core and ams_loaded_card (track
+  fan_arc_core and ams_loaded_card (track
   color, indicator color, rounded ends, no bg/border/knob), plus the 5-tier
   diameter-driven thickness styles.
 

@@ -1,0 +1,24 @@
+diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
+--- a/http/client/HttpClient.cpp
++++ b/http/client/HttpClient.cpp
+@@ -437,6 +437,9 @@
+                 if (req->retry_delay > 0) hv_msleep(req->retry_delay);
+                 goto connect;
+             }
++            // The connection ended before the message did: a close leaves errno at 0,
++            // and returning that would hand back a cut-off body as a success.
++            if (err == 0) err = ERR_RECV;
+             goto disconnect;
+         }
+         last_data_time = gettick_ms();
+@@ -483,6 +486,10 @@
+         if (nrecv <= 0) {
+             int err = socket_errno();
+             if (err == EINTR) continue;
++            // A close ends a body that has no length; a TLS peer that skips close_notify
++            // surfaces as -1 with errno 0. A receive timeout is not an end.
++            if ((nrecv == 0 || err == 0) && cli->parser->IsEof()) err = 0;
++            else if (err == 0) err = ERR_RECV;
+             cli->Close();
+             return err;
+         }

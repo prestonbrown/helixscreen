@@ -10,8 +10,8 @@
     "text_muted": "#D5C4A1",
     "text_subtle": "#928374",
     "primary": "#83A598",
-    "secondary": "#D3869B",
-    "tertiary": "#8EC07C",
+    "secondary": "#8EC07C",
+    "tertiary": "#D3869B",
     "info": "#83A598",
     "success": "#B8BB26",
     "warning": "#FABD2F",
@@ -27,19 +27,20 @@
     "text": "#3C3836",
     "text_muted": "#504945",
     "text_subtle": "#665C54",
-    "primary": "#458588",
-    "secondary": "#B16286",
-    "tertiary": "#689D6A",
-    "info": "#458588",
+    "primary": "#076678",
+    "secondary": "#427B58",
+    "tertiary": "#8F3F71",
+    "info": "#076678",
     "success": "#79740E",
     "warning": "#B57614",
-    "danger": "#CC241D",
-    "focus": "#458588"
+    "danger": "#9D0006",
+    "focus": "#076678"
   },
   "border_radius_size": 3,
   "border_width": 1,
   "border_opacity": 40,
   "shadow_intensity": 0,
   "shadow_opa": 0,
-  "shadow_offset_y": 2
+  "shadow_offset_y": 2,
+  "progress_style": "flat"
 }

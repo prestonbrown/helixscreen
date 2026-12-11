@@ -10,7 +10,7 @@
 #include "ui_toast_manager.h"
 
 #include "app_globals.h"
-#include "core/subject.h"
+#include "core/observer_factory.h"
 #include "core/timer_guard.h"
 #include "display_settings_manager.h"
 #include "exception_policy.h"
@@ -22,6 +22,7 @@
 #include "lvgl.h"
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
+#include "src/ui/panel_widgets/tips_model.h"
 #include "subject_debug_registry.h"
 #include "subject_managed_panel.h"
 #include "text_measure.h"
@@ -40,47 +41,6 @@
 static constexpr uint32_t kTipRotationIntervalMs = 60000;
 
 static constexpr uint32_t kTipFadeDurationMs = 300;
-
-// Consecutive polls that found no featured record, shared by every instance: the
-// poll slows while no writer exists (featured_tip::poll_interval_ms).
-static int s_featured_misses = 0;
-
-// The featured line last shown or passed over, shared by every instance so a
-// recycled widget does not show it again.
-static std::string s_last_featured_id;
-
-// The featured line on screen, when it was posted and when it went up. Shared
-// so it holds the tile across a grid rebuild that recycles the widget.
-static helix::PrintingTip s_featured_tip;
-static double s_featured_posted_at = 0.0;
-static uint32_t s_featured_shown_at = 0;
-
-static double unix_now_s() {
-    return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch())
-        .count();
-}
-
-/// Whether the featured line keeps the tile from the tips: while it is current
-/// when it replaces them, else for one rotation interval.
-static bool featured_tip_holds_tile(bool featured_only) {
-    if (s_featured_tip.title.empty()) {
-        return false;
-    }
-    if (featured_only) {
-        helix::featured_tip::FeaturedTip age_only;
-        age_only.posted_at = s_featured_posted_at;
-        return helix::featured_tip::is_fresh(age_only, unix_now_s(),
-                                             helix::featured_tip::kReplaceMaxAgeSeconds);
-    }
-    return lv_tick_elaps(s_featured_shown_at) < kTipRotationIntervalMs;
-}
-
-// Subject owned by TipsWidget module — created before XML bindings resolve
-static helix::Subject s_status_subject;
-static HELIX_PSRAM_BSS char s_status_buffer[512];
-// 1 while the label shows a featured line, which hides the "Tip:" label
-static helix::Subject s_featured_subject;
-static helix::WidgetSubjects s_subjects{"TipsWidgetSubjects"};
 
 /// Widest unbreakable run of any tip title in `font`. LVGL wraps after any of
 /// LV_TXT_BREAK_CHARS (a space is dropped at the line end, the others stay on
@@ -110,25 +70,11 @@ static int tips_component_px(const char* name) {
     return value ? lv_xml_atoi(value) : 0;
 }
 
-static void tips_widget_init_subjects() {
-    s_subjects.ensure_init([] {
-        s_status_subject.init_string(s_status_buffer, nullptr, sizeof(s_status_buffer),
-                                     "Welcome to HelixScreen");
-        s_subjects.publish("status_text", &s_status_subject);
-        HELIX_SUBJECT_DEBUG_REGISTER(&s_status_subject, "status_text", LV_SUBJECT_TYPE_STRING);
-        s_featured_subject.init_int(0);
-        s_subjects.publish("tip_is_featured", &s_featured_subject);
-        HELIX_SUBJECT_DEBUG_REGISTER(&s_featured_subject, "tip_is_featured", LV_SUBJECT_TYPE_INT);
-
-        spdlog::debug("[TipsWidget] Subjects initialized (status_text, tip_is_featured)");
-    });
-}
-
 namespace helix {
 void register_tips_widget() {
-    register_widget_factory("tips",
-                            [](const std::string&) { return std::make_unique<TipsWidget>(); });
-    register_widget_subjects("tips", tips_widget_init_subjects);
+    register_widget_factory("tips", [](const std::string& instance_id) {
+        return std::make_unique<TipsWidget>(instance_id);
+    });
 
     // Register XML event callbacks at startup (before any XML is parsed)
     lv_xml_register_event_cb(nullptr, "tip_text_clicked_cb", TipsWidget::tip_text_clicked_cb);
@@ -137,7 +83,13 @@ void register_tips_widget() {
 
 using namespace helix;
 
-TipsWidget::TipsWidget() = default;
+TipsWidget::TipsWidget(const std::string& instance_id) : PanelWidget(instance_id) {
+    // This copy's own line: each copy rotates its own tips and fits them to its box.
+    status_text_ = instance_subjects().add_string("status_text", 512, "Welcome to HelixScreen");
+    // 1 while the label shows a featured line, which hides the "Tip:" label
+    featured_subject_ = instance_subjects().add_int("tip_is_featured", 0);
+    tips_model::init_subjects();
+}
 
 TipsWidget::~TipsWidget() {
     detach();
@@ -173,7 +125,6 @@ void TipsWidget::detach() {
         }
     }
     stop_timers();
-    lifetime_.invalidate();
 
     tip_label_ = nullptr;
 
@@ -201,11 +152,16 @@ void TipsWidget::on_activate() {
         spdlog::debug("[TipsWidget] Started tip rotation timer ({}ms interval)",
                       kTipRotationIntervalMs);
     }
-    if (!featured_poll_timer_) {
-        featured_poll_timer_ = lv_timer_create(
-            featured_poll_timer_cb, featured_tip::poll_interval_ms(s_featured_misses), this);
+    if (!polling_held_) {
+        polling_held_ = true;
+        held_replaces_tips_ = featured_only_;
+        tips_model::hold_polling(held_replaces_tips_);
     }
-    poll_featured_tip();
+    // Fires at once too, so a line that arrived while this tile was away shows now.
+    featured_observer_ = helix::ui::observe<int>(
+        tips_model::version_subject(), this,
+        [](TipsWidget* self, int /*version*/) { self->show_featured_if_held(); },
+        tips_model::lifetime());
 }
 
 void TipsWidget::on_deactivate() {
@@ -216,8 +172,6 @@ void TipsWidget::on_deactivate() {
     }
 
     stop_timers();
-    // A featured-line reply that lands after this is dropped.
-    lifetime_.invalidate();
     spdlog::debug("[TipsWidget] Stopped tip timers");
 }
 
@@ -226,9 +180,10 @@ void TipsWidget::stop_timers() {
         helix::ui::lv_timer_cancel_safe(tip_rotation_timer_);
         tip_rotation_timer_ = nullptr;
     }
-    if (featured_poll_timer_) {
-        helix::ui::lv_timer_cancel_safe(featured_poll_timer_);
-        featured_poll_timer_ = nullptr;
+    featured_observer_.reset();
+    if (polling_held_) {
+        polling_held_ = false;
+        tips_model::release_polling(held_replaces_tips_);
     }
 }
 
@@ -327,9 +282,8 @@ void TipsWidget::fit_title_font() {
 
 void TipsWidget::set_displayed_tip(const PrintingTip& tip) {
     current_tip_ = tip;
-    std::snprintf(s_status_buffer, sizeof(s_status_buffer), "%s", tip.title.c_str());
-    lv_subject_set_string(&s_status_subject, s_status_buffer);
-    lv_subject_set_int(&s_featured_subject, featured_tip::is_featured(tip) ? 1 : 0);
+    lv_subject_set_string(status_text_, tip.title.c_str());
+    lv_subject_set_int(featured_subject_, featured_tip::is_featured(tip) ? 1 : 0);
     fit_title_font();
 }
 
@@ -350,10 +304,10 @@ bool TipsWidget::on_edit_configure() {
 }
 
 void TipsWidget::update_tip_of_day() {
-    if (featured_tip_holds_tile(featured_only_)) {
+    if (tips_model::holds_tile(featured_only_)) {
         // Already up: a rotation does not fade the same line out and back in.
-        if (current_tip_.id != s_featured_tip.id || tip_animating_) {
-            show_tip(s_featured_tip);
+        if (current_tip_.id != tips_model::featured().id || tip_animating_) {
+            show_tip(tips_model::featured());
         }
         return;
     }
@@ -389,70 +343,14 @@ void TipsWidget::show_tip(const PrintingTip& tip) {
     spdlog::trace("[TipsWidget] Updated tip (instant): {}", tip.title);
 }
 
-void TipsWidget::poll_featured_tip() {
-    IMoonrakerAPI* api = get_moonraker_api();
-    if (!api) {
+void TipsWidget::show_featured_if_held() {
+    if (!tips_model::holds_tile(featured_only_) || current_tip_.id == tips_model::featured().id)
         return;
-    }
-    api->database_get_item(
-        featured_tip::kNamespace, featured_tip::kKey,
-        lifetime_.bg_cb("TipsWidget::featured_tip",
-                        [this](const nlohmann::json& value) {
-                            s_featured_misses = 0;
-                            set_featured_poll_interval();
-                            apply_featured_tip(value);
-                        }),
-        // No featured line: Moonraker answers a missing key with an
-        // error, which is the normal state without a writer, and
-        // after a switch to a printer that has none.
-        lifetime_.bg_cb("TipsWidget::featured_tip_missing", [this](const MoonrakerError& err) {
-            spdlog::trace("[TipsWidget] No featured tip: {}", err.message);
-            ++s_featured_misses;
-            set_featured_poll_interval();
-            drop_featured_tip();
-        }));
-}
-
-void TipsWidget::set_featured_poll_interval() {
-    if (featured_poll_timer_) {
-        lv_timer_set_period(featured_poll_timer_,
-                            featured_tip::poll_interval_ms(s_featured_misses));
-    }
-}
-
-void TipsWidget::apply_featured_tip(const nlohmann::json& value) {
-    const auto featured = featured_tip::parse_record(value);
-    if (!featured || featured->id == s_last_featured_id) {
-        return;
-    }
-    s_last_featured_id = featured->id;
-    if (!featured_tip::is_fresh(*featured, unix_now_s(),
-                                featured_tip::max_age_seconds(featured_only_))) {
-        spdlog::debug("[TipsWidget] Skipping stale featured tip {}", featured->id);
-        return;
-    }
-    spdlog::info("[TipsWidget] Showing featured tip from {}", featured->source);
-    s_featured_tip = featured_tip::to_printing_tip(*featured);
-    s_featured_posted_at = featured->posted_at;
-    s_featured_shown_at = lv_tick_get();
-    show_tip(s_featured_tip);
+    show_tip(tips_model::featured());
     // The featured line gets a full rotation interval before the next tip.
     if (tip_rotation_timer_) {
         lv_timer_reset(tip_rotation_timer_);
     }
-}
-
-void TipsWidget::drop_featured_tip() {
-    // Mixed in, a line leaves on its own after one rotation. Replacing the
-    // tips, it would stay up with no record behind it, so the tips come back
-    // at the next rotation, and a record that reappears shows again.
-    if (!featured_only_ || s_featured_tip.title.empty()) {
-        return;
-    }
-    spdlog::debug("[TipsWidget] Featured tip gone, back to tips");
-    s_featured_tip = PrintingTip{};
-    s_featured_posted_at = 0.0;
-    s_last_featured_id.clear();
 }
 
 void TipsWidget::start_tip_fade_transition(const PrintingTip& new_tip) {
@@ -575,12 +473,5 @@ void TipsWidget::tip_rotation_timer_cb(lv_timer_t* timer) {
     auto* self = static_cast<TipsWidget*>(lv_timer_get_user_data(timer));
     if (self) {
         self->handle_tip_rotation_timer();
-    }
-}
-
-void TipsWidget::featured_poll_timer_cb(lv_timer_t* timer) {
-    auto* self = static_cast<TipsWidget*>(lv_timer_get_user_data(timer));
-    if (self) {
-        self->poll_featured_tip();
     }
 }

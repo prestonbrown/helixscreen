@@ -4,22 +4,13 @@
 #include "test_fixtures.h"
 
 #include "ui_button.h"
-#include "ui_card.h"
-#include "ui_dialog.h"
 #include "ui_fault_path.h"
-#include "ui_filament_motion_glyph.h"
-#include "ui_humidity_drop.h"
 #include "ui_icon.h"
 #include "ui_nav.h"
-#include "ui_plate_glow.h"
 #include "ui_progress_bar.h"
 #include "ui_swatch.h"
-#include "ui_switch.h"
-#include "ui_temp_display.h"
 #include "ui_text.h"
 #include "ui_text_input.h"
-#include "ui_tile_rung.h"
-#include "ui_unit_art.h"
 
 #include "app_globals.h"
 #include "material_settings_manager.h"
@@ -212,20 +203,16 @@ void XMLTestFixture::setup_global_xml_registrations_once() {
     // styles.<name> reference - otherwise those references fail silently.
     lv_xml_register_component_from_file("A:ui_xml/styles.xml");
 
-    // 4. Register custom widgets (must be done before loading components that use them)
-    helix::ui::icon::register_widget(); // icon component
-    helix::ui::register_unit_art_widget();
-    helix::ui::register_humidity_drop_widget();         // humidity_drop
-    helix::ui::register_filament_motion_glyph_widget(); // filament_motion_glyph
-    helix::ui::register_plate_glow_widget();            // plate_glow
-    helix::ui::register_tile_rung_binding();            // <bind_tile_rung>
-    helix::ui::register_swatch_paint_widget();          // <swatch_paint>, inside color_swatch
-    ui_text_init();         // text_heading, text_body, text_small, text_xs
-    ui_text_input_init();   // text_input (textarea with bind_text support)
-    ui_button_init();       // ui_button with bind_icon support
-    ui_progress_bar_init(); // progress_bar (print progress, preview card)
-    ui_card_register();     // ui_card
-    ui_temp_display_init(); // temp_display
+    // 4. Register custom widgets (must be done before loading components that use them).
+    // The boots' own list, so a component a test builds finds the widgets it
+    // extends exactly as the app does. The calls after it are the ones the app
+    // makes in register_xml_components(), which this fixture does not run.
+    helix::register_custom_widgets();
+    helix::ui::register_swatch_paint_widget(); // <swatch_paint>, inside color_swatch
+    ui_text_init();                            // text_heading, text_body, text_small, text_xs
+    ui_text_input_init();                      // text_input (textarea with bind_text support)
+    ui_button_init();                          // ui_button with bind_icon support
+    ui_progress_bar_init();                    // progress_bar (print progress, preview card)
 
     // 5. Register no-op callbacks for event handlers in XML components
     lv_xml_register_event_cb(nullptr, "", xml_test_noop_event_callback);
@@ -254,9 +241,6 @@ void XMLTestFixture::setup_global_xml_registrations_once() {
     lv_xml_register_component_from_file("A:ui_xml/components/preview_stack.xml");
     lv_xml_register_component_from_file("A:ui_xml/components/progress_bar.xml");
 
-    // Register widgets needed by favorite_macro_config_modal
-    ui_dialog_register();
-    ui_switch_register();
     // Register favorite macro widget callbacks, subjects, and the new modal component
     helix::register_favorite_macro_widgets();
     // Register no-op for optional setting_toggle_row info button callback

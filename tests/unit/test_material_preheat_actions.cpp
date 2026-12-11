@@ -110,7 +110,7 @@ void press(PreheatAction action, Harness& h) {
         break;
     }
     case PreheatAction::HOME_WIDGET: {
-        helix::PreheatWidget widget(h.state);
+        helix::PreheatWidget widget("preheat", h.state);
         widget.set_config({{"material_index", 2}});
         WidgetAccess::handle_apply(widget);
         break;
@@ -516,7 +516,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix_test::ScopedSharedResource<helix::TemperatureController> controller(
         std::make_shared<helix::TemperatureController>(h.state, &h.api));
     helix::MaterialSettingsManager::instance().set_override("ABS", abs_override(std::nullopt));
-    helix::PreheatWidget widget(h.state);
+    helix::PreheatWidget widget("preheat", h.state);
     widget.set_config({{"material_index", 2}});
     WidgetAccess::set_tool_target(widget, -1);
 
@@ -546,7 +546,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix_test::ScopedSharedResource<helix::TemperatureController> controller(
         std::make_shared<helix::TemperatureController>(h.state, &h.api));
     helix::MaterialSettingsManager::instance().set_override("ABS", abs_override("HEAT_ABS", false));
-    helix::PreheatWidget widget(h.state);
+    helix::PreheatWidget widget("preheat", h.state);
     widget.set_config({{"material_index", 2}});
     const int tool_target = GENERATE(1, -1);
     CAPTURE(tool_target);

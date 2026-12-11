@@ -1168,7 +1168,7 @@ test-smoke: test-build
 # exec'ing with neither would leave Phase 2 at -j1, building hundreds of files
 # serially.
 ifndef _PARALLEL_GUARD
-$(TEST_BIN): FORCE | prune-orphan-test-objs
+$(TEST_BIN): FORCE | prune-orphan-test-objs translation-packs
 	@# Phase 1 has no object prerequisites, so this is the last point at which
 	@# a toolchain swap can still be caught before test objects compile.
 	$(check-toolchain-change)

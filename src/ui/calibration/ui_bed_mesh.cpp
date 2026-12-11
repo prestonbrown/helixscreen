@@ -166,7 +166,7 @@ static void draw_async_placeholder(lv_layer_t* layer, const lv_area_t* coords, i
     lv_draw_label_dsc_t label_dsc;
     lv_draw_label_dsc_init(&label_dsc);
     label_dsc.color = theme_manager_get_color("text");
-    label_dsc.font = &noto_sans_14;
+    label_dsc.font = helix::theme_scaled_face("noto_sans_14", &noto_sans_14);
     label_dsc.opa = LV_OPA_60;
     label_dsc.align = LV_TEXT_ALIGN_CENTER;
     label_dsc.text = "Rendering...";

@@ -254,3 +254,109 @@ TEST_CASE_METHOD(ThemeEditorSwatchFixture,
     CHECK(look(sliders) == active);
     CHECK(look(grid) != active);
 }
+
+namespace {
+
+lv_obj_t* row_control(lv_obj_t* root, const char* row, const char* control) {
+    lv_obj_t* row_obj = lv_obj_find_by_name(root, row);
+    REQUIRE(row_obj != nullptr);
+    lv_obj_t* obj = lv_obj_find_by_name(row_obj, control);
+    REQUIRE(obj != nullptr);
+    return obj;
+}
+
+std::string subject_string(const char* name) {
+    lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
+    REQUIRE(subject != nullptr);
+    return lv_subject_get_string(subject);
+}
+
+} // namespace
+
+TEST_CASE_METHOD(ThemeEditorSwatchFixture, "Theme editor look controls edit the theme they show",
+                 "[theme_editor][look_controls]") {
+    auto& editor = get_theme_editor_overlay();
+    REQUIRE(editor.show(lv_screen_active()));
+    settle();
+    lv_obj_t* root = editor.get_root();
+    REQUIRE(root != nullptr);
+    const helix::ThemeProperties loaded = editor.get_editing_theme().properties;
+    REQUIRE_FALSE(editor.is_dirty());
+
+    const auto pick = [](lv_obj_t* dropdown, uint32_t index) {
+        lv_dropdown_set_selected(dropdown, index);
+        lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
+    };
+    const auto slide = [](lv_obj_t* slider, int value) {
+        lv_slider_set_value(slider, value, LV_ANIM_OFF);
+        lv_obj_send_event(slider, LV_EVENT_VALUE_CHANGED, nullptr);
+    };
+
+    SECTION("button style dropdown") {
+        lv_obj_t* dropdown = row_control(root, "row_button_style", "dropdown");
+        CHECK(lv_dropdown_get_selected(dropdown) == static_cast<uint32_t>(loaded.button_style));
+        REQUIRE(loaded.button_style != helix::ButtonStyle::Outline);
+        pick(dropdown, 3);
+        CHECK(editor.get_editing_theme().properties.button_style == helix::ButtonStyle::Outline);
+        CHECK(editor.is_dirty());
+    }
+    SECTION("progress style dropdown") {
+        lv_obj_t* dropdown = row_control(root, "row_progress_style", "dropdown");
+        CHECK(lv_dropdown_get_selected(dropdown) == static_cast<uint32_t>(loaded.progress_style));
+        REQUIRE(loaded.progress_style != helix::ProgressStyle::Glass);
+        pick(dropdown, 3);
+        CHECK(editor.get_editing_theme().properties.progress_style == helix::ProgressStyle::Glass);
+        CHECK(editor.is_dirty());
+    }
+    SECTION("separate cards switch") {
+        REQUIRE(loaded.card_style == helix::CardStyle::Fused);
+        lv_obj_t* toggle = row_control(root, "row_separate_cards", "toggle");
+        CHECK_FALSE(lv_obj_has_state(toggle, LV_STATE_CHECKED));
+        lv_obj_add_state(toggle, LV_STATE_CHECKED);
+        lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+        CHECK(editor.get_editing_theme().properties.card_style == helix::CardStyle::Separate);
+        CHECK(editor.is_dirty());
+    }
+    SECTION("widget spacing slider and its readout") {
+        REQUIRE(loaded.widget_spacing == 0);
+        CHECK(subject_string("theme_editor_spacing_name") == "Standard");
+        slide(row_control(root, "row_widget_spacing", "slider"), 2);
+        CHECK(editor.get_editing_theme().properties.widget_spacing == 2);
+        CHECK(subject_string("theme_editor_spacing_name") == "Spacious");
+        CHECK(editor.is_dirty());
+    }
+    SECTION("button radius slider and its readout") {
+        REQUIRE_FALSE(loaded.button_radius_size.has_value());
+        REQUIRE(loaded.border_radius_size != 7);
+        slide(row_control(root, "row_button_radius", "slider"), 7);
+        CHECK(editor.get_editing_theme().properties.button_radius_size == 7);
+        CHECK(subject_string("theme_editor_button_radius_name") == "Full");
+        CHECK(editor.is_dirty());
+    }
+}
+
+TEST_CASE_METHOD(ThemeEditorSwatchFixture,
+                 "Theme editor sliders move back to a reloaded theme's spacing and button radius",
+                 "[theme_editor][look_controls]") {
+    auto& editor = get_theme_editor_overlay();
+    REQUIRE(editor.show(lv_screen_active()));
+    settle();
+    lv_obj_t* root = editor.get_root();
+    REQUIRE(root != nullptr);
+    const helix::ThemeProperties loaded = editor.get_editing_theme().properties;
+    REQUIRE(loaded.widget_spacing == 0);
+    REQUIRE(loaded.effective_button_radius_size() != 7);
+
+    lv_obj_t* spacing = row_control(root, "row_widget_spacing", "slider");
+    lv_obj_t* button_radius = row_control(root, "row_button_radius", "slider");
+    lv_slider_set_value(spacing, 2, LV_ANIM_OFF);
+    lv_obj_send_event(spacing, LV_EVENT_VALUE_CHANGED, nullptr);
+    lv_slider_set_value(button_radius, 7, LV_ANIM_OFF);
+    lv_obj_send_event(button_radius, LV_EVENT_VALUE_CHANGED, nullptr);
+    REQUIRE(editor.is_dirty());
+
+    editor.load_theme(DisplaySettingsManager::instance().get_theme_name());
+
+    CHECK(lv_slider_get_value(spacing) == 0);
+    CHECK(lv_slider_get_value(button_radius) == loaded.effective_button_radius_size());
+}

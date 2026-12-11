@@ -2,6 +2,11 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
+  <api>
+    <!-- Prefix of the reading's subjects: clog_meter, AmsState's unconfigured
+         reading, or a configured meter's own. The note stays AmsState's. -->
+    <prop name="meter" type="string" default="clog_meter"/>
+  </api>
   <!--
     The FlowGuard bar itself, at content height, with no opinion about how it
     is placed (#1017).
@@ -11,7 +16,8 @@
     One job per slot, and no slot repeats another: the source on the top left,
     its severity as a glyph on the top right, the reading underneath, and end
     labels only in Flowguard, where the two directions mean opposite faults.
-    Everything but the glyph comes straight off the AmsState subjects.
+    Everything but the glyph comes straight off the reading's subjects, named
+    by the meter prop.
 
     UiClogBar owns only what has to be measured: the fill, the value marker,
     the peak tick and the danger shading, all positioned inside clog_bar_track.
@@ -27,7 +33,7 @@
     <lv_obj name="clog_bar"
             width="100%" height="content" style_pad_all="0" style_pad_row="#space_xs" style_pad_column="0"
             scrollable="false" flex_flow="column" style_flex_cross_place="center" clickable="false" event_bubble="true">
-      <bind_flag_if_eq subject="clog_meter_mode" flag="hidden" ref_value="0"/>
+      <bind_flag_if_eq subject="${meter}_mode" flag="hidden" ref_value="0"/>
 
       <!-- What is measuring on the left, how worried it is on the right. The
            severity is a glyph rather than a word: it is the one slot whose
@@ -39,7 +45,7 @@
               style_flex_main_place="space_between" style_flex_cross_place="center" clickable="false"
               event_bubble="true">
         <text_tiny name="clog_bar_mode_text"
-                   bind_text="clog_meter_mode_text" style_text_color="#text_muted" clickable="false" event_bubble="true"/>
+                   bind_text="${meter}_mode_text" style_text_color="#text_muted" clickable="false" event_bubble="true"/>
         <lv_obj name="clog_bar_status"
                 width="content" height="content" style_pad_all="0" scrollable="false" clickable="false"
                 event_bubble="true">
@@ -47,22 +53,22 @@
           <lv_label name="clog_bar_status_off"
                     align="center" text="#icon_eye_off" style_text_font="mdi_icons_16" style_text_color="#text_muted"
                     clickable="false" event_bubble="true">
-            <bind_flag_if_not_eq subject="clog_meter_status" flag="hidden" ref_value="-1"/>
+            <bind_flag_if_not_eq subject="${meter}_status" flag="hidden" ref_value="-1"/>
           </lv_label>
           <lv_label name="clog_bar_status_ok"
                     align="center" text="#icon_check_circle" style_text_font="mdi_icons_16" style_text_color="#primary"
                     clickable="false" event_bubble="true">
-            <bind_flag_if_not_eq subject="clog_meter_status" flag="hidden" ref_value="0"/>
+            <bind_flag_if_not_eq subject="${meter}_status" flag="hidden" ref_value="0"/>
           </lv_label>
           <lv_label name="clog_bar_status_warning"
                     align="center" text="#icon_alert" style_text_font="mdi_icons_16" style_text_color="#warning"
                     clickable="false" event_bubble="true">
-            <bind_flag_if_not_eq subject="clog_meter_status" flag="hidden" ref_value="1"/>
+            <bind_flag_if_not_eq subject="${meter}_status" flag="hidden" ref_value="1"/>
           </lv_label>
           <lv_label name="clog_bar_status_fault"
                     align="center" text="#icon_filament_sensor_alert" style_text_font="mdi_icons_16"
                     style_text_color="#danger" clickable="false" event_bubble="true">
-            <bind_flag_if_not_eq subject="clog_meter_status" flag="hidden" ref_value="2"/>
+            <bind_flag_if_not_eq subject="${meter}_status" flag="hidden" ref_value="2"/>
           </lv_label>
         </lv_obj>
       </lv_obj>
@@ -76,9 +82,8 @@
              band, which the shading already says, so the labels come off and
              the track takes their width. -->
         <text_tiny name="clog_bar_label_left"
-                   bind_text="clog_meter_label_left" style_text_color="#text_muted" clickable="false"
-                   event_bubble="true">
-          <bind_flag_if_not_eq subject="clog_meter_mode" flag="hidden" ref_value="2"/>
+                   bind_text="${meter}_label_left" style_text_color="#text_muted" clickable="false" event_bubble="true">
+          <bind_flag_if_not_eq subject="${meter}_mode" flag="hidden" ref_value="2"/>
         </text_tiny>
         <lv_obj name="clog_bar_track"
                 height="#meter_track_h" flex_grow="1" style_pad_all="0" style_bg_color="#overlay_bg" style_bg_opa="255"
@@ -120,19 +125,18 @@
                   style_radius="0" style_border_width="0" scrollable="false" clickable="false" event_bubble="true"/>
         </lv_obj>
         <text_tiny name="clog_bar_label_right"
-                   bind_text="clog_meter_label_right" style_text_color="#text_muted" clickable="false"
-                   event_bubble="true">
-          <bind_flag_if_not_eq subject="clog_meter_mode" flag="hidden" ref_value="2"/>
+                   bind_text="${meter}_label_right" style_text_color="#text_muted" clickable="false" event_bubble="true">
+          <bind_flag_if_not_eq subject="${meter}_mode" flag="hidden" ref_value="2"/>
         </text_tiny>
       </lv_obj>
 
       <!-- The reading, and nothing when there is not one. What used to be a
            blank line under a bare track is now answered by the status glyph
-           above: clog_meter_status folds in clog_meter_is_safe(), so the same
+           above: ${meter}_status folds in clog_meter_is_safe(), so the same
            state the arc stands a check icon in for reads OK here. A second
            check down here would just be the first one twice. -->
       <text_small name="clog_bar_center_text"
-                  bind_text="clog_meter_center_text" style_text_align="center" clickable="false" event_bubble="true"/>
+                  bind_text="${meter}_center_text" style_text_align="center" clickable="false" event_bubble="true"/>
       <!-- Why the detector tripped, or that tangle prevention is working;
            all three hidden when the backend has nothing to add. The reason is
            firmware text from clog_meter_note_text; the other two are fixed

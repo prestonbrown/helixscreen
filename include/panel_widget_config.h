@@ -10,6 +10,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -246,6 +247,11 @@ class PanelWidgetConfig {
     /// Generate the next unique instance ID for a multi-instance base ID.
     /// Scans ALL pages for base_id:N patterns and returns base_id:(max_N+1).
     std::string mint_instance_id(const std::string& base_id);
+
+    /// The id the catalog places for @p base_id: the bare id while that copy is on
+    /// no grid, so a removed first copy comes back with its settings, else a newly
+    /// minted base_id:N.
+    std::string next_placeable_id(const std::string& base_id);
 
     /// Remove an entry entirely from ANY page (first match).
     void delete_entry(const std::string& id);
@@ -498,6 +504,10 @@ class PanelWidgetConfig {
     /// so anything asking "is it already on the grid" (the widget catalog)
     /// must ask this, not is_enabled().
     bool is_placed(const std::string& id) const;
+
+    /// Whether any copy of @p type_id ("notifications", "notifications:2", ...)
+    /// holds a grid cell.
+    bool is_any_copy_placed(std::string_view type_id) const;
 
     /// Get per-widget config for a given widget ID (searches all pages)
     nlohmann::json get_widget_config(const std::string& id) const;

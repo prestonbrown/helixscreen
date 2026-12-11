@@ -239,6 +239,18 @@ def widget_ordinal(el, paths, view):
     return 0
 
 
+PROP_REF_RE = re.compile(r"\$\{(\w+)\}|\$(\w+)")
+
+
+def resolve_props(value, defaults):
+    """`value` with each `$prop` / `${prop}` that has a default replaced by it;
+    a reference with no default stays, and the binding stays undrivable."""
+    def sub(m):
+        name = m.group(1) or m.group(2)
+        return defaults.get(name, m.group(0))
+    return PROP_REF_RE.sub(sub, value)
+
+
 def scan(path, text):
     """Yield (widget_name, nth, build, kind, bits, [Binding]) for every composed
     property. `nth` is the widget's index among the same-named widgets built
@@ -258,6 +270,12 @@ def scan(path, text):
     exprs = {e.attrib["name"]: e.attrib.get("expr", "")
              for e in root.iter("subject_expr") if "name" in e.attrib}
     paths = branches(view, exprs)
+    # A component built without attrs (as the test builds each one) gives every
+    # `$prop` / `${prop}` its declared default, so a subject named through a prop
+    # with a default is the default's subject.
+    defaults = {p.attrib["name"]: p.attrib["default"]
+                for p in root.iter("prop")
+                if p.attrib.get("name") and p.attrib.get("default")}
     for parent in root.iter():
         buckets = {}
         for child in parent:
@@ -270,10 +288,12 @@ def scan(path, text):
                 continue
             # Three things a test cannot drive, all recorded rather than skipped so
             # the group still counts: a `cond=` expression, a subject the
-            # instantiating parent supplies as `$param` (an empty one is the
+            # instantiating parent supplies as a `$param` with no default (an empty one is the
             # engine's documented "no binding" escape), and a `ref_value` that is a
             # `${...}` substitution resolved per <repeat> iteration.
-            subject = child.attrib.get("subject", "")
+            subject = resolve_props(child.attrib.get("subject", ""), defaults)
+            if subject != child.attrib.get("subject", ""):
+                child.set("subject", subject)
             unbindable = (suffix is None or not subject or subject.startswith("$")
                           or not INT_RE.fullmatch(child.attrib.get("ref_value", "")))
             buckets.setdefault((kind, bits), []).append(
@@ -345,7 +365,7 @@ def render_cpp(rows):
         "// held one at a time, so only the each-alone phase applies to that row.",
         "//",
         "// Rows left out are counted at the bottom - a cond= expression, a subject",
-        "// the instantiating parent supplies as $param, a ref_value that is a",
+        "// the instantiating parent supplies as a $param with no default, a ref_value that is a",
         "// per-iteration ${...} substitution, or an <if> branch whose cond is more than",
         "// one comparison.",
         "",

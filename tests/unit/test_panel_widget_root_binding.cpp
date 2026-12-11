@@ -14,6 +14,7 @@ using namespace helix;
 namespace {
 
 struct RootSpy : PanelWidget {
+    RootSpy() : PanelWidget("root_spy") {}
     void* user_data_in_attach = nullptr;
     lv_obj_t* root_in_attach = nullptr;
     void* user_data_in_detach = nullptr;
@@ -32,9 +33,6 @@ struct RootSpy : PanelWidget {
     void on_size_changed(int, int, int w, int) override {
         ++sizes;
         last_w = w;
-    }
-    const char* id() const override {
-        return "root_spy";
     }
 };
 

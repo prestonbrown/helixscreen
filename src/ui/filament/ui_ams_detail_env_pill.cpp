@@ -124,11 +124,20 @@ void reserve_env_pill_room(lv_obj_t* pill, bool in_row) {
         lv_obj_set_style_pad_right(row, room, LV_PART_MAIN);
 }
 
+void record_env_pill_plan(EnvPillPlan& plan, lv_obj_t* pill) {
+    if (lv_obj_t* parent = pill ? lv_obj_get_parent(pill) : nullptr) {
+        lv_area_t content;
+        lv_obj_get_content_coords(parent, &content);
+        plan.frame = {content.x1, content.y1};
+    }
+    update_env_pill();
+}
+
 void update_env_pill() {
     lv_obj_t* pill = s_tray.env_indicator;
     if (!pill)
         return;
-    const EnvPillPlan& plan = s_tray.env_pill;
+    EnvPillPlan plan = s_tray.env_pill;
     reserve_env_pill_room(pill, plan.valid && plan.in_row);
     // A hidden pill is placed too: its binding can show it again with no size change to place
     // it then.
@@ -141,6 +150,10 @@ void update_env_pill() {
     const int32_t w = lv_obj_get_width(pill);
     const int32_t h = lv_obj_get_height(pill);
     lv_obj_t* parent = lv_obj_get_parent(pill);
+    lv_area_t content;
+    lv_obj_get_content_coords(parent, &content);
+    plan.left += content.x1 - plan.frame.x;
+    plan.y += content.y1 - plan.frame.y;
     lv_area_t view;
     if (!shown_area(parent, view))
         lv_obj_get_coords(parent, &view);
@@ -161,8 +174,6 @@ void update_env_pill() {
         plan, w, h, view, over_art && labels.keep_out_n > 0 ? &labels : nullptr,
         [&](int32_t x1, int32_t x2) { return unit ? unit->top_in(x1, x2) : INT32_MAX; },
         clear_bypass ? &room : nullptr, gap);
-    lv_area_t content;
-    lv_obj_get_content_coords(parent, &content);
     // DECLARATIVE_OK: measured layout; one absolute place, never a nudge from the last one
     lv_obj_set_pos(pill, spot.x1 - content.x1, spot.y1 - content.y1);
 }

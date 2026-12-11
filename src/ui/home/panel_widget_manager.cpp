@@ -9,6 +9,7 @@
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
 
+#include "active_theme.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "config.h"
@@ -168,7 +169,18 @@ void port_legacy_page_layouts(PanelWidgetConfig& widget_config, const std::strin
 
 } // namespace
 
-std::vector<CardRect> card_background_rects(const std::vector<CardFootprint>& footprints) {
+std::vector<CardRect> card_background_rects(const std::vector<CardFootprint>& footprints,
+                                            CardStyle style) {
+    if (style == CardStyle::Separate) {
+        std::vector<CardRect> cards;
+        for (const auto& f : footprints) {
+            // The fused pass's own rule: a one-track row reads as a status strip.
+            if (f.merges && f.rowspan > 1) {
+                cards.push_back({f.col, f.row, f.colspan, f.rowspan});
+            }
+        }
+        return cards;
+    }
     // Tracks covered by widgets that share the fused card, and tracks blocked
     // by widgets that bring a background of their own.
     struct TrackHash {
@@ -181,8 +193,11 @@ std::vector<CardRect> card_background_rects(const std::vector<CardFootprint>& fo
     // Footprints of the merging widgets, so no card piece ends inside one.
     std::vector<const CardFootprint*> merged_footprints;
     for (const auto& f : footprints) {
-        auto& covered = f.merges ? merged_tracks : occupied_by_own_card;
-        if (f.merges) {
+        // A row one track tall reads as a status strip: its widgets sit on the
+        // screen background, and a card beside it stops at its edge.
+        const bool merges = f.merges && f.rowspan > 1;
+        auto& covered = merges ? merged_tracks : occupied_by_own_card;
+        if (merges) {
             merged_footprints.push_back(&f);
         }
         for (int r = f.row; r < f.row + f.rowspan; r++) {
@@ -501,7 +516,7 @@ std::optional<WidgetSlot> resolve_slot(const std::string& panel_id, const PanelW
             slot.instance->set_config(entry.config);
             slot.component_name = slot.instance->get_component_name();
         } else {
-            slot.component_name = "panel_widget_" + entry.id;
+            slot.component_name = widget_component_name(entry.id);
         }
 #if defined(__cpp_exceptions)
     } catch (const std::exception& e) {
@@ -571,7 +586,7 @@ void announce_tile_size(lv_obj_t* tile, const std::string& widget_id, PanelWidge
             cell.colspan, cell.rowspan, width,
             static_cast<int>(grid_track_extent(metrics.cell_h, metrics.gutter, cell.rowspan)));
     }
-    if (widget_id == "ams") {
+    if (widget_type_id(widget_id) == "ams") {
         lv_obj_t* ams_child = lv_obj_get_child(tile, 0);
         if (ams_child && ui_ams_mini_status_is_valid(ams_child)) {
             ui_ams_mini_status_set_width(ams_child, width);
@@ -588,9 +603,11 @@ lv_obj_t* create_tile(lv_obj_t* container, WidgetSlot& slot, const TileCell& cel
     const auto t_create = std::chrono::steady_clock::now();
 
     // Create XML component
-    auto* widget =
-        static_cast<lv_obj_t*>(lv_xml_create(container, slot.component_name.c_str(),
-                                             slot.instance ? slot.instance->xml_attrs() : nullptr));
+    std::vector<const char*> attrs;
+    if (slot.instance)
+        attrs = slot.instance->component_attrs();
+    auto* widget = static_cast<lv_obj_t*>(lv_xml_create(container, slot.component_name.c_str(),
+                                                        attrs.empty() ? nullptr : attrs.data()));
     if (!widget) {
         spdlog::warn("[PanelWidgetManager] Failed to create widget: {} (component: {})",
                      slot.widget_id, slot.component_name);
@@ -1610,7 +1627,8 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
                                   def && def->merges_into_card});
         }
 
-        for (const CardRect& card : card_background_rects(footprints)) {
+        for (const CardRect& card :
+             card_background_rects(footprints, active_theme().properties.card_style)) {
             create_card_background(container, card, metrics);
         }
     }
@@ -1995,7 +2013,8 @@ bool PanelWidgetManager::relayout_tiles_impl(const std::string& panel_id, lv_obj
                 {c.col, c.row, c.colspan, c.rowspan, def && def->merges_into_card});
         }
     }
-    std::vector<CardRect> wanted = card_background_rects(footprints);
+    std::vector<CardRect> wanted =
+        card_background_rects(footprints, active_theme().properties.card_style);
     for (lv_obj_t* card : cards) {
         const CardRect have{lv_obj_get_style_grid_cell_column_pos(card, LV_PART_MAIN),
                             lv_obj_get_style_grid_cell_row_pos(card, LV_PART_MAIN),
@@ -2342,121 +2361,6 @@ void PanelWidgetManager::on_container_delete(lv_event_t* e) {
 
 PanelWidgetConfig& PanelWidgetManager::get_widget_config(const std::string& panel_id) {
     return cached_panel_widget_config(panel_id);
-}
-
-// -- PanelWidget base class --
-
-PanelWidget::~PanelWidget() {
-    unbind_root();
-    // The tile tree can outlive this widget: the manager drops non-reused
-    // instances after a rebuild, and app shutdown destroys panels before
-    // lv_deinit(). Uninstall the delete hook while the object is still valid,
-    // or the tree's eventual teardown would call on_root_deleted_event() on
-    // freed memory. A null delete_hook_root_ means the tree already died (the
-    // hook fired) or detach() removed it — nothing left to uninstall.
-    uninstall_delete_hook();
-}
-
-void PanelWidget::attach_tile(lv_obj_t* root, lv_obj_t* parent_screen) {
-    bind_root(root);
-    attach(root, parent_screen);
-}
-
-void PanelWidget::detach_tile() {
-    detach();
-    unbind_root();
-}
-
-void PanelWidget::bind_root(lv_obj_t* obj) {
-    unbind_root();
-    if (!obj) {
-        return;
-    }
-    root_ = obj;
-    lv_obj_set_user_data(obj, this);
-    // DECLARATIVE_OK: LV_EVENT_DELETE cleanup has no declarative equivalent.
-    lv_obj_add_event_cb(obj, on_bound_root_deleted, LV_EVENT_DELETE, this);
-}
-
-void PanelWidget::unbind_root() {
-    if (!root_ || !lv_is_initialized()) {
-        root_ = nullptr;
-        return;
-    }
-    lv_obj_remove_event_cb_with_user_data(root_, on_bound_root_deleted, this);
-    if (lv_obj_get_user_data(root_) == this) {
-        lv_obj_set_user_data(root_, nullptr);
-    }
-    root_ = nullptr;
-}
-
-// A raw lv_obj_delete() of the tree gives the widget no detach(); the root
-// pointer must not outlive it.
-void PanelWidget::on_bound_root_deleted(lv_event_t* e) {
-    auto* self = static_cast<PanelWidget*>(lv_event_get_user_data(e));
-    if (self && lv_event_get_current_target(e) == self->root_) {
-        self->root_ = nullptr;
-    }
-}
-
-void PanelWidget::record_interaction() {
-    TelemetryManager::instance().notify_widget_interaction(id());
-}
-
-void PanelWidget::install_delete_hook(lv_obj_t* root) {
-    if (!root || delete_hook_root_ == root) {
-        return;
-    }
-    // A recycled instance may still hold the hook on the tree it was detached
-    // (or re-attached away) from. Take it off there before hooking the new
-    // root, or that tree's late deletion would fire into this widget while its
-    // pointers name the successor.
-    uninstall_delete_hook();
-
-    // The home panel owns this tree; a raw lv_obj_delete() gives the widget no
-    // other notice, and the queued observer handlers would run against the
-    // freed child pointers on the next drain.
-    // DECLARATIVE_OK: LV_EVENT_DELETE cleanup has no declarative equivalent.
-    lv_obj_add_event_cb(root, on_root_deleted_event, LV_EVENT_DELETE, this);
-    delete_hook_root_ = root;
-}
-
-void PanelWidget::uninstall_delete_hook() {
-    if (delete_hook_root_ && lv_is_initialized()) {
-        lv_obj_remove_event_cb_with_user_data(delete_hook_root_, on_root_deleted_event, this);
-    }
-    delete_hook_root_ = nullptr;
-}
-
-void PanelWidget::on_root_deleted_event(lv_event_t* e) {
-    auto* self = static_cast<PanelWidget*>(lv_event_get_user_data(e));
-    if (!self) {
-        return;
-    }
-    auto* dying = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
-
-    // Only the tree the hook was installed for matters. install_delete_hook()
-    // moves the hook at attach() time, but a tree condemned without a detach
-    // (or any future path that swaps roots without going through attach) can
-    // still land its late delete event here while the successor's pointers are
-    // live — clearing those would blank a live tree. Same staleness skip as
-    // PowerPanel's and PrintStatusPanel's hooks.
-    if (dying != self->delete_hook_root_) {
-        return;
-    }
-
-    self->delete_hook_root_ = nullptr;
-    self->on_hooked_root_deleted();
-}
-
-void PanelWidget::save_widget_config(const nlohmann::json& config) {
-    if (panel_id_.empty()) {
-        spdlog::warn("[PanelWidget] save_widget_config called with no panel_id set for '{}'", id());
-        return;
-    }
-    auto& mgr = PanelWidgetManager::instance();
-    mgr.get_widget_config(panel_id_).set_widget_config(id(), config);
-    mgr.note_widget_config_saved();
 }
 
 } // namespace helix

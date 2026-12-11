@@ -485,7 +485,7 @@ int UpdateChecker::safe_exec(const std::vector<std::string>& args, const ChildEn
         close(stderr_pipe[1]); // the child holds its own copy
     }
     if (pid < 0) {
-        spdlog::error("[UpdateChecker] fork() failed: {}", strerror(errno));
+        spdlog::error("[UpdateChecker] Could not start {}: {}", program, strerror(errno));
         if (capture_stderr) {
             close(stderr_pipe[0]);
         }
@@ -2878,7 +2878,7 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
         const pid_t pid =
             spawn_child(install_script.c_str(), argv, installer_env.envp(), io, options);
         if (pid < 0) {
-            flog_error("[UpdateChecker] fork() for install failed: {}", strerror(errno));
+            flog_error("[UpdateChecker] Could not start install.sh: {}", strerror(errno));
             if (log_fd >= 0)
                 close(log_fd);
         } else {

@@ -53,6 +53,7 @@ namespace {
 /// it about via on_size_changed(), which is the only place a widget learns how
 /// much of the grid it actually got.
 struct SpanSpyWidget : helix::PanelWidget {
+    SpanSpyWidget() : PanelWidget("tips") {}
     static int s_colspan;
     static int s_rowspan;
     static int s_size_changed_count;
@@ -74,9 +75,6 @@ struct SpanSpyWidget : helix::PanelWidget {
         s_rowspan = rowspan;
         ++s_size_changed_count;
     }
-    const char* id() const override {
-        return "tips";
-    }
     std::string get_component_name() const override {
         return "test_span_spy_widget";
     }
@@ -89,11 +87,9 @@ int SpanSpyWidget::s_attach_count = 0;
 
 /// Dependency-free stand-in for the 1x1 companion widget.
 struct PlainSpyWidget : helix::PanelWidget {
+    PlainSpyWidget() : PanelWidget("shutdown") {}
     void attach(lv_obj_t*, lv_obj_t*) override {}
     void detach() override {}
-    const char* id() const override {
-        return "shutdown";
-    }
     std::string get_component_name() const override {
         return "test_span_spy_widget";
     }
@@ -446,24 +442,20 @@ struct RecordingWidget : helix::PanelWidget {
         s_attached.clear();
     }
 
-    explicit RecordingWidget(std::string wid) : wid_(std::move(wid)) {}
+    explicit RecordingWidget(std::string wid) : PanelWidget(wid) {}
 
     void attach(lv_obj_t*, lv_obj_t*) override {
-        s_attached.push_back(wid_);
+        s_attached.push_back(id());
     }
     void detach() override {}
     void on_size_changed(int colspan, int rowspan, int, int) override {
-        s_spans[wid_] = {colspan, rowspan};
-    }
-    const char* id() const override {
-        return wid_.c_str();
+        s_spans[id()] = {colspan, rowspan};
     }
     std::string get_component_name() const override {
         return "test_span_spy_widget";
     }
 
   private:
-    std::string wid_;
 };
 
 std::map<std::string, std::pair<int, int>> RecordingWidget::s_spans;

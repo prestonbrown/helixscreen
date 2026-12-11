@@ -84,6 +84,24 @@
                           value_subject="theme_editor_radius_name" value_format="%s" min_icon="minus" max_icon="plus"
                           callback="on_theme_property_changed" user_data="border_radius"/>
 
+      <setting_dropdown_row name="row_button_style"
+                            label="Button Style" icon="palette" description="How action buttons are drawn"
+                            options="Solid&#10;Tonal&#10;Tinted&#10;Outline"
+                            options_tag="Solid&#10;Tonal&#10;Tinted&#10;Outline"
+                            bind_selected="theme_editor_button_style" callback="on_theme_button_style_changed"/>
+
+      <setting_slider_row name="row_button_radius"
+                          label="Button Radius" icon="cube_outline" description="Button corner roundness" min="0"
+                          max="7" value="3" value_subject="theme_editor_button_radius_name" value_format="%s"
+                          min_icon="minus" max_icon="plus" callback="on_theme_property_changed"
+                          user_data="button_radius"/>
+
+      <setting_dropdown_row name="row_progress_style"
+                            label="Progress Style" icon="progress_clock" description="How progress bars are drawn"
+                            options="Gradient&#10;Flat&#10;Glow&#10;Glass"
+                            options_tag="Gradient&#10;Flat&#10;Glow&#10;Glass"
+                            bind_selected="theme_editor_progress_style" callback="on_theme_progress_style_changed"/>
+
       <setting_slider_row name="row_border_width"
                           label="Border Width" icon="ruler" description="Default border thickness" min="0" max="6"
                           value="1" value_subject="theme_editor_border_width" min_icon="minus" max_icon="plus"
@@ -99,6 +117,17 @@
                           label="Shadow Intensity" icon="animation" description="Drop shadow strength (0 = disabled)"
                           min="0" max="50" value="0" value_subject="theme_editor_shadow" min_icon="minus"
                           max_icon="plus" callback="on_theme_property_changed" user_data="shadow"/>
+
+      <setting_slider_row name="row_widget_spacing"
+                          label="Widget Spacing" icon="arrow_left_right" description="Gap between home screen widgets"
+                          min="0" max="2" value="0" value_subject="theme_editor_spacing_name" value_format="%s"
+                          min_icon="minus" max_icon="plus" callback="on_theme_property_changed"
+                          user_data="widget_spacing"/>
+
+      <setting_toggle_row name="row_separate_cards"
+                          label="Separate Cards" icon="view_dashboard"
+                          description="Give each home screen widget its own card" subject="theme_editor_separate_cards"
+                          callback="on_theme_separate_cards_changed"/>
 
     </overlay_panel-overlay_content>
 

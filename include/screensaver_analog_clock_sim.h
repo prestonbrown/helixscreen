@@ -158,6 +158,9 @@ struct AnalogClockOptions {
     /// Text boxes shorter than this many px are left out, with any frame drawn for them (the
     /// chronograph's date window); 0 keeps every one.
     int32_t min_text_px = 0;
+    /// A chronograph dial narrower than this many px (2 x AnalogGeom::r) is drawn plain, without
+    /// its subdials; 0 keeps them at any size.
+    int32_t min_subdial_dial_px = 0;
 };
 
 /// The box everything `style` draws on `g` stays inside.

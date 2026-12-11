@@ -292,6 +292,8 @@ void AmsState::init_subjects(bool register_xml) {
     INIT_SUBJECT_STRING(clog_meter_label_right, "", subjects_, register_xml);
     INIT_SUBJECT_INT(clog_meter_note_kind, 0, subjects_, register_xml);
     INIT_SUBJECT_STRING(clog_meter_note_text, "", subjects_, register_xml);
+    // Observed by configured clog meters (AmsState::publish_clog_meter), never bound in XML.
+    INIT_SUBJECT_INT(clog_meter_revision, 0, subjects_, false);
 
     // Filament buffer reading, system level
     INIT_SUBJECT_INT(buffer_present, 0, subjects_, register_xml);

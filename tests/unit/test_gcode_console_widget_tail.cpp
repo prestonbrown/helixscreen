@@ -59,8 +59,11 @@ class ConsoleTailFixture : public LVGLUITestFixture {
     IMoonrakerAPI* previous_api_ = get_moonraker_api();
 };
 
-int view() {
-    return lv_subject_get_int(lv_xml_get_subject(nullptr, "gcode_console_tail_view"));
+/// The view of the copy whose subject prefix is @p inst.
+int view(const std::string& inst = "gcode_console") {
+    lv_subject_t* subject = lv_xml_get_subject(nullptr, (inst + "_tail_view").c_str());
+    REQUIRE(subject != nullptr);
+    return lv_subject_get_int(subject);
 }
 
 std::string row_text(lv_obj_t* row) {
@@ -100,7 +103,7 @@ bool contains(const std::vector<std::string>& v, const std::string& s) {
 
 TEST_CASE_METHOD(ConsoleTailFixture, "console tile shows the tail only at two cells tall",
                  "[gcode_console_tail][panel_widget]") {
-    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen());
+    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
 
     SECTION("one cell tall is the icon tile") {
         h.resize(4, 2, kW, 120);
@@ -146,15 +149,60 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tile shows the tail only at two ce
         drain();
         CHECK(view() == 0);
         CHECK(rows(h).empty());
-        CHECK(GCodeConsoleWidgetTestAccess::handler_name(h.widget()).empty());
+        CHECK_FALSE(GCodeConsoleWidgetTestAccess::listening(h.widget()));
+        CHECK(gcode_console_model::handler_name().empty());
     }
+}
+
+TEST_CASE_METHOD(ConsoleTailFixture, "two console tiles each show the view for their own box",
+                 "[gcode_console_tail][panel_widget][multi_instance]") {
+    PanelWidgetHarness<GCodeConsoleWidget> short_tile(test_screen(), "gcode_console");
+    PanelWidgetHarness<GCodeConsoleWidget> tall_tile(test_screen(), "gcode_console:2");
+
+    short_tile.resize(4, 2, kW, 120);
+    tall_tile.resize(4, 4, kW, 240);
+    drain();
+
+    CHECK(view("gcode_console") == 0);
+    CHECK(view("gcode_console_2") == 2);
+    CHECK(hidden(short_tile, "gcode_console_tail"));
+    CHECK_FALSE(hidden(tall_tile, "gcode_console_tail"));
+    CHECK(hidden(tall_tile, "gcode_console_icon_face"));
+}
+
+TEST_CASE_METHOD(ConsoleTailFixture,
+                 "two console tails share one store fetch and one live subscription",
+                 "[gcode_console_tail][panel_widget][multi_instance]") {
+    PanelWidgetHarness<GCodeConsoleWidget> first(test_screen(), "gcode_console");
+    PanelWidgetHarness<GCodeConsoleWidget> second(test_screen(), "gcode_console:2");
+    first.resize(4, 8, kW, kTallH);
+    second.resize(4, 4, kW, 240);
+    drain();
+
+    CHECK(api_.gcode_store_calls() == 1);
+    REQUIRE(GCodeConsoleWidgetTestAccess::listening(first.widget()));
+    REQUIRE(GCodeConsoleWidgetTestAccess::listening(second.widget()));
+    CHECK(rows(first).back() == "ok");
+    CHECK(rows(second).back() == "ok");
+
+    // One line delivered once reaches both tails.
+    client_.dispatch_gcode_response("// shared line");
+    drain();
+    CHECK(rows(first).back() == "// shared line");
+    CHECK(rows(second).back() == "// shared line");
+
+    // The subscription outlives one copy leaving and ends with the last.
+    second.widget().on_deactivate();
+    CHECK_FALSE(gcode_console_model::handler_name().empty());
+    first.widget().on_deactivate();
+    CHECK(gcode_console_model::handler_name().empty());
 }
 
 TEST_CASE_METHOD(ConsoleTailFixture, "console tail history is filtered and newest-last",
                  "[gcode_console_tail][panel_widget]") {
     REQUIRE(SettingsManager::instance().get_console_filter_temps());
 
-    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen());
+    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
     h.resize(4, 8, kW, kTallH);
     drain();
 
@@ -183,7 +231,7 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tail history is filtered and newes
 
 TEST_CASE_METHOD(ConsoleTailFixture, "console tail appends live responses at the bottom",
                  "[gcode_console_tail][panel_widget]") {
-    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen());
+    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
     h.resize(4, 8, kW, kTallH);
     drain();
 
@@ -200,21 +248,20 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tail appends live responses at the
 
 TEST_CASE_METHOD(ConsoleTailFixture, "console tail stops listening while Home is hidden",
                  "[gcode_console_tail][panel_widget]") {
-    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen());
+    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
     h.resize(4, 8, kW, kTallH);
     drain();
-    REQUIRE_FALSE(GCodeConsoleWidgetTestAccess::handler_name(h.widget()).empty());
-    const size_t before = GCodeConsoleWidgetTestAccess::lines(h.widget()).size();
+    REQUIRE_FALSE(gcode_console_model::handler_name().empty());
 
     h.widget().on_deactivate();
-    CHECK(GCodeConsoleWidgetTestAccess::handler_name(h.widget()).empty());
+    CHECK(gcode_console_model::handler_name().empty());
     client_.dispatch_gcode_response("// while hidden");
     drain();
-    CHECK(GCodeConsoleWidgetTestAccess::lines(h.widget()).size() == before);
+    CHECK(gcode_console_model::lines().empty());
 
     h.widget().on_activate();
     drain();
-    CHECK_FALSE(GCodeConsoleWidgetTestAccess::handler_name(h.widget()).empty());
+    CHECK_FALSE(gcode_console_model::handler_name().empty());
     client_.dispatch_gcode_response("// back on screen");
     drain();
     CHECK(rows(h).back() == "// back on screen");
@@ -222,7 +269,7 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tail stops listening while Home is
 
 TEST_CASE_METHOD(ConsoleTailFixture, "console tail keeps a bounded ring of lines",
                  "[gcode_console_tail][panel_widget]") {
-    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen());
+    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
     h.resize(4, 4, kW, 240);
     drain();
 
@@ -232,7 +279,7 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tail keeps a bounded ring of lines
     }
     drain();
 
-    const auto& lines = GCodeConsoleWidgetTestAccess::lines(h.widget());
+    const auto& lines = gcode_console_model::lines();
     REQUIRE(lines.size() == GCodeConsoleWidget::MAX_LINES);
     CHECK(lines.back().message == "// line " + std::to_string(total - 1));
     CHECK(lines.front().message ==
@@ -248,12 +295,12 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tail survives teardown with work s
                  "[gcode_console_tail][panel_widget]") {
     std::string handler;
     {
-        PanelWidgetHarness<GCodeConsoleWidget> h(test_screen());
+        PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
         // The mock answers gcode_store inline, so the history reply and this
         // live line are both queued, not yet run, when the widget goes away.
         h.resize(4, 4, kW, 240);
         client_.dispatch_gcode_response("// queued behind teardown");
-        handler = GCodeConsoleWidgetTestAccess::handler_name(h.widget());
+        handler = gcode_console_model::handler_name();
         REQUIRE_FALSE(handler.empty());
     }
     drain();
@@ -290,4 +337,44 @@ TEST_CASE("console line spans: prompt, line colour and span markup",
     CHECK(afc[1].text == "JAM");
     CHECK(std::string(afc[1].color_token) == "danger");
     CHECK(std::string(afc[3].color_token) == "info");
+}
+
+namespace {
+
+/// A printer whose gcode store holds more lines than the tail keeps.
+class LongStoreAPI : public MoonrakerAPIMock {
+  public:
+    using MoonrakerAPIMock::MoonrakerAPIMock;
+    static constexpr int kStored = 80;
+    void get_gcode_store(int /*count*/,
+                         std::function<void(const std::vector<GcodeStoreEntry>&)> on_success,
+                         helix::SharedCallback<void(const MoonrakerError&)> /*on_error*/) override {
+        std::vector<GcodeStoreEntry> entries;
+        for (int i = 0; i < kStored; ++i) {
+            entries.push_back({"// history " + std::to_string(i), 1000.0 + i, "response"});
+        }
+        on_success(entries);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(ConsoleTailFixture, "console tail keeps only the newest lines of a long history",
+                 "[gcode_console_tail][panel_widget]") {
+    LongStoreAPI long_api{client_, get_printer_state()};
+    set_moonraker_api(&long_api);
+    {
+        PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
+        h.resize(4, 8, kW, kTallH);
+        drain();
+
+        const auto& lines = gcode_console_model::lines();
+        REQUIRE(LongStoreAPI::kStored > static_cast<int>(GCodeConsoleWidget::MAX_LINES));
+        REQUIRE(lines.size() == GCodeConsoleWidget::MAX_LINES);
+        CHECK(lines.back().message == "// history 79");
+        CHECK(lines.front().message ==
+              "// history " + std::to_string(LongStoreAPI::kStored -
+                                             static_cast<int>(GCodeConsoleWidget::MAX_LINES)));
+    }
+    set_moonraker_api(&api_);
 }

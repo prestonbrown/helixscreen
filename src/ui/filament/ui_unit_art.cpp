@@ -776,6 +776,9 @@ void xml_apply(lv_xml_parser_state_t* state, const char** attrs) {
     const char* tier = lv_xml_get_value_of(attrs, "tier");
     if (tier && std::strcmp(tier, "full") == 0)
         data_of(art)->tier = UnitArtTier::Full;
+    const char* fit = lv_xml_get_value_of(attrs, "fit");
+    if (fit)
+        data_of(art)->fit_drawing = std::strcmp(fit, "drawing") == 0;
 }
 
 } // namespace
@@ -888,27 +891,46 @@ lv_obj_t* unit_art_create(lv_obj_t* parent, UnitArtTier tier) {
     return make_widget(parent, tier);
 }
 
-void unit_art_set_unit(lv_obj_t* art, const AmsSystemInfo& info, int unit_index, bool has_dryer,
-                       UnitArtScope scope) {
-    ArtData* data = art ? data_of(art) : nullptr;
-    if (!data)
+namespace {
+
+/// Sizes a center-aligned @p art so the drawing itself, not the frame it is baked in, is as large
+/// as its parent's content box allows and centered in it. The widget's transparent margin may
+/// then reach past the parent.
+void fit_to_parent(lv_obj_t* art, ArtData* data) {
+    lv_obj_t* box = lv_obj_get_parent(art);
+    if (!box || !data->geom || data->geom->aspect <= 0.0f)
         return;
-    if (!unit_art_available(info, unit_index, has_dryer, scope)) {
-        lv_obj_set_hidden(art, true);
+    lv_obj_update_layout(box);
+    const float room_w = (float)lv_obj_get_content_width(box);
+    const float room_h = (float)lv_obj_get_content_height(box);
+    // The drawn bounds are in units of the drawing's width, on both axes.
+    const float* d = data->geom->drawn;
+    const float drawn_w = d[2] - d[0];
+    const float drawn_h = d[3] - d[1];
+    if (room_w <= 0 || room_h <= 0 || drawn_w <= 0 || drawn_h <= 0)
         return;
-    }
-    const tray::DeviceShell drawn = art_shell_for(info, unit_index, has_dryer, scope);
-    const tray::UnitShell* shell = drawn.shell;
-    const AmsUnit& unit = info.units[static_cast<size_t>(unit_index)];
-    const std::vector<UnitArtLane> lanes = art_lanes(info, drawn.unit_indices);
+    const float w = std::min(room_w / drawn_w, room_h / drawn_h);
+    const float h = w / data->geom->aspect;
+    // DECLARATIVE_OK: measured layout; the size comes from the drawing's baked bounds.
+    lv_obj_set_size(art, (int32_t)std::lround(w), (int32_t)std::lround(h));
+    // Center-aligned, the offset moves the drawn bounds' middle onto the box's middle.
+    lv_obj_set_pos(art, (int32_t)std::lround(w / 2 - w * (d[0] + d[2]) / 2),
+                   (int32_t)std::lround(h / 2 - w * (d[1] + d[3]) / 2));
+}
+
+/// Shows @p shell on @p art with @p lanes, building its layers when the drawing, its lane count or
+/// its colors changed. A widget that fits its drawing sizes itself first, so it renders once, at
+/// the size it is seen at.
+void show_shell(lv_obj_t* art, ArtData* data, const tray::UnitShell* shell,
+                const std::vector<UnitArtLane>& lanes, const std::vector<UnitColorLayer>& regions) {
     const int lane_count = static_cast<int>(lanes.size());
-    const std::vector<UnitColorLayer> regions =
-        unit_color_layers(shell->color_regions, unit_art_colors(unit));
     const uint64_t colors_key = unit_color_layers_key(regions);
     if (data->built_id != shell->id || data->built_lanes != lane_count ||
         data->built_colors != colors_key)
         build_layers(art, data, shell, lane_count, regions);
     lv_obj_set_hidden(art, false);
+    if (data->fit_drawing)
+        fit_to_parent(art, data);
 
     lv_obj_update_layout(art);
     const int32_t w = lv_obj_get_width(art);
@@ -934,6 +956,64 @@ void unit_art_set_unit(lv_obj_t* art, const AmsSystemInfo& info, int unit_index,
     data->lane_key = key;
     flatten(art, data, key ^ marks_key(data));
     refresh_spins(art, data);
+}
+
+/// The drawing named @p drawing_id, when it has art at its own lane count.
+const tray::UnitShell* drawing_with_art(const std::string& drawing_id) {
+#ifdef ESP_PLATFORM
+    // The firmware image carries no unit art and stays on logos.
+    (void)drawing_id;
+    return nullptr;
+#else
+    const tray::UnitShell* shell =
+        drawing_id.empty() ? nullptr : tray::unit_shell_by_id(drawing_id.c_str());
+    return shell && tray::unit_shell_has_art_for(*shell, shell->art_lanes) ? shell : nullptr;
+#endif
+}
+
+} // namespace
+
+bool unit_art_drawing_available(const std::string& drawing_id) {
+    return drawing_with_art(drawing_id) != nullptr;
+}
+
+void unit_art_set_drawing(lv_obj_t* art, const std::string& drawing_id) {
+    ArtData* data = art ? data_of(art) : nullptr;
+    if (!data)
+        return;
+    const tray::UnitShell* shell = drawing_with_art(drawing_id);
+    if (!shell) {
+        lv_obj_set_hidden(art, true);
+        return;
+    }
+    // Nothing reports what the device holds, so each bay shows a stand-in spool: a few
+    // plausible colors at different fill levels, so the box reads as holding filament
+    // rather than drying empty reels. Only the drawing shows them; no chip or text does.
+    constexpr uint32_t kStandInColors[] = {0x2F6FD6, 0x3FA34D, 0xD9822B, 0x9B59B6};
+    constexpr float kStandInFill[] = {0.9f, 0.5f, 0.7f, 0.35f};
+    std::vector<UnitArtLane> lanes(static_cast<size_t>(shell->art_lanes));
+    for (size_t i = 0; i < lanes.size(); ++i) {
+        lanes[i].filled = true;
+        lanes[i].color = kStandInColors[i % std::size(kStandInColors)];
+        lanes[i].fill = kStandInFill[i % std::size(kStandInFill)];
+    }
+    show_shell(art, data, shell, lanes, {});
+}
+
+void unit_art_set_unit(lv_obj_t* art, const AmsSystemInfo& info, int unit_index, bool has_dryer,
+                       UnitArtScope scope) {
+    ArtData* data = art ? data_of(art) : nullptr;
+    if (!data)
+        return;
+    if (!unit_art_available(info, unit_index, has_dryer, scope)) {
+        lv_obj_set_hidden(art, true);
+        return;
+    }
+    const tray::DeviceShell drawn = art_shell_for(info, unit_index, has_dryer, scope);
+    const tray::UnitShell* shell = drawn.shell;
+    const AmsUnit& unit = info.units[static_cast<size_t>(unit_index)];
+    show_shell(art, data, shell, art_lanes(info, drawn.unit_indices),
+               unit_color_layers(shell->color_regions, unit_art_colors(unit)));
 
     if (data->track) {
         const int gate = info.current_slot - unit.first_slot_global_index;
@@ -999,6 +1079,11 @@ bool unit_art_drawn_area(lv_obj_t* art, lv_area_t& out) {
     out = {(int32_t)std::lround(c.x + d[0] * c.w), (int32_t)std::lround(c.y + d[1] * c.w),
            (int32_t)std::lround(c.x + d[2] * c.w), (int32_t)std::lround(c.y + d[3] * c.w)};
     return true;
+}
+
+void unit_art_set_fit_drawing(lv_obj_t* art, bool fit) {
+    if (ArtData* data = art ? data_of(art) : nullptr)
+        data->fit_drawing = fit;
 }
 
 bool unit_art_bottom_edge(lv_obj_t* art, lv_point_t& a, lv_point_t& b) {

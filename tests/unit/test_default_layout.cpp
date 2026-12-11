@@ -897,14 +897,13 @@ TEST_CASE("default_layout: a variant disables a widget per breakpoint",
 // default_layout.json predate the object form and the file is runtime-editable.
 TEST_CASE("default_layout: a variant accepts both the array and object shapes, and anchor config",
           "[default_layout][portrait]") {
-    // An anchor may carry per-widget config (how portrait ships print_status in
-    // its Detailed layout without a C++ branch per widget).
+    // An anchor may carry per-widget config, handed to the widget as its own.
     const char* as_array = R"({
         "anchors": [],
         "variants": { "portrait": [
             { "id": "printer_image",
               "placements": { "tiny": { "col": 1, "row": 2, "colspan": 4, "rowspan": 4 } } },
-            { "id": "print_status", "config": { "layout_style": "detailed" },
+            { "id": "print_status", "config": { "zz_key": "zz_value" },
               "placements": { "tiny": { "col": 0, "row": 6, "colspan": 8, "rowspan": 4 } } }
         ] }
     })";
@@ -913,7 +912,7 @@ TEST_CASE("default_layout: a variant accepts both the array and object shapes, a
         "variants": { "portrait": { "anchors": [
             { "id": "printer_image",
               "placements": { "tiny": { "col": 1, "row": 2, "colspan": 4, "rowspan": 4 } } },
-            { "id": "print_status", "config": { "layout_style": "detailed" },
+            { "id": "print_status", "config": { "zz_key": "zz_value" },
               "placements": { "tiny": { "col": 0, "row": 6, "colspan": 8, "rowspan": 4 } } }
         ] } }
     })";
@@ -932,31 +931,8 @@ TEST_CASE("default_layout: a variant accepts both the array and object shapes, a
         const auto* ps = find_entry(entries, "print_status");
         REQUIRE(ps);
         REQUIRE(ps->config.is_object());
-        CHECK(ps->config.value("layout_style", std::string{}) == "detailed");
+        CHECK(ps->config.value("zz_key", std::string{}) == "zz_value");
     }
-}
-
-// An anchor may carry per-widget config, which is how portrait ships
-// print_status in its Detailed layout without a C++ branch per widget.
-// The shipped portrait table must actually ship Detailed — the whole reason the
-// anchor config plumbing exists. Library clips its last action row at every
-// measured geometry.
-TEST_CASE("default_layout: the shipped portrait print_status is Detailed",
-          "[default_layout][portrait][shipped]") {
-    nlohmann::json layout = load_shipped_layout();
-
-    const auto& node = layout["variants"]["portrait"];
-    const nlohmann::json& anchors = node.is_object() ? node.at("anchors") : node;
-    bool seen = false;
-    for (const auto& a : anchors) {
-        if (a.value("id", std::string{}) != "print_status") {
-            continue;
-        }
-        seen = true;
-        REQUIRE(a.contains("config"));
-        CHECK(a["config"].value("layout_style", std::string{}) == "detailed");
-    }
-    CHECK(seen);
 }
 
 // The shipped landscape anchors must fit each breakpoint's grid on both axes

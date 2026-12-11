@@ -1,0 +1,39 @@
+diff --git a/base/hsocket.c b/base/hsocket.c
+--- a/base/hsocket.c
++++ b/base/hsocket.c
+@@ -257,9 +257,17 @@
+     return sockfd;
+ }
+ 
++// PATCH NOTE(helixscreen): the connect waits in poll() rather than select(). A process
++// allowed more than FD_SETSIZE descriptors gets sockets numbered past it, and select()
++// then writes its result bitmap beyond the fd_set, over the connecting thread's stack.
++#ifndef OS_WIN
++#include <poll.h>
++#endif
++
+ static int ConnectFDTimeout(int connfd, int ms) {
+     int err = 0;
+     socklen_t optlen = sizeof(err);
++#ifdef OS_WIN
+     struct timeval tv = { ms / 1000, (ms % 1000) * 1000 };
+     fd_set writefds;
+     FD_ZERO(&writefds);
+@@ -269,6 +277,17 @@
+         perror("select");
+         goto error;
+     }
++#else
++    struct pollfd pfd;
++    pfd.fd = connfd;
++    pfd.events = POLLOUT;
++    pfd.revents = 0;
++    int ret = poll(&pfd, 1, ms);
++    if (ret < 0) {
++        perror("poll");
++        goto error;
++    }
++#endif
+     if (ret == 0) {
+         errno = ETIMEDOUT;
+         goto error;

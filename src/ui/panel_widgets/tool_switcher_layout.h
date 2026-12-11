@@ -12,6 +12,7 @@
 // axes, except the face alone, which takes a box under the floor as it is.
 
 #include <algorithm>
+#include <string>
 #include <vector>
 
 namespace helix {
@@ -159,6 +160,49 @@ decide_tool_switcher_layout(int tool_count, int content_w, int content_h, int mi
     return out;
 }
 
+/// Fit a decided rail's detail block to the lines it will really draw.
+///
+/// @param layout     decide_tool_switcher_layout()'s verdict, adjusted in place
+/// @param content_h  the content box's height the verdict was decided on
+/// @param gap        px between the rail and the block, and between rail rows
+/// @param lines_px   px every detail line takes, stacked; 0 when the leading
+///                   line has no form that fits the width, which drops the block
+///
+/// Without a block the rail fills the box, as on a box too short for one. With
+/// one, the rail's rows grow into whatever height the lines leave unused, so a
+/// rail over a single line does not sit above an empty block. Rows never shrink
+/// below the verdict's.
+inline void fit_tool_switcher_detail(ToolSwitcherLayout& layout, int content_h, int gap,
+                                     int lines_px) {
+    if (!layout.detail || layout.rows < 1)
+        return;
+    const int gaps_h = gap * (layout.rows - 1);
+    if (lines_px <= 0) {
+        layout.detail = false;
+        layout.cell_h = (content_h - gaps_h) / layout.rows;
+        layout.rail_h = content_h;
+        return;
+    }
+    const int grown = (content_h - lines_px - gap - gaps_h) / layout.rows;
+    if (grown > layout.cell_h) {
+        layout.cell_h = grown;
+        layout.rail_h = grown * layout.rows + gaps_h;
+    }
+}
+
+/// The first of @p forms, fullest first, that @p measure finds no wider than
+/// @p room; empty when none is. A detail line takes this rather than drawing
+/// a form cut off mid-word.
+template <typename Measure>
+[[nodiscard]] std::string tool_switcher_first_fit(const std::vector<std::string>& forms, int room,
+                                                  Measure measure) {
+    for (const std::string& form : forms) {
+        if (measure(form) <= room)
+            return form;
+    }
+    return {};
+}
+
 /// The filament-colour strip along the foot of a cell @p cell_h tall: about 9%
 /// of it, rounded, and never under 3 px so it reads on the smallest cells.
 [[nodiscard]] inline int tool_switcher_strip_px(int cell_h) {
@@ -174,12 +218,13 @@ struct ToolSwitcherBand {
 
 /// The band for a cell @p cell_h tall. The lower 36% of the cell, carrying the
 /// material name, where that holds one @p small_px line plus @p pad above and
-/// below it; else a plain bar about one small line tall, capped at 30% of the
-/// cell so the label above keeps its room, and never thinner than
-/// tool_switcher_strip_px().
-[[nodiscard]] inline ToolSwitcherBand tool_switcher_band(int cell_h, int small_px, int pad) {
+/// below it and @p name_fits says every name shown fits the cell's width; else
+/// a plain bar about one small line tall, capped at 30% of the cell so the
+/// label above keeps its room, and never thinner than tool_switcher_strip_px().
+[[nodiscard]] inline ToolSwitcherBand tool_switcher_band(int cell_h, int small_px, int pad,
+                                                         bool name_fits = true) {
     const int labelled_px = cell_h * 36 / 100;
-    if (labelled_px >= small_px + 2 * pad)
+    if (name_fits && labelled_px >= small_px + 2 * pad)
         return {true, labelled_px};
     int px = std::min(small_px, cell_h * 3 / 10);
     return {false, std::max(px, tool_switcher_strip_px(cell_h))};

@@ -1,5 +1,8 @@
 <?xml version="1.0"?>
 <component name="panel_widget_nozzle_temps">
+  <api>
+    <prop name="inst" type="string" default="nozzle_temps"/>
+  </api>
   <styles>
     <!-- layout="flex" is load-bearing: a style carrying flex_flow alone sets
          the flow VALUE without activating LV_STYLE_LAYOUT, and the container
@@ -18,13 +21,13 @@
     <text_small name="nozzle_temps_title"
                 width="100%" long_mode="dots" text="Nozzle Temps" style_text_align="left" style_text_color="#text_muted"
                 style_pad_left="#space_xxs" style_pad_bottom="0"/>
-    <!-- The container's flow binds off nozzle_row_columns (1 or 2), published by
+    <!-- The container's flow binds off ${inst}_row_columns (1 or 2), published by
          NozzleTempsWidget::on_size_changed from decide_nozzle_layout(). -->
     <lv_obj name="nozzle_temps_container"
             width="100%" height="content" style_pad_all="0" style_pad_row="#space_xxs" scrollable="false"
             style_bg_opa="0" style_border_width="0">
-      <bind_style_if_eq name="nozzle_cols_one" subject="nozzle_row_columns" ref_value="1"/>
-      <bind_style_if_eq name="nozzle_cols_two" subject="nozzle_row_columns" ref_value="2"/>
+      <bind_style_if_eq name="nozzle_cols_one" subject="${inst}_row_columns" ref_value="1"/>
+      <bind_style_if_eq name="nozzle_cols_two" subject="${inst}_row_columns" ref_value="2"/>
     </lv_obj>
   </view>
 </component>

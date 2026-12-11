@@ -425,6 +425,7 @@ src/core/log_redact.cpp
 src/settings/preset_materials.cpp
 src/content/prerender_size_class.cpp
 src/content/prerendered_images.cpp
+src/content/printer_image_filament.cpp  # link-only on ESP32: no generation worker or staged printer_filament masks
 src/content/printer_image_manager.cpp
 src/content/stb_alloc_budget.cpp  # empty on the firmware: its stb_impl.c keeps the C allocator, and stb_alloc_budget.h gives printer_image_manager inline no-ops
 src/content/printer_image_regions.cpp
@@ -453,6 +454,7 @@ src/core/timezone_env.cpp
 src/content/featured_tip.cpp
 src/content/tips_manager.cpp
 src/printer/tools_used_cache.cpp
+src/core/compact_translation_pack.cpp
 src/core/translation_loader.cpp
 src/update/update_checker_subjects.cpp
 src/settings/wizard_step_logic.cpp
@@ -520,17 +522,21 @@ src/core/operation_timeout_guard.cpp
 src/ui/overlay_base.cpp
 src/ui/home/page_scroll_auto_inject.cpp
 src/ui/home/page_scroll_controller.cpp
+src/ui/home/panel_widget.cpp
 src/ui/home/panel_widget_manager.cpp
 src/ui/filament/buffer_slider_geometry.cpp
 src/printer/clog_meter_geometry.cpp
 src/ui/filament/clog_meter_model.cpp
 src/ui/filament/humidity_drop_geometry.cpp
 src/ui/home/panel_widget_registrations.cpp
+src/ui/panel_widgets/active_spool_model.cpp
 src/ui/panel_widgets/active_spool_widget.cpp
+src/ui/panel_widgets/bed_mesh_tile_model.cpp
 src/ui/panel_widgets/bed_mesh_tile_widget.cpp
 src/ui/panel_widgets/bypass_widget.cpp
 src/ui/panel_widgets/camera_widget.cpp
 src/ui/panel_widgets/clock_face.cpp
+src/ui/panel_widgets/clock_model.cpp
 src/ui/panel_widgets/clock_widget.cpp
 src/ui/panel_widgets/clog_detection_widget.cpp
 src/ui/panel_widgets/control_buttons_widget.cpp
@@ -542,6 +548,7 @@ src/ui/panel_widgets/full_page_host.cpp
 src/ui/panel_widgets/exclude_map_widget.cpp
 src/ui/panel_widgets/filament_buffer_widget.cpp
 src/ui/panel_widgets/filament_sensor_widget.cpp
+src/ui/panel_widgets/files_widget.cpp
 src/ui/panel_widgets/heater_temp_widget.cpp
 src/ui/panel_widgets/host_health_widget.cpp
 src/ui/panel_widgets/job_queue_widget.cpp
@@ -551,6 +558,7 @@ src/ui/panel_widgets/light_target_picker.cpp
 src/ui/panel_widgets/lock_widget.cpp
 src/ui/panel_widgets/macros_widget.cpp
 src/ui/panel_widgets/motion_widget.cpp
+src/ui/panel_widgets/network_model.cpp
 src/ui/panel_widgets/network_widget.cpp
 src/ui/panel_widgets/nozzle_temps_widget.cpp
 src/ui/panel_widgets/preheat_widget.cpp
@@ -558,10 +566,15 @@ src/ui/panel_widgets/dryer_model.cpp
 src/ui/panel_widgets/dryer_widget.cpp
 src/ui/panel_widgets/maintenance_model.cpp
 src/ui/panel_widgets/maintenance_widget.cpp
+src/ui/panel_widgets/print_stats_model.cpp
 src/ui/panel_widgets/print_stats_widget.cpp
+src/ui/panel_widgets/print_status_model.cpp
 src/ui/panel_widgets/print_status_widget.cpp
 src/ui/panel_widgets/exact_size_image.cpp
+src/ui/panel_widgets/printer_image_model.cpp
 src/ui/panel_widgets/printer_image_widget.cpp
+src/ui/panel_widgets/printer_state_model.cpp
+src/ui/panel_widgets/printer_state_widget.cpp
 src/ui/panel_widgets/shutdown_widget.cpp
 src/ui/panel_widgets/speed_flow_widget.cpp
 src/ui/panel_widgets/tile_sizing.cpp
@@ -572,7 +585,9 @@ src/ui/panel_widgets/temp_stack_widget.cpp
 src/ui/panel_widgets/thermistor_widget.cpp
 src/ui/panel_widgets/unit_override.cpp
 src/ui/panel_widgets/unit_tile_widget.cpp
+src/ui/panel_widgets/tips_model.cpp
 src/ui/panel_widgets/tips_widget.cpp
+src/ui/panel_widgets/tool_switcher_model.cpp
 src/ui/panel_widgets/tool_switcher_widget.cpp
 src/ui/print/print_control_buttons.cpp
 src/ui/print/print_control_view.cpp
@@ -600,6 +615,8 @@ src/content/theme_loader.cpp
 src/content/active_theme.cpp
 src/ui/theme/theme_manager_new.cpp
 src/ui/theme/theme_palette_publisher.cpp
+src/ui/theme/theme_button_look.cpp
+src/ui/theme/theme_progress_look.cpp
 src/ui/filament/tool_change_request.cpp
 src/ui/filament/tool_heads_model.cpp
 src/ui/filament/tool_picker.cpp
@@ -879,6 +896,7 @@ src/ui/filament/ui_unload_lane_choice.cpp
 src/ui/ui_utils.cpp
 src/ui/lvgl_offscreen.cpp
 src/ui/ui_variant.cpp
+src/ui/ui_view_state_carry.cpp
 src/ui/home/ui_widget_catalog_overlay.cpp
 src/ui/ui_widget_ref.cpp
 src/ui/wizard/ui_wizard.cpp
@@ -1015,6 +1033,11 @@ src/ui/gcode/gcode_preview_fetcher.cpp
 src/ui/gcode/gcode_preview_gate.cpp
 src/ui/gcode/gcode_preview_setup.cpp
 src/ui/print/print_preview_controller.cpp
+#   the shared print render and its <print_render_view> widget: the home tile binds
+#   print_render_ready and the layout names the widget; with the viewer's no-op
+#   branch the view draws nothing and the tile keeps the thumbnail
+src/ui/print/active_print_render.cpp
+src/ui/print/ui_print_render_view.cpp
 #   bed-mesh viewer, compiled-out branch (HELIX_HAS_BED_MESH_3D=0): same trick
 #   as ui_gcode_viewer above — its #else no-op defines ui_bed_mesh_register()
 #   (registers a stub <bed_mesh> widget so layouts parse) plus the rest of the

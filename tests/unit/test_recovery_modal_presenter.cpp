@@ -447,6 +447,13 @@ lv_color_t style_bg(StyleRole role) {
     return v.color;
 }
 
+/// Whether @p btn is filled with the theme colour @p token. A dialog's confirm
+/// is filled with its accent under every button_style.
+bool filled_with(lv_obj_t* btn, const char* token) {
+    return lv_color_eq(lv_obj_get_style_bg_color(btn, LV_PART_MAIN),
+                       theme_manager_get_color(token));
+}
+
 } // namespace
 
 TEST_CASE_METHOD(RecoveryPreheatFixture,
@@ -463,8 +470,7 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     REQUIRE(dialog != nullptr);
     lv_obj_t* btn = lv_obj_find_by_name(dialog, "btn_primary");
     REQUIRE(btn != nullptr);
-    CHECK(lv_color_eq(lv_obj_get_style_bg_color(btn, LV_PART_MAIN),
-                      style_bg(StyleRole::ButtonDanger)));
+    CHECK(filled_with(btn, "danger"));
     helix::test::answer_top_modal("btn_secondary");
     process_lvgl(20);
 
@@ -474,8 +480,7 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     REQUIRE(dialog != nullptr);
     btn = lv_obj_find_by_name(dialog, "btn_primary");
     REQUIRE(btn != nullptr);
-    CHECK(lv_color_eq(lv_obj_get_style_bg_color(btn, LV_PART_MAIN),
-                      style_bg(StyleRole::ButtonPrimary)));
+    CHECK(filled_with(btn, "primary"));
     helix::test::answer_top_modal("btn_secondary");
     process_lvgl(20);
 }
@@ -542,7 +547,7 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     CHECK(shown(recover));
     CHECK_FALSE(shown(fault_button("btn_quaternary")));
 
-    CHECK(painted(resume, StyleRole::ButtonPrimary));
+    CHECK(filled_with(resume, "primary"));
     CHECK(painted(unload, StyleRole::ButtonSecondary));
     CHECK(painted(recover, StyleRole::ButtonDanger));
 

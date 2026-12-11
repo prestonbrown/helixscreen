@@ -4,7 +4,7 @@ Local patches applied to git submodules. Managed by `mk/patches.mk` — run `mak
 
 ## Base Version
 
-**LVGL**: v9.6.0 (commit `80ca777e3`)
+**LVGL**: head of upstream `release/v9.6` (commit `8fc7872d1`): v9.6.0 plus its backported fixes
 
 ## Upstream PR Status
 
@@ -57,7 +57,6 @@ Applied in order by `mk/patches.mk`. Grouped by subsystem.
 | `lvgl_style_invalidate_drawn_only.patch` | `lv_obj_style.c` | A style change invalidates a widget's old area only once the widget has been rendered; LVGL 9.6 otherwise invalidates a 1x1 area for every widget it constructs |
 | `lvgl_style_report_refreshes_every_part.patch` | `lv_obj_style.c` | `lv_obj_report_style_change()` rebuilds both of a widget's style cache masks (MAIN and the other parts), not only the part of the first matching style; with `LV_OBJ_STYLE_CACHE` on, a property added to a knob or indicator style otherwise reads as its default | Upstream bug, not yet submitted |
 | `lvgl_display_matrix_rotation_getter.patch` | `lv_display.c` | `lv_display_get_matrix_rotation()` answers false without `LV_DRAW_TRANSFORM_USE_MATRIX` instead of failing an argument check; the DRM/EGL flush asks once per area, and the logged failures halved a Pi 3B's frame rate |
-| `lvgl_canvas_destructor_cache_drop.patch` | `lv_canvas.c` | Removes a cache drop that passed the address of the buffer pointer, which matched no entry and logged `invalid magic` for some heap addresses |
 | `lvgl_img_null_guard.patch` | `lv_draw_sw_img.c` | NULL guard after go_to_xy in image mask path | PR #9831 |
 | `lvgl_blur_null_guard.patch` | `lv_draw_sw_blur.c` | NULL checks after all ~15 lv_draw_buf_goto_xy() calls | PR #9831 |
 | `lvgl_draw_render_thread_acquire.patch` | `lv_draw.c`, `lv_draw_private.h` | Make `lv_draw_task_t.state` a real atomic handshake (`LV_DRAW_TASK_STATE_GET`/`SET`) instead of trusting `volatile`, and wait for the draw units to finish before destroying a layer's `draw_buf` | Project-specific (the `volatile == atomic` assumption is upstream's; candidate to submit) |
@@ -67,11 +66,12 @@ Applied in order by `mk/patches.mk`. Grouped by subsystem.
 
 | Patch | File(s) | Purpose | Upstream |
 |-------|---------|---------|----------|
-| `lvgl_dropdown_list_label_options.patch` | `lv_dropdown.c` | Every options mutator (`set_options`, `set_options_static`, `add_option`, `clear_options`, the translation paths) re-points the list's label, which shows the options as static text, at the current buffer. The list lives from creation and is only hidden, so otherwise `set_selected()` lays out a label whose text was freed (#2260) | Backport of upstream 99b1296ab (#10898, after v9.6.0); drop at the next bump |
+| `lvgl_libinput_rescan_null_context.patch` | `lv_libinput.c` | `_rescan_devices()` returns false when `libinput_path_create_context()` fails (out of descriptors or memory), so the device search finds nothing this time instead of passing NULL to `libinput_path_add_device()` (#2284) | Project-specific: upstream `_rescan_devices` has no check either |
+| `lvgl_draw_sw_asm_custom_include.patch` | `lv_draw_sw_blend_private.h` | Includes `LV_DRAW_SW_ASM_CUSTOM_INCLUDE` for `LV_DRAW_SW_ASM_CUSTOM` after the blend descriptors, next to the NEON/Helium/SVE2/RISC-V headers, so the ESP32-S3 PIE blend hooks get their prototypes | Upstream bug: release/v9.6 2f697cc54 dropped the custom branch when it moved these includes |
 | `lvgl_slider_scroll_chain.patch` | `lv_slider.c` | Block perpendicular scroll chain during drag (touchscreen UX) | PR #9828 closed — still needed at v9.6.0 |
 | `lvgl-evdev-protocol-a.patch` | `lv_evdev.c`, `include/lvgl/drivers/indev/lv_evdev.h` | What 9.6's Protocol-A fix (fccb46a1f) lacks: released slots keep their last coordinates (9.6 zeroes them, causing phantom edge taps on Holtek 04d9:8030 / BTT-HDMI5) plus a per-slot trust gate for never-reported slots, `lv_evdev_get_last_raw()` (pre-swap, pre-scale reading for three-point calibration, #1259, #1276), the `HELIX_DEBUG_TOUCH` range log, and the `ABS_MT_POSITION` range fallback | Project-specific (Protocol-A release synthesis merged upstream as fccb46a1f) |
 | `lvgl_scroll_throw_time_based.patch` | `lv_indev.c`, `lv_indev_private.h`, `lv_indev_scroll.c` | Scroll momentum by elapsed time: the throw vector is sampled in pixels per `LV_DEF_REFR_PERIOD` however slowly the device reads, and each throw step decays and moves by the ms since the last one, so a 300 ms frame glides like ten 33 ms frames. Identical to stock at the nominal period | Project-specific |
-| `lvgl_indev_active_cleared.patch` | `lv_indev.c` (after `lvgl_indev_delete_cancels_anim.patch` and `lvgl_scroll_throw_time_based.patch`) | `lv_indev_active()` names a device only during its read. `lv_indev_read()` marks the device active only after its early returns (no display, disabled, screen animation running), which skip the reset at the end of a read; stock leaves a disabled device's read timer naming it between reads. `lv_indev_delete()` clears the active device and active object when they belong to the device it frees. Without it a caller outside any read, such as `GridEditMode::enter()`, takes a disabled or freed device for a live gesture (#2177) | Project-specific |
+| `lvgl_indev_active_cleared.patch` | `lv_indev.c` (after `lvgl_indev_delete_cancels_anim.patch` and `lvgl_scroll_throw_time_based.patch`) | `lv_indev_active()` names a device only during its read. `lv_indev_read()` marks the device active only after its early returns (no display, disabled, screen animation running), which skip the reset at the end of a read; stock leaves a disabled device's read timer naming it between reads. `lv_indev_delete()` clears the active object along with the active device, which upstream clears, when the device it frees is the active one. Without it a caller outside any read, such as `GridEditMode::enter()`, takes a disabled or freed device for a live gesture (#2177) | Project-specific |
 | `lvgl_label_pct_max_width_wrap.patch` | `lv_label.c` | A content-width wrapping label with a percentage max width wraps its text at that width (other long modes unchanged). Stock measures the text against the encoded style value, which never limits it, so the box clamps narrower while the label keeps one line's height and clips the rest | Project-specific (candidate to submit) |
 
 ### Core & Stdlib
@@ -96,7 +96,7 @@ Applied in order by `mk/patches.mk`. Grouped by subsystem.
 | `lvgl_label_wrap_at_spaces.patch` | `lv_text.c`, `include/lvgl/font/lv_text.h`, `lv_label.c`, `include/lvgl/widgets/lv_label.h`, `lv_label_private.h` (after `lvgl_label_pct_max_width_wrap.patch`) | `LV_TEXT_FLAG_BREAK_SPACES_ONLY` and `lv_label_set_wrap_at_spaces()`: a label wraps only at spaces and new lines, so `[save_variables]` never splits at its `_`. The label adds the flag to both its size calculation and its draw descriptor. `LV_LABEL_WRAP_AT_SPACES` tells helix-xml the setter exists |
 | `lvgl_translation_tail_packs.patch` | `lv_translation.c`, `include/lvgl/core/lv_translation.h` (after `lvgl_translation_threadsafe.patch`) | `lv_translation_set_new_packs_at_tail()`: while set, dynamic packs are appended to the END of the lookup order, so plugin packs only supply tags the app does not translate | Project-specific |
 | `lvgl_check_arg_site_logger.patch` | `include/lvgl/config/lv_conf_internal.h`, `include/lvgl/debugging/lv_check_arg.h`, `lv_log.c` | `LV_CHECK_ARG_LOG_MODE_SITE`: every failed check logs through one cold `lv_check_arg_failed_at(file, line)`, so a check site costs a call instead of its strings. The ESP32 firmware selects it; the desktop stays VERBOSE, whose text `lvgl_log_handler.cpp` matches |
-| `lvgl_sdl_window.patch` | `lv_sdl_window.c` | Multi-display positioning, Android support (render scale from `helix_render_scale_for_density()` in `src/platform/render_scale.cpp`: 1, 1.5, 2, 3 or 4 by width and density; fractional scales use linear filtering), macOS crash fix |
+| `lvgl_sdl_window.patch` | `lv_sdl_window.c` | Multi-display positioning, Android support (LVGL draws at the native surface size; the UI scale supplies the density's layout scale), macOS crash fix |
 | `lvgl_draw_sdl_stride_fix.patch` | `lv_draw_sdl.c` | Four `lv_draw_sdl` fixes: real stride for `SDL_UpdateTexture`, zero the full aligned buffer, normalise polyline points, decline canvas targets in evaluate |
 | `lvgl_sdl_sw.patch` | `lv_sdl_sw.c` | Uploads only the flushed rows to the texture, times the upload, copy and present (`lv_sdl_sw_update_times`), `SDL_BLENDMODE_NONE` for the framebuffer texture (Android GLES promotes RGB888 to RGBA), `posix_memalign` draw buffers on Android, and a NULL guard in `deinit_display` for a failed init |
 | `lvgl_sdl_keyboard_select.patch` | `lv_sdl_keyboard.c` | Maps `SDLK_SELECT`, a TV remote's OK (Android `DPAD_CENTER`), to `LV_KEY_ENTER`, and finds its keyboard by a registry rather than its read callback, which the key navigator wraps; without it every SDL key is dropped (#1871) |
@@ -132,11 +132,21 @@ v9.6.0 does what these did, so they were deleted at the bump:
 | `lvgl_drm_egl_render_mode_fix.patch` | ce112eba1 (#9806), which it was |
 | `lvgl_texture_cache_null_guard.patch` | ec053a0d9 (#9770), which it was |
 
+## Retired at release/v9.6
+
+The `release/v9.6` backports do what these did:
+
+| Patch | Upstream |
+|-------|----------|
+| `lvgl_dropdown_list_label_options.patch` | ab49eae0e (#11156), the backport of 99b1296ab it carried |
+| `lvgl_canvas_destructor_cache_drop.patch` | bb1ff0af4 (#10916): the destructor drops only the canvas's own static buffer |
+
 ## libhv Patches
 
 | Patch | Purpose |
 |-------|---------|
 | `libhv-chunk-size.patch` | `Http1Parser.cpp`'s `on_chunk_header` keeps the peer's chunk size as a `uint64_t` and clamps it before the body reserve, and hands `http_cb` the size saturated to `size_t`; in an `int`, a size of 2^31 or more went negative and the reserve threw `std::length_error` out of http_parser's C callback. A message with an `http_cb` reserves no body at either the chunk header or a Content-Length, since its body goes to the callback |
+| `libhv-connect-timeout-poll.patch` | `hsocket.c`'s `ConnectFDTimeout` waits for the connect with `poll()` instead of `select()`. The service allows 65536 descriptors, and a socket numbered past `FD_SETSIZE` made `select()` write its result bitmap over the connecting thread's stack (#2283) |
 | `libhv-dns-resolver-fallback.patch` | Direct UDP DNS resolution fallback for statically-linked builds where `getaddrinfo()` fails |
 | `libhv-eventloop-stop-race.patch` | `EventLoop::stop()` asks the loop to stop and leaves `loop_` set: the loop thread may still be in a callback that reads it, and `hloop_tid()` does not check for NULL, so a loop thread stopped from another thread takes a SIGSEGV when a callback posts. The loop thread clears the loop in `run()` under the loop's mutex, which `postEvent()` holds across its check, then frees it outside that mutex, so nothing is posted to a freed loop; a stop asked for before the loop is running is honored by a timer one millisecond in, and `pause()` and `resume()` use the loop under the same mutex (nightly TSAN via `LoopBatchSource`, prestonbrown/helixscreen#1293) |
 | `libhv-eventloopthread-join.patch` | `EventLoopThread::join()` recognizes the loop thread by the id it stored at its start, not by `EventLoop::tid()`, which returns the caller's own id once `run()` has cleared the loop; and `stop(true)` waits whether or not this call is the one that asked the loop to stop; two threads that both ask to wait take turns at the join, and `is_loop_thread()` says whether the caller is that thread, inside the teardown too. Before it, `stop(true)` could return without joining while `hloop_free()` was still running close callbacks, and `~TcpClientTmpl` then destroyed the channel and the callbacks those close callbacks use (tests/unit/test_event_loop_stop_race.cpp forces both windows) |

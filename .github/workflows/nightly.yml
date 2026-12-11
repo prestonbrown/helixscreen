@@ -262,6 +262,9 @@ jobs:
         name: nightly-build
         path: build/bin/
 
+    - name: Write the compact translation packs
+      uses: ./.github/actions/translation-packs
+
     - name: Fix permissions
       run: chmod +x build/bin/helix-screen build/bin/helix-tests
 
@@ -392,6 +395,9 @@ jobs:
         name: nightly-build
         path: build/bin/
 
+    - name: Write the compact translation packs
+      uses: ./.github/actions/translation-packs
+
     - name: Fix permissions
       run: chmod +x build/bin/helix-tests
 
@@ -434,6 +440,9 @@ jobs:
       with:
         name: nightly-build
         path: build/bin/
+
+    - name: Write the compact translation packs
+      uses: ./.github/actions/translation-packs
 
     - name: Fix permissions
       run: chmod +x build/bin/helix-screen
@@ -502,6 +511,9 @@ jobs:
       with:
         name: nightly-build
         path: build/bin/
+
+    - name: Write the compact translation packs
+      uses: ./.github/actions/translation-packs
 
     - name: Fix permissions
       run: chmod +x build/bin/helix-screen
@@ -836,6 +848,9 @@ jobs:
         name: nightly-build
         path: build/bin/
 
+    - name: Write the compact translation packs
+      uses: ./.github/actions/translation-packs
+
     - name: Fix permissions
       run: chmod +x build/bin/helix-tests
 
@@ -919,6 +934,9 @@ jobs:
         name: nightly-build
         path: build/bin/
 
+    - name: Write the compact translation packs
+      uses: ./.github/actions/translation-packs
+
     - name: Fix permissions
       run: chmod +x build/bin/helix-screen build/bin/helix-tests
 
@@ -967,6 +985,9 @@ jobs:
       with:
         name: nightly-build
         path: build/bin/
+
+    - name: Write the compact translation packs
+      uses: ./.github/actions/translation-packs
 
     - name: Fix permissions
       run: chmod +x build/bin/helix-screen build/bin/helix-tests
@@ -1040,6 +1061,9 @@ jobs:
       with:
         name: nightly-build
         path: build/bin/
+
+    - name: Write the compact translation packs
+      uses: ./.github/actions/translation-packs
 
     - name: Fix permissions
       run: chmod +x build/bin/helix-screen build/bin/helix-tests

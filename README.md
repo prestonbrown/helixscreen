@@ -49,7 +49,7 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 - **Over 100 printers in the database** — Auto-detects your hardware and configures itself
 - **Multi-material ready** — 11 filament systems: AFC, Happy Hare, ACE, AD5X IFS, CFS, Snapmaker U1, QIDI Box, OpenAMS, Bondtech INDX (early support), any system publishing the Lane Status Surface (Lane Status), and tool changers including MedusaHC hotend changers, all with Spoolman
 - **Exclude objects** — Tap-to-exclude overhead map view with object outlines during prints
-- **Looks great** — Light/dark themes with 18 presets, responsive layouts, GPU-accelerated blur
+- **Looks great** — Light/dark themes with 19 presets, responsive layouts, GPU-accelerated blur
 - **First-run wizard** — Guided setup discovers your printer's capabilities
 - **9 languages** — English, German, Spanish, French, Italian, Japanese, Portuguese, Russian, and Chinese
 
@@ -73,8 +73,17 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 
 ## Screenshots
 
-### Home Panel
-<img src="docs/images/screenshot-home-panel.png" alt="Home Panel" width="800"/>
+<img src="docs/images/readme-themes.png" alt="The home screen mid-print in the Bamboo, Tokyo Night, Catppuccin light and Gruvbox themes" width="800"/>
+
+The home screen mid-print in four of the 19 built-in themes: Bamboo, Tokyo Night, Catppuccin light and Gruvbox.
+
+### Print Status
+<img src="docs/images/readme-print-status.png" alt="Print Status with a live 3D render of the model" width="800"/>
+
+### Themes
+<img src="docs/images/readme-theme-preview.png" alt="Theme preview in Material Design light" width="400"/> <img src="docs/images/readme-theme-editor.png" alt="Theme color editor in Material Design light" width="400"/>
+
+Preview any theme in light or dark, then recolor it in the editor.
 
 ### Print File Browser
 <img src="docs/images/screenshot-print-select-card.png" alt="Print Select" width="800"/>
@@ -124,7 +133,7 @@ See [docs/devel/GALLERY.md](docs/devel/GALLERY.md) for the full gallery.
 
 **Integrations** — HelixPrint plugin, power devices with quick-toggle, print history, timelapse (Moonraker plugin), exclude objects with tap-to-exclude map view, LED control (5 backends), sound alerts (SDL/PWM/M300), Bluetooth label printing (Brother QL/PT, Niimbot, MakeID).
 
-**Display** — Auto-detecting layout system (480x320 through 1024x600, plus ultrawide and portrait — see below), display rotation (0/90/180/270) with auto-detection, light/dark themes with 18 presets and live theme editor, GPU-accelerated backdrop blur, screensavers.
+**Display** — Auto-detecting layout system (480x320 through 1024x600, plus ultrawide and portrait — see below), display rotation (0/90/180/270) with auto-detection, light/dark themes with 19 presets and live theme editor, GPU-accelerated backdrop blur, screensavers.
 
 **System** — First-run wizard with guided hardware discovery, over 100 printer models with auto-detection, 9 languages, opt-in crash reporting with debug bundles, KIAUH installer, versioned config migration.
 

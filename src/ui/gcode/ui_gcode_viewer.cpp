@@ -76,6 +76,18 @@ std::vector<lv_obj_t*>& helix::gcode_viewer::active_viewers() {
     return instances;
 }
 
+void helix::gcode_viewer::publish_viewer_telemetry() {
+    int mode = 0;
+    for (lv_obj_t* viewer : active_viewers()) {
+        const gcode_viewer_state_t* st = get_state(viewer);
+        if (st && st->viewer_state == GcodeViewerState::Loaded) {
+            mode = std::max(mode, st->is_using_2d_mode() ? 1 : 2);
+        }
+    }
+    helix::telemetry_context::gcode_renderer_loaded.store(mode != 0, std::memory_order_relaxed);
+    helix::telemetry_context::gcode_viewer_render_mode.store(mode, std::memory_order_relaxed);
+}
+
 /// The centered spinner card shown while the viewer has nothing to draw yet.
 void helix::gcode_viewer::create_loading_ui(gcode_viewer_state_t* st, lv_obj_t* obj,
                                             const char* text) {
@@ -359,6 +371,40 @@ static void draw_object_badges(gcode_viewer_state_t* st, lv_layer_t* layer,
     }
 }
 
+#ifdef ENABLE_3D_RENDERER
+bool helix::gcode_viewer::apply_gles_failure_fallback(gcode_viewer_state_t* st, lv_obj_t* obj,
+                                                      int width, int height) {
+    // The GPU path is unusable on this device: either GL never came up, or a
+    // draw batch returned a fatal error (out-of-memory / invalid-operation) and
+    // continuing risks a driver crash. Degrade to the pure-CPU 2D renderer.
+    // Reuse the budget_forced_2d_ sticky fallback so subsequent
+    // is_using_2d_mode() queries route to the 2D path; it is cleared on the
+    // next load, so this covers the current file. Main thread, which is where
+    // budget_forced_2d_ is normally set.
+    if (!st->renderer_ || !st->renderer_->render_failed()) {
+        return false;
+    }
+    if (st->budget_forced_2d_) {
+        return true;
+    }
+    spdlog::warn("[GCode Viewer] GLES renderer unusable ({}) — rendering this file in 2D",
+                 st->renderer_->init_failed() ? "GL init failed"
+                 : st->renderer_->too_slow()  ? "too slow to rotate"
+                                              : "fatal GL draw error");
+    st->budget_forced_2d_ = true;
+    // Seed the 2D renderer now so the next frame renders immediately. The lazy
+    // init in the 2D draw branch cannot: a renderer already exists by the time
+    // it runs, so its colour chain never fires.
+    if (!st->layer_renderer_2d_ && st->gcode_file) {
+        create_2d_renderer_for_file(st, width, height);
+    }
+    // Repaint on the next tick now that the mode has flipped. Cannot
+    // invalidate synchronously inside the draw callback.
+    helix::ui::queue_invalidate(obj);
+    return true;
+}
+#endif
+
 static void gcode_viewer_draw_cb(lv_event_t* e) {
     lv_obj_t* obj = lv_event_get_target_obj(e);
     lv_layer_t* layer = lv_event_get_layer(e);
@@ -507,32 +553,8 @@ static void gcode_viewer_draw_cb(lv_event_t* e) {
         gcode_viewer_refresh_content_offset(st, obj, lv_area_get_width(&widget_coords),
                                             lv_area_get_height(&widget_coords));
         st->renderer_->render(layer, st->gcode_file, *st->camera_, &widget_coords);
-
-        // The GPU path is unusable on this device — either GL never came up, or
-        // a draw batch returned a fatal error (out-of-memory /
-        // invalid-operation) and continuing risks a driver crash. Degrade to the
-        // pure-CPU 2D renderer. Reuse the budget_forced_2d_ sticky fallback so
-        // subsequent is_using_2d_mode() queries route to the 2D path; it is
-        // cleared on the next load, so this covers the current file. We run on
-        // the main LVGL thread here (draw callback), so no cross-thread
-        // marshaling is needed — same context in which budget_forced_2d_ is
-        // normally set.
-        if (st->renderer_->render_failed() && !st->budget_forced_2d_) {
-            spdlog::warn("[GCode Viewer] GLES renderer unusable ({}) — rendering this file in 2D",
-                         st->renderer_->init_failed() ? "GL init failed"
-                         : st->renderer_->too_slow()  ? "too slow to rotate"
-                                                      : "fatal GL draw error");
-            st->budget_forced_2d_ = true;
-            // Seed the 2D renderer now so the next frame renders immediately.
-            // The lazy init in the 2D branch cannot: a renderer already exists
-            // by the time it runs, so its colour chain never fires.
-            if (!st->layer_renderer_2d_ && st->gcode_file) {
-                create_2d_renderer_for_file(st, lv_area_get_width(&widget_coords),
-                                            lv_area_get_height(&widget_coords));
-            }
-            // Repaint on the next tick now that the mode has flipped. Cannot
-            // invalidate synchronously inside the draw callback.
-            helix::ui::queue_invalidate(obj);
+        if (apply_gles_failure_fallback(st, obj, lv_area_get_width(&widget_coords),
+                                        lv_area_get_height(&widget_coords))) {
             return;
         }
         // Upload and refinement run on the renderer's own thread, which
@@ -638,6 +660,13 @@ static void gcode_viewer_draw_cb(lv_event_t* e) {
 /**
  * @brief Size changed callback - update camera aspect ratio on resize
  */
+void helix::gcode_viewer::apply_3d_viewport(gcode_viewer_state_t* st, int width, int height) {
+    st->camera_->set_viewport_size(width, height);
+#ifdef ENABLE_3D_RENDERER
+    st->renderer_->set_viewport_size(width, height);
+#endif
+}
+
 static void gcode_viewer_size_changed_cb(lv_event_t* e) {
     lv_obj_t* obj = lv_event_get_target_obj(e);
     gcode_viewer_state_t* st = get_state(obj);
@@ -652,10 +681,7 @@ static void gcode_viewer_size_changed_cb(lv_event_t* e) {
     int height = lv_area_get_height(&coords);
 
     // Update camera and renderer viewport to match new size
-    st->camera_->set_viewport_size(width, height);
-#ifdef ENABLE_3D_RENDERER
-    st->renderer_->set_viewport_size(width, height);
-#endif
+    apply_3d_viewport(st, width, height);
 
     // Also update 2D renderer if initialized
     if (st->layer_renderer_2d_) {
@@ -710,6 +736,8 @@ static void gcode_viewer_watchdog_cb(lv_timer_t* timer) {
     // just mean the watchdog has nothing useful to do this tick.
     if (st->viewer_state != GcodeViewerState::Loaded)
         return;
+    // A viewer can switch between 2D and 3D while loaded.
+    publish_viewer_telemetry();
     if (st->rendering_paused_)
         return;
     if (st->print_progress_layer_ < 0)
@@ -740,6 +768,7 @@ static void gcode_viewer_watchdog_cb(lv_timer_t* timer) {
 
     if (decision.kick) {
         st->watchdog_kicks_++;
+        helix::telemetry_context::gcode_watchdog_kicks.fetch_add(1, std::memory_order_relaxed);
 
         // Rate-limit the warn so we don't fill the bundle on a wedged renderer.
         // First kick logs immediately; subsequent kicks log at most every 30s.
@@ -779,6 +808,13 @@ static void gcode_viewer_watchdog_cb(lv_timer_t* timer) {
     st->watchdog_last_target_layer_ = target;
 }
 
+void helix::test_access::gcode_viewer_run_watchdog_tick(lv_obj_t* viewer) {
+    gcode_viewer_state_t* st = viewer ? get_state(viewer) : nullptr;
+    if (st && st->watchdog_timer_) {
+        gcode_viewer_watchdog_cb(st->watchdog_timer_);
+    }
+}
+
 /**
  * @brief Cleanup callback - free resources on widget deletion
  */
@@ -790,6 +826,7 @@ static void gcode_viewer_delete_cb(lv_event_t* e) {
     // Drain from active-viewers registry (mirror of the push in _create).
     auto& reg = active_viewers();
     reg.erase(std::remove(reg.begin(), reg.end(), obj), reg.end());
+    publish_viewer_telemetry();
 
     if (state) {
         // The occluder carries an LV_EVENT_DELETE handler that reaches back
@@ -999,7 +1036,7 @@ void helix::ui::gcode_viewer_clear(lv_obj_t* obj) {
     st->view_options.tool_colors.clear(); // Per-tool AMS colors belong to one load
     st->applied_3d.tool_colors.clear();
     st->viewer_state = GcodeViewerState::Empty;
-    helix::telemetry_context::gcode_renderer_loaded.store(false, std::memory_order_relaxed);
+    publish_viewer_telemetry();
 
     // Release all GPU and CPU geometry resources
 #ifdef ENABLE_3D_RENDERER
@@ -1279,6 +1316,30 @@ bool helix::ui::gcode_viewer_pump_offscreen_2d(lv_obj_t*) {
     return false;
 }
 
+bool helix::ui::gcode_viewer_pump_offscreen_progress(lv_obj_t*) {
+    return false;
+}
+
+bool helix::ui::gcode_viewer_draw_frame(lv_obj_t*, lv_layer_t*, const lv_area_t&) {
+    return false;
+}
+
+uint32_t helix::ui::gcode_viewer_frame_version(lv_obj_t*) {
+    return 0;
+}
+
+bool helix::ui::gcode_viewer_has_first_frame(lv_obj_t*) {
+    return false;
+}
+
+bool helix::ui::gcode_viewer_shares_frames(lv_obj_t*) {
+    return false;
+}
+
+bool helix::ui::gcode_viewer_apply_pending_fallback(lv_obj_t*) {
+    return false;
+}
+
 float helix::ui::gcode_viewer_get_load_progress(lv_obj_t*) {
     return 0.0f;
 }
@@ -1292,6 +1353,7 @@ GcodeViewerWatchdogTrack gcode_viewer_watchdog_track(lv_obj_t*) {
     return {};
 }
 void gcode_viewer_set_watchdog_track(lv_obj_t*, const GcodeViewerWatchdogTrack&) {}
+void gcode_viewer_run_watchdog_tick(lv_obj_t*) {}
 } // namespace helix::test_access
 
 #endif // HELIX_HAS_GCODE_VIEWER
