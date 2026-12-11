@@ -295,7 +295,7 @@
                      dry, and the status line above already says the box is drying. -->
                 <ui_button name="btn_stop"
                            width="1" height="#input_height" flex_grow="1" style_min_height="#touch_target_min"
-                           style_pad_ver="0" text="Stop" variant="outline" hidden="true">
+                           style_pad_ver="0" text="Stop" icon="stop" icon_fit="auto" variant="outline" hidden="true">
                   <bind_flag_if_eq subject="ams_env_overlay_drying_active" flag="hidden" ref_value="0"/>
                   <bind_state_if_eq subject="ams_env_overlay_stop_enabled" state="disabled" ref_value="0"/>
                   <event_cb trigger="clicked" callback="on_ams_env_start_stop_clicked"/>
