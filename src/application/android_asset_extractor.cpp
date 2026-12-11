@@ -172,6 +172,16 @@ int remove_compiled_font_sources(const std::string& fonts_dir) {
     return removed;
 }
 
+/// Drops the extracted ui_xml/translations/ before an extraction refills it. The
+/// APK ships the compact packs alone, and extraction only adds files, so an
+/// upgraded install would otherwise keep the translation XML (about 12 MB) and
+/// any own key table a language has outgrown, which no longer pairs with its
+/// values.
+void remove_extracted_translations(const std::string& target_dir) {
+    std::error_code ec;
+    fs::remove_all(fs::path(target_dir) / "ui_xml" / "translations", ec);
+}
+
 AndroidStorageLayout android_storage_layout(const std::string& internal_storage) {
     std::string root = internal_storage;
     while (root.size() > 1 && root.back() == '/') {
@@ -432,6 +442,7 @@ void android_extract_assets_if_needed() {
         // Font C sources, compiled into the library and left out of the APK
         // (compiledFontSources in build.gradle).
         remove_compiled_font_sources(target_dir + "/assets/fonts");
+        remove_extracted_translations(target_dir);
     }
 
     // Walk MANIFEST.txt — every directory in the APK, one per line, in a stable
