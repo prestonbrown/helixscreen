@@ -17,6 +17,7 @@
 #include "core/update_queue.h"
 #include "printer_network_state.h"
 #include "printer_state.h"
+#include "settings_manager.h"
 
 #include <lvgl.h>
 #include <memory>
@@ -147,4 +148,25 @@ TEST_CASE_METHOD(ConnectionDotFixture, "Printers list: repopulating runs no queu
     helix::ui::UpdateQueue::instance().drain_until_empty();
     CHECK(ran);
     CHECK(overlay == nullptr);
+}
+
+TEST_CASE_METHOD(ConnectionDotFixture, "Printers list: the Start on Printers row sets the setting",
+                 "[multi-printer][printer_list][printer-dashboard]") {
+    auto& settings = SettingsManager::instance();
+    const bool saved = settings.get_start_on_dashboard();
+    settings.set_start_on_dashboard(false);
+    helix::ui::PrinterListOverlay overlay;
+    overlay.register_callbacks();
+    lv_obj_t* root = overlay.create(test_screen());
+    REQUIRE(root != nullptr);
+    lv_obj_t* toggle =
+        lv_obj_find_by_name(lv_obj_find_by_name(root, "row_start_on_dashboard"), "toggle");
+    REQUIRE(toggle != nullptr);
+
+    lv_obj_add_state(toggle, LV_STATE_CHECKED);
+    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(settings.get_start_on_dashboard());
+
+    settings.set_start_on_dashboard(saved);
 }

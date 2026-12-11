@@ -1437,6 +1437,7 @@ translations:
   "Could not move the plate": "Tabla hareket ettirilemedi"
   "Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.": "Klipper ivmeölçer veri akışı açılamadı. Klipper'ın çalıştığını kontrol edip tekrar deneyin."
   "Could not open a browser for the update": "Güncelleme için tarayıcı açılamadı"
+  Could not open the App Store: App Store açılamadı
   "Could not parse tips database": "İpucu veritabanı okunamadı"
   "Could not pick up head T{1}": "T{1} kafası alınamadı"
   "Could not prepare a folder for the update log": "Güncelleme günlüğü için klasör hazırlanamadı"

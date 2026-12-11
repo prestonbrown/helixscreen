@@ -103,6 +103,10 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      */
     void set_watch_only(std::string api_key);
 
+    /// The `X-Api-Key` a connection to @p url sends: a watch-only client's own key, else
+    /// the recorded credential when @p url is the printer it belongs to. Empty for none.
+    [[nodiscard]] std::string api_key_for_connect(std::string_view url) const;
+
     // GcodeStoreEntry is defined in moonraker_types.h; the alias lets callers
     // name it as MoonrakerClient::GcodeStoreEntry
     using GcodeStoreEntry = ::GcodeStoreEntry;

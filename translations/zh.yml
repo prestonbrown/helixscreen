@@ -1446,6 +1446,7 @@ translations:
 
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: '无法打开 Klipper 的加速度计数据流。请检查 Klipper 是否在运行，然后重试。'
   Could not open a browser for the update: 无法打开浏览器进行更新
+  Could not open the App Store: 无法打开 App Store
   Could not parse tips database: 无法解析提示数据库
   Could not pick up head T{1}: 无法拾取工具头 T{1}
   Could not prepare a folder for the update log: '无法为更新日志准备文件夹'

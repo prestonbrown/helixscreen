@@ -100,6 +100,7 @@ jobs:
         PREFIXES: >-
           ["ccache-ubuntu-22.04-",
            "ccache-macos-15-",
+           "ccache-ios-sim-macos-15-",
            "ccache-x86-fbdev-",
            "ccache-nightly-macos-",
            "ccache-nightly-",

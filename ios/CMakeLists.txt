@@ -42,9 +42,13 @@ target_compile_definitions(main PRIVATE
     HELIX_PLATFORM_IOS
     # Crash reports name the build they came from, as each cross target does.
     HELIX_BINARY_VARIANT="ios"
-    # The timelapse player decodes with the platform's codec, and iOS has no
-    # VideoToolbox frame source yet.
+    # The timelapse player decodes with an ffmpeg child process or the platform's codec,
+    # and an iOS app can spawn no process and has no platform frame source, so the viewer
+    # is compiled out. Capture control (settings, render) stays.
     HELIX_HAS_TIMELAPSE_VIEWER=0
+    # App Store guideline 2.5.2 bars an app from downloading and running code that changes
+    # its features, which is what a Lua plugin is.
+    HELIX_HAS_PLUGINS=0
 )
 
 # LVGL's SDL driver sizes the window to the device screen for an app build
@@ -63,13 +67,26 @@ target_link_libraries(main
     "-framework Foundation"
 )
 
+# CFBundleVersion is the build number the App Store orders uploads by. It is the same
+# one-way number the Android versionCode is, packed from VERSION.txt by the one script
+# that defines it, so a prerelease sorts below the release it leads to.
+execute_process(
+    COMMAND "${PROJECT_ROOT}/scripts/android-version-code.sh"
+    OUTPUT_VARIABLE HELIX_IOS_BUILD_NUMBER
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE _rc)
+if(NOT _rc EQUAL 0 OR NOT HELIX_IOS_BUILD_NUMBER MATCHES "^[0-9]+$")
+    message(FATAL_ERROR "scripts/android-version-code.sh gave no build number for VERSION.txt")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PROJECT_ROOT}/VERSION.txt")
+
 set(HELIX_IOS_BUNDLE_ID "org.helixscreen.app" CACHE STRING "CFBundleIdentifier")
 set_target_properties(main PROPERTIES
     OUTPUT_NAME HelixScreen
     MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in"
     MACOSX_BUNDLE_GUI_IDENTIFIER "${HELIX_IOS_BUNDLE_ID}"
     MACOSX_BUNDLE_BUNDLE_NAME "HelixScreen"
-    MACOSX_BUNDLE_BUNDLE_VERSION "${HELIX_VERSION_MAJOR}.${HELIX_VERSION_MINOR}.${HELIX_VERSION_PATCH}"
+    MACOSX_BUNDLE_BUNDLE_VERSION "${HELIX_IOS_BUILD_NUMBER}"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${HELIX_VERSION_MAJOR}.${HELIX_VERSION_MINOR}.${HELIX_VERSION_PATCH}"
 )
 

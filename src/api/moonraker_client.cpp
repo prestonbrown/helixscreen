@@ -176,6 +176,11 @@ void MoonrakerClient::set_watch_only(std::string api_key) {
     watch_only_.store(true, std::memory_order_release);
 }
 
+std::string MoonrakerClient::api_key_for_connect(std::string_view url) const {
+    return watch_only_.load(std::memory_order_acquire) ? watch_api_key_
+                                                       : helix::moonraker_auth::key_for_url(url);
+}
+
 void MoonrakerClient::start_klippy_state_poll() {
     klippy_state_poll_->generation.fetch_add(1);
     klippy_state_poll_->in_flight.store(false);
@@ -549,9 +554,7 @@ int MoonrakerClient::connect(const char* url, helix::SharedCallback<void()> on_c
     // loop thread, so the header is written there too: through open()'s merge when
     // there is a key, and ahead of open() when there is none. The request is captured,
     // not this: a client destroyed before the loop runs the erase must not be touched.
-    const std::string key = watch_only_.load(std::memory_order_acquire)
-                                ? watch_api_key_
-                                : helix::moonraker_auth::key_for_url(url ? url : "");
+    const std::string key = api_key_for_connect(url ? url : "");
     if (!key.empty()) {
         headers[helix::moonraker_auth::kApiKeyHeader] = key;
     } else {

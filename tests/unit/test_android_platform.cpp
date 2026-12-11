@@ -91,10 +91,12 @@ TEST_CASE("An iOS build is a sandboxed app like Android, and not Android", "[pla
     CHECK_FALSE(is_android_platform());
     CHECK_FALSE(platform_screen_power_supported());
     CHECK_FALSE(platform_host_terminal_supported());
+    CHECK_FALSE(platform_update_channels_supported());
 
     set_app_platform_override(AppPlatform::Android);
     CHECK(is_sandboxed_app_platform());
     CHECK(is_android_platform());
+    CHECK(platform_update_channels_supported());
 
     set_app_platform_override(std::nullopt);
     CHECK_FALSE(is_sandboxed_app_platform());

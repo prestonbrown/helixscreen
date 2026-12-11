@@ -1446,6 +1446,7 @@ translations:
 
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'Impossible d''ouvrir le flux de l''accéléromètre de Klipper. Vérifiez que Klipper fonctionne, puis réessayez.'
   Could not open a browser for the update: "Impossible d'ouvrir un navigateur pour la mise à jour"
+  Could not open the App Store: "Impossible d'ouvrir l'App Store"
   Could not parse tips database: Impossible d'analyser la base de données de conseils
   Could not pick up head T{1}: Impossible de prendre la tête T{1}
   Could not prepare a folder for the update log: 'Impossible de préparer un dossier pour le journal de mise à jour'
