@@ -5,8 +5,8 @@
      description under it, the (i) buttons, then the row's control at the right.
      setting_toggle_row, setting_dropdown_row and setting_text_row extend it; the
      control an extending view declares lands after these, at the row's end. Responsive: compact padding at the
-     micro breakpoint; below the small breakpoint (description_min_bp) the description
-     hides and an (i) reveals it. -->
+     micro breakpoint; below the small breakpoint the description hides and an
+     (i) reveals it. -->
 <component>
   <api>
     <prop name="label" type="string" default="Setting"/>
@@ -16,9 +16,6 @@
     <prop name="description_tag" type="string" default=""/>
     <!-- "true" drops the description line and its (i) even when one is given. -->
     <prop name="hide_description" type="string" default="false"/>
-    <!-- The lowest ui_breakpoint that shows the description inline; below it an (i)
-         reveals it. A row in a crowded column raises it. -->
-    <prop name="description_min_bp" type="int" default="2"/>
     <!-- Int subject; the label dims while it equals disabled_ref_value. Empty: never dims. -->
     <prop name="disabled" type="string" default=""/>
     <prop name="disabled_ref_value" type="string" default="1"/>
@@ -60,7 +57,7 @@
         <text_small name="description"
                     width="100%" text="$description" translation_tag="$description_tag" long_mode="wrap"
                     style_pad_top="#space_sm">
-          <bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="$description_min_bp"/>
+          <bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="2"/>
         </text_small>
       </lv_obj>
     </lv_obj>
@@ -74,7 +71,7 @@
       <lv_obj name="info_btn"
               width="content" height="content" style_pad_all="$info_pad" style_bg_opa="0" style_border_width="0"
               clickable="true" event_bubble="false" scrollable="false">
-        <bind_flag_if_ge subject="ui_breakpoint" flag="hidden" ref_value="$description_min_bp"/>
+        <bind_flag_if_gt subject="ui_breakpoint" flag="hidden" ref_value="1"/>
         <icon src="info_outline" size="sm" variant="muted" clickable="false" event_bubble="true"/>
         <event_cb trigger="clicked" callback="on_setting_info_clicked"/>
       </lv_obj>

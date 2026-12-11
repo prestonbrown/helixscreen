@@ -325,6 +325,8 @@ class AmsEnvironmentOverlay : public OverlayBase {
     /// Keep dry: the row shows only for a dryer that holds its box dry on its own.
     helix::Subject keep_dry_visible_subject_{};
     helix::Subject keep_dry_on_subject_{};
+    helix::Subject keep_dry_label_subject_{};
+    char keep_dry_label_buf_[32] = {};
     /// The line under the controls: the offline setup hint, or the faults the dryer reports.
     helix::Subject notice_text_subject_{};
     char notice_text_buf_[192] = {};

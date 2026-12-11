@@ -153,6 +153,8 @@ void AmsEnvironmentOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(keep_dry_visible_subject_, 0, "ams_env_overlay_keep_dry_visible",
                                subjects_);
         UI_MANAGED_SUBJECT_INT(keep_dry_on_subject_, 0, "ams_env_overlay_keep_dry_on", subjects_);
+        UI_MANAGED_SUBJECT_STRING(keep_dry_label_subject_, keep_dry_label_buf_, lv_tr("Keep dry"),
+                                  "ams_env_overlay_keep_dry_label", subjects_);
         UI_MANAGED_SUBJECT_STRING(notice_text_subject_, notice_text_buf_, "",
                                   "ams_env_overlay_notice_text", subjects_);
         UI_MANAGED_SUBJECT_INT(notice_visible_subject_, 0, "ams_env_overlay_notice_visible",
@@ -211,8 +213,16 @@ void AmsEnvironmentOverlay::register_callbacks() {
          [](lv_event_t*) { get_ams_environment_overlay().handle_start_stop(); }},
         {"on_ams_env_apply_clicked",
          [](lv_event_t*) { get_ams_environment_overlay().handle_apply(); }},
-        {"on_ams_env_keep_dry_toggled",
-         [](lv_event_t* e) { get_ams_environment_overlay().handle_keep_dry(event_checked(e)); }},
+        {"on_ams_env_keep_dry_clicked",
+         [](lv_event_t*) {
+             auto& self = get_ams_environment_overlay();
+             self.handle_keep_dry(lv_subject_get_int(&self.keep_dry_on_subject_) == 0);
+         }},
+        {"on_ams_env_keep_dry_info_clicked",
+         [](lv_event_t*) {
+             modal_alert(lv_tr("Keep dry"),
+                         lv_tr("Starts drying on its own when the box gets humid"));
+         }},
         {"on_ams_env_preset_changed",
          [](lv_event_t* e) {
              auto& self = get_ams_environment_overlay();
@@ -1409,8 +1419,8 @@ void AmsEnvironmentOverlay::handle_keep_dry(bool on) {
     IZoneHost* const host = shown_host();
     const int unit = acting_unit_index();
     IDryer* const drier = host ? host->dryer() : nullptr;
-    // The switch flipped itself; whatever the dryer reports is what it shows, so a
-    // refusal or a declined confirmation re-applies the subject by hand.
+    // The chip shows what the dryer reports, so a refusal or a declined confirmation
+    // re-publishes the subject, and the chip shows the dryer's state again.
     auto put_toggle_back = [] {
         lv_subject_notify(&get_ams_environment_overlay().keep_dry_on_subject_);
     };

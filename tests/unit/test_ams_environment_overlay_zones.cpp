@@ -961,15 +961,11 @@ TEST_CASE_METHOD(XMLTestFixture, "Turning keep-dry off during a cycle asks first
     drain_ui();
     REQUIRE(subject_int("ams_env_overlay_keep_dry_on") == 1);
 
-    lv_obj_t* row = lv_obj_find_by_name(lv_screen_active(), "keep_dry_row");
-    REQUIRE(row != nullptr);
-    lv_obj_t* toggle = lv_obj_find_by_name(row, "toggle");
-    REQUIRE(toggle != nullptr);
-    REQUIRE(lv_obj_has_state(toggle, LV_STATE_CHECKED));
+    lv_obj_t* chip = lv_obj_find_by_name(lv_screen_active(), "keep_dry_chip");
+    REQUIRE(chip != nullptr);
 
-    // Turn it off and cancel: nothing was sent, and the switch is back on.
-    lv_obj_remove_state(toggle, LV_STATE_CHECKED);
-    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+    // Turn it off and cancel: nothing was sent, and the chip still shows it on.
+    lv_obj_send_event(chip, LV_EVENT_CLICKED, nullptr);
     drain_ui();
     lv_obj_t* dialog = ModalStack::instance().top_dialog();
     REQUIRE(dialog != nullptr);
@@ -978,11 +974,10 @@ TEST_CASE_METHOD(XMLTestFixture, "Turning keep-dry off during a cycle asks first
     process_lvgl(50);
     drain_ui();
     CHECK(rig.keep_dry_calls.empty());
-    CHECK(lv_obj_has_state(toggle, LV_STATE_CHECKED));
+    CHECK(subject_int("ams_env_overlay_keep_dry_on") == 1);
 
     // Turn it off and confirm: the dryer is told once.
-    lv_obj_remove_state(toggle, LV_STATE_CHECKED);
-    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+    lv_obj_send_event(chip, LV_EVENT_CLICKED, nullptr);
     drain_ui();
     dialog = ModalStack::instance().top_dialog();
     REQUIRE(dialog != nullptr);
@@ -992,6 +987,13 @@ TEST_CASE_METHOD(XMLTestFixture, "Turning keep-dry off during a cycle asks first
     REQUIRE(rig.keep_dry_calls.size() == 1);
     CHECK(rig.keep_dry_calls[0].first == "b");
     CHECK_FALSE(rig.keep_dry_calls[0].second);
+
+    // The (i) beside the chip explains it in a dialog, so the column never grows.
+    REQUIRE(ModalStack::instance().top_dialog() == nullptr);
+    lv_obj_send_event(lv_obj_find_by_name(lv_screen_active(), "keep_dry_info_btn"),
+                      LV_EVENT_CLICKED, nullptr);
+    drain_ui();
+    CHECK(ModalStack::instance().top_dialog() != nullptr);
 
     reset_overlay_singleton();
 }
@@ -1179,22 +1181,28 @@ TEST_CASE_METHOD(XMLTestFixture, "A faulted dryer can still have keep-dry turned
     open_environment_for_unit(StandaloneRig::handle("a"), ZoneHostKind::Standalone);
     drain_ui();
 
-    // Start is blocked, but the keep-dry switch is not.
+    // Start is blocked, but the keep-dry chip is not.
     REQUIRE(subject_int("ams_env_overlay_controls_enabled") == 0);
-    lv_obj_t* toggle =
-        lv_obj_find_by_name(lv_obj_find_by_name(lv_screen_active(), "keep_dry_row"), "toggle");
-    REQUIRE(toggle != nullptr);
-    CHECK_FALSE(lv_obj_has_state(toggle, LV_STATE_DISABLED));
+    lv_obj_t* chip = lv_obj_find_by_name(lv_screen_active(), "keep_dry_chip");
+    REQUIRE(chip != nullptr);
+    CHECK_FALSE(lv_obj_has_state(chip, LV_STATE_DISABLED));
 
-    lv_obj_remove_state(toggle, LV_STATE_CHECKED);
-    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+    lv_obj_send_event(chip, LV_EVENT_CLICKED, nullptr);
     drain_ui();
     REQUIRE(rig.keep_dry_calls.size() == 1);
     CHECK_FALSE(rig.keep_dry_calls[0].second);
 
-    // Turning it back on is refused: nothing is sent.
-    lv_obj_add_state(toggle, LV_STATE_CHECKED);
-    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+    // With keep-dry off, turning it on is refused: nothing is sent.
+    {
+        standalone_dryer::ZoneReading reading;
+        reading.keep_dry = false;
+        reading.faults = std::vector<HeaterFault>{HeaterFault::SensorFault};
+        StandaloneRig::report("a", reading);
+    }
+    get_ams_environment_overlay().refresh();
+    drain_ui();
+    REQUIRE(subject_int("ams_env_overlay_keep_dry_on") == 0);
+    lv_obj_send_event(chip, LV_EVENT_CLICKED, nullptr);
     drain_ui();
     CHECK(rig.keep_dry_calls.size() == 1);
 
