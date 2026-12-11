@@ -901,6 +901,209 @@ jobs:
         changesNotSentForReview: false
 
   # ============================================================================
+  # iOS: signed IPA, then TestFlight
+  # ============================================================================
+  # Inert until the signing secrets exist, the way publish-android is inert
+  # without PLAY_SERVICE_ACCOUNT_JSON. The six secrets, all required:
+  #   IOS_CERTIFICATE_P12_BASE64      Apple Distribution certificate + private key, base64 of the .p12
+  #   IOS_CERTIFICATE_PASSWORD        the .p12 password
+  #   IOS_PROVISIONING_PROFILE_BASE64 App Store provisioning profile for org.helixscreen.app, base64
+  #   APP_STORE_CONNECT_KEY_ID        App Store Connect API key id
+  #   APP_STORE_CONNECT_ISSUER_ID     the issuer id shown beside the keys
+  #   APP_STORE_CONNECT_API_KEY       the .p8 key file's text
+  # The team id comes from the provisioning profile, not a secret. See
+  # docs/devel/IOS.md for one-time setup.
+  #
+  # Secrets cannot be read in a job-level `if:`, so a small Linux job reads them
+  # and the macOS jobs hang off its output. Unconfigured, a release spends a few
+  # seconds of Linux time and no macOS runner.
+  ios-config:
+    name: iOS signing configured?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      configured: ${{ steps.config.outputs.configured }}
+    steps:
+    - name: Check the iOS signing secrets
+      id: config
+      env:
+        P12: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+        P12_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+        PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+        ASC_ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+      run: |
+        missing=""
+        [ -n "$P12" ] || missing="$missing IOS_CERTIFICATE_P12_BASE64"
+        [ -n "$P12_PASSWORD" ] || missing="$missing IOS_CERTIFICATE_PASSWORD"
+        [ -n "$PROFILE" ] || missing="$missing IOS_PROVISIONING_PROFILE_BASE64"
+        [ -n "$ASC_KEY_ID" ] || missing="$missing APP_STORE_CONNECT_KEY_ID"
+        [ -n "$ASC_ISSUER" ] || missing="$missing APP_STORE_CONNECT_ISSUER_ID"
+        [ -n "$ASC_KEY" ] || missing="$missing APP_STORE_CONNECT_API_KEY"
+        if [ -n "$missing" ]; then
+          echo "::notice::iOS signing secrets not set (missing:$missing) - skipping the iOS build and TestFlight upload (see docs/devel/IOS.md to enable)"
+          echo "configured=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+        fi
+
+  # Builds on a dry run too, so a workflow_dispatch proves the IPA before any
+  # tag. The device build goes through the Xcode generator because `xcodebuild
+  # archive` and -exportArchive do the signing; the Ninja build the simulator
+  # job uses cannot produce an archive.
+  build-ios:
+    name: Build (iOS IPA)
+    needs: [ios-config, validate-shell, plan]
+    if: ${{ needs.ios-config.outputs.configured == 'true' }}
+    runs-on: macos-15
+    timeout-minutes: 90
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+      with:
+        submodules: false
+
+    - name: Initialize submodules
+      uses: ./.github/actions/init-submodules
+
+    - name: Select Xcode
+      run: |
+        sudo xcode-select -s /Applications/Xcode_16.4.app
+        xcodebuild -version
+
+    - name: Install dependencies
+      run: |
+        brew install make
+        echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+
+    - name: Apply submodule patches
+      run: make apply-patches
+
+    # A throwaway keychain holds the certificate for this job only, and the
+    # profile goes where Xcode looks for installed profiles. The team id and the
+    # profile's name are read out of the profile so neither is a secret.
+    - name: Install the signing certificate and provisioning profile
+      id: signing
+      env:
+        P12: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+        P12_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+        PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+      run: |
+        set -euo pipefail
+        keychain="$RUNNER_TEMP/helix-signing.keychain-db"
+        keychain_password="$(uuidgen)"
+        security create-keychain -p "$keychain_password" "$keychain"
+        security set-keychain-settings -lut 21600 "$keychain"
+        security unlock-keychain -p "$keychain_password" "$keychain"
+        printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+        security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+        security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain"
+        security list-keychains -d user -s "$keychain" login.keychain-db
+
+        printf '%s' "$PROFILE" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
+        security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+        uuid="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")"
+        name="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")"
+        team="$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")"
+        mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+        cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$uuid.mobileprovision"
+        rm -f "$RUNNER_TEMP/cert.p12"
+        echo "profile_name=$name" >> "$GITHUB_OUTPUT"
+        echo "team=$team" >> "$GITHUB_OUTPUT"
+
+    - name: Configure (device, Xcode generator)
+      env:
+        TEAM: ${{ steps.signing.outputs.team }}
+        PROFILE_NAME: ${{ steps.signing.outputs.profile_name }}
+      run: |
+        cmake -S ios -B build/ios-device -G Xcode \
+          -DCMAKE_SYSTEM_NAME=iOS \
+          -DCMAKE_OSX_SYSROOT=iphoneos \
+          -DCMAKE_OSX_ARCHITECTURES=arm64 \
+          -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGN_STYLE=Manual \
+          -DCMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM="$TEAM" \
+          -DCMAKE_XCODE_ATTRIBUTE_PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+          -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY="Apple Distribution"
+
+    - name: Archive and export the IPA
+      env:
+        TEAM: ${{ steps.signing.outputs.team }}
+        PROFILE_NAME: ${{ steps.signing.outputs.profile_name }}
+      run: |
+        set -euo pipefail
+        xcodebuild archive \
+          -project build/ios-device/HelixScreen.xcodeproj \
+          -scheme main -configuration Release \
+          -destination 'generic/platform=iOS' \
+          -archivePath "$RUNNER_TEMP/HelixScreen.xcarchive"
+        cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>teamID</key><string>$TEAM</string>
+          <key>signingStyle</key><string>manual</string>
+          <key>provisioningProfiles</key>
+          <dict><key>org.helixscreen.app</key><string>$PROFILE_NAME</string></dict>
+        </dict></plist>
+        PLIST
+        xcodebuild -exportArchive \
+          -archivePath "$RUNNER_TEMP/HelixScreen.xcarchive" \
+          -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+          -exportPath release-ios
+        ls -la release-ios
+
+    - name: Remove the signing keychain
+      if: always()
+      run: |
+        security delete-keychain "$RUNNER_TEMP/helix-signing.keychain-db" || true
+        rm -f "$HOME"/Library/MobileDevice/Provisioning\ Profiles/*.mobileprovision
+
+    - name: Upload IPA
+      uses: actions/upload-artifact@v7
+      with:
+        name: release-ios
+        path: release-ios/*.ipa
+        retention-days: 7
+        if-no-files-found: error
+
+  # Gated on `release` and `publish-release` for the reason publish-android is: a
+  # build number App Store Connect has seen can never be reused, so a version
+  # whose GitHub release failed to materialize must not reach it. Stable only,
+  # for the same reason too: the build number is the versionCode packing, a
+  # one-way ratchet.
+  publish-ios:
+    name: Publish to TestFlight
+    needs: [build-ios, ios-config, release, publish-release, plan]
+    if: ${{ !cancelled() && needs.ios-config.outputs.configured == 'true' && needs.build-ios.result == 'success' && needs.publish-release.result == 'success' && needs.release.outputs.channel == 'stable' && needs.plan.outputs.mode == 'publish' }}
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+    - name: Download IPA
+      uses: actions/download-artifact@v8
+      with:
+        name: release-ios
+        path: release-ios
+
+    # altool reads the key from ~/.appstoreconnect/private_keys/AuthKey_<id>.p8.
+    - name: Upload to App Store Connect (TestFlight)
+      env:
+        ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+        ASC_ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$HOME/.appstoreconnect/private_keys"
+        printf '%s' "$ASC_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+        xcrun altool --upload-app --type ios \
+          --file release-ios/*.ipa \
+          --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER"
+        rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+
+  # ============================================================================
   # Build the ESP32 (BTT K-Touch) firmware zip, beta
   # ============================================================================
   # The same workflow that builds the firmware on every push, asked to package
