@@ -18,6 +18,7 @@ LVGL_PATCHED_FILES := \
 	src/stdlib/builtin/lv_string_builtin.c \
 	src/stdlib/clib/lv_string_clib.c \
 	src/draw/sw/blend/lv_draw_sw_blend.c \
+	src/draw/sw/blend/lv_draw_sw_blend_private.h \
 	src/draw/sw/blend/lv_draw_sw_blend_to_a8.c \
 	src/draw/sw/blend/lv_draw_sw_blend_to_al88.c \
 	src/draw/sw/blend/lv_draw_sw_blend_to_argb8888.c \
