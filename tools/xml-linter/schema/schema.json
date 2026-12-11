@@ -2185,6 +2185,9 @@
       "attributes": {
         "tier": {
           "type": "string"
+        },
+        "fit": {
+          "type": "string"
         }
       },
       "inherits": "lv_obj"
