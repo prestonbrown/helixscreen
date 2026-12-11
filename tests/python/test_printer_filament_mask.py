@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Every live-filament mask must match its picture and its sidecar's lane positions.
 
-The format is in assets/images/printer_filament/README.md. Each mask's sidecar
-(<image>.json beside it) names a point inside every lane's winding, in source-image
-pixels; these tests check the mask against those points, never against hard-coded
-coordinates, so a new printer needs a sidecar and no new test.
+The format is in assets/images/printer_filament/README.md. Each mask's sidecar, its
+spec in scripts/printer_filament_specs/<image>.json, names a point inside every
+lane's winding, in source-image pixels; these tests check the mask against those
+points, never against hard-coded coordinates, so a new printer needs a spec and no
+new test.
 """
 
 import json
@@ -19,6 +20,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 MASK_DIR = ROOT / "assets/images/printer_filament"
 SOURCE_DIR = ROOT / "assets/images/printers"
+SPEC_DIR = ROOT / "scripts/printer_filament_specs"
 # The largest prerendered tier; the runtime samples the mask nearest-neighbor.
 MAX_TIER_HEIGHT = 300
 # The runtime rejects a mask labeling more slots than PrinterImageFilamentPalette::kMaxSlots.
@@ -33,7 +35,7 @@ MASKS = sorted(MASK_DIR.glob("*.png"))
 
 
 def load(mask_path):
-    side = json.loads(mask_path.with_suffix(".json").read_text())
+    side = json.loads((SPEC_DIR / f"{mask_path.stem}.json").read_text())
     with Image.open(mask_path) as mask_img:
         mode = mask_img.mode
         mask = np.array(mask_img.convert("RGBA"))
@@ -56,8 +58,8 @@ def test_masks_exist():
 
 @pytest.mark.parametrize("mask_path", MASKS, ids=lambda p: p.stem)
 def test_mask_has_a_sidecar_naming_its_source(mask_path):
-    sidecar = mask_path.with_suffix(".json")
-    assert sidecar.exists(), f"{mask_path.name} has no sidecar {sidecar.name}"
+    sidecar = SPEC_DIR / f"{mask_path.stem}.json"
+    assert sidecar.exists(), f"{mask_path.name} has no sidecar {sidecar}"
     side = json.loads(sidecar.read_text())
     assert side["source"] == mask_path.name
     assert (SOURCE_DIR / side["source"]).exists()
@@ -119,15 +121,18 @@ def test_every_lane_shades_alike(mask_path):
 
 @pytest.mark.parametrize("mask_path", MASKS, ids=lambda p: p.stem)
 def test_generated_mask_matches_its_spec(mask_path):
-    side, _, mask, _ = load(mask_path)
-    if not side.get("spec"):
-        pytest.skip("hand-made mask: no spec to regenerate it from")
-    spec = json.loads((ROOT / side["spec"]).read_text())
+    spec, _, mask, _ = load(mask_path)
+    if not any("winding" in lane for lane in spec["lanes"]):
+        pytest.skip("hand-made mask: its sidecar has no shapes to rebuild it from")
     with Image.open(SOURCE_DIR / spec["source"]) as img:
         rebuilt = tool.build(spec, np.array(img.convert("RGBA")))
     assert rebuilt.shape == mask.shape, "rerun scripts/printer_filament_mask.py on the spec"
     # Pillow versions may rasterize a polygon edge a pixel apart; labels otherwise agree.
     agree = (rebuilt[..., 0] == mask[..., 0]).mean()
     assert agree >= 0.995, f"{agree:.4f}: rerun scripts/printer_filament_mask.py on the spec"
-    assert tool.sidecar(spec, ROOT / side["spec"], mask.shape[1::-1]) == side
 
+
+def test_every_sidecar_has_its_mask():
+    masks = {p.stem for p in MASKS}
+    orphans = [p.name for p in SPEC_DIR.glob("*.json") if p.stem not in masks]
+    assert not orphans, f"specs without a mask in {MASK_DIR}: {orphans}"

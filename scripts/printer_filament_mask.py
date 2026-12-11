@@ -7,7 +7,8 @@
   .venv/bin/python scripts/printer_filament_mask.py SPEC --preview out.png
 
 Reads the source picture named by the spec from assets/images/printers/ and writes
-assets/images/printer_filament/<image>.png (the mask) and <image>.json (its sidecar).
+the mask to assets/images/printer_filament/<image>.png. The spec is also the mask's
+sidecar (lane positions, reference points, provenance), kept here so it never ships.
 The mask format and the spec format are in assets/images/printer_filament/README.md.
 
 Each lane's region is its `include` shapes minus its `exclude` shapes, narrowed by an
@@ -17,12 +18,11 @@ median and spread, so a black or white photographed spool shades like the others
 Labels are decided per output pixel by majority over a 4x4 supersample, so edges stay
 hard; alpha is the winning lane's share of those samples.
 
-Generated art is not evidence of lane positions: the sidecar's provenance says who
+Generated art is not evidence of lane positions: the spec's provenance says who
 confirmed the mapping and how, and a new mask still needs a look against a photo.
 """
 import argparse
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -39,18 +39,10 @@ MAX_LABEL = 16
 SUPERSAMPLE = 4
 DEFAULT_TIER_HEIGHT = 300
 DEFAULT_SHADE = {"median": 190, "spread": 24, "max_gain": 3.0}
-# Sidecar fields copied from the spec; shapes and selectors stay in the spec.
-LANE_SIDECAR_FIELDS = ("label", "position", "point", "evidence", "silhouette_point")
 
 
 class SpecError(ValueError):
     pass
-
-
-def dumps(data):
-    """Indented JSON with each coordinate pair kept on one line."""
-    text = json.dumps(data, indent=2)
-    return re.sub(r"\[\s*(-?\d+),\s*(-?\d+)\s*\]", r"[\1, \2]", text) + "\n"
 
 
 def shape_mask(shape, size):
@@ -172,6 +164,8 @@ def build(spec, source_rgba):
         if label in seen:
             raise SpecError(f"label {label} listed twice")
         seen.add(label)
+        if "winding" not in lane:
+            raise SpecError(f"lane {label} has no winding shapes: a hand-made mask is not built")
         winding = lane["winding"]
         area = region(winding, size)
         if "select" in winding:
@@ -221,24 +215,6 @@ def build(spec, source_rgba):
     return out
 
 
-def sidecar(spec, spec_path, mask_size):
-    lanes = []
-    for lane in sorted(spec["lanes"], key=lambda l: l["label"]):
-        lanes.append({k: lane[k] for k in LANE_SIDECAR_FIELDS if k in lane})
-    try:
-        spec_ref = str(spec_path.resolve().relative_to(REPO_ROOT))
-    except ValueError:
-        spec_ref = str(spec_path)
-    return {
-        "source": spec["source"],
-        "spec": spec_ref,
-        "mask_size": list(mask_size),
-        "lanes": lanes,
-        "hardware_points": spec.get("hardware_points", []),
-        "provenance": spec["provenance"],
-    }
-
-
 def preview(source_rgba, mask, palette=None):
     """The source recolored the way the runtime does it, for a human check."""
     palette = palette or {
@@ -274,8 +250,6 @@ def generate(spec_path, preview_path=None):
     stem = Path(spec["source"]).stem
     mask_path = MASK_DIR / f"{stem}.png"
     Image.fromarray(mask, "RGBA").save(mask_path, optimize=True)
-    side = sidecar(spec, spec_path, (mask.shape[1], mask.shape[0]))
-    (MASK_DIR / f"{stem}.json").write_text(dumps(side))
     if preview_path:
         preview(source, mask).save(preview_path)
     medians = {

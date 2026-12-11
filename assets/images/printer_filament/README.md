@@ -35,17 +35,18 @@ fails to decode or validate is logged and the plain image is cached instead.
 
 ## The sidecar
 
-Every mask has a sidecar, `<image>.json`, that says what the labels mean. The tests
-read it; the app does not.
+Every mask has a sidecar that says what its labels mean: its spec,
+`scripts/printer_filament_specs/<image>.json`. It lives outside `assets/` because
+the app never reads it. The tests do.
 
 | Field | Meaning |
 | --- | --- |
 | `source` | The picture in `assets/images/printers/` the mask belongs to |
-| `spec` | The authoring spec it was generated from, or `null` for a hand-made mask |
-| `mask_size` | Width and height of the mask |
-| `lanes[]` | `label`, physical `position` ("top front"), `point`: a source-image pixel inside that lane's winding, `evidence` for this lane, optional `silhouette_point` inside its blue silhouette |
+| `lanes[]` | `label`, physical `position` ("top front"), `point`: a source-image pixel inside that lane's winding, `evidence` for this lane, optional `silhouette_point` inside its blue silhouette; plus the authoring shapes below |
 | `hardware_points` | Source-image pixels that must stay fully unlabeled (printer body, flanges) |
 | `provenance` | `status` (`confirmed`, `owner-reported` or `unconfirmed`), `evidence` (links, photos), `note` |
+
+A hand-made mask gets a sidecar with the same fields and no shapes.
 
 Current masks:
 
@@ -56,7 +57,7 @@ Current masks:
 
 ## Authoring a mask
 
-`scripts/printer_filament_mask.py` builds the mask and its sidecar from a spec in
+`scripts/printer_filament_mask.py` builds the mask from its spec in
 `scripts/printer_filament_specs/<image>.json`:
 
 ```bash
@@ -64,8 +65,7 @@ Current masks:
 .venv/bin/python scripts/printer_filament_mask.py --all
 ```
 
-A spec holds the sidecar fields (`source`, `provenance`, `hardware_points`, and per
-lane `label`, `position`, `point`, `evidence`) plus, per lane:
+Besides the sidecar fields, each lane of a spec has:
 
 - `winding`: `include` and `exclude` shapes in source-image pixels (`{"rect": [x0, y0, x1, y1]}`,
   `{"ellipse": [cx, cy, rx, ry]}`, `{"polygon": [[x, y], ...]}`), and an optional
@@ -89,11 +89,12 @@ picture recolored with a fixed test palette.
 2. Write the spec, run the tool with `--preview`, and look at the preview against the
    photo. Generated art is never evidence of lane positions.
 3. Run `.venv/bin/python -m pytest tests/python/test_printer_filament_mask.py`. It
-   checks every mask here against its sidecar: aspect and tier, RGBA, each lane point
+   checks every mask here against its sidecar, and fails a mask without one or a
+   sidecar without a mask: aspect and tier, RGBA, each lane point
    carries its label at full coverage, hardware points stay empty, the labels are
    exactly the sidecar's lanes, blue labels are a subset, every lane's median shade is
    within 80% of the others, and a generated mask still matches its spec.
-4. Commit the spec, the mask and the sidecar together.
+4. Commit the spec and the mask together.
 
 Re-cropping a picture (`scripts/trim_printer_images.py`) changes its aspect: regenerate
 its mask from the spec afterwards.
