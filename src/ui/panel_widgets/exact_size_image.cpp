@@ -8,6 +8,7 @@
 #include "core/update_queue.h"
 #include "helix_fs.h"
 #include "prerendered_images.h"
+#include "printer_image_filament_palette.h"
 
 #include <spdlog/spdlog.h>
 
@@ -47,8 +48,10 @@ void declared_image_size(lv_obj_t* img, int32_t& w, int32_t& h) {
 
 } // namespace
 
-ExactSizeImage::ExactSizeImage(const char* log_tag, ImageLookup image, SetSource set_src)
-    : log_tag_(log_tag), image_(std::move(image)), set_src_(std::move(set_src)) {}
+ExactSizeImage::ExactSizeImage(const char* log_tag, ImageLookup image, SetSource set_src,
+                               std::function<void()> request_refresh)
+    : log_tag_(log_tag), image_(std::move(image)), set_src_(std::move(set_src)),
+      request_refresh_(std::move(request_refresh)) {}
 
 void ExactSizeImage::watch_filament() {
     if (filament_observer_ || printer_image_filament_mask(source_).empty()) {
@@ -70,29 +73,26 @@ void ExactSizeImage::watch_filament() {
 }
 
 void ExactSizeImage::refresh_filament() {
-    PrinterImageFilamentPalette next{};
     const auto info = AmsState::instance().system_info();
-    if (info) {
-        for (const auto& unit : info->units) {
-            if (unit.absent)
-                continue;
-            for (const auto& slot : unit.slots) {
-                if (slot.global_index < 0 ||
-                    static_cast<size_t>(slot.global_index) >= next.size() ||
-                    slot.status == SlotStatus::UNKNOWN)
-                    continue;
-                next[slot.global_index] = {slot.color_rgb, slot.status != SlotStatus::EMPTY, true};
-            }
-        }
-    }
+    update_filament_palette(printer_image_filament_palette(info.get()));
+}
+
+void ExactSizeImage::update_filament_palette(const PrinterImageFilamentPalette& next) {
     if (next == palette_) {
         return;
     }
     palette_ = next;
-    forget_displayed();
+    palette_refresh_pending_ = !displayed_path_.empty() && displayed_source_ == source_;
     if (!starting_filament_watch_ && !source_.empty()) {
         const std::string source = source_;
-        apply(source);
+        if (request_refresh_) {
+            // Home owns the show_cached/show_scaled/schedule_cache_check flow.
+            request_refresh_();
+        } else if (!show_cached(source)) {
+            // Print Status has no owner cache timer. Keep its current image
+            // until the new immutable palette generation is ready.
+            generate_if_missing(source);
+        }
     }
 }
 
@@ -107,6 +107,8 @@ void ExactSizeImage::show_exact(lv_obj_t* img, const std::string& lvgl_path) {
     lv_image_set_scale(img, LV_SCALE_NONE);
     set_src_(img, lvgl_path);
     displayed_path_ = lvgl_path;
+    displayed_source_ = source_;
+    palette_refresh_pending_ = false;
 }
 
 bool ExactSizeImage::show_cached(const std::string& source) {
@@ -143,10 +145,14 @@ void ExactSizeImage::show_scaled(const std::string& source) {
     lv_obj_t* img = image_ ? image_() : nullptr;
     if (!img || source.empty())
         return;
+    if (palette_refresh_pending_ && displayed_source_ == source && !displayed_path_.empty())
+        return; // Never flash the stock-colored source while a palette is pending.
     set_src_(img, source);
     // DECLARATIVE_OK: cached asset choice from measured size
     lv_image_set_inner_align(img, LV_IMAGE_ALIGN_CONTAIN);
     displayed_path_ = source;
+    displayed_source_ = source;
+    palette_refresh_pending_ = false;
     spdlog::debug("[{}] Source image: '{}'", log_tag_, source);
 }
 
@@ -275,11 +281,13 @@ bool ExactSizeImage::apply(const std::string& source) {
         return false;
     int32_t w = 0, h = 0;
     declared_image_size(img, w, h);
-    if (source == applied_source_ && w == applied_w_ && h == applied_h_)
+    if (source == applied_source_ && w == applied_w_ && h == applied_h_ &&
+        palette_ == applied_palette_)
         return applied_exact_;
     applied_source_ = source;
     applied_w_ = w;
     applied_h_ = h;
+    applied_palette_ = palette_;
     applied_exact_ = show_cached(source);
     if (!applied_exact_) {
         show_scaled(source);
@@ -290,6 +298,8 @@ bool ExactSizeImage::apply(const std::string& source) {
 
 void ExactSizeImage::forget_displayed() {
     displayed_path_.clear();
+    displayed_source_.clear();
+    palette_refresh_pending_ = false;
     applied_source_.clear();
     applied_exact_ = false;
 }

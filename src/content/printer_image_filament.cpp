@@ -6,6 +6,7 @@
 #include "helix_fs.h"
 #include "printer_image_regions.h"
 
+#include <algorithm>
 #include <limits>
 
 namespace helix {
@@ -37,27 +38,29 @@ std::string printer_image_filament_key(const PrinterImageFilamentPalette& palett
 }
 
 namespace {
-bool valid_buffer(const std::vector<uint8_t>& pixels, int width, int height) {
+bool valid_buffer(size_t bytes, int width, int height) {
     return width > 0 && height > 0 &&
            static_cast<size_t>(width) <= std::numeric_limits<size_t>::max() / 4 / height &&
-           pixels.size() == static_cast<size_t>(width) * height * 4;
+           bytes == static_cast<size_t>(width) * height * 4;
 }
 } // namespace
 
 bool recolor_printer_image_filament(std::vector<uint8_t>& rgba, int width, int height,
-                                    const std::vector<uint8_t>& mask, int mask_width,
+                                    const uint8_t* mask, size_t mask_bytes, int mask_width,
                                     int mask_height, const PrinterImageFilamentPalette& palette) {
-    if (!valid_buffer(rgba, width, height) || !valid_buffer(mask, mask_width, mask_height)) {
+    if (!mask || !valid_buffer(rgba.size(), width, height) ||
+        !valid_buffer(mask_bytes, mask_width, mask_height)) {
         return false;
     }
     // Integer contain resizes can round the aspect by a pixel at the small tier.
     const int64_t aspect_error =
         static_cast<int64_t>(width) * mask_height - static_cast<int64_t>(height) * mask_width;
-    const int64_t tolerance = static_cast<int64_t>(mask_width) + mask_height;
+    const int64_t tolerance =
+        static_cast<int64_t>(std::max(width, mask_width)) + std::max(height, mask_height);
     if (aspect_error > tolerance || aspect_error < -tolerance) {
         return false;
     }
-    for (size_t i = 0; i < mask.size(); i += 4) {
+    for (size_t i = 0; i < mask_bytes; i += 4) {
         if (mask[i] > palette.size() || mask[i + 2] > palette.size()) {
             return false;
         }

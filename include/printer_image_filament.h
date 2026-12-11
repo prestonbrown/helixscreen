@@ -36,7 +36,15 @@ std::string printer_image_filament_key(const PrinterImageFilamentPalette& palett
 /// Mask and source may be different tiers, but must have the same aspect ratio.
 /// False leaves pixels unchanged. No LVGL, filesystem access or backend calls.
 bool recolor_printer_image_filament(std::vector<uint8_t>& rgba, int width, int height,
-                                    const std::vector<uint8_t>& mask, int mask_width,
+                                    const uint8_t* mask, size_t mask_bytes, int mask_width,
                                     int mask_height, const PrinterImageFilamentPalette& palette);
+
+inline bool recolor_printer_image_filament(std::vector<uint8_t>& rgba, int width, int height,
+                                           const std::vector<uint8_t>& mask, int mask_width,
+                                           int mask_height,
+                                           const PrinterImageFilamentPalette& palette) {
+    return recolor_printer_image_filament(rgba, width, height, mask.data(), mask.size(), mask_width,
+                                          mask_height, palette);
+}
 
 } // namespace helix

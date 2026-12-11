@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <set>
 #include <vector>
 
@@ -460,15 +461,18 @@ bool generate_cached_printer_image(const std::string& source_image_path, int wid
     if (!mask_path.empty() && !printer_image_filament_key(palette).empty() &&
         helix::fs::exists(mask_path)) {
         int mask_w = 0, mask_h = 0, channels = 0;
-        uint8_t* pixels = stbi_load(mask_path.c_str(), &mask_w, &mask_h, &channels, 4);
+        std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
+            stbi_load(mask_path.c_str(), &mask_w, &mask_h, &channels, 4), &stbi_image_free);
         if (!pixels) {
-            return false;
-        }
-        std::vector<uint8_t> mask(pixels, pixels + static_cast<size_t>(mask_w) * mask_h * 4);
-        stbi_image_free(pixels);
-        if (!recolor_printer_image_filament(rgba_pixels, src_w, src_h, mask, mask_w, mask_h,
-                                            palette)) {
-            return false;
+            spdlog::warn("[PrinterCache] Cannot decode filament mask '{}'; caching plain image",
+                         mask_path);
+        } else if (!recolor_printer_image_filament(rgba_pixels, src_w, src_h, pixels.get(),
+                                                   static_cast<size_t>(mask_w) * mask_h * 4, mask_w,
+                                                   mask_h, palette)) {
+            // The recolorer validates the whole mask before changing any pixel.
+            // Artwork drift must not disable the exact-size cache for the image.
+            spdlog::warn("[PrinterCache] Invalid filament mask '{}'; caching plain image",
+                         mask_path);
         }
     }
 
