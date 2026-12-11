@@ -51,6 +51,7 @@ DryerSpec ff_vds_spec() {
     DryerSpec spec;
     spec.id = "ff_vds";
     spec.name = lv_tr("Flashforge VDS");
+    spec.drawing = "ff_vds";
     spec.limits.min_temp_c = 45.0f;
     spec.limits.max_temp_c = 85.0f;
     spec.limits.min_minutes = 60;

@@ -60,6 +60,7 @@ struct DryerSpec {
     std::string id;          ///< unique within its owner
     std::string name;        ///< the device's name on screen
     std::string source_note; ///< who drives it, filled by the owner kind, never by a plugin
+    std::string drawing;     ///< the unit drawing (a UnitShell id) that shows it; empty for none
     Limits limits;
     std::vector<DryingPreset> presets; ///< empty: the default presets, clamped to limits
     bool supports_keep_dry = false;

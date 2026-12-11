@@ -180,16 +180,38 @@ def rrect_front(x0, x1, z0, z1, r, y):
     return [(a, y, b) for a, b in pts]
 
 
-def lid_back(scene, profile, x0, x1, color, cap_op, strip_op):
+def inset_profile(profile, d):
+    """A lid profile drawn in by d toward the middle of its feet, feet kept on the base."""
+    ys, zs = [p[0] for p in profile], [p[1] for p in profile]
+    cy, cz = (min(ys) + max(ys)) / 2, min(zs)
+    reach = max(math.hypot(y - cy, z - cz) for y, z in profile)
+    s = (reach - d) / reach
+    return [(cy + (y - cy) * s, cz + (z - cz) * s) for y, z in profile]
+
+
+def lid_rings(profile, x0, x1, edge_r=0.0, steps=5):
+    """The (x, profile) rings of a lid from x0 to x1; edge_r rounds where the ends meet the
+    arch. The first and last rings are the end caps' outlines."""
+    if edge_r <= 0:
+        return [(x0, profile), (x1, profile)]
+    ts = [math.pi / 2 * i / steps for i in range(steps + 1)]
+    near = [(x0 + edge_r * (1 - math.cos(t)), inset_profile(profile, edge_r * (1 - math.sin(t)))) for t in ts]
+    far = [(x1 - (x - x0), p) for x, p in reversed(near)]
+    return near + far
+
+
+def lid_back(scene, profile, x0, x1, color, cap_op, strip_op, edge_r=0.0):
     """A lid's far end cap and far-side strips, drawn before the spools."""
-    scene.poly([(x0, y, z) for y, z in profile], color, cap_op)
-    scene.extrude_x(profile, x0, x1, color, strip_op, front=False)
+    rings = lid_rings(profile, x0, x1, edge_r)
+    scene.poly([(rings[0][0], y, z) for y, z in rings[0][1]], color, cap_op)
+    scene.loft_x(rings, color, strip_op, front=False)
 
 
-def lid_front(scene, profile, x0, x1, color, cap_op, strip_op):
+def lid_front(scene, profile, x0, x1, color, cap_op, strip_op, edge_r=0.0):
     """A lid's camera-facing strips and near end cap, drawn over the spools."""
-    scene.extrude_x(profile, x0, x1, color, strip_op, front=True)
-    scene.poly([(x1, y, z) for y, z in profile], color, cap_op)
+    rings = lid_rings(profile, x0, x1, edge_r)
+    scene.loft_x(rings, color, strip_op, front=True)
+    scene.poly([(rings[-1][0], y, z) for y, z in rings[-1][1]], color, cap_op)
 
 
 def arch_profile(y0, y1, z0, z1, flat=0.0, riser=0.0, steps=20):
@@ -303,6 +325,9 @@ class ScaledScene:
 
     def extrude_x(self, profile, x0, x1, color, opacity, front):
         self.scene.extrude_x(self._pts(profile), x0 * self.k, x1 * self.k, color, opacity, front)
+
+    def loft_x(self, rings, color, opacity, front):
+        self.scene.loft_x([(x * self.k, self._pts(p)) for x, p in rings], color, opacity, front)
 
     def painted(self, region):
         return self.scene.painted(region)
@@ -549,21 +574,25 @@ class Scene:
 
     def extrude_x(self, profile, x0, x1, color, opacity, front):
         """Extrude a (y, z) profile along x; front selects the camera-facing strips."""
+        self.loft_x([(x0, profile), (x1, profile)], color, opacity, front)
+
+    def loft_x(self, rings, color, opacity, front):
+        """Join (x, profile) rings in x order, every profile the same length, with strips;
+        front selects the camera-facing ones."""
         half = norm(tuple(a + b for a, b in zip(LIGHT, self.camera.view)))
-        for a, b in zip(profile, profile[1:]):
-            d = (b[0] - a[0], b[1] - a[1])
-            if d == (0, 0):
-                continue
-            nrm = norm((0, -d[1], d[0]))
-            if (dot(nrm, self.camera.view) > 0) != front:
-                continue
-            k = max(0, dot(nrm, half)) ** 24
-            self.poly(
-                [(x0, a[0], a[1]), (x1, a[0], a[1]), (x1, b[0], b[1]), (x0, b[0], b[1])],
-                hexc(tuple(c + 90 * k for c in rgb(color))),
-                min(max(0.9, opacity), opacity + 0.16 * k),
-                stroke=None,
-            )
+        for (x0, p0), (x1, p1) in zip(rings, rings[1:]):
+            for a0, b0, a1, b1 in zip(p0, p0[1:], p1, p1[1:]):
+                q = [(x0, a0[0], a0[1]), (x1, a1[0], a1[1]), (x1, b1[0], b1[1]), (x0, b0[0], b0[1])]
+                u = tuple(m - n for m, n in zip(q[1], q[0]))
+                v = tuple(m - n for m, n in zip(q[3], q[0]))
+                c = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+                if c == (0, 0, 0):
+                    continue
+                nrm = norm(c)
+                if (dot(nrm, self.camera.view) > 0) != front:
+                    continue
+                k = max(0, dot(nrm, half)) ** 24
+                self.poly(q, hexc(tuple(c + 90 * k for c in rgb(color))), min(max(0.9, opacity), opacity + 0.16 * k), stroke=None)
 
     def _viewbox(self):
         xs = [p[0] for i in self.items for p in i.points]

@@ -7,6 +7,8 @@
 #include "ams_types.h"
 #include "ams_unit_shell.h"
 #include "display_settings_manager.h"
+#include "printer_discovery.h"
+#include "standalone_dryer_providers.h"
 #include "theme_manager.h"
 #include "unit_art_geometry.h"
 
@@ -288,6 +290,82 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit art widget: hides itself with no art", "
     info.units.push_back(unit);
     unit_art_set_unit(art, info, 0);
     CHECK(lv_obj_is_hidden(art));
+}
+
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "unit art widget: a standalone dryer shows its provider's drawing, stand-in spools in its bays",
+    "[ams][unit-art][standalone_dryer]") {
+    PrinterDiscovery hw;
+    hw.set_printer_objects({"toolhead", "ff_vds"});
+    const auto dryers = standalone_dryer::native_dryers(hw);
+    REQUIRE(dryers.size() == 1);
+    const standalone_dryer::DryerSpec& vds = dryers[0];
+    REQUIRE(unit_art_drawing_available(vds.drawing));
+
+    lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Full);
+    lv_obj_set_size(art, 320, 240);
+    unit_art_set_drawing(art, vds.drawing);
+    CHECK_FALSE(lv_obj_is_hidden(art));
+    lv_area_t spool;
+    lv_point_t outlet;
+    // The VDS takes two spools in each of its chambers.
+    const int bays = 2 * static_cast<int>(vds.zones.size());
+    CHECK(unit_art_lane_place(art, bays - 1, spool, outlet));
+    CHECK_FALSE(unit_art_lane_place(art, bays, spool, outlet));
+    // Nothing reports what the dryer holds, yet each bay shows filament, and neighbours
+    // differ in color so the spools read apart.
+    CHECK_FALSE(lv_obj_is_hidden(unit_art_lane_color_obj(art, 0)));
+    CHECK_FALSE(lv_obj_is_hidden(unit_art_lane_color_obj(art, bays - 1)));
+    CHECK_FALSE(
+        lv_color_eq(lv_obj_get_style_image_recolor(unit_art_lane_color_obj(art, 0), LV_PART_MAIN),
+                    lv_obj_get_style_image_recolor(unit_art_lane_color_obj(art, 1), LV_PART_MAIN)));
+
+    unit_art_set_drawing(art, "");
+    CHECK(lv_obj_is_hidden(art));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "unit art widget: a fitted drawing fills its box, not the frame it was baked in",
+                 "[ams][unit-art]") {
+    const AmsSystemInfo info = ace_system();
+    lv_obj_t* box = lv_obj_create(test_screen());
+    lv_obj_set_style_pad_all(box, 0, LV_PART_MAIN);
+    lv_obj_set_style_border_width(box, 0, LV_PART_MAIN);
+    lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_t* art = unit_art_create(box, UnitArtTier::Full);
+    lv_obj_align(art, LV_ALIGN_CENTER, 0, 0);
+    unit_art_set_fit_drawing(art, true);
+
+    // A wide, short box and a narrow, tall one: the drawing meets the limiting side each time.
+    for (const auto& [box_w, box_h] : {std::pair{300, 100}, std::pair{120, 300}}) {
+        lv_obj_set_size(box, box_w, box_h);
+        lv_obj_set_size(art, lv_pct(100), lv_pct(100));
+        unit_art_set_unit(art, info, 0);
+        lv_obj_update_layout(box);
+        // Rendered once, at the fitted size.
+        std::vector<int32_t> rows;
+        CHECK(unit_art_row_right_edges(art, rows));
+
+        lv_area_t drawn;
+        REQUIRE(unit_art_drawn_area(art, drawn));
+        lv_area_t art_at;
+        lv_obj_get_coords(art, &art_at);
+        lv_area_t box_at;
+        lv_obj_get_coords(box, &box_at);
+        lv_area_move(&drawn, art_at.x1 - box_at.x1, art_at.y1 - box_at.y1);
+        CAPTURE(box_w, box_h, drawn.x1, drawn.y1, drawn.x2, drawn.y2);
+        // Inside the box, centered, and touching it on the limiting side.
+        CHECK(drawn.x1 >= -1);
+        CHECK(drawn.y1 >= -1);
+        CHECK(drawn.x2 <= box_w + 1);
+        CHECK(drawn.y2 <= box_h + 1);
+        CHECK(std::abs((drawn.x1 + drawn.x2) - box_w) <= 2);
+        CHECK(std::abs((drawn.y1 + drawn.y2) - box_h) <= 2);
+        const bool fills_w = lv_area_get_width(&drawn) >= box_w - 2;
+        const bool fills_h = lv_area_get_height(&drawn) >= box_h - 2;
+        CHECK((fills_w || fills_h));
+    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "unit art widget: flattens again at a new size",

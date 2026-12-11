@@ -137,6 +137,8 @@ void AmsEnvironmentOverlay::init_subjects() {
                                   "ams_env_overlay_title_text", subjects_);
         UI_MANAGED_SUBJECT_STRING(slots_text_subject_, slots_text_buf_, "",
                                   "ams_env_overlay_slots_text", subjects_);
+        UI_MANAGED_SUBJECT_INT(slots_visible_subject_, 0, "ams_env_overlay_slots_visible",
+                               subjects_);
         UI_MANAGED_SUBJECT_INT(dryer_visible_subject_, 0, "ams_env_overlay_dryer_visible",
                                subjects_);
         UI_MANAGED_SUBJECT_INT(no_dryer_visible_subject_, 0, "ams_env_overlay_no_dryer_visible",
@@ -153,6 +155,8 @@ void AmsEnvironmentOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(keep_dry_visible_subject_, 0, "ams_env_overlay_keep_dry_visible",
                                subjects_);
         UI_MANAGED_SUBJECT_INT(keep_dry_on_subject_, 0, "ams_env_overlay_keep_dry_on", subjects_);
+        UI_MANAGED_SUBJECT_STRING(keep_dry_label_subject_, keep_dry_label_buf_, lv_tr("Keep dry"),
+                                  "ams_env_overlay_keep_dry_label", subjects_);
         UI_MANAGED_SUBJECT_STRING(notice_text_subject_, notice_text_buf_, "",
                                   "ams_env_overlay_notice_text", subjects_);
         UI_MANAGED_SUBJECT_INT(notice_visible_subject_, 0, "ams_env_overlay_notice_visible",
@@ -211,8 +215,16 @@ void AmsEnvironmentOverlay::register_callbacks() {
          [](lv_event_t*) { get_ams_environment_overlay().handle_start_stop(); }},
         {"on_ams_env_apply_clicked",
          [](lv_event_t*) { get_ams_environment_overlay().handle_apply(); }},
-        {"on_ams_env_keep_dry_toggled",
-         [](lv_event_t* e) { get_ams_environment_overlay().handle_keep_dry(event_checked(e)); }},
+        {"on_ams_env_keep_dry_clicked",
+         [](lv_event_t*) {
+             auto& self = get_ams_environment_overlay();
+             self.handle_keep_dry(lv_subject_get_int(&self.keep_dry_on_subject_) == 0);
+         }},
+        {"on_ams_env_keep_dry_info_clicked",
+         [](lv_event_t*) {
+             modal_alert(lv_tr("Keep dry"),
+                         lv_tr("Starts drying on its own when the box gets humid"));
+         }},
         {"on_ams_env_preset_changed",
          [](lv_event_t* e) {
              auto& self = get_ams_environment_overlay();
@@ -240,6 +252,8 @@ void AmsEnvironmentOverlay::register_callbacks() {
                  get_ams_environment_overlay().toggle_dry_gate(static_cast<size_t>(atoi(ud)));
              }
          }},
+        {"on_ams_env_art_frame_resized",
+         [](lv_event_t*) { get_ams_environment_overlay().refit_art(); }},
         {"on_env_dry_rotate_clicked",
          [](lv_event_t*) { get_ams_environment_overlay().toggle_dry_rotate(); }},
         {"on_all_zones_clicked",
@@ -597,6 +611,8 @@ void AmsEnvironmentOverlay::publish_dry_gates() {
 
     snprintf(dry_rotate_label_buf_, sizeof(dry_rotate_label_buf_), "%s", lv_tr("Rotate"));
     lv_subject_set_string(&dry_rotate_label_subject_, dry_rotate_label_buf_);
+    snprintf(keep_dry_label_buf_, sizeof(keep_dry_label_buf_), "%s", lv_tr("Keep dry"));
+    lv_subject_set_string(&keep_dry_label_subject_, keep_dry_label_buf_);
     // A dryer that picks its gates rotates the picked ones; one shared heater
     // rotates every empty gate, so Rotate stands alone there.
     const bool rotate_offered =
@@ -799,6 +815,7 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
         lv_subject_set_string(&queued_banner_subject_, queued_banner_buf_);
         slots_text_buf_[0] = '\0';
         lv_subject_set_string(&slots_text_subject_, slots_text_buf_);
+        lv_subject_set_int(&slots_visible_subject_, 0);
         publish_dry_gates();
         return;
     }
@@ -862,23 +879,22 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     lv_subject_set_int(&unit_logo_color_subject_, logo.color ? 1 : 0);
     lv_subject_set_int(&unit_logo_visible_subject_, has_logo ? 1 : 0);
     // The dryer belongs to the whole device, so a unit that is one slice of a device shows all
-    // of it.
+    // of it. A standalone dryer shows the drawing its provider names.
     const bool has_art =
-        filament_system && info &&
-        helix::ui::unit_art_available(*info, zone.unit_index,
-                                      helix::ui::unit_reports_climate(zone.unit_index),
-                                      helix::ui::UnitArtScope::Device);
+        filament_system
+            ? info && helix::ui::unit_art_available(
+                          *info, zone.unit_index, helix::ui::unit_reports_climate(zone.unit_index),
+                          helix::ui::UnitArtScope::Device)
+            : helix::ui::unit_art_drawing_available(zone.drawing);
     lv_subject_set_int(&unit_art_visible_subject_, has_art ? 1 : 0);
-    lv_obj_t* const unit_art = lv_obj_find_by_name(overlay_root_, "unit_art_picture");
-    if (filament_system && info)
-        helix::ui::unit_art_set_unit(unit_art, *info, zone.unit_index,
-                                     helix::ui::unit_reports_climate(zone.unit_index),
-                                     helix::ui::UnitArtScope::Device);
+    if (has_art)
+        show_art(zone, info.get());
 
     // A standalone dryer has no lanes; the line says who drives it instead.
     const std::string gates = filament_system ? zone_slot_text(zone, slot_noun) : zone.source_note;
     snprintf(slots_text_buf_, sizeof(slots_text_buf_), "%s", gates.c_str());
     lv_subject_set_string(&slots_text_subject_, slots_text_buf_);
+    lv_subject_set_int(&slots_visible_subject_, gates.empty() ? 0 : 1);
 
     const float temp_c = zone.env.temperature_c;
     // An offline dryer's readings are the last it sent: no number is better than a stale one.
@@ -1369,12 +1385,44 @@ void AmsEnvironmentOverlay::handle_start_stop() {
     }
 }
 
+void AmsEnvironmentOverlay::show_art(const helix::printer::EnvironmentZone& zone,
+                                     const AmsSystemInfo* info) {
+    lv_obj_t* const unit_art =
+        overlay_root_ ? lv_obj_find_by_name(overlay_root_, "unit_art_picture") : nullptr;
+    if (!unit_art)
+        return;
+    // The widget fits its drawing to the frame (fit="drawing") as it shows it.
+    if (zone.host == helix::printer::ZoneHostKind::FilamentSystem) {
+        if (info)
+            helix::ui::unit_art_set_unit(unit_art, *info, zone.unit_index,
+                                         helix::ui::unit_reports_climate(zone.unit_index),
+                                         helix::ui::UnitArtScope::Device);
+    } else {
+        helix::ui::unit_art_set_drawing(unit_art, zone.drawing);
+    }
+}
+
+void AmsEnvironmentOverlay::refit_art() {
+    // The frame reports its new size from inside LVGL's layout pass, where nothing can be
+    // measured or laid out again, so the drawing is shown afresh once the pass is over. A
+    // second show at an unchanged size reuses the image it already has.
+    lifetime_.defer("AmsEnvironmentOverlay::refit_art", [this]() { refit_art_now(); });
+}
+
+void AmsEnvironmentOverlay::refit_art_now() {
+    if (selected_zone_ >= zones_.size() || lv_subject_get_int(&unit_art_visible_subject_) == 0)
+        return;
+    AmsBackend* backend = AmsState::instance().get_backend();
+    const auto info = backend ? AmsState::instance().system_info() : nullptr;
+    show_art(zones_[selected_zone_], info.get());
+}
+
 void AmsEnvironmentOverlay::handle_keep_dry(bool on) {
     IZoneHost* const host = shown_host();
     const int unit = acting_unit_index();
     IDryer* const drier = host ? host->dryer() : nullptr;
-    // The switch flipped itself; whatever the dryer reports is what it shows, so a
-    // refusal or a declined confirmation re-applies the subject by hand.
+    // The chip shows what the dryer reports, so a refusal or a declined confirmation
+    // re-publishes the subject, and the chip shows the dryer's state again.
     auto put_toggle_back = [] {
         lv_subject_notify(&get_ams_environment_overlay().keep_dry_on_subject_);
     };

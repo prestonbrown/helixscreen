@@ -699,6 +699,7 @@ std::vector<printer::EnvironmentZone> StandaloneDryerRegistry::environment_zones
                 ez.device_id = d.owner + "/" + d.spec.id;
                 ez.device_label = d.spec.name;
                 ez.source_note = d.spec.source_note;
+                ez.drawing = d.spec.drawing;
                 ez.setup_hint = d.hint;
                 out.push_back(std::move(ez));
             }

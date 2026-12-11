@@ -33,6 +33,7 @@
 
 namespace helix {
 class AmsBackend;
+struct AmsSystemInfo;
 class IZoneHost;
 struct DryingPreset;
 struct DryingRequest;
@@ -222,6 +223,11 @@ class AmsEnvironmentOverlay : public OverlayBase {
 
     /// Push the selected zone's values into the detail subjects.
     void publish_selected_zone();
+    /// Shows @p zone's drawing in the picture, as large as its frame allows.
+    void show_art(const helix::printer::EnvironmentZone& zone, const AmsSystemInfo* info);
+    /// Fits the shown drawing again after its frame changed size.
+    void refit_art();
+    void refit_art_now();
     /// Offer a chip per heated gate on the acting unit when its dryer takes a gate
     /// selection, and the rotate chip when it can turn spools; none otherwise.
     void publish_dry_gates();
@@ -320,6 +326,9 @@ class AmsEnvironmentOverlay : public OverlayBase {
     /// Keep dry: the row shows only for a dryer that holds its box dry on its own.
     helix::Subject keep_dry_visible_subject_{};
     helix::Subject keep_dry_on_subject_{};
+    helix::Subject keep_dry_label_subject_{};
+    helix::Subject slots_visible_subject_{};
+    char keep_dry_label_buf_[32] = {};
     /// The line under the controls: the offline setup hint, or the faults the dryer reports.
     helix::Subject notice_text_subject_{};
     char notice_text_buf_[192] = {};
