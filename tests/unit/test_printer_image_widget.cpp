@@ -764,3 +764,31 @@ TEST_CASE_METHOD(XMLTestFixture, "PrinterImageWidget shows a sensor-only chamber
     process_async_timers();
     lv_subject_set_int(get_printer_state().temperature_state().get_chamber_temp_subject(), 0);
 }
+
+TEST_CASE_METHOD(XMLTestFixture, "PrinterImageWidget gives a bigger tile's picture a wider margin",
+                 "[panel_widget][printer_image][2305]") {
+    helix::init_widget_registrations();
+    helix::PanelWidgetManager::instance().init_widget_subjects();
+
+    helix::PrinterImageWidget w("printer_image");
+    auto attrs = w.component_attrs();
+    auto* tile = static_cast<lv_obj_t*>(
+        lv_xml_create(test_screen(), "panel_widget_printer_image", attrs.data()));
+    REQUIRE(tile != nullptr);
+    w.attach(tile, test_screen());
+    lv_obj_t* container = lv_obj_find_by_name(tile, "printer_container");
+    REQUIRE(container != nullptr);
+    const auto margin = [container] { return lv_obj_get_style_pad_left(container, LV_PART_MAIN); };
+
+    // Spans in tracks, two to a cell.
+    w.notify_size_changed(4, 4, 300, 300);
+    const int32_t two_cells = margin();
+    w.notify_size_changed(8, 8, 600, 600);
+    const int32_t four_cells = margin();
+    CHECK(two_cells > 0);
+    CHECK(four_cells > two_cells);
+    w.notify_size_changed(4, 4, 300, 300);
+    CHECK(margin() == two_cells);
+
+    w.detach();
+}
