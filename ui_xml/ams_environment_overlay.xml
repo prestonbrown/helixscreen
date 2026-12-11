@@ -323,7 +323,8 @@
                           width="content" height="content" style_pad_all="#space_xxs" style_bg_opa="0"
                           style_border_width="0" style_min_height="#touch_target_min" clickable="true"
                           scrollable="false" ext_click_area="#space_md">
-                    <icon src="info_outline" size="sm" variant="muted" clickable="false" event_bubble="true"/>
+                    <icon src="info_outline"
+                          size="sm" variant="muted" align="center" clickable="false" event_bubble="true"/>
                     <event_cb trigger="clicked" callback="on_ams_env_keep_dry_info_clicked"/>
                   </lv_obj>
                 </lv_obj>
