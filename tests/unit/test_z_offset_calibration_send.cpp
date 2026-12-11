@@ -966,13 +966,14 @@ struct PerHeadScope {
 } // namespace
 
 TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration start: a printer that applies head offsets at pickup refuses",
+                 "Calibration start: a firmware-managed printer that applies head offsets at "
+                 "pickup refuses",
                  "[zoffset][calibration][per_head]") {
+    // Its Accept would end in an absolute SET_GCODE_OFFSET on the mounted head.
     PerHeadScope per_head;
     REQUIRE(state().profile_state().z_offset_reapplied_per_head());
-    // A strategy that would otherwise start and send, so the refusal is what stops it.
-    helix::PrinterStateTestAccess::pin_z_offset_strategy(
-        state(), ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
+    REQUIRE(state().profile_state().z_offset_calibration_strategy() ==
+            ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
     MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
     MoonrakerAPI api(client, state());
     ZOffsetCalibrationPanel panel;
@@ -983,6 +984,26 @@ TEST_CASE_METHOD(CalibrationSendFixture,
 
     CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::ERROR);
     CHECK(client.last_send_script().empty());
+}
+
+TEST_CASE_METHOD(CalibrationSendFixture,
+                 "Calibration start: per-head offsets keep the probe calibration",
+                 "[zoffset][calibration][per_head]") {
+    // PROBE_CALIBRATE stores the probe's z_offset, which a pickup leaves alone.
+    PerHeadScope per_head;
+    REQUIRE(state().profile_state().z_offset_reapplied_per_head());
+    helix::PrinterStateTestAccess::pin_z_offset_strategy(
+        state(), ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    MoonrakerAPI api(client, state());
+    ZOffsetCalibrationPanel panel;
+    panel.set_api(&api);
+
+    ZOffsetCalibrationTestAccess::start_calibration(panel);
+    helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+
+    CHECK(panel.get_state() != ZOffsetCalibrationPanel::State::ERROR);
+    CHECK_FALSE(client.last_send_script().empty());
 }
 
 TEST_CASE_METHOD(
