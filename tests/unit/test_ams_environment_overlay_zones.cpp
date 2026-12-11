@@ -1246,3 +1246,35 @@ TEST_CASE_METHOD(XMLTestFixture,
 
     reset_overlay_singleton();
 }
+
+TEST_CASE_METHOD(XMLTestFixture, "A standalone zone shows its dryer's drawing, and only its own",
+                 "[ams][zones][overlay][standalone][unit-art]") {
+    reset_overlay_singleton();
+    auto standalone = [](const char* id, const char* drawing) {
+        EnvironmentZone z;
+        z.id = id;
+        z.label = id;
+        z.host = ZoneHostKind::Standalone;
+        z.drawing = drawing;
+        return z;
+    };
+    // A provider's dryer with a drawing beside a plugin dryer that names none.
+    std::vector<EnvironmentZone> zones{standalone("vds/a", "ff_vds"), standalone("plugin/a", "")};
+
+    auto& overlay = get_ams_environment_overlay();
+    overlay.show_zone(lv_screen_active(), zones, 0, true);
+    drain_ui();
+    lv_obj_t* art = lv_obj_find_by_name(lv_screen_active(), "unit_art_picture");
+    REQUIRE(art != nullptr);
+    CHECK(subject_int("ams_env_overlay_unit_art_visible") == 1);
+    CHECK_FALSE(lv_obj_has_flag(art, LV_OBJ_FLAG_HIDDEN));
+
+    overlay.select_zone(1);
+    CHECK(subject_int("ams_env_overlay_unit_art_visible") == 0);
+
+    overlay.select_zone(0);
+    CHECK(subject_int("ams_env_overlay_unit_art_visible") == 1);
+    CHECK_FALSE(lv_obj_has_flag(art, LV_OBJ_FLAG_HIDDEN));
+
+    reset_overlay_singleton();
+}
