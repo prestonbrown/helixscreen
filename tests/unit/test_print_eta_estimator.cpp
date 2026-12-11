@@ -18,7 +18,9 @@
 #include "../helix_test_fixture.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
+#include "core/update_queue.h"
 #include "print_eta_estimator.h"
+#include "print_lifecycle_state.h"
 #include "printer_cache_registry.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -389,4 +391,132 @@ TEST_CASE_METHOD(HelixTestFixture,
     helix::PrinterCacheRegistry::instance().invalidate_all();
     state.update_from_status(tick);
     CHECK(lv_subject_get_int(time_left) == 600);
+}
+
+namespace {
+
+/// A sample from a job whose preparation ended at prep_clock_s of print_duration.
+PrintEtaInputs after_prep(PrintEtaInputs in, int prep_clock_s, double prep_progress_pct = 0.0) {
+    in.prep_clock_s = prep_clock_s;
+    in.prep_progress_pct = prep_progress_pct;
+    return in;
+}
+
+} // namespace
+
+TEST_CASE("ETA: preparation on the print clock is not extrapolated as printing",
+          "[print][eta][prep_clock]") {
+    PrintEtaEstimator est;
+    // Ten minutes of preparation, then 500 seconds printing half the job.
+    CHECK(est.remaining_seconds(after_prep(job(50, 1100, 1000), 600)) == 500);
+}
+
+TEST_CASE("ETA: progress already made when preparation ended is not credited to printing",
+          "[print][eta][prep_clock]") {
+    PrintEtaEstimator est;
+    // Thumbnails put the file 10% in before the first printed move: 400s
+    // printed the 40 points from 10% to 50%, 10s per point, 50 points left.
+    CHECK(est.remaining_seconds(after_prep(fine_job(0.5, 1000), 600, 10.0)) == 500);
+}
+
+TEST_CASE("ETA: a clock below the end of preparation is another job's sample",
+          "[print][eta][prep_clock]") {
+    PrintEtaEstimator est;
+    // 500s at 50% with no offset taken: 500s left, not a negative rate.
+    CHECK(est.remaining_seconds(after_prep(job(50, 500, 1000), 600)) == 500);
+}
+
+TEST_CASE("ETA: a countdown below 1% is not taken as the end of preparation",
+          "[print][eta][prep_clock]") {
+    PrintEtaEstimator est;
+    // The predictor's countdown at 0% with 600s on the clock says nothing about
+    // when printing began. No end of preparation was seen, so all 1100s count.
+    PrintEtaInputs prep = job(0, 600, 1000);
+    prep.preprint_remaining_s = 30;
+    REQUIRE(est.remaining_seconds(prep) == 1030);
+    CHECK(est.remaining_seconds(job(50, 1100, 1000)) == 1100);
+}
+
+TEST_CASE("ETA: a sliver of progress past preparation leaves the rate uncorrected",
+          "[print][eta][prep_clock]") {
+    PrintEtaEstimator est;
+    // 0.0001 points past the end of preparation. Divided by that, 3000s of
+    // printing reads as billions of seconds; the whole clock over 1% stands
+    // instead: 3600s per point, 99 points left.
+    CHECK(est.remaining_seconds(after_prep(fine_job(0.01, 3600), 600, 0.9999)) == 356400);
+}
+
+TEST_CASE("ETA: an exclusion a sliver past preparation scales the uncorrected rate",
+          "[print][eta][prep_clock][exclude_object]") {
+    PrintEtaEstimator est;
+    (void)est.remaining_seconds(after_prep(fine_job(0.01, 3600), 600, 0.9999));
+    // Half the work excluded at that same moment: 3600s per point over the
+    // 99 points left, halved.
+    CHECK(est.remaining_seconds(excluded(after_prep(fine_job(0.01, 3600), 600, 0.9999), 0.5)) ==
+          178200);
+}
+
+TEST_CASE("ETA: object exclusion scales observed printing rather than preparation",
+          "[print][eta][prep_clock][exclude_object]") {
+    PrintEtaEstimator est;
+    REQUIRE(est.remaining_seconds(after_prep(job(50, 1100, 1000), 600)) == 500);
+    CHECK(est.remaining_seconds(excluded(after_prep(job(50, 1100, 1000), 600), 0.5)) == 250);
+}
+
+namespace {
+
+nlohmann::json clock_frame(double print_duration_s) {
+    return {{"print_stats",
+             {{"print_duration", print_duration_s}, {"total_duration", print_duration_s + 100}}}};
+}
+
+nlohmann::json progress_frame(double print_duration_s, double progress) {
+    nlohmann::json frame = clock_frame(print_duration_s);
+    frame["virtual_sdcard"] = {{"progress", progress}};
+    return frame;
+}
+
+void set_phase(helix::PrinterState& state, helix::PrintStartPhase phase) {
+    state.print_state().set_print_start_state(phase, "", 0);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+}
+
+} // namespace
+
+TEST_CASE_METHOD(HelixTestFixture,
+                 "ETA: a PRINT_START that extrudes and keeps preparing does not inflate the time "
+                 "left, this print or the next",
+                 "[print][eta][prep_clock][printer_state]") {
+    lv_init_safe();
+    helix::PrinterState& state = get_printer_state();
+    state.init_subjects(false);
+    auto* time_left = state.print_state().get_print_time_left_subject();
+    state.update_from_status(nlohmann::json{{"print_stats", {{"state", "standby"}}}});
+
+    // The printer takes the job and its PRINT_START runs: a prime blob, then
+    // ten minutes of lane loading on print_duration's clock.
+    nlohmann::json start = progress_frame(0, 0.0);
+    start["print_stats"]["state"] = "printing";
+    state.update_from_status(start);
+    set_phase(state, helix::PrintStartPhase::HOMING);
+    REQUIRE(state.print_state().get_print_lifecycle() == PrintState::Preparing);
+    state.update_from_status(clock_frame(600));
+    set_phase(state, helix::PrintStartPhase::IDLE);
+    REQUIRE(state.print_state().get_print_lifecycle() == PrintState::Printing);
+
+    // 500s of printing reach 50%: 500s left, where the whole clock says 1100s.
+    state.update_from_status(progress_frame(1100, 0.5));
+    state.update_from_status(clock_frame(1100));
+    CHECK(lv_subject_get_int(time_left) == 500);
+
+    // The next job, with no preparation this app saw, is 800s in at 40%:
+    // 20s per point over 60 points. The first job's 600s offset would say 300s.
+    state.update_from_status(nlohmann::json{{"print_stats", {{"state", "complete"}}}});
+    state.update_from_status(nlohmann::json{{"print_stats", {{"state", "standby"}}}});
+    nlohmann::json next = progress_frame(0, 0.0);
+    next["print_stats"]["state"] = "printing";
+    state.update_from_status(next);
+    state.update_from_status(progress_frame(800, 0.4));
+    state.update_from_status(clock_frame(800));
+    CHECK(lv_subject_get_int(time_left) == 1200);
 }

@@ -24,9 +24,16 @@ struct PrintEtaInputs {
     /// whole percent is known. Moonraker's fractions move every frame; a whole
     /// percent stands still for minutes on a long print.
     double progress_fraction = -1.0;
-    /// Seconds actually spent printing. Deliberately NOT total_duration, which
-    /// counts preheat and pauses and so inflates every extrapolation from it.
+    /// Klipper's print_duration: seconds since the job's first extrusion, pauses
+    /// left out. Deliberately NOT total_duration, which also counts preheat. A
+    /// PRINT_START that extrudes and then keeps preparing (lane loads, a prime
+    /// blob before meshing) still has that preparation on this clock.
     int print_duration_s = 0;
+    /// print_duration when the job's preparation ended, or 0 when no end was
+    /// seen (a reconnect mid-print). The rate leaves these seconds out.
+    int prep_clock_s = 0;
+    /// Progress, in percent, when the preparation ended.
+    double prep_progress_pct = 0.0;
     /// The slicer's estimate for the whole job, from metadata or the header.
     int slicer_estimate_s = 0;
     /// Predicted pre-print time still to run, while the job is still preparing.
@@ -56,6 +63,9 @@ class PrintEtaEstimator {
     /// Seconds remaining, or kNoEstimate. Advances the smoothing state.
     [[nodiscard]] int remaining_seconds(const PrintEtaInputs& in);
 
+    /// The inputs' progress, 0.0-1.0, from the fraction when it is known.
+    [[nodiscard]] static double progress_fraction(const PrintEtaInputs& in);
+
     /// Forget the smoothed value. A new print's first sample must not be
     /// averaged against the previous print's last one.
     void reset();
@@ -71,6 +81,15 @@ class PrintEtaEstimator {
     /// Progress points after an exclusion over which the rate observed since
     /// then takes over from the earlier rate scaled down by the excluded share.
     static constexpr double kSettleAfterExclusionPct = 10.0;
+
+    /// Progress past the end of preparation needed before its seconds are taken
+    /// out of the rate. A thinner span divides seconds by a sliver of a percent.
+    static constexpr double kMinPrintedSpanPct = 1.0;
+
+    /// Print seconds per percent of progress, up to duration_s at pct, with the
+    /// preparation on the clock taken out when enough progress lies past it.
+    [[nodiscard]] static double seconds_per_pct(const PrintEtaInputs& in, int duration_s,
+                                                double pct);
 
     /// Remaining seconds extrapolated from the observed print rate, with the
     /// work of excluded objects taken out.

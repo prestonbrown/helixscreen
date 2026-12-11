@@ -422,6 +422,7 @@ void PrinterPrintState::reset_for_new_print() {
     // DON'T clear estimated_print_time_ - it belongs to the file, not the session
     // Reset the estimator so it seeds from the first real measurement
     eta_estimator_.reset();
+    eta_prep_end_ = {};
     refresh_layer_pause();
     spdlog::trace("[PrinterPrintState] Reset print progress for new print (slicer_est={}s)",
                   estimated_print_time_);
@@ -1158,6 +1159,18 @@ void PrinterPrintState::publish_lifecycle_state() {
     const int holds = job_holds_machine(static_cast<PrintState>(derived)) ? 1 : 0;
     lv_subject_set_int(&job_holds_machine_, holds);
     publish_machine_motion_blocked();
+
+    // print_duration starts at the first extrusion, so a PRINT_START that
+    // extrudes and then keeps preparing has put time on it that the rate must
+    // leave out.
+    if (current == static_cast<int>(PrintState::Preparing) &&
+        derived == static_cast<int>(PrintState::Printing)) {
+        const PrintEtaInputs in = eta_inputs();
+        eta_prep_end_.clock_s = in.print_duration_s;
+        eta_prep_end_.progress_pct = PrintEtaEstimator::progress_fraction(in) * 100.0;
+        spdlog::debug("[PrinterPrintState] Preparation ended at print_duration={}s, {:.2f}%",
+                      eta_prep_end_.clock_s, eta_prep_end_.progress_pct);
+    }
 
     if (current != derived) {
         // Previous first, so an observer of the current value already sees a

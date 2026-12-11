@@ -44,8 +44,24 @@ void PrintEtaEstimator::note_excluded_share(const PrintEtaInputs& in, double pct
     has_smoothed_ = false;
 }
 
+double PrintEtaEstimator::progress_fraction(const PrintEtaInputs& in) {
+    return in.progress_fraction >= 0.0 ? std::min(in.progress_fraction, 1.0)
+                                       : in.progress_pct / 100.0;
+}
+
+double PrintEtaEstimator::seconds_per_pct(const PrintEtaInputs& in, int duration_s, double pct) {
+    // Klipper never winds print_duration back within one job, so a clock below
+    // the end of preparation is a sample from another job and gets no offset.
+    const double printed_pct = pct - in.prep_progress_pct;
+    if (in.prep_clock_s > 0 && duration_s >= in.prep_clock_s && printed_pct >= kMinPrintedSpanPct) {
+        return (duration_s - in.prep_clock_s) / printed_pct;
+    }
+    return duration_s / pct;
+}
+
 double PrintEtaEstimator::rate_remaining(const PrintEtaInputs& in, double pct) const {
-    const double whole_rate_remaining = in.print_duration_s * (100.0 - pct) / pct;
+    const double whole_rate_remaining =
+        seconds_per_pct(in, in.print_duration_s, pct) * (100.0 - pct);
 
     // Nothing excluded, or excluded before any progress was made: every second
     // observed was spent on the work that is still left, so the rate stands.
@@ -57,7 +73,8 @@ double PrintEtaEstimator::rate_remaining(const PrintEtaInputs& in, double pct) c
     // Excluding two of four equal parts halves the work per percent of file.
     const double prior_kept = 1.0 - prior_excluded_share_;
     const double kept_ratio = prior_kept > 0.0 ? (1.0 - excluded_share_) / prior_kept : 0.0;
-    const double before = anchor_duration_s_ / anchor_progress_pct_ * (100.0 - pct) * kept_ratio;
+    const double before =
+        seconds_per_pct(in, anchor_duration_s_, anchor_progress_pct_) * (100.0 - pct) * kept_ratio;
 
     const double since_pct = pct - anchor_progress_pct_;
     const int since_s = in.print_duration_s - anchor_duration_s_;
@@ -74,8 +91,7 @@ double PrintEtaEstimator::rate_remaining(const PrintEtaInputs& in, double pct) c
 }
 
 int PrintEtaEstimator::remaining_seconds(const PrintEtaInputs& in) {
-    const double fraction =
-        in.progress_fraction >= 0.0 ? std::min(in.progress_fraction, 1.0) : in.progress_pct / 100.0;
+    const double fraction = progress_fraction(in);
     const double pct = fraction * 100.0;
     note_excluded_share(in, pct);
     if (pct >= 1.0) {

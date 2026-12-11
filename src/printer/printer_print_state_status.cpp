@@ -198,6 +198,7 @@ bool PrinterPrintState::apply_print_job_state(const nlohmann::json& status,
             slicer_progress_ = 0.0;
             slicer_progress_active_ = false;
             file_progress_fraction_ = -1.0;
+            eta_prep_end_ = {};
             // This frame's own message is already applied.
             if (!frame_has_message) {
                 lv_subject_set_string(&print_message_, "");
@@ -424,21 +425,25 @@ void PrinterPrintState::apply_print_counters(const nlohmann::json& stats,
     if (durations.total_s) {
         // Estimate remaining from progress using print_duration (actual print time),
         // NOT total_duration (which includes prep/preheat and inflates the estimate)
-        PrintEtaInputs eta_in;
-        eta_in.progress_pct = lv_subject_get_int(&print_progress_);
-        eta_in.progress_fraction =
-            slicer_progress_active_ ? slicer_progress_ : file_progress_fraction_;
-        eta_in.print_duration_s = lv_subject_get_int(&print_duration_);
-        eta_in.slicer_estimate_s = estimated_print_time_;
-        eta_in.preprint_remaining_s = lv_subject_get_int(&preprint_remaining_);
-        eta_in.excluded_share = excluded_work_share_;
-
-        const int remaining = eta_estimator_.remaining_seconds(eta_in);
+        const int remaining = eta_estimator_.remaining_seconds(eta_inputs());
         if (remaining != PrintEtaEstimator::kNoEstimate &&
             lv_subject_get_int(&print_time_left_) != remaining) {
             lv_subject_set_int(&print_time_left_, remaining);
         }
     }
+}
+
+PrintEtaInputs PrinterPrintState::eta_inputs() {
+    PrintEtaInputs in;
+    in.progress_pct = lv_subject_get_int(&print_progress_);
+    in.progress_fraction = slicer_progress_active_ ? slicer_progress_ : file_progress_fraction_;
+    in.print_duration_s = lv_subject_get_int(&print_duration_);
+    in.prep_clock_s = eta_prep_end_.clock_s;
+    in.prep_progress_pct = eta_prep_end_.progress_pct;
+    in.slicer_estimate_s = estimated_print_time_;
+    in.preprint_remaining_s = lv_subject_get_int(&preprint_remaining_);
+    in.excluded_share = excluded_work_share_;
+    return in;
 }
 
 void PrinterPrintState::apply_display_status(const nlohmann::json& status, bool whole_objects) {
