@@ -10,6 +10,7 @@
     <prop name="icon" type="string" default=""/>
     <prop name="description" type="string" default=""/>
     <prop name="description_tag" type="string" default=""/>
+    <prop name="description_from_bp" type="string" default="2"/>
     <prop name="subject" type="string" default=""/>
     <prop name="callback" type="string" default=""/>
     <prop name="disabled" type="string" default=""/>
@@ -24,8 +25,8 @@
   </api>
   <view name="toggle_row"
         extends="setting_row" label="$label" label_tag="$label_tag" icon="$icon" description="$description"
-        description_tag="$description_tag" disabled="$disabled" disabled_ref_value="$disabled_ref_value"
-        info_callback="$info_callback">
+        description_tag="$description_tag" description_from_bp="$description_from_bp" disabled="$disabled"
+        disabled_ref_value="$disabled_ref_value" info_callback="$info_callback">
     <ui_switch name="toggle" size="small" moves_machine="$moves_machine">
       <bind_state_if_eq subject="$subject" state="checked" ref_value="1"/>
       <bind_state_if_eq subject="$disabled" state="disabled" ref_value="$disabled_ref_value"/>

@@ -12,6 +12,12 @@
   sensor a Material Comfort strip runs under both.
 -->
 <component>
+  <styles>
+    <!-- The controls center in their column; with Keep dry under them they can fill it,
+         so they stand from the top and any spill lands under the switch. -->
+    <style name="controls_centered" flex_main_place="center"/>
+    <style name="controls_top" flex_main_place="start"/>
+  </styles>
   <view name="ams_environment_overlay"
         extends="overlay_panel" z_offset_save_subject="" title="Filament Humidity"
         title_subject="ams_env_overlay_title_text" bg_color="#screen_bg">
@@ -174,17 +180,6 @@
               </progress_bar>
             </lv_obj>
 
-            <!-- The dryer's own keep-dry mode: it starts a cycle by itself whenever the box
-                 gets humid. Shown only for a dryer that has one. Stays usable while the dryer is
-                 faulted or offline, so keep-dry can still be turned off; disables only once the dryer's
-                 owner has gone and nothing is left to tell. -->
-            <setting_toggle_row name="keep_dry_row"
-                                label="Keep dry" description="Starts drying on its own when the box gets humid"
-                                subject="ams_env_overlay_keep_dry_on" callback="on_ams_env_keep_dry_toggled"
-                                disabled="ams_env_overlay_stop_enabled" disabled_ref_value="0" hidden="true">
-              <bind_flag_if_eq subject="ams_env_overlay_keep_dry_visible" flag="hidden" ref_value="0"/>
-            </setting_toggle_row>
-
             <!-- Why the controls are off: the offline setup hint, or the faults the dryer
                  reports. -->
             <text_small name="dryer_notice_label"
@@ -205,8 +200,10 @@
 
             <lv_obj name="dryer_controls_section"
                     width="100%" height="100%" style_pad_all="0" flex_flow="column" style_pad_gap="#space_sm"
-                    style_flex_main_place="center" scrollable="false" hidden="true">
+                    scrollable="false" hidden="true">
               <bind_flag_if_eq subject="ams_env_overlay_dryer_visible" flag="hidden" ref_value="0"/>
+              <bind_style_if_eq name="controls_centered" subject="ams_env_overlay_keep_dry_visible" ref_value="0"/>
+              <bind_style_if_eq name="controls_top" subject="ams_env_overlay_keep_dry_visible" ref_value="1"/>
 
               <!-- Without this a queued box looks like a control that did nothing. -->
               <lv_obj name="queued_banner"
@@ -307,6 +304,18 @@
                   <event_cb trigger="clicked" callback="on_ams_env_start_stop_clicked"/>
                 </ui_button>
               </lv_obj>
+              <!-- The dryer's own keep-dry mode: it starts a cycle by itself whenever the box
+                   gets humid. Shown only for a dryer that has one, with the controls, so the
+                   picture keeps the left column's height. Stays usable while the dryer is
+                   faulted or offline, so keep-dry can still be turned off; disables only once the dryer's
+                   owner has gone and nothing is left to tell. -->
+              <setting_toggle_row name="keep_dry_row"
+                                  label="Keep dry" description="Starts drying on its own when the box gets humid"
+                                  description_from_bp="5" style_pad_top="0" style_pad_bottom="0"
+                                  subject="ams_env_overlay_keep_dry_on" callback="on_ams_env_keep_dry_toggled"
+                                  disabled="ams_env_overlay_stop_enabled" disabled_ref_value="0" hidden="true">
+                <bind_flag_if_eq subject="ams_env_overlay_keep_dry_visible" flag="hidden" ref_value="0"/>
+              </setting_toggle_row>
             </lv_obj>
 
             <lv_obj name="no_dryer_section"
