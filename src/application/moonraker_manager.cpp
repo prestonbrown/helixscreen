@@ -653,7 +653,10 @@ std::unique_ptr<helix::IMoonrakerClient> MoonrakerManager::create_watch_client(s
     return nullptr;
 #else
 #ifdef HELIX_ENABLE_MOCKS
-    if (get_runtime_config()->should_mock_moonraker()) {
+    // HELIX_MOCK_DASHBOARD_REAL=1 keeps the mock printer and watches the configured
+    // printers for real: their watch connections only read.
+    if (get_runtime_config()->should_mock_moonraker() &&
+        !helix::env_flag("HELIX_MOCK_DASHBOARD_REAL")) {
         constexpr int kScenarios = 4;
         const int scenario = ((mock_seed % kScenarios) + kScenarios) % kScenarios;
         if (scenario == 3) {
