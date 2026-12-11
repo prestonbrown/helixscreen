@@ -16,6 +16,7 @@ SPOOL_R = 0.25
 LID_R = SPOOL_R + 6 * MM
 PLINTH_Z, BODY_Z = 0.018, H - LID_R
 GAP = 0.004
+EDGE_R = 14 * MM  # the soft round where each lid's half-circle end meets its arch
 SPOOL_Y, SPOOL_Z = D / 2, BODY_Z
 LID_Y0, LID_Y1 = SPOOL_Y - LID_R, SPOOL_Y + LID_R
 CHAMBERS = [(0.008, W / 2 - GAP), (W / 2 + GAP, W - 0.008)]
@@ -48,7 +49,7 @@ def draw_art(sc, colors, tier):
     top = kit.shade(cam, BODY, (0, 0, 1), amb=0.66, dif=0.5, spec=0)
     sc.poly(_top(0.0, W, LID_Y1, D), top)
     for x0, x1 in CHAMBERS:
-        kit.lid_back(sc, prof, x0, x1, SMOKE, 0.85, 0.8)
+        kit.lid_back(sc, prof, x0, x1, SMOKE, 0.85, 0.8, EDGE_R)
         sc.poly(_top(x0, x1, LID_Y0, LID_Y1), FLOOR)
 
     for lane, ((x0, x1), col) in enumerate(zip(CHAMBERS, colors)):
@@ -73,9 +74,11 @@ def draw_art(sc, colors, tier):
             sc.poly(kit.rrect_front(lx1 - 0.035, lx1 - 0.012, BODY_Z - 0.017, BODY_Z - 0.008, 0.002, y - 0.004), "#4a4d53", 0.8)
 
     for x0, x1 in CHAMBERS:
-        kit.lid_front(sc, prof, x0, x1, SMOKE, 0.55 if detail else 0.4, 0.5 if detail else 0.36)
-        sc.line([(x1, y1, z) for y1, z in prof], EDGE, 0.004 * thick, 0.7)
-        sc.line([(x0, y1, z) for y1, z in prof[: len(prof) // 2]], EDGE, 0.003 * thick, 0.45)
+        kit.lid_front(sc, prof, x0, x1, SMOKE, 0.55 if detail else 0.4, 0.5 if detail else 0.36, EDGE_R)
+        # A highlight runs along each end's round, part way in from the end cap.
+        glint = kit.inset_profile(prof, EDGE_R * 0.3)
+        sc.line([(x1 - EDGE_R * 0.3, y1, z) for y1, z in glint], EDGE, 0.004 * thick, 0.55)
+        sc.line([(x0 + EDGE_R * 0.3, y1, z) for y1, z in glint[: len(glint) // 2]], EDGE, 0.003 * thick, 0.35)
 
 
 def _tray_shell():

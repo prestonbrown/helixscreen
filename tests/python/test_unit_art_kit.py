@@ -1089,3 +1089,22 @@ def test_a_pixel_a_region_owns_takes_none_of_the_baked_color_under_a_far_pick(ba
         if saturation >= 0.3 and lightness > 0.08:
             kept.append((i % width, i // width, p[3], rgb))
     assert not kept, kept[:5]
+
+
+def test_a_rounded_lid_rolls_its_ends_in_by_the_edge_radius():
+    prof = kit.arch_profile(0.0, 0.4, 0.1, 0.3)
+    rings = kit.lid_rings(prof, 0.0, 1.0, edge_r=0.05)
+    xs = [x for x, _ in rings]
+    assert xs[0] == 0.0 and xs[-1] == 1.0 and xs == sorted(xs)
+    crown = lambda p: max(z for _, z in p)
+    # The end caps sit a full radius below the crown; the middle keeps the full profile.
+    assert crown(rings[0][1]) == pytest.approx(0.25)
+    assert crown(rings[-1][1]) == pytest.approx(0.25)
+    assert crown(rings[len(rings) // 2][1]) == pytest.approx(0.3)
+    # The feet stay on the base all the way round.
+    assert all(min(z for _, z in p) == pytest.approx(0.1) for _, p in rings)
+
+
+def test_a_lid_without_an_edge_radius_is_a_straight_extrusion():
+    prof = kit.arch_profile(0.0, 0.4, 0.1, 0.3)
+    assert kit.lid_rings(prof, 0.2, 0.8) == [(0.2, prof), (0.8, prof)]
