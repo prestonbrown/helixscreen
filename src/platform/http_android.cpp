@@ -49,7 +49,7 @@ bool find_bridge_method(const char* name, const char* signature, BridgeMethod& o
         error = "JNI env unavailable";
         return false;
     }
-    out.cls = helix_activity_class(out.env);
+    out.cls = android::helix_activity_class(out.env);
     if (!out.cls) {
         error = "HelixActivity class not found";
         return false;
