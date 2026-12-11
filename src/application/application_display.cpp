@@ -63,8 +63,9 @@ int s_scale_setting = helix::DisplayMetrics::kScaleSettingAutomatic;
 
 /// Measure the drawing surface and decide the UI scale from it.
 ///
-/// Android is the one platform whose reported DPI can be trusted: OEMs must
-/// declare it and SDL reads it straight from DisplayMetrics. Every Linux
+/// The app builds are the platforms whose reported DPI can be trusted: Android
+/// OEMs must declare it and SDL reads it straight from DisplayMetrics, and SDL
+/// knows each iOS device's panel density. Every Linux
 /// target is excluded on purpose: a survey of the eight test devices found the
 /// reported physical size wrong or absent on six, including a Pi that reports
 /// the official 7" panel's exact active area for a ~115mm screen.
@@ -75,8 +76,16 @@ helix::ScaleDecision decide_display_scale(lv_display_t* display) {
     const int logical_h = lv_display_get_vertical_resolution(display);
 #ifdef HELIX_SANDBOXED_APP_BUILD
     float ddpi = 0, hdpi = 0, vdpi = 0;
-    if (SDL_GetDisplayDPI(0, &ddpi, &hdpi, &vdpi) == 0 && ddpi > 0) {
-        native_dpi = static_cast<double>(ddpi);
+    const bool have_dpi = SDL_GetDisplayDPI(0, &ddpi, &hdpi, &vdpi) == 0;
+#ifdef HELIX_PLATFORM_IOS
+    // SDL's UIKit backend reports the diagonal as the panel density times
+    // sqrt(2); its horizontal figure is the density itself.
+    const float panel_dpi = hdpi;
+#else
+    const float panel_dpi = ddpi;
+#endif
+    if (have_dpi && panel_dpi > 0) {
+        native_dpi = static_cast<double>(panel_dpi);
     }
     // The SDL driver draws at a fraction of the native resolution and upscales,
     // so the DPI is reported per native pixel while the UI lays out in logical
