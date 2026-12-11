@@ -36,7 +36,7 @@ from pathlib import Path
 
 import compact_translation_pack
 import esp32_printer_images
-from translation_packs import MERGED_CATALOGUE, UNLOADED_TRANSLATION_FILES
+from translation_packs import MERGED_CATALOGUE, pack_sources
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO_ROOT / "firmware" / "helixscreen-esp32" / "build" / "littlefs_staging"
@@ -210,15 +210,9 @@ def stage_translations(ui_xml_dir: Path, out_dir: Path,
     if not translations_dir.is_dir():
         return 0, []
 
-    xml_packs: dict[str, Path] = {}
-    for src in sorted(translations_dir.glob("*.xml")):
-        if src.name in UNLOADED_TRANSLATION_FILES:
-            continue
-        if src.stem in FIRMWARE_OMITTED_LOCALES:
-            continue
-        if src.stem in CJK_LOCALES and not with_cjk:
-            continue
-        xml_packs[src.stem] = src
+    xml_packs = {lang: src for lang, src in pack_sources(translations_dir).items()
+                 if lang not in FIRMWARE_OMITTED_LOCALES
+                 and (with_cjk or lang not in CJK_LOCALES)}
     if not xml_packs:
         return 0, []
     total = compact_translation_pack.write_packs(xml_packs, out_dir / "ui_xml" / "translations")

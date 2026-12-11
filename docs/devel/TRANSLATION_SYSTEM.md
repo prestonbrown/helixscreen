@@ -38,21 +38,27 @@ HelixScreen's translation system is built on LVGL's native XML translations. Sou
 ┌───────────────────────────┐      ┌──────────────────────────────┐
 │  translations.xml         │      │  <lang>.xml (per-locale)     │
 │  (combined LVGL XML pack) │      │  en.xml, de.xml, zh.xml, ... │
-└─────────────┬─────────────┘      └───────────────┬──────────────┘
-              │                                     │
-              ▼                                     ▼
+│  committed, never loaded  │      │  committed                   │
+└───────────────────────────┘      └───────────────┬──────────────┘
+                                                    │ make (compact_translation_pack.py)
+                                                    ▼
+                                   ┌──────────────────────────────┐
+                                   │  _keys.hxtr + <lang>.hxtr    │
+                                   │  build output, gitignored    │
+                                   └───────────────┬──────────────┘
+                                                    ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                          Runtime (Application)                          │
-│  • App loads the active locale's pack via the locale loader             │
-│    (lv_translation_set_language + lv_xml_register_translation_from_file) │
+│  • App loads the active locale's compact pack via the locale loader     │
+│    (compact_pack::register_language + lv_translation_set_language)      │
 │  • XML parser resolves translation_tag / placeholder_tag via lv_tr()    │
 │  • C++ resolves strings with lv_tr("English text") (English fallback)   │
 │  • Plural rules applied per-language                                    │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
-> The generator emits only the runtime XML packs. The app reads them through
-> LVGL's native `lv_translation_*` API.
+> The generator emits the XML packs, which are checked in. The build turns them
+> into compact packs, the only form the app reads, on every platform.
 
 ## Source Files (YAML)
 
@@ -167,8 +173,8 @@ and `tests/fixtures/translation_key_cases.json` so it is never extracted as a ke
 region writes dates or reads the clock differently from the base, give it a row in
 `kLanguageDefaults`. The first-run picker (`ui_xml/wizard_language_chooser.xml`) takes a button
 whose `user_data` is the Settings index, plus a flag image registered in
-`src/application/asset_manager.cpp`. Packaging needs nothing: every packager ships every
-`<lang>.xml` but the merged catalogue and `en.xml`.
+`src/application/asset_manager.cpp`. Packaging needs nothing: the build writes a compact pack
+for every `<lang>.xml` but the merged catalogue and `en.xml`, and every package ships the packs.
 
 ## Weblate
 
@@ -326,7 +332,7 @@ file; the glossary component's description links to it.
 
 ### What a Weblate pull request must also carry
 
-Weblate edits `translations/*.yml` only. The XML packs the app loads
+Weblate edits `translations/*.yml` only. The XML packs the build compacts
 (`ui_xml/translations/*.xml`) are generated from them and checked in, and
 `qc_translation_packs_fresh` fails any pull request whose packs are behind its YAML. So a
 Weblate pull request is red on that one gate until someone regenerates the packs. The step,
@@ -379,14 +385,15 @@ count other than one (`locale`); run it after each step and expect only the chec
 
 ### Generator Script
 
-`scripts/generate_translations.py` is the main pack generator. It reads all YAML files and produces the runtime XML translation packs:
+`scripts/generate_translations.py` is the main pack generator. It reads all YAML files and produces the XML translation packs, which are checked in:
 
 | Output | Path | Purpose |
 |--------|------|---------|
 | `translations.xml` | `ui_xml/translations/translations.xml` | Combined LVGL XML pack (all languages) |
-| `<lang>.xml` | `ui_xml/translations/<lang>.xml` | Per-locale packs (`en.xml`, `de.xml`, `zh.xml`, …) loaded individually at runtime |
+| `<lang>.xml` | `ui_xml/translations/<lang>.xml` | Per-locale packs (`en.xml`, `de.xml`, `zh.xml`, …), the input of the compact packs |
 
-These are the generator's only outputs.
+These are the generator's only outputs. `make` then writes the compact packs from the
+per-locale XML ([Compact packs](#compact-packs)).
 
 ### Makefile Integration
 
@@ -396,7 +403,18 @@ Translation generation is integrated into the build via `mk/translations.mk`:
 # Regenerate the XML packs if the YAML, the script or HELIX_LANG changes
 $(TRANS_XML): $(TRANS_YAML) $(TRANS_SCRIPT) $(TRANS_LANG_STAMP)
     $(VENV_PYTHON_TRANS) $(TRANS_SCRIPT) $(TRANS_LANG_FLAG)
+
+# Rewrite the compact packs if a per-locale XML or the writer changes
+$(TRANS_HXTR): $(TRANS_XML) $(TRANS_PACK_INPUTS)
+    python3 scripts/compact_translation_pack.py write ui_xml/translations
 ```
+
+`translation-packs` (the phony name for `$(TRANS_HXTR)`) is a prerequisite of every goal that
+runs or ships the app: `all`, the test binary, `make install`, every `release-*`, every
+asset-copying `deploy-*` and `lab-payload`. The Android build runs the same writer
+(`genTranslationPacks` in `android/app/build.gradle`), and CI jobs that run a binary built in
+another job write them with `.github/actions/translation-packs`. Editing a translation and
+running `make` is enough.
 
 `HELIX_LANG` limits which locales a build packs; the stamp file forces a regeneration when it
 changes.
@@ -425,10 +443,11 @@ LVGL's native XML translation format. Each `<translation>` element maps a tag to
 ### Per-locale packs (`<lang>.xml`)
 
 Alongside the combined `translations.xml`, the generator emits one pack per
-locale (`en.xml`, `de.xml`, `zh.xml`, …). At runtime the app loads only the
-active locale's pack via the locale loader (`src/core/translation_loader.cpp`,
-`helix::ui::ensure_translation_loaded()` → `lv_xml_register_translation_from_file()`),
-so it never has to parse every language up front.
+locale (`en.xml`, `de.xml`, `zh.xml`, …). The build compacts each into a `.hxtr`
+pack ([Compact packs](#compact-packs)); at runtime the app loads only the active
+locale's compact pack via the locale loader (`src/core/translation_loader.cpp`,
+`helix::ui::ensure_translation_loaded()` → `compact_pack::register_language()`),
+so it never has to read every language up front. The app never reads the XML.
 
 **English never loads a pack.** English tags ARE the English UI text, and
 `lv_translation_get()` returns the tag unchanged when no pack matches, so
@@ -452,12 +471,12 @@ The key is still identity in `en.yml`, the extractor reads `tr_context()` litera
 and Weblate shows the context in the source string; a translator writes only the
 word. XML has no context form, so a two-sense word in XML text keeps the plain tag.
 
-### Compact packs (ESP32)
+### Compact packs
 
-The ESP32 firmware's `storage` partition cannot hold the XML packs: every one
-repeats the English tags, about half its bytes. `scripts/esp32_stage_assets.py`
-stages them through `scripts/compact_translation_pack.py` instead, which reads
-each `<lang>.xml` and writes:
+Every XML pack repeats the English tags, about half its bytes, and the ESP32
+firmware's `storage` partition cannot hold them at all. So on every platform the
+app loads compact packs, which `scripts/compact_translation_pack.py` writes from
+each `<lang>.xml` (all but `en.xml` and `translations.xml`):
 
 - `ui_xml/translations/_keys.hxtr`: every tag once, sorted.
 - `ui_xml/translations/<lang>.hxtr`: string i translates key i; empty where the
@@ -479,16 +498,28 @@ _keys.hxtr  HXK1 | 7 | 8230d071 | 8230d071 | "%s" failed to load\0 Cancel\0 ...
 qx.hxtr     HXV1 | 7 | 8230d071 | 6ec7206d | "%s" ne se charge pas\0 Annuler\0 ...
 ```
 
-- The stager decodes every pack it writes and compares it with the XML; any
-  difference fails the staging.
-- On the device `ensure_translation_loaded()` registers the pair with
+- Where they live: beside the XML in `ui_xml/translations/`, gitignored. `make`
+  writes them there (`translation-packs`, [Makefile Integration](#makefile-integration)),
+  so the dev run and every copy of `ui_xml/` (release zips, `make install`, the
+  deploys, the APK) carry them. The ESP32 stager (`scripts/esp32_stage_assets.py`)
+  writes its own set, without the CJK languages, into its staging tree.
+- The writer decodes every pack it writes and compares it with the XML; any
+  difference fails the build or the staging.
+- Packages carry the packs and no translation XML. `compact_translation_pack.py ship`
+  (release staging, `make install`) fails the package when a language's pack is
+  missing, damaged or differs from its XML, then deletes the XML; the deploys and the
+  APK exclude it. `[translation]` fails when a selectable language has no pack in the tree.
+- `ensure_translation_loaded()` registers the pair with
   `compact_pack::register_pack()` (`src/core/compact_translation_pack.cpp`) as an
   LVGL static pack. The file bytes are the strings, so nothing is copied; the
   key table is read once and indexed again for each language registered from it.
-- A pack that fails its hash, count or pairing registers nothing and the UI
-  stays English, as with a missing XML pack.
+- A missing pack, or one that fails its hash, count or pairing, registers
+  nothing: the loader logs an error and the UI stays English.
 - A key without a value is left out of the pack, so the lookup falls back to the
-  key, exactly as with the XML pack. Desktop, Android and Linux keep the XML packs.
+  key, exactly as with the XML pack.
+- Translations do not hot-reload: the XML hot reloader skips `translations/`, a
+  locale registers once, and LVGL cannot remove a pack. Edit the YAML, run
+  `make`, restart.
 
 ## XML Usage
 
@@ -601,12 +632,12 @@ wrapped literal is also picked up by `make translation-sync`.
 ### Loading a locale and changing language
 
 The active locale's pack is loaded on demand and made active. The locale loader
-registers the per-locale XML pack, and `lv_translation_set_language()` switches
+registers the locale's compact pack, and `lv_translation_set_language()` switches
 the active language for all `lv_tr()` lookups:
 
 ```cpp
 // In system_settings_manager.cpp / application.cpp
-helix::ui::ensure_translation_loaded(lang);   // registers ui_xml/translations/<lang>.xml
+helix::ui::ensure_translation_loaded(lang);   // registers ui_xml/translations/<lang>.hxtr
 lv_translation_set_language(lang.c_str());     // switch active language
 lv_obj_invalidate(lv_screen_active());         // refresh visible UI
 ```
@@ -732,7 +763,8 @@ This shows what keys would be added without modifying files.
 
 | Target | Description |
 |--------|-------------|
-| `make translations` | Regenerate the XML translation packs from YAML |
+| `make translations` | Regenerate the XML translation packs from YAML, then the compact packs |
+| `make translation-packs` | Write the compact packs (`*.hxtr`) from the XML; `make` runs it when an XML changes |
 | `make translation-sync` | Extract strings from XML, merge new keys to YAML |
 | `make translation-sync-dry-run` | Preview sync without modifying files |
 | `make translation-coverage` | Show translation coverage statistics |
@@ -819,7 +851,10 @@ The setup wizard's Appearance & Region step (`src/ui/wizard/ui_wizard_appearance
 | `scripts/translations/` | Support modules for sync tool |
 | `mk/translations.mk` | Makefile integration |
 | `ui_xml/translations/translations.xml` | Generated combined LVGL XML pack |
-| `ui_xml/translations/<lang>.xml` | Generated per-locale packs (loaded at runtime) |
+| `ui_xml/translations/<lang>.xml` | Generated per-locale packs, the compact packs' input |
+| `scripts/compact_translation_pack.py`, `scripts/translation_packs.py` | Compact pack writer, checker and the "which files get a pack" rule |
+| `ui_xml/translations/*.hxtr` | Compact packs the app loads (build output, gitignored) |
+| `src/core/compact_translation_pack.cpp` | Compact pack reader |
 | `src/core/translation_loader.cpp` | Per-locale pack loader (`ensure_translation_loaded()`) |
 | `include/core/temperature_units.h`, `include/core/temp_unit_subject.h` | Celsius/Fahrenheit conversion and the unit-change observer |
 | `include/region_defaults.h`, `src/settings/region_defaults.cpp` | Region defaults for temperature unit and date order |
@@ -832,8 +867,8 @@ The setup wizard's Appearance & Region step (`src/ui/wizard/ui_wizard_appearance
 
 1. Check the key exists in `translations/en.yml`
 2. Verify `translation_tag` matches the key exactly
-3. Run `make translations` to regenerate
-4. Rebuild the application
+3. Run `make` (regenerates the XML and the compact packs) and restart the app
+4. A log line `No usable translation pack` means the language's `.hxtr` is missing: `make translation-packs`
 
 ### Missing translation warning
 

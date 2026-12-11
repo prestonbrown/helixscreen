@@ -1566,6 +1566,10 @@ DEPLOY_NO_TRACKER := --exclude='*.mod'
 # tar syntax:
 DEPLOY_TAR_NO_TRACKER := --exclude='*.mod'
 DEPLOY_ASSET_DIRS := ui_xml assets config moonraker-plugin
+# The app reads the compact translation packs, never the XML they are written
+# from, so every copy of ui_xml/ to a device carries the packs alone.
+DEPLOY_ASSET_EXCLUDES += --exclude='ui_xml/translations/*.xml'
+DEPLOY_TAR_EXCLUDES += --exclude='ui_xml/translations/*.xml'
 
 # The staged dev-feature build scripts/lab-farm.sh runs beside an install (#1910):
 # build/lab/<LAB_PLATFORM>.tar holding bin/helix-screen, helix-splash, helix-launcher.sh,
@@ -2724,13 +2728,16 @@ endef
 DEV_PANEL_XML := glyphs_panel.xml
 
 # Stage ui_xml/ + config/ + moonraker-plugin/ into a release tree, minus the
-# dev-panel layouts and the plugin's dev-only files. moonraker-plugin must ride
+# dev-panel layouts, the plugin's dev-only files and the translation XML: the
+# `ship` step fails the release unless every language's compact pack matches its
+# XML, then deletes the XML. moonraker-plugin must ride
 # every release: HelixPluginInstaller (src/update/helix_plugin_installer.cpp)
 # resolves <install>/moonraker-plugin/install.sh next to bin/helix-screen, and
 # without it the in-UI plugin install/uninstall fails on every release install.
 # Args: $(1) = staged release root (e.g. $(RELEASE_DIR)/helixscreen)
 define release-copy-xml-config
 	@cp -r ui_xml config moonraker-plugin $(1)/
+	@python3 scripts/compact_translation_pack.py ship ui_xml/translations $(1)/ui_xml/translations
 	@rm -f $(addprefix $(1)/ui_xml/,$(DEV_PANEL_XML))
 	@rm -rf $(1)/moonraker-plugin/tests $(1)/moonraker-plugin/TESTING_PLAN.md
 	@find $(1)/moonraker-plugin -type d -name __pycache__ -prune -exec rm -rf {} +
@@ -3021,6 +3028,14 @@ release-x86: $(INSTALLER_BUNDLES) | build/x86/bin/helix-screen build/x86/bin/hel
 # and no splash or watchdog, which exist to own a framebuffer.
 release-x86-desktop: $(INSTALLER_BUNDLES) | build/x86-desktop/bin/helix-screen
 	$(call release-package,x86-desktop)
+
+# Every goal that copies ui_xml/ to a device or into a package needs the
+# compact translation packs written first (translation-packs, mk/translations.mk).
+deploy-pi deploy-pi-fg deploy-pi-asan deploy-pi32 deploy-pi32-fg deploy-pi32-asan \
+deploy-ad5m deploy-ad5m-fg deploy-cc1 deploy-cc1-fg deploy-k1 deploy-k1-fg deploy-k2 \
+deploy-snapmaker-u1 deploy-snapmaker-u1-fg lab-payload \
+release-pi release-pi32 release-armv7 release-mips release-k2 release-snapmaker-u1 \
+release-x86 release-x86-desktop: translation-packs
 
 # Package all releases
 release-all: release-pi release-pi32 release-armv7 release-mips release-k2 release-snapmaker-u1 release-x86 release-x86-desktop

@@ -82,7 +82,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 |--------|---------|
 | `generate_translations.py` | Main translation generator: YAML to runtime XML packs |
 | `translation_packs.py` | The `ui_xml/translations/` files no locale loads (merged file, identity pack) |
-| `compact_translation_pack.py` | The ESP32 firmware's translation packs: one key table, one value table per language |
+| `compact_translation_pack.py` | The translation packs the app loads (built by make, Gradle and the ESP32 stager): one key table, one value table per language |
 | `translation_sync.py` | Sync keys (XML/C++ → YAML); also `coverage`, `obsolete`, `glossary` (`--tbx` for Weblate) subcommands |
 | `translations/cjk_filename_fonts.py` | CJK glyphs and pixel sizes a print filename can need, for the filename font bins |
 | `translations/locale_variants.py` | Regional variants (`en-GB`): base language, the merged pack, inherited coverage |

@@ -509,19 +509,6 @@ print(' '.join(pm.splash_3d_classes_for(m, 'mips')), pm.printer_image_sizes_for(
     contains "[150, 300]" "$output"
 }
 
-@test "prune: drops the translation files no locale loads, on every platform" {
-    for p in pi k2; do
-        make_stage
-        mkdir -p "$STAGE/ui_xml/translations"
-        for f in translations.xml en.xml de.xml; do echo x > "$STAGE/ui_xml/translations/$f"; done
-        run python3 "$DERIVE" prune-assets "$p" "$STAGE"
-        [ "$status" -eq 0 ] || fail "$p: prune failed: $output"
-        [ ! -f "$STAGE/ui_xml/translations/translations.xml" ] || fail "$p: shipped the merged catalogue"
-        [ ! -f "$STAGE/ui_xml/translations/en.xml" ] || fail "$p: shipped the English identity pack"
-        [ -f "$STAGE/ui_xml/translations/de.xml" ] || fail "$p: pruned a locale pack the app loads"
-    done
-}
-
 @test "prune: running twice removes nothing the second time" {
     make_stage
     run python3 "$DERIVE" prune-assets k2 "$STAGE"

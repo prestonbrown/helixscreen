@@ -100,3 +100,105 @@ def test_every_shipped_pack_round_trips(tmp_path):
              if p.name not in ("translations.xml", "en.xml")}
     assert langs, "no translation packs found"
     ctp.write_packs(langs, tmp_path)
+
+
+def _translations_dir(tmp_path):
+    """A ui_xml/translations/ copy: two shipped packs, a sparse one, and the two
+    files no locale loads (the merged catalogue and the identity pack)."""
+    d = tmp_path / "translations"
+    d.mkdir()
+    for lang in ("qv", "qx", "qy"):
+        shutil.copy(FIXTURES / f"{lang}.xml", d)
+    (d / "en.xml").write_text('<translations languages="en">'
+                              '<translation tag="Cancel" en="Cancel"/></translations>',
+                              encoding="utf-8")
+    (d / "translations.xml").write_text('<translations languages="en qx">'
+                                        '<translation tag="Cancel" en="Cancel" qx="Annuler"/>'
+                                        '</translations>', encoding="utf-8")
+    return d
+
+
+def _hxtr_names(d):
+    return sorted(p.name for p in d.glob("*" + ctp.EXTENSION))
+
+
+def test_write_dir_packs_each_loaded_language_beside_its_xml(tmp_path):
+    d = _translations_dir(tmp_path)
+    ctp.write_dir(d)
+    assert _hxtr_names(d) == sorted([ctp.KEYS_FILE, ctp.own_keys_file("qv"),
+                                     "qv.hxtr", "qx.hxtr", "qy.hxtr"])
+    assert ctp.check_dir(d, d) == []
+
+
+def test_write_dir_removes_the_pack_of_a_language_whose_xml_is_gone(tmp_path):
+    d = _translations_dir(tmp_path)
+    ctp.write_dir(d)
+    (d / "qy.xml").unlink()
+    ctp.write_dir(d)
+    assert "qy.hxtr" not in _hxtr_names(d)
+
+
+def test_check_dir_names_a_language_without_a_pack(tmp_path):
+    d = _translations_dir(tmp_path)
+    ctp.write_dir(d)
+    (d / "qx.hxtr").unlink()
+    problems = ctp.check_dir(d, d)
+    assert len(problems) == 1 and "qx" in problems[0]
+
+
+def test_check_dir_names_a_pack_older_than_its_xml(tmp_path):
+    d = _translations_dir(tmp_path)
+    ctp.write_dir(d)
+    xml = d / "qy.xml"
+    xml.write_text(xml.read_text(encoding="utf-8").replace("Abbrechen", "Abbruch"),
+                   encoding="utf-8")
+    problems = ctp.check_dir(d, d)
+    assert len(problems) == 1 and "qy" in problems[0]
+
+
+def test_check_dir_names_a_pack_paired_with_another_key_table(tmp_path):
+    d = _translations_dir(tmp_path)
+    ctp.write_dir(d)
+    other_keys, _ = ctp.encode({"zz": {"Something else": "Autre chose"}})
+    (d / ctp.KEYS_FILE).write_bytes(other_keys)
+    problems = ctp.check_dir(d, d)
+    assert sorted(p.split(":")[0] for p in problems) == ["qx", "qy"]
+
+
+def test_check_dir_names_a_pack_with_no_xml_behind_it(tmp_path):
+    d = _translations_dir(tmp_path)
+    ctp.write_dir(d)
+    shutil.copy(d / "qx.hxtr", d / "qz.hxtr")
+    problems = ctp.check_dir(d, d)
+    assert len(problems) == 1 and "qz" in problems[0]
+
+
+def test_cli_check_exits_nonzero_on_a_missing_pack(tmp_path):
+    d = _translations_dir(tmp_path)
+    assert ctp.main(["write", str(d)]) == 0
+    assert ctp.main(["check", str(d), str(d)]) == 0
+    (d / "qv.hxtr").unlink()
+    assert ctp.main(["check", str(d), str(d)]) == 1
+
+
+def _staged_copy(tmp_path, src):
+    staged = tmp_path / "staged" / "ui_xml" / "translations"
+    shutil.copytree(src, staged)
+    return staged
+
+
+def test_ship_leaves_the_packs_and_no_translation_xml(tmp_path):
+    src = _translations_dir(tmp_path)
+    ctp.write_dir(src)
+    staged = _staged_copy(tmp_path, src)
+    assert ctp.main(["ship", str(src), str(staged)]) == 0
+    assert sorted(p.name for p in staged.iterdir()) == _hxtr_names(src)
+
+
+def test_ship_refuses_a_staged_tree_missing_a_pack_and_leaves_it_as_is(tmp_path):
+    src = _translations_dir(tmp_path)
+    ctp.write_dir(src)
+    staged = _staged_copy(tmp_path, src)
+    (staged / "qy.hxtr").unlink()
+    assert ctp.main(["ship", str(src), str(staged)]) == 1
+    assert (staged / "qy.xml").exists()

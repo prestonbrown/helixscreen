@@ -266,10 +266,11 @@ def mockOnlyAssets = ['test_gcodes', 'test_timelapse']
 // so the C arrays would be dead weight in the APK and in app storage.
 def compiledFontSources = 'fonts/*.c'
 
-// Translation files no locale loads: the merged catalogue and the identity
-// locale's pack. scripts/translation_packs.py is the definition every packager
-// shares; tests/python/test_translation_packs.py fails if this list drifts from it.
-def unloadedTranslationFiles = ['translations.xml', 'en.xml']
+// The app loads the compact translation packs (<lang>.hxtr) that
+// genTranslationPacks writes beside the XML, never the XML itself
+// (UNSHIPPED_XML_GLOB in scripts/translation_packs.py;
+// tests/python/test_translation_packs.py fails if this drifts from it).
+def unshippedTranslationXml = 'translations/*.xml'
 
 // Same globs as regexes, for the post-copy audit below. Only '*' appears in
 // these patterns; everything around it is quoted literally.
@@ -291,13 +292,26 @@ def stagedConfigDir = new File(stagedAssetRoot, 'config')
 // exclusion does nothing about a destination that already holds the file. Only
 // the three copied trees are wiped — BUILD_STAMP and MANIFEST.txt sit at the
 // assets root and are produced by the tasks below.
-task copyAssets(type: Copy) {
+// The compact translation packs are build output, written into
+// ui_xml/translations/ from the committed XML, as `make` does
+// (translation-packs in mk/translations.mk). Standard-library python3.
+task genTranslationPacks(type: Exec) {
+    def translationsDir = file('../../ui_xml/translations')
+    inputs.files(fileTree(translationsDir) { include '*.xml' })
+    inputs.file(file('../../scripts/compact_translation_pack.py'))
+    inputs.file(file('../../scripts/translation_packs.py'))
+    outputs.files(fileTree(translationsDir) { include '*.hxtr' })
+    commandLine 'python3', file('../../scripts/compact_translation_pack.py').absolutePath,
+        'write', translationsDir.absolutePath
+}
+
+task copyAssets(type: Copy, dependsOn: genTranslationPacks) {
     doFirst {
         stagedAssetDirs.each { it.deleteDir() }
     }
     from('../../ui_xml') {
         into 'ui_xml'
-        exclude unloadedTranslationFiles.collect { "translations/${it}" }
+        exclude unshippedTranslationXml
     }
     from('../../assets') {
         into 'assets'

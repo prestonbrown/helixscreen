@@ -351,6 +351,9 @@ jobs:
         name: helix-screen-ubuntu-22.04
         path: build/bin/
 
+    - name: Write the compact translation packs
+      uses: ./.github/actions/translation-packs
+
     - name: Make binaries executable
       run: chmod +x build/bin/helix-screen build/bin/helix-tests
 

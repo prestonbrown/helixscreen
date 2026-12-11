@@ -1,15 +1,26 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Compact translation packs: the ESP32 firmware's form of ui_xml/translations/.
+"""Compact translation packs: the form of ui_xml/translations/ the app loads.
 
 Every <lang>.xml pack repeats the English tags, which are about half its bytes.
-The firmware stores them once instead: one key table (`_keys.hxtr`) holding each
+The packs store them once instead: one key table (`_keys.hxtr`) holding each
 tag once, and per language a value table (`<lang>.hxtr`) holding only the
 translations, string i translating key i. A language translating under half the
 keys (a regional variant such as en-GB) gets a key table of its own
 (`_keys.<lang>.hxtr`), so choosing it never loads the shared one. The loader is
 src/core/compact_translation_pack.cpp; docs/devel/TRANSLATION_SYSTEM.md
-§ "Compact packs (ESP32)" describes the format.
+§ "Compact packs" describes the format.
+
+    compact_translation_pack.py write <translations_dir>
+        Packs every per-locale XML there into .hxtr files beside it (the build:
+        TRANS_HXTR in mk/translations.mk, and the APK's Gradle task).
+    compact_translation_pack.py check <xml_dir> <pack_dir>
+        Exit 1, naming each language, when a pack is missing, does not decode,
+        differs from its XML, or has no XML behind it.
+    compact_translation_pack.py ship <xml_dir> <staged_dir>
+        check, then delete the translation XML from a staged package's
+        ui_xml/translations/: packages carry the packs only (release-copy-xml-config
+        in mk/cross.mk, `make install`).
 
 Both files are a 16-byte header, then exactly `count` NUL-terminated UTF-8
 strings that end at the end of the file:
@@ -25,9 +36,15 @@ lookup falls back to the key, as a key absent from its XML pack does. The
 generator never writes an empty translation, so nothing is lost.
 """
 
+import os
 import struct
+import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from translation_packs import pack_sources  # noqa: E402
 
 KEYS_MAGIC = b"HXK1"
 VALUES_MAGIC = b"HXV1"
@@ -173,3 +190,72 @@ def write_packs(xml_packs: dict[str, Path], out_dir: Path) -> int:
             if round_trip != pack:
                 raise SystemExit(f"FAIL: compact pack for {lang} differs from {xml_packs[lang]}")
     return total
+
+
+def write_dir(translations_dir: Path) -> int:
+    """Write the packs for every per-locale XML in translations_dir beside it and
+    delete any pack no XML there produces. The shared key table is moved in
+    last, so its mtime marks a complete set (the make target). Returns bytes."""
+    translations_dir = Path(translations_dir)
+    with tempfile.TemporaryDirectory(dir=translations_dir, prefix=".hxtr-") as tmp:
+        total = write_packs(pack_sources(translations_dir), Path(tmp))
+        written = sorted(p.name for p in Path(tmp).iterdir())
+        for name in sorted(written, key=lambda n: n == KEYS_FILE):
+            os.replace(Path(tmp) / name, translations_dir / name)
+    for old in translations_dir.glob("*" + EXTENSION):
+        if old.name not in written:
+            old.unlink()
+    return total
+
+
+def _keys_for(lang: str, pack_dir: Path) -> Path:
+    own = pack_dir / own_keys_file(lang)
+    return own if own.exists() else pack_dir / KEYS_FILE
+
+
+def check_dir(xml_dir: Path, pack_dir: Path) -> list[str]:
+    """One "<lang>: <problem>" line per language whose pack in pack_dir does not
+    carry exactly its XML in xml_dir, and per pack with no XML behind it."""
+    xml_dir, pack_dir = Path(xml_dir), Path(pack_dir)
+    sources = pack_sources(xml_dir)
+    problems = []
+    for lang, xml in sources.items():
+        values = pack_dir / f"{lang}{EXTENSION}"
+        keys = _keys_for(lang, pack_dir)
+        if not values.exists() or not keys.exists():
+            problems.append(f"{lang}: no pack ({values.name} or {keys.name} missing)")
+            continue
+        try:
+            got = decode(keys.read_bytes(), values.read_bytes())
+        except PackError as e:
+            problems.append(f"{lang}: pack does not decode: {e}")
+            continue
+        if got != read_xml_pack(xml):
+            problems.append(f"{lang}: pack differs from {xml.name} (stale)")
+    for pack in sorted(pack_dir.glob("*" + EXTENSION)):
+        if not pack.name.startswith("_keys") and pack.stem not in sources:
+            problems.append(f"{pack.stem}: {pack.name} has no {pack.stem}.xml behind it")
+    return problems
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) == 2 and argv[0] == "write":
+        write_dir(Path(argv[1]))
+        return 0
+    if len(argv) == 3 and argv[0] in ("check", "ship"):
+        problems = check_dir(Path(argv[1]), Path(argv[2]))
+        for p in problems:
+            print(f"FAIL: translation pack {p}", file=sys.stderr)
+        if problems:
+            print("Regenerate with: make translation-packs", file=sys.stderr)
+            return 1
+        if argv[0] == "ship":
+            for xml in Path(argv[2]).glob("*.xml"):
+                xml.unlink()
+        return 0
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

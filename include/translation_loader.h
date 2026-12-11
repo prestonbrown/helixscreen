@@ -33,10 +33,10 @@ namespace helix::ui {
 /**
  * @brief Ensure the given locale's translation pack is loaded into LVGL.
  *
- * HelixScreen ships one XML per locale (ui_xml/translations/<lang>.xml) so the
- * app loads only the current language at startup instead of the whole merged
- * catalogue (ui_xml/translations/translations.xml), which the platform packages
- * leave out.
+ * HelixScreen ships one compact pack per locale (ui_xml/translations/<lang>.hxtr,
+ * compact_translation_pack.h), so the app loads only the current language at
+ * startup. The build writes the packs from the per-locale XML, which the app
+ * never reads.
  *
  * LVGL's translation system has no remove API: once a pack is registered it
  * stays until lv_translation_deinit(). This function de-duplicates via an
@@ -44,8 +44,8 @@ namespace helix::ui {
  * cycles between languages during a session, multiple packs accumulate, but
  * typical usage touches one or two.
  *
- * English is deliberately NOT loaded. Our tags ARE the English strings, so
- * en.xml maps every one of them to itself and carries no information;
+ * English is deliberately NOT loaded and has no pack. Our tags ARE the English
+ * strings, so en.xml maps every one of them to itself and carries no information;
  * lv_translation_get() already returns the tag when no pack matches. Skipping
  * it saves that pack's heap and makes every English lookup an empty pack-list
  * walk instead of a linear scan of the whole pack.

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The translation files no locale loads, as every packager sees them.
+"""Which translation files get a compact pack, and what packages leave out.
 
-scripts/translation_packs.py is the single definition. The release prune and the
-ESP32 stager import it; the APK's Gradle copy cannot, so its list is checked here.
+scripts/translation_packs.py is the single definition. The pack writer and the
+ESP32 stager import it; the APK's Gradle copy cannot, so its glob is checked here.
 """
 
 import re
@@ -43,11 +43,16 @@ def test_merged_catalogue_is_the_file_the_build_writes():
     assert Path(m.group(1)).name == translation_packs.MERGED_CATALOGUE
 
 
-def test_apk_excludes_exactly_the_shared_list():
+def test_apk_excludes_exactly_the_shared_xml_glob():
     gradle = (REPO_ROOT / "android" / "app" / "build.gradle").read_text(encoding="utf-8")
-    m = re.search(r"def unloadedTranslationFiles = \[([^\]]*)\]", gradle)
-    assert m, "unloadedTranslationFiles not found in android/app/build.gradle"
-    listed = tuple(re.findall(r"'([^']+)'", m.group(1)))
-    assert sorted(listed) == sorted(translation_packs.UNLOADED_TRANSLATION_FILES)
-    assert re.search(r'exclude unloadedTranslationFiles\.collect \{ "translations/\$\{it\}" \}',
-                     gradle), "copyAssets no longer applies the exclusion"
+    m = re.search(r"def unshippedTranslationXml = '([^']+)'", gradle)
+    assert m, "unshippedTranslationXml not found in android/app/build.gradle"
+    assert m.group(1) == translation_packs.UNSHIPPED_XML_GLOB
+    assert re.search(r"^\s*exclude unshippedTranslationXml$", gradle, re.M), \
+        "copyAssets no longer applies the exclusion"
+
+
+def test_pack_sources_are_the_per_locale_xml_minus_the_unloaded(tmp_path):
+    for name in ("de.xml", "en-GB.xml", "notes.txt", *translation_packs.UNLOADED_TRANSLATION_FILES):
+        (tmp_path / name).write_text("x", encoding="utf-8")
+    assert sorted(translation_packs.pack_sources(tmp_path)) == ["de", "en-GB"]

@@ -8,8 +8,13 @@
 // on every single lookup.
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/unique_temp_dir.h"
+#include "compact_translation_pack.h"
+#include "core/data_root_resolver.h"
+#include "system_settings_manager.h"
 #include "translation_loader.h"
 
+#include <filesystem>
 #include <lvgl.h>
 #include <string>
 
@@ -58,7 +63,77 @@ class ScopedLanguage {
     ScopedLanguage& operator=(const ScopedLanguage&) = delete;
 };
 
+// Points asset_path() at a scratch root for one test and removes it after.
+class ScopedAssetRoot {
+  public:
+    ScopedAssetRoot()
+        : saved_(helix::asset_root()), root_(helix::test::unique_temp_dir("translation_root")) {
+        std::filesystem::create_directories(translations());
+        helix::set_asset_root(root_);
+    }
+    ~ScopedAssetRoot() {
+        helix::set_asset_root(saved_);
+        std::error_code ec;
+        std::filesystem::remove_all(root_, ec);
+    }
+    ScopedAssetRoot(const ScopedAssetRoot&) = delete;
+    ScopedAssetRoot& operator=(const ScopedAssetRoot&) = delete;
+
+    std::filesystem::path translations() const {
+        return std::filesystem::path(root_) / "ui_xml" / "translations";
+    }
+
+  private:
+    std::string saved_;
+    std::string root_;
+};
+
+std::filesystem::path compact_fixture(const std::string& name) {
+    std::string src = __FILE__;
+    auto pos = src.rfind("/tests/unit/");
+    const std::string root = pos != std::string::npos ? src.substr(0, pos) + "/" : "";
+    return root + "tests/fixtures/compact_translation/" + name;
+}
+
 } // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "Every selectable language has a compact pack in the tree",
+                 "[translation][i18n]") {
+    // The build writes the packs from ui_xml/translations/*.xml (TRANS_HXTR in
+    // mk/translations.mk); a language without one would show English.
+    const std::string dir = helix::asset_path("ui_xml/translations/");
+    int checked = 0;
+    for (int i = 1;; ++i) {
+        const std::string lang = helix::SystemSettingsManager::language_index_to_code(i);
+        if (lang == helix::ui::kIdentityLocale)
+            break;
+        INFO("language " << lang);
+        CHECK(helix::ui::compact_pack::register_language(lang, dir));
+        ++checked;
+    }
+    REQUIRE(checked >= 9);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "A language loads from its compact pack, never its XML",
+                 "[translation][i18n]") {
+    ScopedLanguage restore_lang;
+    ScopedAssetRoot root;
+    namespace fs = std::filesystem;
+
+    // The XML alone: nothing loads, so the UI stays English.
+    fs::copy_file(compact_fixture("qx.xml"), root.translations() / "qx.xml");
+    helix::ui::ensure_translation_loaded("qx");
+    lv_translation_set_language("qx");
+    const char* tag = "Cancel";
+    CHECK(lv_translation_get(tag) == tag);
+
+    // The pack beside it: the language loads.
+    fs::copy_file(compact_fixture("qx.hxtr"), root.translations() / "qx.hxtr");
+    fs::copy_file(compact_fixture("_keys.hxtr"), root.translations() / "_keys.hxtr");
+    helix::ui::ensure_translation_loaded("qx");
+    lv_translation_set_language("qx");
+    CHECK(std::string(lv_translation_get(tag)) == "Annuler");
+}
 
 TEST_CASE_METHOD(LVGLTestFixture, "English registers no translation pack", "[translation][i18n]") {
     ScopedLanguage restore_lang;

@@ -94,7 +94,7 @@ python3 ../../scripts/check_esp32_size.py build/helixscreen_esp32.bin size_budge
 The packed asset image is a build input: `main/CMakeLists.txt` refuses to configure without it and
 `scripts/esp32_check_asset_staleness.py` fails a build whose image is older than any XML, asset or picture. Re-run
 stage and pack after editing `ui_xml/`. Translations ship as compact packs, the English tags stored once for every
-language (TRANSLATION_SYSTEM.md § "Compact packs (ESP32)"); ja and zh stay out until the firmware ships a CJK font.
+language (TRANSLATION_SYSTEM.md § "Compact packs"); ja and zh stay out until the firmware ships a CJK font.
 
 On a jobpool machine run the IDF steps in the `espressif/idf:v5.5.5` container through `scripts/pool-docker.sh`, so
 the firmware's ninja joins the machine-wide pool; `scripts/esp32_build_debug_heap.sh` is a working example of the

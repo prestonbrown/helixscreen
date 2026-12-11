@@ -10,14 +10,14 @@
 #include <vector>
 
 /**
- * Compact translation packs, the ESP32 firmware's form of ui_xml/translations/.
+ * Compact translation packs, the form of ui_xml/translations/ the app loads.
  *
  * One key table (`_keys.hxtr`) holds every English tag once; each language's
  * value table (`<lang>.hxtr`) holds only its translations, string i translating
  * key i, empty where the language has none. A language translating under half
  * the keys (a regional variant) has a key table of its own, `_keys.<lang>.hxtr`.
  * scripts/compact_translation_pack.py writes them and documents the layout;
- * docs/devel/TRANSLATION_SYSTEM.md § "Compact packs (ESP32)".
+ * docs/devel/TRANSLATION_SYSTEM.md § "Compact packs".
  */
 namespace helix::ui::compact_pack {
 
