@@ -311,7 +311,7 @@
                    owner has gone and nothing is left to tell. -->
               <setting_toggle_row name="keep_dry_row"
                                   label="Keep dry" description="Starts drying on its own when the box gets humid"
-                                  description_from_bp="5" style_pad_top="0" style_pad_bottom="0"
+                                  description_min_bp="5" style_pad_top="0" style_pad_bottom="0"
                                   subject="ams_env_overlay_keep_dry_on" callback="on_ams_env_keep_dry_toggled"
                                   disabled="ams_env_overlay_stop_enabled" disabled_ref_value="0" hidden="true">
                 <bind_flag_if_eq subject="ams_env_overlay_keep_dry_visible" flag="hidden" ref_value="0"/>
