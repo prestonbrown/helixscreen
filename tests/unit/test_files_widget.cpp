@@ -7,7 +7,7 @@
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "lvgl/lvgl.h"
-#include "src/ui/panel_widgets/files_widget.h"
+#include "panel_widget_registry.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -27,7 +27,8 @@ class FilesTileFixture : public LVGLUITestFixture {
         nav.set_panels(panels);
         nav.set_active(PanelId::Home);
         drain();
-        register_files_widget();
+        // The app's own registration list is what wires the tile's tap.
+        init_widget_registrations();
     }
 
     ~FilesTileFixture() override {
