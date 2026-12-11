@@ -506,9 +506,14 @@ qx.hxtr     HXV1 | 7 | 8230d071 | 6ec7206d | "%s" ne se charge pas\0 Annuler\0 .
 - The writer decodes every pack it writes and compares it with the XML; any
   difference fails the build or the staging.
 - Packages carry the packs and no translation XML. `compact_translation_pack.py ship`
-  (release staging, `make install`) fails the package when a language's pack is
-  missing, damaged or differs from its XML, then deletes the XML; the deploys and the
-  APK exclude it. `[translation]` fails when a selectable language has no pack in the tree.
+  (release staging, `make install`) fails the package when a language with a locale
+  file (`translations/*.yml`) has no XML or no pack, or its pack is damaged or differs
+  from its XML, then deletes the XML; the deploys and the APK exclude it. `[translation]`
+  fails when a selectable language has no pack in the tree.
+- Installs that only add files (tar deploys, the Android extractor) can keep an own
+  key table a language has outgrown. `register_language()` then falls back to
+  `_keys.hxtr`, and the Android extractor clears `ui_xml/translations/` before each
+  extraction.
 - `ensure_translation_loaded()` registers the pair with
   `compact_pack::register_pack()` (`src/core/compact_translation_pack.cpp`) as an
   LVGL static pack. The file bytes are the strings, so nothing is copied; the

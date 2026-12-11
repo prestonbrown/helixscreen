@@ -20,6 +20,8 @@ from pathlib import Path
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOADER_HEADER = os.path.join(REPO_ROOT, "include", "translation_loader.h")
+# The locale files, one per language the app offers (docs/devel/TRANSLATION_SYSTEM.md).
+LOCALE_YAML_DIR = os.path.join(REPO_ROOT, "translations")
 
 # Written by scripts/generate_translations.py; TRANS_XML in mk/translations.mk.
 MERGED_CATALOGUE = "translations.xml"
@@ -47,3 +49,10 @@ def pack_sources(translations_dir) -> dict:
     """{lang: path} of every per-locale XML in translations_dir that gets a pack."""
     return {p.stem: p for p in sorted(Path(translations_dir).glob("*.xml"))
             if p.name not in UNLOADED_TRANSLATION_FILES}
+
+
+def expected_languages(yaml_dir=LOCALE_YAML_DIR) -> list:
+    """Every language that must have a pack: one per locale file, but the identity
+    locale's. Read from the YAML, not the XML, so a language whose XML went
+    missing is still expected."""
+    return sorted(p.stem for p in Path(yaml_dir).glob("*.yml") if p.stem != IDENTITY_LOCALE)

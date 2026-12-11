@@ -47,7 +47,27 @@ run_make() {
     sed -i 's/Annuler/Abandonner/' "$TREE/ui_xml/translations/qx.xml"
     run_make
     [ "$status" -eq 0 ] || fail "third make failed: $output"
+    mkdir -p "$BATS_TEST_TMPDIR/yaml"
+    for lang in qv qx qy; do : > "$BATS_TEST_TMPDIR/yaml/$lang.yml"; done
     run python3 "$REPO/scripts/compact_translation_pack.py" check \
-        "$TREE/ui_xml/translations" "$TREE/ui_xml/translations"
+        "$TREE/ui_xml/translations" "$TREE/ui_xml/translations" --yaml-dir "$BATS_TEST_TMPDIR/yaml"
     [ "$status" -eq 0 ] || fail "packs stale after the edit: $output"
+}
+
+# The prerequisites of <target> in a make database, as one line of words.
+prereqs_of() {
+    grep -E "^$1:( |$)" "$2" | grep -v '+=' | sed "s|^$1:||" | tr '\n' ' '
+}
+
+@test "every goal that runs or ships the app writes the packs first" {
+    db="$BATS_TEST_TMPDIR/make_db"
+    # _PARALLEL_CHECKED selects the second phase of `all`, the one with prerequisites.
+    make_db _PARALLEL_CHECKED=1 > "$db"
+    for target in all build/bin/helix-tests install release-pi release-pi32 release-armv7 \
+            release-mips release-k2 release-snapmaker-u1 release-x86 release-x86-desktop \
+            deploy-pi deploy-ad5m deploy-k1 lab-payload; do
+        words=" $(prereqs_of "$target" "$db") "
+        [[ "$words" == *" translation-packs "* ]] \
+            || fail "$target does not depend on translation-packs: $words"
+    done
 }

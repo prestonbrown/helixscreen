@@ -14,10 +14,11 @@ src/core/compact_translation_pack.cpp; docs/devel/TRANSLATION_SYSTEM.md
     compact_translation_pack.py write <translations_dir>
         Packs every per-locale XML there into .hxtr files beside it (the build:
         TRANS_HXTR in mk/translations.mk, and the APK's Gradle task).
-    compact_translation_pack.py check <xml_dir> <pack_dir>
+    compact_translation_pack.py check <xml_dir> <pack_dir> [--yaml-dir DIR]
         Exit 1, naming each language, when a pack is missing, does not decode,
-        differs from its XML, or has no XML behind it.
-    compact_translation_pack.py ship <xml_dir> <staged_dir>
+        differs from its XML, or has no XML behind it, and when a language with
+        a locale file (translations/*.yml, or DIR) has no XML.
+    compact_translation_pack.py ship <xml_dir> <staged_dir> [--yaml-dir DIR]
         check, then delete the translation XML from a staged package's
         ui_xml/translations/: packages carry the packs only (release-copy-xml-config
         in mk/cross.mk, `make install`).
@@ -37,6 +38,7 @@ generator never writes an empty translation, so nothing is lost.
 """
 
 import os
+import shutil
 import struct
 import sys
 import tempfile
@@ -44,7 +46,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from translation_packs import pack_sources  # noqa: E402
+from translation_packs import REPO_ROOT, expected_languages, pack_sources  # noqa: E402
 
 KEYS_MAGIC = b"HXK1"
 VALUES_MAGIC = b"HXV1"
@@ -192,16 +194,22 @@ def write_packs(xml_packs: dict[str, Path], out_dir: Path) -> int:
     return total
 
 
-def write_dir(translations_dir: Path) -> int:
+# Where write_dir builds a set before moving it in: outside ui_xml/, which every
+# package copies whole, so a killed write leaves nothing a package could ship.
+SCRATCH_DIR = Path(REPO_ROOT) / "build" / "hxtr-scratch"
+
+
+def write_dir(translations_dir: Path, scratch_dir: Path = SCRATCH_DIR) -> int:
     """Write the packs for every per-locale XML in translations_dir beside it and
     delete any pack no XML there produces. The shared key table is moved in
     last, so its mtime marks a complete set (the make target). Returns bytes."""
     translations_dir = Path(translations_dir)
-    with tempfile.TemporaryDirectory(dir=translations_dir, prefix=".hxtr-") as tmp:
+    scratch_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=scratch_dir, prefix="hxtr-") as tmp:
         total = write_packs(pack_sources(translations_dir), Path(tmp))
         written = sorted(p.name for p in Path(tmp).iterdir())
         for name in sorted(written, key=lambda n: n == KEYS_FILE):
-            os.replace(Path(tmp) / name, translations_dir / name)
+            shutil.move(str(Path(tmp) / name), str(translations_dir / name))
     for old in translations_dir.glob("*" + EXTENSION):
         if old.name not in written:
             old.unlink()
@@ -213,12 +221,14 @@ def _keys_for(lang: str, pack_dir: Path) -> Path:
     return own if own.exists() else pack_dir / KEYS_FILE
 
 
-def check_dir(xml_dir: Path, pack_dir: Path) -> list[str]:
+def check_dir(xml_dir: Path, pack_dir: Path, expected=()) -> list[str]:
     """One "<lang>: <problem>" line per language whose pack in pack_dir does not
-    carry exactly its XML in xml_dir, and per pack with no XML behind it."""
+    carry exactly its XML in xml_dir, per pack with no XML behind it, and per
+    language in @p expected with no XML at all."""
     xml_dir, pack_dir = Path(xml_dir), Path(pack_dir)
     sources = pack_sources(xml_dir)
-    problems = []
+    problems = [f"{lang}: no {lang}.xml to pack (make translations)"
+                for lang in expected if lang not in sources]
     for lang, xml in sources.items():
         values = pack_dir / f"{lang}{EXTENSION}"
         keys = _keys_for(lang, pack_dir)
@@ -239,11 +249,15 @@ def check_dir(xml_dir: Path, pack_dir: Path) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
+    yaml_dir = None
+    if len(argv) >= 2 and argv[-2] == "--yaml-dir":
+        yaml_dir, argv = argv[-1], argv[:-2]
     if len(argv) == 2 and argv[0] == "write":
         write_dir(Path(argv[1]))
         return 0
     if len(argv) == 3 and argv[0] in ("check", "ship"):
-        problems = check_dir(Path(argv[1]), Path(argv[2]))
+        expected = expected_languages(yaml_dir) if yaml_dir else expected_languages()
+        problems = check_dir(Path(argv[1]), Path(argv[2]), expected)
         for p in problems:
             print(f"FAIL: translation pack {p}", file=sys.stderr)
         if problems:

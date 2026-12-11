@@ -115,7 +115,15 @@ def _translations_dir(tmp_path):
     (d / "translations.xml").write_text('<translations languages="en qx">'
                                         '<translation tag="Cancel" en="Cancel" qx="Annuler"/>'
                                         '</translations>', encoding="utf-8")
+    yaml = tmp_path / "yaml"
+    yaml.mkdir()
+    for lang in ("en", "qv", "qx", "qy"):
+        (yaml / f"{lang}.yml").write_text(f"locale: {lang}\n", encoding="utf-8")
     return d
+
+
+def _cli(tmp_path, *args):
+    return ctp.main([*args, "--yaml-dir", str(tmp_path / "yaml")])
 
 
 def _hxtr_names(d):
@@ -176,9 +184,9 @@ def test_check_dir_names_a_pack_with_no_xml_behind_it(tmp_path):
 def test_cli_check_exits_nonzero_on_a_missing_pack(tmp_path):
     d = _translations_dir(tmp_path)
     assert ctp.main(["write", str(d)]) == 0
-    assert ctp.main(["check", str(d), str(d)]) == 0
+    assert _cli(tmp_path, "check", str(d), str(d)) == 0
     (d / "qv.hxtr").unlink()
-    assert ctp.main(["check", str(d), str(d)]) == 1
+    assert _cli(tmp_path, "check", str(d), str(d)) == 1
 
 
 def _staged_copy(tmp_path, src):
@@ -191,7 +199,7 @@ def test_ship_leaves_the_packs_and_no_translation_xml(tmp_path):
     src = _translations_dir(tmp_path)
     ctp.write_dir(src)
     staged = _staged_copy(tmp_path, src)
-    assert ctp.main(["ship", str(src), str(staged)]) == 0
+    assert _cli(tmp_path, "ship", str(src), str(staged)) == 0
     assert sorted(p.name for p in staged.iterdir()) == _hxtr_names(src)
 
 
@@ -200,5 +208,41 @@ def test_ship_refuses_a_staged_tree_missing_a_pack_and_leaves_it_as_is(tmp_path)
     ctp.write_dir(src)
     staged = _staged_copy(tmp_path, src)
     (staged / "qy.hxtr").unlink()
-    assert ctp.main(["ship", str(src), str(staged)]) == 1
+    assert _cli(tmp_path, "ship", str(src), str(staged)) == 1
     assert (staged / "qy.xml").exists()
+
+
+def test_check_names_a_language_whose_xml_is_missing_along_with_its_pack(tmp_path):
+    """The languages expected come from translations/*.yml, not from the XML
+    present, so a pack set missing a whole language still fails."""
+    d = _translations_dir(tmp_path)
+    ctp.write_dir(d)
+    (d / "qy.xml").unlink()
+    (d / "qy.hxtr").unlink()
+    assert _cli(tmp_path, "check", str(d), str(d)) == 1
+    problems = ctp.check_dir(d, d, expected=["qv", "qx", "qy"])
+    assert len(problems) == 1 and problems[0].startswith("qy:")
+
+
+def test_check_expects_the_repository_languages_by_default(tmp_path):
+    """Without --yaml-dir the expected set is the repository's translations/*.yml,
+    which the fixture's made-up languages do not cover."""
+    d = _translations_dir(tmp_path)
+    ctp.write_dir(d)
+    assert ctp.main(["check", str(d), str(d)]) == 1
+
+
+def test_a_write_builds_its_set_outside_the_translations_dir(tmp_path, monkeypatch):
+    """Every package copies ui_xml/ whole, and a killed write never cleans up, so
+    the half-written set must sit outside it."""
+    d = _translations_dir(tmp_path)
+    seen = []
+
+    def records(xml_packs, out_dir):
+        seen.append(Path(out_dir).resolve())
+        return 0
+
+    monkeypatch.setattr(ctp, "write_packs", records)
+    ctp.write_dir(d, scratch_dir=tmp_path / "scratch")
+    assert seen and d.resolve() not in seen[0].parents
+    assert sorted(p.name for p in d.iterdir() if p.name.startswith(".")) == []

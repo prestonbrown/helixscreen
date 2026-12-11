@@ -56,3 +56,11 @@ def test_pack_sources_are_the_per_locale_xml_minus_the_unloaded(tmp_path):
     for name in ("de.xml", "en-GB.xml", "notes.txt", *translation_packs.UNLOADED_TRANSLATION_FILES):
         (tmp_path / name).write_text("x", encoding="utf-8")
     assert sorted(translation_packs.pack_sources(tmp_path)) == ["de", "en-GB"]
+
+
+def test_expected_languages_are_the_locale_files_but_the_identity_one(tmp_path):
+    for name in ("de.yml", "en-GB.yml", f"{translation_packs.IDENTITY_LOCALE}.yml", "GLOSSARY.md"):
+        (tmp_path / name).write_text("x", encoding="utf-8")
+    (tmp_path / "plurals").mkdir()
+    (tmp_path / "plurals" / "ru.yml").write_text("x", encoding="utf-8")
+    assert translation_packs.expected_languages(tmp_path) == ["de", "en-GB"]
