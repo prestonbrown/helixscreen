@@ -1344,6 +1344,7 @@
   <translation tag="Could not move the plate" zh="无法移动热床"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." zh="无法打开 Klipper 的加速度计数据流。请检查 Klipper 是否在运行，然后重试。"/>
   <translation tag="Could not open a browser for the update" zh="无法打开浏览器进行更新"/>
+  <translation tag="Could not open the App Store" zh="无法打开 App Store"/>
   <translation tag="Could not parse tips database" zh="无法解析提示数据库"/>
   <translation tag="Could not pick up head T{1}" zh="无法拾取工具头 T{1}"/>
   <translation tag="Could not prepare a folder for the update log" zh="无法为更新日志准备文件夹"/>

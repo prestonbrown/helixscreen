@@ -1389,6 +1389,7 @@
   <translation tag="Could not move the plate" ru="Не удалось переместить стол"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." ru="Не удалось открыть поток акселерометра Klipper. Проверьте, что Klipper запущен, и повторите."/>
   <translation tag="Could not open a browser for the update" ru="Не удалось открыть браузер для обновления"/>
+  <translation tag="Could not open the App Store" ru="Не удалось открыть App Store"/>
   <translation tag="Could not parse tips database" ru="Не удалось разобрать базу данных советов"/>
   <translation tag="Could not pick up head T{1}" ru="Не удалось взять головку T{1}"/>
   <translation tag="Could not prepare a folder for the update log" ru="Не удалось подготовить папку для журнала обновления"/>

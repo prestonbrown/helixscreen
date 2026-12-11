@@ -1344,6 +1344,7 @@
   <translation tag="Could not move the plate" ja="ベッドを動かせませんでした"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." ja="Klipper の加速度センサーストリームを開けませんでした。Klipper が動作しているか確認して、再試行してください。"/>
   <translation tag="Could not open a browser for the update" ja="更新用のブラウザを開けませんでした"/>
+  <translation tag="Could not open the App Store" ja="App Storeを開けませんでした"/>
   <translation tag="Could not parse tips database" ja="ヒントデータベースを解析できませんでした"/>
   <translation tag="Could not pick up head T{1}" ja="ヘッド T{1} を取り上げられませんでした"/>
   <translation tag="Could not prepare a folder for the update log" ja="更新ログ用のフォルダーを作成できませんでした"/>

@@ -1446,6 +1446,7 @@ translations:
 
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'Не удалось открыть поток акселерометра Klipper. Проверьте, что Klipper запущен, и повторите.'
   Could not open a browser for the update: Не удалось открыть браузер для обновления
+  Could not open the App Store: Не удалось открыть App Store
   Could not parse tips database: Не удалось разобрать базу данных советов
   Could not pick up head T{1}: Не удалось взять головку T{1}
   Could not prepare a folder for the update log: 'Не удалось подготовить папку для журнала обновления'

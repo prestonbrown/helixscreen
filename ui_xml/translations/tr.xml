@@ -1344,6 +1344,7 @@
   <translation tag="Could not move the plate" tr="Tabla hareket ettirilemedi"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." tr="Klipper ivmeölçer veri akışı açılamadı. Klipper&apos;ın çalıştığını kontrol edip tekrar deneyin."/>
   <translation tag="Could not open a browser for the update" tr="Güncelleme için tarayıcı açılamadı"/>
+  <translation tag="Could not open the App Store" tr="App Store açılamadı"/>
   <translation tag="Could not parse tips database" tr="İpucu veritabanı okunamadı"/>
   <translation tag="Could not pick up head T{1}" tr="T{1} kafası alınamadı"/>
   <translation tag="Could not prepare a folder for the update log" tr="Güncelleme günlüğü için klasör hazırlanamadı"/>

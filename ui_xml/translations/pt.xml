@@ -1344,6 +1344,7 @@
   <translation tag="Could not move the plate" pt="Não foi possível mover a mesa"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." pt="Não foi possível abrir o fluxo do acelerômetro do Klipper. Verifique se o Klipper está em execução e tente novamente."/>
   <translation tag="Could not open a browser for the update" pt="Não foi possível abrir um navegador para a atualização"/>
+  <translation tag="Could not open the App Store" pt="Não foi possível abrir a App Store"/>
   <translation tag="Could not parse tips database" pt="Não foi possível analisar o banco de dados de dicas"/>
   <translation tag="Could not pick up head T{1}" pt="Não foi possível pegar o cabeçote T{1}"/>
   <translation tag="Could not prepare a folder for the update log" pt="Não foi possível preparar uma pasta para o registro da atualização"/>

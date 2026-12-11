@@ -1451,6 +1451,7 @@ translations:
   Could not move the plate: Nie udało się przesunąć płyty
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'Nie udało się otworzyć strumienia akcelerometru Klippera. Sprawdź, czy Klipper działa, i spróbuj ponownie.'
   Could not open a browser for the update: Nie udało się otworzyć przeglądarki dla aktualizacji
+  Could not open the App Store: Nie udało się otworzyć App Store
   Could not parse tips database: Nie udało się przetworzyć bazy wskazówek
   Could not pick up head T{1}: Nie udało się pobrać głowicy T{1}
   Could not prepare a folder for the update log: Nie udało się przygotować folderu na log aktualizacji
