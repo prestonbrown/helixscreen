@@ -195,10 +195,15 @@ void PrinterPeek::fetch_webcams() {
 }
 
 void PrinterPeek::fetch_job_metadata() {
-    if (status_.filename.empty() || metadata_requested_for_ == status_.filename) {
+    if (status_.filename.empty()) {
+        return;
+    }
+    if (metadata_requested_for_ == status_.filename &&
+        (!metadata_failed_ || now_ms_ - metadata_failed_ms_ < kMetadataRetryMs)) {
         return;
     }
     metadata_requested_for_ = status_.filename;
+    metadata_failed_ = false;
     client_->send_jsonrpc(
         "server.files.metadata", nlohmann::json{{"filename", status_.filename}},
         [tok = lifetime_.token(), this, file = status_.filename](const nlohmann::json& response) {
@@ -214,10 +219,11 @@ void PrinterPeek::fetch_job_metadata() {
             });
         },
         [tok = lifetime_.token(), this, file = status_.filename](const MoonrakerError&) {
-            // Asked again on the next frame for the same job.
+            // Asked again by a frame for the same job once kMetadataRetryMs has passed.
             tok.defer("PrinterPeek::metadata_failed", [this, file]() {
                 if (metadata_requested_for_ == file) {
-                    metadata_requested_for_.clear();
+                    metadata_failed_ = true;
+                    metadata_failed_ms_ = now_ms_;
                 }
             });
         },

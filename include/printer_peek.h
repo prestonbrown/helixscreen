@@ -46,6 +46,8 @@ class PrinterPeek {
     /// How often a connected printer whose Klipper is not ready is asked again:
     /// Moonraker drops subscriptions when Klipper restarts.
     static constexpr uint32_t kResubscribeMs = 5000;
+    /// How long a failed job-estimate request waits before it is asked again.
+    static constexpr uint32_t kMetadataRetryMs = 30000;
 
     /// @p client may be null: the printer is unreachable and stays Offline.
     PrinterPeek(PeerTarget target, std::unique_ptr<IMoonrakerClient> client,
@@ -107,6 +109,9 @@ class PrinterPeek {
     uint32_t subscribed_ms_ = 0;
     /// The file whose metadata was last asked for, so a frame does not ask twice.
     std::string metadata_requested_for_;
+    /// Set when the request for metadata_requested_for_ failed, at metadata_failed_ms_.
+    bool metadata_failed_ = false;
+    uint32_t metadata_failed_ms_ = 0;
     AsyncLifetimeGuard lifetime_;
 };
 
