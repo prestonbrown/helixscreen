@@ -54,6 +54,7 @@ Eighteen themes come with HelixScreen, listed alphabetically in the Theme Preset
 | **Midnight** | Near-black navy, dim and low-glare | Dark only |
 | **Nord** | Arctic blues and frost tones | Light + dark |
 | **One Dark** | The Atom editor look: blue and green on charcoal | Light + dark |
+| **Petrol** | Deep petrol teal with brass accents, tonal buttons | Light + dark |
 | **Rose Pine** | Muted rose, iris and pine on soft charcoal | Light + dark |
 | **Solarized** | The classic muted scheme on deep teal | Light + dark |
 | **Tokyo Night** | City-at-night blues with pastel highlights | Light + dark |

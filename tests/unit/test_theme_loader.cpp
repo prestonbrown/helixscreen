@@ -562,13 +562,13 @@ TEST_CASE("theme_to_json writes progress_style back", "[theme]") {
 
 TEST_CASE("every shipped theme names its approved progress style", "[theme]") {
     const std::pair<const char*, const char*> picks[] = {
-        {"helixscreen", "sweep"}, {"catppuccin", "sweep"},     {"rose-pine", "sweep"},
-        {"everforest", "sweep"},  {"kanagawa", "sweep"},       {"nord", "sweep"},
-        {"ayu", "sweep"},         {"onedark", "sweep"},        {"bamboo", "flat"},
-        {"hazard", "flat"},       {"material-design", "flat"}, {"chatgpt", "flat"},
-        {"gruvbox", "flat"},      {"solarized", "flat"},       {"cupertino", "glass"},
-        {"tokyonight", "glow"},   {"dracula", "glow"},         {"midnight", "glow"},
-        {"yami", "glow"},
+        {"helixscreen", "sweep"}, {"catppuccin", "sweep"}, {"rose-pine", "sweep"},
+        {"everforest", "sweep"},  {"kanagawa", "sweep"},   {"nord", "sweep"},
+        {"ayu", "sweep"},         {"onedark", "sweep"},    {"petrol", "sweep"},
+        {"bamboo", "flat"},       {"hazard", "flat"},      {"material-design", "flat"},
+        {"chatgpt", "flat"},      {"gruvbox", "flat"},     {"solarized", "flat"},
+        {"cupertino", "glass"},   {"tokyonight", "glow"},  {"dracula", "glow"},
+        {"midnight", "glow"},     {"yami", "glow"},
     };
     for (const auto& [name, word] : picks) {
         INFO(name);
