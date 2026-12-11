@@ -37,7 +37,7 @@ TRANS_LANG_STAMP := $(TRANS_GEN_DIR)/.helix-lang-stamp
 .PHONY: $(TRANS_LANG_STAMP)-update
 $(TRANS_LANG_STAMP): $(TRANS_LANG_STAMP)-update
 	@mkdir -p $(TRANS_GEN_DIR)
-	@if [ "$$(cat $@ 2>/dev/null)" != "$(HELIX_LANG)" ]; then \
+	@if [ ! -f $@ ] || [ "$$(cat $@)" != "$(HELIX_LANG)" ]; then \
 		printf '%s' '$(HELIX_LANG)' > $@; \
 	fi
 $(TRANS_LANG_STAMP)-update:

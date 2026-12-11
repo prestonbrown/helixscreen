@@ -69,6 +69,9 @@ config/themes/*.json
 # NOTE: src/generated/ is tracked in git for cross-compilation support
 # Regenerate with: make translations
 
+# The HELIX_LANG the translation packs were generated for (mk/translations.mk)
+/src/generated/.helix-lang-stamp
+
 # Auto-generated libhv logs
 *.log
 libhv.*.log
