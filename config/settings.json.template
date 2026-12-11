@@ -68,7 +68,7 @@
     "_time_format_comment": "Time display format. 0 = 12-hour (2:30 PM), 1 = 24-hour (14:30). Default is 12-hour.",
     "_timezone_comment": "Optional \"timezone\": IANA timezone ID (e.g., 'America/New_York', 'Europe/London'), applied via setenv/tzset so all localtime_r() calls produce correct local times. Absent: the host's own zone (System); on the ESP32, which has none, UTC.",
     "theme": "helixscreen",
-    "_theme_comment": "Color theme, loaded from assets/config/themes/defaults/<name>.json. Options: ayu, catppuccin, chatgpt, cupertino, dracula, everforest, gruvbox, helixscreen, kanagawa, material-design, midnight, nord, onedark, rose-pine, solarized, tokyonight, yami. Default: 'helixscreen'. Requires restart.",
+    "_theme_comment": "Color theme, loaded from assets/config/themes/defaults/<name>.json. Options: ayu, catppuccin, chatgpt, cupertino, dracula, everforest, gruvbox, helixscreen, kanagawa, material-design, midnight, nord, onedark, petrol, rose-pine, solarized, tokyonight, yami. Default: 'helixscreen'. Requires restart.",
     "rotate": 0,
     "backlight_enable_ioctl": true,
     "_backlight_enable_ioctl_comment": "Use BACKLIGHT_ENABLE/DISABLE ioctls for Allwinner display control. Some platforms (e.g. Elegoo CC1, AD5X) invert PWM polarity when these are called; set false for brightness-only control. Default: true.",
