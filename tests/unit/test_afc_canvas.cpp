@@ -59,10 +59,11 @@ namespace helix {
 
 class AfcCanvasHelper : public AmsBackendAfc {
   public:
-    /// A Box Turtle with four lanes into hub Turtle_1, before any status.
-    AfcCanvasHelper() : AmsBackendAfc(nullptr, nullptr) {
+    /// Four lanes into @p hubs (a Box Turtle's by default), before any status.
+    explicit AfcCanvasHelper(const std::vector<std::string>& hubs = {"Turtle_1"})
+        : AmsBackendAfc(nullptr, nullptr) {
         const std::vector<std::string> lanes{"lane1", "lane2", "lane3", "lane4"};
-        set_discovered_lanes(lanes, {"Turtle_1"});
+        set_discovered_lanes(lanes, hubs);
         AfcTestAccess::initialize_slots(*this, lanes);
         running_ = true;
     }
@@ -192,7 +193,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "CANVAS: no control sends calibration or a bow
     const auto* bowden = backend.action("bowden_length");
     REQUIRE(bowden != nullptr);
     CHECK_FALSE(bowden->enabled);
-    CHECK_FALSE(bowden->disable_reason.empty());
+    CHECK(bowden->disable_reason.find('8') != std::string::npos);
     for (const float length : {100.0f, 450.0f}) {
         CHECK_FALSE(backend.execute_device_action("bowden_length", std::any(length)));
     }
@@ -276,4 +277,19 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(bowden->disable_reason.find("50") != std::string::npos);
     CHECK_FALSE(backend.execute_device_action("bowden_length", std::any(100.0f)));
     CHECK(backend.sent("SET_BOWDEN_LENGTH") == 0);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "AFC: each bowden slider shows and sets its own hub's length",
+                 "[afc][afc_canvas][device_actions]") {
+    // COSMOS can include canvas.cfg and boxturtle.cfg together: the CANVAS hub at the
+    // toolhead (8 mm) and the Box Turtle's (450 mm), the Box Turtle's reported last.
+    AfcCanvasHelper backend({"toolhead_4way_hub", "Turtle_1"});
+    backend.feed({{"AFC_hub toolhead_4way_hub", {{"state", false}, {"afc_bowden_length", 8.0}}}});
+    backend.feed({{"AFC_hub Turtle_1", {{"state", false}, {"afc_bowden_length", 450.0}}}});
+
+    const auto* bowden = backend.action("bowden_length");
+    REQUIRE(bowden != nullptr);
+    CHECK_FALSE(bowden->enabled);
+    CHECK_FALSE(backend.execute_device_action("bowden_length", std::any(450.0f)));
+    CHECK(backend.sent("SET_BOWDEN_LENGTH HUB=toolhead_4way_hub") == 0);
 }

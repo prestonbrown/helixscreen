@@ -603,8 +603,9 @@ AmsSystemInfo AmsBackendAfc::get_system_info() const {
         float speed = 100.0f;
         if (afc_config_ && afc_config_->is_loaded())
             speed = afc_config_->parser().get_float("AFC", "long_moves_speed", speed);
-        if (speed > 0.0f && bowden_length_ && *bowden_length_ > 0.0f)
-            info.bowden_move_ms = static_cast<int>(*bowden_length_ / speed * 1000.0f);
+        const auto bowden = hub_bowden_length_unlocked(bowden_hub_unlocked(-1));
+        if (speed > 0.0f && bowden && *bowden > 0.0f)
+            info.bowden_move_ms = static_cast<int>(*bowden / speed * 1000.0f);
     }
     // Each unit with a toolhead sensor carries its reading, for the path to draw.
     const bool head_reads = toolhead_sensor_reads_locked();
@@ -3541,12 +3542,30 @@ void AmsBackendAfc::apply_hub(const std::string& hub_name, const afc::HubDelta& 
         refresh_tip_method_locked();
     }
 
-    // Store bowden length from hub — in multi-hub setups, all hubs share the same
-    // bowden tube to the toolhead so last-writer-wins is acceptable here
+    // Kept per hub: a CANVAS's 8 mm hub at the toolhead and a Box Turtle's long bowden can
+    // sit on one printer, and each slider must show and set its own hub's length.
     if (data.bowden_length) {
-        bowden_length_ = *data.bowden_length;
-        spdlog::trace("[AMS AFC] Hub bowden length: {}mm", *bowden_length_);
+        hub_bowden_lengths_[hub_name] = *data.bowden_length;
+        spdlog::trace("[AMS AFC] Hub {} bowden length: {}mm", hub_name, *data.bowden_length);
     }
+}
+
+std::string AmsBackendAfc::bowden_hub_unlocked(int tool_index) const {
+    if (tool_index >= 0 && tool_index < static_cast<int>(extruders_.size())) {
+        const std::string& ext_name = extruders_[static_cast<size_t>(tool_index)].name;
+        for (const auto& unit : unit_infos_) {
+            if (!unit.hubs.empty() && std::find(unit.extruders.begin(), unit.extruders.end(),
+                                                ext_name) != unit.extruders.end()) {
+                return unit.hubs[0];
+            }
+        }
+    }
+    return hub_names_.empty() ? std::string() : hub_names_[0];
+}
+
+std::optional<float> AmsBackendAfc::hub_bowden_length_unlocked(const std::string& hub) const {
+    const auto it = hub_bowden_lengths_.find(hub);
+    return it == hub_bowden_lengths_.end() ? std::nullopt : std::optional<float>(it->second);
 }
 
 void AmsBackendAfc::apply_buffer(const std::string& buffer_name, const afc::BufferDelta& data) {
@@ -7367,9 +7386,11 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
 
     // Overlay dynamic values onto default actions
     for (auto& a : actions) {
-        if (a.id == "bowden_length" && bowden_length_) {
-            a.current_value = *bowden_length_;
-            a.max_value = std::max(2000.0f, *bowden_length_ * 1.5f);
+        if (a.id == "bowden_length") {
+            if (const auto bowden = hub_bowden_length_unlocked(bowden_hub_unlocked(-1))) {
+                a.current_value = *bowden;
+                a.max_value = std::max(2000.0f, *bowden * 1.5f);
+            }
         }
         if (a.id == "unload_at_end") {
             a.current_value = SettingsManager::instance().get_unload_after_print();
@@ -7398,12 +7419,11 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     if (num_extruders_ > 1 && !extruders_.empty()) {
         erase_action_ids(actions, {"bowden_length"});
         for (int i = 0; i < static_cast<int>(extruders_.size()); ++i) {
-            DeviceAction a =
-                DeviceAction::slider("bowden_T" + std::to_string(i), "Bowden Length", "setup",
-                                     // shared default until per-extruder tracking
-                                     bowden_length_.value_or(100.0f), 100.0f,
-                                     std::max(2000.0f, bowden_length_.value_or(0.0f) * 1.5f), "mm",
-                                     "ruler", "Bowden tube length to this tool");
+            const auto bowden = hub_bowden_length_unlocked(bowden_hub_unlocked(i));
+            DeviceAction a = DeviceAction::slider("bowden_T" + std::to_string(i), "Bowden Length",
+                                                  "setup", bowden.value_or(100.0f), 100.0f,
+                                                  std::max(2000.0f, bowden.value_or(0.0f) * 1.5f),
+                                                  "mm", "ruler", "Bowden tube length to this tool");
             a.tool_index = i;
             a.extruder = klipper_extruder_name_unlocked(extruders_[static_cast<size_t>(i)].name);
             actions.push_back(std::move(a));
@@ -7527,14 +7547,18 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
                       actions.end());
     }
 
-    // Until a hub states its bowden length there is none to edit, and a default shown in
-    // its place would be sent on the first touch.
-    if (!bowden_length_) {
-        for (auto& a : actions) {
-            if (a.id == "bowden_length" || a.id.rfind("bowden_T", 0) == 0) {
-                a.enabled = false;
-                a.disable_reason = kBowdenUnknownReason;
-            }
+    // Until its hub states its bowden length a slider has none to edit, and a default shown
+    // in its place would be sent on the first touch.
+    for (auto& a : actions) {
+        const bool single = a.id == "bowden_length";
+        if (!single && a.id.rfind("bowden_T", 0) != 0) {
+            continue;
+        }
+        const int tool =
+            single ? -1 : helix::text_io::parse_leading<int>(a.id.substr(8)).value_or(-1);
+        if (!hub_bowden_length_unlocked(bowden_hub_unlocked(tool))) {
+            a.enabled = false;
+            a.disable_reason = kBowdenUnknownReason;
         }
     }
 
@@ -7595,12 +7619,13 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
             return value_err;
         }
         std::lock_guard<std::mutex> lock(mutex_);
-        if (AmsError range_err = check_bowden_length(length, bowden_length_); !range_err) {
+        // AFC uses SET_BOWDEN_LENGTH HUB={hub_name} LENGTH={mm}, to the hub the slider shows.
+        const std::string hub_name = bowden_hub_unlocked(-1);
+        if (AmsError range_err = check_bowden_length(length, hub_bowden_length_unlocked(hub_name));
+            !range_err) {
             return range_err;
         }
-        // AFC uses SET_BOWDEN_LENGTH HUB={hub_name} LENGTH={mm}
-        if (!hub_names_.empty()) {
-            std::string hub_name = hub_names_[0];
+        if (!hub_name.empty()) {
             return execute_gcode("SET_BOWDEN_LENGTH HUB=" + hub_name +
                                  " LENGTH=" + std::to_string(static_cast<int>(length)));
         }
@@ -7613,27 +7638,18 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
             return value_err;
         }
         std::lock_guard<std::mutex> lock(mutex_);
-        if (AmsError range_err = check_bowden_length(length, bowden_length_); !range_err) {
-            return range_err;
-        }
         // Extract tool index from action_id (e.g., "bowden_T0" -> 0)
         const int tool_idx = helix::text_io::parse_leading<int>(action_id.substr(8)).value_or(-1);
         if (tool_idx >= 0 && tool_idx < static_cast<int>(extruders_.size())) {
-            // Find the hub for this extruder by matching unit membership
-            std::string hub_name;
-            const std::string& ext_name = extruders_[tool_idx].name;
-            for (const auto& unit : unit_infos_) {
-                auto it = std::find(unit.extruders.begin(), unit.extruders.end(), ext_name);
-                if (it != unit.extruders.end() && !unit.hubs.empty()) {
-                    hub_name = unit.hubs[0];
-                    break;
-                }
-            }
-            if (hub_name.empty() && !hub_names_.empty()) {
-                hub_name = hub_names_[0];
-            }
+            // The hub of this extruder's unit, whose length the slider showed.
+            const std::string hub_name = bowden_hub_unlocked(tool_idx);
             if (hub_name.empty()) {
                 return AmsErrorHelper::not_supported("No AFC hub found for extruder");
+            }
+            if (AmsError range_err =
+                    check_bowden_length(length, hub_bowden_length_unlocked(hub_name));
+                !range_err) {
+                return range_err;
             }
             return execute_gcode("SET_BOWDEN_LENGTH HUB=" + hub_name +
                                  " LENGTH=" + std::to_string(static_cast<int>(length)));
