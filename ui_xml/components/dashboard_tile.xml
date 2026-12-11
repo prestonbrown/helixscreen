@@ -38,9 +38,11 @@
         style_shadow_width="0" scrollable="false" clickable="true">
     <style name="tile_base"/>
     <style name="styles.press_wash" selector="pressed"/>
-    <bind_style name="tile_active" subject="dash_tile_${index}_active" ref_value="1"/>
     <bind_style_if name="tile_attention" cond="dash_tile_${index}_state eq 4 or dash_tile_${index}_state eq 8"/>
     <bind_style_if name="tile_failed" cond="dash_tile_${index}_state eq 7"/>
+    <!-- Last, so the active printer keeps its frame whatever its state; the pill,
+         dot and headline color still say the state. -->
+    <bind_style name="tile_active" subject="dash_tile_${index}_active" ref_value="1"/>
     <bind_style_if name="tile_dimmed" cond="dash_tile_${index}_state le 1"/>
     <event_cb trigger="clicked" callback="on_dashboard_tile_clicked" user_data="$index"/>
     <!-- The printer's picture: shown until a camera frame arrives, and for good
@@ -90,24 +92,20 @@
           </status_pill>
         </lv_obj>
       </lv_obj>
-      <!-- Headline (time left, the problem, Done) and what goes with it -->
-      <lv_obj width="100%"
-              height="content" flex_flow="row" style_flex_cross_place="end" style_pad_all="0" style_pad_gap="#space_sm"
-              style_bg_opa="0" style_border_width="0" scrollable="false" clickable="false" event_bubble="true">
-        <text_body width="content"
-                   bind_text="dash_tile_${index}_headline" style_text_font="#font_xl" clickable="false"
-                   event_bubble="true">
-          <bind_style_if name="styles.text_tone_warning"
-                         cond="dash_tile_${index}_state eq 4 or dash_tile_${index}_state eq 8"/>
-          <bind_style_if name="styles.text_tone_danger" cond="dash_tile_${index}_state eq 7"/>
-          <bind_style_if name="styles.text_tone_success" cond="dash_tile_${index}_state eq 5"/>
-        </text_body>
-        <text_small width="1"
-                    flex_grow="1" bind_text="dash_tile_${index}_detail" long_mode="dots" style_text_align="right"
-                    style_text_color="#text_muted" clickable="false" event_bubble="true">
-          <bind_flag_if cond="dash_detail lt 1" flag="hidden"/>
-        </text_small>
-      </lv_obj>
+      <!-- Headline (time left, the problem, Done), then what goes with it on a line of its own -->
+      <text_body width="100%"
+                 bind_text="dash_tile_${index}_headline" long_mode="dots" style_text_font="#font_xl" clickable="false"
+                 event_bubble="true">
+        <bind_style_if name="styles.text_tone_warning"
+                       cond="dash_tile_${index}_state eq 4 or dash_tile_${index}_state eq 8"/>
+        <bind_style_if name="styles.text_tone_danger" cond="dash_tile_${index}_state eq 7"/>
+        <bind_style_if name="styles.text_tone_success" cond="dash_tile_${index}_state eq 5"/>
+      </text_body>
+      <text_small width="100%"
+                  bind_text="dash_tile_${index}_detail" long_mode="dots" style_text_color="#text_muted"
+                  clickable="false" event_bubble="true">
+        <bind_flag_if cond="dash_detail lt 1" flag="hidden"/>
+      </text_small>
       <progress_bar bind_value="dash_tile_${index}_progress" clickable="false" event_bubble="true">
         <bind_flag_if cond="dash_detail lt 1 or dash_tile_${index}_progress lt 0" flag="hidden"/>
       </progress_bar>
