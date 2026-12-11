@@ -63,6 +63,12 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     get_runtime_config()->test_mode = true;
     ui_wizard_init_subjects();
 
+    // Start from a fresh step: an earlier case may have left one with its rows parked.
+    for (lv_obj_t* orphan : StaticPanelRegistry::instance().destroy_all()) {
+        lv_obj_delete(orphan);
+    }
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
     lv_obj_t* sys_layer = lv_layer_sys();
     const uint32_t sys_children_before = lv_obj_get_child_count(sys_layer);
 
