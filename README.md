@@ -73,8 +73,17 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 
 ## Screenshots
 
-### Home Panel
-<img src="docs/images/screenshot-home-panel.png" alt="Home Panel" width="800"/>
+<img src="docs/images/readme-themes.png" alt="The home screen mid-print in the Bamboo, Tokyo Night, Catppuccin light and Gruvbox themes" width="800"/>
+
+The home screen mid-print in four of the 19 built-in themes: Bamboo, Tokyo Night, Catppuccin light and Gruvbox.
+
+### Print Status
+<img src="docs/images/readme-print-status.png" alt="Print Status with a live 3D render of the model" width="800"/>
+
+### Themes
+<img src="docs/images/readme-theme-preview.png" alt="Theme preview in Material Design light" width="400"/> <img src="docs/images/readme-theme-editor.png" alt="Theme color editor in Material Design light" width="400"/>
+
+Preview any theme in light or dark, then recolor it in the editor.
 
 ### Print File Browser
 <img src="docs/images/screenshot-print-select-card.png" alt="Print Select" width="800"/>
