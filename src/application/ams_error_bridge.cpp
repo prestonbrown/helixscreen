@@ -87,7 +87,15 @@ void AmsErrorBridge::evaluate_current_error_with_cause() {
 void AmsErrorBridge::on_action_changed(int action) {
     const bool now_error = (action == static_cast<int>(AmsAction::ERROR));
     const bool was_error = (prev_action_ == static_cast<int>(AmsAction::ERROR));
+    const bool was_idle = (prev_action_ == static_cast<int>(AmsAction::IDLE));
     prev_action_ = action;
+    // A new operation starting closes whatever fault episode came before it. A
+    // fault raised from the console (Happy Hare's load failure) never takes the
+    // action through ERROR, so without this boundary the same text failing on
+    // the next load would stay suppressed as "already answered".
+    if (was_idle && !now_error && action != static_cast<int>(AmsAction::IDLE)) {
+        presenter_.forget_handled_fault();
+    }
     if (now_error && !was_error) {
         // Disarm the post-op cooldown an EARLIER operation left running. Nothing
         // else cancels it on a fault, so ~120s after the error it zeroes the
