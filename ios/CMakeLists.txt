@@ -25,7 +25,7 @@ if(NOT CMAKE_SYSTEM_PROCESSOR)
     set(CMAKE_SYSTEM_PROCESSOR arm64)
 endif()
 
-project(HelixScreen C CXX OBJC)
+project(HelixScreen C CXX OBJC OBJCXX)
 
 get_filename_component(PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 
@@ -51,11 +51,16 @@ target_compile_definitions(main PRIVATE
 # (patches/lvgl_sdl_window.patch).
 target_compile_definitions(lvgl PRIVATE HELIX_PLATFORM_IOS)
 target_sources(main PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ios_safe_area.m")
+# HTTPS for the update check, telemetry and https camera snapshots: libhv has no SSL here.
+target_sources(main PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ios_https.mm")
+set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/ios_https.mm"
+    PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 
 find_library(z-lib z)
 target_link_libraries(main
     SDL2main
     ${z-lib}
+    "-framework Foundation"
 )
 
 set(HELIX_IOS_BUNDLE_ID "org.helixscreen.app" CACHE STRING "CFBundleIdentifier")

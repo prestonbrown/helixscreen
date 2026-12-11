@@ -18,8 +18,8 @@ inline constexpr size_t kMaxPlatformSnapshotBytes = 8 * 1024 * 1024;
 /**
  * @brief Whether a request to @p url must use the platform's own TLS stack.
  *
- * True for an https URL when the HTTP client has no TLS of its own: libhv on
- * Android is built without SSL, so an https request through it never leaves the
+ * True for an https URL when the HTTP client has no TLS of its own: libhv in
+ * the Android and iOS apps is built without SSL, so an https request through it never leaves the
  * device. Pass libhv's `HV_WITH_SSL` as @p http_client_has_tls.
  */
 [[nodiscard]] inline bool needs_platform_tls(const std::string& url, bool http_client_has_tls) {

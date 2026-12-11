@@ -65,7 +65,10 @@
 #include <cctype>
 #ifdef __ANDROID__
 #include "system/android_update_source.h"
-#include "system/http_android.h"
+#endif
+#include "platform_build.h"
+#ifdef HELIX_SANDBOXED_APP_BUILD
+#include "system/platform_https.h"
 #endif
 #include "platform_info.h"
 #include "platform_table.h"
@@ -156,10 +159,10 @@ static helix::HttpGetResult do_http_get(const std::string& url, size_t max_bytes
                                         const std::string& accept = "") {
     const std::string ua = HELIX_USER_AGENT;
 
-#ifdef __ANDROID__
+#ifdef HELIX_SANDBOXED_APP_BUILD
     auto [status, body] =
-        helix::android::https_get(url, ua, accept, kHttpTimeoutSeconds, max_bytes);
-    if (status == helix::android::kBodyTooLarge)
+        helix::platform_https::https_get(url, ua, accept, kHttpTimeoutSeconds, max_bytes);
+    if (status == helix::platform_https::kBodyTooLarge)
         return {0, "", true};
     return {status, std::move(body)};
 #else

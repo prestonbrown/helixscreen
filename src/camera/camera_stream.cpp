@@ -14,6 +14,7 @@
 #include "hv/requests.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
+#include "platform_build.h"
 #include "printer_state.h"
 #include "scope_exit.h"
 #include "spdlog/spdlog.h"
@@ -21,8 +22,8 @@
 #include "system/platform_tls.h"
 #include "webcam_selection.h"
 
-#ifdef __ANDROID__
-#include "system/http_android.h"
+#ifdef HELIX_SANDBOXED_APP_BUILD
+#include "system/platform_https.h"
 #endif
 
 #include <algorithm>
@@ -198,7 +199,7 @@ void CameraStream::start(const std::string& stream_url, const std::string& snaps
 
     spdlog::info("[CameraStream] Starting — stream={}, snapshot={}", stream_url_, snapshot_url_);
 
-#ifdef __ANDROID__
+#ifdef HELIX_SANDBOXED_APP_BUILD
     const bool http_client_has_tls = HV_WITH_SSL;
 #else
     // No platform bridge to fall back to: an https stream goes to libhv as is.
@@ -682,11 +683,11 @@ void CameraStream::fetch_snapshot() {
 
     std::string body;
     bool fetched = false;
-#ifdef __ANDROID__
+#ifdef HELIX_SANDBOXED_APP_BUILD
     if (needs_platform_tls(snapshot_url_, HV_WITH_SSL)) {
-        fetched =
-            android::https_get_bytes(snapshot_url_, HELIX_USER_AGENT, kPlatformSnapshotTimeoutSec,
-                                     kMaxPlatformSnapshotBytes, body);
+        fetched = platform_https::https_get_bytes(snapshot_url_, HELIX_USER_AGENT,
+                                                  kPlatformSnapshotTimeoutSec,
+                                                  kMaxPlatformSnapshotBytes, body);
     } else
 #endif
     {
