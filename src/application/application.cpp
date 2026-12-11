@@ -294,6 +294,8 @@ namespace {
 
 // Android lifecycle: background/foreground state set from SDL event handler
 std::atomic<bool> s_app_backgrounded{false};
+// Advanced on every return to the foreground (helix_app_foreground_seq).
+std::atomic<int> s_app_foreground_seq{0};
 
 // SIGUSR1: remote screenshot trigger. Handler is signal-safe; main loop polls.
 std::atomic<bool> s_screenshot_requested{false};
@@ -396,8 +398,13 @@ extern "C" void helix_notify_app_backgrounded() {
 }
 
 extern "C" void helix_notify_app_foregrounded() {
+    s_app_foreground_seq.fetch_add(1);
     s_app_backgrounded.store(false);
     spdlog::info("[Application] App returning to foreground");
+}
+
+extern "C" int helix_app_foreground_seq() {
+    return s_app_foreground_seq.load();
 }
 
 bool Application::app_backgrounded() {

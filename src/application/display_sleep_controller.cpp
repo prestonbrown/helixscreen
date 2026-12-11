@@ -150,6 +150,25 @@ static void android_set_window_dim(bool dim) {
 }
 #endif // __ANDROID__
 
+#ifdef HELIX_PLATFORM_IOS
+#include <SDL.h>
+
+// Application advances it on every return to the foreground. Locking the screen
+// backgrounds an iOS app and unlocking brings it back.
+extern "C" int helix_app_foreground_seq();
+#endif
+
+#ifdef HELIX_SANDBOXED_APP_BUILD
+/// A counter the OS advances each time it hands the screen back to the app.
+static int host_resume_seq() {
+#ifdef __ANDROID__
+    return android_get_resume_seq();
+#else
+    return helix_app_foreground_seq();
+#endif
+}
+#endif
+
 namespace helix {
 
 DisplaySleepController::DisplaySleepController(DisplaySleepHost host) : m_host(std::move(host)) {}
@@ -191,7 +210,7 @@ void DisplaySleepController::enter_sleep(int timeout_sec) {
     kiosk = android_is_kiosk_mode();
 #endif
     SleepMechanism mechanism =
-        helix::select_sleep_mechanism(helix::platform_is_android(), m_use_hardware_blank,
+        helix::select_sleep_mechanism(helix::platform_host_owns_panel(), m_use_hardware_blank,
                                       m_use_power_off && backend != nullptr, timeout_sec, kiosk);
 
     switch (mechanism) {
@@ -230,8 +249,8 @@ void DisplaySleepController::enter_sleep(int timeout_sec) {
         //
         // The resume counter tells the pause/resume round trip that follows apart
         // from "still waiting for Android's timeout".
-#ifdef __ANDROID__
-        m_resume_seq_at_sleep = android_get_resume_seq();
+#ifdef HELIX_SANDBOXED_APP_BUILD
+        m_resume_seq_at_sleep = host_resume_seq();
 #endif
         set_keep_screen_on(false);
         hide_screen_for_dark_panel();
@@ -276,6 +295,19 @@ void DisplaySleepController::set_keep_screen_on(bool keep_on) {
     m_keep_screen_on = keep_on;
     android_set_keep_screen_on(keep_on);
     spdlog::info("[DisplaySleep] Android keep-screen-on: {}", keep_on);
+#elif defined(HELIX_PLATFORM_IOS)
+    if (m_keep_screen_on == keep_on) {
+        return;
+    }
+    m_keep_screen_on = keep_on;
+    // SDL's screensaver switch is UIKit's idle timer: disabled, Auto-Lock never
+    // runs; enabled, the device locks on its own schedule.
+    if (keep_on) {
+        SDL_DisableScreenSaver();
+    } else {
+        SDL_EnableScreenSaver();
+    }
+    spdlog::info("[DisplaySleep] iOS idle timer {}", keep_on ? "disabled" : "enabled");
 #else
     // Nothing else runs a display timeout behind our back — we own the panel on
     // every non-Android target, so the flag has no meaning and stays asserted.
@@ -497,10 +529,10 @@ void DisplaySleepController::tick_decide_and_act() {
     if (!m_display_sleeping) {
         set_keep_screen_on(true);
     }
-#ifdef __ANDROID__
+#ifdef HELIX_SANDBOXED_APP_BUILD
     else if (m_last_sleep_mechanism == SleepMechanism::HostSleep) {
         resumed_from_host_sleep =
-            host_sleep_needs_wake(true, m_resume_seq_at_sleep, android_get_resume_seq());
+            host_sleep_needs_wake(true, m_resume_seq_at_sleep, host_resume_seq());
     }
 #endif
 
