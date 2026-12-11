@@ -7,6 +7,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/modal_answer.h"
+#include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/scoped_home_layout.h"
 #include "ams_backend_mock.h"
 #include "ams_clog_detection.h"
@@ -14,10 +15,12 @@
 #include "app_globals.h"
 #include "clog_detection_config_modal.h"
 #include "core/update_queue.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "panel_widget_manager.h"
 #include "printer_state.h"
+#include "src/ui/panel_widgets/clog_detection_widget.h"
 
 #include <memory>
 #include <optional>
@@ -167,6 +170,26 @@ TEST_CASE_METHOD(ClogConfigFixture,
     CHECK(ModalStack::instance().top_dialog() == nullptr);
     CHECK(stored().value("source", -1) == 1);
     CHECK(stored().value("danger_threshold", -1) == 65);
+}
+
+TEST_CASE_METHOD(ClogConfigFixture, "Clog config: Save redraws the tile it was opened from",
+                 "[clog_config][ui_interaction][clog_detection]") {
+    PanelWidgetManager::instance().init_widget_subjects();
+    layout = std::make_unique<helix::test::ScopedHomeLayout>(
+        nlohmann::json::array({{{"id", kWidgetId}, {"enabled", true}, {"col", 0}, {"row", 0}}}));
+    PanelWidgetHarness<ClogDetectionWidget> tile(test_screen(), kWidgetId);
+    pump();
+    lv_subject_t* danger = lv_xml_get_subject(nullptr, "clog_detection_danger_pct");
+    REQUIRE(danger != nullptr);
+    REQUIRE(lv_subject_get_int(danger) != 65);
+
+    tile.widget().on_edit_configure();
+    pump();
+    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+    drag_slider_to("threshold_slider", 65);
+    save();
+
+    CHECK(lv_subject_get_int(danger) == 65);
 }
 
 TEST_CASE_METHOD(ClogConfigFixture, "Clog config: Cancel stores and sends nothing",

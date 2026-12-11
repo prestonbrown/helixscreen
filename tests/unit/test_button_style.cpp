@@ -254,6 +254,30 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_delete(btn);
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "a tonal theme letters a danger split button in readable red, arrow included",
+                 "[ui_split_button][button_style]") {
+    ScopedButtonStyle tonal(helix::ButtonStyle::Tonal);
+    const char* attrs[] = {"text", "Stop", "variant", "danger", "options", "Now\nLater", nullptr};
+    auto* sb = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ui_split_button", attrs));
+    REQUIRE(sb != nullptr);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    const lv_color_t fill = lv_obj_get_style_bg_color(sb, LV_PART_MAIN);
+    REQUIRE(rgb(fill) == rgb(theme_manager_get_color("elevated_bg")));
+    lv_obj_t* main_label = first_label(lv_obj_get_child(sb, 0));
+    lv_obj_t* arrow_btn = lv_obj_get_child(sb, 2);
+    REQUIRE(main_label != nullptr);
+    REQUIRE(arrow_btn != nullptr);
+    for (lv_obj_t* part : {main_label, lv_obj_get_child(arrow_btn, 0)}) {
+        const lv_color_t text = lv_obj_get_style_text_color(part, LV_PART_MAIN);
+        CAPTURE(rgb(fill), rgb(text));
+        CHECK(is_reddish(text));
+        CHECK(wcag::contrast(text, fill) >= 4.5);
+    }
+    lv_obj_delete(sb);
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture, "a solid theme keeps the danger button filled red",
                  "[ui_button][button_style]") {
     ScopedButtonStyle solid(helix::ButtonStyle::Solid);

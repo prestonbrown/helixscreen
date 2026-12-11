@@ -38,6 +38,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
 #include "../test_helpers/grid_edit_mode_test_access.h"
+#include "../test_helpers/scoped_home_layout.h"
 #include "../test_helpers/scoped_runtime_config.h"
 #include "../test_helpers/scoped_single_instance_def.h"
 #include "../ui_test_utils.h"
@@ -360,6 +361,34 @@ TEST_CASE_METHOD(CatalogRowFixture, "Catalog: the placed count skips instances w
     INFO("expected row label: " << expected);
     CHECK(find_row(scroll, overcounted) == nullptr);
     CHECK(find_row(scroll, expected) != nullptr);
+}
+
+TEST_CASE_METHOD(CatalogRowFixture,
+                 "Catalog: a multi-instance widget places its bare id first, then numbered copies",
+                 "[widget_catalog][panel_widget][multi_instance]") {
+    auto click_multi_row = [this]() {
+        lv_obj_t* row = lv_obj_find_by_name(category_scroll_for(kMultiId), kMultiId);
+        REQUIRE(row != nullptr);
+        REQUIRE(lv_obj_is_clickable(row));
+        lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
+        process_lvgl(10);
+    };
+    auto placed_at = [](const std::string& id, int col) {
+        return nlohmann::json{{"id", id}, {"enabled", true}, {"col", col},
+                              {"row", 0}, {"colspan", 1},    {"rowspan", 1}};
+    };
+
+    SECTION("with only a numbered copy on the home screen, the bare id is placed") {
+        helix::test::ScopedHomeLayout home(
+            nlohmann::json::array({placed_at(std::string(kMultiId) + ":1", 0)}));
+        click_multi_row();
+        CHECK(selected_ == kMultiId);
+    }
+    SECTION("with the bare id on the home screen, a numbered copy is placed") {
+        helix::test::ScopedHomeLayout home(nlohmann::json::array({placed_at(kMultiId, 0)}));
+        click_multi_row();
+        CHECK(selected_ == std::string(kMultiId) + ":1");
+    }
 }
 
 // Placing a limbo widget from the catalog while editing another page must not
