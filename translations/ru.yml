@@ -6078,6 +6078,7 @@ translations:
   This tool probes each bed screw and tells you how much to adjust.: Этот инструмент проверяет каждый винт стола и показывает, насколько его нужно отрегулировать.
   This toolhead has no flow type to change: "У этой головки нет типа потока для изменения"
   This toolhead has no such flow type: "У этой головки нет такого типа потока"
+  This unit has no calibration: 'У этого блока нет калибровки'
   'This update asks for new permissions:': 'Это обновление запрашивает новые разрешения:'
   This update removes HelixScreen from the printer.: 'Это обновление удаляет HelixScreen с принтера.'
   This upgrades the printer's operating system packages.: 'Будут обновлены пакеты операционной системы принтера.'

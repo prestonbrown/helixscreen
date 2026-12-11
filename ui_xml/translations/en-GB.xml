@@ -159,6 +159,7 @@
   <translation tag="Theme Colors" en-GB="Theme Colours"/>
   <translation tag="This icon keeps its own colors." en-GB="This icon keeps its own colours."/>
   <translation tag="This printer fills its gates from Spoolman. Make color, material and spool changes in Spoolman." en-GB="This printer fills its gates from Spoolman. Make colour, material and spool changes in Spoolman."/>
+  <translation tag="This unit has no calibration" en-GB="This unit has no calibration"/>
   <translation tag="This wait ends only at its temperature: canceling takes an emergency stop and a firmware restart." en-GB="This wait ends only at its temperature: cancelling takes an emergency stop and a firmware restart."/>
   <translation tag="Thread" en-GB="Thread"/>
   <translation tag="Translucent" en-GB="Translucent"/>

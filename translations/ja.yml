@@ -6078,6 +6078,7 @@ translations:
   This tool probes each bed screw and tells you how much to adjust.: このツールは各ベッドネジをプローブし、どのくらい調整が必要かを教えます。
   This toolhead has no flow type to change: "このツールヘッドには変更できるフロータイプがありません"
   This toolhead has no such flow type: "このツールヘッドにそのフロータイプはありません"
+  This unit has no calibration: 'このユニットにはキャリブレーションがありません'
   'This update asks for new permissions:': 'この更新は新しい権限を要求します：'
   This update removes HelixScreen from the printer.: 'この更新はプリンターから HelixScreen を削除します。'
   This upgrades the printer's operating system packages.: 'プリンターのOSパッケージを更新します。'

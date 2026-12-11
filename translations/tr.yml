@@ -5976,6 +5976,7 @@ translations:
   "This tool probes each bed screw and tells you how much to adjust.": "Bu araç her tabla vidasını ölçer ve ne kadar ayarlamanız gerektiğini bildirir."
   "This toolhead has no flow type to change": "Bu baskı kafasında değiştirilebilecek akış türü yok"
   "This toolhead has no such flow type": "Bu baskı kafasında böyle bir akış türü yok"
+  This unit has no calibration: 'Bu ünitenin kalibrasyonu yok'
   "This update asks for new permissions:": "Bu güncelleme yeni izinler istiyor:"
   "This update removes HelixScreen from the printer.": "Bu güncelleme HelixScreen’i yazıcıdan kaldırır."
   "This upgrades the printer's operating system packages.": "Bu işlem yazıcının işletim sistemi paketlerini yükseltir."

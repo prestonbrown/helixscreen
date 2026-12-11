@@ -5838,6 +5838,7 @@
   <translation tag="This toolhead has no automatic feeder. Load the filament by hand." tr="Bu baskı kafasında otomatik besleyici yok. Filamenti elle yükleyin."/>
   <translation tag="This toolhead has no flow type to change" tr="Bu baskı kafasında değiştirilebilecek akış türü yok"/>
   <translation tag="This toolhead has no such flow type" tr="Bu baskı kafasında böyle bir akış türü yok"/>
+  <translation tag="This unit has no calibration" tr="Bu ünitenin kalibrasyonu yok"/>
   <translation tag="This update asks for new permissions:" tr="Bu güncelleme yeni izinler istiyor:"/>
   <translation tag="This update removes HelixScreen from the printer." tr="Bu güncelleme HelixScreen’i yazıcıdan kaldırır."/>
   <translation tag="This upgrades the printer&apos;s operating system packages." tr="Bu işlem yazıcının işletim sistemi paketlerini yükseltir."/>

@@ -5838,6 +5838,7 @@
   <translation tag="This toolhead has no automatic feeder. Load the filament by hand." ja="このツールヘッドには自動フィーダーがありません。フィラメントを手動で装填してください。"/>
   <translation tag="This toolhead has no flow type to change" ja="このツールヘッドには変更できるフロータイプがありません"/>
   <translation tag="This toolhead has no such flow type" ja="このツールヘッドにそのフロータイプはありません"/>
+  <translation tag="This unit has no calibration" ja="このユニットにはキャリブレーションがありません"/>
   <translation tag="This update asks for new permissions:" ja="この更新は新しい権限を要求します："/>
   <translation tag="This update removes HelixScreen from the printer." ja="この更新はプリンターから HelixScreen を削除します。"/>
   <translation tag="This upgrades the printer&apos;s operating system packages." ja="プリンターのOSパッケージを更新します。"/>

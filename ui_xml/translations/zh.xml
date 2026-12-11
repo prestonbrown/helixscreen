@@ -5838,6 +5838,7 @@
   <translation tag="This toolhead has no automatic feeder. Load the filament by hand." zh="此工具头没有自动送料器。请手动装入耗材。"/>
   <translation tag="This toolhead has no flow type to change" zh="此工具头没有可更改的流量类型"/>
   <translation tag="This toolhead has no such flow type" zh="此工具头没有该流量类型"/>
+  <translation tag="This unit has no calibration" zh="此单元没有校准"/>
   <translation tag="This update asks for new permissions:" zh="此更新请求新的权限："/>
   <translation tag="This update removes HelixScreen from the printer." zh="此更新会从打印机上移除 HelixScreen。"/>
   <translation tag="This upgrades the printer&apos;s operating system packages." zh="这将升级打印机的操作系统软件包。"/>

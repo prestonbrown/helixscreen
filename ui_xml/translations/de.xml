@@ -5838,6 +5838,7 @@
   <translation tag="This toolhead has no automatic feeder. Load the filament by hand." de="Dieser Werkzeugkopf hat keine automatische Zuführung. Lade das Filament von Hand."/>
   <translation tag="This toolhead has no flow type to change" de="Dieser Werkzeugkopf hat keinen Durchflusstyp zum Ändern"/>
   <translation tag="This toolhead has no such flow type" de="Dieser Werkzeugkopf hat diesen Durchflusstyp nicht"/>
+  <translation tag="This unit has no calibration" de="Diese Einheit hat keine Kalibrierung"/>
   <translation tag="This update asks for new permissions:" de="Dieses Update fragt nach neuen Berechtigungen:"/>
   <translation tag="This update removes HelixScreen from the printer." de="Dieses Update entfernt HelixScreen vom Drucker."/>
   <translation tag="This upgrades the printer&apos;s operating system packages." de="Dies aktualisiert die Betriebssystempakete des Druckers."/>

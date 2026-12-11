@@ -5904,6 +5904,7 @@
   <translation tag="This toolhead has no automatic feeder. Load the filament by hand." ru="У этой печатающей головки нет автоматического фидера. Загрузите филамент вручную."/>
   <translation tag="This toolhead has no flow type to change" ru="У этой головки нет типа потока для изменения"/>
   <translation tag="This toolhead has no such flow type" ru="У этой головки нет такого типа потока"/>
+  <translation tag="This unit has no calibration" ru="У этого блока нет калибровки"/>
   <translation tag="This update asks for new permissions:" ru="Это обновление запрашивает новые разрешения:"/>
   <translation tag="This update removes HelixScreen from the printer." ru="Это обновление удаляет HelixScreen с принтера."/>
   <translation tag="This upgrades the printer&apos;s operating system packages." ru="Будут обновлены пакеты операционной системы принтера."/>

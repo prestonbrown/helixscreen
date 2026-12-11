@@ -6171,6 +6171,7 @@ translations:
   This tool probes each bed screw and tells you how much to adjust.: To narzędzie mierzy każdą śrubę stołu i podaje, o ile ją wyregulować.
   This toolhead has no flow type to change: "Ta głowica nie ma typu przepływu do zmiany"
   This toolhead has no such flow type: "Ta głowica nie ma takiego typu przepływu"
+  This unit has no calibration: 'Ta jednostka nie ma kalibracji'
   'This update asks for new permissions:': 'Ta aktualizacja wymaga nowych uprawnień:'
   This update removes HelixScreen from the printer.: Ta aktualizacja usuwa HelixScreen z drukarki.
   This upgrades the printer's operating system packages.: To aktualizuje pakiety systemu operacyjnego drukarki.

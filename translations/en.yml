@@ -6039,6 +6039,7 @@ translations:
   This tool probes each bed screw and tells you how much to adjust.: This tool probes each bed screw and tells you how much to adjust.
   This toolhead has no flow type to change: This toolhead has no flow type to change
   This toolhead has no such flow type: This toolhead has no such flow type
+  This unit has no calibration: This unit has no calibration
   'This update asks for new permissions:': 'This update asks for new permissions:'
   This update removes HelixScreen from the printer.: This update removes HelixScreen from the printer.
   This upgrades the printer's operating system packages.: This upgrades the printer's operating system packages.

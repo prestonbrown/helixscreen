@@ -6078,6 +6078,7 @@ translations:
   This tool probes each bed screw and tells you how much to adjust.: 此工具探测每个热床螺丝并告诉您需要调整多少。
   This toolhead has no flow type to change: "此工具头没有可更改的流量类型"
   This toolhead has no such flow type: "此工具头没有该流量类型"
+  This unit has no calibration: '此单元没有校准'
   'This update asks for new permissions:': '此更新请求新的权限：'
   This update removes HelixScreen from the printer.: '此更新会从打印机上移除 HelixScreen。'
   This upgrades the printer's operating system packages.: '这将升级打印机的操作系统软件包。'

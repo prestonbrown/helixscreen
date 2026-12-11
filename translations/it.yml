@@ -6078,6 +6078,7 @@ translations:
   This tool probes each bed screw and tells you how much to adjust.: Questo strumento sonda ogni vite del piano e indica quanto regolare.
   This toolhead has no flow type to change: "Questa testina non ha un tipo di flusso da cambiare"
   This toolhead has no such flow type: "Questa testina non ha questo tipo di flusso"
+  This unit has no calibration: 'Questa unità non ha calibrazione'
   'This update asks for new permissions:': 'Questo aggiornamento richiede nuovi permessi:'
   This update removes HelixScreen from the printer.: 'Questo aggiornamento rimuove HelixScreen dalla stampante.'
   This upgrades the printer's operating system packages.: 'Questo aggiorna i pacchetti del sistema operativo della stampante.'

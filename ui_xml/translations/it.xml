@@ -5838,6 +5838,7 @@
   <translation tag="This toolhead has no automatic feeder. Load the filament by hand." it="Questa testina non ha un alimentatore automatico. Carica il filamento a mano."/>
   <translation tag="This toolhead has no flow type to change" it="Questa testina non ha un tipo di flusso da cambiare"/>
   <translation tag="This toolhead has no such flow type" it="Questa testina non ha questo tipo di flusso"/>
+  <translation tag="This unit has no calibration" it="Questa unità non ha calibrazione"/>
   <translation tag="This update asks for new permissions:" it="Questo aggiornamento richiede nuovi permessi:"/>
   <translation tag="This update removes HelixScreen from the printer." it="Questo aggiornamento rimuove HelixScreen dalla stampante."/>
   <translation tag="This upgrades the printer&apos;s operating system packages." it="Questo aggiorna i pacchetti del sistema operativo della stampante."/>
