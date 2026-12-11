@@ -188,6 +188,7 @@
 #include "glass_gate.h"
 #include "helix_sparkline.h"
 #include "setting_group.h"
+#include "system/ios_storage.h"
 #include "temperature_service.h"
 #if HELIX_ENABLE_SCREENSAVER
 #include "screensaver.h"
@@ -297,6 +298,8 @@ namespace {
 
 // Android lifecycle: background/foreground state set from SDL event handler
 std::atomic<bool> s_app_backgrounded{false};
+// Advanced on every return to the foreground (Application::foreground_seq).
+std::atomic<int> s_app_foreground_seq{0};
 
 // SIGUSR1: remote screenshot trigger. Handler is signal-safe; main loop polls.
 std::atomic<bool> s_screenshot_requested{false};
@@ -399,8 +402,13 @@ extern "C" void helix_notify_app_backgrounded() {
 }
 
 extern "C" void helix_notify_app_foregrounded() {
+    s_app_foreground_seq.fetch_add(1);
     s_app_backgrounded.store(false);
     spdlog::info("[Application] App returning to foreground");
+}
+
+int Application::foreground_seq() {
+    return s_app_foreground_seq.load();
 }
 
 bool Application::app_backgrounded() {
@@ -476,6 +484,8 @@ int Application::run(int argc, char** argv) {
     // Extract APK assets to internal storage before data root resolution
     helix::android_extract_assets_if_needed();
     helix::android_configure_backup_dirs();
+#elif defined(HELIX_PLATFORM_IOS)
+    helix::ios_configure_storage();
 #endif
 
     ensure_project_root_cwd();

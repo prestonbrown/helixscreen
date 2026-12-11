@@ -7,19 +7,20 @@
 #include "env_knobs.h"
 #include "ethernet_backend_mock.h"
 #endif
+#include "platform_build.h"
 #include "runtime_config.h"
 
 #include <spdlog/spdlog.h>
 
-#ifdef __APPLE__
+#ifdef HELIX_MACOS_BUILD
 #include "ethernet_backend_macos.h"
-#elif !defined(__ANDROID__)
+#elif !defined(HELIX_SANDBOXED_APP_BUILD)
 #include "ethernet_backend_linux.h"
 #include "ethernet_backend_netd.h"
 #include "netd_protocol.h"
 #endif
 
-#if !defined(__APPLE__) && !defined(__ANDROID__)
+#if !defined(HELIX_MACOS_BUILD) && !defined(HELIX_SANDBOXED_APP_BUILD)
 #include <cerrno>
 #include <cstring>
 #include <dirent.h>
@@ -185,9 +186,9 @@ std::unique_ptr<LinkEvents> open_kernel_link_events() {
 }
 
 } // namespace helix::net
-#endif // !__APPLE__ && !__ANDROID__
+#endif // !HELIX_MACOS_BUILD && !HELIX_SANDBOXED_APP_BUILD
 
-#if defined(__APPLE__) || defined(__ANDROID__)
+#if defined(HELIX_MACOS_BUILD) || defined(HELIX_SANDBOXED_APP_BUILD)
 std::unique_ptr<helix::net::LinkEvents> helix::net::open_kernel_link_events() {
     return nullptr;
 }
@@ -208,7 +209,7 @@ std::unique_ptr<EthernetBackend> EthernetBackend::create() {
     }
 #endif
 
-#ifdef __APPLE__
+#ifdef HELIX_MACOS_BUILD
     // macOS: Use native backend (handles missing interface gracefully)
     spdlog::debug("[EthernetBackend] Creating macOS backend");
     auto backend = std::make_unique<EthernetBackendMacOS>();
@@ -219,9 +220,9 @@ std::unique_ptr<EthernetBackend> EthernetBackend::create() {
         spdlog::info("[EthernetBackend] No Ethernet interface found");
     }
     return backend;
-#elif defined(__ANDROID__)
-    // Android: Ethernet managed by the OS
-    spdlog::info("[EthernetBackend] Android platform - Ethernet not managed natively");
+#elif defined(HELIX_SANDBOXED_APP_BUILD)
+    // Android or iOS app: Ethernet managed by the OS
+    spdlog::info("[EthernetBackend] App build - Ethernet not managed natively");
     return nullptr;
 #else
     // Linux: when the printer's network daemon owns the network, interface

@@ -703,6 +703,11 @@ class DisplaySettingsManager {
         return &is_android_subject_;
     }
 
+    /** @brief App-store build flag (integer: 1=Android or iOS app, 0=host build) */
+    lv_subject_t* subject_is_sandboxed_app() {
+        return &is_sandboxed_app_subject_;
+    }
+
     /** @brief Rotation setting availability (integer: 0=backend ignores it, 1=honored) */
     lv_subject_t* subject_rotation_available() {
         return &rotation_available_subject_;
@@ -809,6 +814,7 @@ class DisplaySettingsManager {
     helix::Subject hardware_keyboard_present_subject_{};
     helix::Subject soft_keyboard_visible_subject_{};
     helix::Subject is_android_subject_{};
+    helix::Subject is_sandboxed_app_subject_{};
     helix::Subject rotation_available_subject_{};
     helix::Subject timezone_subject_{};
     /// The timezone dropdown's options, in row order (bind_options); its "System" row

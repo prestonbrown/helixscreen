@@ -112,13 +112,13 @@ void SettingsPanel::init_subjects() {
     // Initialize visibility subjects (controls which settings are shown)
     // Note: show_beta_features subject is initialized globally in app_globals.cpp
 
-    // Platform visibility subjects — hidden on Android where OS manages these
-    bool on_android = helix::is_android_platform();
+    // Platform visibility subjects — hidden in an app-store build, where the OS manages these
+    bool on_app = helix::is_sandboxed_app_platform();
 
     // Shown on ESP32: WifiBackend over esp_wifi (wifi_backend_esp.cpp) backs
     // wifi_manager.h. Ethernet is out of scope there (ethernet_manager.h resolves
     // to the helixapp_platform_stubs.cpp seam; no ESP32 wired-network HIL exists).
-    bool show_network_settings = !on_android;
+    bool show_network_settings = !on_app;
     UI_MANAGED_SUBJECT_INT(show_network_settings_subject_, show_network_settings ? 1 : 0,
                            "show_network_settings", subjects_);
 
@@ -281,10 +281,10 @@ void SettingsPanel::refresh_status_lines() {
                     printer_state_.hardware_validation_state().get_hardware_status_level_subject()))
             .c_str());
 
-    if (helix::is_android_platform()) {
-        // Android manages Wi-Fi and Ethernet itself — both backends compile to
-        // nullptr there (wifi_backend.cpp, ethernet_backend.cpp under
-        // __ANDROID__) — so probing either just logs errors/warnings for
+    if (helix::is_sandboxed_app_platform()) {
+        // The phone's OS manages Wi-Fi and Ethernet itself, and both backends
+        // compile to nullptr in an app build (wifi_backend.cpp,
+        // ethernet_backend.cpp), so probing either just logs errors/warnings for
         // nothing. Show the printer host instead.
         lv_subject_set_string(
             &settings_status_connection_subject_,

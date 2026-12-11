@@ -2468,9 +2468,9 @@ tier list of the smallest device that will run it.
 `FONTS_XXLARGE` additionally carries eight faces above the authored ladder —
 `noto_sans_36/48/64`, `noto_sans_bold_36/48/64`, `noto_sans_light_32/40` — which exist only
 for the high-DPI UI scale factor to step into on phone-class panels. No printer target
-declares the `xxlarge` tier, so none of them links these (~11MB of `.rodata`). Android
-does not build through this Makefile at all: `android/app/jni/CMakeLists.txt` globs
-`assets/fonts/*.c` wholesale, so every face including these six is linked, and its
+declares the `xxlarge` tier, so none of them links these (~11MB of `.rodata`). The
+Android and iOS apps do not build through this Makefile at all: their shared
+`cmake/helix_app.cmake` globs `assets/fonts/*.c` wholesale, so every face including these six is linked, and its
 `target_compile_definitions` declares `HELIX_MAX_FONT_TIER=6` to match, and
 `HELIX_HAS_HIDPI_FONTS` keeps its default of 1 from `include/helix_features.h`.
 
@@ -2492,7 +2492,8 @@ image tagger, the hi-DPI font rungs, CJK) take their defaults from `include/heli
 one `#ifndef` block each. `lvgl_pch.h` brings that header into every C++ source in all three
 builds, so a gate a build does not pass keeps its default instead of reading as 0 in `#if`.
 The Makefile reads the defaults from it into make variables, `mk/cross.mk` turns gates off per
-platform, and the Android and firmware CMakeLists list only what they change.
+platform, and the app (`cmake/helix_app.cmake` plus each app's own CMakeLists) and firmware
+CMake files list only what they change.
 `scripts/check_feature_gates.py` (`qc_feature_gates`) keeps the header the one place a default
 lives. Presence flags the build sets by probing the host (`HELIX_HAS_SOUND`, `HELIX_HAS_ALSA`,
 `HELIX_HAS_SYSTEMD`, ...) are tested with `#ifdef` and are never passed as `=0`.

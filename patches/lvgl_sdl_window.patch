@@ -1,8 +1,8 @@
 diff --git a/src/drivers/sdl/lv_sdl_window.c b/src/drivers/sdl/lv_sdl_window.c
-index 21d1de0a9..a7432a944 100644
+index 21d1de0a9..538a5ce62 100644
 --- a/src/drivers/sdl/lv_sdl_window.c
 +++ b/src/drivers/sdl/lv_sdl_window.c
-@@ -20,6 +20,10 @@
+@@ -20,6 +20,16 @@
  #define SDL_MAIN_HANDLED /*To fix SDL's "undefined reference to WinMain" issue*/
  #include "lv_sdl_private.h"
  
@@ -10,20 +10,26 @@ index 21d1de0a9..a7432a944 100644
 +    #include <android/log.h>
 +#endif
 +
++/* The Android and iOS apps fill the device screen: the window is the native
++ * surface, and LVGL's canvas is derived from it. */
++#if defined(__ANDROID__) || defined(HELIX_PLATFORM_IOS)
++    #define HELIX_SDL_APP_SCREEN 1
++#endif
++
  #if LV_COLOR_DEPTH == 1 && LV_SDL_RENDER_MODE != LV_DISPLAY_RENDER_MODE_PARTIAL
      #error SDL LV_COLOR_DEPTH 1 requires LV_SDL_RENDER_MODE LV_DISPLAY_RENDER_MODE_PARTIAL
  #endif
-@@ -41,6 +45,9 @@ static lv_result_t window_create(lv_display_t * disp);
+@@ -41,6 +51,9 @@ static lv_result_t window_create(lv_display_t * disp);
  static void sdl_event_handler(lv_timer_t * t);
  static void release_disp_cb(lv_event_t * e);
  static void res_chg_event_cb(lv_event_t * e);
-+#ifdef __ANDROID__
-+static void apply_android_native_resolution(lv_display_t * disp);
++#ifdef HELIX_SDL_APP_SCREEN
++static void apply_app_resolution(lv_display_t * disp);
 +#endif
  
  /**********************
   *  STATIC VARIABLES
-@@ -48,6 +55,18 @@ static void res_chg_event_cb(lv_event_t * e);
+@@ -48,6 +61,18 @@ static void res_chg_event_cb(lv_event_t * e);
  static bool inited = false;
  static lv_timer_t * event_handler_timer;
  
@@ -42,7 +48,7 @@ index 21d1de0a9..a7432a944 100644
  /**********************
   *      MACROS
   **********************/
-@@ -83,18 +102,25 @@ lv_display_t * lv_sdl_window_create(int32_t hor_res, int32_t ver_res)
+@@ -83,18 +108,25 @@ lv_display_t * lv_sdl_window_create(int32_t hor_res, int32_t ver_res)
          return NULL;
      }
      lv_display_set_driver_data(disp, dsc);
@@ -73,7 +79,7 @@ index 21d1de0a9..a7432a944 100644
      /*Process the initial events*/
      sdl_event_handler(NULL);
  
-@@ -129,9 +155,13 @@ void lv_sdl_window_set_zoom(lv_display_t * disp, float zoom)
+@@ -129,9 +161,13 @@ void lv_sdl_window_set_zoom(lv_display_t * disp, float zoom)
  
  float lv_sdl_window_get_zoom(lv_display_t * disp)
  {
@@ -89,7 +95,7 @@ index 21d1de0a9..a7432a944 100644
      return dsc->zoom;
  }
  
-@@ -263,12 +293,79 @@ static void sdl_event_handler(lv_timer_t * t)
+@@ -263,12 +299,79 @@ static void sdl_event_handler(lv_timer_t * t)
                      lv_sdl_backend_ops.redraw(disp);
                      break;
                  case SDL_WINDOWEVENT_RESIZED:
@@ -98,7 +104,7 @@ index 21d1de0a9..a7432a944 100644
 -                    int32_t vres = (int32_t)((float)(event.window.data2) / dsc->zoom);
 -                    lv_display_set_resolution(disp, hres, vres);
 -                    dsc->ignore_size_chg = 0;
-+#ifdef __ANDROID__
++#ifdef HELIX_SDL_APP_SCREEN
 +                    /* The native surface changed (fold/unfold, orientation, IME).
 +                     * Recompute scale + logical resolution so the LVGL
 +                     * canvas matches the new surface, then redraw.  Firing
@@ -107,7 +113,7 @@ index 21d1de0a9..a7432a944 100644
 +                     * LV_EVENT_SIZE_CHANGED on the root screen, which the
 +                     * application uses to refresh theme constants and
 +                     * relayout panels. */
-+                    apply_android_native_resolution(disp);
++                    apply_app_resolution(disp);
                      lv_refr_now(disp);
 +#else
 +                    {
@@ -174,7 +180,7 @@ index 21d1de0a9..a7432a944 100644
                      break;
                  case SDL_WINDOWEVENT_CLOSE:
                      lv_display_delete(disp);
-@@ -278,16 +375,100 @@ static void sdl_event_handler(lv_timer_t * t)
+@@ -278,16 +381,136 @@ static void sdl_event_handler(lv_timer_t * t)
              }
          }
          if(event.type == SDL_QUIT) {
@@ -200,23 +206,37 @@ index 21d1de0a9..a7432a944 100644
      }
  }
  
++#ifdef HELIX_SDL_APP_SCREEN
++/* On Android LVGL draws at the native surface size: how large the UI reads on a
++ * dense panel is the UI scale's job (src/application/application_display.cpp),
++ * so text and icons stay sharp instead of being pixel-doubled. On iOS it draws a
++ * canvas the native size divided by a render scale and SDL upscales it. */
 +#ifdef __ANDROID__
-+/* LVGL draws at the native surface size: how large the UI reads on a dense
-+ * panel is the UI scale's job (src/application/application_display.cpp), so
-+ * text and icons stay sharp instead of being pixel-doubled. */
-+#define HELIX_ANDROID_LOG_TAG "HelixSDL"
++#define HELIX_APP_LOG_DEBUG ANDROID_LOG_DEBUG
++#define HELIX_APP_LOG_INFO ANDROID_LOG_INFO
++#define HELIX_APP_LOG_WARN ANDROID_LOG_WARN
++#define HELIX_APP_LOG(prio, fmt, ...) __android_log_print((prio), "HelixSDL", fmt, ##__VA_ARGS__)
++#else
++/* SDL's log reaches the unified system log on iOS. */
++#define HELIX_APP_LOG_DEBUG SDL_LOG_PRIORITY_DEBUG
++#define HELIX_APP_LOG_INFO SDL_LOG_PRIORITY_INFO
++#define HELIX_APP_LOG_WARN SDL_LOG_PRIORITY_WARN
++#define HELIX_APP_LOG(prio, fmt, ...) \
++    SDL_LogMessage(SDL_LOG_CATEGORY_APPLICATION, (prio), "HelixSDL: " fmt, ##__VA_ARGS__)
++/* The scale rule lives in src/platform/render_scale.cpp so the desktop unit
++ * tests can run it. */
++extern float helix_render_scale_for_density(int native_w, float ddpi);
++extern int helix_render_logical_size(int native, float scale);
++#endif
 +
-+#define HELIX_ANDROID_LOG(prio, fmt, ...) \
-+    __android_log_print((prio), HELIX_ANDROID_LOG_TAG, fmt, ##__VA_ARGS__)
-+
-+/* Size LVGL's canvas to the native surface and push it into LVGL + SDL.  Called at startup from window_create() (after
++/* Size LVGL's canvas from the native surface and push it into LVGL + SDL.  Called at startup from window_create() (after
 + * init_display) AND from SDL_WINDOWEVENT_RESIZED so the LVGL canvas tracks
 + * fold/unfold transitions on foldable devices (#941). */
-+static void apply_android_native_resolution(lv_display_t * disp)
++static void apply_app_resolution(lv_display_t * disp)
 +{
 +    SDL_Renderer * renderer = lv_sdl_backend_ops.get_renderer(disp);
 +    if(renderer == NULL) {
-+        HELIX_ANDROID_LOG(ANDROID_LOG_WARN, "apply_android_native_resolution: renderer null");
++        HELIX_APP_LOG(HELIX_APP_LOG_WARN, "apply_app_resolution: renderer null");
 +        return;
 +    }
 +
@@ -234,29 +254,51 @@ index 21d1de0a9..a7432a944 100644
 +    }
 +
 +    if(native_w <= 0 || native_h <= 0) {
-+        HELIX_ANDROID_LOG(ANDROID_LOG_WARN,
-+            "apply_android_native_resolution: native size unavailable (%dx%d)",
++        HELIX_APP_LOG(HELIX_APP_LOG_WARN,
++            "apply_app_resolution: native size unavailable (%dx%d)",
 +            native_w, native_h);
 +        return;
 +    }
 +
 +    int32_t logical_w = native_w;
 +    int32_t logical_h = native_h;
++    float scale = 1.0f;
++#ifdef HELIX_PLATFORM_IOS
++    {
++        /* UIKit's diagonal figure is the panel density times sqrt(2); the
++         * horizontal one is the density itself. */
++        float hdpi = 0.0f;
++        if(SDL_GetDisplayDPI(0, NULL, &hdpi, NULL) != 0) hdpi = 0.0f;
++        scale = helix_render_scale_for_density(native_w, hdpi);
++        /* The UI keeps clear of the notch or Dynamic Island: the canvas narrows by
++         * the side insets, and SDL's logical-size scaling centres it, which in
++         * landscape, where the two insets are equal, puts it exactly inside the
++         * safe area. */
++        extern void helix_ios_safe_area_side_insets(SDL_Window * window, int * left, int * right);
++        int inset_l = 0, inset_r = 0;
++        lv_sdl_window_t * win = lv_display_get_driver_data(disp);
++        helix_ios_safe_area_side_insets(win->window, &inset_l, &inset_r);
++        logical_w = helix_render_logical_size(native_w - inset_l - inset_r, scale);
++        logical_h = helix_render_logical_size(native_h, scale);
++    }
++#endif
 +    int32_t prev_w = lv_display_get_horizontal_resolution(disp);
 +    int32_t prev_h = lv_display_get_vertical_resolution(disp);
 +
-+    /* The texture maps 1:1 onto the surface: nearest keeps it pixel-exact. SDL
-+     * reads this hint only when a texture is created, so it is set before
-+     * lv_display_set_resolution() below recreates the framebuffer texture. */
-+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
++    /* A 1:1 or integer scale stays pixel-exact with nearest; a fractional one is
++     * upscaled with linear filtering. SDL reads this hint only when a texture is
++     * created, so it is set before lv_display_set_resolution() below recreates the
++     * framebuffer texture. An unchanged resolution keeps the texture, and with it
++     * the filter, that the same scale gave it before. */
++    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, scale == (float)(int)scale ? "0" : "1");
 +
-+    /* The surface's own size: SDL presents and maps touch 1:1. */
++    /* SDL presents the canvas at this size and maps touch to it. */
 +    SDL_RenderSetLogicalSize(renderer, logical_w, logical_h);
 +
 +    if(logical_w == prev_w && logical_h == prev_h) {
-+        HELIX_ANDROID_LOG(ANDROID_LOG_DEBUG,
-+            "logical resolution unchanged: %dx%d",
-+            logical_w, logical_h);
++        HELIX_APP_LOG(HELIX_APP_LOG_DEBUG,
++            "logical resolution unchanged: %dx%d (native %dx%d, %.1fx)",
++            logical_w, logical_h, native_w, native_h, (double)scale);
 +        return;
 +    }
 +
@@ -269,24 +311,28 @@ index 21d1de0a9..a7432a944 100644
 +    lv_display_set_resolution(disp, logical_w, logical_h);
 +    dsc->ignore_size_chg = 0;
 +
-+    HELIX_ANDROID_LOG(ANDROID_LOG_INFO,
-+        "logical %dx%d -> %dx%d (native)",
-+        prev_w, prev_h, logical_w, logical_h);
++    HELIX_APP_LOG(HELIX_APP_LOG_INFO,
++        "logical %dx%d -> %dx%d (native %dx%d, %.1fx)",
++        prev_w, prev_h, logical_w, logical_h, native_w, native_h, (double)scale);
 +}
 +#endif
 +
  static lv_result_t window_create(lv_display_t * disp)
  {
      LV_ASSERT(disp != NULL);
-@@ -303,24 +484,120 @@ static lv_result_t window_create(lv_display_t * disp)
+@@ -303,24 +526,124 @@ static lv_result_t window_create(lv_display_t * disp)
  #if LV_SDL_FULLSCREEN
      flag |= SDL_WINDOW_FULLSCREEN;
  #endif
-+#ifdef __ANDROID__
++#ifdef HELIX_SDL_APP_SCREEN
 +    /* On Android, always use fullscreen desktop mode so the SDL window
 +     * matches the native surface size. Without this, the EGL surface
 +     * gets invalidated when Android resizes it, causing EGL_BAD_SURFACE. */
 +    flag |= SDL_WINDOW_FULLSCREEN_DESKTOP;
++#ifdef HELIX_PLATFORM_IOS
++    /* Without it UIKit gives SDL a surface in points, one pixel per point. */
++    flag |= SDL_WINDOW_ALLOW_HIGHDPI;
++#endif
 +#else
 +    /* Decorations are kept so the window stays draggable by its title bar.  A
 +     * compositor drawing client-side decorations carves them out of the content
@@ -385,23 +431,23 @@ index 21d1de0a9..a7432a944 100644
          return LV_RESULT_INVALID;
      }
  
-+#ifdef __ANDROID__
++#ifdef HELIX_SDL_APP_SCREEN
 +    /* On Android with FULLSCREEN_DESKTOP, the window is at the native surface
 +     * size (e.g. 2272x954), and LVGL's canvas is sized to match it, so the
 +     * texture, touch and window coordinates are all native pixels.  The same
 +     * helper runs on SDL_WINDOWEVENT_RESIZED so fold/unfold transitions on
 +     * foldable devices keep the canvas in sync (#941). */
-+    apply_android_native_resolution(disp);
++    apply_app_resolution(disp);
 +#endif
 +
-+#ifndef __ANDROID__
++#ifndef HELIX_SDL_APP_SCREEN
      /*Some platforms (e.g. Emscripten) seem to require setting the size again */
      SDL_SetWindowSize(dsc->window, hor_res, ver_res);
 +#endif
      return LV_RESULT_OK;
  }
  
-@@ -345,19 +622,24 @@ static void res_chg_event_cb(lv_event_t * e)
+@@ -345,19 +668,24 @@ static void res_chg_event_cb(lv_event_t * e)
  
  static void release_disp_cb(lv_event_t * e)
  {

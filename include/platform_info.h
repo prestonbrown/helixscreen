@@ -6,20 +6,37 @@
 
 namespace helix {
 
-/// Returns true when running on Android (compile-time on real builds, overridable for tests)
+/// The app-store build this is, if any: the Android or iOS app, which runs in the
+/// device's sandbox with no host of its own to manage.
+enum class AppPlatform {
+    Android,
+    Ios,
+};
+
+/// This build's app platform (compile-time on real builds, overridable for tests);
+/// nullopt for every build that runs on a host it manages (Pi, printer, desktop).
+std::optional<AppPlatform> app_platform();
+
+/// True in the Android app. For what only Android has: its navigation bar, its
+/// system keyboard, Google Play updates.
 bool is_android_platform();
 
+/// True in an app-store build (Android or iOS): the OS owns the network, power,
+/// storage paths and updates, there is no shell, and the printer is always
+/// somewhere else on the network. The question for every such rule.
+bool is_sandboxed_app_platform();
+
 /// True when this screen can shut down or reboot the host it runs on (logind,
-/// systemctl or busybox through SystemPower). False on Android, where an app
-/// cannot power off its phone, tablet or TV, and on the ESP32 panel. The
+/// systemctl or busybox through SystemPower). False in an app-store build, where an
+/// app cannot power off its phone, tablet or TV, and on the ESP32 panel. The
 /// shutdown dialog then offers only the printer, whose Moonraker RPCs work from
 /// any client. The single source of this rule; the
 /// platform_screen_power_supported subject is seeded from it.
 bool platform_screen_power_supported();
 
 /// True when this build and platform can open the Host Terminal: a shell on a pty on
-/// the machine HelixScreen runs on. Never on Android, where an app has no shell to
-/// offer, and never in a build without HELIX_HAS_HOST_TERMINAL. The single source of
+/// the machine HelixScreen runs on. Never in an app-store build, where an app has no
+/// shell to offer, and never in a build without HELIX_HAS_HOST_TERMINAL. The single source of
 /// this rule; the platform_host_terminal_supported subject is seeded from it.
 bool platform_host_terminal_supported();
 
@@ -148,7 +165,10 @@ bool centauri_carbon_partition_present(const std::string& probe_root = "/");
 /// same names ad5x_board_name() prints in the installer.
 const char* flashforge_machine_display_name(FlashForgeMachine machine);
 
-/// Test helper: override the platform check. Pass -1 to reset to compile-time default.
+/// Test helper: override the app platform. nullopt restores the compile-time answer.
+void set_app_platform_override(std::optional<AppPlatform> platform);
+
+/// Test helper: 1 forces the Android app, 0 a host build, -1 the compile-time answer.
 void set_platform_override(int override_value);
 
 /// Test helper: override the printer-embedded answer. Pass -1 to reset to the

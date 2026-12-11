@@ -628,16 +628,20 @@ TEST_CASE("release_asset_keys gives a Creator 5 no legacy asset",
     CHECK(release_asset_keys("pi", Board::Generic) == Keys{"pi"});
 }
 
-TEST_CASE("The Android app has no release asset and is never refused for lacking one",
-          "[update_checker][platform][android]") {
+TEST_CASE("The store apps have no release asset and are never refused for lacking one",
+          "[update_checker][platform][android][ios]") {
     using helix::board::Board;
     using helix::platform::release_asset_keys;
 
-    CHECK_FALSE(helix::platform::installs_from_release_asset("android"));
+    for (const char* app : {"android", "ios"}) {
+        INFO("app key: " << app);
+        CHECK_FALSE(helix::platform::installs_from_release_asset(app));
+        CHECK(release_asset_keys(app, Board::Generic).empty());
+        REQUIRE(helix::platform::find(app) != nullptr);
+    }
     CHECK(helix::platform::installs_from_release_asset("pi"));
-    CHECK(release_asset_keys("android", Board::Generic).empty());
-    REQUIRE(helix::platform::find("android") != nullptr);
     CHECK(helix::platform::display_name("android") == "Android");
+    CHECK(helix::platform::display_name("ios") == "iOS");
 
     // The stable manifest lists Linux zips only; an APK install reads its version.
     const std::string manifest = R"({"version": "1.0.6", "tag": "v1.0.6", "assets": {
@@ -2925,8 +2929,8 @@ TEST_CASE("current_key returns a known platform", "[update_checker][platform]") 
     // in-app updates for that platform (falls through to "pi", so the device
     // downloads the Pi tarball and ends up with missing shared libs).
     std::vector<std::string> known_platforms = {
-        "pi",   "pi32", "x86",   "x86-desktop", "ad5m",  "k1",           "k2",
-        "ad5x", "mips", "armv7", "cc1",         "esp32", "snapmaker-u1", "android"};
+        "pi",   "pi32",  "x86", "x86-desktop", "ad5m",         "k1",      "k2", "ad5x",
+        "mips", "armv7", "cc1", "esp32",       "snapmaker-u1", "android", "ios"};
     bool found = false;
     for (const auto& p : known_platforms) {
         if (platform == p) {
@@ -2975,8 +2979,8 @@ TEST_CASE("display_name returns non-empty string for all known platforms",
     // Mirror the known_platforms list from "current_key returns a known platform".
     // Every key that helix::platform::current_key() can return MUST have a display name.
     std::vector<std::string> known_platforms = {
-        "pi",   "pi32", "x86",   "x86-desktop", "ad5m",  "k1",           "k2",
-        "ad5x", "mips", "armv7", "cc1",         "esp32", "snapmaker-u1", "android"};
+        "pi",   "pi32",  "x86", "x86-desktop", "ad5m",         "k1",      "k2", "ad5x",
+        "mips", "armv7", "cc1", "esp32",       "snapmaker-u1", "android", "ios"};
 
     for (const auto& key : known_platforms) {
         INFO("platform key: " << key);

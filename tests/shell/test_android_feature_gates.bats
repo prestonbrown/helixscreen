@@ -1,21 +1,26 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# The Android build compiles through Gradle/CMake and never reads the Makefile.
-# Every feature gate's default lives in include/helix_features.h, which
-# lvgl_pch.h brings into every C++ source, so the Android CMake lists only the
-# gates it changes. An undefined gate in `#if` is 0 and compiles the feature out
+# The Android build compiles through Gradle/CMake and never reads the Makefile:
+# android/app/jni/CMakeLists.txt includes cmake/helix_app.cmake, the app build it
+# shares with iOS. Every feature gate's default lives in include/helix_features.h,
+# which lvgl_pch.h brings into every C++ source, so the CMake files list only the
+# gates an app changes. An undefined gate in `#if` is 0 and compiles the feature out
 # with no error, so the header must reach Android, and a feature the app keeps
 # must default on and not be turned off here.
 
 load helpers
 
-CMAKE="android/app/jni/CMakeLists.txt"
+CMAKE="cmake/helix_app.cmake"
+ANDROID_CMAKE="android/app/jni/CMakeLists.txt"
 FEATURES="include/helix_features.h"
 
 keeps_gate() {
   grep -qE "^#define $1 1$" "$FEATURES" || { echo "$1 does not default to 1 in $FEATURES"; return 1; }
-  ! grep -qE "^[[:space:]]+$1=0\b" "$CMAKE" || { echo "$CMAKE turns $1 off"; return 1; }
+  local f
+  for f in "$CMAKE" "$ANDROID_CMAKE"; do
+    ! grep -qE "^[[:space:]]+$1=0\b" "$f" || { echo "$f turns $1 off"; return 1; }
+  done
 }
 
 @test "the Android build force-includes the header that holds every gate default" {
@@ -41,11 +46,18 @@ keeps_gate() {
   # lv_conf.h derives LV_USE_ASSERT_STYLE from HELIX_RELEASE_BUILD, and that
   # assert adds a member to lv_style_t, so every target including lv_conf.h must
   # agree: one directory-scope definition, ahead of the first target, and no other.
+  # The Android file reaches it by including the shared file before any target.
+  local target_re='^(add_library|add_executable|add_subdirectory|ExternalProject_Add)\('
   def=$(grep -nE '^add_compile_definitions\(\$<\$<NOT:\$<CONFIG:Debug>>:HELIX_RELEASE_BUILD>\)$' "$CMAKE" | cut -d: -f1)
   [ -n "$def" ]
-  first_target=$(grep -nE '^(add_library|add_subdirectory|ExternalProject_Add)\(' "$CMAKE" | head -1 | cut -d: -f1)
+  first_target=$(grep -nE "$target_re" "$CMAKE" | head -1 | cut -d: -f1)
   [ "$def" -lt "$first_target" ]
   [ "$(grep -c 'HELIX_RELEASE_BUILD' "$CMAKE")" -eq "$(grep -cE '^add_compile_definitions\(.*HELIX_RELEASE_BUILD' "$CMAKE")" ]
+  inc=$(grep -nE '^include\("\$\{PROJECT_ROOT\}/cmake/helix_app\.cmake"\)$' "$ANDROID_CMAKE" | cut -d: -f1)
+  [ -n "$inc" ]
+  android_first=$(grep -nE "$target_re" "$ANDROID_CMAKE" | head -1 | cut -d: -f1)
+  [ -z "$android_first" ] || [ "$inc" -lt "$android_first" ]
+  ! grep -q 'HELIX_RELEASE_BUILD' "$ANDROID_CMAKE"
 }
 
 @test "the Android app builds the Lua plugin runtime from the Makefile's Lua sources" {

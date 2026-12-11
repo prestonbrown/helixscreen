@@ -29,7 +29,8 @@ struct Info {
 std::string current_key();
 
 /// False when @p key's build updates through something other than a release asset:
-/// the Android app updates as an APK from Google Play or the release page.
+/// the Android app updates as an APK from Google Play or the release page, the iOS
+/// app from the App Store or TestFlight.
 bool installs_from_release_asset(const std::string& key);
 
 /// Asset keys a release may list the @p key build under, best match first: the key,

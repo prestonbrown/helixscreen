@@ -1191,6 +1191,9 @@ TEST_CASE("default_layout: every grid-qualified table fits the grid it names",
                     continue;
                 }
                 const auto& p = anchor["placements"][key];
+                if (!p.is_object()) {
+                    continue;
+                }
                 if (anchor.contains("slot")) {
                     // A slot's region holds its place on the grid like an anchor;
                     // what fills it is checked by the slot cases below.
@@ -1474,7 +1477,7 @@ AnchorRect rect_of(const std::string& id, const nlohmann::json& p) {
     return {id, p.value("col", 0), p.value("row", 0), p.value("colspan", 1), p.value("rowspan", 1)};
 }
 
-bool cells_fit(const nlohmann::json& alternative, int w, int h) {
+bool alternative_fits(const nlohmann::json& alternative, int w, int h) {
     for (const auto& cell : alternative["cells"]) {
         const auto& at = cell["at"];
         if (at[0].get<int>() + at[2].get<int>() > w || at[1].get<int>() + at[3].get<int>() > h) {
@@ -1522,11 +1525,14 @@ TEST_CASE("default_layout: every shipped slot alternative stays inside its regio
             REQUIRE(entry.contains("alternatives"));
             REQUIRE_FALSE(entry["alternatives"].empty());
             for (auto key = entry["placements"].begin(); key != entry["placements"].end(); ++key) {
+                if (!key.value().is_object()) {
+                    continue;
+                }
                 const AnchorRect region = rect_of("slot:" + slot, key.value());
                 bool any_fits = false;
                 for (const auto& alt : entry["alternatives"]) {
                     REQUIRE_FALSE(alt["cells"].empty());
-                    if (!cells_fit(alt, region.colspan, region.rowspan)) {
+                    if (!alternative_fits(alt, region.colspan, region.rowspan)) {
                         continue; // the resolver passes over it for this region
                     }
                     any_fits = true;
@@ -1586,6 +1592,9 @@ TEST_CASE("default_layout: every shipped span is one its widget can take",
             if (!entry.contains("slot")) {
                 const std::string id = entry["id"].get<std::string>();
                 for (const auto& p : entry["placements"]) {
+                    if (!p.is_object()) {
+                        continue;
+                    }
                     check_span(id, p["colspan"].get<int>(), p["rowspan"].get<int>());
                     ++spans;
                 }
@@ -1710,13 +1719,13 @@ TEST_CASE("default_layout: every shipped slot's last alternative fits every regi
                 for (const auto& [c, r] : {std::pair{0, 0}, std::pair{cols, rows}}) {
                     const std::string key = helix::layout::choose_placement_key(
                         entry["placements"], static_cast<UiBreakpoint>(bp), c, r);
-                    if (key.empty()) {
+                    if (key.empty() || !entry["placements"][key].is_object()) {
                         continue;
                     }
                     const AnchorRect region = rect_of("region", entry["placements"][key]);
                     INFO("table " << t.name << " slot " << entry["slot"].get<std::string>()
                                   << " tier " << kBpNames[bp] << " key " << key);
-                    CHECK(cells_fit(last, region.colspan, region.rowspan));
+                    CHECK(alternative_fits(last, region.colspan, region.rowspan));
                     ++checked;
                 }
             }
@@ -1769,7 +1778,7 @@ TEST_CASE("default_layout: every shipped slot stays empty with every gate closed
                 }
                 const std::string key = helix::layout::choose_placement_key(
                     entry["placements"], static_cast<UiBreakpoint>(bp), g.cols, g.rows);
-                if (key.empty()) {
+                if (key.empty() || !entry["placements"][key].is_object()) {
                     continue;
                 }
                 const AnchorRect region = rect_of("region", entry["placements"][key]);
@@ -2139,7 +2148,7 @@ TrackSet slot_regions(const nlohmann::json& table, int bp, int cols, int rows,
         }
         const std::string key = helix::layout::choose_placement_key(
             entry["placements"], static_cast<UiBreakpoint>(bp), cols, rows, subjects_of(caps));
-        if (key.empty()) {
+        if (key.empty() || !entry["placements"][key].is_object()) {
             continue;
         }
         const auto& p = entry["placements"][key];

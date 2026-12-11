@@ -8,8 +8,10 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <functional>
 #include <iterator>
 #include <set>
 
@@ -211,6 +213,30 @@ bool read_rect(const json& at, int out[4]) {
     return out[0] >= 0 && out[1] >= 0 && out[2] >= 1 && out[3] >= 1;
 }
 
+/// Whether every cell of an alternative lies inside a @p region_w x @p region_h box.
+bool cells_fit(const json& cells, int region_w, int region_h) {
+    for (const auto& cell : cells) {
+        const json* at = ju::find_member(cell, "at");
+        int r[4];
+        if (!at || !read_rect(*at, r) || r[0] + r[2] > region_w || r[1] + r[3] > region_h) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// The ids @p owner's `disabled` map switches off at @p bp on a @p cols x @p rows
+/// grid, or null when it names none.
+const json* tier_disabled_ids(const json* owner, UiBreakpoint bp, int cols, int rows,
+                              const std::function<int(const std::string&)>& subject_value = {}) {
+    const json* d = owner ? ju::find_member(*owner, "disabled") : nullptr;
+    if (!d || !d->is_object()) {
+        return nullptr;
+    }
+    const std::string key = choose_placement_key(*d, bp, cols, rows, subject_value);
+    return key.empty() ? nullptr : array_member(*d, key.c_str());
+}
+
 struct Candidate {
     std::string id;
     std::vector<std::string> requires_;
@@ -257,12 +283,7 @@ class Resolver {
         : doc_(doc), bp_(bp), cols_(cols), rows_(rows), caps_(caps) {}
 
     void collect_tier_disabled(const json* owner) {
-        const json* d = owner ? ju::find_member(*owner, "disabled") : nullptr;
-        if (!d || !d->is_object()) {
-            return;
-        }
-        const std::string key = choose_placement_key(*d, bp_, cols_, rows_, subject_value_);
-        const json* ids = key.empty() ? nullptr : array_member(*d, key.c_str());
+        const json* ids = tier_disabled_ids(owner, bp_, cols_, rows_, subject_value_);
         if (!ids) {
             return;
         }
@@ -412,8 +433,8 @@ class Resolver {
         const size_t n = alternatives.size();
         for (size_t i = 0; i < n; ++i) {
             const json* cells = array_member(alternatives[i], "cells");
-            if (!cells || cells->empty() || !fits(*cells, rw, rh) ||
-                (check_grid && !fits(*cells, cols_ - rc, rows_ - rr))) {
+            if (!cells || cells->empty() || !cells_fit(*cells, rw, rh) ||
+                (check_grid && !cells_fit(*cells, cols_ - rc, rows_ - rr))) {
                 continue;
             }
             const bool last = i + 1 == n;
@@ -438,17 +459,6 @@ class Resolver {
             return true;
         }
         return false;
-    }
-
-    static bool fits(const json& cells, int region_w, int region_h) {
-        for (const auto& cell : cells) {
-            const json* at = ju::find_member(cell, "at");
-            int r[4];
-            if (!at || !read_rect(*at, r) || r[0] + r[2] > region_w || r[1] + r[3] > region_h) {
-                return false;
-            }
-        }
-        return true;
     }
 
     void note_candidates(const json& alternatives) {
@@ -517,24 +527,57 @@ std::string make_signature(std::string_view tier, int cols, int rows,
 
 enum class TierFit { Unauthored, Fits, OffGrid };
 
-/// Whether @p list places anything at @p bp, and if so whether every placement
-/// it resolves stays on a @p cols x @p rows grid. A grid of 0x0 fits anything.
-TierFit tier_fit(const json& list, UiBreakpoint bp, int cols, int rows) {
+/// Whether some alternative of @p slot, laid from (@p col, @p row), stays on a
+/// @p cols x @p rows grid. Its region may run past the edge: a narrower
+/// alternative is how a slot fits a smaller grid.
+bool slot_fits_grid(const json& slot, int col, int row, int cols, int rows) {
+    const json* alternatives = array_member(slot, "alternatives");
+    if (!alternatives) {
+        return true;
+    }
+    for (const auto& alt : *alternatives) {
+        const json* cells = array_member(alt, "cells");
+        if (cells && !cells->empty() && cells_fit(*cells, cols - col, rows - row)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// Whether @p list places anything at @p bp, and if so whether everything it
+/// resolves stays on a @p cols x @p rows grid: each fixed anchor, and some
+/// alternative of each slot. An anchor @p disabled_owner switches off at @p bp
+/// is never placed, so where it would land does not count. A grid of 0x0 fits
+/// anything.
+TierFit tier_fit(const json& list, const json* disabled_owner, UiBreakpoint bp, int cols, int rows,
+                 const std::function<int(const std::string&)>& subject_value) {
+    const json* disabled = tier_disabled_ids(disabled_owner, bp, cols, rows, subject_value);
     bool authored = false;
     for (const auto& entry : list) {
         const json* placements = entry.is_object() ? ju::find_member(entry, "placements") : nullptr;
         if (!placements || !placements->is_object()) {
             continue;
         }
-        const std::string key = choose_placement_key(*placements, bp, cols, rows);
+        const std::string key = choose_placement_key(*placements, bp, cols, rows, subject_value);
         const json* p = key.empty() ? nullptr : ju::find_member(*placements, key.c_str());
         if (!p || !p->is_object()) {
             continue;
         }
         authored = true;
-        if (cols > 0 && rows > 0 &&
-            (ju::safe_int(*p, "col", 0) + ju::safe_int(*p, "colspan", 1) > cols ||
-             ju::safe_int(*p, "row", 0) + ju::safe_int(*p, "rowspan", 1) > rows)) {
+        if (cols <= 0 || rows <= 0) {
+            continue;
+        }
+        const int col = ju::safe_int(*p, "col", 0);
+        const int row = ju::safe_int(*p, "row", 0);
+        if (disabled && std::find(disabled->begin(), disabled->end(),
+                                  json(ju::safe_string(entry, "id"))) != disabled->end()) {
+            continue;
+        }
+        const bool on_grid = ju::find_member(entry, "slot")
+                                 ? slot_fits_grid(entry, col, row, cols, rows)
+                                 : col + ju::safe_int(*p, "colspan", 1) <= cols &&
+                                       row + ju::safe_int(*p, "rowspan", 1) <= rows;
+        if (!on_grid) {
             return TierFit::OffGrid;
         }
     }
@@ -542,25 +585,31 @@ TierFit tier_fit(const json& list, UiBreakpoint bp, int cols, int rows) {
 }
 
 /// The tier the whole table resolves at. @p bp itself whenever the table
-/// authors it. Otherwise the nearest tier the table does author whose every
-/// placement fits the grid, the smaller one first on a tie since it is the one
-/// more likely to fit; -1 when none does. Substituting the whole tier, rather
+/// authors it and it fits the grid. Otherwise the nearest tier the table does
+/// author that fits, the smaller one first on a tie since it is the
+/// one more likely to fit. A tier written for a wider grid than the screen's (16
+/// columns on an iPad's 14) would otherwise drop the widgets past the edge. When
+/// no tier fits: @p bp if the table authors it, else -1. Substituting the whole tier, rather
 /// than letting each widget inherit on its own, keeps one tier's coordinates
 /// from landing beside another's.
-int effective_tier(const json& list, int bp, int cols, int rows) {
-    if (tier_fit(list, as_breakpoint(bp), cols, rows) != TierFit::Unauthored) {
+int effective_tier(const json& list, const json* disabled_owner, int bp, int cols, int rows,
+                   const std::function<int(const std::string&)>& subject_value) {
+    const TierFit own =
+        tier_fit(list, disabled_owner, as_breakpoint(bp), cols, rows, subject_value);
+    if (own == TierFit::Fits) {
         return bp;
     }
     constexpr int kTiers = to_int(UiBreakpoint::XXLarge) + 1;
     for (int d = 1; d < kTiers; ++d) {
         for (const int t : {bp - d, bp + d}) {
             if (t >= 0 && t < kTiers &&
-                tier_fit(list, as_breakpoint(t), cols, rows) == TierFit::Fits) {
+                tier_fit(list, disabled_owner, as_breakpoint(t), cols, rows, subject_value) ==
+                    TierFit::Fits) {
                 return t;
             }
         }
     }
-    return -1;
+    return own == TierFit::OffGrid ? bp : -1;
 }
 
 } // namespace
@@ -611,10 +660,17 @@ ResolvedDefault resolve_default_layout(const json& table, const json* overlay,
         }
     }
 
-    const int tier_bp = list ? effective_tier(*list, bp, cols, rows) : bp;
+    // The fit check reads capability keys as the resolver does, and what it reads
+    // goes into the signature: a subject that changes the chosen tier re-resolves.
+    std::map<std::string, int> fit_consulted;
+    const auto fit_subject = [&caps, &fit_consulted](const std::string& name) {
+        return fit_consulted[name] = caps.get(name);
+    };
+    const int tier_bp =
+        list ? effective_tier(*list, disabled_owner, bp, cols, rows, fit_subject) : bp;
     if (tier_bp != bp) {
-        spdlog::debug("[DefaultLayoutResolver] table {} authors no {} placements; using {}",
-                      variant_used, tier,
+        spdlog::debug("[DefaultLayoutResolver] table {} has no {} placements on {}x{}; using {}",
+                      variant_used, tier, cols, rows,
                       tier_bp < 0 ? "none" : breakpoint_fallback_chain(as_breakpoint(tier_bp))[0]);
     }
     Resolver r(doc, as_breakpoint(tier_bp < 0 ? bp : tier_bp), cols, rows, caps);
@@ -634,7 +690,9 @@ ResolvedDefault resolve_default_layout(const json& table, const json* overlay,
 
     out.placed = r.take_placed();
     out.disabled = r.disabled();
-    out.signature = make_signature(tier, cols, rows, variant_chain, preset, r.consulted(),
+    std::map<std::string, int> consulted = r.consulted();
+    consulted.insert(fit_consulted.begin(), fit_consulted.end());
+    out.signature = make_signature(tier, cols, rows, variant_chain, preset, consulted,
                                    ju::safe_int(doc, "version", 0));
     out.ok = !out.placed.empty();
     spdlog::debug("[DefaultLayoutResolver] tier={} grid={}x{} table={} placed={} disabled={} "

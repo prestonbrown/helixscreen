@@ -70,12 +70,20 @@ PowerResult logind_call(const char* method) {
 
 bool exec_fallback(const char* desc, const char* cmd) {
     spdlog::info("[SystemPower] fallback: {}", desc);
+#ifdef HELIX_PLATFORM_IOS
+    // iOS has no system(); an app never powers its device, and
+    // platform_screen_power_supported() keeps the UI from asking.
+    (void)cmd;
+    spdlog::warn("[SystemPower] {} refused: an iOS app cannot run host commands", desc);
+    return false;
+#else
     const int rc = std::system(cmd);
     if (rc == -1) {
         spdlog::warn("[SystemPower] {} fork/exec failed", desc);
         return false;
     }
     return WIFEXITED(rc) && WEXITSTATUS(rc) == 0;
+#endif
 }
 
 // Non-systemd hosts (OpenWrt/procd K2, K1C, AD5M, SonicPad…) don't have

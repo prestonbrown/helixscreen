@@ -1093,6 +1093,8 @@ void TimelapseVideosOverlay::on_card_long_pressed(lv_event_t* e) {
 
 #include <memory>
 
+using helix::IMoonrakerAPI;
+
 TimelapseVideosOverlay& get_global_timelapse_videos() {
     return *helix::lazy_global_if_exists<TimelapseVideosOverlay>();
 }
@@ -1116,6 +1118,12 @@ bool helix::ui::timelapse_viewer_available() {
 }
 
 TimelapseVideosOverlay::TimelapseVideosOverlay(IMoonrakerAPI* api) : api_(api) {}
+
+TimelapseVideosOverlay::~TimelapseVideosOverlay() = default;
+
+void TimelapseVideosOverlay::init_subjects() {}
+
+void TimelapseVideosOverlay::register_callbacks() {}
 
 lv_obj_t* TimelapseVideosOverlay::create(lv_obj_t*) {
     return nullptr;

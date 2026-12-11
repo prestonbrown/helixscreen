@@ -3,9 +3,10 @@
 #include "system/ingest_client.h"
 
 #include "helix_version.h"
+#include "platform_build.h"
 
-#ifdef __ANDROID__
-#include "system/http_android.h"
+#ifdef HELIX_SANDBOXED_APP_BUILD
+#include "system/platform_https.h"
 
 #include <vector>
 #else
@@ -15,7 +16,7 @@
 namespace helix::ingest {
 
 bool transport_available() {
-#ifdef __ANDROID__
+#ifdef HELIX_SANDBOXED_APP_BUILD
     return true;
 #else
     return !helix::tls::find_ca_store().empty();
@@ -24,10 +25,10 @@ bool transport_available() {
 
 std::pair<int, std::string> post(const std::string& url, const std::string& body, int timeout_sec,
                                  const std::string& content_encoding) {
-#ifdef __ANDROID__
+#ifdef HELIX_SANDBOXED_APP_BUILD
     const std::vector<unsigned char> bytes(body.begin(), body.end());
-    return helix::android::https_post_binary(url, bytes, "application/json", content_encoding,
-                                             HELIX_USER_AGENT, kApiKey, timeout_sec);
+    return helix::platform_https::https_post_binary(
+        url, bytes, "application/json", content_encoding, HELIX_USER_AGENT, kApiKey, timeout_sec);
 #else
     auto req = std::make_shared<HttpRequest>();
     req->method = HTTP_POST;

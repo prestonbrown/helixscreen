@@ -41,6 +41,8 @@ bool is_valid_port(const std::string& port_str);
 std::string sanitize_port(const char* str);
 std::string sanitize_port(const std::string& str);
 
+namespace helix {
+
 /**
  * @brief Resolve the Moonraker host to pre-fill in the setup wizard
  *
@@ -49,15 +51,13 @@ std::string sanitize_port(const std::string& str);
  * rather than falling through to a default. Treat an empty (or whitespace-only)
  * stored host as "not configured" and fall back to the localhost default, so the
  * wizard pre-fills 127.0.0.1 (the common same-host setup) instead of a blank field.
- * On Android, Moonraker is always remote, so the default is empty.
+ * In an app-store build Moonraker is always remote, so the default is empty.
  *
  * @param stored_host The host string read from config (may be empty)
- * @param is_android  Whether running on the Android platform
- * @return stored_host if it is non-blank, else "127.0.0.1" (non-Android) or "" (Android)
+ * @param is_app      Whether this is an app-store build (is_sandboxed_app_platform())
+ * @return stored_host if it is non-blank, else "127.0.0.1" (host build) or "" (app)
  */
-std::string resolve_moonraker_host_default(const std::string& stored_host, bool is_android);
-
-namespace helix {
+std::string resolve_moonraker_host_default(const std::string& stored_host, bool is_app);
 
 /**
  * @brief Whether a failed attempt's io error only says "never connected"
@@ -83,10 +83,10 @@ ConnectFailureKind classify_connect_failure(int io_error, int socket_error);
  * @brief The setup wizard's one-sentence hint for a failed connection test
  *
  * Returns an untranslated literal marked for extraction; callers pass it to lv_tr().
- * Only the Android timeout hint mentions mobile data: a phone off the printer's
+ * Only the app's timeout hint mentions mobile data: a phone off the printer's
  * Wi-Fi is the usual reason nothing answers there.
  */
-const char* connect_failure_hint(ConnectFailureKind kind, bool is_android);
+const char* connect_failure_hint(ConnectFailureKind kind, bool is_app);
 
 /// Moonraker's own default port, which the connection fields start from.
 constexpr int kDefaultMoonrakerPort = 7125;

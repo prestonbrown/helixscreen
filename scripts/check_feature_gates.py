@@ -13,7 +13,7 @@ build overrides only what it changes. This gate keeps that the one place:
     build sets by probing the host (PROBED);
   - each default in the header sits under its own #ifndef, so -D still overrides it;
   - no other file sets a second default for a gate the header declares;
-  - a build file (Makefile, mk/*.mk, the Android and firmware CMakeLists) passes no
+  - a build file (Makefile, mk/*.mk, the app and firmware CMake files) passes no
     HELIX_HAS_* name the header does not know, which catches a misspelt override.
 
 Exit 0 clean, 1 with findings, 2 when the header is missing (an empty declared set would
@@ -48,6 +48,7 @@ SOURCE_SUFFIXES = {".c", ".cc", ".cpp", ".h", ".hpp", ".mm"}
 EXTRA_SOURCES = ("lv_conf.h",)
 CMAKE_FILES = (
     "android/app/jni/CMakeLists.txt",
+    "cmake/helix_app.cmake",
     "firmware/helixscreen-esp32/components/helixapp/CMakeLists.txt",
 )
 

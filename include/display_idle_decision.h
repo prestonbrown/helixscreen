@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "platform_build.h"
+
 #include <cstdint>
 
 namespace helix {
@@ -248,23 +250,35 @@ constexpr bool platform_is_android() {
 }
 
 /**
+ * @brief True for an app build (Android, iOS), where the OS runs the display timeout
+ *        and the app can only ask it to keep the screen on. Compile-time constant.
+ */
+constexpr bool platform_host_owns_panel() {
+#ifdef HELIX_SANDBOXED_APP_BUILD
+    return true;
+#else
+    return false;
+#endif
+}
+
+/**
  * @brief Decide how idle entry should cut the panel (#1245). Pure, no side effects.
  *
  * Ordering is "most direct control first": if we can blank or power the panel
  * ourselves we always do, because that honors the user's timeout exactly.
- * Host sleep is the Android last resort — no backlight sysfs is reachable from
- * an untrusted app and DisplayBackendSDL has no blank/power-off, so the only
- * real way to darken the panel is to stop asserting FLAG_KEEP_SCREEN_ON and
- * let Android's own display timeout run. Everything else keeps the software
- * overlay.
+ * Host sleep is the app builds' last resort — no backlight sysfs is reachable
+ * from an untrusted app and DisplayBackendSDL has no blank/power-off, so the only
+ * real way to darken the panel is to stop asking the OS to keep the screen on
+ * (Android's FLAG_KEEP_SCREEN_ON, iOS's idle timer) and let its own display
+ * timeout run. Everything else keeps the software overlay.
  *
  * @p sleep_timeout_sec is the configured Display Sleep value; 0 (and any
  * non-positive value) means "Never", and must never select HostSleep — a
  * wall-mounted tablet has to stay lit even though the panel is idle.
  *
- * With @p on_android false the choice is blank, then power-off, then overlay.
+ * With @p host_owns_panel false the choice is blank, then power-off, then overlay.
  *
- * @param on_android           Built for Android (see platform_is_android())
+ * @param host_owns_panel      An app build (see platform_host_owns_panel())
  * @param use_hardware_blank   A hardware backlight blank is in use
  * @param can_power_off        Panel power-off is enabled AND a backend exists
  * @param sleep_timeout_sec    Configured Display Sleep timeout (0 = Never)
@@ -272,7 +286,7 @@ constexpr bool platform_is_android() {
  *                             Android kiosk tablet). Host sleep would then freeze the
  *                             last frame on a lit panel, so Android takes the overlay.
  */
-inline SleepMechanism select_sleep_mechanism(bool on_android, bool use_hardware_blank,
+inline SleepMechanism select_sleep_mechanism(bool host_owns_panel, bool use_hardware_blank,
                                              bool can_power_off, int sleep_timeout_sec,
                                              bool host_never_sleeps = false) {
     if (use_hardware_blank) {
@@ -281,7 +295,7 @@ inline SleepMechanism select_sleep_mechanism(bool on_android, bool use_hardware_
     if (can_power_off) {
         return SleepMechanism::PanelPowerOff;
     }
-    if (on_android && sleep_timeout_sec > 0 && !host_never_sleeps) {
+    if (host_owns_panel && sleep_timeout_sec > 0 && !host_never_sleeps) {
         return SleepMechanism::HostSleep;
     }
     return SleepMechanism::SoftwareOverlay;

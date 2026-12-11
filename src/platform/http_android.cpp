@@ -3,9 +3,8 @@
 
 #ifdef __ANDROID__
 
-#include "system/http_android.h"
-
 #include "system/android_jni.h"
+#include "system/platform_https.h"
 
 #include <spdlog/spdlog.h>
 
@@ -14,7 +13,7 @@
 #include <cstdint>
 #include <jni.h>
 
-namespace helix::android {
+namespace helix::platform_https {
 
 namespace {
 
@@ -50,7 +49,7 @@ bool find_bridge_method(const char* name, const char* signature, BridgeMethod& o
         error = "JNI env unavailable";
         return false;
     }
-    out.cls = helix_activity_class(out.env);
+    out.cls = android::helix_activity_class(out.env);
     if (!out.cls) {
         error = "HelixActivity class not found";
         return false;
@@ -257,6 +256,6 @@ bool https_get_bytes(const std::string& url, const std::string& user_agent, int 
     return true;
 }
 
-} // namespace helix::android
+} // namespace helix::platform_https
 
 #endif // __ANDROID__

@@ -41,6 +41,7 @@
 #include "motion_envelope.h"
 #include "pa_calibration_run.h"
 #include "pause_descriptor.h"
+#include "platform_build.h"
 #include "platform_info.h"
 #include "plr_backend.h"
 #include "power_device_parse.h"
@@ -67,8 +68,8 @@
 #include "webcam_service_health.h"
 #include "z_offset_persistence.h"
 
-#ifdef __ANDROID__
-#include "system/http_android.h"
+#ifdef HELIX_SANDBOXED_APP_BUILD
+#include "system/platform_https.h"
 #endif
 
 #include <algorithm>
@@ -80,16 +81,15 @@
 namespace helix {
 
 bool probe_snapshot_reachable(const std::string& snapshot_url) {
-#ifdef __ANDROID__
+#ifdef HELIX_SANDBOXED_APP_BUILD
     if (needs_platform_tls(snapshot_url, HV_WITH_SSL)) {
         // The bridge gets the probe's total budget as one deadline over
         // connect, handshake and response, which bounds the HTTP worker it runs
-        // on. The
-        // platform bridge has no separate connect budget, and accepts any 2xx.
+        // on. The platform bridge has no separate connect budget, and accepts any 2xx.
         std::string body;
-        const bool ok =
-            android::https_get_bytes(snapshot_url, HELIX_USER_AGENT, kSnapshotProbeTotalTimeoutSec,
-                                     kMaxPlatformSnapshotBytes, body);
+        const bool ok = platform_https::https_get_bytes(snapshot_url, HELIX_USER_AGENT,
+                                                        kSnapshotProbeTotalTimeoutSec,
+                                                        kMaxPlatformSnapshotBytes, body);
         if (!ok) {
             spdlog::debug("[Discovery] Snapshot probe of {} via platform TLS failed", snapshot_url);
         }
@@ -161,7 +161,7 @@ bool probe_status_is_ok(const std::string& url, bool require_image) {
 }
 
 bool probe_image_reachable(const std::string& url) {
-#ifdef __ANDROID__
+#ifdef HELIX_SANDBOXED_APP_BUILD
     if (needs_platform_tls(url, HV_WITH_SSL)) {
         return false;
     }
@@ -170,7 +170,7 @@ bool probe_image_reachable(const std::string& url) {
 }
 
 bool probe_stream_reachable(const std::string& stream_url) {
-#ifdef __ANDROID__
+#ifdef HELIX_SANDBOXED_APP_BUILD
     if (needs_platform_tls(stream_url, HV_WITH_SSL)) {
         // The platform bridge reads a whole body, which a live stream never ends.
         spdlog::debug("[Discovery] Stream probe of {} skipped: no TLS for a headers-only read",
