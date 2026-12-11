@@ -1535,12 +1535,12 @@ class PrinterPrintState {
     // Share of the job's work in excluded objects, fed to eta_estimator_.
     double excluded_work_share_ = 0.0;
 
-    // print_duration and progress where this job's preparation handed over to
-    // printing, fed to eta_estimator_. Zero until that edge is seen in this
-    // job, so a reconnect mid-print takes nothing out of the rate.
+    // print_duration and the file's byte position where this job's preparation
+    // handed over to printing, fed to eta_estimator_. Unset until that edge is
+    // seen in this job, so a reconnect mid-print takes nothing out of the rate.
     struct EtaPrepEnd {
         int clock_s = 0;
-        double progress_pct = 0.0;
+        double file_fraction = -1.0;
     };
     EtaPrepEnd eta_prep_end_;
 

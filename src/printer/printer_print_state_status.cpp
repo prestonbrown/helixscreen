@@ -437,9 +437,10 @@ PrintEtaInputs PrinterPrintState::eta_inputs() {
     PrintEtaInputs in;
     in.progress_pct = lv_subject_get_int(&print_progress_);
     in.progress_fraction = slicer_progress_active_ ? slicer_progress_ : file_progress_fraction_;
+    in.file_fraction = file_progress_fraction_;
     in.print_duration_s = lv_subject_get_int(&print_duration_);
     in.prep_clock_s = eta_prep_end_.clock_s;
-    in.prep_progress_pct = eta_prep_end_.progress_pct;
+    in.prep_file_fraction = eta_prep_end_.file_fraction;
     in.slicer_estimate_s = estimated_print_time_;
     in.preprint_remaining_s = lv_subject_get_int(&preprint_remaining_);
     in.excluded_share = excluded_work_share_;
@@ -581,6 +582,12 @@ void PrinterPrintState::apply_virtual_sdcard(const nlohmann::json& status,
     // Not while paused, for the reason display_status is not read then.
     if (get_print_lifecycle() != PrintState::Paused) {
         file_progress_fraction_ = *file_progress;
+        // The byte position stands still through PRINT_START, so Moonraker
+        // may not have resent it since this print's reset. Then the first
+        // position after preparation ends is where printing began.
+        if (eta_prep_end_.clock_s > 0 && eta_prep_end_.file_fraction < 0.0) {
+            eta_prep_end_.file_fraction = *file_progress;
+        }
     }
 
     // Update print_progress_ subject (skipped when slicer is active

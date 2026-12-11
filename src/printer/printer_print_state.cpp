@@ -1165,11 +1165,10 @@ void PrinterPrintState::publish_lifecycle_state() {
     // leave out.
     if (current == static_cast<int>(PrintState::Preparing) &&
         derived == static_cast<int>(PrintState::Printing)) {
-        const PrintEtaInputs in = eta_inputs();
-        eta_prep_end_.clock_s = in.print_duration_s;
-        eta_prep_end_.progress_pct = PrintEtaEstimator::progress_fraction(in) * 100.0;
-        spdlog::debug("[PrinterPrintState] Preparation ended at print_duration={}s, {:.2f}%",
-                      eta_prep_end_.clock_s, eta_prep_end_.progress_pct);
+        eta_prep_end_.clock_s = lv_subject_get_int(&print_duration_);
+        eta_prep_end_.file_fraction = file_progress_fraction_;
+        spdlog::debug("[PrinterPrintState] Preparation ended at print_duration={}s, file {:.4f}",
+                      eta_prep_end_.clock_s, eta_prep_end_.file_fraction);
     }
 
     if (current != derived) {
