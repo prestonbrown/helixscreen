@@ -25,8 +25,10 @@ SPEC_DIR = ROOT / "scripts/printer_filament_specs"
 MAX_TIER_HEIGHT = 300
 # The runtime rejects a mask labeling more slots than PrinterImageFilamentPalette::kMaxSlots.
 MAX_LABEL = 16
-# A lane shaded far darker than the others renders a white spool charcoal.
+# A lane shaded far darker than the others renders a white spool charcoal, and a
+# median under the floor renders every white spool grey.
 MIN_MEDIAN_RATIO = 0.8
+MIN_MEDIAN_SHADE = 150
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import printer_filament_mask as tool  # noqa: E402
@@ -103,7 +105,6 @@ def test_labels_are_exactly_the_sidecar_lanes(mask_path):
     blue = set(np.unique(mask[..., 2]).tolist()) - {0}
     assert red == lanes
     assert int(mask[..., 0].min()) == 0
-    assert int(mask[..., 0].max()) == max(lanes)
     assert blue <= lanes
 
 
@@ -117,6 +118,7 @@ def test_every_lane_shades_alike(mask_path):
         if lane
     }
     assert min(medians.values()) >= MIN_MEDIAN_RATIO * max(medians.values()), medians
+    assert min(medians.values()) >= MIN_MEDIAN_SHADE, medians
 
 
 @pytest.mark.parametrize("mask_path", MASKS, ids=lambda p: p.stem)
@@ -130,6 +132,18 @@ def test_generated_mask_matches_its_spec(mask_path):
     # Pillow versions may rasterize a polygon edge a pixel apart; labels otherwise agree.
     agree = (rebuilt[..., 0] == mask[..., 0]).mean()
     assert agree >= 0.995, f"{agree:.4f}: rerun scripts/printer_filament_mask.py on the spec"
+    assert np.array_equal(rebuilt[..., 2], mask[..., 2]), "silhouettes differ: rerun the tool"
+    both = (rebuilt[..., 0] == mask[..., 0]) & (mask[..., 0] > 0)
+    shade_error = np.abs(rebuilt[..., 1].astype(int) - mask[..., 1].astype(int))[both]
+    assert (shade_error <= 2).mean() >= 0.995, "shading differs: rerun the tool"
+
+
+def test_a_spec_must_be_named_after_its_picture(tmp_path):
+    spec = json.loads((SPEC_DIR / f"{MASKS[0].stem}.json").read_text())
+    misnamed = tmp_path / "some-other-printer.json"
+    misnamed.write_text(json.dumps(spec))
+    with pytest.raises(tool.SpecError, match="named after its picture"):
+        tool.load_spec(misnamed)
 
 
 def test_every_sidecar_has_its_mask():

@@ -9,10 +9,12 @@ home widget's contain-fit spends on nothing, and narrows the band its callout
 chips need. regions.json is rewritten for every cropped image (new size, every
 normalized point remapped to the same content pixel), so tags survive a crop.
 A picture with a live-filament mask has its spec moved by the crop and its mask
-rebuilt (scripts/printer_filament_mask.py); a mask that cannot be rebuilt (no
-spec, or a hand-made one) stops the run before any file is written.
+rebuilt (scripts/printer_filament_mask.py), all in memory first: a mask that
+cannot be rebuilt (no spec, a hand-made or invalid one) stops the run before any
+file is written.
 
-Idempotent. Needs Pillow.
+Idempotent. Needs Pillow; a crop of a picture with a mask also needs numpy (the
+repo's .venv has both).
 
     scripts/trim_printer_images.py             # crop in place
     scripts/trim_printer_images.py --dry-run   # report what would change
@@ -74,34 +76,38 @@ def write_regions(regions: dict) -> None:
     REGIONS.write_text("{\n" + ",\n".join(lines) + "\n}\n")
 
 
-def mask_blockers(names) -> list[str]:
-    """Why each of these pictures' masks could not follow a crop; empty when all can."""
-    # Imported here: --check runs at commit and needs Pillow alone, not the mask tool's numpy.
-    import printer_filament_mask
+def plan_masks(crops):
+    """(blockers, planned) for a batch of crops, before any file is written.
 
-    blockers = []
-    for stem in names:
-        if not (printer_filament_mask.MASK_DIR / f"{stem}.png").exists():
+    planned maps each masked picture's stem to its moved spec and the mask rebuilt
+    from it against the cropped picture, in memory. A blocker names a mask that
+    cannot follow its crop: no spec, a hand-made one, or one the tool refuses.
+    """
+    # Imported only when a crop is due: --check runs at commit and needs Pillow alone.
+    import numpy as np
+    import printer_filament_mask as tool
+
+    blockers, planned = [], {}
+    for path, im, box in crops:
+        stem = path.stem
+        if not (tool.MASK_DIR / f"{stem}.png").exists():
             continue
-        spec_path = printer_filament_mask.spec_for(stem)
+        spec_path = tool.spec_for(stem)
         if spec_path is None:
-            blockers.append(f"{stem}: its filament mask has no spec in "
-                            f"{printer_filament_mask.SPEC_DIR}")
-        elif not printer_filament_mask.is_generated(json.loads(spec_path.read_text())):
-            blockers.append(f"{stem}: its filament mask is hand-made; re-author it for the new crop")
-    return blockers
-
-
-def follow_crop(stem: str, box) -> None:
-    """Move a picture's mask spec by the crop and rebuild the mask from it."""
-    import printer_filament_mask
-
-    spec_path = printer_filament_mask.spec_for(stem)
-    if spec_path is None:
-        return
-    spec = json.loads(spec_path.read_text())
-    printer_filament_mask.write_spec(spec_path, printer_filament_mask.translate_spec(spec, box[0], box[1]))
-    printer_filament_mask.generate(spec_path)
+            blockers.append(f"{stem}: its filament mask has no spec in {tool.SPEC_DIR}")
+            continue
+        try:
+            spec = tool.load_spec(spec_path)
+            if not tool.is_generated(spec):
+                blockers.append(f"{stem}: its filament mask is hand-made; re-author it for the new crop")
+                continue
+            moved = tool.translate_spec(spec, box[0], box[1])
+            mask = tool.build(moved, np.array(im.crop(box).convert("RGBA")))
+        except (ValueError, KeyError, TypeError, OSError) as err:
+            blockers.append(f"{stem}: its filament mask cannot be rebuilt: {err}")
+            continue
+        planned[stem] = (spec_path, moved, mask)
+    return blockers, planned
 
 
 def main() -> int:
@@ -124,19 +130,31 @@ def main() -> int:
         print(f"{path.name}: {im.width}x{im.height} -> {new_w}x{new_h}")
     untrimmed = [path.name for path, _, _ in crops]
 
-    if not (args.dry_run or args.check):
-        blockers = mask_blockers(path.stem for path, _, _ in crops)
+    if crops and not (args.dry_run or args.check):
+        blockers, planned = plan_masks(crops)
         if blockers:
             for reason in blockers:
                 print(f"FAIL: {reason}", file=sys.stderr)
             print("Nothing was cropped.", file=sys.stderr)
             return 1
-        for path, im, box in crops:
-            info = {k: im.info[k] for k in ("transparency", "icc_profile", "dpi") if k in im.info}
-            im.crop(box).save(path, "PNG", optimize=True, **info)
-            if path.stem in regions:
-                regions[path.stem] = remap_entry(regions[path.stem], box)
-            follow_crop(path.stem, box)
+        import printer_filament_mask as tool
+
+        saved = False
+        try:
+            for path, im, box in crops:
+                info = {k: im.info[k] for k in ("transparency", "icc_profile", "dpi") if k in im.info}
+                im.crop(box).save(path, "PNG", optimize=True, **info)
+                saved = True
+                if path.stem in regions:
+                    regions[path.stem] = remap_entry(regions[path.stem], box)
+                if path.stem in planned:
+                    spec_path, moved, mask = planned[path.stem]
+                    tool.write_spec(spec_path, moved)
+                    tool.write_mask(path.stem, mask)
+        finally:
+            # Whatever was cropped keeps regions.json in step, even when a later write fails.
+            if saved:
+                write_regions(regions)
 
     if args.check:
         if untrimmed:
@@ -144,8 +162,6 @@ def main() -> int:
                   "run scripts/trim_printer_images.py", file=sys.stderr)
             return 1
         return 0
-    if untrimmed and not args.dry_run:
-        write_regions(regions)
     print(f"{len(untrimmed)} image(s) {'to crop' if args.dry_run else 'cropped'}")
     return 0
 

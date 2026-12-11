@@ -301,18 +301,31 @@ def write_spec(path, spec):
     path.write_text(text + "\n")
 
 
-def generate(spec_path, preview_path=None):
-    spec = json.loads(spec_path.read_text())
+def load_spec(spec_path):
+    """A spec, refused when it lacks a required field or is not named after its picture."""
+    spec = json.loads(Path(spec_path).read_text())
     for key in ("source", "lanes", "provenance"):
         if key not in spec:
             raise SpecError(f"{spec_path}: missing '{key}'")
-    source_path = SOURCE_DIR / spec["source"]
-    with Image.open(source_path) as img:
+    # The trimmer and the tests find a picture's spec by its name, and the mask is
+    # named after the source: a mismatch would rebuild some other picture's mask.
+    if Path(spec["source"]).stem != Path(spec_path).stem:
+        raise SpecError(f"{spec_path}: names source '{spec['source']}'; a spec is named after its picture")
+    return spec
+
+
+def write_mask(image_stem, mask):
+    mask_path = MASK_DIR / f"{image_stem}.png"
+    Image.fromarray(mask, "RGBA").save(mask_path, optimize=True)
+    return mask_path
+
+
+def generate(spec_path, preview_path=None):
+    spec = load_spec(spec_path)
+    with Image.open(SOURCE_DIR / spec["source"]) as img:
         source = np.array(img.convert("RGBA"))
     mask = build(spec, source)
-    stem = Path(spec["source"]).stem
-    mask_path = MASK_DIR / f"{stem}.png"
-    Image.fromarray(mask, "RGBA").save(mask_path, optimize=True)
+    mask_path = write_mask(Path(spec["source"]).stem, mask)
     if preview_path:
         preview(source, mask).save(preview_path)
     medians = {
