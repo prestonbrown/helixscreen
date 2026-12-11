@@ -1,46 +1,133 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The authored winding labels must match physical lane positions, not UI row order."""
+"""Every live-filament mask must match its picture and its sidecar's lane positions.
 
+The format is in assets/images/printer_filament/README.md. Each mask's sidecar
+(<image>.json beside it) names a point inside every lane's winding, in source-image
+pixels; these tests check the mask against those points, never against hard-coded
+coordinates, so a new printer needs a sidecar and no new test.
+"""
+
+import json
+import sys
 from pathlib import Path
+from statistics import median
 
+import numpy as np
+import pytest
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
+MASK_DIR = ROOT / "assets/images/printer_filament"
+SOURCE_DIR = ROOT / "assets/images/printers"
+# The largest prerendered tier; the runtime samples the mask nearest-neighbor.
+MAX_TIER_HEIGHT = 300
+# The runtime rejects a mask labeling more slots than PrinterImageFilamentPalette::kMaxSlots.
+MAX_LABEL = 16
+# A lane shaded far darker than the others renders a white spool charcoal.
+MIN_MEDIAN_RATIO = 0.8
+
+sys.path.insert(0, str(ROOT / "scripts"))
+import printer_filament_mask as tool  # noqa: E402
+
+MASKS = sorted(MASK_DIR.glob("*.png"))
 
 
-def test_winding_mask_matches_source_and_physical_lane_order():
-    images = ROOT / "assets/images"
-    with Image.open(images / "printers/flashforge-adventurer-5x.png") as source:
-        with Image.open(images / "printer_filament/flashforge-adventurer-5x.png") as mask:
-            assert mask.mode == "RGBA"
-            assert mask.height <= 300
-            assert abs(mask.width * source.height - mask.height * source.width) <= source.width + source.height
-            for point, lane in [
-                ((480, 260), 1),  # top front
-                ((480, 600), 2),  # bottom front
-                ((655, 585), 3),  # bottom rear
-                ((660, 280), 4),  # top rear
-            ]:
-                label, shade, _, coverage = mask.getpixel((point[0] * mask.width // source.width, point[1] * mask.height // source.height))
-                assert label == lane
-                assert shade > 0
-                assert coverage == 255
-            assert mask.getpixel((300 * mask.width // 741, 400 * mask.height // 800)) == (0, 0, 0, 0)  # printer hardware
-            assert mask.getchannel("R").getextrema() == (0, 4)
+def load(mask_path):
+    side = json.loads(mask_path.with_suffix(".json").read_text())
+    with Image.open(mask_path) as mask_img:
+        mode = mask_img.mode
+        mask = np.array(mask_img.convert("RGBA"))
+    with Image.open(SOURCE_DIR / side["source"]) as source_img:
+        source_size = source_img.size
+    return side, mode, mask, source_size
 
 
-def test_empty_rear_spool_silhouette_does_not_remove_loaded_front_spool():
-    with Image.open(ROOT / "assets/images/printer_filament/flashforge-adventurer-5x.png") as mask:
-        assert mask.getpixel((700 * mask.width // 741, 600 * mask.height // 800))[2] == 3  # rear flange disappears when empty
-        assert mask.getpixel((480 * mask.width // 741, 600 * mask.height // 800))[2] == 0  # foreground black spool is retained
-        assert mask.getchannel("B").getextrema() == (0, 3)
+def at(mask, source_size, point):
+    """The mask pixel the runtime samples for a source-image point."""
+    sw, sh = source_size
+    mh, mw = mask.shape[:2]
+    x, y = point
+    return tuple(int(c) for c in mask[y * mh // sh, x * mw // sw])
 
 
-def test_neutral_shading_keeps_white_spools_light_in_all_lanes():
-    from statistics import median
+def test_masks_exist():
+    assert MASKS, "no masks found: the glob or the directory moved"
 
-    with Image.open(ROOT / "assets/images/printer_filament/flashforge-adventurer-5x.png") as mask:
-        pixels = list(mask.getdata())
-        for lane in range(1, 5):
-            shades = [g for r, g, b, a in pixels if r == lane and a == 255]
-            assert 175 <= median(shades) <= 215
+
+@pytest.mark.parametrize("mask_path", MASKS, ids=lambda p: p.stem)
+def test_mask_has_a_sidecar_naming_its_source(mask_path):
+    sidecar = mask_path.with_suffix(".json")
+    assert sidecar.exists(), f"{mask_path.name} has no sidecar {sidecar.name}"
+    side = json.loads(sidecar.read_text())
+    assert side["source"] == mask_path.name
+    assert (SOURCE_DIR / side["source"]).exists()
+    assert side["provenance"]["status"] in {"confirmed", "owner-reported", "unconfirmed"}
+    assert side["lanes"], "a sidecar lists at least one lane"
+
+
+@pytest.mark.parametrize("mask_path", MASKS, ids=lambda p: p.stem)
+def test_mask_matches_its_source_picture(mask_path):
+    side, mode, mask, (sw, sh) = load(mask_path)
+    mh, mw = mask.shape[:2]
+    assert mode == "RGBA"
+    assert mh <= MAX_TIER_HEIGHT
+    # The runtime's tolerance: integer contain resizes round by a pixel.
+    assert abs(mw * sh - mh * sw) <= max(mw, sw) + max(mh, sh)
+
+
+@pytest.mark.parametrize("mask_path", MASKS, ids=lambda p: p.stem)
+def test_sidecar_points_carry_their_labels(mask_path):
+    side, _, mask, source_size = load(mask_path)
+    for lane in side["lanes"]:
+        label, shade, blue, coverage = at(mask, source_size, lane["point"])
+        where = f"lane {lane['label']} ({lane['position']}) at {lane['point']}"
+        assert label == lane["label"], where
+        assert shade > 0, where
+        assert coverage == 255, where
+        # A loaded front spool never sits inside another lane's empty silhouette.
+        assert blue in (0, lane["label"]), where
+        if "silhouette_point" in lane:
+            assert at(mask, source_size, lane["silhouette_point"])[2] == lane["label"], where
+    for point in side.get("hardware_points", []):
+        assert at(mask, source_size, point) == (0, 0, 0, 0), f"hardware at {point}"
+
+
+@pytest.mark.parametrize("mask_path", MASKS, ids=lambda p: p.stem)
+def test_labels_are_exactly_the_sidecar_lanes(mask_path):
+    side, _, mask, _ = load(mask_path)
+    lanes = {lane["label"] for lane in side["lanes"]}
+    assert max(lanes) <= MAX_LABEL
+    red = set(np.unique(mask[..., 0]).tolist()) - {0}
+    blue = set(np.unique(mask[..., 2]).tolist()) - {0}
+    assert red == lanes
+    assert int(mask[..., 0].min()) == 0
+    assert int(mask[..., 0].max()) == max(lanes)
+    assert blue <= lanes
+
+
+@pytest.mark.parametrize("mask_path", MASKS, ids=lambda p: p.stem)
+def test_every_lane_shades_alike(mask_path):
+    _, _, mask, _ = load(mask_path)
+    full = mask[..., 3] == 255
+    medians = {
+        int(lane): median(mask[..., 1][(mask[..., 0] == lane) & full].tolist())
+        for lane in np.unique(mask[..., 0])
+        if lane
+    }
+    assert min(medians.values()) >= MIN_MEDIAN_RATIO * max(medians.values()), medians
+
+
+@pytest.mark.parametrize("mask_path", MASKS, ids=lambda p: p.stem)
+def test_generated_mask_matches_its_spec(mask_path):
+    side, _, mask, _ = load(mask_path)
+    if not side.get("spec"):
+        pytest.skip("hand-made mask: no spec to regenerate it from")
+    spec = json.loads((ROOT / side["spec"]).read_text())
+    with Image.open(SOURCE_DIR / spec["source"]) as img:
+        rebuilt = tool.build(spec, np.array(img.convert("RGBA")))
+    assert rebuilt.shape == mask.shape, "rerun scripts/printer_filament_mask.py on the spec"
+    # Pillow versions may rasterize a polygon edge a pixel apart; labels otherwise agree.
+    agree = (rebuilt[..., 0] == mask[..., 0]).mean()
+    assert agree >= 0.995, f"{agree:.4f}: rerun scripts/printer_filament_mask.py on the spec"
+    assert tool.sidecar(spec, ROOT / side["spec"], mask.shape[1::-1]) == side
+
