@@ -929,9 +929,15 @@ void show_shell(lv_obj_t* art, ArtData* data, const tray::UnitShell* shell,
 
 /// The drawing named @p drawing_id, when it has art at its own lane count.
 const tray::UnitShell* drawing_with_art(const std::string& drawing_id) {
+#ifdef ESP_PLATFORM
+    // The firmware image carries no unit art and stays on logos.
+    (void)drawing_id;
+    return nullptr;
+#else
     const tray::UnitShell* shell =
         drawing_id.empty() ? nullptr : tray::unit_shell_by_id(drawing_id.c_str());
     return shell && tray::unit_shell_has_art_for(*shell, shell->art_lanes) ? shell : nullptr;
+#endif
 }
 
 } // namespace
