@@ -782,3 +782,16 @@ TEST_CASE_METHOD(NozzleTempsFixture, "nozzle_temps: two copies each lay out for 
     CHECK(target_text(wide_rows) == target_text(narrow_rows));
     CHECK(target_text(narrow_rows).find("210") != std::string::npos);
 }
+
+TEST_CASE_METHOD(NozzleTempsFixture, "nozzle_temps: a second copy's bed row reads its own copy",
+                 "[widget_size][nozzle_temps][multi_instance]") {
+    configure_one_extruder(state());
+
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps:2", state());
+    state().update_from_status(nlohmann::json{{"heater_bed", {{"temperature", 61.0}}}});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    lv_obj_t* bed_temp = h.child("bed_temp_label");
+    REQUIRE(bed_temp != nullptr);
+    CHECK(std::string(lv_label_get_text(bed_temp)).find("61") != std::string::npos);
+}
