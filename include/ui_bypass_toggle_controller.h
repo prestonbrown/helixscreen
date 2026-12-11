@@ -35,6 +35,11 @@ namespace helix::ui {
 /// cancelled — a settled controller stays detached.
 class BypassToggleController {
   public:
+    /// How long a sent enable or disable holds off further taps while the
+    /// backend has not yet reported the change. Happy Hare's disable homes the
+    /// selector (MMU_HOME), which takes several seconds on a QIDI Box.
+    static constexpr uint32_t kInFlightMs = 15000;
+
     BypassToggleController() = default;
     ~BypassToggleController();
 
@@ -91,6 +96,16 @@ class BypassToggleController {
     void disarm_backend_observer();
 
     bool pending_bypass_enable_ = false;
+    /// An enable or disable went out and the backend has not reported it yet:
+    /// is_bypass_active() still reads in_flight_from_, and kInFlightMs has not
+    /// passed since in_flight_since_ (lv_tick).
+    bool in_flight_ = false;
+    bool in_flight_from_ = false;
+    uint32_t in_flight_since_ = 0;
+    /// Remember that a command flipping bypass away from @p was_active went out.
+    void mark_in_flight(bool was_active);
+    /// Whether a tap now lands on a command still in flight.
+    [[nodiscard]] bool command_in_flight(const AmsBackend& backend) const;
     /// Continuation armed by ensure_engaged_then(), cleared as soon as it runs
     /// or the chain gives up — never left armed for the next unrelated toggle().
     std::function<void()> on_ready_;
