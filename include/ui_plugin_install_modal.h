@@ -146,7 +146,8 @@ class PluginInstallModal : public Modal {
     helix::AsyncLifetimeGuard install_lifetime_;
 
     // Widget references (populated in on_show)
-    lv_obj_t* command_textarea_ = nullptr;
+    /// The remote install command as shown, word by word, in command_words.
+    std::string command_;
     lv_obj_t* dont_ask_checkbox_ = nullptr;
 
     // Internal handlers
@@ -154,6 +155,8 @@ class PluginInstallModal : public Modal {
     void on_install_finished(const helix::HelixPluginInstaller::LocalInstallJob& job,
                              const helix::HelixPluginInstaller::LocalInstallRun& run);
     void on_copy_clicked();
+    /// Fill the command_words row with command_, one label per word.
+    void show_command_words();
     void show_installing_state();
     void show_result_state(bool success, const std::string& message);
 

@@ -6,6 +6,7 @@
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
 #include "ui_toast_manager.h"
+#include "ui_utils.h"
 
 #include "core/http_executor.h"
 #include "core/static_subject_registry.h"
@@ -178,7 +179,6 @@ void PluginInstallModal::register_callbacks() {
 // ============================================================================
 
 void PluginInstallModal::on_show() {
-    command_textarea_ = find_widget("command_textarea");
     dont_ask_checkbox_ = find_widget("dont_ask_checkbox");
 
     // Determine mode based on installer
@@ -199,10 +199,11 @@ void PluginInstallModal::on_show() {
                        helix::clipboard::os_clipboard_available() ? 0 : 1);
 
     // REMOTE mode shows the curl command to run over SSH
-    if (!is_local_mode_ && command_textarea_ && installer_) {
-        std::string cmd = installer_->get_remote_install_command();
-        lv_textarea_set_text(command_textarea_, cmd.c_str());
+    command_.clear();
+    if (!is_local_mode_ && installer_) {
+        command_ = installer_->get_remote_install_command();
     }
+    show_command_words();
 
     // Reopened while install.sh still runs: the result arrives here when it ends.
     if (install_running_) {
@@ -224,7 +225,6 @@ void PluginInstallModal::on_hide() {
     }
 
     // Clear widget references
-    command_textarea_ = nullptr;
     dont_ask_checkbox_ = nullptr;
 }
 
@@ -349,15 +349,43 @@ void PluginInstallModal::on_install_finished(
     installer_->snooze_install_prompt();
 }
 
-void PluginInstallModal::on_copy_clicked() {
-    if (!command_textarea_) {
+// LVGL breaks a line at '-' as well as at spaces, so one label would split the
+// command's "--" across two lines, which reads as "- -" to someone typing it.
+// One label per word lets the row wrap only between words.
+void PluginInstallModal::show_command_words() {
+    lv_obj_t* words = find_widget("command_words");
+    if (!words) {
         return;
     }
+    helix::ui::safe_clean_children(words);
+    size_t start = 0;
+    while (start < command_.size()) {
+        size_t end = command_.find(' ', start);
+        if (end == std::string::npos) {
+            end = command_.size();
+        }
+        if (end > start) {
+            auto* word = static_cast<lv_obj_t*>(lv_xml_create(words, "text_small", nullptr));
+            if (word) {
+                lv_label_set_text(word, command_.substr(start, end - start).c_str());
+                lv_obj_set_style_max_width(word, lv_pct(100), LV_PART_MAIN);
+                // Body colour, not muted: this is text to read and type.
+                lv_obj_set_style_text_color(word, theme_manager_get_color("text"), LV_PART_MAIN);
+                // The gap between labels stands for the space between words.
+                const lv_font_t* font = lv_obj_get_style_text_font(word, LV_PART_MAIN);
+                lv_obj_set_style_pad_column(words, lv_font_get_glyph_width(font, ' ', 0),
+                                            LV_PART_MAIN);
+            }
+        }
+        start = end + 1;
+    }
+}
 
-    const char* cmd = lv_textarea_get_text(command_textarea_);
-    if (!cmd || strlen(cmd) == 0) {
+void PluginInstallModal::on_copy_clicked() {
+    if (command_.empty()) {
         return;
     }
+    const char* cmd = command_.c_str();
 
     spdlog::info("[Plugin Install] Copying command to clipboard");
 
