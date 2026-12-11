@@ -520,7 +520,7 @@ bool generate_cached_printer_image(const std::string& source_image_path, int wid
     return result;
 }
 
-void prune_printer_image_cache(int max_files, int max_keep) {
+void prune_printer_image_cache(int max_files, int max_keep, const std::vector<std::string>& keep) {
     std::string cache_dir = get_printer_image_cache_dir();
 
     struct CacheEntry {
@@ -552,15 +552,28 @@ void prune_printer_image_cache(int max_files, int max_keep) {
     std::sort(entries.begin(), entries.end(),
               [](const CacheEntry& a, const CacheEntry& b) { return a.mtime_ns < b.mtime_ns; });
 
-    int to_remove = static_cast<int>(entries.size()) - max_keep;
-    for (int i = 0; i < to_remove; ++i) {
-        if (helix::fs::remove(entries[i].path) || errno == ENOENT) {
-            spdlog::debug("[PrinterCache] Pruned old cache entry: {}",
-                          helix::fs::filename(entries[i].path));
+    std::set<std::string> kept_names;
+    for (const auto& path : keep) {
+        kept_names.insert(std::string(helix::fs::filename(path)));
+    }
+    int remaining = static_cast<int>(entries.size());
+    int removed = 0;
+    for (const auto& entry : entries) {
+        if (remaining <= max_keep) {
+            break;
         }
+        if (kept_names.count(std::string(helix::fs::filename(entry.path))) != 0) {
+            continue;
+        }
+        if (helix::fs::remove(entry.path) || errno == ENOENT) {
+            spdlog::debug("[PrinterCache] Pruned old cache entry: {}",
+                          helix::fs::filename(entry.path));
+        }
+        --remaining;
+        ++removed;
     }
 
-    spdlog::info("[PrinterCache] Pruned {} old cache entries", to_remove);
+    spdlog::info("[PrinterCache] Pruned {} old cache entries", removed);
 }
 
 } // namespace helix

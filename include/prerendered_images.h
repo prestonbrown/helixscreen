@@ -7,6 +7,7 @@
 #include "printer_image_filament.h"
 
 #include <string>
+#include <vector>
 
 /**
  * @file prerendered_images.h
@@ -141,11 +142,15 @@ bool printer_image_source_exists(const std::string& source_image_path);
  * @brief Prune old cached printer images
  *
  * If the cache directory has more than max_files entries, deletes the oldest
- * by modification time until max_keep remain.
+ * by modification time until max_keep remain. Entries named in `keep` (a
+ * picture on screen, a generation in flight) are never deleted, though they
+ * count toward max_keep.
  *
  * @param max_files Trigger pruning when file count exceeds this (default: 10)
  * @param max_keep Keep this many files after pruning (default: 5)
+ * @param keep Cache file paths that stay whatever their age
  */
-void prune_printer_image_cache(int max_files = 10, int max_keep = 5);
+void prune_printer_image_cache(int max_files = 10, int max_keep = 5,
+                               const std::vector<std::string>& keep = {});
 
 } // namespace helix

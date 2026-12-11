@@ -12,6 +12,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <map>
 #include <utility>
 #include <vector>
@@ -29,6 +30,13 @@ std::map<std::string, std::vector<GenerationDone>>& generations_running() {
     return running;
 }
 size_t s_generations_started = 0;
+
+/// Every ExactSizeImage alive, so a prune can keep each one's shown file.
+/// Main thread only.
+std::vector<const ExactSizeImage*>& live_instances() {
+    static std::vector<const ExactSizeImage*> live;
+    return live;
+}
 
 /// The size the image takes at the next layout pass. A callout move declares a
 /// pixel rect whose coords only follow once layout runs, and this is read from
@@ -51,7 +59,25 @@ void declared_image_size(lv_obj_t* img, int32_t& w, int32_t& h) {
 ExactSizeImage::ExactSizeImage(const char* log_tag, ImageLookup image, SetSource set_src,
                                std::function<void()> request_refresh)
     : log_tag_(log_tag), image_(std::move(image)), set_src_(std::move(set_src)),
-      request_refresh_(std::move(request_refresh)) {}
+      request_refresh_(std::move(request_refresh)) {
+    live_instances().push_back(this);
+}
+
+ExactSizeImage::~ExactSizeImage() {
+    auto& live = live_instances();
+    live.erase(std::remove(live.begin(), live.end(), this), live.end());
+}
+
+void ExactSizeImage::prune_cache() {
+    std::vector<std::string> keep;
+    for (const auto& [path, askers] : generations_running())
+        keep.push_back(path);
+    for (const ExactSizeImage* image : live_instances()) {
+        if (!image->shown_cache_file_.empty())
+            keep.push_back(image->shown_cache_file_);
+    }
+    helix::prune_printer_image_cache(10, 5, keep);
+}
 
 void ExactSizeImage::watch_filament() {
     if (filament_observer_ || printer_image_filament_mask(source_).empty()) {
@@ -110,6 +136,7 @@ void ExactSizeImage::show_exact(lv_obj_t* img, const std::string& lvgl_path) {
     lv_image_set_scale(img, LV_SCALE_NONE);
     set_src_(img, lvgl_path);
     displayed_path_ = lvgl_path;
+    shown_cache_file_ = lvgl_path.compare(0, 2, "A:") == 0 ? lvgl_path.substr(2) : lvgl_path;
     displayed_source_ = source_;
     palette_refresh_pending_ = false;
 }
@@ -158,6 +185,7 @@ void ExactSizeImage::show_scaled(const std::string& source) {
     // DECLARATIVE_OK: cached asset choice from measured size
     lv_image_set_inner_align(img, LV_IMAGE_ALIGN_CONTAIN);
     displayed_path_ = source;
+    shown_cache_file_.clear();
     displayed_source_ = source;
     palette_refresh_pending_ = false;
     spdlog::debug("[{}] Source image: '{}'", log_tag_, source);
@@ -237,6 +265,12 @@ void ExactSizeImage::generate_if_missing(const std::string& source) {
             waiting.erase(it);
             for (auto& asker : askers)
                 asker(generated);
+            // Each palette writes its own entry, so a session of spool changes
+            // would fill the cache dir. Pruned here, on the main thread, after
+            // the askers took the new frame: no instance can start showing a
+            // file between the keep list being taken and the delete.
+            if (generated)
+                prune_cache();
         });
     });
 }

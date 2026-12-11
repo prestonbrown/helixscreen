@@ -31,9 +31,10 @@ const std::string kUnmaskedArt = "A:assets/images/printers/generic-corexy.png";
 namespace helix::ui {
 class ExactSizeImageTestAccess {
   public:
-    static void display(ExactSizeImage& image, lv_obj_t* obj, const std::string& source) {
+    static void display(ExactSizeImage& image, lv_obj_t* obj, const std::string& source,
+                        const std::string& frame = "A:already-generated.bin") {
         image.source_ = source;
-        image.show_exact(obj, "A:already-generated.bin");
+        image.show_exact(obj, frame);
     }
     static void palette(ExactSizeImage& image, const PrinterImageFilamentPalette& palette) {
         image.update_filament_palette(palette);
@@ -274,6 +275,69 @@ TEST_CASE_METHOD(LVGLTestFixture, "two surfaces asking for one copy share one ge
         b.cancel();
     }
     std::filesystem::remove(cache_path, ec);
+    lv_obj_delete(img_a);
+    lv_obj_delete(img_b);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "palette churn leaves the cache within its budget",
+                 "[exact_size_image][filament_image]") {
+    // Every palette writes its own entry. Eleven older entries stand in for a
+    // session of spool changes; the oldest is still on another surface.
+    namespace fs = std::filesystem;
+    const fs::path dir = helix::get_printer_image_cache_dir();
+    fs::create_directories(dir);
+    std::vector<fs::path> seeded;
+    const auto now = fs::file_time_type::clock::now();
+    for (int i = 0; i < 11; ++i) {
+        const fs::path entry = dir / ("palette-churn-" + std::to_string(i) + ".bin");
+        { std::ofstream(entry) << "frame"; }
+        fs::last_write_time(entry, now - std::chrono::hours(24 - i));
+        seeded.push_back(entry);
+    }
+    const fs::path on_screen = seeded.front();
+
+    lv_obj_t* img_a = lv_image_create(test_screen());
+    lv_obj_t* img_b = lv_image_create(test_screen());
+    lv_obj_set_size(img_a, kSide, kSide);
+    lv_obj_update_layout(test_screen());
+    const std::string source = kUnmaskedArt;
+    const std::string cache_path = helix::get_cached_printer_image_path(source, kSide, kSide);
+    std::error_code ec;
+    fs::remove(cache_path, ec);
+    {
+        const auto set_src = [](lv_obj_t* obj, const std::string& src) {
+            lv_image_set_src(obj, src.c_str());
+        };
+        ExactSizeImage a("PruneTestA", [img_a]() { return img_a; }, set_src);
+        ExactSizeImage b("PruneTestB", [img_b]() { return img_b; }, set_src);
+        helix::ui::ExactSizeImageTestAccess::display(b, img_b, source, "A:" + on_screen.string());
+
+        a.generate_if_missing(source);
+        const std::string exact = "A:" + cache_path;
+        const auto deadline = std::chrono::steady_clock::now() + kGenerationBudget;
+        const auto shows_exact = [&]() {
+            const void* src = lv_image_get_src(img_a);
+            return src && lv_image_src_get_type(src) == LV_IMAGE_SRC_FILE &&
+                   exact == static_cast<const char*>(src);
+        };
+        while (!shows_exact() && std::chrono::steady_clock::now() < deadline) {
+            helix::ui::UpdateQueue::instance().drain();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        REQUIRE(shows_exact());
+
+        size_t entries = 0;
+        for (const auto& e : fs::directory_iterator(dir))
+            entries += e.is_regular_file() ? 1 : 0;
+        CHECK(entries <= 10);
+        CHECK(fs::exists(on_screen));
+        CHECK(fs::exists(cache_path));
+        a.cancel();
+        b.cancel();
+    }
+    for (const auto& entry : seeded)
+        fs::remove(entry, ec);
+    fs::remove(cache_path, ec);
     lv_obj_delete(img_a);
     lv_obj_delete(img_b);
 }

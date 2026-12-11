@@ -33,6 +33,9 @@ class ExactSizeImage {
 
     ExactSizeImage(const char* log_tag, ImageLookup image, SetSource set_src,
                    std::function<void()> request_refresh = {});
+    ~ExactSizeImage();
+    ExactSizeImage(const ExactSizeImage&) = delete;
+    ExactSizeImage& operator=(const ExactSizeImage&) = delete;
 
     /// Shows the cached copy of `source` for the image's declared size, when one
     /// is on disk. False when the image has no size yet or nothing is cached.
@@ -67,6 +70,8 @@ class ExactSizeImage {
     void watch_filament();
     void refresh_filament();
     void update_filament_palette(const PrinterImageFilamentPalette& next);
+    /// Prunes the cache, keeping every file an instance shows or a worker writes.
+    static void prune_cache();
 
     const char* log_tag_;
     ImageLookup image_;
@@ -77,6 +82,9 @@ class ExactSizeImage {
     /// What the image was last pointed at, so a repeat does not invalidate it.
     std::string displayed_path_;
     std::string displayed_source_;
+    /// The cache file the image points at, kept until show_scaled() replaces
+    /// it; forget_displayed() leaves it, since the widget still shows it.
+    std::string shown_cache_file_;
     bool palette_refresh_pending_ = false;
     /// The (source, size) apply() last resolved, and whether that was a hit.
     std::string applied_source_;
