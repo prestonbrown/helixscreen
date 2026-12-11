@@ -14,11 +14,13 @@ The identity locale is read from kIdentityLocale in include/translation_loader.h
 so the packagers and the loader cannot disagree about which pack is skipped.
 """
 
+import functools
 import os
 import re
 from pathlib import Path
 
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The tree these scripts belong to, through any symlink a sandbox put in front.
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 LOADER_HEADER = os.path.join(REPO_ROOT, "include", "translation_loader.h")
 # The locale files, one per language the app offers (docs/devel/TRANSLATION_SYSTEM.md).
 LOCALE_YAML_DIR = os.path.join(REPO_ROOT, "translations")
@@ -35,10 +37,30 @@ def _identity_locale(header=LOADER_HEADER):
     return m.group(1)
 
 
-IDENTITY_LOCALE = _identity_locale()
+@functools.cache
+def identity_locale() -> str:
+    """kIdentityLocale, read on first use: importing this module needs no header,
+    so a tree holding scripts/ alone can still minify and stage."""
+    try:
+        return _identity_locale()
+    except (OSError, RuntimeError) as e:
+        raise SystemExit(f"FAIL: the identity locale comes from {LOADER_HEADER} "
+                         f"(include/translation_loader.h, kIdentityLocale), which decides "
+                         f"which translation XML gets no pack: {e}")
 
-# File names under ui_xml/translations/ that get no compact pack.
-UNLOADED_TRANSLATION_FILES = (MERGED_CATALOGUE, f"{IDENTITY_LOCALE}.xml")
+
+def unloaded_translation_files() -> tuple:
+    """File names under ui_xml/translations/ that get no compact pack."""
+    return (MERGED_CATALOGUE, f"{identity_locale()}.xml")
+
+
+def __getattr__(name):
+    # IDENTITY_LOCALE and UNLOADED_TRANSLATION_FILES, computed when first read.
+    if name == "IDENTITY_LOCALE":
+        return identity_locale()
+    if name == "UNLOADED_TRANSLATION_FILES":
+        return unloaded_translation_files()
+    raise AttributeError(name)
 
 # The translation XML under a ui_xml/ root, which no package ships. Plugin
 # translations live in each plugin's own i18n/ directory and are not matched.
@@ -48,11 +70,15 @@ UNSHIPPED_XML_GLOB = "translations/*.xml"
 def pack_sources(translations_dir) -> dict:
     """{lang: path} of every per-locale XML in translations_dir that gets a pack."""
     return {p.stem: p for p in sorted(Path(translations_dir).glob("*.xml"))
-            if p.name not in UNLOADED_TRANSLATION_FILES}
+            if p.name not in unloaded_translation_files()}
 
 
 def expected_languages(yaml_dir=LOCALE_YAML_DIR) -> list:
     """Every language that must have a pack: one per locale file, but the identity
     locale's. Read from the YAML, not the XML, so a language whose XML went
     missing is still expected."""
-    return sorted(p.stem for p in Path(yaml_dir).glob("*.yml") if p.stem != IDENTITY_LOCALE)
+    locales = sorted(p.stem for p in Path(yaml_dir).glob("*.yml"))
+    if not locales:
+        raise SystemExit(f"FAIL: no locale files (*.yml) in {yaml_dir}, so no language "
+                         f"is expected to have a translation pack")
+    return [lang for lang in locales if lang != identity_locale()]

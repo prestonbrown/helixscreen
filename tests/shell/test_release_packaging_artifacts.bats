@@ -119,6 +119,9 @@ release_package_body() {
     mkdir -p "$src"
     cp -a ui_xml config moonraker-plugin "$src/"
     ln -s "$PWD/scripts" "$src/scripts"
+    # The packs every release-* target writes first (translation-packs).
+    python3 scripts/compact_translation_pack.py write "$src/ui_xml/translations" \
+        || fail "cannot write the translation packs"
     run make -C "$src" --no-print-directory -f "$mkfile" stage
     [ "$status" -eq 0 ] || fail "release-copy-xml-config failed: $output"
 
@@ -129,6 +132,9 @@ release_package_body() {
     [ ! -e "$stage/moonraker-plugin/tests" ] || fail "plugin tests shipped in release tree"
     [ -z "$(find "$stage/moonraker-plugin" -name __pycache__ -print -quit)" ] \
         || fail "bytecode cache shipped in release tree"
+    [ -f "$stage/ui_xml/translations/de.hxtr" ] || fail "release tree ships no German pack"
+    [ -z "$(find "$stage/ui_xml/translations" -name '*.xml' -print -quit)" ] \
+        || fail "translation XML shipped in release tree"
 }
 
 # ============================================================================
