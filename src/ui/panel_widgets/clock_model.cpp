@@ -8,6 +8,7 @@
 #include "core/text_io.h"
 #include "core/timer_guard.h"
 #include "display_format.h"
+#include "helix/ui/text_metrics.h"
 #include "locale_formats.h"
 #include "lvgl/lvgl.h"
 #include "subject_debug_registry.h"
@@ -15,6 +16,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <ctime>
 #include <optional>
@@ -129,6 +131,18 @@ void clock_model_release_ticking() {
 
 bool clock_model_ticking() {
     return s_tick != nullptr;
+}
+
+int clock_widest_time_px(const lv_font_t* font, std::string (*format)(const struct tm*)) {
+    struct tm t {};
+    t.tm_min = 58;
+    int widest = 0;
+    for (int hour = 0; hour < 24; ++hour) {
+        t.tm_hour = hour;
+        widest =
+            std::max(widest, static_cast<int>(helix::ui::text_width(format(&t).c_str(), font)));
+    }
+    return widest;
 }
 
 } // namespace helix

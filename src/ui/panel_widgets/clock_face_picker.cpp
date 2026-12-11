@@ -7,6 +7,7 @@
 
 #include "ui_event_safety.h"
 
+#include "clock_model.h"
 #include "core/subject.h"
 #include "core/text_io.h"
 #include "helix/xml/indexed_subject_pool.h"
@@ -16,6 +17,8 @@
 #include "widget_subjects.h"
 
 #include <spdlog/spdlog.h>
+
+#include <algorithm>
 
 namespace helix {
 
@@ -112,7 +115,15 @@ void ClockFacePicker::on_created(lv_obj_t* menu_obj) {
     const lv_color_t surround = menu_card != nullptr
                                     ? lv_obj_get_style_bg_color(menu_card, LV_PART_MAIN)
                                     : theme_manager_get_color("card_bg");
-    int32_t box_w = 0;
+    // Every preview box is as wide as the widest of the painted faces and the Text row's time,
+    // so the names line up.
+    lv_obj_t* text_box = lv_obj_find_by_name(menu_obj, "clock_face_preview_text");
+    const lv_obj_t* time_label = text_box != nullptr ? lv_obj_get_child(text_box, 0) : nullptr;
+    const int32_t time_w =
+        time_label != nullptr
+            ? clock_widest_time_px(lv_obj_get_style_text_font(time_label, LV_PART_MAIN))
+            : 0;
+    int32_t box_w = time_w;
     for (size_t i = 0; i < kPaintedFaces; ++i) {
         const std::string name = "clock_face_preview_" + std::to_string(i);
         lv_obj_t* box = lv_obj_find_by_name(menu_obj, name.c_str());
@@ -124,7 +135,7 @@ void ClockFacePicker::on_created(lv_obj_t* menu_obj) {
         // A dial is square; a row of four cards or tubes is wider than tall.
         const bool analog = face != ClockFace::FLIP && face != ClockFace::NIXIE;
         const int32_t w = analog ? h : h * 2;
-        box_w = h * 2;
+        box_w = std::max(time_w, h * 2);
         // DECLARATIVE_OK: the preview box takes the size of the widest face painted into it.
         lv_obj_set_width(box, box_w);
         ClockFaceTempo still;
@@ -132,8 +143,7 @@ void ClockFacePicker::on_created(lv_obj_t* menu_obj) {
                           ui::Rgb{surround.red, surround.green, surround.blue},
                           ClockFaceHost::PREVIEW);
     }
-    // The Text row's preview box lines its name up with the painted rows' names.
-    if (lv_obj_t* text_box = lv_obj_find_by_name(menu_obj, "clock_face_preview_text")) {
+    if (text_box != nullptr) {
         // DECLARATIVE_OK: matches the painted previews' measured width.
         lv_obj_set_width(text_box, box_w);
     }
