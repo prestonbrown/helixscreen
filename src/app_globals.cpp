@@ -33,6 +33,7 @@
 #include "core/static_subject_registry.h"
 #include "core/subject.h"
 #include "env_knobs.h"
+#include "helix_features.h"
 #include "panel_widget_manager.h"
 #include "platform_capabilities.h"
 #include "platform_info.h"
@@ -89,6 +90,7 @@ static helix::Subject g_screen_power_supported_subject;
 static helix::Subject g_camera_supported_subject;
 static helix::Subject g_console_supported_subject;
 static helix::Subject g_host_terminal_supported_subject;
+static helix::Subject g_timelapse_viewer_supported_subject;
 static helix::Subject g_u1_restore_stock_offered_subject;
 static helix::Subject g_platform_tier_subject;
 static helix::Subject g_wizard_active_subject;
@@ -277,6 +279,13 @@ void app_globals_init_subjects() {
     //   <bind_flag_if_eq subject="platform_console_supported" flag="hidden" ref_value="0"/>
     g_console_supported_subject.init_int(HELIX_HAS_CONSOLE ? 1 : 0);
     g_subjects.publish("platform_console_supported", &g_console_supported_subject);
+
+    // Whether this build can list and play timelapse videos (HELIX_HAS_TIMELAPSE_VIEWER; off
+    // on the K-Touch and in the iOS app). The Advanced panel's Timelapse Videos row binds
+    // hidden on 0, whatever the printer reports.
+    g_timelapse_viewer_supported_subject.init_int(HELIX_HAS_TIMELAPSE_VIEWER ? 1 : 0);
+    g_subjects.publish("platform_timelapse_viewer_supported",
+                       &g_timelapse_viewer_supported_subject);
 
     // Whether the Host Terminal can run here (helix::platform_host_terminal_supported()).
     // Its Advanced rows bind hidden on 0, whatever the opt-in setting says.

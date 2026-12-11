@@ -45,6 +45,8 @@ class AdvancedBeltRowFixture : public XMLTestFixture {
         helix::test::xml_stand_in("show_beta_features", 0);
         helix::test::xml_stand_in("printer_has_probe", 1);
         helix::test::xml_stand_in("platform_console_supported", 1);
+        helix::test::xml_stand_in("printer_has_timelapse", 0);
+        helix::test::xml_stand_in("platform_timelapse_viewer_supported", 1);
         beta_ = subject("show_beta_features");
         beta_before_ = lv_subject_get_int(beta_);
         lv_subject_set_int(beta_, 0);
@@ -97,4 +99,25 @@ TEST_CASE_METHOD(AdvancedBeltRowFixture, "Advanced G-code Console row needs a co
         CHECK(hidden_in_panel(row("row_console")) == (has_console == 0));
     }
     lv_subject_set_int(supported, before);
+}
+
+TEST_CASE_METHOD(AdvancedBeltRowFixture,
+                 "Advanced Timelapse Videos row needs the printer's timelapse and a viewer build",
+                 "[timelapse][advanced][xml]") {
+    auto* has_timelapse = subject("printer_has_timelapse");
+    auto* viewer = subject("platform_timelapse_viewer_supported");
+    const int had_before = lv_subject_get_int(has_timelapse);
+    const int viewer_before = lv_subject_get_int(viewer);
+
+    for (int has : {0, 1}) {
+        for (int build : {1, 0}) {
+            lv_subject_set_int(viewer, build);
+            lv_subject_set_int(has_timelapse, has);
+            process_lvgl(10);
+            CHECK(hidden_in_panel(row("row_timelapse_videos")) == !(has == 1 && build == 1));
+        }
+    }
+
+    lv_subject_set_int(has_timelapse, had_before);
+    lv_subject_set_int(viewer, viewer_before);
 }

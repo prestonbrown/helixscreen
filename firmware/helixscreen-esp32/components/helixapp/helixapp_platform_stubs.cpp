@@ -127,6 +127,7 @@ static helix::Subject g_platform_extras_subject;
 static helix::Subject g_camera_supported_subject;
 static helix::Subject g_console_supported_subject;
 static helix::Subject g_host_terminal_supported_subject;
+static helix::Subject g_timelapse_viewer_supported_subject;
 static helix::Subject g_u1_restore_stock_offered_subject;
 static bool g_subjects_initialized = false;
 
@@ -187,6 +188,11 @@ void app_globals_init_subjects() {
     // The K-Touch feature profile leaves the G-code console out (HELIX_HAS_CONSOLE=0).
     g_console_supported_subject.init_int(0);
     lv_xml_register_subject(nullptr, "platform_console_supported", &g_console_supported_subject);
+    // The firmware cut has no timelapse viewer (HELIX_HAS_TIMELAPSE_VIEWER=0): the Timelapse
+    // Videos row binds hidden.
+    g_timelapse_viewer_supported_subject.init_int(0);
+    lv_xml_register_subject(nullptr, "platform_timelapse_viewer_supported",
+                            &g_timelapse_viewer_supported_subject);
     // No pty on the firmware (HELIX_HAS_HOST_TERMINAL=0): the Host Terminal rows bind hidden.
     g_host_terminal_supported_subject.init_int(0);
     lv_xml_register_subject(nullptr, "platform_host_terminal_supported",
