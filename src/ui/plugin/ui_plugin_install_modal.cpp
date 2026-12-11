@@ -17,6 +17,7 @@
 #include "printer_state.h"
 #include "subject_managed_panel.h"
 #include "system/usage_actions.h"
+#include "text_clipboard.h"
 #include "theme_manager.h"
 
 #include <spdlog/spdlog.h>
@@ -96,13 +97,15 @@ enum class Phase : int {
 };
 
 /// plugin_install_copy_result: which Copy Command outcome is shown, if any.
-enum class CopyResult : int { Hidden = 0, Copied = 1, Failed = 2, NoClipboard = 3 };
+enum class CopyResult : int { Hidden = 0, Copied = 1, Failed = 2 };
 
 // One set for the class: a single plugin dialog is on screen at a time, and
 // each show() sets them afresh.
 struct InstallSubjects {
     helix::Subject phase{};
     helix::Subject copy_result{};
+    /// 1 where no system clipboard exists, so Copy Command is not offered.
+    helix::Subject copy_hidden{};
     helix::Subject result_message{};
     char result_message_buf[256] = {};
     SubjectManager manager;
@@ -123,6 +126,7 @@ void init_install_subjects() {
                            s.manager);
     UI_MANAGED_SUBJECT_INT(s.copy_result, static_cast<int>(CopyResult::Hidden),
                            "plugin_install_copy_result", s.manager);
+    UI_MANAGED_SUBJECT_INT(s.copy_hidden, 0, "plugin_install_copy_hidden", s.manager);
     UI_MANAGED_SUBJECT_STRING(s.result_message, s.result_message_buf, "",
                               "plugin_install_result_message", s.manager);
     s.initialized = true;
@@ -191,6 +195,8 @@ void PluginInstallModal::on_show() {
     set_phase(firmware_owned ? Phase::FirmwareManaged
                              : (is_local_mode_ ? Phase::LocalPrompt : Phase::RemotePrompt));
     set_copy_result(CopyResult::Hidden);
+    lv_subject_set_int(&install_subjects().copy_hidden,
+                       helix::clipboard::os_clipboard_available() ? 0 : 1);
 
     // REMOTE mode shows the curl command to run over SSH
     if (!is_local_mode_ && command_textarea_ && installer_) {
@@ -356,21 +362,20 @@ void PluginInstallModal::on_copy_clicked() {
     spdlog::info("[Plugin Install] Copying command to clipboard");
 
 #ifdef HELIX_DISPLAY_SDL
-    // Use SDL's cross-platform clipboard API (safe, no shell injection)
-    int result = SDL_SetClipboardText(cmd);
-
-    if (result == 0) {
-        set_copy_result(CopyResult::Copied);
-        spdlog::debug("[Plugin Install] Command copied successfully");
-    } else {
-        set_copy_result(CopyResult::Failed);
-        spdlog::warn("[Plugin Install] SDL clipboard failed: {}", SDL_GetError());
+    if (helix::clipboard::os_clipboard_available()) {
+        // SDL's cross-platform clipboard API: safe, no shell injection.
+        if (SDL_SetClipboardText(cmd) == 0) {
+            set_copy_result(CopyResult::Copied);
+            spdlog::debug("[Plugin Install] Command copied successfully");
+        } else {
+            set_copy_result(CopyResult::Failed);
+            spdlog::warn("[Plugin Install] SDL clipboard failed: {}", SDL_GetError());
+        }
+        return;
     }
-#else
-    // No clipboard support on framebuffer displays
-    set_copy_result(CopyResult::NoClipboard);
-    spdlog::info("[Plugin Install] Clipboard not available on this platform");
 #endif
+    // No system clipboard: the button is hidden, and the command text is the answer.
+    set_copy_result(CopyResult::Hidden);
 }
 
 // ============================================================================

@@ -28,7 +28,7 @@
                    width="100%" height="content" text="" one_line="false" clickable="false" scrollable="false"
                    style_pad_all="#space_sm" style_text_font="#font_small" style_margin_top="#space_sm"
                    style_min_height="56"/>
-      <!-- Copy feedback, by plugin_install_copy_result: 1 copied, 2 failed, 3 no clipboard -->
+      <!-- Copy feedback, by plugin_install_copy_result: 1 copied, 2 failed -->
       <text_small name="copy_feedback"
                   width="100%" text="Copied to clipboard!" style_text_align="left" style_text_color="#success">
         <bind_flag_if_not_eq subject="plugin_install_copy_result" flag="hidden" ref_value="1"/>
@@ -36,11 +36,6 @@
       <text_small name="copy_feedback_failed"
                   width="100%" text="Copy failed - use SSH manually" style_text_align="left" style_text_color="#success">
         <bind_flag_if_not_eq subject="plugin_install_copy_result" flag="hidden" ref_value="2"/>
-      </text_small>
-      <text_small name="copy_feedback_unavailable"
-                  width="100%" text="Clipboard unavailable - use SSH" style_text_align="left"
-                  style_text_color="#success">
-        <bind_flag_if_not_eq subject="plugin_install_copy_result" flag="hidden" ref_value="3"/>
       </text_small>
     </lv_obj>
     <!-- Installing state (spinner) -->
@@ -98,7 +93,8 @@
       <modal_button_row name="remote_button_row"
                         secondary_name="btn_done" secondary_text="Done" secondary_variant="primary"
                         secondary_callback="on_plugin_install_cancel" primary_name="btn_copy"
-                        primary_text="Copy Command" primary_variant="success" primary_callback="on_plugin_copy_clicked">
+                        primary_text="Copy Command" primary_variant="success" primary_callback="on_plugin_copy_clicked"
+                        primary_hide_subject="plugin_install_copy_hidden">
         <bind_flag_if_not_eq subject="plugin_install_phase" flag="hidden" ref_value="1"/>
       </modal_button_row>
       <!-- RESULT mode: OK -->
