@@ -58,6 +58,10 @@ TEST_CASE("A broken filament mask still builds the plain exact-size cache",
         std::filesystem::copy_file(fixture, mask,
                                    std::filesystem::copy_options::overwrite_existing);
     }
+    SECTION("mask aspect no longer matches the source") {
+        std::filesystem::copy_file("tests/fixtures/printer_images/wide_filament_mask.png", mask,
+                                   std::filesystem::copy_options::overwrite_existing);
+    }
     helix::set_asset_root(tmp.string());
     PrinterImageFilamentPalette palette{};
     palette[0] = {0xff0000, true, true};
