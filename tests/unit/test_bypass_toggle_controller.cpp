@@ -218,6 +218,39 @@ TEST_CASE("bypass toggle: standby allows enable/disable", "[ams][bypass-home]") 
     CHECK_FALSE(fx.backend->is_bypass_active());
 }
 
+namespace {
+/// Happy Hare's shape: disable_bypass() sends MMU_HOME and the bypass reading
+/// changes only when the firmware reports the homed selector.
+class SlowDisableBackend : public helix::test::ChainingMockBackend {
+  public:
+    using ChainingMockBackend::ChainingMockBackend;
+    int disable_calls = 0;
+    AmsError disable_bypass() override {
+        ++disable_calls;
+        return AmsErrorHelper::success();
+    }
+};
+} // namespace
+
+TEST_CASE("bypass toggle: a second tap while the disable is in flight sends nothing",
+          "[ams][bypass-home]") {
+    BypassToggleFixtureOf<SlowDisableBackend> fx;
+    seed_print_state(PrintJobState::STANDBY);
+    REQUIRE(fx.backend->unload_active_filament().result == AmsResult::SUCCESS);
+    fx.backend->wait_for_operation_thread();
+    UpdateQueue::instance().drain();
+    REQUIRE(fx.backend->enable_bypass().result == AmsResult::SUCCESS);
+
+    fx.controller.toggle();
+    fx.controller.toggle();
+    CHECK(fx.backend->disable_calls == 1);
+
+    // The firmware never answered: once the window passes a tap is a new request.
+    fx.process_lvgl(BypassToggleController::kInFlightMs + 100);
+    fx.controller.toggle();
+    CHECK(fx.backend->disable_calls == 2);
+}
+
 TEST_CASE("bypass toggle chain: unload completes -> enable fires", "[ams][bypass-home]") {
     BypassToggleFixture fx;
     seed_print_state(PrintJobState::STANDBY);

@@ -79,9 +79,15 @@ void BypassToggleController::toggle() {
         return;
     }
 
+    if (pending_bypass_enable_ || command_in_flight(*backend)) {
+        spdlog::info("[BypassToggle] Ignored — a bypass change is still in flight");
+        return;
+    }
+
     if (backend->is_bypass_active()) {
         AmsError error = backend->disable_bypass();
         if (error.result == AmsResult::SUCCESS) {
+            mark_in_flight(true);
             NOTIFY_INFO(lv_tr("Bypass disabled"));
         }
         if (error.result != AmsResult::SUCCESS) {
@@ -162,6 +168,7 @@ bool BypassToggleController::begin_engage() {
 bool BypassToggleController::enable_now(AmsBackend* backend) {
     AmsError error = backend->enable_bypass();
     if (error.result == AmsResult::SUCCESS) {
+        mark_in_flight(false);
         NOTIFY_INFO(lv_tr("Bypass enabled"));
         fire_on_ready();
         return true;
@@ -169,6 +176,17 @@ bool BypassToggleController::enable_now(AmsBackend* backend) {
     helix::ui::notify_ams_error(error, lv_tr("Bypass failed"));
     on_ready_ = nullptr;
     return false;
+}
+
+void BypassToggleController::mark_in_flight(bool was_active) {
+    in_flight_ = true;
+    in_flight_from_ = was_active;
+    in_flight_since_ = lv_tick_get();
+}
+
+bool BypassToggleController::command_in_flight(const AmsBackend& backend) const {
+    return in_flight_ && backend.is_bypass_active() == in_flight_from_ &&
+           lv_tick_elaps(in_flight_since_) < kInFlightMs;
 }
 
 void BypassToggleController::fire_on_ready() {
