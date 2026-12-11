@@ -170,10 +170,13 @@ bool register_pack(const std::string& lang, const std::string& keys_path,
 
 bool register_language(const std::string& lang, const std::string& dir) {
     const std::string own_keys = dir + own_keys_file(lang);
+    const std::string values = dir + lang + std::string(kExtension);
     // A zero-byte read only opens the file: whether the language has its own table.
-    const bool has_own_keys = helix::text_io::read_file(own_keys, 0).has_value();
-    return register_pack(lang, has_own_keys ? own_keys : dir + std::string(kKeysFile),
-                         dir + lang + std::string(kExtension));
+    // One that does not pair is left over from when the language was sparse, on
+    // an install whose updates only add files, so the shared table is tried next.
+    if (helix::text_io::read_file(own_keys, 0).has_value() && register_pack(lang, own_keys, values))
+        return true;
+    return register_pack(lang, dir + std::string(kKeysFile), values);
 }
 
 std::string own_keys_file(const std::string& lang) {
