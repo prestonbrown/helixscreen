@@ -6,8 +6,10 @@ The Centauri Carbon 2 (and the Centauri Carbon 2 Combo with its CANVAS four-colo
 
 ## Before You Flash COSMOS
 
-- **COSMOS support for the CC2 is new.** It arrived in COSMOS 26.10.0, and the CC2 installers of that release were withdrawn afterwards because of a case that could brick the printer. Check the [COSMOS releases](https://github.com/OpenCentauri/cosmos/releases) and the OpenCentauri community for the current state before you flash. Don't flash a CC2 installer that the COSMOS project has withdrawn.
-- Follow the OpenCentauri [install guide](https://docs.opencentauri.cc/klipper-conversion/cosmos/install/) for the CC2's own update file and steps; they differ from the Centauri Carbon's.
+- **COSMOS support for the CC2 is new.** It arrived in COSMOS 26.10.0, whose CC2 installers were withdrawn because of a case that could brick the printer; they returned in 26.10.1. Install 26.10.1 or newer, never a withdrawn installer.
+- **Open-frame Centauri 2 owners, take care.** COSMOS 26.10.1 warns: "a bad batch has been identified of mainboards from Centauri 2 printers (Not Centauri Carbon 2) that will brick when installing COSMOS." If you have a Centauri 2 and could not recover a bricked board yourself, hold off, and check the [COSMOS releases](https://github.com/OpenCentauri/cosmos/releases) for a fix first.
+- Follow the CC2 steps in the [COSMOS release notes](https://github.com/OpenCentauri/cosmos/releases) and the OpenCentauri [install guide](https://docs.opencentauri.cc/klipper-conversion/cosmos/install/): the CC2 installs from a `.zip.sig` file on a USB stick through the stock **offline updates** menu, which differs from the Centauri Carbon.
+- **Keep `ELEGOO.txt`.** Flashing writes a backup of the printer's Elegoo credentials to the USB stick. You need it to go back to the stock firmware later. Keep a copy and don't share it.
 - Stock Elegoo firmware can't run HelixScreen: it has no SSH, Klipper or Moonraker.
 
 ## Installing HelixScreen
