@@ -5,6 +5,41 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0-alpha.10] - 2026-12-11
+
+The tenth alpha of the 1.2 line, published to the dev channel only. The big changes are a Printers dashboard that shows every configured printer at once, support for Elegoo's CANVAS multi-filament unit on the Centauri Carbon running COSMOS, the Petrol theme, and compact translation packs on every platform. It also draws the Flashforge VDS dryer, shows the real spool colors in the printer picture, and fixes the Chronograph clock face on small tiles. Alphas are development builds: expect rough edges, and stay on the stable or beta channel for a printer you depend on.
+
+### Added
+
+**Printers**
+
+- **Printers dashboard** - with two or more printers configured, a new screen shows them all at a glance: each one's state, progress, time left and the file it is printing, over its live camera or, without one, its picture. Tiles size to the screen, and a dense rows view fits more. A printer that is offline shows when it last answered. Tap one to switch to it. Open it from the printer badge, or turn on Start on Printers in the printer list to open it at startup.
+
+**Filament**
+
+- **Elegoo CANVAS** - the four-lane CANVAS unit on a Centauri Carbon 2 Combo, or a Centauri Carbon fitted with one, running COSMOS shows on the filament screen: its four lanes numbered 1 to 4 as on the unit, their colors and materials (including RFID-tagged spools), and the hub at the toolhead. Calibration and the bowden length, which CANVAS does not use, are greyed out with the reason. Not yet tested on a real CC2: reports welcome.
+- **Centauri Carbon 2 support** - a Centauri Carbon 2 running COSMOS is recognized as a CC2 instead of the original Centauri Carbon, and has its own install guide.
+- **Live spool colors in the printer picture** (#2309) - the printer picture on Home and Print Status paints each spool in its loaded color and leaves empty slots empty, on the AD5X and the Centauri Carbon 2 Combo. Thanks to djbill99-hue.
+- **Flashforge VDS dryer** - the VDS dryer page draws the dryer with its two chambers and stand-in spools, Keep dry sits beside Start Drying, and Stop shows its icon when there is room.
+
+**Themes**
+
+- **Petrol theme** - deep petrol blue with a brass accent and tonal buttons, in light and dark.
+
+### Changed
+
+- **Compact translation packs on every platform** - the app loads small prebuilt language packs instead of the translation XML, so installs and updates carry about 3 MB instead of 12 MB.
+- **Clock picker** - a clock face too big for its tile is marked "Needs a bigger tile" instead of being swapped silently.
+
+### Fixed
+
+- **Chronograph on small tiles** - the Chronograph face on the default 2x1 clock tile draws as a plain dial instead of falling back to the text clock; its subdials appear on a tile 110 px across or larger.
+- **Print time left** (#2310) - the estimate leaves the preparation phase (heating, homing, leveling) out, so it no longer starts too long. Thanks to djbill99-hue.
+- **Printer switch memory** - switching printers frees the setup wizard's printer list and the names its steps published, closing a leak and a crash after a switch.
+- **Filament panel** - the environment pill stays with its panel after a layout change.
+- **AFC settings** - a setting whose config file the printer does not have is no longer stuck on "Loading configuration...", a bowden length outside the slider's range is shown with the reason instead of being overwritten, and a printer with two hubs sets each hub's own length.
+- **A light theme with black text** keeps its own colors.
+
 ## [1.2.0-alpha.9] - 2026-12-10
 
 The ninth alpha of the 1.2 line, published to the dev channel only. The big changes are screen rotation while the app runs, a home screen where every widget can be placed more than once, a rebuilt Print Status tile that can show a live 3D or 2D render, Android TV support with remote and D-pad navigation, and sharp native-resolution drawing on Android. It also carries LVGL 9.6, Turkish, and a long list of fixes, among them the connection crash on the Pi (#2283) and the screen staying awake after the printer drops off the network (#2215). Alphas are development builds: expect rough edges, and stay on the stable or beta channel for a printer you depend on.
@@ -11479,6 +11514,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.2.0-alpha.10]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.9...v1.2.0-alpha.10
 [1.2.0-alpha.9]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.8...v1.2.0-alpha.9
 [1.2.0-alpha.8]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.7...v1.2.0-alpha.8
 [1.2.0-alpha.7]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.6...v1.2.0-alpha.7
