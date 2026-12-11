@@ -1,0 +1,101 @@
+{
+  "name": "WonderMaker ZR Ultra S",
+  "description": "WonderMaker ZR Ultra S (four-head tool changer). The stock START_PRINT (macros.cfg) narrates on the console; lines captured from Moonraker's gcode_store on 2026-12-10, first tool T0, adaptive 4x4 mesh: 'echo: START_PRINT begin', M109 S140 T0 ('// WAIT extruder S140'; T0 probes the bed at 140 C), G28 (an endstop query line 'echelon_stepper trans_stepper:open x:...', 'echo: Nozzle is cleaning', 'echo: Z-axis is homing'), BED_MESH_CALIBRATE ('// Generating new points...', '// Probe current number: N'), M104 S0 T0 ('// WAIT extruder S0', no phase), T<first tool> ('echo: start change tool Tn', only when it is not mounted), M109 ('// WAIT extruderN S220'), a 20 mm purge line with no console line (the purging status signal), 'echo: START_PRINT finished'. The steps are not monotonic in the phase enum (heat, home, mesh, tool pickup, heat again), so the narration is tag_patterns. The endstop query line also comes with every tool change, so it is a response pattern (first time only): the G28.",
+  "progress_mode": "weighted",
+  "tag_patterns": [
+    {
+      "pattern": "^echo: START_PRINT begin",
+      "case_sensitive": true,
+      "phase": "INITIALIZING",
+      "message": "Preparing..."
+    },
+    {
+      "pattern": "^echo: start change tool T([0-9])",
+      "case_sensitive": true,
+      "phase": "INITIALIZING",
+      "message": "Picking up T$1..."
+    },
+    {
+      "pattern": "^// WAIT extruder S140$",
+      "case_sensitive": true,
+      "phase": "HEATING_NOZZLE",
+      "message": "Heating T0 for probing..."
+    },
+    {
+      "pattern": "^// WAIT extruder([1-9]?) S([1-9][0-9]+)$",
+      "case_sensitive": true,
+      "phase": "HEATING_NOZZLE",
+      "message": "Heating nozzle to $2 °C..."
+    },
+    {
+      "pattern": "^echo: Nozzle is cleaning",
+      "case_sensitive": true,
+      "phase": "CLEANING",
+      "message": "Cleaning nozzle..."
+    },
+    {
+      "pattern": "^echo: Z-axis is homing",
+      "case_sensitive": true,
+      "phase": "HOMING",
+      "message": "Homing Z..."
+    },
+    {
+      "pattern": "^// Generating new points|^// Probe current number: 0$",
+      "case_sensitive": true,
+      "phase": "BED_MESH",
+      "message": "Probing bed mesh..."
+    }
+  ],
+  "signal_formats": [],
+  "response_patterns": [
+    {
+      "pattern": "^echelon_stepper trans_stepper:open x:",
+      "case_sensitive": true,
+      "phase": "HOMING",
+      "message": "Homing...",
+      "weight": 10
+    }
+  ],
+  "status_signals": [
+    {
+      "name": "heating_bed",
+      "object": "heater_bed",
+      "when": [
+        {
+          "field": "target",
+          "op": "gt",
+          "value": 0
+        },
+        {
+          "field": "temperature",
+          "op": "lt",
+          "ref_field": "target",
+          "offset": -2
+        }
+      ],
+      "phase": "HEATING_BED",
+      "message": "Heating Bed...",
+      "weight": 15
+    },
+    {
+      "name": "purging",
+      "object": "motion_report",
+      "when": [
+        {
+          "field": "live_extruder_velocity",
+          "op": "gt",
+          "value": 0
+        },
+        {
+          "field": "live_velocity",
+          "op": "gt",
+          "value": 0
+        }
+      ],
+      "phase": "PURGING",
+      "message": "Purge line...",
+      "weight": 5,
+      "after_heat": true
+    }
+  ]
+}
