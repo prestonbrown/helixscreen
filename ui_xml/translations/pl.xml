@@ -794,6 +794,7 @@
   <translation tag="Bypass filament is at the toolhead. Unload it before turning off bypass." pl="Filament obejścia jest w głowicy. Rozładuj go przed wyłączeniem obejścia."/>
   <translation tag="Bypass filament is loaded" pl="Filament obejścia jest załadowany"/>
   <translation tag="Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?" pl="Obejście jest aktywne, ale ten wydruk używa slotów AMS. Drukarka może odmówić załadowania slotu, gdy w głowicy jest filament obejścia. Wyjmij filament i wyłącz obejście przed drukiem. Uruchomić mimo to?"/>
+  <translation tag="Bypass is still changing" pl="Bypass nadal się przełącza"/>
   <translation tag="Bypass mode is not currently active" pl="Tryb obejścia nie jest teraz aktywny"/>
   <translation tag="Bypass mode is on" pl="Tryb obejścia jest włączony"/>
   <translation tag="Bypass off macro" pl="Makro wyłączenia obejścia"/>

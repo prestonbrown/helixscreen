@@ -789,6 +789,7 @@ translations:
   Bypass filament is loaded: Filament obejścia jest załadowany
   ? Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?
   : Obejście jest aktywne, ale ten wydruk używa slotów AMS. Drukarka może odmówić załadowania slotu, gdy w głowicy jest filament obejścia. Wyjmij filament i wyłącz obejście przed drukiem. Uruchomić mimo to?
+  Bypass is still changing: 'Bypass nadal się przełącza'
   Bypass mode is not currently active: Tryb obejścia nie jest teraz aktywny
   Bypass mode is on: Tryb obejścia jest włączony
   Bypass off macro: Makro wyłączenia obejścia

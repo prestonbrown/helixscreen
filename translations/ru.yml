@@ -786,6 +786,7 @@ translations:
   Bypass filament is loaded: 'Филамент обхода загружен'
   ? Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?
   : Активен байпас, но эта печать использует слоты AMS. Принтер может отказаться загружать слот, пока филамент байпаса находится в печатающей головке. Извлеките филамент и выключите байпас перед печатью. Всё равно начать?
+  Bypass is still changing: 'Байпас ещё переключается'
   Bypass mode is not currently active: 'Режим обхода сейчас не активен'
   Bypass mode is on: 'Режим обхода включён'
   Bypass off macro: 'Макрос выключения обхода'

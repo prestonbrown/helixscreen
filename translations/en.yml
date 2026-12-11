@@ -790,6 +790,7 @@ translations:
   Bypass filament is loaded: Bypass filament is loaded
   ? Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?
   : Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?
+  Bypass is still changing: Bypass is still changing
   Bypass mode is not currently active: Bypass mode is not currently active
   Bypass mode is on: Bypass mode is on
   Bypass off macro: Bypass off macro

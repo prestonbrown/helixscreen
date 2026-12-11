@@ -752,6 +752,7 @@
   <translation tag="Bypass filament is at the toolhead. Unload it before turning off bypass." tr="Harici besleme filamenti baskı kafasında. Harici beslemeyi kapatmadan önce filamenti boşaltın."/>
   <translation tag="Bypass filament is loaded" tr="Harici besleme filamenti yüklü"/>
   <translation tag="Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?" tr="Harici besleme açık, ancak baskı AMS yuvalarını kullanıyor. Harici filament baskı kafasındayken yazıcı yuvalardan yükleme yapmayabilir. Baskıdan önce filamenti çıkarıp harici beslemeyi kapatın. Yine de başlatılsın mı?"/>
+  <translation tag="Bypass is still changing" tr="Bypass hâlâ değişiyor"/>
   <translation tag="Bypass mode is not currently active" tr="Harici besleme modu şu anda etkin değil"/>
   <translation tag="Bypass mode is on" tr="Harici besleme modu açık"/>
   <translation tag="Bypass off macro" tr="Baypas kapatma makrosu"/>

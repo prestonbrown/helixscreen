@@ -786,6 +786,7 @@ translations:
   Bypass filament is loaded: 'Du filament bypass est chargé'
   ? Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?
   : Le bypass est actif, mais cette impression utilise les slots de l'AMS. L'imprimante peut refuser de charger un slot tant que du filament bypass se trouve dans la tête d'outil. Retirez le filament et désactivez le bypass avant d'imprimer. Démarrer quand même ?
+  Bypass is still changing: 'Le bypass est encore en cours de changement'
   Bypass mode is not currently active: 'Le mode bypass n''est pas actif actuellement'
   Bypass mode is on: 'Le mode bypass est actif'
   Bypass off macro: 'Macro de désactivation du bypass'

@@ -79,8 +79,13 @@ void BypassToggleController::toggle() {
         return;
     }
 
+    if (pending_bypass_enable_ && lv_tick_elaps(pending_since_) >= kPendingChainMs) {
+        spdlog::warn("[BypassToggle] Unload before bypass never finished; starting over");
+        cancel_pending();
+    }
     if (pending_bypass_enable_ || command_in_flight(*backend)) {
         spdlog::info("[BypassToggle] Ignored — a bypass change is still in flight");
+        NOTIFY_INFO(lv_tr("Bypass is still changing"));
         return;
     }
 
@@ -149,6 +154,7 @@ bool BypassToggleController::begin_engage() {
     if (unload_first(info, *backend)) {
         spdlog::info("[BypassToggle] Unloading slot {} before enabling bypass", info.current_slot);
         pending_bypass_enable_ = true;
+        pending_since_ = lv_tick_get();
         // Subscribe BEFORE starting the unload: a backend that finishes inside
         // the dispatch emits its events from there, and the sync those queue is
         // the revision bump that settles the chain.

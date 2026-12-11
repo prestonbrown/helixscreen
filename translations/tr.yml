@@ -784,6 +784,7 @@ translations:
   "Bypass filament is loaded": "Harici besleme filamenti yüklü"
   ? "Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?"
   : "Harici besleme açık, ancak baskı AMS yuvalarını kullanıyor. Harici filament baskı kafasındayken yazıcı yuvalardan yükleme yapmayabilir. Baskıdan önce filamenti çıkarıp harici beslemeyi kapatın. Yine de başlatılsın mı?"
+  Bypass is still changing: 'Bypass hâlâ değişiyor'
   "Bypass mode is not currently active": "Harici besleme modu şu anda etkin değil"
   "Bypass mode is on": "Harici besleme modu açık"
   "Bypass off macro": "Baypas kapatma makrosu"

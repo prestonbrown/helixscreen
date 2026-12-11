@@ -251,6 +251,36 @@ TEST_CASE("bypass toggle: a second tap while the disable is in flight sends noth
     CHECK(fx.backend->disable_calls == 2);
 }
 
+namespace {
+/// Happy Hare's failed unload: acked, Unloading then Idle, the lane still
+/// loaded, and no ERROR, so the unload-first chain never settles.
+class StuckUnloadBackend : public helix::test::ChainingMockBackend {
+  public:
+    using ChainingMockBackend::ChainingMockBackend;
+    int unload_calls = 0;
+    AmsError unload_filament(int /*slot_index*/) override {
+        ++unload_calls;
+        return AmsErrorHelper::success();
+    }
+};
+} // namespace
+
+TEST_CASE("bypass toggle chain: a stuck unload holds taps only for a while", "[ams][bypass-home]") {
+    BypassToggleFixtureOf<StuckUnloadBackend> fx;
+    seed_print_state(PrintJobState::STANDBY);
+
+    fx.controller.toggle();
+    REQUIRE(fx.controller.pending_enable());
+    REQUIRE(fx.backend->unload_calls == 1);
+
+    fx.controller.toggle();
+    CHECK(fx.backend->unload_calls == 1);
+
+    fx.process_lvgl(BypassToggleController::kPendingChainMs + 100);
+    fx.controller.toggle();
+    CHECK(fx.backend->unload_calls == 2);
+}
+
 TEST_CASE("bypass toggle chain: unload completes -> enable fires", "[ams][bypass-home]") {
     BypassToggleFixture fx;
     seed_print_state(PrintJobState::STANDBY);
