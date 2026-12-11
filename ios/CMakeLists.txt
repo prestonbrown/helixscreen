@@ -46,6 +46,9 @@ target_compile_definitions(main PRIVATE
     # and an iOS app can spawn no process and has no platform frame source, so the viewer
     # is compiled out. Capture control (settings, render) stays.
     HELIX_HAS_TIMELAPSE_VIEWER=0
+    # App Store guideline 2.5.2 bars an app from downloading and running code that changes
+    # its features, which is what a Lua plugin is.
+    HELIX_HAS_PLUGINS=0
 )
 
 # LVGL's SDL driver sizes the window to the device screen for an app build
