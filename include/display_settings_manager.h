@@ -45,6 +45,10 @@ enum class TimeFormat { HOUR_12 = 0, HOUR_24 = 1 };
  *
  * Thread safety: Single-threaded, main LVGL thread only.
  */
+/// The SDL_HINT_ORIENTATIONS value for a Screen Orientation choice (0 Auto, 1 Landscape,
+/// 2 Portrait), which the iOS app applies. SDL itself drops upside-down portrait on a phone.
+const char* sdl_orientations_for(int screen_orientation);
+
 class DisplaySettingsManager {
   public:
     static DisplaySettingsManager& instance();
@@ -297,7 +301,7 @@ class DisplaySettingsManager {
     void set_keep_navbar_visible(bool enabled);
 
     /// How the screen follows the device's orientation, where the platform lets the app
-    /// choose (Android): 0 Auto (follows the sensor and the system rotation lock),
+    /// choose (Android, iOS): 0 Auto (follows the sensor and the system rotation lock),
     /// 1 locked to Landscape, 2 locked to Portrait. Elsewhere it is stored and unused.
     int get_screen_orientation() const {
         return std::clamp(settings_.get(Key::ScreenOrientation), 0, 2);
