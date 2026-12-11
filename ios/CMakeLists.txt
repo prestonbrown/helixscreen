@@ -79,10 +79,29 @@ foreach(_path IN LISTS _release_excl)
     list(APPEND _rsync_excludes "--exclude=/${_path}")
 endforeach()
 
+# Translation files no locale loads: scripts/translation_packs.py is the list every
+# packager shares.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+execute_process(
+    COMMAND "${Python3_EXECUTABLE}" -c
+        "import sys; sys.path.insert(0, sys.argv[1]); from translation_packs import UNLOADED_TRANSLATION_FILES as u; print(';'.join(u), end='')"
+        "${PROJECT_ROOT}/scripts"
+    OUTPUT_VARIABLE _unloaded_translations
+    RESULT_VARIABLE _rc)
+if(NOT _rc EQUAL 0 OR NOT _unloaded_translations)
+    message(FATAL_ERROR "scripts/translation_packs.py gave no unloaded translation list")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${PROJECT_ROOT}/scripts/translation_packs.py" "${PROJECT_ROOT}/mk/cross.mk")
+set(_ui_xml_excludes)
+foreach(_name IN LISTS _unloaded_translations)
+    list(APPEND _ui_xml_excludes "--exclude=/translations/${_name}")
+endforeach()
+
 set(_bundle_dir "$<TARGET_BUNDLE_CONTENT_DIR:main>")
 add_custom_command(TARGET main POST_BUILD
-    COMMAND rsync -a --delete "${PROJECT_ROOT}/ui_xml/" "${_bundle_dir}/ui_xml/"
-    COMMAND rsync -a --delete ${_rsync_excludes} "${PROJECT_ROOT}/assets/" "${_bundle_dir}/assets/"
+    COMMAND rsync -a --delete --delete-excluded ${_ui_xml_excludes} "${PROJECT_ROOT}/ui_xml/" "${_bundle_dir}/ui_xml/"
+    COMMAND rsync -a --delete --delete-excluded ${_rsync_excludes} "${PROJECT_ROOT}/assets/" "${_bundle_dir}/assets/"
     COMMENT "Copying ui_xml/ and assets/ into the app bundle"
     VERBATIM
 )
