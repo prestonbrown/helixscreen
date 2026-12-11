@@ -139,8 +139,10 @@ Detection (`assets/config/printer_database.json`, `elegoo_centauri_carbon_2`): t
 ship on both models. The CC2's own `macros.cfg` defines `M6211` and `G180` and its `machine.cfg`
 `[canvas_filament_sensor]` (removed again by `canvas.cfg`); the CC1's `machine.cfg` defines
 `[led hotend]`, which excludes the CC2 entry. `gcode_button toolhead_front_cover_detection` is not
-a CC2 signal: the CC1's `canvas-toolhead.cfg` adds it too. The hostname is the Yocto MACHINE name,
-`centauri-carbon-2`. The open-frame Centauri 2 runs the same image (`enclosed = False`), reports
+a CC2 signal: the CC1's `canvas-toolhead.cfg` adds it too. The hostname names no model: the real
+CC1 capture reports COSMOS's image default, `cosmos`, so the hostname rows catch only a renamed
+machine. The load cell and CoreXY rows are corroborating there, so a generic CoreXY load-cell
+printer does not tie the CC1 and CC2 entries. The open-frame Centauri 2 runs the same image (`enclosed = False`), reports
 the same objects and identifies as this (enclosed) entry. Only `enclosed.cfg`'s objects
 (`servo case_servo`, `fan_generic aux_fan` / `case_fan`, `led case`, `temperature_sensor chamber`)
 separate the two, and on the open frame by their absence, which an `object_exclude` cannot test. The CANVAS itself: `FILAMENT_BACKEND_AFC.md` § "Elegoo CANVAS".

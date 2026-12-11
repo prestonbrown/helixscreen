@@ -1780,7 +1780,7 @@ bench CC1 capture (`tests/fixtures/printers/elegoo_centauri_carbon.json`): hostn
 LEDs `led case` / `led hotend`, and the COSMOS macros that name the machine.
 
 `cc2`: the Centauri Carbon 2 **Combo**, built from COSMOS's `centauri-carbon-2`
-configs (no capture exists): hostname `centauri-carbon-2` (COSMOS's machine name), a
+configs (no capture exists): hostname `cosmos` (COSMOS's image default, as on the real CC1), a
 256.5x270x258 CoreXY volume, `load_cell_probe`, the enclosed model's `led case`, chamber
 sensor and aux/case fans, the shared COSMOS macros plus the CC2's own `M6211` / `G180`,
 and `gcode_button toolhead_front_cover_detection`. Its default `HELIX_MOCK_AMS` is

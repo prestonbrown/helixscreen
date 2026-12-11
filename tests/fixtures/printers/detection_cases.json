@@ -2596,5 +2596,47 @@
       }
     },
     "expect": "Elegoo Centauri Carbon"
+  },
+  {
+    "name": "A generic CoreXY load-cell printer is not a Centauri Carbon 2",
+    "note": "A load cell and CoreXY describe a class of printer; on the CC2 entry they only corroborate, so it neither leads nor ties the CC1 entry here.",
+    "hardware": {
+      "heaters": [
+        "extruder",
+        "heater_bed"
+      ],
+      "sensors": [],
+      "fans": [
+        "fan",
+        "heater_fan hotend_fan"
+      ],
+      "leds": [],
+      "hostname": "mainsailos",
+      "printer_objects": [
+        "load_cell_probe",
+        "probe",
+        "bed_mesh"
+      ],
+      "steppers": [
+        "stepper_x",
+        "stepper_y",
+        "stepper_z",
+        "extruder"
+      ],
+      "kinematics": "corexy",
+      "build_volume": {
+        "x_min": 0,
+        "x_max": 256,
+        "y_min": 0,
+        "y_max": 270,
+        "z_max": 250
+      }
+    },
+    "not": [
+      "Elegoo Centauri Carbon 2"
+    ],
+    "runner_not_contains": [
+      "Centauri Carbon 2"
+    ]
   }
 ]

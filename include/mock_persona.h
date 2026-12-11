@@ -217,9 +217,8 @@ struct PersonaDescriptor {
                 &kElegooCc1Hardware,
                 "load_cell_probe"};
     case PrinterType::ELEGOO_CC2:
-        // The Combo: COSMOS with its CANVAS enabled. The hostname is COSMOS's Yocto
-        // MACHINE name.
-        return {"centauri-carbon-2",
+        // The Combo: COSMOS with its CANVAS enabled, under COSMOS's image-default hostname.
+        return {"cosmos",
                 {256.5, 270.0, 258.0},
                 "corexy",
                 kHappyHareMmu | CARTOGRAPHER | kBme280Chamber | kHtu21dDryer | kEbbCanMcu |
