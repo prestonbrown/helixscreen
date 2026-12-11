@@ -4841,6 +4841,7 @@
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." ru="Настройте яркость экрана и когда он отдыхает. Всё это можно изменить позже в Настройках."/>
   <translation tag="Set the slot&apos;s filament information, or load the slot by hand." ru="Задайте сведения о филаменте слота или загрузите слот вручную."/>
   <translation tag="Set this to Spoolman&apos;s currency if you use both." ru="Если используете оба, выберите здесь валюту Spoolman."/>
+  <translation tag="Set to {} in the config, outside this control&apos;s range" ru="В конфигурации задано {}, вне диапазона этого регулятора"/>
   <translation tag="Set up" ru="Настроить"/>
   <translation tag="Set up your label printer in Settings" ru="Настройте принтер этикеток в Настройках"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." ru="Укажите, что на самом деле выбрано и загружено. Ничего не двигается."/>
@@ -6365,6 +6366,7 @@
   <translation tag="Waiting for the AFC configuration" ru="Ожидание конфигурации AFC"/>
   <translation tag="Waiting for the chamber to heat" ru="Ожидание нагрева камеры"/>
   <translation tag="Waiting for the filament system to report its state" ru="Ожидание состояния системы филамента"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" ru="Ожидание длины боудена от хаба"/>
   <translation tag="Waiting for the printer" ru="Ожидание принтера"/>
   <translation tag="Waiting for the printer to finish" ru="Ожидание завершения работы принтера"/>
   <translation tag="Waiting for the printer to finish its command" ru="Ожидание завершения команды принтера"/>

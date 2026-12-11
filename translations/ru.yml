@@ -4939,6 +4939,7 @@ translations:
   Set the screen brightness and when it rests. You can change these later in Settings.: 'Настройте яркость экрана и когда он отдыхает. Всё это можно изменить позже в Настройках.'
   Set the slot's filament information, or load the slot by hand.: Задайте сведения о филаменте слота или загрузите слот вручную.
   Set this to Spoolman's currency if you use both.: "Если используете оба, выберите здесь валюту Spoolman."
+  Set to {} in the config, outside this control's range: 'В конфигурации задано {}, вне диапазона этого регулятора'
   Set up: Настроить
   Set up your label printer in Settings: Настройте принтер этикеток в Настройках
   Set what is really selected and loaded. Nothing moves.: 'Укажите, что на самом деле выбрано и загружено. Ничего не двигается.'
@@ -6534,6 +6535,7 @@ translations:
   Waiting for the AFC configuration: 'Ожидание конфигурации AFC'
   Waiting for the chamber to heat: Ожидание нагрева камеры
   Waiting for the filament system to report its state: Ожидание состояния системы филамента
+  Waiting for the hub's bowden length: 'Ожидание длины боудена от хаба'
   Waiting for the printer: Ожидание принтера
   Waiting for the printer to finish: "Ожидание завершения работы принтера"
   Waiting for the printer to finish its command: "Ожидание завершения команды принтера"

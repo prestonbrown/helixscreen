@@ -4781,6 +4781,7 @@
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." de="Lege fest, wie hell der Bildschirm ist und wann er ruht. Du kannst alles später in den Einstellungen ändern."/>
   <translation tag="Set the slot&apos;s filament information, or load the slot by hand." de="Filamentinformationen des Slots setzen oder den Slot von Hand laden."/>
   <translation tag="Set this to Spoolman&apos;s currency if you use both." de="Stelle hier die Währung von Spoolman ein, wenn du beides verwendest."/>
+  <translation tag="Set to {} in the config, outside this control&apos;s range" de="In der Konfiguration auf {} gesetzt, außerhalb des Bereichs dieses Reglers"/>
   <translation tag="Set up" de="Einrichten"/>
   <translation tag="Set up your label printer in Settings" de="Etikettendrucker in Einstellungen einrichten"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." de="Festlegen, was wirklich ausgewählt und geladen ist. Nichts bewegt sich."/>
@@ -6299,6 +6300,7 @@
   <translation tag="Waiting for the AFC configuration" de="Warten auf die AFC-Konfiguration"/>
   <translation tag="Waiting for the chamber to heat" de="Warten auf das Aufheizen der Kammer"/>
   <translation tag="Waiting for the filament system to report its state" de="Warte auf Statusmeldung des Filamentsystems"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" de="Warte auf die Bowden-Länge vom Hub"/>
   <translation tag="Waiting for the printer" de="Warten auf den Drucker"/>
   <translation tag="Waiting for the printer to finish" de="Warte, bis der Drucker fertig ist"/>
   <translation tag="Waiting for the printer to finish its command" de="Warte, bis der Drucker seinen Befehl beendet hat"/>

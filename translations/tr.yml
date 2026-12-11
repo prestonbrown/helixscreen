@@ -4873,6 +4873,7 @@ translations:
   "Set the screen brightness and when it rests. You can change these later in Settings.": "Parlaklık ve uyku süresini ayarlayın. Daha sonra değiştirilebilir."
   "Set the slot's filament information, or load the slot by hand.": "Yuvanın filament bilgilerini belirleyin veya yuvaya filamenti elle yükleyin."
   "Set this to Spoolman's currency if you use both.": "Her ikisini de kullanıyorsanız bu birimi Spoolman'ın para birimiyle eşleştirin."
+  Set to {} in the config, outside this control's range: 'Yapılandırmada {} olarak ayarlı, bu kontrolün aralığı dışında'
   "Set up": "Kur"
   "Set up your label printer in Settings": "Etiket yazıcınızı Ayarlar'dan kurun"
   "Set what is really selected and loaded. Nothing moves.": "Gerçekte seçili ve yüklü olanı belirtin. Herhangi bir hareket gerçekleşmez."
@@ -6429,6 +6430,7 @@ translations:
   "Waiting for the AFC configuration": "AFC yapılandırması bekleniyor"
   "Waiting for the chamber to heat": "Kabinin ısınması bekleniyor"
   "Waiting for the filament system to report its state": "Filament sisteminin durum bildirmesi bekleniyor"
+  Waiting for the hub's bowden length: 'Hub''dan bowden uzunluğu bekleniyor'
   "Waiting for the printer": "Yazıcı bekleniyor"
   "Waiting for the printer to finish": "Yazıcının işlemi bitirmesi bekleniyor"
   "Waiting for the printer to finish its command": "Yazıcının komutu tamamlaması bekleniyor"

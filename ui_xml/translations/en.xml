@@ -4781,6 +4781,7 @@
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." en="Set the screen brightness and when it rests. You can change these later in Settings."/>
   <translation tag="Set the slot&apos;s filament information, or load the slot by hand." en="Set the slot&apos;s filament information, or load the slot by hand."/>
   <translation tag="Set this to Spoolman&apos;s currency if you use both." en="Set this to Spoolman&apos;s currency if you use both."/>
+  <translation tag="Set to {} in the config, outside this control&apos;s range" en="Set to {} in the config, outside this control&apos;s range"/>
   <translation tag="Set up" en="Set up"/>
   <translation tag="Set up your label printer in Settings" en="Set up your label printer in Settings"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." en="Set what is really selected and loaded. Nothing moves."/>
@@ -6299,6 +6300,7 @@
   <translation tag="Waiting for the AFC configuration" en="Waiting for the AFC configuration"/>
   <translation tag="Waiting for the chamber to heat" en="Waiting for the chamber to heat"/>
   <translation tag="Waiting for the filament system to report its state" en="Waiting for the filament system to report its state"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" en="Waiting for the hub&apos;s bowden length"/>
   <translation tag="Waiting for the printer" en="Waiting for the printer"/>
   <translation tag="Waiting for the printer to finish" en="Waiting for the printer to finish"/>
   <translation tag="Waiting for the printer to finish its command" en="Waiting for the printer to finish its command"/>

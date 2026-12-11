@@ -5026,6 +5026,7 @@ translations:
   Set the screen brightness and when it rests. You can change these later in Settings.: Ustaw jasność ekranu i kiedy ma się wygaszać. Zmienisz to później w Ustawieniach.
   Set the slot's filament information, or load the slot by hand.: Ustaw informacje o filamencie slotu albo załaduj slot ręcznie.
   Set this to Spoolman's currency if you use both.: Jeśli używasz obu, ustaw tu walutę Spoolman.
+  Set to {} in the config, outside this control's range: 'Ustawiono {} w konfiguracji, poza zakresem tego suwaka'
   Set up: Skonfiguruj
   Set up your label printer in Settings: Skonfiguruj drukarkę etykiet w Ustawieniach
   Set what is really selected and loaded. Nothing moves.: Ustaw, co jest naprawdę wybrane i załadowane. Nic się nie poruszy.
@@ -6639,6 +6640,7 @@ translations:
   Waiting for the AFC configuration: 'Oczekiwanie na konfigurację AFC'
   Waiting for the chamber to heat: Oczekiwanie na nagrzanie komory
   Waiting for the filament system to report its state: Oczekiwanie na stan systemu filamentu
+  Waiting for the hub's bowden length: 'Oczekiwanie na długość bowdena z huba'
   Waiting for the printer: Oczekiwanie na drukarkę
   Waiting for the printer to finish: Oczekiwanie, aż drukarka skończy
   Waiting for the printer to finish its command: Oczekiwanie, aż drukarka dokończy polecenie

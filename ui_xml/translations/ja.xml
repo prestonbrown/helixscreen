@@ -4781,6 +4781,7 @@
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." ja="画面の明るさと休止するタイミングを設定します。すべて後で「設定」から変更できます。"/>
   <translation tag="Set the slot&apos;s filament information, or load the slot by hand." ja="スロットのフィラメント情報を設定するか、スロットに手動で装填してください。"/>
   <translation tag="Set this to Spoolman&apos;s currency if you use both." ja="両方を使う場合は、ここを Spoolman の通貨に合わせてください。"/>
+  <translation tag="Set to {} in the config, outside this control&apos;s range" ja="設定で{}に設定されています。この操作の範囲外です"/>
   <translation tag="Set up" ja="セットアップ"/>
   <translation tag="Set up your label printer in Settings" ja="設定でラベルプリンターをセットアップしてください"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." ja="実際に選択・装填されている状態を設定します。何も動きません。"/>
@@ -6299,6 +6300,7 @@
   <translation tag="Waiting for the AFC configuration" ja="AFCの設定を待っています"/>
   <translation tag="Waiting for the chamber to heat" ja="チャンバーの加熱を待っています"/>
   <translation tag="Waiting for the filament system to report its state" ja="フィラメントシステムの状態報告を待機中"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" ja="ハブのボーデン長を待っています"/>
   <translation tag="Waiting for the printer" ja="プリンターを待っています"/>
   <translation tag="Waiting for the printer to finish" ja="プリンターの終了を待っています"/>
   <translation tag="Waiting for the printer to finish its command" ja="プリンターのコマンド終了を待っています"/>

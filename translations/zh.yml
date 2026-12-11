@@ -4939,6 +4939,7 @@ translations:
   Set the screen brightness and when it rests. You can change these later in Settings.: '设置屏幕亮度以及何时休眠。以后可在“设置”中更改。'
   Set the slot's filament information, or load the slot by hand.: 请设置该槽位的耗材信息，或手动加载该槽位。
   Set this to Spoolman's currency if you use both.: "如果两者都使用，请在此设置为 Spoolman 的货币。"
+  Set to {} in the config, outside this control's range: '配置中设为 {}，超出此控件的范围'
   Set up: 设置
   Set up your label printer in Settings: 在设置中配置标签打印机
   Set what is really selected and loaded. Nothing moves.: '设置实际选择和加载的状态。不会移动任何部件。'
@@ -6534,6 +6535,7 @@ translations:
   Waiting for the AFC configuration: '正在等待 AFC 配置'
   Waiting for the chamber to heat: 正在等待腔室加热
   Waiting for the filament system to report its state: 正在等待耗材系统报告状态
+  Waiting for the hub's bowden length: '正在等待集线器的波顿管长度'
   Waiting for the printer: 正在等待打印机
   Waiting for the printer to finish: "正在等待打印机完成"
   Waiting for the printer to finish its command: "正在等待打印机完成命令"

@@ -4781,6 +4781,7 @@
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." zh="设置屏幕亮度以及何时休眠。以后可在“设置”中更改。"/>
   <translation tag="Set the slot&apos;s filament information, or load the slot by hand." zh="请设置该槽位的耗材信息，或手动加载该槽位。"/>
   <translation tag="Set this to Spoolman&apos;s currency if you use both." zh="如果两者都使用，请在此设置为 Spoolman 的货币。"/>
+  <translation tag="Set to {} in the config, outside this control&apos;s range" zh="配置中设为 {}，超出此控件的范围"/>
   <translation tag="Set up" zh="设置"/>
   <translation tag="Set up your label printer in Settings" zh="在设置中配置标签打印机"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." zh="设置实际选择和加载的状态。不会移动任何部件。"/>
@@ -6299,6 +6300,7 @@
   <translation tag="Waiting for the AFC configuration" zh="正在等待 AFC 配置"/>
   <translation tag="Waiting for the chamber to heat" zh="正在等待腔室加热"/>
   <translation tag="Waiting for the filament system to report its state" zh="正在等待耗材系统报告状态"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" zh="正在等待集线器的波顿管长度"/>
   <translation tag="Waiting for the printer" zh="正在等待打印机"/>
   <translation tag="Waiting for the printer to finish" zh="正在等待打印机完成"/>
   <translation tag="Waiting for the printer to finish its command" zh="正在等待打印机完成命令"/>

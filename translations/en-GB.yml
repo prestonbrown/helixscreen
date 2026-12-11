@@ -4916,6 +4916,7 @@ translations:
   Set the screen brightness and when it rests. You can change these later in Settings.: ''
   Set the slot's filament information, or load the slot by hand.: ''
   Set this to Spoolman's currency if you use both.: "Set this to Spoolman's currency if you use both."
+  Set to {} in the config, outside this control's range: 'Set to {} in the config, outside this control''s range'
   Set up: ''
   Set up your label printer in Settings: ''
   Set what is really selected and loaded. Nothing moves.: ''
@@ -6504,6 +6505,7 @@ translations:
   Waiting for the AFC configuration: ''
   Waiting for the chamber to heat: ''
   Waiting for the filament system to report its state: ''
+  Waiting for the hub's bowden length: 'Waiting for the hub''s bowden length'
   Waiting for the printer: ''
   Waiting for the printer to finish: ''
   Waiting for the printer to finish its command: ''

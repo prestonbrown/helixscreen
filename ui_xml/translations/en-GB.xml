@@ -134,6 +134,7 @@
   <translation tag="Set the X and Y belts with the motorized tensioners" en-GB="Set the X and Y belts with the motorised tensioners"/>
   <translation tag="Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle" en-GB="Set the filament type and colour by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle"/>
   <translation tag="Set this to Spoolman&apos;s currency if you use both." en-GB="Set this to Spoolman&apos;s currency if you use both."/>
+  <translation tag="Set to {} in the config, outside this control&apos;s range" en-GB="Set to {} in the config, outside this control&apos;s range"/>
   <translation tag="Show sliced colors" en-GB="Show sliced colours"/>
   <translation tag="Shows how far to turn each screw" en-GB="Shows how far to turn each screw"/>
   <translation tag="Shows which way and how far to turn each one" en-GB="Shows which way and how far to turn each one"/>
@@ -169,6 +170,7 @@
   <translation tag="Use Another Toolhead" en-GB="Use Another Toolhead"/>
   <translation tag="Vertical Artifact Check" en-GB="Vertical Artefact Check"/>
   <translation tag="Vertical Artifact Compensation" en-GB="Vertical Artefact Compensation"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" en-GB="Waiting for the hub&apos;s bowden length"/>
   <translation tag="Which analog clock to show" en-GB="Which analogue clock to show"/>
   <translation tag="WiFi initialization failed: {}" en-GB="WiFi initialisation failed: {}"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." en-GB="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artefact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
