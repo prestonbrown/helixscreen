@@ -96,6 +96,7 @@ class PrinterPrintState {
         slicer_progress_active_ = false;
         file_progress_fraction_ = -1.0;
         eta_estimator_.reset();
+        eta_prep_end_ = {};
         sdcard_active_ = false;
         // print_stats.exception parses under Moonraker delta semantics: an absent
         // key leaves these unchanged, so a latched exception outlives every frame
@@ -1339,6 +1340,8 @@ class PrinterPrintState {
     void apply_pause_cause(const nlohmann::json& stats, bool frame_has_exception);
     [[nodiscard]] InfoLayerFields apply_info_layers(const nlohmann::json& stats);
     void apply_print_counters(const nlohmann::json& stats, const PrintDurations& durations);
+    /// The remaining-time inputs as this print's subjects stand now.
+    [[nodiscard]] PrintEtaInputs eta_inputs();
     void apply_display_status(const nlohmann::json& status, bool whole_objects);
     void apply_extruder_filament_used(const nlohmann::json& status);
     void cache_gcode_z(const nlohmann::json& status);
@@ -1531,6 +1534,15 @@ class PrinterPrintState {
 
     // Share of the job's work in excluded objects, fed to eta_estimator_.
     double excluded_work_share_ = 0.0;
+
+    // print_duration and the file's byte position where this job's preparation
+    // handed over to printing, fed to eta_estimator_. Unset until that edge is
+    // seen in this job, so a reconnect mid-print takes nothing out of the rate.
+    struct EtaPrepEnd {
+        int clock_s = 0;
+        double file_fraction = -1.0;
+    };
+    EtaPrepEnd eta_prep_end_;
 
     // Layer tracking: true when real layer data received from print_stats.info or gcode fallback.
     // When false, current_layer is estimated from progress * total_layers.
