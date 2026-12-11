@@ -680,9 +680,13 @@ the fallback warning above for why leaving one out is dangerous rather than mere
 `variants.ultrawide` authors `tiny`, `small`, `medium` (1920x480 on a 30x8 grid) and
 `xlarge` (2560x720 on 34x10);
 `micro` inherits `tiny`. A table that authors nothing for the resolved tier, even through
-its fallback chain, resolves as a whole at the nearest tier it does author whose every
-placement fits the measured grid (the smaller tier on a tie). Only when no authored tier fits does the caller fall back to
-`build_default_grid`'s hardcoded printer image, print status and tips. The xxlarge landscape table is authored on the 12x7-cell grid
+its fallback chain, or whose tier does not fit the measured grid, resolves as a whole at the
+nearest tier it does author that fits (the smaller tier on a tie). A tier fits when every fixed
+anchor it places stays on the grid and every slot has an alternative that does, leaving out
+the anchors that tier disables: an iPad's 14x12 grid cannot hold xlarge's 16 columns and
+resolves at medium, and the iPad Pro 13's 16x14 resolves at xlarge. A tier that fits nowhere
+resolves at its own placements when it has any; only when the table authors none that fit does
+the caller fall back to `build_default_grid`'s hardcoded printer image, print status and tips. The xxlarge landscape table is authored on the 12x7-cell grid
 (portrait xxlarge is 14 tracks wide). Four grids carry grid-qualified tables of their own:
 the 320x240 micro panel (`micro@8x6`), the two ultratall portrait strips, 320x1480
 (`tiny@8x34`) and 440x1920 (`small@10x44`), and the 1080x2400 portrait panel
