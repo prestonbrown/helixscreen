@@ -333,4 +333,9 @@ void PrinterNetworkState::update_nav_buttons_enabled() {
     }
 }
 
+bool PrinterNetworkState::connection_live() {
+    const auto state = static_cast<ConnectionState>(lv_subject_get_int(&printer_connection_state_));
+    return state != ConnectionState::DISCONNECTED && state != ConnectionState::FAILED;
+}
+
 } // namespace helix

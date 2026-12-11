@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Multi-printer dashboard mockup: scaling</title>
+<style>body{background:#f4f4f6;color:#222;font-family:system-ui,sans-serif;padding:24px;max-width:1100px}.subtitle{color:#666}.options{display:flex;flex-direction:column;gap:16px}.option{border:1px solid #ccc;border-radius:12px;padding:16px;display:flex;gap:12px;background:#fff}.letter{font-weight:700;color:#888}</style></head><body>
+<style>
+  .hd-screen { background: #19191C; display: flex; color: #E8E8EC; font-family: "Noto Sans", system-ui, sans-serif;
+    border-radius: 6px; overflow: hidden; margin: 8px 0 4px; position: relative; }
+  .hd-nav { background: #19191C; border-right: 1px solid #36363C; display: flex; flex-direction: column;
+    align-items: center; justify-content: space-around; color: #787882; flex-shrink: 0; }
+  .hd-nav .hd-on { color: #3A7CC8; }
+  .hd-main { flex: 1; display: grid; min-width: 0; min-height: 0; }
+  .hd-card { background: #202023; position: relative; overflow: hidden; border: 2px solid transparent; }
+  .hd-card.hd-active { border-color: #3A7CC8; }
+  .hd-card.hd-warn { border-color: #E8A83A; }
+  .hd-cam { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hd-overlay { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(transparent, rgba(10,10,12,.92) 35%); }
+  .hd-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; white-space: nowrap; }
+  .hd-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .hd-pill { padding: 1px 7px; border-radius: 10px; font-weight: 600; white-space: nowrap; }
+  .hd-p-print { background: #3A7CC8; color: #fff; } .hd-p-warn { background: #E8A83A; color: #19191C; }
+  .hd-p-ok { background: #5CB85C; color: #19191C; } .hd-p-idle { background: #4A4A52; color: #E8E8EC; }
+  .hd-p-off { background: #36363C; color: #787882; }
+  .hd-bar { background: #36363C; border-radius: 3px; overflow: hidden; }
+  .hd-bar > i { display: block; height: 100%; background: #3A7CC8; }
+  .hd-bar.hd-w > i { background: #E8A83A; }
+  .hd-muted { color: #B8B8C0; }
+  .hd-offline { opacity: .55; }
+  .hd-badge-active { position: absolute; background: #3A7CC8; color: #fff; border-radius: 8px; font-weight: 600; }
+  .hd-camage { position: absolute; color: #B8B8C0; background: rgba(0,0,0,.55); border-radius: 6px; }
+  .hd-dots { position: absolute; bottom: 4px; left: 50%; display: flex; gap: 6px; }
+  .hd-dots i { width: 7px; height: 7px; border-radius: 50%; background: #4A4A52; } .hd-dots i.on { background: #E8E8EC; }
+  .hd-scrollfade { position: absolute; left: 72px; right: 0; bottom: 0; height: 40px; background: linear-gradient(transparent, #19191C); pointer-events: none; }
+  .hd-caption { font-size: 13px; color: #777; margin: 2px 0 18px; }
+  .hd-pair { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+</style>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="hdbg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3530"/><stop offset="1" stop-color="#15130f"/></linearGradient>
+    <symbol id="hdcam" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice">
+      <rect width="160" height="100" fill="url(#hdbg2)"/>
+      <polygon points="20,92 140,92 118,58 42,58" fill="#2b2b2b" stroke="#555" stroke-width=".6"/>
+      <rect x="66" y="62" width="28" height="18" fill="currentColor" opacity=".9"/>
+      <rect x="10" y="30" width="140" height="5" fill="#444"/>
+      <rect x="72" y="30" width="18" height="22" rx="2" fill="#666"/>
+      <polygon points="79,52 83,52 81,58" fill="#999"/>
+    </symbol>
+    <symbol id="hdcamdone" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice">
+      <rect width="160" height="100" fill="url(#hdbg2)"/>
+      <polygon points="20,92 140,92 118,58 42,58" fill="#2b2b2b" stroke="#555" stroke-width=".6"/>
+      <rect x="62" y="44" width="36" height="36" fill="currentColor" opacity=".9"/>
+      <rect x="10" y="12" width="140" height="5" fill="#444"/>
+    </symbol>
+    <symbol id="hdprinter" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid meet">
+      <rect width="160" height="100" fill="#26262b"/>
+      <g transform="translate(52,10)" fill="none" stroke="#9a9aa4" stroke-width="2.2">
+        <rect x="0" y="0" width="56" height="62" rx="3" fill="#33333a"/>
+        <line x1="4" y1="14" x2="52" y2="14"/><rect x="22" y="10" width="12" height="10" fill="#55555e"/>
+        <line x1="8" y1="46" x2="48" y2="46" stroke-width="3"/>
+        <rect x="-2" y="62" width="60" height="6" fill="#33333a"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<h2>How it scales: printer count × screen size</h2>
+<p class="subtitle"><b>Dense mode</b> (the rows layout from the last page) is a switch in the dashboard's corner, on any screen. It is also the automatic choice when tiles would fall below the micro size.</p>
+<p class="subtitle">Camera-first everywhere. A printer with no camera shows its printer picture (see "AD5X"). The small grey label in a corner is the snapshot's age. Tiles drop detail as they shrink, never the name, the state or the time left.</p>
+
+<h3>800×480 · 6 printers: 3×2, no scrolling</h3>
+<div id="s6"></div>
+<p class="hd-caption">Medium tiles: name, state pill, time left, progress bar. ETA and percentage drop.</p>
+
+<h3>800×480 · 8 printers: which way past 6?</h3>
+<div class="options">
+  <div class="option" data-choice="8-grid4x2"><div class="letter">A</div><div class="content">
+    <h3>Shrink to 4×2</h3><p>Everything is on one screen. The tiles get narrow (about 170 px) and the camera frame turns into a sliver.</p><div id="s8a"></div></div></div>
+  <div class="option" data-choice="8-scroll"><div class="letter">B</div><div class="content">
+    <h3>Keep 3×2 and scroll down</h3><p>Tiles stay readable. The third row peeks in to show there's more. Printers that need attention sort to the top, so scrolling never hides a problem.</p><div id="s8b"></div></div></div>
+  <div class="option" data-choice="8-pages"><div class="letter">C</div><div class="content">
+    <h3>Pages of 6 with a swipe</h3><p>Same tile size, and you swipe sideways like the home pages. It can auto-cycle on a wall-mounted TV. A printer on page 2 is out of sight until you swipe or it cycles round.</p><div id="s8c"></div></div></div>
+</div>
+
+<h3>1920×1080 TV · 8 printers: 4×2 (shown at half size)</h3>
+<div id="stv"></div>
+<p class="hd-caption">Read from across a room: at full size the time left is 72 px tall. Large tiles get everything: ETA clock, percentage, file name, and layer. 12 printers would go 4×3.</p>
+
+<div class="hd-pair">
+  <div><h3>480×320 · 4 printers</h3><div id="ssm"></div><p class="hd-caption">Small tiles: name, state as a colored dot, time left. No progress bar.</p></div>
+  <div><h3>480×272 · 4 printers</h3><div id="smicro"></div><p class="hd-caption">Micro: still 2×2, with the camera still on. Rows are the fallback if it reads badly.</p></div>
+</div>
+
+<script>
+(function () {
+  const P = [
+    { n: 'Voron 2.4', s: 'print', t: '1h 12m', pct: 63, eta: '2:04 PM', f: 'bracket_v3', layer: '142/220', tint: '#d06a2c', active: true, age: '3s' },
+    { n: 'Trident', s: 'warn', msg: 'Filament runout', pct: 41, f: 'fan_duct', tint: '#4aa0d8', age: '4s' },
+    { n: 'V0.2', s: 'print', t: '3h 05m', pct: 18, eta: '3:57 PM', f: 'skirt_clip', layer: '31/170', tint: '#c04ac0', age: '6s' },
+    { n: 'K1C', s: 'ok', ago: '12 min ago', f: 'benchy_v2', tint: '#5CB85C', age: '9s' },
+    { n: 'AD5X', s: 'print', t: '14m', pct: 88, eta: '1:06 PM', f: 'cable_chain', layer: '201/228', noCam: true },
+    { n: 'Ender 3 V3', s: 'off', ago: 'last seen 2h ago' },
+    { n: 'Switchwire', s: 'idle', tint: '#888', age: '7s' },
+    { n: 'Prusa MK3S', s: 'idle', noCam: true },
+  ];
+  const pill = { print: ['hd-p-print', 'Printing'], warn: ['hd-p-warn', 'Paused'], ok: ['hd-p-ok', 'Complete'], idle: ['hd-p-idle', 'Idle'], off: ['hd-p-off', 'Offline'] };
+  const dotc = { print: '#3A7CC8', warn: '#E8A83A', ok: '#5CB85C', idle: '#787882', off: '#4A4A52' };
+  // size: xl (TV), l (4-up 800x480), m (6-up), s (narrow / 480x320), xs (480x272)
+  const F = { xl: [40, 18, 64, 12, 22], l: [18, 12, 28, 6, 12], m: [15, 11, 22, 5, 10], s: [13, 10, 17, 4, 9], xs: [11, 9, 14, 3, 8] };
+  function tile(p, z) {
+    const [fn, fp, fb, bh, pad] = F[z];
+    const cls = ['hd-card', p.active ? 'hd-active' : '', p.s === 'warn' ? 'hd-warn' : '', p.s === 'off' ? 'hd-offline' : ''].join(' ');
+    let bg;
+    if (p.s === 'off') bg = '';
+    else if (p.noCam) bg = '<svg class="hd-cam"><use href="#hdprinter"/></svg>';
+    else bg = `<svg class="hd-cam" style="color:${p.tint}"><use href="${p.s === 'ok' || p.s === 'idle' ? '#hdcamdone' : '#hdcam'}"/></svg>`;
+    const r = z === 'xs' || z === 's' ? 6 : 10;
+    let h = `<div class="${cls}" style="border-radius:${r}px">${bg}`;
+    if (p.active) h += `<span class="hd-badge-active" style="top:${pad / 2}px;right:${pad / 2}px;font-size:${fp - 1}px;padding:1px 6px">${z === 'xs' || z === 's' ? '●' : "You're here"}</span>`;
+    if (bg && !p.noCam && z !== 'xs' && z !== 's') h += `<span class="hd-camage" style="top:${pad / 2}px;left:${pad / 2}px;font-size:${fp - 1}px;padding:0 5px">${p.age}</span>`;
+    if (p.s === 'off') {
+      return h + `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center"><span style="font-size:${fb}px;color:#787882">⊘</span><span class="hd-name" style="font-size:${fn}px">${p.n}</span><span class="hd-muted" style="font-size:${fp}px">${z === 'xs' ? 'Offline' : 'Offline · ' + p.ago.replace('last seen ', '')}</span></div></div>`;
+    }
+    const small = z === 's' || z === 'xs';
+    const head = small
+      ? `<div class="hd-row"><span class="hd-name" style="font-size:${fn}px"><span style="color:${dotc[p.s]}">●</span> ${p.n}</span></div>`
+      : `<div class="hd-row"><span class="hd-name" style="font-size:${fn}px">${p.n}</span><span class="hd-pill ${pill[p.s][0]}" style="font-size:${fp}px">${pill[p.s][1]}</span></div>`;
+    let mid = '';
+    if (p.s === 'print') {
+      const extra = z === 'xl' ? `${p.pct}% · done ${p.eta}` : z === 'l' ? `${p.pct}% · ${p.eta}` : z === 'm' ? `${p.pct}%` : '';
+      mid = `<div class="hd-row" style="margin:${pad / 3}px 0 ${pad / 2}px"><span style="font-size:${fb}px;font-weight:700">${p.t}</span><span class="hd-muted" style="font-size:${fp + 1}px">${extra}</span></div>`;
+      if (!small) mid += `<div class="hd-bar" style="height:${bh}px"><i style="width:${p.pct}%"></i></div>`;
+      if (z === 'xl') mid += `<div class="hd-row hd-muted" style="font-size:${fp}px;margin-top:6px"><span>${p.f}</span><span>layer ${p.layer}</span></div>`;
+    } else if (p.s === 'warn') {
+      mid = `<div class="hd-row" style="margin:${pad / 3}px 0 ${pad / 2}px"><span style="font-size:${Math.round(fb * 0.7)}px;font-weight:700;color:#E8A83A">${small ? 'Runout' : p.msg}</span><span class="hd-muted" style="font-size:${fp + 1}px">${small ? '' : p.pct + '%'}</span></div>`;
+      if (!small) mid += `<div class="hd-bar hd-w" style="height:${bh}px"><i style="width:${p.pct}%"></i></div>`;
+    } else if (p.s === 'ok') {
+      mid = `<div class="hd-row hd-muted" style="font-size:${fp + 1}px;margin-top:${pad / 3}px"><span>${small ? 'Done' : p.f}</span><span>${p.ago}</span></div>`;
+    } else {
+      mid = `<div class="hd-muted" style="font-size:${fp + 1}px;margin-top:${pad / 3}px">Ready</div>`;
+    }
+    return h + `<div class="hd-overlay" style="padding:${pad}px ${pad + 2}px ${pad}px">${head}${mid}</div></div>`;
+  }
+  function screen(id, w, h, cols, rows, z, list, opts) {
+    opts = opts || {};
+    const nav = w >= 1000 ? 110 : w >= 700 ? 72 : 48;
+    const gap = z === 'xs' || z === 's' ? 5 : z === 'xl' ? 14 : 8;
+    const icons = ['▦', '⌂', '✣', '◎', '⚙'].map((c, i) => `<span class="${i === 0 ? 'hd-on' : ''}">${c}</span>`).join('');
+    let rowsCss = `repeat(${rows}, 1fr)`;
+    if (opts.peek) rowsCss = `repeat(${Math.ceil(list.length / cols)}, ${(h - gap * 3) / opts.peek}px)`;
+    const tiles = list.map(p => tile(p, z)).join('');
+    let html = `<div class="hd-screen" style="width:${w}px;height:${h}px"><div class="hd-nav" style="width:${nav}px;font-size:${nav / 3.3}px;padding:${gap * 2}px 0">${icons}</div>` +
+      `<div class="hd-main" style="padding:${gap}px;gap:${gap}px;grid-template-columns:repeat(${cols},1fr);grid-template-rows:${rowsCss};overflow:hidden">${tiles}</div>`;
+    if (opts.peek) html += `<div class="hd-scrollfade" style="left:${nav}px"></div>`;
+    if (opts.dots) html += `<div class="hd-dots" style="transform:translateX(-50%)"><i class="on"></i><i></i></div>`;
+    html += '</div>';
+    const el = document.getElementById(id);
+    if (opts.scale) {
+      el.innerHTML = `<div style="width:${w * opts.scale}px;height:${h * opts.scale}px"><div style="transform:scale(${opts.scale});transform-origin:0 0">${html}</div></div>`;
+    } else el.innerHTML = html;
+  }
+  const sorted = [P[1], P[0], P[2], P[4], P[3], P[6], P[7], P[5]]; // attention first, then by time left
+  screen('s6', 800, 480, 3, 2, 'm', P.slice(0, 6));
+  screen('s8a', 800, 480, 4, 2, 's', P);
+  screen('s8b', 800, 480, 3, 2, 'm', sorted, { peek: 2.35 });
+  screen('s8c', 800, 480, 3, 2, 'm', P.slice(0, 6), { dots: true });
+  screen('stv', 1920, 1080, 4, 2, 'xl', P, { scale: 0.5 });
+  screen('ssm', 480, 320, 2, 2, 's', [P[0], P[1], P[3], P[4]]);
+  screen('smicro', 480, 272, 2, 2, 'xs', [P[0], P[1], P[3], P[5]]);
+})();
+</script>
+
+</body></html>

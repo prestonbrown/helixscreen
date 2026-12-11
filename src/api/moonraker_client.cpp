@@ -171,6 +171,11 @@ void MoonrakerClient::stop_health_timer() {
     spdlog::debug("[Moonraker Client] Health check timer stopped");
 }
 
+void MoonrakerClient::set_watch_only(std::string api_key) {
+    watch_api_key_ = std::move(api_key);
+    watch_only_.store(true, std::memory_order_release);
+}
+
 void MoonrakerClient::start_klippy_state_poll() {
     klippy_state_poll_->generation.fetch_add(1);
     klippy_state_poll_->in_flight.store(false);
@@ -542,7 +547,10 @@ int MoonrakerClient::connect(const char* url, helix::SharedCallback<void()> on_c
     // loop thread, so the header is written there too: through open()'s merge when
     // there is a key, and ahead of open() when there is none. The request is captured,
     // not this: a client destroyed before the loop runs the erase must not be touched.
-    if (const std::string key = helix::moonraker_auth::key_for_url(url ? url : ""); !key.empty()) {
+    const std::string key = watch_only_.load(std::memory_order_acquire)
+                                ? watch_api_key_
+                                : helix::moonraker_auth::key_for_url(url ? url : "");
+    if (!key.empty()) {
         headers[helix::moonraker_auth::kApiKeyHeader] = key;
     } else {
         const HttpRequestPtr upgrade_request = upgrade_request_;
@@ -814,12 +822,15 @@ void MoonrakerClient::on_ws_message(const std::string& msg) {
                     break;
                 }
 
-                get_printer_state().set_klippy_state(klippy->state);
+                if (!watch_only_.load(std::memory_order_acquire)) {
+                    get_printer_state().set_klippy_state(klippy->state);
+                }
 
                 if (klippy->abandon_requests) {
                     tracker_.cleanup_all();
                 }
-                if (klippy->kind == KlippyNotificationKind::Disconnected) {
+                if (klippy->kind == KlippyNotificationKind::Disconnected &&
+                    !watch_only_.load(std::memory_order_acquire)) {
                     start_klippy_state_poll();
                 }
 
@@ -876,7 +887,9 @@ void MoonrakerClient::on_ws_close() {
         // genuinely-current frames look older than the last session's and be
         // rejected for the life of the process. Touches two POD fields under their
         // own lock, no LVGL: safe from this event-loop thread.
-        get_printer_state().network_state().reset_klippy_state_freshness();
+        if (!watch_only_.load(std::memory_order_acquire)) {
+            get_printer_state().network_state().reset_klippy_state_freshness();
+        }
         // A replay this connection has not run yet is dropped; recording for it
         // would only cost every later frame until the next subscription.
         snapshot_freshness_.stop();
@@ -887,7 +900,7 @@ void MoonrakerClient::on_ws_close() {
             // A close inside the suppression window is one this app asked for
             // (disconnect(), an expected Klippy restart), not a dropped link, so it
             // is not reported as an error. connection_stability still counts it.
-            if (!suppressed) {
+            if (!suppressed && !watch_only_.load(std::memory_order_acquire)) {
                 TelemetryManager::instance().record_error("websocket", "disconnected",
                                                           "connection closed unexpectedly");
             }

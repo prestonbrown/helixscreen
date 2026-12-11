@@ -494,6 +494,23 @@
     <px name="calib_tile_min_height_medium" value="56"/>
     <px name="calib_tile_min_height_large" value="76"/>
     <px name="calib_tile_min_height_xlarge" value="88"/>
+    <!-- Printers dashboard: the smallest printer tile that still reads as a camera
+         frame with a name and time left over it. The grid shows every printer while
+         their tiles clear this, and scrolls past that. -->
+    <px name="dashboard_tile_min_width_micro" value="140"/>
+    <px name="dashboard_tile_min_width_tiny" value="150"/>
+    <px name="dashboard_tile_min_width_small" value="170"/>
+    <px name="dashboard_tile_min_width_medium" value="200"/>
+    <px name="dashboard_tile_min_width_large" value="240"/>
+    <px name="dashboard_tile_min_width_xlarge" value="280"/>
+    <px name="dashboard_tile_min_width_xxlarge" value="360"/>
+    <px name="dashboard_tile_min_height_micro" value="100"/>
+    <px name="dashboard_tile_min_height_tiny" value="110"/>
+    <px name="dashboard_tile_min_height_small" value="140"/>
+    <px name="dashboard_tile_min_height_medium" value="180"/>
+    <px name="dashboard_tile_min_height_large" value="200"/>
+    <px name="dashboard_tile_min_height_xlarge" value="200"/>
+    <px name="dashboard_tile_min_height_xxlarge" value="240"/>
     <!-- Calibration screen (calibration_hub_overlay.xml): a step tile's height, the
          rounded square holding its glyph, and the guided banner's round mark. -->
     <px name="cal_hub_tile_h_micro" value="44"/>

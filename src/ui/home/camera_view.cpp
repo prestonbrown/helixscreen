@@ -86,6 +86,16 @@ bool CameraView::start(const std::string& source, const nlohmann::json& transfor
         spdlog::debug("[CameraView] start: no feed resolves for '{}' yet", source);
         return false;
     }
+    return start_feed(*feed, transform_config, images, std::move(on_frame), std::move(on_status));
+}
+
+bool CameraView::start_feed(const WebcamInfo& feed_in, const nlohmann::json& transform_config,
+                            std::initializer_list<lv_obj_t*> images, FrameFn on_frame,
+                            StatusFn on_status, int target_w, int target_h) {
+    if (is_running()) {
+        return true;
+    }
+    const WebcamInfo* feed = &feed_in;
 
     // A worker that gave up on its own leaves its stream, and the frame the
     // images still show, behind.
@@ -108,7 +118,9 @@ bool CameraView::start(const std::string& source, const nlohmann::json& transfor
 
     // Decode at display resolution instead of full camera resolution, which
     // spares LVGL a software scale on every draw.
-    if (auto* disp = lv_display_get_default()) {
+    if (target_w > 0 && target_h > 0) {
+        stream_->set_target_size(target_w, target_h);
+    } else if (auto* disp = lv_display_get_default()) {
         stream_->set_target_size(lv_display_get_horizontal_resolution(disp),
                                  lv_display_get_vertical_resolution(disp));
     }

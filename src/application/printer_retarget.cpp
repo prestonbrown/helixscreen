@@ -136,8 +136,15 @@ std::string active_printer_http_url(const std::string& default_host) {
 }
 
 moonraker_auth::Credential active_printer_credential(const std::string& default_host) {
+    return credential_at(Config::get_instance()->df(), default_host);
+}
+
+moonraker_auth::Credential printer_credential(const std::string& printer_id) {
+    return credential_at("/printers/" + printer_id + "/", "");
+}
+
+moonraker_auth::Credential credential_at(const std::string& df, const std::string& default_host) {
     Config* config = Config::get_instance();
-    const std::string df = config->df();
     moonraker_auth::Credential c;
     c.host = config->get<std::string>(df + "moonraker_host", default_host);
     c.port = config->get<int>(df + "moonraker_port", helix::kDefaultMoonrakerPort);

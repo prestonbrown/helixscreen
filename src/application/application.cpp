@@ -36,6 +36,7 @@
 #include "hardware_role_registry.h"
 #include "hardware_validator.h"
 #include "helix_version.h"
+#include "i_moonraker_client.h"
 #include "input_settings_manager.h"
 #include "job_queue_state.h"
 #include "keyboard_shortcuts.h"
@@ -53,8 +54,10 @@
 #include "power_device_state.h"
 #include "print_history_manager.h"
 #include "printer_cache_registry.h"
+#include "printer_peek.h"
 #include "printer_print_state.h"
 #include "printer_recovery_service.h"
+#include "printer_retarget.h"
 #include "printer_session.h"
 #include "process_guards.h"
 #include "u1_stock_screen.h"
@@ -135,6 +138,7 @@
 #include "ui_plate_glow.h"
 #include "ui_preflight_check_modal.h"
 #include "ui_print_tune_overlay.h"
+#include "ui_printer_dashboard_overlay.h"
 #include "ui_printer_status_icon.h"
 #include "ui_probe_overlay.h"
 #include "ui_runout_guidance_modal.h"
@@ -728,6 +732,16 @@ int Application::run(int argc, char** argv) {
     // --test fails loudly where the XML and the C++ disagree (a required
     // widget missing from its component), as the unit tests do.
     helix::ui::set_strict_ui_checks(get_runtime_config()->is_test_mode());
+
+    // The Printers dashboard watches each configured printer over its own connection.
+    helix::ui::set_printer_peek_factory(
+        [](const std::string& printer_id, int index, std::function<void()> on_changed) {
+            const moonraker_auth::Credential credential = printer_credential(printer_id);
+            return std::make_unique<PrinterPeek>(
+                PeerTarget{printer_id, ws_url_for(credential), http_url_for(credential)},
+                MoonrakerManager::create_watch_client(credential.api_key, index),
+                std::move(on_changed));
+        });
 
     // Phase 10: Create UI and wire panels
     if (!m_session.init_ui()) {
