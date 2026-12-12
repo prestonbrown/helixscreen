@@ -3065,6 +3065,7 @@ translations:
   Load into which tool?: 'どのツールにロードしますか？'
   Push filament into the toolhead by hand, then tap Resume.: "フィラメントを手でツールヘッドに押し込んでから、再開をタップしてください。"
   Load it in the filament panel, then tap Resume.: 'フィラメントパネルでロードしてから、再開をタップしてください。'
+  'Load not sent: the printer reported an error while it waited': 'ロードは送信されませんでした: 待機中にプリンターがエラーを報告しました'
   Load or unload filament.: フィラメントを装填または排出します。
   Load It Back: '再装填'
   Load Profile: 'プロファイルを読み込む'

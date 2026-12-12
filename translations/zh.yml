@@ -3065,6 +3065,7 @@ translations:
   Load into which tool?: '装入哪个工具？'
   Push filament into the toolhead by hand, then tap Resume.: "请用手将耗材推入工具头，然后点按恢复。"
   Load it in the filament panel, then tap Resume.: '请在耗材面板中装载，然后点按恢复。'
+  'Load not sent: the printer reported an error while it waited': '未发送进料：等待期间打印机报告了错误'
   Load or unload filament.: 装载或卸载耗材。
   Load It Back: '重新加载'
   Load Profile: '加载配置'

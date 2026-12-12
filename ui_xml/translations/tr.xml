@@ -2926,6 +2926,7 @@
   <translation tag="Load filament, then start the print again." tr="Filament yükleyin, ardından baskıyı yeniden başlatın."/>
   <translation tag="Load into which tool?" tr="Hangi baskı kafasına yüklensin?"/>
   <translation tag="Load it in the filament panel, then tap Resume." tr="Filament panelinden yükleyin, ardından Devam Et&apos;e dokunun."/>
+  <translation tag="Load not sent: the printer reported an error while it waited" tr="Yükleme gönderilmedi: yazıcı beklerken bir hata bildirdi"/>
   <translation tag="Load or unload filament." tr="Filament yükleyin veya boşaltın."/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." tr="Filamenti daha kısa adımlarla yükleyip boşaltın veya ekstrüder bölümündeki max_extrude_only_distance değerini yükseltin. Dilimleyiciyle başlangıç G-code komutlarının bağıl/mutlak ekstrüzyon ayarlarının uyumlu olduğunu kontrol edin."/>
   <translation tag="Load stopped" tr="Yükleme durdu"/>

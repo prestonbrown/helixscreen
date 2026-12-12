@@ -3013,6 +3013,7 @@ translations:
   "Load into which tool?": "Hangi baskı kafasına yüklensin?"
   "Push filament into the toolhead by hand, then tap Resume.": "Filamenti baskı kafasına elle itin, ardından Devam Et’e dokunun."
   "Load it in the filament panel, then tap Resume.": "Filament panelinden yükleyin, ardından Devam Et'e dokunun."
+  'Load not sent: the printer reported an error while it waited': 'Yükleme gönderilmedi: yazıcı beklerken bir hata bildirdi'
   "Load or unload filament.": "Filament yükleyin veya boşaltın."
   "Load It Back": "Geri Yükle"
   "Load Profile": "Profil Yükle"

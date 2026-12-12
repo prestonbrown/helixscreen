@@ -654,6 +654,9 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
     std::vector<std::string> errors;
     helix::ui::set_test_notification_error_hook(
         [&errors](const std::string& msg) { errors.push_back(msg); });
+    std::vector<std::string> warnings;
+    helix::ui::set_test_notification_warning_hook(
+        [&warnings](const std::string& msg) { warnings.push_back(msg); });
     auto settle = [&]() {
         helix::ui::UpdateQueue::instance().drain_until_empty();
         AmsState::instance().sync_from_backend();
@@ -709,9 +712,25 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         settle();
         CHECK(api_.sent.empty());
         CHECK_FALSE(held());
+        CHECK(warnings.size() == 1);
+    }
+    SECTION("a console fault processed just after the Idle status still stops it") {
+        hh.feed_mmu({{"action", "Idle"}});
+        // Three ticks behind the status frame, as a `!!` line read off the
+        // socket just after it is: one tick later than the Idle's own handler.
+        helix::ui::queue_update("test::late_fault", []() {
+            helix::ui::queue_update("test::late_fault_2", []() {
+                helix::ui::queue_update("test::late_fault_3", []() {
+                    helix::fault_surface_correlation::record_surfaced("Load sequence failed");
+                });
+            });
+        });
+        settle();
+        CHECK(api_.sent.empty());
     }
     CHECK(errors.empty());
     helix::ui::set_test_notification_error_hook(nullptr);
+    helix::ui::set_test_notification_warning_hook(nullptr);
 }
 
 TEST_CASE_METHOD(OptimisticSidebarFixture,

@@ -2926,6 +2926,7 @@
   <translation tag="Load filament, then start the print again." pt="Carregue filamento e inicie a impressão novamente."/>
   <translation tag="Load into which tool?" pt="Carregar em qual ferramenta?"/>
   <translation tag="Load it in the filament panel, then tap Resume." pt="Carregue-o no painel de filamento e toque em Retomar."/>
+  <translation tag="Load not sent: the printer reported an error while it waited" pt="Carregamento não enviado: a impressora relatou um erro durante a espera"/>
   <translation tag="Load or unload filament." pt="Carregue ou descarregue o filamento."/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." pt="Carregue ou descarregue em etapas menores, ou aumente max_extrude_only_distance na seção do extrusor. Verifique se o fatiador e o G-code inicial concordam sobre extrusão relativa ou absoluta."/>
   <translation tag="Load stopped" pt="Carregamento interrompido"/>

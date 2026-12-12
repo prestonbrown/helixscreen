@@ -2926,6 +2926,7 @@
   <translation tag="Load filament, then start the print again." zh="请加载耗材，然后重新开始打印。"/>
   <translation tag="Load into which tool?" zh="装入哪个工具？"/>
   <translation tag="Load it in the filament panel, then tap Resume." zh="请在耗材面板中装载，然后点按恢复。"/>
+  <translation tag="Load not sent: the printer reported an error while it waited" zh="未发送进料：等待期间打印机报告了错误"/>
   <translation tag="Load or unload filament." zh="装载或卸载耗材。"/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." zh="请分多次短距离加载或卸载，或调高挤出机段中的 max_extrude_only_distance。请检查切片软件与起始 G-code 在相对/绝对挤出上是否一致。"/>
   <translation tag="Load stopped" zh="装载已停止"/>

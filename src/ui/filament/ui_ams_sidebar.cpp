@@ -163,9 +163,12 @@ void finish_busy_load_wait(uint64_t generation, bool capped) {
     }
     if (faulted) {
         // Happy Hare's failed load goes Loading -> Idle with only a console
-        // fault; loading into it would run under that fault's dialog.
+        // fault; loading into it would run under that fault's dialog. The count
+        // does not say which system raised the fault, so the user is told why the
+        // load did not go. Inert on ESP32, where nothing records faults.
         spdlog::info("[AmsSidebar] A fault surfaced during the wait; slot {} not loaded",
                      slot_index);
+        NOTIFY_WARNING(lv_tr("Load not sent: the printer reported an error while it waited"));
         backend_refused(ticket);
         release_operation();
         return;
@@ -208,8 +211,13 @@ void wait_for_backend_then_load(int slot_index, FilamentOpTicket ticket) {
             if (ams_action_holds_system(static_cast<AmsAction>(action))) {
                 return;
             }
-            helix::ui::queue_update("AmsSidebar::busy_load_wait",
-                                    [generation]() { finish_busy_load_wait(generation, false); });
+            // One more tick first: a `!!` line that lands just after the Idle
+            // status is still processed before the fault count is read.
+            helix::ui::queue_update("AmsSidebar::busy_load_wait", [generation]() {
+                helix::ui::queue_update("AmsSidebar::busy_load_wait_settled", [generation]() {
+                    finish_busy_load_wait(generation, false);
+                });
+            });
         },
         AmsState::instance().get_subjects_lifetime());
 

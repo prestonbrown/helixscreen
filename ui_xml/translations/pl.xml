@@ -2974,6 +2974,7 @@
   <translation tag="Load filament, then start the print again." pl="Załaduj filament, potem rozpocznij druk ponownie."/>
   <translation tag="Load into which tool?" pl="Do którego narzędzia załadować?"/>
   <translation tag="Load it in the filament panel, then tap Resume." pl="Załaduj go w panelu filamentu, potem dotknij Wznów."/>
+  <translation tag="Load not sent: the printer reported an error while it waited" pl="Ładowanie nie zostało wysłane: drukarka zgłosiła błąd podczas oczekiwania"/>
   <translation tag="Load or unload filament." pl="Załaduj lub rozładuj filament."/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." pl="Ładuj lub rozładowuj krótszymi krokami albo zwiększ max_extrude_only_distance w sekcji ekstrudera. Sprawdź, czy slicer i początkowy G-code zgadzają się co do ekstruzji względnej lub bezwzględnej."/>
   <translation tag="Load stopped" pl="Ładowanie zatrzymane"/>

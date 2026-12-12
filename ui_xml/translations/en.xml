@@ -2926,6 +2926,7 @@
   <translation tag="Load filament, then start the print again." en="Load filament, then start the print again."/>
   <translation tag="Load into which tool?" en="Load into which tool?"/>
   <translation tag="Load it in the filament panel, then tap Resume." en="Load it in the filament panel, then tap Resume."/>
+  <translation tag="Load not sent: the printer reported an error while it waited" en="Load not sent: the printer reported an error while it waited"/>
   <translation tag="Load or unload filament." en="Load or unload filament."/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." en="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion."/>
   <translation tag="Load stopped" en="Load stopped"/>

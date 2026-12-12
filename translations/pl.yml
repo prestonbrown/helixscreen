@@ -3102,6 +3102,7 @@ translations:
   Load into which tool?: Do którego narzędzia załadować?
   Push filament into the toolhead by hand, then tap Resume.: Wepchnij filament ręcznie do głowicy, potem dotknij Wznów.
   Load it in the filament panel, then tap Resume.: Załaduj go w panelu filamentu, potem dotknij Wznów.
+  'Load not sent: the printer reported an error while it waited': 'Ładowanie nie zostało wysłane: drukarka zgłosiła błąd podczas oczekiwania'
   Load or unload filament.: Załaduj lub rozładuj filament.
   Load It Back: 'Załaduj ponownie'
   Load Profile: Wczytaj profil

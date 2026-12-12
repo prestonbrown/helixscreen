@@ -2926,6 +2926,7 @@
   <translation tag="Load filament, then start the print again." ja="フィラメントを装填してから、印刷をやり直してください。"/>
   <translation tag="Load into which tool?" ja="どのツールにロードしますか？"/>
   <translation tag="Load it in the filament panel, then tap Resume." ja="フィラメントパネルでロードしてから、再開をタップしてください。"/>
+  <translation tag="Load not sent: the printer reported an error while it waited" ja="ロードは送信されませんでした: 待機中にプリンターがエラーを報告しました"/>
   <translation tag="Load or unload filament." ja="フィラメントを装填または排出します。"/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." ja="装填や排出を短く分けて行うか、エクストルーダーセクションの max_extrude_only_distance を上げてください。スライサーと開始 G-code で相対／絶対押し出しの設定が一致しているか確認してください。"/>
   <translation tag="Load stopped" ja="ロードを停止しました"/>

@@ -3065,6 +3065,7 @@ translations:
   Load into which tool?: '¿En qué herramienta cargar?'
   Push filament into the toolhead by hand, then tap Resume.: "Introduzca el filamento a mano en el cabezal y luego toque Reanudar."
   Load it in the filament panel, then tap Resume.: 'Cárguelo en el panel de filamento y luego toque Reanudar.'
+  'Load not sent: the printer reported an error while it waited': 'Carga no enviada: la impresora informó un error mientras esperaba'
   Load or unload filament.: Carga o descarga filamento.
   Load It Back: 'Volver a cargar'
   Load Profile: 'Cargar perfil'
