@@ -84,6 +84,15 @@ namespace {
 constexpr const char* kNozzleToolKey = "nozzle_tool_override";
 constexpr const char* kFollowActiveTool = "auto";
 
+/// One entry of the config's `sensors` array.
+nlohmann::json sensor_row(const std::string& name, bool enabled, uint32_t color) {
+    return helix::json_util::ObjectBuilder()
+        .add("name", name)
+        .add("enabled", enabled)
+        .add("color", static_cast<std::int64_t>(color))
+        .build();
+}
+
 bool config_follows_active_tool(const nlohmann::json& config) {
     return config.is_object() &&
            helix::json_util::read_field<std::string>(config, kNozzleToolKey) == kFollowActiveTool;
@@ -512,9 +521,7 @@ void TempGraphWidget::build_default_config() {
     const auto& exts = get_printer_state().temperature_state().extruders();
     if (exts.empty()) {
         // Pre-discovery / single-extruder fallback
-        sensors.push_back({{"name", "extruder"},
-                           {"enabled", true},
-                           {"color", temp_graph_series_hex(color_idx++)}});
+        sensors.push_back(sensor_row("extruder", true, temp_graph_series_hex(color_idx++)));
     } else {
         std::vector<std::string> extruder_names;
         extruder_names.reserve(exts.size());
@@ -522,18 +529,14 @@ void TempGraphWidget::build_default_config() {
             extruder_names.push_back(name);
         std::sort(extruder_names.begin(), extruder_names.end());
         for (const auto& name : extruder_names) {
-            sensors.push_back(
-                {{"name", name}, {"enabled", true}, {"color", temp_graph_series_hex(color_idx++)}});
+            sensors.push_back(sensor_row(name, true, temp_graph_series_hex(color_idx++)));
         }
     }
-    sensors.push_back(
-        {{"name", "heater_bed"}, {"enabled", true}, {"color", temp_graph_series_hex(color_idx++)}});
+    sensors.push_back(sensor_row("heater_bed", true, temp_graph_series_hex(color_idx++)));
 
     lv_subject_t* chamber_gate = lv_xml_get_subject(nullptr, "printer_has_chamber");
     if (chamber_gate && lv_subject_get_int(chamber_gate) != 0) {
-        sensors.push_back({{"name", "chamber"},
-                           {"enabled", false},
-                           {"color", temp_graph_series_hex(color_idx++)}});
+        sensors.push_back(sensor_row("chamber", false, temp_graph_series_hex(color_idx++)));
     }
 
     auto& sensor_mgr = sensors::TemperatureSensorManager::instance();
@@ -542,11 +545,8 @@ void TempGraphWidget::build_default_config() {
         // The chamber's own objects are the "chamber" row above.
         if (!sensor.enabled || sensor.role == sensors::TemperatureSensorRole::CHAMBER)
             continue;
-        sensors.push_back({
-            {"name", sensor.klipper_name},
-            {"enabled", false},
-            {"color", temp_graph_series_hex(color_idx++)},
-        });
+        sensors.push_back(
+            sensor_row(sensor.klipper_name, false, temp_graph_series_hex(color_idx++)));
     }
 
     config_["sensors"] = sensors;
@@ -577,11 +577,7 @@ bool TempGraphWidget::merge_discovered_extruders(nlohmann::json& config, bool en
         if (existing.count(name))
             continue;
         const uint32_t color_hex = temp_graph_series_hex(color_idx);
-        nlohmann::json row;
-        row["name"] = name;
-        row["enabled"] = enabled;
-        row["color"] = color_hex;
-        arr.push_back(std::move(row));
+        arr.push_back(sensor_row(name, enabled, color_hex));
         ++color_idx;
         added = true;
     }
@@ -663,11 +659,8 @@ void TempGraphWidget::TempGraphConfigModal::on_ok() {
     nlohmann::json sensors = nlohmann::json::array();
     for (size_t i = 0; i < rows_.size(); ++i) {
         const auto& row = rows_[i];
-        sensors.push_back({
-            {"name", row.name},
-            {"enabled", lv_subject_get_int(s_cfg_on.at(i)) != 0},
-            {"color", series_rgb(row.color_idx)},
-        });
+        sensors.push_back(sensor_row(row.name, lv_subject_get_int(s_cfg_on.at(i)) != 0,
+                                     series_rgb(row.color_idx)));
     }
 
     nlohmann::json new_config = config_;
