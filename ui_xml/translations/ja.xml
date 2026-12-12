@@ -1299,8 +1299,6 @@
   <translation tag="Cool nozzle after filament ops" ja="フィラメント操作後にノズルを冷却"/>
   <translation tag="Cool-down" ja="冷却温度"/>
   <translation tag="Cooling" ja="冷却中"/>
-  <translation tag="Cooling Tube Length" ja="冷却チューブ長"/>
-  <translation tag="Cooling Tube Retraction" ja="冷却チューブの引き戻し"/>
   <translation tag="Cooling band" ja="冷却範囲"/>
   <translation tag="Cooling for probing..." ja="プローブのため冷却中..."/>
   <translation tag="Cooling strokes" ja="冷却ストローク"/>
@@ -2560,7 +2558,6 @@
   <translation tag="Indexing G-code..." ja="G-codeをインデックス中..."/>
   <translation tag="Infinite Spool Mode" ja="無限スプールモード"/>
   <translation tag="Info" ja="情報"/>
-  <translation tag="Initial speed for filament unloading" ja="フィラメントアンロードの初速"/>
   <translation tag="Initialized" ja="初期化済み"/>
   <translation tag="Initializing print..." ja="印刷を初期化中..."/>
   <translation tag="Initializing..." ja="初期化中..."/>
@@ -2854,7 +2851,6 @@
   <translation tag="Left: the slow middle&apos;s edges" ja="左: 遅い中央部の端"/>
   <translation tag="Leftover material found" ja="残留物が見つかりました"/>
   <translation tag="Length of filament to purge" ja="パージするフィラメントの長さ"/>
-  <translation tag="Length of the cooling tube section" ja="冷却チューブ区間の長さ"/>
   <translation tag="Length:" ja="長さ:"/>
   <translation tag="Less ramming, or a higher band" ja="ラミングを減らすか範囲を上げる"/>
   <translation tag="Let a browser tap and drag on this screen" ja="ブラウザからこの画面のタップとドラッグを許可"/>
@@ -4187,7 +4183,6 @@
   <translation tag="Raise bed" ja="ベッドを上げる"/>
   <translation tag="Raise nozzle" ja="ノズルを上げる"/>
   <translation tag="Ramming" ja="ラミング"/>
-  <translation tag="Ramming Volume" ja="ラミング量"/>
   <translation tag="Ramp: band {} of {}" ja="ランプ: 区間 {} / {}"/>
   <translation tag="Ramp: base layers" ja="ランプ: ベースレイヤー"/>
   <translation tag="Ran out" ja="切れました"/>
@@ -4455,7 +4450,6 @@
   <translation tag="Retracting filament from nozzle" ja="ノズルからフィラメントを引き戻し中"/>
   <translation tag="Retraction" ja="リトラクション"/>
   <translation tag="Retraction Settings" ja="リトラクション設定"/>
-  <translation tag="Retraction distance in the cooling tube" ja="冷却チューブ内での引き戻し距離"/>
   <translation tag="Retraction distance to clear extruder gears" ja="エクストルーダーギアから抜くための引き戻し距離"/>
   <translation tag="Retry" ja="再試行"/>
   <translation tag="Return to the idle screen and try again, or start the print fresh." ja="待機画面に戻ってもう一度試すか、印刷を最初からやり直してください。"/>
@@ -5912,7 +5906,6 @@
   <translation tag="Tip forming" ja="先端成形"/>
   <translation tag="Tip forming is off. Turn it on too?" ja="先端成形はオフです。オンにもしますか？"/>
   <translation tag="Tip forming runs a custom macro, which this tuner cannot change" ja="先端成形はカスタムマクロで動作しており、このチューナーでは変更できません"/>
-  <translation tag="Tip shaping configuration" ja="チップ形状の設定"/>
   <translation tag="Tip:" ja="ヒント:"/>
   <translation tag="Tip: name the belts with Which belt is which? first." ja="ヒント：先に「どのベルトがどれ?」でベルトに名前を付けてください。"/>
   <translation tag="Tips" ja="ヒント"/>
@@ -6145,7 +6138,6 @@
   <translation tag="Unload..." ja="排出..."/>
   <translation tag="Unloaded" ja="排出済み"/>
   <translation tag="Unloading" ja="アンロード中"/>
-  <translation tag="Unloading Start Speed" ja="アンロード開始速度"/>
   <translation tag="Unloading before bypass..." ja="バイパス前にアンロード中..."/>
   <translation tag="Unloading filament" ja="フィラメントを取り出しています"/>
   <translation tag="Unloading filament before drying..." ja="乾燥前にフィラメントを排出中..."/>
@@ -6276,7 +6268,6 @@
   <translation tag="View print statistics and job history" ja="印刷統計とジョブ履歴を表示"/>
   <translation tag="Visits: " ja="表示回数: "/>
   <translation tag="Volume" ja="音量"/>
-  <translation tag="Volume of filament used during ramming" ja="ラミング時に使用するフィラメント量"/>
   <translation tag="Volume {}%" ja="音量 {}%"/>
   <translation tag="Voron Black and Red" ja="Voron ブラック&amp;レッド"/>
   <translation tag="WAITING" ja="待機中"/>

@@ -85,7 +85,7 @@ TEST_CASE("DeviceAction::info is a read-only string row", "[ams][device_actions]
 
 TEST_CASE("AFC default actions keep their shipped field values", "[ams][afc][device_actions]") {
     const auto actions = afc_default_actions();
-    CHECK(actions.size() == 27);
+    CHECK(actions.size() == 23);
 
     const auto& bowden = by_id(actions, "bowden_length");
     CHECK(bowden.label == "Bowden Length");

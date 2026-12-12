@@ -1355,8 +1355,6 @@ translations:
   Cool nozzle after filament ops: Остужать сопло после операций с филаментом
   Cool-down: 'Охлаждение'
   Cooling: Охлаждение
-  Cooling Tube Length: 'Длина трубки охлаждения'
-  Cooling Tube Retraction: 'Ретракция в трубке охлаждения'
   Cooling band: 'Зона охлаждения'
   Cooling for probing...: Охлаждение перед зондированием...
   Cooling strokes: 'Охлаждающие ходы'
@@ -2680,7 +2678,6 @@ translations:
   Indexing G-code...: Индексация G-code...
   Infinite Spool Mode: 'Режим бесконечной катушки'
   Info: Инфо
-  Initial speed for filament unloading: 'Начальная скорость выгрузки филамента'
   Initialized: Инициализировано
   Initializing print...: Инициализация печати...
   Initializing...: Инициализация...
@@ -2997,7 +2994,6 @@ translations:
   "Left: slow middle": "Слева: медленная середина"
   Leftover material found: 'Обнаружены остатки материала'
   Length of filament to purge: 'Длина филамента для прочистки'
-  Length of the cooling tube section: 'Длина участка трубки охлаждения'
   'Length:': 'Длина:'
   Less ramming, or a higher band: 'Меньше рэмминга или выше зона'
   Let a browser tap and drag on this screen: 'Разрешить браузеру нажимать и перетаскивать на этом экране'
@@ -4335,7 +4331,6 @@ translations:
   Raise bed: "Поднять стол"
   Raise nozzle: "Поднять сопло"
   Ramming: 'Рэмминг'
-  Ramming Volume: 'Объём рэмминга'
   'Ramp: band {} of {}': 'Рампа: полоса {} из {}'
   'Ramp: base layers': 'Рампа: базовые слои'
   Ran out: 'Закончился'
@@ -4604,7 +4599,6 @@ translations:
   Retracting filament from nozzle: "Втягивание филамента из сопла"
   Retraction: Ретракт
   Retraction Settings: Настройки ретракта
-  Retraction distance in the cooling tube: 'Расстояние ретракции в трубке охлаждения'
   Retraction distance to clear extruder gears: 'Расстояние ретракции для выхода из шестерён экструдера'
   Retry: Повторить
   Return to the idle screen and try again, or start the print fresh.: 'Вернитесь на экран ожидания и попробуйте снова или начните печать заново.'
@@ -6155,7 +6149,6 @@ translations:
   Tip forming: 'Формирование кончика'
   Tip forming is off. Turn it on too?: 'Формирование кончика выключено. Включить его тоже?'
   Tip forming runs a custom macro, which this tuner cannot change: 'Формирование кончика выполняет свой макрос, который этот мастер не может изменить'
-  Tip shaping configuration: 'Настройка формирования кончика'
   'Tip:': 'Совет:'
   'Tip: name the belts with Which belt is which? first.': 'Совет: сначала назовите ремни в «Где какой ремень?».'
   Tips: 'Советы'
@@ -6388,7 +6381,6 @@ translations:
   Unload...: Выгрузить...
   Unloaded: 'Выгружен'
   Unloading: Выгрузка
-  Unloading Start Speed: 'Начальная скорость выгрузки'
   Unloading before bypass...: Выгрузка перед байпасом...
   Unloading filament: 'Выгрузка филамента'
   Unloading filament before drying...: 'Выгрузка филамента перед сушкой...'
@@ -6511,7 +6503,6 @@ translations:
   View print statistics and job history: Просмотр статистики печати и истории заданий
   'Visits: ': 'Посещений: '
   Volume: Громкость
-  Volume of filament used during ramming: 'Объём филамента, расходуемый при рэмминге'
   Volume {}%: Громкость {}%
   Voron Black and Red: 'Voron чёрный и красный'
   WAITING: "ОЖИДАНИЕ"

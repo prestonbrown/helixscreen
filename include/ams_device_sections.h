@@ -39,7 +39,6 @@ inline constexpr DeviceSectionKind kDeviceSectionKinds[] = {
     {"endless_spool", TR_NOOP("Endless Spool"), "infinity"},
     {"print_prefs", TR_NOOP("Print Behavior"), "tune"},
     {"hub", TR_NOOP("Hub & Cutter"), "source_branch"},
-    {"tip_forming", TR_NOOP("Tip Forming"), "thermometer"},
     {"purge", TR_NOOP("Purge & Wipe"), "water"},
     {"maintenance", TR_NOOP("Maintenance"), "wrench"},
     {"tool_offsets", TR_NOOP("Tool Offsets"), "axis_arrow"},

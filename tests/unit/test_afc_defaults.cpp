@@ -17,7 +17,7 @@ using namespace helix::printer;
 
 TEST_CASE("AFC default sections count", "[defaults][afc]") {
     auto sections = afc_default_sections();
-    REQUIRE(sections.size() == 8);
+    REQUIRE(sections.size() == 7);
 }
 
 TEST_CASE("AFC default sections have required fields", "[defaults][afc]") {
@@ -52,7 +52,6 @@ TEST_CASE("AFC default sections contain known IDs", "[defaults][afc]") {
     REQUIRE(ids.count("speed") == 1);
     REQUIRE(ids.count("maintenance") == 1);
     REQUIRE(ids.count("hub") == 1);
-    REQUIRE(ids.count("tip_forming") == 1);
     REQUIRE(ids.count("purge") == 1);
     REQUIRE(ids.count("toolhead") == 1);
     REQUIRE(ids.count("print_prefs") == 1);
@@ -72,7 +71,7 @@ TEST_CASE("AFC default sections have unique IDs", "[defaults][afc]") {
 
 TEST_CASE("AFC default actions count", "[defaults][afc]") {
     auto actions = afc_default_actions();
-    REQUIRE(actions.size() == 27);
+    REQUIRE(actions.size() == 23);
 }
 
 TEST_CASE("AFC default actions have required fields", "[defaults][afc]") {
@@ -110,10 +109,6 @@ TEST_CASE("AFC default actions contain known IDs", "[defaults][afc]") {
     REQUIRE(ids.count("hub_cut_dist") == 1);
     REQUIRE(ids.count("hub_bowden_length") == 1);
     REQUIRE(ids.count("assisted_retract") == 1);
-    REQUIRE(ids.count("ramming_volume") == 1);
-    REQUIRE(ids.count("unloading_speed_start") == 1);
-    REQUIRE(ids.count("cooling_tube_length") == 1);
-    REQUIRE(ids.count("cooling_tube_retraction") == 1);
     REQUIRE(ids.count("purge_enabled") == 1);
     REQUIRE(ids.count("purge_length") == 1);
     REQUIRE(ids.count("brush_enabled") == 1);
@@ -172,10 +167,6 @@ TEST_CASE("AFC default actions have correct section assignments", "[defaults][af
     REQUIRE(find("hub_cut_dist")->section == "hub");
     REQUIRE(find("hub_bowden_length")->section == "hub");
     REQUIRE(find("assisted_retract")->section == "hub");
-    REQUIRE(find("ramming_volume")->section == "tip_forming");
-    REQUIRE(find("unloading_speed_start")->section == "tip_forming");
-    REQUIRE(find("cooling_tube_length")->section == "tip_forming");
-    REQUIRE(find("cooling_tube_retraction")->section == "tip_forming");
     REQUIRE(find("purge_enabled")->section == "purge");
     REQUIRE(find("purge_length")->section == "purge");
     REQUIRE(find("brush_enabled")->section == "purge");

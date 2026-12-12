@@ -1355,8 +1355,6 @@ translations:
   Cool nozzle after filament ops: 耗材操作后冷却喷嘴
   Cool-down: '冷却温度'
   Cooling: 冷却中
-  Cooling Tube Length: '冷却管长度'
-  Cooling Tube Retraction: '冷却管回抽'
   Cooling band: '冷却区间'
   Cooling for probing...: 正在降温以便探测...
   Cooling strokes: '冷却行程'
@@ -2680,7 +2678,6 @@ translations:
   Indexing G-code...: 正在索引 G-code...
   Infinite Spool Mode: '无限料盘模式'
   Info: 信息
-  Initial speed for filament unloading: '耗材卸载的初始速度'
   Initialized: 已初始化
   Initializing print...: 正在初始化打印...
   Initializing...: 初始化中...
@@ -2997,7 +2994,6 @@ translations:
   "Left: slow middle": "左：慢速中段"
   Leftover material found: '发现残留材料'
   Length of filament to purge: '要排出的耗材长度'
-  Length of the cooling tube section: '冷却管段的长度'
   'Length:': 长度：
   Less ramming, or a higher band: '减少填充或抬高区间'
   Let a browser tap and drag on this screen: '允许浏览器在此屏幕上点击和拖动'
@@ -4335,7 +4331,6 @@ translations:
   Raise bed: "升高热床"
   Raise nozzle: "升高喷嘴"
   Ramming: '填充'
-  Ramming Volume: '填充体积'
   'Ramp: band {} of {}': '自动: 第 {} / {} 段'
   'Ramp: base layers': '自动: 底层'
   Ran out: '已耗尽'
@@ -4604,7 +4599,6 @@ translations:
   Retracting filament from nozzle: "正在从喷嘴回抽耗材"
   Retraction: 回抽
   Retraction Settings: 回抽设置
-  Retraction distance in the cooling tube: '冷却管内的回抽距离'
   Retraction distance to clear extruder gears: '退出挤出机齿轮所需的回抽距离'
   Retry: 重试
   Return to the idle screen and try again, or start the print fresh.: '请返回待机界面重试，或重新开始打印。'
@@ -6155,7 +6149,6 @@ translations:
   Tip forming: '尖端成型'
   Tip forming is off. Turn it on too?: '尖端成型已关闭。是否同时开启？'
   Tip forming runs a custom macro, which this tuner cannot change: '尖端成型使用自定义宏，本调整工具无法修改'
-  Tip shaping configuration: '尖端成型配置'
   'Tip:': 提示：
   'Tip: name the belts with Which belt is which? first.': '提示：先用“哪条皮带是哪条?”给皮带命名。'
   Tips: '提示'
@@ -6388,7 +6381,6 @@ translations:
   Unload...: 卸载...
   Unloaded: '已卸载'
   Unloading: 卸载中
-  Unloading Start Speed: '卸载起始速度'
   Unloading before bypass...: 旁通前正在卸载...
   Unloading filament: '正在卸载耗材'
   Unloading filament before drying...: '烘干前正在卸载耗材...'
@@ -6511,7 +6503,6 @@ translations:
   View print statistics and job history: 查看打印统计和作业历史
   'Visits: ': '访问次数: '
   Volume: 音量
-  Volume of filament used during ramming: '填充过程中使用的耗材体积'
   Volume {}%: 音量 {}%
   Voron Black and Red: 'Voron 黑红'
   WAITING: "等待中"

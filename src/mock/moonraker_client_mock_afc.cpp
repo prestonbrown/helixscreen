@@ -665,7 +665,35 @@ std::map<std::string, std::string> MoonrakerClientMock::Impl::afc_rig_config_fil
     if ((unit_shape_for(mode) == nullptr && rig == nullptr) || (rig && !rig->afc_cfg_file)) {
         return {};
     }
-    return {{"AFC/AFC.cfg", kMockAfcConfig}};
+    std::map<std::string, std::string> files = {{"AFC/AFC.cfg", kMockAfcConfig}};
+    // Each unit's [AFC_hub] in the unit's own file, where AFC's installer copies
+    // templates/AFC_Turtle_1.cfg; a unit whose lanes all run direct has no hub.
+    const std::vector<UnitShape> units = rig_units_for(mode);
+    for (size_t u = 0; u < units.size(); ++u) {
+        bool hubbed = rig == nullptr;
+        for (size_t i = 0; rig && i < rig->lane_count; ++i) {
+            hubbed = hubbed || (rig->lanes[i].unit == static_cast<int>(u) && !rig->lanes[i].direct);
+        }
+        if (!hubbed) {
+            continue;
+        }
+        files[fmt::format("AFC/AFC_{}.cfg", units[u].name)] = fmt::format(
+            "[{}{}]\n"
+            "hub: {}\n\n"
+            "[AFC_hub {}]\n"
+            "switch_pin: ^{}:HUB   # Pin for the hub switch\n"
+            "afc_bowden_length: {:g}     # Length of the Bowden tube from the hub to the "
+            "toolhead sensor in mm.\n"
+            "move_dis: 75                # Distance to move the filament within the hub in mm.\n"
+            "cut: False                  # Hub cutter installed (e.g. Snappy)\n"
+            "assisted_retract: False     # If True, retracts are assisted to prevent loose "
+            "windows on the spool\n"
+            "cut_cmd: AFC #CMD to use\n"
+            "cut_dist: 50                # How much filament to cut off (in mm).\n",
+            units[u].object_prefix, units[u].name, hub_name_for(units[u]), hub_name_for(units[u]),
+            units[u].name, units[u].hub_bowden_mm);
+    }
+    return files;
 }
 
 nlohmann::json MoonrakerClientMock::Impl::AfcRig::afc_rig_config_sections() const {

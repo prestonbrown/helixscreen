@@ -4,6 +4,7 @@
 #include "async_lifetime_guard.h"
 #include "klipper_config_parser.h"
 
+#include <deque>
 #include <functional>
 #include <optional>
 #include <string>
@@ -21,9 +22,8 @@ class IMoonrakerAPI;
  * Usage:
  *   AfcConfigManager mgr(&api);
  *   mgr.load("AFC/AFC.cfg", [](bool ok, const std::string& err) { ... });
- *   mgr.parser().set("AFC_hub Turtle_1", "afc_bowden_length", "500");
- *   mgr.mark_dirty();
- *   mgr.save("AFC/AFC.cfg", [](bool ok, const std::string& err) { ... });
+ *   mgr.write_key("AFC_hub Turtle_1", "afc_bowden_length", "500",
+ *                 [](bool ok, const std::string& err) { ... });
  */
 class AfcConfigManager {
   public:
@@ -46,8 +46,14 @@ class AfcConfigManager {
     /// missing file is retried once.
     void load(const std::string& filename, Callback on_done);
 
-    /// Save current state back to the printer via Moonraker.
-    void save(const std::string& filename, Callback on_done);
+    /// Set @p key in @p section, and write it into the file the copy was loaded from: the
+    /// file is fetched again, only that key changes in it, and that is written back, so edits
+    /// made elsewhere since the load stay. A file that no longer has the section, or the key
+    /// the copy had, is left alone and the write refused. Writes run one at a time, in order.
+    /// After each, the copy follows the file plus any writes still queued; a failed one is
+    /// dropped from it. Changes are unsaved from the call until the last write answers.
+    void write_key(const std::string& section, const std::string& key, const std::string& value,
+                   Callback on_done);
 
     /// Load directly from a string (for testing or when content is already available).
     /// Sets loaded state and stores content as the baseline for discard.
@@ -57,11 +63,8 @@ class AfcConfigManager {
     KlipperConfigParser& parser();
     const KlipperConfigParser& parser() const;
 
-    /// Returns true if any modifications have been made since last load/save.
+    /// True while a write_key() has not been answered.
     bool has_unsaved_changes() const;
-
-    /// Explicitly mark the config as having unsaved changes.
-    void mark_dirty();
 
     /// Revert to the last-loaded state, clearing all modifications.
     void discard_changes();
@@ -86,5 +89,20 @@ class AfcConfigManager {
     bool loaded_{false};
     LoadState state_{LoadState::Pending};
 
+    struct PendingWrite {
+        std::string section;
+        std::string key;
+        std::string value;
+        Callback on_done;
+    };
+    std::deque<PendingWrite> writes_; ///< front() is in flight
+
     void load_attempt(const std::string& filename, Callback on_done, int retries_left);
+    /// Run @p fn on the main thread: deferred through the owner's @p token, or now without one.
+    static void on_main(const std::optional<helix::LifetimeToken>& token, const char* tag,
+                        std::function<void()> fn);
+    void start_write();
+    void write_into(const std::string& fresh);
+    /// End the front write; @p file_now is the file as it now is, when known.
+    void finish_write(bool ok, const std::string& err, const std::string* file_now);
 };

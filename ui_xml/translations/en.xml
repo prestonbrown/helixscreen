@@ -1299,8 +1299,6 @@
   <translation tag="Cool nozzle after filament ops" en="Cool nozzle after filament ops"/>
   <translation tag="Cool-down" en="Cool-down"/>
   <translation tag="Cooling" en="Cooling"/>
-  <translation tag="Cooling Tube Length" en="Cooling Tube Length"/>
-  <translation tag="Cooling Tube Retraction" en="Cooling Tube Retraction"/>
   <translation tag="Cooling band" en="Cooling band"/>
   <translation tag="Cooling for probing..." en="Cooling for probing..."/>
   <translation tag="Cooling strokes" en="Cooling strokes"/>
@@ -2560,7 +2558,6 @@
   <translation tag="Indexing G-code..." en="Indexing G-code..."/>
   <translation tag="Infinite Spool Mode" en="Infinite Spool Mode"/>
   <translation tag="Info" en="Info"/>
-  <translation tag="Initial speed for filament unloading" en="Initial speed for filament unloading"/>
   <translation tag="Initialized" en="Initialized"/>
   <translation tag="Initializing print..." en="Initializing print..."/>
   <translation tag="Initializing..." en="Initializing..."/>
@@ -2854,7 +2851,6 @@
   <translation tag="Left: the slow middle&apos;s edges" en="Left: the slow middle&apos;s edges"/>
   <translation tag="Leftover material found" en="Leftover material found"/>
   <translation tag="Length of filament to purge" en="Length of filament to purge"/>
-  <translation tag="Length of the cooling tube section" en="Length of the cooling tube section"/>
   <translation tag="Length:" en="Length:"/>
   <translation tag="Less ramming, or a higher band" en="Less ramming, or a higher band"/>
   <translation tag="Let a browser tap and drag on this screen" en="Let a browser tap and drag on this screen"/>
@@ -4187,7 +4183,6 @@
   <translation tag="Raise bed" en="Raise bed"/>
   <translation tag="Raise nozzle" en="Raise nozzle"/>
   <translation tag="Ramming" en="Ramming"/>
-  <translation tag="Ramming Volume" en="Ramming Volume"/>
   <translation tag="Ramp: band {} of {}" en="Ramp: band {} of {}"/>
   <translation tag="Ramp: base layers" en="Ramp: base layers"/>
   <translation tag="Ran out" en="Ran out"/>
@@ -4455,7 +4450,6 @@
   <translation tag="Retracting filament from nozzle" en="Retracting filament from nozzle"/>
   <translation tag="Retraction" en="Retraction"/>
   <translation tag="Retraction Settings" en="Retraction Settings"/>
-  <translation tag="Retraction distance in the cooling tube" en="Retraction distance in the cooling tube"/>
   <translation tag="Retraction distance to clear extruder gears" en="Retraction distance to clear extruder gears"/>
   <translation tag="Retry" en="Retry"/>
   <translation tag="Return to the idle screen and try again, or start the print fresh." en="Return to the idle screen and try again, or start the print fresh."/>
@@ -5912,7 +5906,6 @@
   <translation tag="Tip forming" en="Tip forming"/>
   <translation tag="Tip forming is off. Turn it on too?" en="Tip forming is off. Turn it on too?"/>
   <translation tag="Tip forming runs a custom macro, which this tuner cannot change" en="Tip forming runs a custom macro, which this tuner cannot change"/>
-  <translation tag="Tip shaping configuration" en="Tip shaping configuration"/>
   <translation tag="Tip:" en="Tip:"/>
   <translation tag="Tip: name the belts with Which belt is which? first." en="Tip: name the belts with Which belt is which? first."/>
   <translation tag="Tips" en="Tips"/>
@@ -6145,7 +6138,6 @@
   <translation tag="Unload..." en="Unload..."/>
   <translation tag="Unloaded" en="Unloaded"/>
   <translation tag="Unloading" en="Unloading"/>
-  <translation tag="Unloading Start Speed" en="Unloading Start Speed"/>
   <translation tag="Unloading before bypass..." en="Unloading before bypass..."/>
   <translation tag="Unloading filament" en="Unloading filament"/>
   <translation tag="Unloading filament before drying..." en="Unloading filament before drying..."/>
@@ -6276,7 +6268,6 @@
   <translation tag="View print statistics and job history" en="View print statistics and job history"/>
   <translation tag="Visits: " en="Visits: "/>
   <translation tag="Volume" en="Volume"/>
-  <translation tag="Volume of filament used during ramming" en="Volume of filament used during ramming"/>
   <translation tag="Volume {}%" en="Volume {}%"/>
   <translation tag="Voron Black and Red" en="Voron Black and Red"/>
   <translation tag="WAITING" en="WAITING"/>

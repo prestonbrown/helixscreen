@@ -244,11 +244,11 @@ TEST_CASE_METHOD(SaveFixture, "AFC saves the changed values into AFC.cfg as it i
                  "[afc_tip_forming]") {
     // The file as a web editor left it after connect, comments included.
     api->transfers_mock().set_config_files({{"AFC/AFC.cfg", std::string(kAfcCfg) + "# edited\n"}});
-    // The backend's own copy holds an unrelated edit it has not saved.
-    AfcTestAccess::afc_config(*backend) = std::make_unique<AfcConfigManager>(nullptr);
+    // The backend's own copy holds an unrelated edit whose write is still in flight.
+    AfcTestAccess::afc_config(*backend) = std::make_unique<AfcConfigManager>(api.get());
     AfcTestAccess::afc_config(*backend)->load_from_string(kAfcCfg, "AFC/AFC.cfg");
-    AfcTestAccess::afc_config(*backend)->parser().set("AFC", "poop", "True");
-    AfcTestAccess::afc_config(*backend)->mark_dirty();
+    api->transfers_mock().mock_hold_next_config_upload();
+    AfcTestAccess::afc_config(*backend)->write_key("AFC", "poop", "True", nullptr);
 
     const auto answer = save(/*turn_on=*/true);
     CHECK(answer.first);

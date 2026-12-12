@@ -4,7 +4,10 @@
 
 #include "i_moonraker_api.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
+
+#include <algorithm>
 
 AfcConfigManager::AfcConfigManager(helix::IMoonrakerAPI* api) : api_(api) {}
 
@@ -72,54 +75,6 @@ void AfcConfigManager::load_attempt(const std::string& filename, Callback on_don
         });
 }
 
-void AfcConfigManager::save(const std::string& filename, Callback on_done) {
-    if (!api_) {
-        spdlog::error("[AfcConfigManager] Cannot save '{}': no API connection", filename);
-        if (on_done) {
-            on_done(false, "No API connection");
-        }
-        return;
-    }
-
-    std::string content = parser_.serialize();
-    spdlog::info("[AfcConfigManager] Saving config file: {} ({} bytes)", filename, content.size());
-
-    auto token = token_;
-    api_->transfers().upload_file(
-        "config", filename, content,
-        // Upload success — runs on HttpExecutor bg thread.
-        [this, token, filename, content, on_done]() {
-            auto apply = [this, filename, content, on_done]() {
-                spdlog::info("[AfcConfigManager] Successfully saved '{}'", filename);
-                // Update baseline so discard would revert to this saved state
-                original_content_ = content;
-                loaded_filename_ = filename;
-                dirty_ = false;
-                if (on_done) {
-                    on_done(true, "");
-                }
-            };
-            if (token) {
-                token->defer("AfcConfigManager::save_done", std::move(apply));
-            } else {
-                apply();
-            }
-        },
-        // Upload error — also bg thread; marshal the user callback to main.
-        [token, filename, on_done](const MoonrakerError& err) {
-            spdlog::error("[AfcConfigManager] Failed to save '{}': {}", filename, err.message);
-            if (!on_done)
-                return;
-            auto msg = err.message;
-            auto deliver = [on_done, msg]() { on_done(false, msg); };
-            if (token) {
-                token->defer("AfcConfigManager::save_err", std::move(deliver));
-            } else {
-                deliver();
-            }
-        });
-}
-
 void AfcConfigManager::load_from_string(const std::string& content, const std::string& filename) {
     original_content_ = content;
     loaded_filename_ = filename;
@@ -142,8 +97,105 @@ bool AfcConfigManager::has_unsaved_changes() const {
     return dirty_;
 }
 
-void AfcConfigManager::mark_dirty() {
+void AfcConfigManager::write_key(const std::string& section, const std::string& key,
+                                 const std::string& value, Callback on_done) {
+    parser_.set(section, key, value);
     dirty_ = true;
+    writes_.push_back({section, key, value, std::move(on_done)});
+    if (writes_.size() == 1) {
+        start_write();
+    }
+}
+
+void AfcConfigManager::on_main(const std::optional<helix::LifetimeToken>& token, const char* tag,
+                               std::function<void()> fn) {
+    if (token) {
+        token->defer(tag, std::move(fn));
+    } else {
+        fn();
+    }
+}
+
+void AfcConfigManager::start_write() {
+    if (!api_) {
+        finish_write(false, "No API connection", nullptr);
+        return;
+    }
+    // Callbacks run on the HTTP thread and touch nothing of this until the owner's token
+    // brings them to the main thread.
+    auto token = token_;
+    api_->transfers().download_file(
+        "config", loaded_filename_,
+        [this, token](const std::string& fresh) {
+            on_main(token, "AfcConfigManager::write_read", [this, fresh]() { write_into(fresh); });
+        },
+        [this, token](const MoonrakerError& err) {
+            on_main(token, "AfcConfigManager::write_read_err",
+                    [this, msg = err.message]() { finish_write(false, msg, nullptr); });
+        });
+}
+
+void AfcConfigManager::write_into(const std::string& fresh) {
+    const PendingWrite& w = writes_.front();
+    KlipperConfigParser file;
+    file.parse(fresh);
+    KlipperConfigParser loaded;
+    loaded.parse(original_content_);
+    const auto has_key = [](const KlipperConfigParser& p, const std::string& section,
+                            const std::string& key) {
+        const auto keys = p.get_keys(section);
+        return std::find(keys.begin(), keys.end(), key) != keys.end();
+    };
+    std::string refusal;
+    if (!file.has_section(w.section)) {
+        refusal = fmt::format("{} no longer has [{}]", loaded_filename_, w.section);
+    } else if (has_key(loaded, w.section, w.key) && !has_key(file, w.section, w.key)) {
+        refusal = fmt::format("{} no longer has {} in [{}]", loaded_filename_, w.key, w.section);
+    }
+    if (!refusal.empty()) {
+        spdlog::warn("[AfcConfigManager] Not writing {}: {}", w.key, refusal);
+        finish_write(false, refusal, &fresh);
+        return;
+    }
+    file.set(w.section, w.key, w.value);
+    const std::string content = file.serialize();
+    spdlog::info("[AfcConfigManager] Writing {} to {} ({} bytes)", w.key, loaded_filename_,
+                 content.size());
+    auto token = token_;
+    api_->transfers().upload_file(
+        "config", loaded_filename_, content,
+        [this, token, content]() {
+            on_main(token, "AfcConfigManager::write_done",
+                    [this, content]() { finish_write(true, "", &content); });
+        },
+        [this, token](const MoonrakerError& err) {
+            on_main(token, "AfcConfigManager::write_err",
+                    [this, msg = err.message]() { finish_write(false, msg, nullptr); });
+        });
+}
+
+void AfcConfigManager::finish_write(bool ok, const std::string& err, const std::string* file_now) {
+    PendingWrite done = std::move(writes_.front());
+    writes_.pop_front();
+    if (!ok) {
+        spdlog::error("[AfcConfigManager] Writing {} to {} failed: {}", done.key, loaded_filename_,
+                      err);
+    }
+    if (file_now) {
+        original_content_ = *file_now;
+    }
+    parser_ = KlipperConfigParser();
+    parser_.parse(original_content_);
+    for (const auto& w : writes_) {
+        parser_.set(w.section, w.key, w.value);
+    }
+    dirty_ = !writes_.empty();
+    if (done.on_done) {
+        done.on_done(ok, err);
+    }
+    if (!writes_.empty()) {
+        start_write();
+    }
 }
 
 void AfcConfigManager::discard_changes() {

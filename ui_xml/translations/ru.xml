@@ -1344,8 +1344,6 @@
   <translation tag="Cool nozzle after filament ops" ru="Остужать сопло после операций с филаментом"/>
   <translation tag="Cool-down" ru="Охлаждение"/>
   <translation tag="Cooling" ru="Охлаждение"/>
-  <translation tag="Cooling Tube Length" ru="Длина трубки охлаждения"/>
-  <translation tag="Cooling Tube Retraction" ru="Ретракция в трубке охлаждения"/>
   <translation tag="Cooling band" ru="Зона охлаждения"/>
   <translation tag="Cooling for probing..." ru="Охлаждение перед зондированием..."/>
   <translation tag="Cooling strokes" ru="Охлаждающие ходы"/>
@@ -2608,7 +2606,6 @@
   <translation tag="Indexing G-code..." ru="Индексация G-code..."/>
   <translation tag="Infinite Spool Mode" ru="Режим бесконечной катушки"/>
   <translation tag="Info" ru="Инфо"/>
-  <translation tag="Initial speed for filament unloading" ru="Начальная скорость выгрузки филамента"/>
   <translation tag="Initialized" ru="Инициализировано"/>
   <translation tag="Initializing print..." ru="Инициализация печати..."/>
   <translation tag="Initializing..." ru="Инициализация..."/>
@@ -2902,7 +2899,6 @@
   <translation tag="Left: the slow middle&apos;s edges" ru="Слева: края медленной середины"/>
   <translation tag="Leftover material found" ru="Обнаружены остатки материала"/>
   <translation tag="Length of filament to purge" ru="Длина филамента для прочистки"/>
-  <translation tag="Length of the cooling tube section" ru="Длина участка трубки охлаждения"/>
   <translation tag="Length:" ru="Длина:"/>
   <translation tag="Less ramming, or a higher band" ru="Меньше рэмминга или выше зона"/>
   <translation tag="Let a browser tap and drag on this screen" ru="Разрешить браузеру нажимать и перетаскивать на этом экране"/>
@@ -4247,7 +4243,6 @@
   <translation tag="Raise bed" ru="Поднять стол"/>
   <translation tag="Raise nozzle" ru="Поднять сопло"/>
   <translation tag="Ramming" ru="Рэмминг"/>
-  <translation tag="Ramming Volume" ru="Объём рэмминга"/>
   <translation tag="Ramp: band {} of {}" ru="Рампа: полоса {} из {}"/>
   <translation tag="Ramp: base layers" ru="Рампа: базовые слои"/>
   <translation tag="Ran out" ru="Закончился"/>
@@ -4515,7 +4510,6 @@
   <translation tag="Retracting filament from nozzle" ru="Втягивание филамента из сопла"/>
   <translation tag="Retraction" ru="Ретракт"/>
   <translation tag="Retraction Settings" ru="Настройки ретракта"/>
-  <translation tag="Retraction distance in the cooling tube" ru="Расстояние ретракции в трубке охлаждения"/>
   <translation tag="Retraction distance to clear extruder gears" ru="Расстояние ретракции для выхода из шестерён экструдера"/>
   <translation tag="Retry" ru="Повторить"/>
   <translation tag="Return to the idle screen and try again, or start the print fresh." ru="Вернитесь на экран ожидания и попробуйте снова или начните печать заново."/>
@@ -5978,7 +5972,6 @@
   <translation tag="Tip forming" ru="Формирование кончика"/>
   <translation tag="Tip forming is off. Turn it on too?" ru="Формирование кончика выключено. Включить его тоже?"/>
   <translation tag="Tip forming runs a custom macro, which this tuner cannot change" ru="Формирование кончика выполняет свой макрос, который этот мастер не может изменить"/>
-  <translation tag="Tip shaping configuration" ru="Настройка формирования кончика"/>
   <translation tag="Tip:" ru="Совет:"/>
   <translation tag="Tip: name the belts with Which belt is which? first." ru="Совет: сначала назовите ремни в «Где какой ремень?»."/>
   <translation tag="Tips" ru="Советы"/>
@@ -6211,7 +6204,6 @@
   <translation tag="Unload..." ru="Выгрузить..."/>
   <translation tag="Unloaded" ru="Выгружен"/>
   <translation tag="Unloading" ru="Выгрузка"/>
-  <translation tag="Unloading Start Speed" ru="Начальная скорость выгрузки"/>
   <translation tag="Unloading before bypass..." ru="Выгрузка перед байпасом..."/>
   <translation tag="Unloading filament" ru="Выгрузка филамента"/>
   <translation tag="Unloading filament before drying..." ru="Выгрузка филамента перед сушкой..."/>
@@ -6342,7 +6334,6 @@
   <translation tag="View print statistics and job history" ru="Просмотр статистики печати и истории заданий"/>
   <translation tag="Visits: " ru="Посещений: "/>
   <translation tag="Volume" ru="Громкость"/>
-  <translation tag="Volume of filament used during ramming" ru="Объём филамента, расходуемый при рэмминге"/>
   <translation tag="Volume {}%" ru="Громкость {}%"/>
   <translation tag="Voron Black and Red" ru="Voron чёрный и красный"/>
   <translation tag="WAITING" ru="ОЖИДАНИЕ"/>
