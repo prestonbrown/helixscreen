@@ -9,6 +9,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/scoped_geometry.h"
 #include "core/update_queue.h"
+#include "helix/ui/text_metrics.h"
 #include "lvgl/src/misc/lv_area_private.h" // lv_area_is_in
 #include "printer_state.h"
 #include "system_settings_manager.h"
@@ -152,14 +153,20 @@ TEST_CASE_METHOD(ControlsMotorsCaptionFixture,
                  "[controls][i18n][calib-grid]") {
     helix::test::ScopedGeometry micro(480, 272);
     build_and_activate();
-    // French names the bed mesh at its longest.
-    helix::SystemSettingsManager::instance().set_language("fr");
-    settle();
-
     lv_obj_t* tile = named(panel_obj, "btn_bed_mesh");
     lv_obj_t* caption = named(tile, "home_tile_caption");
     REQUIRE_FALSE(lv_obj_is_hidden(caption));
-    // The caption spans the tile, so a caption longer than the tile wraps inside
-    // it rather than running past both edges.
-    CHECK(lv_obj_get_width(caption) == lv_obj_get_content_width(tile));
+    // A caption longer than any shipped one still lies inside the tile, wrapped.
+    lv_label_set_text(caption, "Maillage du plateau et vis de réglage");
+    lv_obj_update_layout(test_screen());
+    REQUIRE(helix::ui::label_width(caption) > lv_obj_get_content_width(tile));
+
+    // The caption lies inside the tile, on more than one line.
+    lv_area_t box;
+    lv_area_t text;
+    lv_obj_get_coords(tile, &box);
+    lv_obj_get_coords(caption, &text);
+    CHECK(lv_area_is_in(&text, &box, 0));
+    const lv_font_t* face = lv_obj_get_style_text_font(caption, LV_PART_MAIN);
+    CHECK(lv_obj_get_height(caption) > lv_font_get_line_height(face));
 }
