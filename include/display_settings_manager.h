@@ -20,6 +20,10 @@ namespace helix {
 /** @brief Time display format (12-hour with AM/PM or 24-hour) */
 enum class TimeFormat { HOUR_12 = 0, HOUR_24 = 1 };
 
+/// The SDL_HINT_ORIENTATIONS value for a Screen Orientation choice (0 Auto, 1 Landscape,
+/// 2 Portrait), which the iOS app applies. SDL itself drops upside-down portrait on a phone.
+const char* sdl_orientations_for(int screen_orientation);
+
 /**
  * @brief Domain-specific manager for display/appearance settings
  *
@@ -45,10 +49,6 @@ enum class TimeFormat { HOUR_12 = 0, HOUR_24 = 1 };
  *
  * Thread safety: Single-threaded, main LVGL thread only.
  */
-/// The SDL_HINT_ORIENTATIONS value for a Screen Orientation choice (0 Auto, 1 Landscape,
-/// 2 Portrait), which the iOS app applies. SDL itself drops upside-down portrait on a phone.
-const char* sdl_orientations_for(int screen_orientation);
-
 class DisplaySettingsManager {
   public:
     static DisplaySettingsManager& instance();
