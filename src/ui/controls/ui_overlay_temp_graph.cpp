@@ -7,6 +7,7 @@
 #include "ui_callback_helpers.h"
 #include "ui_component_keypad.h"
 #include "ui_error_reporting.h"
+#include "ui_heater_row_fit.h"
 #include "ui_nav.h"
 #include "ui_next_tick.h"
 #include "ui_preset_button_fit.h"
@@ -1144,5 +1145,8 @@ void helix::ui::register_heater_row_callbacks() {
     });
     lv_xml_register_event_cb(nullptr, "on_heater_row_chamber", [](lv_event_t* e) {
         open_from_heater_row(e, TempGraphOverlay::Mode::Chamber);
+    });
+    lv_xml_register_event_cb(nullptr, "heater_row_fit", [](lv_event_t* e) {
+        fit_heater_row(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
     });
 }

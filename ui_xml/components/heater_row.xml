@@ -52,17 +52,25 @@
     <lv_obj width="100%"
             height="content" flex_flow="row" style_flex_main_place="space_between" style_flex_cross_place="center"
             style_pad_all="0" clickable="false" event_bubble="true" scrollable="false">
+      <event_cb trigger="size_changed" callback="heater_row_fit"/>
       <lv_obj width="content"
               height="content" flex_flow="row" style_pad_all="0" scrollable="false" style_flex_cross_place="center"
               clickable="false" event_bubble="true">
         <bind_style_if_le name="heater_row_gap_tiny" subject="ui_breakpoint" ref_value="1"/>
         <bind_style_if_ge name="heater_row_gap_standard" subject="ui_breakpoint" ref_value="2"/>
         <heater_icon src="$icon" glyph_name="$glyph" size="xs"/>
-        <text_small name="heater_row_label"
-                    text="$label" translation_tag="$label_tag" bind_text="$label_subject" clickable="false"
-                    event_bubble="true">
-          <bind_flag_if cond="ui_breakpoint le 1 or ui_is_portrait eq 1" flag="hidden"/>
-        </text_small>
+        <!-- Hidden by helix::ui::fit_heater_row where the name and the reading
+             cannot share the line; the icon then says which heater it is. -->
+        <lv_obj name="heater_row_name_slot"
+                width="content" height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+                scrollable="false" clickable="false" event_bubble="true">
+          <text_small name="heater_row_label"
+                      text="$label" translation_tag="$label_tag" bind_text="$label_subject" clickable="false"
+                      event_bubble="true">
+            <bind_flag_if cond="ui_breakpoint le 1 or ui_is_portrait eq 1" flag="hidden"/>
+            <event_cb trigger="size_changed" callback="heater_row_fit"/>
+          </text_small>
+        </lv_obj>
         <!-- The short name stands in where the full one is hidden. The wrapper
              is hidden for good on a row that has none. -->
         <lv_obj width="content"
@@ -79,6 +87,7 @@
                     size="md" show_target="true" trailing_target="true" bind_current="$current" bind_target="$target"
                     bind_mode="$mode" clickable="false" event_bubble="true">
         <bind_style name="styles.heat_blocked" subject="$blocked" ref_value="1"/>
+        <event_cb trigger="size_changed" callback="heater_row_fit"/>
       </temp_display>
     </lv_obj>
     <!-- The status line, right-aligned under the reading. Hidden for good

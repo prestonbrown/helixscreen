@@ -219,6 +219,36 @@ TEST_CASE_METHOD(ControlsFanRowsFixture, "Controls fan rows follow a language sw
     CHECK(r[2][0] == more);
 }
 
+TEST_CASE_METHOD(ControlsFanRowsFixture,
+                 "Controls fan row keeps a long speed word clear of its icon",
+                 "[controls][fans][fan-rows][i18n]") {
+    state().fan_state().init_fans({"fan", "fan_generic exhaust", "heater_fan hotend_fan"});
+    // The 480x320 card is the narrowest that shows the speed as a word.
+    helix::test::ScopedGeometry tiny(480, 320);
+    build_and_activate();
+    // Portuguese's Off is the longest of the shipped words.
+    helix::SystemSettingsManager::instance().set_language("pt");
+    settle();
+    lv_obj_update_layout(test_screen());
+
+    lv_obj_t* row = lv_obj_get_child(list(), 0);
+    lv_obj_t* name = lv_obj_find_by_name(row, "fan_name_label");
+    lv_obj_t* speed = lv_obj_find_by_name(row, "fan_speed_label");
+    lv_obj_t* icon = lv_obj_find_by_name(row, "fan_indicator");
+    REQUIRE(name != nullptr);
+    REQUIRE(speed != nullptr);
+    REQUIRE(icon != nullptr);
+    REQUIRE(std::string(lv_label_get_text(speed)) != "Off");
+    lv_area_t n;
+    lv_area_t s;
+    lv_area_t i;
+    lv_obj_get_coords(name, &n);
+    lv_obj_get_coords(speed, &s);
+    lv_obj_get_coords(icon, &i);
+    CHECK(n.x2 < s.x1);
+    CHECK(s.x2 < i.x1);
+}
+
 TEST_CASE_METHOD(ControlsFanRowsFixture, "Controls fan row speed follows the fan, no overflow row",
                  "[controls][fans][fan-rows]") {
     state().fan_state().init_fans({"fan", "fan_generic exhaust"});
