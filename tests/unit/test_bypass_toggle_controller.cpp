@@ -304,6 +304,23 @@ TEST_CASE("bypass toggle chain: a slow unload still running is not given up",
     fx.backend->busy = false;
 }
 
+TEST_CASE("bypass toggle chain: a stuck chain nobody taps never enables on a later unload",
+          "[ams][bypass-home]") {
+    BypassToggleFixtureOf<StuckUnloadBackend> fx;
+    seed_print_state(PrintJobState::STANDBY);
+    fx.controller.toggle();
+    REQUIRE(fx.controller.pending_enable());
+
+    fx.process_lvgl(BypassToggleController::kPendingChainMs + 100);
+    CHECK_FALSE(fx.controller.pending_enable());
+
+    // Some other unload clears the lane later: nobody asked for bypass now.
+    REQUIRE(fx.backend->ChainingMockBackend::unload_filament(0).result == AmsResult::SUCCESS);
+    fx.backend->wait_for_operation_thread();
+    deliver_sensor_frame();
+    CHECK_FALSE(fx.backend->is_bypass_active());
+}
+
 TEST_CASE("bypass toggle chain: unload completes -> enable fires", "[ams][bypass-home]") {
     BypassToggleFixture fx;
     seed_print_state(PrintJobState::STANDBY);

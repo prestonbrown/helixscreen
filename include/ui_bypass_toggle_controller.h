@@ -5,6 +5,7 @@
 
 #include "ams_types.h"
 #include "core/observer_guard.h"
+#include "core/timer_guard.h"
 
 #include <functional>
 
@@ -120,6 +121,12 @@ class BypassToggleController {
     /// or the chain gives up — never left armed for the next unrelated toggle().
     std::function<void()> on_ready_;
     ObserverGuard backend_observer_;
+    /// Re-checks the pending chain at its expiry, so a chain nobody taps is still
+    /// given up before an unrelated later unload can settle it. Neutered on
+    /// reset and destruction.
+    helix::ui::LvglTimerGuard expiry_timer_;
+    /// (Re)arm expiry_timer_ for kPendingChainMs.
+    void arm_expiry_timer();
 };
 
 } // namespace helix::ui
