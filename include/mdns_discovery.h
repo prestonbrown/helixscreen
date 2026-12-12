@@ -67,8 +67,37 @@ inline void apply_mdns_txt_entry(MdnsTxtFields& fields, const std::string& key,
     }
 }
 
+/// The name a service is listed under: TXT "ty" > TXT "product" > the short hostname.
+inline std::string mdns_display_name(const MdnsTxtFields& txt, const std::string& hostname) {
+    if (!txt.model_name.empty())
+        return txt.model_name;
+    if (!txt.product.empty())
+        return txt.product;
+    return short_hostname(hostname);
+}
+
+/// Whether two discovery results list a different set of printers (by IP and port, in
+/// any order). Each list holds a printer at most once.
+inline bool discovered_printers_differ(const std::vector<DiscoveredPrinter>& a,
+                                       const std::vector<DiscoveredPrinter>& b) {
+    if (a.size() != b.size())
+        return true;
+    for (const auto& printer : a) {
+        bool found = false;
+        for (const auto& other : b) {
+            if (printer == other) {
+                found = true;
+                break;
+            }
+        }
+        if (!found)
+            return true;
+    }
+    return false;
+}
+
 /// The printer a complete service record describes. display_name is chosen by the
-/// caller (TXT "ty" > TXT "product" > hostname).
+/// caller, usually mdns_display_name().
 inline DiscoveredPrinter make_discovered_printer(const std::string& display_name,
                                                  const std::string& hostname,
                                                  const std::string& ip_address, uint16_t port,

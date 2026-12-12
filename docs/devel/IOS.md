@@ -56,8 +56,28 @@ is kept, which is how a simulator launch overrides either one. The copy into the
 post-build step on the `main` target.
 
 `ios/Info.plist.in` declares the orientations, `NSLocalNetworkUsageDescription`, and
-`NSBonjourServices` for `_moonraker._tcp`. Without the last two, discovery and connections to LAN
-hosts fail silently.
+`NSBonjourServices` for `_moonraker._tcp` (printers) plus `_ipp._tcp` and `_pdl-datastream._tcp`
+(network label printers). Without those two keys, discovery and connections to LAN hosts fail
+silently. A service type missing from `NSBonjourServices` cannot be browsed at all.
+
+`ITSAppUsesNonExemptEncryption` is false: the app uses only the encryption iOS itself provides
+(HTTPS through `NSURLSession`), so TestFlight does not ask about export compliance on each upload.
+
+## Discovery
+
+Sending multicast through BSD sockets on a real device needs the
+`com.apple.developer.networking.multicast` entitlement, which Apple grants by hand, and the
+simulator does not enforce it. So the iOS build does not compile the raw-socket
+`src/network/mdns_discovery.cpp`; `ios/ios_mdns_discovery.mm` implements the same `MdnsDiscovery`
+instead. Network.framework's `nw_browser` browses for the service, and `dns_sd` resolves each
+instance to its host, port, TXT record and addresses. Both go through mDNSResponder and need only
+`NSBonjourServices` and the Local Network permission, no entitlement. The printer list is built by
+the shared helpers in `include/bonjour_printers.h`, which pick an IPv4 address (a LAN one
+before a link-local one, loopback last; IPv6 never). The LAN sweep (`include/lan_sweep.h`) runs as on every other
+platform: its unicast TCP connects need no entitlement.
+
+The simulator shows no Local Network prompt. On a device the first browse raises it, and while it
+is denied the browser waits and the list stays empty (`Browse for ... waiting` in the log).
 
 ## Orientation and safe area
 
