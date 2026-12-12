@@ -54,6 +54,44 @@ Native libraries must be 16 KB page aligned. Everything bundled is built from so
 r29, which links with 16 KB max-page-size by default; check a built APK with
 `zipalign -c -P 16 -v 4 <apk>` and `llvm-readelf -l <lib>.so` (every `LOAD` `Align` 0x4000).
 
+### Local network access (API 37, prestonbrown/helixscreen#1968)
+
+An app targeting API 37 on an Android 17+ device reaches nothing on the LAN without the
+`ACCESS_LOCAL_NETWORK` runtime permission (the Nearby devices group): TCP connects time out,
+UDP fails with `EPERM`, mDNS included. Below target 37, `INTERNET` grants it implicitly and the
+platform guidance is to neither declare nor request it.
+
+- **The app asks at launch, once per activity instance,** where the platform enforces it
+  (`LocalNetworkPermission.java`). It reports the answer to native code on create, every resume
+  and after the prompt; the connection screens then name the permission instead of the address
+  (`connect_failure_hint`, `local_network_access_denied`).
+- **The manifest declares it together with `targetSdkVersion 37`,** not before.
+- **The NsdManager picker (`DiscoveryRequest.FLAG_SHOW_PICKER`) is not enough:** it grants
+  access only to a service the user picks from an mDNS browse. Moonraker advertises only with
+  `[zeroconf]`, so most printers never appear there, and a typed address gets no access at all.
+- **Discovery keeps mDNS, the /24 sweep and manual entry** on Android. The sweep runs only while
+  a printer-setup screen shows, asks the device's own /24 for Moonraker's `/server/info`, and
+  nothing it finds leaves the device.
+
+**Play Console declaration** (App content → Sensitive permissions → Local network), required for
+apps targeting 37+ that request the permission:
+
+> HelixScreen is a touchscreen controller for Klipper 3D printers. Its core function is to
+> connect to the printer's Moonraker server on the user's local network and keep a persistent
+> WebSocket open to it, plus HTTP requests for files, thumbnails and the camera stream. Without
+> local network access the app cannot do anything.
+>
+> Device pickers are not sufficient. The NsdManager picker grants access only to a service the
+> user selects from an mDNS browse, but Moonraker advertises over mDNS only when its optional
+> zeroconf component is enabled, which most printers do not do. Users therefore add printers by
+> typing the printer's IP address, or by picking it from a scan of their own subnet for
+> Moonraker's port that runs only while the printer-setup screen is open. Neither is possible
+> through a picker. Local network data is used only to reach the user's printer; addresses and
+> hostnames found on the network stay on the device and are never collected or shared.
+
+**Data safety:** no change. Local network data stays on the device; telemetry carries no IP
+addresses or hostnames (privacy policy §5).
+
 ### Review risk: the app needs hardware a reviewer does not have
 
 HelixScreen is a companion app for a Klipper printer on the same LAN. A Play reviewer opening it

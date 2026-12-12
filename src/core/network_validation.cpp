@@ -197,7 +197,11 @@ ConnectFailureKind classify_connect_failure(int io_error, int socket_error) {
     }
 }
 
-const char* connect_failure_hint(ConnectFailureKind kind, bool is_app) {
+const char* connect_failure_hint(ConnectFailureKind kind, bool is_app, bool local_network_denied) {
+    if (local_network_denied && kind != ConnectFailureKind::Refused) {
+        return TR_NOOP("Local network access is off: allow HelixScreen's Nearby devices "
+                       "permission in Android settings.");
+    }
     switch (kind) {
     case ConnectFailureKind::Timeout:
         return is_app ? TR_NOOP("No answer: check the IP address and that this device is on "

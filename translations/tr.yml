@@ -3039,6 +3039,7 @@ translations:
   "Loading the lane": "Kanal yükleniyor"
   "Loading vendors...": "Üreticiler yükleniyor..."
   "Loading...": "Yükleniyor..."
+  "Local network access is off: allow HelixScreen's Nearby devices permission in Android settings.": "Yerel ağ erişimi kapalı: Android ayarlarında HelixScreen'e \"Yakındaki cihazlar\" iznini verin."
   "Locale": "Dil ve bölge"
   "Locale: ": "Dil/Bölge: "
   "Locating Spoolman configuration...": "Spoolman yapılandırması aranıyor..."

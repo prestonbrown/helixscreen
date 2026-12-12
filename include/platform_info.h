@@ -26,6 +26,15 @@ bool is_android_platform();
 /// somewhere else on the network. The question for every such rule.
 bool is_sandboxed_app_platform();
 
+/// True when the OS refuses this app the local network, so no printer on the LAN can
+/// answer: the Android app on API 37+, targeting 37+, without ACCESS_LOCAL_NETWORK.
+/// Safe from any thread.
+bool local_network_access_denied();
+
+/// Set by the platform glue (the Android activity, through JNI) whenever the
+/// permission's state may have changed. Safe from any thread.
+void set_local_network_access_denied(bool denied);
+
 /// True when this build may follow the Beta and Dev update channels. False in the iOS app,
 /// which updates only through the App Store, where the stable release is all there is to
 /// deliver: the update check follows Stable and the channel picker is hidden.

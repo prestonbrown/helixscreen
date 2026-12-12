@@ -11,9 +11,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Reaching Moonraker on the LAN. Enforced at runtime from API 37 for apps
-         targeting 37+; older targets get it implicitly. -->
-    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- ACCESS_LOCAL_NETWORK (Moonraker on the LAN) is declared together with
+         targetSdkVersion 37: below that INTERNET grants LAN access implicitly, and the
+         platform asks apps not to declare or request it (LocalNetworkPermission.java). -->
     <!-- Kiosk installs start at boot (KioskBootReceiver) -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 

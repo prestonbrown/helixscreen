@@ -452,8 +452,8 @@ public class HelixActivity extends SDLActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (LocalNetworkPermission.isDenial(requestCode, permissions, grantResults)) {
-            LocalNetworkPermission.showDeniedDialog(this);
+        if (LocalNetworkPermission.isOwnResult(requestCode)) {
+            LocalNetworkPermission.publish(this);
         }
     }
 
@@ -477,6 +477,8 @@ public class HelixActivity extends SDLActivity {
         applyKeepScreenOn();
         applyWindowDim();
         setRequestedOrientation(requestedOrientationFor(sOrientationPolicy));
+        // Local network access may have been granted in system settings meanwhile.
+        LocalNetworkPermission.publish(this);
         // SDL's COMMAND_CHANGE_WINDOW_STYLE handler applies immersive-sticky
         // flags asynchronously on the main thread during startup.  Post our
         // reapply to run after those messages drain so we win the race.

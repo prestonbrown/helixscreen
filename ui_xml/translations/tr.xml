@@ -2956,6 +2956,7 @@
   <translation tag="Loading the lane" tr="Kanal yükleniyor"/>
   <translation tag="Loading vendors..." tr="Üreticiler yükleniyor..."/>
   <translation tag="Loading..." tr="Yükleniyor..."/>
+  <translation tag="Local network access is off: allow HelixScreen&apos;s Nearby devices permission in Android settings." tr="Yerel ağ erişimi kapalı: Android ayarlarında HelixScreen&apos;e &quot;Yakındaki cihazlar&quot; iznini verin."/>
   <translation tag="Locale" tr="Dil ve bölge"/>
   <translation tag="Locale: " tr="Dil/Bölge: "/>
   <translation tag="Locating Spoolman configuration..." tr="Spoolman yapılandırması aranıyor..."/>

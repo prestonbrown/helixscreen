@@ -2956,6 +2956,7 @@
   <translation tag="Loading the lane" de="Spur wird geladen"/>
   <translation tag="Loading vendors..." de="Hersteller werden geladen..."/>
   <translation tag="Loading..." de="Lade..."/>
+  <translation tag="Local network access is off: allow HelixScreen&apos;s Nearby devices permission in Android settings." de="Zugriff auf das lokale Netzwerk ist aus: Erlaube HelixScreen die Berechtigung „Geräte in der Nähe“ in den Android-Einstellungen."/>
   <translation tag="Locale" de="Gebietsschema"/>
   <translation tag="Locale: " de="Gebietsschema: "/>
   <translation tag="Locating Spoolman configuration..." de="Spoolman-Konfiguration wird gesucht..."/>

@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">HelixScreen</string>
-    <string name="local_network_denied_title">Local network access is off</string>
-    <string name="local_network_denied_message">HelixScreen cannot reach your printer.\n\n\u2022 Moonraker runs on your local network.\n\u2022 Allow nearby devices access in the app settings.\n\u2022 Manual IP entry needs it too.</string>
-    <string name="local_network_open_settings">Open settings</string>
 </resources>

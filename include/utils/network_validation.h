@@ -84,9 +84,11 @@ ConnectFailureKind classify_connect_failure(int io_error, int socket_error);
  *
  * Returns an untranslated literal marked for extraction; callers pass it to lv_tr().
  * Only the app's timeout hint mentions mobile data: a phone off the printer's
- * Wi-Fi is the usual reason nothing answers there.
+ * Wi-Fi is the usual reason nothing answers there. When the OS denies the app the
+ * local network (local_network_access_denied()), that is the cause of anything but a
+ * refused port, which only a host that was reached can give.
  */
-const char* connect_failure_hint(ConnectFailureKind kind, bool is_app);
+const char* connect_failure_hint(ConnectFailureKind kind, bool is_app, bool local_network_denied);
 
 /// Moonraker's own default port, which the connection fields start from.
 constexpr int kDefaultMoonrakerPort = 7125;
