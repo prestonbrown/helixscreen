@@ -7,6 +7,7 @@
 #include "ui_modal.h"
 #include "ui_toast_manager.h"
 
+#include "app_globals.h"
 #include "format_utils.h"
 #include "led/led_controller.h"
 #include "lvgl/src/others/translation/lv_translation.h"
@@ -15,6 +16,8 @@
 #include "moonraker_api.h"
 #include "observer_factory.h"
 #include "panel_widgets/led_widget.h"
+#include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 
@@ -210,7 +213,27 @@ void QuickActionButtons::execute(size_t index, IMoonrakerAPI* api, const Lifetim
     run_req.prompt_for_params = false;
     run_req.confirm_plain_run = SafetySettingsManager::instance().get_macro_require_confirmation();
     run_req.saved_values = MacroParamDefaults::instance().get(info.get_macro()).values;
+    run_req.job_holds_machine =
+        job_holds_machine(get_printer_state().print_state().get_print_lifecycle());
     const MacroRunDecision decision = decide_macro_run(cached, run_req);
+
+    // The buttons grey out during a print, but the remote-control server reaches
+    // here with a print on the bed.
+    if (decision.action == MacroRunAction::ConfirmHeldJob) {
+        ui::ConfirmOptions opts;
+        opts.on_dismiss = [this] { run_confirmation_dialog_.release(); };
+        opts.owner_token = owner;
+        MacroRunRequest confirmed = run_req;
+        confirmed.held_job_confirmed = true;
+        run_confirmation_dialog_ = ui::confirm_macro_during_print(
+            info.translated_name(),
+            [this, index, api, params = decide_macro_run(cached, confirmed).params] {
+                run_confirmation_dialog_.release(); // the dialog closes itself
+                run(index, api, params);
+            },
+            opts);
+        return;
+    }
     if (decision.action != MacroRunAction::ConfirmRun) {
         run(index, api, decision.params);
         return;

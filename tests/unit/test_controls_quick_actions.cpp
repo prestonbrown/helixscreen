@@ -15,6 +15,7 @@
  * what is under test is the bookkeeping around the command, not the gcode.
  */
 
+#include "ui_modal.h"
 #include "ui_panel_controls.h"
 #include "ui_update_queue.h"
 
@@ -22,6 +23,8 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/controls_panel_test_access.h"
 #include "../test_helpers/update_queue_test_access.h"
+#include "app_globals.h"
+#include "home_macro_run.h"
 #include "led/led_controller.h"
 #include "macro_param_cache.h"
 #include "macro_param_defaults.h"
@@ -343,4 +346,81 @@ TEST_CASE_METHOD(QuickButtonMacroFixture,
 
     CHECK(script_sent_containing(mock_client, "chamber_light"));
     CHECK_FALSE(script_sent_containing(mock_client, "sb_leds"));
+}
+
+// =============================================================================
+// A print on the bed: every surface that runs a user macro asks first
+// =============================================================================
+
+namespace {
+
+void job_is(const char* print_state) {
+    get_printer_state().update_from_status(
+        {{"print_stats", {{"state", print_state}, {"filename", "part.gcode"}}}});
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+/// Taps the top dialog's Run button.
+void accept_top_dialog(LVGLUITestFixture& fx) {
+    lv_obj_t* dialog = ModalStack::instance().top_dialog();
+    REQUIRE(dialog != nullptr);
+    lv_obj_t* run = lv_obj_find_by_name(dialog, "btn_primary");
+    REQUIRE(run != nullptr);
+    lv_obj_send_event(run, LV_EVENT_CLICKED, nullptr);
+    fx.process_lvgl(50);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+} // namespace
+
+TEST_CASE_METHOD(QuickButtonMacroFixture,
+                 "Quick button asks once before a macro while a print is paused",
+                 "[controls][quick_action][macro][held_job]") {
+    configure_macro("MY_MACRO");
+    build_and_activate();
+    job_is("paused");
+
+    ControlsPanelTestAccess::execute_macro(panel, 0);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(script_sent_containing(mock_client, "MY_MACRO"));
+    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+
+    accept_top_dialog(*this);
+    CHECK(script_sent_containing(mock_client, "MY_MACRO"));
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    job_is("standby");
+}
+
+TEST_CASE_METHOD(QuickButtonMacroFixture,
+                 "A home macro control asks before a macro while a print is paused, "
+                 "even with its own confirmation off",
+                 "[home_macro][macro][held_job]") {
+    configure_macro("MY_MACRO");
+    helix::MacroParamDefaultRecord record;
+    record.ask_for_params = false;
+    helix::MacroParamDefaults::instance().set("MY_MACRO", record);
+
+    const helix::HomeMacroRun run{"MY_MACRO", /*require_confirmation=*/false, test_screen(),
+                                  "Test"};
+    const auto runs = [this]() {
+        size_t n = 0;
+        for (const auto& script : mock_client.gcode_script_history()) {
+            n += script.find("MY_MACRO") != std::string::npos ? 1 : 0;
+        }
+        return n;
+    };
+    helix::run_home_macro(&mock_api, run);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(runs() == 1);
+
+    job_is("paused");
+    helix::run_home_macro(&mock_api, run);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(runs() == 1);
+    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+
+    accept_top_dialog(*this);
+    CHECK(runs() == 2);
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    job_is("standby");
 }
