@@ -20,6 +20,7 @@
 #include "ui_switch.h"
 
 #include "../test_fixtures.h"
+#include "asset_manager.h"
 #include "border_radius_sizes.h"
 #include "display_metrics.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -163,6 +164,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "A scaled UI steps every font token up, whatev
 TEST_CASE_METHOD(LVGLTestFixture, "A face named in code scales like a font token",
                  "[ui_scale][theme]") {
     const lv_font_t* fallback = lv_font_get_default();
+    {
+        // The faces a 2x UI registers at startup: every tier, as the app does.
+        ScopedScale doubled(2.0);
+        AssetManager::register_fonts();
+    }
     {
         ScopedScale unscaled(1.0);
         CHECK(helix::theme_scaled_face("mdi_icons_24") == &mdi_icons_24);
