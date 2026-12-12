@@ -2106,6 +2106,7 @@
   <translation tag="Load filament to the toolhead, then tap Resume." en="Load filament to the toolhead, then tap Resume."/>
   <translation tag="Load into which tool?" en="Load into which tool?"/>
   <translation tag="Load it in the filament panel, then tap Resume." en="Load it in the filament panel, then tap Resume."/>
+  <translation tag="Load not sent: the printer reported an error while it waited" en="Load not sent: the printer reported an error while it waited"/>
   <translation tag="Load or unload filament." en="Load or unload filament."/>
   <translation tag="Load stopped" en="Load stopped"/>
   <translation tag="Load the required filaments or start anyway?" en="Load the required filaments or start anyway?"/>

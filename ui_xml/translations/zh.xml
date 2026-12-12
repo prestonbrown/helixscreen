@@ -2106,6 +2106,7 @@
   <translation tag="Load filament to the toolhead, then tap Resume." zh="请将耗材装载到工具头，然后点按恢复。"/>
   <translation tag="Load into which tool?" zh="装入哪个工具？"/>
   <translation tag="Load it in the filament panel, then tap Resume." zh="请在耗材面板中装载，然后点按恢复。"/>
+  <translation tag="Load not sent: the printer reported an error while it waited" zh="未发送进料：等待期间打印机报告了错误"/>
   <translation tag="Load or unload filament." zh="装载或卸载耗材。"/>
   <translation tag="Load stopped" zh="装载已停止"/>
   <translation tag="Load the required filaments or start anyway?" zh="加载所需耗材还是直接开始？"/>

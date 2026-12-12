@@ -73,7 +73,7 @@ class HhOptimisticBackend : public AmsBackendHappyHare {
         AmsUnit unit;
         unit.name = "Happy Hare MMU";
         unit.slot_count = 4;
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < 8; ++i) {
             if (auto* entry = HappyHareTestAccess::slots(*this).get_mut(i)) {
                 entry->info.status = SlotStatus::AVAILABLE;
             }
@@ -123,7 +123,7 @@ class AfcOptimisticBackend : public AmsBackendAfc {
     AfcOptimisticBackend() : AmsBackendAfc(nullptr, nullptr) {
         std::vector<std::string> lanes{"lane1", "lane2", "lane3", "lane4"};
         AfcTestAccess::initialize_slots(*this, lanes);
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < 8; ++i) {
             if (auto* entry = AfcTestAccess::slots(*this).get_mut(i)) {
                 entry->info.status = SlotStatus::AVAILABLE;
             }
@@ -667,10 +667,13 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         [&errors](const std::string& msg) { errors.push_back(msg); });
     // A drained callback can queue another; a few passes run the chain out.
     auto drain_all = []() {
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < 8; ++i) {
             helix::ui::UpdateQueue::instance().drain();
         }
     };
+    std::vector<std::string> warnings;
+    helix::ui::set_test_notification_warning_hook(
+        [&warnings](const std::string& msg) { warnings.push_back(msg); });
     auto settle = [&]() {
         drain_all();
         AmsState::instance().sync_from_backend();
@@ -726,9 +729,25 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         settle();
         CHECK(api_.sent.empty());
         CHECK_FALSE(held());
+        CHECK(warnings.size() == 1);
+    }
+    SECTION("a console fault processed just after the Idle status still stops it") {
+        hh.feed_mmu({{"action", "Idle"}});
+        // Three ticks behind the status frame, as a `!!` line read off the
+        // socket just after it is: one tick later than the Idle's own handler.
+        helix::ui::queue_update("test::late_fault", []() {
+            helix::ui::queue_update("test::late_fault_2", []() {
+                helix::ui::queue_update("test::late_fault_3", []() {
+                    helix::fault_surface_correlation::record_surfaced("Load sequence failed");
+                });
+            });
+        });
+        settle();
+        CHECK(api_.sent.empty());
     }
     CHECK(errors.empty());
     helix::ui::set_test_notification_error_hook(nullptr);
+    helix::ui::set_test_notification_warning_hook(nullptr);
 }
 
 TEST_CASE_METHOD(OptimisticSidebarFixture,
@@ -1107,7 +1126,7 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         api_.fail = {"T1"};
         (void)hh.load_filament(1);
         // The refusal reaches the backend on the main thread, a deferral or two deep.
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < 8; ++i) {
             helix::ui::UpdateQueue::instance().drain();
         }
         REQUIRE(api_.sent == std::vector<std::string>{"T1"});

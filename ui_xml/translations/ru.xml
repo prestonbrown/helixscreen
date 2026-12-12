@@ -2151,6 +2151,7 @@
   <translation tag="Load filament to the toolhead, then tap Resume." ru="Загрузите филамент в печатающую головку, затем нажмите «Продолжить»."/>
   <translation tag="Load into which tool?" ru="В какой инструмент загрузить?"/>
   <translation tag="Load it in the filament panel, then tap Resume." ru="Загрузите его на панели филамента, затем нажмите «Продолжить»."/>
+  <translation tag="Load not sent: the printer reported an error while it waited" ru="Загрузка не отправлена: принтер сообщил об ошибке во время ожидания"/>
   <translation tag="Load or unload filament." ru="Загружайте или выгружайте филамент."/>
   <translation tag="Load stopped" ru="Загрузка остановлена"/>
   <translation tag="Load the required filaments or start anyway?" ru="Загрузить нужные филаменты или начать без них?"/>
