@@ -419,6 +419,40 @@ lv_obj_t* topmost_visible(const std::vector<lv_obj_t*>& matches) {
     return best;
 }
 
+namespace {
+
+bool has_visible_child(lv_obj_t* o) {
+    const uint32_t count = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < count; ++i) {
+        if (!lv_obj_is_hidden(lv_obj_get_child(o, static_cast<int32_t>(i)))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+lv_obj_t* topmost_layer_root() {
+    for (lv_obj_t* root : {lv_layer_top(), lv_screen_active()}) {
+        if (!root) {
+            continue;
+        }
+        const uint32_t count = lv_obj_get_child_count(root);
+        for (uint32_t i = count; i > 0; --i) {
+            lv_obj_t* child = lv_obj_get_child(root, static_cast<int32_t>(i - 1));
+            if (!child || lv_obj_is_hidden(child)) {
+                continue;
+            }
+            if (!lv_obj_is_clickable(child) && !has_visible_child(child)) {
+                continue;
+            }
+            return child;
+        }
+    }
+    return nullptr;
+}
+
 const char* click_blocker(lv_obj_t* obj) {
     if (obj == nullptr) {
         return "not found";
