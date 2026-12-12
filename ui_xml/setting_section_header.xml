@@ -54,7 +54,7 @@
       <status_pill name="$badge_name" text="$badge_text" variant="muted" hidden="$hide_badge"/>
       <ui_button name="section_action_button"
                  width="$action_button_width" height="$action_button_height" icon="$action_button_icon"
-                 text="$action_button_text" hidden="$hide_action_button">
+                 text="$action_button_text" translation_tag="$action_button_text_tag" hidden="$hide_action_button">
         <event_cb trigger="clicked" callback="$action_button_callback"/>
       </ui_button>
     </lv_obj>
