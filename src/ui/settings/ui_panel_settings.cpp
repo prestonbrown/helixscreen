@@ -27,6 +27,7 @@
 #include "ui_settings_language_time.h"
 #include "ui_settings_printing.h"
 #include "ui_settings_safety.h"
+#include "ui_settings_sensors.h"
 #include "ui_settings_sound.h"
 #include "ui_settings_system.h"
 #include "ui_settings_touch.h"
@@ -374,6 +375,12 @@ const UiRequestRegistration s_hardware_health_registration{
     UiRequestKind::OpenHardwareHealth, [](const UiRequest&) {
         helix::nav::set_active(PanelId::Settings);
         get_global_settings_panel().handle_hardware_health_clicked();
+    }};
+const UiRequestRegistration s_sensor_settings_registration{
+    UiRequestKind::OpenSensorSettings, [](const UiRequest&) {
+        helix::nav::set_active(PanelId::Settings);
+        helix::settings::get_sensor_settings_overlay().show(
+            get_global_settings_panel().parent_screen());
     }};
 } // namespace
 

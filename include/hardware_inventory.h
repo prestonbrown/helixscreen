@@ -179,6 +179,10 @@ class MissingNoticeGate {
     /// The names of @p missing not yet handed out for @p printer_key.
     std::vector<std::string> take(const std::string& printer_key,
                                   const std::vector<std::string>& missing);
+    /// Forget every name under @p prefix for @p printer_key that @p missing does not
+    /// hold, so it is told again if it goes missing again.
+    void keep_only(const std::string& printer_key, const std::string& prefix,
+                   const std::vector<std::string>& missing);
     /// A new boot, for tests.
     void reset() {
         warned_.clear();

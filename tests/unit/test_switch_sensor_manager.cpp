@@ -287,13 +287,20 @@ TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - role assign
     }
 
     SECTION("Assigning role to unknown sensor does nothing") {
+        std::vector<FilamentSensorRole> before;
+        for (const auto& config : mgr().get_sensors()) {
+            before.push_back(config.role);
+        }
         mgr().set_role("filament_switch_sensor nonexistent",
                        static_cast<uint8_t>(FilamentSensorRole::RUNOUT));
 
-        // No sensor should have RUNOUT assigned
+        // The sensor holding RUNOUT keeps it: an unknown name takes nothing from it.
+        std::vector<FilamentSensorRole> after;
         for (const auto& config : mgr().get_sensors()) {
-            REQUIRE(config.role == FilamentSensorRole::NONE);
+            after.push_back(config.role);
         }
+        REQUIRE(std::count(before.begin(), before.end(), FilamentSensorRole::RUNOUT) == 1);
+        CHECK(after == before);
     }
 }
 

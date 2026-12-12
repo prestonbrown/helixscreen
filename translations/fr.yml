@@ -3626,6 +3626,7 @@ translations:
   Not enough frequency data from the sweeps. Try again.: 'Pas assez de données de fréquence après les balayages. Réessayez.'
   Not enough room for this widget. Rearrange or remove widgets to make space.: Pas assez de place pour ce widget. Réorganisez ou supprimez des widgets pour libérer de l'espace.
   Not enough room to put the widget back. It stays removed.: 'Pas assez de place pour remettre le widget. Il reste supprimé.'
+  Not found: 'Introuvable'
   "Not in use yet. Klipper holds it until a save or a restart.": "Pas encore actif. Klipper le garde jusqu'à un enregistrement ou un redémarrage."
   Not in your spools? Set it up: Pas dans vos bobines ? Configurez-la
   Not loaded by its feeder: 'Non chargé par son alimentateur'
@@ -4951,6 +4952,7 @@ translations:
   Setup: 'Configuration'
   Setup Timelapse: Configurer le timelapse
   Several printers match - choose yours: Plusieurs imprimantes correspondent - choisissez la vôtre
+  Several sensor roles name sensors that are not found: 'Plusieurs rôles de capteur désignent des capteurs introuvables'
   Shadow Intensity: Intensité de l'ombre
   Shake&Tune: 'Shake&Tune'
   ? Shakes the toolhead along each diagonal and overlays the two responses. Matched belts peak at the same frequency; a gap tells you which belt to tighten.
@@ -7156,6 +7158,7 @@ translations:
   '{} ran out, and the printer has not said what it was printing.': '{} est épuisé, et l''imprimante n''a pas indiqué ce qu''elle imprimait.'
   ? "{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder's config section."
   : "{} utilise un modèle non linéaire, cette valeur n'a donc pas été appliquée : un K classique n'en remplacerait qu'une partie. Pour utiliser {} comme linear_advance, saisissez-la dans la section de l'extrudeur de la config."
+  '{} sensor not found: {}': 'Capteur {} introuvable : {}'
   '{} serial': 'N° de série {}'
   '{} set to {}': '{} réglé sur {}'
   '{} set to {} {}': '{} réglé sur {} {}'

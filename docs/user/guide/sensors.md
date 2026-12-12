@@ -31,6 +31,14 @@ The **Enabled** switch on a row appears once the sensor has a role other than **
 
 A sensor whose name contains "runout" starts out with the **Runout** role if no other sensor has it. Everything else starts as **None**.
 
+### A role on a sensor Klipper no longer reports
+
+If a sensor holding a role is renamed or removed from your Klipper config, its role protects nothing.
+
+- After connecting, HelixScreen warns once per boot, for example "Runout sensor not found: extruder_sensor". **View** opens this page.
+- The sensor stays at the end of its section, marked **Not found**, with its role kept. It may come back after a Klipper restart.
+- Give the role to another sensor, or set the missing one to **None**, to clear it.
+
 ### What happens on a runout
 
 The printer's firmware pauses the print when a sensor reports no filament. HelixScreen then shows a dialog that guides you through loading new filament and resuming. On a multi-filament system, the notice that a runout sensor has gone clear waits about 45 seconds, because a normal tool change also clears it for a while. On the Home panel, the **Filament Sensor** tile shows the sensor's state and opens the same load, unload and purge actions when tapped. Edit mode picks which sensor it follows. See [Home Panel](home-panel.md).

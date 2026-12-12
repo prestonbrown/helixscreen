@@ -3493,6 +3493,7 @@
   <translation tag="Not enough frequency data from the sweeps. Try again." tr="Tarama verilerinde yeterli frekans bilgisi yok. Yeniden deneyin."/>
   <translation tag="Not enough room for this widget. Rearrange or remove widgets to make space." tr="Bu bileşen için yeterli alan yok. Yer açmak için bileşenleri yeniden düzenleyin veya kaldırın."/>
   <translation tag="Not enough room to put the widget back. It stays removed." tr="Bileşeni geri koymak için yeterli yer yok. Kaldırılmış olarak kalacak."/>
+  <translation tag="Not found" tr="Bulunamadı"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." tr="Henüz kullanılmıyor. Klipper kaydedilene veya yeniden başlatılana kadar değeri bekletir."/>
   <translation tag="Not in your spools? Set it up" tr="Makaralarınızda yok mu? Ekleyin"/>
   <translation tag="Not loaded by its feeder" tr="Besleyicisi tarafından yüklenmedi"/>
@@ -4794,6 +4795,7 @@
   <translation tag="Setup Timelapse" tr="Hızlandırılmış çekimi kur"/>
   <translation tag="Setup, navigation and gestures" tr="Kurulum, gezinme ve hareketler"/>
   <translation tag="Several printers match - choose yours" tr="Birden fazla yazıcı eşleşti; kendi yazıcınızı seçin"/>
+  <translation tag="Several sensor roles name sensors that are not found" tr="Birden fazla sensör rolü bulunamayan sensörleri gösteriyor"/>
   <translation tag="Shadow Intensity" tr="Gölge yoğunluğu"/>
   <translation tag="Shake&amp;Tune" tr="Shake&amp;Tune"/>
   <translation tag="Shakes the toolhead along each diagonal and overlays the two responses. Matched belts peak at the same frequency; a gap tells you which belt to tighten." tr="Baskı kafasını iki köşegen boyunca titreştirir ve yanıtları üst üste gösterir. Eşit gerginlikteki kayışlar aynı frekansta tepe yapar; aradaki fark hangi kayışın sıkılması gerektiğini gösterir."/>
@@ -6913,6 +6915,7 @@
   <translation tag="{} ran out of {}. Pick a loaded toolhead to finish the print. It keeps the temperatures sliced for the original filament." tr="{} için {} tükendi. Baskıyı bitirmek üzere filament yüklü bir kafa seçin. Orijinal filament için dilimlenmiş sıcaklıklar korunur."/>
   <translation tag="{} ran out, and the printer has not said what it was printing." tr="{} bitti fakat yazıcı hangi malzemeyi bastığını bildirmedi."/>
   <translation tag="{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder&apos;s config section." tr="{} doğrusal olmayan bir model kullanıyor; bu nedenle bu değer uygulanmadı: klasik K bunun yalnızca bir kısmını değiştirir. {} değerini linear_advance olarak kullanmak için ekstrüderin yapılandırma bölümüne girin."/>
+  <translation tag="{} sensor not found: {}" tr="{} sensörü bulunamadı: {}"/>
   <translation tag="{} serial" tr="{} seri numarası"/>
   <translation tag="{} set to {}" tr="{} şu değere ayarlandı: {}"/>
   <translation tag="{} set to {} {}" tr="{} şu değere ayarlandı: {} {}"/>

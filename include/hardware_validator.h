@@ -114,6 +114,17 @@ struct HardwareIssue {
 };
 
 /**
+ * @brief A saved sensor role whose sensor discovery does not list
+ */
+namespace helix {
+struct MissingSensorRole {
+    std::string klipper_name; ///< "filament_switch_sensor extruder_sensor"
+    std::string sensor_name;  ///< "extruder_sensor"
+    std::string role_label;   ///< Untranslated role label ("Runout")
+};
+} // namespace helix
+
+/**
  * @brief Result of hardware validation with categorized issues
  */
 struct HardwareValidationResult {
@@ -128,6 +139,9 @@ struct HardwareValidationResult {
 
     /// Every inventory row, present or not, for the All hardware list
     std::vector<helix::inventory::Item> items;
+
+    /// Sensor roles held by a sensor discovery does not list (SensorManager::missing_role_holders)
+    std::vector<helix::MissingSensorRole> missing_sensor_roles;
 
     /// Recorded New by this discovery: the one notice they earn
     size_t fresh_new_count = 0;
@@ -206,11 +220,13 @@ class HardwareValidator {
     /**
      * @brief Show the notices this result earns, if any
      *
-     * Up to three, one per kind: critical hardware missing (an error), hardware
-     * not found (a warning) and hardware new to the inventory ("N new items
-     * found"). The first two are told once per boot per name, through
-     * inventory::MissingNoticeGate, taken here so a pass that shows nothing spends
-     * nothing. Every notice's View opens Hardware Health.
+     * Up to four, one per kind: critical hardware missing (an error), a sensor role
+     * whose sensor is not found (a warning), other hardware not found (a warning)
+     * and hardware new to the inventory ("N new items found"). The first three are
+     * told once per boot per name, through inventory::MissingNoticeGate, taken here
+     * so a pass that shows nothing spends nothing; a role holder that comes back may
+     * be told again. The sensor role notice's View opens Sensors, every other one's
+     * Hardware Health.
      */
     void notify_user(const HardwareValidationResult& result);
 
