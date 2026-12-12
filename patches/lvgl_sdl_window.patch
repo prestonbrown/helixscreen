@@ -1,5 +1,5 @@
 diff --git a/src/drivers/sdl/lv_sdl_window.c b/src/drivers/sdl/lv_sdl_window.c
-index 76d2497ef..99b757c41 100644
+index 76d2497ef..2187caeae 100644
 --- a/src/drivers/sdl/lv_sdl_window.c
 +++ b/src/drivers/sdl/lv_sdl_window.c
 @@ -20,6 +20,16 @@
@@ -29,7 +29,7 @@ index 76d2497ef..99b757c41 100644
  
  /**********************
   *  STATIC VARIABLES
-@@ -47,6 +60,18 @@ static void res_chg_event_cb(lv_event_t * e);
+@@ -47,6 +60,22 @@ static void res_chg_event_cb(lv_event_t * e);
  static bool inited = false;
  static lv_timer_t * event_handler_timer;
  
@@ -45,10 +45,14 @@ index 76d2497ef..99b757c41 100644
 + * or a screen smaller than the requested resolution) can't trap us in a resize loop. */
 +#define CSD_MAX_ATTEMPTS 5
 +
++/* Smallest width and height a desktop window can be resized to: the short side
++ * of the smallest layout (480x272 micro, 272x480 micro-portrait). */
++#define HELIX_SDL_MIN_WINDOW_DIM 272
++
  /**********************
   *      MACROS
   **********************/
-@@ -82,18 +107,25 @@ lv_display_t * lv_sdl_window_create(int32_t hor_res, int32_t ver_res)
+@@ -82,18 +111,25 @@ lv_display_t * lv_sdl_window_create(int32_t hor_res, int32_t ver_res)
          return NULL;
      }
      lv_display_set_driver_data(disp, dsc);
@@ -79,7 +83,7 @@ index 76d2497ef..99b757c41 100644
      /*Process the initial events*/
      sdl_event_handler(NULL);
  
-@@ -128,9 +160,13 @@ void lv_sdl_window_set_zoom(lv_display_t * disp, float zoom)
+@@ -128,9 +164,13 @@ void lv_sdl_window_set_zoom(lv_display_t * disp, float zoom)
  
  float lv_sdl_window_get_zoom(lv_display_t * disp)
  {
@@ -95,7 +99,7 @@ index 76d2497ef..99b757c41 100644
      return dsc->zoom;
  }
  
-@@ -256,13 +292,87 @@ static void sdl_event_handler(lv_timer_t * t)
+@@ -256,13 +296,87 @@ static void sdl_event_handler(lv_timer_t * t)
                  case SDL_WINDOWEVENT_EXPOSED:
                      lv_sdl_backend_ops.redraw(disp);
                      break;
@@ -188,7 +192,7 @@ index 76d2497ef..99b757c41 100644
                      break;
                  case SDL_WINDOWEVENT_CLOSE:
                      lv_display_delete(disp);
-@@ -272,16 +382,152 @@ static void sdl_event_handler(lv_timer_t * t)
+@@ -272,16 +386,152 @@ static void sdl_event_handler(lv_timer_t * t)
              }
          }
          if(event.type == SDL_QUIT) {
@@ -344,7 +348,7 @@ index 76d2497ef..99b757c41 100644
  static lv_result_t window_create(lv_display_t * disp)
  {
      LV_ASSERT(disp != NULL);
-@@ -297,24 +543,124 @@ static lv_result_t window_create(lv_display_t * disp)
+@@ -297,24 +547,134 @@ static lv_result_t window_create(lv_display_t * disp)
  #if LV_SDL_FULLSCREEN
      flag |= SDL_WINDOW_FULLSCREEN;
  #endif
@@ -373,6 +377,10 @@ index 76d2497ef..99b757c41 100644
 +            flag |= SDL_WINDOW_BORDERLESS;
 +        }
 +    }
++    /* The user can resize the window.  A resize reaches the layout through the
++     * SDL_WINDOWEVENT_RESIZED handler's lv_display_set_resolution(), and
++     * window_create() sets a minimum size below. */
++    flag |= SDL_WINDOW_RESIZABLE;
 +#endif
  
      int32_t hor_res = (int32_t)((float)(disp->hor_res) * dsc->zoom);
@@ -465,13 +473,19 @@ index 76d2497ef..99b757c41 100644
 +#endif
 +
 +#ifndef HELIX_SDL_APP_SCREEN
++    /* A window dragged below the smallest layout would hand LVGL a canvas no
++     * layout is built for. */
++    SDL_SetWindowMinimumSize(dsc->window,
++                             (int)((float)HELIX_SDL_MIN_WINDOW_DIM * dsc->zoom),
++                             (int)((float)HELIX_SDL_MIN_WINDOW_DIM * dsc->zoom));
++
      /*Some platforms (e.g. Emscripten) seem to require setting the size again */
      SDL_SetWindowSize(dsc->window, hor_res, ver_res);
 +#endif
      return LV_RESULT_OK;
  }
  
-@@ -339,19 +685,24 @@ static void res_chg_event_cb(lv_event_t * e)
+@@ -339,19 +699,24 @@ static void res_chg_event_cb(lv_event_t * e)
  
  static void release_disp_cb(lv_event_t * e)
  {
