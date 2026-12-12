@@ -17,12 +17,14 @@
     <prop name="caption_name" type="string" default="home_tile_caption"/>
     <prop name="label" type="string" default=""/>
     <prop name="label_tag" type="string" default=""/>
+    <!-- content keeps the caption one line; a set width wraps a long one inside it. -->
+    <prop name="label_width" type="string" default="content"/>
     <prop name="label_hidden_cond" type="string" default="show_widget_labels eq 0"/>
     <prop name="tile_icon_subject" type="string" default=""/>
     <prop name="tile_label_subject" type="string" default=""/>
   </api>
   <view name="$caption_name"
-        extends="text_tiny" text="$label" translation_tag="$label_tag" style_text_color="#text"
+        extends="text_tiny" width="$label_width" text="$label" translation_tag="$label_tag" style_text_color="#text"
         style_text_align="center" clickable="false" event_bubble="true">
     <bind_flag_if cond="$label_hidden_cond" flag="hidden"/>
     <bind_tile_rung ladder="label" subject="$tile_icon_subject"/>

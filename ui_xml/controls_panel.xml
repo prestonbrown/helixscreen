@@ -46,6 +46,12 @@
          a shorter row, which leaves the Calibration card room for labels -->
     <style name="action_row_landscape" height="#button_height"/>
     <style name="action_row_portrait" height="#controls_action_row_portrait"/>
+    <!-- Where Motors Off carries its label, Motion takes its own width and the
+         label the rest, so a long translation fits on one line. -->
+    <style name="motion_btn_fill" width="0" flex_grow="1" pad_hor="0"/>
+    <style name="motion_btn_fit" width="content" flex_grow="0" pad_hor="#space_md"/>
+    <style name="motors_slot_icon" width="#controls_toggle_width" flex_grow="0"/>
+    <style name="motors_slot_label" width="0" min_width="#controls_toggle_width" flex_grow="1"/>
     <!-- 480x272 overrides, applied in state user_3 (see controls_micro) -->
     <style name="root_micro" pad_all="#space_xs" pad_gap="#space_xs"/>
     <style name="gap_micro" pad_gap="#space_xs"/>
@@ -222,8 +228,10 @@
               <!-- Icon over label like Motors Off beside it, so the icons share a line
                    and the labels the next; inline where Motors Off is icon-only. -->
               <ui_button name="btn_motion"
-                         width="0" height="100%" flex_grow="1" variant="primary" style_pad_all="0" flex_flow="column"
+                         height="100%" variant="primary" style_pad_ver="0" flex_flow="column"
                          style_flex_main_place="center" style_flex_cross_place="center">
+                <bind_style_if name="motion_btn_fill" cond="ui_breakpoint le 1"/>
+                <bind_style_if name="motion_btn_fit" cond="ui_breakpoint ge 2"/>
                 <!-- Motion is already open beside this panel in the ultrawide side band. -->
                 <bind_flag_if_eq subject="controls_side_band" flag="hidden" ref_value="1"/>
                 <!-- The direction lives on this wrapper: a style cannot override the
@@ -244,16 +252,20 @@
                 </lv_obj>
                 <event_cb trigger="clicked" callback="on_controls_quick_actions"/>
               </ui_button>
-              <home_action_tile name="btn_motors_tile"
-                                width="#controls_toggle_width" height="100%" flex_grow="0" icon="engine"
-                                icon_variant="warning" alt_icon="engine_off" alt_icon_variant="secondary"
-                                icon_swap_subject="motors_enabled" icon_size="#controls_toggle_icon_size"
-                                label="Motors Off" label_hidden_cond="ui_breakpoint le 1"
-                                callback="on_calibration_motors" button_name="btn_motors" icon_name="btn_motors_icon"
-                                moves_machine="true" disabled_cond="motors_enabled eq 0">
+              <lv_obj name="motors_slot"
+                      height="100%" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
+                <bind_style_if name="motors_slot_icon" cond="ui_breakpoint le 1"/>
+                <bind_style_if name="motors_slot_label" cond="ui_breakpoint ge 2"/>
                 <!-- On ultrawide Motion sits in the side band and the wide button below replaces this tile. -->
                 <bind_flag_if_eq subject="controls_side_band" flag="hidden" ref_value="1"/>
-              </home_action_tile>
+                <home_action_tile name="btn_motors_tile"
+                                  width="100%" height="100%" flex_grow="0" icon="engine" icon_variant="warning"
+                                  alt_icon="engine_off" alt_icon_variant="secondary" icon_swap_subject="motors_enabled"
+                                  icon_size="#controls_toggle_icon_size" label="Motors Off" label_width="100%"
+                                  label_hidden_cond="ui_breakpoint le 1" callback="on_calibration_motors"
+                                  button_name="btn_motors" icon_name="btn_motors_icon" moves_machine="true"
+                                  disabled_cond="motors_enabled eq 0"/>
+              </lv_obj>
               <!-- Motors Off across the whole row, while Motion sits in the ultrawide side band. -->
               <ui_button name="btn_motors_wide"
                          width="0" height="100%" flex_grow="1" variant="secondary" icon="engine_off"

@@ -1,0 +1,96 @@
+// Copyright (C) 2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The Controls Position card's Motion / Motors Off row: where Motors Off
+// carries its label, a long translation stays whole inside the tile.
+
+#include "ui_panel_controls.h"
+
+#include "../lvgl_ui_test_fixture.h"
+#include "core/update_queue.h"
+#include "lvgl/src/misc/lv_area_private.h" // lv_area_is_in
+#include "printer_state.h"
+#include "system_settings_manager.h"
+
+#include <string>
+
+#include "../catch_amalgamated.hpp"
+
+namespace {
+
+class ControlsMotorsCaptionFixture : public LVGLUITestFixture {
+  public:
+    ControlsMotorsCaptionFixture() : panel(state(), nullptr) {}
+
+    ~ControlsMotorsCaptionFixture() override {
+        if (panel_obj) {
+            panel.on_deactivate(DeactivateReason::NavigateAway);
+            lv_obj_delete(panel_obj);
+            panel_obj = nullptr;
+        }
+        helix::ui::UpdateQueue::instance().drain();
+        panel.deinit_subjects();
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
+    void build_and_activate() {
+        panel.init_subjects();
+        panel_obj = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "controls_panel", nullptr));
+        REQUIRE(panel_obj != nullptr);
+        panel.setup(panel_obj, test_screen());
+        panel.on_activate();
+        settle();
+    }
+
+    void settle() {
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(20);
+        lv_obj_update_layout(test_screen());
+    }
+
+    lv_obj_t* named(lv_obj_t* root, const char* name) {
+        lv_obj_t* obj = lv_obj_find_by_name(root, name);
+        REQUIRE(obj != nullptr);
+        return obj;
+    }
+
+    ControlsPanel panel;
+    lv_obj_t* panel_obj = nullptr;
+};
+
+lv_area_t coords_of(lv_obj_t* obj) {
+    lv_area_t a;
+    lv_obj_get_coords(obj, &a);
+    return a;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(ControlsMotorsCaptionFixture,
+                 "Motors Off keeps a long translation whole inside its tile at 800x480",
+                 "[controls][i18n][motors]") {
+    build_and_activate();
+    // Russian's "Motors Off" is the longest of the shipped translations here.
+    helix::SystemSettingsManager::instance().set_language("ru");
+    settle();
+
+    lv_obj_t* tile = named(panel_obj, "btn_motors");
+    lv_obj_t* caption = named(tile, "home_tile_caption");
+    lv_obj_t* icon = named(tile, "btn_motors_icon");
+    REQUIRE_FALSE(lv_obj_has_flag(caption, LV_OBJ_FLAG_HIDDEN));
+    REQUIRE(std::string(lv_label_get_text(caption)) != "Motors Off");
+
+    const lv_area_t box = coords_of(tile);
+    const lv_area_t text = coords_of(caption);
+    const lv_area_t glyph = coords_of(icon);
+    CHECK(lv_area_is_in(&text, &box, 0));
+    CHECK(lv_area_is_in(&glyph, &box, 0));
+    // The label is one line: its box is no taller than its face's line.
+    const lv_font_t* face = lv_obj_get_style_text_font(caption, LV_PART_MAIN);
+    CHECK(lv_area_get_height(&text) <= lv_font_get_line_height(face));
+    // The label's own text fits its width, so nothing is cut at either end.
+    lv_point_t size;
+    lv_text_get_size(&size, lv_label_get_text(caption), face, 0, 0, LV_COORD_MAX,
+                     LV_TEXT_FLAG_NONE);
+    CHECK(size.x <= lv_area_get_width(&text));
+}

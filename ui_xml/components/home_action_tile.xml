@@ -28,6 +28,8 @@
     <prop name="icon_variant" type="string" default="secondary"/>
     <prop name="label" type="string" default=""/>
     <prop name="label_tag" type="string" default=""/>
+    <!-- content keeps the label one line; 100% wraps a long one inside the tile. -->
+    <prop name="label_width" type="string" default="content"/>
     <prop name="callback" type="string" default=""/>
     <prop name="disabled_cond" type="string" default="0 eq 1"/>
     <prop name="label_hidden_cond" type="string" default="show_widget_labels eq 0"/>
@@ -64,7 +66,7 @@
         <bind_flag_if_eq subject="$icon_swap_subject" flag="hidden" ref_value="1"/>
       </icon>
       <home_tile_caption label="$label"
-                         label_tag="$label_tag" label_hidden_cond="$label_hidden_cond"
+                         label_tag="$label_tag" label_width="$label_width" label_hidden_cond="$label_hidden_cond"
                          tile_icon_subject="$tile_icon_subject" tile_label_subject="$tile_label_subject"/>
       <event_cb trigger="clicked" callback="$callback"/>
     </ui_button>
