@@ -74,11 +74,7 @@ struct ServiceRecord {
 
     /// Best available display name: TXT "ty" > TXT "product" > hostname
     std::string best_display_name() const {
-        if (!txt.model_name.empty())
-            return txt.model_name;
-        if (!txt.product.empty())
-            return txt.product;
-        return short_hostname(hostname);
+        return mdns_display_name(txt, hostname);
     }
 };
 
@@ -391,21 +387,10 @@ class MdnsDiscovery::Impl {
         }
 
         // Check if list changed (or if this is the first update)
-        bool changed = false;
         bool first_update = !initial_update_sent_.load();
         {
             std::lock_guard<std::mutex> lock(mutex_);
-
-            if (new_printers.size() != printers_.size()) {
-                changed = true;
-            } else {
-                for (const auto& printer : new_printers) {
-                    if (std::find(printers_.begin(), printers_.end(), printer) == printers_.end()) {
-                        changed = true;
-                        break;
-                    }
-                }
-            }
+            const bool changed = discovered_printers_differ(new_printers, printers_);
 
             // Dispatch if list changed OR if this is the first update (even if empty)
             if (changed || first_update) {
