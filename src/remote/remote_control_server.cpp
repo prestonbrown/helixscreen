@@ -1243,22 +1243,10 @@ static std::string layer_of(lv_obj_t* o) {
     return path_of(cur);
 }
 
-// The layer a click would land on: the highest-index visible child of the top
-// layer if a modal is up, else of the active screen.
+// The layer a click would land on; topmost_layer_root() holds the rule.
 static std::string topmost_layer() {
-    for (lv_obj_t* root : {lv_layer_top(), lv_screen_active()}) {
-        if (!root) {
-            continue;
-        }
-        uint32_t count = lv_obj_get_child_count(root);
-        for (uint32_t i = count; i > 0; --i) {
-            lv_obj_t* child = lv_obj_get_child(root, static_cast<int32_t>(i - 1));
-            if (child && !lv_obj_is_hidden(child)) {
-                return path_of(child);
-            }
-        }
-    }
-    return {};
+    lv_obj_t* root = topmost_layer_root();
+    return root ? path_of(root) : std::string{};
 }
 
 // "settings > appearance_overlay > theme_preview_overlay" — the breadcrumb

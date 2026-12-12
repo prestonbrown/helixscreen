@@ -19,6 +19,15 @@ namespace helix::json_util {
     return nlohmann::json(std::move(arr));
 }
 
+[[gnu::noinline]] nlohmann::json string_array(const std::vector<std::string>& items) {
+    nlohmann::json::array_t arr;
+    arr.reserve(items.size());
+    for (const std::string& item : items) {
+        arr.emplace_back(item);
+    }
+    return nlohmann::json(std::move(arr));
+}
+
 // noinline: see string_array. Both forms share one lookup so the tree walk is
 // instantiated once for const and mutable callers.
 [[gnu::noinline]] const nlohmann::json* find_member(const nlohmann::json& j, detail::KeyRef key) {
@@ -111,6 +120,16 @@ ObjectBuilder& ObjectBuilder::add(const char* key, bool value) {
 }
 
 ObjectBuilder& ObjectBuilder::add(const char* key, int value) {
+    object_[key] = value;
+    return *this;
+}
+
+ObjectBuilder& ObjectBuilder::add(const char* key, long value) {
+    object_[key] = value;
+    return *this;
+}
+
+ObjectBuilder& ObjectBuilder::add(const char* key, long long value) {
     object_[key] = value;
     return *this;
 }

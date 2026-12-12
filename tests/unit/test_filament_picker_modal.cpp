@@ -8,6 +8,7 @@
 #include "../test_helpers/scoped_geometry.h"
 #include "core/update_queue.h"
 #include "filament_catalog.h"
+#include "material_settings_manager.h"
 
 #include <string>
 

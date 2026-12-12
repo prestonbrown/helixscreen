@@ -28,6 +28,7 @@
 #include "filament_favorites.h"
 #include "filament_variants.h"
 #include "lane_translation.h"
+#include "material_settings_manager.h"
 #include "moonraker_client_mock_spoolman.h"
 #include "theme_manager.h"
 

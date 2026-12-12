@@ -799,9 +799,7 @@ class AmsState {
      */
     void set_gcode_response_callback(std::function<void(const std::string&)> callback);
 
-    // ========================================================================
     // System-level Subject Accessors
-    // ========================================================================
 
     /**
      * @brief Get backend count subject
@@ -1270,9 +1268,7 @@ class AmsState {
      */
     void set_active_tool_port_present(bool present);
 
-    // ========================================================================
     // Filament Path Visualization Subjects
-    // ========================================================================
 
     /**
      * @brief Get path topology subject
@@ -1305,9 +1301,7 @@ class AmsState {
     /// when none moves.
     static int path_lane_motion_value(const AmsSystemInfo& info);
 
-    // ========================================================================
     // Dryer Subject Accessors (for AMS systems with integrated drying)
-    // ========================================================================
 
     /**
      * @brief Get dryer supported subject
@@ -1384,9 +1378,7 @@ class AmsState {
     /// Select which AMS unit the scalar dryer subjects mirror (the opened unit).
     void set_dryer_mirror_unit(int unit);
 
-    // ========================================================================
     // Clog Detection Meter Subjects
-    // ========================================================================
 
     /**
      * @brief Get clog meter mode subject
@@ -1598,9 +1590,7 @@ class AmsState {
      */
     void set_modal_preset(int temp_c, int duration_min);
 
-    // ========================================================================
     // Currently Loaded Display Subjects (for reactive "Currently Loaded" card)
-    // ========================================================================
 
     /**
      * @brief Get current material text subject
@@ -1700,9 +1690,7 @@ class AmsState {
         return &current_fill_pct_;
     }
 
-    // ========================================================================
     // Per-Slot Subject Accessors
-    // ========================================================================
 
     /**
      * @brief Get slot color subject for a specific slot
@@ -1866,9 +1854,7 @@ class AmsState {
      */
     [[nodiscard]] lv_subject_t* get_slot_paint_subject(int slot_index, SubjectLifetime& lifetime);
 
-    // ========================================================================
     // Per-Slot LIVE State Subject Accessors
-    // ========================================================================
     //
     // These reflect real-time, Moonraker-fed per-slot state the panel observes
     // to redraw the filament path and active-lane highlight as sensors change.
@@ -1916,9 +1902,7 @@ class AmsState {
     [[nodiscard]] lv_subject_t* get_slot_active_loaded_subject(int slot_index,
                                                                SubjectLifetime& lifetime);
 
-    // ========================================================================
     // Per-Unit Subject Accessors (CFS environment sensors)
-    // ========================================================================
 
     /**
      * @brief Get temperature subject for a unit (tenths of degrees C)
@@ -1940,9 +1924,7 @@ class AmsState {
      */
     [[nodiscard]] lv_subject_t* get_unit_humidity_subject(int unit_index);
 
-    // ========================================================================
     // Per-Unit Environment Indicator Display Subjects
-    // ========================================================================
 
     /// Formatted temperature text for indicator (e.g., "24°C")
     [[nodiscard]] lv_subject_t* get_env_ind_temp_text_subject(int unit_index);
@@ -1986,9 +1968,7 @@ class AmsState {
         return &ams_units_dryer_version_;
     }
 
-    // ========================================================================
     // Direct State Update (called by backend event handler)
-    // ========================================================================
 
     /**
      * @brief Update state from backend system info

@@ -9,6 +9,7 @@
 #include "display_manager.h"
 #include "lvgl_test_fixture.h"
 #include "print_lifecycle_state.h"
+#include "print_start_phase.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "screensaver.h"

@@ -528,10 +528,10 @@ std::vector<PreprintEntry> PreprintPredictor::load_entries_from_config() {
         const auto* v = json_util::find_member(ej, key);
         return v && !v->is_number();
     };
-    for (const auto& ej : entries_json) {
+    json_util::for_each_element(entries_json, [&](const nlohmann::json& ej) {
         if (!ej.is_object() || wrongly_typed(ej, "total") || wrongly_typed(ej, "timestamp") ||
             wrongly_typed(ej, "temp_bucket") || wrongly_typed(ej, "window")) {
-            continue;
+            return;
         }
         PreprintEntry entry;
         entry.total_seconds = json_util::safe_int(ej, "total", 0);
@@ -551,55 +551,57 @@ std::vector<PreprintEntry> PreprintPredictor::load_entries_from_config() {
         // list, so this acts as a one-shot migration.
         if (entry.temp_bucket != 0 && entry.temp_bucket != 1 && entry.temp_bucket != 2) {
             ++dropped_legacy;
-            continue;
+            return;
         }
         if (const auto* phases = json_util::find_object(ej, "phases")) {
-            for (const auto& [key, val] : phases->items()) {
-                // A name this build does not know belongs to a newer one.
-                // The rest of the entry is still a real measurement, so the
-                // key is dropped rather than the entry.
-                const auto phase = print_start_phase_from_name(key);
-                if (!phase || !val.is_number()) {
-                    ++dropped_phases;
-                    continue;
-                }
-                entry.phase_durations[static_cast<int>(*phase)] = val.get<int>();
-            }
+            json_util::for_each_member(
+                *phases, [&](const std::string& key, const nlohmann::json& val) {
+                    // A name this build does not know belongs to a newer one.
+                    // The rest of the entry is still a real measurement, so the
+                    // key is dropped rather than the entry.
+                    const auto phase = print_start_phase_from_name(key);
+                    if (!phase || !val.is_number()) {
+                        ++dropped_phases;
+                        return;
+                    }
+                    entry.phase_durations[static_cast<int>(*phase)] = val.get<int>();
+                });
         }
         if (auto heating = json_util::read_field<int>(ej, "heating")) {
             entry.heating_seconds = *heating;
         }
         if (const auto* skipped_names = json_util::find_array(ej, "skipped")) {
             std::set<int> skipped;
-            for (const auto& name : *skipped_names) {
+            json_util::for_each_element(*skipped_names, [&](const nlohmann::json& name) {
                 const auto phase = name.is_string()
-                                       ? print_start_phase_from_name(name.get<std::string>())
+                                       ? print_start_phase_from_name(json_util::as_string(name))
                                        : std::nullopt;
                 if (phase) {
                     skipped.insert(static_cast<int>(*phase));
                 } else {
                     ++dropped_phases;
                 }
-            }
+            });
             entry.skipped_phases = std::move(skipped);
         }
         if (const auto* declared_json = json_util::find_object(ej, "declared")) {
             PreprintDeclaredDurations declared;
-            for (const auto& [key, val] : declared_json->items()) {
-                const auto phase = print_start_phase_from_name(key);
-                const auto seconds = val.is_number()
-                                         ? declared_seconds_from_number(val.get<double>())
-                                         : std::nullopt;
-                if (phase && seconds && phase_accepts_declared_duration(*phase)) {
-                    declared[static_cast<int>(*phase)] = *seconds;
-                } else {
-                    ++dropped_phases;
-                }
-            }
+            json_util::for_each_member(
+                *declared_json, [&](const std::string& key, const nlohmann::json& val) {
+                    const auto phase = print_start_phase_from_name(key);
+                    const auto seconds = val.is_number()
+                                             ? declared_seconds_from_number(val.get<double>())
+                                             : std::nullopt;
+                    if (phase && seconds && phase_accepts_declared_duration(*phase)) {
+                        declared[static_cast<int>(*phase)] = *seconds;
+                    } else {
+                        ++dropped_phases;
+                    }
+                });
             entry.declared = std::move(declared);
         }
         entries.push_back(std::move(entry));
-    }
+    });
     if (dropped_legacy > 0) {
         spdlog::info("[PreprintPredictor] Dropped {} legacy history entries "
                      "(pre-cold/warm-bucket scheme)",
@@ -616,55 +618,55 @@ std::vector<PreprintEntry> PreprintPredictor::load_entries_from_config() {
 json PreprintPredictor::entries_to_json(const std::vector<PreprintEntry>& entries) {
     json entries_json = json::array();
     for (const auto& e : entries) {
-        json entry_json;
-        entry_json["total"] = e.total_seconds;
-        entry_json["timestamp"] = e.timestamp;
+        json_util::ObjectBuilder entry_json;
+        entry_json.add("total", e.total_seconds);
+        entry_json.add("timestamp", e.timestamp);
 
-        json phases_json = json::object();
+        json_util::ObjectBuilder phases_json;
         for (const auto& [phase, duration] : e.phase_durations) {
             const auto name = print_start_phase_name(static_cast<PrintStartPhase>(phase));
             if (name.empty()) {
                 spdlog::warn("[PreprintPredictor] Dropping duration for unnamed phase {}", phase);
                 continue;
             }
-            phases_json[std::string(name)] = duration;
+            phases_json.add(std::string(name).c_str(), duration);
         }
-        entry_json["phases"] = phases_json;
+        entry_json.add("phases", phases_json.build());
         if (e.temp_bucket > 0) {
-            entry_json["temp_bucket"] = e.temp_bucket;
+            entry_json.add("temp_bucket", e.temp_bucket);
         }
         // Omitted for Unknown so the field only appears once it means
         // something; a reader treats its absence as PrinterEdge.
         if (e.window != PreprintWindow::Unknown) {
-            entry_json["window"] = static_cast<int>(e.window);
+            entry_json.add("window", static_cast<int>(e.window));
         }
         // Omitted when unknown, so an absent field and a zero differ.
         if (e.heating_seconds) {
-            entry_json["heating"] = *e.heating_seconds;
+            entry_json.add("heating", *e.heating_seconds);
         }
         // Omitted when unknown, so an absent field and an empty list differ.
         if (e.skipped_phases) {
-            json skipped_json = json::array();
+            std::vector<std::string> skipped_names;
             for (const int phase : *e.skipped_phases) {
                 const auto name = print_start_phase_name(static_cast<PrintStartPhase>(phase));
                 if (!name.empty()) {
-                    skipped_json.push_back(std::string(name));
+                    skipped_names.emplace_back(name);
                 }
             }
-            entry_json["skipped"] = std::move(skipped_json);
+            entry_json.add("skipped", json_util::string_array(skipped_names));
         }
         // Omitted without a plan, so an absent field and an empty plan differ.
         if (e.declared) {
-            json declared_json = json::object();
+            json_util::ObjectBuilder declared_json;
             for (const auto& [phase, seconds] : *e.declared) {
                 const auto name = print_start_phase_name(static_cast<PrintStartPhase>(phase));
                 if (!name.empty()) {
-                    declared_json[std::string(name)] = seconds;
+                    declared_json.add(std::string(name).c_str(), seconds);
                 }
             }
-            entry_json["declared"] = std::move(declared_json);
+            entry_json.add("declared", declared_json.build());
         }
-        entries_json.push_back(std::move(entry_json));
+        entries_json.push_back(entry_json.build());
     }
     return entries_json;
 }

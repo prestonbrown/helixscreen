@@ -24,6 +24,7 @@
 #include "panel_widget_registry.h"
 #include "power_device_state.h"
 #include "power_device_widget.h"
+#include "print_start_phase.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "sensor_state.h"

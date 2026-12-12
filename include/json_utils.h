@@ -531,6 +531,9 @@ void for_each_element(const nlohmann::json& j, detail::FunctionRef<void(const nl
  */
 nlohmann::json string_array(std::initializer_list<const char*> items);
 
+/// string_array over strings that are only known at run time.
+nlohmann::json string_array(const std::vector<std::string>& items);
+
 /**
  * Builds a JSON object one member at a time through out-of-line adds.
  *
@@ -554,6 +557,11 @@ class ObjectBuilder {
     ObjectBuilder& add(const char* key, const std::string& value);
     ObjectBuilder& add(const char* key, bool value);
     ObjectBuilder& add(const char* key, int value);
+    // long and long long rather than int64_t: int64_t is long on 64-bit hosts and long long
+    // on the 32-bit targets, so one int64_t overload makes a long argument resolve on the
+    // host and turn ambiguous only in the cross build.
+    ObjectBuilder& add(const char* key, long value);
+    ObjectBuilder& add(const char* key, long long value);
     ObjectBuilder& add(const char* key, double value);
     ObjectBuilder& add(const char* key, nlohmann::json value);
     /// An array of the strings in @p values, in order.

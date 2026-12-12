@@ -229,9 +229,7 @@ class DisplayManager : public helix::ICalibrationSink {
         return m_first_boot_orientation;
     }
 
-    // ========================================================================
     // Display Sleep Management
-    // ========================================================================
 
     /**
      * @brief Check inactivity and trigger display sleep if timeout exceeded
@@ -442,9 +440,7 @@ class DisplayManager : public helix::ICalibrationSink {
         return m_color_transform;
     }
 
-    // ========================================================================
     // Touch Calibration
-    // ========================================================================
 
     /**
      * @brief Apply touch calibration at runtime
@@ -564,9 +560,7 @@ class DisplayManager : public helix::ICalibrationSink {
      */
     void run_rotation_probe();
 
-    // ========================================================================
     // Static Timing Functions (portable across platforms)
-    // ========================================================================
 
     /**
      * @brief Get current tick count in milliseconds
@@ -594,9 +588,7 @@ class DisplayManager : public helix::ICalibrationSink {
      */
     void wait_for_work(uint32_t ms);
 
-    // ========================================================================
     // Window Resize Handler (Desktop/SDL)
-    // ========================================================================
 
     /**
      * @brief Callback type for resize notifications

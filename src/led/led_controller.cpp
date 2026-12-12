@@ -405,29 +405,27 @@ void LedController::discover_wled_strips() {
             const json& strips_data = detail::wled_strip_map(resp.data);
 
             std::vector<LedStripInfo> discovered;
-            if (strips_data.is_object()) {
-                for (auto it = strips_data.begin(); it != strips_data.end(); ++it) {
+            helix::json_util::for_each_member(
+                strips_data, [&](const std::string& key, const json& value) {
                     LedStripInfo strip;
-                    strip.id = it.key();
+                    strip.id = key;
                     strip.backend = LedBackendType::WLED;
                     strip.supports_color = true;
                     strip.supports_white = true;
 
                     // Use strip name from response data, or fall back to key
                     std::string raw_name;
-                    if (const json* strip_name =
-                            helix::json_util::find_member(it.value(), "strip")) {
-                        raw_name = helix::json_util::as_string(*strip_name, it.key());
+                    if (const json* strip_name = helix::json_util::find_member(value, "strip")) {
+                        raw_name = helix::json_util::as_string(*strip_name, key);
                     } else {
-                        raw_name = it.key();
+                        raw_name = key;
                     }
 
                     strip.name = helix::prettify_name(raw_name);
                     spdlog::debug("[LedController] Discovered WLED strip: {} ({})", strip.name,
                                   strip.id);
                     discovered.push_back(std::move(strip));
-                }
-            }
+                });
 
             if (discovered.empty()) {
                 spdlog::debug("[LedController] No WLED strips found");
@@ -474,15 +472,13 @@ void LedController::apply_configfile(const nlohmann::json& configfile_config) {
     // Keep only the sections the LED backends read: the whole printer config
     // would otherwise stay resident for the session.
     configfile_config_ = nlohmann::json::object();
-    if (configfile_config.is_object()) {
-        for (auto it = configfile_config.begin(); it != configfile_config.end(); ++it) {
-            const std::string& key = it.key();
-            const auto kind = helix::hw::classify_section(key, it.value()).kind;
+    helix::json_util::for_each_member(
+        configfile_config, [&](const std::string& key, const nlohmann::json& value) {
+            const auto kind = helix::hw::classify_section(key, value).kind;
             if (helix::hw::is_led(kind) || kind == helix::hw::ObjectKind::LedEffect) {
-                configfile_config_[key] = it.value();
+                configfile_config_[key] = value;
             }
-        }
-    }
+        });
     apply_stored_configfile();
 }
 
@@ -502,57 +498,53 @@ void LedController::update_effect_targets(const nlohmann::json& configfile_confi
     }
 
     int updated = 0;
-    for (auto it = configfile_config.begin(); it != configfile_config.end(); ++it) {
-        const std::string& key = it.key();
-
-        // Match keys like "led_effect breathing", "led_effect fire_comet"
-        if (key.rfind("led_effect ", 0) != 0) {
-            continue;
-        }
-
-        const nlohmann::json* leds_field = helix::json_util::find_member(it.value(), "leds");
-        if (!leds_field) {
-            continue;
-        }
-
-        const auto& leds_val = *leds_field;
-        std::string leds_str;
-        if (leds_val.is_string()) {
-            leds_str = leds_val.get<std::string>();
-        } else {
-            continue;
-        }
-
-        // Parse the leds field: may contain multiple LED targets separated by newlines
-        std::vector<std::string> targets;
-        for (std::string_view sv : helix::text_io::lines(leds_str)) {
-            std::string line(sv);
-            // Trim whitespace
-            size_t start = line.find_first_not_of(" \t\r\n");
-            if (start == std::string::npos) {
-                continue;
-            }
-            line = line.substr(start);
-            size_t end = line.find_last_not_of(" \t\r\n");
-            if (end != std::string::npos) {
-                line = line.substr(0, end + 1);
+    helix::json_util::for_each_member(
+        configfile_config, [&](const std::string& key, const nlohmann::json& value) {
+            // Match keys like "led_effect breathing", "led_effect fire_comet"
+            if (key.rfind("led_effect ", 0) != 0) {
+                return;
             }
 
-            if (line.empty()) {
-                continue;
+            const nlohmann::json* leds_field = helix::json_util::find_member(value, "leds");
+            if (!leds_field) {
+                return;
             }
 
-            std::string target = LedEffectBackend::parse_klipper_led_target(line);
-            if (!target.empty()) {
-                targets.push_back(target);
+            if (!leds_field->is_string()) {
+                return;
             }
-        }
+            const std::string leds_str = helix::json_util::as_string(*leds_field);
 
-        if (!targets.empty()) {
-            effects_.set_effect_targets(key, targets);
-            ++updated;
-        }
-    }
+            // Parse the leds field: may contain multiple LED targets separated by newlines
+            std::vector<std::string> targets;
+            for (std::string_view sv : helix::text_io::lines(leds_str)) {
+                std::string line(sv);
+                // Trim whitespace
+                size_t start = line.find_first_not_of(" \t\r\n");
+                if (start == std::string::npos) {
+                    continue;
+                }
+                line = line.substr(start);
+                size_t end = line.find_last_not_of(" \t\r\n");
+                if (end != std::string::npos) {
+                    line = line.substr(0, end + 1);
+                }
+
+                if (line.empty()) {
+                    continue;
+                }
+
+                std::string target = LedEffectBackend::parse_klipper_led_target(line);
+                if (!target.empty()) {
+                    targets.push_back(target);
+                }
+            }
+
+            if (!targets.empty()) {
+                effects_.set_effect_targets(key, targets);
+                ++updated;
+            }
+        });
 
     spdlog::info("[LedController] Updated effect targets for {} effect(s)", updated);
 }
@@ -1127,10 +1119,9 @@ void WledBackend::poll_status(helix::SharedCallback<void()> on_complete) {
             [this, on_complete](const RestResponse& resp) {
                 const json& strips_data = detail::wled_strip_map(resp.data);
 
-                if (strips_data.is_object()) {
-                    for (auto it = strips_data.begin(); it != strips_data.end(); ++it) {
+                helix::json_util::for_each_member(
+                    strips_data, [this](const std::string& key, const json& val) {
                         WledStripState state;
-                        auto& val = it.value();
                         if (val.is_object()) {
                             // Parse status field: "on"/"off" or boolean "state"
                             if (const json* status = helix::json_util::find_member(val, "status")) {
@@ -1142,9 +1133,8 @@ void WledBackend::poll_status(helix::SharedCallback<void()> on_complete) {
                             state.brightness = helix::json_util::safe_int(val, "brightness", 255);
                             state.active_preset = helix::json_util::safe_int(val, "preset", -1);
                         }
-                        strip_states_[it.key()] = state;
-                    }
-                }
+                        strip_states_[key] = state;
+                    });
 
                 if (on_complete)
                     on_complete();
@@ -1397,12 +1387,12 @@ void LedController::load_config() {
     color_presets_.clear();
     const nlohmann::json* presets_json = cfg->try_get_json(cfg->df() + "leds/color_presets");
     if (presets_json != nullptr && presets_json->is_array()) {
-        for (const auto& p : *presets_json) {
+        helix::json_util::for_each_element(*presets_json, [this](const nlohmann::json& p) {
             uint32_t c = parse_json_color(p, UINT32_MAX);
             if (c != UINT32_MAX) {
                 color_presets_.push_back(c);
             }
-        }
+        });
     }
     color_presets_ = migrate_color_presets(color_presets_);
 
@@ -1410,9 +1400,9 @@ void LedController::load_config() {
     configured_macros_.clear();
     const nlohmann::json* macros_json = cfg->try_get_json(cfg->df() + "leds/macro_devices");
     if (macros_json != nullptr && macros_json->is_array()) {
-        for (const auto& m : *macros_json) {
+        helix::json_util::for_each_element(*macros_json, [&](const nlohmann::json& m) {
             if (!m.is_object()) {
-                continue;
+                return;
             }
             LedMacroInfo info;
             info.display_name = helix::json_util::safe_string(m, "name");
@@ -1441,7 +1431,7 @@ void LedController::load_config() {
 
             // Parse presets (new format: macro-only) or legacy (name+macro pairs / custom_actions)
             if (const nlohmann::json* presets = helix::json_util::find_array(m, "presets")) {
-                for (const auto& p : *presets) {
+                helix::json_util::for_each_element(*presets, [&](const nlohmann::json& p) {
                     if (p.is_object()) {
                         // Handle both old {name, macro} and new {macro} formats
                         auto macro_val = helix::json_util::safe_string(p, "macro");
@@ -1450,23 +1440,23 @@ void LedController::load_config() {
                         }
                     } else if (p.is_string()) {
                         // Future-proof: bare string array
-                        info.presets.emplace_back(p.get<std::string>());
+                        info.presets.emplace_back(helix::json_util::as_string(p));
                     }
-                }
+                });
                 if (!info.presets.empty() && type_str.empty()) {
                     info.type = MacroLedType::PRESET;
                 }
             } else if (const nlohmann::json* custom_actions =
                            helix::json_util::find_array(m, "custom_actions")) {
                 // Legacy format: custom_actions -> presets
-                for (const auto& a : *custom_actions) {
+                helix::json_util::for_each_element(*custom_actions, [&](const nlohmann::json& a) {
                     if (a.is_object()) {
                         auto macro_val = helix::json_util::safe_string(a, "macro");
                         if (!macro_val.empty()) {
                             info.presets.emplace_back(macro_val);
                         }
                     }
-                }
+                });
                 if (!info.presets.empty() && type_str.empty()) {
                     info.type = MacroLedType::PRESET;
                 }
@@ -1475,7 +1465,7 @@ void LedController::load_config() {
             if (!info.display_name.empty()) {
                 configured_macros_.push_back(info);
             }
-        }
+        });
     }
 
     // The persisted list is the source of truth; mirror it into the backend now.
@@ -1539,32 +1529,33 @@ void LedController::save_config() {
         if (m.display_name.empty()) {
             continue;
         }
-        nlohmann::json obj;
-        obj["name"] = m.display_name;
+        helix::json_util::ObjectBuilder obj;
+        obj.add("name", m.display_name);
 
         // Write type field
         switch (m.type) {
         case MacroLedType::ON_OFF:
-            obj["type"] = "on_off";
+            obj.add("type", "on_off");
             break;
         case MacroLedType::TOGGLE:
-            obj["type"] = "toggle";
+            obj.add("type", "toggle");
             break;
         case MacroLedType::PRESET:
-            obj["type"] = "preset";
+            obj.add("type", "preset");
             break;
         }
 
-        obj["on_macro"] = m.on_macro;
-        obj["off_macro"] = m.off_macro;
-        obj["toggle_macro"] = m.toggle_macro;
+        obj.add("on_macro", m.on_macro);
+        obj.add("off_macro", m.off_macro);
+        obj.add("toggle_macro", m.toggle_macro);
 
         nlohmann::json presets_arr_macro = nlohmann::json::array();
         for (const auto& preset_macro : m.presets) {
-            presets_arr_macro.push_back({{"macro", preset_macro}});
+            presets_arr_macro.push_back(
+                helix::json_util::ObjectBuilder().add("macro", preset_macro).build());
         }
-        obj["presets"] = presets_arr_macro;
-        macros_arr.push_back(obj);
+        obj.add("presets", std::move(presets_arr_macro));
+        macros_arr.push_back(obj.build());
     }
     cfg->set(cfg->df() + "leds/macro_devices", macros_arr);
 
@@ -2209,11 +2200,11 @@ void LedController::seed_auto_paired_macros() {
     std::set<std::string> seeded;
     const nlohmann::json* seeded_json = cfg->try_get_json(cfg->df() + "leds/auto_paired_bases");
     if (seeded_json != nullptr && seeded_json->is_array()) {
-        for (const auto& b : *seeded_json) {
+        helix::json_util::for_each_element(*seeded_json, [&](const nlohmann::json& b) {
             if (b.is_string()) {
-                seeded.insert(b.get<std::string>());
+                seeded.insert(helix::json_util::as_string(b));
             }
-        }
+        });
     }
 
     const std::set<std::string> available(discovered_led_macros_.begin(),

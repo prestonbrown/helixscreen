@@ -22,18 +22,16 @@
 
 #include "../catch_amalgamated.hpp"
 
-// Regression guard for two stacked bugs that shipped the enriched pre-flight
-// check modal with its per-tool rows completely invisible (born broken in
-// dcd73ef24, fixed in 40f0f0583):
+// Guards two things that each make the enriched pre-flight check modal's per-tool
+// rows invisible:
 //
-//   Bug 1: build_rows() created "preflight_tool_row" (the <view name>), but
-//          lv_xml resolves components by FILENAME — the component is registered
-//          as "preflight_check_tool_row". Every row create failed silently, so
-//          the list had zero children.
-//   Bug 2: preflight_tool_list used flex_grow="1" inside a height="content"
-//          dialog. A flex-grow child has no free space to claim in a
-//          content-sized parent, so the list collapsed to zero height — the
-//          rows were invisible even once they created.
+//   - build_rows() must create the component by its registered name,
+//     "preflight_check_tool_row". lv_xml resolves components by FILENAME, not by
+//     the <view name> ("preflight_tool_row"), and a wrong name fails every row
+//     create silently, leaving the list with zero children.
+//   - preflight_tool_list must not use flex_grow="1" inside the height="content"
+//     dialog. A flex-grow child has no free space to claim in a content-sized
+//     parent, so the list collapses to zero height.
 //
 // The modal is a one-shot owned by its ModalStack entry (Modal::show_owned,
 // #1382): tests keep a raw view across show_owned() and stop touching the
@@ -80,7 +78,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "PreflightCheckModal renders one visible row
     lv_obj_t* list = lv_obj_find_by_name(test_screen(), "preflight_tool_list");
     REQUIRE(list != nullptr);
 
-    // Bug 1: every tool check must produce a row. Zero rows means the row
+    // Every tool check must produce a row. Zero rows means the row
     // component failed to resolve — the create-name/filename mismatch regressed.
     REQUIRE(lv_obj_get_child_count(list) == pf.checks.size());
     // Each row names its tool; a tool with nothing seated shows EMPTY, no swatch.
@@ -93,7 +91,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "PreflightCheckModal renders one visible row
     CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(empty_row, "empty_label")));
     CHECK(lv_obj_is_hidden(lv_obj_find_by_name(empty_row, "seated_swatch")));
 
-    // Bug 2: the list must actually occupy vertical space. A flex_grow child in a
+    // The list must actually occupy vertical space. A flex_grow child in a
     // content-sized parent collapses to zero height, hiding the rows even once
     // they create. Assert the list is at least as tall as its rows stack up to.
     int32_t list_h = lv_obj_get_height(list);
