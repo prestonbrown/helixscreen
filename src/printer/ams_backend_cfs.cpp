@@ -3744,7 +3744,6 @@ AmsError AmsBackendCfs::dispatch_action_script(std::string gcode) {
                              std::move(on_predispatch_error));
 }
 
-// ============================================================================
 // Sub-phase synthesis
 //
 // CFS macros decompose into Heat → Cut → Retract → Feed → Purge but the
@@ -3758,7 +3757,6 @@ AmsError AmsBackendCfs::dispatch_action_script(std::string gcode) {
 //
 // Heat anchoring lives in the UI (AmsOperationSidebar) and overrides any
 // action we publish here while current_temp < target - 5°C.
-// ============================================================================
 
 void AmsBackendCfs::begin_phase_tracking() {
     phase_tracker_ = PhaseTracker{};

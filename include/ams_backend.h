@@ -1065,8 +1065,7 @@ class AmsBackend : public AmsCapabilityHost {
      * What is NOT safe is a firmware macro that buries its own home. On
      * loadcell-Z printers a G28 probes the nozzle DOWN into the bed; issued while
      * a job owns the toolhead that is a collision, and on AD5X/ZMOD it trips
-     * ZCONTROL_AUTO into a Klipper shutdown needing a firmware restart to recover
-     * (bundle XWPBR2DX, commit 329e731e9).
+     * ZCONTROL_AUTO into a Klipper shutdown needing a firmware restart to recover.
      *
      * HelixScreen's OWN homing is already handled without this flag, in two
      * layers that both remain in force:
