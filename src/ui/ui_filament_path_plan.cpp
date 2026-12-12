@@ -206,16 +206,19 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
     f.hub_y = g.y_off + (int32_t)(g.height * kHubYRatio);
     f.hub_h = (int32_t)(g.height * kHubHeightRatio);
     f.toolhead_y = g.y_off + (int32_t)(g.height * kToolheadYRatio);
-    if (data.hub_on_toolhead) {
-        // The selector is part of the unit, butted against the prep sensors;
-        // the hub moves down to the print head with a short shared stub below.
-        f.selector_y = f.prep_y + (int32_t)(g.height * (kHubHeightRatio / 2 + 0.02f));
-        const int32_t stub = LV_MAX(10, (int32_t)(g.height * 0.03f));
-        f.hub_y = f.toolhead_y - stub - f.hub_h / 2;
-    }
     f.nozzle_y = g.y_off + (int32_t)(g.height * kNozzleYRatio);
     f.inlet_y = f.nozzle_y - theme.extruder_scale * 2;
     f.bypass_merge_y = g.y_off + (int32_t)(g.height * kBypassMergeYRatio);
+    if (data.hub_on_toolhead) {
+        // The selector is part of the unit, butted against the prep sensors;
+        // the hub moves down to the print head with a short shared stub below.
+        // A direct feed enters the head past that hub, so the bypass merges
+        // midway down the stub.
+        f.selector_y = f.prep_y + (int32_t)(g.height * (kHubHeightRatio / 2 + 0.02f));
+        const int32_t stub = LV_MAX(10, (int32_t)(g.height * 0.03f));
+        f.hub_y = f.toolhead_y - stub - f.hub_h / 2;
+        f.bypass_merge_y = f.toolhead_y - stub / 2;
+    }
     f.center_x = g.center_x;
     f.sensor_r = theme.sensor_radius;
 
@@ -824,9 +827,7 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
     // A hub that feeds no toolhead ends there: no trunk, buffer or bypass below it.
     const bool feeds = data.feeds_toolhead;
     const bool bypass = data.show_bypass && feeds;
-    // On-toolhead the merge point sits above the head hub, off the trunk.
-    const bool bypass_on_trunk = bypass && !on_head;
-    const bool bypass_owns = bypass_on_trunk && data.bypass_active;
+    const bool bypass_owns = bypass && data.bypass_active;
     // The bypass filament reached the nozzle; on its own route it takes the
     // same error rules as an AMS lane.
     const Lane bypass_lane{data.bypass_active ? PathSegment::NOZZLE : PathSegment::NONE,
@@ -903,7 +904,7 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
 
         out.active_route = i;
         if (feeds)
-            append_trunk(out, r, lane, f, data, bypass_on_trunk, bypass_owner);
+            append_trunk(out, r, lane, f, data, bypass, bypass_owner);
         else
             add_hub_output_band(out, lane, f, data);
     }
@@ -918,7 +919,7 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
         if (feeds) {
             out.trunk_route = out.route_count;
             Route& r = new_route(out);
-            append_trunk(out, r, idle, f, data, bypass_on_trunk, bypass_owner);
+            append_trunk(out, r, idle, f, data, bypass, bypass_owner);
         } else {
             add_hub_output_band(out, idle, f, data);
         }

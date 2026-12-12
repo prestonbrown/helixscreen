@@ -124,7 +124,7 @@ Some filament systems do not report a bypass position. On those, the Bypass togg
 |--------|--------|------------------------|
 | Anycubic ACE Pro | The ACE protocol has no bypass position - unless your rig has the fifth-spool master switch (see below) | Offered |
 | Happy Hare | Only when `[mmu_machine] has_bypass` is `0` | Offered |
-| AD5X IFS | The printer never reports a bypass | Offered |
+| AD5X IFS on Forge-X | Forge-X has no bypass mode to switch (stock zMod and the lessWaste/bambufy plugins do, and show Bypass) | Offered |
 | Creality CFS on fork firmware | Only when the printer has no external slot | Offered |
 | Snapmaker U1 | Each toolhead has its own path, so there is nothing to bypass | Never offered |
 | Tool changers (generic Klipper) | Each tool has its own path | Never offered |

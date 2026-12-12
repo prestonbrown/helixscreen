@@ -350,7 +350,9 @@ HUB box width with `pathgeo::merge_fan_width()`: the hub widens until
 neighbouring fan tubes clear the tube gauge, its halo and 2 px, clamped to the
 slot row (where a fan zone shorter than its two fillet legs leaves only
 vertical drops, as at the micro breakpoint). With three or more lanes it first
-borrows unused output-run height by lowering the hub. With the bypass hidden,
+borrows unused output-run height by lowering the hub. A hub on the head has a bypass that
+is a direct feed into the head: it merges midway down the short stub between that hub and the
+toolhead band, and owns the stub while engaged. With the bypass hidden,
 the hub and buffer stack above the toolhead glyph (`glyph_top` is
 `toolhead_top_y()`), and the toolhead band sits in the gap above the glyph.
 

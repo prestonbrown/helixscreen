@@ -502,6 +502,49 @@ TEST_CASE("FilamentPath plan: an active bypass owns the trunk below the merge",
     }
 }
 
+TEST_CASE("FilamentPath plan: under a hub on the head the bypass feeds the head directly",
+          "[filament-path][plan]") {
+    auto d = make_data(helix::PathTopology::HUB);
+    d->hub_on_toolhead = true;
+    const LinearHubFrame f = compute_linear_hub_frame(*d, geometry(), kGlyphTop);
+    // The direct feed joins the stub between the head's hub and the toolhead band.
+    CHECK(f.bypass_merge_y > f.output_y);
+    CHECK(f.bypass_merge_y < f.toolhead_y);
+    const auto merge_y = static_cast<float>(f.bypass_merge_y);
+    const auto inlet_y = static_cast<float>(f.inlet_y);
+
+    SECTION("engaged, the bypass owns the stub down to the head's inlet") {
+        d->bypass_active = true;
+        d->active_slot = -1;
+        const PathPlan& plan = plan_for(*d);
+        REQUIRE(plan.bypass_route >= 0);
+        const Route& b = plan.routes[plan.bypass_route];
+        REQUIRE(b.path.count > 0);
+        CHECK(contiguous(b.path));
+        CHECK(has_boundary(b.path, 200, merge_y));
+        CHECK(near(seg_end(b.path.segs[b.path.count - 1]), 200, inlet_y));
+        for (int i = 0; i < b.path.count; i++)
+            CHECK(b.style[i].wall == TubeWall::Active);
+
+        REQUIRE(plan.trunk_route >= 0);
+        const Route& t = plan.routes[plan.trunk_route];
+        REQUIRE(t.path.count > 0);
+        CHECK(near(seg_end(t.path.segs[t.path.count - 1]), 200, merge_y));
+    }
+    SECTION("disengaged, a loaded lane runs on past the merge and the bypass stops there") {
+        load_active(*d, 1, PathSegment::NOZZLE);
+        const PathPlan& plan = plan_for(*d);
+        REQUIRE(plan.bypass_route >= 0);
+        const Route& b = plan.routes[plan.bypass_route];
+        REQUIRE(b.path.count > 0);
+        CHECK(near(seg_end(b.path.segs[b.path.count - 1]), 200, merge_y));
+        REQUIRE(plan.active_route == 1);
+        const Route& r = plan.routes[1];
+        CHECK(has_boundary(r.path, 200, merge_y));
+        CHECK(near(seg_end(r.path.segs[r.path.count - 1]), 200, inlet_y));
+    }
+}
+
 TEST_CASE("FilamentPath plan: a staged lane stays visible in its own color",
           "[filament-path][plan]") {
     auto d = make_data(helix::PathTopology::HUB);
