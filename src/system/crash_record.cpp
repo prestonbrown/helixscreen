@@ -7,11 +7,17 @@
 #include "system/kernel_log.h"
 #include "text_io.h"
 
+#include <spdlog/spdlog.h>
+
 #include <algorithm>
+#include <cerrno>
 #include <cstdio>
+#include <cstring>
 #include <fcntl.h>
+#include <poll.h>
 #include <set>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #ifdef __linux__
@@ -52,6 +58,25 @@ const char* signal_name(int sig) {
     }
 }
 
+namespace {
+
+/// Write all of @p data, across short writes; false on any error (ENOSPC, EFBIG, ...).
+bool write_all(int fd, std::string_view data) {
+    while (!data.empty()) {
+        const ssize_t n = write(fd, data.data(), data.size());
+        if (n < 0 && errno == EINTR) {
+            continue;
+        }
+        if (n <= 0) {
+            return false;
+        }
+        data.remove_prefix(static_cast<size_t>(n));
+    }
+    return true;
+}
+
+} // namespace
+
 bool write_record_if_absent(const std::string& path, std::string_view record,
                             long process_started) {
     struct stat st {};
@@ -63,8 +88,16 @@ bool write_record_if_absent(const std::string& path, std::string_view record,
     if (fd < 0) {
         return false;
     }
-    const auto n = static_cast<ssize_t>(record.size());
-    const bool ok = n > 0 && write(fd, record.data(), record.size()) == n;
+    bool ok = !record.empty() && write_all(fd, record);
+    if (!ok && !record.empty()) {
+        // The OOM report rides at the end and is most of the size: without it, the
+        // kill's cause and numbers fit where the whole record did not.
+        constexpr std::string_view kReport = "\nkill_oom_report:";
+        const size_t at = record.find(kReport);
+        if (at != std::string_view::npos && ftruncate(fd, 0) == 0 && lseek(fd, 0, SEEK_SET) == 0) {
+            ok = write_all(fd, record.substr(0, at + 1));
+        }
+    }
     close(fd);
     if (!ok) {
         unlink(path.c_str());
@@ -72,17 +105,40 @@ bool write_record_if_absent(const std::string& path, std::string_view record,
     return ok;
 }
 
+const char* boot_id_line() {
+    static char line[64] = {};
+    static bool loaded = false;
+    if (!loaded) {
+        loaded = true;
+        const int fd = open("/proc/sys/kernel/random/boot_id", O_RDONLY | O_CLOEXEC);
+        if (fd >= 0) {
+            char id[40] = {};
+            const ssize_t n = read(fd, id, sizeof(id) - 1);
+            close(fd);
+            // A UUID: 36 hex digits and dashes, then the newline.
+            bool valid = n >= 36;
+            for (ssize_t i = 0; valid && i < 36; ++i) {
+                const char c = id[i];
+                valid = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || c == '-';
+            }
+            if (valid) {
+                std::snprintf(line, sizeof(line), "boot_id:%.36s\n", id);
+            }
+        }
+    }
+    return line;
+}
+
 bool write_external(const std::string& path, int sig, const char* version, long timestamp,
                     const char* writer, long process_started) {
-    char buf[256];
+    char buf[320];
     const int n = std::snprintf(buf, sizeof(buf),
-                                "signal:%d\nname:%s\nversion:%s\ntimestamp:%ld\nrecorded_by:%s\n",
-                                sig, signal_name(sig), version, timestamp, writer);
-    if (n <= 0 || n >= static_cast<int>(sizeof(buf))) {
-        return false;
-    }
-    return write_record_if_absent(path, std::string_view(buf, static_cast<size_t>(n)),
-                                  process_started);
+                                "signal:%d\nname:%s\nversion:%s\ntimestamp:%ld\nrecorded_by:%s\n%s",
+                                sig, signal_name(sig), version, timestamp, writer, boot_id_line());
+    // An overflowed format still clears a previous run's leftover, then writes nothing:
+    // the empty record write_record_if_absent() refuses.
+    const size_t len = (n > 0 && n < static_cast<int>(sizeof(buf))) ? static_cast<size_t>(n) : 0;
+    return write_record_if_absent(path, std::string_view(buf, len), process_started);
 }
 
 DeathRecord classify_death(const DeathFacts& facts) {
@@ -162,6 +218,19 @@ long long parse_counter(std::string_view text, std::string_view key) {
         return true;
     });
     return value;
+}
+
+std::string record_boot_id(std::string_view record) {
+    constexpr std::string_view kKey = "boot_id:";
+    std::string id;
+    for_each_line(record, [&](std::string_view line) {
+        if (line.compare(0, kKey.size(), kKey) != 0) {
+            return false;
+        }
+        id = std::string(helix::text_io::trim(line.substr(kKey.size())));
+        return true;
+    });
+    return id;
 }
 
 std::string parse_psi_avg10(std::string_view pressure, std::string_view kind) {
@@ -471,6 +540,7 @@ std::optional<long long> drm_size_kb(std::string_view value) {
 std::optional<DrmClientMemory> parse_drm_fdinfo(std::string_view fdinfo) {
     DrmClientMemory client;
     bool is_drm = false;
+    long long resident = -1;
     long long total = -1;
     long long legacy = -1;
     auto add = [](long long& sum, long long kb) { sum = (sum < 0 ? 0 : sum) + kb; };
@@ -486,6 +556,10 @@ std::optional<DrmClientMemory> parse_drm_fdinfo(std::string_view fdinfo) {
             client.driver = std::string(value);
         } else if (key == "drm-client-id") {
             client.client_id = helix::text_io::parse_leading<long long>(value).value_or(-1);
+        } else if (key.rfind("drm-resident-", 0) == 0) {
+            if (const auto kb = drm_size_kb(value)) {
+                add(resident, *kb);
+            }
         } else if (key.rfind("drm-total-", 0) == 0) {
             if (const auto kb = drm_size_kb(value)) {
                 add(total, *kb);
@@ -500,8 +574,22 @@ std::optional<DrmClientMemory> parse_drm_fdinfo(std::string_view fdinfo) {
     if (!is_drm) {
         return std::nullopt;
     }
-    client.total_kb = total >= 0 ? total : legacy;
+    client.total_kb = resident >= 0 ? resident : (total >= 0 ? total : legacy);
     return client;
+}
+
+std::string driver_token(std::string_view driver) {
+    std::string out;
+    for (const char c : driver) {
+        if (out.size() >= kOomInvokerMaxChars) {
+            break;
+        }
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+            c == '_' || c == '-') {
+            out += c;
+        }
+    }
+    return out;
 }
 
 GpuMemorySample sum_drm_clients(const std::vector<DrmClientMemory>& clients) {
@@ -510,7 +598,7 @@ GpuMemorySample sum_drm_clients(const std::vector<DrmClientMemory>& clients) {
     GpuMemorySample sample;
     for (const auto& c : clients) {
         if (!c.driver.empty()) {
-            drivers.insert(record_token(c.driver, kOomInvokerMaxChars));
+            drivers.insert(driver_token(c.driver));
         }
         if (c.client_id >= 0 && !counted.insert({c.driver, c.client_id}).second) {
             continue;
@@ -531,9 +619,9 @@ GpuMemorySample sum_drm_clients(const std::vector<DrmClientMemory>& clients) {
     return sample;
 }
 
-GpuMemorySample read_gpu_memory(long pid) {
+GpuMemorySample read_gpu_memory(long pid, const std::string& proc_root) {
 #ifdef __linux__
-    const std::string proc = "/proc/" + std::to_string(pid);
+    const std::string proc = proc_root + "/" + std::to_string(pid);
     DIR* dir = ::opendir((proc + "/fd").c_str());
     if (dir == nullptr) {
         return {};
@@ -564,8 +652,84 @@ GpuMemorySample read_gpu_memory(long pid) {
     return sum_drm_clients(clients);
 #else
     (void)pid;
+    (void)proc_root;
     return {};
 #endif
+}
+
+ChildWaitResult wait_for_child(pid_t child, pid_t& splash_pid, const ChildWaitHooks& hooks) {
+    struct PidFd {
+        int fd;
+        ~PidFd() {
+            if (fd >= 0) {
+                close(fd);
+            }
+        }
+        void drop() {
+            if (fd >= 0) {
+                close(fd);
+            }
+            fd = -1;
+        }
+    } pidfd{hooks.open_pidfd ? hooks.open_pidfd(child) : -1};
+    if (pidfd.fd < 0) {
+        static bool logged = false;
+        if (!logged) {
+            logged = true;
+            spdlog::info("[Watchdog] No pidfd for the child (kernel before 5.3); waiting "
+                         "without GPU samples");
+        }
+    }
+    ChildWaitResult r;
+    while (true) {
+        if (hooks.stop_requested && hooks.stop_requested()) {
+            r.outcome = ChildWaitOutcome::StopRequested;
+            return r;
+        }
+        pid_t result;
+        if (pidfd.fd >= 0) {
+            struct pollfd pfd {
+                pidfd.fd, POLLIN, 0
+            };
+            const int ready = poll(&pfd, 1, hooks.sample_interval_ms);
+            if (ready == 0) {
+                if (!hooks.sample || !hooks.sample()) {
+                    pidfd.drop();
+                }
+                if (splash_pid > 0 && waitpid(splash_pid, nullptr, WNOHANG) == splash_pid) {
+                    splash_pid = 0;
+                }
+                continue;
+            }
+            if (ready < 0 && errno == EINTR) {
+                continue;
+            }
+            if (ready < 0 || (pfd.revents & (POLLNVAL | POLLERR)) != 0) {
+                spdlog::info("[Watchdog] Polling the child's pidfd failed; waiting without GPU "
+                             "samples");
+                pidfd.drop();
+                continue;
+            }
+        }
+        result = wait4(-1, &r.status, 0, &r.usage);
+        if (result == child) {
+            r.outcome = ChildWaitOutcome::Exited;
+            return r;
+        }
+        if (result > 0) {
+            if (result == splash_pid) {
+                spdlog::debug("[Watchdog] Splash process reaped (PID {})", splash_pid);
+                splash_pid = 0;
+            }
+            continue;
+        }
+        if (errno == EINTR) {
+            continue;
+        }
+        r.outcome = ChildWaitOutcome::Error;
+        r.error = errno;
+        return r;
+    }
 }
 
 void note_gpu_sample(KillEvidence& ev, const GpuMemorySample& sample) {
@@ -597,6 +761,7 @@ std::string format_kill_record(const KillEvidence& ev, const char* version, long
     add_line(out, "version", version);
     add_number(out, "timestamp", timestamp);
     add_line(out, "recorded_by", writer);
+    out += boot_id_line();
     if (ev.uptime_sec >= 0) {
         add_number(out, "uptime", ev.uptime_sec);
     }

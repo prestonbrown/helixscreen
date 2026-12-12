@@ -244,7 +244,6 @@ class DebugBundleCollector {
     /// desktop that has no evdev touch device at all.
     static nlohmann::json build_touch_info(const TouchRangeDiagnostics& diag);
 
-    static std::string collect_crash_txt();
     static nlohmann::json collect_sanitized_settings();
     /// Where a log tail came from, so the bundle can say how old it is.
     struct LogOrigin {
@@ -356,11 +355,17 @@ class DebugBundleCollector {
     /// Read crash_report.txt from config_dir (persists after crash.txt consumed)
     static std::string collect_crash_report_txt(const std::string& config_dir);
 
-    /// Read raw crash.txt from config_dir (active crash, before next-boot rotation)
-    static std::string collect_crash_txt(const std::string& config_dir);
-
     /// Read crash_history.json from config_dir (past crash submissions)
     static nlohmann::json collect_crash_history(const std::string& config_dir);
+
+    /// The newest crash record (find_crash_txt()), sanitized
+    static std::string collect_crash_txt(const std::string& config_dir);
+
+    /// collect_crash_txt()'s record before sanitizing: in the first config root holding
+    /// one (@p config_dir first), the newest of crash.txt and its rotated copies by its
+    /// `timestamp:`.
+    static std::string find_crash_txt(const std::string& config_dir);
+
     /// Take the watchdog's copy of the kernel OOM report (its `kill_oom_report:`
     /// lines) out of @p crash_txt and return it, one kernel log line each. The
     /// bundle carries it as `kill_oom_report`, which outlives a reboot's kernel log.

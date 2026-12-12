@@ -694,8 +694,10 @@ std::string CrashReporter::report_to_text(const CrashReport& report) {
         if (!report.kill.gpu_drivers.empty()) {
             ss << "GPU:       " << report.kill.gpu_drivers;
             if (report.kill.gpu_mem_kb >= 0) {
-                ss << ", " << report.kill.gpu_mem_kb << " kB at the last sample, peak "
-                   << report.kill.gpu_mem_peak_kb << " kB";
+                ss << ", " << report.kill.gpu_mem_kb << " kB at the last sample";
+            }
+            if (report.kill.gpu_mem_peak_kb >= 0) {
+                ss << ", peak " << report.kill.gpu_mem_peak_kb << " kB";
             }
             ss << "\n";
         }

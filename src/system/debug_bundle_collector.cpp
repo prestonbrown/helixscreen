@@ -24,6 +24,7 @@
 #include "print_lifecycle_state.h"
 #include "printer_state.h"
 #include "system/crash_history.h"
+#include "system/crash_record.h"
 #include "system/diag_upload_gate.h"
 #include "system/diagnostics.h"
 #include "system/helix_paths.h"
@@ -184,15 +185,6 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         spdlog::warn("[DebugBundle] Failed to collect launcher log: {}", e.what());
     }
 
-    try {
-        auto crash_txt = collect_crash_txt();
-        if (!crash_txt.empty()) {
-            bundle["crash_txt"] = crash_txt;
-        }
-    } catch (const std::exception& e) {
-        spdlog::warn("[DebugBundle] Failed to collect crash.txt: {}", e.what());
-    }
-
     // Crash data: report text, history, and device ID for R2 cross-referencing.
     // Use the canonical resolver so we look in the same directory CrashReporter
     // wrote to (honors $HELIX_CONFIG_DIR set by ZMOD/RatOS/etc.).
@@ -204,25 +196,29 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
             bundle["crash_report"] = crash_report;
         }
 
-        // Fallback: include the raw active crash.txt if the reporter hasn't
-        // produced a human-readable crash_report.txt yet. This happens when the
-        // watchdog auto-restarts faster than the reporter can run on next boot,
-        // or when a fresh crash hasn't been processed at the time the user
-        // uploads the bundle.
-        auto crash_txt = collect_crash_txt(config_dir);
-        if (!crash_txt.empty()) {
+        // The raw crash record, while it still exists: the reporter rotates
+        // crash.txt after reporting it on the next boot, so a bundle uploaded
+        // before that still carries it.
+        const std::string raw_crash_txt = find_crash_txt(config_dir);
+        if (!raw_crash_txt.empty()) {
+            std::string crash_txt = sanitize_text_block(raw_crash_txt);
             if (auto report = take_kill_oom_report(crash_txt); !report.empty()) {
                 bundle["kill_oom_report"] = report;
             }
             bundle["crash_txt"] = crash_txt;
             // The dead run's own log: this process's ring starts after it, and on a
             // syslog or journal target the lines before the death survive only there.
-            const auto where = helix::logs::crash_predates_boot(
-                                   crash_record_epoch(crash_txt),
-                                   static_cast<long long>(std::time(nullptr)), read_uptime_s())
-                                   ? helix::logs::DeadRun::PreviousBoot
-                                   : helix::logs::DeadRun::ThisBoot;
-            auto previous = helix::logs::tail_previous_runs(kPreviousRunLogMaxLines, where);
+            // Its boot comes from the record's boot_id, read before sanitizing.
+            const auto now = static_cast<long long>(std::time(nullptr));
+            const double uptime = read_uptime_s();
+            const std::string record_boot = helix::crash_record::record_boot_id(raw_crash_txt);
+            const auto where = helix::logs::dead_run_boot(
+                record_boot,
+                helix::crash_record::record_boot_id(helix::crash_record::boot_id_line()),
+                crash_record_epoch(raw_crash_txt), now, uptime);
+            const long long boot_epoch = uptime >= 0 ? now - static_cast<long long>(uptime) : -1;
+            auto previous = helix::logs::tail_previous_runs(kPreviousRunLogMaxLines, where,
+                                                            record_boot, boot_epoch);
             if (!previous.empty()) {
                 bundle["previous_run_log"] = sanitize_text_block(previous);
             }
@@ -831,55 +827,6 @@ json DebugBundleCollector::collect_log_meta() {
     meta["log_tail_source"] =
         helix::logging::tail_ring_buffer(1).empty() ? "file_cascade" : "ring_buffer";
     return meta;
-}
-
-// =============================================================================
-// Crash file
-// =============================================================================
-
-std::string DebugBundleCollector::collect_crash_txt() {
-    // Build list of config directories to search
-    std::vector<std::string> config_dirs = {"config"};
-
-    const char* home = std::getenv("HOME");
-    if (home && home[0] != '\0') {
-        config_dirs.push_back(std::string(home) + "/helixscreen/config");
-    }
-
-    // Every install root, not a subset: $HOME is /root on the Creality and
-    // Flashforge targets and on CC1, so the home-relative entry above covers
-    // none of them. A root missing here is a device whose crash.txt cannot be
-    // recovered from a bundle.
-    for (const char* root : helix::kInstallRoots) {
-        config_dirs.push_back(std::string(root) + "/config");
-    }
-
-    // Try crash.txt first, then rotated files (crash_1.txt, crash_2.txt, crash_3.txt).
-    // The crash reporter rotates crash.txt → crash_1.txt after consuming it,
-    // so the raw file is usually only available as a rotated copy.
-    static constexpr const char* suffixes[] = {"crash.txt", "crash_1.txt", "crash_2.txt",
-                                               "crash_3.txt"};
-
-    for (const auto& suffix : suffixes) {
-        for (const auto& dir : config_dirs) {
-            std::string path = dir + "/" + suffix;
-            std::ifstream file(path);
-            if (!file.good()) {
-                continue;
-            }
-
-            std::ostringstream content;
-            content << file.rdbuf();
-            std::string result = content.str();
-
-            if (!result.empty()) {
-                spdlog::debug("[DebugBundle] Read {} from {}", suffix, path);
-                return sanitize_text_block(result);
-            }
-        }
-    }
-
-    return {};
 }
 
 // =============================================================================
@@ -3012,29 +2959,66 @@ std::string DebugBundleCollector::collect_crash_report_txt(const std::string& co
     }
 }
 
-std::string DebugBundleCollector::collect_crash_txt(const std::string& config_dir) {
-    // Raw signal-handler dump (JSON written by crash_handler::install). Present
-    // when the user uploads a bundle after a crash but before next-boot
-    // reporting has had a chance to rotate it into crash_1.txt.
-    std::string path = config_dir + "/crash.txt";
+std::string DebugBundleCollector::find_crash_txt(const std::string& config_dir) {
+    // The raw crash record: the key-and-value text crash_handler writes, not JSON.
+    std::vector<std::string> config_dirs = {config_dir, "config"};
+
+    const char* home = std::getenv("HOME");
+    if (home && home[0] != '\0') {
+        config_dirs.push_back(std::string(home) + "/helixscreen/config");
+    }
+
+    // Every install root, not a subset: $HOME is /root on the Creality and
+    // Flashforge targets and on CC1, so the home-relative entry covers none of
+    // them. A root missing here is a device whose crash.txt cannot be
+    // recovered from a bundle.
+    for (const char* root : helix::kInstallRoots) {
+        config_dirs.push_back(std::string(root) + "/config");
+    }
+
+    // The crash reporter rotates crash.txt to crash_1.txt after consuming it, so the
+    // raw file is usually only available as a rotated copy. The first config root
+    // holding any record decides, this install's own first; within it the newest record
+    // by its timestamp wins, so an old crash.txt never stands in for a newer rotated
+    // crash, and on a tie crash.txt comes first.
+    static constexpr const char* suffixes[] = {"crash.txt", "crash_1.txt", "crash_2.txt",
+                                               "crash_3.txt"};
+    std::string best;
     try {
-        std::ifstream file(path);
-        if (!file.good()) {
-            return {};
+        for (const auto& dir : config_dirs) {
+            long long best_epoch = -2;
+            for (const auto& suffix : suffixes) {
+                std::string path = dir + "/" + suffix;
+                std::ifstream file(path);
+                if (!file.good()) {
+                    continue;
+                }
+                std::ostringstream content;
+                content << file.rdbuf();
+                std::string result = content.str();
+                if (result.empty()) {
+                    continue;
+                }
+                const long long epoch = crash_record_epoch(result);
+                if (epoch > best_epoch) {
+                    spdlog::debug("[DebugBundle] Read {} from {}", suffix, path);
+                    best_epoch = epoch;
+                    best = std::move(result);
+                }
+            }
+            if (!best.empty()) {
+                break;
+            }
         }
-
-        std::ostringstream content;
-        content << file.rdbuf();
-        std::string result = content.str();
-
-        if (!result.empty()) {
-            spdlog::debug("[DebugBundle] Read crash.txt from {}", path);
-        }
-        return sanitize_text_block(result);
     } catch (const std::exception& e) {
         spdlog::debug("[DebugBundle] Failed to read crash.txt: {}", e.what());
-        return {};
     }
+    return best;
+}
+
+std::string DebugBundleCollector::collect_crash_txt(const std::string& config_dir) {
+    const std::string raw = find_crash_txt(config_dir);
+    return raw.empty() ? std::string{} : sanitize_text_block(raw);
 }
 
 std::vector<std::string> DebugBundleCollector::take_kill_oom_report(std::string& crash_txt) {

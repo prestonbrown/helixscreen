@@ -1512,6 +1512,18 @@ TEST_CASE("DebugBundleCollector: the watchdog's OOM report leaves crash_txt for 
     CHECK(helix::DebugBundleCollector::crash_record_epoch(plain) == -1);
 }
 
+TEST_CASE_METHOD(DebugBundleTestFixture,
+                 "DebugBundleCollector: the newest crash record wins over a leftover crash.txt",
+                 "[debug-bundle][oom_kill]") {
+    write_file("crash.txt", "signal:11\nname:SIGSEGV\ntimestamp:3900000000\n");
+    write_file("crash_1.txt", "signal:9\nname:SIGKILL\ntimestamp:4000000000\n");
+    CHECK(helix::DebugBundleCollector::find_crash_txt(temp_dir_.string()).find("SIGKILL") !=
+          std::string::npos);
+    write_file("crash.txt", "signal:6\nname:SIGABRT\ntimestamp:4000000000\n");
+    CHECK(helix::DebugBundleCollector::find_crash_txt(temp_dir_.string()).find("SIGABRT") !=
+          std::string::npos);
+}
+
 // ============================================================================
 // Update diagnostics [debug-bundle][update]
 //

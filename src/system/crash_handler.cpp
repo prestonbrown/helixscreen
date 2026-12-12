@@ -796,6 +796,7 @@ static void crash_signal_handler(int sig, siginfo_t* info, void* ucontext) {
     safe_write(fd, "timestamp:");
     safe_write(fd, int_to_str(num_buf, sizeof(num_buf), static_cast<long>(now)));
     safe_write(fd, "\n");
+    safe_write(fd, helix::crash_record::boot_id_line());
 
     // Write uptime (monotonic — immune to the NTP step, see s_start_mono_ms)
     long uptime = uptime_seconds();
@@ -1727,6 +1728,8 @@ void crash_handler::install(const std::string& crash_file_path) {
 
     // Record start time for uptime calculation (monotonic, not wall-clock)
     s_start_mono_ms = monotonic_ms_now();
+    // Cached now: the signal handler only copies the line out.
+    (void)helix::crash_record::boot_id_line();
 
     // Discover ELF load base for ASLR address resolution
     // Must be done before signal handler runs (dl_iterate_phdr is NOT async-signal-safe)
@@ -1876,6 +1879,7 @@ void crash_handler::write_exception_record(const char* what) noexcept {
     safe_write(fd, "timestamp:");
     safe_write(fd, int_to_str(num_buf, sizeof(num_buf), static_cast<long>(now)));
     safe_write(fd, "\n");
+    safe_write(fd, helix::crash_record::boot_id_line());
 
     long uptime = uptime_seconds();
     safe_write(fd, "uptime:");
