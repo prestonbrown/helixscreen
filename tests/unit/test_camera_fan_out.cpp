@@ -11,6 +11,7 @@
 #include "../catch_amalgamated.hpp"
 
 #if HELIX_HAS_CAMERA
+#include "../test_helpers/camera_stream_test_access.h"
 #include "camera_fan_out.h"
 
 #include <algorithm>
@@ -207,7 +208,9 @@ TEST_CASE("CameraFanOut: a frame of a new size hands the old buffers over, unfre
           "[camera][camera_fan_out]") {
     CameraFanOut fan_out;
     Received view;
-    auto sink = fan_out.add(view.deliver(), view.status(), {}, 0, 0, 15);
+    // Turned, so it draws from buffers of its own.
+    auto sink =
+        fan_out.add(view.deliver(), view.status(), rotated(CameraRotation::Rotate180), 0, 0, 15);
     TestFrame small;
     fan_out.deliver(small.buf);
     fan_out.deliver(small.buf);
@@ -228,8 +231,90 @@ TEST_CASE("CameraFanOut: a frame of a new size hands the old buffers over, unfre
     const auto& old = view.retired[2]->buffers();
     CHECK(std::find(old.begin(), old.end(), shown) != old.end());
     CHECK(std::find(old.begin(), old.end(), before) != old.end());
-    CHECK(source_of(shown, kW - 1, 1) == std::make_pair(kW - 1, 1));
+    CHECK(source_of(shown, kW - 1, 1) == std::make_pair(0, 0));
     CameraStream::destroy_draw_buf(big);
+}
+
+TEST_CASE("CameraFanOut: a failed allocation keeps the buffers the view shows",
+          "[camera][camera_fan_out]") {
+    CameraFanOut fan_out;
+    Received view;
+    auto sink =
+        fan_out.add(view.deliver(), view.status(), rotated(CameraRotation::Rotate180), 0, 0, 15);
+    TestFrame small;
+    fan_out.deliver(small.buf);
+    REQUIRE(view.frames.size() == 1);
+    lv_draw_buf_t* shown = view.frames[0];
+    const int retired_before = RetiredFrameBuffers::live_buffers();
+
+    // A larger frame arrives with no memory to spare: the frame is skipped and
+    // nothing the view may still show is handed over to be freed.
+    lv_draw_buf_t* big = CameraStream::create_draw_buf(kW * 2, kH * 2, LV_COLOR_FORMAT_RGB888);
+    CameraStreamTestAccess::fail_next_allocations(1);
+    fan_out.deliver(big);
+    CameraStreamTestAccess::fail_next_allocations(0);
+    CHECK(view.frames.size() == 1);
+    CHECK(RetiredFrameBuffers::live_buffers() == retired_before);
+    CHECK(source_of(shown, 0, 0) == std::make_pair(kW - 1, kH - 1));
+
+    // The old size still draws into the buffers it had.
+    fan_out.deliver(small.buf);
+    REQUIRE(view.frames.size() == 2);
+    CHECK(view.retired[1] == nullptr);
+    CameraStream::destroy_draw_buf(big);
+}
+
+TEST_CASE("CameraFanOut: a sole plain view shares the stream's buffer until a second view joins",
+          "[camera][camera_fan_out]") {
+    CameraFanOut fan_out;
+    Received first;
+    Received second;
+    TestFrame frame;
+    const int retired_before = RetiredFrameBuffers::live_buffers();
+    auto first_sink = fan_out.add(first.deliver(), first.status(), {}, 0, 0, 15);
+
+    // One view: the stream's own buffer, no copy.
+    fan_out.deliver(frame.buf);
+    REQUIRE(first.frames.size() == 1);
+    CHECK(first.frames[0] == frame.buf);
+
+    // A buffer the stream replaces now may still be on screen: it waits.
+    lv_draw_buf_t* replaced = CameraStream::create_draw_buf(kW, kH, LV_COLOR_FORMAT_RGB888);
+    fan_out.retire_handler()(replaced);
+    CHECK(RetiredFrameBuffers::live_buffers() == retired_before + 1);
+
+    // Two views: each gets a copy. The first view's copy carries the replaced
+    // stream buffer's release: once shown, nothing shows a stream buffer.
+    auto second_sink = fan_out.add(second.deliver(), second.status(), {}, 0, 0, 15);
+    fan_out.deliver(frame.buf);
+    REQUIRE(first.frames.size() == 2);
+    REQUIRE(second.frames.size() == 1);
+    CHECK(first.frames[1] != frame.buf);
+    CHECK(second.frames[0] != frame.buf);
+    CHECK(source_of(first.frames[1], kW - 1, 1) == std::make_pair(kW - 1, 1));
+    REQUIRE(first.retired[1] != nullptr);
+    CHECK(RetiredFrameBuffers::live_buffers() == retired_before + 1);
+    first.retired[1].reset(); // the copy is shown
+    CHECK(RetiredFrameBuffers::live_buffers() == retired_before);
+
+    // No view shows a stream buffer, so one replaced now goes at once.
+    fan_out.retire_handler()(CameraStream::create_draw_buf(kW, kH, LV_COLOR_FORMAT_RGB888));
+    CHECK(RetiredFrameBuffers::live_buffers() == retired_before);
+
+    // Back to one view: the stream's buffer again, the copies handed over.
+    lv_draw_buf_t* copy = first.frames[1];
+    fan_out.remove(second_sink);
+    fan_out.deliver(frame.buf);
+    REQUIRE(first.frames.size() == 3);
+    CHECK(first.frames[2] == frame.buf);
+    REQUIRE(first.retired[2] != nullptr);
+    const auto& handed = first.retired[2]->buffers();
+    CHECK(std::find(handed.begin(), handed.end(), copy) != handed.end());
+    first.retired.clear();
+    second.retired.clear();
+    CHECK(RetiredFrameBuffers::live_buffers() == retired_before);
+
+    fan_out.remove(first_sink);
 }
 
 TEST_CASE("CameraFanOut: views come and go while the stream thread delivers",

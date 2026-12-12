@@ -20,25 +20,38 @@
 
 namespace helix {
 
-/// Frame buffers a view no longer draws into, freed when the last holder drops
-/// this. Any thread may free them (system allocator), but only once no image
-/// shows one: see CameraFanOut::DeliverFn.
+/// Frame buffers no image is meant to show any more, freed when the last
+/// holder drops this. Any thread may free them (system allocator), but only
+/// once no image shows one: see CameraFanOut::DeliverFn.
 class RetiredFrameBuffers {
   public:
     RetiredFrameBuffers() = default;
+    /// Frees the buffers, then runs the on_release() actions.
     ~RetiredFrameBuffers();
     RetiredFrameBuffers(const RetiredFrameBuffers&) = delete;
     RetiredFrameBuffers& operator=(const RetiredFrameBuffers&) = delete;
 
-    void add(lv_draw_buf_t* buf) {
-        bufs_.push_back(buf);
+    void add(lv_draw_buf_t* buf);
+    /// Move every buffer and action of @p other into this.
+    void take(RetiredFrameBuffers& other);
+    /// Run @p fn once these buffers are released, as no image then shows them.
+    void on_release(std::function<void()> fn) {
+        on_release_.push_back(std::move(fn));
     }
     const std::vector<lv_draw_buf_t*>& buffers() const {
         return bufs_;
     }
 
+    /// Buffers held by every RetiredFrameBuffers alive, for tests that check
+    /// retired buffers are freed in the end.
+    static int live_buffers() {
+        return live_.load();
+    }
+
   private:
     std::vector<lv_draw_buf_t*> bufs_;
+    std::vector<std::function<void()>> on_release_;
+    static std::atomic<int> live_;
 };
 
 /**
@@ -46,9 +59,16 @@ class RetiredFrameBuffers {
  *
  * The stream decodes once, untransformed, at the largest size any unpaused
  * view asks for. Each view is a Sink with its own rotation, flips and frame
- * rate, and draws from a double buffer of its own: the frame copied, or turned
- * its way. LVGL scales it to the view's box. A sink capped below the stream's
- * rate skips frames to keep to its cap.
+ * rate. LVGL scales its frames to the view's box.
+ * - A sole untransformed view gets the stream's own buffer, no copy.
+ * - Otherwise each view draws from a double buffer of its own: the frame
+ *   copied, or turned its way.
+ * - A sink capped below the stream's rate skips frames to keep to its cap.
+ *
+ * Buffers stop being used on a resize (the stream's or a view's) and on a
+ * switch between the two modes. Each goes out with the next frame of the view
+ * that may show it, and is freed once that frame is shown (DeliverFn). Buffers
+ * the stream replaced are freed at once when no view may show one.
  *
  * Threading: add() and remove() run on the main thread, deliver() on the
  * stream thread. A sink's settings are atomics, so the main thread retunes
@@ -66,6 +86,11 @@ class CameraFanOut {
     using DeliverFn = std::function<void(lv_draw_buf_t* frame, RetiredPtr retired)>;
     /// Called with a stream status message for one view.
     using StatusFn = std::function<void(const std::string& message)>;
+
+    CameraFanOut();
+
+    /// For CameraStream::set_retire_handler(): buffers the stream replaced.
+    CameraStream::RetireFn retire_handler() const;
 
     class Sink {
       public:
@@ -90,8 +115,11 @@ class CameraFanOut {
 
         CameraStream::Transform transform() const;
         /// Make the double buffer @p w x @p h, moving buffers of another size
-        /// into @p retired: the view's image may still show one.
+        /// into @p retired: the view's image may still show one. On a failed
+        /// allocation the old buffers stay and this returns false.
         bool ensure_buffers(int w, int h, RetiredPtr& retired);
+        /// Move the double buffer into @p retired.
+        void retire_buffers(RetiredPtr& retired);
 
         const DeliverFn deliver_;
         const StatusFn status_;
@@ -104,6 +132,8 @@ class CameraFanOut {
         /// Guards everything below, and the hand-over of a frame.
         std::mutex buf_mutex_;
         bool removed_ = false;
+        /// Its image may show a stream buffer: its last frame was the stream's own.
+        bool stream_ref_ = false;
         std::chrono::steady_clock::time_point last_delivery_{};
         lv_draw_buf_t* front_ = nullptr;
         lv_draw_buf_t* back_ = nullptr;
@@ -139,7 +169,18 @@ class CameraFanOut {
     void status(const std::string& message);
 
   private:
+    /// Buffers the stream replaced, held while some view may still show one.
+    struct StreamLedger {
+        std::mutex mutex;
+        /// Views whose image may show a stream buffer.
+        int users = 0;
+        RetiredPtr pending;
+    };
+    static void release_stream_ref(StreamLedger& ledger);
+
     std::vector<std::shared_ptr<Sink>> snapshot() const;
+
+    std::shared_ptr<StreamLedger> ledger_;
 
     mutable std::mutex mutex_;
     std::vector<std::shared_ptr<Sink>> sinks_;

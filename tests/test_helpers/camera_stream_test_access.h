@@ -129,6 +129,11 @@ class CameraStreamTestAccess {
         return CameraStream::unpack_size(s.target_size_.load());
     }
 
+    /// Make the next @p n frame-buffer allocations fail, as on a device out of memory.
+    static void fail_next_allocations(int n) {
+        CameraStream::failing_allocations_.store(n);
+    }
+
     /// Shorten how long stop() waits for the worker before detaching it.
     static void set_join_timeout(CameraStream& s, std::chrono::milliseconds timeout) {
         s.join_timeout_ = timeout;

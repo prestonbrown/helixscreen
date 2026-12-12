@@ -25,6 +25,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstring>
 #include <fstream>
 #include <functional>
 #include <iterator>
@@ -141,6 +142,8 @@ TEST_CASE_METHOD(CameraViewFixture,
     CameraStreamTestAccess::set_join_timeout(*wedged, std::chrono::milliseconds(50));
     CameraStreamTestAccess::spawn_wedged_worker(*wedged, release, exited);
     const int leaked_before = CameraViewTestAccess::leaked_streams();
+    // The stream production leaks; the test frees it once its worker is gone.
+    CameraStream* leaked = wedged.get();
 
     {
         // What a stopping pool does with a queued job: destroys it unrun.
@@ -155,6 +158,8 @@ TEST_CASE_METHOD(CameraViewFixture,
 
     release->store(true);
     REQUIRE(wait_until_true(*exited));
+    // The wedged worker touches nothing of the stream, so it can go now.
+    delete leaked;
     drain();
 }
 
@@ -268,7 +273,11 @@ class MjpegServer : public test::LoopbackHttpServer {
   public:
     static constexpr int kFramesPerConnection = 3;
     MjpegServer() {
-        std::ifstream in("assets/test_timelapse/benchy_timelapse_20260310.thumb.jpg",
+        // From this file's own location, so the run's working directory does not matter.
+        const std::string src = __FILE__;
+        const auto tests = src.rfind("/tests/");
+        const std::string root = tests == std::string::npos ? "" : src.substr(0, tests + 1);
+        std::ifstream in(root + "assets/test_timelapse/benchy_timelapse_20260310.thumb.jpg",
                          std::ios::binary);
         const std::string jpeg{std::istreambuf_iterator<char>(in), {}};
         for (int i = 0; i < kFramesPerConnection; ++i) {
@@ -339,12 +348,14 @@ TEST_CASE_METHOD(CameraViewFixture,
     CameraView small;
     CameraView large;
     lv_draw_buf_t* shown = nullptr;
+    // Turned, so it draws from buffers of its own rather than the stream's.
     REQUIRE(small.start_feed(
-        feed(), nlohmann::json::object(), {}, [&](lv_draw_buf_t* f) { shown = f; }, nullptr, 200,
-        150));
+        feed(), nlohmann::json{{"rotation", 180}}, {}, [&](lv_draw_buf_t* f) { shown = f; },
+        nullptr, 200, 150));
     CameraFanOut* fan_out = CameraViewTestAccess::fan_out(small);
+    const int retired_before = RetiredFrameBuffers::live_buffers();
     lv_draw_buf_t* frame = CameraStream::create_draw_buf(4, 2, LV_COLOR_FORMAT_RGB888);
-    static_cast<uint8_t*>(frame->data)[0] = 42;
+    std::memset(frame->data, 42, frame->data_size);
     fan_out->deliver(frame);
     drain();
     REQUIRE(shown != nullptr);
@@ -357,9 +368,12 @@ TEST_CASE_METHOD(CameraViewFixture,
     fan_out->deliver(bigger);
     // Not yet drained: the image still shows `held`, which must still be there.
     CHECK(static_cast<const uint8_t*>(held->data)[0] == 42);
+    CHECK(RetiredFrameBuffers::live_buffers() > retired_before);
     drain();
     REQUIRE(shown != held);
     CHECK(shown->header.w == 8);
+    // Shown, the new frame lets the old buffers go.
+    CHECK(RetiredFrameBuffers::live_buffers() == retired_before);
 
     small.stop({});
     large.stop({});

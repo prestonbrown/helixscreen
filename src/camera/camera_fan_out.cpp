@@ -39,9 +39,71 @@ constexpr double kFpsGateSlack = 0.9;
 
 } // namespace
 
+std::atomic<int> RetiredFrameBuffers::live_{0};
+
 RetiredFrameBuffers::~RetiredFrameBuffers() {
     for (lv_draw_buf_t* buf : bufs_) {
         CameraStream::destroy_draw_buf(buf);
+    }
+    live_.fetch_sub(static_cast<int>(bufs_.size()));
+    for (auto& fn : on_release_) {
+        fn();
+    }
+}
+
+void RetiredFrameBuffers::add(lv_draw_buf_t* buf) {
+    bufs_.push_back(buf);
+    live_.fetch_add(1);
+}
+
+void RetiredFrameBuffers::take(RetiredFrameBuffers& other) {
+    bufs_.insert(bufs_.end(), other.bufs_.begin(), other.bufs_.end());
+    other.bufs_.clear();
+    for (auto& fn : other.on_release_) {
+        on_release_.push_back(std::move(fn));
+    }
+    other.on_release_.clear();
+}
+
+namespace {
+
+/// Merge @p more into @p into, creating it when empty.
+void merge_retired(CameraFanOut::RetiredPtr& into, CameraFanOut::RetiredPtr more) {
+    if (!more) {
+        return;
+    }
+    if (!into) {
+        into = std::move(more);
+    } else {
+        into->take(*more);
+    }
+}
+
+} // namespace
+
+CameraFanOut::CameraFanOut() : ledger_(std::make_shared<StreamLedger>()) {}
+
+CameraStream::RetireFn CameraFanOut::retire_handler() const {
+    return [ledger = ledger_](lv_draw_buf_t* buf) {
+        std::lock_guard<std::mutex> lock(ledger->mutex);
+        if (ledger->users == 0) {
+            CameraStream::destroy_draw_buf(buf);
+            return;
+        }
+        if (!ledger->pending) {
+            ledger->pending = std::make_shared<RetiredFrameBuffers>();
+        }
+        ledger->pending->add(buf);
+    };
+}
+
+void CameraFanOut::release_stream_ref(StreamLedger& ledger) {
+    RetiredPtr freed; // dropped outside the lock
+    {
+        std::lock_guard<std::mutex> lock(ledger.mutex);
+        if (--ledger.users == 0) {
+            freed = std::move(ledger.pending);
+        }
     }
 }
 
@@ -67,11 +129,7 @@ bool CameraFanOut::Sink::set_max_fps(int fps) {
     return max_fps_.exchange(fps, std::memory_order_relaxed) != fps;
 }
 
-bool CameraFanOut::Sink::ensure_buffers(int w, int h, RetiredPtr& retired) {
-    if (front_ && back_ && static_cast<int>(front_->header.w) == w &&
-        static_cast<int>(front_->header.h) == h) {
-        return true;
-    }
+void CameraFanOut::Sink::retire_buffers(RetiredPtr& retired) {
     for (lv_draw_buf_t** buf : {&front_, &back_}) {
         if (*buf) {
             if (!retired) {
@@ -81,17 +139,26 @@ bool CameraFanOut::Sink::ensure_buffers(int w, int h, RetiredPtr& retired) {
             *buf = nullptr;
         }
     }
+}
+
+bool CameraFanOut::Sink::ensure_buffers(int w, int h, RetiredPtr& retired) {
+    if (front_ && back_ && static_cast<int>(front_->header.w) == w &&
+        static_cast<int>(front_->header.h) == h) {
+        return true;
+    }
+    // The old pair goes only once a new one exists: the image may show it.
     const auto uw = static_cast<uint32_t>(w);
     const auto uh = static_cast<uint32_t>(h);
-    front_ = CameraStream::create_draw_buf(uw, uh, LV_COLOR_FORMAT_RGB888);
-    back_ = CameraStream::create_draw_buf(uw, uh, LV_COLOR_FORMAT_RGB888);
-    if (!front_ || !back_) {
-        CameraStream::destroy_draw_buf(front_);
-        CameraStream::destroy_draw_buf(back_);
-        front_ = nullptr;
-        back_ = nullptr;
+    lv_draw_buf_t* front = CameraStream::create_draw_buf(uw, uh, LV_COLOR_FORMAT_RGB888);
+    lv_draw_buf_t* back = CameraStream::create_draw_buf(uw, uh, LV_COLOR_FORMAT_RGB888);
+    if (!front || !back) {
+        CameraStream::destroy_draw_buf(front);
+        CameraStream::destroy_draw_buf(back);
         return false;
     }
+    retire_buffers(retired);
+    front_ = front;
+    back_ = back;
     return true;
 }
 
@@ -117,6 +184,11 @@ void CameraFanOut::remove(const std::shared_ptr<Sink>& sink) {
     // this sink's buffers.
     std::lock_guard<std::mutex> lock(sink->buf_mutex_);
     sink->removed_ = true;
+    // Its owner cleared its images before leaving.
+    if (sink->stream_ref_) {
+        sink->stream_ref_ = false;
+        release_stream_ref(*ledger_);
+    }
 }
 
 size_t CameraFanOut::size() const {
@@ -171,6 +243,8 @@ void CameraFanOut::deliver(lv_draw_buf_t* frame) {
         const int sink_fps = sink->max_fps_.load(std::memory_order_relaxed);
         top_fps = (top_fps < 0 || sink_fps < 0) ? -1 : std::max(top_fps, sink_fps);
     }
+    // A sole view needs no copy of its own unless it turns the frame.
+    const bool sole = sinks.size() == 1;
     const auto now = std::chrono::steady_clock::now();
     const int src_w = static_cast<int>(frame->header.w);
     const int src_h = static_cast<int>(frame->header.h);
@@ -192,19 +266,43 @@ void CameraFanOut::deliver(lv_draw_buf_t* frame) {
                 continue;
             }
         }
-        const auto params = CameraStream::resolve_transform(sink->transform(), src_w, src_h);
+        const CameraStream::Transform t = sink->transform();
         RetiredPtr retired;
-        if (!sink->ensure_buffers(params.out_w, params.out_h, retired)) {
-            continue;
+        lv_draw_buf_t* out = nullptr;
+        if (sole && t.rotation == CameraRotation::None && !t.flip_h && !t.flip_v) {
+            // The stream's own buffer. Once it is shown, the view's copies and
+            // the stream buffers replaced since its last frame are not.
+            sink->retire_buffers(retired);
+            std::lock_guard<std::mutex> ledger_lock(ledger_->mutex);
+            if (!sink->stream_ref_) {
+                sink->stream_ref_ = true;
+                ++ledger_->users;
+            }
+            merge_retired(retired, std::move(ledger_->pending));
+            out = frame;
+        } else {
+            const auto params = CameraStream::resolve_transform(t, src_w, src_h);
+            if (!sink->ensure_buffers(params.out_w, params.out_h, retired)) {
+                continue;
+            }
+            CameraStream::transform_pixels(
+                static_cast<const uint8_t*>(frame->data), src_w, src_h, src_stride, false, params,
+                static_cast<uint8_t*>(sink->back_->data),
+                static_cast<int>(sink->back_->header.stride), sink->scratch_, sink->scratch_size_);
+            std::swap(sink->front_, sink->back_);
+            out = sink->front_;
+            if (sink->stream_ref_) {
+                // The image moves off the stream's buffer once this is shown.
+                sink->stream_ref_ = false;
+                if (!retired) {
+                    retired = std::make_shared<RetiredFrameBuffers>();
+                }
+                retired->on_release([ledger = ledger_] { release_stream_ref(*ledger); });
+            }
         }
-        CameraStream::transform_pixels(
-            static_cast<const uint8_t*>(frame->data), src_w, src_h, src_stride, false, params,
-            static_cast<uint8_t*>(sink->back_->data), static_cast<int>(sink->back_->header.stride),
-            sink->scratch_, sink->scratch_size_);
-        std::swap(sink->front_, sink->back_);
         sink->last_delivery_ = now;
         if (sink->deliver_) {
-            sink->deliver_(sink->front_, std::move(retired));
+            sink->deliver_(out, std::move(retired));
         }
     }
 }

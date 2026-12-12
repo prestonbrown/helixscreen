@@ -662,6 +662,27 @@ TEST_CASE_METHOD(LVGLTestFixture, "CameraWidget: two tiles keep their own status
     CHECK(CameraWidgetTestAccess::status_text(second) == lv_tr("Connecting Camera..."));
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "CameraWidget: detach leaves the tile showing no frame",
+                 "[camera][panel_widget]") {
+    // The tile lives on until a deferred clean, and the frame it showed can be
+    // freed in the meantime.
+    lv_obj_t* tile = lv_obj_create(lv_screen_active());
+    lv_obj_t* image = lv_image_create(tile);
+    lv_obj_set_name(image, "camera_image");
+    lv_draw_buf_t* frame = lv_draw_buf_create(4, 4, LV_COLOR_FORMAT_RGB888, 0);
+    {
+        CameraWidget widget("camera");
+        widget.attach(tile, lv_screen_active());
+        REQUIRE(CameraWidgetTestAccess::camera_image(widget) == image);
+        lv_image_set_src(image, frame);
+        widget.detach();
+        CHECK(lv_image_get_src(image) == nullptr);
+    }
+    lv_obj_delete(tile);
+    lv_draw_buf_destroy(frame);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
 #else // !HELIX_HAS_CAMERA
 
 TEST_CASE("CameraWidget: not registered on embedded platforms", "[camera][panel_widget]") {

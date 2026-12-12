@@ -230,6 +230,12 @@ void CameraWidget::detach() {
     // since been re-attached.
     uninstall_delete_hook();
 
+    // The tile outlives this call until the caller's deferred clean, and a
+    // frame of a new size frees the buffers of the old one once every image
+    // this widget feeds has moved on: this one must not still show one.
+    if (camera_image_ && lv_is_initialized()) {
+        lv_image_set_src(camera_image_, nullptr);
+    }
     forget_tile_widgets();
 
     auto it = std::find(s_attached_widgets.begin(), s_attached_widgets.end(), this);

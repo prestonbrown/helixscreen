@@ -95,14 +95,16 @@ class CameraStream {
         target_size_.store(pack_size(w, h));
     }
 
+    /// Takes ownership of a frame buffer the stream stopped using.
+    using RetireFn = std::function<void(lv_draw_buf_t* buf)>;
+
     /**
-     * @brief Promise that the frame callback copies each frame before it
-     * returns, so nothing outside the stream keeps a pointer to a frame
-     * buffer. A resize then frees the old buffers at once instead of keeping
-     * them until stop(). Set before start().
+     * @brief Hand buffers a resize replaces to @p on_retire instead of keeping
+     * them until stop(): a consumer that knows when no image shows them can
+     * free them sooner. Called on the stream thread. Set before start().
      */
-    void set_frames_copied(bool copied) {
-        frames_copied_.store(copied, std::memory_order_relaxed);
+    void set_retire_handler(RetireFn on_retire) {
+        on_retire_ = std::move(on_retire);
     }
 
     /**
@@ -313,8 +315,10 @@ class CameraStream {
         return {static_cast<int>(static_cast<uint32_t>(packed >> 32)),
                 static_cast<int>(static_cast<uint32_t>(packed))};
     }
-    /// See set_frames_copied().
-    std::atomic<bool> frames_copied_{false};
+    /// See set_retire_handler(). Written before start(), read by the stream thread.
+    RetireFn on_retire_;
+    /// Test seam: the next this many create_draw_buf() calls fail.
+    static std::atomic<int> failing_allocations_;
     std::atomic<int> max_fps_{-1}; // -1 = unlimited (default until widget configures)
     std::chrono::steady_clock::time_point last_frame_time_; // Only accessed from stream thread
 
@@ -328,8 +332,8 @@ class CameraStream {
     std::mutex cb_mutex_; // Protects on_frame_ / on_error_ against TOCTOU races
 
     // Old buffers awaiting safe cleanup: LVGL may still reference them via
-    // lv_image_set_src until the widget clears the source. Empty while
-    // frames_copied_, whose consumer keeps no frame buffer.
+    // lv_image_set_src until the widget clears the source. Unused with a
+    // retire handler, which takes them instead.
     std::vector<lv_draw_buf_t*> retired_bufs_;
 
     // Scratch buffers reused across frames to avoid per-frame heap allocation

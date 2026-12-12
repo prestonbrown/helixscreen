@@ -156,8 +156,8 @@ bool CameraView::start_feed(const WebcamInfo& feed_in, const nlohmann::json& tra
     auto shared = std::make_shared<Shared>();
     shared->feed = feed;
     shared->stream = std::make_unique<CameraStream>();
-    // Every view draws from a copy the fan-out makes.
-    shared->stream->set_frames_copied(true);
+    // The fan-out frees the buffers a resize replaces once no view shows one.
+    shared->stream->set_retire_handler(shared->fan_out->retire_handler());
     shared->probe =
         std::make_shared<camera_telemetry::SessionProbe>(camera_telemetry::Clock::now());
     all_shared().push_back(shared);
