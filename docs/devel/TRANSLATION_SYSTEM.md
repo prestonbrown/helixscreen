@@ -233,7 +233,8 @@ settings, Manage, Settings). The snapshot was read before the first Weblate pull
 
 Also checked live: merge style `rebase` and pull requests created (`create_merge_request`).
 Read live and left as they are: `push_on_commit` and `push_on_update` on, `commit_pending_age` 24,
-commit messages in the `chore(l10n): ...` form, license `GPL-3.0-only`.
+commit messages in the `chore(l10n): ...` form.
+Set live to match the repository: license `GPL-3.0-or-later`, enforced checks `placeholders`.
 
 The component's translation flag, so Weblate marks the format fields a translation must keep:
 
@@ -241,8 +242,13 @@ The component's translation flag, so Weblate marks the format fields a translati
 placeholders:r"%(\d+\$)?[-+#0]*\d*(\.\d+)?(hh|h|ll|l|z|j|t)?[diouxXeEfFgGcsp]|%%|\{\}"
 ```
 
-Its warning is advisory. `scripts/check_translation_format_specifiers.py` in the pull
-request's checks is the one that fails a broken format string.
+The component enforces it, so Weblate refuses to save a translation that drops or changes a
+field. `scripts/check_translation_format_specifiers.py` in the pull request's checks still
+fails a broken format string that reaches the repository another way.
+
+The glossary component (`glossary`) is filled from the TBX
+`scripts/translation_sync.py glossary --tbx <file>` writes, uploaded once per language with the "Add new
+strings" method; the TBX names Chinese `zh_Hans`, Weblate's code for `zh.yml`.
 
 Sources for the identifiers, all on docs.weblate.org:
 [api.html](https://docs.weblate.org/en/latest/api.html) (component fields),

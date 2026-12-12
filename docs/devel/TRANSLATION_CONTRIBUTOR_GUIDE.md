@@ -71,7 +71,7 @@ If a string is translated awkwardly, plainly wrong, or inconsistent with how tha
 
 ### On Weblate
 
-HelixScreen is moving to a hosted [Weblate](https://weblate.org/) project, where you translate in a web form with the English text, the glossary and other languages' versions beside each string, and no YAML at all. Weblate turns your work into a pull request against this repository, and a maintainer reviews and merges it like any other. Until the project's link appears in this section, use the GitHub path below.
+HelixScreen's translations are on [Hosted Weblate](https://hosted.weblate.org/projects/helixscreen/), where you translate in a web form with the English text, the glossary and other languages' versions beside each string, and no YAML at all. Sign in, pick your language and start on any string. Weblate turns your work into a pull request against this repository, and a maintainer reviews and merges it like any other. A translation that drops or changes a format field such as `%d` or `{}` cannot be saved there.
 
 Two kinds of string stay outside Weblate and are edited on GitHub instead:
 
