@@ -14,6 +14,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "system_settings_manager.h"
 
 #include <string>
 
@@ -58,6 +59,15 @@ TEST_CASE_METHOD(XMLTestFixture, "trailing_target reads the reading, then the ta
     SECTION("heater off: the target reads Off, never a dash") {
         settle(277, 0);
         CHECK(shown_text(display) == "27.7°C /Off");
+    }
+
+    SECTION("a language switch re-translates Off in place") {
+        settle(277, 0);
+        helix::SystemSettingsManager::instance().set_language("de");
+        UpdateQueue::instance().drain();
+        const std::string off = lv_tr("Off");
+        REQUIRE(off != "Off");
+        CHECK(shown_text(display) == "27.7°C /" + off);
     }
 
     SECTION("target set: the target follows its subject in whole degrees") {

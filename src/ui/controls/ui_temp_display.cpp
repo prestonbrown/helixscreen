@@ -352,6 +352,13 @@ static void on_click(lv_event_t* e) {
 }
 
 /** Cleanup callback when widget is deleted */
+/** A heater-off target reads the word Off, formatted once; a language switch re-formats it. */
+static void on_language_changed(lv_event_t* e) {
+    if (TempDisplayData* data = get_data(lv_event_get_current_target_obj(e))) {
+        format_target_text(data);
+    }
+}
+
 static void on_delete(lv_event_t* e) {
     lv_obj_t* obj = lv_event_get_target_obj(e);
     if (TempDisplayData* registered = s_registry.take(obj)) {
@@ -595,6 +602,10 @@ static void* ui_temp_display_create_cb(lv_xml_parser_state_t* state, const char*
 
     s_registry.set(container, data_ptr.release());
     lv_obj_add_event_cb(container, on_delete, LV_EVENT_DELETE, nullptr);
+#if LV_USE_TRANSLATION
+    lv_obj_add_event_cb(container, on_language_changed, LV_EVENT_TRANSLATION_LANGUAGE_CHANGED,
+                        nullptr);
+#endif
 
     // Hook reactive target visibility once data is registered. Observer target
     // is the container so on_delete's lv_obj_remove_from_subject(container, ...)
