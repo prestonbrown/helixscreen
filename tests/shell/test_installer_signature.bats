@@ -68,6 +68,7 @@ setup() {
     fetch_url_http() { echo "FETCH http $1" >> "$CALLS"; serve "$1"; }
     download_file() { echo "DOWNLOAD https $1" >> "$CALLS"; serve_file "$1" "$2"; }
     download_file_http() { echo "DOWNLOAD http $1" >> "$CALLS"; serve_file "$1" "$2"; }
+    download_file_any_tool() { echo "ANY-TOOL $1" >> "$CALLS"; return 1; }
 }
 
 make_stub_verifier() {
@@ -188,7 +189,9 @@ done
 echo '<html><body>404 Not Found</body></html>' > "$out"
 printf '\n404'
 SH
-    chmod 755 "$BATS_TEST_TMPDIR/bin/curl"
+    # wget, for the plain-HTTP mirror, fails on the 404 as wget does.
+    printf '#!/bin/sh\nexit 8\n' > "$BATS_TEST_TMPDIR/bin/wget"
+    chmod 755 "$BATS_TEST_TMPDIR/bin/curl" "$BATS_TEST_TMPDIR/bin/wget"
     PATH="$BATS_TEST_TMPDIR/bin:$PATH"
     _REAL_CURL=""
     check_https_capability() { return 0; }
@@ -198,6 +201,63 @@ SH
     contains "manifest.json.minisig (not served, or the request failed)" "$output"
     lacks "REFUSED" "$output"
     [ ! -f "$RAN" ]
+}
+
+@test "a signature HTTPS cannot fetch comes from the plain-HTTP mirror (#2312)" {
+    # The manifest came over HTTPS, but nothing here can download a file over HTTPS.
+    check_https_capability() { return 0; }
+    download_file() { echo "DOWNLOAD https $1" >> "$CALLS"; return 1; }
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "Release signature verified" "$output"
+    lacks "Cannot verify the release" "$output"
+    grep -q "DOWNLOAD http http://dl.test/stable/manifest.json.minisig" "$CALLS"
+}
+
+@test "a signature curl cannot fetch over HTTPS comes through wget (#2312)" {
+    # curl fails every HTTPS request (a TLS failure, exit 60) and the plain-HTTP mirror is
+    # unreachable, while wget reaches HTTPS: the manifest's own fetch already falls through
+    # to wget, so the signature's must too.
+    unset _HELIX_RELEASE_SOURCED
+    source "$RELEASE_SH"
+    log_info() { echo "INFO: $1" >&2; }
+    log_warn() { echo "WARN: $1" >&2; }
+    log_error() { echo "ERROR: $1" >&2; }
+    fetch_url() { serve "$1"; }
+    fetch_url_http() { return 1; }
+    check_https_capability() { return 0; }
+    _has_python() { return 1; }
+    mkdir -p "$BATS_TEST_TMPDIR/bin"
+    cat > "$BATS_TEST_TMPDIR/bin/curl" <<'SH'
+#!/bin/sh
+[ "$1" = --version ] && { echo "curl 8.5.0"; exit 0; }
+echo "curl $*" >> "$CALLS"
+exit 60
+SH
+    cat > "$BATS_TEST_TMPDIR/bin/wget" <<'SH'
+#!/bin/sh
+out=""
+while [ $# -gt 0 ]; do
+    case "$1" in -O) out=$2; shift ;; esac
+    url=$1
+    shift
+done
+echo "wget $url" >> "$CALLS"
+case "$url" in
+    https://*/manifest.json.minisig) cp "$SERVER/manifest.json.minisig" "$out" ;;
+    https://*/helix-verify) cp "$SERVER/helix-verify" "$out" ;;
+    *) exit 4 ;;
+esac
+SH
+    chmod 755 "$BATS_TEST_TMPDIR/bin/curl" "$BATS_TEST_TMPDIR/bin/wget"
+    PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+    export CALLS SERVER
+    _REAL_CURL=""
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 0 ]
+    contains "Release signature verified" "$output"
+    lacks "Cannot verify the release" "$output"
+    grep -q "wget https://r2.test/stable/manifest.json.minisig" "$CALLS"
 }
 
 @test "no pin for this platform warns and runs nothing" {

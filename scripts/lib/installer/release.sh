@@ -335,6 +335,34 @@ download_file() {
     fi
 }
 
+# Download a small file (a signature, the verifier) to @2, trying curl, wget and python in
+# turn until one succeeds, as fetch_url does. download_file commits to the first tool that
+# exists, so a device whose curl cannot reach HTTPS while its wget or python can would fetch
+# a manifest and then fail on its signature. Only an HTTP success counts: curl -f, and wget
+# and urllib, fail on an error status. Args: url dest [max_seconds]
+download_file_any_tool() {
+    local url=$1 dest=$2 max_secs=${3:-60}
+    rm -f "$dest"
+    if _has_real_curl &&
+        curl -fsSL --connect-timeout 10 --max-time "$max_secs" -A "$_INSTALLER_UA" \
+            -o "$dest" "$url" 2>/dev/null && [ -s "$dest" ]; then
+        return 0
+    fi
+    rm -f "$dest"
+    if command -v wget >/dev/null 2>&1; then
+        if { wget -q -T "$max_secs" -U "$_INSTALLER_UA" -O "$dest" "$url" 2>/dev/null ||
+            wget -q -T "$max_secs" -O "$dest" "$url" 2>/dev/null; } && [ -s "$dest" ]; then
+            return 0
+        fi
+        rm -f "$dest"
+    fi
+    if _has_python && _py_download "$url" "$dest" "$max_secs" && [ -s "$dest" ]; then
+        return 0
+    fi
+    rm -f "$dest"
+    return 1
+}
+
 # Extract the value of a JSON string field from stdin. Args: key
 #
 # Splitting on '"' and comparing whole fields is what keeps this correct on

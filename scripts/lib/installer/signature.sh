@@ -81,6 +81,8 @@ _signature_required() {
 
 # Download @1 to @2 only when the server answers 200: an error page is never a signature or
 # a verifier. download_file checks curl's status code; wget and python fail on an HTTP error.
+# When the transport's usual tool fails, every other tool is tried, as fetch_url does for the
+# manifest: one tool that cannot reach the server must not cost the signature.
 # Args: url, dest, transport ("https" or "http")
 _fetch_file_ok() {
     rm -f "$2"
@@ -88,10 +90,8 @@ _fetch_file_ok() {
         download_file "$1" "$2" 60 2>/dev/null
     else
         download_file_http "$1" "$2" 60 2>/dev/null
-    fi || {
-        rm -f "$2"
-        return 1
-    }
+    fi && return 0
+    download_file_any_tool "$1" "$2" 60
 }
 
 # A minisign signature is four short lines; anything past this is not one.
@@ -99,6 +99,8 @@ _HELIX_MINISIG_MAX_BYTES=1024
 
 # Fetch channel @1's manifest.json.minisig over transport @2 into @3, and set the verdict when
 # there is none to judge. Returns 0 with a minisign-shaped file of at most 1 KiB in @3.
+#  - Over HTTPS and not fetched: the plain-HTTP mirror is tried. The signature authenticates
+#    itself against the manifest already in hand, so its transport adds nothing.
 #  - Not fetched (not HTTP 200, a failed request, a full disk): missing.
 #  - Not minisign-shaped: missing. That covers an error page a wget stand-in saves for a 404
 #    and still exits 0 with (the python shim on K2 firmware).
@@ -108,8 +110,10 @@ _fetch_minisig() {
     local ch=$1 transport=$2 sf=$3 base size
     base="$HTTP_BASE_URL"
     [ "$transport" = "https" ] && base="$R2_BASE_URL"
-    if ! _fetch_file_ok "${base}/${ch}/manifest.json.minisig" "$sf" "$transport" || [ ! -s "$sf" ] ||
-        [ "$(head -c 19 "$sf" 2>/dev/null)" != "untrusted comment: " ]; then
+    if ! { _fetch_file_ok "${base}/${ch}/manifest.json.minisig" "$sf" "$transport" ||
+        { [ "$transport" = "https" ] &&
+            _fetch_file_ok "${HTTP_BASE_URL}/${ch}/manifest.json.minisig" "$sf" http; }; } ||
+        [ ! -s "$sf" ] || [ "$(head -c 19 "$sf" 2>/dev/null)" != "untrusted comment: " ]; then
         rm -f "$sf"
         _R2_MANIFEST_SIGNATURE="missing"
         _R2_MANIFEST_SIGNATURE_REASON="could not fetch the ${ch} channel's manifest.json.minisig (not served, or the request failed)"
@@ -176,8 +180,8 @@ _helix_verify_fetch() {
 
 # Judge the manifest in _R2_MANIFEST, fetched for channel @1 over transport @2 ("https" or
 # "http"), and set _R2_MANIFEST_SIGNATURE (and _REASON) to its verdict. The signature comes
-# over the same transport as the manifest; on plain HTTP the signature is what makes the
-# manifest's hashes authentic.
+# over the manifest's transport, or the plain-HTTP mirror when HTTPS fails (_fetch_minisig);
+# on plain HTTP the signature is what makes the manifest's hashes authentic.
 #
 # fetch_url ends its output with exactly one newline, which $() strips, and generate-manifest.sh
 # writes the manifest with jq, which ends it with exactly one; so the signed bytes are

@@ -196,7 +196,10 @@ install.sh (trusted by how it arrived)
 fetches before anything reads a hash from it, except in `probe_release`'s look-ahead before
 the confirm point, which writes nothing: `download_release` fetches the manifest again and
 checks it there. `signature.sh` fetches `manifest.json.minisig`
-over the transport the manifest came by, then looks for a verifier matching the pin: the
+over the transport the manifest came by, and from the plain-HTTP mirror when HTTPS fails (the
+signature authenticates itself). Each of these small fetches tries curl, wget and python in
+turn, as the manifest fetch does, so a device whose curl cannot reach HTTPS while its wget or
+python can still gets the signature. It then looks for a verifier matching the pin: the
 install's own `bin/helix-verify` (every release zip carries one), then
 `verify/<platform>/<sha256>/helix-verify` from R2 over HTTPS, then the same path from the
 plain-HTTP mirror. Whatever it finds is copied into `TMP_DIR` and hashed there, and a copy
