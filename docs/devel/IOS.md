@@ -55,9 +55,25 @@ elsewhere (`include/system/ios_storage.h#ios_storage_layout`):
 is kept, which is how a simulator launch overrides either one. The copy into the bundle is a
 post-build step on the `main` target.
 
-`ios/Info.plist.in` declares landscape on iPhone and iPad, `NSLocalNetworkUsageDescription`, and
+`ios/Info.plist.in` declares the orientations, `NSLocalNetworkUsageDescription`, and
 `NSBonjourServices` for `_moonraker._tcp`. Without the last two, discovery and connections to LAN
 hosts fail silently.
+
+## Orientation and safe area
+
+- **Info.plist:** iPhone allows portrait and both landscapes; iPad allows all four, upside-down
+  portrait included.
+- **Screen Orientation setting** (Auto, Landscape, Portrait) narrows that set through
+  `SDL_HINT_ORIENTATIONS` (`helix::sdl_orientations_for`). Without the hint SDL allows only the
+  shape of the window it created.
+- **At launch** `init_display` sets the hint from settings.json before SDL creates the window, so
+  the app opens in an allowed orientation. A later change goes through
+  `helix::ios_set_orientations` (`ios/ios_orientation.mm`), which has UIKit re-read the set at once.
+- **A turn** is a window resize: the SDL driver resizes LVGL's canvas and the layout rebuilds
+  through the runtime rotation path (#1261), as on Android.
+- **Safe area:** the canvas fits inside all four insets (`helix_render_safe_placement`,
+  `src/platform/render_scale.cpp`) and the SDL driver places it there by hand, because SDL would
+  centre it on the whole screen. Insets come from `ios/ios_safe_area.m`.
 
 ## Platform model
 
@@ -73,8 +89,7 @@ An app update is not an installer run: `installs_from_release_asset` is false fo
 update check points at the App Store or TestFlight listing and never downloads a release asset.
 
 HTTPS (update check, telemetry, https camera snapshots) goes through `NSURLSession` in
-`ios/ios_https.mm`, because libhv is built without SSL here. Safe-area insets come from
-`ios/ios_safe_area.m`.
+`ios/ios_https.mm`, because libhv is built without SSL here.
 
 ## Build number
 
