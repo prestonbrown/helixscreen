@@ -57,7 +57,7 @@ if (prebuiltJniLibs != null) {
 
 android {
     namespace "org.helixscreen.app"
-    compileSdkVersion 36
+    compileSdkVersion 37
     ndkVersion "29.0.14206865"
 
     defaultConfig {
@@ -377,9 +377,11 @@ task genPackagingManifest(dependsOn: purgeStagedLocalState) {
     doLast {
         manifestOut.parentFile.mkdirs()
         def listing = new ByteArrayOutputStream()
-        exec {
-            commandLine 'bash', script.absolutePath, projectRoot.absolutePath
-            standardOutput = listing
+        def listingErr = new ByteArrayOutputStream()
+        def proc = ["bash", script.absolutePath, projectRoot.absolutePath].execute()
+        proc.waitForProcessOutput(listing, listingErr)
+        if (proc.exitValue() != 0) {
+            throw new GradleException("${script} failed:\n" + listingErr.toString().trim())
         }
         // The extractor counts a manifest directory it cannot open as a failed
         // extraction, so every tree copyAssets leaves out must leave here too.

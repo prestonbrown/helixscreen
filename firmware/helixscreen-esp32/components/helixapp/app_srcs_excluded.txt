@@ -422,6 +422,7 @@ src/ui/plugin/plugin_surfaces.cpp  # not in the v1 Core+AMS cut
 src/ui/plugin/plugin_consts.cpp  # not in the v1 Core+AMS cut
 src/network/http_listen_socket.cpp  # only the screen server and the mock file server listen
 src/platform/android_lan_route.cpp  # Android only
+src/platform/android_local_network.cpp  # Android only
 src/platform/ios_storage.cpp  # iOS only
 src/print/timelapse_frame_source_android.cpp  # Android only
 src/core/lan_host.cpp  # only the Android LAN routing uses it

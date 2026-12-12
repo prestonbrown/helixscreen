@@ -89,6 +89,7 @@
   <translation tag="Leveling Gantry..." en-GB="Levelling Gantry..."/>
   <translation tag="Load canceled: nozzle target dropped" en-GB="Load cancelled: nozzle target dropped"/>
   <translation tag="Load canceled: the active tool changed" en-GB="Load cancelled: the active tool changed"/>
+  <translation tag="Local network access is off: allow HelixScreen&apos;s Nearby devices permission in Android settings." en-GB="Local network access is off: allow HelixScreen&apos;s Nearby devices permission in Android settings."/>
   <translation tag="MOTION &amp; LEVELING" en-GB="MOTION &amp; LEVELLING"/>
   <translation tag="Macro for physical bed leveling (QGL/Z-Tilt)" en-GB="Macro for physical bed levelling (QGL/Z-Tilt)"/>
   <translation tag="Make color, material and spool changes in Spoolman." en-GB="Make colour, material and spool changes in Spoolman."/>

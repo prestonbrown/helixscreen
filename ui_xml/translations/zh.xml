@@ -2956,6 +2956,7 @@
   <translation tag="Loading the lane" zh="正在加载耗材通道"/>
   <translation tag="Loading vendors..." zh="正在加载供应商…"/>
   <translation tag="Loading..." zh="正在加载..."/>
+  <translation tag="Local network access is off: allow HelixScreen&apos;s Nearby devices permission in Android settings." zh="本地网络访问已关闭：请在 Android 设置中允许 HelixScreen 使用“附近的设备”权限。"/>
   <translation tag="Locale" zh="区域设置"/>
   <translation tag="Locale: " zh="区域设置: "/>
   <translation tag="Locating Spoolman configuration..." zh="正在定位 Spoolman 配置..."/>

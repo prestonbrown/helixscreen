@@ -706,7 +706,8 @@ void MoonrakerConnectionTest::finish(const Result& result) {
 }
 
 std::string connect_failure_status(ConnectFailureKind kind, const std::vector<int>& ports_tried) {
-    std::string text = lv_tr(connect_failure_hint(kind, is_sandboxed_app_platform()));
+    std::string text = lv_tr(
+        connect_failure_hint(kind, is_sandboxed_app_platform(), local_network_access_denied()));
     if (ports_tried.size() > 1) {
         // "7125, 8080" and "80": every port but the last, then the last.
         std::string leading;

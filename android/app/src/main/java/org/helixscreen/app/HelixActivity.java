@@ -445,6 +445,16 @@ public class HelixActivity extends SDLActivity {
         sWindowDim = false;
         mWifiBinder = new WifiBinder(this);
         mWifiBinder.start();
+        // Asked before the first LAN connect; only the first launch of an activity instance.
+        LocalNetworkPermission.requestIfNeeded(this, savedInstanceState != null);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (LocalNetworkPermission.isOwnResult(requestCode)) {
+            LocalNetworkPermission.publish(this);
+        }
     }
 
     @Override
@@ -467,6 +477,8 @@ public class HelixActivity extends SDLActivity {
         applyKeepScreenOn();
         applyWindowDim();
         setRequestedOrientation(requestedOrientationFor(sOrientationPolicy));
+        // Local network access may have been granted in system settings meanwhile.
+        LocalNetworkPermission.publish(this);
         // SDL's COMMAND_CHANGE_WINDOW_STYLE handler applies immersive-sticky
         // flags asynchronously on the main thread during startup.  Post our
         // reapply to run after those messages drain so we win the race.

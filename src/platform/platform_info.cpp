@@ -7,6 +7,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <atomic>
 #include <fstream>
 #include <string>
 #include <sys/stat.h>
@@ -38,6 +39,20 @@ bool is_android_platform() {
 
 bool is_sandboxed_app_platform() {
     return app_platform().has_value();
+}
+
+namespace {
+std::atomic<bool> s_local_network_denied{false};
+} // namespace
+
+bool local_network_access_denied() {
+    return s_local_network_denied.load(std::memory_order_acquire);
+}
+
+void set_local_network_access_denied(bool denied) {
+    if (s_local_network_denied.exchange(denied, std::memory_order_acq_rel) != denied) {
+        spdlog::info("[Platform] Local network access {}", denied ? "denied" : "allowed");
+    }
 }
 
 void set_app_platform_override(std::optional<AppPlatform> platform) {
