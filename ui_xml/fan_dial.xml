@@ -8,6 +8,7 @@
        component-scope conflicts with responsive suffix resolution) -->
   <api>
     <prop name="fan_name" type="string" default="Fan"/>
+    <prop name="fan_name_tag" type="string" default=""/>
     <prop name="fan_id" type="string" default="fan"/>
     <prop name="initial_value" type="number" default="0"/>
     <!-- "true" puts the name under the arc (carousel layout) -->
@@ -28,8 +29,8 @@
     <event_cb trigger="long_pressed" callback="on_fan_rename_hold" user_data="$hold_index"/>
     <!-- Fan name label at top unless label_bottom — non-clickable for event bubble -->
     <text_small name="name_label"
-                width="100%" text="$fan_name" long_mode="clip" style_text_align="center" clickable="false"
-                event_bubble="true" hidden_if_prop_eq="$label_bottom|true"/>
+                width="100%" text="$fan_name" translation_tag="$fan_name_tag" long_mode="clip" style_text_align="center"
+                clickable="false" event_bubble="true" hidden_if_prop_eq="$label_bottom|true"/>
     <!-- Arc dial core - shared component with arc + icon + speed label, made interactive here -->
     <fan_arc_core initial_value="$initial_value"
                   speed_subject="$speed_subject" arc_clickable="true" knob_opa="255" knob_border_width="1"
@@ -37,7 +38,7 @@
                   icon_clickable="true" icon_callback="on_fan_dial_icon_clicked"/>
     <!-- Fan name label at bottom when label_bottom -->
     <text_tiny name="name_label_bottom"
-               width="100%" text="$fan_name" long_mode="clip" style_text_align="center"
+               width="100%" text="$fan_name" translation_tag="$fan_name_tag" long_mode="clip" style_text_align="center"
                hidden_if_prop_not_eq="$label_bottom|true" style_margin_top="-4" style_pad_all="0" clickable="false"
                event_bubble="true"/>
     <!-- Off/On switch row at bottom. Height is content-sized so the

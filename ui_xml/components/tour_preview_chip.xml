@@ -5,11 +5,12 @@
   <!-- One reading chip in the first-run tour sample of Print Status. -->
   <api>
     <prop name="text" type="string" default=""/>
+    <prop name="text_tag" type="string" default=""/>
   </api>
   <view extends="lv_obj"
         width="content" height="content" scrollable="false" clickable="false" style_bg_color="#card_bg"
         style_bg_opa="220" style_border_width="#border_width" style_border_color="#text_muted" style_border_opa="120"
         style_radius="#border_radius" style_pad_hor="#space_xs" style_pad_ver="#space_xxs">
-    <text_small text="$text"/>
+    <text_small text="$text" translation_tag="$text_tag"/>
   </view>
 </component>

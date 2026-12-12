@@ -14,7 +14,9 @@
 <component>
   <api>
     <prop name="label" type="string" default=""/>
+    <prop name="label_tag" type="string" default=""/>
     <prop name="description" type="string" default=""/>
+    <prop name="description_tag" type="string" default=""/>
     <!-- Subject whose text is the description, shown muted, e.g. a material's bed temperature -->
     <prop name="bind_description" type="string" default=""/>
     <!-- Icon shown before the field while marker_subject is non-zero; no marker without a subject -->
@@ -38,8 +40,9 @@
     <lv_obj width="0"
             height="content" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
             scrollable="false">
-      <text_body width="100%" text="$label" long_mode="wrap"/>
-      <text_small width="100%" text="$description" long_mode="wrap" hidden_if_empty="$description"/>
+      <text_body width="100%" text="$label" translation_tag="$label_tag" long_mode="wrap"/>
+      <text_small width="100%"
+                  text="$description" translation_tag="$description_tag" long_mode="wrap" hidden_if_empty="$description"/>
       <text_small width="100%"
                   bind_text="$bind_description" long_mode="wrap" style_text_color="#text_muted"
                   hidden_if_empty="$bind_description"/>
