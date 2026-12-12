@@ -318,7 +318,7 @@ bool journal_boot_arg_ok(const std::string& boot) {
            });
 }
 
-/// "timeout 5 " where coreutils' or BusyBox's timeout exists: a journal on a slow card
+/// "<timeout> 5 " where coreutils' or BusyBox's timeout exists: a journal on a slow card
 /// must not hold the bundle up.
 std::string timeout_prefix() {
     for (const char* path : {"/usr/bin/timeout", "/bin/timeout"}) {
@@ -331,6 +331,20 @@ std::string timeout_prefix() {
 
 } // namespace
 
+std::string run_capture_tail_timed(const std::string& timeout_prefix, const std::string& cmd,
+                                   int max_lines, std::string_view source_tag) {
+    if (!timeout_prefix.empty()) {
+        int rc = 0;
+        std::string out = run_capture_tail(timeout_prefix + cmd, max_lines, source_tag, &rc);
+        if (!out.empty() || rc == 0) {
+            return out;
+        }
+        // BusyBox before 1.30 takes only `timeout -t SECS` and refuses this form with
+        // nothing on stdout: run the command untimed.
+    }
+    return run_capture_tail(cmd, max_lines, source_tag);
+}
+
 std::string tail_journal(int num_lines, const std::string& boot) {
     // All helix sinks (systemd_sink, syslog_sink) use "helix-screen" as the
     // SYSLOG_IDENTIFIER — matches entries from both sink types in the journal.
@@ -340,9 +354,9 @@ std::string tail_journal(int num_lines, const std::string& boot) {
         return {};
     }
     const int lines = num_lines > 0 ? num_lines : 2000;
-    const std::string cmd = timeout_prefix() + "journalctl SYSLOG_IDENTIFIER=helix-screen -b " +
-                            boot + " --no-pager -n " + std::to_string(lines) + " 2>/dev/null";
-    return run_capture_tail(cmd, lines, "journalctl");
+    const std::string cmd = "journalctl SYSLOG_IDENTIFIER=helix-screen -b " + boot +
+                            " --no-pager -n " + std::to_string(lines) + " 2>/dev/null";
+    return run_capture_tail_timed(timeout_prefix(), cmd, lines, "journalctl");
 }
 
 bool crash_predates_boot(long long crash_epoch, long long now_epoch, double uptime_s) {

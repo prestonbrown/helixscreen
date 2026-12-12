@@ -2962,15 +2962,14 @@ std::string DebugBundleCollector::find_crash_txt(const std::string& config_dir) 
 
     // The crash reporter rotates crash.txt to crash_1.txt after consuming it, so the
     // raw file is usually only available as a rotated copy. The first config root
-    // holding any record decides, this install's own first; within it the newest record
-    // by its timestamp wins, so an old crash.txt never stands in for a newer rotated
-    // crash, and on a tie crash.txt comes first.
+    // holding any record decides, this install's own first; within it rotation order
+    // does, newest first. Never the timestamps: a board without an RTC stamps a crash
+    // before NTP with whatever time it booted with.
     static constexpr const char* suffixes[] = {"crash.txt", "crash_1.txt", "crash_2.txt",
                                                "crash_3.txt"};
     std::string best;
     try {
         for (const auto& dir : config_dirs) {
-            long long best_epoch = -2;
             for (const auto& suffix : suffixes) {
                 std::string path = dir + "/" + suffix;
                 std::ifstream file(path);
@@ -2983,12 +2982,9 @@ std::string DebugBundleCollector::find_crash_txt(const std::string& config_dir) 
                 if (result.empty()) {
                     continue;
                 }
-                const long long epoch = crash_record_epoch(result);
-                if (epoch > best_epoch) {
-                    spdlog::debug("[DebugBundle] Read {} from {}", suffix, path);
-                    best_epoch = epoch;
-                    best = std::move(result);
-                }
+                spdlog::debug("[DebugBundle] Read {} from {}", suffix, path);
+                best = std::move(result);
+                break;
             }
             if (!best.empty()) {
                 break;

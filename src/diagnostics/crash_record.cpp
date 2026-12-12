@@ -106,28 +106,37 @@ bool write_record_if_absent(const std::string& path, std::string_view record,
     return ok;
 }
 
-const char* boot_id_line() {
-    static char line[64] = {};
-    static bool loaded = false;
-    if (!loaded) {
-        loaded = true;
+namespace {
+
+/// The "boot_id:<uuid>\n" line, read once.
+struct BootIdLine {
+    char text[64] = {};
+    BootIdLine() {
         const int fd = open("/proc/sys/kernel/random/boot_id", O_RDONLY | O_CLOEXEC);
-        if (fd >= 0) {
-            char id[40] = {};
-            const ssize_t n = read(fd, id, sizeof(id) - 1);
-            close(fd);
-            // A UUID: 36 hex digits and dashes, then the newline.
-            bool valid = n >= 36;
-            for (ssize_t i = 0; valid && i < 36; ++i) {
-                const char c = id[i];
-                valid = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || c == '-';
-            }
-            if (valid) {
-                std::snprintf(line, sizeof(line), "boot_id:%.36s\n", id);
-            }
+        if (fd < 0) {
+            return;
+        }
+        char id[40] = {};
+        const ssize_t n = read(fd, id, sizeof(id) - 1);
+        close(fd);
+        // A UUID: 36 hex digits and dashes, then the newline.
+        bool valid = n >= 36;
+        for (ssize_t i = 0; valid && i < 36; ++i) {
+            const char c = id[i];
+            valid = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || c == '-';
+        }
+        if (valid) {
+            std::snprintf(text, sizeof(text), "boot_id:%.36s\n", id);
         }
     }
-    return line;
+};
+
+} // namespace
+
+const char* boot_id_line() {
+    // A function-local static: built once, and fully, before any caller sees it.
+    static const BootIdLine line;
+    return line.text;
 }
 
 bool write_external(const std::string& path, int sig, const char* version, long timestamp,
@@ -677,8 +686,8 @@ ChildWaitResult wait_for_child(pid_t child, pid_t& splash_pid, const ChildWaitHo
         static bool logged = false;
         if (!logged) {
             logged = true;
-            spdlog::info("[Watchdog] No pidfd for the child (kernel before 5.3); waiting "
-                         "without GPU samples");
+            spdlog::info("[Watchdog] No pidfd for the child (the kernel, the libc headers or "
+                         "a seccomp policy has none); waiting without GPU samples");
         }
     }
     ChildWaitResult r;

@@ -457,3 +457,28 @@ TEST_CASE("helix::logs::tail_syslog_before keeps only lines from before this boo
     CHECK(result.find("new run") == std::string::npos);
     CHECK(result.find("no stamp") == std::string::npos);
 }
+
+TEST_CASE("helix::logs::run_capture_tail_timed runs the command untimed when timeout refuses it",
+          "[log_collector][oom_kill]") {
+    TempDirGuard tmp;
+    // BusyBox before 1.30: `timeout 5 cmd` is a usage error with nothing on stdout.
+    const auto old_timeout = tmp.path / "timeout";
+    {
+        std::ofstream ofs(old_timeout);
+        ofs << "#!/bin/sh\necho 'usage: timeout [-t SECS] PROG ARGS' >&2\nexit 1\n";
+    }
+    fs::permissions(old_timeout, fs::perms::owner_all);
+    CHECK(helix::logs::run_capture_tail_timed(old_timeout.string() + " 5 ", "echo journal line", 10,
+                                              "test") == "journal line");
+
+    // A timeout that works is used, and a timed command's own empty answer stands.
+    const auto good_timeout = tmp.path / "good_timeout";
+    {
+        std::ofstream ofs(good_timeout);
+        ofs << "#!/bin/sh\nshift\nexec \"$@\"\n";
+    }
+    fs::permissions(good_timeout, fs::perms::owner_all);
+    CHECK(helix::logs::run_capture_tail_timed(good_timeout.string() + " 5 ", "echo timed", 10,
+                                              "test") == "timed");
+    CHECK(helix::logs::run_capture_tail_timed("", "echo untimed", 10, "test") == "untimed");
+}

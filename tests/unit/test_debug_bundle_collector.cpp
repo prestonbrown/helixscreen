@@ -1432,14 +1432,16 @@ TEST_CASE("DebugBundleCollector: the watchdog's OOM report leaves crash_txt for 
 }
 
 TEST_CASE_METHOD(DebugBundleTestFixture,
-                 "DebugBundleCollector: the newest crash record wins over a leftover crash.txt",
+                 "DebugBundleCollector: the crash record is chosen by rotation, not its clock",
                  "[debug-bundle][oom_kill]") {
-    write_file("crash.txt", "signal:11\nname:SIGSEGV\ntimestamp:3900000000\n");
-    write_file("crash_1.txt", "signal:9\nname:SIGKILL\ntimestamp:4000000000\n");
+    // A board without an RTC stamps a crash before NTP with its boot-time clock, so the
+    // newest record can carry the oldest stamp.
+    write_file("crash_1.txt", "signal:9\nname:SIGKILL\ntimestamp:1797030013\n");
+    write_file("crash_2.txt", "signal:6\nname:SIGABRT\ntimestamp:1797039999\n");
     CHECK(helix::DebugBundleCollector::find_crash_txt(temp_dir_.string()).find("SIGKILL") !=
           std::string::npos);
-    write_file("crash.txt", "signal:6\nname:SIGABRT\ntimestamp:4000000000\n");
-    CHECK(helix::DebugBundleCollector::find_crash_txt(temp_dir_.string()).find("SIGABRT") !=
+    write_file("crash.txt", "signal:11\nname:SIGSEGV\ntimestamp:1600000000\n");
+    CHECK(helix::DebugBundleCollector::find_crash_txt(temp_dir_.string()).find("SIGSEGV") !=
           std::string::npos);
 }
 
