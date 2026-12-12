@@ -420,7 +420,7 @@
             <progress_bar name="pid_progress_bar" width="80%" bind_value="pid_cal_progress"/>
             <text_small name="pid_progress_text"
                         bind_text="pid_progress_text" text="Starting..." style_text_color="#text_muted"/>
-            <text_small name="pid_eta_text" bind_text="pid_cal_eta" text="" style_text_color="#text_muted"/>
+            <text_small name="pid_eta_text" bind_text="pid_cal_eta" style_text_color="#text_muted"/>
           </lv_obj>
           <!-- Right: temperature graph + live display -->
           <lv_obj height="100%"
@@ -532,7 +532,7 @@
                   height="content" style_pad_all="0" flex_flow="row" style_flex_main_place="space_between"
                   scrollable="false">
             <text_small text="Fan Transfer" style_text_color="#text_muted"/>
-            <text_small bind_text="mpc_fan_ambient_transfer" text=""/>
+            <text_small bind_text="mpc_fan_ambient_transfer"/>
           </lv_obj>
         </lv_obj>
         <text_small width="80%"

@@ -9,7 +9,9 @@
 # and optionally HELIX_SDL2_TARGET, the SDL2 target to link (default SDL2, the
 # shared library; an iOS app, which loads no bundled dylib, names SDL2-static),
 # and afterwards adds its platform define, HELIX_BINARY_VARIANT, its own libraries
-# and anything else only that platform builds.
+# and anything else only that platform builds. It may also set
+# HELIX_APP_REPLACED_SOURCES before include(): paths under src/ that the platform
+# replaces with its own implementation, left out of the shared source list.
 
 if(NOT PROJECT_ROOT OR NOT HELIX_APP_KIND MATCHES "^(shared|bundle)$")
     message(FATAL_ERROR "set PROJECT_ROOT and HELIX_APP_KIND (shared|bundle) before including helix_app.cmake")
@@ -188,6 +190,14 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
     list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/diagnostics/mock_performance_source\\.cpp$")
 endif()
 
+# Sources the platform replaces with its own (HELIX_APP_REPLACED_SOURCES).
+foreach(_replaced IN LISTS HELIX_APP_REPLACED_SOURCES)
+    if(NOT EXISTS "${PROJECT_ROOT}/${_replaced}")
+        message(FATAL_ERROR "HELIX_APP_REPLACED_SOURCES names ${_replaced}, which does not exist")
+    endif()
+    list(REMOVE_ITEM HELIX_SOURCES "${PROJECT_ROOT}/${_replaced}")
+endforeach()
+
 # Also exclude Objective-C++ files (.mm) - they're macOS only
 # (CMake won't glob them with *.cpp anyway, but be explicit)
 
@@ -341,7 +351,7 @@ target_compile_definitions(main PRIVATE
 )
 
 target_compile_options(main PRIVATE
-    $<$<COMPILE_LANGUAGE:CXX>:-std=c++17>
+    $<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-std=c++17>
     -Wall
     -Wno-unused-function
 )

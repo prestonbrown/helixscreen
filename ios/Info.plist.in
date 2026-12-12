@@ -51,6 +51,10 @@
     <key>NSBonjourServices</key>
     <array>
         <string>_moonraker._tcp</string>
+        <string>_ipp._tcp</string>
+        <string>_pdl-datastream._tcp</string>
     </array>
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
 </dict>
 </plist>

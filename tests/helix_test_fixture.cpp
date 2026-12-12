@@ -26,6 +26,7 @@
 #include "config.h"
 #include "core/http_executor.h"
 #include "core/observer_guard.h"
+#include "core/static_subject_registry.h"
 #include "core/temp_unit_subject.h"
 #include "core/temperature_units.h"
 #include "core/update_queue.h"
@@ -883,6 +884,11 @@ void HelixTestFixture::reset_all(bool case_start) {
     // dozens of tests in a fast suite. A record left by an error-routing test
     // would silence AmsErrorBridge's fallback toast in an unrelated later one.
     helix::fault_surface_correlation::clear_for_test();
+
+    // The app arms the language refresh once per session. Left armed by one case,
+    // a lane-numbering default a later case's backend sets re-syncs AmsState from
+    // that backend mid-test, overwriting an action the case set by hand.
+    StaticSubjectRegistry::instance().deinit_one("LanguageRefresh");
 
     // A sidebar load left waiting on a busy filament system by one case must not
     // dispatch into the next case's backend.

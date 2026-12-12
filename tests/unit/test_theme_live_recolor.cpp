@@ -7,6 +7,7 @@
 // walker leaves every authored color alone while still theming the rest.
 
 #include "../test_fixtures.h"
+#include "../test_helpers/scoped_geometry.h"
 #include "core/subject.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_component.h"
@@ -423,6 +424,30 @@ TEST_CASE_METHOD(XMLTestFixture,
     INFO("back arrow contrast on the switched panel = "
          << contrast(text_rgb(named(open, "back_icon")), bg_rgb(open)));
     CHECK(contrast(text_rgb(named(open, "back_icon")), bg_rgb(open)) >= 3.0);
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "a heading built after a breakpoint change recolors as muted text",
+                 "[theme][xml][overlay]") {
+    RestoreTheme restore;
+    const auto theme = helix::get_builtin_fallback_theme();
+    REQUIRE(register_component("header_bar"));
+    REQUIRE(register_component("overlay_panel"));
+    REQUIRE(lv_xml_register_component_from_data("lr_breakpoint_overlay", R"(<component>
+  <view extends="overlay_panel" title="Appearance"/>
+</component>)") == LV_RESULT_OK);
+
+    // A switch to light at the test display's size recolors a heading in that
+    // tier's face. (In dark mode the dark overlay gives its labels white instead.)
+    REQUIRE(create_component("lr_breakpoint_overlay") != nullptr);
+    theme_manager_apply_theme(theme, true);
+    theme_manager_apply_theme(theme, false);
+
+    helix::test::ScopedGeometry tiny(480, 320);
+    lv_obj_t* small = create_component("lr_breakpoint_overlay");
+    REQUIRE(small != nullptr);
+    theme_manager_apply_theme(theme, true);
+    theme_manager_apply_theme(theme, false);
+    CHECK(text_rgb(named(small, "header_title")) == hex(theme.light.text_muted));
 }
 
 TEST_CASE_METHOD(XMLTestFixture,

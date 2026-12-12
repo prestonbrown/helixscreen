@@ -5161,6 +5161,25 @@ TEST_CASE_METHOD(XMLTestFixture, "the page badge tracks edit mode and populated 
     lv_subject_set_int(edit_mode, 0);
 }
 
+TEST_CASE_METHOD(XMLTestFixture, "a page badge built on a numbered page shows that page",
+                 "[1638][edit-swipe][home][bind_flag]") {
+    ScopedHomeConfig home_config(2);
+    app_globals_init_subjects();
+    HomePanel& panel = get_global_home_panel();
+    // The page is numbered before the home panel's XML exists, as when the
+    // panel is rebuilt over a session that already turned pages.
+    HomePanelTestAccess::fire_page_changed(panel, 0);
+    HomePanelTestAccess::fire_page_changed(panel, 1);
+
+    REQUIRE(register_component("home_panel"));
+    lv_obj_t* root = create_component("home_panel");
+    REQUIRE(root != nullptr);
+    lv_obj_t* badge = lv_obj_find_by_name(root, "page_badge");
+    REQUIRE(badge != nullptr);
+    CHECK(std::string(lv_label_get_text(badge)) == "2 / 2");
+    HomePanelTestAccess::fire_page_changed(panel, 0);
+}
+
 TEST_CASE_METHOD(XMLTestFixture, "deinit_subjects withdraws the page badge subjects",
                  "[1638][edit-swipe][home]") {
     app_globals_init_subjects();

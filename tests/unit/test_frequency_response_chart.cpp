@@ -30,6 +30,7 @@
 #include "../../include/theme_manager.h"
 #include "../../include/ui_frequency_response_chart.h"
 #include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
@@ -1565,7 +1566,14 @@ TEST_CASE("the chart fill follows the curve without per-triangle wedges",
     }
 }
 
-TEST_CASE_METHOD(FrequencyResponseChartTestFixture,
+namespace {
+/// A palette change reaches widgets only once the theme is up, as it is in the app.
+struct ThemedChartFixture : public LVGLUITestFixture {
+    lv_obj_t* screen = test_screen();
+};
+} // namespace
+
+TEST_CASE_METHOD(ThemedChartFixture,
                  "the plot takes the palette's card surface and follows a theme change",
                  "[frequency_response_chart][theme]") {
     auto& tm = ThemeManager::instance();

@@ -36,6 +36,9 @@ set(SDL_STATIC ON CACHE BOOL "" FORCE)
 set(SDL_TEST OFF CACHE BOOL "" FORCE)
 set(HELIX_SDL2_TARGET SDL2-static)
 set(HELIX_APP_KIND bundle)
+# Discovery browses through Network.framework (ios_mdns_discovery.mm): raw multicast
+# sockets need an entitlement Apple grants by hand.
+set(HELIX_APP_REPLACED_SOURCES src/network/mdns_discovery.cpp)
 include("${PROJECT_ROOT}/cmake/helix_app.cmake")
 
 target_compile_definitions(main PRIVATE
@@ -60,12 +63,16 @@ target_sources(main PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ios_orientation.mm")
 target_sources(main PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ios_https.mm")
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/ios_https.mm"
     PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+target_sources(main PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ios_mdns_discovery.mm")
+set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/ios_mdns_discovery.mm"
+    PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 
 find_library(z-lib z)
 target_link_libraries(main
     SDL2main
     ${z-lib}
     "-framework Foundation"
+    "-framework Network"
 )
 
 # CFBundleVersion is the build number the App Store orders uploads by. It is the same

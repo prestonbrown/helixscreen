@@ -17,7 +17,7 @@
     </lv_obj>
     <!-- Ghost page counter: edit mode only, more than one populated page -->
     <text_small name="page_badge"
-                bind_text="home_page_badge" text="" floating="true" align="top_mid" style_translate_y="#space_xs"
+                bind_text="home_page_badge" floating="true" align="top_mid" style_translate_y="#space_xs"
                 style_text_color="#secondary" style_text_opa="112" clickable="false">
       <bind_flag_if cond="home_edit_mode eq 1 and home_populated_pages gt 1" flag="hidden" invert="true"/>
     </text_small>

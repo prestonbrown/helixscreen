@@ -222,8 +222,9 @@ AmsBackendAd5xIfs::AmsBackendAd5xIfs(IMoonrakerAPI* api, helix::IMoonrakerClient
     system_info_.type = AmsType::AD5X_IFS;
     system_info_.type_name = "AD5X IFS";
     system_info_.total_slots = kDefaultPorts;
-    // No bypass on this machine: every path into the hub runs through a lane
-    // of the IFS, and there is no external direct-feed spool entry.
+    // The IFS has no direct-feed entry of its own, so bypass stays behind the
+    // user's "Enable Bypass Controls" override. What it switches is the
+    // firmware's mode: stock zMod's direct feed or the plugin's `external`.
     system_info_.supports_bypass = false;
     // The ENABLE bit only; AVAILABILITY comes from
     // get_endless_spool_capabilities(), which reads the _IFS_VARS latch. False
@@ -363,6 +364,8 @@ void AmsBackendAd5xIfs::set_discovery(const helix::PrinterDiscovery& discovery) 
     bin_purge_macros_ = bin_purge_macros(discovery);
     print_start_takes_tool_slots_ = helix::print_start::takes_tool_slots(discovery);
     keeps_afc_lane_map_ = discovery.has_zmod_afc();
+    has_zmod_settings_macro_ = discovery.has_macro(zmod_direct_feed::kSaveMacro);
+    has_ifs_vars_macro_ = discovery.has_macro("_IFS_VARS");
     lane_writer_awaited_ = helix::lane_writer::firmware_may_write_lane_records(discovery);
     lane_writer_objects_ = helix::lane_writer::required_status_objects(discovery);
     spdlog::debug("{} Purge bin route: _G28={} _GOTO_TRASH={} PURGE_FILAMENT={}", backend_log_tag(),
@@ -649,6 +652,27 @@ void AmsBackendAd5xIfs::handle_status(const json& status) {
 
     if (frame.save_variables) {
         apply_save_variables_locked(*frame.save_variables);
+        settle_bypass_pending_locked();
+        // A frame out of direct feed with no write of ours pending: the user
+        // left it in Z-Mod's own menu, so a record from before is stale.
+        if (!bypass_pending_ && zmod_direct_feed_applies_locked() &&
+            !zmod_direct_feed::feeds_direct(frame.save_variables->zmod_feed)) {
+            lifetime_.defer("AmsBackendAd5xIfs::drop_stale_direct_feed_record", [this]() {
+                {
+                    std::lock_guard<std::mutex> relock(mutex_);
+                    if (bypass_pending_ || !zmod_feed_ ||
+                        zmod_direct_feed::feeds_direct(*zmod_feed_)) {
+                        return;
+                    }
+                }
+                if (direct_feed_store_->load()) {
+                    spdlog::info("{} Direct feed was left outside HelixScreen; dropping the "
+                                 "saved settings",
+                                 backend_log_tag());
+                    direct_feed_store_->clear();
+                }
+            });
+        }
         state_changed = true;
     }
 
@@ -948,6 +972,7 @@ void AmsBackendAd5xIfs::apply_save_variables_locked(const ad5x::SaveVariables& p
     // and apply_zcolor_result() read them only while the module is live.
     module_at_hub_ = parsed.module_at_hub;
     module_loaded_ = parsed.module_loaded;
+    zmod_feed_ = parsed.zmod_feed;
 
     // NOTE on colors/types: <prefix>_colors and <prefix>_types live in the
     // lessWaste/bambufy plugin's PRIVATE save_variables namespace. zmod does
@@ -1962,6 +1987,12 @@ AmsSystemInfo AmsBackendAd5xIfs::get_system_info() const {
         unit.connected = ifs_answering();
     }
 
+    // Bypass the firmware reports on is always offered, so a user who switched
+    // it on outside HelixScreen can see it and switch it off.
+    if (bypass_pending_.value_or(firmware_bypass_locked())) {
+        info.supports_bypass = true;
+    }
+
     info.tool_to_slot_map.clear();
     for (int t = 0; t < kToolMapSize; ++t) {
         int port = tool_map_[static_cast<size_t>(t)];
@@ -1975,9 +2006,36 @@ AmsSystemInfo AmsBackendAd5xIfs::get_system_info() const {
     return info;
 }
 
+bool AmsBackendAd5xIfs::zmod_direct_feed_applies_locked() const {
+    return has_zmod_settings_macro_ && !has_ifs_vars_macro_ && !has_ifs_vars_ &&
+           !ifs_module_live_.load();
+}
+
+bool AmsBackendAd5xIfs::firmware_bypass_locked() const {
+    if (zmod_direct_feed_applies_locked()) {
+        return zmod_feed_ && zmod_direct_feed::feeds_direct(*zmod_feed_);
+    }
+    return external_mode_;
+}
+
+void AmsBackendAd5xIfs::settle_bypass_pending_locked() {
+    if (!bypass_pending_) {
+        return;
+    }
+    // A frame from before the firmware ran the write says nothing about it.
+    if (firmware_bypass_locked() == *bypass_pending_ || bypass_write_answered_) {
+        bypass_pending_.reset();
+    }
+}
+
 bool AmsBackendAd5xIfs::is_bypass_active() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    return external_mode_;
+    // The write is asked for but not yet echoed: a caller acting on the
+    // toggle (the external spool's Load) reads the state it asked for.
+    if (bypass_pending_) {
+        return *bypass_pending_;
+    }
+    return firmware_bypass_locked();
 }
 
 bool AmsBackendAd5xIfs::can_unload_from_toolhead(int slot_index) const {
@@ -3538,7 +3596,9 @@ bool AmsBackendAd5xIfs::remap_ready() const {
 
 helix::PrintStartParams
 AmsBackendAd5xIfs::print_start_params(const std::map<int, int>& tool_slots) const {
-    if (!print_start_takes_tool_slots_) {
+    // A start that carries a lane map turns the IFS on for that print
+    // (Z-Mod adds SILENT=1), which is what bypass is there to stop.
+    if (!print_start_takes_tool_slots_ || is_bypass_active()) {
         return {};
     }
     std::map<int, int> ports;
@@ -3688,6 +3748,12 @@ AmsError AmsBackendAd5xIfs::enable_bypass() {
     auto err = check_preconditions();
     if (!err.success())
         return err;
+    // The firmware reads these settings at every colour change and print start.
+    if (auto printing = refuse_if_printing(/*paused_blocks=*/true); !printing.success()) {
+        return printing;
+    }
+    bool direct_feed = false;
+    zmod_direct_feed::Settings current;
     {
         // The head reading the unload routing trusts: filament there is
         // unloaded before bypass takes the path.
@@ -3697,30 +3763,101 @@ AmsError AmsBackendAd5xIfs::enable_bypass() {
                             lv_tr("Filament is still loaded. Unload it before enabling bypass."),
                             "");
         }
+        direct_feed = zmod_direct_feed_applies_locked();
+        if (direct_feed && !zmod_feed_) {
+            // Saving defaults as the user's values would restore over their own.
+            return AmsErrorHelper::wrong_state("Z-Mod settings not read yet",
+                                               "a save_variables frame");
+        }
+        current = zmod_feed_.value_or(zmod_direct_feed::Settings{});
     }
 
     spdlog::info("{} Enabling bypass (external) mode", backend_log_tag());
+    if (direct_feed) {
+        // Saved before the write, so a write that lands and an app that dies
+        // before the next frame still leave the user's values to restore.
+        // Settings already feeding direct are not the user's: a second enable
+        // keeps the first one's record.
+        if (!zmod_direct_feed::feeds_direct(current)) {
+            direct_feed_store_->save(current);
+        }
+        return send_bypass_write(zmod_direct_feed::enable_gcode(), true);
+    }
     if (!has_ifs_vars_) {
-        // Native ZMOD has no external/bypass mode variable — update local state only
+        // No firmware bypass to switch: the mode is ours alone.
         std::lock_guard<std::mutex> lock(mutex_);
         external_mode_ = true;
         return AmsErrorHelper::success();
     }
-    return write_ifs_var("external", "1");
+    return send_bypass_write("_IFS_VARS external=1", true);
 }
 
 AmsError AmsBackendAd5xIfs::disable_bypass() {
     auto err = check_preconditions();
     if (!err.success())
         return err;
+    if (auto printing = refuse_if_printing(/*paused_blocks=*/true); !printing.success()) {
+        return printing;
+    }
+    bool direct_feed = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        direct_feed = zmod_direct_feed_applies_locked();
+    }
 
     spdlog::info("{} Disabling bypass (external) mode", backend_log_tag());
+    if (direct_feed) {
+        const auto saved = direct_feed_store_->load();
+        // The record goes only once the firmware has taken the values back
+        // (the completion runs on main); a failed write keeps it for the next
+        // attempt, and the router puts Klipper's refusal on screen.
+        std::function<void()> on_restored;
+        if (saved) {
+            on_restored = [this]() { direct_feed_store_->clear(); };
+        }
+        return send_bypass_write(zmod_direct_feed::restore_gcode(saved), false,
+                                 std::move(on_restored));
+    }
     if (!has_ifs_vars_) {
         std::lock_guard<std::mutex> lock(mutex_);
         external_mode_ = false;
         return AmsErrorHelper::success();
     }
-    return write_ifs_var("external", "0");
+    return send_bypass_write("_IFS_VARS external=0", false);
+}
+
+AmsError AmsBackendAd5xIfs::send_bypass_write(const std::string& gcode, bool target,
+                                              std::function<void()> on_answered) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        bypass_pending_ = target;
+        bypass_write_answered_ = false;
+    }
+    // Both continuations run on main, behind the frames that came before them.
+    AmsError sent = execute_gcode(
+        gcode,
+        [this, on_answered = std::move(on_answered)]() {
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                bypass_write_answered_ = true;
+            }
+            if (on_answered) {
+                on_answered();
+            }
+        },
+        [this](const MoonrakerError&) {
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                bypass_pending_.reset();
+            }
+            emit_event(EVENT_STATE_CHANGED);
+        },
+        /*silent=*/true);
+    if (!sent.success()) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        bypass_pending_.reset();
+    }
+    return sent;
 }
 
 std::string AmsBackendAd5xIfs::build_color_list_value() const {

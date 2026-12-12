@@ -170,8 +170,7 @@
               <spinner size="sm">
                 <bind_flag_if_eq subject="is_measuring_has_progress" flag="hidden" ref_value="1"/>
               </spinner>
-              <text_small name="measuring_step_label"
-                          bind_text="is_measuring_step_label" text="" style_text_color="#text_muted"/>
+              <text_small name="measuring_step_label" bind_text="is_measuring_step_label" style_text_color="#text_muted"/>
             </lv_obj>
             <text_small width="100%"
                         text="Do not touch the printer during calibration" style_text_color="#text_muted"
