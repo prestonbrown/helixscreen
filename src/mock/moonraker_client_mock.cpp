@@ -487,9 +487,9 @@ void MoonrakerClientMock::Impl::init(PrinterType type, double speedup_factor) {
     if (const char* klippy_error = std::getenv("HELIX_MOCK_KLIPPY_ERROR");
         klippy_error && klippy_error[0]) {
         klippy_state_.store(KlippyState::ERROR);
-        klippy_error_message_ = klippy_error;
+        set_klippy_error_message(klippy_error);
         spdlog::info("[MoonrakerClientMock] HELIX_MOCK_KLIPPY_ERROR — Klippy in error: \"{}\"",
-                     klippy_error_message_);
+                     klippy_error);
     }
 
     // HELIX_MOCK_EXCLUDE_OBJECTS=<n>|1 — publish a synthetic multi-object plate at
@@ -2497,6 +2497,7 @@ void MoonrakerClientMock::Impl::dispatch_initial_state() {
 
     double z_offset = gcode_offset_z_.load();
     KlippyState klippy = klippy_state_.load();
+    const std::string error_message = klippy_error_message();
     std::string klippy_str = "ready";
     switch (klippy) {
     case KlippyState::STARTUP:
@@ -2538,8 +2539,8 @@ void MoonrakerClientMock::Impl::dispatch_initial_state() {
         {"webhooks",
          {{"state", klippy_str},
           {"state_message", klippy == KlippyState::SHUTDOWN ? std::string(kM112ShutdownMessage)
-                            : klippy == KlippyState::ERROR && !klippy_error_message_.empty()
-                                ? klippy_error_message_
+                            : klippy == KlippyState::ERROR && !error_message.empty()
+                                ? error_message
                                 : std::string("Printer is ready")}}},
         {"print_stats", {{"state", print_state_str}, {"filename", filename}}},
         {"virtual_sdcard", {{"progress", progress}}},

@@ -164,9 +164,11 @@ class MoonrakerClientMock::Impl {
         restart_outcome_.store(state);
     }
     void set_klippy_error_message(std::string message) {
+        std::lock_guard<std::mutex> lock(klippy_error_mutex_);
         klippy_error_message_ = std::move(message);
     }
-    const std::string& klippy_error_message() const {
+    std::string klippy_error_message() const {
+        std::lock_guard<std::mutex> lock(klippy_error_mutex_);
         return klippy_error_message_;
     }
 
@@ -1984,6 +1986,8 @@ class MoonrakerClientMock::Impl {
     // Klippy service state (for RESTART/FIRMWARE_RESTART simulation)
     std::atomic<KlippyState> klippy_state_{KlippyState::READY};
     std::atomic<KlippyState> restart_outcome_{KlippyState::READY};
+    // printer.info reads it on the restart thread's poll step too.
+    mutable std::mutex klippy_error_mutex_;
     std::string klippy_error_message_;
 
     // Fan speed tracking (multiple fans by name)
