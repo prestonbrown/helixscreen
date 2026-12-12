@@ -41,6 +41,7 @@
 #include "system/moonraker_local_probe.h"
 #include "system/telemetry_manager.h"
 #include "system/update_checker.h"
+#include "timezone_env.h"
 #include "touch_calibration_wrapper.h"
 #include "utils/network_validation.h"
 #include "wifi_link_monitor.h"
@@ -358,9 +359,14 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
     if (!klipper_log.empty()) {
         try {
             std::string from;
+            // Only a Moonraker on this host stamps in a zone we can read.
+            const std::optional<std::string> moonraker_zone =
+                options.log_locator || moonraker_on_this_host()
+                    ? helix::timezone_env::host_log_posix_tz()
+                    : std::nullopt;
             const std::time_t connected =
                 last_klippy_connection(moonraker_log, LocalEventJournal::instance().snapshot(),
-                                       options.log_locator || moonraker_on_this_host(), &from);
+                                       moonraker_zone ? moonraker_zone->c_str() : nullptr, &from);
             json meta = assess_klipper_log(klipper_origin, last_klippy_log_stamp(klipper_log),
                                            connected, from);
             const std::string banner = stale_klipper_log_banner(meta);
@@ -2741,18 +2747,14 @@ std::string asctime_to_iso(const std::string& s) {
     return {};
 }
 
-/// The parsed local-time stamp as Unix seconds through this host's zone; 0 if
-/// unparseable.
-std::time_t local_stamp_to_time(const std::string& stamp) {
-    std::tm tm{};
-    if (std::sscanf(stamp.c_str(), "%d-%d-%d %d:%d:%d", &tm.tm_year, &tm.tm_mon, &tm.tm_mday,
-                    &tm.tm_hour, &tm.tm_min, &tm.tm_sec) != 6)
+/// The parsed wall-clock stamp as Unix seconds in the zone @p posix_tz
+/// describes; 0 if either is unreadable.
+std::time_t zone_stamp_to_time(const std::string& stamp, const char* posix_tz) {
+    int y = 0, mo = 0, d = 0, h = 0, mi = 0, s = 0;
+    if (std::sscanf(stamp.c_str(), "%d-%d-%d %d:%d:%d", &y, &mo, &d, &h, &mi, &s) != 6)
         return 0;
-    tm.tm_year -= 1900;
-    tm.tm_mon -= 1;
-    tm.tm_isdst = -1;
-    const std::time_t t = std::mktime(&tm);
-    return t < 0 ? 0 : t;
+    const auto t = helix::timezone_env::posix_local_to_utc(posix_tz, y, mo, d, h, mi, s);
+    return t && *t > 0 ? static_cast<std::time_t>(*t) : 0;
 }
 
 /// Lines of @p text, newest first.
@@ -2796,18 +2798,18 @@ std::string DebugBundleCollector::last_klippy_log_stamp(const std::string& log) 
 
 std::time_t DebugBundleCollector::last_klippy_connection(const std::string& moonraker_log,
                                                          const std::vector<JournalEntry>& journal,
-                                                         bool moonraker_clock_is_local,
+                                                         const char* moonraker_posix_tz,
                                                          std::string* from) {
     std::time_t best = 0;
     std::string best_from;
 
-    // Moonraker stamps its log in the printer's local time, which this host's
-    // zone converts only when this host IS the printer.
-    if (moonraker_clock_is_local) {
+    // Moonraker stamps its log in its host's zone, which is not the zone the
+    // screen shows once the user picks one.
+    if (moonraker_posix_tz != nullptr) {
         for_each_line_backward(moonraker_log, [&](std::string_view line) {
             if (line.find("Klippy Connection Established") == std::string_view::npos)
                 return false;
-            const std::time_t t = local_stamp_to_time(leading_iso_stamp(line));
+            const std::time_t t = zone_stamp_to_time(leading_iso_stamp(line), moonraker_posix_tz);
             if (t > 0) {
                 best = t;
                 best_from = "moonraker.log";

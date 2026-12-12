@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -57,6 +58,22 @@ void apply_system();
 // returns false for anything else.
 [[nodiscard]] bool posix_offsets(const char* posix_tz, int& jan_minutes_east,
                                  int& jul_minutes_east);
+
+// The UTC instant (Unix seconds) of a wall-clock time in the zone a POSIX TZ
+// rule describes: a fixed offset ("UTC0", "<+0545>-5:45") or one with M-form
+// summer time ("EST5EDT,M3.2.0,M11.1.0"), northern or southern. Reads the rule
+// without touching the process zone. Nothing for a rule it cannot read
+// (J-form or day-of-year transitions included).
+[[nodiscard]] std::optional<std::int64_t> posix_local_to_utc(const char* posix_tz, int year,
+                                                             int month, int day, int hour,
+                                                             int minute, int second);
+
+// The POSIX rule of the zone this host's other processes (Moonraker, Klipper)
+// write their logs in: system_posix_tz() of the TZ this process inherited,
+// never the zone apply() chose for the screen. "UTC0" when the host names no
+// zone at all, which is what libc then uses. Nothing when the host names one
+// whose rule cannot be read.
+[[nodiscard]] std::optional<std::string> host_log_posix_tz();
 
 // Whether @p tz can be carried in a JSON string and handed to a device as a
 // POSIX TZ value: 1-63 printable ASCII characters, none of them a space, ';',

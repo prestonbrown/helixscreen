@@ -469,3 +469,38 @@ TEST_CASE("tzif footer: the host zone is read from a path, none when it is missi
     CHECK_FALSE(host_posix_tz((dir / "missing").c_str()));
     fs::remove_all(dir);
 }
+
+TEST_CASE("timezone_env: posix_local_to_utc places a wall-clock time by a POSIX rule",
+          "[timezone_env][posix_local]") {
+    using helix::timezone_env::posix_local_to_utc;
+    const auto at = [](const char* rule, int y, int mo, int d, int h, int mi, int s) {
+        return posix_local_to_utc(rule, y, mo, d, h, mi, s);
+    };
+
+    SECTION("fixed zones") {
+        CHECK(at("UTC0", 2026, 1, 15, 12, 0, 0) == 1768478400);
+        CHECK(at("JST-9", 2026, 1, 15, 12, 0, 0) == 1768446000);
+        CHECK(at("<+0545>-5:45", 2026, 1, 15, 12, 0, 0) == 1768478400 - 345 * 60);
+    }
+    SECTION("northern summer time, across both of its edges") {
+        const char* ny = "EST5EDT,M3.2.0,M11.1.0";
+        CHECK(at(ny, 2026, 1, 15, 12, 0, 0) == 1768496400);
+        CHECK(at(ny, 2026, 7, 15, 12, 0, 0) == 1784131200);
+        // 01:59:59 EST and 03:00:00 EDT on 8 March are one second apart.
+        CHECK(at(ny, 2026, 3, 8, 1, 59, 59) == 1772953199);
+        CHECK(at(ny, 2026, 3, 8, 3, 0, 0) == 1772953200);
+        // 00:59:59 EDT and 02:00:00 EST on 1 November.
+        CHECK(at(ny, 2026, 11, 1, 0, 59, 59) == 1793509199);
+        CHECK(at(ny, 2026, 11, 1, 2, 0, 0) == 1793516400);
+    }
+    SECTION("southern summer time spans the new year") {
+        const char* syd = "AEST-10AEDT,M10.1.0,M4.1.0/3";
+        CHECK(at(syd, 2026, 1, 15, 12, 0, 0) == 1768478400 - 11 * 3600);
+        CHECK(at(syd, 2026, 7, 15, 12, 0, 0) == 1784116800 - 10 * 3600);
+    }
+    SECTION("a rule it cannot read places nothing") {
+        CHECK_FALSE(at("garbage", 2026, 1, 15, 12, 0, 0).has_value());
+        CHECK_FALSE(at("EST5EDT,J60,J300", 2026, 1, 15, 12, 0, 0).has_value());
+        CHECK_FALSE(at(nullptr, 2026, 1, 15, 12, 0, 0).has_value());
+    }
+}

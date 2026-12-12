@@ -2238,15 +2238,30 @@ class HelixPlr:
         except Exception as e:
             logging.warning("HelixPrint: PLR could not turn the heaters off: %s", e)
 
-    async def _check_ready(self) -> Tuple[str, Optional[float]]:
-        """Klipper ready and idle; returns (toolhead.homed_axes, toolhead Z)."""
+    async def _check_ready(self, gcode_idle: bool = False) -> Tuple[str, Optional[float]]:
+        """Klipper ready and idle; returns (toolhead.homed_axes, toolhead Z).
+
+        With `gcode_idle`, also no G-code running: idle_timeout reads
+        "Printing" while any client's command executes, such as a firmware's
+        own restore. A command that ends within GCODE_IDLE_WAIT_S (a jog, a
+        temperature set) is waited out."""
         if not self.klippy_ready:
             raise self._error("plr_klippy_error", "Klipper is not ready", 503)
-        status = await self._query({"print_stats": ["state"],
-                                    "toolhead": ["homed_axes", "position"]})
-        state = _obj(status, "print_stats").get("state")
-        if state in ("printing", "paused"):
-            raise self._error("plr_busy", "printer is %s" % state, 409)
+        objects = {"print_stats": ["state"], "toolhead": ["homed_axes", "position"]}
+        if gcode_idle:
+            objects["idle_timeout"] = ["state"]
+        started = self.clock()
+        while True:
+            status = await self._query(objects)
+            state = _obj(status, "print_stats").get("state")
+            if state in ("printing", "paused"):
+                raise self._error("plr_busy", "printer is %s" % state, 409)
+            if not gcode_idle or _obj(status, "idle_timeout").get("state") != "Printing":
+                break
+            if self.clock() - started >= GCODE_IDLE_WAIT_S:
+                raise self._error("plr_busy", "printer is running G-code from another client; "
+                                  "let it finish, then resume", 409)
+            await self._sleep(READY_POLL_S)
         th = _obj(status, "toolhead")
         homed = th.get("homed_axes")
         position = _vec(th.get("position"), 3)
@@ -2277,7 +2292,7 @@ class HelixPlr:
         run = self._run
         try:
             try:
-                homed, z_now = await self._check_ready()
+                homed, z_now = await self._check_ready(gcode_idle=True)
                 profile = await self.profile()
                 motion = self._prepare_motion(plan, homed, z_now) \
                     if plan.backend == "generic" else None
@@ -2388,7 +2403,7 @@ class HelixPlr:
         run = self._run
         try:
             try:
-                homed, _ = await self._check_ready()
+                homed, _ = await self._check_ready(gcode_idle=True)
                 profile = await self.profile()
                 self._check_machine_unchanged(plan, homed)
             except Exception as e:
@@ -2588,6 +2603,10 @@ PLR_STATUS_EVENT = "helix_print:plr_status"
 # The app's default request timeout is 60 s.
 READY_WAIT_S = 45.0
 READY_POLL_S = 0.25
+
+# prepare and commit wait this long for another client's G-code to finish
+# before refusing.
+GCODE_IDLE_WAIT_S = 2.0
 
 # A plan whose scan takes longer replies {"pending": true} and announces itself.
 PLAN_SYNC_WAIT_S = 10.0

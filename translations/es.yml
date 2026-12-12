@@ -273,6 +273,7 @@ translations:
   A print is already running: 'Ya hay una impresión en curso'
   A print is already running.: Ya hay una impresión en curso.
   A print is in progress - restart still pending: 'Hay una impresión en curso - reinicio pendiente'
+  A print is on the bed. {} may move the toolhead into it. Run it?: 'Hay una impresión en la cama. {} puede mover el cabezal contra ella. ¿Ejecutarlo?'
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: Se está imprimiendo en este gate. HelixScreen borró su propia copia; bórralo de nuevo cuando termine la impresión.
   A print is running. Apply the result after it ends.: Hay una impresión en curso. Aplica el resultado cuando termine.
   A print started: 'Se inició una impresión'
@@ -4634,6 +4635,7 @@ translations:
   Run Dangerous Macro?: ¿Ejecutar macro peligroso?
   Run INDX setup: Ejecutar la configuración de INDX
   Run Macro: Ejecutar macro
+  Run Macro During Print?: '¿Ejecutar macro durante la impresión?'
   Run Macro?: ¿Ejecutar macro?
   Run a Klipper macro when preheating this material: Ejecutar un macro de Klipper al precalentar este material
   Run a bed mesh calibration and save it, or fix the profile name in the start G-code.: Haz una calibración de malla de cama y guárdala, o corrige el nombre del perfil en el G-code de inicio.

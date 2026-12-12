@@ -198,6 +198,130 @@ bool posix_offsets(const char* posix_tz, int& jan_minutes_east, int& jul_minutes
     return true;
 }
 
+namespace {
+
+/// Days from 1970-01-01 to the given civil date (proleptic Gregorian).
+std::int64_t days_from_civil(int y, int m, int d) {
+    y -= m <= 2 ? 1 : 0;
+    const int era = (y >= 0 ? y : y - 399) / 400;
+    const int yoe = y - era * 400;
+    const int doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    const int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return static_cast<std::int64_t>(era) * 146097 + doe - 719468;
+}
+
+int days_in_month(int y, int m) {
+    static constexpr int kDays[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    const bool leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    return m == 2 && leap ? 29 : kDays[m - 1];
+}
+
+/// One ",Mm.w.d[/time]" transition: the local wall time it happens at.
+struct MRule {
+    int month = 0;
+    int week = 0;    ///< 1-4, or 5 for the last
+    int weekday = 0; ///< 0 = Sunday
+    int seconds = 2 * 3600;
+};
+
+bool parse_m_rule_full(const char*& p, MRule& out) {
+    if (*p != ',' || p[1] != 'M') {
+        return false;
+    }
+    p += 2;
+    char* end = nullptr;
+    const long m = std::strtol(p, &end, 10);
+    if (end == p || *end != '.' || m < 1 || m > 12) {
+        return false;
+    }
+    p = end + 1;
+    const long w = std::strtol(p, &end, 10);
+    if (end == p || *end != '.' || w < 1 || w > 5) {
+        return false;
+    }
+    p = end + 1;
+    const long d = std::strtol(p, &end, 10);
+    if (end == p || d < 0 || d > 6) {
+        return false;
+    }
+    p = end;
+    out.month = static_cast<int>(m);
+    out.week = static_cast<int>(w);
+    out.weekday = static_cast<int>(d);
+    if (*p == '/') {
+        ++p;
+        int minutes_east = 0;
+        // A transition time is written like an offset, but east is not negated.
+        if (!parse_tz_offset(p, minutes_east)) {
+            return false;
+        }
+        out.seconds = -minutes_east * 60;
+    }
+    return true;
+}
+
+/// Seconds from local midnight of 1 January of @p year to the rule's moment.
+std::int64_t m_rule_local_seconds(const MRule& r, int year) {
+    const std::int64_t first = days_from_civil(year, r.month, 1);
+    // 1970-01-01 was a Thursday (weekday 4).
+    const int first_weekday = static_cast<int>(((first % 7) + 7 + 4) % 7);
+    int day = 1 + (r.weekday - first_weekday + 7) % 7 + (r.week - 1) * 7;
+    while (day > days_in_month(year, r.month)) {
+        day -= 7;
+    }
+    return (days_from_civil(year, r.month, day) - days_from_civil(year, 1, 1)) * 86400 + r.seconds;
+}
+
+} // namespace
+
+std::optional<std::int64_t> posix_local_to_utc(const char* posix_tz, int year, int month, int day,
+                                               int hour, int minute, int second) {
+    if (posix_tz == nullptr || month < 1 || month > 12) {
+        return std::nullopt;
+    }
+    const char* p = posix_tz;
+    int std_offset = 0;
+    if (!parse_tz_name(p) || !parse_tz_offset(p, std_offset)) {
+        return std::nullopt;
+    }
+    const std::int64_t wall =
+        days_from_civil(year, month, day) * 86400 + hour * 3600 + minute * 60 + second;
+    if (*p == '\0') {
+        return wall - static_cast<std::int64_t>(std_offset) * 60;
+    }
+    if (!parse_tz_name(p)) {
+        return std::nullopt;
+    }
+    int dst_offset = std_offset + 60;
+    if (*p != ',' && *p != '\0' && !parse_tz_offset(p, dst_offset)) {
+        return std::nullopt;
+    }
+    MRule start;
+    MRule end;
+    if (!parse_m_rule_full(p, start) || !parse_m_rule_full(p, end) || *p != '\0') {
+        return std::nullopt;
+    }
+    // Both edges are read on the wall clock: summer time starts at a standard-time
+    // wall moment and ends at a summer-time one.
+    const std::int64_t into_year = wall - days_from_civil(year, 1, 1) * 86400;
+    const std::int64_t starts = m_rule_local_seconds(start, year);
+    const std::int64_t ends = m_rule_local_seconds(end, year);
+    const bool summer = starts < ends ? (into_year >= starts && into_year < ends)
+                                      : (into_year >= starts || into_year < ends);
+    return wall - static_cast<std::int64_t>(summer ? dst_offset : std_offset) * 60;
+}
+
+std::optional<std::string> host_log_posix_tz() {
+    const std::optional<std::string> inherited = inherited_tz();
+    if (auto rule = system_posix_tz(inherited ? inherited->c_str() : nullptr)) {
+        return rule;
+    }
+    if (!system_zone_known()) {
+        return std::string("UTC0");
+    }
+    return std::nullopt;
+}
+
 bool plausible_posix_tz(std::string_view tz) {
     if (tz.empty() || tz.size() > 63) {
         return false;

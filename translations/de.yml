@@ -273,6 +273,7 @@ translations:
   A print is already running: 'Ein Druck läuft bereits'
   A print is already running.: Ein Druck läuft bereits.
   A print is in progress - restart still pending: 'Ein Druck läuft - Neustart noch ausstehend'
+  A print is on the bed. {} may move the toolhead into it. Run it?: 'Ein Druck liegt auf dem Heizbett. {} kann den Werkzeugkopf hineinfahren. Ausführen?'
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: Auf diesem Gate läuft ein Druck. HelixScreen hat seine eigene Kopie gelöscht; leere ihn nach Druckende erneut.
   A print is running. Apply the result after it ends.: Ein Druck läuft. Übernimm das Ergebnis, wenn er fertig ist.
   A print started: 'Ein Druck wurde gestartet'
@@ -4634,6 +4635,7 @@ translations:
   Run Dangerous Macro?: Gefährliches Makro ausführen?
   Run INDX setup: INDX-Einrichtung starten
   Run Macro: Makro ausführen
+  Run Macro During Print?: 'Makro während des Drucks ausführen?'
   Run Macro?: Makro ausführen?
   Run a Klipper macro when preheating this material: Klipper-Makro beim Vorheizen dieses Materials ausführen
   Run a bed mesh calibration and save it, or fix the profile name in the start G-code.: Eine Bettnetz-Kalibrierung ausführen und speichern, oder den Profilnamen im Start-G-Code korrigieren.

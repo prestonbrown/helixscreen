@@ -1498,6 +1498,7 @@ class FakePrinter:
         self.heats = True
         self.homed = ""
         self.state = "standby"
+        self.idle = []                    # idle_timeout states to answer, one per query
         self.fail_on = None
         self.nozzle_rate = None
         self.nozzle_target = 0.0
@@ -1546,6 +1547,8 @@ class FakePrinter:
         out = {}
         if "print_stats" in objects:
             out["print_stats"] = {"state": self.state}
+        if "idle_timeout" in objects:
+            out["idle_timeout"] = {"state": self.idle.pop(0) if self.idle else "Ready"}
         if "heater_bed" in objects:
             if self.bed_rate is not None and self.bed < self.bed_target:
                 self.bed = min(self.bed_target, self.bed + self.bed_rate)
@@ -1882,6 +1885,37 @@ def test_a_printing_printer_is_busy(plr, helix, resume):
     helix.klippy_apis.query_objects.side_effect = printing
     with pytest.raises(Exception, match="plr_busy"):
         run(plr.handle_prepare(Req(plan_id=plan_id)))
+
+
+def test_prepare_waits_out_gcode_another_client_is_running(plr, helix, resume):
+    # Another client's restore holds Klipper's G-code queue: nothing of the
+    # resume may move the machine beside it.
+    plan_id = run(plr.handle_plan(Req()))["plan_id"]
+    before = len(sent(helix))
+    plr.printer.idle = ["Printing"] * 100
+    with pytest.raises(Exception, match="plr_busy: printer is running G-code"):
+        run(plr.handle_prepare(Req(plan_id=plan_id)))
+    assert sent(helix)[before:] == []
+
+
+def test_prepare_goes_ahead_once_a_short_command_finishes(plr, helix, resume):
+    # A jog or a temperature set finishing as the button is tapped is no reason
+    # to refuse.
+    plan_id = run(plr.handle_plan(Req()))["plan_id"]
+    plr.printer.idle = ["Printing", "Printing"]
+    assert run(plr.handle_prepare(Req(plan_id=plan_id)))["ok"]
+
+
+def test_commit_waits_out_gcode_another_client_is_running(plr, helix, resume):
+    plan_id = run(plr.handle_plan(Req()))["plan_id"]
+    run(plr.handle_prepare(Req(plan_id=plan_id)))
+    before = len(sent(helix))
+    plr.printer.idle = ["Printing"] * 100
+    with pytest.raises(Exception, match="plr_busy: printer is running G-code"):
+        run(plr.handle_commit(Req(plan_id=plan_id, z_reference="trusted",
+                                  confirmations={"part_attached": True, "z_confirmed": True})))
+    assert sent(helix)[before:] == []
+    assert plr._sequence == "prepared"
 
 
 def test_a_failed_start_unmarks_and_turns_heaters_off(plr, helix, resume, monkeypatch):

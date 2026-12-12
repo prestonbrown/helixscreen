@@ -417,6 +417,15 @@ class StandardMacros {
                                             const helix::PrinterDiscovery& hardware) const;
 
     /**
+     * @brief Whether @p macro_name controls the print job itself
+     *
+     * CANCEL_PRINT, PAUSE and RESUME, and whatever the Cancel, Pause and Resume
+     * slots run on this printer (a firmware's renamed macro included).
+     * Case-insensitive.
+     */
+    [[nodiscard]] bool is_print_control_macro(const std::string& macro_name) const;
+
+    /**
      * @brief Get slot enum from slot name
      * @param name Slot name (e.g., "load_filament")
      * @return Slot enum, or nullopt if not found

@@ -13,9 +13,12 @@
 #include "macro_param_cache.h"
 #include "macro_param_defaults.h"
 #include "macro_param_modal.h"
+#include "print_lifecycle_state.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
+#include "standard_macros.h"
 #include "system/usage_actions.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -73,9 +76,17 @@ void run_macro_after_confirm(MacroExecCtx ctx) {
     }
 }
 
+void run_home_macro_from(IMoonrakerAPI* api, const HomeMacroRun& run, bool held_job_confirmed);
+
 } // namespace
 
 void run_home_macro(IMoonrakerAPI* api, const HomeMacroRun& run) {
+    run_home_macro_from(api, run, /*held_job_confirmed=*/false);
+}
+
+namespace {
+
+void run_home_macro_from(IMoonrakerAPI* api, const HomeMacroRun& run, bool held_job_confirmed) {
     const std::string log_tag = fmt::format("[{}]", run.caller_tag ? run.caller_tag : "HomeMacro");
     if (!api) {
         spdlog::warn("{} No API available", log_tag);
@@ -94,9 +105,23 @@ void run_home_macro(IMoonrakerAPI* api, const HomeMacroRun& run) {
     req.confirm_plain_run = run.require_confirmation &&
                             SafetySettingsManager::instance().get_macro_require_confirmation();
     req.saved_values = defaults.values;
+    req.job_holds_machine =
+        job_holds_machine(get_printer_state().print_state().get_print_lifecycle());
+    req.held_job_confirmed = held_job_confirmed;
+    req.print_control = StandardMacros::instance().is_print_control_macro(macro_name);
 
     const MacroRunDecision decision = decide_macro_run(cached, req);
     const MacroRunAction action = decision.action;
+
+    // A print on the bed: one confirmation, which the control's own opt-out cannot
+    // disarm. Past it the run goes on as if the control had asked nothing.
+    if (action == MacroRunAction::ConfirmHeldJob) {
+        ui::confirm_macro_during_print(get_display_name(macro_name, DeviceType::MACRO), [api, run] {
+            run_home_macro_from(api, run,
+                                /*held_job_confirmed=*/true);
+        });
+        return;
+    }
 
     // A dangerous macro is always confirmed: a home-screen control is one accidental tap
     // away from EMERGENCY_STOP / FIRMWARE_RESTART (#925). The control's opt-out cannot
@@ -149,5 +174,7 @@ void run_home_macro(IMoonrakerAPI* api, const HomeMacroRun& run) {
     // Parameters known or unknown: the parameter modal is itself the confirmation step.
     run_macro_after_confirm({macro_name, api, run.parent_screen, defaults, log_tag});
 }
+
+} // namespace
 
 } // namespace helix

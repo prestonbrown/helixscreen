@@ -936,6 +936,19 @@ lv_obj_t* confirm_config_rewrite(const char* title, std::string_view what, const
                                  const ConfirmOptions& options = {});
 
 /**
+ * @brief "Run Macro During Print?" before a user macro runs while a print holds the machine
+ *
+ * Any macro may move the toolhead over the part on the bed. Every surface
+ * that runs a user macro shows this one dialog when decide_macro_run()
+ * answers ConfirmHeldJob, so the wording and severity cannot drift apart.
+ *
+ * @param display_name The macro as the user knows it (get_display_name())
+ */
+lv_obj_t* confirm_macro_during_print(const std::string& display_name,
+                                     helix::SharedCallback<void()> on_confirm,
+                                     const ConfirmOptions& options = {});
+
+/**
  * @brief Single-button alert whose callback never touches a widget
  *
  * Single-button form of modal_confirm() - see there for the contract.
