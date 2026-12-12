@@ -432,8 +432,8 @@ static bool is_appended_registry_default(const PanelWidgetEntry& entry) {
 nlohmann::json PanelWidgetConfig::serialize_pages() const {
     json pages_json = json::array();
     for (const auto& page : pages_) {
-        json page_obj;
-        page_obj["id"] = page.id;
+        json_util::ObjectBuilder page_obj;
+        page_obj.add("id", page.id);
 
         // The first page is read back with the registry defaults appended, so
         // writing those defaults out would cost every printer's settings.json
@@ -445,36 +445,40 @@ nlohmann::json PanelWidgetConfig::serialize_pages() const {
             if (registry_appended_on_read && is_appended_registry_default(entry)) {
                 continue;
             }
-            json item = {{"id", entry.id}, {"enabled", entry.enabled}};
+            json_util::ObjectBuilder item;
+            item.add("id", entry.id).add("enabled", entry.enabled);
             if (!entry.config.empty()) {
-                item["config"] = entry.config;
+                item.add("config", entry.config);
             }
             // Always write grid coordinates so auto-placed positions survive reload
-            item["col"] = entry.col;
-            item["row"] = entry.row;
-            item["colspan"] = entry.colspan;
-            item["rowspan"] = entry.rowspan;
-            widgets_array.push_back(std::move(item));
+            item.add("col", entry.col)
+                .add("row", entry.row)
+                .add("colspan", entry.colspan)
+                .add("rowspan", entry.rowspan);
+            widgets_array.push_back(item.build());
         }
         // The saved entries no definition vouches for ride after the known
         // ones, verbatim, so the layout keeps them until the definition returns.
         for (const auto& item : page.retained) {
             widgets_array.push_back(item);
         }
-        page_obj["widgets"] = std::move(widgets_array);
-        pages_json.push_back(std::move(page_obj));
+        page_obj.add("widgets", std::move(widgets_array));
+        pages_json.push_back(page_obj.build());
     }
 
-    json out;
-    out["pages"] = std::move(pages_json);
-    out["main_page_index"] = main_page_index_;
-    out["next_page_id"] = next_page_id_;
+    json_util::ObjectBuilder out;
+    out.add("pages", std::move(pages_json));
+    out.add("main_page_index", static_cast<std::int64_t>(main_page_index_));
+    out.add("next_page_id", next_page_id_);
     // Inside the payload so a parked grid carries the block its own
     // arrangement was stamped with.
     if (has_default_) {
-        out["default"] = {{"signature", default_signature_}, {"hash", default_hash_}};
+        out.add("default", json_util::ObjectBuilder()
+                               .add("signature", default_signature_)
+                               .add("hash", default_hash_)
+                               .build());
     }
-    return out;
+    return out.build();
 }
 
 void PanelWidgetConfig::stamp_default(std::string signature) {
