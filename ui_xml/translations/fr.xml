@@ -248,6 +248,7 @@
   <translation tag="A print is already running" fr="Une impression est déjà en cours"/>
   <translation tag="A print is already running." fr="Une impression est déjà en cours."/>
   <translation tag="A print is in progress - restart still pending" fr="Une impression est en cours - redémarrage en attente"/>
+  <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" fr="Une impression est sur le plateau. {} peut déplacer la tête d&apos;outil dedans. L&apos;exécuter ?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." fr="Une impression est en cours sur ce gate. HelixScreen a effacé sa propre copie ; effacez-le à nouveau une fois l&apos;impression terminée."/>
   <translation tag="A print is running. Apply the result after it ends." fr="Une impression est en cours. Appliquez le résultat quand elle sera terminée."/>
   <translation tag="A print started" fr="Une impression a démarré"/>
@@ -4490,6 +4491,7 @@
   <translation tag="Run Dangerous Macro?" fr="Exécuter le macro dangereux ?"/>
   <translation tag="Run INDX setup" fr="Lancer la configuration d&apos;INDX"/>
   <translation tag="Run Macro" fr="Exécuter la macro"/>
+  <translation tag="Run Macro During Print?" fr="Exécuter la macro pendant l&apos;impression ?"/>
   <translation tag="Run Macro?" fr="Exécuter la macro ?"/>
   <translation tag="Run a Klipper macro when preheating this material" fr="Exécuter une macro Klipper lors du préchauffage de ce matériau"/>
   <translation tag="Run a bed mesh calibration and save it, or fix the profile name in the start G-code." fr="Lancez une calibration du maillage du plateau et enregistrez-la, ou corrigez le nom du profil dans le G-code de démarrage."/>

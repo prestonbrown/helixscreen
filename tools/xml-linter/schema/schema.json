@@ -2088,6 +2088,9 @@
         "bind_color": {
           "type": "color"
         },
+        "bind_color_hex": {
+          "type": "color"
+        },
         "colors": {
           "type": "color"
         },

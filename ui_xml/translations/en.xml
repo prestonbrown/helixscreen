@@ -242,6 +242,7 @@
   <translation tag="A print is already running" en="A print is already running"/>
   <translation tag="A print is already running." en="A print is already running."/>
   <translation tag="A print is in progress - restart still pending" en="A print is in progress - restart still pending"/>
+  <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" en="A print is on the bed. {} may move the toolhead into it. Run it?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." en="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes."/>
   <translation tag="A print is running. Apply the result after it ends." en="A print is running. Apply the result after it ends."/>
   <translation tag="A print started" en="A print started"/>
@@ -4484,6 +4485,7 @@
   <translation tag="Run Dangerous Macro?" en="Run Dangerous Macro?"/>
   <translation tag="Run INDX setup" en="Run INDX setup"/>
   <translation tag="Run Macro" en="Run Macro"/>
+  <translation tag="Run Macro During Print?" en="Run Macro During Print?"/>
   <translation tag="Run Macro?" en="Run Macro?"/>
   <translation tag="Run a Klipper macro when preheating this material" en="Run a Klipper macro when preheating this material"/>
   <translation tag="Run a bed mesh calibration and save it, or fix the profile name in the start G-code." en="Run a bed mesh calibration and save it, or fix the profile name in the start G-code."/>

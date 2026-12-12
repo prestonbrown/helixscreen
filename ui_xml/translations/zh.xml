@@ -242,6 +242,7 @@
   <translation tag="A print is already running" zh="已有打印正在进行"/>
   <translation tag="A print is already running." zh="已有打印正在进行。"/>
   <translation tag="A print is in progress - restart still pending" zh="打印进行中 - 重启待执行"/>
+  <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" zh="热床上有打印件。{} 可能会将工具头移入打印件。要运行吗？"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." zh="此通道正在打印中。HelixScreen 已清除本地副本；打印结束后请再次清空。"/>
   <translation tag="A print is running. Apply the result after it ends." zh="正在打印。请在打印结束后应用结果。"/>
   <translation tag="A print started" zh="打印已开始"/>
@@ -4484,6 +4485,7 @@
   <translation tag="Run Dangerous Macro?" zh="运行危险宏？"/>
   <translation tag="Run INDX setup" zh="运行INDX设置"/>
   <translation tag="Run Macro" zh="运行宏"/>
+  <translation tag="Run Macro During Print?" zh="打印期间运行宏？"/>
   <translation tag="Run Macro?" zh="运行宏？"/>
   <translation tag="Run a Klipper macro when preheating this material" zh="预热此材料时运行 Klipper 宏"/>
   <translation tag="Run a bed mesh calibration and save it, or fix the profile name in the start G-code." zh="请运行热床网格校准并保存，或修正起始 G-code 中的配置名称。"/>

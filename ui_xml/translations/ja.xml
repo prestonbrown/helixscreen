@@ -242,6 +242,7 @@
   <translation tag="A print is already running" ja="すでに印刷中です"/>
   <translation tag="A print is already running." ja="すでに印刷中です。"/>
   <translation tag="A print is in progress - restart still pending" ja="印刷中です - 再起動は保留中"/>
+  <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" ja="ベッド上に印刷物があります。{} はツールヘッドを印刷物に接触させる可能性があります。実行しますか？"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." ja="このゲートで印刷中です。HelixScreen 側のコピーはクリアしました。印刷終了後に再度クリアしてください。"/>
   <translation tag="A print is running. Apply the result after it ends." ja="印刷中です。終了後に結果を適用してください。"/>
   <translation tag="A print started" ja="印刷が開始されました"/>
@@ -4484,6 +4485,7 @@
   <translation tag="Run Dangerous Macro?" ja="危険なマクロを実行しますか？"/>
   <translation tag="Run INDX setup" ja="INDXセットアップを実行"/>
   <translation tag="Run Macro" ja="マクロを実行"/>
+  <translation tag="Run Macro During Print?" ja="印刷中にマクロを実行しますか？"/>
   <translation tag="Run Macro?" ja="マクロを実行しますか？"/>
   <translation tag="Run a Klipper macro when preheating this material" ja="この素材の予熱時に Klipper マクロを実行"/>
   <translation tag="Run a bed mesh calibration and save it, or fix the profile name in the start G-code." ja="ベッドメッシュのキャリブレーションを実行して保存するか、開始 G-code のプロファイル名を修正してください。"/>

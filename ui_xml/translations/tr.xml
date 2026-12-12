@@ -242,6 +242,7 @@
   <translation tag="A print is already running" tr="Zaten bir baskı devam ediyor"/>
   <translation tag="A print is already running." tr="Zaten bir baskı devam ediyor."/>
   <translation tag="A print is in progress - restart still pending" tr="Baskı sürüyor; yeniden başlatma beklemede"/>
+  <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" tr="Tablada bir baskı var. {} baskı kafasını ona çarptırabilir. Çalıştırılsın mı?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." tr="Bu geçitte baskı devam ediyor. HelixScreen kendi kaydını temizledi; baskı bitince yeniden temizleyin."/>
   <translation tag="A print is running. Apply the result after it ends." tr="Baskı devam ediyor. Sonucu baskı bitince uygula."/>
   <translation tag="A print started" tr="Baskı başladı"/>
@@ -4484,6 +4485,7 @@
   <translation tag="Run Dangerous Macro?" tr="Tehlikeli Makro Çalıştırılsın mı?"/>
   <translation tag="Run INDX setup" tr="INDX kurulumunu başlat"/>
   <translation tag="Run Macro" tr="Makroyu çalıştır"/>
+  <translation tag="Run Macro During Print?" tr="Baskı sırasında makro çalıştırılsın mı?"/>
   <translation tag="Run Macro?" tr="Makro çalıştırılsın mı?"/>
   <translation tag="Run a Klipper macro when preheating this material" tr="Bu malzeme için ön ısıtma yapılırken bir Klipper makrosu çalıştır"/>
   <translation tag="Run a bed mesh calibration and save it, or fix the profile name in the start G-code." tr="Tabla yüzey haritası kalibrasyonu yapıp kaydedin veya başlangıç G-code dosyasındaki profil adını düzeltin."/>
