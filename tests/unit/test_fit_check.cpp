@@ -1232,7 +1232,7 @@ TEST_CASE_METHOD(FitDetailHeldScanFixture,
 
 TEST_CASE_METHOD(FitDetailFixture, "an open view shown its parsed file again keeps the parse",
                  "[plugin_fitcheck][print_select]") {
-    PrintSelectDetailViewTestAccess::begin_viewer_load(*detail, file_.path());
+    // The view's own preview load, started when the fixture selected the file.
     REQUIRE(wait_until([this]() {
         drain();
         return detail->is_gcode_loaded();
@@ -1243,6 +1243,24 @@ TEST_CASE_METHOD(FitDetailFixture, "an open view shown its parsed file again kee
     REQUIRE(panel_->select_file_by_name(file_.name()));
     drain();
     CHECK(detail->is_gcode_loaded());
+    CHECK(ui::gcode_viewer_get_parsed_file(viewer) != nullptr);
+}
+
+TEST_CASE_METHOD(FitDetailFixture,
+                 "a second load of the shown file is loaded only once its parse lands",
+                 "[plugin_fitcheck][print_select]") {
+    REQUIRE(wait_until([this]() {
+        drain();
+        return detail->is_gcode_loaded();
+    }));
+    lv_obj_t* viewer = PrintSelectDetailViewTestAccess::gcode_viewer(*detail);
+
+    PrintSelectDetailViewTestAccess::begin_viewer_load(*detail, file_.path());
+    CHECK_FALSE(detail->is_gcode_loaded());
+    REQUIRE(wait_until([this]() {
+        drain();
+        return detail->is_gcode_loaded();
+    }));
     CHECK(ui::gcode_viewer_get_parsed_file(viewer) != nullptr);
 }
 

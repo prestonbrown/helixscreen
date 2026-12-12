@@ -2776,6 +2776,13 @@ void PrintSelectDetailView::begin_viewer_load(const std::string& path,
         },
         this);
     helix::ui::gcode_viewer_set_layer_index_sidecar(gcode_viewer_, std::move(layer_index_sidecar));
+    // The load drops the parse the viewer holds; the view is loaded again only
+    // when this one's lands. A second load of the shown file reaches here with
+    // the flag still set from the first.
+    if (gcode_loaded_) {
+        gcode_loaded_ = false;
+        publish_mapping_ready();
+    }
     helix::ui::gcode_viewer_load_file(gcode_viewer_, path.c_str());
 }
 
