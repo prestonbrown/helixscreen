@@ -63,6 +63,7 @@
 #include <string>
 #include <sys/reboot.h>
 #include <sys/resource.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <vector>
@@ -75,6 +76,11 @@ static constexpr int kDefaultWidth = 800;
 static constexpr int kDefaultHeight = 480;
 static constexpr int kFrameDelayUs = 16000; // ~60 FPS
 static constexpr int kDefaultAutoRestartSec = 30;
+// How often the child's GPU memory is read while it runs. Its last reading stands for
+// the moment of a SIGKILL, so this bounds how stale that is.
+static constexpr int kGpuSampleIntervalMs = 5000;
+// Samples with no /dev/dri node open after which sampling stops (one minute).
+static constexpr int kGpuIdleSamplesBeforeStop = 12;
 
 // Restart-loop detection: if the child exits non-zero (deliberate failure exit,
 // not a crash signal) too often within a short window, the watchdog gives up
@@ -480,6 +486,7 @@ static void read_oom_invocation(pid_t victim_pid, helix::crash_record::KillEvide
     }
     ev.oom_victim_logged = scanner.victim_killed() ? 1 : 0;
     ev.oom = scanner.result();
+    ev.oom_report = scanner.report_lines();
     if (ev.oom) {
         spdlog::warn("[Watchdog] Kernel OOM report: {} invoked the OOM killer (function {}, "
                      "order {}) and it killed PID {}",
@@ -560,6 +567,19 @@ static void settle_before_relaunch(const WatchdogArgs& args, const CrashInfo& cr
     }
     wait_out_oom_episode(crash.kill_evidence, crash.died_mono);
     cleanup_splash(splash);
+}
+
+/**
+ * @brief A pidfd for @p pid, polled to wait for it with a timeout; -1 where the kernel
+ * (before 5.3) or the libc headers have none, and the wait blocks instead.
+ */
+static int open_pidfd(pid_t pid) {
+#if defined(__linux__) && defined(SYS_pidfd_open)
+    return static_cast<int>(syscall(SYS_pidfd_open, pid, 0));
+#else
+    (void)pid;
+    return -1;
+#endif
 }
 
 /**
@@ -672,59 +692,51 @@ static CrashInfo run_child_process(const WatchdogArgs& args, pid_t splash_pid) {
         _exit(exit_code);
     }
 
-    // Parent: wait for child with proper EINTR handling
-    // Use waitpid(-1) to reap any child, including splash process
-    // wait4, not waitpid: the reaped child's rusage carries its peak RSS for free.
-    int status;
-    struct rusage usage {};
-    while (true) {
-        pid_t result = wait4(-1, &status, 0, &usage);
+    // Wait for the child, reaping the splash on the way, and read its GPU memory every
+    // kGpuSampleIntervalMs while it runs: its fdinfo is gone by the time a SIGKILL is
+    // seen. wait4's rusage carries the child's peak RSS for free.
+    int gpu_idle_samples = 0;
+    helix::crash_record::ChildWaitHooks hooks;
+    hooks.open_pidfd = open_pidfd;
+    hooks.sample = [&]() {
+        const auto sample = helix::crash_record::read_gpu_memory(child_pid);
+        helix::crash_record::note_gpu_sample(crash.kill_evidence, sample);
+        // A child that has opened no GPU node by now renders without one.
+        gpu_idle_samples = sample.drivers.empty() ? gpu_idle_samples + 1 : 0;
+        return gpu_idle_samples < kGpuIdleSamplesBeforeStop;
+    };
+    hooks.stop_requested = [] { return g_quit != 0; };
+    hooks.sample_interval_ms = kGpuSampleIntervalMs;
+    const auto waited = helix::crash_record::wait_for_child(child_pid, splash_pid, hooks);
+    int status = waited.status;
+    const struct rusage& usage = waited.usage;
 
-        if (result == child_pid) {
-            // helix-screen exited
-            break;
+    if (waited.outcome == helix::crash_record::ChildWaitOutcome::StopRequested) {
+        spdlog::info("[Watchdog] Shutting down, terminating child");
+        kill(child_pid, SIGTERM);
+        // Reap across further signals. Handlers are installed without SA_RESTART, so a
+        // second SIGTERM/SIGINT during shutdown (e.g. start-stop-daemon -K's
+        // TERM-then-KILL retry) would otherwise return EINTR and leave helix-screen
+        // unreaped, holding RAM through calibration.
+        while (waitpid(child_pid, &status, 0) < 0 && errno == EINTR) {
         }
-
-        if (result == splash_pid) {
-            // Splash exited (reaped) - this is expected, continue waiting for helix-screen
-            spdlog::debug("[Watchdog] Splash process reaped (PID {})", splash_pid);
-            continue;
-        }
-
-        if (result < 0) {
-            if (errno == EINTR) {
-                // Signal interrupted waitpid, check if we should quit
-                if (g_quit) {
-                    // Watchdog is shutting down, kill child
-                    spdlog::info("[Watchdog] Shutting down, terminating child");
-                    kill(child_pid, SIGTERM);
-                    // Reap across further signals. Handlers are installed
-                    // without SA_RESTART, so a second SIGTERM/SIGINT during
-                    // shutdown (e.g. start-stop-daemon -K's TERM-then-KILL
-                    // retry) would otherwise return EINTR and leave helix-screen
-                    // unreaped, holding RAM through calibration.
-                    while (waitpid(child_pid, &status, 0) < 0 && errno == EINTR) {
-                    }
-                    crash.exit_code = 0;
-                    crash.was_signaled = false;
-                    return crash;
-                }
-                continue;
-            }
-            if (errno == ECHILD) {
-                // No more children - shouldn't happen but handle gracefully
-                spdlog::warn("[Watchdog] No children to wait for");
-                crash.exit_code = 0;
-                crash.was_signaled = false;
-                return crash;
-            }
-            // Actual error
-            spdlog::error("[Watchdog] waitpid error: {}", strerror(errno));
-            crash.exit_code = 127;
+        crash.exit_code = 0;
+        crash.was_signaled = false;
+        return crash;
+    }
+    if (waited.outcome == helix::crash_record::ChildWaitOutcome::Error) {
+        if (waited.error == ECHILD) {
+            // No more children - shouldn't happen but handle gracefully
+            spdlog::warn("[Watchdog] No children to wait for");
+            crash.exit_code = 0;
             crash.was_signaled = false;
-            crash.crash_time = time(nullptr);
             return crash;
         }
+        spdlog::error("[Watchdog] waitpid error: {}", strerror(waited.error));
+        crash.exit_code = 127;
+        crash.was_signaled = false;
+        crash.crash_time = time(nullptr);
+        return crash;
     }
 
     crash.crash_time = time(nullptr);

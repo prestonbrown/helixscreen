@@ -259,10 +259,19 @@ std::string tail_file(const std::vector<std::string>& paths, int num_lines, Tail
     return {};
 }
 
+namespace {
+
+/// Whether @p line was logged by one of @p pids: its identifier ends "[<pid>]:".
+bool logged_by(const std::string& line, const std::vector<long>& pids) {
+    return std::any_of(pids.begin(), pids.end(), [&line](long pid) {
+        return line.find("[" + std::to_string(pid) + "]:") != std::string::npos;
+    });
+}
+
+} // namespace
+
 std::string tail_syslog_from(const std::vector<std::string>& paths, int num_lines,
-                             long exclude_pid) {
-    const std::string excluded =
-        exclude_pid >= 0 ? "helix-screen[" + std::to_string(exclude_pid) + "]" : std::string{};
+                             const std::vector<long>& exclude_pids) {
     for (const auto& path : paths) {
         std::ifstream file(path);
         if (!file.good())
@@ -273,8 +282,8 @@ std::string tail_syslog_from(const std::vector<std::string>& paths, int num_line
         while (std::getline(file, line)) {
             // Leaving out a pid means reading runs of our own processes, so only
             // their own lines ("helix-screen[1234]:"), not other daemons' about them.
-            if ((excluded.empty() ? is_helix_line(line) : is_helix_process_line(line)) &&
-                (excluded.empty() || line.find(excluded) == std::string::npos)) {
+            if ((exclude_pids.empty() ? is_helix_line(line) : is_helix_process_line(line)) &&
+                !logged_by(line, exclude_pids)) {
                 push_bounded(lines, std::move(line), num_lines);
             }
         }
@@ -295,39 +304,202 @@ std::string tail_syslog(int num_lines) {
     return tail_syslog_from({"/var/log/messages", "/var/log/syslog"}, num_lines);
 }
 
-std::string tail_journal(int num_lines) {
+namespace {
+
+/// Whether @p boot is one journalctl's -b takes and nothing a shell would read further:
+/// "0", "-1", or a boot ID's hex digits and dashes.
+bool journal_boot_arg_ok(const std::string& boot) {
+    if (boot == "0" || boot == "-1") {
+        return true;
+    }
+    return boot.size() >= 32 && boot.size() <= 36 &&
+           std::all_of(boot.begin(), boot.end(), [](char c) {
+               return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || c == '-';
+           });
+}
+
+/// "<timeout> 5 " where coreutils' or BusyBox's timeout exists: a journal on a slow card
+/// must not hold the bundle up.
+std::string timeout_prefix() {
+    for (const char* path : {"/usr/bin/timeout", "/bin/timeout"}) {
+        if (::access(path, X_OK) == 0) {
+            return std::string(path) + " 5 ";
+        }
+    }
+    return {};
+}
+
+} // namespace
+
+std::string run_capture_tail_timed(const std::string& timeout_prefix, const std::string& cmd,
+                                   int max_lines, std::string_view source_tag) {
+    if (!timeout_prefix.empty()) {
+        int rc = 0;
+        std::string out = run_capture_tail(timeout_prefix + cmd, max_lines, source_tag, &rc);
+        if (!out.empty() || rc == 0) {
+            return out;
+        }
+        // BusyBox before 1.30 takes only `timeout -t SECS` and refuses this form with
+        // nothing on stdout: run the command untimed.
+    }
+    return run_capture_tail(cmd, max_lines, source_tag);
+}
+
+std::string tail_journal(int num_lines, const std::string& boot) {
     // All helix sinks (systemd_sink, syslog_sink) use "helix-screen" as the
     // SYSLOG_IDENTIFIER — matches entries from both sink types in the journal.
     // `--no-pager` is critical — without it journalctl tries to invoke less
-    // and hangs on a non-TTY.
-    //
-    // Tradeoff on `-b 0`: when the crash reporter runs at next-boot after a
-    // watchdog-triggered reboot, the pre-crash activity lives in the previous
-    // boot's journal and `-b 0` misses it. The common case (crash while the
-    // service is up, systemd restarts the unit in place) keeps `-b 0` right:
-    // the journal still has the pre-crash tail without days of older noise.
-    // Widen to `-b -1..0` if we start losing context on watchdog reboots.
+    // and hangs on a non-TTY. One boot at a time keeps days of older noise out.
+    if (!journal_boot_arg_ok(boot)) {
+        return {};
+    }
     const int lines = num_lines > 0 ? num_lines : 2000;
-    const std::string cmd = "journalctl SYSLOG_IDENTIFIER=helix-screen -b 0 --no-pager -n " +
-                            std::to_string(lines) + " 2>/dev/null";
-    return run_capture_tail(cmd, lines, "journalctl");
+    const std::string cmd = "journalctl SYSLOG_IDENTIFIER=helix-screen -b " + boot +
+                            " --no-pager -n " + std::to_string(lines) + " 2>/dev/null";
+    return run_capture_tail_timed(timeout_prefix(), cmd, lines, "journalctl");
 }
 
-std::string tail_previous_runs(int num_lines) {
-    const long self = static_cast<long>(::getpid());
-    if (auto result = tail_syslog_from({"/var/log/messages", "/var/log/syslog"}, num_lines, self);
-        !result.empty()) {
+bool crash_predates_boot(long long crash_epoch, long long now_epoch, double uptime_s) {
+    if (crash_epoch < 0 || now_epoch < 0 || uptime_s < 0) {
+        return false;
+    }
+    return static_cast<double>(crash_epoch) < static_cast<double>(now_epoch) - uptime_s;
+}
+
+DeadRun dead_run_boot(std::string_view record_boot_id, std::string_view current_boot_id,
+                      long long crash_epoch, long long now_epoch, double uptime_s) {
+    if (!record_boot_id.empty() && !current_boot_id.empty()) {
+        return record_boot_id == current_boot_id ? DeadRun::ThisBoot : DeadRun::PreviousBoot;
+    }
+    return crash_predates_boot(crash_epoch, now_epoch, uptime_s) ? DeadRun::PreviousBoot
+                                                                 : DeadRun::ThisBoot;
+}
+
+std::optional<long long> syslog_line_epoch(std::string_view line, long long now_epoch) {
+    std::tm tm{};
+    tm.tm_isdst = -1;
+    auto two = [&](size_t at) -> int {
+        if (at + 2 > line.size() || line[at] < '0' || line[at] > '9' || line[at + 1] < '0' ||
+            line[at + 1] > '9') {
+            return -1;
+        }
+        return (line[at] - '0') * 10 + (line[at + 1] - '0');
+    };
+    if (line.size() >= 19 && line[4] == '-' && line[7] == '-' && line[10] == 'T') {
+        // RFC 5424: 2026-12-12T00:01:51
+        const int y_hi = two(0), y_lo = two(2), mo = two(5), d = two(8), h = two(11), mi = two(14),
+                  sec = two(17);
+        if (y_hi < 0 || y_lo < 0 || mo < 1 || d < 1 || h < 0 || mi < 0 || sec < 0 ||
+            line[13] != ':' || line[16] != ':') {
+            return std::nullopt;
+        }
+        tm.tm_year = y_hi * 100 + y_lo - 1900;
+        tm.tm_mon = mo - 1;
+        tm.tm_mday = d;
+        tm.tm_hour = h;
+        tm.tm_min = mi;
+        tm.tm_sec = sec;
+        const std::time_t t = std::mktime(&tm);
+        return t == static_cast<std::time_t>(-1)
+                   ? std::nullopt
+                   : std::optional<long long>(static_cast<long long>(t));
+    }
+    // BSD: "Dec 12 00:01:51" (the day space-padded: "Dec  4").
+    static constexpr const char* kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    if (line.size() < 15 || line[3] != ' ' || line[9] != ':' || line[12] != ':') {
+        return std::nullopt;
+    }
+    int month = -1;
+    for (int i = 0; i < 12; ++i) {
+        if (line.compare(0, 3, kMonths[i]) == 0) {
+            month = i;
+        }
+    }
+    int d = two(4);
+    if (line[4] == ' ') {
+        d = (line[5] >= '1' && line[5] <= '9') ? line[5] - '0' : -1;
+    }
+    const int h = two(7), mi = two(10), sec = two(13);
+    if (month < 0 || d < 1 || h < 0 || mi < 0 || sec < 0) {
+        return std::nullopt;
+    }
+    const std::time_t now = static_cast<std::time_t>(now_epoch);
+    std::tm now_tm{};
+    localtime_r(&now, &now_tm);
+    tm.tm_year = now_tm.tm_year;
+    tm.tm_mon = month;
+    tm.tm_mday = d;
+    tm.tm_hour = h;
+    tm.tm_min = mi;
+    tm.tm_sec = sec;
+    std::time_t t = std::mktime(&tm);
+    if (t != static_cast<std::time_t>(-1) && t > now) {
+        // No year in the stamp: a date past now is last year's December.
+        std::tm last = {};
+        last.tm_isdst = -1;
+        last.tm_year = now_tm.tm_year - 1;
+        last.tm_mon = month;
+        last.tm_mday = d;
+        last.tm_hour = h;
+        last.tm_min = mi;
+        last.tm_sec = sec;
+        t = std::mktime(&last);
+    }
+    return t == static_cast<std::time_t>(-1) ? std::nullopt
+                                             : std::optional<long long>(static_cast<long long>(t));
+}
+
+std::string tail_syslog_before(const std::vector<std::string>& paths, int num_lines,
+                               long long before_epoch, long long now_epoch) {
+    for (const auto& path : paths) {
+        std::ifstream file(path);
+        if (!file.good())
+            continue;
+        std::deque<std::string> lines;
+        std::string line;
+        while (std::getline(file, line)) {
+            if (!is_helix_process_line(line)) {
+                continue;
+            }
+            const auto at = syslog_line_epoch(line, now_epoch);
+            if (at && *at < before_epoch) {
+                push_bounded(lines, std::move(line), num_lines);
+            }
+        }
+        if (!lines.empty()) {
+            return join_lines(lines);
+        }
+    }
+    return {};
+}
+
+std::string tail_previous_runs(int num_lines, DeadRun where, const std::string& boot_id,
+                               long long boot_epoch) {
+    const std::vector<std::string> syslog_paths = {"/var/log/messages", "/var/log/syslog"};
+    if (where == DeadRun::PreviousBoot) {
+        if (auto journal = tail_journal(num_lines, boot_id.empty() ? "-1" : boot_id);
+            !journal.empty()) {
+            return journal;
+        }
+        if (boot_epoch < 0) {
+            return {};
+        }
+        return tail_syslog_before(syslog_paths, num_lines, boot_epoch,
+                                  static_cast<long long>(std::time(nullptr)));
+    }
+    const std::vector<long> excluded{static_cast<long>(::getpid())};
+    if (auto result = tail_syslog_from(syslog_paths, num_lines, excluded); !result.empty()) {
         return result;
     }
     // The journal's short output spells the identifier the same way. Most of its
     // newest lines are this run's, so read further back than the lines kept; a run
     // that has already logged more than that leaves this empty.
-    const std::string excluded = "helix-screen[" + std::to_string(self) + "]";
     std::istringstream journal(tail_journal(num_lines * 8));
     std::deque<std::string> lines;
     std::string line;
     while (std::getline(journal, line)) {
-        if (line.find(excluded) == std::string::npos) {
+        if (!logged_by(line, excluded)) {
             push_bounded(lines, std::move(line), num_lines);
         }
     }

@@ -387,9 +387,21 @@ class DebugBundleCollector {
     /// Read crash_report.txt from config_dir (persists after crash.txt consumed)
     static std::string collect_crash_report_txt(const std::string& config_dir);
 
-    /// Read the newest raw crash record: crash.txt in config_dir, then in the
-    /// other config roots, then the rotated crash_1.txt to crash_3.txt
+    /// The newest crash record (find_crash_txt()), sanitized
     static std::string collect_crash_txt(const std::string& config_dir);
+
+    /// collect_crash_txt()'s record before sanitizing: in the first config root holding
+    /// one (@p config_dir first), the newest by rotation order: crash.txt, then
+    /// crash_1.txt to crash_3.txt.
+    static std::string find_crash_txt(const std::string& config_dir);
+
+    /// Take the watchdog's copy of the kernel OOM report (its `kill_oom_report:`
+    /// lines) out of @p crash_txt and return it, one kernel log line each. The
+    /// bundle carries it as `kill_oom_report`, which outlives a reboot's kernel log.
+    static std::vector<std::string> take_kill_oom_report(std::string& crash_txt);
+
+    /// The `timestamp:` epoch of a raw crash record; -1 when it has none.
+    static long long crash_record_epoch(const std::string& crash_txt);
 
     /// Get double-hashed device ID from telemetry_device.json (for R2 cross-ref)
     static std::string collect_device_id(const std::string& device_file);

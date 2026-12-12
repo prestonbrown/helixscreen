@@ -349,7 +349,7 @@ TEST_CASE("helix::logs::tail_syslog_from can leave out the running process",
             << "Dec  4 15:33:34 host sudo: user : COMMAND=/usr/bin/helix-screen-tool\n";
     }
 
-    const auto result = helix::logs::tail_syslog_from({path.string()}, 100, 5570);
+    const auto result = helix::logs::tail_syslog_from({path.string()}, 100, {5570});
     CHECK(result.find("helix-screen[30015]") != std::string::npos);
     CHECK(result.find("helix-watchdog[30014]") != std::string::npos);
     CHECK(result.find("helix-screen[55700]") != std::string::npos);
@@ -357,4 +357,128 @@ TEST_CASE("helix::logs::tail_syslog_from can leave out the running process",
     // Only our processes' own lines, not other daemons' lines about them.
     CHECK(result.find("systemd[1]") == std::string::npos);
     CHECK(result.find("sudo") == std::string::npos);
+}
+
+TEST_CASE("helix::logs::tail_syslog_from leaves out every process it is given",
+          "[log_collector][oom_kill]") {
+    TempDirGuard tmp;
+    auto path = tmp.path / "messages";
+    {
+        std::ofstream ofs(path);
+        ofs << "Dec 12 00:00:01 host helix-screen[30015]: [PrintHealth] rss=33MB\n"
+            << "Dec 12 00:01:51 host helix-screen[1696]: [Watchdog] Launching\n"
+            << "Dec 12 00:01:52 host helix-screen[1708]: [Application] init\n"
+            << "Dec 12 00:01:53 host helix-screen[16960]: other run\n";
+    }
+    const auto result = helix::logs::tail_syslog_from({path.string()}, 100, {1708, 1696});
+    CHECK(result.find("helix-screen[30015]") != std::string::npos);
+    CHECK(result.find("helix-screen[16960]") != std::string::npos);
+    CHECK(result.find("[1696]:") == std::string::npos);
+    CHECK(result.find("[1708]:") == std::string::npos);
+}
+
+TEST_CASE("helix::logs::crash_predates_boot", "[log_collector][oom_kill]") {
+    // Booted 30 s before 23:02:00Z; the kill was at 23:00:13Z.
+    CHECK(helix::logs::crash_predates_boot(1797030013, 1797030120, 30.0));
+    // A kill this boot: the watchdog relaunched the app in place.
+    CHECK_FALSE(helix::logs::crash_predates_boot(1797030013, 1797030120, 1533.0 + 120.0));
+    CHECK_FALSE(helix::logs::crash_predates_boot(-1, 1797030120, 30.0));
+    CHECK_FALSE(helix::logs::crash_predates_boot(1797030013, 1797030120, -1.0));
+}
+
+TEST_CASE("helix::logs::dead_run_boot goes by boot_id, the clock only without one",
+          "[log_collector][oom_kill]") {
+    using helix::logs::DeadRun;
+    const char* a = "0f2c1b8e-1111-4222-8333-944455556666";
+    const char* b = "7d9e0a1c-aaaa-4bbb-8ccc-dddddddddddd";
+    // The same boot, though the clock stepped back past the boot's start (NTP after a
+    // board without an RTC came up with last shutdown's time).
+    CHECK(helix::logs::dead_run_boot(a, a, 1797030013, 1797029000, 30.0) == DeadRun::ThisBoot);
+    // Another boot, though the clock says the crash came after this boot started.
+    CHECK(helix::logs::dead_run_boot(a, b, 1797030113, 1797030120, 30.0) == DeadRun::PreviousBoot);
+    // An old record without boot_id: the timestamp decides.
+    CHECK(helix::logs::dead_run_boot("", b, 1797030013, 1797030120, 30.0) == DeadRun::PreviousBoot);
+    CHECK(helix::logs::dead_run_boot("", b, 1797030013, 1797030120, 1600.0) == DeadRun::ThisBoot);
+    // No boot_id here (a kernel without one): the timestamp decides too.
+    CHECK(helix::logs::dead_run_boot(a, "", 1797030013, 1797030120, 30.0) == DeadRun::PreviousBoot);
+}
+
+namespace {
+
+std::string syslog_stamp(long long epoch, const char* fmt) {
+    const std::time_t t = static_cast<std::time_t>(epoch);
+    std::tm tm{};
+    localtime_r(&t, &tm);
+    char buf[64];
+    std::strftime(buf, sizeof(buf), fmt, &tm);
+    return buf;
+}
+
+} // namespace
+
+TEST_CASE("helix::logs::syslog_line_epoch reads BSD and RFC 5424 stamps as local time",
+          "[log_collector][oom_kill]") {
+    const long long now = 1797030120;
+    const long long then = now - 3600;
+    // strftime's %b follows the C locale the test runs in: English month names.
+    CHECK(helix::logs::syslog_line_epoch(syslog_stamp(then, "%b %e %H:%M:%S") + " host x: y",
+                                         now) == then);
+    CHECK(helix::logs::syslog_line_epoch(
+              syslog_stamp(then, "%Y-%m-%dT%H:%M:%S") + ".123456+01:00 host x: y", now) == then);
+    // A BSD stamp has no year: one that would be in the future is last year's.
+    const long long last_year = now - 200LL * 86400;
+    const auto got =
+        helix::logs::syslog_line_epoch(syslog_stamp(last_year, "%b %e %H:%M:%S") + " h", now);
+    REQUIRE(got);
+    CHECK(*got <= now);
+    CHECK_FALSE(helix::logs::syslog_line_epoch("[  12.3] kernel line", now));
+    CHECK_FALSE(helix::logs::syslog_line_epoch("Dez 12 00:01:51 host x", now));
+}
+
+TEST_CASE("helix::logs::tail_syslog_before keeps only lines from before this boot",
+          "[log_collector][oom_kill]") {
+    // On a sysvinit board pids repeat across boots: the stamp, not the pid, says which
+    // boot a line belongs to.
+    TempDirGuard tmp;
+    auto path = tmp.path / "messages";
+    const long long boot = 1797030090;
+    const long long now = boot + 30;
+    {
+        std::ofstream ofs(path);
+        ofs << syslog_stamp(boot - 90, "%b %e %H:%M:%S") << " host helix-screen[812]: dead run\n"
+            << syslog_stamp(boot - 80, "%b %e %H:%M:%S")
+            << " host helix-watchdog[811]: Child killed by signal 9\n"
+            << syslog_stamp(boot + 5, "%b %e %H:%M:%S") << " host helix-screen[812]: new run\n"
+            << "garbage helix-screen[1]: no stamp\n";
+    }
+    const auto result = helix::logs::tail_syslog_before({path.string()}, 100, boot, now);
+    CHECK(result.find("dead run") != std::string::npos);
+    CHECK(result.find("Child killed by signal 9") != std::string::npos);
+    CHECK(result.find("new run") == std::string::npos);
+    CHECK(result.find("no stamp") == std::string::npos);
+}
+
+TEST_CASE("helix::logs::run_capture_tail_timed runs the command untimed when timeout refuses it",
+          "[log_collector][oom_kill]") {
+    TempDirGuard tmp;
+    // BusyBox before 1.30: `timeout 5 cmd` is a usage error with nothing on stdout.
+    const auto old_timeout = tmp.path / "timeout";
+    {
+        std::ofstream ofs(old_timeout);
+        ofs << "#!/bin/sh\necho 'usage: timeout [-t SECS] PROG ARGS' >&2\nexit 1\n";
+    }
+    fs::permissions(old_timeout, fs::perms::owner_all);
+    CHECK(helix::logs::run_capture_tail_timed(old_timeout.string() + " 5 ", "echo journal line", 10,
+                                              "test") == "journal line");
+
+    // A timeout that works is used, and a timed command's own empty answer stands.
+    const auto good_timeout = tmp.path / "good_timeout";
+    {
+        std::ofstream ofs(good_timeout);
+        ofs << "#!/bin/sh\nshift\nexec \"$@\"\n";
+    }
+    fs::permissions(good_timeout, fs::perms::owner_all);
+    CHECK(helix::logs::run_capture_tail_timed(good_timeout.string() + " 5 ", "echo timed", 10,
+                                              "test") == "timed");
+    CHECK(helix::logs::run_capture_tail_timed("", "echo untimed", 10, "test") == "untimed");
 }

@@ -12,6 +12,12 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#include <utility>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -72,16 +78,18 @@ TEST_CASE("Kill record: a SIGKILL names signal 9 and the memory numbers, with no
           "name:SIGKILL\n"
           "version:1.2.3\n"
           "timestamp:1707350400\n"
-          "recorded_by:watchdog\n"
-          "uptime:42\n"
-          "kill_cause:unknown\n"
-          "kill_oom_kills_cgroup:0\n"
-          "kill_oom_kills_system:0\n"
-          "kill_mem_total_kb:997180\n"
-          "kill_mem_available_kb:61344\n"
-          "kill_mem_psi_some_avg10:41.27\n"
-          "kill_mem_psi_full_avg10:30.02\n"
-          "kill_peak_rss_kb:412345\n");
+          "recorded_by:watchdog\n" +
+              std::string(cr::boot_id_line()) +
+              "uptime:42\n"
+              "kill_cause:unknown\n"
+              "kill_oom_kills_cgroup:0\n"
+              "kill_oom_kills_system:0\n"
+              "kill_mem_total_kb:997180\n"
+              "kill_mem_available_kb:61344\n"
+              "kill_mem_free_kb:41232\n"
+              "kill_mem_psi_some_avg10:41.27\n"
+              "kill_mem_psi_full_avg10:30.02\n"
+              "kill_peak_rss_kb:412345\n");
 }
 
 TEST_CASE("Kill record: kill_cause names the OOM killer only when a counter moved",
@@ -104,12 +112,13 @@ TEST_CASE("Kill record: kill_cause names the OOM killer only when a counter move
         CHECK(r.find("kill_oom_kills_cgroup") == std::string::npos);
     }
     SECTION("no counter readable: nothing but the signal and the cause") {
-        CHECK(cr::format_kill_record(ev, "1.2.3", 1, "watchdog") == "signal:9\n"
-                                                                    "name:SIGKILL\n"
-                                                                    "version:1.2.3\n"
-                                                                    "timestamp:1\n"
-                                                                    "recorded_by:watchdog\n"
-                                                                    "kill_cause:unknown\n");
+        CHECK(cr::format_kill_record(ev, "1.2.3", 1, "watchdog") ==
+              std::string("signal:9\n"
+                          "name:SIGKILL\n"
+                          "version:1.2.3\n"
+                          "timestamp:1\n"
+                          "recorded_by:watchdog\n") +
+                  cr::boot_id_line() + "kill_cause:unknown\n");
     }
 }
 
@@ -133,11 +142,12 @@ TEST_CASE("Kill record: reads back through the crash reader as a SIGKILL", "[cra
 TEST_CASE("Kill record: a crash-signal record keeps its exact bytes", "[crash][kill_record]") {
     KillRecordDir dir;
     REQUIRE(cr::write_external(dir.path(), SIGILL, "1.2.3", 1707350400, "watchdog", 0));
-    CHECK(dir.contents() == "signal:4\n"
-                            "name:SIGILL\n"
-                            "version:1.2.3\n"
-                            "timestamp:1707350400\n"
-                            "recorded_by:watchdog\n");
+    CHECK(dir.contents() == std::string("signal:4\n"
+                                        "name:SIGILL\n"
+                                        "version:1.2.3\n"
+                                        "timestamp:1707350400\n"
+                                        "recorded_by:watchdog\n") +
+                                cr::boot_id_line());
 }
 
 TEST_CASE("Kill record: a record too long to format still clears a previous run's leftover",
@@ -433,4 +443,458 @@ TEST_CASE("Kill record: only a kill on the machine starts an OOM episode", "[cra
     CHECK_FALSE(cr::killed_by_system_oom(ev));
     ev.at_death = {4, 1};
     CHECK(cr::killed_by_system_oom(ev));
+}
+
+// The evidence that tells a full machine from free memory a kernel allocation could not
+// use: CMA counts in MemAvailable, and GPU buffers are outside the app's RSS (#2314).
+
+TEST_CASE("Kill record: meminfo's CMA, shmem and anon lines reach the record and read back",
+          "[crash][kill_record][oom_evidence]") {
+    KillRecordDir dir;
+    cr::KillEvidence ev;
+    ev.meminfo = "MemTotal:         747836 kB\n"
+                 "MemFree:          401000 kB\n"
+                 "MemAvailable:     432700 kB\n"
+                 "Shmem:              9000 kB\n"
+                 "AnonPages:        120000 kB\n"
+                 "CmaTotal:         262144 kB\n"
+                 "CmaFree:               0 kB\n";
+    const std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
+    CHECK(r.find("kill_mem_free_kb:401000\n") != std::string::npos);
+    CHECK(r.find("kill_mem_cma_total_kb:262144\n") != std::string::npos);
+    CHECK(r.find("kill_mem_cma_free_kb:0\n") != std::string::npos);
+    CHECK(r.find("kill_mem_shmem_kb:9000\n") != std::string::npos);
+    CHECK(r.find("kill_mem_anon_kb:120000\n") != std::string::npos);
+
+    REQUIRE(cr::write_record_if_absent(dir.path(), r, 0));
+    const auto result = crash_handler::read_crash_file(dir.path());
+    REQUIRE_FALSE(result.is_null());
+    CHECK(result.value("kill_mem_cma_free_kb", -1) == 0);
+    CHECK(result.value("kill_mem_cma_total_kb", -1) == 262144);
+    CHECK(result.value("kill_mem_anon_kb", -1) == 120000);
+}
+
+TEST_CASE("Kill record: a kernel without CMA leaves the CMA lines out",
+          "[crash][kill_record][oom_evidence]") {
+    cr::KillEvidence ev;
+    ev.meminfo = kMeminfo;
+    const std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
+    CHECK(r.find("kill_mem_cma") == std::string::npos);
+    CHECK(r.find("kill_mem_shmem_kb") == std::string::npos);
+}
+
+TEST_CASE("Kill record: a DRM client's memory from its fdinfo", "[crash][kill_record][gpu_mem]") {
+    SECTION("drm-resident- summed over regions, preferred to drm-total-") {
+        const auto c = cr::parse_drm_fdinfo("drm-driver:\tv3d\n"
+                                            "drm-client-id:\t7\n"
+                                            "drm-total-memory:\t96 MiB\n"
+                                            "drm-resident-memory:\t90 MiB\n"
+                                            "drm-resident-sys:\t1 GiB\n");
+        REQUIRE(c);
+        CHECK(c->total_kb == 90 * 1024 + 1024 * 1024);
+    }
+    SECTION("drm-total- summed over regions, in each unit, when nothing is resident-counted") {
+        const auto c = cr::parse_drm_fdinfo("pos:\t0\n"
+                                            "flags:\t02100002\n"
+                                            "drm-driver:\tv3d\n"
+                                            "drm-client-id:\t7\n"
+                                            "drm-total-memory:\t96 MiB\n"
+                                            "drm-total-gtt:\t512 KiB\n"
+                                            "drm-total-sys:\t2048\n");
+        REQUIRE(c);
+        CHECK(c->driver == "v3d");
+        CHECK(c->client_id == 7);
+        CHECK(c->total_kb == 96 * 1024 + 512 + 2);
+    }
+    SECTION("the older drm-memory- only when no drm-total- is printed") {
+        const auto c = cr::parse_drm_fdinfo("drm-driver:\tpanfrost\n"
+                                            "drm-memory-vram:\t4 MiB\n");
+        REQUIRE(c);
+        CHECK(c->total_kb == 4096);
+        const auto both = cr::parse_drm_fdinfo("drm-driver:\tpanfrost\n"
+                                               "drm-memory-vram:\t4 MiB\n"
+                                               "drm-total-vram:\t1 MiB\n");
+        REQUIRE(both);
+        CHECK(both->total_kb == 1024);
+    }
+    SECTION("a driver that prints no memory says so") {
+        const auto c = cr::parse_drm_fdinfo("drm-driver:\tvc4\ndrm-client-id:\t3\n");
+        REQUIRE(c);
+        CHECK(c->driver == "vc4");
+        CHECK(c->total_kb == -1);
+    }
+    SECTION("an fd that is not a DRM node is none") {
+        CHECK_FALSE(cr::parse_drm_fdinfo("pos:\t0\nflags:\t02\nmnt_id:\t25\nino:\t1234\n"));
+    }
+}
+
+TEST_CASE("Kill record: a process's DRM clients fold into one sample",
+          "[crash][kill_record][gpu_mem]") {
+    const auto s = cr::sum_drm_clients({{"vc4", 3, -1},
+                                        {"v3d", 7, 1000},
+                                        {"v3d", 7, 1000}, // a dup of fd 7's client
+                                        {"v3d", 8, 500}});
+    CHECK(s.drivers == "v3d vc4");
+    CHECK(s.total_kb == 1500);
+    CHECK(cr::sum_drm_clients({{"vc4", 3, -1}}).total_kb == -1);
+    CHECK(cr::sum_drm_clients({}).drivers.empty());
+}
+
+TEST_CASE("Kill record: the GPU samples keep the last and the largest",
+          "[crash][kill_record][gpu_mem]") {
+    KillRecordDir dir;
+    cr::KillEvidence ev;
+    cr::note_gpu_sample(ev, {"v3d vc4", 4000});
+    cr::note_gpu_sample(ev, {"v3d vc4", 9000});
+    cr::note_gpu_sample(ev, {"v3d vc4", 6000});
+    cr::note_gpu_sample(ev, {"", -1}); // a sample /proc refused leaves the readings
+    CHECK(ev.gpu_drivers == "v3d vc4");
+    CHECK(ev.gpu_mem_kb == 6000);
+    CHECK(ev.gpu_mem_peak_kb == 9000);
+
+    const std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
+    CHECK(r.find("kill_gpu_drivers:v3d vc4\n") != std::string::npos);
+    CHECK(r.find("kill_gpu_mem_kb:6000\n") != std::string::npos);
+    CHECK(r.find("kill_gpu_mem_peak_kb:9000\n") != std::string::npos);
+    REQUIRE(cr::write_record_if_absent(dir.path(), r, 0));
+    const auto result = crash_handler::read_crash_file(dir.path());
+    CHECK(result.value("kill_gpu_drivers", "") == "v3d vc4");
+    CHECK(result.value("kill_gpu_mem_kb", -1) == 6000);
+    CHECK(result.value("kill_gpu_mem_peak_kb", -1) == 9000);
+}
+
+TEST_CASE("Kill record: a process's DRM clients read from its /proc fd links and fdinfo",
+          "[crash][kill_record][gpu_mem]") {
+    const fs::path root =
+        fs::temp_directory_path() /
+        ("helix_fake_proc_" + std::to_string(::getpid()) + "_" +
+         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    fs::create_directories(root / "123" / "fd");
+    fs::create_directories(root / "123" / "fdinfo");
+    fs::create_directories(root / "456" / "fd");
+    auto fd = [&](const char* pid, const char* n, const char* target, const char* info) {
+        fs::create_symlink(target, root / pid / "fd" / n);
+        if (info != nullptr) {
+            std::ofstream(root / pid / "fdinfo" / n) << info;
+        }
+    };
+    fd("123", "3", "/dev/dri/renderD128",
+       "pos:\t0\ndrm-driver:\tv3d\ndrm-client-id:\t9\ndrm-resident-memory:\t8 MiB\n");
+    fd("123", "4", "/dev/dri/renderD128",
+       "pos:\t0\ndrm-driver:\tv3d\ndrm-client-id:\t9\ndrm-resident-memory:\t8 MiB\n");
+    fd("123", "5", "/dev/dri/card1", "pos:\t0\nflags:\t02\n"); // no DRM fdinfo stats
+    fd("123", "6", "/dev/null", "drm-driver:\tforged\ndrm-resident-memory:\t1 GiB\n");
+    fd("456", "0", "/dev/null", nullptr);
+
+    const auto s = cr::read_gpu_memory(123, root.string());
+    CHECK(s.drivers == "card1 v3d");
+    CHECK(s.total_kb == 8 * 1024);
+
+    const auto none = cr::read_gpu_memory(456, root.string());
+    CHECK(none.drivers.empty());
+    CHECK(none.total_kb == -1);
+    CHECK(cr::read_gpu_memory(789, root.string()).drivers.empty());
+
+    std::error_code ec;
+    fs::remove_all(root, ec);
+}
+
+TEST_CASE("Kill record: a driver name keeps only the charset the crash worker accepts",
+          "[crash][kill_record][gpu_mem]") {
+    CHECK(cr::driver_token("v3d") == "v3d");
+    CHECK(cr::driver_token("evil drv|[x](http://a)") == "evildrvxhttpa");
+    CHECK(cr::sum_drm_clients({{"a b", 1, -1}, {"c:d", 2, -1}}).drivers == "ab cd");
+}
+
+namespace {
+
+std::string pi_oom_report(long victim, int task_rows) {
+    std::string r = "[ 1530.100000] kthreadd invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), "
+                    "order=0, oom_score_adj=0\n"
+                    "[ 1530.100010] Call trace:\n"
+                    "[ 1530.100011]  __alloc_frozen_pages_noprof+0x1/0x2\n"
+                    "[ 1530.100020] Mem-Info:\n"
+                    "[ 1530.100021] active_anon:30000 inactive_anon:0 free_cma:62000\n"
+                    "[ 1530.100030] Tasks state (memory values in pages):\n";
+    for (int i = 0; i < task_rows; ++i) {
+        r += "[ 1530.100100] [  " + std::to_string(1000 + i) + "]  1000  " +
+             std::to_string(1000 + i) + "  1000  100  0  0  0  0  0  task\n";
+    }
+    r += "[ 1530.100900] oom-kill:constraint=CONSTRAINT_NONE,task=helix-screen,pid=" +
+         std::to_string(victim) + "\n";
+    r += "[ 1530.100901] Out of memory: Killed process " + std::to_string(victim) +
+         " (helix-screen) total-vm:1kB\n";
+    return r;
+}
+
+std::vector<std::string> scan_report_lines(const std::string& log, long victim) {
+    cr::OomReportScanner scanner(victim);
+    std::istringstream in(log);
+    std::string line;
+    while (std::getline(in, line)) {
+        scanner.feed(line);
+    }
+    return scanner.report_lines();
+}
+
+} // namespace
+
+TEST_CASE("Kill record: the scanner keeps the report that killed the child, header to kill",
+          "[crash][kill_record][oom_report]") {
+    SECTION("ours, whole") {
+        const auto lines = scan_report_lines(pi_oom_report(1708, 5), 1708);
+        REQUIRE(lines.size() == 6 + 5 + 2);
+        CHECK(lines.front().find("kthreadd invoked oom-killer") != std::string::npos);
+        CHECK(lines[4].find("free_cma:62000") != std::string::npos);
+        CHECK(lines.back().find("Killed process 1708 (helix-screen)") != std::string::npos);
+    }
+    SECTION("another process's report is not ours, and a later one of ours replaces nothing") {
+        CHECK(scan_report_lines(pi_oom_report(810, 5), 1708).empty());
+        const auto lines = scan_report_lines(pi_oom_report(1708, 2) + pi_oom_report(810, 5), 1708);
+        REQUIRE(lines.size() == 6 + 2 + 2);
+        CHECK(lines.back().find("Killed process 1708") != std::string::npos);
+    }
+    SECTION("past the cap the middle goes, a note says how much, and the kill line stays") {
+        const auto lines = scan_report_lines(
+            pi_oom_report(1708, static_cast<int>(cr::kOomReportMaxLines) + 10), 1708);
+        REQUIRE(lines.size() == cr::kOomReportMaxLines + 1 + cr::kOomReportTailLines);
+        const size_t total = 6 + cr::kOomReportMaxLines + 10 + 2;
+        const size_t omitted = total - cr::kOomReportMaxLines - cr::kOomReportTailLines;
+        CHECK(lines[cr::kOomReportMaxLines] ==
+              "[helix] " + std::to_string(omitted) + " lines of this OOM report not kept");
+        CHECK(lines.back().find("Killed process 1708") != std::string::npos);
+        CHECK(lines[lines.size() - 2].find("oom-kill:constraint") != std::string::npos);
+    }
+}
+
+TEST_CASE("Kill record: the OOM report rides in the record, and the reader ignores it",
+          "[crash][kill_record][oom_report]") {
+    KillRecordDir dir;
+    cr::KillEvidence ev;
+    ev.at_start = {3, -1};
+    ev.at_death = {4, -1};
+    ev.oom_victim_logged = 1;
+    ev.oom_report = scan_report_lines(pi_oom_report(1708, 3), 1708);
+    ev.oom_report.push_back("[ 1.0] evil\rkill_cause:forged\x01");
+    const std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
+    CHECK(r.find("kill_oom_report:[ 1530.100000] kthreadd invoked oom-killer") !=
+          std::string::npos);
+    CHECK(r.find("kill_oom_report:[ 1530.100901] Out of memory: Killed process 1708") !=
+          std::string::npos);
+    // A control character cannot end the line and open a forged key.
+    CHECK(r.find("\nkill_cause:forged") == std::string::npos);
+    CHECK(r.find("\r") == std::string::npos);
+
+    REQUIRE(cr::write_record_if_absent(dir.path(), r, 0));
+    const auto result = crash_handler::read_crash_file(dir.path());
+    REQUIRE_FALSE(result.is_null());
+    CHECK(result.value("kill_cause", "") == "oom_kill_on_system");
+    CHECK_FALSE(result.contains("kill_oom_report"));
+}
+
+// The supervisor's wait: it reaps the child, samples it while it runs, and sees a stop
+// request even when the request lands during a sample.
+
+namespace {
+
+pid_t fork_child(int exit_code, int sleep_ms) {
+    const pid_t pid = ::fork();
+    if (pid == 0) {
+        ::usleep(static_cast<useconds_t>(sleep_ms) * 1000);
+        ::_exit(exit_code);
+    }
+    return pid;
+}
+
+/// A child that exits with @p exit_code once the returned fd is closed: the test, not a
+/// sleep, decides when it dies.
+std::pair<pid_t, int> fork_child_until_closed(int exit_code) {
+    int fds[2];
+    if (::pipe(fds) != 0) {
+        return {-1, -1};
+    }
+    const pid_t pid = ::fork();
+    if (pid == 0) {
+        ::close(fds[1]);
+        char c;
+        while (::read(fds[0], &c, 1) > 0) {
+        }
+        ::_exit(exit_code);
+    }
+    ::close(fds[0]);
+    return {pid, fds[1]};
+}
+
+int real_pidfd(pid_t pid) {
+#ifdef SYS_pidfd_open
+    return static_cast<int>(::syscall(SYS_pidfd_open, pid, 0));
+#else
+    (void)pid;
+    return -1;
+#endif
+}
+
+bool pidfd_supported() {
+    const int fd = real_pidfd(::getpid());
+    if (fd < 0) {
+        return false;
+    }
+    ::close(fd);
+    return true;
+}
+
+} // namespace
+
+TEST_CASE("Kill record: wait_for_child reaps the child and samples it while it runs",
+          "[crash][kill_record][child_wait]") {
+    int samples = 0;
+    cr::ChildWaitHooks hooks;
+    hooks.open_pidfd = real_pidfd;
+    hooks.sample = [&] {
+        ++samples;
+        return true;
+    };
+    hooks.stop_requested = [] { return false; };
+    hooks.sample_interval_ms = 2;
+    pid_t splash = 0;
+
+    SECTION("a normal exit, after the samples taken while it ran") {
+        if (!pidfd_supported()) {
+            SKIP("no pidfd here: nothing samples");
+        }
+        const auto forked = fork_child_until_closed(3);
+        const pid_t child = forked.first;
+        const int release = forked.second;
+        hooks.sample = [&samples, release] {
+            if (++samples == 2) {
+                ::close(release);
+            }
+            return true;
+        };
+        const auto r = cr::wait_for_child(child, splash, hooks);
+        REQUIRE(r.outcome == cr::ChildWaitOutcome::Exited);
+        CHECK(WIFEXITED(r.status));
+        CHECK(WEXITSTATUS(r.status) == 3);
+        CHECK(samples >= 2);
+    }
+    SECTION("a SIGKILL during the run") {
+        const pid_t child = fork_child(0, 10000);
+        hooks.sample = [&] {
+            if (++samples == 2) {
+                ::kill(child, SIGKILL);
+            }
+            return true;
+        };
+        if (!pidfd_supported()) {
+            SKIP("no pidfd here: nothing samples, so nothing sends the kill");
+        }
+        const auto r = cr::wait_for_child(child, splash, hooks);
+        REQUIRE(r.outcome == cr::ChildWaitOutcome::Exited);
+        CHECK(WIFSIGNALED(r.status));
+        CHECK(WTERMSIG(r.status) == SIGKILL);
+    }
+    SECTION("the splash exits first and is reaped while the child runs") {
+        if (!pidfd_supported()) {
+            SKIP("no pidfd here: the splash is reaped by the blocking wait instead");
+        }
+        splash = fork_child(0, 0);
+        const auto forked = fork_child_until_closed(5);
+        const pid_t child = forked.first;
+        const int release = forked.second;
+        bool reaped_while_running = false;
+        hooks.sample = [&samples, &splash, &reaped_while_running, release] {
+            // The splash, gone since the start, is reaped without waiting for the
+            // child's end; a second of samples bounds the wait for it.
+            if (!reaped_while_running && (splash == 0 || ++samples == 500)) {
+                reaped_while_running = splash == 0;
+                ::close(release);
+            }
+            return true;
+        };
+        const auto r = cr::wait_for_child(child, splash, hooks);
+        REQUIRE(r.outcome == cr::ChildWaitOutcome::Exited);
+        CHECK(WEXITSTATUS(r.status) == 5);
+        CHECK(splash == 0);
+        CHECK(reaped_while_running);
+    }
+    SECTION("no pidfd: the wait blocks and takes no samples") {
+        hooks.open_pidfd = [](pid_t) { return -1; };
+        const pid_t child = fork_child(7, 5);
+        const auto r = cr::wait_for_child(child, splash, hooks);
+        REQUIRE(r.outcome == cr::ChildWaitOutcome::Exited);
+        CHECK(WEXITSTATUS(r.status) == 7);
+        CHECK(samples == 0);
+    }
+    SECTION("a pidfd that cannot be polled falls back to the blocking wait") {
+        hooks.open_pidfd = [](pid_t) { return 1 << 20; }; // past any open fd
+        const pid_t child = fork_child(9, 5);
+        const auto r = cr::wait_for_child(child, splash, hooks);
+        REQUIRE(r.outcome == cr::ChildWaitOutcome::Exited);
+        CHECK(WEXITSTATUS(r.status) == 9);
+        CHECK(samples == 0);
+    }
+    SECTION("a stop request that lands during a sample ends the wait") {
+        if (!pidfd_supported()) {
+            SKIP("no pidfd here: nothing samples");
+        }
+        bool stop = false;
+        hooks.sample = [&] {
+            stop = true; // a SIGTERM's handler running while /proc is read
+            return true;
+        };
+        hooks.stop_requested = [&] { return stop; };
+        const pid_t child = fork_child(0, 10000);
+        const auto r = cr::wait_for_child(child, splash, hooks);
+        CHECK(r.outcome == cr::ChildWaitOutcome::StopRequested);
+        ::kill(child, SIGKILL);
+        int st = 0;
+        ::waitpid(child, &st, 0);
+    }
+    SECTION("sampling stops when the sampler says so, and the wait still ends") {
+        hooks.sample = [&] {
+            ++samples;
+            return false;
+        };
+        const pid_t child = fork_child(4, 20);
+        const auto r = cr::wait_for_child(child, splash, hooks);
+        REQUIRE(r.outcome == cr::ChildWaitOutcome::Exited);
+        CHECK(WEXITSTATUS(r.status) == 4);
+        CHECK(samples <= 1);
+    }
+}
+
+TEST_CASE("Kill record: a record too big for the filesystem keeps its core without the report",
+          "[crash][kill_record][oom_report]") {
+    KillRecordDir dir;
+    cr::KillEvidence ev;
+    ev.meminfo = kMeminfo;
+    ev.at_start = {3, -1};
+    ev.at_death = {4, -1};
+    ev.oom_victim_logged = 1;
+    for (int i = 0; i < 300; ++i) {
+        ev.oom_report.push_back("[ 1530.1] [  " + std::to_string(1000 + i) +
+                                "]  1000  1000  300000  43752  200000  0  100 some-task");
+    }
+    const std::string record = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
+    REQUIRE(record.size() > 8192);
+
+    // A file size limit stands in for a full overlay: writes past it fail with EFBIG.
+    const pid_t pid = ::fork();
+    if (pid == 0) {
+        ::signal(SIGXFSZ, SIG_IGN);
+        struct rlimit lim {
+            4096, 4096
+        };
+        ::setrlimit(RLIMIT_FSIZE, &lim);
+        ::_exit(cr::write_record_if_absent(dir.path(), record, 0) ? 0 : 1);
+    }
+    int status = 0;
+    REQUIRE(::waitpid(pid, &status, 0) == pid);
+    REQUIRE(WIFEXITED(status));
+    CHECK(WEXITSTATUS(status) == 0);
+    const std::string kept = dir.contents();
+    CHECK(kept.find("kill_cause:oom_kill_on_system\n") != std::string::npos);
+    CHECK(kept.find("kill_mem_available_kb:61344\n") != std::string::npos);
+    CHECK(kept.find("kill_oom_report:") == std::string::npos);
+    CHECK(kept == record.substr(0, record.find("kill_oom_report:")));
 }

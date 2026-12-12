@@ -20,6 +20,14 @@ export interface OomKill {
   peakRssKb?: number;
   memTotalKb?: number;
   memAvailableKb?: number;
+  memFreeKb?: number;
+  cmaTotalKb?: number;
+  cmaFreeKb?: number;
+  shmemKb?: number;
+  anonKb?: number;
+  gpuDrivers?: string;
+  gpuMemKb?: number;
+  gpuMemPeakKb?: number;
 }
 
 const OOM_CAUSES = new Set(["oom_kill_on_system", "oom_kill_in_cgroup"]);
@@ -28,6 +36,8 @@ const OOM_CAUSES = new Set(["oom_kill_on_system", "oom_kill_in_cgroup"]);
 const INVOKER_SHAPE = /^[A-Za-z0-9_./:+ -]{1,32}$/;
 /** A kernel symbol (kOomFunctionMaxChars). */
 const FUNCTION_SHAPE = /^[A-Za-z0-9_.]{1,64}$/;
+/** DRM driver names, space-separated (the record's charset, kOomFunctionMaxChars). */
+const DRIVERS_SHAPE = /^[A-Za-z0-9_-]+( [A-Za-z0-9_-]+)*$/;
 /** Allocation orders the watchdog records (kOomMaxOrder). */
 const MAX_ORDER = 20;
 /** Larger than any printer's memory in kB; bounds a hostile number. */
@@ -61,6 +71,19 @@ export function oomKill(report: CrashReport): OomKill | null {
     ["peakRssKb", boundedInt(report.kill_peak_rss_kb, MAX_KB)],
     ["memTotalKb", boundedInt(report.kill_mem_total_kb, MAX_KB)],
     ["memAvailableKb", boundedInt(report.kill_mem_available_kb, MAX_KB)],
+    ["memFreeKb", boundedInt(report.kill_mem_free_kb, MAX_KB)],
+    ["cmaTotalKb", boundedInt(report.kill_mem_cma_total_kb, MAX_KB)],
+    ["cmaFreeKb", boundedInt(report.kill_mem_cma_free_kb, MAX_KB)],
+    ["shmemKb", boundedInt(report.kill_mem_shmem_kb, MAX_KB)],
+    ["anonKb", boundedInt(report.kill_mem_anon_kb, MAX_KB)],
+    [
+      "gpuDrivers",
+      typeof report.kill_gpu_drivers === "string" && report.kill_gpu_drivers.length <= 64
+        ? shaped(report.kill_gpu_drivers, DRIVERS_SHAPE)
+        : undefined,
+    ],
+    ["gpuMemKb", boundedInt(report.kill_gpu_mem_kb, MAX_KB)],
+    ["gpuMemPeakKb", boundedInt(report.kill_gpu_mem_peak_kb, MAX_KB)],
   ];
   for (const [key, value] of fields) {
     if (value !== undefined) (kill as unknown as Record<string, unknown>)[key] = value;
@@ -100,7 +123,11 @@ export function oomPlatform(report: CrashReport): string {
  */
 export const APP_OOM_SHARE = 0.3;
 
-/** The app's peak RSS as a share of MemTotal; undefined when either is unknown. */
+/**
+ * The app's peak RSS as a share of MemTotal; undefined when either is unknown.
+ * The GPU memory the record carries is shown, not counted: a scanout buffer shared
+ * between the display and render drivers can appear in both drivers' fdinfo.
+ */
 export function appShareOfMemory(kill: OomKill): number | undefined {
   if (kill.peakRssKb === undefined || !kill.memTotalKb) return undefined;
   return kill.peakRssKb / kill.memTotalKb;

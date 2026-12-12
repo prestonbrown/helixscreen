@@ -160,6 +160,37 @@ JSON
     contains "Page block order: 9" "$output"
 }
 
+@test "debug-bundle pretty: renders the watchdog's saved OOM report when the kernel log has none (#2314)" {
+    cat > "$BUNDLE_FIXTURE" <<'JSON'
+{
+  "version": "1.2.0",
+  "timestamp": "2026-12-11T23:02:00Z",
+  "printer": {},
+  "system": {"platform": "pi"},
+  "settings": {},
+  "kill_oom_report": [
+    "[ 1530.100000] kthreadd invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0",
+    "[ 1530.100010] Call trace:",
+    "[ 1530.100011]  __alloc_frozen_pages_noprof+0x1/0x2",
+    "[ 1530.100020] Mem-Info:",
+    "[ 1530.100022] DMA: 10*4kB (UMEC) 5*8kB (C) 0*16kB = 80kB",
+    "[ 1530.100030] Tasks state (memory values in pages):",
+    "[ 1530.100100] [   1708]  1000  1708   300000    43752   200000        0           100 helix-screen",
+    "[ 1530.100901] Out of memory: Killed process 1708 (helix-screen) total-vm:1200000kB"
+  ],
+  "kernel_log": {"source": "dmesg", "lines": [], "oom_reports": []}
+}
+JSON
+    run "$FAKE_ROOT/scripts/debug-bundle.sh" CODE --pretty
+    [ "$status" -eq 0 ]
+    contains "OOM report saved by the watchdog at the kill" "$output"
+    contains "__alloc_frozen_pages_noprof" "$output"
+    contains "Zone: DMA" "$output"
+    contains "170.9 MB" "$output"
+    contains "Killed process 1708" "$output"
+    lacks "OOM Reports:" "$output"
+}
+
 @test "debug-bundle pretty: omits the OOM section on older bundles without kernel/buddy keys" {
     cat > "$BUNDLE_FIXTURE" <<'JSON'
 {

@@ -1409,6 +1409,42 @@ TEST_CASE_METHOD(DebugBundleTestFixture,
     REQUIRE(result.find("[REDACTED_MAC]") != std::string::npos);
 }
 
+TEST_CASE("DebugBundleCollector: the watchdog's OOM report leaves crash_txt for its own field",
+          "[debug-bundle][oom_kill]") {
+    std::string crash_txt = "signal:9\n"
+                            "name:SIGKILL\n"
+                            "timestamp:1797030013\n"
+                            "kill_cause:oom_kill_on_system\n"
+                            "kill_oom_report:[ 1530.1] kthreadd invoked oom-killer: order=0\n"
+                            "kill_oom_report:[ 1530.2] Out of memory: Killed process 1708\n";
+    const auto report = helix::DebugBundleCollector::take_kill_oom_report(crash_txt);
+    REQUIRE(report.size() == 2);
+    CHECK(report[0] == "[ 1530.1] kthreadd invoked oom-killer: order=0");
+    CHECK(report[1] == "[ 1530.2] Out of memory: Killed process 1708");
+    CHECK(crash_txt == "signal:9\nname:SIGKILL\ntimestamp:1797030013\n"
+                       "kill_cause:oom_kill_on_system\n");
+    CHECK(helix::DebugBundleCollector::crash_record_epoch(crash_txt) == 1797030013);
+
+    std::string plain = "signal:11\nname:SIGSEGV\n";
+    CHECK(helix::DebugBundleCollector::take_kill_oom_report(plain).empty());
+    CHECK(plain == "signal:11\nname:SIGSEGV\n");
+    CHECK(helix::DebugBundleCollector::crash_record_epoch(plain) == -1);
+}
+
+TEST_CASE_METHOD(DebugBundleTestFixture,
+                 "DebugBundleCollector: the crash record is chosen by rotation, not its clock",
+                 "[debug-bundle][oom_kill]") {
+    // A board without an RTC stamps a crash before NTP with its boot-time clock, so the
+    // newest record can carry the oldest stamp.
+    write_file("crash_1.txt", "signal:9\nname:SIGKILL\ntimestamp:1797030013\n");
+    write_file("crash_2.txt", "signal:6\nname:SIGABRT\ntimestamp:1797039999\n");
+    CHECK(helix::DebugBundleCollector::find_crash_txt(temp_dir_.string()).find("SIGKILL") !=
+          std::string::npos);
+    write_file("crash.txt", "signal:11\nname:SIGSEGV\ntimestamp:1600000000\n");
+    CHECK(helix::DebugBundleCollector::find_crash_txt(temp_dir_.string()).find("SIGSEGV") !=
+          std::string::npos);
+}
+
 // ============================================================================
 // Update diagnostics [debug-bundle][update]
 //

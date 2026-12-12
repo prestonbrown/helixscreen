@@ -21,6 +21,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -176,6 +177,9 @@ size_t parse_meminfo_total_mb(const std::string& content);
  * @return The value in kB, or 0 when the key is absent or unparseable
  */
 uint64_t parse_meminfo_kb(const std::string& content, const std::string& key);
+
+/// parse_meminfo_kb(), telling an absent or unparseable key (nullopt) from a real 0.
+std::optional<uint64_t> find_meminfo_kb(const std::string& content, const std::string& key);
 
 /**
  * @brief Parse CPU information from /proc/cpuinfo content
