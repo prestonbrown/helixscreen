@@ -123,3 +123,20 @@ TEST_CASE_METHOD(ControlsMotorsCaptionFixture,
     CHECK(lv_obj_is_hidden(icon));
     CHECK(label_inside());
 }
+
+TEST_CASE_METHOD(ControlsMotorsCaptionFixture,
+                 "a calibration tile wraps a long caption inside the tile at 480x272",
+                 "[controls][i18n][calib-grid]") {
+    helix::test::ScopedGeometry micro(480, 272);
+    build_and_activate();
+    // French names the bed mesh at its longest.
+    helix::SystemSettingsManager::instance().set_language("fr");
+    settle();
+
+    lv_obj_t* tile = named(panel_obj, "btn_bed_mesh");
+    lv_obj_t* caption = named(tile, "home_tile_caption");
+    REQUIRE_FALSE(lv_obj_is_hidden(caption));
+    // The caption spans the tile, so a caption longer than the tile wraps inside
+    // it rather than running past both edges.
+    CHECK(lv_obj_get_width(caption) == lv_obj_get_content_width(tile));
+}
