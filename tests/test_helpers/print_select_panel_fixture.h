@@ -32,6 +32,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_state_test_access.h"
+#include "thumbnail_cache.h"
 #include "thumbnail_processor.h"
 #include "update_queue_test_access.h"
 
@@ -95,6 +96,12 @@ class PrintSelectPanelFixture : public LVGLUITestFixture {
         PrintSelectApi api = PrintSelectApi::Real,
         PrintSelectConnectionAtSetup connection = PrintSelectConnectionAtSetup::Unset)
         : mock_client_(MoonrakerClientMock::PrinterType::VORON_24, /*speedup_factor=*/100.0) {
+        // The thumbnail cache is one directory per process, keyed by file name
+        // and judged fresh to the second. A render an earlier case cached for
+        // a file of the same name would otherwise stand in for this case's,
+        // and a PNG and its prescaled sizes written either side of a second
+        // boundary can disagree about being fresh.
+        get_thumbnail_cache().clear_cache();
         animations_were_enabled_ = DisplaySettingsManager::instance().get_animations_enabled();
         DisplaySettingsManager::instance().set_animations_enabled(false);
 
