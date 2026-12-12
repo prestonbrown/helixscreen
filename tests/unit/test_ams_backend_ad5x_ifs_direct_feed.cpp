@@ -383,6 +383,15 @@ TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: leaving direct feed in Z-Mod
         firmware_settings(1, 1, 2);
         CHECK(store->record == Settings{1, 1, 2});
     }
+    SECTION("not when the enable starts after the drop was queued") {
+        Ad5xIfsTestAccess::handle_status(
+            backend(),
+            json{{"save_variables",
+                  {{"variables", {{"autoinsert", 1}, {"silent", 1}, {"use_trash_on_print", 2}}}}}});
+        REQUIRE(backend().enable_bypass().success());
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(store->record == Settings{1, 1, 2});
+    }
 }
 
 TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: the plugin's bypass also sends no lane map",
