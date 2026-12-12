@@ -6,6 +6,7 @@
 #include "touch_calibration.h"
 
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -69,6 +70,16 @@ bool inside_safe_area(const helix_render_placement_t& p, int native_w, int nativ
     return p.x >= in.left && p.y >= in.top && p.x + p.w <= native_w - in.right &&
            p.y + p.h <= native_h - in.bottom;
 }
+
+/// True when the placement's native rectangle is centred in the safe area, to a pixel.
+bool centred_in_safe_area(const helix_render_placement_t& p, int native_w, int native_h,
+                          helix_render_insets_t in) {
+    const int left = p.x - in.left;
+    const int right = (native_w - in.right) - (p.x + p.w);
+    const int top = p.y - in.top;
+    const int bottom = (native_h - in.bottom) - (p.y + p.h);
+    return std::abs(left - right) <= 1 && std::abs(top - bottom) <= 1;
+}
 } // namespace
 
 TEST_CASE("iOS canvas stays inside the safe area in both orientations", "[render_scale]") {
@@ -80,6 +91,7 @@ TEST_CASE("iOS canvas stays inside the safe area in both orientations", "[render
     CHECK(portrait.logical_w == 589);
     CHECK(portrait.logical_h == 1138);
     CHECK(inside_safe_area(portrait, 1179, 2556, upright));
+    CHECK(centred_in_safe_area(portrait, 1179, 2556, upright));
     // The top inset is the larger, so the canvas sits lower than a centred one would.
     CHECK(portrait.y >= 177);
 
@@ -89,6 +101,7 @@ TEST_CASE("iOS canvas stays inside the safe area in both orientations", "[render
     CHECK(landscape.logical_w == 1101);
     CHECK(landscape.logical_h == 558);
     CHECK(inside_safe_area(landscape, 2556, 1179, turned));
+    CHECK(centred_in_safe_area(landscape, 2556, 1179, turned));
 }
 
 TEST_CASE("iOS canvas fills the safe area at the render scale", "[render_scale]") {
@@ -97,10 +110,18 @@ TEST_CASE("iOS canvas fills the safe area at the render scale", "[render_scale]"
     const auto p = helix_render_safe_placement(1640, 2360, in, 240.0f);
     REQUIRE(p.scale == 1.5f);
     CHECK(inside_safe_area(p, 1640, 2360, in));
-    CHECK(p.w == static_cast<int>(p.logical_w * 1.5f));
-    CHECK(p.h == static_cast<int>(p.logical_h * 1.5f));
+    CHECK(centred_in_safe_area(p, 1640, 2360, in));
     CHECK(1640 - 21 - p.w <= 1);
     CHECK(2360 - 50 - p.h <= 1);
+}
+
+TEST_CASE("iOS canvas is centred in the safe area's slack", "[render_scale]") {
+    // At 4x a 6999x3999 safe area holds a 1749x999 canvas, 3 native pixels short each way.
+    const helix_render_insets_t in{0, 1, 1, 0};
+    const auto p = helix_render_safe_placement(7000, 4000, in, 0.0f);
+    REQUIRE(p.scale == 4.0f);
+    CHECK(inside_safe_area(p, 7000, 4000, in));
+    CHECK(centred_in_safe_area(p, 7000, 4000, in));
 }
 
 TEST_CASE("iOS canvas keeps its scale when the device turns", "[render_scale]") {
