@@ -141,7 +141,7 @@ class ExecuteGcodeFixture : public LVGLTestFixture {
     /// string, before the mock splits a multi-line script for its own per-line
     /// simulation (that split is a mock artifact; gcode_script_history() would
     /// show the pieces, not what HelixScreen actually transmitted).
-    const std::string& last_sent() const {
+    std::string last_sent() const {
         return mock_client.last_send_script();
     }
 

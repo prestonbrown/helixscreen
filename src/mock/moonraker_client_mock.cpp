@@ -53,6 +53,7 @@
 #include <string_view>
 #include <unistd.h>
 #include <unordered_set>
+#include <utility>
 
 using namespace helix;
 using mock_internal::mock_heater_duty;
@@ -1590,6 +1591,37 @@ RequestId MoonrakerClientMock::send_jsonrpc(const std::string& method, const jso
     return send_jsonrpc(method, params, cb, noop_error_cb);
 }
 
+namespace {
+
+/// The intent of the send whose handler runs on this thread. Handlers run inline
+/// inside send_jsonrpc(), on the caller's thread or the restart thread's
+/// rediscovery, so each reads its own send's intent, never another thread's.
+thread_local const helix::rpc_error_policy::CallerIntent* t_dispatch_intent = nullptr;
+
+class DispatchIntentScope {
+  public:
+    explicit DispatchIntentScope(const helix::rpc_error_policy::CallerIntent& intent)
+        : saved_(std::exchange(t_dispatch_intent, &intent)) {}
+    ~DispatchIntentScope() {
+        t_dispatch_intent = saved_;
+    }
+    DispatchIntentScope(const DispatchIntentScope&) = delete;
+    DispatchIntentScope& operator=(const DispatchIntentScope&) = delete;
+
+  private:
+    const helix::rpc_error_policy::CallerIntent* saved_;
+};
+
+} // namespace
+
+helix::rpc_error_policy::CallerIntent MoonrakerClientMock::Impl::current_send_intent() const {
+    if (t_dispatch_intent) {
+        return *t_dispatch_intent;
+    }
+    std::lock_guard<std::mutex> lock(last_send_mutex_);
+    return current_send_intent_;
+}
+
 RequestId MoonrakerClientMock::Impl::send_jsonrpc_body(
     const std::string& method, const json& params,
     helix::SharedCallback<void(const json&)> success_cb,
@@ -1612,17 +1644,21 @@ RequestId MoonrakerClientMock::Impl::send_jsonrpc_body(
 
     // Same fallback inference MoonrakerRequestTracker::send() applies, so a
     // handler asking rpc_error_policy::decide() gets the hardware answer.
-    current_send_intent_ =
+    const rpc_error_policy::CallerIntent send_intent =
         intent.value_or(rpc_error_policy::CallerIntent{silent, error_cb != nullptr});
 
     // Capture for test inspection — used by tests verifying that specific callers pass
     // non-default timeout/silent values (e.g. exclude_object which must be silent+long).
-    last_send_method_ = method;
-    last_send_timeout_ms_ = timeout_ms;
-    last_send_silent_ = silent;
-    if (method == "printer.gcode.script") {
-        last_send_script_ =
-            json_util::read_field<std::string>(params, "script").value_or(last_send_script_);
+    {
+        std::lock_guard<std::mutex> lock(last_send_mutex_);
+        current_send_intent_ = send_intent;
+        last_send_method_ = method;
+        last_send_timeout_ms_ = timeout_ms;
+        last_send_silent_ = silent;
+        if (method == "printer.gcode.script") {
+            last_send_script_ =
+                json_util::read_field<std::string>(params, "script").value_or(last_send_script_);
+        }
     }
 
     std::optional<MoonrakerError> injected_error;
@@ -1636,7 +1672,8 @@ RequestId MoonrakerClientMock::Impl::send_jsonrpc_body(
             if (--d->second == 0) {
                 defer_next_.erase(d);
             }
-            held_requests_[method].push_back(HeldRequest{params, success_cb, error_cb});
+            held_requests_[method].push_back(
+                HeldRequest{send_intent, params, success_cb, error_cb});
             return next_mock_request_id();
         }
     }
@@ -1649,6 +1686,7 @@ RequestId MoonrakerClientMock::Impl::send_jsonrpc_body(
 
     auto it = method_handlers_.find(method);
     if (it != method_handlers_.end()) {
+        const DispatchIntentScope scope(send_intent);
         it->second(&hub_, params, success_cb, error_cb);
         return next_mock_request_id();
     }
@@ -1694,6 +1732,7 @@ void MoonrakerClientMock::Impl::fire_deferred(const std::string& method) {
         return;
     }
     if (auto it = method_handlers_.find(method); it != method_handlers_.end()) {
+        const DispatchIntentScope scope(held->intent);
         it->second(&hub_, held->params, held->success_cb, held->error_cb);
     }
 }

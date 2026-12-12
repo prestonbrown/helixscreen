@@ -1500,18 +1500,20 @@ class MoonrakerClientMock::Impl {
      */
     TemperatureStore build_historical_temperature_store() const;
     uint32_t last_send_timeout_ms() const {
+        std::lock_guard<std::mutex> lock(last_send_mutex_);
         return last_send_timeout_ms_;
     }
     bool last_send_silent() const {
+        std::lock_guard<std::mutex> lock(last_send_mutex_);
         return last_send_silent_;
     }
-    const helix::rpc_error_policy::CallerIntent& current_send_intent() const {
-        return current_send_intent_;
-    }
-    const std::string& last_send_method() const {
+    helix::rpc_error_policy::CallerIntent current_send_intent() const;
+    std::string last_send_method() const {
+        std::lock_guard<std::mutex> lock(last_send_mutex_);
         return last_send_method_;
     }
-    const std::string& last_send_script() const {
+    std::string last_send_script() const {
+        std::lock_guard<std::mutex> lock(last_send_mutex_);
         return last_send_script_;
     }
     void fail_next(const std::string& method,
@@ -1729,6 +1731,8 @@ class MoonrakerClientMock::Impl {
     std::atomic<helix::RequestId> mock_request_id_counter_{0};
 
     // Test inspection: last send_jsonrpc(method,params,succ,err,timeout_ms,silent) args.
+    // Sends come from the caller's thread and from the restart thread's rediscovery.
+    mutable std::mutex last_send_mutex_; ///< guards last_send_* and current_send_intent_
     std::string last_send_method_;
     std::string last_send_script_; // `script` param when method == printer.gcode.script
     uint32_t last_send_timeout_ms_{0};
@@ -1756,13 +1760,14 @@ class MoonrakerClientMock::Impl {
         json{{"schema_version", 1}, {"spoolman_online", true}, {"bays", json::object()}};
     std::vector<json> openams_spoolman_edits_;
 
-    // Intent of the in-flight send_jsonrpc() dispatch, read by the method
-    // handlers via current_send_intent().
+    // Intent of the last send_jsonrpc() dispatch, for tests; a handler reads its
+    // own send's through current_send_intent(). Guarded by last_send_mutex_.
     helix::rpc_error_policy::CallerIntent current_send_intent_{};
 
     // Generic fault injection (fail_next / defer_next) and per-method send
     // counts. Guarded by fault_mutex_; callbacks never run under it.
     struct HeldRequest {
+        helix::rpc_error_policy::CallerIntent intent;
         json params;
         helix::SharedCallback<void(const json&)> success_cb;
         helix::SharedCallback<void(const MoonrakerError&)> error_cb;

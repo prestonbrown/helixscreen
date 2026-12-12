@@ -3083,6 +3083,35 @@ TEST_CASE_METHOD(
     mock.disconnect();
 }
 
+// The rediscovery a restart's notify_klippy_ready starts runs on the mock's restart
+// thread, as the real client's runs on its socket thread, while the app keeps
+// sending from its own. A TSan run of this case reports any send bookkeeping the
+// two share unguarded.
+TEST_CASE_METHOD(HelixTestFixture, "MoonrakerClientMock rediscovery sends beside the caller's",
+                 "[mock][restart]") {
+    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
+    std::atomic<int> discovered{0};
+    mock.connect(
+        "ws://test", [&]() { mock.discover_printer([&]() { discovered.fetch_add(1); }); }, []() {});
+    REQUIRE(discovered.load() == 1);
+
+    mock.gcode_script("FIRMWARE_RESTART");
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    int sends = 0;
+    bool recorded = true;
+    while (discovered.load() < 2 && std::chrono::steady_clock::now() < deadline) {
+        mock.send_jsonrpc(
+            "printer.gcode.script", json{{"script", "M115"}}, [](const json&) {},
+            [](const MoonrakerError&) {}, 0, /*silent=*/true);
+        recorded = recorded && !mock.last_send_method().empty();
+        ++sends;
+    }
+    CHECK(discovered.load() == 2);
+    CHECK(sends > 0);
+    CHECK(recorded);
+    mock.disconnect();
+}
+
 // EXCLUDE_OBJECT G-code Parsing Tests
 
 /**
