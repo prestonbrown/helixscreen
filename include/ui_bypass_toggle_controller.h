@@ -102,13 +102,13 @@ class BypassToggleController {
     void disarm_backend_observer();
 
     bool pending_bypass_enable_ = false;
-    /// An enable or disable went out and the backend has not reported it yet:
-    /// is_bypass_active() still reads in_flight_from_, and kInFlightMs has not
-    /// passed since in_flight_since_ (lv_tick).
-    /// lv_tick when the pending unload-then-enable chain was armed.
+    /// lv_tick when the pending chain was armed or last saw the backend busy.
     uint32_t pending_since_ = 0;
+    /// An enable or disable went out and the backend has not reported it yet.
     bool in_flight_ = false;
+    /// is_bypass_active() when that command went out; a change ends the wait.
     bool in_flight_from_ = false;
+    /// lv_tick when that command went out; kInFlightMs after it, taps count again.
     uint32_t in_flight_since_ = 0;
     /// Remember that a command flipping bypass away from @p was_active went out.
     void mark_in_flight(bool was_active);
