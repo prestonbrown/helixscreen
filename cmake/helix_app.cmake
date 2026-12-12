@@ -350,7 +350,7 @@ target_compile_definitions(main PRIVATE
 )
 
 target_compile_options(main PRIVATE
-    $<$<COMPILE_LANGUAGE:CXX>:-std=c++17>
+    $<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-std=c++17>
     -Wall
     -Wno-unused-function
 )

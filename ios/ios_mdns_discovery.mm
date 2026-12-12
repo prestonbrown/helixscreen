@@ -171,9 +171,9 @@ class Session : public std::enable_shared_from_this<Session> {
 
     void on_result(nw_browse_result_t old_result, nw_browse_result_t new_result) {
         if (new_result && !old_result) {
-            added(nw_browse_result_get_endpoint(new_result));
+            added(nw_browse_result_copy_endpoint(new_result));
         } else if (old_result && !new_result) {
-            removed(nw_browse_result_get_endpoint(old_result));
+            removed(nw_browse_result_copy_endpoint(old_result));
         }
         // A change to an existing result (TXT, interfaces) arrives through the live
         // resolve instead.

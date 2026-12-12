@@ -47,11 +47,12 @@ inline BonjourServiceType split_bonjour_service_type(std::string name) {
     return {name.substr(0, type_end), name.substr(type_end + 1) + "."};
 }
 
-/// The address a printer is reached at: an IPv4 address outside 169.254/16, else a
-/// link-local IPv4 one, else none. IPv6 is never picked: connection URLs take a bare
-/// IPv4 host.
+/// The address a printer is reached at, best first: an IPv4 address on the LAN, then a
+/// link-local one (169.254/16), then loopback (127/8, only right when the printer is this
+/// host). IPv6 is never picked: connection URLs take a bare IPv4 host.
 inline std::string preferred_ipv4_address(const std::vector<std::string>& addresses) {
     std::string link_local;
+    std::string loopback;
     for (const auto& address : addresses) {
         in_addr parsed{};
         if (inet_pton(AF_INET, address.c_str(), &parsed) != 1)
@@ -60,11 +61,14 @@ inline std::string preferred_ipv4_address(const std::vector<std::string>& addres
         if ((host >> 16) == 0xA9FEu) {
             if (link_local.empty())
                 link_local = address;
-            continue;
+        } else if ((host >> 24) == 127u) {
+            if (loopback.empty())
+                loopback = address;
+        } else {
+            return address;
         }
-        return address;
     }
-    return link_local;
+    return !link_local.empty() ? link_local : loopback;
 }
 
 /// The printers a set of services describes, in the order given. A service missing its

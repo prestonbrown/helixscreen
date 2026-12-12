@@ -21,10 +21,14 @@ BonjourService service(std::string name, std::string host, uint16_t port,
 
 } // namespace
 
-TEST_CASE("preferred_ipv4_address picks a routable IPv4 address", "[bonjour]") {
+TEST_CASE("preferred_ipv4_address picks a LAN IPv4 address first", "[bonjour]") {
     CHECK(preferred_ipv4_address({"fe80::1", "192.168.1.20"}) == "192.168.1.20");
     CHECK(preferred_ipv4_address({"169.254.3.4", "10.0.0.7"}) == "10.0.0.7");
     CHECK(preferred_ipv4_address({"169.254.3.4", "fe80::1"}) == "169.254.3.4");
+    // A printer advertised by this host resolves to loopback as well as its LAN address.
+    CHECK(preferred_ipv4_address({"::1", "127.0.0.1", "172.16.19.113"}) == "172.16.19.113");
+    CHECK(preferred_ipv4_address({"127.0.0.1", "169.254.3.4"}) == "169.254.3.4");
+    CHECK(preferred_ipv4_address({"::1", "127.0.0.1"}) == "127.0.0.1");
     CHECK(preferred_ipv4_address({"fe80::1", "2001:db8::5"}).empty());
     CHECK(preferred_ipv4_address({}).empty());
 }

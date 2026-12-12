@@ -72,8 +72,8 @@ simulator does not enforce it. So the iOS build does not compile the raw-socket
 instead. Network.framework's `nw_browser` browses for the service, and `dns_sd` resolves each
 instance to its host, port, TXT record and addresses. Both go through mDNSResponder and need only
 `NSBonjourServices` and the Local Network permission, no entitlement. The printer list is built by
-the shared helpers in `include/bonjour_printers.h`, which pick an IPv4 address (a routable one
-before a link-local one; IPv6 never). The LAN sweep (`include/lan_sweep.h`) runs as on every other
+the shared helpers in `include/bonjour_printers.h`, which pick an IPv4 address (a LAN one
+before a link-local one, loopback last; IPv6 never). The LAN sweep (`include/lan_sweep.h`) runs as on every other
 platform: its unicast TCP connects need no entitlement.
 
 The simulator shows no Local Network prompt. On a device the first browse raises it, and while it
