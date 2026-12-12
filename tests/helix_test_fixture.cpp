@@ -626,7 +626,9 @@ void HelixTestFixture::reset_all(bool case_start) {
     // use. The first case start brings it up on the sandbox directory helix-tests
     // pins, so a case that points HELIX_CACHE_DIR at a directory of its own and
     // reaches the cache first cannot leave it writing into a path gone after it.
-    (void)get_thumbnail_cache();
+    // Its renders are keyed by file name and judged fresh to the second, so one
+    // left by an earlier case would stand in for this case's file of the same name.
+    get_thumbnail_cache().clear_cache();
     // The heating rates are process-wide and price every pre-print phase and
     // its fallback timeout, so a rate one test set would stretch or shorten
     // the next test's deadlines.
