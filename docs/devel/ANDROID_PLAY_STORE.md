@@ -75,6 +75,10 @@ platform guidance is to neither declare nor request it.
 - **Discovery keeps mDNS, the /24 sweep and manual entry** on Android. The sweep runs only while
   a printer-setup screen shows, asks the device's own /24 for Moonraker's `/server/info`, and
   nothing it finds leaves the device.
+- **mDNS holds a `WifiManager.MulticastLock`** while a browse runs and the app is in the
+  foreground (`MulticastReceive.java`, `helix::MulticastReceiveHold`): without one Android drops
+  the multicast answers. `CHANGE_WIFI_MULTICAST_STATE` is a normal permission; it implies Wi-Fi,
+  so the manifest marks `android.hardware.wifi` optional for Ethernet-only boxes.
 
 **Play Console declaration** (App content → Sensitive permissions → Local network), required for
 apps targeting 37+ that request the permission:

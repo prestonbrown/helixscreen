@@ -44,6 +44,7 @@ src/platform/usb/  # all 5 src/ files beneath
 # --- individual files (same dir, partially compiled) ---
 src/network/lan_sweep_posix.cpp  # not in the v1 Core+AMS cut
 src/network/mdns_discovery.cpp  # not in the v1 Core+AMS cut
+src/network/multicast_receive.cpp  # only mdns_discovery.cpp holds it
 src/network/ethernet_backend.cpp  # not in the v1 Core+AMS cut
 src/network/ethernet_backend_linux.cpp  # not in the v1 Core+AMS cut
 src/network/ethernet_backend_mock.cpp  # not in the v1 Core+AMS cut

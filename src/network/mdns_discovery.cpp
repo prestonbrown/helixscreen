@@ -17,6 +17,7 @@
 #include "core/update_queue.h"
 #include "helix_thread.h"
 #include "mdns/mdns.h"
+#include "multicast_receive.h"
 
 #include <spdlog/spdlog.h>
 
@@ -116,12 +117,16 @@ class MdnsDiscovery::Impl {
         // throws std::system_error ([L083]).
         running_.store(true);
         initial_update_sent_.store(false); // Reset so first query dispatches even if empty
+        if (!multicast_hold_) {
+            multicast_hold_ = std::make_unique<helix::MulticastReceiveHold>();
+        }
         try {
             thread_ = helix::make_thread(&Impl::discovery_loop, this);
             spdlog::info("[MdnsDiscovery] Started discovery for {}", service_type_);
         } catch (const std::system_error& e) {
             spdlog::error("[MdnsDiscovery] Failed to spawn discovery thread: {}", e.what());
             running_.store(false);
+            multicast_hold_.reset();
         }
     }
 
@@ -146,6 +151,7 @@ class MdnsDiscovery::Impl {
             thread_.join();
             spdlog::info("[MdnsDiscovery] Stopped discovery");
         }
+        multicast_hold_.reset();
     }
 
     bool is_running() const {
@@ -452,6 +458,8 @@ class MdnsDiscovery::Impl {
     std::thread thread_;
     std::atomic<bool> running_{false};
     std::atomic<bool> initial_update_sent_{false};
+    /// Inbound multicast from start() to stop(); the answers to our queries are multicast.
+    std::unique_ptr<helix::MulticastReceiveHold> multicast_hold_;
 
     // Synchronization for stop
     std::mutex stop_mutex_;

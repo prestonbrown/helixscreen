@@ -463,6 +463,7 @@ public class HelixActivity extends SDLActivity {
             mWifiBinder.stop();
             mWifiBinder = null;
         }
+        MulticastReceive.setForeground(this, false);
         super.onDestroy();
     }
 
@@ -479,6 +480,7 @@ public class HelixActivity extends SDLActivity {
         setRequestedOrientation(requestedOrientationFor(sOrientationPolicy));
         // Local network access may have been granted in system settings meanwhile.
         LocalNetworkPermission.publish(this);
+        MulticastReceive.setForeground(this, true);
         // SDL's COMMAND_CHANGE_WINDOW_STYLE handler applies immersive-sticky
         // flags asynchronously on the main thread during startup.  Post our
         // reapply to run after those messages drain so we win the race.
@@ -489,6 +491,7 @@ public class HelixActivity extends SDLActivity {
 
     @Override
     protected void onPause() {
+        MulticastReceive.setForeground(this, false);
         mHideHandler.removeCallbacks(mHideRunnable);
         getWindow().getDecorView().removeCallbacks(mApplySystemUiRunnable);
         super.onPause();
@@ -581,6 +584,14 @@ public class HelixActivity extends SDLActivity {
      * from native code via JNI once at startup with the saved value and whenever
      * the user changes it. A rotation reaches native code as a surface resize.
      */
+    /**
+     * Whether an mDNS browse in native code wants inbound multicast
+     * (helix::MulticastReceiveHold). Called via JNI from any native thread.
+     */
+    public static void setMulticastReceiveWanted(final boolean wanted) {
+        MulticastReceive.setWanted(SDLActivity.getContext(), wanted);
+    }
+
     public static void setOrientationPolicy(final int policy) {
         sOrientationPolicy = policy;
         final Context ctx = SDLActivity.getContext();
