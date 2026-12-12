@@ -290,6 +290,10 @@ class Ad5xIfsTestAccess {
     static void set_module_live(AmsBackendAd5xIfs& b, bool live) {
         b.ifs_module_live_.store(live);
     }
+    static void set_external_mode(AmsBackendAd5xIfs& b, bool on) {
+        std::lock_guard<std::mutex> lock(b.mutex_);
+        b.external_mode_ = on;
+    }
     // FFMInfo.channel as the file last said it (nullopt = never read).
     static void set_ffm_file_channel(AmsBackendAd5xIfs& b, std::optional<int> chan) {
         std::lock_guard<std::mutex> lock(b.mutex_);

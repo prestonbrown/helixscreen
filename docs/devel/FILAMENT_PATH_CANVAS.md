@@ -388,7 +388,9 @@ its top edge sloping under them, and the room under it for the bypass merge and 
 band) holds for its sheared corners. A lone lane, with no box drawn, drops to the bus's
 row, runs along it to the trunk and down, filleted at each corner. A ratio layout lowers its hub to
 there, and a canvas too short for it asks `linear_hub_required_height()` for more
-(`hub_bus_fits()`). A hub on the head keeps `build_merge_bus()`. With the bypass hidden,
+(`hub_bus_fits()`). A hub on the head keeps `build_merge_bus()`, and its bypass is a direct feed
+into the head: it merges midway down the short stub between that hub and the toolhead band, and
+owns the stub while engaged (`place_head()`). With the bypass hidden,
 the hub and buffer stack above the toolhead glyph (`glyph_top` is
 `toolhead_top_y()`), and the toolhead band sits in the gap above the glyph.
 

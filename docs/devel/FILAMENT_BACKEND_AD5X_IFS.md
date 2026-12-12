@@ -648,7 +648,7 @@ The raw IFS commands (zmod_ifs.py registrations + docs/en/AD5X.md). `F##` number
 |---------|-----------|----------|
 | Endless Spool | `Available` in every mode (stock zMod `FirmwareManaged` / plugin `PluginReadOnly`) | `ReadOnly` always - see below |
 | Tool Mapping | Yes — `printer.ifs.tool_map` (Forge-X port) or `_IFS_VARS` (ZMOD + lessWaste/bambufy) | Forge-X: `IFS_MAP_TOOL` (one entry per module channel; AD5X: T0–T3 → 4 lanes). ZMOD: `_IFS_VARS tools=` (16-entry table). Neither signal: unsupported |
-| Bypass Mode | Behind "Enable Bypass Controls" (`supports_bypass` is false) | Plugin: `_IFS_VARS external=`. Stock zMod: direct feed via `SAVE_ZMOD_DATA` (below). Forge-X: local flag only |
+| Bypass Mode | Stock zMod and the plugins report `supports_bypass`; Forge-X only behind "Enable Bypass Controls" | Plugin: `_IFS_VARS external=`. Stock zMod: direct feed via `SAVE_ZMOD_DATA` (below). Forge-X: local flag only. The path draws it as a spool fed straight into the toolhead, under the hub on the head |
 | Spoolman | Optional | Works if configured |
 | Auto-Heat on Load | No | -- |
 | Dryer | No | -- |
@@ -708,8 +708,9 @@ one that matters. On stock zMod (`SAVE_ZMOD_DATA` defined, no `_IFS_VARS`, no
   a `SILENT=2` set in zMod's own menu. A write HelixScreen just sent reads as its target until a
   frame shows it, it fails, or a frame after its answer shows otherwise (the plugin's
   `_IFS_VARS external=` write too), so the external spool's Load sees bypass at once.
-- While bypass reads active, `get_system_info()` reports `supports_bypass`, so the toggle shows
-  without "Enable Bypass Controls".
+- `get_system_info()` reports `supports_bypass` wherever the firmware has a mode to switch
+  (direct feed here, `external` on a plugin), so the toggle shows without "Enable Bypass
+  Controls". On the Forge-X module it reports it only while bypass reads active.
 - Enable saves the user's three values in the printer's config section
   (`ams/zmod_direct_feed_saved`) before one `SAVE_ZMOD_DATA` call writes 0/2/0. Values
   already at `SILENT=2` are not saved, and enable refuses until a `save_variables` frame

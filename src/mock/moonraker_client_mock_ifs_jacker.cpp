@@ -17,6 +17,7 @@
 #include <array>
 #include <chrono>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -64,6 +65,16 @@ int port_param(const std::string& gcode) {
         }
     }
     return -1;
+}
+
+/// The integer value of @p key= on a command line, when it has one.
+std::optional<int> int_param(const std::string& gcode, const std::string& key) {
+    const std::string needle = " " + key + "=";
+    const size_t p = gcode.find(needle);
+    if (p == std::string::npos) {
+        return std::nullopt;
+    }
+    return text_io::parse_leading<int>(gcode.substr(p + needle.size()));
 }
 
 } // namespace
@@ -189,5 +200,27 @@ bool MoonrakerClientMock::Impl::apply_ifs_jacker_gcode(const std::string& cmd,
         }
         return true;
     }
+    if (cmd == "SAVE_ZMOD_DATA") {
+        // Each setting the call names is saved; the rest keep their values.
+        for (const auto& [key, value] :
+             {std::pair<const char*, std::atomic<int>*>{"AUTOINSERT", &zmod_autoinsert_},
+              {"SILENT", &zmod_silent_},
+              {"USE_TRASH_ON_PRINT", &zmod_use_trash_on_print_}}) {
+            if (const auto v = int_param(gcode, key)) {
+                value->store(*v);
+            }
+        }
+        spdlog::info("[MoonrakerClientMock] Z-Mod settings: AUTOINSERT={} SILENT={} "
+                     "USE_TRASH_ON_PRINT={}",
+                     zmod_autoinsert_.load(), zmod_silent_.load(), zmod_use_trash_on_print_.load());
+        return true;
+    }
     return cmd == "IFS_F24" || cmd == "IFS_F39" || cmd == "SET_EXTRUDER_SLOT";
+}
+
+json MoonrakerClientMock::Impl::zmod_settings_vars_json() const {
+    return json{{"variables",
+                 {{"autoinsert", zmod_autoinsert_.load()},
+                  {"silent", zmod_silent_.load()},
+                  {"use_trash_on_print", zmod_use_trash_on_print_.load()}}}};
 }

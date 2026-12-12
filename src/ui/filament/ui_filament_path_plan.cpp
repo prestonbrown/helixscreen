@@ -648,12 +648,16 @@ void place_head(HubFrameCtx& c) {
     // The toolhead sensor band stays in the clear room above the head, so the tube never
     // runs down over the head's face to reach it.
     f.toolhead_y = LV_MIN(f.toolhead_y, c.glyph_top - c.r);
-    // The hub moves down to the print head with a short shared stub below.
-    if (data.hub_on_toolhead)
-        f.hub_y = f.toolhead_y - hub_stub_height(g) - f.hub_h / 2;
     f.bypass_merge_y = g.y_off + (int32_t)(g.height * kBypassMergeYRatio);
     if (c.hub_unit)
         f.bypass_merge_y = LV_MIN(f.bypass_merge_y, c.glyph_top - 2 * c.r);
+    // The hub moves down to the print head with a short shared stub below. A direct feed
+    // enters the head past that hub, so the bypass merges midway down the stub.
+    if (data.hub_on_toolhead) {
+        const int32_t stub = hub_stub_height(g);
+        f.hub_y = f.toolhead_y - stub - f.hub_h / 2;
+        f.bypass_merge_y = f.toolhead_y - stub / 2;
+    }
 }
 
 /// The buffer hangs just under the outlet: on many units it is built onto the unit itself, so
@@ -2250,9 +2254,8 @@ struct HubPlanCtx {
     bool linear;
     bool on_head;
     int active;
-    bool feeds; // a hub that feeds no toolhead ends there: no trunk, buffer or bypass
-    bool bypass;
-    bool bypass_on_trunk; // on the head the merge point sits above the head hub, off the trunk
+    bool feeds;  // a hub that feeds no toolhead ends there: no trunk, buffer or bypass
+    bool bypass; // the bypass merges on the trunk
     bool bare;
     bool bypass_owns;
     Lane bypass_lane; // the bypass filament's own route takes an AMS lane's error rules
@@ -2268,7 +2271,6 @@ HubPlanCtx hub_plan_ctx(const LinearHubFrame& f, const FilamentPathData& data,
     const int n = LV_MIN(data.slot_count, FilamentPathData::kMaxSlots);
     const bool bypass = data.show_bypass && data.feeds_toolhead;
     const bool on_head = data.hub_on_toolhead && !linear;
-    const bool bypass_on_trunk = bypass && !on_head;
     HubPlanCtx c{f,
                  data,
                  g,
@@ -2279,9 +2281,8 @@ HubPlanCtx hub_plan_ctx(const LinearHubFrame& f, const FilamentPathData& data,
                  (data.active_slot >= 0 && data.active_slot < n) ? data.active_slot : -1,
                  data.feeds_toolhead,
                  bypass,
-                 bypass_on_trunk,
                  hub_is_bare(data),
-                 bypass_on_trunk && data.bypass_active,
+                 bypass && data.bypass_active,
                  Lane{data.bypass_active ? PathSegment::NOZZLE : PathSegment::NONE,
                       data.bypass_active, data.bypass_active ? f.error_seg : PathSegment::NONE,
                       lv_color_hex(data.bypass_color), data.theme.color_bg},
@@ -2380,7 +2381,7 @@ void plan_hub_lane(const HubPlanCtx& c, int i) {
     const BaseGeometry& g = c.g;
     PathPlan& out = c.out;
     const bool linear = c.linear, on_head = c.on_head, feeds = c.feeds;
-    const bool bypass_on_trunk = c.bypass_on_trunk;
+    const bool bypass_on_trunk = c.bypass;
     const Lane* bypass_owner = c.bypass_owner;
     const int active = c.active;
     const lv_color_t bg = c.bg;
@@ -2494,7 +2495,7 @@ void plan_idle_trunk(const HubPlanCtx& c) {
     const FilamentPathData& data = c.data;
     PathPlan& out = c.out;
     const lv_color_t bg = c.bg;
-    const bool feeds = c.feeds, bypass_on_trunk = c.bypass_on_trunk;
+    const bool feeds = c.feeds, bypass_on_trunk = c.bypass;
     const Lane* bypass_owner = c.bypass_owner;
     // Nothing loaded owns the trunk. It still shows an error at its
     // sensors, and the hub sensor reading a strand no lane owns (stuck

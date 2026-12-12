@@ -222,9 +222,10 @@ AmsBackendAd5xIfs::AmsBackendAd5xIfs(IMoonrakerAPI* api, helix::IMoonrakerClient
     system_info_.type = AmsType::AD5X_IFS;
     system_info_.type_name = "AD5X IFS";
     system_info_.total_slots = kDefaultPorts;
-    // The IFS has no direct-feed entry of its own, so bypass stays behind the
-    // user's "Enable Bypass Controls" override. What it switches is the
-    // firmware's mode: stock zMod's direct feed or the plugin's `external`.
+    // Bypass is a spool fed straight into the toolhead, past the IFS. It is
+    // offered once the firmware shows a mode to switch for it (stock Z-Mod's
+    // direct feed, the plugins' `external`; get_system_info()). The Forge-X
+    // module has none, so there it stays behind "Enable Bypass Controls".
     system_info_.supports_bypass = false;
     // The ENABLE bit only; AVAILABILITY comes from
     // get_endless_spool_capabilities(), which reads the _IFS_VARS latch. False
@@ -1987,9 +1988,10 @@ AmsSystemInfo AmsBackendAd5xIfs::get_system_info() const {
         unit.connected = ifs_answering();
     }
 
-    // Bypass the firmware reports on is always offered, so a user who switched
-    // it on outside HelixScreen can see it and switch it off.
-    if (bypass_pending_.value_or(firmware_bypass_locked())) {
+    // Offered where the firmware has a bypass mode to switch, and wherever it
+    // reports bypass on, so a user who switched it on outside HelixScreen can
+    // see it and switch it off.
+    if (firmware_switches_bypass_locked() || bypass_pending_.value_or(firmware_bypass_locked())) {
         info.supports_bypass = true;
     }
 
@@ -2009,6 +2011,10 @@ AmsSystemInfo AmsBackendAd5xIfs::get_system_info() const {
 bool AmsBackendAd5xIfs::zmod_direct_feed_applies_locked() const {
     return has_zmod_settings_macro_ && !has_ifs_vars_macro_ && !has_ifs_vars_ &&
            !ifs_module_live_.load();
+}
+
+bool AmsBackendAd5xIfs::firmware_switches_bypass_locked() const {
+    return zmod_direct_feed_applies_locked() || has_ifs_vars_;
 }
 
 bool AmsBackendAd5xIfs::firmware_bypass_locked() const {

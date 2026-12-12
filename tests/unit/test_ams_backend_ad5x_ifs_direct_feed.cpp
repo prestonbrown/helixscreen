@@ -313,12 +313,36 @@ TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: bypass reads on from the mom
     }
 }
 
-TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: bypass on is offered without the override",
+TEST_CASE_METHOD(DirectFeedRig, "AD5X bypass is offered where the firmware can switch it",
                  "[ams][ad5x_ifs][direct_feed]") {
-    firmware_settings(1, 0, 1);
-    CHECK_FALSE(backend.get_system_info().supports_bypass);
+    SECTION("stock Z-Mod: direct feed, on or off") {
+        CHECK(backend.get_system_info().supports_bypass);
+        firmware_settings(1, 0, 1);
+        CHECK(backend.get_system_info().supports_bypass);
+    }
+    SECTION("a lessWaste/bambufy plugin: its external mode") {
+        Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
+        CHECK(backend.get_system_info().supports_bypass);
+    }
+    SECTION("the Forge-X module: no mode to switch") {
+        Ad5xIfsTestAccess::set_module_live(backend, true);
+        firmware_settings(1, 0, 1);
+        CHECK_FALSE(backend.get_system_info().supports_bypass);
+    }
+    SECTION("Z-Mod without SAVE_ZMOD_DATA: no mode to switch") {
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(json::array({"zmod_ifs", "zmod_color"}));
+        backend.set_discovery(hw);
+        firmware_settings(1, 0, 1);
+        CHECK_FALSE(backend.get_system_info().supports_bypass);
+    }
+}
 
-    firmware_settings(1, 2, 1);
+TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: bypass on is offered on the module too",
+                 "[ams][ad5x_ifs][direct_feed]") {
+    // A firmware reporting bypass on keeps the switch, so it can be turned off.
+    Ad5xIfsTestAccess::set_module_live(backend, true);
+    Ad5xIfsTestAccess::set_external_mode(backend, true);
     CHECK(backend.get_system_info().supports_bypass);
 }
 

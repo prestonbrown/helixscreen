@@ -912,9 +912,10 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
     // Native Z-Mod IFS mock modes (HELIX_MOCK_AMS=ifs, ifs-jacker): Z-Mod's own IFS
     // objects and the stock IFS sensors, which discovery reads as AD5X IFS.
     if (is_mock_zmod_ifs()) {
-        for (const char* obj : {"zmod", "zmod_ifs", "zmod_color", "save_variables",
-                                "filament_motion_sensor ifs_motion_sensor",
-                                "filament_switch_sensor head_switch_sensor"}) {
+        for (const char* obj :
+             {"zmod", "zmod_ifs", "zmod_color", "save_variables", "gcode_macro SAVE_ZMOD_DATA",
+              "filament_motion_sensor ifs_motion_sensor",
+              "filament_switch_sensor head_switch_sensor"}) {
             if (std::find(mock_objects.begin(), mock_objects.end(), obj) == mock_objects.end()) {
                 mock_objects.push_back(obj);
             }
