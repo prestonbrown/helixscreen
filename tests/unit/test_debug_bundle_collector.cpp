@@ -3127,20 +3127,6 @@ TEST_CASE("DebugBundleCollector: a klippy.log tail's newest wall-clock stamp is 
               .empty());
 }
 
-namespace {
-std::time_t local_time_of(int y, int mo, int d, int h, int mi, int s) {
-    std::tm tm{};
-    tm.tm_year = y - 1900;
-    tm.tm_mon = mo - 1;
-    tm.tm_mday = d;
-    tm.tm_hour = h;
-    tm.tm_min = mi;
-    tm.tm_sec = s;
-    tm.tm_isdst = -1;
-    return std::mktime(&tm);
-}
-} // namespace
-
 TEST_CASE("DebugBundleCollector: Klippy's latest connection comes from moonraker.log or the "
           "journal",
           "[debug-bundle]") {
@@ -3153,24 +3139,53 @@ TEST_CASE("DebugBundleCollector: Klippy's latest connection comes from moonraker
         "2026-11-14 14:07:00,193 [klippy_connection.py:_do_connect()] - Klippy Connection "
         "Established\n"
         "2026-11-14 14:08:00,000 [server.py:x()] - unrelated\n";
+    constexpr std::time_t kConnectedUtc = 1794665220; // 2026-11-14 14:07:00 UTC
     std::string from;
-    CHECK(DebugBundleCollector::last_klippy_connection(mr_log, {}, true, &from) ==
-          local_time_of(2026, 11, 14, 14, 7, 0));
+    CHECK(DebugBundleCollector::last_klippy_connection(mr_log, {}, "UTC0", &from) == kConnectedUtc);
     CHECK(from == "moonraker.log");
 
-    // A remote printer's local-time stamps cannot be placed on this clock.
-    CHECK(DebugBundleCollector::last_klippy_connection(mr_log, {}, false, &from) == 0);
+    // A remote printer's stamps are in a zone we do not know.
+    CHECK(DebugBundleCollector::last_klippy_connection(mr_log, {}, nullptr, &from) == 0);
     CHECK(from.empty());
 
     helix::JournalEntry ready;
     ready.kind = helix::journal_kind::kReady;
-    ready.time = static_cast<double>(local_time_of(2026, 11, 14, 15, 0, 0));
+    ready.time = static_cast<double>(kConnectedUtc + 3600);
     helix::JournalEntry shutdown;
     shutdown.kind = helix::journal_kind::kShutdown;
-    shutdown.time = static_cast<double>(local_time_of(2026, 11, 14, 16, 0, 0));
-    CHECK(DebugBundleCollector::last_klippy_connection(mr_log, {ready, shutdown}, true, &from) ==
-          local_time_of(2026, 11, 14, 15, 0, 0));
+    shutdown.time = static_cast<double>(kConnectedUtc + 7200);
+    CHECK(DebugBundleCollector::last_klippy_connection(mr_log, {ready, shutdown}, "UTC0", &from) ==
+          kConnectedUtc + 3600);
     CHECK(from == "event_journal");
+}
+
+TEST_CASE("DebugBundleCollector: moonraker.log is read in Moonraker's zone, not the screen's",
+          "[debug-bundle][log-zone]") {
+    // The screen runs in the zone the user picked; Moonraker stamps its log in
+    // the host's. A UTC host read as New York time lands five hours late, after
+    // the bundle itself, and calls the running klippy.log stale.
+    using helix::DebugBundleCollector;
+    {
+        helix::ScopedEnv tz("TZ", "EST5EDT,M3.2.0,M11.1.0");
+        ::tzset();
+        const std::string mr_log =
+            "2026-12-12 21:46:15,100 [klippy_connection.py:_do_connect()] - Klippy Connection "
+            "Established\n";
+        constexpr std::time_t kConnectedUtc = 1797111975; // 2026-12-12 21:46:15 UTC
+        std::string from;
+        CHECK(DebugBundleCollector::last_klippy_connection(mr_log, {}, "UTC0", &from) ==
+              kConnectedUtc);
+        // A host in New York stamps the same wall time five hours later in UTC.
+        CHECK(DebugBundleCollector::last_klippy_connection(mr_log, {}, "EST5EDT,M3.2.0,M11.1.0",
+                                                           &from) == kConnectedUtc + 5 * 3600);
+        // The log was written after that connection: not stale.
+        const DebugBundleCollector::LogOrigin live{"moonraker", "", kConnectedUtc + 268};
+        const json meta = DebugBundleCollector::assess_klipper_log(
+            live, "2026-12-12 21:46:15",
+            DebugBundleCollector::last_klippy_connection(mr_log, {}, "UTC0", &from), from);
+        CHECK(meta["stale"] == false);
+    }
+    ::tzset(); // the restored TZ
 }
 
 TEST_CASE("DebugBundleCollector: a klippy.log written before Klippy's connection is stale",
