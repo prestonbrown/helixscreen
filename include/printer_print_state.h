@@ -918,6 +918,16 @@ class PrinterPrintState {
         plr_saved_file_gates_offer_ = gates;
     }
 
+    /// Discovery found a firmware that raises its own recovery prompt at boot
+    /// (plr_firmware_prompts_recovery()). Set by PrinterState::set_hardware.
+    [[nodiscard]] bool plr_firmware_prompts_recovery() const {
+        return plr_firmware_prompts_recovery_;
+    }
+
+    void set_plr_firmware_prompts_recovery(bool prompts) {
+        plr_firmware_prompts_recovery_ = prompts;
+    }
+
     /// The active recovery probe's capability marker (plr_parse_power_loss_signal
     /// owns the key and the presence rule). 1 once a status payload has carried
     /// it; Moonraker's explicit null for a subscribed-but-unpopulated field does
@@ -1603,6 +1613,7 @@ class PrinterPrintState {
     std::string pl_recovery_file_;
     std::optional<std::string> plr_saved_file_;
     bool plr_saved_file_gates_offer_ = false;
+    bool plr_firmware_prompts_recovery_ = false;
 
     // Active recovery probe capability marker (plr_parse_power_loss_signal).
     // Integer: 1 once the key has been seen (presence, not value).

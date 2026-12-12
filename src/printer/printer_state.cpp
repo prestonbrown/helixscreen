@@ -690,6 +690,8 @@ void PrinterState::set_hardware(helix::PrinterDiscovery hardware) {
     // decision reads both, so the capability must land first.
     print_state().set_plr_resume_macro_present(helix::plr_resume_macro_present(discovery()));
     print_state().set_plr_saved_file_gates_offer(helix::plr_saved_file_gates_offer(discovery()));
+    print_state().set_plr_firmware_prompts_recovery(
+        helix::plr_firmware_prompts_recovery(discovery()));
 
     // Fold the helper-macro install status in with the same snapshot.
     plugin_status_state().set_helix_macros_base_status(MacroManager::evaluate_status(discovery()));
