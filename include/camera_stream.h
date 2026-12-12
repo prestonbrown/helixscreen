@@ -13,12 +13,14 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 class HttpRequest;
@@ -90,8 +92,17 @@ class CameraStream {
      * Thread-safe — takes effect on next decoded frame.
      */
     void set_target_size(int w, int h) {
-        target_w_.store(w);
-        target_h_.store(h);
+        target_size_.store(pack_size(w, h));
+    }
+
+    /**
+     * @brief Promise that the frame callback copies each frame before it
+     * returns, so nothing outside the stream keeps a pointer to a frame
+     * buffer. A resize then frees the old buffers at once instead of keeping
+     * them until stop(). Set before start().
+     */
+    void set_frames_copied(bool copied) {
+        frames_copied_.store(copied, std::memory_order_relaxed);
     }
 
     /**
@@ -211,6 +222,9 @@ class CameraStream {
      */
     static CameraFrame latest_running_frame(const WebcamInfo& feed, int max_w, int max_h);
 
+    /// Whether a stream showing @p feed is running.
+    static bool is_streaming(const WebcamInfo& feed);
+
     /// How a stream with these URLs fetches frames.
     enum class FetchMode { Stream, Snapshot, None };
 
@@ -289,8 +303,18 @@ class CameraStream {
     std::atomic<bool> flip_h_{false};
     std::atomic<bool> flip_v_{false};
     std::atomic<int> rotation_{0}; // CameraRotation cast to int
-    std::atomic<int> target_w_{0}; // Target display width (0 = no downscaling)
-    std::atomic<int> target_h_{0}; // Target display height
+    /// Target display size (0 x 0 = no downscaling), packed so a decode never
+    /// reads the width of one size with the height of another.
+    std::atomic<uint64_t> target_size_{0};
+    static uint64_t pack_size(int w, int h) {
+        return (static_cast<uint64_t>(static_cast<uint32_t>(w)) << 32) | static_cast<uint32_t>(h);
+    }
+    static std::pair<int, int> unpack_size(uint64_t packed) {
+        return {static_cast<int>(static_cast<uint32_t>(packed >> 32)),
+                static_cast<int>(static_cast<uint32_t>(packed))};
+    }
+    /// See set_frames_copied().
+    std::atomic<bool> frames_copied_{false};
     std::atomic<int> max_fps_{-1}; // -1 = unlimited (default until widget configures)
     std::chrono::steady_clock::time_point last_frame_time_; // Only accessed from stream thread
 
@@ -303,8 +327,9 @@ class CameraStream {
     std::mutex buf_mutex_;
     std::mutex cb_mutex_; // Protects on_frame_ / on_error_ against TOCTOU races
 
-    // Old front buffers awaiting safe cleanup — LVGL may still reference
-    // them via lv_image_set_src until the widget clears the source
+    // Old buffers awaiting safe cleanup: LVGL may still reference them via
+    // lv_image_set_src until the widget clears the source. Empty while
+    // frames_copied_, whose consumer keeps no frame buffer.
     std::vector<lv_draw_buf_t*> retired_bufs_;
 
     // Scratch buffers reused across frames to avoid per-frame heap allocation

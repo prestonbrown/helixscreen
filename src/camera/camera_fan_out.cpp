@@ -11,8 +11,21 @@ namespace helix {
 
 namespace {
 
-bool is_identity(const CameraStream::Transform& t) {
-    return t.rotation == CameraRotation::None && !t.flip_h && !t.flip_v;
+constexpr uint32_t kFlipHBit = 1u << 16;
+constexpr uint32_t kFlipVBit = 1u << 17;
+constexpr uint32_t kRotationMask = 0xffffu;
+
+uint32_t pack(const CameraStream::Transform& t) {
+    return (static_cast<uint32_t>(t.rotation) & kRotationMask) | (t.flip_h ? kFlipHBit : 0u) |
+           (t.flip_v ? kFlipVBit : 0u);
+}
+
+CameraStream::Transform unpack(uint32_t bits) {
+    CameraStream::Transform t;
+    t.rotation = static_cast<CameraRotation>(bits & kRotationMask);
+    t.flip_h = (bits & kFlipHBit) != 0;
+    t.flip_v = (bits & kFlipVBit) != 0;
+    return t;
 }
 
 bool is_quarter_turn(CameraRotation r) {
@@ -26,57 +39,47 @@ constexpr double kFpsGateSlack = 0.9;
 
 } // namespace
 
+RetiredFrameBuffers::~RetiredFrameBuffers() {
+    for (lv_draw_buf_t* buf : bufs_) {
+        CameraStream::destroy_draw_buf(buf);
+    }
+}
+
 CameraFanOut::Sink::Sink(DeliverFn deliver, StatusFn status, CameraStream::Transform transform,
                          int target_w, int target_h, int max_fps)
-    : deliver_(std::move(deliver)), status_(std::move(status)), transform_(transform),
+    : deliver_(std::move(deliver)), status_(std::move(status)), transform_bits_(pack(transform)),
       target_w_(target_w), target_h_(target_h), max_fps_(max_fps) {}
 
 CameraFanOut::Sink::~Sink() {
     CameraStream::destroy_draw_buf(front_);
     CameraStream::destroy_draw_buf(back_);
-    for (lv_draw_buf_t* buf : retired_) {
-        CameraStream::destroy_draw_buf(buf);
-    }
 }
 
 void CameraFanOut::Sink::set_transform(const CameraStream::Transform& transform) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    transform_ = transform;
+    transform_bits_.store(pack(transform), std::memory_order_relaxed);
 }
 
 CameraStream::Transform CameraFanOut::Sink::transform() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return transform_;
+    return unpack(transform_bits_.load(std::memory_order_relaxed));
 }
 
-void CameraFanOut::Sink::set_max_fps(int fps) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    max_fps_ = fps;
+bool CameraFanOut::Sink::set_max_fps(int fps) {
+    return max_fps_.exchange(fps, std::memory_order_relaxed) != fps;
 }
 
-int CameraFanOut::Sink::max_fps() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return max_fps_;
-}
-
-void CameraFanOut::Sink::set_target_size(int w, int h) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    target_w_ = w;
-    target_h_ = h;
-}
-
-bool CameraFanOut::Sink::ensure_buffers(int w, int h) {
+bool CameraFanOut::Sink::ensure_buffers(int w, int h, RetiredPtr& retired) {
     if (front_ && back_ && static_cast<int>(front_->header.w) == w &&
         static_cast<int>(front_->header.h) == h) {
         return true;
     }
-    if (front_) {
-        retired_.push_back(front_);
-        front_ = nullptr;
-    }
-    if (back_) {
-        retired_.push_back(back_);
-        back_ = nullptr;
+    for (lv_draw_buf_t** buf : {&front_, &back_}) {
+        if (*buf) {
+            if (!retired) {
+                retired = std::make_shared<RetiredFrameBuffers>();
+            }
+            retired->add(*buf);
+            *buf = nullptr;
+        }
     }
     const auto uw = static_cast<uint32_t>(w);
     const auto uh = static_cast<uint32_t>(h);
@@ -110,8 +113,9 @@ void CameraFanOut::remove(const std::shared_ptr<Sink>& sink) {
         std::lock_guard<std::mutex> lock(mutex_);
         sinks_.erase(std::remove(sinks_.begin(), sinks_.end(), sink), sinks_.end());
     }
-    // Waits out a frame the stream thread is turning into this sink's buffers.
-    std::lock_guard<std::mutex> lock(sink->mutex_);
+    // Waits out a frame the stream thread is turning into, or handing from,
+    // this sink's buffers.
+    std::lock_guard<std::mutex> lock(sink->buf_mutex_);
     sink->removed_ = true;
 }
 
@@ -120,15 +124,22 @@ size_t CameraFanOut::size() const {
     return sinks_.size();
 }
 
+std::vector<std::shared_ptr<CameraFanOut::Sink>> CameraFanOut::snapshot() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return sinks_;
+}
+
 std::pair<int, int> CameraFanOut::decode_target() const {
     std::lock_guard<std::mutex> lock(mutex_);
     int w = 0;
     int h = 0;
     for (const auto& sink : sinks_) {
-        std::lock_guard<std::mutex> sink_lock(sink->mutex_);
-        int sw = sink->target_w_;
-        int sh = sink->target_h_;
-        if (is_quarter_turn(sink->transform_.rotation)) {
+        if (sink->max_fps_.load(std::memory_order_relaxed) == 0) {
+            continue;
+        }
+        int sw = sink->target_w_.load(std::memory_order_relaxed);
+        int sh = sink->target_h_.load(std::memory_order_relaxed);
+        if (is_quarter_turn(sink->transform().rotation)) {
             std::swap(sw, sh);
         }
         w = std::max(w, sw);
@@ -141,11 +152,11 @@ int CameraFanOut::stream_fps() const {
     std::lock_guard<std::mutex> lock(mutex_);
     int fps = 0;
     for (const auto& sink : sinks_) {
-        std::lock_guard<std::mutex> sink_lock(sink->mutex_);
-        if (sink->max_fps_ < 0) {
+        const int sink_fps = sink->max_fps_.load(std::memory_order_relaxed);
+        if (sink_fps < 0) {
             return -1;
         }
-        fps = std::max(fps, sink->max_fps_);
+        fps = std::max(fps, sink_fps);
     }
     return fps;
 }
@@ -154,73 +165,55 @@ void CameraFanOut::deliver(lv_draw_buf_t* frame) {
     if (!frame || !frame->data) {
         return;
     }
-    std::vector<std::shared_ptr<Sink>> sinks;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        sinks = sinks_;
+    const auto sinks = snapshot();
+    int top_fps = 0;
+    for (const auto& sink : sinks) {
+        const int sink_fps = sink->max_fps_.load(std::memory_order_relaxed);
+        top_fps = (top_fps < 0 || sink_fps < 0) ? -1 : std::max(top_fps, sink_fps);
     }
-    const int top_fps = stream_fps();
     const auto now = std::chrono::steady_clock::now();
     const int src_w = static_cast<int>(frame->header.w);
     const int src_h = static_cast<int>(frame->header.h);
     const int src_stride = static_cast<int>(frame->header.stride);
 
     for (const auto& sink : sinks) {
-        DeliverFn deliver;
-        lv_draw_buf_t* out = nullptr;
-        {
-            std::lock_guard<std::mutex> lock(sink->mutex_);
-            if (sink->removed_ || sink->max_fps_ == 0) {
+        const int fps = sink->max_fps_.load(std::memory_order_relaxed);
+        if (fps == 0) {
+            continue;
+        }
+        std::lock_guard<std::mutex> lock(sink->buf_mutex_);
+        if (sink->removed_) {
+            continue;
+        }
+        if (fps > 0 && (top_fps < 0 || fps < top_fps) &&
+            sink->last_delivery_ != std::chrono::steady_clock::time_point{}) {
+            const auto interval = std::chrono::duration<double>(1.0 / fps);
+            if (now - sink->last_delivery_ < interval * kFpsGateSlack) {
                 continue;
             }
-            if (sink->max_fps_ > 0 && (top_fps < 0 || sink->max_fps_ < top_fps)) {
-                const auto interval = std::chrono::duration<double>(1.0 / sink->max_fps_);
-                if (sink->last_delivery_ != std::chrono::steady_clock::time_point{} &&
-                    now - sink->last_delivery_ < interval * kFpsGateSlack) {
-                    continue;
-                }
-            }
-            if (is_identity(sink->transform_)) {
-                out = frame;
-            } else {
-                const auto params = CameraStream::resolve_transform(sink->transform_, src_w, src_h);
-                if (!sink->ensure_buffers(params.out_w, params.out_h)) {
-                    continue;
-                }
-                CameraStream::transform_pixels(static_cast<const uint8_t*>(frame->data), src_w,
-                                               src_h, src_stride, false, params,
-                                               static_cast<uint8_t*>(sink->back_->data),
-                                               static_cast<int>(sink->back_->header.stride),
-                                               sink->scratch_, sink->scratch_size_);
-                std::swap(sink->front_, sink->back_);
-                out = sink->front_;
-            }
-            sink->last_delivery_ = now;
-            deliver = sink->deliver_;
         }
-        if (deliver) {
-            deliver(out);
+        const auto params = CameraStream::resolve_transform(sink->transform(), src_w, src_h);
+        RetiredPtr retired;
+        if (!sink->ensure_buffers(params.out_w, params.out_h, retired)) {
+            continue;
+        }
+        CameraStream::transform_pixels(
+            static_cast<const uint8_t*>(frame->data), src_w, src_h, src_stride, false, params,
+            static_cast<uint8_t*>(sink->back_->data), static_cast<int>(sink->back_->header.stride),
+            sink->scratch_, sink->scratch_size_);
+        std::swap(sink->front_, sink->back_);
+        sink->last_delivery_ = now;
+        if (sink->deliver_) {
+            sink->deliver_(sink->front_, std::move(retired));
         }
     }
 }
 
 void CameraFanOut::status(const std::string& message) {
-    std::vector<std::shared_ptr<Sink>> sinks;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        sinks = sinks_;
-    }
-    for (const auto& sink : sinks) {
-        StatusFn fn;
-        {
-            std::lock_guard<std::mutex> lock(sink->mutex_);
-            if (sink->removed_) {
-                continue;
-            }
-            fn = sink->status_;
-        }
-        if (fn) {
-            fn(message);
+    for (const auto& sink : snapshot()) {
+        std::lock_guard<std::mutex> lock(sink->buf_mutex_);
+        if (!sink->removed_ && sink->status_) {
+            sink->status_(message);
         }
     }
 }

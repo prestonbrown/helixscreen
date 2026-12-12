@@ -43,7 +43,9 @@ namespace helix {
 class CameraView {
   public:
     /// A decoded frame, delivered on the UI thread. Valid until the next frame
-    /// or stop(); hand it to lv_image_set_src().
+    /// or stop(); hand it to lv_image_set_src(). Point every image that shows
+    /// this view's frames at it (or at nothing): buffers of an earlier frame
+    /// size are freed right after the call.
     using FrameFn = std::function<void(lv_draw_buf_t* frame)>;
     /// A stream status message, delivered on the UI thread.
     using StatusFn = std::function<void(const std::string& message)>;

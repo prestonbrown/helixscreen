@@ -7,8 +7,10 @@
 
 #include "camera_stream.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -18,25 +20,50 @@
 
 namespace helix {
 
+/// Frame buffers a view no longer draws into, freed when the last holder drops
+/// this. Any thread may free them (system allocator), but only once no image
+/// shows one: see CameraFanOut::DeliverFn.
+class RetiredFrameBuffers {
+  public:
+    RetiredFrameBuffers() = default;
+    ~RetiredFrameBuffers();
+    RetiredFrameBuffers(const RetiredFrameBuffers&) = delete;
+    RetiredFrameBuffers& operator=(const RetiredFrameBuffers&) = delete;
+
+    void add(lv_draw_buf_t* buf) {
+        bufs_.push_back(buf);
+    }
+    const std::vector<lv_draw_buf_t*>& buffers() const {
+        return bufs_;
+    }
+
+  private:
+    std::vector<lv_draw_buf_t*> bufs_;
+};
+
 /**
  * @brief One camera stream's frames, handed to every view showing that camera.
  *
- * The stream decodes once, untransformed, at the largest size any view asks
- * for. Each view is a Sink with its own rotation, flips and frame rate:
- * - An untransformed sink gets the stream's own frame buffer, no copy.
- * - A rotated or flipped sink gets a copy turned its way, in a double buffer
- *   it owns. LVGL scales either to the view's box.
- * - A sink capped below the stream's rate skips frames to keep to its cap.
+ * The stream decodes once, untransformed, at the largest size any unpaused
+ * view asks for. Each view is a Sink with its own rotation, flips and frame
+ * rate, and draws from a double buffer of its own: the frame copied, or turned
+ * its way. LVGL scales it to the view's box. A sink capped below the stream's
+ * rate skips frames to keep to its cap.
  *
- * Threading: add() and remove() run on the main thread; deliver() and status()
- * run on the stream thread. A Sink's buffers are written only under its lock,
- * so once remove() returns the stream thread never touches them again, and
- * they are freed when the last holder of the Sink drops it.
+ * Threading: add() and remove() run on the main thread, deliver() on the
+ * stream thread. A sink's settings are atomics, so the main thread retunes
+ * without waiting on a frame being turned. Its buffers are written, and its
+ * frames handed over, only under its buffer lock: once remove() returns, the
+ * stream thread neither writes them nor delivers to that sink again.
  */
 class CameraFanOut {
   public:
-    /// Called on the stream thread with the frame for one view.
-    using DeliverFn = std::function<void(lv_draw_buf_t* frame)>;
+    using RetiredPtr = std::shared_ptr<RetiredFrameBuffers>;
+    /// Called on the stream thread, under the sink's buffer lock, with this
+    /// view's frame. @p retired, when set, holds buffers of an earlier size:
+    /// release it once every image showing this view's frames shows @p frame
+    /// (or nothing) and the render thread has finished with them.
+    using DeliverFn = std::function<void(lv_draw_buf_t* frame, RetiredPtr retired)>;
     /// Called with a stream status message for one view.
     using StatusFn = std::function<void(const std::string& message)>;
 
@@ -44,42 +71,42 @@ class CameraFanOut {
       public:
         Sink(DeliverFn deliver, StatusFn status, CameraStream::Transform transform, int target_w,
              int target_h, int max_fps);
+        /// Frees the sink's buffers. The last holder may be the stream thread,
+        /// after remove(): by then the view cleared its images and waited out
+        /// the render thread, so nothing draws from them.
         ~Sink();
 
         Sink(const Sink&) = delete;
         Sink& operator=(const Sink&) = delete;
 
         void set_transform(const CameraStream::Transform& transform);
-        CameraStream::Transform transform() const;
 
         /// Frames per second this view wants; 0 pauses it, -1 is unlimited.
-        void set_max_fps(int fps);
-        int max_fps() const;
-
-        /// The size this view shows frames at, as displayed (after rotation).
-        void set_target_size(int w, int h);
+        /// @return whether that changed anything.
+        bool set_max_fps(int fps);
 
       private:
         friend class CameraFanOut;
-        friend class CameraFanOutTestAccess;
 
-        /// Make the double buffer @p w x @p h. Buffers of another size are
-        /// retired, not freed: the view's image may still show one.
-        bool ensure_buffers(int w, int h);
+        CameraStream::Transform transform() const;
+        /// Make the double buffer @p w x @p h, moving buffers of another size
+        /// into @p retired: the view's image may still show one.
+        bool ensure_buffers(int w, int h, RetiredPtr& retired);
 
-        mutable std::mutex mutex_;
+        const DeliverFn deliver_;
+        const StatusFn status_;
+        /// Rotation (degrees) | flip_h << 16 | flip_v << 17.
+        std::atomic<uint32_t> transform_bits_;
+        std::atomic<int> target_w_;
+        std::atomic<int> target_h_;
+        std::atomic<int> max_fps_;
+
+        /// Guards everything below, and the hand-over of a frame.
+        std::mutex buf_mutex_;
         bool removed_ = false;
-        DeliverFn deliver_;
-        StatusFn status_;
-        CameraStream::Transform transform_;
-        int target_w_ = 0;
-        int target_h_ = 0;
-        int max_fps_ = -1;
         std::chrono::steady_clock::time_point last_delivery_{};
-
         lv_draw_buf_t* front_ = nullptr;
         lv_draw_buf_t* back_ = nullptr;
-        std::vector<lv_draw_buf_t*> retired_;
         std::unique_ptr<uint8_t[]> scratch_;
         size_t scratch_size_ = 0;
     };
@@ -90,15 +117,15 @@ class CameraFanOut {
                               int max_fps);
 
     /// Take @p sink out. When this returns the stream thread is not writing its
-    /// buffers and never will again. Main thread.
+    /// buffers or delivering to it, and never will again. Main thread.
     void remove(const std::shared_ptr<Sink>& sink);
 
     /// Views still showing this stream.
     size_t size() const;
 
     /// The size to decode at, in camera orientation: on each axis the largest
-    /// any view asks for, with a rotated view's box turned back. 0 x 0 when no
-    /// view names a size.
+    /// any unpaused view asks for, with a quarter-turned view's box turned
+    /// back. 0 x 0 when no unpaused view names a size.
     std::pair<int, int> decode_target() const;
 
     /// The rate the stream must decode at: the fastest view's. -1 (unlimited)
@@ -112,6 +139,8 @@ class CameraFanOut {
     void status(const std::string& message);
 
   private:
+    std::vector<std::shared_ptr<Sink>> snapshot() const;
+
     mutable std::mutex mutex_;
     std::vector<std::shared_ptr<Sink>> sinks_;
 };

@@ -203,9 +203,10 @@ detach contract there. A `start()` over a worker that gave up leaves that stream
 `CameraFanOut` ([`include/camera_fan_out.h#CameraFanOut`](../../../include/camera_fan_out.h)) hands each decoded frame to every view
 of the stream:
 
-- The stream decodes untransformed, at the largest size any view asks for (a quarter-turned view's box turned back).
-- An untransformed view gets the stream's own buffer; a rotated or flipped view gets a copy in a double buffer of its own, freed once it has left.
+- The stream decodes untransformed, at the largest size any unpaused view asks for (a quarter-turned view's box turned back).
+- Each view draws from a double buffer of its own: the frame copied, or turned its way. Buffers of an earlier size travel with the next frame and are freed once the owner shows it and the render thread is done; the rest go when the view leaves.
 - Each view keeps its own fps cap; the stream decodes at the fastest one, and a slower view skips frames.
+- A view's settings are atomics, so retuning never waits on a frame being turned.
 
 The home `CameraWidget` (any number of copies), the Print Status preview card, the standalone fullscreen viewer and
 the multi-printer dashboard tiles all sit on it; each keeps its own target image, rotation and fps policy.

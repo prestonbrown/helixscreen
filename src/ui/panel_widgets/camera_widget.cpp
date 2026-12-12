@@ -365,6 +365,12 @@ void CameraWidget::start_stream() {
             // Re-evaluate fps on the UI thread (overlay/edit state is UI-thread only)
             update_stream_fps();
 
+            // The tile under an open fullscreen view follows too: CameraView
+            // frees the buffers of an earlier frame size once every image has
+            // moved on, and it keeps the tile current for when the view closes.
+            if (fullscreen_image_ && camera_image_) {
+                lv_image_set_src(camera_image_, frame);
+            }
             lv_obj_t* target = fullscreen_image_ ? fullscreen_image_ : camera_image_;
             if (target) {
                 lv_image_set_src(target, frame);

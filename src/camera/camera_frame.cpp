@@ -15,6 +15,7 @@
 #include "hv/requests.h"
 #include "json_utils.h"
 #include "panel_widget_config.h"
+#include "panel_widget_registry.h"
 #include "webcam_selection.h"
 #endif
 
@@ -83,19 +84,46 @@ namespace {
 constexpr size_t kMaxSnapshotBytes = 4 * 1024 * 1024;
 constexpr int kSnapshotTimeoutSec = 5;
 
-/// The camera the camera widget shows: its configured source (the auto-pick
-/// when none is configured) and the widget's own config for rotation/flips.
+/// A Camera tile's camera: its configured source (the auto-pick when none is
+/// configured) and the tile's own config for rotation/flips.
 struct ConfiguredFeed {
     std::optional<WebcamInfo> feed;
     nlohmann::json config;
 };
 
-ConfiguredFeed configured_feed() {
+ConfiguredFeed feed_for_config(nlohmann::json config) {
     ConfiguredFeed c;
-    c.config = cached_panel_widget_config("home").get_widget_config("camera");
+    c.config = std::move(config);
     std::string source = helix::json_util::read_field<std::string>(c.config, "source").value_or("");
     c.feed = CameraStream::resolve_from_printer(source);
     return c;
+}
+
+/// Every placed Camera tile, in page order.
+std::vector<ConfiguredFeed> placed_camera_feeds() {
+    std::vector<ConfiguredFeed> placed;
+    const auto& wc = cached_panel_widget_config("home");
+    for (size_t page = 0; page < wc.page_count(); ++page) {
+        for (const auto& entry : wc.page_entries(page)) {
+            if (entry.enabled && widget_type_id(entry.id) == "camera") {
+                placed.push_back(feed_for_config(entry.config));
+            }
+        }
+    }
+    return placed;
+}
+
+/// The camera a still is taken of: the first Camera tile whose camera is
+/// streaming, else the first placed tile, else the auto-pick.
+ConfiguredFeed configured_feed() {
+    auto placed = placed_camera_feeds();
+    for (auto& c : placed) {
+        if (c.feed && CameraStream::is_streaming(*c.feed))
+            return std::move(c);
+    }
+    if (!placed.empty())
+        return std::move(placed.front());
+    return feed_for_config(cached_panel_widget_config("home").get_widget_config("camera"));
 }
 
 } // namespace
@@ -116,6 +144,12 @@ CameraFrame transform_frame(const CameraFrame& f, const CameraStream::Transform&
 }
 
 CameraStream::Transform camera_view_transform(const WebcamInfo& cam) {
+    // The first tile showing this very camera turns it its way.
+    for (const auto& placed : placed_camera_feeds()) {
+        if (placed.feed && placed.feed->stream_url == cam.stream_url &&
+            placed.feed->snapshot_url == cam.snapshot_url)
+            return CameraStream::transform_from_config(placed.config, cam);
+    }
     auto c = configured_feed();
     return CameraStream::transform_from_config(webcam::view_config_for(cam.name, c.feed, c.config),
                                                cam);

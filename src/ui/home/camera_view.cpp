@@ -156,6 +156,8 @@ bool CameraView::start_feed(const WebcamInfo& feed_in, const nlohmann::json& tra
     auto shared = std::make_shared<Shared>();
     shared->feed = feed;
     shared->stream = std::make_unique<CameraStream>();
+    // Every view draws from a copy the fan-out makes.
+    shared->stream->set_frames_copied(true);
     shared->probe =
         std::make_shared<camera_telemetry::SessionProbe>(camera_telemetry::Clock::now());
     all_shared().push_back(shared);
@@ -191,12 +193,24 @@ void CameraView::join(std::shared_ptr<Shared> shared, const CameraStream::Transf
     // The token drops anything queued after stop().
     auto token = stream_lifetime_.token();
     sink_ = shared->fan_out->add(
-        [token, on_frame = std::move(on_frame)](lv_draw_buf_t* frame) {
-            token.defer("CameraView::frame", [on_frame, frame]() {
-                if (on_frame) {
-                    on_frame(frame);
-                }
-            });
+        [token, on_frame = std::move(on_frame)](lv_draw_buf_t* frame,
+                                                CameraFanOut::RetiredPtr retired) {
+            token.defer("CameraView::frame",
+                        [on_frame, frame, retired = std::move(retired)]() mutable {
+                            if (on_frame) {
+                                on_frame(frame);
+                            }
+                            // The owner now shows this frame wherever it showed one, so
+                            // buffers of an earlier size go once the render thread is done
+                            // with them. Dropped unrun, the deferral frees them after
+                            // stop() has cleared the images instead.
+                            if (retired) {
+                                if (lv_is_initialized()) {
+                                    lv_draw_wait_for_finish();
+                                }
+                                retired.reset();
+                            }
+                        });
         },
         [token, on_status = std::move(on_status)](const std::string& status) {
             token.defer("CameraView::status", [on_status, status]() {
@@ -214,8 +228,11 @@ void CameraView::retune(Shared& shared) {
     if (!shared.stream) {
         return;
     }
+    // With every view paused nothing decodes, so the size stays as it was.
     const auto [w, h] = shared.fan_out->decode_target();
-    shared.stream->set_target_size(w, h);
+    if (w > 0 && h > 0) {
+        shared.stream->set_target_size(w, h);
+    }
     shared.stream->set_max_fps(shared.fan_out->stream_fps());
 }
 
@@ -224,12 +241,8 @@ void CameraView::stop(std::initializer_list<lv_obj_t*> images) {
         return;
     }
 
-    // Queued frame deferrals become no-ops before their buffers are freed.
-    stream_lifetime_.invalidate();
-
-    // Leaving frees this view's frame buffers, and the last view's leaving
-    // frees the stream's; the render thread can still be blending from one it
-    // picked up before the source was cleared (#749).
+    // Leaving frees this view's frame buffers; the render thread can still be
+    // blending from one it picked up before the source was cleared (#749).
     if (lv_is_initialized()) {
         for (lv_obj_t* image : images) {
             if (image) {
@@ -238,6 +251,12 @@ void CameraView::stop(std::initializer_list<lv_obj_t*> images) {
         }
         lv_draw_wait_for_finish();
     }
+
+    // Queued frame deferrals become no-ops. Only after the images are clear:
+    // a deferral dropped unrun frees the retired buffers it carries, on
+    // whichever thread drops it. No deferral runs in between, as both run on
+    // this thread.
+    stream_lifetime_.invalidate();
 
     std::shared_ptr<Shared> shared = std::move(shared_);
     shared->fan_out->remove(sink_);
@@ -250,8 +269,8 @@ void CameraView::stop(std::initializer_list<lv_obj_t*> images) {
 }
 
 void CameraView::set_max_fps(int fps) {
-    if (sink_) {
-        sink_->set_max_fps(fps);
+    // Called on every frame by some owners: no change, no retune.
+    if (sink_ && sink_->set_max_fps(fps)) {
         retune(*shared_);
     }
 }

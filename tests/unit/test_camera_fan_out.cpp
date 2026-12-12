@@ -13,9 +13,12 @@
 #if HELIX_HAS_CAMERA
 #include "camera_fan_out.h"
 
+#include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace helix;
@@ -51,9 +54,13 @@ std::pair<int, int> source_of(const lv_draw_buf_t* frame, int x, int y) {
 
 struct Received {
     std::vector<lv_draw_buf_t*> frames;
+    std::vector<CameraFanOut::RetiredPtr> retired;
     std::vector<std::string> statuses;
     CameraFanOut::DeliverFn deliver() {
-        return [this](lv_draw_buf_t* f) { frames.push_back(f); };
+        return [this](lv_draw_buf_t* f, CameraFanOut::RetiredPtr r) {
+            frames.push_back(f);
+            retired.push_back(std::move(r));
+        };
     }
     CameraFanOut::StatusFn status() {
         return [this](const std::string& s) { statuses.push_back(s); };
@@ -88,8 +95,12 @@ TEST_CASE("CameraFanOut: every view of a stream gets each frame, turned its own 
     REQUIRE(turned.frames.size() == 1);
     REQUIRE(mirrored.frames.size() == 1);
 
-    // Untransformed: the stream's own buffer, no copy.
-    CHECK(plain.frames[0] == frame.buf);
+    // Untransformed: a copy of its own, pixel for pixel.
+    const lv_draw_buf_t* p = plain.frames[0];
+    REQUIRE(p != frame.buf);
+    CHECK(p->header.w == kW);
+    CHECK(source_of(p, 0, 0) == std::make_pair(0, 0));
+    CHECK(source_of(p, kW - 1, 1) == std::make_pair(kW - 1, 1));
 
     // A quarter turn clockwise: 3x2 becomes 2x3, the bottom-left source pixel
     // lands top-left.
@@ -105,6 +116,7 @@ TEST_CASE("CameraFanOut: every view of a stream gets each frame, turned its own 
     const lv_draw_buf_t* m = mirrored.frames[0];
     REQUIRE(m != frame.buf);
     REQUIRE(m != t);
+    REQUIRE(m != p);
     CHECK(m->header.w == kW);
     CHECK(source_of(m, 0, 0) == std::make_pair(kW - 1, 0));
     CHECK(source_of(m, kW - 1, 1) == std::make_pair(0, 1));
@@ -181,8 +193,102 @@ TEST_CASE("CameraFanOut: the stream decodes at the largest view, a turned view's
         fan_out.add(b.deliver(), b.status(), rotated(CameraRotation::Rotate270), 150, 600, 15);
     CHECK(fan_out.decode_target() == std::make_pair(600, 200));
 
+    // A paused view asks for nothing.
+    tall->set_max_fps(0);
+    CHECK(fan_out.decode_target() == std::make_pair(400, 200));
+    tall->set_max_fps(15);
+    CHECK(fan_out.decode_target() == std::make_pair(600, 200));
+
     fan_out.remove(tall);
     CHECK(fan_out.decode_target() == std::make_pair(400, 200));
 }
 
+TEST_CASE("CameraFanOut: a frame of a new size hands the old buffers over, unfreed",
+          "[camera][camera_fan_out]") {
+    CameraFanOut fan_out;
+    Received view;
+    auto sink = fan_out.add(view.deliver(), view.status(), {}, 0, 0, 15);
+    TestFrame small;
+    fan_out.deliver(small.buf);
+    fan_out.deliver(small.buf);
+    REQUIRE(view.frames.size() == 2);
+    CHECK(view.retired[0] == nullptr);
+    CHECK(view.retired[1] == nullptr);
+    lv_draw_buf_t* shown = view.frames[1];
+    lv_draw_buf_t* before = view.frames[0];
+
+    // Another view joined larger: the stream decodes bigger.
+    lv_draw_buf_t* big = CameraStream::create_draw_buf(kW * 2, kH * 2, LV_COLOR_FORMAT_RGB888);
+    fan_out.deliver(big);
+    REQUIRE(view.frames.size() == 3);
+    CHECK(view.frames[2]->header.w == kW * 2);
+    // The image still shows `shown` until this frame lands, so both old
+    // buffers ride along with it instead of being freed under it.
+    REQUIRE(view.retired[2] != nullptr);
+    const auto& old = view.retired[2]->buffers();
+    CHECK(std::find(old.begin(), old.end(), shown) != old.end());
+    CHECK(std::find(old.begin(), old.end(), before) != old.end());
+    CHECK(source_of(shown, kW - 1, 1) == std::make_pair(kW - 1, 1));
+    CameraStream::destroy_draw_buf(big);
+}
+
+TEST_CASE("CameraFanOut: views come and go while the stream thread delivers",
+          "[camera][camera_fan_out][threading]") {
+    CameraFanOut fan_out;
+    std::atomic<bool> stop{false};
+    std::atomic<int> late_frames{0};
+    std::atomic<int> delivered{0};
+    std::atomic<int> watched_delivered{0};
+
+    // A view whose deliveries count as late once remove() has returned.
+    struct Watched {
+        std::atomic<bool> gone{false};
+    };
+    auto watched_deliver = [&](const std::shared_ptr<Watched>& w) {
+        return [&, w](lv_draw_buf_t* f, CameraFanOut::RetiredPtr) {
+            // Read the frame: a buffer freed under the delivery trips ASAN.
+            volatile uint8_t first = static_cast<const uint8_t*>(f->data)[0];
+            (void)first;
+            if (w->gone.load()) {
+                ++late_frames;
+            }
+            ++watched_delivered;
+        };
+    };
+
+    auto steady_plain = fan_out.add([&](lv_draw_buf_t*, CameraFanOut::RetiredPtr) { ++delivered; },
+                                    nullptr, {}, 0, 0, -1);
+    std::thread stream([&] {
+        TestFrame small;
+        lv_draw_buf_t* big = CameraStream::create_draw_buf(kW * 2, kH * 2, LV_COLOR_FORMAT_RGB888);
+        for (int i = 0; !stop.load(); ++i) {
+            fan_out.deliver(i % 7 == 0 ? big : small.buf);
+        }
+        CameraStream::destroy_draw_buf(big);
+    });
+
+    // Wait for the stream thread to be delivering before the views churn.
+    while (delivered.load() == 0) {
+        std::this_thread::yield();
+    }
+    for (int i = 0; i < 2000; ++i) {
+        auto w = std::make_shared<Watched>();
+        auto sink = fan_out.add(watched_deliver(w), nullptr,
+                                rotated(i % 2 ? CameraRotation::Rotate90 : CameraRotation::None),
+                                100 + i, 50, i % 3 == 0 ? 0 : 15);
+        sink->set_max_fps(i % 5);
+        steady_plain->set_max_fps(i % 2 ? -1 : 30);
+        (void)fan_out.decode_target();
+        (void)fan_out.stream_fps();
+        std::this_thread::yield();
+        fan_out.remove(sink);
+        w->gone.store(true);
+    }
+    stop.store(true);
+    stream.join();
+
+    CHECK(late_frames.load() == 0);
+    // The churning views were really delivered to while they lived.
+    CHECK(watched_delivered.load() > 0);
+}
 #endif // HELIX_HAS_CAMERA
