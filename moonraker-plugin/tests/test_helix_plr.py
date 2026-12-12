@@ -625,6 +625,13 @@ def test_one_restore_macro_alone_is_a_users_own(helix, section):
     assert helix.plr.backend(run(helix.plr.profile())) == ("generic", 1)
 
 
+def test_the_restore_macros_are_matched_whatever_their_case(helix):
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    ready_with(helix, {"gcode_macro _ZRestore": {"gcode": "RESPOND"},
+                       "GCODE_MACRO _ZRESTORE_OK": {"gcode": "ZRESTORE"}})
+    assert plr_entry(helix)["reason"] == "firmware_recovery"
+
+
 def test_a_vendor_listing_never_acts(helix):
     run(helix.database.insert_item("helix-screen", "plr_profile",
                                    {"tier": 0, "backend": "vendor", "listed": True,
