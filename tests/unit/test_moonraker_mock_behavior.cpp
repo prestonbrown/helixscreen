@@ -3143,6 +3143,20 @@ TEST_CASE_METHOD(LVGLTestFixture, "A mock restart into a config error ends in ER
     helix::ui::UpdateQueue::instance().drain_until_empty();
 }
 
+// Moonraker cannot tell a client whose socket is closed that Klippy went away.
+TEST_CASE_METHOD(HelixTestFixture, "A mock restart after disconnect() sends no klippy notification",
+                 "[mock][restart]") {
+    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
+    std::atomic<int> notified{0};
+    mock.register_method_callback("notify_klippy_disconnected", "link_down_test",
+                                  [&](const json&) { notified.fetch_add(1); });
+    mock.connect("ws://test", []() {}, []() {});
+    mock.disconnect();
+
+    mock.gcode_script("RESTART");
+    CHECK(notified.load() == 0);
+}
+
 // EXCLUDE_OBJECT G-code Parsing Tests
 
 /**

@@ -1743,7 +1743,7 @@ class MoonrakerClientMock::Impl {
     /// like the real client. Construction leaves it false so fixtures that
     /// never simulate a link keep getting answers (the mock's initial
     /// ConnectionState is DISCONNECTED and must not gate sends by itself).
-    bool sim_link_down_{false};
+    std::atomic<bool> sim_link_down_{false}; ///< also read by the restart thread
     std::atomic<bool> update_manager_busy_{false};
     mutable std::mutex update_manager_mutex_; ///< guards the entries and the job
     std::map<std::string, MockUpdateEntry> update_manager_entries_;

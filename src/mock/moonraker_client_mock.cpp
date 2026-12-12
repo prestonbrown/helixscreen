@@ -4226,6 +4226,10 @@ void MoonrakerClientMock::Impl::advance_print_start_simulation() {
 // Restart Simulation Helper Methods
 
 void MoonrakerClientMock::Impl::deliver_klippy_notification(const std::string& method) {
+    // Nothing reaches a client whose link is down.
+    if (sim_link_down_) {
+        return;
+    }
     helix::SharedCallback<void()> on_connected;
     helix::SharedCallback<void()> on_disconnected;
     {
