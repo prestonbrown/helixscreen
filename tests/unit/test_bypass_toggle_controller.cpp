@@ -124,6 +124,15 @@ template <class Backend> class BypassToggleFixtureOf : public LVGLTestFixture {
 };
 using BypassToggleFixture = BypassToggleFixtureOf<helix::test::ChainingMockBackend>;
 
+/// What a sensor frame does in production: the backend's event syncs AmsState,
+/// which bumps the revision the controller wakes on.
+void deliver_sensor_frame() {
+    AmsState::instance().sync_from_backend();
+    lv_subject_t* revision = AmsState::instance().get_ams_data_revision_subject();
+    lv_subject_set_int(revision, lv_subject_get_int(revision) + 1);
+    settle_backend_events();
+}
+
 } // namespace
 
 TEST_CASE("bypass toggle: refuses while printing", "[ams][bypass-home]") {
@@ -269,6 +278,23 @@ TEST_CASE("bypass toggle chain: a slow unload still running is not given up",
     CHECK(fx.backend->unload_calls == 1);
     CHECK(fx.controller.pending_enable());
     fx.backend->busy = false;
+}
+
+TEST_CASE("bypass toggle chain: a stuck chain nobody taps never enables on a later unload",
+          "[ams][bypass-home]") {
+    BypassToggleFixtureOf<StuckUnloadBackend> fx;
+    seed_print_state(PrintJobState::STANDBY);
+    fx.controller.toggle();
+    REQUIRE(fx.controller.pending_enable());
+
+    fx.process_lvgl(BypassToggleController::kPendingChainMs + 100);
+    CHECK_FALSE(fx.controller.pending_enable());
+
+    // Some other unload clears the lane later: nobody asked for bypass now.
+    REQUIRE(fx.backend->ChainingMockBackend::unload_filament(0).result == AmsResult::SUCCESS);
+    fx.backend->wait_for_operation_thread();
+    deliver_sensor_frame();
+    CHECK_FALSE(fx.backend->is_bypass_active());
 }
 
 TEST_CASE("bypass toggle chain: unload completes -> enable fires", "[ams][bypass-home]") {
