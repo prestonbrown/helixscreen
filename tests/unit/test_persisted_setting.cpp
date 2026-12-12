@@ -704,6 +704,23 @@ TEST_CASE("Persisted settings: the test mirror matches the real tables",
     CHECK(rows().size() == total);
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "PersistedSettings: load before init reads the saved value",
+                 "[persisted_setting]") {
+    enum class K : uint8_t { Count, COUNT };
+    static constexpr settings::PersistedSetting table[] = {
+        {"test_ps_load", "/test_ps/load", settings::Scope::Global, false, 42, 0, 100, nullptr},
+    };
+    settings::PersistedSettings<K, static_cast<size_t>(K::COUNT)> ps(table);
+    erase_path("/test_ps/load");
+    CHECK(ps.load(K::Count) == 42);
+    Config::get_instance()->set<int>("/test_ps/load", 7);
+    CHECK(ps.load(K::Count) == 7);
+    CHECK(ps.get(K::Count) == 42);
+    Config::get_instance()->set<int>("/test_ps/load", 500);
+    CHECK(ps.load(K::Count) == 100);
+    erase_path("/test_ps/load");
+}
+
 TEST_CASE("PersistedSettings: get before init returns the row default", "[persisted_setting]") {
     enum class K : uint8_t { Count, Flag, COUNT };
     static constexpr settings::PersistedSetting table[] = {

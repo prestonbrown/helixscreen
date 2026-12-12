@@ -39,6 +39,10 @@ bool holds_int(const Subject& subject) {
 }
 } // namespace
 
+int load_setting(const PersistedSetting& s) {
+    return load_value(s);
+}
+
 void init_setting(const PersistedSetting& s, Subject& subject, SubjectManager& subjects) {
     const int value = load_value(s);
     UI_MANAGED_SUBJECT_INT(subject, value, s.xml_name, subjects);

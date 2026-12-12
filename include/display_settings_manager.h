@@ -303,8 +303,12 @@ class DisplaySettingsManager {
     /// How the screen follows the device's orientation, where the platform lets the app
     /// choose (Android, iOS): 0 Auto (follows the sensor and the system rotation lock),
     /// 1 locked to Landscape, 2 locked to Portrait. Elsewhere it is stored and unused.
+    /// Read from settings.json until the subjects exist: the iOS app applies it
+    /// before it creates its window.
     int get_screen_orientation() const {
-        return std::clamp(settings_.get(Key::ScreenOrientation), 0, 2);
+        return std::clamp(subjects_initialized_ ? settings_.get(Key::ScreenOrientation)
+                                                : settings_.load(Key::ScreenOrientation),
+                          0, 2);
     }
     /// Stores the choice and hands it to the platform, which applies it at once.
     void set_screen_orientation(int orientation);

@@ -47,6 +47,7 @@ namespace detail {
 void init_setting(const PersistedSetting& s, Subject& subject, SubjectManager& subjects);
 void reload_setting(const PersistedSetting& s, Subject& subject);
 int get_setting(const PersistedSetting& s, const Subject& subject);
+int load_setting(const PersistedSetting& s);
 void set_setting(const PersistedSetting& s, Subject& subject, int value);
 bool setting_stored(const PersistedSetting& s);
 void show_setting(const PersistedSetting& s, Subject& subject, int value);
@@ -75,6 +76,11 @@ template <typename Key, size_t N> class PersistedSettings {
     /// The subject's value, or the row's default before init().
     int get(Key k) const {
         return detail::get_setting(table_[idx(k)], subjects_[idx(k)]);
+    }
+    /// The value settings.json holds, clamped, or the row's default: for code that
+    /// runs before init(), when get() would give only the default.
+    int load(Key k) const {
+        return detail::load_setting(table_[idx(k)]);
     }
     bool get_bool(Key k) const {
         return get(k) != 0;
