@@ -521,16 +521,25 @@ void colors_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
     lv_obj_invalidate(obj);
 }
 
-void color_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
-    auto* obj = static_cast<lv_obj_t*>(lv_observer_get_target(observer));
-    lv_obj_set_style_bg_color(obj, lv_subject_get_color(subject), LV_PART_MAIN);
+// A bound colour always paints, a clear_swatch_color() before it included.
+void paint_bound_color(lv_obj_t* obj, lv_color_t color) {
+    lv_obj_set_style_bg_color(obj, color, LV_PART_MAIN);
     ObjectPaint& p = ensure_paint(obj);
-    // A bound colour always paints, a clear_swatch_color() before it included.
     p.style_color = true;
     if (p.colors.size() < 2) {
         p.colors.clear();
     }
     lv_obj_invalidate(obj);
+}
+
+void color_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
+    paint_bound_color(static_cast<lv_obj_t*>(lv_observer_get_target(observer)),
+                      lv_subject_get_color(subject));
+}
+
+void color_hex_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
+    paint_bound_color(static_cast<lv_obj_t*>(lv_observer_get_target(observer)),
+                      swatch_color_from_hex(lv_subject_get_string(subject)));
 }
 
 void finish_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
@@ -600,6 +609,9 @@ void swatch_paint_xml_apply(lv_xml_parser_state_t* state, const char** attrs) {
         } else if (std::strcmp(name, "bind_color") == 0) {
             p.style_color = true;
             bind_string_subject(state, obj, value, color_observer_cb, "bind_color");
+        } else if (std::strcmp(name, "bind_color_hex") == 0) {
+            p.style_color = true;
+            bind_string_subject(state, obj, value, color_hex_observer_cb, "bind_color_hex");
         } else if (std::strcmp(name, "colors") == 0) {
             std::vector<lv_color_t> colors = parse_multi_colors(value);
             if (colors.size() >= 2) {
@@ -701,6 +713,14 @@ SwatchFinish swatch_finish(helix::FilamentFinish finish) {
         break;
     }
     return SwatchFinish::Plain;
+}
+
+lv_color_t swatch_color_from_hex(const char* hex) {
+    uint32_t rgb = kSwatchUnknownRgb;
+    if (!helix::parse_hex_color(hex, rgb)) {
+        rgb = kSwatchUnknownRgb;
+    }
+    return lv_color_hex(rgb);
 }
 
 SwatchFinish swatch_finish_from_variant(std::string_view name) {

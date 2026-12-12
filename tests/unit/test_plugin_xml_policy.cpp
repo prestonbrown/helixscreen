@@ -23,6 +23,16 @@ TEST_CASE("plugin XML may use plugin_event and its own subjects", "[plugin][xml_
               .empty());
 }
 
+TEST_CASE("plugin XML may show a color_dot bound to its own hex subject", "[plugin][xml_policy]") {
+    CHECK(check_plugin_xml("ab", {}, view_with(R"(<color_dot color_hex_subject="ab__tag_hex"/>)"))
+              .empty());
+    CHECK_FALSE(
+        check_plugin_xml("ab", {}, view_with(R"(<color_dot color_hex_subject="printer_hex"/>)"))
+            .empty());
+    CHECK_FALSE(
+        check_plugin_xml("ab", {}, view_with(R"(<color_dot color_hex_subject="$hex"/>)")).empty());
+}
+
 TEST_CASE("plugin XML may not name app callbacks or subjects", "[plugin][xml_policy]") {
     CHECK_FALSE(
         check_plugin_xml(

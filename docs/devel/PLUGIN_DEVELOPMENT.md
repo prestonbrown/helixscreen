@@ -254,6 +254,7 @@ Allowed elements (`src/ui/plugin/plugin_xml_policy.cpp#is_allowed_element`):
 - the structural `component`, `view`, `api`, `prop`
 - `style`, `remove_style*`, `play_timeline_event`, `bind_*` elements
 - `event_cb`
+- `color_dot`, the app's color swatch for a color that is only shown (below)
 - the app chrome widgets `overlay_panel`, `ui_card`, `icon` (its `src` an app icon name or
   one of the plugin's own `icons`, §5), `text_heading`,
   `text_body`, `text_muted`, `text_small`, `text_xs`, `text_tiny`
@@ -360,6 +361,28 @@ A plugin component sizes itself the way an app component does.
   `ui_is_portrait` in a conditional bind, for example
   `<bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="2"/>` hides an
   object below the small tier.
+
+### color_dot
+
+`<color_dot color_hex_subject="<id>__tag_color" size="#space_xl"/>` draws the app's own
+color swatch (`docs/devel/COLOR_SWATCHES.md`): a round disc with the same contrast edge
+as a spool color anywhere else. `color_hex_subject` names one of the plugin's **string**
+subjects holding a hex color, and the disc repaints whenever the subject changes:
+
+```lua
+local tag_color = helix.ui.subject("tag_color", "string")
+tag_color:set("#E8442F")
+```
+
+| Subject text | Disc |
+|---|---|
+| `#RRGGBB`, `RRGGBB`, `0xRRGGBB`, or `#RGB` | that color |
+| `#RRGGBBAA` | the color; the alpha byte is dropped |
+| anything else, including empty | the app's unknown-color grey (`#808080`) |
+
+`color` takes a fixed color (a `#token` or hex) and `colors_subject` a comma-separated
+list of hex colors (two or more draw the multi-color split). `color_dot` takes no tap:
+put the click on its row. Its `size` is a token or pixels.
 
 ### plugin_canvas
 
@@ -593,7 +616,7 @@ Declared in `manifest.json`:
 
 `handler` and `check` are local names, the same 1-48 chars of `[a-z0-9_-]` that
 `helix.ui.on` takes. A malformed item rejects the manifest with the field named. Per-menu limits (items per
-plugin, and plugin rows per menu so a menu never scrolls) are in §10.
+plugin, and plugin rows per menu) are in §10.
 
 **The handler** receives one table:
 
@@ -659,11 +682,13 @@ end)
 - In the filament slot menu, plugin items get their own column (`col_plugins` in
   `ui_xml/ams_context_menu.xml`) beside Filament and Spool, each plugin's items headed
   with its name; the column is hidden when no item shows, so the menu is then unchanged.
-  The card already scrolls at 480x272 without plugin rows, so the column adds width, never
-  height: it is a fixed width per screen size (110 px at micro, 120 at tiny, 160 at small,
+  The column is a fixed width per screen size (110 px at micro, 120 at tiny, 160 at small,
   200 at medium, 220 at large; the `ams_context_plugin_col_w` tokens) and a longer label
-  ellipsizes. The row cap of 5 (§10) is the most that keeps the column no taller than the
-  Filament column at 480x272. The Tool and Endless Spool dropdowns stay below the columns.
+  ellipsizes. It is as tall as its rows until the card would outgrow the screen; from
+  there it takes the height the card has left (at least three rows) and scrolls by itself,
+  so the app's own columns stay in view (480x272: a 260 px card, 800x480: 460 px). One
+  plugin may add up to 12 slot items; 16 rows show across all plugins (§10). The Tool and
+  Endless Spool dropdowns stay below the columns.
 - In the spool menu plugin items sit under a divider after the app's items, headed the
   same way. In every menu plugins are in load order and items in manifest order; a plugin
   cannot choose its position among other plugins.
@@ -1095,8 +1120,8 @@ approval* instead of loading; enabling it again approves only the new lines.
 | Tables | 8 columns, 500 rows, 256 bytes per cell or title, 128 bytes per row key; rows and columns count against `memory_mb` | `include/plugin_table.h#kMaxTableRows` |
 | Home tiles | at most 32 `widgets` per plugin | `include/plugin_manifest.h#kMaxWidgetsPerPlugin` |
 | Custom icons | at most 16 per plugin; a PNG of at most 64 KB and 256 x 256 pixels, else its fallback draws | `include/plugin_manifest.h#kMaxIconsPerPlugin`, `include/ui_icon_image.h#kMaxImageIconFileBytes` |
-| Menu items | at most 4 per menu per plugin, 16 per manifest; a label is one line of at most 48 bytes | `include/plugin_manifest.h#kMaxMenuItemsPerMenu` |
-| Plugin rows per menu | across every plugin, per opening: print details 8, filament slot 5, spool 6, a tile 4; rows past it are left out in load order | `src/plugin/plugin_menu.cpp#row_cap` |
+| Menu items | at most 4 per menu per plugin (12 in the filament slot menu), 16 per manifest; a label is one line of at most 48 bytes | `include/plugin_manifest.h#max_menu_items_per_plugin` |
+| Plugin rows per menu | across every plugin, per opening: print details 8, filament slot 16 (its column scrolls), spool 6, a tile 4; rows past it are left out in load order | `src/plugin/plugin_menu.cpp#row_cap` |
 | Dryers | 4 per plugin, 4 zones per dryer, 8 presets, 8 faults per zone; ids 1-48 bytes of `[a-z0-9_-]`, names and labels 1-48 bytes, hint 160 bytes; limits inside 120 C and 48 h | `include/standalone_dryer.h#kMaxDryersPerOwner` |
 | Dryer updates | not rate-limited: each is validated inside the entry budget, and the screens refresh once per main-loop drain however many updates landed | `src/printer/standalone_dryer_registry.cpp#notify_changed` |
 | Menu checks | 10 ms of CPU or 100 ms in all, separate from the entry budget; an overrun is an error (it counts toward the error limit), never a fault by itself | `include/lua_runtime.h#LuaRuntime/CheckLimits` |

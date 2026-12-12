@@ -63,8 +63,15 @@ struct IconDecl {
     std::string fallback; ///< app icon name drawn when the image is unavailable
 };
 
-constexpr int kMaxMenuItemsPerMenu = 4; ///< per plugin, per menu
-constexpr int kMaxMenuItems = 16;       ///< per manifest
+constexpr int kMaxMenuItemsPerMenu = 4;        ///< per plugin, per menu
+constexpr int kMaxSlotMenuItemsPerPlugin = 12; ///< per plugin in the filament slot menu
+constexpr int kMaxMenuItems = 16;              ///< per manifest
+
+/// The most items one plugin may declare for `kind`. The slot menu's plugin column
+/// scrolls inside the card, so it takes more than the menus that never scroll.
+[[nodiscard]] constexpr int max_menu_items_per_plugin(MenuKind kind) {
+    return kind == MenuKind::FilamentSlot ? kMaxSlotMenuItemsPerPlugin : kMaxMenuItemsPerMenu;
+}
 constexpr size_t kMaxMenuLabelBytes = 48;
 
 /// One entry of the manifest's `menu_items` array. `handler` and `check` are local

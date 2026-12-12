@@ -408,6 +408,40 @@ void ContextMenu::stretch_rows_to_card(lv_obj_t* menu_card) {
 // and the layout has been measured — there is no subject to bind a structural
 // conditional to at build time. The widget tree is identical in both layouts, so this
 // only flips one container's flex flow; nothing is created or destroyed.
+namespace {
+
+// Height of a plugin column showing only its first @p keep children, padding
+// included; 0 when it has no more than that, since it has nothing to give up.
+int32_t plugin_column_floor_h(lv_obj_t* column, uint32_t keep) {
+    if (lv_obj_get_child_count(column) <= keep) {
+        return 0;
+    }
+    lv_obj_t* first = lv_obj_get_child(column, 0);
+    lv_obj_t* last_kept = lv_obj_get_child(column, static_cast<int32_t>(keep - 1));
+    return lv_obj_get_y2(last_kept) - lv_obj_get_y(first) + 1 +
+           lv_obj_get_style_space_top(column, LV_PART_MAIN) +
+           lv_obj_get_style_space_bottom(column, LV_PART_MAIN) +
+           lv_obj_get_style_border_width(column, LV_PART_MAIN) * 2;
+}
+
+// Height of the tallest visible column on the same line as @p column; 0 when it
+// has the line to itself.
+int32_t tallest_column_beside(lv_obj_t* column) {
+    lv_obj_t* parent = lv_obj_get_parent(column);
+    int32_t tallest = 0;
+    for (uint32_t i = 0; parent && i < lv_obj_get_child_count(parent); i++) {
+        lv_obj_t* other = lv_obj_get_child(parent, static_cast<int32_t>(i));
+        if (!other || other == column || lv_obj_is_hidden(other) ||
+            lv_obj_get_y(other) != lv_obj_get_y(column)) {
+            continue;
+        }
+        tallest = std::max(tallest, lv_obj_get_height(other));
+    }
+    return tallest;
+}
+
+} // namespace
+
 void ContextMenu::fit_card_to_screen(lv_obj_t* menu_card) {
     lv_obj_t* backdrop = lv_obj_get_parent(menu_card);
     if (!backdrop)
@@ -472,6 +506,28 @@ void ContextMenu::fit_card_to_screen(lv_obj_t* menu_card) {
             lv_obj_update_layout(menu_card);
             spdlog::debug("[ContextMenu] Columns wider than {}px — wrapped ({}x{}px)", available_w,
                           lv_obj_get_width(menu_card), lv_obj_get_height(menu_card));
+        }
+    }
+
+    // A long column of plugin rows scrolls by itself, so it never pushes the app's
+    // own actions off a short screen. It gives up height only where that brings
+    // the card within the screen: never below the tallest column beside it, which
+    // sets the card's height anyway, nor below its heading and two rows. Short of
+    // that the whole card scrolls instead, so no scroll area sits inside another.
+    lv_obj_t* plugins = lv_obj_find_by_name(menu_card, kPluginColumnName);
+    if (plugins && !lv_obj_is_hidden(plugins) && lv_obj_get_height(menu_card) > available_h) {
+        const int32_t excess = lv_obj_get_height(menu_card) - available_h;
+        const int32_t plugin_h = lv_obj_get_height(plugins);
+        const int32_t target_h = plugin_h - excess;
+        const int32_t floor_h =
+            plugin_column_floor_h(plugins, static_cast<uint32_t>(kPluginColumnMinRows));
+        const int32_t beside_h = tallest_column_beside(plugins);
+        if (floor_h > 0 && target_h >= std::max(floor_h, beside_h)) {
+            lv_obj_set_style_max_height(plugins, target_h, LV_PART_MAIN);
+            lv_obj_set_scrollable(plugins, true);
+            lv_obj_set_scroll_dir(plugins, LV_DIR_VER);
+            lv_obj_update_layout(menu_card);
+            spdlog::debug("[ContextMenu] Plugin column capped at {}px, scrollable", target_h);
         }
     }
 

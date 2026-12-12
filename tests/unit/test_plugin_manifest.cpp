@@ -416,6 +416,11 @@ TEST_CASE("menu_items errors", "[plugin][manifest]") {
     auto five = with_menu_items(spool_items(kMaxMenuItemsPerMenu + 1, "print_file"));
     CHECK_FALSE(five.manifest);
     CHECK(has_error_containing(five, "at most 4 items for print_file"));
+    // The slot menu's plugin column scrolls, so it takes more.
+    CHECK(with_menu_items(spool_items(kMaxSlotMenuItemsPerPlugin, "filament_slot")).manifest);
+    auto thirteen = with_menu_items(spool_items(kMaxSlotMenuItemsPerPlugin + 1, "filament_slot"));
+    CHECK_FALSE(thirteen.manifest);
+    CHECK(has_error_containing(thirteen, "at most 12 items for filament_slot"));
 
     auto seventeen = parse_manifest(R"({"id":"ab","name":"n","version":"1","menu_items":[)" +
                                     spool_items(kMaxMenuItems + 1) + "]}");

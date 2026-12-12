@@ -1268,3 +1268,23 @@ TEST_CASE_METHOD(LVGLTestFixture, "ctl set writes a string subject", "[remote][c
     CHECK(std::string(lv_subject_get_string(&probe)) == "after");
     probe.reset();
 }
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "ctl ls skips an emptied toast stack when naming the topmost layer",
+                 "[remote][ctl]") {
+    lv_obj_create(lv_screen_active());
+    // The toast stack's shape after its last toast leaves: still on the top
+    // layer, visible, taking no input, holding nothing.
+    lv_obj_t* empty_stack = lv_obj_create(lv_layer_top());
+    lv_obj_set_clickable(empty_stack, false);
+    CtlClickRig rig;
+
+    const nlohmann::json reply = rig.request("describe_screen", nlohmann::json::object());
+    lv_obj_delete(empty_stack);
+    REQUIRE(reply.contains("result"));
+    const nlohmann::json& result = reply["result"];
+    REQUIRE(result.contains("topmost_layer"));
+    REQUIRE(result["topmost_layer"].is_string());
+    const std::string top = result["topmost_layer"].get<std::string>();
+    CHECK(top.rfind("s/", 0) == 0);
+}

@@ -63,8 +63,8 @@ bool is_allowlisted_app_component(std::string_view name) {
     return name == "overlay_panel" || name == "ui_card" || name == "icon" ||
            name == "text_heading" || name == "text_body" || name == "text_muted" ||
            name == "text_small" || name == "text_xs" || name == "text_tiny" ||
-           name == "plugin_canvas" || name == "plugin_table" || name == "ui_dialog" ||
-           name == "modal_header" || name == "modal_button_row";
+           name == "plugin_canvas" || name == "plugin_table" || name == "color_dot" ||
+           name == "ui_dialog" || name == "modal_header" || name == "modal_button_row";
 }
 
 /// The props through which an allowlisted app component names its own objects.
