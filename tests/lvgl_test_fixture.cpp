@@ -143,6 +143,12 @@ LVGLTestFixture::LVGLTestFixture() : m_test_screen(nullptr) {
     // test that wants a different display for its own body scopes that
     // inside the body (ScopedResolution, or its own display).
     reclaim_display();
+    // The idle clock is process-wide virtual time: a case that advanced the
+    // tick would otherwise hand the next one a display idle for seconds, which
+    // the first sleep check takes straight to sleep.
+    if (s_display != nullptr) {
+        lv_display_trigger_activity(s_display);
+    }
 
     // Initialize update queue once (static guard) - CRITICAL for helix::ui::queue_update()
     // Per L053/L054: Tests using UpdateQueue need proper lifecycle
