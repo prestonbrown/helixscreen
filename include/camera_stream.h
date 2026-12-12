@@ -13,12 +13,14 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 class HttpRequest;
@@ -90,8 +92,19 @@ class CameraStream {
      * Thread-safe — takes effect on next decoded frame.
      */
     void set_target_size(int w, int h) {
-        target_w_.store(w);
-        target_h_.store(h);
+        target_size_.store(pack_size(w, h));
+    }
+
+    /// Takes ownership of a frame buffer the stream stopped using.
+    using RetireFn = std::function<void(lv_draw_buf_t* buf)>;
+
+    /**
+     * @brief Hand buffers a resize replaces to @p on_retire instead of keeping
+     * them until stop(): a consumer that knows when no image shows them can
+     * free them sooner. Called on the stream thread. Set before start().
+     */
+    void set_retire_handler(RetireFn on_retire) {
+        on_retire_ = std::move(on_retire);
     }
 
     /**
@@ -211,6 +224,9 @@ class CameraStream {
      */
     static CameraFrame latest_running_frame(const WebcamInfo& feed, int max_w, int max_h);
 
+    /// Whether a stream showing @p feed is running.
+    static bool is_streaming(const WebcamInfo& feed);
+
     /// How a stream with these URLs fetches frames.
     enum class FetchMode { Stream, Snapshot, None };
 
@@ -252,6 +268,11 @@ class CameraStream {
     };
     ScaledSize compute_scaled_size(int src_w, int src_h) const;
 
+    /// A draw buffer from the system allocator, which any thread may call;
+    /// lv_draw_buf_create() goes through lv_malloc, which is main-thread only.
+    static lv_draw_buf_t* create_draw_buf(uint32_t w, uint32_t h, lv_color_format_t cf);
+    static void destroy_draw_buf(lv_draw_buf_t* buf);
+
   private:
     friend class CameraStreamTestAccess;
 
@@ -284,15 +305,22 @@ class CameraStream {
     std::atomic<bool> flip_h_{false};
     std::atomic<bool> flip_v_{false};
     std::atomic<int> rotation_{0}; // CameraRotation cast to int
-    std::atomic<int> target_w_{0}; // Target display width (0 = no downscaling)
-    std::atomic<int> target_h_{0}; // Target display height
+    /// Target display size (0 x 0 = no downscaling), packed so a decode never
+    /// reads the width of one size with the height of another.
+    std::atomic<uint64_t> target_size_{0};
+    static uint64_t pack_size(int w, int h) {
+        return (static_cast<uint64_t>(static_cast<uint32_t>(w)) << 32) | static_cast<uint32_t>(h);
+    }
+    static std::pair<int, int> unpack_size(uint64_t packed) {
+        return {static_cast<int>(static_cast<uint32_t>(packed >> 32)),
+                static_cast<int>(static_cast<uint32_t>(packed))};
+    }
+    /// See set_retire_handler(). Written before start(), read by the stream thread.
+    RetireFn on_retire_;
+    /// Test seam: the next this many create_draw_buf() calls fail.
+    static std::atomic<int> failing_allocations_;
     std::atomic<int> max_fps_{-1}; // -1 = unlimited (default until widget configures)
     std::chrono::steady_clock::time_point last_frame_time_; // Only accessed from stream thread
-
-    // Draw buffer helpers — use system malloc (thread-safe) instead of
-    // lv_draw_buf_create which calls lv_malloc (NOT thread-safe)
-    static lv_draw_buf_t* create_draw_buf(uint32_t w, uint32_t h, lv_color_format_t cf);
-    static void destroy_draw_buf(lv_draw_buf_t* buf);
 
     // Double buffer — decode into back, swap to front on delivery
     lv_draw_buf_t* front_buf_ = nullptr;
@@ -303,8 +331,9 @@ class CameraStream {
     std::mutex buf_mutex_;
     std::mutex cb_mutex_; // Protects on_frame_ / on_error_ against TOCTOU races
 
-    // Old front buffers awaiting safe cleanup — LVGL may still reference
-    // them via lv_image_set_src until the widget clears the source
+    // Old buffers awaiting safe cleanup: LVGL may still reference them via
+    // lv_image_set_src until the widget clears the source. Unused with a
+    // retire handler, which takes them instead.
     std::vector<lv_draw_buf_t*> retired_bufs_;
 
     // Scratch buffers reused across frames to avoid per-frame heap allocation
@@ -368,6 +397,9 @@ class CameraStream {
     TjGetErrorStr2_t fn_get_error_ = nullptr;
     TjGetScalingFactors_t fn_get_scaling_factors_ = nullptr;
 };
+
+/// @p f turned by @p t; a copy of @p f when @p t turns nothing.
+CameraFrame transform_frame(const CameraFrame& f, const CameraStream::Transform& t);
 
 /// How a camera view turns @p cam: the camera widget's rotation and flips
 /// when it shows that camera, else Moonraker's own flips. Main thread.

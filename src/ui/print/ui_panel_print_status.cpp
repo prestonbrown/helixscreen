@@ -281,10 +281,6 @@ PrintStatusPanel::PrintStatusPanel(PrinterState& printer_state, IMoonrakerAPI* a
                              [this]() { return lifecycle_.flow_percent(); },
                              [this]() { return std::string(progress_text_.speed_text()); }}) {
     preview_.set_api(api);
-#if HELIX_HAS_CAMERA
-    // Another view taking the camera over; the card restarts on reactivation.
-    camera_view_.on_preempted([this]() { stop_preview_camera(); });
-#endif
     // Pre-init local subject used by observer callback below (fires immediately on subscribe)
     exclude_objects_available_subject_.init_int(0);
 

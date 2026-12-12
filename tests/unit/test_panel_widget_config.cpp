@@ -2362,6 +2362,15 @@ const PanelWidgetDef* first_def_where(bool default_enabled, bool multi_instance)
     return nullptr;
 }
 
+const PanelWidgetDef* first_default_off_def() {
+    for (const auto& def : get_all_widget_defs()) {
+        if (!def.default_enabled) {
+            return &def;
+        }
+    }
+    return nullptr;
+}
+
 json widget_json(const std::string& id, bool enabled, int col, int row, int colspan, int rowspan,
                  const json& config = json()) {
     json item = {{"id", id},   {"enabled", enabled}, {"col", col},
@@ -2379,7 +2388,7 @@ json widget_json(const std::string& id, bool enabled, int col, int row, int cols
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: save keeps every entry that differs from the appended default",
                  "[panel_widget][widget_config]") {
-    const auto* off_def = first_def_where(false, false);
+    const auto* off_def = first_default_off_def();
     // Every widget on by default may also be copied; the base id is the one kept.
     const auto* on_def = first_def_where(true, true);
     const auto* multi_def = first_def_where(false, true);
@@ -2446,7 +2455,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: save omits a default-off widget left at its appended default",
                  "[panel_widget][widget_config]") {
-    const auto* off_def = first_def_where(false, false);
+    const auto* off_def = first_default_off_def();
     REQUIRE(off_def != nullptr);
     setup_with_pages({{"main", json::array({widget_json(off_def->id, false, -1, -1,
                                                         off_def->colspan, off_def->rowspan)})}});

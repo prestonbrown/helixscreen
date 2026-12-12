@@ -603,6 +603,8 @@ as discovery treats a WebRTC or HLS camera on a real printer. Each entry gets
 its own `/webcamN/` path so the `[CameraWidget] Stream started (camera='...')`
 log line shows which one a view is streaming. The mock serves no frames, so the
 widget stays on "Connecting Camera..." either way; the log line is the evidence.
+`Name=URL` streams that entry from an absolute MJPEG URL instead, such as a
+local test server, for a live view without a printer.
 
 ```bash
 # Two MJPEG cameras plus a WebRTC one: open the camera widget's gear icon in

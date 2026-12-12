@@ -14,7 +14,6 @@
 #include "../test_helpers/camera_widget_test_access.h"
 #include "../test_helpers/loopback_http_server.h"
 #include "camera_stream.h"
-#include "core/static_subject_registry.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 
@@ -644,45 +643,44 @@ TEST_CASE_METHOD(HelixTestFixture, "CameraStream: snapshot fallback keeps is_run
 }
 
 // ============================================================================
-// Status subject across a printer switch
+// Two camera tiles
 // ============================================================================
 
-namespace {
-const char* camera_status_text() {
-    lv_subject_t* s = lv_xml_get_subject(nullptr, "camera_status_text");
-    REQUIRE(s != nullptr);
-    return lv_subject_get_string(s);
+TEST_CASE_METHOD(LVGLTestFixture, "CameraWidget: two tiles keep their own status line",
+                 "[camera][panel_widget][multi_instance]") {
+    CameraWidget first("camera");
+    CameraWidget second("camera:2");
+    REQUIRE(CameraWidgetTestAccess::status_text(first) == lv_tr("No Camera"));
+    REQUIRE(CameraWidgetTestAccess::status_text(second) == lv_tr("No Camera"));
+
+    CameraWidgetTestAccess::set_status_text(first, "Stream error");
+    CHECK(CameraWidgetTestAccess::status_text(first) == "Stream error");
+    CHECK(CameraWidgetTestAccess::status_text(second) == lv_tr("No Camera"));
+
+    CameraWidgetTestAccess::set_status_key(second, "Connecting Camera...");
+    CHECK(CameraWidgetTestAccess::status_text(first) == "Stream error");
+    CHECK(CameraWidgetTestAccess::status_text(second) == lv_tr("Connecting Camera..."));
 }
-} // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "CameraWidget: status subject re-inits to No Camera after a printer switch",
+TEST_CASE_METHOD(LVGLTestFixture, "CameraWidget: detach leaves the tile showing no frame",
                  "[camera][panel_widget]") {
-    init_widget_registrations();
-    const auto* def = find_widget_def("camera");
-    REQUIRE(def != nullptr);
-    REQUIRE(def->init_subjects != nullptr);
-    StaticSubjectRegistry& registry = StaticSubjectRegistry::instance();
-    registry.deinit_one("CameraWidgetSubjects", StaticSubjectRegistry::Scope::PrinterSwitch);
-    def->init_subjects();
-
-    CameraWidget widget("camera");
-    SECTION("after a frame cleared the status") {
-        CameraWidgetTestAccess::set_status_text(widget, "");
+    // The tile lives on until a deferred clean, and the frame it showed can be
+    // freed in the meantime.
+    lv_obj_t* tile = lv_obj_create(lv_screen_active());
+    lv_obj_t* image = lv_image_create(tile);
+    lv_obj_set_name(image, "camera_image");
+    lv_draw_buf_t* frame = lv_draw_buf_create(4, 4, LV_COLOR_FORMAT_RGB888, 0);
+    {
+        CameraWidget widget("camera");
+        widget.attach(tile, lv_screen_active());
+        REQUIRE(CameraWidgetTestAccess::camera_image(widget) == image);
+        lv_image_set_src(image, frame);
+        widget.detach();
+        CHECK(lv_image_get_src(image) == nullptr);
     }
-    SECTION("after a stream status") {
-        CameraWidgetTestAccess::set_status_text(widget, "Stream error");
-    }
-    SECTION("after a status shown from a key") {
-        CameraWidgetTestAccess::set_status_key(widget, "Connecting Camera...");
-    }
-    REQUIRE(std::strcmp(camera_status_text(), lv_tr("No Camera")) != 0);
-
-    REQUIRE(
-        registry.deinit_one("CameraWidgetSubjects", StaticSubjectRegistry::Scope::PrinterSwitch));
-    def->init_subjects();
-
-    CHECK(std::string(camera_status_text()) == lv_tr("No Camera"));
+    lv_obj_delete(tile);
+    lv_draw_buf_destroy(frame);
+    helix::ui::UpdateQueue::instance().drain();
 }
 
 #else // !HELIX_HAS_CAMERA
