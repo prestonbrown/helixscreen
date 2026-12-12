@@ -3138,6 +3138,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "A mock restart into a config error ends in ER
         helix::ui::UpdateQueue::instance().drain_until_empty();
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
+    REQUIRE(global_state() == helix::KlippyState::ERROR);
+    // Nothing still queued may overwrite it.
+    for (int i = 0; i < 10; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
     CHECK(global_state() == helix::KlippyState::ERROR);
     mock.disconnect();
     helix::ui::UpdateQueue::instance().drain_until_empty();
