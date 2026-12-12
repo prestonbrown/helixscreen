@@ -111,6 +111,38 @@ void fit_motion_button(lv_obj_t* any) {
     lv_obj_set_hidden(icon, !fits);
 }
 
+/// Where Motors Off carries its caption the row splits evenly with Motion; a
+/// caption longer than its half takes what it needs from Motion, down to Motion's
+/// own width, and wraps inside the tile beyond that.
+void fit_motors_tile(lv_obj_t* any) {
+    lv_obj_t* slot = any;
+    while (slot && !lv_obj_find_by_name(slot, "btn_motors")) {
+        slot = lv_obj_get_parent(slot);
+    }
+    lv_obj_t* row = slot ? lv_obj_get_parent(slot) : nullptr;
+    lv_obj_t* button = slot ? lv_obj_find_by_name(slot, "btn_motors") : nullptr;
+    lv_obj_t* caption = button ? lv_obj_find_by_name(button, "home_tile_caption") : nullptr;
+    lv_obj_t* motion = row ? lv_obj_find_by_name(row, "btn_motion") : nullptr;
+    if (!caption || !motion) {
+        return;
+    }
+    // DECLARATIVE_OK: measured layout; the slot's minimum follows the drawn caption.
+    if (lv_obj_is_hidden(caption)) {
+        lv_obj_remove_local_style_prop(slot, LV_STYLE_MIN_WIDTH, LV_PART_MAIN);
+        return;
+    }
+    lv_obj_t* motion_content = lv_obj_get_child(motion, 0);
+    const int32_t motion_need = (motion_content ? lv_obj_get_width(motion_content) : 0) +
+                                lv_obj_get_style_pad_left(motion, LV_PART_MAIN) +
+                                lv_obj_get_style_pad_right(motion, LV_PART_MAIN);
+    const int32_t room = lv_obj_get_content_width(row) -
+                         lv_obj_get_style_pad_column(row, LV_PART_MAIN) - motion_need;
+    const int32_t want = helix::ui::label_width(caption) +
+                         lv_obj_get_style_pad_left(button, LV_PART_MAIN) +
+                         lv_obj_get_style_pad_right(button, LV_PART_MAIN);
+    lv_obj_set_style_min_width(slot, std::max<int32_t>(0, std::min(want, room)), LV_PART_MAIN);
+}
+
 } // namespace
 
 // CONSTRUCTOR
@@ -280,6 +312,10 @@ void ControlsPanel::init_subjects() {
          [](lv_event_t*) { get_global_controls_panel().handle_secondary_temps_clicked(); }},
         {"on_controls_secondary_fans",
          [](lv_event_t*) { get_global_controls_panel().handle_secondary_fans_clicked(); }},
+        {"controls_motors_fit",
+         [](lv_event_t* e) {
+             fit_motors_tile(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
+         }},
         {"controls_motion_fit",
          [](lv_event_t* e) {
              fit_motion_button(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
@@ -449,6 +485,10 @@ void ControlsPanel::register_observers() {
     // the panel is hidden the fan texts wait for on_activate(), which rebuilds them.
     language_observer_ = helix::ui::observe_language_change(this, [](ControlsPanel* self) {
         self->update_more_sensors();
+        // The Motors Off caption changed width without its tile changing size.
+        if (lv_obj_t* slot =
+                self->panel_ ? lv_obj_find_by_name(self->panel_, "motors_slot") : nullptr)
+            fit_motors_tile(slot);
         if (self->active_) {
             self->update_fan_display();
             if (self->secondary_fans_list_)

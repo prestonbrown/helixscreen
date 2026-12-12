@@ -13,6 +13,7 @@
 #include "printer_state.h"
 #include "system_settings_manager.h"
 
+#include <cstdlib>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -94,6 +95,28 @@ TEST_CASE_METHOD(ControlsMotorsCaptionFixture,
     lv_text_get_size(&size, lv_label_get_text(caption), face, 0, 0, LV_COORD_MAX,
                      LV_TEXT_FLAG_NONE);
     CHECK(size.x <= lv_area_get_width(&text));
+}
+
+TEST_CASE_METHOD(ControlsMotorsCaptionFixture,
+                 "Motion and Motors Off split the row evenly where the caption fits its half",
+                 "[controls][i18n][motors]") {
+    build_and_activate();
+    const int32_t motion = lv_obj_get_width(named(panel_obj, "btn_motion"));
+    const int32_t motors = lv_obj_get_width(named(panel_obj, "motors_slot"));
+    CHECK(std::abs(motion - motors) <= 2);
+
+    // On the app's 800x480 content width Russian's caption is wider than its
+    // half: Motors Off takes what it needs, and Motion keeps its own content.
+    helix::test::ScopedGeometry app_width(724, 480);
+    helix::SystemSettingsManager::instance().set_language("ru");
+    settle();
+    lv_obj_t* motion_btn = named(panel_obj, "btn_motion");
+    lv_obj_t* motion_content = lv_obj_get_child(motion_btn, 0);
+    CHECK(lv_obj_get_width(named(panel_obj, "motors_slot")) > lv_obj_get_width(motion_btn));
+    CHECK(lv_obj_get_content_width(motion_btn) >= lv_obj_get_width(motion_content));
+    lv_obj_t* caption = named(named(panel_obj, "btn_motors"), "home_tile_caption");
+    CHECK(lv_obj_get_height(caption) <=
+          lv_font_get_line_height(lv_obj_get_style_text_font(caption, LV_PART_MAIN)));
 }
 
 TEST_CASE_METHOD(ControlsMotorsCaptionFixture,
