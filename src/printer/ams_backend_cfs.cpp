@@ -108,36 +108,36 @@ ObservedMaterialCodes collect_observed_material_codes(const nlohmann::json& box_
         const json* material_types = helix::json_util::find_array(*unit_json, "material_type");
         if (!material_types)
             continue;
-        for (const auto& code_val : *material_types) {
+        helix::json_util::for_each_element(*material_types, [&](const json& code_val) {
             if (!code_val.is_string())
-                continue;
-            const std::string code = code_val.get<std::string>();
+                return;
+            const std::string code = helix::json_util::as_string(code_val);
             if (is_material_code_sentinel(code))
-                continue;
+                return;
             const std::string id = CfsMaterialDb::strip_code(code);
             if (id.empty())
-                continue;
+                return;
             out.by_id.emplace(id, code);
             if (const auto* f = catalog.resolve_code("cfs", id)) {
                 out.by_brand_type.emplace(f->brand + "|" + f->type, code);
                 out.by_type.emplace(f->type, code);
             }
-        }
+        });
     }
     // same_material groups (["101001", "0FF0000", ["T1A"], "PLA"]) give a
     // material-family name for codes our catalog cannot resolve — the K1C
     // dumps in #968 show the box reporting these alongside the slot arrays.
     // Covers the type-only lookup for codes that have no catalog entry.
     if (const json* same_material = helix::json_util::find_array(box_json, "same_material")) {
-        for (const auto& group : *same_material) {
+        helix::json_util::for_each_element(*same_material, [&](const json& group) {
             if (!group.is_array() || group.size() < 4 || !group[0].is_string() ||
                 !group[3].is_string())
-                continue;
-            const std::string code = group[0].get<std::string>();
+                return;
+            const std::string code = helix::json_util::as_string(group[0]);
             if (is_material_code_sentinel(code) || CfsMaterialDb::strip_code(code).empty())
-                continue;
-            out.by_type.emplace(group[3].get<std::string>(), code);
-        }
+                return;
+            out.by_type.emplace(helix::json_util::as_string(group[3]), code);
+        });
     }
     return out;
 }
@@ -602,15 +602,16 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
     std::unordered_map<std::string, int> material_temps;
     auto* materials_it = helix::json_util::find_object(box_json, "materials");
     if (materials_it != nullptr) {
-        for (const auto& [name, spec] : materials_it->items()) {
-            if (!spec.is_object()) {
-                continue;
-            }
-            int t = helix::json_util::safe_int(spec, "target_temp", 0);
-            if (t > 0) {
-                material_temps[name] = t;
-            }
-        }
+        helix::json_util::for_each_member(
+            *materials_it, [&](const std::string& name, const json& spec) {
+                if (!spec.is_object()) {
+                    return;
+                }
+                int t = helix::json_util::safe_int(spec, "target_temp", 0);
+                if (t > 0) {
+                    material_temps[name] = t;
+                }
+            });
     }
 
     // What every box shares: the payload states one driver, one environment
