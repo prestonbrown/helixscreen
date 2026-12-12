@@ -1,9 +1,9 @@
 {
   "id": "sovol_zero",
-  "aspect": 0.6729,
+  "aspect": 0.6715,
   "tiers": {
     "full": {
-      "width": 108,
+      "width": 107,
       "height": 160,
       "back": "full.png",
       "tint": "full_tint.png",

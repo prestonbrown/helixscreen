@@ -1,67 +1,86 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Sovol Zero and SV08 Max: a faceted pale blue shell, its flat front narrowing to a stepped ledge under a top band that slopes back, a large exposed blower low on the face, a round vent in its flank, and a black rear slotted for the rail."""
+"""Sovol Zero and SV08 Max: a tall faceted pale blue shell, a dark trapezoid cap over a light ledge, a recessed panel
+between two ridges carrying a large blower low on the face, and chamfered lower corners.
+
+Every vertex is a pixel measured off a square-on front photo of the head (Sovol's SV08 Max extruder kit listing,
+cropped so the shell spans rows 12 to 634 about column 197.5), averaged across the two sides. Each front facet takes
+the photo's own color for its side, so the studio light that separates the facets in the photo separates them here.
+"""
 from ..head import Drawing, HeadDef
-from .sovol_sv08 import flank_vent
 
-BLUE, DARK, REAR = "#86afdc", "#101113", "#1c1d20"
-EDGE_DEPTH, LEDGE_DEPTH, DEPTH, BACK = 0.1, 0.03, 0.5, 0.66
-RAIL_BOTTOM, RAIL_TOP = 0.4, 0.68
-SIDE_X = 0.279
-TIP = (0.0, 0.12, 0.02)
-FAN_Z, FAN_R = 0.45, 0.154
-# Right half, bottom centre to top centre: a point on the front (x, depth, z) and the silhouette point it slopes back to.
-PLATE_TO_EDGE = [
-    ((0.0, 0.0, 0.075), (0.0, 0.05)),
-    ((0.121, 0.0, 0.075), (0.144, 0.05)),
-    ((0.166, 0.0, 0.3), (SIDE_X, 0.18)),
-    ((0.166, 0.0, 0.3), (SIDE_X, 0.3)),
-    ((0.076, 0.0, 0.697), (SIDE_X, 0.855)),
-    ((0.121, LEDGE_DEPTH, 0.772), (0.241, 0.945)),
-    ((0.121, LEDGE_DEPTH, 0.772), (0.196, 1.0)),
-    ((0.0, LEDGE_DEPTH, 0.772), (0.0, 1.0)),
-]
+PHOTO_TOP, PHOTO_BOTTOM = 12, 634
+BOTTOM = 0.05
+SCALE = (1.0 - BOTTOM) / (PHOTO_BOTTOM - PHOTO_TOP)
 
 
-def _mirrored():
-    right = PLATE_TO_EDGE
-    return right + [((-p[0], p[1], p[2]), (-e[0], e[1])) for p, e in reversed(right) if p[0] != 0]
+def _px(half, row):
+    """A photo point, given as its distance from the centre column and its row, in shell units."""
+    return (half * SCALE, 1.0 - (row - PHOTO_TOP) * SCALE)
 
 
-def _shell(d):
-    ring = _mirrored()
-    d.solid([e for _, e in ring], EDGE_DEPTH, DEPTH, BLUE)
-    for (p0, e0), (p1, e1) in zip(ring, ring[1:] + ring[:1]):
-        d.facet([(e1[0], EDGE_DEPTH, e1[1]), (e0[0], EDGE_DEPTH, e0[1]), p0, p1], BLUE)
-    flat = [(p[0], p[2]) for p, _ in ring if p[1] == 0.0]
-    d.face(flat, 0.0, BLUE)
-    ledge = [p for p, _ in ring if p[1] == LEDGE_DEPTH]
-    d.facet([(-0.076, 0.0, 0.697), (0.076, 0.0, 0.697), ledge[0], ledge[-1]], BLUE)
+# Silhouette, right half, top to bottom: the top edge's corner, the upper chamfer's bend, the side's top and foot,
+# the lower chamfer's bend, and the bottom corner.
+S0, S2, S3 = _px(107, 14), _px(162, 56), _px(187.5, 112)
+S4, S5, S6 = _px(182, 570), _px(149, 600), _px(106, 632)
+# Inner corners: the cap's upper corner, just inside the upper chamfer, its lower corner, the ledge's lower corner, the ridge's foot, the panel's waist, where the
+# corner facet meets the side and the lower chamfer, and the panel's foot on the bottom edge.
+S1, C1, D1 = _px(135, 40), _px(87.5, 162), _px(47.5, 214)
+L1, V = _px(170.5, 485), _px(116, 477)
+P, E7, B1 = _px(184, 485), _px(134.5, 609), _px(70, 634)
+
+# Depth into the head: the ridges stand forward, the panel and ledge sit just behind them, the silhouette further back.
+# The shell is 0.56 of its height deep, from a side photo of the same kit.
+RIDGE_Y, PANEL_Y, TOP_Y, CORNER_Y, SIDE_Y, DEPTH = 0.0, 0.015, 0.02, 0.02, 0.035, 0.53
+
+# Photo colors, (left side, right side) where the light falls differently.
+CAP = ("#7aa6d7", "#76a4d5")
+LEDGE = "#aac7e9"
+PANEL = ("#95b8e0", "#92b4e0")
+INNER = ("#97b7df", "#b2cbea")  # the walls from each ridge down into the panel
+OUTER = ("#b7cfeb", "#90b0d7")  # the ridge out to the side
+LOWER = ("#86abd8", "#a5c1e5")  # under the ridge's foot, sloping in to the panel's foot
+CORNER = ("#d7e5f6", "#96b2d7")  # the narrow facet on the lower chamfer
+FLANK, TOP = "#8fb8e4", "#9cc0e8"
+TIP = (0.0, 0.03, 0.02)
+FAN_X, FAN_Z = _px(-1.5, 382)
+FAN_R = 105 * SCALE
 
 
-def _rear(d):
-    """The black extruder behind the shell, cut through for the rail."""
-    w = SIDE_X - 0.03
-    d.solid([(-0.18, RAIL_BOTTOM), (0.18, RAIL_BOTTOM), (0.18, RAIL_TOP), (-0.18, RAIL_TOP)], DEPTH - 0.01, BACK - 0.14, "#0d0e10")
-    for z0, z1 in ((0.1, RAIL_BOTTOM), (RAIL_TOP, 0.95)):
-        d.solid([(-w, z0), (w, z0), (w, z1), (-w, z1)], DEPTH - 0.01, BACK, REAR)
+def _pt(xz, y, side):
+    return (side * xz[0], y, xz[1])
 
 
-def _clips(d):
-    """The pale blue latches on the flank that hold the shell."""
-    for z in (0.27, 0.73):
-        d.solid([(SIDE_X, z - 0.025), (SIDE_X + 0.02, z - 0.025), (SIDE_X + 0.02, z + 0.025), (SIDE_X, z + 0.025)], DEPTH - 0.07, DEPTH - 0.02, "#7aa6dc")
+def _front(d):
+    cap = [((0.0, 1.0), TOP_Y), (S0, TOP_Y), (S1, CORNER_Y), (C1, RIDGE_Y), ((0.0, C1[1]), RIDGE_Y)]
+    ledge = [((0.0, C1[1]), RIDGE_Y), (C1, RIDGE_Y), (D1, PANEL_Y), ((0.0, D1[1]), PANEL_Y)]
+    panel = [((0.0, D1[1]), PANEL_Y), (D1, PANEL_Y), (V, PANEL_Y), (B1, PANEL_Y), ((0.0, BOTTOM), PANEL_Y)]
+    for i, side in enumerate((-1, 1)):
+        def facet(points, color):
+            d.scene.poly([_pt(xz, y, side) for xz, y in points], color if isinstance(color, str) else color[i])
+
+        facet([(S1, CORNER_Y), (S2, SIDE_Y), (S3, SIDE_Y), (P, SIDE_Y), (L1, RIDGE_Y), (C1, RIDGE_Y)], OUTER)
+        facet([(C1, RIDGE_Y), (D1, PANEL_Y), (V, PANEL_Y), (L1, RIDGE_Y)], INNER)
+        facet([(L1, RIDGE_Y), (P, SIDE_Y), (S4, SIDE_Y), (S5, SIDE_Y), (E7, SIDE_Y)], CORNER)
+        facet([(L1, RIDGE_Y), (V, PANEL_Y), (B1, PANEL_Y), (S6, CORNER_Y), (E7, SIDE_Y)], LOWER)
+        facet(cap, CAP)
+        facet(ledge, LEDGE)
+        facet(panel, PANEL)
+
+
+def _body(d):
+    """The sides and top behind the front facets, back to the rear of the shell."""
+    right = [S0, S2, S3, S4, S5, S6, (S6[0], BOTTOM)]
+    outline = right + [(-x, z) for x, z in reversed(right)]
+    d.solid(outline, SIDE_Y, DEPTH, FLANK, amb=0.85, dif=0.25, spec=0.0)
+    d.scene.poly([(-S0[0], TOP_Y, 1.0), (S0[0], TOP_Y, 1.0), (S0[0], SIDE_Y, 1.0), (-S0[0], SIDE_Y, 1.0)], TOP)
 
 
 def draw_art(scene, tier):
     d = Drawing(scene, tier)
-    _rear(d)
-    d.nozzle(TIP[0], TIP[1], 0.08, r_top=0.024, r_tip=0.008, z_tip=TIP[2])
-    _shell(d)
-    d.blower(0.0, FAN_Z, FAN_R, -0.002)
-    if d.detail:
-        _clips(d)
-    flank_vent(d, SIDE_X + 0.001, 0.26, 0.5, 0.07, BLUE)
-    d.collet(0.0, 0.26, 1.0, color="#2f6fd0")
+    d.nozzle(TIP[0], TIP[1], BOTTOM + 0.03, r_top=0.024, r_tip=0.008, z_tip=TIP[2])
+    _body(d)
+    _front(d)
+    d.blower(FAN_X, FAN_Z, FAN_R, PANEL_Y - 0.002, throat="#242530", blade="#4a4b52", hub="#4a4a4d", hub_r=0.5)
 
 
 HEAD = HeadDef("sovol_zero", "SOVOL_ZERO", draw_art, TIP, entry=(0.0, 0.26, 1.035))
