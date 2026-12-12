@@ -100,6 +100,21 @@ ConfiguredFeed configured_feed() {
 
 } // namespace
 
+CameraFrame transform_frame(const CameraFrame& f, const CameraStream::Transform& t) {
+    if (f.empty() || (t.rotation == CameraRotation::None && !t.flip_h && !t.flip_v))
+        return f;
+    const auto params = CameraStream::resolve_transform(t, f.w, f.h);
+    CameraFrame out;
+    out.w = params.out_w;
+    out.h = params.out_h;
+    out.bgr.resize(static_cast<size_t>(out.w) * static_cast<size_t>(out.h) * 3);
+    std::unique_ptr<uint8_t[]> scratch;
+    size_t scratch_size = 0;
+    CameraStream::transform_pixels(f.bgr.data(), f.w, f.h, f.w * 3, false, params, out.bgr.data(),
+                                   out.w * 3, scratch, scratch_size);
+    return out;
+}
+
 CameraStream::Transform camera_view_transform(const WebcamInfo& cam) {
     auto c = configured_feed();
     return CameraStream::transform_from_config(webcam::view_config_for(cam.name, c.feed, c.config),
@@ -110,7 +125,16 @@ CameraFrameSources live_camera_sources() {
     CameraFrameSources s;
     s.stream_frame = [](int max_w, int max_h) {
         auto c = configured_feed();
-        return c.feed ? CameraStream::latest_running_frame(*c.feed, max_w, max_h) : CameraFrame{};
+        if (!c.feed)
+            return CameraFrame{};
+        // A stream decodes untransformed; the still is turned like the camera view.
+        const auto t = CameraStream::transform_from_config(c.config, *c.feed);
+        const bool quarter_turn =
+            t.rotation == CameraRotation::Rotate90 || t.rotation == CameraRotation::Rotate270;
+        return transform_frame(CameraStream::latest_running_frame(*c.feed,
+                                                                  quarter_turn ? max_h : max_w,
+                                                                  quarter_turn ? max_w : max_h),
+                               t);
     };
     s.snapshot = [] {
         auto c = configured_feed();

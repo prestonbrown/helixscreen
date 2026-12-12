@@ -27,13 +27,32 @@ class CameraViewTestAccess {
         return CameraView::leaked_streams_.load();
     }
 
+    /// The stream @p v shows; views of one camera share it.
     static const CameraStream* stream(const CameraView& v) {
-        return v.stream_.get();
+        return v.shared_ ? v.shared_->stream.get() : nullptr;
+    }
+
+    /// Streams some view still holds.
+    static int live_streams() {
+        int n = 0;
+        for (const auto& w : CameraView::all_shared()) {
+            n += w.expired() ? 0 : 1;
+        }
+        return n;
+    }
+
+    /// The fan-out handing @p v its frames.
+    static CameraFanOut* fan_out(const CameraView& v) {
+        return v.shared_ ? v.shared_->fan_out.get() : nullptr;
     }
 
     static void adopt(CameraView& v, std::unique_ptr<CameraStream> stream, WebcamInfo feed) {
-        v.stream_ = std::move(stream);
+        auto shared = std::make_shared<CameraView::Shared>();
+        shared->feed = feed;
+        shared->stream = std::move(stream);
+        CameraView::all_shared().push_back(shared);
         v.feed_ = std::move(feed);
+        v.join(std::move(shared), CameraStream::Transform{}, 0, 0, nullptr, nullptr);
     }
 };
 

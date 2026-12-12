@@ -6,6 +6,7 @@
 #if HELIX_HAS_CAMERA
 
 #include "async_lifetime_guard.h"
+#include "camera_fan_out.h"
 #include "camera_stream.h"
 #include "display_sleep_listener.h"
 #include "json_fwd.h"
@@ -17,23 +18,27 @@
 #include <initializer_list>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace helix {
 
 /**
  * @brief One live camera feed shown in LVGL images.
  *
- * Owns the CameraStream for a view that displays a webcam: resolves the feed,
- * applies its rotation/flip, decodes at display resolution, hands every frame
- * and status message to the owner on the UI thread, and tears the stream down
- * so no image is left pointing at a freed frame buffer.
+ * A view of a webcam: resolves the feed, hands every frame (turned by the
+ * view's own rotation/flip) and status message to the owner on the UI thread,
+ * and leaves so no image is left pointing at a freed frame buffer.
+ *
+ * Most MJPEG streamers accept a single client, so every view of one camera
+ * shares one CameraStream, refcounted by the views showing it. It decodes at
+ * the largest size any of them asks for and at the fastest rate any of them
+ * wants (see CameraFanOut); the last view to leave stops it.
  *
  * What to show, where, and at which frame rate stays with the owner: the
  * frame callback picks the target image, and the owner sets the frame rate
- * from its own visibility rules (set_max_fps(0) pauses decoding).
+ * from its own visibility rules (set_max_fps(0) pauses this view).
  *
- * Main thread only. Most MJPEG streamers accept a single client, so a view
- * starting a camera stops every other view of it (see on_preempted()).
+ * Main thread only.
  */
 class CameraView {
   public:
@@ -51,33 +56,29 @@ class CameraView {
     CameraView(const CameraView&) = delete;
     CameraView& operator=(const CameraView&) = delete;
 
-    /// Resolve @p source (a webcam name; "" picks automatically) and start
-    /// streaming it with the rotation/flip in @p transform_config (a view's
-    /// persisted config; empty applies the camera's own flips). Returns false,
-    /// starting nothing, when no feed resolves. A running stream is left alone;
-    /// one whose worker gave up is stopped first, clearing @p images, the
-    /// images this view shows frames in. Any other view streaming the same
-    /// camera is told to stop through its on_preempted() handler.
+    /// Resolve @p source (a webcam name; "" picks automatically) and show it
+    /// with the rotation/flip in @p transform_config (a view's persisted
+    /// config; empty applies the camera's own flips), joining the stream
+    /// another view already runs for that camera. Returns false, starting
+    /// nothing, when no feed resolves. A running stream is left alone; one
+    /// whose worker gave up is left first, clearing @p images, the images this
+    /// view shows frames in.
     bool start(const std::string& source, const nlohmann::json& transform_config,
                std::initializer_list<lv_obj_t*> images, FrameFn on_frame, StatusFn on_status);
 
     /// start() for a feed the caller already resolved, with absolute URLs: a
     /// camera on a printer other than the active one. @p target_w x @p target_h
-    /// is the size to decode to; 0 decodes at display size.
+    /// is the size this view shows frames at; 0 is the display size.
     bool start_feed(const WebcamInfo& feed, const nlohmann::json& transform_config,
                     std::initializer_list<lv_obj_t*> images, FrameFn on_frame, StatusFn on_status,
                     int target_w = 0, int target_h = 0);
 
-    /// Stop the stream. Every image in @p images showing a frame is cleared
+    /// Leave the stream. Every image in @p images showing a frame is cleared
     /// first, and the render thread is waited on, so freeing the frame buffers
-    /// cannot race a draw. Queued frames and statuses are dropped. The
-    /// stream's thread is joined on HttpExecutor::fast() when it runs.
+    /// cannot race a draw. Queued frames and statuses are dropped. When this
+    /// was the last view, the stream stops and its thread is joined on
+    /// HttpExecutor::fast() when it runs.
     void stop(std::initializer_list<lv_obj_t*> images);
-
-    /// What to do when another view starts streaming this view's camera: the
-    /// owner stops this view (with its images) and restarts it when it is
-    /// shown again.
-    void on_preempted(std::function<void()> handler);
 
     /// Join @p stream's thread and free it, on HttpExecutor::fast() when it
     /// runs, else here. A stream whose thread had to be detached is leaked
@@ -85,13 +86,11 @@ class CameraView {
     /// stopping pool.
     static void reap_off_main_thread(std::unique_ptr<CameraStream> stream);
 
-    /// A stream exists (it may still be connecting or have given up).
+    /// This view shows a stream (it may still be connecting or have given up).
     bool has_stream() const {
-        return stream_ != nullptr;
+        return sink_ != nullptr;
     }
-    bool is_running() const {
-        return stream_ && stream_->is_running();
-    }
+    bool is_running() const;
 
     /// The feed the running stream shows; its name is "" for the auto-pick.
     const WebcamInfo& feed() const {
@@ -102,10 +101,11 @@ class CameraView {
         return target_fps_;
     }
 
-    /// Cap decoding at @p fps; 0 pauses. No-op without a stream.
+    /// Cap this view's frames at @p fps; 0 pauses it. The stream decodes at
+    /// the fastest rate its views want. No-op without a stream.
     void set_max_fps(int fps);
 
-    /// Re-apply rotation/flip from @p transform_config to the running stream.
+    /// Re-apply rotation/flip from @p transform_config to this view's frames.
     void apply_transform(const nlohmann::json& transform_config);
 
     /// The token the running stream's callbacks are guarded by. stop()
@@ -122,26 +122,44 @@ class CameraView {
   private:
     friend class CameraViewTestAccess;
 
+    /// One camera's stream, alive while any view holds it. The views reach it
+    /// through shared_ptr, so the last view to leave frees it, which stops the
+    /// stream and reaps its thread off the main thread.
+    struct Shared {
+        WebcamInfo feed;
+        std::unique_ptr<CameraStream> stream;
+        /// Shared with the stream's callbacks, so a stream thread that outlives
+        /// this object never reaches a freed fan-out or probe.
+        std::shared_ptr<CameraFanOut> fan_out = std::make_shared<CameraFanOut>();
+        std::shared_ptr<camera_telemetry::SessionProbe> probe;
+
+        ~Shared();
+        /// Hands the session's summary to telemetry.
+        void report_session();
+    };
+    /// Every live stream; views of one camera look theirs up here. Main thread.
+    static std::vector<std::weak_ptr<Shared>>& all_shared();
+
     /// An owner of @p stream whose last release joins it and frees it, or
     /// leaks it when its thread was detached.
     static std::shared_ptr<CameraStream> reaping_owner(std::unique_ptr<CameraStream> stream);
     /// Streams leaked because their thread was detached.
     static std::atomic<int> leaked_streams_;
 
-    /// Hands the running session's summary to telemetry.
-    void report_session();
+    /// Join @p shared as a view with @p transform, at @p target_w x @p target_h.
+    void join(std::shared_ptr<Shared> shared, const CameraStream::Transform& transform,
+              int target_w, int target_h, FrameFn on_frame, StatusFn on_status);
+    /// Set @p shared's stream to the size and rate its views now want.
+    static void retune(Shared& shared);
 
-    std::unique_ptr<CameraStream> stream_;
-    /// The running session as its stream callbacks see it, shared with them so
-    /// a stream thread that outlives stop() never reaches a freed probe.
-    std::shared_ptr<camera_telemetry::SessionProbe> probe_;
+    std::shared_ptr<Shared> shared_;
+    std::shared_ptr<CameraFanOut::Sink> sink_;
     WebcamInfo feed_;
     int target_fps_ = 15;
 
-    /// Guards the frame and status deferrals of one stream; stop() bumps it.
+    /// Guards the frame and status deferrals of this view; stop() bumps it.
     AsyncLifetimeGuard stream_lifetime_;
     DisplaySleepListener sleep_listener_;
-    std::function<void()> on_preempted_;
 };
 
 } // namespace helix

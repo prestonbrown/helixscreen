@@ -193,19 +193,28 @@ the APK) with stb_image as fallback. Three load-bearing details:
 - **Buffer discipline**: draw buffers use system malloc, not `lv_draw_buf_create` (lv_malloc is not thread-safe, [`include/camera_stream.h#CameraStream`](../../../include/camera_stream.h)), frames double-buffer through front/back swap, and retired front buffers are kept until the widget stops referencing them via `lv_image_set_src`.
 - **The detach contract**: if `stop()`'s timed join fails (network read wedged), the thread is detached and `was_detached()` returns true - the caller must then intentionally leak the object (`unique_ptr::release()`) because the thread still holds `this` (#624).
 
-Views do not drive a `CameraStream` directly. `CameraView` ([`include/camera_view.h#CameraView`](../../../include/camera_view.h)) owns one:
-`start()` resolves the feed, applies rotation/flip and target size and hands every frame to the owner on the UI
-thread; `stop()` clears the owner's images and waits for the render thread, then joins the stream on
-`HttpExecutor::fast()` (a wedged join would freeze the UI) and honours the detach contract there. A `start()` over a
-worker that gave up runs the same teardown first. Most streamers serve one client, so a view starting a camera tells
-every other view of it to stop through its `on_preempted()` handler; each owner restarts on its next activation. The home `CameraWidget`, the Print Status preview card and the standalone fullscreen viewer all sit on it; each keeps its own
-target image and fps policy.
+Views do not drive a `CameraStream` directly. `CameraView` ([`include/camera_view.h#CameraView`](../../../include/camera_view.h)) is one view of a camera:
+`start()` resolves the feed and hands every frame to the owner on the UI thread; `stop()` clears the owner's images
+and waits for the render thread before leaving. Most streamers serve one client, so every view of one camera shares
+one stream, refcounted by its views: a view of a camera another view streams joins that stream, and the last view to
+leave stops it and joins its thread on `HttpExecutor::fast()` (a wedged join would freeze the UI), honouring the
+detach contract there. A `start()` over a worker that gave up leaves that stream and starts a fresh one.
+
+`CameraFanOut` ([`include/camera_fan_out.h#CameraFanOut`](../../../include/camera_fan_out.h)) hands each decoded frame to every view
+of the stream:
+
+- The stream decodes untransformed, at the largest size any view asks for (a quarter-turned view's box turned back).
+- An untransformed view gets the stream's own buffer; a rotated or flipped view gets a copy in a double buffer of its own, freed once it has left.
+- Each view keeps its own fps cap; the stream decodes at the fastest one, and a slower view skips frames.
+
+The home `CameraWidget` (any number of copies), the Print Status preview card, the standalone fullscreen viewer and
+the multi-printer dashboard tiles all sit on it; each keeps its own target image, rotation and fps policy.
 
 The standalone viewer (`StandaloneCameraViewer`, [`src/ui/panel_widgets/camera_widget.cpp#"bool StandaloneCameraViewer::open("`](../../../src/ui/panel_widgets/camera_widget.cpp))
 is the fullscreen camera opened from outside the home panel: Settings -> Devices -> Camera and Print Status ->
 More -> Camera. With a `CameraWidget` attached it opens that widget's fullscreen instead, which shows the stream
 the widget already owns. Otherwise it creates the `camera_fullscreen` overlay and starts its own `CameraView` with
-the camera's own flips, which takes the camera from the card or widget showing it; closing the overlay, or a screen
+the camera's own flips, sharing the stream of the card or widget showing it; closing the overlay, or a screen
 teardown deleting it, stops that view the same way the others stop. One fullscreen view is open at a time across
 both paths.
 

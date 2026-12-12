@@ -100,6 +100,15 @@ class CameraWidget : public TiledPanelWidget {
     bool icon_form_ = false; // under one whole cell on either axis: glyph button only
     /// 1 while the tile shows the icon form, bound as `${inst}_icon_form`.
     lv_subject_t* icon_form_subject_ = nullptr;
+    /// 1 while the tile shows its icon-and-status overlay, `${inst}_overlay_shown`.
+    lv_subject_t* overlay_shown_subject_ = nullptr;
+    /// 1 while the tile is too narrow to stream, `${inst}_compact`.
+    lv_subject_t* compact_subject_ = nullptr;
+    /// The tile's status line, `${inst}_status_text`.
+    lv_subject_t* status_subject_ = nullptr;
+    /// The translation key the status text was produced from, so a language
+    /// switch can render it again; nullptr while it shows text that is not a key.
+    const char* status_key_ = nullptr;
 
     // Observer for webcam availability — starts stream when URLs arrive
     ObserverGuard webcam_observer_;
@@ -136,7 +145,7 @@ class CameraWidget : public TiledPanelWidget {
  *
  * Opened from entry points outside the home panel (Settings -> Devices ->
  * Camera, Print Status -> More -> Camera). Its stream is a CameraView's, so it
- * starts, preempts other views of the same camera, and tears down exactly as
+ * starts, shares the stream of other views of the same camera, and tears down exactly as
  * the widget and the Print Status card do. One fullscreen view at a time.
  */
 class StandaloneCameraViewer {

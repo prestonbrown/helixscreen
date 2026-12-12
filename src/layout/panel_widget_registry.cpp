@@ -116,7 +116,7 @@ static std::vector<PanelWidgetDef> s_widget_defs = {
     {"gcode_console",    TR_NOOP("GCode Console"),     "console",          TR_NOOP("Send G-code and read the replies"),    nullptr,              nullptr,                               kCatControls, false, 4, 4, 1, 2, kBandColspan, kBandColspan, true, true, true},
 #endif
 #if HELIX_HAS_CAMERA
-    {"camera",           TR_NOOP("Camera"),            "webcam",           TR_NOOP("Live view from your webcam"),           nullptr,              nullptr,                               kCatPrint,    false, 4, 4, 1, 1, 8, 6, false, true, true, false},
+    {"camera",           TR_NOOP("Camera"),            "webcam",           TR_NOOP("Live view from your webcam"),           nullptr,              nullptr,                               kCatPrint,    false, 4, 4, 1, 1, 8, 6, true, true, true, false},
 #endif
     {"notifications",    TR_NOOP("Notifications"),     "notifications",    TR_NOOP("Alerts and messages waiting for you"),    nullptr,              nullptr,                               kCatSystem,   true,  2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true, true, nullptr, nullptr, WidgetScope::Screen},
 };

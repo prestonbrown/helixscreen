@@ -1200,15 +1200,15 @@ void CameraStream::ensure_buffers(int width, int height) {
     spdlog::debug("[CameraStream] Allocating buffers for {}x{}", width, height);
     has_frame_ = false;
 
-    // Retire old front buffer — LVGL may still reference it via lv_image_set_src
-    // until the widget processes the next frame and updates the source pointer.
+    // Retire both buffers: a view's image may still show either, the newest
+    // frame or the one before it whose replacement has not drained yet.
     // Retired buffers are freed in free_buffers() after the thread joins.
     if (front_buf_) {
         retired_bufs_.push_back(front_buf_);
         front_buf_ = nullptr;
     }
     if (back_buf_) {
-        destroy_draw_buf(back_buf_);
+        retired_bufs_.push_back(back_buf_);
         back_buf_ = nullptr;
     }
 

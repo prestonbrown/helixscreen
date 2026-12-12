@@ -154,31 +154,103 @@ TEST_CASE_METHOD(CameraViewFixture,
     drain();
 }
 
-TEST_CASE_METHOD(CameraViewFixture, "CameraView: starting a camera stops other views of it",
+TEST_CASE_METHOD(CameraViewFixture, "CameraView: views of one camera share its stream",
                  "[camera][camera_view]") {
     CameraView first;
     CameraView second;
-    int first_preempted = 0;
-    int second_preempted = 0;
-    first.on_preempted([&]() {
-        ++first_preempted;
-        first.stop({});
-    });
-    second.on_preempted([&]() {
-        ++second_preempted;
-        second.stop({});
-    });
+    lv_obj_t* first_image = lv_image_create(lv_screen_active());
+    lv_obj_t* second_image = lv_image_create(lv_screen_active());
 
-    REQUIRE(first.start("", nlohmann::json::object(), {}, nullptr, nullptr));
-    CHECK(first_preempted == 0);
+    REQUIRE(first.start("", nlohmann::json::object(), {first_image}, nullptr, nullptr));
+    REQUIRE(second.start("", nlohmann::json{{"rotation", 90}}, {second_image}, nullptr, nullptr));
+    const CameraStream* stream = CameraViewTestAccess::stream(first);
+    REQUIRE(stream != nullptr);
+    CHECK(CameraViewTestAccess::stream(second) == stream);
+    CHECK(CameraViewTestAccess::fan_out(first)->size() == 2);
+    CHECK(stream->is_running());
 
-    REQUIRE(second.start("", nlohmann::json::object(), {}, nullptr, nullptr));
-    CHECK(first_preempted == 1);
+    // One leaving keeps the stream running for the other.
+    first.stop({first_image});
     CHECK_FALSE(first.has_stream());
-    CHECK(second.has_stream());
-    CHECK(second_preempted == 0);
+    REQUIRE(second.has_stream());
+    CHECK(CameraViewTestAccess::stream(second) == stream);
+    CHECK(stream->is_running());
+    CHECK(CameraViewTestAccess::fan_out(second)->size() == 1);
 
-    second.stop({});
+    // The camera's next view joins it rather than opening a second client.
+    REQUIRE(first.start("", nlohmann::json::object(), {first_image}, nullptr, nullptr));
+    CHECK(CameraViewTestAccess::stream(first) == stream);
+
+    // The last view leaving stops it.
+    first.stop({first_image});
+    second.stop({second_image});
+    CHECK(CameraViewTestAccess::live_streams() == 0);
+
+    lv_obj_delete(first_image);
+    lv_obj_delete(second_image);
+    drain();
+}
+
+TEST_CASE_METHOD(CameraViewFixture,
+                 "CameraView: a shared stream decodes for its largest view and fastest rate",
+                 "[camera][camera_view]") {
+    CameraView tile;
+    CameraView card;
+    REQUIRE(tile.start_feed(feed(), nlohmann::json::object(), {}, nullptr, nullptr, 200, 150));
+    const CameraStream* stream = CameraViewTestAccess::stream(tile);
+    REQUIRE(stream != nullptr);
+    CHECK(CameraStreamTestAccess::target_size(*stream) == std::make_pair(200, 150));
+
+    // Shown 100 wide by 300 tall after a quarter turn: the camera's 300 x 100.
+    REQUIRE(
+        card.start_feed(feed(), nlohmann::json{{"rotation", 90}}, {}, nullptr, nullptr, 100, 300));
+    REQUIRE(CameraViewTestAccess::stream(card) == stream);
+    CHECK(CameraStreamTestAccess::target_size(*stream) == std::make_pair(300, 150));
+
+    tile.set_max_fps(2);
+    card.set_max_fps(10);
+    CHECK(stream->get_max_fps() == 10);
+    card.set_max_fps(0);
+    CHECK(stream->get_max_fps() == 2);
+
+    card.stop({});
+    CHECK(CameraStreamTestAccess::target_size(*stream) == std::make_pair(200, 150));
+    CHECK(stream->get_max_fps() == 2);
+    tile.stop({});
+    drain();
+}
+
+TEST_CASE_METHOD(CameraViewFixture, "CameraView: each view gets frames turned its own way",
+                 "[camera][camera_view]") {
+    CameraView plain;
+    CameraView turned;
+    lv_draw_buf_t* plain_frame = nullptr;
+    lv_draw_buf_t* turned_frame = nullptr;
+    REQUIRE(plain.start_feed(
+        feed(), nlohmann::json::object(), {}, [&](lv_draw_buf_t* f) { plain_frame = f; }, nullptr));
+    REQUIRE(turned.start_feed(
+        feed(), nlohmann::json{{"rotation", 90}}, {}, [&](lv_draw_buf_t* f) { turned_frame = f; },
+        nullptr));
+
+    // What the stream thread hands the fan-out after a decode.
+    lv_draw_buf_t* frame = CameraStream::create_draw_buf(4, 2, LV_COLOR_FORMAT_RGB888);
+    CameraViewTestAccess::fan_out(plain)->deliver(frame);
+    drain();
+
+    CHECK(plain_frame == frame);
+    REQUIRE(turned_frame != nullptr);
+    CHECK(turned_frame->header.w == 2);
+    CHECK(turned_frame->header.h == 4);
+
+    // A view that left gets no frame queued before it left.
+    plain_frame = nullptr;
+    CameraViewTestAccess::fan_out(plain)->deliver(frame);
+    plain.stop({});
+    drain();
+    CHECK(plain_frame == nullptr);
+
+    turned.stop({});
+    CameraStream::destroy_draw_buf(frame);
     drain();
 }
 

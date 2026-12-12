@@ -252,6 +252,11 @@ class CameraStream {
     };
     ScaledSize compute_scaled_size(int src_w, int src_h) const;
 
+    /// A draw buffer from the system allocator, which any thread may call;
+    /// lv_draw_buf_create() goes through lv_malloc, which is main-thread only.
+    static lv_draw_buf_t* create_draw_buf(uint32_t w, uint32_t h, lv_color_format_t cf);
+    static void destroy_draw_buf(lv_draw_buf_t* buf);
+
   private:
     friend class CameraStreamTestAccess;
 
@@ -288,11 +293,6 @@ class CameraStream {
     std::atomic<int> target_h_{0}; // Target display height
     std::atomic<int> max_fps_{-1}; // -1 = unlimited (default until widget configures)
     std::chrono::steady_clock::time_point last_frame_time_; // Only accessed from stream thread
-
-    // Draw buffer helpers — use system malloc (thread-safe) instead of
-    // lv_draw_buf_create which calls lv_malloc (NOT thread-safe)
-    static lv_draw_buf_t* create_draw_buf(uint32_t w, uint32_t h, lv_color_format_t cf);
-    static void destroy_draw_buf(lv_draw_buf_t* buf);
 
     // Double buffer — decode into back, swap to front on delivery
     lv_draw_buf_t* front_buf_ = nullptr;
@@ -368,6 +368,9 @@ class CameraStream {
     TjGetErrorStr2_t fn_get_error_ = nullptr;
     TjGetScalingFactors_t fn_get_scaling_factors_ = nullptr;
 };
+
+/// @p f turned by @p t; a copy of @p f when @p t turns nothing.
+CameraFrame transform_frame(const CameraFrame& f, const CameraStream::Transform& t);
 
 /// How a camera view turns @p cam: the camera widget's rotation and flips
 /// when it shows that camera, else Moonraker's own flips. Main thread.
