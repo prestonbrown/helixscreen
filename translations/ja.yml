@@ -1355,8 +1355,6 @@ translations:
   Cool nozzle after filament ops: フィラメント操作後にノズルを冷却
   Cool-down: '冷却温度'
   Cooling: 冷却中
-  Cooling Tube Length: '冷却チューブ長'
-  Cooling Tube Retraction: '冷却チューブの引き戻し'
   Cooling band: '冷却範囲'
   Cooling for probing...: プローブのため冷却中...
   Cooling strokes: '冷却ストローク'
@@ -2680,7 +2678,6 @@ translations:
   Indexing G-code...: G-codeをインデックス中...
   Infinite Spool Mode: '無限スプールモード'
   Info: 情報
-  Initial speed for filament unloading: 'フィラメントアンロードの初速'
   Initialized: 初期化済み
   Initializing print...: 印刷を初期化中...
   Initializing...: 初期化中...
@@ -2997,7 +2994,6 @@ translations:
   "Left: slow middle": "左: 遅い中央部"
   Leftover material found: '残留物が見つかりました'
   Length of filament to purge: 'パージするフィラメントの長さ'
-  Length of the cooling tube section: '冷却チューブ区間の長さ'
   'Length:': '長さ:'
   Less ramming, or a higher band: 'ラミングを減らすか範囲を上げる'
   Let a browser tap and drag on this screen: 'ブラウザからこの画面のタップとドラッグを許可'
@@ -4335,7 +4331,6 @@ translations:
   Raise bed: "ベッドを上げる"
   Raise nozzle: "ノズルを上げる"
   Ramming: 'ラミング'
-  Ramming Volume: 'ラミング量'
   'Ramp: band {} of {}': 'ランプ: 区間 {} / {}'
   'Ramp: base layers': 'ランプ: ベースレイヤー'
   Ran out: '切れました'
@@ -4604,7 +4599,6 @@ translations:
   Retracting filament from nozzle: "ノズルからフィラメントを引き戻し中"
   Retraction: リトラクション
   Retraction Settings: リトラクション設定
-  Retraction distance in the cooling tube: '冷却チューブ内での引き戻し距離'
   Retraction distance to clear extruder gears: 'エクストルーダーギアから抜くための引き戻し距離'
   Retry: 再試行
   Return to the idle screen and try again, or start the print fresh.: '待機画面に戻ってもう一度試すか、印刷を最初からやり直してください。'
@@ -6155,7 +6149,6 @@ translations:
   Tip forming: '先端成形'
   Tip forming is off. Turn it on too?: '先端成形はオフです。オンにもしますか？'
   Tip forming runs a custom macro, which this tuner cannot change: '先端成形はカスタムマクロで動作しており、このチューナーでは変更できません'
-  Tip shaping configuration: 'チップ形状の設定'
   'Tip:': 'ヒント:'
   'Tip: name the belts with Which belt is which? first.': 'ヒント：先に「どのベルトがどれ?」でベルトに名前を付けてください。'
   Tips: 'ヒント'
@@ -6388,7 +6381,6 @@ translations:
   Unload...: 排出...
   Unloaded: '排出済み'
   Unloading: アンロード中
-  Unloading Start Speed: 'アンロード開始速度'
   Unloading before bypass...: バイパス前にアンロード中...
   Unloading filament: 'フィラメントを取り出しています'
   Unloading filament before drying...: '乾燥前にフィラメントを排出中...'
@@ -6511,7 +6503,6 @@ translations:
   View print statistics and job history: 印刷統計とジョブ履歴を表示
   'Visits: ': '表示回数: '
   Volume: 音量
-  Volume of filament used during ramming: 'ラミング時に使用するフィラメント量'
   Volume {}%: 音量 {}%
   Voron Black and Red: 'Voron ブラック&レッド'
   WAITING: "待機中"

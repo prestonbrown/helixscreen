@@ -1355,8 +1355,6 @@ translations:
   Cool nozzle after filament ops: Refroidir la buse après opérations filament
   Cool-down: 'Refroidissement'
   Cooling: Refroidissement
-  Cooling Tube Length: 'Longueur du tube de refroidissement'
-  Cooling Tube Retraction: 'Rétraction du tube de refroidissement'
   Cooling band: 'Zone de refroidissement'
   Cooling for probing...: Refroidissement avant palpage...
   Cooling strokes: 'Courses de refroidissement'
@@ -2680,7 +2678,6 @@ translations:
   Indexing G-code...: Indexation du G-code...
   Infinite Spool Mode: 'Mode bobine infinie'
   Info: Info
-  Initial speed for filament unloading: 'Vitesse initiale pour le déchargement du filament'
   Initialized: Initialisé
   Initializing print...: Initialisation de l'impression...
   Initializing...: Initialisation...
@@ -2997,7 +2994,6 @@ translations:
   "Left: slow middle": "Gauche : milieu lent"
   Leftover material found: 'Résidus de matière détectés'
   Length of filament to purge: 'Longueur de filament à purger'
-  Length of the cooling tube section: 'Longueur de la section du tube de refroidissement'
   'Length:': 'Longueur :'
   Less ramming, or a higher band: 'Moins de bourrage ou une zone plus haute'
   Let a browser tap and drag on this screen: 'Permettre à un navigateur de toucher et faire glisser sur cet écran'
@@ -4335,7 +4331,6 @@ translations:
   Raise bed: "Monter le plateau"
   Raise nozzle: "Monter la buse"
   Ramming: 'Bourrage'
-  Ramming Volume: 'Volume de bourrage'
   'Ramp: band {} of {}': 'Rampe : bande {} sur {}'
   'Ramp: base layers': 'Rampe : couches de base'
   Ran out: 'Épuisé'
@@ -4604,7 +4599,6 @@ translations:
   Retracting filament from nozzle: "Rétraction du filament hors de la buse"
   Retraction: Rétraction
   Retraction Settings: Paramètres de rétraction
-  Retraction distance in the cooling tube: 'Distance de rétraction dans le tube de refroidissement'
   Retraction distance to clear extruder gears: 'Distance de rétraction pour dégager les engrenages de l''extrudeur'
   Retry: Réessayer
   Return to the idle screen and try again, or start the print fresh.: 'Revenez à l''écran d''accueil et réessayez, ou relancez l''impression depuis le début.'
@@ -6155,7 +6149,6 @@ translations:
   Tip forming: 'Formage de pointe'
   Tip forming is off. Turn it on too?: 'Le formage de pointe est désactivé. L''activer aussi ?'
   Tip forming runs a custom macro, which this tuner cannot change: 'Le formage de pointe utilise une macro personnalisée que cet assistant ne peut pas modifier'
-  Tip shaping configuration: 'Configuration de la mise en forme de la pointe'
   'Tip:': 'Conseil :'
   'Tip: name the belts with Which belt is which? first.': 'Astuce : nommez d’abord les courroies avec « Quelle courroie est laquelle ? ».'
   Tips: 'Astuces'
@@ -6388,7 +6381,6 @@ translations:
   Unload...: Décharger...
   Unloaded: 'Déchargé'
   Unloading: Déchargement
-  Unloading Start Speed: 'Vitesse initiale de déchargement'
   Unloading before bypass...: Déchargement avant bypass...
   Unloading filament: 'Déchargement du filament'
   Unloading filament before drying...: 'Déchargement du filament avant le séchage...'
@@ -6511,7 +6503,6 @@ translations:
   View print statistics and job history: Voir les statistiques d'impression et l'historique des travaux
   'Visits: ': 'Visites : '
   Volume: Volume
-  Volume of filament used during ramming: 'Volume de filament utilisé pendant le bourrage'
   Volume {}%: Volume {}%
   Voron Black and Red: 'Voron noir et rouge'
   WAITING: "EN ATTENTE"

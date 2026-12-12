@@ -1305,8 +1305,6 @@
   <translation tag="Cool nozzle after filament ops" fr="Refroidir la buse après opérations filament"/>
   <translation tag="Cool-down" fr="Refroidissement"/>
   <translation tag="Cooling" fr="Refroidissement"/>
-  <translation tag="Cooling Tube Length" fr="Longueur du tube de refroidissement"/>
-  <translation tag="Cooling Tube Retraction" fr="Rétraction du tube de refroidissement"/>
   <translation tag="Cooling band" fr="Zone de refroidissement"/>
   <translation tag="Cooling for probing..." fr="Refroidissement avant palpage..."/>
   <translation tag="Cooling strokes" fr="Courses de refroidissement"/>
@@ -2566,7 +2564,6 @@
   <translation tag="Indexing G-code..." fr="Indexation du G-code..."/>
   <translation tag="Infinite Spool Mode" fr="Mode bobine infinie"/>
   <translation tag="Info" fr="Info"/>
-  <translation tag="Initial speed for filament unloading" fr="Vitesse initiale pour le déchargement du filament"/>
   <translation tag="Initialized" fr="Initialisé"/>
   <translation tag="Initializing print..." fr="Initialisation de l&apos;impression..."/>
   <translation tag="Initializing..." fr="Initialisation..."/>
@@ -2860,7 +2857,6 @@
   <translation tag="Left: the slow middle&apos;s edges" fr="Gauche : bords du milieu lent"/>
   <translation tag="Leftover material found" fr="Résidus de matière détectés"/>
   <translation tag="Length of filament to purge" fr="Longueur de filament à purger"/>
-  <translation tag="Length of the cooling tube section" fr="Longueur de la section du tube de refroidissement"/>
   <translation tag="Length:" fr="Longueur :"/>
   <translation tag="Less ramming, or a higher band" fr="Moins de bourrage ou une zone plus haute"/>
   <translation tag="Let a browser tap and drag on this screen" fr="Permettre à un navigateur de toucher et faire glisser sur cet écran"/>
@@ -4193,7 +4189,6 @@
   <translation tag="Raise bed" fr="Monter le plateau"/>
   <translation tag="Raise nozzle" fr="Monter la buse"/>
   <translation tag="Ramming" fr="Bourrage"/>
-  <translation tag="Ramming Volume" fr="Volume de bourrage"/>
   <translation tag="Ramp: band {} of {}" fr="Rampe : bande {} sur {}"/>
   <translation tag="Ramp: base layers" fr="Rampe : couches de base"/>
   <translation tag="Ran out" fr="Épuisé"/>
@@ -4461,7 +4456,6 @@
   <translation tag="Retracting filament from nozzle" fr="Rétraction du filament hors de la buse"/>
   <translation tag="Retraction" fr="Rétraction"/>
   <translation tag="Retraction Settings" fr="Paramètres de rétraction"/>
-  <translation tag="Retraction distance in the cooling tube" fr="Distance de rétraction dans le tube de refroidissement"/>
   <translation tag="Retraction distance to clear extruder gears" fr="Distance de rétraction pour dégager les engrenages de l&apos;extrudeur"/>
   <translation tag="Retry" fr="Réessayer"/>
   <translation tag="Return to the idle screen and try again, or start the print fresh." fr="Revenez à l&apos;écran d&apos;accueil et réessayez, ou relancez l&apos;impression depuis le début."/>
@@ -5918,7 +5912,6 @@
   <translation tag="Tip forming" fr="Formage de pointe"/>
   <translation tag="Tip forming is off. Turn it on too?" fr="Le formage de pointe est désactivé. L&apos;activer aussi ?"/>
   <translation tag="Tip forming runs a custom macro, which this tuner cannot change" fr="Le formage de pointe utilise une macro personnalisée que cet assistant ne peut pas modifier"/>
-  <translation tag="Tip shaping configuration" fr="Configuration de la mise en forme de la pointe"/>
   <translation tag="Tip:" fr="Conseil :"/>
   <translation tag="Tip: name the belts with Which belt is which? first." fr="Astuce : nommez d’abord les courroies avec « Quelle courroie est laquelle ? »."/>
   <translation tag="Tips" fr="Astuces"/>
@@ -6151,7 +6144,6 @@
   <translation tag="Unload..." fr="Décharger..."/>
   <translation tag="Unloaded" fr="Déchargé"/>
   <translation tag="Unloading" fr="Déchargement"/>
-  <translation tag="Unloading Start Speed" fr="Vitesse initiale de déchargement"/>
   <translation tag="Unloading before bypass..." fr="Déchargement avant bypass..."/>
   <translation tag="Unloading filament" fr="Déchargement du filament"/>
   <translation tag="Unloading filament before drying..." fr="Déchargement du filament avant le séchage..."/>
@@ -6282,7 +6274,6 @@
   <translation tag="View print statistics and job history" fr="Voir les statistiques d&apos;impression et l&apos;historique des travaux"/>
   <translation tag="Visits: " fr="Visites : "/>
   <translation tag="Volume" fr="Volume"/>
-  <translation tag="Volume of filament used during ramming" fr="Volume de filament utilisé pendant le bourrage"/>
   <translation tag="Volume {}%" fr="Volume {}%"/>
   <translation tag="Voron Black and Red" fr="Voron noir et rouge"/>
   <translation tag="WAITING" fr="EN ATTENTE"/>

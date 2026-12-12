@@ -1356,8 +1356,6 @@ translations:
   Cool nozzle after filament ops: Studź dyszę po operacjach na filamencie
   Cool-down: 'Chłodzenie'
   Cooling: Chłodzenie
-  Cooling Tube Length: Długość rurki chłodzącej
-  Cooling Tube Retraction: Retrakcja w rurce chłodzącej
   Cooling band: 'Strefa chłodzenia'
   Cooling for probing...: Chłodzenie przed pomiarem...
   Cooling strokes: 'Ruchy chłodzące'
@@ -2696,7 +2694,6 @@ translations:
   Indexing G-code...: Indeksowanie G-code...
   Infinite Spool Mode: Infinite Spool Mode
   Info: Informacje
-  Initial speed for filament unloading: Początkowa prędkość rozładowania filamentu
   Initialized: Zainicjalizowano
   Initializing print...: Inicjalizacja druku...
   Initializing...: Inicjalizacja...
@@ -3023,7 +3020,6 @@ translations:
   "Left: slow middle": 'Lewa: wolny środek'
   Leftover material found: Znaleziono pozostałości materiału
   Length of filament to purge: Długość filamentu do przepłukania
-  Length of the cooling tube section: Długość odcinka rurki chłodzącej
   'Length:': 'Długość:'
   Less ramming, or a higher band: 'Mniej ramowania lub wyższa strefa'
   Let a browser tap and drag on this screen: Pozwól przeglądarce dotykać i przeciągać na tym ekranie
@@ -4417,7 +4413,6 @@ translations:
   Raise bed: Podnieś stół
   Raise nozzle: Podnieś dyszę
   Ramming: 'Ramowanie'
-  Ramming Volume: Objętość ramowania
   'Ramp: band {} of {}': 'Rampa: pasmo {} z {}'
   'Ramp: base layers': 'Rampa: warstwy bazowe'
   Ran out: Skończył się
@@ -4691,7 +4686,6 @@ translations:
   Retracting filament from nozzle: Cofanie filamentu z dyszy
   Retraction: Retrakcja
   Retraction Settings: Ustawienia retrakcji
-  Retraction distance in the cooling tube: Dystans retrakcji w rurce chłodzącej
   Retraction distance to clear extruder gears: Dystans retrakcji do zwolnienia kół ekstrudera
   Retry: Ponów
   Return to the idle screen and try again, or start the print fresh.: Wróć do ekranu bezczynności i spróbuj ponownie albo zacznij druk od nowa.
@@ -6248,7 +6242,6 @@ translations:
   Tip forming: 'Formowanie końcówki'
   Tip forming is off. Turn it on too?: 'Formowanie końcówki jest wyłączone. Włączyć je też?'
   Tip forming runs a custom macro, which this tuner cannot change: 'Formowanie końcówki korzysta z własnego makra, którego ten kreator nie może zmienić'
-  Tip shaping configuration: Konfiguracja kształtowania końcówki
   'Tip:': 'Wskazówka:'
   'Tip: name the belts with Which belt is which? first.': 'Wskazówka: najpierw nazwij paski w „Który pasek jest który?”.'
   Tips: Wskazówki
@@ -6489,7 +6482,6 @@ translations:
   Unload...: Rozładuj...
   Unloaded: Rozładowano
   Unloading: Rozładowywanie
-  Unloading Start Speed: Prędkość początkowa rozładowania
   Unloading before bypass...: Rozładowywanie przed obejściem...
   Unloading filament: Rozładowywanie filamentu
   Unloading filament before drying...: Rozładowywanie filamentu przed suszeniem...
@@ -6616,7 +6608,6 @@ translations:
   View print statistics and job history: Statystyki wydruków i historia zadań
   'Visits: ': 'Wizyty: '
   Volume: Głośność
-  Volume of filament used during ramming: Objętość filamentu użyta podczas ramowania
   Volume {}%: Głośność {}%
   Voron Black and Red: Voron czarno-czerwony
   WAITING: OCZEKIWANIE

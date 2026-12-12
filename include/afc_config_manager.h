@@ -4,6 +4,7 @@
 #include "async_lifetime_guard.h"
 #include "klipper_config_parser.h"
 
+#include <deque>
 #include <functional>
 #include <optional>
 #include <string>
@@ -45,12 +46,12 @@ class AfcConfigManager {
     /// missing file is retried once.
     void load(const std::string& filename, Callback on_done);
 
-    /// Save current state back to the printer via Moonraker.
-    void save(const std::string& filename, Callback on_done);
-
-    /// Set @p key in @p section and write the file it was loaded from at once, every other
-    /// line as loaded. A failed write puts the copy back to the file as last loaded or saved.
-    /// Changes are unsaved from the call until the write answers.
+    /// Set @p key in @p section, and write it into the file the copy was loaded from: the
+    /// file is fetched again, only that key changes in it, and that is written back, so edits
+    /// made elsewhere since the load stay. A file that no longer has the section, or the key
+    /// the copy had, is left alone and the write refused. Writes run one at a time, in order.
+    /// After each, the copy follows the file plus any writes still queued; a failed one is
+    /// dropped from it. Changes are unsaved from the call until the last write answers.
     void write_key(const std::string& section, const std::string& key, const std::string& value,
                    Callback on_done);
 
@@ -88,5 +89,20 @@ class AfcConfigManager {
     bool loaded_{false};
     LoadState state_{LoadState::Pending};
 
+    struct PendingWrite {
+        std::string section;
+        std::string key;
+        std::string value;
+        Callback on_done;
+    };
+    std::deque<PendingWrite> writes_; ///< front() is in flight
+
     void load_attempt(const std::string& filename, Callback on_done, int retries_left);
+    /// Run @p fn on the main thread: deferred through the owner's @p token, or now without one.
+    static void on_main(const std::optional<helix::LifetimeToken>& token, const char* tag,
+                        std::function<void()> fn);
+    void start_write();
+    void write_into(const std::string& fresh);
+    /// End the front write; @p file_now is the file as it now is, when known.
+    void finish_write(bool ok, const std::string& err, const std::string* file_now);
 };

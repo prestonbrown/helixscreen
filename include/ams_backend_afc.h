@@ -1936,8 +1936,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     PathSegment error_segment_{PathSegment::NONE}; ///< Inferred error location
 
     // helix::Config file managers (lazy-loaded on first device action access)
-    std::unique_ptr<AfcConfigManager> afc_config_;        ///< AFC/AFC.cfg
-    std::unique_ptr<AfcConfigManager> macro_vars_config_; ///< AFC/AFC_Macro_Vars.cfg
+    std::unique_ptr<AfcConfigManager> afc_config_; ///< AFC/AFC.cfg
     /// The other AFC/*.cfg files by path. AFC's installer writes a unit's [AFC_hub] section
     /// into the unit's own file (AFC/AFC_Turtle_1.cfg), not into AFC.cfg.
     std::map<std::string, std::unique_ptr<AfcConfigManager>> unit_configs_;
@@ -1961,6 +1960,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         std::string section;
     };
     [[nodiscard]] HubConfig hub_config_unlocked(const std::string& hub) const;
+
+    /// Whether any [AFC_hub] section of AFC.cfg or a unit file says `cut: True`.
+    [[nodiscard]] bool any_config_hub_cuts() const;
 
     /// Whether a fetch that could hold a hub section failed for a reason other than absence.
     [[nodiscard]] bool hub_config_fetch_failed() const;
@@ -2013,11 +2015,6 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     std::optional<ServiceStepConfig> service_step_config_;
     /// Each hub's `cut` from its AFC_hub status object.
     std::unordered_map<std::string, bool> hub_cut_;
-
-    /// Helper to get macro variable as float
-    float get_macro_var_float(const std::string& key, float default_val) const;
-    /// Helper to get macro variable as bool
-    bool get_macro_var_bool(const std::string& key, bool default_val) const;
 
     // LANE_UNLOAD serialization
     //

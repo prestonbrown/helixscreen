@@ -123,11 +123,12 @@ float float_value(const DeviceAction* a) {
     return *v;
 }
 
-/// AFC_Macro_Vars.cfg holding the variables the tip-forming sliders edit.
-constexpr const char* kMacroVarsCfg = R"([gcode_macro AFC_MacroVars]
-variable_ramming_volume: 20   # mm3 rammed before the cooling moves
-variable_unloading_speed_start: 80
-gcode:
+/// config/AFC_Macro_Vars.cfg's shape: macro variables only, no hub.
+constexpr const char* kMacroVarsCfg = R"([include macros/*.cfg]
+
+[gcode_macro _AFC_GLOBAL_VARS]
+variable_verbose: 1
+gcode: # Leave empty
 )";
 
 /// A backend whose G-code is recorded instead of sent.
@@ -316,12 +317,9 @@ TEST_CASE_METHOD(HubFilesFixture, "Each AFC setting writes exactly its key to th
     const Edit edit = GENERATE(
         Edit{"hub_cut_enabled", std::any(true), "AFC/AFC_Turtle_1.cfg", "cut: True"},
         Edit{"assisted_retract", std::any(true), "AFC/AFC_Turtle_1.cfg", "assisted_retract: True"},
-        Edit{"purge_length", std::any(90.0f), "AFC/AFC.cfg", "purge_length: 90"},
-        Edit{"ramming_volume", std::any(35.0f), "AFC/AFC_Macro_Vars.cfg",
-             "variable_ramming_volume: 35"});
+        Edit{"purge_length", std::any(90.0f), "AFC/AFC.cfg", "purge_length: 90"});
     CAPTURE(edit.id);
     fetch({"Turtle_1"});
-    AfcTestAccess::set_forms_tip(*backend); // the tip-forming sliders run only then
     NoticeCapture notices;
     set(edit.id, edit.value);
 
@@ -379,4 +377,69 @@ TEST_CASE_METHOD(HubFilesFixture, "An AFC setting set to the value its file hold
     CHECK(api->transfers_mock().config_uploads().empty());
     CHECK(backend->sent.empty());
     CHECK(NoticeCapture::notices.empty());
+}
+
+TEST_CASE_METHOD(HubFilesFixture,
+                 "An AFC setting write keeps what changed in the file since connect",
+                 "[ams][afc][device_actions][config]") {
+    files = {{"AFC/AFC.cfg", kAfcCfg}, {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg}};
+    fetch({"Turtle_1"});
+    // A web editor changes the unit file after the screen read it.
+    std::string edited = kTurtle1Cfg;
+    edited.replace(edited.find("move_dis: 75"), 12, "move_dis: 80");
+    edited += "# tuned by hand\n";
+    files["AFC/AFC_Turtle_1.cfg"] = edited;
+    api->set_config_files(files);
+
+    set("hub_cut_dist", std::any(42.0f));
+
+    const auto changed = changed_lines(edited, file("AFC/AFC_Turtle_1.cfg"));
+    REQUIRE(changed.size() == 1);
+    CHECK(changed[0].rfind("cut_dist: 42", 0) == 0);
+}
+
+TEST_CASE_METHOD(HubFilesFixture,
+                 "An AFC setting whose section or key left the file since connect is not written",
+                 "[ams][afc][device_actions][config]") {
+    // The hub as loaded has no assisted_retract line: setting it adds one.
+    std::string turtle = kTurtle1Cfg;
+    const size_t retract = turtle.find("assisted_retract:");
+    turtle.erase(retract, turtle.find('\n', retract) + 1 - retract);
+    files = {{"AFC/AFC.cfg", kAfcCfg}, {"AFC/AFC_Turtle_1.cfg", turtle}};
+    fetch({"Turtle_1"});
+
+    std::string now;
+    const char* id = nullptr;
+    std::any value;
+    SECTION("the hub section moved out of the file") {
+        now = "[AFC_BoxTurtle Turtle_1]\nhub: Turtle_1\n";
+        id = "assisted_retract";
+        value = std::any(true);
+    }
+    SECTION("the key the copy had was deleted") {
+        now = turtle;
+        const size_t dist = now.find("cut_dist:");
+        now.erase(dist, now.find('\n', dist) + 1 - dist);
+        id = "hub_cut_dist";
+        value = std::any(42.0f);
+    }
+    files["AFC/AFC_Turtle_1.cfg"] = now;
+    api->set_config_files(files);
+    NoticeCapture notices;
+
+    set(id, value);
+
+    CHECK(file("AFC/AFC_Turtle_1.cfg") == now);
+    REQUIRE(NoticeCapture::notices.size() == 1);
+    CHECK(NoticeCapture::notices[0].severity == NoticeSeverity::ERROR);
+}
+
+TEST_CASE_METHOD(HubFilesFixture, "A hub cutter set in its unit file makes the tip method a cut",
+                 "[ams][afc][device_actions][config][tip_method]") {
+    std::string turtle = kTurtle1Cfg;
+    turtle.replace(turtle.find("cut: False"), 10, "cut: True ");
+    files = {{"AFC/AFC.cfg", kAfcCfg}, {"AFC/AFC_Turtle_1.cfg", turtle}};
+    fetch({"Turtle_1"});
+
+    CHECK(AfcTestAccess::system_info(*backend).tip_method == TipMethod::CUT);
 }

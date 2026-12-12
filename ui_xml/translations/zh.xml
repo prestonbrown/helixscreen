@@ -1299,8 +1299,6 @@
   <translation tag="Cool nozzle after filament ops" zh="耗材操作后冷却喷嘴"/>
   <translation tag="Cool-down" zh="冷却温度"/>
   <translation tag="Cooling" zh="冷却中"/>
-  <translation tag="Cooling Tube Length" zh="冷却管长度"/>
-  <translation tag="Cooling Tube Retraction" zh="冷却管回抽"/>
   <translation tag="Cooling band" zh="冷却区间"/>
   <translation tag="Cooling for probing..." zh="正在降温以便探测..."/>
   <translation tag="Cooling strokes" zh="冷却行程"/>
@@ -2560,7 +2558,6 @@
   <translation tag="Indexing G-code..." zh="正在索引 G-code..."/>
   <translation tag="Infinite Spool Mode" zh="无限料盘模式"/>
   <translation tag="Info" zh="信息"/>
-  <translation tag="Initial speed for filament unloading" zh="耗材卸载的初始速度"/>
   <translation tag="Initialized" zh="已初始化"/>
   <translation tag="Initializing print..." zh="正在初始化打印..."/>
   <translation tag="Initializing..." zh="初始化中..."/>
@@ -2854,7 +2851,6 @@
   <translation tag="Left: the slow middle&apos;s edges" zh="左：慢速中段的边缘"/>
   <translation tag="Leftover material found" zh="发现残留材料"/>
   <translation tag="Length of filament to purge" zh="要排出的耗材长度"/>
-  <translation tag="Length of the cooling tube section" zh="冷却管段的长度"/>
   <translation tag="Length:" zh="长度："/>
   <translation tag="Less ramming, or a higher band" zh="减少填充或抬高区间"/>
   <translation tag="Let a browser tap and drag on this screen" zh="允许浏览器在此屏幕上点击和拖动"/>
@@ -4187,7 +4183,6 @@
   <translation tag="Raise bed" zh="升高热床"/>
   <translation tag="Raise nozzle" zh="升高喷嘴"/>
   <translation tag="Ramming" zh="填充"/>
-  <translation tag="Ramming Volume" zh="填充体积"/>
   <translation tag="Ramp: band {} of {}" zh="自动: 第 {} / {} 段"/>
   <translation tag="Ramp: base layers" zh="自动: 底层"/>
   <translation tag="Ran out" zh="已耗尽"/>
@@ -4455,7 +4450,6 @@
   <translation tag="Retracting filament from nozzle" zh="正在从喷嘴回抽耗材"/>
   <translation tag="Retraction" zh="回抽"/>
   <translation tag="Retraction Settings" zh="回抽设置"/>
-  <translation tag="Retraction distance in the cooling tube" zh="冷却管内的回抽距离"/>
   <translation tag="Retraction distance to clear extruder gears" zh="退出挤出机齿轮所需的回抽距离"/>
   <translation tag="Retry" zh="重试"/>
   <translation tag="Return to the idle screen and try again, or start the print fresh." zh="请返回待机界面重试，或重新开始打印。"/>
@@ -5912,7 +5906,6 @@
   <translation tag="Tip forming" zh="尖端成型"/>
   <translation tag="Tip forming is off. Turn it on too?" zh="尖端成型已关闭。是否同时开启？"/>
   <translation tag="Tip forming runs a custom macro, which this tuner cannot change" zh="尖端成型使用自定义宏，本调整工具无法修改"/>
-  <translation tag="Tip shaping configuration" zh="尖端成型配置"/>
   <translation tag="Tip:" zh="提示："/>
   <translation tag="Tip: name the belts with Which belt is which? first." zh="提示：先用“哪条皮带是哪条?”给皮带命名。"/>
   <translation tag="Tips" zh="提示"/>
@@ -6145,7 +6138,6 @@
   <translation tag="Unload..." zh="卸载..."/>
   <translation tag="Unloaded" zh="已卸载"/>
   <translation tag="Unloading" zh="卸载中"/>
-  <translation tag="Unloading Start Speed" zh="卸载起始速度"/>
   <translation tag="Unloading before bypass..." zh="旁通前正在卸载..."/>
   <translation tag="Unloading filament" zh="正在卸载耗材"/>
   <translation tag="Unloading filament before drying..." zh="烘干前正在卸载耗材..."/>
@@ -6276,7 +6268,6 @@
   <translation tag="View print statistics and job history" zh="查看打印统计和作业历史"/>
   <translation tag="Visits: " zh="访问次数: "/>
   <translation tag="Volume" zh="音量"/>
-  <translation tag="Volume of filament used during ramming" zh="填充过程中使用的耗材体积"/>
   <translation tag="Volume {}%" zh="音量 {}%"/>
   <translation tag="Voron Black and Red" zh="Voron 黑红"/>
   <translation tag="WAITING" zh="等待中"/>

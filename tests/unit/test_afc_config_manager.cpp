@@ -188,19 +188,6 @@ TEST_CASE("AfcConfigManager full workflow: parse, modify, discard, verify", "[af
     CHECK(mgr.parser().get("AFC", "default_material_temps") == "PLA:210, ABS:250, PETG:235");
 }
 
-TEST_CASE("AfcConfigManager with AFC_Macro_Vars content", "[afc_config]") {
-    AfcConfigManager mgr(nullptr);
-    mgr.load_from_string(kAfcMacroVarsContent, "AFC/AFC_Macro_Vars.cfg");
-
-    CHECK(mgr.is_loaded());
-    CHECK(mgr.parser().get_int("gcode_macro AFC_MacroVars", "variable_ramming_volume") == 0);
-    CHECK(mgr.parser().get_int("gcode_macro AFC_MacroVars", "variable_unloading_speed_start") ==
-          80);
-    CHECK(mgr.parser().get_bool("gcode_macro AFC_MacroVars", "variable_purge_enabled") == true);
-    CHECK(mgr.parser().get_bool("gcode_macro AFC_MacroVars", "variable_brush_enabled") == false);
-    CHECK(mgr.parser().get_int("gcode_macro AFC_MacroVars", "variable_purge_length") == 30);
-}
-
 TEST_CASE("AfcConfigManager serialize produces saveable content", "[afc_config]") {
     AfcConfigManager mgr(nullptr);
     mgr.load_from_string(kAfcCfgContent, "AFC/AFC.cfg");

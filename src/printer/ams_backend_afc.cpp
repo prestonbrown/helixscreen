@@ -110,9 +110,6 @@ bool every_unit_type(const std::vector<AfcUnitInfo>& units, bool AfcUnitTypeRow:
     });
 }
 
-/// The section of AFC_Macro_Vars.cfg holding the tip-forming variables.
-constexpr const char* kMacroVarsSection = "gcode_macro AFC_MacroVars";
-
 // Extract trailing numeric suffix from a string (e.g., "lane12" → 12, "Turtle_1" → 1).
 // Returns INT_MAX if no digits found, so non-numeric names sort last.
 int trailing_number(const std::string& s) {
@@ -7145,12 +7142,9 @@ void AmsBackendAfc::load_afc_configs() {
     if (!afc_config_) {
         afc_config_ = std::make_unique<AfcConfigManager>(api_, lifetime_.token());
     }
-    if (!macro_vars_config_) {
-        macro_vars_config_ = std::make_unique<AfcConfigManager>(api_, lifetime_.token());
-    }
 
-    // Track completion of AFC.cfg, the macro vars and the unit files
-    auto loads_remaining = std::make_shared<std::atomic<int>>(3);
+    // Track completion of AFC.cfg and the unit files
+    auto loads_remaining = std::make_shared<std::atomic<int>>(2);
 
     // Callbacks from download_file run on the libhv background thread.
     // configs_loaded_ is std::atomic<bool> — the store (release) after both loads complete
@@ -7187,29 +7181,7 @@ void AmsBackendAfc::load_afc_configs() {
         check_done();
     });
 
-    macro_vars_config_->load(
-        "AFC/AFC_Macro_Vars.cfg", [check_done](bool ok, const std::string& err) {
-            if (!ok) {
-                spdlog::warn("[AMS AFC] Failed to load AFC_Macro_Vars.cfg: {}", err);
-            }
-            check_done();
-        });
-
     load_afc_unit_configs(check_done);
-}
-
-float AmsBackendAfc::get_macro_var_float(const std::string& key, float default_val) const {
-    if (!macro_vars_config_ || !macro_vars_config_->is_loaded()) {
-        return default_val;
-    }
-    return macro_vars_config_->parser().get_float(kMacroVarsSection, key, default_val);
-}
-
-bool AmsBackendAfc::get_macro_var_bool(const std::string& key, bool default_val) const {
-    if (!macro_vars_config_ || !macro_vars_config_->is_loaded()) {
-        return default_val;
-    }
-    return macro_vars_config_->parser().get_bool(kMacroVarsSection, key, default_val);
 }
 
 void AmsBackendAfc::update_tip_method_from_config() {
@@ -7226,14 +7198,9 @@ void AmsBackendAfc::update_tip_method_from_config() {
         TipConfig cfg;
         // Toolhead cutting (pin-based cutter at the nozzle) from the [AFC] section.
         cfg.tool_cut = parser.get_bool("AFC", "tool_cut", false);
-        // Hub cutting from [AFC_hub *] sections, where AFC.cfg carries them; the hub's own
-        // status names it wherever it is configured (apply_hub()).
-        for (const auto& section : parser.get_sections_matching("AFC_hub")) {
-            if (parser.get_bool(section, "cut", false)) {
-                cfg.hub_cut = true;
-                break;
-            }
-        }
+        // Hub cutting from [AFC_hub *] sections in AFC.cfg or a unit file; the hub's own
+        // status names it too once it arrives (apply_hub()).
+        cfg.hub_cut = any_config_hub_cuts();
         cfg.form_tip = parser.get_bool("AFC", "form_tip", false);
         tip_config_ = cfg;
     }
@@ -7274,18 +7241,7 @@ void AmsBackendAfc::refresh_tip_method_locked() {
 
 std::vector<helix::printer::DeviceSection> AmsBackendAfc::get_device_sections() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    auto sections = helix::printer::afc_default_sections();
-
-    // AFC forms the tip whenever form_tip is on, after the cut where tool_cut is on too.
-    if (!unload_tip_steps_locked().form_tip) {
-        sections.erase(std::remove_if(sections.begin(), sections.end(),
-                                      [](const helix::printer::DeviceSection& s) {
-                                          return s.id == "tip_forming";
-                                      }),
-                       sections.end());
-    }
-
-    return sections;
+    return helix::printer::afc_default_sections();
 }
 
 namespace {
@@ -7317,9 +7273,8 @@ void erase_action_ids(std::vector<helix::printer::DeviceAction>& actions,
 }
 
 /// Where a config-backed action reads its value: the [AFC_hub] section of the hub the bowden
-/// slider sets, in whichever AFC file holds it; a named section of AFC.cfg; or a variable of
-/// AFC_Macro_Vars.cfg.
-enum class ConfigSource : uint8_t { Hub, Afc, Macro };
+/// slider sets, in whichever AFC file holds it, or a named section of AFC.cfg.
+enum class ConfigSource : uint8_t { Hub, Afc };
 
 struct ConfigBackedAction {
     const char* id;
@@ -7337,10 +7292,6 @@ constexpr ConfigBackedAction kConfigBackedActions[] = {
     {"hub_cut_dist",            ConfigSource::Hub,   nullptr,    "cut_dist",                         false, 0.0f,   "cut distance"},
     {"hub_bowden_length",       ConfigSource::Hub,   nullptr,    "afc_bowden_length",                false, 450.0f, "bowden length"},
     {"assisted_retract",        ConfigSource::Hub,   nullptr,    "assisted_retract",                 true,  0.0f,   "assisted retract"},
-    {"ramming_volume",          ConfigSource::Macro, nullptr,    "variable_ramming_volume",          false, 0.0f,   "value"},
-    {"unloading_speed_start",   ConfigSource::Macro, nullptr,    "variable_unloading_speed_start",   false, 0.0f,   "value"},
-    {"cooling_tube_length",     ConfigSource::Macro, nullptr,    "variable_cooling_tube_length",     false, 0.0f,   "value"},
-    {"cooling_tube_retraction", ConfigSource::Macro, nullptr,    "variable_cooling_tube_retraction", false, 0.0f,   "value"},
     {"purge_enabled",           ConfigSource::Afc,   "AFC",      "poop",                             true,  0.0f,   "purge state"},
     {"purge_length",            ConfigSource::Afc,   "AFC_poop", "purge_length",                     false, 70.0f,  "purge length"},
     {"brush_enabled",           ConfigSource::Afc,   "AFC",      "wipe",                             true,  0.0f,   "brush state"},
@@ -7364,16 +7315,6 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     using helix::printer::DeviceAction;
 
     auto actions = helix::printer::afc_default_actions();
-
-    // get_device_sections() drops the tip_forming section unless AFC forms tips;
-    // the section's actions go with it. An action whose section is not declared
-    // renders nowhere.
-    if (!unload_tip_steps_locked().form_tip) {
-        actions.erase(
-            std::remove_if(actions.begin(), actions.end(),
-                           [](const DeviceAction& a) { return a.section == "tip_forming"; }),
-            actions.end());
-    }
 
     if (has_toolhead_calibration_) {
         helix::printer::afc_add_toolhead_calibration_action(actions);
@@ -7498,13 +7439,11 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     // parser state written on bg thread is visible here on the main thread.
     bool loaded = configs_loaded_.load(std::memory_order_acquire);
     bool cfg_ready = loaded && afc_config_ && afc_config_->is_loaded();
-    bool macro_ready = loaded && macro_vars_config_ && macro_vars_config_->is_loaded();
     using LoadState = AfcConfigManager::LoadState;
     const auto state_of = [loaded](const std::unique_ptr<AfcConfigManager>& m) {
         return loaded && m ? m->load_state() : LoadState::Pending;
     };
     const LoadState cfg_state = state_of(afc_config_);
-    const LoadState macro_state = state_of(macro_vars_config_);
 
     // The hub the bowden slider sets, in whichever file holds its section (AFC.cfg, or the
     // unit's own AFC_<unit>.cfg as AFC's installer writes it).
@@ -7517,21 +7456,13 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
         if (row == nullptr) {
             continue;
         }
-        const bool ready = row->source == ConfigSource::Hub     ? hub_ready
-                           : row->source == ConfigSource::Macro ? macro_ready
-                                                                : cfg_ready;
+        const bool ready = row->source == ConfigSource::Hub ? hub_ready : cfg_ready;
         a.enabled = ready;
         if (!ready) {
-            const bool failed = row->source == ConfigSource::Hub ? hub_failed
-                                : row->source == ConfigSource::Macro
-                                    ? macro_state == LoadState::Failed
-                                    : cfg_state == LoadState::Failed;
+            const bool failed =
+                row->source == ConfigSource::Hub ? hub_failed : cfg_state == LoadState::Failed;
             a.disable_reason = failed ? TR_NOOP("Could not read the AFC config")
                                       : TR_NOOP("Loading configuration...");
-            continue;
-        }
-        if (row->source == ConfigSource::Macro) {
-            a.current_value = std::any(get_macro_var_float(row->key, row->fallback));
             continue;
         }
         const bool on_hub = row->source == ConfigSource::Hub;
@@ -7552,9 +7483,6 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
                                      const auto* row = find_config_backed_action(a.id);
                                      if (!row || a.enabled) {
                                          return false;
-                                     }
-                                     if (row->source == ConfigSource::Macro) {
-                                         return macro_state == LoadState::Missing;
                                      }
                                      if (row->source == ConfigSource::Hub) {
                                          return loaded && !hub_failed;
@@ -7632,10 +7560,6 @@ AmsError AmsBackendAfc::write_config_setting(const std::string& action_id, const
         }
         break;
     }
-    case ConfigSource::Macro:
-        config = macro_vars_config_.get();
-        section = kMacroVarsSection;
-        break;
     case ConfigSource::Afc:
         config = afc_config_.get();
         section = row.section;

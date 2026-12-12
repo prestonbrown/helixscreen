@@ -1299,8 +1299,6 @@
   <translation tag="Cool nozzle after filament ops" tr="Filament işlemlerinden sonra nozulu soğut"/>
   <translation tag="Cool-down" tr="Soğuma"/>
   <translation tag="Cooling" tr="Soğutma"/>
-  <translation tag="Cooling Tube Length" tr="Soğutma tüpü uzunluğu"/>
-  <translation tag="Cooling Tube Retraction" tr="Soğutma tüpü geri çekmesi"/>
   <translation tag="Cooling band" tr="Soğutma bölgesi"/>
   <translation tag="Cooling for probing..." tr="Ölçüm için soğutuluyor..."/>
   <translation tag="Cooling strokes" tr="Soğutma hareketleri"/>
@@ -2560,7 +2558,6 @@
   <translation tag="Indexing G-code..." tr="G-code dizine ekleniyor..."/>
   <translation tag="Infinite Spool Mode" tr="Sınırsız Makara Modu"/>
   <translation tag="Info" tr="Bilgi"/>
-  <translation tag="Initial speed for filament unloading" tr="Filament boşaltma başlangıç hızı"/>
   <translation tag="Initialized" tr="Başlatıldı"/>
   <translation tag="Initializing print..." tr="Baskı hazırlanıyor..."/>
   <translation tag="Initializing..." tr="Başlatılıyor..."/>
@@ -2854,7 +2851,6 @@
   <translation tag="Left: the slow middle&apos;s edges" tr="Sol: yavaş orta bölümün kenarları"/>
   <translation tag="Leftover material found" tr="Artık malzeme bulundu"/>
   <translation tag="Length of filament to purge" tr="Temizleme sırasında atılacak filament uzunluğu"/>
-  <translation tag="Length of the cooling tube section" tr="Soğutma tüpü bölümünün uzunluğu"/>
   <translation tag="Length:" tr="Uzunluk:"/>
   <translation tag="Less ramming, or a higher band" tr="Daha az filament itme veya daha yüksek soğutma bölgesi"/>
   <translation tag="Let a browser tap and drag on this screen" tr="Tarayıcının bu ekranda dokunma ve sürükleme yapmasına izin ver"/>
@@ -4187,7 +4183,6 @@
   <translation tag="Raise bed" tr="Tablayı yükselt"/>
   <translation tag="Raise nozzle" tr="Nozulu yükselt"/>
   <translation tag="Ramming" tr="Filament sıkıştırma (ramming)"/>
-  <translation tag="Ramming Volume" tr="Filament itme hacmi"/>
   <translation tag="Ramp: band {} of {}" tr="Rampa: {} / {} bant"/>
   <translation tag="Ramp: base layers" tr="Rampa: temel katmanlar"/>
   <translation tag="Ran out" tr="Filament tükendi"/>
@@ -4455,7 +4450,6 @@
   <translation tag="Retracting filament from nozzle" tr="Filament nozuldan geri çekiliyor"/>
   <translation tag="Retraction" tr="Geri çekme"/>
   <translation tag="Retraction Settings" tr="Geri Çekme Ayarları"/>
-  <translation tag="Retraction distance in the cooling tube" tr="Soğutma tüpündeki geri çekme mesafesi"/>
   <translation tag="Retraction distance to clear extruder gears" tr="Ekstrüder dişlilerinden çıkmak için geri çekme mesafesi"/>
   <translation tag="Retry" tr="Tekrar Dene"/>
   <translation tag="Return to the idle screen and try again, or start the print fresh." tr="Boşta ekranına dönüp yeniden deneyin veya baskıyı baştan başlatın."/>
@@ -5912,7 +5906,6 @@
   <translation tag="Tip forming" tr="Uç şekillendirme"/>
   <translation tag="Tip forming is off. Turn it on too?" tr="Uç şekillendirme kapalı. O da açılsın mı?"/>
   <translation tag="Tip forming runs a custom macro, which this tuner cannot change" tr="Uç şekillendirme özel bir makro çalıştırıyor; bu ayarlayıcı onu değiştiremez"/>
-  <translation tag="Tip shaping configuration" tr="Filament ucu şekillendirme yapılandırması"/>
   <translation tag="Tip:" tr="İpucu:"/>
   <translation tag="Tip: name the belts with Which belt is which? first." tr="İpucu: Önce Hangi kayış hangisi? seçeneğiyle kayışları adlandırın."/>
   <translation tag="Tips" tr="İpuçları"/>
@@ -6145,7 +6138,6 @@
   <translation tag="Unload..." tr="Boşalt..."/>
   <translation tag="Unloaded" tr="Boşaltıldı"/>
   <translation tag="Unloading" tr="Boşaltılıyor"/>
-  <translation tag="Unloading Start Speed" tr="Boşaltma Başlangıç Hızı"/>
   <translation tag="Unloading before bypass..." tr="Baypas öncesi filament boşaltılıyor..."/>
   <translation tag="Unloading filament" tr="Filament boşaltılıyor"/>
   <translation tag="Unloading filament before drying..." tr="Kurutmadan önce filament boşaltılıyor..."/>
@@ -6276,7 +6268,6 @@
   <translation tag="View print statistics and job history" tr="Baskı istatistiklerini ve iş geçmişini görüntüle"/>
   <translation tag="Visits: " tr="Ziyaretler: "/>
   <translation tag="Volume" tr="Ses düzeyi"/>
-  <translation tag="Volume of filament used during ramming" tr="Filament ucu şekillendirme sırasında kullanılan filament hacmi"/>
   <translation tag="Volume {}%" tr="Ses düzeyi %{}"/>
   <translation tag="Voron Black and Red" tr="Voron Black and Red"/>
   <translation tag="WAITING" tr="BEKLENİYOR"/>

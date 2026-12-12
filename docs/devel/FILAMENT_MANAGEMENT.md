@@ -3906,16 +3906,15 @@ The section lists live in `src/printer/afc_defaults.cpp` (`afc_default_sections(
 
 | Backend | Sections |
 |---------|----------|
-| AFC | **Setup**, **Speed**, **Toolhead**, **Maintenance**, **Hub & Cutter**, **Tip Forming**, **Purge & Wipe** (7) |
+| AFC | **Setup**, **Speed**, **Toolhead**, **Maintenance**, **Hub & Cutter**, **Purge & Wipe**, **Print Behavior** (7) |
 | Happy Hare | **Setup**, **Speed**, **Toolhead**, **Accessories**, **Maintenance** (5) |
 
 There is no separate "Calibration" or "LED & Modes" section on AFC. The calibration
-wizard, bowden length, LED toggles and quiet mode all live under **Setup**.
-`AmsBackendAfc::get_device_sections()` drops **Tip Forming** whenever
-`system_info_.tip_method != TipMethod::TIP_FORM`, which is the common case (the default
-capability set is `TipMethod::CUT`), so a stock Box Turtle shows six.
+wizard, bowden length, LED toggles and quiet mode all live under **Setup**. AFC's tip
+forming values have no section: the tip forming tuner edits `[AFC_form_tip]`
+([CALIBRATION.md](CALIBRATION.md#the-tip-forming-tuner)).
 
-Action counts are not fixed either. `afc_default_actions()` returns 26 static actions, and
+Action counts are not fixed. `afc_default_actions()` returns 23 static actions, and
 `AmsBackendAfc::get_device_actions()` then adds one **Hub Distance** slider per lane and,
 on a multi-extruder rig, swaps the single bowden / toolhead / toolhead-LED entries for
 per-extruder ones. On an AFC that registers `AFC_TOOLHEAD_CALIBRATION` (learned from

@@ -1299,8 +1299,6 @@
   <translation tag="Cool nozzle after filament ops" de="Düse nach Filamentvorgängen abkühlen"/>
   <translation tag="Cool-down" de="Abkühlung"/>
   <translation tag="Cooling" de="Kühlung"/>
-  <translation tag="Cooling Tube Length" de="Länge des Kühlrohrs"/>
-  <translation tag="Cooling Tube Retraction" de="Kühlrohr-Rückzug"/>
   <translation tag="Cooling band" de="Kühlzone"/>
   <translation tag="Cooling for probing..." de="Abkühlen zum Abtasten..."/>
   <translation tag="Cooling strokes" de="Kühlhübe"/>
@@ -2560,7 +2558,6 @@
   <translation tag="Indexing G-code..." de="G-Code wird indiziert..."/>
   <translation tag="Infinite Spool Mode" de="Endlosspulen-Modus"/>
   <translation tag="Info" de="Info"/>
-  <translation tag="Initial speed for filament unloading" de="Anfangsgeschwindigkeit für das Entladen des Filaments"/>
   <translation tag="Initialized" de="Initialisiert"/>
   <translation tag="Initializing print..." de="Druck initialisieren..."/>
   <translation tag="Initializing..." de="Initialisiere..."/>
@@ -2854,7 +2851,6 @@
   <translation tag="Left: the slow middle&apos;s edges" de="Links: Ränder der langsamen Mitte"/>
   <translation tag="Leftover material found" de="Materialreste gefunden"/>
   <translation tag="Length of filament to purge" de="Zu spülende Filamentlänge"/>
-  <translation tag="Length of the cooling tube section" de="Länge des Kühlrohrabschnitts"/>
   <translation tag="Length:" de="Länge:"/>
   <translation tag="Less ramming, or a higher band" de="Weniger Ramming oder eine höhere Zone"/>
   <translation tag="Let a browser tap and drag on this screen" de="Einem Browser erlauben, auf diesem Bildschirm zu tippen und zu ziehen"/>
@@ -4187,7 +4183,6 @@
   <translation tag="Raise bed" de="Heizbett anheben"/>
   <translation tag="Raise nozzle" de="Düse anheben"/>
   <translation tag="Ramming" de="Ramming"/>
-  <translation tag="Ramming Volume" de="Ramming-Volumen"/>
   <translation tag="Ramp: band {} of {}" de="Rampe: Bereich {} von {}"/>
   <translation tag="Ramp: base layers" de="Rampe: Basisschichten"/>
   <translation tag="Ran out" de="Leer"/>
@@ -4455,7 +4450,6 @@
   <translation tag="Retracting filament from nozzle" de="Filament wird aus der Düse zurückgezogen"/>
   <translation tag="Retraction" de="Retraktion"/>
   <translation tag="Retraction Settings" de="Rückzugseinstellungen"/>
-  <translation tag="Retraction distance in the cooling tube" de="Rückzugsweg im Kühlrohr"/>
   <translation tag="Retraction distance to clear extruder gears" de="Rückzugsweg, um die Extruderzahnräder freizumachen"/>
   <translation tag="Retry" de="Wiederholen"/>
   <translation tag="Return to the idle screen and try again, or start the print fresh." de="Zum Ruhebildschirm zurückkehren und erneut versuchen oder den Druck neu starten."/>
@@ -5912,7 +5906,6 @@
   <translation tag="Tip forming" de="Spitzenformung"/>
   <translation tag="Tip forming is off. Turn it on too?" de="Die Spitzenformung ist aus. Auch einschalten?"/>
   <translation tag="Tip forming runs a custom macro, which this tuner cannot change" de="Die Spitzenformung nutzt ein eigenes Makro, das dieser Assistent nicht ändern kann"/>
-  <translation tag="Tip shaping configuration" de="Konfiguration der Spitzenformung"/>
   <translation tag="Tip:" de="Tipp:"/>
   <translation tag="Tip: name the belts with Which belt is which? first." de="Tipp: Benenne die Riemen zuerst mit „Welcher Riemen ist welcher?“."/>
   <translation tag="Tips" de="Tipps"/>
@@ -6145,7 +6138,6 @@
   <translation tag="Unload..." de="Entladen..."/>
   <translation tag="Unloaded" de="Entladen"/>
   <translation tag="Unloading" de="Entladen"/>
-  <translation tag="Unloading Start Speed" de="Startgeschwindigkeit beim Entladen"/>
   <translation tag="Unloading before bypass..." de="Entladen vor Bypass..."/>
   <translation tag="Unloading filament" de="Filament wird entladen"/>
   <translation tag="Unloading filament before drying..." de="Filament wird vor dem Trocknen entladen..."/>
@@ -6276,7 +6268,6 @@
   <translation tag="View print statistics and job history" de="Druckstatistiken und Auftragsverlauf anzeigen"/>
   <translation tag="Visits: " de="Aufrufe: "/>
   <translation tag="Volume" de="Lautstärke"/>
-  <translation tag="Volume of filament used during ramming" de="Beim Ramming verwendetes Filamentvolumen"/>
   <translation tag="Volume {}%" de="Lautstärke {}%"/>
   <translation tag="Voron Black and Red" de="Voron Schwarz und Rot"/>
   <translation tag="WAITING" de="WARTET"/>

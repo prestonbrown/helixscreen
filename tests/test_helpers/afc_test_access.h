@@ -209,9 +209,6 @@ class AfcTestAccess {
     template <class B> static auto& message_drain_deadline(B& b) {
         return b.message_drain_deadline_;
     }
-    template <class B> static auto& macro_vars_config(B& b) {
-        return b.macro_vars_config_;
-    }
     template <class B> static auto& lane_hub_routing(B& b) {
         return b.lane_hub_routing_;
     }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// AFC's unit config files: every AFC/*.cfg beside AFC.cfg and AFC_Macro_Vars.cfg. AFC's
+// AFC's unit config files: every AFC/*.cfg but AFC.cfg and AFC_Macro_Vars.cfg. AFC's
 // installer writes a unit's [AFC_hub <name>] section into the unit's own file
 // (AFC/AFC_Turtle_1.cfg), and printer.cfg reaches them through [include AFC/*.cfg], so listing
 // the directory finds them where following AFC.cfg's includes would not.
@@ -11,13 +11,15 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <memory>
 
 namespace {
 
 constexpr const char* kAfcConfigDir = "AFC";
 
-/// A file in AFC/ that load_afc_configs() does not already read as AFC.cfg or the macro vars.
+/// A file in AFC/ that may hold a hub section: not AFC.cfg, which load_afc_configs() reads
+/// itself, nor AFC_Macro_Vars.cfg, which holds only macro variables.
 bool is_unit_config_file(const FileInfo& f) {
     const std::string& name = f.filename;
     constexpr std::string_view kExt = ".cfg";
@@ -105,6 +107,24 @@ AmsBackendAfc::HubConfig AmsBackendAfc::hub_config_unlocked(const std::string& h
         }
     }
     return {};
+}
+
+bool AmsBackendAfc::any_config_hub_cuts() const {
+    const auto cuts = [](const std::unique_ptr<AfcConfigManager>& config) {
+        if (!config || !config->is_loaded()) {
+            return false;
+        }
+        const auto& parser = config->parser();
+        for (const auto& section : parser.get_sections_matching("AFC_hub")) {
+            if (parser.get_bool(section, "cut", false)) {
+                return true;
+            }
+        }
+        return false;
+    };
+    return cuts(afc_config_) ||
+           std::any_of(unit_configs_.begin(), unit_configs_.end(),
+                       [&cuts](const auto& entry) { return cuts(entry.second); });
 }
 
 bool AmsBackendAfc::hub_config_fetch_failed() const {
