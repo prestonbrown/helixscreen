@@ -176,8 +176,8 @@ TEST_CASE_METHOD(ControlsFanRowsFixture,
         lv_obj_t* count = lv_obj_find_by_name(overflow_row(), "more_fans_count");
         REQUIRE(caption != nullptr);
         REQUIRE(count != nullptr);
-        CHECK_FALSE(lv_obj_has_flag(caption, LV_OBJ_FLAG_HIDDEN));
-        CHECK(lv_obj_has_flag(count, LV_OBJ_FLAG_HIDDEN));
+        CHECK_FALSE(lv_obj_is_hidden(caption));
+        CHECK(lv_obj_is_hidden(count));
         // The text stops short of the chevron at the row's end.
         lv_obj_t* chevron = lv_obj_get_child(overflow_row(), -1);
         lv_area_t chevron_box;
@@ -194,8 +194,8 @@ TEST_CASE_METHOD(ControlsFanRowsFixture,
         lv_obj_t* count = lv_obj_find_by_name(overflow_row(), "more_fans_count");
         REQUIRE(caption != nullptr);
         REQUIRE(count != nullptr);
-        CHECK(lv_obj_has_flag(caption, LV_OBJ_FLAG_HIDDEN));
-        CHECK_FALSE(lv_obj_has_flag(count, LV_OBJ_FLAG_HIDDEN));
+        CHECK(lv_obj_is_hidden(caption));
+        CHECK_FALSE(lv_obj_is_hidden(count));
         CHECK(std::string(lv_label_get_text(count)) == "+1");
     }
 }

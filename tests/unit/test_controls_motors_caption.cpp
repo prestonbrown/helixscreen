@@ -77,7 +77,7 @@ TEST_CASE_METHOD(ControlsMotorsCaptionFixture,
     lv_obj_t* tile = named(panel_obj, "btn_motors");
     lv_obj_t* caption = named(tile, "home_tile_caption");
     lv_obj_t* icon = named(tile, "btn_motors_icon");
-    REQUIRE_FALSE(lv_obj_has_flag(caption, LV_OBJ_FLAG_HIDDEN));
+    REQUIRE_FALSE(lv_obj_is_hidden(caption));
     REQUIRE(std::string(lv_label_get_text(caption)) != "Motors Off");
 
     const lv_area_t box = coords_of(tile);
