@@ -3626,6 +3626,7 @@ translations:
   Not enough frequency data from the sweeps. Try again.: 'Dados de frequência insuficientes nas medições. Tente novamente.'
   Not enough room for this widget. Rearrange or remove widgets to make space.: Não há espaço suficiente para este widget. Reorganize ou remova widgets para criar espaço.
   Not enough room to put the widget back. It stays removed.: 'Não há espaço suficiente para restaurar o widget. Ele continua removido.'
+  Not found: 'Não encontrado'
   "Not in use yet. Klipper holds it until a save or a restart.": "Ainda não está em uso. O Klipper o guarda até salvar ou reiniciar."
   Not in your spools? Set it up: Não está nos seus carretéis? Configure aqui
   Not loaded by its feeder: 'Não carregado pelo seu alimentador'
@@ -4951,6 +4952,7 @@ translations:
   Setup: 'Configuração'
   Setup Timelapse: Configurar Timelapse
   Several printers match - choose yours: Várias impressoras correspondem - escolha a sua
+  Several sensor roles name sensors that are not found: 'Vários papéis de sensor apontam para sensores não encontrados'
   Shadow Intensity: Intensidade da Sombra
   Shake&Tune: 'Shake&Tune'
   ? Shakes the toolhead along each diagonal and overlays the two responses. Matched belts peak at the same frequency; a gap tells you which belt to tighten.
@@ -7156,6 +7158,7 @@ translations:
   '{} ran out, and the printer has not said what it was printing.': '{} esgotou, e a impressora não informou o que estava imprimindo.'
   ? "{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder's config section."
   : "{} usa um modelo não linear, então este valor não foi aplicado: um K clássico substituiria só parte dele. Para usar {} como linear_advance, informe-o na seção do extrusor da configuração."
+  '{} sensor not found: {}': 'Sensor de {} não encontrado: {}'
   '{} serial': 'N.º de série de {}'
   '{} set to {}': '{} definido para {}'
   '{} set to {} {}': '{} definido para {} {}'

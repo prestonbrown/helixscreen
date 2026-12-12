@@ -3605,6 +3605,7 @@ translations:
   Not enough frequency data from the sweeps. Try again.: ''
   Not enough room for this widget. Rearrange or remove widgets to make space.: ''
   Not enough room to put the widget back. It stays removed.: ''
+  Not found: ''
   Not in use yet. Klipper holds it until a save or a restart.: ''
   Not in your spools? Set it up: ''
   Not loaded by its feeder: 'Not loaded by its feeder'
@@ -4928,6 +4929,7 @@ translations:
   Setup: ''
   Setup Timelapse: ''
   Several printers match - choose yours: ''
+  Several sensor roles name sensors that are not found: ''
   Shadow Intensity: ''
   Shake&Tune: ''
   ? Shakes the toolhead along each diagonal and overlays the two responses. Matched belts peak at the same frequency; a gap tells you which belt to tighten.
@@ -7120,6 +7122,7 @@ translations:
   '{} ran out, and the printer has not said what it was printing.': '{} ran out, and the printer has not said what it was printing.'
   ? "{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder's config section."
   : ''
+  '{} sensor not found: {}': ''
   '{} serial': ''
   '{} set to {}': ''
   '{} set to {} {}': ''

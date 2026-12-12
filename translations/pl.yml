@@ -3706,6 +3706,7 @@ translations:
   Not enough frequency data from the sweeps. Try again.: Za mało danych częstotliwości z przemiatań. Spróbuj ponownie.
   Not enough room for this widget. Rearrange or remove widgets to make space.: Za mało miejsca na ten widżet. Przestaw lub usuń widżety, aby zrobić miejsce.
   Not enough room to put the widget back. It stays removed.: Za mało miejsca, aby przywrócić widżet. Pozostaje usunięty.
+  Not found: 'Nie znaleziono'
   Not in use yet. Klipper holds it until a save or a restart.: Jeszcze nieużywana. Klipper trzyma ją do zapisu lub restartu.
   Not in your spools? Set it up: Nie ma wśród szpul? Skonfiguruj ją
   Not loaded by its feeder: Nie załadowane przez swój podajnik
@@ -5038,6 +5039,7 @@ translations:
   Setup: Konfiguracja
   Setup Timelapse: Konfiguruj timelapse
   Several printers match - choose yours: Pasuje kilka drukarek — wybierz swoją
+  Several sensor roles name sensors that are not found: 'Kilka ról czujników wskazuje czujniki, których nie znaleziono'
   Shadow Intensity: Intensywność cienia
   Shake&Tune: Shake&Tune
   ? Shakes the toolhead along each diagonal and overlays the two responses. Matched belts peak at the same frequency; a gap tells you which belt to tighten.
@@ -7263,6 +7265,7 @@ translations:
   '{} ran out, and the printer has not said what it was printing.': '{} się skończył, a drukarka nie podała, co drukowała.'
   ? "{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder's config section."
   : '{} działa w modelu nieliniowym, więc ta wartość nie została zastosowana: klasyczne K zastąpiłoby tylko jej część. Aby użyć {} jako linear_advance, wpisz ją w sekcji extruder konfiguracji.'
+  '{} sensor not found: {}': 'Nie znaleziono czujnika ({}): {}'
   '{} serial': Numer seryjny {}
   '{} set to {}': '{} ustawiono na {}'
   '{} set to {} {}': '{} ustawiono na {} {}'

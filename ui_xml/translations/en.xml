@@ -3493,6 +3493,7 @@
   <translation tag="Not enough frequency data from the sweeps. Try again." en="Not enough frequency data from the sweeps. Try again."/>
   <translation tag="Not enough room for this widget. Rearrange or remove widgets to make space." en="Not enough room for this widget. Rearrange or remove widgets to make space."/>
   <translation tag="Not enough room to put the widget back. It stays removed." en="Not enough room to put the widget back. It stays removed."/>
+  <translation tag="Not found" en="Not found"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." en="Not in use yet. Klipper holds it until a save or a restart."/>
   <translation tag="Not in your spools? Set it up" en="Not in your spools? Set it up"/>
   <translation tag="Not loaded by its feeder" en="Not loaded by its feeder"/>
@@ -4794,6 +4795,7 @@
   <translation tag="Setup Timelapse" en="Setup Timelapse"/>
   <translation tag="Setup, navigation and gestures" en="Setup, navigation and gestures"/>
   <translation tag="Several printers match - choose yours" en="Several printers match - choose yours"/>
+  <translation tag="Several sensor roles name sensors that are not found" en="Several sensor roles name sensors that are not found"/>
   <translation tag="Shadow Intensity" en="Shadow Intensity"/>
   <translation tag="Shake&amp;Tune" en="Shake&amp;Tune"/>
   <translation tag="Shakes the toolhead along each diagonal and overlays the two responses. Matched belts peak at the same frequency; a gap tells you which belt to tighten." en="Shakes the toolhead along each diagonal and overlays the two responses. Matched belts peak at the same frequency; a gap tells you which belt to tighten."/>
@@ -6913,6 +6915,7 @@
   <translation tag="{} ran out of {}. Pick a loaded toolhead to finish the print. It keeps the temperatures sliced for the original filament." en="{} ran out of {}. Pick a loaded toolhead to finish the print. It keeps the temperatures sliced for the original filament."/>
   <translation tag="{} ran out, and the printer has not said what it was printing." en="{} ran out, and the printer has not said what it was printing."/>
   <translation tag="{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder&apos;s config section." en="{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder&apos;s config section."/>
+  <translation tag="{} sensor not found: {}" en="{} sensor not found: {}"/>
   <translation tag="{} serial" en="{} serial"/>
   <translation tag="{} set to {}" en="{} set to {}"/>
   <translation tag="{} set to {} {}" en="{} set to {} {}"/>

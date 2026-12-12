@@ -3626,6 +3626,7 @@ translations:
   Not enough frequency data from the sweeps. Try again.: '扫频得到的频率数据不足，请重试。'
   Not enough room for this widget. Rearrange or remove widgets to make space.: 没有足够的空间放置此小组件。请重新排列或移除小组件以腾出空间。
   Not enough room to put the widget back. It stays removed.: '没有足够的空间恢复此小组件。它仍处于移除状态。'
+  Not found: '未找到'
   "Not in use yet. Klipper holds it until a save or a restart.": "尚未生效。Klipper 会保留它，直到保存或重启。"
   'Not in your spools? Set it up': 不在您的料盘中？立即设置
   Not loaded by its feeder: '未通过送料器装载'
@@ -4951,6 +4952,7 @@ translations:
   Setup: '设置向导'
   Setup Timelapse: 设置延时摄影
   Several printers match - choose yours: 多台打印机匹配 - 请选择您的打印机
+  Several sensor roles name sensors that are not found: '多个传感器角色指向未找到的传感器'
   Shadow Intensity: 阴影强度
   Shake&Tune: 'Shake&Tune'
   ? Shakes the toolhead along each diagonal and overlays the two responses. Matched belts peak at the same frequency; a gap tells you which belt to tighten.
@@ -7156,6 +7158,7 @@ translations:
   '{} ran out, and the printer has not said what it was printing.': '{}已耗尽，打印机未报告其正在打印的耗材。'
   ? "{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder's config section."
   : "{} 使用非线性模型，因此未应用该值：经典 K 值只会替换其中一部分。要将 {} 用作 linear_advance，请在配置的挤出机部分中填写。"
+  '{} sensor not found: {}': '未找到{}传感器：{}'
   '{} serial': '{} 序列号'
   '{} set to {}': '{} 已设为 {}'
   '{} set to {} {}': '{} 已设为 {} {}'

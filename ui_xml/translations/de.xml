@@ -3493,6 +3493,7 @@
   <translation tag="Not enough frequency data from the sweeps. Try again." de="Nicht genügend Frequenzdaten aus den Messungen. Versuchen Sie es erneut."/>
   <translation tag="Not enough room for this widget. Rearrange or remove widgets to make space." de="Nicht genug Platz für dieses Widget. Ordnen Sie Widgets neu an oder entfernen Sie welche, um Platz zu schaffen."/>
   <translation tag="Not enough room to put the widget back. It stays removed." de="Nicht genug Platz, um das Widget wiederherzustellen. Es bleibt entfernt."/>
+  <translation tag="Not found" de="Nicht gefunden"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." de="Noch nicht aktiv. Klipper hält es bis zum Speichern oder einem Neustart."/>
   <translation tag="Not in your spools? Set it up" de="Nicht in Ihren Spulen? Einrichten"/>
   <translation tag="Not loaded by its feeder" de="Nicht über seine Zuführung geladen"/>
@@ -4794,6 +4795,7 @@
   <translation tag="Setup Timelapse" de="Zeitraffer einrichten"/>
   <translation tag="Setup, navigation and gestures" de="Einrichtung, Navigation und Gesten"/>
   <translation tag="Several printers match - choose yours" de="Mehrere Drucker passen - Drucker auswählen"/>
+  <translation tag="Several sensor roles name sensors that are not found" de="Mehrere Sensorrollen verweisen auf nicht gefundene Sensoren"/>
   <translation tag="Shadow Intensity" de="Schattenintensität"/>
   <translation tag="Shake&amp;Tune" de="Shake&amp;Tune"/>
   <translation tag="Shakes the toolhead along each diagonal and overlays the two responses. Matched belts peak at the same frequency; a gap tells you which belt to tighten." de="Rüttelt den Werkzeugkopf entlang jeder Diagonale und legt die beiden Antworten übereinander. Gleich gespannte Riemen haben ihre Spitze bei derselben Frequenz; ein Abstand zeigt, welchen Riemen du nachspannen musst."/>
@@ -6913,6 +6915,7 @@
   <translation tag="{} ran out of {}. Pick a loaded toolhead to finish the print. It keeps the temperatures sliced for the original filament." de="{} hat kein {} mehr. Wähle einen geladenen Werkzeugkopf, um den Druck zu beenden. Er behält die für das ursprüngliche Filament geslicten Temperaturen."/>
   <translation tag="{} ran out, and the printer has not said what it was printing." de="{} ist leer, und der Drucker hat nicht gemeldet, womit er gedruckt hat."/>
   <translation tag="{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder&apos;s config section." de="{} nutzt ein nichtlineares Modell, daher wurde dieser Wert nicht angewendet: Ein klassischer K-Wert würde nur einen Teil davon ersetzen. Um {} als linear_advance zu verwenden, trage ihn im Extruder-Abschnitt der Konfiguration ein."/>
+  <translation tag="{} sensor not found: {}" de="{}-Sensor nicht gefunden: {}"/>
   <translation tag="{} serial" de="{} Seriennummer"/>
   <translation tag="{} set to {}" de="{} auf {} gesetzt"/>
   <translation tag="{} set to {} {}" de="{} auf {} {} gesetzt"/>

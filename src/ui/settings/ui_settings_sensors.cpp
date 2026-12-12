@@ -39,6 +39,15 @@ using sensors::SensorRowView;
 
 namespace {
 
+/// What a section's rows are built from: the entries, then the missing role holders.
+std::vector<sensors::SensorEntry> rows_source(const SensorManager& manager) {
+    auto all = manager.entries();
+    for (auto& holder : manager.missing_role_holders()) {
+        all.push_back(std::move(holder));
+    }
+    return all;
+}
+
 /// The subjects of one row, in sensor_row's sensor_<slug>_row_<field>_<i> naming.
 enum RowField : uint8_t {
     kName,
@@ -176,20 +185,23 @@ void SensorRowSection::grow(size_t rows) {
 }
 
 void SensorRowSection::fill(const SensorManager& manager) {
-    const auto entries = manager.entries();
-    filled_entries_ = entries;
-    const std::vector<size_t> listed = manager.settings_rows();
-    slots_.clear();
-    for (const size_t i : listed) {
-        slots_.push_back({entries[i].klipper_name, RowToggle::None});
+    filled_entries_ = rows_source(manager);
+    std::vector<size_t> listed = manager.settings_rows();
+    // Role holders discovery no longer lists close the section, shown as not found,
+    // under the same filter as the live rows.
+    for (size_t i = manager.sensor_count(); i < filled_entries_.size(); ++i) {
+        if (manager.listed_in_settings(filled_entries_[i])) {
+            listed.push_back(i);
+        }
     }
+    slots_.clear();
 
     // Grow before the count moves: the <repeat> rebuild it triggers binds by name.
     grow(listed.size());
     for (size_t k = 0; k < listed.size(); ++k) {
         const SensorRowView view = manager.row(listed[k]);
         Row& row = *rows_[k];
-        slots_[k].toggle = view.toggle;
+        slots_.push_back({view.klipper_name, view.toggle});
         // A role that is not offered selects unset_role_dropdown's trailing "-",
         // one past the offered roles, and a held one also shows as text.
         const bool role_set = view.selected_role >= 0;
@@ -225,7 +237,7 @@ bool SensorRowSection::rows_may_have_changed() const {
     if (manager_->rows_show_readings()) {
         return true;
     }
-    const auto now = manager_->entries();
+    const auto now = rows_source(*manager_);
     return !std::equal(now.begin(), now.end(), filled_entries_.begin(), filled_entries_.end(),
                        [](const sensors::SensorEntry& a, const sensors::SensorEntry& b) {
                            return a.klipper_name == b.klipper_name &&
@@ -241,7 +253,22 @@ bool apply_sensor_role(sensors::SensorManager& manager, const std::string& klipp
     if (option < 0 || static_cast<size_t>(option) >= offered.size()) {
         return false;
     }
-    manager.set_role(klipper_name, offered[static_cast<size_t>(option)]);
+    const uint8_t role = offered[static_cast<size_t>(option)];
+    // A dropdown reports a tap on the option already chosen too: that changes nothing.
+    sensors::SensorEntry current;
+    bool known = manager.find(klipper_name, current);
+    if (!known) {
+        for (const auto& holder : manager.missing_role_holders()) {
+            if (holder.klipper_name == klipper_name) {
+                current = holder;
+                known = true;
+            }
+        }
+    }
+    if (known && current.role == role) {
+        return false;
+    }
+    manager.set_role(klipper_name, role);
     manager.save_settings();
     return true;
 }

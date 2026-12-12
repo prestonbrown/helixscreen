@@ -3572,6 +3572,7 @@ translations:
   "Not enough frequency data from the sweeps. Try again.": "Tarama verilerinde yeterli frekans bilgisi yok. Yeniden deneyin."
   "Not enough room for this widget. Rearrange or remove widgets to make space.": "Bu bileşen için yeterli alan yok. Yer açmak için bileşenleri yeniden düzenleyin veya kaldırın."
   "Not enough room to put the widget back. It stays removed.": "Bileşeni geri koymak için yeterli yer yok. Kaldırılmış olarak kalacak."
+  Not found: 'Bulunamadı'
   "Not in use yet. Klipper holds it until a save or a restart.": "Henüz kullanılmıyor. Klipper kaydedilene veya yeniden başlatılana kadar değeri bekletir."
   "Not in your spools? Set it up": "Makaralarınızda yok mu? Ekleyin"
   "Not loaded by its feeder": "Besleyicisi tarafından yüklenmedi"
@@ -4885,6 +4886,7 @@ translations:
   "Setup": "Kurulum"
   "Setup Timelapse": "Hızlandırılmış çekimi kur"
   "Several printers match - choose yours": "Birden fazla yazıcı eşleşti; kendi yazıcınızı seçin"
+  Several sensor roles name sensors that are not found: 'Birden fazla sensör rolü bulunamayan sensörleri gösteriyor'
   "Shadow Intensity": "Gölge yoğunluğu"
   "Shake&Tune": "Shake&Tune"
   ? "Shakes the toolhead along each diagonal and overlays the two responses. Matched belts peak at the same frequency; a gap tells you which belt to tighten."
@@ -7041,6 +7043,7 @@ translations:
   "{} ran out, and the printer has not said what it was printing.": "{} bitti fakat yazıcı hangi malzemeyi bastığını bildirmedi."
   ? "{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder's config section."
   : "{} doğrusal olmayan bir model kullanıyor; bu nedenle bu değer uygulanmadı: klasik K bunun yalnızca bir kısmını değiştirir. {} değerini linear_advance olarak kullanmak için ekstrüderin yapılandırma bölümüne girin."
+  '{} sensor not found: {}': '{} sensörü bulunamadı: {}'
   "{} serial": "{} seri numarası"
   "{} set to {}": "{} şu değere ayarlandı: {}"
   "{} set to {} {}": "{} şu değere ayarlandı: {} {}"

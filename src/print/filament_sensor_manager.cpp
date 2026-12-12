@@ -317,14 +317,19 @@ void FilamentSensorManager::set_role(std::string_view klipper_name, uint8_t role
         const auto assigned =
             std::find_if(sensors.begin(), sensors.end(),
                          [&](const SensorEntry& s) { return s.klipper_name == klipper_name; });
-
-        // A role has one holder, except RUNOUT, which has one per lane: assigning it
-        // clears it from any other sensor watching the same lane, and from every
-        // sensor watching none. Heads with a sensor each keep one RUNOUT holder
-        // apiece. The other roles' readers look up a single holder.
-        if (role != FilamentSensorRole::NONE) {
-            const int assigned_lane =
-                assigned != sensors.end() ? lane_index_for_sensor(*assigned) : -1;
+        if (assigned == sensors.end()) {
+            // A missing holder monitors nothing: its pick changes only its own saved
+            // role and takes RUNOUT (or any role) from no live sensor.
+            if (!set_missing_role_locked(klipper_name, role_value)) {
+                return;
+            }
+            assigned_found = true;
+        } else if (role != FilamentSensorRole::NONE) {
+            // A role has one holder, except RUNOUT, which has one per lane: assigning it
+            // clears it from any other sensor watching the same lane, and from every
+            // sensor watching none. Heads with a sensor each keep one RUNOUT holder
+            // apiece. The other roles' readers look up a single holder.
+            const int assigned_lane = lane_index_for_sensor(*assigned);
             for (auto& sensor : sensors) {
                 const int lane = lane_index_for_sensor(sensor);
                 const bool shares_lane = role != FilamentSensorRole::RUNOUT || assigned_lane < 0 ||
@@ -337,6 +342,17 @@ void FilamentSensorManager::set_role(std::string_view klipper_name, uint8_t role
                     sensor.role_user_set = true;
                 }
             }
+            // A missing RUNOUT holder goes only when it provably watches the same lane,
+            // or both are laneless; one whose lane cannot be told apart is kept.
+            drop_missing_holders_locked(
+                role_value, klipper_name,
+                [this, role, assigned_lane](const SensorEntry& holder, const std::string& saved) {
+                    if (role != FilamentSensorRole::RUNOUT) {
+                        return true;
+                    }
+                    const int lane = missing_holder_lane(holder, saved);
+                    return lane == assigned_lane;
+                });
         }
 
         if (assigned != sensors.end()) {
@@ -1574,6 +1590,18 @@ bool FilamentSensorManager::runout_explained(int lane) const {
 
 bool FilamentSensorManager::runout_explained_locked(const SensorEntry& sensor) const {
     return runout_explained_lane_ == lane_index_for_sensor(sensor);
+}
+
+int FilamentSensorManager::missing_holder_lane(const SensorEntry& holder,
+                                               const std::string& saved) const {
+    const nlohmann::json item = nlohmann::json::parse(saved, nullptr, false);
+    if (item.is_object()) {
+        if (const auto lane = item.find("lane");
+            lane != item.end() && lane->is_number_integer() && json_util::as_int(*lane, -1) >= 0) {
+            return json_util::as_int(*lane, -1);
+        }
+    }
+    return lane_index_for_sensor(holder);
 }
 
 int FilamentSensorManager::lane_index_for_sensor(const SensorEntry& sensor) const {

@@ -9,7 +9,10 @@
 
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/notice_capture.h"
+#include "../test_helpers/sensor_manager_test_access.h"
 #include "config.h"
+#include "filament_sensor_manager.h"
+#include "filament_sensor_types.h"
 #include "hardware_inventory.h"
 #include "hardware_validator.h"
 #include "moonraker_client_mock.h"
@@ -320,4 +323,262 @@ TEST_CASE_METHOD(ValidatorFixture, "A pass that shows no notice spends no warnin
     size_t count = 0;
     connect(&count);
     CHECK(count == 1);
+}
+
+// ============================================================================
+// A sensor role held by a sensor discovery no longer lists
+// ============================================================================
+
+namespace {
+
+constexpr const char* kGoneSensor = "filament_switch_sensor extruder_sensor";
+constexpr const char* kLiveSensor = "filament_switch_sensor toolhead_switch";
+
+/// The filament manager's discovery and settings pass, as a connect runs it.
+void discover_filament_sensors(MoonrakerClientMock& client, const std::vector<std::string>& names) {
+    client.set_filament_sensors(names);
+    auto& fsm = FilamentSensorManager::instance();
+    fsm.discover(client.hardware());
+    fsm.load_settings();
+}
+
+/// Saved settings: the runout role on @p runout, every other name with none.
+void seed_runout_role(const std::string& runout, const std::vector<std::string>& others) {
+    json sensors = json::array(
+        {{{"klipper_name", runout}, {"role", "runout"}, {"enabled", true}, {"type", "switch"}}});
+    for (const auto& name : others) {
+        sensors.push_back(
+            {{"klipper_name", name}, {"role", "none"}, {"enabled", true}, {"type", "switch"}});
+    }
+    Config* global = Config::get_instance();
+    global->get_json(global->df() + "filament_sensors") = {{"sensors", sensors}};
+}
+
+/// Runs every sensor manager in sync mode on a printer of its own, and forgets that
+/// printer on the way out, so no other case sees its missing holders.
+struct ScopedFilamentPrinter {
+    ScopedFilamentPrinter() {
+        for (auto* m : sensors::sensor_managers()) {
+            was_sync.push_back(sensors::SensorManagerTestAccess::sync_mode(*m));
+            m->set_sync_mode(true);
+            m->forget_printer();
+        }
+    }
+    ~ScopedFilamentPrinter() {
+        size_t i = 0;
+        for (auto* m : sensors::sensor_managers()) {
+            m->forget_printer();
+            m->set_sync_mode(was_sync[i++]);
+        }
+    }
+    std::vector<bool> was_sync;
+};
+
+/// Saved settings: role @p role on each of @p names.
+void seed_roles(const std::vector<std::pair<std::string, std::string>>& name_roles) {
+    json sensors = json::array();
+    for (const auto& [name, role] : name_roles) {
+        sensors.push_back(
+            {{"klipper_name", name}, {"role", role}, {"enabled", true}, {"type", "switch"}});
+    }
+    Config* global = Config::get_instance();
+    global->get_json(global->df() + "filament_sensors") = {{"sensors", sensors}};
+}
+
+uint8_t role_of(const std::string& name) {
+    sensors::SensorEntry entry;
+    REQUIRE(FilamentSensorManager::instance().find(name, entry));
+    return entry.role;
+}
+
+bool missing_holds(const std::string& name, FilamentSensorRole role) {
+    for (const auto& holder : FilamentSensorManager::instance().missing_role_holders()) {
+        if (holder.klipper_name == name) {
+            return holder.role == static_cast<uint8_t>(role);
+        }
+    }
+    return false;
+}
+
+size_t role_warnings(const helix::test::ScopedNoticeCapture& notices) {
+    return static_cast<size_t>(
+        std::count_if(notices.all().begin(), notices.all().end(), [](const Notice& n) {
+            return n.severity == NoticeSeverity::WARNING &&
+                   n.message.find("extruder_sensor") != std::string::npos;
+        }));
+}
+
+} // namespace
+
+TEST_CASE_METHOD(ValidatorFixture,
+                 "A role on a sensor discovery does not list is told once, naming role and sensor",
+                 "[hardware][validator][missing_role]") {
+    ScopedFilamentPrinter scoped;
+    seed_runout_role(kGoneSensor, {kLiveSensor});
+    discover_filament_sensors(client, {kLiveSensor});
+    // Also a Hardware Health row: the role notice tells it, the count of others does not.
+    HardwareValidator::set_inventory_state(&config, kGoneSensor, Stored::Acknowledged);
+
+    helix::test::ScopedNoticeCapture notices;
+    HardwareValidator validator;
+    validator.notify_user(validator.validate(&config, client.hardware()));
+    REQUIRE(role_warnings(notices) == 1);
+    CHECK(std::count_if(notices.all().begin(), notices.all().end(), [](const Notice& n) {
+              return n.severity == NoticeSeverity::WARNING;
+          }) == 1);
+    const auto it = std::find_if(notices.all().begin(), notices.all().end(), [](const Notice& n) {
+        return n.message.find("extruder_sensor") != std::string::npos;
+    });
+    CHECK(it->message == "Runout sensor not found: extruder_sensor");
+    CHECK(it->action != nullptr);
+
+    // A reconnect with the same sensors repeats nothing.
+    discover_filament_sensors(client, {kLiveSensor});
+    validator.notify_user(validator.validate(&config, client.hardware()));
+    CHECK(role_warnings(notices) == 1);
+}
+
+TEST_CASE_METHOD(ValidatorFixture, "A missing sensor role is not told before discovery has run",
+                 "[hardware][validator][missing_role]") {
+    ScopedFilamentPrinter scoped;
+    seed_runout_role(kGoneSensor, {kLiveSensor});
+    // Settings loaded, discovery not yet: nothing says what is present.
+    FilamentSensorManager::instance().load_settings();
+    CHECK(FilamentSensorManager::instance().missing_role_holders().empty());
+
+    helix::test::ScopedNoticeCapture notices;
+    HardwareValidator validator;
+    validator.notify_user(validator.validate(&config, client.hardware()));
+    CHECK(role_warnings(notices) == 0);
+}
+
+TEST_CASE_METHOD(ValidatorFixture, "A sensor role whose sensor comes back clears, and warns again",
+                 "[hardware][validator][missing_role]") {
+    ScopedFilamentPrinter scoped;
+    seed_runout_role(kGoneSensor, {kLiveSensor});
+    helix::test::ScopedNoticeCapture notices;
+    HardwareValidator validator;
+
+    discover_filament_sensors(client, {kLiveSensor});
+    validator.notify_user(validator.validate(&config, client.hardware()));
+    REQUIRE(role_warnings(notices) == 1);
+
+    // Back after a Klipper restart: the role works again and nothing is missing.
+    discover_filament_sensors(client, {kLiveSensor, kGoneSensor});
+    const auto back = validator.validate(&config, client.hardware());
+    CHECK(back.missing_sensor_roles.empty());
+    validator.notify_user(back);
+    CHECK(role_warnings(notices) == 1);
+    sensors::SensorEntry entry;
+    REQUIRE(FilamentSensorManager::instance().find(kGoneSensor, entry));
+    CHECK(entry.role == static_cast<uint8_t>(FilamentSensorRole::RUNOUT));
+
+    // Gone again in the same boot: news again.
+    discover_filament_sensors(client, {kLiveSensor});
+    validator.notify_user(validator.validate(&config, client.hardware()));
+    CHECK(role_warnings(notices) == 2);
+}
+
+TEST_CASE_METHOD(ValidatorFixture, "A saved role on a missing sensor survives a save until moved",
+                 "[hardware][validator][missing_role]") {
+    ScopedFilamentPrinter scoped;
+    seed_runout_role(kGoneSensor, {kLiveSensor});
+    discover_filament_sensors(client, {kLiveSensor});
+    auto& fsm = FilamentSensorManager::instance();
+    const auto runout = static_cast<uint8_t>(FilamentSensorRole::RUNOUT);
+
+    // Any save (another sensor's toggle) keeps the user's choice.
+    fsm.set_enabled(kLiveSensor, false);
+    fsm.save_settings();
+    fsm.load_settings();
+    auto missing = fsm.missing_role_holders();
+    REQUIRE(missing.size() == 1);
+    CHECK(missing[0].klipper_name == kGoneSensor);
+    CHECK(missing[0].role == runout);
+
+    // Shown on the sensors page after the discovered rows: not found, role still set.
+    const auto row = fsm.row(fsm.sensor_count());
+    CHECK(row.klipper_name == kGoneSensor);
+    CHECK(row.name == "extruder_sensor");
+    CHECK(row.alert);
+    CHECK(row.state == "Not found");
+    const auto offered = fsm.offered_roles();
+    const auto at = std::find(offered.begin(), offered.end(), runout);
+    REQUIRE(at != offered.end());
+    CHECK(row.selected_role == static_cast<int>(at - offered.begin()));
+
+    // Giving runout to the live sensor moves it: the missing holder is dropped.
+    fsm.set_role(kLiveSensor, runout);
+    fsm.save_settings();
+    fsm.load_settings();
+    CHECK(fsm.missing_role_holders().empty());
+    helix::test::ScopedNoticeCapture notices;
+    HardwareValidator validator;
+    validator.notify_user(validator.validate(&config, client.hardware()));
+    CHECK(role_warnings(notices) == 0);
+}
+
+TEST_CASE_METHOD(ValidatorFixture,
+                 "A role picked on a missing per-lane holder takes RUNOUT from no live lane",
+                 "[hardware][validator][missing_role]") {
+    ScopedFilamentPrinter scoped;
+    const std::vector<std::string> live = {"filament_switch_sensor e0_filament",
+                                           "filament_switch_sensor e1_filament",
+                                           "filament_switch_sensor e2_filament"};
+    const std::string gone = "filament_switch_sensor e3_filament";
+    // e3 held RUNOUT when it was last seen, as each live lane does.
+    seed_roles({{live[0], "runout"}, {live[1], "runout"}, {live[2], "runout"}, {gone, "runout"}});
+    discover_filament_sensors(client, live);
+    REQUIRE(missing_holds(gone, FilamentSensorRole::RUNOUT));
+
+    auto& fsm = FilamentSensorManager::instance();
+    const auto runout = static_cast<uint8_t>(FilamentSensorRole::RUNOUT);
+    fsm.set_role(gone, static_cast<uint8_t>(FilamentSensorRole::TOOLHEAD));
+    fsm.set_role(gone, runout);
+    for (const auto& name : live) {
+        INFO(name);
+        CHECK(role_of(name) == runout);
+    }
+    CHECK(missing_holds(gone, FilamentSensorRole::RUNOUT));
+
+    // Giving RUNOUT to a live lane keeps the other lane's missing holder.
+    fsm.set_role(live[0], runout);
+    CHECK(missing_holds(gone, FilamentSensorRole::RUNOUT));
+    CHECK(role_of(live[1]) == runout);
+}
+
+TEST_CASE_METHOD(ValidatorFixture,
+                 "A role picked on a missing holder leaves the live holder its role",
+                 "[hardware][validator][missing_role]") {
+    ScopedFilamentPrinter scoped;
+    seed_roles({{kLiveSensor, "runout"}, {kGoneSensor, "toolhead"}});
+    discover_filament_sensors(client, {kLiveSensor});
+    auto& fsm = FilamentSensorManager::instance();
+    const auto runout = static_cast<uint8_t>(FilamentSensorRole::RUNOUT);
+    REQUIRE(role_of(kLiveSensor) == runout);
+
+    fsm.set_role(kGoneSensor, runout);
+    CHECK(role_of(kLiveSensor) == runout);
+    CHECK(missing_holds(kGoneSensor, FilamentSensorRole::RUNOUT));
+
+    // None drops the missing holder and nothing else.
+    fsm.set_role(kGoneSensor, 0);
+    CHECK(fsm.missing_role_holders().empty());
+    CHECK(role_of(kLiveSensor) == runout);
+}
+
+TEST_CASE_METHOD(ValidatorFixture, "A missing role on a filament system's own sensor is not told",
+                 "[hardware][validator][missing_role]") {
+    ScopedFilamentPrinter scoped;
+    const std::string owned = "filament_switch_sensor extruder_tool_start";
+    seed_roles({{owned, "runout"}, {kGoneSensor, "toolhead"}});
+    client.set_additional_objects({"AFC", "AFC_extruder extruder"});
+    discover_filament_sensors(client, {kLiveSensor});
+    REQUIRE(client.hardware().mmu_type() == AmsType::AFC);
+
+    helix::test::ScopedNoticeCapture notices;
+    HardwareValidator validator;
+    const auto result = validator.validate(&config, client.hardware());
+    REQUIRE(result.missing_sensor_roles.size() == 1);
+    CHECK(result.missing_sensor_roles[0].klipper_name == kGoneSensor);
 }

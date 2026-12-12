@@ -3493,6 +3493,7 @@
   <translation tag="Not enough frequency data from the sweeps. Try again." zh="扫频得到的频率数据不足，请重试。"/>
   <translation tag="Not enough room for this widget. Rearrange or remove widgets to make space." zh="没有足够的空间放置此小组件。请重新排列或移除小组件以腾出空间。"/>
   <translation tag="Not enough room to put the widget back. It stays removed." zh="没有足够的空间恢复此小组件。它仍处于移除状态。"/>
+  <translation tag="Not found" zh="未找到"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." zh="尚未生效。Klipper 会保留它，直到保存或重启。"/>
   <translation tag="Not in your spools? Set it up" zh="不在您的料盘中？立即设置"/>
   <translation tag="Not loaded by its feeder" zh="未通过送料器装载"/>
@@ -4794,6 +4795,7 @@
   <translation tag="Setup Timelapse" zh="设置延时摄影"/>
   <translation tag="Setup, navigation and gestures" zh="设置、导航和手势"/>
   <translation tag="Several printers match - choose yours" zh="多台打印机匹配 - 请选择您的打印机"/>
+  <translation tag="Several sensor roles name sensors that are not found" zh="多个传感器角色指向未找到的传感器"/>
   <translation tag="Shadow Intensity" zh="阴影强度"/>
   <translation tag="Shake&amp;Tune" zh="Shake&amp;Tune"/>
   <translation tag="Shakes the toolhead along each diagonal and overlays the two responses. Matched belts peak at the same frequency; a gap tells you which belt to tighten." zh="沿每条对角线振动工具头并叠加两条响应曲线。张力一致的皮带在同一频率达到峰值；若有差距，即可知道该拧紧哪条皮带。"/>
@@ -6913,6 +6915,7 @@
   <translation tag="{} ran out of {}. Pick a loaded toolhead to finish the print. It keeps the temperatures sliced for the original filament." zh="{}的{}已耗尽。请选择一个已装载的工具头来完成打印。它沿用为原耗材切片的温度。"/>
   <translation tag="{} ran out, and the printer has not said what it was printing." zh="{}已耗尽，打印机未报告其正在打印的耗材。"/>
   <translation tag="{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder&apos;s config section." zh="{} 使用非线性模型，因此未应用该值：经典 K 值只会替换其中一部分。要将 {} 用作 linear_advance，请在配置的挤出机部分中填写。"/>
+  <translation tag="{} sensor not found: {}" zh="未找到{}传感器：{}"/>
   <translation tag="{} serial" zh="{} 序列号"/>
   <translation tag="{} set to {}" zh="{} 已设为 {}"/>
   <translation tag="{} set to {} {}" zh="{} 已设为 {} {}"/>

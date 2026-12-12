@@ -25,6 +25,7 @@
 #include "../test_helpers/sensor_manager_test_access.h"
 #include "app_globals.h"
 #include "chamber_assignment_options.h"
+#include "config.h"
 #include "core/data_root_resolver.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
@@ -708,4 +709,72 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     flip_switch(lv_obj_find_by_name(list, "row_toggle"), true);
     CHECK(input.row(0).toggle_value);
     input.set_door_check_enabled(door_check_before);
+}
+
+namespace {
+
+/// Saved filament settings for one case, put back (and the missing holders they made
+/// forgotten) on the way out.
+class ScopedSavedFilamentSensors {
+  public:
+    explicit ScopedSavedFilamentSensors(const nlohmann::json& sensors) : saved_(slot()) {
+        slot() = nlohmann::json{{"sensors", sensors}};
+        helix::FilamentSensorManager::instance().load_settings();
+    }
+    ~ScopedSavedFilamentSensors() {
+        slot() = saved_;
+        helix::FilamentSensorManager::instance().forget_printer();
+    }
+    ScopedSavedFilamentSensors(const ScopedSavedFilamentSensors&) = delete;
+    ScopedSavedFilamentSensors& operator=(const ScopedSavedFilamentSensors&) = delete;
+
+  private:
+    static nlohmann::json& slot() {
+        helix::Config* config = helix::Config::get_instance();
+        return config->get_json(config->df() + "filament_sensors");
+    }
+    nlohmann::json saved_;
+};
+
+nlohmann::json saved_sensor(const std::string& name, const std::string& role) {
+    return {{"klipper_name", name}, {"role", role}, {"enabled", true}, {"type", "switch"}};
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Sensor settings: a missing role holder is listed, a filament system's is not",
+                 "[sensors][settings][filament_sensor][missing_role]") {
+    ScopedSensorManagers sensors(every_kind_discovery());
+    ScopedSavedFilamentSensors saved(
+        nlohmann::json::array({saved_sensor("filament_switch_sensor runout", "none"),
+                               saved_sensor("filament_switch_sensor extruder_sensor", "toolhead"),
+                               saved_sensor("filament_switch_sensor lane_3", "runout")}));
+    auto& filament = helix::FilamentSensorManager::instance();
+    REQUIRE(filament.missing_role_holders().size() == 2);
+
+    activate_overlay(test_screen());
+    SensorRowSection* section = helix::settings::get_sensor_settings_overlay().section("filament");
+    REQUIRE(section != nullptr);
+    // The live sensor, then the missing holder; the lane sensor is its system's.
+    CHECK(section->row_count() == 2);
+    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "sensor_filament_row_alert_1")) == 1);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Sensor settings: picking the role a sensor already holds changes nothing",
+                 "[sensors][settings][filament_sensor][missing_role]") {
+    ScopedSensorManagers sensors(every_kind_discovery());
+    ScopedSavedFilamentSensors saved(
+        nlohmann::json::array({saved_sensor("filament_switch_sensor runout", "runout"),
+                               saved_sensor("filament_switch_sensor extruder_sensor", "runout")}));
+    auto& filament = helix::FilamentSensorManager::instance();
+    REQUIRE(filament.missing_role_holders().size() == 1);
+
+    // Runout is option 1: a re-tap on the live holder must not drop the missing one.
+    CHECK_FALSE(helix::settings::apply_sensor_role(filament, "filament_switch_sensor runout", 1));
+    CHECK(filament.missing_role_holders().size() == 1);
+    CHECK_FALSE(
+        helix::settings::apply_sensor_role(filament, "filament_switch_sensor extruder_sensor", 1));
+    CHECK(filament.missing_role_holders().size() == 1);
 }

@@ -3541,6 +3541,7 @@
   <translation tag="Not enough frequency data from the sweeps. Try again." ru="Недостаточно данных о частоте по результатам измерений. Попробуйте снова."/>
   <translation tag="Not enough room for this widget. Rearrange or remove widgets to make space." ru="Недостаточно места для этого виджета. Измените раскладку или удалите виджеты, чтобы освободить место."/>
   <translation tag="Not enough room to put the widget back. It stays removed." ru="Недостаточно места, чтобы вернуть виджет. Он остаётся удалённым."/>
+  <translation tag="Not found" ru="Не найден"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." ru="Пока не используется. Klipper хранит его до сохранения или перезапуска."/>
   <translation tag="Not in your spools? Set it up" ru="Нет в ваших катушках? Настроить"/>
   <translation tag="Not loaded by its feeder" ru="Не загружен через свой фидер"/>
@@ -4854,6 +4855,7 @@
   <translation tag="Setup Timelapse" ru="Настроить таймлапс"/>
   <translation tag="Setup, navigation and gestures" ru="Настройка, навигация и жесты"/>
   <translation tag="Several printers match - choose yours" ru="Подходят несколько принтеров - выберите свой"/>
+  <translation tag="Several sensor roles name sensors that are not found" ru="Несколько ролей датчиков указывают на ненайденные датчики"/>
   <translation tag="Shadow Intensity" ru="Интенсивность тени"/>
   <translation tag="Shake&amp;Tune" ru="Shake&amp;Tune"/>
   <translation tag="Shakes the toolhead along each diagonal and overlays the two responses. Matched belts peak at the same frequency; a gap tells you which belt to tighten." ru="Трясёт печатающую головку по каждой диагонали и накладывает два отклика. У одинаково натянутых ремней пик на одной частоте; разница подскажет, какой ремень подтянуть."/>
@@ -7003,6 +7005,7 @@
   <translation tag="{} ran out of {}. Pick a loaded toolhead to finish the print. It keeps the temperatures sliced for the original filament." ru="В {} закончился {}. Выберите заряженную печатающую головку, чтобы завершить печать. Она сохранит температуры, нарезанные для исходного филамента."/>
   <translation tag="{} ran out, and the printer has not said what it was printing." ru="В {} закончился филамент, а принтер не сообщил, чем печатал."/>
   <translation tag="{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder&apos;s config section." ru="{} использует нелинейную модель, поэтому это значение не применено: классический K заменил бы лишь часть параметров. Чтобы использовать {} как linear_advance, введите его в разделе экструдера в конфигурации."/>
+  <translation tag="{} sensor not found: {}" ru="Датчик ({}) не найден: {}"/>
   <translation tag="{} serial" ru="Серийный номер {}"/>
   <translation tag="{} set to {}" ru="{} установлено на {}"/>
   <translation tag="{} set to {} {}" ru="{} установлено на {} {}"/>

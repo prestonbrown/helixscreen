@@ -10,6 +10,7 @@
 #include "lvgl.h"
 #include "notice.h"
 #include "printer_discovery.h"
+#include "sensor_manager.h"
 #include "spdlog/fmt/fmt.h"
 #include "spdlog/spdlog.h"
 #include "translation_loader.h"
@@ -110,6 +111,19 @@ HardwareValidationResult HardwareValidator::validate(Config* config,
     }
     result.fresh_new_count = recorded_new.size();
 
+    for (const auto* manager : helix::sensors::sensor_managers()) {
+        for (const auto& holder : manager->missing_role_holders()) {
+            // A filament system's own sensor is its backend's, never reported missing.
+            const auto kind = inv::kind_of(holder.klipper_name);
+            if (kind && inv::is_ams_owned(holder.klipper_name, *kind, hardware)) {
+                continue;
+            }
+            const char* label = manager->role_label_key(holder.role);
+            result.missing_sensor_roles.push_back(
+                {holder.klipper_name, holder.display_name, label ? label : ""});
+        }
+    }
+
     result.items = inventory.classify(present, in_use, hardware);
     result.not_a_tool_applies = inv::not_a_tool_applies(hardware);
     for (const auto& item : result.items) {
@@ -141,6 +155,11 @@ static void on_hardware_toast_view_clicked(void* /*user_data*/) {
     helix::publish_ui_request({helix::UiRequestKind::OpenHardwareHealth});
 }
 
+static void on_sensor_role_toast_view_clicked(void* /*user_data*/) {
+    spdlog::debug("[HardwareValidator] Toast 'View' clicked - opening Sensors");
+    helix::publish_ui_request({helix::UiRequestKind::OpenSensorSettings});
+}
+
 void HardwareValidator::notify_user(const HardwareValidationResult& result) {
     auto publish = [](NoticeSeverity severity, const std::string& message) {
         publish_notice({severity, message, 8000, lv_tr("View"), on_hardware_toast_view_clicked});
@@ -159,11 +178,25 @@ void HardwareValidator::notify_user(const HardwareValidationResult& result) {
     for (const auto& issue : result.critical_missing) {
         critical_keys.push_back("critical\n" + issue.hardware_name);
     }
+    // A role holder has its own notice, so the count of other missing items leaves it out.
+    static const std::string kRolePrefix = "role\n";
+    std::vector<std::string> role_keys;
+    for (const auto& role : result.missing_sensor_roles) {
+        role_keys.push_back(kRolePrefix + role.klipper_name);
+    }
     std::vector<std::string> missing_names;
     for (const auto& issue : result.expected_missing) {
-        missing_names.push_back(issue.hardware_name);
+        const bool role_holder = std::any_of(
+            result.missing_sensor_roles.begin(), result.missing_sensor_roles.end(),
+            [&](const MissingSensorRole& r) { return r.klipper_name == issue.hardware_name; });
+        if (!role_holder) {
+            missing_names.push_back(issue.hardware_name);
+        }
     }
     const size_t fresh_critical = gate.take(result.printer_key, critical_keys).size();
+    // A holder that came back is told again if it goes missing again.
+    gate.keep_only(result.printer_key, kRolePrefix, role_keys);
+    const size_t fresh_roles = gate.take(result.printer_key, role_keys).size();
     const size_t fresh_missing = gate.take(result.printer_key, missing_names).size();
 
     // Every kind of news earns its own notice: what is missing does not hide what is new.
@@ -179,8 +212,22 @@ void HardwareValidator::notify_user(const HardwareValidationResult& result) {
                                 critical));
         }
     }
+    if (fresh_roles > 0) {
+        const auto& roles = result.missing_sensor_roles;
+        const std::string message =
+            roles.size() == 1
+                ? fmt::format(fmt::runtime(lv_tr("{} sensor not found: {}")),
+                              lv_tr(roles[0].role_label.c_str()), roles[0].sensor_name)
+                : std::string(lv_tr("Several sensor roles name sensors that are not found"));
+        // Runout protection may be off until the role moves: the notice outlasts its toast.
+        Notice notice{NoticeSeverity::WARNING, message, 8000, lv_tr("View"),
+                      on_sensor_role_toast_view_clicked};
+        notice.keep_in_history = true;
+        publish_notice(notice);
+        spdlog::info("[HardwareValidator] Notified user (sensor role): {}", message);
+    }
     if (fresh_missing > 0) {
-        const size_t count = result.expected_missing.size();
+        const size_t count = missing_names.size();
         publish(
             NoticeSeverity::WARNING,
             fmt::format(fmt::runtime(helix::ui::tr_plural("{} configured item not found",
@@ -194,7 +241,8 @@ void HardwareValidator::notify_user(const HardwareValidationResult& result) {
                                                               "{} new items found", count)),
                             count));
     }
-    if (fresh_critical == 0 && fresh_missing == 0 && result.fresh_new_count == 0) {
+    if (fresh_critical == 0 && fresh_roles == 0 && fresh_missing == 0 &&
+        result.fresh_new_count == 0) {
         spdlog::debug("[HardwareValidator] Nothing new to report; no notice");
     }
 }

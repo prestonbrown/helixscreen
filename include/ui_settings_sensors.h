@@ -183,7 +183,7 @@ ChamberAssignmentLabels chamber_assignment_labels();
 
 /// What a row's role pick runs, on the screen and from a browser: option @p option of
 /// @p manager's offered roles for @p klipper_name, saved. False, changing nothing, for an
-/// option the manager does not offer.
+/// option the manager does not offer or the role the sensor already holds.
 bool apply_sensor_role(sensors::SensorManager& manager, const std::string& klipper_name,
                        int option);
 

@@ -386,6 +386,15 @@ std::vector<std::string> MissingNoticeGate::take(const std::string& printer_key,
     return out;
 }
 
+void MissingNoticeGate::keep_only(const std::string& printer_key, const std::string& prefix,
+                                  const std::vector<std::string>& missing) {
+    const std::string scope = printer_key + '\n' + prefix;
+    for (auto it = warned_.lower_bound(scope); it != warned_.end() && it->rfind(scope, 0) == 0;) {
+        const std::string name = it->substr(printer_key.size() + 1);
+        it = contains(missing, name) ? std::next(it) : warned_.erase(it);
+    }
+}
+
 bool listed_as_issue(const Item& item) {
     return item.missing() || (item.present && item.state == State::New);
 }
