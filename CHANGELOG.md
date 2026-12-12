@@ -5,6 +5,50 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0-alpha.11] - 2026-12-12
+
+The eleventh alpha of the 1.2 line, published to the dev channel only. It follows alpha.10 with Camera tiles that can be placed more than once, a bypass switch that finally drives Z-Mod's direct feed on the AD5X, a set of filament-system fixes found in a Happy Hare debug bundle, AFC settings that save to the right file, live spool colors on more printer pictures, and a translation pass over the Controls screen. Alphas are development builds: expect rough edges, and stay on the stable or beta channel for a printer you depend on.
+
+### Added
+
+- **Camera tiles can be placed more than once** (#2307) - two Camera tiles (or a tile plus Print Status and the dashboard) share one stream per camera, each at its own size and rotation.
+- **A notice when a filament sensor role points at a missing sensor** - a runout role saved on a sensor Klipper no longer reports is kept, shown as "Not found" on the Sensors page, and named in one warning per boot instead of being dropped silently.
+- **Live spool colors on more printer pictures** - the Creality K2, K2 Plus and K2 Pro with a CFS, and the Anycubic Kobra S1 Max with an ACE, now show each loaded spool in its color on Home and Print Status. The K2 lane order follows Creality's manual and has not yet been checked on a real unit: reports welcome.
+
+### Fixed
+
+**AD5X**
+
+- **The bypass switch drives Z-Mod's direct feed** - on an AD5X with stock Z-Mod, turning bypass on now saves your AUTOINSERT, SILENT and USE_TRASH_ON_PRINT settings and switches Z-Mod to direct feed (no auto-insert, no IFS at print start, no chute purge); turning it off puts your settings back. Before, the switch changed nothing on the printer. While bypass is on, prints start without a lane map, so Z-Mod no longer turns the IFS back on for them. If you set Z-Mod's "print without IFS" yourself, HelixScreen now shows bypass on and offers the switch to turn it off. The lessWaste and bambufy plugins keep their own switch.
+
+**Filament systems (Happy Hare and others)**
+
+- **A repeat load failure shows its recovery dialog again** - a failure with the same message as one you already answered no longer goes unshown once a new filament operation has started.
+- **A load the filament system ignores fails right away** - instead of spinning for two minutes, the button stops as soon as Happy Hare answers without starting the load, and says so. An unhomed printer that homes first is no longer marked failed early.
+- **Loading after preheat waits for the filament system** - if Happy Hare is already busy with its own load, HelixScreen waits for it to finish, sends nothing if the lane is already loaded, and drops the load with a message if an error came up meanwhile or it is still busy after a minute.
+- **The bypass toggle sends one command per change** - a double tap no longer homes the selector twice, and a tap while a change is still running says so.
+- **"Printer is busy" says why** - a refused jog names another client's running command and how long it has run, and no longer blames another client for your own filament operation.
+- **The nozzle heater stops waiting** when a load was never started.
+
+**AFC (Box Turtle and others)**
+
+- **Hub and cutter settings save, to the right file** - Cutter Enabled, Cut Distance, Hub Bowden Length and Assisted Retract are read from and saved to the AFC config file that holds the hub (AFC_Turtle_1.cfg on a standard Box Turtle). Before, they stayed on "Loading configuration..." and edits were never saved. Each save re-reads the file first, so changes made in a web editor are kept, and saves to one file never overwrite each other (including the tip forming tuner's). Where a hub's settings appear in more than one file, the one Klipper actually uses wins. Hub Bowden Length also takes effect at once; the others say they apply after the next Klipper restart. Purge length shows only when the config has a purge section.
+- **The tip-forming fields that pointed at a section AFC does not have are removed** - use the tip forming tuner, which edits AFC's real settings.
+
+**Translations and layout**
+
+- **The Controls screen follows a language change everywhere** - the calibration tile captions, "/ Off" after temperatures, the sensor and fan counts and the Home "All" button no longer stay in the old language, and ten more components now pass their translations through.
+- **Long translations fit** - Motors Off keeps its caption whole, long fan and sensor lines wrap, a heater name gives way to its icon where it can't fit beside the reading, and small screens use short labels instead of cutting them off.
+- **Labels that showed a placeholder or went blank** - several status and result labels (PID and MPC results, probe and bed mesh progress, a few headers) no longer show their placeholder or a stale translation over the live value.
+
+**Other**
+
+- **The one-line installer verifies releases on more printers** (#2312) - the release signature is fetched with whichever download tool works, with a plain-HTTP fallback (the signature still has to verify), and an unreachable server no longer stalls wget for minutes.
+- **AFC units without a prep sensor** (ACE, OpenAMS, HTLF, Claymore) report a runout at the load sensor and no longer draw a prep sensor they don't have.
+- **Better crash reports for out-of-memory kills** (#2314) - the kernel's report, memory and GPU figures are kept with the crash record and survive a reboot.
+- **Reopening a file while its preview downloads** no longer leaves the detail view marked ready with no preview.
+- **Plugin Install on screens without a clipboard** - Copy Command is hidden where it cannot work, and the command wraps only between words so it can be typed exactly.
+
 ## [1.2.0-alpha.10] - 2026-12-11
 
 The tenth alpha of the 1.2 line, published to the dev channel only. The big changes are a Printers dashboard that shows every configured printer at once, support for Elegoo's CANVAS multi-filament unit on the Centauri Carbon running COSMOS, the Petrol theme, and compact translation packs on every platform. It also draws the Flashforge VDS dryer, shows the real spool colors in the printer picture, and fixes the Chronograph clock face on small tiles. Alphas are development builds: expect rough edges, and stay on the stable or beta channel for a printer you depend on.
@@ -11514,6 +11558,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.2.0-alpha.11]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.10...v1.2.0-alpha.11
 [1.2.0-alpha.10]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.9...v1.2.0-alpha.10
 [1.2.0-alpha.9]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.8...v1.2.0-alpha.9
 [1.2.0-alpha.8]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.7...v1.2.0-alpha.8
