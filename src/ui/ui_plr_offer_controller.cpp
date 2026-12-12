@@ -127,6 +127,7 @@ PlrCapabilitySignals PlrOfferController::read_signals() const {
     caps.status_recovery_file = ps.print_state().pl_recovery_file();
     caps.saved_file_gates_offer = ps.print_state().plr_saved_file_gates_offer();
     caps.saved_recovery_file = ps.print_state().plr_saved_file();
+    caps.firmware_prompts_recovery = ps.print_state().plr_firmware_prompts_recovery();
     caps.plr_feature =
         ps.plugin_status_state().plugin_feature(kPlrFeatureName, kPlrFeatureMinVersion);
     caps.plugin_answer_pending =
