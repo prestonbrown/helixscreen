@@ -46,10 +46,10 @@
          a shorter row, which leaves the Calibration card room for labels -->
     <style name="action_row_landscape" height="#button_height"/>
     <style name="action_row_portrait" height="#controls_action_row_portrait"/>
-    <!-- Where Motors Off carries its label, Motion takes its own width and the
-         label the rest, so a long translation fits on one line. -->
+    <!-- Where Motors Off carries its label the row splits evenly; a longer Motors
+         caption takes the room it needs from Motion (fit_motors_tile). -->
     <style name="motion_btn_fill" width="0" flex_grow="1" pad_hor="0"/>
-    <style name="motion_btn_fit" width="content" flex_grow="0" pad_hor="#space_md"/>
+    <style name="motion_btn_fit" width="0" flex_grow="1" min_width="content" pad_hor="#space_sm"/>
     <style name="motors_slot_icon" width="#controls_toggle_width" flex_grow="0"/>
     <style name="motors_slot_label" width="0" min_width="#controls_toggle_width" flex_grow="1"/>
     <!-- 480x272 overrides, applied in state user_3 (see controls_micro) -->
@@ -214,9 +214,9 @@
               <bind_state_if_eq subject="z_offset_save_motion_blocked" state="disabled" ref_value="1"/>
               <event_cb trigger="clicked" callback="on_controls_save_z_offset"/>
             </ui_button>
-            <!-- Motion | Motors Off. Motors Off keeps a fixed tappable width and
-                 Motion takes the rest; Motors Off drops its label where the row is
-                 too short for one. -->
+            <!-- Motion | Motors Off, split evenly where Motors Off carries its label;
+                 where the row is too short for one, Motors Off keeps a fixed tappable
+                 width and Motion takes the rest. -->
             <lv_obj name="position_action_row"
                     width="100%" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
                     style_pad_gap="#space_xs" scrollable="false">
@@ -261,6 +261,8 @@
                 <bind_style_if name="motors_slot_label" cond="ui_breakpoint ge 2"/>
                 <!-- On ultrawide Motion sits in the side band and the wide button below replaces this tile. -->
                 <bind_flag_if_eq subject="controls_side_band" flag="hidden" ref_value="1"/>
+                <!-- Widened to fit its caption on one line where the row has room (fit_motors_tile). -->
+                <event_cb trigger="size_changed" callback="controls_motors_fit"/>
                 <home_action_tile name="btn_motors_tile"
                                   width="100%" height="100%" flex_grow="0" icon="engine" icon_variant="warning"
                                   alt_icon="engine_off" alt_icon_variant="secondary" icon_swap_subject="motors_enabled"

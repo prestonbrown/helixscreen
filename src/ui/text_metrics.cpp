@@ -4,6 +4,7 @@
 #include "helix/ui/text_metrics.h"
 
 #include "lvgl/src/misc/lv_text_private.h" // lv_text_get_width
+#include "theme_manager.h"
 
 #include <algorithm>
 #include <climits>
@@ -86,6 +87,11 @@ void fit_dropdown_to_text(lv_obj_t* dropdown) {
 int32_t label_width(lv_obj_t* label) {
     return text_width(lv_label_get_text(label), lv_obj_get_style_text_font(label, LV_PART_MAIN),
                       lv_obj_get_style_text_letter_space(label, LV_PART_MAIN));
+}
+
+int32_t gap_beside(lv_obj_t* line) {
+    const int32_t own = line ? lv_obj_get_style_pad_column(line, LV_PART_MAIN) : 0;
+    return std::max<int32_t>(own, theme_manager_get_spacing("space_xs"));
 }
 
 void show_label_that_fits(lv_obj_t* full, lv_obj_t* fallback, int32_t reserved) {

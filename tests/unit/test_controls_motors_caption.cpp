@@ -9,10 +9,12 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/scoped_geometry.h"
 #include "core/update_queue.h"
+#include "helix/ui/text_metrics.h"
 #include "lvgl/src/misc/lv_area_private.h" // lv_area_is_in
 #include "printer_state.h"
 #include "system_settings_manager.h"
 
+#include <cstdlib>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -97,6 +99,28 @@ TEST_CASE_METHOD(ControlsMotorsCaptionFixture,
 }
 
 TEST_CASE_METHOD(ControlsMotorsCaptionFixture,
+                 "Motion and Motors Off split the row evenly where the caption fits its half",
+                 "[controls][i18n][motors]") {
+    build_and_activate();
+    const int32_t motion = lv_obj_get_width(named(panel_obj, "btn_motion"));
+    const int32_t motors = lv_obj_get_width(named(panel_obj, "motors_slot"));
+    CHECK(std::abs(motion - motors) <= 2);
+
+    // On the app's 800x480 content width Russian's caption is wider than its
+    // half: Motors Off takes what it needs, and Motion keeps its own content.
+    helix::test::ScopedGeometry app_width(724, 480);
+    helix::SystemSettingsManager::instance().set_language("ru");
+    settle();
+    lv_obj_t* motion_btn = named(panel_obj, "btn_motion");
+    lv_obj_t* motion_content = lv_obj_get_child(motion_btn, 0);
+    CHECK(lv_obj_get_width(named(panel_obj, "motors_slot")) > lv_obj_get_width(motion_btn));
+    CHECK(lv_obj_get_content_width(motion_btn) >= lv_obj_get_width(motion_content));
+    lv_obj_t* caption = named(named(panel_obj, "btn_motors"), "home_tile_caption");
+    CHECK(lv_obj_get_height(caption) <=
+          lv_font_get_line_height(lv_obj_get_style_text_font(caption, LV_PART_MAIN)));
+}
+
+TEST_CASE_METHOD(ControlsMotorsCaptionFixture,
                  "Motion drops its icon, never its label, where the label cannot fit beside it",
                  "[controls][i18n][motors]") {
     helix::test::ScopedGeometry tiny(480, 320);
@@ -129,14 +153,20 @@ TEST_CASE_METHOD(ControlsMotorsCaptionFixture,
                  "[controls][i18n][calib-grid]") {
     helix::test::ScopedGeometry micro(480, 272);
     build_and_activate();
-    // French names the bed mesh at its longest.
-    helix::SystemSettingsManager::instance().set_language("fr");
-    settle();
-
     lv_obj_t* tile = named(panel_obj, "btn_bed_mesh");
     lv_obj_t* caption = named(tile, "home_tile_caption");
     REQUIRE_FALSE(lv_obj_is_hidden(caption));
-    // The caption spans the tile, so a caption longer than the tile wraps inside
-    // it rather than running past both edges.
-    CHECK(lv_obj_get_width(caption) == lv_obj_get_content_width(tile));
+    // A caption longer than any shipped one still lies inside the tile, wrapped.
+    lv_label_set_text(caption, "Maillage du plateau et vis de réglage");
+    lv_obj_update_layout(test_screen());
+    REQUIRE(helix::ui::label_width(caption) > lv_obj_get_content_width(tile));
+
+    // The caption lies inside the tile, on more than one line.
+    lv_area_t box;
+    lv_area_t text;
+    lv_obj_get_coords(tile, &box);
+    lv_obj_get_coords(caption, &text);
+    CHECK(lv_area_is_in(&text, &box, 0));
+    const lv_font_t* face = lv_obj_get_style_text_font(caption, LV_PART_MAIN);
+    CHECK(lv_obj_get_height(caption) > lv_font_get_line_height(face));
 }

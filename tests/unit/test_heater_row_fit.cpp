@@ -15,6 +15,9 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "theme_manager.h"
+
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 
@@ -68,4 +71,50 @@ TEST_CASE_METHOD(XMLTestFixture, "a heater row keeps its name only where the lin
     lv_obj_set_width(lv_obj_get_parent(tight), 400);
     lv_obj_update_layout(test_screen());
     CHECK(name_shown(tight));
+}
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "a heater row's name never touches its reading, at any width near the boundary",
+                 "[heater_row][i18n]") {
+    helix::ui::register_heater_row_callbacks();
+    lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 290);
+    lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 0);
+    lv_obj_t* row = bed_row(test_screen(), 400, "A rather long heater name");
+    lv_obj_t* host = lv_obj_get_parent(row);
+    lv_obj_t* label = lv_obj_find_by_name(row, "heater_row_label");
+    lv_obj_t* slot = lv_obj_find_by_name(row, "heater_row_name_slot");
+    lv_obj_t* reading = lv_obj_find_by_name(row, "heater_row_reading");
+    REQUIRE(label != nullptr);
+    REQUIRE(slot != nullptr);
+    REQUIRE(reading != nullptr);
+    const int32_t min_gap = theme_manager_get_spacing("space_xs");
+
+    // Walk the width down a pixel at a time across the point where the name goes.
+    std::string bad;
+    int shown = 0;
+    int hidden = 0;
+    for (int32_t width = 320; width >= 120; --width) {
+        lv_obj_set_width(host, width);
+        lv_obj_update_layout(test_screen());
+        lv_area_t row_box;
+        lv_area_t name_box;
+        lv_area_t reading_box;
+        lv_obj_get_coords(row, &row_box);
+        lv_obj_get_coords(label, &name_box);
+        lv_obj_get_coords(reading, &reading_box);
+        if (reading_box.x2 > row_box.x2) {
+            bad += "reading cut at " + std::to_string(width) + "; ";
+        }
+        if (lv_obj_is_hidden(slot)) {
+            ++hidden;
+        } else {
+            ++shown;
+            if (name_box.x2 + min_gap > reading_box.x1) {
+                bad += "name touches at " + std::to_string(width) + "; ";
+            }
+        }
+    }
+    REQUIRE(shown > 0);
+    REQUIRE(hidden > 0);
+    CHECK(bad == "");
 }

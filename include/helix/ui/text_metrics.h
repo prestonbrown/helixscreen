@@ -55,6 +55,13 @@ constexpr bool fits_beside(int32_t room, int32_t reserved, int32_t wide) {
 }
 
 /**
+ * @brief The gap a flex line keeps between two of its items: its column padding,
+ *        and never less than #space_xs, so two texts placed beside each other
+ *        cannot touch where the line sets no gap of its own.
+ */
+int32_t gap_beside(lv_obj_t* line);
+
+/**
  * @brief Widen a closed dropdown so its button text and arrow both fit.
  *
  * lv_dropdown reports no content width, so width="content" falls back to the
