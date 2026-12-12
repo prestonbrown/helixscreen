@@ -1352,10 +1352,12 @@
   <translation tag="Could not move the plate" fr="Impossible de déplacer le plateau"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." fr="Impossible d&apos;ouvrir le flux de l&apos;accéléromètre de Klipper. Vérifiez que Klipper fonctionne, puis réessayez."/>
   <translation tag="Could not open a browser for the update" fr="Impossible d&apos;ouvrir un navigateur pour la mise à jour"/>
+  <translation tag="Could not open the App Store" fr="Impossible d&apos;ouvrir l&apos;App Store"/>
   <translation tag="Could not parse tips database" fr="Impossible d&apos;analyser la base de données de conseils"/>
   <translation tag="Could not pick up head T{1}" fr="Impossible de prendre la tête T{1}"/>
   <translation tag="Could not prepare a folder for the update log" fr="Impossible de préparer un dossier pour le journal de mise à jour"/>
   <translation tag="Could not reach Spoolman at" fr="Impossible de joindre Spoolman à"/>
+  <translation tag="Could not read the AFC config" fr="Impossible de lire la configuration AFC"/>
   <translation tag="Could not read the current IPv4 settings." fr="Impossible de lire les paramètres IPv4 actuels."/>
   <translation tag="Could not read the free space on the printer" fr="Impossible de lire l&apos;espace libre de l&apos;imprimante"/>
   <translation tag="Could not read the printer&apos;s limits: {}" fr="Impossible de lire les limites de l&apos;imprimante : {}"/>
@@ -4790,6 +4792,7 @@
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." fr="Choisissez la luminosité de l&apos;écran et quand il se met en veille. Vous pourrez tout modifier plus tard dans Paramètres."/>
   <translation tag="Set the slot&apos;s filament information, or load the slot by hand." fr="Renseignez les informations de filament du slot, ou chargez le slot à la main."/>
   <translation tag="Set this to Spoolman&apos;s currency if you use both." fr="Choisissez ici la devise de Spoolman si vous utilisez les deux."/>
+  <translation tag="Set to {} in the config, outside this control&apos;s range" fr="Réglé à {} dans la configuration, hors de la plage de ce réglage"/>
   <translation tag="Set up" fr="Configurer"/>
   <translation tag="Set up your label printer in Settings" fr="Configurez votre imprimante d&apos;étiquettes dans les Paramètres"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." fr="Indiquez ce qui est réellement sélectionné et chargé. Rien ne bouge."/>
@@ -5849,6 +5852,7 @@
   <translation tag="This toolhead has no automatic feeder. Load the filament by hand." fr="Cette tête d&apos;outil n&apos;a pas d&apos;alimentateur automatique. Chargez le filament à la main."/>
   <translation tag="This toolhead has no flow type to change" fr="Cette tête d&apos;outil n&apos;a pas de type de débit à modifier"/>
   <translation tag="This toolhead has no such flow type" fr="Cette tête d&apos;outil n&apos;a pas ce type de débit"/>
+  <translation tag="This unit has no calibration" fr="Cette unité n&apos;a pas de calibration"/>
   <translation tag="This update asks for new permissions:" fr="Cette mise à jour demande de nouvelles autorisations :"/>
   <translation tag="This update removes HelixScreen from the printer." fr="Cette mise à jour supprime HelixScreen de l&apos;imprimante."/>
   <translation tag="This upgrades the printer&apos;s operating system packages." fr="Cette opération met à jour les paquets du système d&apos;exploitation de l&apos;imprimante."/>
@@ -6309,6 +6313,7 @@
   <translation tag="Waiting for the AFC configuration" fr="En attente de la configuration AFC"/>
   <translation tag="Waiting for the chamber to heat" fr="Attente du chauffage de la chambre"/>
   <translation tag="Waiting for the filament system to report its state" fr="En attente de l&apos;état du système de filament"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" fr="En attente de la longueur de bowden du hub"/>
   <translation tag="Waiting for the printer" fr="Attente de l&apos;imprimante"/>
   <translation tag="Waiting for the printer to finish" fr="En attente de la fin de l&apos;imprimante"/>
   <translation tag="Waiting for the printer to finish its command" fr="En attente de la fin de la commande de l&apos;imprimante"/>

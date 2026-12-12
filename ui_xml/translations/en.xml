@@ -1346,10 +1346,12 @@
   <translation tag="Could not move the plate" en="Could not move the plate"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." en="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry."/>
   <translation tag="Could not open a browser for the update" en="Could not open a browser for the update"/>
+  <translation tag="Could not open the App Store" en="Could not open the App Store"/>
   <translation tag="Could not parse tips database" en="Could not parse tips database"/>
   <translation tag="Could not pick up head T{1}" en="Could not pick up head T{1}"/>
   <translation tag="Could not prepare a folder for the update log" en="Could not prepare a folder for the update log"/>
   <translation tag="Could not reach Spoolman at" en="Could not reach Spoolman at"/>
+  <translation tag="Could not read the AFC config" en="Could not read the AFC config"/>
   <translation tag="Could not read the current IPv4 settings." en="Could not read the current IPv4 settings."/>
   <translation tag="Could not read the free space on the printer" en="Could not read the free space on the printer"/>
   <translation tag="Could not read the printer&apos;s limits: {}" en="Could not read the printer&apos;s limits: {}"/>
@@ -4784,6 +4786,7 @@
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." en="Set the screen brightness and when it rests. You can change these later in Settings."/>
   <translation tag="Set the slot&apos;s filament information, or load the slot by hand." en="Set the slot&apos;s filament information, or load the slot by hand."/>
   <translation tag="Set this to Spoolman&apos;s currency if you use both." en="Set this to Spoolman&apos;s currency if you use both."/>
+  <translation tag="Set to {} in the config, outside this control&apos;s range" en="Set to {} in the config, outside this control&apos;s range"/>
   <translation tag="Set up" en="Set up"/>
   <translation tag="Set up your label printer in Settings" en="Set up your label printer in Settings"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." en="Set what is really selected and loaded. Nothing moves."/>
@@ -5843,6 +5846,7 @@
   <translation tag="This toolhead has no automatic feeder. Load the filament by hand." en="This toolhead has no automatic feeder. Load the filament by hand."/>
   <translation tag="This toolhead has no flow type to change" en="This toolhead has no flow type to change"/>
   <translation tag="This toolhead has no such flow type" en="This toolhead has no such flow type"/>
+  <translation tag="This unit has no calibration" en="This unit has no calibration"/>
   <translation tag="This update asks for new permissions:" en="This update asks for new permissions:"/>
   <translation tag="This update removes HelixScreen from the printer." en="This update removes HelixScreen from the printer."/>
   <translation tag="This upgrades the printer&apos;s operating system packages." en="This upgrades the printer&apos;s operating system packages."/>
@@ -6303,6 +6307,7 @@
   <translation tag="Waiting for the AFC configuration" en="Waiting for the AFC configuration"/>
   <translation tag="Waiting for the chamber to heat" en="Waiting for the chamber to heat"/>
   <translation tag="Waiting for the filament system to report its state" en="Waiting for the filament system to report its state"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" en="Waiting for the hub&apos;s bowden length"/>
   <translation tag="Waiting for the printer" en="Waiting for the printer"/>
   <translation tag="Waiting for the printer to finish" en="Waiting for the printer to finish"/>
   <translation tag="Waiting for the printer to finish its command" en="Waiting for the printer to finish its command"/>

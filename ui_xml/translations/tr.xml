@@ -1346,10 +1346,12 @@
   <translation tag="Could not move the plate" tr="Tabla hareket ettirilemedi"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." tr="Klipper ivmeölçer veri akışı açılamadı. Klipper&apos;ın çalıştığını kontrol edip tekrar deneyin."/>
   <translation tag="Could not open a browser for the update" tr="Güncelleme için tarayıcı açılamadı"/>
+  <translation tag="Could not open the App Store" tr="App Store açılamadı"/>
   <translation tag="Could not parse tips database" tr="İpucu veritabanı okunamadı"/>
   <translation tag="Could not pick up head T{1}" tr="T{1} kafası alınamadı"/>
   <translation tag="Could not prepare a folder for the update log" tr="Güncelleme günlüğü için klasör hazırlanamadı"/>
   <translation tag="Could not reach Spoolman at" tr="Spoolman adresine ulaşılamadı:"/>
+  <translation tag="Could not read the AFC config" tr="AFC yapılandırması okunamadı"/>
   <translation tag="Could not read the current IPv4 settings." tr="Mevcut IPv4 ayarları okunamadı."/>
   <translation tag="Could not read the free space on the printer" tr="Yazıcının boş alanı okunamadı"/>
   <translation tag="Could not read the printer&apos;s limits: {}" tr="Yazıcının sınırları okunamadı: {}"/>
@@ -4784,6 +4786,7 @@
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." tr="Parlaklık ve uyku süresini ayarlayın. Daha sonra değiştirilebilir."/>
   <translation tag="Set the slot&apos;s filament information, or load the slot by hand." tr="Yuvanın filament bilgilerini belirleyin veya yuvaya filamenti elle yükleyin."/>
   <translation tag="Set this to Spoolman&apos;s currency if you use both." tr="Her ikisini de kullanıyorsanız bu birimi Spoolman&apos;ın para birimiyle eşleştirin."/>
+  <translation tag="Set to {} in the config, outside this control&apos;s range" tr="Yapılandırmada {} olarak ayarlı, bu kontrolün aralığı dışında"/>
   <translation tag="Set up" tr="Kur"/>
   <translation tag="Set up your label printer in Settings" tr="Etiket yazıcınızı Ayarlar&apos;dan kurun"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." tr="Gerçekte seçili ve yüklü olanı belirtin. Herhangi bir hareket gerçekleşmez."/>
@@ -5843,6 +5846,7 @@
   <translation tag="This toolhead has no automatic feeder. Load the filament by hand." tr="Bu baskı kafasında otomatik besleyici yok. Filamenti elle yükleyin."/>
   <translation tag="This toolhead has no flow type to change" tr="Bu baskı kafasında değiştirilebilecek akış türü yok"/>
   <translation tag="This toolhead has no such flow type" tr="Bu baskı kafasında böyle bir akış türü yok"/>
+  <translation tag="This unit has no calibration" tr="Bu ünitenin kalibrasyonu yok"/>
   <translation tag="This update asks for new permissions:" tr="Bu güncelleme yeni izinler istiyor:"/>
   <translation tag="This update removes HelixScreen from the printer." tr="Bu güncelleme HelixScreen’i yazıcıdan kaldırır."/>
   <translation tag="This upgrades the printer&apos;s operating system packages." tr="Bu işlem yazıcının işletim sistemi paketlerini yükseltir."/>
@@ -6303,6 +6307,7 @@
   <translation tag="Waiting for the AFC configuration" tr="AFC yapılandırması bekleniyor"/>
   <translation tag="Waiting for the chamber to heat" tr="Kabinin ısınması bekleniyor"/>
   <translation tag="Waiting for the filament system to report its state" tr="Filament sisteminin durum bildirmesi bekleniyor"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" tr="Hub&apos;dan bowden uzunluğu bekleniyor"/>
   <translation tag="Waiting for the printer" tr="Yazıcı bekleniyor"/>
   <translation tag="Waiting for the printer to finish" tr="Yazıcının işlemi bitirmesi bekleniyor"/>
   <translation tag="Waiting for the printer to finish its command" tr="Yazıcının komutu tamamlaması bekleniyor"/>

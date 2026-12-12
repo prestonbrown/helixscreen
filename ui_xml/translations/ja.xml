@@ -1346,10 +1346,12 @@
   <translation tag="Could not move the plate" ja="ベッドを動かせませんでした"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." ja="Klipper の加速度センサーストリームを開けませんでした。Klipper が動作しているか確認して、再試行してください。"/>
   <translation tag="Could not open a browser for the update" ja="更新用のブラウザを開けませんでした"/>
+  <translation tag="Could not open the App Store" ja="App Storeを開けませんでした"/>
   <translation tag="Could not parse tips database" ja="ヒントデータベースを解析できませんでした"/>
   <translation tag="Could not pick up head T{1}" ja="ヘッド T{1} を取り上げられませんでした"/>
   <translation tag="Could not prepare a folder for the update log" ja="更新ログ用のフォルダーを作成できませんでした"/>
   <translation tag="Could not reach Spoolman at" ja="Spoolman に接続できません:"/>
+  <translation tag="Could not read the AFC config" ja="AFCの設定を読み込めませんでした"/>
   <translation tag="Could not read the current IPv4 settings." ja="現在のIPv4設定を読み取れませんでした。"/>
   <translation tag="Could not read the free space on the printer" ja="プリンターの空き容量を読み取れませんでした"/>
   <translation tag="Could not read the printer&apos;s limits: {}" ja="プリンターの限界値を読み取れませんでした: {}"/>
@@ -4784,6 +4786,7 @@
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." ja="画面の明るさと休止するタイミングを設定します。すべて後で「設定」から変更できます。"/>
   <translation tag="Set the slot&apos;s filament information, or load the slot by hand." ja="スロットのフィラメント情報を設定するか、スロットに手動で装填してください。"/>
   <translation tag="Set this to Spoolman&apos;s currency if you use both." ja="両方を使う場合は、ここを Spoolman の通貨に合わせてください。"/>
+  <translation tag="Set to {} in the config, outside this control&apos;s range" ja="設定で{}に設定されています。この操作の範囲外です"/>
   <translation tag="Set up" ja="セットアップ"/>
   <translation tag="Set up your label printer in Settings" ja="設定でラベルプリンターをセットアップしてください"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." ja="実際に選択・装填されている状態を設定します。何も動きません。"/>
@@ -5843,6 +5846,7 @@
   <translation tag="This toolhead has no automatic feeder. Load the filament by hand." ja="このツールヘッドには自動フィーダーがありません。フィラメントを手動で装填してください。"/>
   <translation tag="This toolhead has no flow type to change" ja="このツールヘッドには変更できるフロータイプがありません"/>
   <translation tag="This toolhead has no such flow type" ja="このツールヘッドにそのフロータイプはありません"/>
+  <translation tag="This unit has no calibration" ja="このユニットにはキャリブレーションがありません"/>
   <translation tag="This update asks for new permissions:" ja="この更新は新しい権限を要求します："/>
   <translation tag="This update removes HelixScreen from the printer." ja="この更新はプリンターから HelixScreen を削除します。"/>
   <translation tag="This upgrades the printer&apos;s operating system packages." ja="プリンターのOSパッケージを更新します。"/>
@@ -6303,6 +6307,7 @@
   <translation tag="Waiting for the AFC configuration" ja="AFCの設定を待っています"/>
   <translation tag="Waiting for the chamber to heat" ja="チャンバーの加熱を待っています"/>
   <translation tag="Waiting for the filament system to report its state" ja="フィラメントシステムの状態報告を待機中"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" ja="ハブのボーデン長を待っています"/>
   <translation tag="Waiting for the printer" ja="プリンターを待っています"/>
   <translation tag="Waiting for the printer to finish" ja="プリンターの終了を待っています"/>
   <translation tag="Waiting for the printer to finish its command" ja="プリンターのコマンド終了を待っています"/>

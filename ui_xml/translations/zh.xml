@@ -1346,10 +1346,12 @@
   <translation tag="Could not move the plate" zh="无法移动热床"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." zh="无法打开 Klipper 的加速度计数据流。请检查 Klipper 是否在运行，然后重试。"/>
   <translation tag="Could not open a browser for the update" zh="无法打开浏览器进行更新"/>
+  <translation tag="Could not open the App Store" zh="无法打开 App Store"/>
   <translation tag="Could not parse tips database" zh="无法解析提示数据库"/>
   <translation tag="Could not pick up head T{1}" zh="无法拾取工具头 T{1}"/>
   <translation tag="Could not prepare a folder for the update log" zh="无法为更新日志准备文件夹"/>
   <translation tag="Could not reach Spoolman at" zh="无法连接 Spoolman："/>
+  <translation tag="Could not read the AFC config" zh="无法读取 AFC 配置"/>
   <translation tag="Could not read the current IPv4 settings." zh="无法读取当前的 IPv4 设置。"/>
   <translation tag="Could not read the free space on the printer" zh="无法读取打印机的可用空间"/>
   <translation tag="Could not read the printer&apos;s limits: {}" zh="无法读取打印机的限制：{}"/>
@@ -4784,6 +4786,7 @@
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." zh="设置屏幕亮度以及何时休眠。以后可在“设置”中更改。"/>
   <translation tag="Set the slot&apos;s filament information, or load the slot by hand." zh="请设置该槽位的耗材信息，或手动加载该槽位。"/>
   <translation tag="Set this to Spoolman&apos;s currency if you use both." zh="如果两者都使用，请在此设置为 Spoolman 的货币。"/>
+  <translation tag="Set to {} in the config, outside this control&apos;s range" zh="配置中设为 {}，超出此控件的范围"/>
   <translation tag="Set up" zh="设置"/>
   <translation tag="Set up your label printer in Settings" zh="在设置中配置标签打印机"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." zh="设置实际选择和加载的状态。不会移动任何部件。"/>
@@ -5843,6 +5846,7 @@
   <translation tag="This toolhead has no automatic feeder. Load the filament by hand." zh="此工具头没有自动送料器。请手动装入耗材。"/>
   <translation tag="This toolhead has no flow type to change" zh="此工具头没有可更改的流量类型"/>
   <translation tag="This toolhead has no such flow type" zh="此工具头没有该流量类型"/>
+  <translation tag="This unit has no calibration" zh="此单元没有校准"/>
   <translation tag="This update asks for new permissions:" zh="此更新请求新的权限："/>
   <translation tag="This update removes HelixScreen from the printer." zh="此更新会从打印机上移除 HelixScreen。"/>
   <translation tag="This upgrades the printer&apos;s operating system packages." zh="这将升级打印机的操作系统软件包。"/>
@@ -6303,6 +6307,7 @@
   <translation tag="Waiting for the AFC configuration" zh="正在等待 AFC 配置"/>
   <translation tag="Waiting for the chamber to heat" zh="正在等待腔室加热"/>
   <translation tag="Waiting for the filament system to report its state" zh="正在等待耗材系统报告状态"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" zh="正在等待集线器的波顿管长度"/>
   <translation tag="Waiting for the printer" zh="正在等待打印机"/>
   <translation tag="Waiting for the printer to finish" zh="正在等待打印机完成"/>
   <translation tag="Waiting for the printer to finish its command" zh="正在等待打印机完成命令"/>

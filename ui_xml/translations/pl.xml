@@ -1391,10 +1391,12 @@
   <translation tag="Could not move the plate" pl="Nie udało się przesunąć płyty"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." pl="Nie udało się otworzyć strumienia akcelerometru Klippera. Sprawdź, czy Klipper działa, i spróbuj ponownie."/>
   <translation tag="Could not open a browser for the update" pl="Nie udało się otworzyć przeglądarki dla aktualizacji"/>
+  <translation tag="Could not open the App Store" pl="Nie udało się otworzyć App Store"/>
   <translation tag="Could not parse tips database" pl="Nie udało się przetworzyć bazy wskazówek"/>
   <translation tag="Could not pick up head T{1}" pl="Nie udało się pobrać głowicy T{1}"/>
   <translation tag="Could not prepare a folder for the update log" pl="Nie udało się przygotować folderu na log aktualizacji"/>
   <translation tag="Could not reach Spoolman at" pl="Nie udało się połączyć ze Spoolman pod"/>
+  <translation tag="Could not read the AFC config" pl="Nie udało się odczytać konfiguracji AFC"/>
   <translation tag="Could not read the current IPv4 settings." pl="Nie udało się odczytać bieżących ustawień IPv4."/>
   <translation tag="Could not read the free space on the printer" pl="Nie udało się odczytać wolnego miejsca na drukarce"/>
   <translation tag="Could not read the printer&apos;s limits: {}" pl="Nie udało się odczytać limitów drukarki: {}"/>
@@ -4844,6 +4846,7 @@
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." pl="Ustaw jasność ekranu i kiedy ma się wygaszać. Zmienisz to później w Ustawieniach."/>
   <translation tag="Set the slot&apos;s filament information, or load the slot by hand." pl="Ustaw informacje o filamencie slotu albo załaduj slot ręcznie."/>
   <translation tag="Set this to Spoolman&apos;s currency if you use both." pl="Jeśli używasz obu, ustaw tu walutę Spoolman."/>
+  <translation tag="Set to {} in the config, outside this control&apos;s range" pl="Ustawiono {} w konfiguracji, poza zakresem tego suwaka"/>
   <translation tag="Set up" pl="Skonfiguruj"/>
   <translation tag="Set up your label printer in Settings" pl="Skonfiguruj drukarkę etykiet w Ustawieniach"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." pl="Ustaw, co jest naprawdę wybrane i załadowane. Nic się nie poruszy."/>
@@ -5909,6 +5912,7 @@
   <translation tag="This toolhead has no automatic feeder. Load the filament by hand." pl="Ta głowica nie ma automatycznego podajnika. Załaduj filament ręcznie."/>
   <translation tag="This toolhead has no flow type to change" pl="Ta głowica nie ma typu przepływu do zmiany"/>
   <translation tag="This toolhead has no such flow type" pl="Ta głowica nie ma takiego typu przepływu"/>
+  <translation tag="This unit has no calibration" pl="Ta jednostka nie ma kalibracji"/>
   <translation tag="This update asks for new permissions:" pl="Ta aktualizacja wymaga nowych uprawnień:"/>
   <translation tag="This update removes HelixScreen from the printer." pl="Ta aktualizacja usuwa HelixScreen z drukarki."/>
   <translation tag="This upgrades the printer&apos;s operating system packages." pl="To aktualizuje pakiety systemu operacyjnego drukarki."/>
@@ -6369,6 +6373,7 @@
   <translation tag="Waiting for the AFC configuration" pl="Oczekiwanie na konfigurację AFC"/>
   <translation tag="Waiting for the chamber to heat" pl="Oczekiwanie na nagrzanie komory"/>
   <translation tag="Waiting for the filament system to report its state" pl="Oczekiwanie na stan systemu filamentu"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" pl="Oczekiwanie na długość bowdena z huba"/>
   <translation tag="Waiting for the printer" pl="Oczekiwanie na drukarkę"/>
   <translation tag="Waiting for the printer to finish" pl="Oczekiwanie, aż drukarka skończy"/>
   <translation tag="Waiting for the printer to finish its command" pl="Oczekiwanie, aż drukarka dokończy polecenie"/>
