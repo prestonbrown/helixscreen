@@ -518,15 +518,12 @@ void MacrosPanel::fetch_params_and_execute(const std::string& macro_name) {
     // part on the bed: one confirmation, never a refusal.
     if (first == helix::MacroRunAction::ConfirmHeldJob) {
         pending_held_macro_ = macro_name;
-        std::string msg =
-            fmt::format(lv_tr("A print is on the bed. {} may move the toolhead into it. Run it?"),
-                        prettify_macro_name(macro_name));
         helix::ui::ConfirmOptions opts;
         opts.on_cancel = [this] { pending_held_macro_.clear(); };
         opts.on_dismiss = [this] { pending_held_macro_.clear(); };
         opts.owner_token = lifetime_.token();
-        helix::ui::modal_confirm(
-            lv_tr("Run Macro During Print?"), msg.c_str(), ModalSeverity::Warning, lv_tr("Run"),
+        helix::ui::confirm_macro_during_print(
+            prettify_macro_name(macro_name),
             [this] {
                 std::string macro = pending_held_macro_;
                 pending_held_macro_.clear();

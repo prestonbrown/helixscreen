@@ -7,6 +7,7 @@
 #include "ui_modal.h"
 #include "ui_toast_manager.h"
 
+#include "app_globals.h"
 #include "core/observer_factory.h"
 #include "format_utils.h"
 #include "led/led_controller.h"
@@ -14,6 +15,8 @@
 #include "macro_executor.h"
 #include "macro_param_defaults.h"
 #include "moonraker_api.h"
+#include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 #include "src/ui/panel_widgets/led_widget.h"
@@ -241,7 +244,29 @@ void run_macro_button(StandardMacroSlot slot, IMoonrakerAPI* api, const Lifetime
     run_req.prompt_for_params = false;
     run_req.confirm_plain_run = SafetySettingsManager::instance().get_macro_require_confirmation();
     run_req.saved_values = MacroParamDefaults::instance().get(info.get_macro()).values;
+    run_req.job_holds_machine =
+        job_holds_machine(get_printer_state().print_state().get_print_lifecycle());
     const MacroRunDecision decision = decide_macro_run(cached, run_req);
+
+    // The Controls buttons grey out during a print, but the Filament panel's Clean
+    // and the remote-control server reach here with a print on the bed.
+    if (decision.action == MacroRunAction::ConfirmHeldJob) {
+        ui::ConfirmOptions opts;
+        opts.on_dismiss = [&confirmation] { confirmation = nullptr; };
+        opts.owner_token = owner;
+        MacroRunRequest confirmed = run_req;
+        confirmed.held_job_confirmed = true;
+        const std::map<std::string, std::string> params =
+            decide_macro_run(cached, confirmed).params;
+        confirmation = ui::confirm_macro_during_print(
+            info.translated_name(),
+            [&confirmation, slot, api, params] {
+                confirmation = nullptr; // the dialog closes itself
+                run_macro_slot(slot, api, params);
+            },
+            opts);
+        return;
+    }
     if (decision.action != MacroRunAction::ConfirmRun) {
         run_macro_slot(slot, api, decision.params);
         return;
