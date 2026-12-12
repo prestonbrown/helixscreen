@@ -7149,8 +7149,8 @@ void AmsBackendAfc::load_afc_configs() {
         macro_vars_config_ = std::make_unique<AfcConfigManager>(api_, lifetime_.token());
     }
 
-    // Track completion of both loads
-    auto loads_remaining = std::make_shared<std::atomic<int>>(2);
+    // Track completion of AFC.cfg, the macro vars and the unit files
+    auto loads_remaining = std::make_shared<std::atomic<int>>(3);
 
     // Callbacks from download_file run on the libhv background thread.
     // configs_loaded_ is std::atomic<bool> — the store (release) after both loads complete
@@ -7165,7 +7165,7 @@ void AmsBackendAfc::load_afc_configs() {
             return;
         }
         token.defer("AmsBackendAfc::load_afc_configs_done", [this]() {
-            // Both loads complete — release barrier ensures parser state is visible
+            // Every load complete — release barrier ensures parser state is visible
             configs_loading_.store(false, std::memory_order_relaxed);
             configs_loaded_.store(true, std::memory_order_release);
             spdlog::info("[AMS AFC] Config files loaded");
@@ -7194,6 +7194,8 @@ void AmsBackendAfc::load_afc_configs() {
             }
             check_done();
         });
+
+    load_afc_unit_configs(check_done);
 }
 
 float AmsBackendAfc::get_macro_var_float(const std::string& key, float default_val) const {
@@ -7314,8 +7316,9 @@ void erase_action_ids(std::vector<helix::printer::DeviceAction>& actions,
                   actions.end());
 }
 
-/// Where a config-backed action reads its value: the first [AFC_hub] section, a
-/// named section of AFC.cfg, or a variable of AFC_Macro_Vars.cfg.
+/// Where a config-backed action reads its value: the [AFC_hub] section of the hub the bowden
+/// slider sets, in whichever AFC file holds it; a named section of AFC.cfg; or a variable of
+/// AFC_Macro_Vars.cfg.
 enum class ConfigSource : uint8_t { Hub, Afc, Macro };
 
 struct ConfigBackedAction {
@@ -7503,17 +7506,11 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     const LoadState cfg_state = state_of(afc_config_);
     const LoadState macro_state = state_of(macro_vars_config_);
 
-    std::string hub_section;
-    if (cfg_ready) {
-        auto hubs = afc_config_->parser().get_sections_matching("AFC_hub");
-        if (!hubs.empty()) {
-            hub_section = hubs[0];
-        }
-    }
-    bool hub_ready = cfg_ready && !hub_section.empty();
-
-    bool has_changes = (afc_config_ && afc_config_->has_unsaved_changes()) ||
-                       (macro_vars_config_ && macro_vars_config_->has_unsaved_changes());
+    // The hub the bowden slider sets, in whichever file holds its section (AFC.cfg, or the
+    // unit's own AFC_<unit>.cfg as AFC's installer writes it).
+    const HubConfig hub = loaded ? hub_config_unlocked(bowden_hub_unlocked(-1)) : HubConfig{};
+    const bool hub_ready = hub.config != nullptr;
+    const bool hub_failed = loaded && !hub_ready && hub_config_fetch_failed();
 
     for (auto& a : actions) {
         const auto* row = find_config_backed_action(a.id);
@@ -7525,17 +7522,21 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
                                                                 : cfg_ready;
         a.enabled = ready;
         if (!ready) {
-            const LoadState state = row->source == ConfigSource::Macro ? macro_state : cfg_state;
-            a.disable_reason = state == LoadState::Failed ? TR_NOOP("Could not read the AFC config")
-                                                          : TR_NOOP("Loading configuration...");
+            const bool failed = row->source == ConfigSource::Hub ? hub_failed
+                                : row->source == ConfigSource::Macro
+                                    ? macro_state == LoadState::Failed
+                                    : cfg_state == LoadState::Failed;
+            a.disable_reason = failed ? TR_NOOP("Could not read the AFC config")
+                                      : TR_NOOP("Loading configuration...");
             continue;
         }
         if (row->source == ConfigSource::Macro) {
             a.current_value = std::any(get_macro_var_float(row->key, row->fallback));
             continue;
         }
-        const auto& parser = afc_config_->parser();
-        const std::string section = row->source == ConfigSource::Hub ? hub_section : row->section;
+        const bool on_hub = row->source == ConfigSource::Hub;
+        const auto& parser = on_hub ? hub.config->parser() : afc_config_->parser();
+        const std::string section = on_hub ? hub.section : row->section;
         if (row->is_bool) {
             a.current_value = std::any(parser.get_bool(section, row->key, row->fallback != 0.0f));
         } else {
@@ -7543,9 +7544,9 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
         }
     }
 
-    // A setting whose file the printer does not have, or whose [AFC_hub] section the file
-    // lacks, has nothing to edit (COSMOS keeps AFC's config read-only elsewhere, with no
-    // AFC/AFC.cfg), so it goes. A fetch that failed keeps it, disabled, saying so.
+    // A setting whose file the printer does not have, or whose hub's [AFC_hub] section no
+    // loaded file holds, has nothing to edit (COSMOS keeps AFC's config read-only elsewhere,
+    // with no AFC/ directory), so it goes. A fetch that failed keeps it, disabled, saying so.
     actions.erase(std::remove_if(actions.begin(), actions.end(),
                                  [&](const DeviceAction& a) {
                                      const auto* row = find_config_backed_action(a.id);
@@ -7555,9 +7556,10 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
                                      if (row->source == ConfigSource::Macro) {
                                          return macro_state == LoadState::Missing;
                                      }
-                                     return cfg_state == LoadState::Missing ||
-                                            (row->source == ConfigSource::Hub && cfg_ready &&
-                                             !hub_ready);
+                                     if (row->source == ConfigSource::Hub) {
+                                         return loaded && !hub_failed;
+                                     }
+                                     return cfg_state == LoadState::Missing;
                                  }),
                   actions.end());
 
@@ -7847,25 +7849,35 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         return AmsErrorHelper::success();
     }
 
-    // Config-backed hub and tip-forming macro var actions
-    // Each marks its file dirty; the user saves the changes together.
+    // Config-backed hub and tip-forming macro var actions. A hub setting is written at once
+    // to the file holding the hub's section; a macro var only marks its file dirty.
     if (const auto* row = find_config_backed_action(action_id);
         row != nullptr && row->source != ConfigSource::Afc) {
         const bool hub = row->source == ConfigSource::Hub;
-        AfcConfigManager* config = hub ? afc_config_.get() : macro_vars_config_.get();
-        if (!config || !config->is_loaded()) {
-            return AmsError(AmsResult::WRONG_STATE,
-                            hub ? "AFC config not loaded" : "Macro vars config not loaded",
-                            lv_tr("Configuration not available"), lv_tr("Wait for config to load"));
-        }
+        AfcConfigManager* config = nullptr;
         std::string section = kMacroVarsSection;
         if (hub) {
-            auto hubs = config->parser().get_sections_matching("AFC_hub");
-            if (hubs.empty()) {
+            HubConfig found;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                // The hub the bowden slider sets, as get_device_actions() showed it.
+                if (configs_loaded_.load(std::memory_order_acquire)) {
+                    found = hub_config_unlocked(bowden_hub_unlocked(-1));
+                }
+            }
+            if (!found.config) {
                 return AmsError(AmsResult::WRONG_STATE, "No hub section found in AFC config",
                                 lv_tr("No hub configured"), lv_tr("Check AFC configuration"));
             }
-            section = std::move(hubs[0]);
+            config = found.config;
+            section = std::move(found.section);
+        } else {
+            config = macro_vars_config_.get();
+            if (!config || !config->is_loaded()) {
+                return AmsError(AmsResult::WRONG_STATE, "Macro vars config not loaded",
+                                lv_tr("Configuration not available"),
+                                lv_tr("Wait for config to load"));
+            }
         }
         std::string text;
         if (row->is_bool) {
@@ -7883,6 +7895,14 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         }
         config->parser().set(section, row->key, text);
         config->mark_dirty();
+        if (hub) {
+            config->save(
+                config->loaded_filename(), [file = config->loaded_filename(),
+                                            key = row->key](bool ok, const std::string& err) {
+                    if (!ok)
+                        spdlog::error("[AMS AFC] Failed to save {} to {}: {}", key, file, err);
+                });
+        }
         return AmsErrorHelper::success();
     }
 

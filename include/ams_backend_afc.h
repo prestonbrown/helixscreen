@@ -1938,12 +1938,32 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     // helix::Config file managers (lazy-loaded on first device action access)
     std::unique_ptr<AfcConfigManager> afc_config_;        ///< AFC/AFC.cfg
     std::unique_ptr<AfcConfigManager> macro_vars_config_; ///< AFC/AFC_Macro_Vars.cfg
-    std::atomic<bool> configs_loading_{false};            ///< Currently loading config files
+    /// The other AFC/*.cfg files by path. AFC's installer writes a unit's [AFC_hub] section
+    /// into the unit's own file (AFC/AFC_Turtle_1.cfg), not into AFC.cfg.
+    std::map<std::string, std::unique_ptr<AfcConfigManager>> unit_configs_;
+    /// The listing of AFC/ that names unit_configs_: Missing without an AFC/ directory.
+    AfcConfigManager::LoadState unit_listing_state_{AfcConfigManager::LoadState::Pending};
+    std::atomic<bool> configs_loading_{false}; ///< Currently loading config files
     std::atomic<bool> configs_loaded_{
         false}; ///< helix::Config files have been loaded (acquire/release barrier)
 
     /// Load AFC config files from printer
     void load_afc_configs();
+
+    /// List AFC/ and load every unit file in it; @p done runs once on the main thread when
+    /// the listing and each load have finished. A failed listing is retried once.
+    void load_afc_unit_configs(std::function<void()> done, int retries_left = 1);
+
+    /// The loaded file holding [AFC_hub @p hub] and that section's name, AFC.cfg first.
+    /// An empty @p hub means the first hub section of any loaded file.
+    struct HubConfig {
+        AfcConfigManager* config = nullptr;
+        std::string section;
+    };
+    [[nodiscard]] HubConfig hub_config_unlocked(const std::string& hub) const;
+
+    /// Whether a fetch that could hold a hub section failed for a reason other than absence.
+    [[nodiscard]] bool hub_config_fetch_failed() const;
 
     /// Detect tip method (cut vs tip-form) from loaded AFC config.
     /// Temporary: will be replaced by direct Moonraker status query when AFC

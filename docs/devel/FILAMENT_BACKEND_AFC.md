@@ -1002,6 +1002,7 @@ absent from `src/` and `include/`, and is recorded here so the reasoning is not 
 | Dryer | ACE units only | `AFC_ACE_DRY` / `AFC_ACE_DRY_STOP` on AFC's DEV branch (AFC #879; see [ACE Pro units](#ace-pro-units-afc_ace-name-afc_ace2-name)) |
 | Device Actions | Yes | Setup, Speed, Toolhead, Maintenance, Hub & Cutter, Tip Forming, Purge & Wipe (see [Device Operations Overlay](FILAMENT_MANAGEMENT.md#device-operations-overlay)) |
 | Tip forming tuning | `ITipForming`, with `[AFC_form_tip]` and `form_tip_cmd: AFC` | `SET_TIP_FORMING` at runtime, `AFC_TOGGLE_MACRO FORM_TIP=` for unloads, AFC.cfg written on Save (`src/printer/ams_backend_afc_tip_forming.cpp`; the tuner is in [CALIBRATION.md](CALIBRATION.md#the-tip-forming-tuner)) |
+| Hub & Cutter settings | `cut`, `cut_dist`, `afc_bowden_length`, `assisted_retract` of the hub the bowden slider sets (`bowden_hub_unlocked`) | Read from and saved, one key at a time, to the file holding that hub's `[AFC_hub <name>]`: AFC.cfg, else any other `AFC/*.cfg`. AFC's installer puts it in the unit's own `AFC/AFC_<unit>.cfg` (templates/AFC_Turtle_1.cfg), reached through printer.cfg's `[include AFC/*.cfg]`, so HelixScreen lists `AFC/` rather than following AFC.cfg's includes (`src/printer/ams_backend_afc_config_files.cpp`). AFC reads them at startup: a change applies after a Klipper restart |
 
 **Bypass: virtual switch or automatic hardware sensor.** AFC looks up
 `[filament_switch_sensor bypass]` at startup (AFC.py, where it sets `self.bypass`). With none
@@ -1130,8 +1131,8 @@ COSMOS includes `canvas.cfg` (per model, under `klipper-afc-addon/files/centauri
 when `elegoo_canvas = True` in `cosmos.conf`; it keeps AFC's config read-only in
 `/etc/klipper/config/extras-readonly/`, so there is no `AFC/AFC.cfg`. On any AFC install, a
 config-backed device action whose file the printer answers is not there (`AfcConfigManager`
-`LoadState::Missing`), or whose `[AFC_hub]` section that file lacks, is dropped. A fetch that
-fails for another reason is retried once, and then its actions stay, disabled with "Could not
+`LoadState::Missing`), or whose hub's `[AFC_hub]` section no AFC file holds, is dropped. A fetch
+(or the listing of `AFC/`) that fails for another reason is retried once, and then its actions stay, disabled with "Could not
 read the AFC config"; while a fetch is pending they read "Loading configuration...".
 
 | Object | What it is |

@@ -140,6 +140,10 @@ class AfcTestAccess {
     template <class B> static auto& configfile_answered(B& b) {
         return b.configfile_answered_;
     }
+    /// Fetch AFC.cfg, the macro vars and the unit files from the backend's API.
+    template <class B> static void load_afc_configs(B& b) {
+        b.load_afc_configs();
+    }
     template <class B> static auto& configs_loaded(B& b) {
         return b.configs_loaded_;
     }

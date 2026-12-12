@@ -345,46 +345,73 @@ void MoonrakerFileAPIMock::list_files(const std::string& root, const std::string
     MoonrakerFileAPI::list_files(root, path, recursive, std::move(on_success), std::move(on_error));
 }
 
+namespace {
+
+/// What server.files.get_directory answers for @p path, from a recursive listing of the root.
+void answer_directory(const std::vector<FileInfo>& files, const std::string& path,
+                      const IFilesAPI::FileListCallback& on_success,
+                      const IFilesAPI::ErrorCallback& on_error) {
+    const std::string prefix = path.empty() ? std::string() : path + "/";
+    std::vector<FileInfo> out;
+    std::set<std::string> dirs;
+    for (const auto& f : files) {
+        const std::string full = f.path.empty() ? f.filename : f.path;
+        if (f.is_dir || full.rfind(prefix, 0) != 0)
+            continue;
+        const std::string rest = full.substr(prefix.size());
+        const size_t slash = rest.find('/');
+        if (slash == std::string::npos) {
+            FileInfo info = f;
+            info.filename = rest;
+            info.path.clear();
+            out.push_back(std::move(info));
+        } else {
+            dirs.insert(rest.substr(0, slash));
+        }
+    }
+    if (out.empty() && dirs.empty() && !path.empty()) {
+        if (on_error)
+            on_error(MoonrakerError::file_not_found("get_directory", path));
+        return;
+    }
+    for (const auto& dir : dirs) {
+        FileInfo info;
+        info.filename = dir;
+        info.is_dir = true;
+        out.push_back(std::move(info));
+    }
+    if (on_success)
+        on_success(out);
+}
+
+} // namespace
+
 void MoonrakerFileAPIMock::get_directory(const std::string& root, const std::string& path,
                                          FileListCallback on_success, ErrorCallback on_error) {
     if (root != "config") {
         MoonrakerFileAPI::get_directory(root, path, std::move(on_success), std::move(on_error));
         return;
     }
+    // An AFC mock rig's own files, as download_file() serves them, when no config root
+    // was injected.
+    if (config_files_.empty()) {
+        if (const auto afc = MoonrakerClientMock::Impl::afc_rig_config_files(); !afc.empty()) {
+            std::vector<FileInfo> listing;
+            for (const auto& [file_path, content] : afc) {
+                FileInfo info;
+                info.path = file_path;
+                info.filename = helix::gcode::get_filename_basename(file_path);
+                info.size = content.size();
+                listing.push_back(std::move(info));
+            }
+            answer_directory(listing, path, on_success, on_error);
+            return;
+        }
+    }
     list_files(
         root, "", true,
         [path, on_success, on_error](const std::vector<FileInfo>& files) {
-            const std::string prefix = path.empty() ? std::string() : path + "/";
-            std::vector<FileInfo> out;
-            std::set<std::string> dirs;
-            for (const auto& f : files) {
-                const std::string full = f.path.empty() ? f.filename : f.path;
-                if (f.is_dir || full.rfind(prefix, 0) != 0)
-                    continue;
-                const std::string rest = full.substr(prefix.size());
-                const size_t slash = rest.find('/');
-                if (slash == std::string::npos) {
-                    FileInfo info = f;
-                    info.filename = rest;
-                    info.path.clear();
-                    out.push_back(std::move(info));
-                } else {
-                    dirs.insert(rest.substr(0, slash));
-                }
-            }
-            if (out.empty() && dirs.empty() && !path.empty()) {
-                if (on_error)
-                    on_error(MoonrakerError::file_not_found("get_directory", path));
-                return;
-            }
-            for (const auto& dir : dirs) {
-                FileInfo info;
-                info.filename = dir;
-                info.is_dir = true;
-                out.push_back(std::move(info));
-            }
-            if (on_success)
-                on_success(out);
+            answer_directory(files, path, on_success, on_error);
         },
         on_error);
 }
