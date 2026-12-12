@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -142,7 +143,8 @@ class SensorManager {
     [[nodiscard]] bool find(std::string_view klipper_name, SensorEntry& out) const;
 
     /// Exclusive roles are taken from every other holder, missing ones included.
-    /// A missing role holder takes a new role too; none drops it.
+    /// A missing holder's role changes only its own saved role, none dropping it:
+    /// it never takes a role from a live sensor.
     virtual void set_role(std::string_view klipper_name, uint8_t role);
     void set_enabled(std::string_view klipper_name, bool enabled);
     virtual void set_option(std::string_view klipper_name, bool value);
@@ -224,8 +226,12 @@ class SensorManager {
     /// Mutex held: give missing holder @p klipper_name @p role, dropping it for
     /// none. False when no missing holder has that name.
     bool set_missing_role_locked(std::string_view klipper_name, uint8_t role);
-    /// Mutex held: drop every missing holder of @p role except @p keep.
-    void drop_missing_holders_locked(uint8_t role, std::string_view keep);
+    /// Mutex held: drop every missing holder of @p role except @p keep for which
+    /// @p conflicts (given the holder and its saved settings object, dumped) holds;
+    /// every one of them when @p conflicts is empty.
+    using MissingConflict = std::function<bool(const SensorEntry&, const std::string& saved)>;
+    void drop_missing_holders_locked(uint8_t role, std::string_view keep,
+                                     const MissingConflict& conflicts = {});
 
     /// Mutex held: erase every key of @p by_name (a reading map keyed by
     /// klipper_name) that no entry has, so a vanished sensor's reading cannot

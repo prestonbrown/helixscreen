@@ -187,9 +187,12 @@ void SensorRowSection::grow(size_t rows) {
 void SensorRowSection::fill(const SensorManager& manager) {
     filled_entries_ = rows_source(manager);
     std::vector<size_t> listed = manager.settings_rows();
-    // Role holders discovery no longer lists close the section, shown as not found.
+    // Role holders discovery no longer lists close the section, shown as not found,
+    // under the same filter as the live rows.
     for (size_t i = manager.sensor_count(); i < filled_entries_.size(); ++i) {
-        listed.push_back(i);
+        if (manager.listed_in_settings(filled_entries_[i])) {
+            listed.push_back(i);
+        }
     }
     slots_.clear();
 
@@ -250,7 +253,22 @@ bool apply_sensor_role(sensors::SensorManager& manager, const std::string& klipp
     if (option < 0 || static_cast<size_t>(option) >= offered.size()) {
         return false;
     }
-    manager.set_role(klipper_name, offered[static_cast<size_t>(option)]);
+    const uint8_t role = offered[static_cast<size_t>(option)];
+    // A dropdown reports a tap on the option already chosen too: that changes nothing.
+    sensors::SensorEntry current;
+    bool known = manager.find(klipper_name, current);
+    if (!known) {
+        for (const auto& holder : manager.missing_role_holders()) {
+            if (holder.klipper_name == klipper_name) {
+                current = holder;
+                known = true;
+            }
+        }
+    }
+    if (known && current.role == role) {
+        return false;
+    }
+    manager.set_role(klipper_name, role);
     manager.save_settings();
     return true;
 }

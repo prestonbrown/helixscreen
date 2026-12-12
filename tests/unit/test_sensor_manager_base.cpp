@@ -620,3 +620,23 @@ TEST_CASE_METHOD(SensorManagerFixture,
     mgr.load_settings();
     CHECK(user_set("temperature_sensor board"));
 }
+
+TEST_CASE_METHOD(SensorManagerFixture,
+                 "SensorManager: a missing holder's exclusive role takes nothing from a live one",
+                 "[sensor_manager_base][missing_role]") {
+    discover(kTwoSensors);
+    config_slot("test_sensors") = json{
+        {"sensors",
+         json::array({json{{"klipper_name", "temperature_sensor chamber"}, {"role", "chamber"}},
+                      json{{"klipper_name", "temperature_sensor gone"}, {"role", "chamber"}}})}};
+    mgr.load_settings();
+    REQUIRE(mgr.missing_role_holders().size() == 1);
+
+    mgr.set_role("temperature_sensor gone", kChamber);
+    CHECK(role_of_name("temperature_sensor chamber") == kChamber);
+    REQUIRE(mgr.missing_role_holders().size() == 1);
+
+    // The live sensor taking it again drops the missing holder: one place, one holder.
+    mgr.set_role("temperature_sensor chamber", kChamber);
+    CHECK(mgr.missing_role_holders().empty());
+}

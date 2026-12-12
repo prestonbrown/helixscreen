@@ -548,20 +548,22 @@ void SensorManager::set_role(std::string_view klipper_name, uint8_t role) {
     {
         std::lock_guard<std::recursive_mutex> lock(mutex_);
         SensorEntry* entry = find_locked(klipper_name);
-        if (entry == nullptr && !set_missing_role_locked(klipper_name, role)) {
-            return;
-        }
-        const RoleSpec* spec = role_spec(role);
-        if (role != 0 && spec != nullptr && spec->exclusive) {
-            for (auto& other : entries_) {
-                if (other.role == role && other.klipper_name != klipper_name) {
-                    other.role = 0;
-                    other.role_user_set = true;
-                }
+        if (entry == nullptr) {
+            // A missing holder monitors nothing, so it takes nothing from a live sensor.
+            if (!set_missing_role_locked(klipper_name, role)) {
+                return;
             }
-            drop_missing_holders_locked(role, klipper_name);
-        }
-        if (entry != nullptr) {
+        } else {
+            const RoleSpec* spec = role_spec(role);
+            if (role != 0 && spec != nullptr && spec->exclusive) {
+                for (auto& other : entries_) {
+                    if (other.role == role && other.klipper_name != klipper_name) {
+                        other.role = 0;
+                        other.role_user_set = true;
+                    }
+                }
+                drop_missing_holders_locked(role, klipper_name);
+            }
             entry->role = role;
             entry->role_user_set = true;
             spdlog::info("[{}] Set role for {} to {}", options_.name, entry->display_name,
@@ -589,10 +591,12 @@ bool SensorManager::set_missing_role_locked(std::string_view klipper_name, uint8
     return true;
 }
 
-void SensorManager::drop_missing_holders_locked(uint8_t role, std::string_view keep) {
+void SensorManager::drop_missing_holders_locked(uint8_t role, std::string_view keep,
+                                                const MissingConflict& conflicts) {
     missing_.erase(std::remove_if(missing_.begin(), missing_.end(),
                                   [&](const MissingHolder& m) {
-                                      return m.entry.role == role && m.entry.klipper_name != keep;
+                                      return m.entry.role == role && m.entry.klipper_name != keep &&
+                                             (!conflicts || conflicts(m.entry, m.saved));
                                   }),
                    missing_.end());
 }

@@ -113,6 +113,11 @@ HardwareValidationResult HardwareValidator::validate(Config* config,
 
     for (const auto* manager : helix::sensors::sensor_managers()) {
         for (const auto& holder : manager->missing_role_holders()) {
+            // A filament system's own sensor is its backend's, never reported missing.
+            const auto kind = inv::kind_of(holder.klipper_name);
+            if (kind && inv::is_ams_owned(holder.klipper_name, *kind, hardware)) {
+                continue;
+            }
             const char* label = manager->role_label_key(holder.role);
             result.missing_sensor_roles.push_back(
                 {holder.klipper_name, holder.display_name, label ? label : ""});

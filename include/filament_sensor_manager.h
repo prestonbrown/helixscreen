@@ -468,6 +468,9 @@ class FilamentSensorManager : public sensors::SensorManager {
     /// "e<N>_filament" (motion or switch form) encodes slot N. Caller holds
     /// the mutex.
     [[nodiscard]] int lane_index_for_sensor(const sensors::SensorEntry& sensor) const;
+    /// A missing holder's lane: its saved "lane", else what its name says; -1 for none.
+    [[nodiscard]] int missing_holder_lane(const sensors::SensorEntry& holder,
+                                          const std::string& saved) const;
 
     /// The reading for @p klipper_name, or nullptr when none is kept. Caller
     /// holds the mutex.
