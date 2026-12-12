@@ -521,11 +521,10 @@ void colors_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
     lv_obj_invalidate(obj);
 }
 
-void color_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
-    auto* obj = static_cast<lv_obj_t*>(lv_observer_get_target(observer));
-    lv_obj_set_style_bg_color(obj, lv_subject_get_color(subject), LV_PART_MAIN);
+// A bound colour always paints, a clear_swatch_color() before it included.
+void paint_bound_color(lv_obj_t* obj, lv_color_t color) {
+    lv_obj_set_style_bg_color(obj, color, LV_PART_MAIN);
     ObjectPaint& p = ensure_paint(obj);
-    // A bound colour always paints, a clear_swatch_color() before it included.
     p.style_color = true;
     if (p.colors.size() < 2) {
         p.colors.clear();
@@ -533,16 +532,14 @@ void color_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
     lv_obj_invalidate(obj);
 }
 
+void color_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
+    paint_bound_color(static_cast<lv_obj_t*>(lv_observer_get_target(observer)),
+                      lv_subject_get_color(subject));
+}
+
 void color_hex_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
-    auto* obj = static_cast<lv_obj_t*>(lv_observer_get_target(observer));
-    lv_obj_set_style_bg_color(obj, swatch_color_from_hex(lv_subject_get_string(subject)),
-                              LV_PART_MAIN);
-    ObjectPaint& p = ensure_paint(obj);
-    p.style_color = true;
-    if (p.colors.size() < 2) {
-        p.colors.clear();
-    }
-    lv_obj_invalidate(obj);
+    paint_bound_color(static_cast<lv_obj_t*>(lv_observer_get_target(observer)),
+                      swatch_color_from_hex(lv_subject_get_string(subject)));
 }
 
 void finish_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {

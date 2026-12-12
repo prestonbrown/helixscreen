@@ -356,4 +356,37 @@ TEST_CASE_METHOD(XMLTestFixture, "a short slot-menu plugin column stays whole an
     process_lvgl(50);
 }
 
+TEST_CASE_METHOD(XMLTestFixture,
+                 "a plugin column shorter than the app column beside it is never trimmed",
+                 "[ui][context_menu][plugin]") {
+    // The app column beside it sets the card's height, so trimming the plugin
+    // column would hide its rows and leave the card as tall as before.
+    std::string xml = kSlotColumnsXml;
+    const std::string empty_app =
+        R"(<lv_obj name="col_app" width="150" height="150" scrollable="false"/>)";
+    xml.replace(
+        xml.find(empty_app), empty_app.size(),
+        R"(<lv_obj name="col_app" width="150" height="content" style_pad_all="0" scrollable="false">
+                     <lv_obj name="app_action" width="140" height="420"/></lv_obj>)");
+    REQUIRE(lv_xml_register_component_from_data("slot_columns_test_menu", xml.c_str()) ==
+            LV_RESULT_OK);
+    TempDir tmp;
+    write_plugin(tmp.path, "a-plug", "Ay Plugin", slot_items(6), kLua);
+    HostRig host(enabled_all({{"a-plug", {}}}));
+    host.host->load_from(tmp.path.string());
+
+    SlotColumnsTestMenu menu;
+    REQUIRE(menu.show_near_widget(test_screen(), 0, test_screen()));
+    process_lvgl(50);
+    lv_obj_t* card = lv_obj_find_by_name(test_screen(), "context_menu");
+    lv_obj_t* column = lv_obj_find_by_name(test_screen(), "col_plugins");
+    REQUIRE(card);
+    REQUIRE(column);
+    REQUIRE(lv_obj_is_scrollable(card));
+    CHECK_FALSE(lv_obj_is_scrollable(column));
+    CHECK(lv_obj_get_scroll_bottom(column) == 0);
+    menu.hide();
+    process_lvgl(50);
+}
+
 #endif // HELIX_HAS_PLUGINS
