@@ -187,7 +187,41 @@ void CameraFanOut::remove(const std::shared_ptr<Sink>& sink) {
     // Its owner cleared its images before leaving.
     if (sink->stream_ref_) {
         sink->stream_ref_ = false;
+        sink->stream_frame_ = nullptr;
         release_stream_ref(*ledger_);
+    }
+}
+
+void CameraFanOut::freeze(const std::shared_ptr<Sink>& sink) {
+    if (!sink) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(sink->buf_mutex_);
+    if (sink->removed_ || !sink->stream_ref_ || !sink->stream_frame_) {
+        return;
+    }
+    // The stream buffer stays allocated while this claim on it stands (a
+    // replaced one waits in the ledger), so it can be read here.
+    lv_draw_buf_t* src = sink->stream_frame_;
+    const int w = static_cast<int>(src->header.w);
+    const int h = static_cast<int>(src->header.h);
+    RetiredPtr retired;
+    if (!sink->ensure_buffers(w, h, retired)) {
+        return; // no memory: keep showing the stream's buffer
+    }
+    const auto params = CameraStream::resolve_transform(CameraStream::Transform{}, w, h);
+    CameraStream::transform_pixels(
+        static_cast<const uint8_t*>(src->data), w, h, static_cast<int>(src->header.stride), false,
+        params, static_cast<uint8_t*>(sink->front_->data),
+        static_cast<int>(sink->front_->header.stride), sink->scratch_, sink->scratch_size_);
+    sink->stream_ref_ = false;
+    sink->stream_frame_ = nullptr;
+    if (!retired) {
+        retired = std::make_shared<RetiredFrameBuffers>();
+    }
+    retired->on_release([ledger = ledger_] { release_stream_ref(*ledger); });
+    if (sink->deliver_) {
+        sink->deliver_(sink->front_, std::move(retired));
     }
 }
 
@@ -243,8 +277,11 @@ void CameraFanOut::deliver(lv_draw_buf_t* frame) {
         const int sink_fps = sink->max_fps_.load(std::memory_order_relaxed);
         top_fps = (top_fps < 0 || sink_fps < 0) ? -1 : std::max(top_fps, sink_fps);
     }
-    // A sole view needs no copy of its own unless it turns the frame.
-    const bool sole = sinks.size() == 1;
+    // A sole active view needs no copy of its own unless it turns the frame.
+    const bool sole =
+        std::count_if(sinks.begin(), sinks.end(), [](const std::shared_ptr<Sink>& sink) {
+            return sink->max_fps_.load(std::memory_order_relaxed) != 0;
+        }) == 1;
     const auto now = std::chrono::steady_clock::now();
     const int src_w = static_cast<int>(frame->header.w);
     const int src_h = static_cast<int>(frame->header.h);
@@ -278,7 +315,11 @@ void CameraFanOut::deliver(lv_draw_buf_t* frame) {
                 sink->stream_ref_ = true;
                 ++ledger_->users;
             }
-            merge_retired(retired, std::move(ledger_->pending));
+            // Only when no other view may show a replaced stream buffer.
+            if (ledger_->users == 1) {
+                merge_retired(retired, std::move(ledger_->pending));
+            }
+            sink->stream_frame_ = frame;
             out = frame;
         } else {
             const auto params = CameraStream::resolve_transform(t, src_w, src_h);
@@ -294,6 +335,7 @@ void CameraFanOut::deliver(lv_draw_buf_t* frame) {
             if (sink->stream_ref_) {
                 // The image moves off the stream's buffer once this is shown.
                 sink->stream_ref_ = false;
+                sink->stream_frame_ = nullptr;
                 if (!retired) {
                     retired = std::make_shared<RetiredFrameBuffers>();
                 }

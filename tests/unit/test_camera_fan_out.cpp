@@ -341,6 +341,7 @@ TEST_CASE("CameraFanOut: views come and go while the stream thread delivers",
         };
     };
 
+    const int retired_before = RetiredFrameBuffers::live_buffers();
     auto steady_plain = fan_out.add([&](lv_draw_buf_t*, CameraFanOut::RetiredPtr) { ++delivered; },
                                     nullptr, {}, 0, 0, -1);
     std::thread stream([&] {
@@ -348,6 +349,11 @@ TEST_CASE("CameraFanOut: views come and go while the stream thread delivers",
         lv_draw_buf_t* big = CameraStream::create_draw_buf(kW * 2, kH * 2, LV_COLOR_FORMAT_RGB888);
         for (int i = 0; !stop.load(); ++i) {
             fan_out.deliver(i % 7 == 0 ? big : small.buf);
+            if (i % 11 == 0) {
+                // The stream replacing a buffer on a resize.
+                fan_out.retire_handler()(
+                    CameraStream::create_draw_buf(kW, kH, LV_COLOR_FORMAT_RGB888));
+            }
         }
         CameraStream::destroy_draw_buf(big);
     });
@@ -375,5 +381,59 @@ TEST_CASE("CameraFanOut: views come and go while the stream thread delivers",
     CHECK(late_frames.load() == 0);
     // The churning views were really delivered to while they lived.
     CHECK(watched_delivered.load() > 0);
+    // With every view gone, every retired buffer is freed.
+    fan_out.remove(steady_plain);
+    CHECK(RetiredFrameBuffers::live_buffers() == retired_before);
 }
+
+TEST_CASE("CameraFanOut: a paused view does not keep a plain view copying",
+          "[camera][camera_fan_out]") {
+    CameraFanOut fan_out;
+    Received active;
+    Received paused;
+    auto active_sink = fan_out.add(active.deliver(), active.status(), {}, 0, 0, 15);
+    auto paused_sink = fan_out.add(paused.deliver(), paused.status(), {}, 0, 0, 0);
+    TestFrame frame;
+    fan_out.deliver(frame.buf);
+    REQUIRE(active.frames.size() == 1);
+    CHECK(active.frames[0] == frame.buf);
+    CHECK(paused.frames.empty());
+}
+
+TEST_CASE("CameraFanOut: freezing a sole plain view hands it a copy and lets stream buffers go",
+          "[camera][camera_fan_out]") {
+    CameraFanOut fan_out;
+    Received view;
+    const int retired_before = RetiredFrameBuffers::live_buffers();
+    auto sink = fan_out.add(view.deliver(), view.status(), {}, 0, 0, 15);
+    TestFrame frame;
+    fan_out.deliver(frame.buf);
+    REQUIRE(view.frames.size() == 1);
+    REQUIRE(view.frames[0] == frame.buf);
+
+    sink->set_max_fps(0);
+    fan_out.freeze(sink);
+    REQUIRE(view.frames.size() == 2);
+    lv_draw_buf_t* frozen = view.frames[1];
+    CHECK(frozen != frame.buf);
+    CHECK(source_of(frozen, kW - 1, 1) == std::make_pair(kW - 1, 1));
+    view.retired.clear(); // the copy is shown
+
+    // Other views drive resizes; the paused one holds no stream buffer.
+    Received other;
+    auto other_sink =
+        fan_out.add(other.deliver(), other.status(), rotated(CameraRotation::Rotate90), 0, 0, 15);
+    for (int i = 0; i < 5; ++i) {
+        fan_out.retire_handler()(CameraStream::create_draw_buf(kW, kH, LV_COLOR_FORMAT_RGB888));
+        fan_out.deliver(frame.buf);
+    }
+    other.retired.clear();
+    CHECK(RetiredFrameBuffers::live_buffers() == retired_before);
+    CHECK(view.frames.size() == 2);
+    CHECK(source_of(frozen, kW - 1, 1) == std::make_pair(kW - 1, 1));
+
+    fan_out.remove(other_sink);
+    fan_out.remove(sink);
+}
+
 #endif // HELIX_HAS_CAMERA

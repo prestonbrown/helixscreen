@@ -204,7 +204,7 @@ detach contract there. A `start()` over a worker that gave up leaves that stream
 of the stream:
 
 - The stream decodes untransformed, at the largest size any unpaused view asks for (a quarter-turned view's box turned back).
-- A sole untransformed view gets the stream's own buffer, no copy. Otherwise each view draws from a double buffer of its own: the frame copied, or turned its way.
+- A sole active untransformed view gets the stream's own buffer, no copy. Otherwise each view draws from a double buffer of its own: the frame copied, or turned its way. A view that pauses freezes on a copy of its last frame, so it holds no stream buffer.
 - A buffer stops being used on a resize or a switch between those modes. It travels with the next frame of the view that may show it and is freed once the owner shows that frame and the render thread is done. A stream buffer no view may show is freed at once.
 - Each view keeps its own fps cap; the stream decodes at the fastest one, and a slower view skips frames.
 - A view's settings are atomics, so retuning never waits on a frame being turned.

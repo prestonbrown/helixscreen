@@ -26,6 +26,29 @@ const std::string& client_url(const WebcamInfo& feed) {
 
 } // namespace
 
+namespace {
+
+/// Buffers a frame replaces, riding with that frame's deferral. Shown, they are
+/// freed after it. Dropped unrun after the view left (stop() cleared its images
+/// first), they are freed too. Dropped unrun while the view still shows frames,
+/// as a queue shut down before the views are stopped drops it, an image may
+/// still show one, so they are leaked instead.
+struct FrameRetired {
+    FrameRetired(CameraFanOut::RetiredPtr r, std::shared_ptr<const std::atomic<bool>> left)
+        : retired(std::move(r)), view_left(std::move(left)) {}
+    ~FrameRetired() {
+        if (retired && !view_left->load(std::memory_order_acquire)) {
+            static_cast<void>(new CameraFanOut::RetiredPtr(std::move(retired)));
+        }
+    }
+    FrameRetired(const FrameRetired&) = delete;
+    FrameRetired& operator=(const FrameRetired&) = delete;
+    CameraFanOut::RetiredPtr retired;
+    std::shared_ptr<const std::atomic<bool>> view_left;
+};
+
+} // namespace
+
 std::vector<std::weak_ptr<CameraView::Shared>>& CameraView::all_shared() {
     // Never freed: a view in a static owner can leave after this file's
     // statics are destroyed.
@@ -192,25 +215,25 @@ void CameraView::join(std::shared_ptr<Shared> shared, const CameraStream::Transf
     // stream thread that outlives stop() must never reach a destroyed view.
     // The token drops anything queued after stop().
     auto token = stream_lifetime_.token();
+    left_ = std::make_shared<std::atomic<bool>>(false);
     sink_ = shared->fan_out->add(
-        [token, on_frame = std::move(on_frame)](lv_draw_buf_t* frame,
-                                                CameraFanOut::RetiredPtr retired) {
-            token.defer("CameraView::frame",
-                        [on_frame, frame, retired = std::move(retired)]() mutable {
-                            if (on_frame) {
-                                on_frame(frame);
-                            }
-                            // The owner now shows this frame wherever it showed one, so
-                            // buffers of an earlier size go once the render thread is done
-                            // with them. Dropped unrun, the deferral frees them after
-                            // stop() has cleared the images instead.
-                            if (retired) {
-                                if (lv_is_initialized()) {
-                                    lv_draw_wait_for_finish();
-                                }
-                                retired.reset();
-                            }
-                        });
+        [token, left = std::shared_ptr<const std::atomic<bool>>(left_),
+         on_frame = std::move(on_frame)](lv_draw_buf_t* frame, CameraFanOut::RetiredPtr retired) {
+            auto held =
+                retired ? std::make_shared<FrameRetired>(std::move(retired), left) : nullptr;
+            token.defer("CameraView::frame", [on_frame, frame, held]() {
+                if (on_frame) {
+                    on_frame(frame);
+                }
+                // The owner now shows this frame wherever it showed one, so the
+                // buffers it replaces go once the render thread is done with them.
+                if (held) {
+                    if (lv_is_initialized()) {
+                        lv_draw_wait_for_finish();
+                    }
+                    held->retired.reset();
+                }
+            });
         },
         [token, on_status = std::move(on_status)](const std::string& status) {
             token.defer("CameraView::status", [on_status, status]() {
@@ -252,6 +275,9 @@ void CameraView::stop(std::initializer_list<lv_obj_t*> images) {
         lv_draw_wait_for_finish();
     }
 
+    // Images clear: buffers a dropped deferral carries may now be freed.
+    left_->store(true, std::memory_order_release);
+
     // Queued frame deferrals become no-ops. Only after the images are clear:
     // a deferral dropped unrun frees the retired buffers it carries, on
     // whichever thread drops it. No deferral runs in between, as both run on
@@ -271,6 +297,10 @@ void CameraView::stop(std::initializer_list<lv_obj_t*> images) {
 void CameraView::set_max_fps(int fps) {
     // Called on every frame by some owners: no change, no retune.
     if (sink_ && sink_->set_max_fps(fps)) {
+        if (fps == 0) {
+            // A paused view keeps a copy of its frame rather than a stream buffer.
+            shared_->fan_out->freeze(sink_);
+        }
         retune(*shared_);
     }
 }

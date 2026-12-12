@@ -156,6 +156,9 @@ class CameraView {
 
     std::shared_ptr<Shared> shared_;
     std::shared_ptr<CameraFanOut::Sink> sink_;
+    /// Set by stop() once this view's images are clear; read by frame deferrals
+    /// dropped unrun, on whichever thread drops them.
+    std::shared_ptr<std::atomic<bool>> left_;
     WebcamInfo feed_;
     int target_fps_ = 15;
 

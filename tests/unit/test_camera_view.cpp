@@ -383,6 +383,43 @@ TEST_CASE_METHOD(CameraViewFixture,
 }
 
 TEST_CASE_METHOD(CameraViewFixture,
+                 "CameraView: a paused sole view freezes on a copy, not the stream's buffer",
+                 "[camera][camera_view]") {
+    CameraView paused;
+    lv_draw_buf_t* shown = nullptr;
+    REQUIRE(paused.start_feed(
+        feed(), nlohmann::json::object(), {}, [&](lv_draw_buf_t* f) { shown = f; }, nullptr));
+    CameraFanOut* fan_out = CameraViewTestAccess::fan_out(paused);
+    const int retired_before = RetiredFrameBuffers::live_buffers();
+    lv_draw_buf_t* frame = CameraStream::create_draw_buf(4, 2, LV_COLOR_FORMAT_RGB888);
+    fan_out->deliver(frame);
+    drain();
+    REQUIRE(shown == frame); // sole and plain: the stream's own buffer
+
+    paused.set_max_fps(0);
+    drain();
+    REQUIRE(shown != nullptr);
+    CHECK(shown != frame);
+    CHECK(shown->header.w == 4);
+
+    // Another view resizes the stream again and again; nothing piles up.
+    CameraView other;
+    REQUIRE(other.start_feed(feed(), nlohmann::json{{"rotation", 90}}, {}, nullptr, nullptr));
+    for (int i = 0; i < 5; ++i) {
+        fan_out->retire_handler()(CameraStream::create_draw_buf(4, 2, LV_COLOR_FORMAT_RGB888));
+        fan_out->deliver(frame);
+        drain();
+    }
+    CHECK(RetiredFrameBuffers::live_buffers() == retired_before);
+    CHECK(shown != frame);
+
+    other.stop({});
+    paused.stop({});
+    CameraStream::destroy_draw_buf(frame);
+    drain();
+}
+
+TEST_CASE_METHOD(CameraViewFixture,
                  "Camera stills are turned like the placed Camera tile showing that camera",
                  "[camera][camera_frame]") {
     auto& wc = cached_panel_widget_config("home");

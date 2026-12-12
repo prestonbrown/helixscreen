@@ -134,6 +134,8 @@ class CameraFanOut {
         bool removed_ = false;
         /// Its image may show a stream buffer: its last frame was the stream's own.
         bool stream_ref_ = false;
+        /// That stream buffer, while stream_ref_.
+        lv_draw_buf_t* stream_frame_ = nullptr;
         std::chrono::steady_clock::time_point last_delivery_{};
         lv_draw_buf_t* front_ = nullptr;
         lv_draw_buf_t* back_ = nullptr;
@@ -152,6 +154,12 @@ class CameraFanOut {
 
     /// Views still showing this stream.
     size_t size() const;
+
+    /// For a view just paused: if it shows the stream's own buffer, hand it a
+    /// copy of that frame through its DeliverFn, carrying the release of its
+    /// claim on stream buffers. Shown, the copy keeps the frozen frame while
+    /// the stream decodes and resizes for other views. Main thread.
+    void freeze(const std::shared_ptr<Sink>& sink);
 
     /// The size to decode at, in camera orientation: on each axis the largest
     /// any unpaused view asks for, with a quarter-turned view's box turned
