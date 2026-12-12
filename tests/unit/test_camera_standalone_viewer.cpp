@@ -4,7 +4,7 @@
  * @file test_camera_standalone_viewer.cpp
  * @brief The fullscreen camera viewer opened with no owning CameraWidget
  *
- * Its stream is a CameraView's: it starts through one, preempts other views of
+ * Its stream is a CameraView's: it starts through one, shares the stream of other views of
  * the same camera, and closes through CameraView's teardown, so a wedged join
  * never runs on the main thread. With a CameraWidget attached it opens that
  * widget's fullscreen instead of a second connection.
@@ -170,28 +170,23 @@ TEST_CASE_METHOD(StandaloneViewerFixture,
 }
 
 TEST_CASE_METHOD(StandaloneViewerFixture,
-                 "Standalone camera viewer takes the camera from another view of it",
+                 "Standalone camera viewer shares the camera with another view of it",
                  "[camera][camera_view][standalone_viewer]") {
     CameraView card;
-    int preempted = 0;
-    card.on_preempted([&]() {
-        ++preempted;
-        card.stop({});
-    });
     REQUIRE(card.start("", nlohmann::json::object(), {}, nullptr, nullptr));
 
     REQUIRE(open_standalone_camera_fullscreen(test_screen()));
     drain();
-    CHECK(preempted == 1);
-    CHECK_FALSE(card.has_stream());
     CameraView* view = CameraWidgetTestAccess::standalone_view();
     REQUIRE(view != nullptr);
-    CHECK(view->has_stream());
+    REQUIRE(view->has_stream());
+    CHECK(card.has_stream());
+    CHECK(CameraViewTestAccess::stream(*view) == CameraViewTestAccess::stream(card));
 
     close_viewer();
-    // Closed, the camera is free for the other view's next activation.
-    REQUIRE(card.start("", nlohmann::json::object(), {}, nullptr, nullptr));
-    CHECK(preempted == 1);
+    // Closed, the other view keeps the stream.
+    CHECK(card.has_stream());
+    CHECK(card.is_running());
     card.stop({});
     drain();
 }

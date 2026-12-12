@@ -180,6 +180,14 @@ TEST_CASE("Mock webcam spec parses into a Moonraker-shaped list", "[mock][webcam
     CHECK(cams[2].snapshot_url == "/webcam3/?action=snapshot");
     CHECK(MoonrakerClientMock::Impl::parse_mock_webcams(nullptr).empty());
     CHECK(MoonrakerClientMock::Impl::parse_mock_webcams("").empty());
+
+    auto local = MoonrakerClientMock::Impl::parse_mock_webcams(
+        "Bed:ustreamer=http://127.0.0.1:8099/stream,Nozzle");
+    REQUIRE(local.size() == 2);
+    CHECK(local[0].name == "Bed");
+    CHECK(local[0].service == "ustreamer");
+    CHECK(local[0].stream_url == "http://127.0.0.1:8099/stream");
+    CHECK(local[1].stream_url == "/webcam2/?action=stream");
 }
 
 TEST_CASE("Discovery marks an unreachable absolute snapshot URL and moves on",

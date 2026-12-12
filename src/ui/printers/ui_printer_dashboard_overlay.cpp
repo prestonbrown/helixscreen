@@ -461,11 +461,6 @@ void PrinterDashboardOverlay::update_cameras() {
             entry.camera = std::make_unique<CameraView>();
         }
         CameraView* view = entry.camera.get();
-        view->on_preempted([this, i]() {
-            if (i < entries_.size()) {
-                stop_camera(i);
-            }
-        });
         view->on_display_sleep([view](bool sleeping) {
             view->set_max_fps(sleeping ? 0 : std::min(view->target_fps(), kTileMaxFps));
         });

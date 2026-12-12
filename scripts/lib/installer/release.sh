@@ -210,8 +210,8 @@ PYEOF
 # rejected flag never looks like an unreachable host. Prints nothing on failure.
 _wget_fetch() {
     local url=$1 out=""
-    out=$(wget -qO- --timeout=10 -U "$_INSTALLER_UA" "$url" 2>/dev/null) || out=""
-    [ -n "$out" ] || out=$(wget -qO- --timeout=10 "$url" 2>/dev/null) || out=""
+    out=$(helix_wget -qO- --timeout=10 -U "$_INSTALLER_UA" "$url" 2>/dev/null) || out=""
+    [ -n "$out" ] || out=$(helix_wget -qO- --timeout=10 "$url" 2>/dev/null) || out=""
     printf '%s' "$out"
 }
 
@@ -264,10 +264,10 @@ download_file_http() {
     local url=$1 dest=$2 max_secs=${3:-300}
     if command -v wget >/dev/null 2>&1; then
         if [ -t 2 ]; then
-            wget --timeout="$max_secs" -O "$dest" "$url" && \
+            helix_wget --timeout="$max_secs" -O "$dest" "$url" && \
                 [ -f "$dest" ] && [ -s "$dest" ]
         else
-            wget -q --timeout="$max_secs" -O "$dest" "$url" && \
+            helix_wget -q --timeout="$max_secs" -O "$dest" "$url" && \
                 [ -f "$dest" ] && [ -s "$dest" ]
         fi
     elif _has_real_curl; then
@@ -321,10 +321,10 @@ download_file() {
     elif command -v wget >/dev/null 2>&1; then
         # wget has no built-in speed floor; rely on max_secs being short for CDN calls.
         if [ -t 2 ]; then
-            wget --timeout="$max_secs" -O "$dest" "$url" && \
+            helix_wget --timeout="$max_secs" -O "$dest" "$url" && \
                 [ -f "$dest" ] && [ -s "$dest" ]
         else
-            wget -q --timeout="$max_secs" -O "$dest" "$url" && \
+            helix_wget -q --timeout="$max_secs" -O "$dest" "$url" && \
                 [ -f "$dest" ] && [ -s "$dest" ]
         fi
     elif _has_python; then
@@ -892,7 +892,7 @@ check_https_capability() {
             return 0
         fi
         # Try a test fetch - BusyBox wget fails immediately on https URLs
-        if wget -q --timeout=5 -O /dev/null "https://github.com" 2>/dev/null; then
+        if helix_wget -q --timeout=5 -O /dev/null "https://github.com" 2>/dev/null; then
             return 0
         fi
     fi
@@ -1158,7 +1158,7 @@ _url_probe() {
             *) echo unknown ;;
         esac
     elif command -v wget >/dev/null 2>&1 && wget --help 2>&1 | grep -q -- '--spider'; then
-        if err=$(wget --spider -O /dev/null -T 10 "$1" 2>&1); then
+        if err=$(helix_wget --spider -O /dev/null -T 10 "$1" 2>&1); then
             echo found
         else
             case "$err" in

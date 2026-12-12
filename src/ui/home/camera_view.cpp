@@ -18,9 +18,6 @@ namespace helix {
 
 namespace {
 
-// Every live view, so a view starting a camera can stop the others showing it.
-std::vector<CameraView*> s_views;
-
 /// One camera, as a streamer sees a client: its stream URL, or its snapshot
 /// URL when it has none.
 const std::string& client_url(const WebcamInfo& feed) {
@@ -28,6 +25,58 @@ const std::string& client_url(const WebcamInfo& feed) {
 }
 
 } // namespace
+
+namespace {
+
+/// Buffers a frame replaces, riding with that frame's deferral. Shown, they are
+/// freed after it. Dropped unrun after the view left (stop() cleared its images
+/// first), they are freed too. Dropped unrun while the view still shows frames,
+/// as a queue shut down before the views are stopped drops it, an image may
+/// still show one, so they are leaked instead.
+struct FrameRetired {
+    FrameRetired(CameraFanOut::RetiredPtr r, std::shared_ptr<const std::atomic<bool>> left)
+        : retired(std::move(r)), view_left(std::move(left)) {}
+    ~FrameRetired() {
+        if (retired && !view_left->load(std::memory_order_acquire)) {
+            static_cast<void>(new CameraFanOut::RetiredPtr(std::move(retired)));
+        }
+    }
+    FrameRetired(const FrameRetired&) = delete;
+    FrameRetired& operator=(const FrameRetired&) = delete;
+    CameraFanOut::RetiredPtr retired;
+    std::shared_ptr<const std::atomic<bool>> view_left;
+};
+
+} // namespace
+
+std::vector<std::weak_ptr<CameraView::Shared>>& CameraView::all_shared() {
+    // Never freed: a view in a static owner can leave after this file's
+    // statics are destroyed.
+    static auto* shared = new std::vector<std::weak_ptr<Shared>>();
+    return *shared;
+}
+
+CameraView::Shared::~Shared() {
+    report_session();
+    auto& all = all_shared();
+    all.erase(std::remove_if(all.begin(), all.end(),
+                             [](const std::weak_ptr<Shared>& w) { return w.expired(); }),
+              all.end());
+    reap_off_main_thread(std::move(stream));
+    spdlog::debug("[CameraView] Stream stopped");
+}
+
+void CameraView::Shared::report_session() {
+    if (!probe || !stream) {
+        return;
+    }
+    const auto summary = camera_telemetry::summarize(*probe, camera_telemetry::Clock::now(),
+                                                     stream->snapshot_fallback_since());
+    probe.reset();
+    const std::string service = webcam::known_service(feed.service);
+    TelemetryManager::instance().notify_camera_session(service.empty() ? "other" : service,
+                                                       summary);
+}
 
 std::atomic<int> CameraView::leaked_streams_{0};
 
@@ -64,13 +113,14 @@ void CameraView::reap_off_main_thread(std::unique_ptr<CameraStream> stream) {
     }
 }
 
-CameraView::CameraView() {
-    s_views.push_back(this);
-}
+CameraView::CameraView() = default;
 
 CameraView::~CameraView() {
-    s_views.erase(std::remove(s_views.begin(), s_views.end(), this), s_views.end());
     stop({});
+}
+
+bool CameraView::is_running() const {
+    return sink_ && shared_ && shared_->stream && shared_->stream->is_running();
 }
 
 bool CameraView::start(const std::string& source, const nlohmann::json& transform_config,
@@ -95,82 +145,127 @@ bool CameraView::start_feed(const WebcamInfo& feed_in, const nlohmann::json& tra
     if (is_running()) {
         return true;
     }
-    const WebcamInfo* feed = &feed_in;
+    const WebcamInfo feed = feed_in;
 
     // A worker that gave up on its own leaves its stream, and the frame the
     // images still show, behind.
     stop(images);
 
-    // Most MJPEG streamers serve a single client: another view showing this
-    // camera hands it over.
-    for (CameraView* other : std::vector<CameraView*>(s_views)) {
-        if (other != this && other->stream_ && client_url(other->feed_) == client_url(*feed)) {
-            spdlog::debug("[CameraView] Taking over '{}' from another view", client_url(*feed));
-            if (other->on_preempted_) {
-                other->on_preempted_();
-            }
+    if (target_w <= 0 || target_h <= 0) {
+        target_w = 0;
+        target_h = 0;
+        if (auto* disp = lv_display_get_default()) {
+            target_w = lv_display_get_horizontal_resolution(disp);
+            target_h = lv_display_get_vertical_resolution(disp);
+        }
+    }
+    const auto transform = CameraStream::transform_from_config(transform_config, feed);
+
+    // Most MJPEG streamers serve a single client: a view of a camera another
+    // view already streams shares that stream. One whose worker gave up is
+    // left to the views still holding it; this view starts a fresh one.
+    for (const auto& weak : all_shared()) {
+        auto shared = weak.lock();
+        if (shared && shared->stream && shared->stream->is_running() &&
+            client_url(shared->feed) == client_url(feed)) {
+            spdlog::debug("[CameraView] Sharing the running stream of '{}'", client_url(feed));
+            feed_ = feed;
+            join(std::move(shared), transform, target_w, target_h, std::move(on_frame),
+                 std::move(on_status));
+            return true;
         }
     }
 
-    feed_ = *feed;
-    stream_ = std::make_unique<CameraStream>();
-    apply_transform(transform_config);
+    auto shared = std::make_shared<Shared>();
+    shared->feed = feed;
+    shared->stream = std::make_unique<CameraStream>();
+    // The fan-out frees the buffers a resize replaces once no view shows one.
+    shared->stream->set_retire_handler(shared->fan_out->retire_handler());
+    shared->probe =
+        std::make_shared<camera_telemetry::SessionProbe>(camera_telemetry::Clock::now());
+    all_shared().push_back(shared);
 
-    // Decode at display resolution instead of full camera resolution, which
-    // spares LVGL a software scale on every draw.
-    if (target_w > 0 && target_h > 0) {
-        stream_->set_target_size(target_w, target_h);
-    } else if (auto* disp = lv_display_get_default()) {
-        stream_->set_target_size(lv_display_get_horizontal_resolution(disp),
-                                 lv_display_get_vertical_resolution(disp));
-    }
+    feed_ = feed;
+    join(shared, transform, target_w, target_h, std::move(on_frame), std::move(on_status));
 
-    target_fps_ = feed_.target_fps > 0 ? feed_.target_fps : 15;
-    stream_->set_max_fps(target_fps_);
-
-    // The callbacks capture copies of the owner's functions, not `this`: a
-    // stream whose thread outlives stop() (see was_detached()) must never reach
-    // a destroyed view. The token drops anything queued after stop().
-    auto token = stream_lifetime_.token();
-    probe_ = std::make_shared<camera_telemetry::SessionProbe>(camera_telemetry::Clock::now());
-    stream_->start(
-        feed_.stream_url, feed_.snapshot_url,
-        [token, probe = probe_, on_frame = std::move(on_frame)](lv_draw_buf_t* frame) {
+    // The stream decodes untransformed; each view turns its own frames. The
+    // callbacks hold the fan-out and probe, never a view or Shared: a stream
+    // whose thread outlives its owner (see was_detached()) reaches neither.
+    shared->stream->start(
+        feed.stream_url, feed.snapshot_url,
+        [fan_out = shared->fan_out, probe = shared->probe](lv_draw_buf_t* frame) {
             probe->frame(camera_telemetry::Clock::now());
-            token.defer("CameraView::frame", [on_frame, frame]() {
+            fan_out->deliver(frame);
+        },
+        [fan_out = shared->fan_out, probe = shared->probe](const char* msg) {
+            probe->error();
+            fan_out->status(msg ? msg : "");
+        });
+
+    spdlog::info("[CameraView] Stream started (camera='{}', stream={}, snapshot={})",
+                 feed.name.empty() ? "<auto>" : feed.name, feed.stream_url, feed.snapshot_url);
+    return true;
+}
+
+void CameraView::join(std::shared_ptr<Shared> shared, const CameraStream::Transform& transform,
+                      int target_w, int target_h, FrameFn on_frame, StatusFn on_status) {
+    target_fps_ = feed_.target_fps > 0 ? feed_.target_fps : 15;
+
+    // The deliveries capture copies of the owner's functions, not `this`: a
+    // stream thread that outlives stop() must never reach a destroyed view.
+    // The token drops anything queued after stop().
+    auto token = stream_lifetime_.token();
+    left_ = std::make_shared<std::atomic<bool>>(false);
+    sink_ = shared->fan_out->add(
+        [token, left = std::shared_ptr<const std::atomic<bool>>(left_),
+         on_frame = std::move(on_frame)](lv_draw_buf_t* frame, CameraFanOut::RetiredPtr retired) {
+            auto held =
+                retired ? std::make_shared<FrameRetired>(std::move(retired), left) : nullptr;
+            token.defer("CameraView::frame", [on_frame, frame, held]() {
                 if (on_frame) {
                     on_frame(frame);
                 }
+                // The owner now shows this frame wherever it showed one, so the
+                // buffers it replaces go once the render thread is done with them.
+                if (held) {
+                    if (lv_is_initialized()) {
+                        lv_draw_wait_for_finish();
+                    }
+                    held->retired.reset();
+                }
             });
         },
-        [token, probe = probe_, on_status = std::move(on_status)](const char* msg) {
-            probe->error();
-            std::string status(msg);
+        [token, on_status = std::move(on_status)](const std::string& status) {
             token.defer("CameraView::status", [on_status, status]() {
                 if (on_status) {
                     on_status(status);
                 }
             });
-        });
+        },
+        transform, target_w, target_h, target_fps_);
+    shared_ = std::move(shared);
+    retune(*shared_);
+}
 
-    spdlog::info("[CameraView] Stream started (camera='{}', stream={}, snapshot={})",
-                 feed_.name.empty() ? "<auto>" : feed_.name, feed_.stream_url, feed_.snapshot_url);
-    return true;
+void CameraView::retune(Shared& shared) {
+    if (!shared.stream) {
+        return;
+    }
+    // With every view paused nothing decodes, so the size stays as it was.
+    const auto [w, h] = shared.fan_out->decode_target();
+    if (w > 0 && h > 0) {
+        shared.stream->set_target_size(w, h);
+    }
+    shared.stream->set_max_fps(shared.fan_out->stream_fps());
 }
 
 void CameraView::stop(std::initializer_list<lv_obj_t*> images) {
-    if (!stream_) {
+    if (!sink_) {
         return;
     }
 
-    report_session();
-
-    // Queued frame deferrals become no-ops before their buffers are freed.
-    stream_lifetime_.invalidate();
-
-    // Reaping the stream frees the draw buffers the images may still
-    // reference, and the render thread can still be blending from one it
-    // picked up before the source was cleared (#749).
+    // Leaving frees this view's frame buffers; the render thread can still be
+    // blending from one it picked up before the source was cleared (#749).
     if (lv_is_initialized()) {
         for (lv_obj_t* image : images) {
             if (image) {
@@ -180,39 +275,43 @@ void CameraView::stop(std::initializer_list<lv_obj_t*> images) {
         lv_draw_wait_for_finish();
     }
 
-    reap_off_main_thread(std::move(stream_));
-    spdlog::debug("[CameraView] Stream stopped");
-}
+    // Images clear: buffers a dropped deferral carries may now be freed.
+    left_->store(true, std::memory_order_release);
 
-void CameraView::report_session() {
-    if (!probe_) {
-        return;
+    // Queued frame deferrals become no-ops. Only after the images are clear:
+    // a deferral dropped unrun frees the retired buffers it carries, on
+    // whichever thread drops it. No deferral runs in between, as both run on
+    // this thread.
+    stream_lifetime_.invalidate();
+
+    std::shared_ptr<Shared> shared = std::move(shared_);
+    shared->fan_out->remove(sink_);
+    sink_.reset();
+    if (shared.use_count() > 1) {
+        // Others still watch: the stream drops to what they want.
+        retune(*shared);
     }
-    const auto summary = camera_telemetry::summarize(*probe_, camera_telemetry::Clock::now(),
-                                                     stream_->snapshot_fallback_since());
-    probe_.reset();
-    const std::string service = webcam::known_service(feed_.service);
-    TelemetryManager::instance().notify_camera_session(service.empty() ? "other" : service,
-                                                       summary);
-}
-
-void CameraView::on_preempted(std::function<void()> handler) {
-    on_preempted_ = std::move(handler);
+    spdlog::debug("[CameraView] Left the stream of '{}'", client_url(feed_));
 }
 
 void CameraView::set_max_fps(int fps) {
-    if (stream_) {
-        stream_->set_max_fps(fps);
+    // Called on every frame by some owners: no change, no retune.
+    if (sink_ && sink_->set_max_fps(fps)) {
+        if (fps == 0) {
+            // A paused view keeps a copy of its frame rather than a stream buffer.
+            shared_->fan_out->freeze(sink_);
+        }
+        retune(*shared_);
     }
 }
 
 void CameraView::apply_transform(const nlohmann::json& transform_config) {
-    if (!stream_) {
+    if (!sink_) {
         return;
     }
     const auto t = CameraStream::transform_from_config(transform_config, feed_);
-    stream_->set_rotation(t.rotation);
-    stream_->set_flip(t.flip_h, t.flip_v);
+    sink_->set_transform(t);
+    retune(*shared_);
     spdlog::debug("[CameraView] Transform: rotation={}, flip_h={}, flip_v={}",
                   static_cast<int>(t.rotation), t.flip_h, t.flip_v);
 }

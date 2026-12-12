@@ -131,11 +131,17 @@ std::vector<WebcamInfo> MoonrakerClientMock::Impl::parse_mock_webcams(const char
         if (item.empty())
             continue;
         WebcamInfo cam;
+        // "Name=URL" streams from an absolute MJPEG URL (a local test server).
+        std::string url;
+        if (size_t eq = item.find('='); eq != std::string::npos) {
+            url = item.substr(eq + 1);
+            item = item.substr(0, eq);
+        }
         size_t colon = item.find(':');
         cam.name = item.substr(0, colon);
         cam.service = colon == std::string::npos ? "mjpegstreamer" : item.substr(colon + 1);
         std::string path = index == 0 ? "/webcam/" : "/webcam" + std::to_string(index + 1) + "/";
-        cam.stream_url = path + "?action=stream";
+        cam.stream_url = url.empty() ? path + "?action=stream" : url;
         cam.snapshot_url = path + "?action=snapshot";
         cams.push_back(std::move(cam));
         ++index;
@@ -392,7 +398,7 @@ void MoonrakerClientMock::Impl::init(PrinterType type, double speedup_factor) {
         spdlog::info("[MoonrakerClientMock] Mock Spoolman disabled via HELIX_MOCK_SPOOLMAN=0");
     }
 
-    // HELIX_MOCK_WEBCAMS="Name[:service],Name[:service],..." — the webcam list
+    // HELIX_MOCK_WEBCAMS="Name[:service][=URL],..." — the webcam list
     // discovery publishes, so the camera widget's source picker has something
     // to offer. Unset: one unnamed MJPEG feed, as a printer with a single
     // stock webcam presents. Each entry gets its own /webcamN/ path so a log

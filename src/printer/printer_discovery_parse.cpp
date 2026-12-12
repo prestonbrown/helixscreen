@@ -342,8 +342,8 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
                 mmu_servo_names_.push_back(servo_name);
             }
         }
-        // AFC_stepper: may be lanes (Box Turtle) or motor components (Vivid).
-        // Collected separately; only used as lanes if no AFC_lane objects exist.
+        // AFC_stepper: may be lanes (Box Turtle) or motor components (ViViD drive and
+        // selector). Collected separately and sorted out after the loop.
         else if (name.rfind("AFC_stepper ", 0) == 0) {
             std::string stepper_name = name.substr(12); // Remove "AFC_stepper " prefix
             if (!stepper_name.empty()) {
@@ -581,7 +581,9 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
     if (afc_lane_names_.empty() && !afc_stepper_names.empty()) {
         afc_lane_names_ = std::move(afc_stepper_names);
     } else if (!afc_lane_names_.empty() && !afc_stepper_names.empty()) {
-        // Mixed setup: merge AFC_stepper lane names not already in AFC_lane list
+        // Mixed rig (a Box Turtle beside a CANVAS, OpenAMS or ViViD): a stepper named
+        // lane* with no AFC_lane twin is a Box Turtle lane. Other steppers are motors
+        // (Vivid_1_drive, HTLF_Selector) or a lane's AFC_stepper alias (CANVAS_n).
         std::unordered_set<std::string> existing(afc_lane_names_.begin(), afc_lane_names_.end());
         for (auto& name : afc_stepper_names) {
             if (name.rfind("lane", 0) == 0 && existing.find(name) == existing.end()) {

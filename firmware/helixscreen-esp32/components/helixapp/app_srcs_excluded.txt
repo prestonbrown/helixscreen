@@ -20,7 +20,7 @@
 # only newly-undecided files are added. Delete this file first for a re-seed.
 
 # --- whole directories excluded ---
-src/camera/  # all 5 src/ files beneath
+src/camera/  # all 6 src/ files beneath
 #   bitmap_font_5x7.cpp: only the label printer and the screen server draw with it
 src/label_printer/  # all 26 src/ files beneath
 #   terminal_screen.cpp: the Host Terminal, compiled out (HELIX_HAS_HOST_TERMINAL=0): no pty on the firmware

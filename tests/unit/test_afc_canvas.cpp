@@ -150,15 +150,125 @@ TEST_CASE("CANVAS: the subscription names each lane object once", "[afc][afc_can
     CHECK(objects.contains("AFC_hub toolhead_4way_hub"));
 }
 
-TEST_CASE("CANVAS: a Box Turtle beside other lanes keeps its AFC_stepper lanes",
-          "[afc][afc_canvas]") {
-    PrinterDiscovery hw;
-    hw.parse_objects(nlohmann::json::array({"AFC", "AFC_BoxTurtle Turtle_1", "AFC_stepper lane1",
-                                            "AFC_OpenAMS AMS_1", "AFC_lane lane5"}));
-    const nlohmann::json objects = AmsBackendAfc::required_status_objects(hw);
+namespace {
 
-    CHECK(objects.contains("AFC_stepper lane1"));
-    CHECK(objects.contains("AFC_lane lane5"));
+/// The objects COSMOS's boxturtle.cfg (meta-opencentauri/recipes-data/klipper-afc-addon/
+/// files/boxturtle.cfg) registers: its lanes are `AFC_stepper laneN`, with no AFC_lane twin.
+std::vector<std::string> box_turtle_objects() {
+    return {"AFC",
+            "AFC_extruder extruder",
+            "mcu Turtle_1",
+            "AFC_BoxTurtle Turtle_1",
+            "temperature_sensor Turtle_1",
+            "AFC_stepper lane1",
+            "tmc2209 AFC_stepper lane1",
+            "AFC_stepper lane2",
+            "tmc2209 AFC_stepper lane2",
+            "AFC_stepper lane3",
+            "tmc2209 AFC_stepper lane3",
+            "AFC_stepper lane4",
+            "tmc2209 AFC_stepper lane4",
+            "AFC_hub Turtle_1",
+            "AFC_led AFC_Indicator",
+            "AFC_buffer Turtle_1"};
+}
+
+/// The objects AFC-Klipper-Add-On's templates/AFC_Vivid_1.cfg registers: the drive and
+/// selector motors are AFC_stepper objects, the lanes AFC_lane.
+std::vector<std::string> vivid_objects() {
+    return {"AFC",
+            "AFC_vivid Vivid_1",
+            "AFC_stepper Vivid_1_drive",
+            "tmc2209 AFC_stepper Vivid_1_drive",
+            "AFC_stepper Vivid_1_selector",
+            "tmc2209 AFC_stepper Vivid_1_selector",
+            "AFC_lane lane1",
+            "AFC_lane lane2",
+            "AFC_lane lane3",
+            "AFC_lane lane4",
+            "AFC_hub Vivid_1",
+            "AFC_buffer Vivid_1_buffer",
+            "AFC_extruder extruder",
+            "AFC_led AFC_Indicator_1"};
+}
+
+/// Discovery over every unit's objects, each name once (units share AFC and the extruder).
+PrinterDiscovery discovered_rig(const std::vector<std::vector<std::string>>& units) {
+    nlohmann::json list = nlohmann::json::array();
+    std::vector<std::string> seen;
+    for (const auto& unit : units) {
+        for (const auto& name : unit) {
+            if (std::find(seen.begin(), seen.end(), name) == seen.end()) {
+                seen.push_back(name);
+                list.push_back(name);
+            }
+        }
+    }
+    PrinterDiscovery hw;
+    hw.parse_objects(list);
+    return hw;
+}
+
+std::vector<std::string> canvas_objects() {
+    return canvas_fixture()["object_list"].get<std::vector<std::string>>();
+}
+
+/// The lane-carrying keys (AFC_lane / AFC_stepper / a unit's lane class) the AFC
+/// subscription names, by the lane each one carries.
+std::vector<std::string> subscribed_lane_keys(const PrinterDiscovery& hw) {
+    const nlohmann::json objects = AmsBackendAfc::required_status_objects(hw);
+    std::vector<std::string> out;
+    for (const auto& [key, fields] : objects.items()) {
+        if (key.rfind("AFC_lane ", 0) == 0 || key.rfind("AFC_stepper ", 0) == 0 ||
+            afc::is_unit_lane_class_object(key)) {
+            out.push_back(key);
+        }
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("AFC discovery: a Box Turtle beside a CANVAS keeps both units' lanes, each once",
+          "[afc][afc_canvas][printer_discovery]") {
+    const auto hw = discovered_rig({box_turtle_objects(), canvas_objects()});
+
+    CHECK(hw.afc_lane_names() == std::vector<std::string>{"CANVAS_1", "CANVAS_2", "CANVAS_3",
+                                                          "CANVAS_4", "lane1", "lane2", "lane3",
+                                                          "lane4"});
+    CHECK(subscribed_lane_keys(hw) ==
+          std::vector<std::string>{"AFC_lane CANVAS_1", "AFC_lane CANVAS_2", "AFC_lane CANVAS_3",
+                                   "AFC_lane CANVAS_4", "AFC_stepper lane1", "AFC_stepper lane2",
+                                   "AFC_stepper lane3", "AFC_stepper lane4"});
+}
+
+TEST_CASE("AFC discovery: a Box Turtle alone has its four AFC_stepper lanes",
+          "[afc][afc_canvas][printer_discovery]") {
+    const auto hw = discovered_rig({box_turtle_objects()});
+
+    CHECK(hw.afc_lane_names() == std::vector<std::string>{"lane1", "lane2", "lane3", "lane4"});
+    CHECK(subscribed_lane_keys(hw) ==
+          std::vector<std::string>{"AFC_stepper lane1", "AFC_stepper lane2", "AFC_stepper lane3",
+                                   "AFC_stepper lane4"});
+}
+
+TEST_CASE("AFC discovery: a CANVAS alone subscribes each lane through AFC_lane only",
+          "[afc][afc_canvas][printer_discovery]") {
+    const auto hw = discovered_rig({canvas_objects()});
+
+    CHECK(hw.afc_lane_names() ==
+          std::vector<std::string>{"CANVAS_1", "CANVAS_2", "CANVAS_3", "CANVAS_4"});
+    CHECK(subscribed_lane_keys(hw) ==
+          std::vector<std::string>{"AFC_lane CANVAS_1", "AFC_lane CANVAS_2", "AFC_lane CANVAS_3",
+                                   "AFC_lane CANVAS_4"});
+}
+
+TEST_CASE("AFC discovery: a ViViD's drive and selector motors are not lanes",
+          "[afc][afc_canvas][printer_discovery]") {
+    const auto hw = discovered_rig({vivid_objects()});
+
+    CHECK(hw.afc_lane_names() == std::vector<std::string>{"lane1", "lane2", "lane3", "lane4"});
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "CANVAS: the unit is one four-lane hub unit drawn as the CANVAS",

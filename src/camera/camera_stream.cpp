@@ -102,6 +102,14 @@ CameraFrame CameraStream::latest_running_frame(const WebcamInfo& feed, int max_w
     return {};
 }
 
+bool CameraStream::is_streaming(const WebcamInfo& feed) {
+    std::lock_guard<std::mutex> reg(g_streams_mutex);
+    return std::any_of(g_streams.begin(), g_streams.end(), [&feed](const CameraStream* s) {
+        return s->running_.load() && s->stream_url_ == feed.stream_url &&
+               s->snapshot_url_ == feed.snapshot_url;
+    });
+}
+
 CameraStream::~CameraStream() {
     stop();
     // Only clean up buffers and turbojpeg if stop() successfully joined the
@@ -923,8 +931,7 @@ void CameraStream::transform_pixels(const uint8_t* src, int src_w, int src_h, in
 // Decode-time Downscaling
 
 CameraStream::ScaledSize CameraStream::compute_scaled_size(int src_w, int src_h) const {
-    int tw = target_w_.load();
-    int th = target_h_.load();
+    auto [tw, th] = unpack_size(target_size_.load());
 
     if (tw <= 0 || th <= 0 || !fn_get_scaling_factors_) {
         return {src_w, src_h};
@@ -1164,7 +1171,13 @@ void CameraStream::deliver_frame() {
 // Allocate a draw buffer using the system allocator (calloc/free) instead of
 // lv_draw_buf_create which calls lv_malloc — LVGL's allocator is NOT
 // thread-safe and these run on the background stream thread.
+std::atomic<int> CameraStream::failing_allocations_{0};
+
 lv_draw_buf_t* CameraStream::create_draw_buf(uint32_t w, uint32_t h, lv_color_format_t cf) {
+    if (failing_allocations_.load(std::memory_order_relaxed) > 0 &&
+        failing_allocations_.fetch_sub(1, std::memory_order_relaxed) > 0) {
+        return nullptr;
+    }
     auto* buf = static_cast<lv_draw_buf_t*>(calloc(1, sizeof(lv_draw_buf_t)));
     if (!buf)
         return nullptr;
@@ -1200,16 +1213,20 @@ void CameraStream::ensure_buffers(int width, int height) {
     spdlog::debug("[CameraStream] Allocating buffers for {}x{}", width, height);
     has_frame_ = false;
 
-    // Retire old front buffer — LVGL may still reference it via lv_image_set_src
-    // until the widget processes the next frame and updates the source pointer.
-    // Retired buffers are freed in free_buffers() after the thread joins.
-    if (front_buf_) {
-        retired_bufs_.push_back(front_buf_);
-        front_buf_ = nullptr;
-    }
-    if (back_buf_) {
-        destroy_draw_buf(back_buf_);
-        back_buf_ = nullptr;
+    // A view's image may still show either buffer, the newest frame or the one
+    // before it whose replacement has not drained yet. The retire handler
+    // takes them when there is one; otherwise they are kept and freed in
+    // free_buffers() after the thread joins.
+    for (lv_draw_buf_t** buf : {&front_buf_, &back_buf_}) {
+        if (!*buf) {
+            continue;
+        }
+        if (on_retire_) {
+            on_retire_(*buf);
+        } else {
+            retired_bufs_.push_back(*buf);
+        }
+        *buf = nullptr;
     }
 
     auto w = static_cast<uint32_t>(width);
