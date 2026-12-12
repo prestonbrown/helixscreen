@@ -10,17 +10,13 @@
 #include "capability_overrides.h"
 #include "chamber_air_state.h"
 #include "core/subject.h"
-#include "heater_type.h" // helix::HeaterType
 #include "helix_plugin_features.h"
 #include "json_fwd.h"
 #include "klippy_state.h"
 #include "lvgl/lvgl.h"
 #include "preprint_skip_wrappers.h"
 #include "print_job_state.h"
-#include "print_start_phase.h"
-#include "signal_macro_names.h"
 #include "spdlog/spdlog.h"
-#include "state/subject_macros.h"
 #include "subject_managed_panel.h"
 
 #include <atomic>
@@ -53,7 +49,12 @@ class PrinterProfileState;
 class PrinterTemperatureState;
 class PrinterVersionsState;
 struct StepperTravel;
+enum class HeaterType;
 enum class MoonrakerLocality;
+
+namespace signal_macros {
+enum class SignalMigrationReport;
+}
 
 /**
  * @brief Network connection status states

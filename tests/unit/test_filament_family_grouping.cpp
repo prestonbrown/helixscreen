@@ -22,6 +22,7 @@
 #include "filament_database.h"
 #include "filament_mapper.h"
 #include "filament_variants.h"
+#include "material_settings_manager.h"
 
 #include <algorithm>
 #include <fstream>

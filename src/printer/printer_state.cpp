@@ -23,6 +23,7 @@
 #include "device_display_name.h"
 #include "enclosure_top.h"
 #include "hardware_validator.h"
+#include "heater_type.h"
 #include "i_moonraker_client.h" // for helix::kCachedSnapshotMarker
 #include "json_utils.h"
 #include "lvgl.h"
@@ -50,6 +51,7 @@
 #include "probe_sensor_manager.h"
 #include "runtime_config.h"
 #include "settings_manager.h"
+#include "state/subject_macros.h"
 #include "system/crash_handler.h"
 #include "timelapse_state.h"
 #include "unit_conversions.h"

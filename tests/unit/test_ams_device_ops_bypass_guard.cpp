@@ -38,6 +38,7 @@
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "print_lifecycle_state.h"
+#include "print_start_phase.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 

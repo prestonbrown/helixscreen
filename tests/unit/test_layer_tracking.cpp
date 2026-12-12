@@ -15,6 +15,7 @@
 #include "app_globals.h"
 #include "gcode_response_lines.h"
 #include "moonraker_manager.h"
+#include "print_start_phase.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 

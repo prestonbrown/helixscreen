@@ -28,6 +28,7 @@
 #include "lane_translation.h"
 #include "lvgl.h"
 #include "macro_param_cache.h"
+#include "material_settings_manager.h"
 #include "moonraker_error.h"
 #include "notice.h"
 #include "post_op_cooldown_manager.h"
