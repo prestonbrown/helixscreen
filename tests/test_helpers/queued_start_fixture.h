@@ -14,6 +14,7 @@
 
 #include "../ui_test_utils.h"
 #include "app_globals.h"
+#include "core/static_panel_registry.h"
 #include "i_moonraker_sub_apis.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
@@ -81,6 +82,10 @@ class QueuedStartFixture : private helix::PrintSelectGlobalStateReset,
     explicit QueuedStartFixture(PrintSelectApi api = PrintSelectApi::Real)
         : helix::PrintSelectPanelFixture(helix::PrintSelectFilelistHandler::Unregistered,
                                          helix::PrintSelectVisit::Immediate, api) {
+        // The global print-select panel keeps the API it was created with, and a
+        // queued start reaches it through get_print_select_panel(): one an earlier
+        // case left behind would answer with that case's freed API.
+        StaticPanelRegistry::instance().destroy_all();
         PrinterStateTestAccess::set_option_set(get_printer_state(), make_skip_and_addon_set());
         previous_api_ = get_moonraker_api();
         set_moonraker_api(api_.get());
@@ -96,6 +101,8 @@ class QueuedStartFixture : private helix::PrintSelectGlobalStateReset,
         }
         set_wire_state(ps, PrintJobState::STANDBY);
         drain();
+        // A global panel this case created holds api_, which dies with the case.
+        StaticPanelRegistry::instance().destroy_all();
         set_moonraker_api(previous_api_);
     }
 
