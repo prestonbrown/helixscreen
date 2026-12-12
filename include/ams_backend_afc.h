@@ -6,6 +6,7 @@
 #include "afc_config_manager.h"
 #include "afc_status_parse.h"
 #include "ams_dryer.h"
+#include "ams_insert_signals.h"
 #include "ams_lane_faults.h"
 #include "ams_lane_move.h"
 #include "ams_lane_recovery.h"
@@ -189,6 +190,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
                       public helix::ILaneFaults,
                       public helix::IToolPark,
                       public helix::ILoadSensorPlace,
+                      public helix::IInsertSignals,
                       public helix::ITipForming {
   public:
     // The namespace is PRIVATE, deliberately NOT the shared "lane_data": AFC's
@@ -230,6 +232,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::ITipForming>()) {
             return static_cast<helix::ITipForming*>(this);
+        }
+        if (tag == helix::type_tag<helix::IInsertSignals>()) {
+            return static_cast<helix::IInsertSignals*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
     }
@@ -454,6 +459,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     [[nodiscard]] PathSegment infer_error_segment() const override;
     [[nodiscard]] bool slot_has_prep_sensor(int slot_index) const override;
     [[nodiscard]] bool slot_has_load_sensor(int slot_index) const override;
+    // IInsertSignals: every AFC lane senses a spool, at its prep switch or, on a unit without
+    // prep switches, at its load switch; AFC has no tag reader.
+    [[nodiscard]] helix::InsertIdentity slot_insert_identity(int slot_index) const override;
+    [[nodiscard]] std::optional<bool> slot_insert_presence(int slot_index) const override;
     /// An ACE unit's lanes have no load switch of their own: AFC's `load` reads the lane staged
     /// at the hub, its filament parked just before it.
     [[nodiscard]] bool load_sensor_at_hub(int slot_index) const override;

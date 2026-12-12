@@ -93,6 +93,7 @@ struct AfcUnitTypeRow {
 constexpr AfcUnitTypeRow kAfcUnitTypeRows[] = {
     // Elegoo CANVAS (COSMOS's AFC_canvas.py): CALIBRATION_UNSUPPORTED; its lanes are
     // CANVAS_1..4 under labels 1-4 on its front, each driven by a DC motor, not an espooler.
+    // canvas.cfg gives each lane `prep: !canvas:FILAMENT0`, so it keeps its prep switch.
     {"canvas", true, true, true, false},     {"HTLF", false, false, false, true},
     {"Claymore", false, false, false, true}, {"OpenAMS", false, false, false, true},
     {"ACE", false, false, false, true},      {"ACE2", false, false, false, true},
@@ -877,8 +878,19 @@ PathSegment AmsBackendAfc::infer_error_segment() const {
 
 bool AmsBackendAfc::slot_has_prep_sensor(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    // AFC always has prep sensors on all lanes
-    return slot_index >= 0 && slot_index < system_info_.total_slots;
+    if (slot_index < 0 || slot_index >= system_info_.total_slots)
+        return false;
+    return lane_has_prep_switch(unit_infos_, slots_.name_of(slot_index));
+}
+
+InsertIdentity AmsBackendAfc::slot_insert_identity(int /*slot_index*/) const {
+    return InsertIdentity::NotRead;
+}
+
+std::optional<bool> AmsBackendAfc::slot_insert_presence(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const SlotInfo* slot = slot_info_locked(slot_index);
+    return slot ? slot_status_reports_filament(slot->status) : std::nullopt;
 }
 
 bool AmsBackendAfc::slot_has_load_sensor(int slot_index) const {

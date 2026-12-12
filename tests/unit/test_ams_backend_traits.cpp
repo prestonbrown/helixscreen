@@ -209,6 +209,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
         {.backend = &afc,
          .recovery = &afc,
          .narration = &afc,
+         .insert = &afc,
          .dryer = &afc,
          .retention = &afc,
          .lane_faults = &afc,
