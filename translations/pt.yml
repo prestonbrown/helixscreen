@@ -6737,7 +6737,7 @@ translations:
   Z {:.2f} mm: Z {:.2f} mm
   Z {}, will lift to {}mm: 'Z {}, subirá para {}mm'
   'Z {}, will lift to {}mm: last print is {}mm tall': 'Z {}, subirá para {}mm: a última impressão tem {}mm de altura'
-  'Z-Off:': 'Z-Offset:'
+  'Z-Off:': 'Z-Off:'
   Z-Offset: Z-Offset
   Z-Offset Calibration: Calibração de Z-Offset
   'Z-Offset:': 'Z-Offset:'

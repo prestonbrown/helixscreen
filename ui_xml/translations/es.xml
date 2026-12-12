@@ -6503,7 +6503,7 @@
   <translation tag="Z {:.2f} mm" es="Z {:.2f} mm"/>
   <translation tag="Z {}, will lift to {}mm" es="Z {}, subirá a {}mm"/>
   <translation tag="Z {}, will lift to {}mm: last print is {}mm tall" es="Z {}, subirá a {}mm: la última impresión mide {}mm"/>
-  <translation tag="Z-Off:" es="Z-Offset:"/>
+  <translation tag="Z-Off:" es="Z-Off:"/>
   <translation tag="Z-Offset" es="Z-Offset"/>
   <translation tag="Z-Offset Calibration" es="Calibración de Z-Offset"/>
   <translation tag="Z-Offset:" es="Z-Offset:"/>
