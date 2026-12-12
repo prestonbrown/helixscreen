@@ -4334,16 +4334,18 @@ void MoonrakerClientMock::Impl::trigger_restart(bool is_firmware) {
             const KlippyState outcome = restart_outcome_.load();
             klippy_state_.store(outcome);
             const bool ready = outcome == KlippyState::READY;
-            const std::string message =
-                ready ? "Printer is ready"
-                      : (klippy_error_message_.empty() ? "Config error" : klippy_error_message_);
-            json ready_status = {
-                {"webhooks", {{"state", ready ? "ready" : "error"}, {"state_message", message}}}};
-            hub_.dispatch_status_update(ready_status);
-            // Moonraker announces only a successful start; a failed one is found by the
-            // client's printer.info poll.
             if (ready) {
+                // Moonraker announces a clean start; the frame stands in for the
+                // webhooks state the rediscovery's subscription reply carries.
+                hub_.dispatch_status_update(json{
+                    {"webhooks", {{"state", "ready"}, {"state_message", "Printer is ready"}}}});
                 deliver_klippy_notification("notify_klippy_ready");
+            } else {
+                // A failed start is never announced: the client's printer.info poll
+                // finds it, queued behind the disconnect's SHUTDOWN. The mock has no
+                // health timer, so it takes that poll step itself, which also ends
+                // the poll.
+                hub_.poll_klippy_state();
             }
 
             spdlog::info("[MoonrakerClientMock] {} complete - klippy_state='{}'",

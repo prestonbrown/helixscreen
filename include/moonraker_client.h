@@ -770,6 +770,10 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
                                     const helix::SharedCallback<void()>& on_connected,
                                     const helix::SharedCallback<void()>& on_disconnected);
 
+    /// One poll step: sends printer.info when a poll is active and none is in flight.
+    /// The health timer drives it; a transport without one calls it itself.
+    void poll_klippy_state();
+
     /**
      * @brief Transition to new connection state
      *
@@ -982,8 +986,6 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
 
     void start_klippy_state_poll();
     void stop_klippy_state_poll(const char* why);
-    /// One poll step: sends printer.info when a poll is active and none is in flight.
-    void poll_klippy_state();
 
     // Object-destruction guard, and the only liveness guard this client has. Reset
     // ONLY in the destructor. The install-once WS trampolines capture a weak_ptr to

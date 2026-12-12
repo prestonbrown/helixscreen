@@ -62,9 +62,11 @@
 #include "../../include/moonraker_api_mock.h"
 #include "../../include/moonraker_client_mock.h"
 #include "../../include/printer_hardware.h"
+#include "../../include/printer_network_state.h"
 #include "../../include/printer_state.h"
 #include "../../include/runtime_config.h"
 #include "../helix_test_fixture.h"
+#include "../lvgl_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/scoped_runtime_config.h"
 #include "mock/moonraker_client_mock_impl.h"
@@ -3110,6 +3112,35 @@ TEST_CASE_METHOD(HelixTestFixture, "MoonrakerClientMock rediscovery sends beside
     CHECK(sends > 0);
     CHECK(recorded);
     mock.disconnect();
+}
+
+// Klippy's SHUTDOWN from the disconnect and the ERROR the restart ends in reach
+// PrinterState through one queue, in that order, as the real client's
+// notification and printer.info poll do; a status frame beside them can be
+// applied first and then lose to the queued SHUTDOWN.
+TEST_CASE_METHOD(LVGLTestFixture, "A mock restart into a config error ends in ERROR",
+                 "[mock][restart]") {
+    get_printer_state().init_subjects(false);
+    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
+    mock.connect("ws://test", []() {}, []() {});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
+    auto global_state = []() {
+        return static_cast<helix::KlippyState>(
+            lv_subject_get_int(get_printer_state().network_state().get_klippy_state_subject()));
+    };
+
+    mock.set_restart_outcome(MoonrakerClientMock::KlippyState::ERROR);
+    mock.gcode_script("RESTART");
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (global_state() != helix::KlippyState::ERROR &&
+           std::chrono::steady_clock::now() < deadline) {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    CHECK(global_state() == helix::KlippyState::ERROR);
+    mock.disconnect();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
 }
 
 // EXCLUDE_OBJECT G-code Parsing Tests
