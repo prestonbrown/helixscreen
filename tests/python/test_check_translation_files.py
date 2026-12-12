@@ -230,4 +230,5 @@ def test_glossary_tbx_carries_every_locale_and_skips_partial_terms(tmp_path, mon
     terms = {ls.get(lang): ls.find("./tig/term").text for ls in entries[0].findall("langSet")}
     assert terms["en"] == "Bed & Nozzle"
     assert terms["de"] == "<de> & co"
-    assert set(terms) == {"en", *glossary.LOCALES}
+    assert terms["zh_Hans"] == "<zh> & co"
+    assert set(terms) == {"en", *(glossary.WEBLATE_LANGUAGE.get(l, l) for l in glossary.LOCALES)}

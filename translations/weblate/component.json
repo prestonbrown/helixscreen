@@ -40,7 +40,7 @@
     "locale_unit": "locale"
   },
   "live_snapshot": {
-    "_read": "2026-12-01, anonymous GET https://hosted.weblate.org/api/projects/helixscreen/components/, .../languages/ and .../statistics/",
+    "_read": "2026-12-01, anonymous GET https://hosted.weblate.org/api/projects/helixscreen/components/, .../languages/ and .../statistics/; license and enforced_checks set 2026-12-12",
     "vcs": "github-app",
     "branch": "main",
     "push_branch": "",
@@ -72,7 +72,8 @@
     "language_code_style": "",
     "language_regex": "^(?!en-GB$)[^.]+$",
     "check_flags": "placeholders:r\"%(\\d+\\$)?[-+#0]*\\d*(\\.\\d+)?(hh|h|ll|l|z|j|t)?[diouxXeEfFgGcsp]|%%|\\{\\}\"",
-    "license": "GPL-3.0-only",
+    "license": "GPL-3.0-or-later",
+    "enforced_checks": ["placeholders"],
     "addons": [],
     "glossary_component": {
       "slug": "glossary",
