@@ -47,39 +47,38 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Plugin install without a system clipboard s
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Plugin install never splits a word of the command across lines",
                  "[plugin][plugin_install]") {
-    // LVGL breaks a label at '-' too, which turned the shell's "--" into "- -"
-    // at a line end. The words sit in their own labels, so a line breaks only
-    // between them, and in order they spell the command exactly.
+    // LVGL breaks a line at '-' too, which turned the shell's "--" into "- -"
+    // at a line end. The command shows whole, and at every width the two
+    // dashes stay on one line.
     helix::HelixPluginInstaller installer;
     installer.set_url_source([]() { return std::string("ws://192.0.2.10:7125"); });
     REQUIRE_FALSE(installer.is_local_moonraker());
     const std::string command = installer.get_remote_install_command();
-    REQUIRE(command.find(" -- ") != std::string::npos);
+    const size_t dashes = command.find(" -- ");
+    REQUIRE(dashes != std::string::npos);
 
     PluginInstallModal modal;
     modal.set_installer(&installer);
     REQUIRE(modal.show(test_screen()));
     helix::ui::UpdateQueue::instance().drain();
-    lv_obj_t* words = lv_obj_find_by_name(modal.dialog(), "command_words");
-    REQUIRE(words != nullptr);
-    lv_obj_update_layout(words);
+    lv_obj_t* text = lv_obj_find_by_name(modal.dialog(), "command_text");
+    REQUIRE(text != nullptr);
+    CHECK(std::string(lv_label_get_text(text)) == command);
 
-    std::string spelled;
-    int32_t line_h = -1;
-    bool dashes_whole = false;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(words); ++i) {
-        lv_obj_t* word = lv_obj_get_child(words, static_cast<int32_t>(i));
-        const std::string text = lv_label_get_text(word);
-        spelled += (i ? " " : "") + text;
-        dashes_whole = dashes_whole || text == "--";
-        line_h = std::max(line_h, lv_obj_get_height(word));
+    // Byte index == letter index: the command is ASCII.
+    std::string split_at;
+    for (int32_t width = 120; width <= 700; width += 2) {
+        lv_obj_set_width(text, width);
+        lv_obj_update_layout(text);
+        lv_point_t first{};
+        lv_point_t second{};
+        lv_label_get_letter_pos(text, static_cast<uint32_t>(dashes + 1), &first);
+        lv_label_get_letter_pos(text, static_cast<uint32_t>(dashes + 2), &second);
+        if (first.y != second.y) {
+            split_at += std::to_string(width) + " ";
+        }
     }
-    CHECK(spelled == command);
-    CHECK(dashes_whole);
-    for (uint32_t i = 0; i < lv_obj_get_child_count(words); ++i) {
-        INFO("word " << i);
-        CHECK(lv_obj_get_height(lv_obj_get_child(words, static_cast<int32_t>(i))) == line_h);
-    }
+    CHECK(split_at.empty());
 
     modal.hide();
     helix::ui::UpdateQueue::instance().drain();

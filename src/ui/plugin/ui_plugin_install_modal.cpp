@@ -6,7 +6,6 @@
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
 #include "ui_toast_manager.h"
-#include "ui_utils.h"
 
 #include "core/http_executor.h"
 #include "core/static_subject_registry.h"
@@ -109,6 +108,9 @@ struct InstallSubjects {
     helix::Subject copy_hidden{};
     helix::Subject result_message{};
     char result_message_buf[256] = {};
+    /// The remote install command the dialog shows.
+    helix::Subject command{};
+    char command_buf[256] = {};
     SubjectManager manager;
     bool initialized = false;
 };
@@ -130,6 +132,7 @@ void init_install_subjects() {
     UI_MANAGED_SUBJECT_INT(s.copy_hidden, 0, "plugin_install_copy_hidden", s.manager);
     UI_MANAGED_SUBJECT_STRING(s.result_message, s.result_message_buf, "",
                               "plugin_install_result_message", s.manager);
+    UI_MANAGED_SUBJECT_STRING(s.command, s.command_buf, "", "plugin_install_command", s.manager);
     s.initialized = true;
     StaticSubjectRegistry::instance().register_deinit("PluginInstallModal", []() {
         auto& subjects = install_subjects();
@@ -203,7 +206,7 @@ void PluginInstallModal::on_show() {
     if (!is_local_mode_ && installer_) {
         command_ = installer_->get_remote_install_command();
     }
-    show_command_words();
+    lv_subject_set_string(&install_subjects().command, command_.c_str());
 
     // Reopened while install.sh still runs: the result arrives here when it ends.
     if (install_running_) {
@@ -347,38 +350,6 @@ void PluginInstallModal::on_install_finished(
         ToastManager::instance().show(severity, message.c_str(), 5000);
     }
     installer_->snooze_install_prompt();
-}
-
-// LVGL breaks a line at '-' as well as at spaces, so one label would split the
-// command's "--" across two lines, which reads as "- -" to someone typing it.
-// One label per word lets the row wrap only between words.
-void PluginInstallModal::show_command_words() {
-    lv_obj_t* words = find_widget("command_words");
-    if (!words) {
-        return;
-    }
-    helix::ui::safe_clean_children(words);
-    size_t start = 0;
-    while (start < command_.size()) {
-        size_t end = command_.find(' ', start);
-        if (end == std::string::npos) {
-            end = command_.size();
-        }
-        if (end > start) {
-            auto* word = static_cast<lv_obj_t*>(lv_xml_create(words, "text_small", nullptr));
-            if (word) {
-                lv_label_set_text(word, command_.substr(start, end - start).c_str());
-                lv_obj_set_style_max_width(word, lv_pct(100), LV_PART_MAIN);
-                // Body colour, not muted: this is text to read and type.
-                lv_obj_set_style_text_color(word, theme_manager_get_color("text"), LV_PART_MAIN);
-                // The gap between labels stands for the space between words.
-                const lv_font_t* font = lv_obj_get_style_text_font(word, LV_PART_MAIN);
-                lv_obj_set_style_pad_column(words, lv_font_get_glyph_width(font, ' ', 0),
-                                            LV_PART_MAIN);
-            }
-        }
-        start = end + 1;
-    }
 }
 
 void PluginInstallModal::on_copy_clicked() {

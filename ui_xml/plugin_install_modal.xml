@@ -23,13 +23,16 @@
       <text_body width="100%"
                  text="Install the HelixPrint plugin to enable fast G-code modifications. Run this command via SSH on your printer:"
                  long_mode="wrap" style_text_align="left"/>
-      <!-- The curl command, one label per word (added in C++): lines break only
-           between words, never inside one such as the double dash the shell needs. -->
-      <lv_obj name="command_words"
-              width="100%" height="content" flex_flow="row_wrap" style_pad_all="#space_sm" style_pad_row="0"
-              style_margin_top="#space_sm" style_min_height="56" style_radius="#border_radius" style_border_width="1"
-              style_border_color="#border" style_bg_color="#elevated_bg" style_bg_opa="255" scrollable="false"
-              clickable="false"/>
+      <!-- The curl command. Its line breaks fall only at spaces: a break inside the
+           shell's double dash would read as two separate dashes to someone typing it. -->
+      <lv_obj name="command_frame"
+              width="100%" height="content" style_pad_all="#space_sm" style_margin_top="#space_sm" style_min_height="56"
+              style_radius="#border_radius" style_border_width="1" style_border_color="#border"
+              style_bg_color="#elevated_bg" style_bg_opa="255" scrollable="false" clickable="false">
+        <lv_label name="command_text"
+                  width="100%" bind_text="plugin_install_command" long_mode="wrap" wrap_at_spaces="true"
+                  style_text_font="#font_small" style_text_color="#text"/>
+      </lv_obj>
       <!-- Copy feedback, by plugin_install_copy_result: 1 copied, 2 failed -->
       <text_small name="copy_feedback"
                   width="100%" text="Copied to clipboard!" style_text_align="left" style_text_color="#success">
