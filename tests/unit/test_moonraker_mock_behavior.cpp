@@ -3163,6 +3163,31 @@ TEST_CASE_METHOD(HelixTestFixture, "A mock restart after disconnect() sends no k
     CHECK(notified.load() == 0);
 }
 
+// While Klippy restarts its subscription is gone, so the simulation tick's status
+// carries no webhooks state for it; the client's SHUTDOWN from the disconnect stands.
+TEST_CASE_METHOD(HelixTestFixture, "The mock's status tick says nothing of a restarting Klippy",
+                 "[mock][restart][slow]") {
+    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
+    std::mutex frames_mutex;
+    std::vector<std::string> webhooks_states;
+    mock.connect("ws://test", []() {}, []() {});
+    mock.register_notify_update([&](const json& n) {
+        if (n.contains("params") && n["params"][0].contains("webhooks")) {
+            std::lock_guard<std::mutex> lock(frames_mutex);
+            webhooks_states.push_back(n["params"][0]["webhooks"].value("state", ""));
+        }
+    });
+
+    mock.set_klippy_state(MoonrakerClientMock::KlippyState::STARTUP);
+    // The tick publishes once a second of real time, whatever the speedup.
+    std::this_thread::sleep_for(std::chrono::milliseconds(1300));
+    {
+        std::lock_guard<std::mutex> lock(frames_mutex);
+        CHECK(webhooks_states.empty());
+    }
+    mock.disconnect();
+}
+
 // EXCLUDE_OBJECT G-code Parsing Tests
 
 /**

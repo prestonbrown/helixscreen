@@ -803,14 +803,13 @@ void MoonrakerClientMock::Impl::temperature_simulation_loop() {
             status_obj["oams_manager"] = openams_status_json();
         }
 
-        // Add klippy state if not ready (only send when abnormal)
+        // Add klippy state if not ready (only send when abnormal). A restarting
+        // Klippy has no subscription to report through: the client learns it went
+        // away from notify_klippy_disconnected.
         KlippyState klippy = klippy_state_.load();
-        if (klippy != KlippyState::READY) {
+        if (klippy != KlippyState::READY && klippy != KlippyState::STARTUP) {
             std::string state_str;
             switch (klippy) {
-            case KlippyState::STARTUP:
-                state_str = "startup";
-                break;
             case KlippyState::SHUTDOWN:
                 state_str = "shutdown";
                 break;
