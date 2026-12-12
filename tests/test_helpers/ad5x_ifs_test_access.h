@@ -209,6 +209,10 @@ class Ad5xIfsTestAccess {
         std::lock_guard<std::mutex> lock(b.mutex_);
         b.has_ifs_vars_ = val;
     }
+    static void set_direct_feed_store(AmsBackendAd5xIfs& b,
+                                      std::unique_ptr<zmod_direct_feed::SavedSettingsStore> store) {
+        b.direct_feed_store_ = std::move(store);
+    }
     static void set_ifs_macro_confirmed_missing(AmsBackendAd5xIfs& b, bool val) {
         std::lock_guard<std::mutex> lock(b.mutex_);
         b.ifs_macro_confirmed_missing_ = val;

@@ -445,6 +445,7 @@ SaveVariables parse_save_variables(const json& vars, const std::string& known_pr
     if (const auto it = helix::json_util::read_integer_field(vars, (p + "_external").c_str())) {
         out.external = *it != 0;
     }
+    out.zmod_feed = zmod_direct_feed::read_settings(vars);
     return out;
 }
 

@@ -132,16 +132,4 @@ class ScopedU1Ams {
     }
 };
 
-/// Every G-code script @p wire was asked to run, oldest first.
-inline std::vector<std::string> sent_scripts(BackendHarness& wire) {
-    std::vector<std::string> scripts;
-    for (const auto& call : wire.fake_client().rpc_calls) {
-        if (call.method == "printer.gcode.script" && call.params.contains("script") &&
-            call.params["script"].is_string()) {
-            scripts.push_back(call.params["script"].get<std::string>());
-        }
-    }
-    return scripts;
-}
-
 } // namespace helix::test

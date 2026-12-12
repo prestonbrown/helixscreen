@@ -712,6 +712,9 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // drop a user-supplied remap.
     [[nodiscard]] std::vector<int> get_tool_mapping() const override;
 
+    /// On stock Z-Mod (zmod_direct_feed_applies_locked()) bypass is the
+    /// firmware's direct feed: enable saves the user's three settings, then
+    /// writes the direct-feed values; disable writes the saved ones back.
     AmsError enable_bypass() override;
     AmsError disable_bypass() override;
 
@@ -1542,6 +1545,16 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // schedule/query gates.
     std::atomic<bool> ifs_status_ports_seen_{false};
     bool external_mode_ = false;
+    /// Stock Z-Mod's direct-feed settings from the latest save_variables frame.
+    std::optional<zmod_direct_feed::Settings> zmod_feed_;
+    /// SAVE_ZMOD_DATA is defined. Set once by set_discovery() before start().
+    bool has_zmod_settings_macro_ = false;
+    /// Where the user's settings wait while direct feed is on. Main thread.
+    std::unique_ptr<zmod_direct_feed::SavedSettingsStore> direct_feed_store_ =
+        std::make_unique<zmod_direct_feed::ConfigSavedSettingsStore>();
+    /// Bypass is stock Z-Mod's direct feed: the settings macro, and neither
+    /// the plugin's _IFS_VARS nor the standalone module owns the mode.
+    [[nodiscard]] bool zmod_direct_feed_applies_locked() const;
     bool head_filament_ = false;
     // Toolhead SWITCH-sensor authority, tracked separately from the conflated
     // head_filament_. parse_head_sensor() writes head_filament_ from BOTH the

@@ -403,7 +403,7 @@ The AD5X's 4-channel IFS is its distinguishing feature. HelixScreen has a dedica
 - Per-slot color and material tracking (via `save_variables`)
 - Filament presence detection (per-port switch sensors)
 - Tool-to-port mapping (T0-T15 → physical ports 1-4)
-- External spool mode (bypass IFS)
+- External spool mode (bypass IFS): the plugin's `external` flag, or stock zMod's direct feed (`FILAMENT_BACKEND_AD5X_IFS.md`)
 - Spoolman integration for filament assignment
 
 ### Architecture

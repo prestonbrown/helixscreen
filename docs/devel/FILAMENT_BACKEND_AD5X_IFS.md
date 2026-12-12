@@ -648,7 +648,7 @@ The raw IFS commands (zmod_ifs.py registrations + docs/en/AD5X.md). `F##` number
 |---------|-----------|----------|
 | Endless Spool | `Available` in every mode (stock zMod `FirmwareManaged` / plugin `PluginReadOnly`) | `ReadOnly` always - see below |
 | Tool Mapping | Yes — `printer.ifs.tool_map` (Forge-X port) or `_IFS_VARS` (ZMOD + lessWaste/bambufy) | Forge-X: `IFS_MAP_TOOL` (one entry per module channel; AD5X: T0–T3 → 4 lanes). ZMOD: `_IFS_VARS tools=` (16-entry table). Neither signal: unsupported |
-| Bypass Mode | Yes | Via `less_waste_external` |
+| Bypass Mode | Behind "Enable Bypass Controls" (`supports_bypass` is false) | Plugin: `_IFS_VARS external=`. Stock zMod: direct feed via `SAVE_ZMOD_DATA` (below). Forge-X: local flag only |
 | Spoolman | Optional | Works if configured |
 | Auto-Heat on Load | No | -- |
 | Dryer | No | -- |
@@ -682,6 +682,38 @@ These capabilities are the ONLY path this state takes to the UI. The AD5X-specif
 `ams_ifs_plugin` / `ams_ifs_backup_enabled` subjects have been retired in favour of
 `ams_endless_state` / `ams_endless_text`, which `AmsState` publishes from
 `get_endless_spool_capabilities()` for every backend.
+
+#### Bypass on stock zMod: direct feed
+
+Stock zMod has no bypass switch. Three of its settings decide whether a print
+runs through the IFS; `SAVE_ZMOD_DATA` writes them into `[save_variables]`,
+and an absent variable reads as zMod's default.
+
+| Setting (`save_variables` key) | Default | Values | Read by |
+|---|---|---|---|
+| `SILENT` (`silent`) | 0 | 0 colour dialog at print start; 1 no dialog, IFS on; **2 no dialog, IFS off** (`_IFS_OFF`: `SDCARD_ENABLE_FFM ENABLE=0`, motion sensor off, so the file's `T<n>` lines change nothing) | `_ZSDCARD_PRINT_FILE` → `SET_ZCOLOR SILENT=` |
+| `AUTOINSERT` (`autoinsert`) | 1 | 1 a spool pushed into a port is fed toward the head (`IFS_AUTOINSERT`); 0 nothing | `_IFS_AUTOINSERT`, on the IFS board's insert event |
+| `USE_TRASH_ON_PRINT` (`use_trash_on_print`) | 1 | 0 no chute purge; 1 purge into the chute; 2 travel to the chute, the slicer purges | the colour-change macros, which an IFS-off print never runs |
+
+Direct feed is `AUTOINSERT=0 SILENT=2 USE_TRASH_ON_PRINT=0`; `SILENT=2` is the
+one that matters. On stock zMod (`SAVE_ZMOD_DATA` defined, no `_IFS_VARS`, no
+`[ifs]` module) the backend's bypass is that mode
+(`src/printer/ams_backend_ad5x_ifs.cpp#enable_bypass`, `include/zmod_direct_feed.h`):
+
+- `is_bypass_active()` reads `silent == 2`, so a restart shows the firmware's state.
+- Enable saves the user's three values in the printer's config section
+  (`ams/zmod_direct_feed_saved`) before one `SAVE_ZMOD_DATA` call writes 0/2/0. Values
+  already at `SILENT=2` are not saved.
+- Disable writes the saved values back and drops the record once the call succeeds. With
+  no record it sends `SILENT=0` alone.
+- Both refuse while a print runs or is paused.
+- A print start sends no lane map in bypass: zMod's Moonraker adds `SILENT=1` to a start
+  carrying `tools`, which turns the IFS back on for that print
+  (`src/printer/ams_backend_ad5x_ifs.cpp#print_start_params`).
+
+The lessWaste/bambufy plugins never read these settings (they disable
+`_IFS_AUTOINSERT` and replace `_ZSDCARD_PRINT_FILE`); their bypass is
+`_IFS_VARS external=`. The Forge-X module has no runtime direct-feed mode.
 
 ### Open Issues & Debugging Notes
 

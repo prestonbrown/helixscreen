@@ -3,6 +3,7 @@
 #pragma once
 
 #include "json_fwd.h"
+#include "zmod_direct_feed.h"
 
 #include <array>
 #include <map>
@@ -180,6 +181,8 @@ struct SaveVariables {
     std::optional<std::pair<std::string, size_t>> short_tool_list;
     std::optional<int> current_tool; ///< -1 = none, 0-15
     std::optional<bool> external;    ///< bypass mode
+    /// Stock Z-Mod's direct-feed settings, read whatever the prefix.
+    zmod_direct_feed::Settings zmod_feed;
 };
 
 [[nodiscard]] SaveVariables parse_save_variables(const nlohmann::json& vars,
