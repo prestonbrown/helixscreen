@@ -37,7 +37,7 @@
                    flex_grow="1" icon="power_plug" icon_size="xl" title="No Power Devices"
                    text="Configure devices in Moonraker" shown_subject="power_has_devices"/>
       <!-- Status message at bottom -->
-      <text_small name="status_message" width="100%" bind_text="power_status" style_text_align="center"/>
+      <text_small name="status_message" width="100%" text="" bind_text="power_status" style_text_align="center"/>
     </overlay_panel-overlay_content>
   </view>
 </component>

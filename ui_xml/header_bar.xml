@@ -108,8 +108,8 @@
            long for its slot onto a second line mid-word. clip measures the text
            unwrapped, so the title stays one line and is cut at the slot edge. -->
       <text_heading name="header_title"
-                    long_mode="$title_long_mode" max_lines="$title_max_lines" bind_text="$title_subject" text="$title"
-                    translation_tag="$title_tag" text_transform="$title_transform" style_text_font="$title_font"
+                    long_mode="$title_long_mode" max_lines="$title_max_lines" text="$title" translation_tag="$title_tag"
+                    bind_text="$title_subject" text_transform="$title_transform" style_text_font="$title_font"
                     flex_grow="1" style_text_align="left" clickable="false" event_bubble="true" scrollable="false"/>
       <!-- Trailing badge (icon + label), see the props above. Sits after the
            title so the two parts read together as one mark. -->

@@ -32,8 +32,8 @@
             style_flex_main_place="start" style_flex_cross_place="center" style_pad_gap="#space_sm">
       <bind_flag_if cond="filament_external_spool_mode eq 1 or ui_is_portrait eq 1" flag="hidden"/>
       <icon src="filament" size="sm" variant="primary"/>
-      <text_small bind_text="filament_card_title"
-                  translation_tag="Multi-Filament" text_transform="uppercase" style_translate_y="2"
+      <text_small translation_tag="Multi-Filament"
+                  bind_text="filament_card_title" text_transform="uppercase" style_translate_y="2"
                   style_text_color="#text"/>
     </lv_obj>
 

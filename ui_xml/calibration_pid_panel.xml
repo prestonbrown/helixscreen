@@ -419,8 +419,8 @@
                         bind_text="pid_calibrating_heater"/>
             <progress_bar name="pid_progress_bar" width="80%" bind_value="pid_cal_progress"/>
             <text_small name="pid_progress_text"
-                        bind_text="pid_progress_text" text="Starting..." style_text_color="#text_muted"/>
-            <text_small name="pid_eta_text" bind_text="pid_cal_eta" style_text_color="#text_muted"/>
+                        text="Starting..." bind_text="pid_progress_text" style_text_color="#text_muted"/>
+            <text_small name="pid_eta_text" text="" bind_text="pid_cal_eta" style_text_color="#text_muted"/>
           </lv_obj>
           <!-- Right: temperature graph + live display -->
           <lv_obj height="100%"
@@ -479,7 +479,7 @@
           <text_heading text="Calibration Complete!"/>
         </lv_obj>
         <text_body name="pid_result_summary"
-                   width="80%" bind_text="pid_result_summary" text="Temperature control has been optimized."
+                   width="80%" text="Temperature control has been optimized." bind_text="pid_result_summary"
                    style_text_align="center" style_text_color="#text_muted"/>
         <!-- PID Technical details (hidden when MPC) -->
         <lv_obj name="pid_results"
@@ -490,19 +490,19 @@
                   height="content" style_pad_all="0" flex_flow="row" style_flex_main_place="space_between"
                   scrollable="false">
             <text_small text="Response (Kp)" style_text_color="#text_muted"/>
-            <text_small name="pid_kp" bind_text="pid_kp" text="0.000"/>
+            <text_small name="pid_kp" text="0.000" bind_text="pid_kp"/>
           </lv_obj>
           <lv_obj width="100%"
                   height="content" style_pad_all="0" flex_flow="row" style_flex_main_place="space_between"
                   scrollable="false">
             <text_small text="Correction (Ki)" style_text_color="#text_muted"/>
-            <text_small name="pid_ki" bind_text="pid_ki" text="0.000"/>
+            <text_small name="pid_ki" text="0.000" bind_text="pid_ki"/>
           </lv_obj>
           <lv_obj width="100%"
                   height="content" style_pad_all="0" flex_flow="row" style_flex_main_place="space_between"
                   scrollable="false">
             <text_small text="Damping (Kd)" style_text_color="#text_muted"/>
-            <text_small name="pid_kd" bind_text="pid_kd" text="0.000"/>
+            <text_small name="pid_kd" text="0.000" bind_text="pid_kd"/>
           </lv_obj>
         </lv_obj>
         <!-- MPC Technical details (shown when MPC) -->
@@ -514,25 +514,25 @@
                   height="content" style_pad_all="0" flex_flow="row" style_flex_main_place="space_between"
                   scrollable="false">
             <text_small text="Heat Capacity" style_text_color="#text_muted"/>
-            <text_small bind_text="mpc_block_heat_capacity" text="0.0000 J/K"/>
+            <text_small text="0.0000 J/K" bind_text="mpc_block_heat_capacity"/>
           </lv_obj>
           <lv_obj width="100%"
                   height="content" style_pad_all="0" flex_flow="row" style_flex_main_place="space_between"
                   scrollable="false">
             <text_small text="Sensor Response" style_text_color="#text_muted"/>
-            <text_small bind_text="mpc_sensor_responsiveness" text="0.000000 K/s/K"/>
+            <text_small text="0.000000 K/s/K" bind_text="mpc_sensor_responsiveness"/>
           </lv_obj>
           <lv_obj width="100%"
                   height="content" style_pad_all="0" flex_flow="row" style_flex_main_place="space_between"
                   scrollable="false">
             <text_small text="Ambient Transfer" style_text_color="#text_muted"/>
-            <text_small bind_text="mpc_ambient_transfer" text="0.000000 W/K"/>
+            <text_small text="0.000000 W/K" bind_text="mpc_ambient_transfer"/>
           </lv_obj>
           <lv_obj width="100%"
                   height="content" style_pad_all="0" flex_flow="row" style_flex_main_place="space_between"
                   scrollable="false">
             <text_small text="Fan Transfer" style_text_color="#text_muted"/>
-            <text_small bind_text="mpc_fan_ambient_transfer"/>
+            <text_small text="" bind_text="mpc_fan_ambient_transfer"/>
           </lv_obj>
         </lv_obj>
         <text_small width="80%"

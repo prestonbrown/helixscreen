@@ -109,6 +109,29 @@ class Linter:
         if self._should_skip_element(element):
             return diagnostics
 
+        # A label applies its attributes in written order, so text= or a
+        # translation_tag= after bind_text= overwrites the bound value when the
+        # widget is built: one made while its subject already holds a value shows
+        # the placeholder until the value next changes.
+        names = list(element.attributes)
+        if "bind_text" in names:
+            bind_at = names.index("bind_text")
+            for late in ("text", "translation_tag"):
+                if late in names and names.index(late) > bind_at:
+                    diagnostics.append(
+                        Diagnostic(
+                            file=element.source_file,
+                            line=element.line,
+                            column=element.column,
+                            severity=Severity.ERROR,
+                            check=CheckType.TEXT_AFTER_BIND_TEXT,
+                            message=f"{late}= after bind_text= overwrites the bound value; "
+                            "write it before bind_text=",
+                            element=element.tag,
+                            attribute=late,
+                        )
+                    )
+
         # Resolve the widget name (may be a component that extends a real widget)
         widget_name = self._resolve_widget_name(element, extends_map)
 

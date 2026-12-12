@@ -13,7 +13,7 @@
         style_pad_top="#space_md" style_pad_bottom="#space_md" style_pad_gap="#space_md" scrollable="false">
     <icon src="usb" size="sm" variant="secondary"/>
     <text_body name="name"
-               width="0" flex_grow="1" bind_text="fwupdate_image_${index}_name" long_mode="wrap" translation_tag=""/>
+               width="0" flex_grow="1" long_mode="wrap" translation_tag="" bind_text="fwupdate_image_${index}_name"/>
     <ui_button name="fwupdate_install_${index}"
                width="content" height="#button_height" style_min_width="64" variant="danger" text="Install"
                moves_machine="true">

@@ -126,7 +126,7 @@
               flex_flow="column" style_flex_cross_place="center" scrollable="false">
         <bind_flag_if_eq subject="ui_is_portrait" flag="hidden" ref_value="0"/>
         <text_body width="100%"
-                   bind_text="$status_subject" text="$status" translation_tag="$status_tag" long_mode="dots"
+                   text="$status" translation_tag="$status_tag" bind_text="$status_subject" long_mode="dots"
                    style_text_align="center" style_text_font="$status_font" style_text_color="$status_color"/>
         <text_body width="100%"
                    bind_text="$status_sub_subject" long_mode="dots" style_text_align="center"
@@ -144,8 +144,8 @@
       <!-- height inline: ui_button sets its own at create, which a style cannot override. -->
       <if cond="$compact_texts eq 0">
         <ui_button name="$back_name"
-                   height="#cal_button_h" variant="outline" bind_text="$back_subject" text="$back_text"
-                   translation_tag="$back_tag" hidden_if_empty="$back_callback">
+                   height="#cal_button_h" variant="outline" text="$back_text" translation_tag="$back_tag"
+                   bind_text="$back_subject" hidden_if_empty="$back_callback">
           <style name="cal_footer_btn"/>
           <style name="$back_style"/>
           <bind_flag_if_eq subject="$back_hide_subject" flag="hidden" ref_value="1"/>
@@ -163,8 +163,8 @@
                 hidden_if_empty="$back_callback">
           <!-- DUPLICATE_NAME_OK: one <if> branch is built -->
           <ui_button name="$back_name"
-                     height="#cal_button_h" variant="outline" bind_text="$back_subject" text="$back_text"
-                     translation_tag="$back_tag" hidden_if_empty="$back_callback">
+                     height="#cal_button_h" variant="outline" text="$back_text" translation_tag="$back_tag"
+                     bind_text="$back_subject" hidden_if_empty="$back_callback">
             <style name="cal_footer_btn"/>
             <style name="$back_style"/>
             <bind_flag_if_eq subject="$back_hide_subject" flag="hidden" ref_value="1"/>
@@ -173,8 +173,9 @@
             <bind_flag_if cond="ui_breakpoint eq 0 or (${compact_texts} eq 2 and ui_is_portrait eq 1)" flag="hidden"/>
           </ui_button>
           <ui_button name="${back_name}_compact"
-                     height="#cal_button_h" variant="outline" bind_text="$back_compact_subject"
-                     text="$back_compact_text" translation_tag="$back_compact_tag" hidden_if_empty="$back_callback">
+                     height="#cal_button_h" variant="outline" text="$back_compact_text"
+                     translation_tag="$back_compact_tag" bind_text="$back_compact_subject"
+                     hidden_if_empty="$back_callback">
             <style name="cal_footer_btn"/>
             <style name="$back_style"/>
             <bind_flag_if_eq subject="$back_hide_subject" flag="hidden" ref_value="1"/>
@@ -190,7 +191,7 @@
         <bind_flag_if_eq subject="ui_is_portrait" flag="hidden" ref_value="1"/>
         <if cond="$status_compact eq 0">
           <text_body name="cal_footer_status"
-                     width="100%" bind_text="$status_subject" text="$status" translation_tag="$status_tag"
+                     width="100%" text="$status" translation_tag="$status_tag" bind_text="$status_subject"
                      long_mode="dots" style_text_align="center" style_text_font="$status_font"
                      style_text_color="$status_color"/>
           <text_body name="cal_footer_status_sub"
@@ -203,7 +204,7 @@
         <if cond="$status_compact eq 1">
           <!-- DUPLICATE_NAME_OK: one <if> branch is built -->
           <text_body name="cal_footer_status"
-                     width="100%" bind_text="$status_subject" text="$status" translation_tag="$status_tag"
+                     width="100%" text="$status" translation_tag="$status_tag" bind_text="$status_subject"
                      long_mode="dots" style_text_align="center" style_text_font="$status_font"
                      style_text_color="$status_color">
             <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
@@ -228,8 +229,8 @@
       </lv_obj>
       <if cond="$compact_texts eq 0">
         <ui_button name="$skip_name"
-                   height="#cal_button_h" variant="outline" bind_text="$skip_subject" text="$skip_text"
-                   translation_tag="$skip_tag" hidden_if_empty="$skip_callback">
+                   height="#cal_button_h" variant="outline" text="$skip_text" translation_tag="$skip_tag"
+                   bind_text="$skip_subject" hidden_if_empty="$skip_callback">
           <style name="cal_footer_btn"/>
           <style name="cal_footer_skip"/>
           <bind_flag_if_eq subject="$skip_hide_subject" flag="hidden" ref_value="1"/>
@@ -247,8 +248,8 @@
                 hidden_if_empty="$skip_callback">
           <!-- DUPLICATE_NAME_OK: one <if> branch is built -->
           <ui_button name="$skip_name"
-                     height="#cal_button_h" variant="outline" bind_text="$skip_subject" text="$skip_text"
-                     translation_tag="$skip_tag" hidden_if_empty="$skip_callback">
+                     height="#cal_button_h" variant="outline" text="$skip_text" translation_tag="$skip_tag"
+                     bind_text="$skip_subject" hidden_if_empty="$skip_callback">
             <style name="cal_footer_btn"/>
             <style name="cal_footer_skip"/>
             <bind_flag_if_eq subject="$skip_hide_subject" flag="hidden" ref_value="1"/>
@@ -269,8 +270,8 @@
         </lv_obj>
       </if>
       <ui_button name="$primary_name"
-                 height="#cal_button_h" variant="primary" bind_text="$primary_subject" text="$primary_text"
-                 translation_tag="$primary_tag" icon="$primary_icon" icon_position="right"
+                 height="#cal_button_h" variant="primary" text="$primary_text" translation_tag="$primary_tag"
+                 bind_text="$primary_subject" icon="$primary_icon" icon_position="right"
                  moves_machine="$primary_moves_machine" hidden_if_empty="$primary_callback">
         <style name="cal_footer_primary"/>
         <style name="cal_footer_primary_off" selector="disabled"/>

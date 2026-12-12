@@ -615,3 +615,27 @@ class TestLinterNewSyntax:
         attr_errors = [d for d in result.diagnostics if d.check == CheckType.UNKNOWN_ATTRIBUTE]
         assert len(attr_errors) >= 1
         assert "bogus_attr" in {d.attribute for d in attr_errors}
+
+
+class TestLinterTextAfterBindText:
+    """A label applies its attributes in written order: text= or translation_tag=
+    after bind_text= overwrites the bound value when the label is built."""
+
+    @staticmethod
+    def _late(schema: Schema, tmp_path: Path, attrs: str) -> list[str]:
+        xml = tmp_path / "late_text.xml"
+        xml.write_text(f'<component><view extends="lv_obj"><lv_label {attrs}/></view></component>')
+        result = Linter(schema, LinterConfig(enable_xref=False)).lint_file(xml)
+        return [d.attribute for d in result.diagnostics if d.check == CheckType.TEXT_AFTER_BIND_TEXT]
+
+    def test_text_after_bind_text_is_refused(self, schema: Schema, tmp_path: Path) -> None:
+        assert self._late(schema, tmp_path, 'bind_text="s" text="0.000"') == ["text"]
+
+    def test_translation_tag_after_bind_text_is_refused(self, schema: Schema, tmp_path: Path) -> None:
+        assert self._late(schema, tmp_path, 'bind_text="s" translation_tag="Off"') == ["translation_tag"]
+
+    def test_text_before_bind_text_is_clean(self, schema: Schema, tmp_path: Path) -> None:
+        assert self._late(schema, tmp_path, 'text="0.000" translation_tag="Off" bind_text="s"') == []
+
+    def test_text_without_bind_text_is_clean(self, schema: Schema, tmp_path: Path) -> None:
+        assert self._late(schema, tmp_path, 'text="0.000" long_mode="dots"') == []
