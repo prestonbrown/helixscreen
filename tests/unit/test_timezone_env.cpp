@@ -482,9 +482,23 @@ TEST_CASE("timezone_env: posix_local_to_utc places a wall-clock time by a POSIX 
         CHECK(at(berlin, 2026, 10, 25, 2, 59, 59) == 1792889999);
         CHECK(at(berlin, 2026, 10, 25, 3, 0, 0) == 1792893600);
     }
-    SECTION("a rule it cannot read places nothing") {
+    SECTION("a transition time keeps its seconds") {
+        const char* rule = "TST0TDT,M3.5.0/1:00:30,M10.5.0";
+        CHECK(at(rule, 2026, 3, 29, 1, 0, 29) == 1774746029);
+        CHECK(at(rule, 2026, 3, 29, 2, 0, 30) == 1774746030);
+    }
+    SECTION("summer time named without rules follows the US rules, as libc does") {
+        CHECK(at("EST5EDT", 2026, 7, 15, 12, 0, 0) == 1784131200);
+        CHECK(at("EST5EDT", 2026, 1, 15, 12, 0, 0) == 1768496400);
+    }
+    SECTION("a rule it cannot read, or a time that is not one, places nothing") {
         CHECK_FALSE(at("garbage", 2026, 1, 15, 12, 0, 0).has_value());
         CHECK_FALSE(at("EST5EDT,J60,J300", 2026, 1, 15, 12, 0, 0).has_value());
         CHECK_FALSE(at(nullptr, 2026, 1, 15, 12, 0, 0).has_value());
+        CHECK_FALSE(at("UTC0", 2026, 1, 32, 12, 0, 0).has_value());
+        CHECK_FALSE(at("UTC0", 2026, 2, 29, 12, 0, 0).has_value());
+        CHECK_FALSE(at("UTC0", 2026, 1, 15, 25, 0, 0).has_value());
+        CHECK_FALSE(at("UTC0", 2026, 1, 15, 12, 60, 0).has_value());
+        CHECK_FALSE(at("UTC0", 2026, 1, 15, 12, 0, 61).has_value());
     }
 }
