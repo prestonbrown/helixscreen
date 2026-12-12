@@ -9,7 +9,9 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "core/update_queue.h"
+#include "helix/ui/text_metrics.h"
 #include "standard_macros.h"
+#include "system_settings_manager.h"
 
 #include <set>
 #include <string>
@@ -353,6 +355,28 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
         CHECK(lv_obj_has_state(obj, LV_STATE_USER_3) == micro);
     }
 
+    lv_subject_set_int(bp, bp_before);
+}
+
+TEST_CASE_METHOD(ControlsCalibGridFixture,
+                 "the 480x272 QGL quick action keeps its label inside the button",
+                 "[controls][calib-grid][layout][i18n]") {
+    lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
+    REQUIRE(bp != nullptr);
+    const int bp_before = lv_subject_get_int(bp);
+    lv_subject_set_int(bp, 0);
+    build();
+    show(1, 0, 0, 0, 0);
+    // Spanish names it at its longest.
+    helix::SystemSettingsManager::instance().set_language("es");
+    settle();
+    lv_obj_update_layout(test_screen());
+
+    lv_obj_t* quick = lv_obj_find_by_name(panel_obj, "btn_qgl_quick");
+    REQUIRE(quick != nullptr);
+    lv_obj_t* label = lv_obj_get_child_by_type(quick, 0, &lv_label_class);
+    REQUIRE(label != nullptr);
+    CHECK(helix::ui::label_width(label) <= lv_obj_get_content_width(quick));
     lv_subject_set_int(bp, bp_before);
 }
 

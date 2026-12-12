@@ -87,6 +87,30 @@ void format_fan_speed(int pct, char* buf, size_t size) {
     }
 }
 
+/// Motion's icon sits beside its label where the button lays them inline; where
+/// the label cannot fit beside it the icon goes, so the label always shows whole.
+void fit_motion_button(lv_obj_t* any) {
+    lv_obj_t* button = any;
+    while (button && !lv_obj_find_by_name(button, "btn_motion_icon")) {
+        button = lv_obj_get_parent(button);
+    }
+    lv_obj_t* icon = button ? lv_obj_find_by_name(button, "btn_motion_icon") : nullptr;
+    lv_obj_t* label = button ? lv_obj_find_by_name(button, "btn_motion_label") : nullptr;
+    lv_obj_t* line = icon ? lv_obj_get_parent(icon) : nullptr;
+    if (!label || !line) {
+        return;
+    }
+    bool fits = true;
+    if (lv_obj_get_style_flex_flow(line, LV_PART_MAIN) == LV_FLEX_FLOW_ROW) {
+        fits = helix::ui::fits_beside(lv_obj_get_content_width(button),
+                                      lv_obj_get_width(icon) +
+                                          lv_obj_get_style_pad_column(line, LV_PART_MAIN),
+                                      helix::ui::label_width(label));
+    }
+    // DECLARATIVE_OK: measured layout; whether the icon fits depends on drawn widths.
+    lv_obj_set_hidden(icon, !fits);
+}
+
 } // namespace
 
 // CONSTRUCTOR
@@ -256,6 +280,10 @@ void ControlsPanel::init_subjects() {
          [](lv_event_t*) { get_global_controls_panel().handle_secondary_temps_clicked(); }},
         {"on_controls_secondary_fans",
          [](lv_event_t*) { get_global_controls_panel().handle_secondary_fans_clicked(); }},
+        {"controls_motion_fit",
+         [](lv_event_t* e) {
+             fit_motion_button(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
+         }},
 
         // The temperature card's tool chip: aim the card at another tool
         {"on_controls_target_tool_chip",

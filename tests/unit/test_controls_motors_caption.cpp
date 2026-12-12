@@ -7,6 +7,7 @@
 #include "ui_panel_controls.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/scoped_geometry.h"
 #include "core/update_queue.h"
 #include "lvgl/src/misc/lv_area_private.h" // lv_area_is_in
 #include "printer_state.h"
@@ -93,4 +94,32 @@ TEST_CASE_METHOD(ControlsMotorsCaptionFixture,
     lv_text_get_size(&size, lv_label_get_text(caption), face, 0, 0, LV_COORD_MAX,
                      LV_TEXT_FLAG_NONE);
     CHECK(size.x <= lv_area_get_width(&text));
+}
+
+TEST_CASE_METHOD(ControlsMotorsCaptionFixture,
+                 "Motion drops its icon, never its label, where the label cannot fit beside it",
+                 "[controls][i18n][motors]") {
+    helix::test::ScopedGeometry tiny(480, 320);
+    build_and_activate();
+    lv_obj_t* button = named(panel_obj, "btn_motion");
+    lv_obj_t* icon = named(button, "btn_motion_icon");
+    lv_obj_t* label = named(button, "btn_motion_label");
+    auto label_inside = [&]() {
+        lv_area_t box;
+        lv_area_t text;
+        lv_obj_get_coords(button, &box);
+        lv_obj_get_coords(label, &text);
+        return lv_area_is_in(&text, &box, 0);
+    };
+
+    // English fits beside the icon.
+    CHECK_FALSE(lv_obj_is_hidden(icon));
+    CHECK(label_inside());
+
+    // French's label does not, so the icon goes and the label stays whole.
+    helix::SystemSettingsManager::instance().set_language("fr");
+    settle();
+    REQUIRE(std::string(lv_label_get_text(label)) != "Motion");
+    CHECK(lv_obj_is_hidden(icon));
+    CHECK(label_inside());
 }
