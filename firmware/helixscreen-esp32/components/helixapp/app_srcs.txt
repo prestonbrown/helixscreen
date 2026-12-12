@@ -728,6 +728,7 @@ src/printer/display_numbering.cpp
 src/ui/lane_count_label.cpp
 src/ui/components/ui_gradient_canvas.cpp
 src/ui/controls/ui_heater_icon_binder.cpp
+src/ui/controls/ui_heater_row_fit.cpp
 src/ui/controls/ui_heating_animator.cpp
 src/ui/print/ui_history_list_view.cpp
 src/ui/print/ui_history_photos.cpp
