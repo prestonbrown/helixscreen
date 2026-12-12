@@ -490,11 +490,12 @@ ToolheadStyle SettingsManager::get_effective_toolhead_style() const {
 std::string SettingsManager::get_toolhead_style_options() {
     // The first two are words; the rest name toolhead products.
     return std::string(lv_tr("Auto")) + "\n" + lv_tr("Default") +
-           "\nA4T\nAntHead\nJabberWocky\nStealthburner\nCreality K1\nCreality K2"
-           "\nDragonburner\nMini Stealthburner\nBambu Lab\nEnder 3\nXOL\nSnapmaker U1\nFlashForge "
-           "AD5\nFlashForge Creator 5\nElegoo Centauri\nArtillery M1\nQidi\nSovol "
-           "SV08\nMedusaHC\nSovol "
-           "Zero\nAnycubic Kobra S1";
+           "\nA4T\nAntHead\nJabberWocky\nStealthburner"
+           "\nCreality K1\nCreality K2\nDragonburner\nMini Stealthburner"
+           "\nBambu Lab\nEnder 3\nXOL\nSnapmaker U1"
+           "\nFlashForge AD5\nFlashForge Creator 5\nElegoo Centauri\nArtillery M1"
+           "\nQidi\nSovol SV08\nMedusaHC\nSovol Zero"
+           "\nAnycubic Kobra S1";
 }
 
 void SettingsManager::on_language_changed() {
