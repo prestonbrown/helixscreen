@@ -600,6 +600,31 @@ def test_a_model_listed_at_tier_0_reports_its_reason(helix, reason):
     assert (entry["available"], entry["reason"]) == (False, reason)
 
 
+ZRESTORE_SECTIONS = {"gcode_macro _zrestore": {"gcode": "RESPOND"},
+                     "gcode_macro _zrestore_ok": {"gcode": "ZRESTORE"}}
+
+
+def test_a_firmware_that_prompts_its_own_recovery_displaces_plr(helix):
+    # Listed at tier 1, but Z-Mod raises its own restore prompt: one recovery,
+    # the firmware's, whatever HelixScreen version asks.
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    run(helix.database.insert_item("helix-screen", "plr_user", {"enabled": True}))
+    ready_with(helix, ZRESTORE_SECTIONS)
+    entry = plr_entry(helix)
+    assert (entry["available"], entry["reason"], entry["saving"]) == \
+        (False, "firmware_recovery", False)
+    assert helix.plr.backend(run(helix.plr.profile())) == ("none", 0)
+    assert run(helix.plr._saving()) is False
+
+
+@pytest.mark.parametrize("section", sorted(ZRESTORE_SECTIONS))
+def test_one_restore_macro_alone_is_a_users_own(helix, section):
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    ready_with(helix, {section: ZRESTORE_SECTIONS[section]})
+    assert plr_entry(helix)["available"] is True
+    assert helix.plr.backend(run(helix.plr.profile())) == ("generic", 1)
+
+
 def test_a_vendor_listing_never_acts(helix):
     run(helix.database.insert_item("helix-screen", "plr_profile",
                                    {"tier": 0, "backend": "vendor", "listed": True,
@@ -1893,7 +1918,7 @@ def test_prepare_waits_out_gcode_another_client_is_running(plr, helix, resume):
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
     before = len(sent(helix))
     plr.printer.idle = ["Printing"] * 100
-    with pytest.raises(Exception, match="plr_busy: printer is running G-code"):
+    with pytest.raises(Exception, match="plr_busy: the printer is busy running G-code"):
         run(plr.handle_prepare(Req(plan_id=plan_id)))
     assert sent(helix)[before:] == []
 
@@ -1911,11 +1936,38 @@ def test_commit_waits_out_gcode_another_client_is_running(plr, helix, resume):
     run(plr.handle_prepare(Req(plan_id=plan_id)))
     before = len(sent(helix))
     plr.printer.idle = ["Printing"] * 100
-    with pytest.raises(Exception, match="plr_busy: printer is running G-code"):
+    with pytest.raises(Exception, match="plr_busy: the printer is busy running G-code"):
         run(plr.handle_commit(Req(plan_id=plan_id, z_reference="trusted",
                                   confirmations={"part_attached": True, "z_confirmed": True})))
     assert sent(helix)[before:] == []
     assert plr._sequence == "prepared"
+
+
+def test_status_withholds_the_offer_where_the_firmware_prompts_its_own(plr, resume):
+    assert run(plr.status_reply())["offer"]["available"] is True
+    plr.firmware_prompt = True
+    offer = run(plr.status_reply())["offer"]
+    assert offer["available"] is False
+    assert "firmware_recovery" in offer["blocked_by"]
+
+
+def test_prepare_and_commit_refuse_where_the_firmware_prompts_its_own(plr, helix, resume):
+    # An older app that never learnt the firmware row still asks.
+    plan_id = run(plr.handle_plan(Req()))["plan_id"]
+    plr.firmware_prompt = True
+    before = len(sent(helix))
+    with pytest.raises(Exception, match="firmware_recovery"):
+        run(plr.handle_prepare(Req(plan_id=plan_id)))
+    assert sent(helix)[before:] == []
+
+    plr.firmware_prompt = False
+    run(plr.handle_prepare(Req(plan_id=plan_id)))
+    plr.firmware_prompt = True
+    before = len(sent(helix))
+    with pytest.raises(Exception, match="firmware_recovery"):
+        run(plr.handle_commit(Req(plan_id=plan_id, z_reference="trusted",
+                                  confirmations={"part_attached": True, "z_confirmed": True})))
+    assert sent(helix)[before:] == []
 
 
 def test_a_failed_start_unmarks_and_turns_heaters_off(plr, helix, resume, monkeypatch):

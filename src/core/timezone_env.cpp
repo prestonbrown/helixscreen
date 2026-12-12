@@ -249,13 +249,35 @@ bool parse_m_rule_full(const char*& p, MRule& out) {
     out.week = static_cast<int>(w);
     out.weekday = static_cast<int>(d);
     if (*p == '/') {
+        // [+-]hh[:mm[:ss]], hours up to 167 (POSIX allows a transition on
+        // another day's clock).
         ++p;
-        int minutes_east = 0;
-        // A transition time is written like an offset, but east is not negated.
-        if (!parse_tz_offset(p, minutes_east)) {
+        int sign = 1;
+        if (*p == '+' || *p == '-') {
+            sign = *p == '-' ? -1 : 1;
+            ++p;
+        }
+        int fields[3] = {0, 0, 0};
+        for (int i = 0; i < 3; ++i) {
+            if (!std::isdigit(static_cast<unsigned char>(*p))) {
+                return false;
+            }
+            while (std::isdigit(static_cast<unsigned char>(*p))) {
+                fields[i] = fields[i] * 10 + (*p - '0');
+                if (fields[i] > 167) {
+                    return false;
+                }
+                ++p;
+            }
+            if (*p != ':') {
+                break;
+            }
+            ++p;
+        }
+        if (fields[1] > 59 || fields[2] > 59) {
             return false;
         }
-        out.seconds = -minutes_east * 60;
+        out.seconds = sign * (fields[0] * 3600 + fields[1] * 60 + fields[2]);
     }
     return true;
 }
@@ -276,7 +298,9 @@ std::int64_t m_rule_local_seconds(const MRule& r, int year) {
 
 std::optional<std::int64_t> posix_local_to_utc(const char* posix_tz, int year, int month, int day,
                                                int hour, int minute, int second) {
-    if (posix_tz == nullptr || month < 1 || month > 12) {
+    if (posix_tz == nullptr || month < 1 || month > 12 || day < 1 ||
+        day > days_in_month(year, month) || hour < 0 || hour > 23 || minute < 0 || minute > 59 ||
+        second < 0 || second > 60) {
         return std::nullopt;
     }
     const char* p = posix_tz;
@@ -284,8 +308,8 @@ std::optional<std::int64_t> posix_local_to_utc(const char* posix_tz, int year, i
     if (!parse_tz_name(p) || !parse_tz_offset(p, std_offset)) {
         return std::nullopt;
     }
-    const std::int64_t wall =
-        days_from_civil(year, month, day) * 86400 + hour * 3600 + minute * 60 + second;
+    const std::int64_t wall = days_from_civil(year, month, day) * 86400 +
+                              static_cast<std::int64_t>(hour) * 3600 + minute * 60 + second;
     if (*p == '\0') {
         return wall - static_cast<std::int64_t>(std_offset) * 60;
     }
@@ -298,7 +322,11 @@ std::optional<std::int64_t> posix_local_to_utc(const char* posix_tz, int year, i
     }
     MRule start;
     MRule end;
-    if (!parse_m_rule_full(p, start) || !parse_m_rule_full(p, end) || *p != '\0') {
+    if (*p == '\0') {
+        // Summer time named without its rules: libc applies the US rules.
+        start = MRule{3, 2, 0, 2 * 3600};
+        end = MRule{11, 1, 0, 2 * 3600};
+    } else if (!parse_m_rule_full(p, start) || !parse_m_rule_full(p, end) || *p != '\0') {
         return std::nullopt;
     }
     // Both edges are read on the wall clock: summer time starts at a standard-time
@@ -311,12 +339,12 @@ std::optional<std::int64_t> posix_local_to_utc(const char* posix_tz, int year, i
     return wall - static_cast<std::int64_t>(summer ? dst_offset : std_offset) * 60;
 }
 
-std::optional<std::string> host_log_posix_tz() {
+std::optional<std::string> host_log_posix_tz(const char* localtime_path) {
     const std::optional<std::string> inherited = inherited_tz();
-    if (auto rule = system_posix_tz(inherited ? inherited->c_str() : nullptr)) {
+    if (auto rule = system_posix_tz(inherited ? inherited->c_str() : nullptr, localtime_path)) {
         return rule;
     }
-    if (!system_zone_known()) {
+    if (!inherited && ::access(localtime_path, F_OK) != 0) {
         return std::string("UTC0");
     }
     return std::nullopt;
