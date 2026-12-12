@@ -150,6 +150,7 @@ analyze_led_driving_macros(const nlohmann::json& config_settings);
 /// How a macro click proceeds, decided by decide_macro_run().
 enum class MacroRunAction {
     ConfirmDangerous, ///< The dangerous-macro dialog must be accepted first.
+    ConfirmHeldJob,   ///< A print holds the machine: confirm the macro may move over the part.
     Run,              ///< Execute now with the returned params.
     ConfirmRun,       ///< Ask "Run X?" first, then execute with the returned params.
     Prompt,           ///< Show the parameter modal, prefilled with the returned params.
@@ -163,6 +164,9 @@ struct MacroRunRequest {
     bool dangerous_confirmed = false; ///< the dangerous-macro dialog was already accepted.
     bool prompt_for_params = true;    ///< false: never raise the param modal, run with no params.
     bool confirm_plain_run = false;   ///< ask "Run X?" before a run that raises no param modal.
+    /// A print, running or paused, holds the machine (job_holds_machine()).
+    bool job_holds_machine = false;
+    bool held_job_confirmed = false; ///< the held-job dialog was already accepted.
     /// Candidate values for the macro's declared parameters, keyed by name.
     std::map<std::string, std::string> known_values;
     /// The macro's saved defaults (MacroParamDefaults record values), keyed by
@@ -185,7 +189,10 @@ struct MacroRunDecision {
 /// favorite-macro widget, the filament router and the quick buttons; each
 /// caller maps the returned action onto its own dialogs and lifetime handling.
 ///
-/// An unconfirmed dangerous macro outranks everything. A click that will raise
+/// An unconfirmed dangerous macro outranks everything; next, a held job asks
+/// once whether to run anything at all, since any macro may move the toolhead
+/// over the part. A dialog already accepted (either one) is never followed by
+/// "Run X?". A click that will raise
 /// no param modal (prompt_for_params false, or the macro takes none) is a plain
 /// run, confirmed only when asked and never twice for a dangerous macro; a
 /// plain run carries the saved values overlaid by known_values (the caller's

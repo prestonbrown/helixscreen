@@ -27,9 +27,11 @@
 #include "macro_param_cache.h"
 #include "macro_param_defaults.h"
 #include "preprint_skip_wrappers.h"
+#include "print_lifecycle_state.h"
 #include "printer_capabilities_state.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 #include "settings_manager.h"
@@ -507,10 +509,35 @@ void MacrosPanel::fetch_params_and_execute(const std::string& macro_name) {
     req.dangerous = helix::is_dangerous_macro(macro_name, get_printer_state().get_discovery());
     req.confirm_plain_run =
         helix::SafetySettingsManager::instance().get_macro_require_confirmation();
+    req.job_holds_machine =
+        job_holds_machine(get_printer_state().print_state().get_print_lifecycle());
+    const helix::MacroRunAction first =
+        helix::decide_macro_run(helix::MacroParamCache::instance().get(macro_name), req).action;
+
+    // Any macro may move the toolhead, and a print holding the machine has a
+    // part on the bed: one confirmation, never a refusal.
+    if (first == helix::MacroRunAction::ConfirmHeldJob) {
+        pending_held_macro_ = macro_name;
+        std::string msg =
+            fmt::format(lv_tr("A print is on the bed. {} may move the toolhead into it. Run it?"),
+                        prettify_macro_name(macro_name));
+        helix::ui::ConfirmOptions opts;
+        opts.on_cancel = [this] { pending_held_macro_.clear(); };
+        opts.on_dismiss = [this] { pending_held_macro_.clear(); };
+        opts.owner_token = lifetime_.token();
+        helix::ui::modal_confirm(
+            lv_tr("Run Macro During Print?"), msg.c_str(), ModalSeverity::Warning, lv_tr("Run"),
+            [this] {
+                std::string macro = pending_held_macro_;
+                pending_held_macro_.clear();
+                fetch_params_and_run(macro, /*held_job_confirmed=*/true);
+            },
+            opts);
+        return;
+    }
 
     // For dangerous macros, show confirmation before doing anything else
-    if (helix::decide_macro_run(helix::MacroParamCache::instance().get(macro_name), req).action ==
-        helix::MacroRunAction::ConfirmDangerous) {
+    if (first == helix::MacroRunAction::ConfirmDangerous) {
         spdlog::warn("[{}] Dangerous macro requested: {}", get_name(), macro_name);
 
         // Store pending macro name for the confirmation callbacks; on_dismiss
@@ -540,7 +567,7 @@ void MacrosPanel::fetch_params_and_execute(const std::string& macro_name) {
     fetch_params_and_run(macro_name);
 }
 
-void MacrosPanel::fetch_params_and_run(const std::string& macro_name) {
+void MacrosPanel::fetch_params_and_run(const std::string& macro_name, bool held_job_confirmed) {
     auto cached = helix::MacroParamCache::instance().get(macro_name);
 
     // Reached straight from a row tap, or from the dangerous-macro dialog's
@@ -549,6 +576,7 @@ void MacrosPanel::fetch_params_and_run(const std::string& macro_name) {
     helix::MacroRunRequest req;
     req.dangerous = helix::is_dangerous_macro(macro_name, get_printer_state().get_discovery());
     req.dangerous_confirmed = true;
+    req.held_job_confirmed = held_job_confirmed;
     req.confirm_plain_run =
         helix::SafetySettingsManager::instance().get_macro_require_confirmation();
 

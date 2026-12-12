@@ -439,3 +439,57 @@ TEST_CASE("filament router: suppress runs a params-taking macro with no paramete
     CHECK(decision.action == MacroRunAction::Run);
     CHECK(decision.params.empty());
 }
+
+// ============================================================================
+// A print holds the machine: the panel confirms before any macro runs
+// ============================================================================
+
+namespace {
+
+/// MacrosPanel while a print, running or paused, holds the machine.
+MacroRunRequest panel_click_held(bool dangerous, bool safety_setting) {
+    MacroRunRequest req = panel_click(dangerous, safety_setting);
+    req.job_holds_machine = true;
+    return req;
+}
+
+/// MacrosPanel after the held-job dialog's Run button.
+MacroRunRequest panel_after_held(bool safety_setting) {
+    MacroRunRequest req = panel_click_held(false, safety_setting);
+    req.held_job_confirmed = true;
+    return req;
+}
+
+} // namespace
+
+TEST_CASE("a held job confirms every macro before it runs or prompts",
+          "[macro][run_decision][held_job]") {
+    CHECK(decide_macro_run(no_params(), panel_click_held(false, false)).action ==
+          MacroRunAction::ConfirmHeldJob);
+    CHECK(decide_macro_run(params({"TEMP"}), panel_click_held(false, false)).action ==
+          MacroRunAction::ConfirmHeldJob);
+    CHECK(decide_macro_run(unknown_params(), panel_click_held(false, true)).action ==
+          MacroRunAction::ConfirmHeldJob);
+}
+
+TEST_CASE("an idle printer asks nothing new", "[macro][run_decision][held_job]") {
+    CHECK(decide_macro_run(no_params(), panel_click(false, false)).action == MacroRunAction::Run);
+}
+
+TEST_CASE("past the held-job dialog the run goes on, never confirmed twice",
+          "[macro][run_decision][held_job]") {
+    // The Safety toggle's "Run X?" would ask the same question again.
+    CHECK(decide_macro_run(no_params(), panel_after_held(true)).action == MacroRunAction::Run);
+    // A parameter modal is not a confirmation: it still opens.
+    CHECK(decide_macro_run(params({"TEMP"}), panel_after_held(false)).action ==
+          MacroRunAction::Prompt);
+}
+
+TEST_CASE("a dangerous macro on a held job asks once, in the dangerous dialog",
+          "[macro][run_decision][held_job]") {
+    CHECK(decide_macro_run(no_params(), panel_click_held(true, false)).action ==
+          MacroRunAction::ConfirmDangerous);
+    MacroRunRequest after = panel_click_held(true, false);
+    after.dangerous_confirmed = true;
+    CHECK(decide_macro_run(no_params(), after).action == MacroRunAction::Run);
+}

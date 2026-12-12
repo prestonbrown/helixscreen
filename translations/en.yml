@@ -271,6 +271,7 @@ translations:
   A print is already running: A print is already running
   A print is already running.: A print is already running.
   A print is in progress - restart still pending: A print is in progress - restart still pending
+  A print is on the bed. {} may move the toolhead into it. Run it?: A print is on the bed. {} may move the toolhead into it. Run it?
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.
   A print is running. Apply the result after it ends.: A print is running. Apply the result after it ends.
   A print started: A print started
@@ -4607,6 +4608,7 @@ translations:
   Run Dangerous Macro?: Run Dangerous Macro?
   Run INDX setup: Run INDX setup
   Run Macro: Run Macro
+  Run Macro During Print?: Run Macro During Print?
   Run Macro?: Run Macro?
   Run a Klipper macro when preheating this material: Run a Klipper macro when preheating this material
   Run a bed mesh calibration and save it, or fix the profile name in the start G-code.: Run a bed mesh calibration and save it, or fix the profile name in the start G-code.

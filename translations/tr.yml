@@ -271,6 +271,7 @@ translations:
   "A print is already running": "Zaten bir baskı devam ediyor"
   "A print is already running.": "Zaten bir baskı devam ediyor."
   "A print is in progress - restart still pending": "Baskı sürüyor; yeniden başlatma beklemede"
+  A print is on the bed. {} may move the toolhead into it. Run it?: 'Tablada bir baskı var. {} baskı kafasını ona çarptırabilir. Çalıştırılsın mı?'
   "A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.": "Bu geçitte baskı devam ediyor. HelixScreen kendi kaydını temizledi; baskı bitince yeniden temizleyin."
   "A print is running. Apply the result after it ends.": "Baskı devam ediyor. Sonucu baskı bitince uygula."
   "A print started": "Baskı başladı"
@@ -4570,6 +4571,7 @@ translations:
   "Run Dangerous Macro?": "Tehlikeli Makro Çalıştırılsın mı?"
   "Run INDX setup": "INDX kurulumunu başlat"
   "Run Macro": "Makroyu çalıştır"
+  Run Macro During Print?: 'Baskı sırasında makro çalıştırılsın mı?'
   "Run Macro?": "Makro çalıştırılsın mı?"
   "Run a Klipper macro when preheating this material": "Bu malzeme için ön ısıtma yapılırken bir Klipper makrosu çalıştır"
   "Run a bed mesh calibration and save it, or fix the profile name in the start G-code.": "Tabla yüzey haritası kalibrasyonu yapıp kaydedin veya başlangıç G-code dosyasındaki profil adını düzeltin."

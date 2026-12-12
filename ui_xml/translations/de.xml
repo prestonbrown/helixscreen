@@ -242,6 +242,7 @@
   <translation tag="A print is already running" de="Ein Druck läuft bereits"/>
   <translation tag="A print is already running." de="Ein Druck läuft bereits."/>
   <translation tag="A print is in progress - restart still pending" de="Ein Druck läuft - Neustart noch ausstehend"/>
+  <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" de="Ein Druck liegt auf dem Heizbett. {} kann den Werkzeugkopf hineinfahren. Ausführen?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." de="Auf diesem Gate läuft ein Druck. HelixScreen hat seine eigene Kopie gelöscht; leere ihn nach Druckende erneut."/>
   <translation tag="A print is running. Apply the result after it ends." de="Ein Druck läuft. Übernimm das Ergebnis, wenn er fertig ist."/>
   <translation tag="A print started" de="Ein Druck wurde gestartet"/>
@@ -4483,6 +4484,7 @@
   <translation tag="Run Dangerous Macro?" de="Gefährliches Makro ausführen?"/>
   <translation tag="Run INDX setup" de="INDX-Einrichtung starten"/>
   <translation tag="Run Macro" de="Makro ausführen"/>
+  <translation tag="Run Macro During Print?" de="Makro während des Drucks ausführen?"/>
   <translation tag="Run Macro?" de="Makro ausführen?"/>
   <translation tag="Run a Klipper macro when preheating this material" de="Klipper-Makro beim Vorheizen dieses Materials ausführen"/>
   <translation tag="Run a bed mesh calibration and save it, or fix the profile name in the start G-code." de="Eine Bettnetz-Kalibrierung ausführen und speichern, oder den Profilnamen im Start-G-Code korrigieren."/>
