@@ -144,9 +144,7 @@ TEST_CASE("EnvironmentConfig::get_string", "[environment][config]") {
     }
 }
 
-// ============================================================================
 // Application-specific helpers (HELIX_* environment variables)
-// ============================================================================
 
 TEST_CASE("EnvironmentConfig::get_auto_quit_seconds", "[environment][config][helix]") {
     SECTION("Converts milliseconds to seconds with ceiling") {

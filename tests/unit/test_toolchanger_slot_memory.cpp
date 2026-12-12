@@ -364,9 +364,7 @@ TEST_CASE("An edit that also remaps a tool keeps both", "[ams][toolchanger][slot
     CHECK(h.get_slot_info(1).material == "PETG");
 }
 
-// ============================================================================
 // A slot write reaches AmsState's slot subjects
-// ============================================================================
 
 namespace {
 
@@ -471,9 +469,7 @@ TEST_CASE_METHOD(PublishedToolChanger,
     CHECK(std::string(lv_subject_get_string(ams.get_slot_material_subject(1))) == "PETG");
 }
 
-// ============================================================================
 // Moonraker round-trip
-// ============================================================================
 //
 // The tests above run with a null API on purpose: they pin the re-layering,
 // which is where the wipe was. They cannot see whether anything reaches
@@ -643,9 +639,7 @@ TEST_CASE("Starting with a live API does not deadlock",
     helix::ui::UpdateQueue::instance().drain();
 }
 
-// ============================================================================
 // A lane whose only identity is its Spoolman record
-// ============================================================================
 //
 // No stored override describes such a lane, so every place the backend lays its
 // lanes onto freshly built slots has to paint it whether or not overrides_

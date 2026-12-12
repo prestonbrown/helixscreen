@@ -1260,9 +1260,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     ams.deinit_subjects();
 }
 
-// ============================================================================
 // A firmware that writes lane_data itself (helix::lane_writer)
-// ============================================================================
 
 namespace {
 

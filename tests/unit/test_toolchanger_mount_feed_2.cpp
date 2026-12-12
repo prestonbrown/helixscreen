@@ -105,9 +105,7 @@ TEST_CASE("MedusaHC words a mixed load's prompt for the mounted tool and the doc
                                "tap Continue") != std::string::npos);
 }
 
-// ============================================================================
 // A carriage nothing can vouch for is never restored
-// ============================================================================
 
 TEST_CASE("MedusaHC: a Mount stage that fails sends no restore swap",
           "[toolchanger][mount_feed][medusahc]") {
@@ -401,10 +399,8 @@ TEST_CASE("MedusaHC tells a failed swap stage once, not again when the frame rep
     CHECK(ToolChangerTestAccess::feed_last_toast(tc) == run_toast);
 }
 
-// ============================================================================
 // The run machinery: the wait's clock, a lost printer, a print, a missing
 // [respond], the step bar's labels
-// ============================================================================
 
 TEST_CASE("MedusaHC's prompt waits its whole ceiling under a watchdog ticking each second",
           "[toolchanger][mount_feed][medusahc]") {

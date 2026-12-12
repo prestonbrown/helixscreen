@@ -198,9 +198,7 @@ class BedMeshPanelFlowFixture : public LVGLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // Collector: console lines that end a calibration
-// ============================================================================
 
 TEST_CASE_METHOD(CalibrationCollectorFixture,
                  "an unknown command in a shipped sequence fails the calibration",
@@ -261,9 +259,7 @@ TEST_CASE_METHOD(CalibrationCollectorFixture,
     CHECK(completions == 1);
 }
 
-// ============================================================================
 // Panel: the name comes first, and decides what is sent
-// ============================================================================
 
 // start_calibration() drives the panel's own calibrate-state and name
 // subjects, which only init_subjects() creates: driving the state machine on
@@ -953,9 +949,7 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture,
     CHECK(errors.empty());
 }
 
-// ============================================================================
 // Guided run: calibrate_for_run() and end_run()
-// ============================================================================
 
 namespace {
 
@@ -1315,9 +1309,7 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture,
     CHECK(mentions(errors[0], "warm"));
 }
 
-// ============================================================================
 // Dialogs: the real calibrate and confirmation modals, built from their XML
-// ============================================================================
 
 namespace {
 

@@ -178,11 +178,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "coordinate readouts follow the commanded/ac
     helix::ui::UpdateQueue::instance().drain();
 }
 
-// ============================================================================
 // G-code space: the panel clamps against machine bounds shifted by
 // gcode_move.homing_origin, because every position it shows and every value
 // it types is gcode_move.gcode_position.
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "motion bounds follow the gcode origin, not the machine",
                  "[motion][coords][xml]") {

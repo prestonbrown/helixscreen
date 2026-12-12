@@ -7,9 +7,7 @@
 
 using helix::QrDecoder;
 
-// ============================================================================
 // parse_spoolman_id tests
-// ============================================================================
 
 TEST_CASE("parse_spoolman_id: web+spoolman format", "[qr_decoder]") {
     REQUIRE(QrDecoder::parse_spoolman_id("web+spoolman:s-42") == 42);
@@ -60,9 +58,7 @@ TEST_CASE("parse_spoolman_id: rejects numeric overflow", "[qr_decoder]") {
     REQUIRE(QrDecoder::parse_spoolman_id("SM:SPOOL=99999999999999999") == -1);
 }
 
-// ============================================================================
 // QrDecoder lifecycle tests
-// ============================================================================
 
 TEST_CASE("QrDecoder: decode on blank image returns failure", "[qr_decoder]") {
     QrDecoder decoder;

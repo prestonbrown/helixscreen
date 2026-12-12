@@ -164,9 +164,7 @@ TEST_CASE("INDX mock: connecting sends the macro state with the boot frame", "[a
     mock.disconnect();
 }
 
-// ============================================================================
 // Phase-3 commands
-// ============================================================================
 
 TEST_CASE("INDX mock: MODE_SPORT publishes the mode", "[ams][indx][mock]") {
     IndxEnv env;

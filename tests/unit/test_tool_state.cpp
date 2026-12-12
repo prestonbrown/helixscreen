@@ -48,9 +48,7 @@ struct ToolStateFixture : public HelixTestFixture {
     }
 };
 
-// ============================================================================
 // ToolInfo struct tests
-// ============================================================================
 
 TEST_CASE_METHOD(ToolStateFixture, "ToolInfo: default construction", "[tool][tool-state]") {
     ToolInfo info;
@@ -94,9 +92,7 @@ TEST_CASE_METHOD(ToolStateFixture,
     }
 }
 
-// ============================================================================
 // ToolState singleton tests
-// ============================================================================
 
 TEST_CASE_METHOD(ToolStateFixture, "ToolState: init_subjects creates subjects",
                  "[tool][tool-state]") {
@@ -149,9 +145,7 @@ TEST_CASE_METHOD(ToolStateFixture, "ToolState: deinit then re-init", "[tool][too
     REQUIRE(lv_subject_get_int(ts.get_tool_count_subject()) == 0);
 }
 
-// ============================================================================
 // init_tools tests
-// ============================================================================
 
 TEST_CASE_METHOD(ToolStateFixture, "ToolState: init_tools with no tools creates implicit tool",
                  "[tool][tool-state]") {
@@ -286,9 +280,7 @@ TEST_CASE_METHOD(ToolStateFixture, "ToolState: re-init with different tool count
     CHECK(lv_subject_get_int(ts.get_extruder_count_subject()) == 1);
 }
 
-// ============================================================================
 // update_from_status tests
-// ============================================================================
 
 TEST_CASE_METHOD(ToolStateFixture, "ToolState: update_from_status sets active tool",
                  "[tool][tool-state]") {
@@ -505,9 +497,7 @@ TEST_CASE_METHOD(ToolStateFixture,
     CHECK(ts.active_tool() == nullptr);
 }
 
-// ============================================================================
 // Lifecycle edge case tests
-// ============================================================================
 
 TEST_CASE_METHOD(ToolStateFixture,
                  "ToolState: update_from_status captures extruder and fan from Klipper",
@@ -952,9 +942,7 @@ TEST_CASE_METHOD(
     ts.deinit_subjects();
 }
 
-// ============================================================================
 // Per-tool offsets: X/Y/Z bookkeeping
-// ============================================================================
 
 namespace {
 

@@ -110,9 +110,7 @@ bool same_positions(const FirefliesSim& a, const FirefliesSim& b) {
 
 } // namespace
 
-// ============================================================================
 // FirefliesSim
-// ============================================================================
 
 TEST_CASE("a fireflies population has 2 to 5 baits and 100 to 175 flies, each chasing a live bait",
           "[screensaver][fireflies_sim]") {
@@ -903,9 +901,7 @@ TEST_CASE("a new wind heading during a gust never compounds the gust",
     }
 }
 
-// ============================================================================
 // FirefliesSim: the print
-// ============================================================================
 
 namespace {
 
@@ -1126,9 +1122,7 @@ TEST_CASE("no gather happens without a print", "[screensaver][fireflies_sim]") {
     }
 }
 
-// ============================================================================
 // FirefliesScreensaver
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a fireflies level request applies at once, frame period included",

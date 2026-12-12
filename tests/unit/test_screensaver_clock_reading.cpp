@@ -57,9 +57,7 @@ uint64_t total_coverage(const StrokeDigitSet& set, int digit) {
 
 } // namespace
 
-// ============================================================================
 // Time and readings
-// ============================================================================
 
 TEST_CASE("clock_time shows 12-hour and 24-hour time with seconds and the marker",
           "[screensaver][clock_reading]") {
@@ -288,9 +286,7 @@ TEST_CASE("the drift range keeps a spare pixel and at most a 25th of the screen"
     CHECK(dy == 0);
 }
 
-// ============================================================================
 // Stroke digits
-// ============================================================================
 
 TEST_CASE("stroke digits size their box from the stroke", "[screensaver][clock_reading]") {
     StrokeDigitSet bold;
@@ -601,9 +597,7 @@ TEST_CASE("a glyph set holds only the glyphs it was asked for", "[screensaver][c
     CHECK(set.heap_bytes() == 0);
 }
 
-// ============================================================================
 // Text
-// ============================================================================
 
 namespace {
 

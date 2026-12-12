@@ -426,10 +426,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "a stopped backend stops reading the lane reco
     CHECK(reg->get_slot_info(1).material == "PETG");
 }
 
-// ============================================================================
 // Review findings: writes before the first read, stale reads, refused clears,
 // a reopened store, reconnecting
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "a meter flush before the first read never replaces a record",
                  "[lane][refresh][toolchanger][review]") {

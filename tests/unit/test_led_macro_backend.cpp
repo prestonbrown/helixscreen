@@ -125,13 +125,11 @@ TEST_CASE("MacroLedType: TOGGLE type has toggle macro", "[led][macro]") {
     REQUIRE(info.off_macro.empty());
 }
 
-// ============================================================================
 // Macro field resolution (settings editor)
 //
 // The editor pairs a dropdown of detected macros with a free-text box. Keyword
 // detection will never cover every naming scheme, so the text box is what makes
 // a missed macro reachable at all.
-// ============================================================================
 
 TEST_CASE("resolve_macro_field: typed text wins over the dropdown", "[led][macro]") {
     const std::vector<std::string> discovered = {"LED_ON", "LED_OFF"};

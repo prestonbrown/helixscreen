@@ -1093,9 +1093,7 @@ TEST_CASE("a bypass tile re-decides its box when bypass engages and disengages",
     CHECK(differing > 0);
 }
 
-// ============================================================================
 // The notifications tile's count badge follows the rung its bell glyph draws at
-// ============================================================================
 
 namespace {
 

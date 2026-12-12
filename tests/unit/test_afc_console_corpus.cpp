@@ -122,9 +122,7 @@ int step_isolated(GcodeNarrationRouter& router, const std::string& line) {
 
 } // namespace
 
-// ============================================================================
 // Bare lines (no `//`, no `!!`) — the shapes AFC actually emits
-// ============================================================================
 
 TEST_CASE("AFC bare narration resolves to a phase", "[afc][narration][corpus]") {
     // These five carry the semantics of a toolchange: without them the step bar
@@ -227,9 +225,7 @@ TEST_CASE("AFC console noise never matches a phase", "[afc][narration][corpus]")
     }
 }
 
-// ============================================================================
 // `//` lines — the loose matcher's behaviour must not regress
-// ============================================================================
 
 TEST_CASE("AFC // narration classifies as it did before", "[afc][narration][corpus]") {
     // No-regression guard for the prefixed path: it keeps the deliberately loose
@@ -268,9 +264,7 @@ TEST_CASE("AFC // narration classifies as it did before", "[afc][narration][corp
     }
 }
 
-// ============================================================================
 // End-to-end through the router
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "bare AFC narration reaches the step bar",
                  "[afc][narration][corpus]") {

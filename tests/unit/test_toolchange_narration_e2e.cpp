@@ -125,9 +125,7 @@ void sync_action(ScriptedAfcBackend* backend, AmsAction action) {
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // 1. Router advances the subject through a realistic swap sequence (S1 core).
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(LVGLTestFixture,
                  "Toolchange narration E2E - realistic swap sequence advances steps",
                  "[narration][ui_integration]") {
@@ -196,11 +194,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(current_detail() == std::string("Purge to bucket"));
 }
 
-// ---------------------------------------------------------------------------
 // 1b. UNLOAD narration resolves the retract phase to the template's final step.
 //     Regression for #1046 I-1: the matcher had no `retract` case, so the last
 //     unload step (retract) could never highlight.
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(LVGLTestFixture,
                  "Toolchange narration E2E - UNLOAD retract advances to final step (#1046)",
                  "[narration][ui_integration]") {
@@ -223,9 +219,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(current_step() == 2);
 }
 
-// ---------------------------------------------------------------------------
 // 2. on_notify_gcode_response Moonraker-envelope parsing (closes untested gap).
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(LVGLTestFixture,
                  "Toolchange narration E2E - on_notify_gcode_response parses Moonraker envelope",
                  "[narration][ui_integration]") {
@@ -253,9 +247,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(current_detail() == std::string("Purge to bucket"));
 }
 
-// ---------------------------------------------------------------------------
 // 3. Template-derived labels (the data the sidebar renders) -- S2 + S1.
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(XMLTestFixture,
                  "Toolchange narration E2E - LOAD_SWAP step template carries brush/poop/kick",
                  "[narration][ui_integration]") {
@@ -322,7 +314,6 @@ TEST_CASE_METHOD(XMLTestFixture,
     lv_obj_delete(bar);
 }
 
-// ---------------------------------------------------------------------------
 // 4. The stock toolchange emission ORDER, and the monotonic guarantee.
 //
 // AFC's do_poop_kick_wipe runs poop -> wipe -> kick -> wipe (AFC.py
@@ -336,7 +327,6 @@ TEST_CASE_METHOD(XMLTestFixture,
 //     never lights "Kick away" at all once the latch is in place;
 //   - the published index must never decrease, or the repeated wipe rewinds it.
 // With kick listed before brush and no latch, the index ran 4 -> 6 -> 5 -> 6.
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(LVGLTestFixture,
                  "Toolchange narration - stock AFC wipe order never rewinds the bar",
                  "[ams][afc][narration][stepbar]") {

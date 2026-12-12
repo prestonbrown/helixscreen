@@ -10,9 +10,9 @@
 // rename a non-event, and the humanized display fallback for states we have
 // never seen.
 
-#include "test_helpers/afc_test_access.h"
 #include "ams_backend_afc.h"
 #include "ams_types.h"
+#include "test_helpers/afc_test_access.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -67,9 +67,7 @@ class AfcStateStringHelper : public AmsBackendAfc {
 };
 } // namespace helix
 
-// ============================================================================
 // ams_action_from_string() — normalized matching
-// ============================================================================
 
 TEST_CASE("AFC v1.2.0 toolchanger states map to a busy action", "[afc][state][resilience]") {
     // These three are new in AFC v1.2.0 (extras/AFC.py State enum). Before the
@@ -160,9 +158,7 @@ TEST_CASE("Unrecognized states report unrecognized and fall back to IDLE",
     REQUIRE(recognized == true);
 }
 
-// ============================================================================
 // Display string — never show a raw wire token
-// ============================================================================
 
 TEST_CASE("AFC toolchange state produces a human detail string, not camelCase",
           "[afc][state][resilience]") {
@@ -213,9 +209,7 @@ TEST_CASE("States that already worked keep their existing detail text",
     REQUIRE(afc.info().action == AmsAction::UNLOADING);
 }
 
-// ============================================================================
 // AFC_extruder toolchanger fields (AFC v1.2.0 #768)
-// ============================================================================
 
 TEST_CASE("AFC_extruder toolchanger status fields are parsed", "[afc][toolchange][resilience]") {
     AfcStateStringHelper afc;
@@ -264,9 +258,7 @@ TEST_CASE("AFC_extruder toolchanger fields default safely when absent",
     REQUIRE(afc.tool_states().at("extruder").is_standalone == false);
 }
 
-// ============================================================================
 // Narration matching — punctuation resilience
-// ============================================================================
 
 TEST_CASE("Narration matching survives punctuation and separator rewording",
           "[afc][narration][resilience]") {

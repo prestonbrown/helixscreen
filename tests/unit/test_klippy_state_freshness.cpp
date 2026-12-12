@@ -113,10 +113,8 @@ class KlippyFreshnessFixture : public LVGLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // T1 — the reported bug: the replayed discovery snapshot must not resurrect
 // READY over a live SHUTDOWN.
-// ============================================================================
 
 TEST_CASE_METHOD(KlippyFreshnessFixture,
                  "Klippy freshness: cached-snapshot replay cannot overwrite live state",
@@ -128,9 +126,7 @@ TEST_CASE_METHOD(KlippyFreshnessFixture,
     CHECK(klippy() == KlippyState::SHUTDOWN);
 }
 
-// ============================================================================
 // T2 — out-of-order live frames: an older eventtime loses.
-// ============================================================================
 
 TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: older eventtime is ignored",
                  "[core][klippy][freshness]") {
@@ -141,9 +137,7 @@ TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: older eventtime is i
     CHECK(klippy() == KlippyState::SHUTDOWN);
 }
 
-// ============================================================================
 // T3 — forward progress still applies. The guard must not wedge the state.
-// ============================================================================
 
 TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: newer eventtime applies",
                  "[core][klippy][freshness]") {
@@ -154,10 +148,8 @@ TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: newer eventtime appl
     CHECK(klippy() == KlippyState::READY);
 }
 
-// ============================================================================
 // T4 — cold seed: with nothing live yet, even the replayed snapshot must seed
 // the state. That is the normal cold-start ordering.
-// ============================================================================
 
 TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: cold seed from replay applies",
                  "[core][klippy][freshness]") {
@@ -168,10 +160,8 @@ TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: cold seed from repla
     CHECK(klippy() == KlippyState::READY);
 }
 
-// ============================================================================
 // T5 — reconnect: a host reboot rewinds the monotonic clock, so the watermark
 // must not survive the disconnect.
-// ============================================================================
 
 TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: reset re-arms cold seeding",
                  "[core][klippy][freshness]") {
@@ -203,10 +193,8 @@ TEST_CASE_METHOD(KlippyFreshnessFixture,
     CHECK(klippy() == KlippyState::READY);
 }
 
-// ============================================================================
 // T6 — the state_message rides in the same blob, so a replayed snapshot's
 // message is equally stale and must not overwrite the live one.
-// ============================================================================
 
 TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: stale state_message is dropped",
                  "[core][klippy][freshness]") {
@@ -221,11 +209,9 @@ TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: stale state_message 
           "MCU 'mcu' shutdown: Timer too close");
 }
 
-// ============================================================================
 // T6b — notify_klippy_shutdown / _ready reach PrinterState through
 // set_klippy_state*, not through a status blob. Those are authoritative and must
 // latch "live seen" so a later replay cannot undo them.
-// ============================================================================
 
 TEST_CASE_METHOD(KlippyFreshnessFixture,
                  "Klippy freshness: set_klippy_state_sync outranks a later replay",
@@ -237,12 +223,10 @@ TEST_CASE_METHOD(KlippyFreshnessFixture,
     CHECK(klippy() == KlippyState::ERROR);
 }
 
-// ============================================================================
 // T8 — the regression the provenance flag exists to prevent. An UNFLAGGED
 // dispatch_status_update (the mock's simulated shutdown / recovery, and every
 // other synthetic dispatch) is current truth and must still apply after a live
 // state has landed, even though it carries no eventtime.
-// ============================================================================
 
 TEST_CASE_METHOD(KlippyFreshnessFixture,
                  "Klippy freshness: unflagged synthetic dispatch is live and still applies",
@@ -258,9 +242,7 @@ TEST_CASE_METHOD(KlippyFreshnessFixture,
     CHECK(klippy() == KlippyState::READY);
 }
 
-// ============================================================================
 // The overload the production drain calls, without the envelope in between.
-// ============================================================================
 
 TEST_CASE_METHOD(KlippyFreshnessFixture,
                  "Klippy freshness: update_from_status honours eventtime and provenance",
@@ -278,13 +260,11 @@ TEST_CASE_METHOD(KlippyFreshnessFixture,
     CHECK(klippy() == KlippyState::READY);
 }
 
-// ============================================================================
 // The reset and the status frames reach PrinterState through different queues:
 // frames through MoonrakerManager's notification queue, deferred UI work through
 // the UpdateQueue, which a panel rebuild or splash can hold frozen. A reset that
 // waited in the UpdateQueue would land after the next session's frames and wipe
 // their watermark.
-// ============================================================================
 
 TEST_CASE_METHOD(KlippyFreshnessFixture,
                  "Klippy freshness: a reconnect while the UI queue is frozen keeps the new "
@@ -314,11 +294,9 @@ TEST_CASE_METHOD(KlippyFreshnessFixture,
     CHECK(klippy() != KlippyState::READY);
 }
 
-// ============================================================================
 // A frame queued before the link dropped is drained after the reset. Klipper's
 // clock restarts on a host reboot, so its eventtime must not become the next
 // session's watermark.
-// ============================================================================
 
 TEST_CASE_METHOD(KlippyFreshnessFixture,
                  "Klippy freshness: a frame queued before a reset cannot block the next session",
@@ -375,10 +353,8 @@ TEST_CASE("Klippy freshness: an auto-reconnect leaves a queued old frame behind"
     PrinterStateTestAccess::reset(ps);
 }
 
-// ============================================================================
 // A status frame's fan-out runs observers synchronously. One that calls back into
 // PrinterState must not wedge the frame that notified it.
-// ============================================================================
 
 TEST_CASE_METHOD(KlippyFreshnessFixture,
                  "Klippy freshness: an observer may call back into PrinterState mid-frame",
@@ -397,10 +373,8 @@ TEST_CASE_METHOD(KlippyFreshnessFixture,
     lv_observer_delete(observer);
 }
 
-// ============================================================================
 // set_klippy_state_if_unseeded: printer.info may seed, never override. Its
 // response can land after the WebSocket has already reported a newer state.
-// ============================================================================
 
 TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: printer.info seeds but never overrides",
                  "[core][klippy][freshness]") {
@@ -436,8 +410,6 @@ TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: printer.info seeds b
     }
 }
 
-// ============================================================================
-
 TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: unknown webhooks state changes nothing",
                  "[core][klippy][freshness]") {
     live("shutdown", 100.0);
@@ -452,14 +424,11 @@ TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: unknown webhooks sta
     CHECK(klippy() == KlippyState::READY);
 }
 
-// ============================================================================
 // T8 — the regression the provenance flag exists to prevent. An UNFLAGGED
 // dispatch_status_update (the mock's simulated shutdown / recovery, and every
 // other synthetic dispatch) is current truth and must still apply after a live
 // state has landed, even though it carries no eventtime.
-// ============================================================================
 // Null-safety: Moonraker may send webhooks.state as JSON null
-// ============================================================================
 //
 // `webhooks: {"state": null}` is a shape Moonraker really emits, and every
 // assertion above feeds a well-formed string, so nothing here exercised it.

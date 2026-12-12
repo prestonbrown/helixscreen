@@ -16,17 +16,13 @@
 
 using namespace helix::format;
 
-// =============================================================================
 // UNAVAILABLE constant
-// =============================================================================
 
 TEST_CASE("UNAVAILABLE constant is em dash", "[format_utils]") {
     CHECK(std::string(UNAVAILABLE) == "—");
 }
 
-// =============================================================================
 // Percentage formatting
-// =============================================================================
 
 TEST_CASE("format_percent basic cases", "[format_utils][percent]") {
     char buf[16];
@@ -61,9 +57,7 @@ TEST_CASE("format_percent_float with decimals", "[format_utils][percent]") {
     }
 }
 
-// =============================================================================
 // Distance formatting
-// =============================================================================
 
 TEST_CASE("format_distance_mm with precision", "[format_utils][distance]") {
     char buf[32];
@@ -79,9 +73,7 @@ TEST_CASE("format_distance_mm with precision", "[format_utils][distance]") {
     }
 }
 
-// =============================================================================
 // Speed formatting
-// =============================================================================
 
 TEST_CASE("format_speed_mm_s", "[format_utils][speed]") {
     char buf[32];
@@ -115,9 +107,7 @@ TEST_CASE("format_speed_mm_s_float", "[format_utils][speed]") {
     }
 }
 
-// =============================================================================
 // Acceleration formatting
-// =============================================================================
 
 TEST_CASE("format_accel_mm_s2", "[format_utils][accel]") {
     char buf[32];
@@ -127,9 +117,7 @@ TEST_CASE("format_accel_mm_s2", "[format_utils][accel]") {
     CHECK(std::string(format_accel_mm_s2(0.0, buf, sizeof(buf))) == "0 mm/s²");
 }
 
-// =============================================================================
 // Frequency formatting
-// =============================================================================
 
 TEST_CASE("format_frequency_hz", "[format_utils][frequency]") {
     char buf[32];
@@ -139,9 +127,7 @@ TEST_CASE("format_frequency_hz", "[format_utils][frequency]") {
     CHECK(std::string(format_frequency_hz(0.0, buf, sizeof(buf))) == "0.0 Hz");
 }
 
-// =============================================================================
 // Buffer safety
-// =============================================================================
 
 TEST_CASE("formatters handle small buffers safely", "[format_utils][safety]") {
     char tiny[4];
@@ -157,9 +143,7 @@ TEST_CASE("formatters handle small buffers safely", "[format_utils][safety]") {
     }
 }
 
-// =============================================================================
 // Duration formatting (padded)
-// =============================================================================
 
 TEST_CASE("duration_padded shows seconds under 5 minutes", "[format_utils][duration]") {
     SECTION("zero seconds") {
@@ -198,9 +182,7 @@ TEST_CASE("duration_padded shows seconds under 5 minutes", "[format_utils][durat
     }
 }
 
-// =============================================================================
 // Duration remaining formatting
-// =============================================================================
 
 TEST_CASE("duration_remaining shows seconds under 5 minutes", "[format_utils][duration]") {
     SECTION("zero seconds") {
@@ -237,9 +219,7 @@ TEST_CASE("duration_remaining shows seconds under 5 minutes", "[format_utils][du
     }
 }
 
-// =============================================================================
 // Filament length formatting
-// =============================================================================
 
 TEST_CASE("format_filament_length formats correctly", "[format_utils][filament]") {
     SECTION("sub-meter values show as mm") {
@@ -262,9 +242,7 @@ TEST_CASE("format_filament_length formats correctly", "[format_utils][filament]"
     }
 }
 
-// =============================================================================
 // Short date formatting (helix::ui)
-// =============================================================================
 
 TEST_CASE("format_short_date current year omits year", "[format_utils][date]") {
     // Build a timestamp for March 10 of the current year
@@ -313,9 +291,7 @@ TEST_CASE("format_short_date handles zero timestamp", "[format_utils][date]") {
     CHECK(result != "Unknown");
 }
 
-// =============================================================================
 // ETA clock time formatting
-// =============================================================================
 
 // Helper: build a local time_t from hour:minute on 2026-03-27
 static std::time_t make_ref_time(int hour, int minute) {
@@ -421,9 +397,7 @@ TEST_CASE("finish_text names the day only when the finish is a later one", "[for
     CHECK(helix::ui::finish_text({"", 0}).empty());
 }
 
-// =============================================================================
 // Second-resolution time formatting (helix::ui)
-// =============================================================================
 
 TEST_CASE("format_time_with_seconds matches format_time plus seconds", "[format][time]") {
     struct tm t {};

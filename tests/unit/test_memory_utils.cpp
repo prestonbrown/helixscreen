@@ -21,7 +21,6 @@
 
 using namespace helix;
 
-// ============================================================================
 // is_gcode_2d_streaming_safe_impl Tests
 //
 // The gate prices what a streaming render allocates: the layer index (one
@@ -32,7 +31,6 @@ using namespace helix;
 //
 // Expected totals below are computed by hand rather than from the gate's own
 // constants: a test that recomputes the formula agrees with any formula.
-// ============================================================================
 
 namespace {
 
@@ -245,9 +243,7 @@ TEST_CASE("2D streaming: zero file size", "[memory][streaming][edge]") {
                                             display_width, display_height, kOnTmpfs));
 }
 
-// ============================================================================
 // MemoryInfo Tests
-// ============================================================================
 
 TEST_CASE("MemoryInfo: is_constrained threshold", "[memory]") {
     MemoryInfo info;
@@ -278,14 +274,12 @@ TEST_CASE("MemoryInfo: available_mb conversion", "[memory]") {
     REQUIRE(info.available_mb() == 1);
 }
 
-// ============================================================================
 // oom_score_adj Tests
 //
 // helix-launcher.sh exports HELIX_OOM_SCORE_ADJ only when Klipper is co-hosted;
 // helix-screen applies it to itself so that under memory pressure the kernel
 // kills the UI (which helix-watchdog restarts) instead of Klipper (which
 // cannot be restarted mid-print).
-// ============================================================================
 
 TEST_CASE("parse_oom_score_adj: absent or empty value is not applicable", "[memory][oom]") {
     int adj = -12345;
@@ -381,9 +375,7 @@ TEST_CASE("resonance memory check refuses on headroom, warns on total", "[memory
     CHECK(helix::resonance_memory_check(helix::MemoryInfo{}) == ResonanceMemory::OK);
 }
 
-// ============================================================================
 // Heap trim rate limit
-// ============================================================================
 
 TEST_CASE("Heap trim: the first trim is always due, later ones hold a 30 s floor",
           "[memory][heap-trim]") {
@@ -422,9 +414,7 @@ TEST_CASE("Heap trim: release_free_heap trims exactly where the libc can", "[mem
     CHECK(release_free_heap() == heap_trim_supported());
 }
 
-// ============================================================================
 // Periodic heap trim decision
-// ============================================================================
 
 // A read the backstop called for: the free-growth rule alone decides it.
 constexpr HeapReadReason kNoRssRise = HeapReadReason::kBackstop;
@@ -677,9 +667,7 @@ TEST_CASE("periodic heap trim: a device's own threshold replaces the default",
     }
 }
 
-// ============================================================================
 // Per-process memory for telemetry [memory][proc_stat]
-// ============================================================================
 
 TEST_CASE("parse_proc_stat reads comm, major faults, start time and resident pages",
           "[memory][proc_stat]") {

@@ -18,9 +18,7 @@ using namespace helix;
 using helix::PreprintEntry;
 using helix::PreprintPredictor;
 
-// ============================================================================
 // Empty State
-// ============================================================================
 
 TEST_CASE("PreprintPredictor: defaults without history", "[print][predictor]") {
     PreprintPredictor predictor;
@@ -66,9 +64,7 @@ TEST_CASE("PreprintPredictor: default_phase_durations returns expected phases",
     REQUIRE(defaults[static_cast<int>(PrintStartPhase::PURGING)] == 15);
 }
 
-// ============================================================================
 // Single Entry
-// ============================================================================
 
 TEST_CASE("PreprintPredictor: single entry uses 100% weight", "[print][predictor]") {
     PreprintPredictor predictor;
@@ -86,9 +82,7 @@ TEST_CASE("PreprintPredictor: single entry uses 100% weight", "[print][predictor
     REQUIRE(phases[9] == 20);
 }
 
-// ============================================================================
 // Two Entries (60/40 weighting)
-// ============================================================================
 
 TEST_CASE("PreprintPredictor: two entries favor newer entry", "[print][predictor]") {
     PreprintPredictor predictor;
@@ -104,9 +98,7 @@ TEST_CASE("PreprintPredictor: two entries favor newer entry", "[print][predictor
     REQUIRE(phases[2] <= 30);
 }
 
-// ============================================================================
 // Three Entries (50/30/20 weighting)
-// ============================================================================
 
 TEST_CASE("PreprintPredictor: three entries favor newest", "[print][predictor]") {
     PreprintPredictor predictor;
@@ -122,9 +114,7 @@ TEST_CASE("PreprintPredictor: three entries favor newest", "[print][predictor]")
     REQUIRE(phases[2] <= 30);
 }
 
-// ============================================================================
 // FIFO Trimming
-// ============================================================================
 
 TEST_CASE("PreprintPredictor: add_entry FIFO trims to MAX_ENTRIES", "[print][predictor]") {
     PreprintPredictor predictor;
@@ -146,9 +136,7 @@ TEST_CASE("PreprintPredictor: add_entry FIFO trims to MAX_ENTRIES", "[print][pre
     REQUIRE(result.back().phase_durations.at(2) == 99);
 }
 
-// ============================================================================
 // 15-Minute Cap
-// ============================================================================
 
 TEST_CASE("PreprintPredictor: add_entry accepts any duration (MAD handles outliers)",
           "[print][predictor]") {
@@ -163,9 +151,7 @@ TEST_CASE("PreprintPredictor: add_entry accepts any duration (MAD handles outlie
     REQUIRE(predictor.get_entries().size() == 2);
 }
 
-// ============================================================================
 // Phases That Appear in Only Some Entries
-// ============================================================================
 
 TEST_CASE("PreprintPredictor: phases appearing in subset of entries", "[print][predictor]") {
     PreprintPredictor predictor;
@@ -189,9 +175,7 @@ TEST_CASE("PreprintPredictor: phases appearing in subset of entries", "[print][p
     REQUIRE(phases[7] == 40);
 }
 
-// ============================================================================
 // Single Phase Entry
-// ============================================================================
 
 TEST_CASE("PreprintPredictor: single phase entry", "[print][predictor]") {
     PreprintPredictor predictor;
@@ -204,9 +188,7 @@ TEST_CASE("PreprintPredictor: single phase entry", "[print][predictor]") {
     REQUIRE(phases[3] == 30);
 }
 
-// ============================================================================
 // load_entries Replaces Existing
-// ============================================================================
 
 TEST_CASE("PreprintPredictor: load_entries replaces existing data", "[print][predictor]") {
     PreprintPredictor predictor;
@@ -222,9 +204,7 @@ TEST_CASE("PreprintPredictor: load_entries replaces existing data", "[print][pre
     REQUIRE(phases[3] == 30);
 }
 
-// ============================================================================
 // load_entries Caps at MAX_ENTRIES
-// ============================================================================
 
 TEST_CASE("PreprintPredictor: load_entries caps at MAX_ENTRIES", "[print][predictor]") {
     PreprintPredictor predictor;
@@ -238,9 +218,7 @@ TEST_CASE("PreprintPredictor: load_entries caps at MAX_ENTRIES", "[print][predic
     REQUIRE(predictor.get_entries().size() == static_cast<size_t>(PreprintPredictor::MAX_ENTRIES));
 }
 
-// ============================================================================
 // Temperature Bucket Filtering
-// ============================================================================
 
 TEST_CASE("PreprintPredictor: load_entries filters by temp_bucket", "[print][predictor]") {
     PreprintPredictor predictor;
@@ -303,9 +281,7 @@ TEST_CASE("PreprintPredictor: temp_bucket stored in entry", "[print][predictor]"
     REQUIRE(entries[0].temp_bucket == 275);
 }
 
-// ============================================================================
 // Time-Decay Weighting
-// ============================================================================
 
 TEST_CASE("PreprintPredictor time-decay weighting", "[preprint_predictor]") {
     PreprintPredictor predictor;
@@ -326,9 +302,7 @@ TEST_CASE("PreprintPredictor time-decay weighting", "[preprint_predictor]") {
     REQUIRE(phases[qgl_phase] > 80);
 }
 
-// ============================================================================
 // MAD Anomaly Rejection
-// ============================================================================
 
 TEST_CASE("PreprintPredictor MAD anomaly rejection", "[preprint_predictor]") {
     PreprintPredictor predictor;
@@ -352,9 +326,7 @@ TEST_CASE("PreprintPredictor MAD anomaly rejection", "[preprint_predictor]") {
     REQUIRE(phases[mesh_phase] < 120);
 }
 
-// ============================================================================
 // Missing-Phase Normalization
-// ============================================================================
 
 TEST_CASE("PreprintPredictor missing-phase normalization", "[preprint_predictor]") {
     PreprintPredictor predictor;
@@ -379,9 +351,7 @@ TEST_CASE("PreprintPredictor missing-phase normalization", "[preprint_predictor]
     REQUIRE(phases[qgl_phase] < 65);
 }
 
-// ============================================================================
 // Accepts Up to 10 Entries
-// ============================================================================
 
 TEST_CASE("PreprintPredictor accepts up to 10 entries", "[preprint_predictor]") {
     PreprintPredictor predictor;
@@ -398,7 +368,6 @@ TEST_CASE("PreprintPredictor accepts up to 10 entries", "[preprint_predictor]") 
     REQUIRE(predictor.get_entries().size() == 10);
 }
 
-// ============================================================================
 // Measurement-window bucketing
 //
 // The collector is armed either at the printer's own print-start edge (an
@@ -408,7 +377,6 @@ TEST_CASE("PreprintPredictor accepts up to 10 entries", "[preprint_predictor]") 
 // differ by minutes, so averaging them together produces an estimate that is
 // wrong for both, and feeds a too-small predicted_total into the collector's
 // adaptive timeout.
-// ============================================================================
 
 TEST_CASE("PreprintPredictor: host-pre-start window rejects printer-edge history",
           "[print][predictor]") {
@@ -521,9 +489,7 @@ TEST_CASE("PreprintPredictor: omitting the window filter keeps every entry", "[p
     REQUIRE(predictor.get_entries().size() == 3);
 }
 
-// ============================================================================
 // estimate(): the model the countdown and the print details share
-// ============================================================================
 
 TEST_CASE("PreprintPredictor: estimate without history sums heating and default phases",
           "[print][predictor][estimate]") {
@@ -686,9 +652,7 @@ TEST_CASE("PreprintPredictor: skipped phases round-trip through the stored histo
     CHECK_FALSE(loaded[2].skipped_phases.has_value());
 }
 
-// ============================================================================
 // Heating-aware totals
-// ============================================================================
 TEST_CASE(
     "PreprintPredictor: an entry that recorded its heating predicts residual plus live heating",
     "[print][predictor]") {

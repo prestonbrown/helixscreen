@@ -52,9 +52,7 @@ static lv_subject_t* get_subject_by_name(const char* name) {
     return lv_xml_get_subject(NULL, name);
 }
 
-// ============================================================================
 // Initial Value Tests - Document default initialization behavior
-// ============================================================================
 
 TEST_CASE("Calibration characterization: initial values after init",
           "[characterization][calibration][init]") {
@@ -84,9 +82,7 @@ TEST_CASE("Calibration characterization: initial values after init",
     }
 }
 
-// ============================================================================
 // Firmware Retraction Update Tests - Verify JSON parsing and unit conversion
-// ============================================================================
 
 TEST_CASE("Calibration characterization: firmware retraction updates from JSON",
           "[characterization][calibration][retraction]") {
@@ -166,9 +162,7 @@ TEST_CASE("Calibration characterization: firmware retraction updates from JSON",
     }
 }
 
-// ============================================================================
 // Manual Probe Update Tests - Verify is_active and z_position parsing
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Calibration characterization: manual probe updates from JSON",
                  "[characterization][calibration][manual_probe]") {
@@ -253,9 +247,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Calibration characterization: manual probe 
     }
 }
 
-// ============================================================================
 // Motor State Update Tests - Verify stepper_enable.steppers parsing
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Calibration characterization: motor state updates from JSON",
                  "[characterization][calibration][motors]") {
@@ -379,9 +371,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Calibration characterization: motor state u
     }
 }
 
-// ============================================================================
 // Combined Status Update Tests - Multiple sections in one JSON
-// ============================================================================
 
 TEST_CASE("Calibration characterization: combined status updates",
           "[characterization][calibration][combined]") {
@@ -437,9 +427,7 @@ TEST_CASE("Calibration characterization: combined status updates",
     }
 }
 
-// ============================================================================
 // Observer Notification Tests - Verify observers fire on calibration changes
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Calibration characterization: observer fires when manual_probe_active changes",
@@ -506,9 +494,7 @@ TEST_CASE_METHOD(FreshPrinterState,
     lv_observer_delete(observer);
 }
 
-// ============================================================================
 // Reset Cycle Tests - Verify subjects survive reset_for_testing cycle
-// ============================================================================
 
 TEST_CASE("Calibration characterization: subjects survive reset_for_testing cycle",
           "[characterization][calibration][reset]") {
@@ -555,9 +541,7 @@ TEST_CASE("Calibration characterization: subjects survive reset_for_testing cycl
     REQUIRE(lv_subject_get_int(get_subject_by_name("retract_length")) == 50);
 }
 
-// ============================================================================
 // Independence Tests - Verify calibration subjects are independent
-// ============================================================================
 
 TEST_CASE("Calibration characterization: subjects are independent",
           "[characterization][calibration][independence]") {
@@ -670,9 +654,7 @@ TEST_CASE("Calibration characterization: subjects are independent",
     }
 }
 
-// ============================================================================
 // Stepper Enable State Tests - Comprehensive coverage of motor state
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Calibration characterization: stepper_enable motor state tracking",
@@ -779,11 +761,9 @@ TEST_CASE_METHOD(FreshPrinterState,
     }
 }
 
-// ============================================================================
 // Homed Axes Motor State Tests - Primary motor state indicator
 // M84 clears homed_axes on all Klipper printers, making it the most reliable
 // indicator. stepper_enable.steppers is not reported by all firmware (e.g. AD5M).
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Calibration characterization: homed_axes motor state tracking",
                  "[characterization][calibration][homed_axes]") {

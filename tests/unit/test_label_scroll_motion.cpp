@@ -310,13 +310,11 @@ TEST_CASE_METHOD(ScrollMotionFixture, "animations off does not rewrite the label
     CHECK(std::string(lv_label_get_text(label)).find("...") == std::string::npos);
 }
 
-// ---------------------------------------------------------------------------
 // Middle ellipsis (prestonbrown/helixscreen#1441)
 //
 // With animations off a still label clips, so a filename that overflows is cut
 // mid-glyph at the label's edge. The shortener keeps both ends instead: the
 // prefix that names the job and the suffix that tells it from its neighbours.
-// ---------------------------------------------------------------------------
 
 // The pure rule first: a function over (text, width, font), no widget involved.
 TEST_CASE_METHOD(ScrollMotionFixture, "middle ellipsis leaves text that fits alone",

@@ -22,9 +22,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // DisplaySettingsManager Tests
-// ============================================================================
 
 // Pure policy: software-rotated displays (fbdev + rotation) repaint through a
 // per-frame CPU rotate that makes transition animations jerky, so the DEFAULT
@@ -426,7 +424,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager subject values match g
     DisplaySettingsManager::instance().deinit_subjects();
 }
 
-// ============================================================================
 // Slider preview vs commit (drag-tick persistence)
 //
 // set_brightness() writes settings.json — serialize, fsync the file, fsync the
@@ -435,7 +432,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager subject values match g
 // the brightness slider stutter on flash-backed hardware. preview_brightness()
 // is the per-tick half: it must apply everything the user can SEE and persist
 // nothing. The slider's `released` handler calls set_brightness() once.
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager preview_brightness does not persist",
                  "[display_settings]") {
@@ -472,9 +468,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager preview_brightness doe
     }
 }
 
-// ============================================================================
 // Timezone
-// ============================================================================
 
 TEST_CASE("DisplaySettingsManager::match_timezone resolves a browser zone to an offered one",
           "[display_settings][timezone]") {

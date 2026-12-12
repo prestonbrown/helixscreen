@@ -144,9 +144,7 @@ void test_sentinel_flush_cb(lv_display_t* disp, const lv_area_t* /*area*/, uint8
 
 } // namespace
 
-// ============================================================================
 // Bug 1 — Sleep>=Dim coupling must hold on no-backlight + screensaver devices
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "screensaver_enabled drives the Sleep>=Dim coupling on no-backlight devices",
@@ -250,9 +248,7 @@ TEST_CASE_METHOD(
     DisplaySettingsManager::instance().init_subjects();
 }
 
-// ============================================================================
 // Bug 1 — awake path reaches the screensaver at the Dim timeout (no backlight)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "awake path starts the screensaver at the Dim timeout on a no-backlight device",
@@ -298,9 +294,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     DisplaySettingsManager::instance().init_subjects();
 }
 
-// ============================================================================
 // Bug 2 — real display power-off seam (fbdev FB_BLANK_POWERDOWN)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "enter_sleep powers off the panel when backend supports it (screensaver OFF)",
@@ -395,9 +389,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(raw->power_on_calls == 1); // DPMS-on before lv_refr_now on wake (#303)
 }
 
-// ============================================================================
 // Bug 2 — power-off gate: LAST RESORT only (Snapmaker U1 regression guard)
-// ============================================================================
 
 TEST_CASE("power-off gate: only with NO hardware blank AND NO usable backlight",
           "[application][display][sleep][poweroff][1049][1594][1708]") {
@@ -469,14 +461,12 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(raw_backend->power_off_calls == 1); // power-off still used on no-backlight devices
 }
 
-// ============================================================================
 // #1049 regression — power-off must neutralize the flush so the next page-flip
 // can't re-assert DPMS-on and relight the panel ("HDMI5 doesn't sleep anymore;
 // comes back on at the home screen"). DRM DPMS-off is undone by the very next
 // LVGL commit; pausing the refresh timer is insufficient because any
 // invalidation resumes it. The fix swaps the flush callback for a no-op and
 // disables invalidation while powered off, restoring both on wake.
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "power-off sleep suppresses LVGL flush so no page-flip relights the panel",
@@ -551,9 +541,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     DisplayManagerTestAccess::set_display(mgr, nullptr);
 }
 
-// ============================================================================
 // The software sleep overlay hides the screen beneath it
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "software sleep overlay hides the screen until it is removed",
                  "[application][display][sleep][screen_hide]") {
@@ -675,9 +663,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK_FALSE(lv_obj_is_hidden(screen));
 }
 
-// ============================================================================
 // Refresh period across sleep and input rebuilds
-// ============================================================================
 
 #include "refresh_period_hold.h"
 #include "refresh_timing_env.h"
@@ -828,10 +814,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(helix::anim_timer_period() == 20);
 }
 
-// ============================================================================
 // A backend that presents only the areas LVGL flushes keeps stale pixels wherever
 // the image changed without a flush reaching it, so those paths ask for a full upload.
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a color transform change asks the backend to upload the whole next frame",

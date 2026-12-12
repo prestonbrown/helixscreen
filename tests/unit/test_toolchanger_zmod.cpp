@@ -639,9 +639,7 @@ TEST_CASE("An unknown afclite activity word changes nothing", "[toolchanger][zmo
     CHECK(tc.get_current_tool() == 1);
 }
 
-// ---------------------------------------------------------------------------
 // No automatic unload: the user cuts the filament at the head and pulls it out.
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -739,9 +737,7 @@ TEST_CASE("An explicit park still unmounts on Z-Mod, and Unload never does",
     CHECK(tc.sent().back() == "_T_OUT");
 }
 
-// ---------------------------------------------------------------------------
 // Load feeds through the afclite shim's CHANGE_TOOL.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("Each head's feed command names its lane in the AFC that publishes it",
           "[toolchanger][zmod][feed][2033]") {

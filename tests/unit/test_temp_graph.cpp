@@ -32,9 +32,7 @@ class TempGraphTestFixture : public XMLTestFixture {
     lv_obj_t* screen;
 };
 
-// ============================================================================
 // Core API Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TempGraphTestFixture, "Create and destroy graph", "[ui][core]") {
     SECTION("Create graph with valid parent") {
@@ -85,9 +83,7 @@ TEST_CASE_METHOD(TempGraphTestFixture, "destroy defers chart deletion (L081)",
     REQUIRE(lv_obj_get_child_count(screen) == 0);
 }
 
-// ============================================================================
 // Series Management Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TempGraphTestFixture, "Add series", "[ui][series]") {
     ui_temp_graph_t* graph = ui_temp_graph_create(screen);
@@ -269,9 +265,7 @@ TEST_CASE_METHOD(TempGraphTestFixture, "Show/hide series", "[ui][series]") {
     ui_temp_graph_destroy(graph);
 }
 
-// ============================================================================
 // Data Update Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TempGraphTestFixture, "Update series data (push mode)", "[ui][data]") {
     ui_temp_graph_t* graph = ui_temp_graph_create(screen);
@@ -445,9 +439,7 @@ TEST_CASE_METHOD(TempGraphTestFixture, "Clear individual series data", "[ui][dat
     ui_temp_graph_destroy(graph);
 }
 
-// ============================================================================
 // Target Temperature Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TempGraphTestFixture, "Set series target temperature", "[ui][target]") {
     ui_temp_graph_t* graph = ui_temp_graph_create(screen);
@@ -537,9 +529,7 @@ TEST_CASE_METHOD(TempGraphTestFixture, "Show/hide target temperature", "[ui][tar
     ui_temp_graph_destroy(graph);
 }
 
-// ============================================================================
 // Configuration Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TempGraphTestFixture, "Set temperature range", "[ui][config]") {
     ui_temp_graph_t* graph = ui_temp_graph_create(screen);
@@ -677,9 +667,7 @@ TEST_CASE_METHOD(TempGraphTestFixture, "Set series gradient", "[ui][config]") {
     ui_temp_graph_destroy(graph);
 }
 
-// ============================================================================
 // Integration Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TempGraphTestFixture, "Complete workflow scenarios", "[ui][integration]") {
     ui_temp_graph_t* graph = ui_temp_graph_create(screen);
@@ -799,9 +787,7 @@ TEST_CASE_METHOD(TempGraphTestFixture, "Stress tests", "[ui][stress]") {
     ui_temp_graph_destroy(graph);
 }
 
-// ============================================================================
 // Over-range Point Masking Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TempGraphTestFixture, "Over-range points stored at full precision", "[ui][data]") {
     ui_temp_graph_t* graph = ui_temp_graph_create(screen);
@@ -852,9 +838,7 @@ TEST_CASE_METHOD(TempGraphTestFixture, "Over-range points stored at full precisi
     ui_temp_graph_destroy(graph);
 }
 
-// ============================================================================
 // Target History Buffer Lifecycle Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TempGraphTestFixture, "ui_temp_graph: target buffer allocated on add_series",
                  "[temp_graph][target_history]") {
@@ -1209,9 +1193,7 @@ TEST_CASE_METHOD(TempGraphTestFixture, "ui_temp_graph: clear_series zeroes targe
     ui_temp_graph_destroy(g);
 }
 
-// =============================================================================
 // Target history segmenter (pure logic, no LVGL)
-// =============================================================================
 //
 // The segmenter walks the parallel target buffer and emits [start, end) index
 // pairs for each run of positive samples. Tested as a free function so we can
@@ -1266,13 +1248,11 @@ TEST_CASE("segment_target_buf: negative values treated as gaps too",
     REQUIRE(segs[2] == std::make_pair(4, 5));
 }
 
-// ============================================================================
 // coalesce_target_runs (#979) — collapse equal-value runs of the target step
 // trace into single line segments so a flat setpoint draws ONE dashed line
 // instead of one sub-pixel line per buffer sample. Each returned pair (a,b)
 // means "draw a line from buffer index a to index b"; the union of these pairs
 // is geometrically identical to connecting every consecutive sample.
-// ============================================================================
 
 TEST_CASE("coalesce_target_runs: fewer than two points yields nothing",
           "[temp_graph][target_history]") {
@@ -1319,12 +1299,10 @@ TEST_CASE("coalesce_target_runs: respects a sub-range [first,second)",
     REQUIRE(runs[0] == std::make_pair(1, 4)); // flat run within the segment only
 }
 
-// ============================================================================
 // decimate_indices (#979) — compress a dense (1 Hz) history window down to the
 // chart's point budget by time-bucketing, so a 20-min window fits in ~400
 // points instead of 1200. Returns indices to keep (last sample per bucket,
 // always including the most recent).
-// ============================================================================
 
 #include <cstdint>
 
@@ -1375,14 +1353,12 @@ TEST_CASE("decimate_indices: dense window compresses to <= budget, keeps newest"
         REQUIRE((idx >= 0 && idx < 1200));
 }
 
-// ============================================================================
 // Gradient cache dirty-tracking (#979: K2 Plus touch freeze)
 //
 // The gradient cache recomputes the per-column software fill only when the
 // underlying data / viewport changed; otherwise it blits a cached buffer.
 // These tests pin the "recompute only when necessary" guarantee by asserting
 // the dirty flag transitions. They fail if dirty-tracking is removed.
-// ============================================================================
 
 TEST_CASE_METHOD(TempGraphTestFixture,
                  "ui_temp_graph: gradient cache marked dirty after data update",
@@ -1457,14 +1433,12 @@ TEST_CASE_METHOD(TempGraphTestFixture,
     ui_temp_graph_destroy(graph);
 }
 
-// ============================================================================
 // X-axis label cadence (label_tick_stride)
 //
 // The time axis picks its tick interval from elapsed time alone, so on a narrow
 // chart the formatted times are wider than the space between ticks and the
 // labels overprint each other. label_tick_stride decides how many base ticks to
 // skip between drawn labels. Pure integer math - no LVGL, no fonts.
-// ============================================================================
 
 // Forward declaration of the function under test (defined in ui_temp_graph.cpp).
 namespace helix::temp_graph::detail {
@@ -1504,14 +1478,12 @@ TEST_CASE("label_tick_stride: degenerate inputs fall back to every tick", "[temp
     REQUIRE(label_tick_stride(400, 4, 0, 6) == 1);  // unmeasurable label
 }
 
-// ============================================================================
 // Y-axis label width
 //
 // The reserved width is measured against the resolved axis font instead of read
 // from a per-size constant, because the font ladder scales per breakpoint while
 // the constants do not - a 30px reservation wraps "300°" once font_xs resolves
 // to 20px. The size table survives only as a floor.
-// ============================================================================
 
 TEST_CASE_METHOD(TempGraphTestFixture, "ui_temp_graph: Y-axis width is measured, not tabulated",
                  "[temp_graph][y_axis]") {
@@ -1640,9 +1612,7 @@ TEST_CASE_METHOD(TempGraphTestFixture, "ui_temp_graph: legend row sits outside t
     ui_temp_graph_destroy(graph);
 }
 
-// ============================================================================
 // Repeated misuse logs once
-// ============================================================================
 
 namespace {
 int temp_graph_complaints(const helix::LogCapture& log) {
@@ -1725,13 +1695,11 @@ TEST_CASE_METHOD(TempGraphTestFixture,
     ui_temp_graph_destroy(graph);
 }
 
-// ============================================================================
 // Target line dashes (target_dash_pattern)
 //
 // The dashed target trace scales with the plot: the reference 6/4 on a 300px
 // plot, finer on a small one so a home tile or a 480x272 screen does not draw
 // a few coarse blotches, within 2/2 and 10/7.
-// ============================================================================
 
 TEST_CASE("target_dash_pattern: the reference plot keeps 6 on, 4 off", "[temp_graph][dash]") {
     using helix::temp_graph::detail::target_dash_pattern;

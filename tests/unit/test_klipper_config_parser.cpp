@@ -12,9 +12,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // Basic Parsing
-// ============================================================================
 
 TEST_CASE("KlipperConfigParser: parse simple section with key-value pairs", "[klipper_config]") {
     KlipperConfigParser parser;
@@ -98,9 +96,7 @@ TEST_CASE("KlipperConfigParser: get_keys returns empty for missing section", "[k
     REQUIRE(keys.empty());
 }
 
-// ============================================================================
 // Section Name Formats
-// ============================================================================
 
 TEST_CASE("KlipperConfigParser: simple section name", "[klipper_config]") {
     KlipperConfigParser parser;
@@ -167,9 +163,7 @@ kinematics: cartesian
     REQUIRE(none.empty());
 }
 
-// ============================================================================
 // Value Types
-// ============================================================================
 
 TEST_CASE("KlipperConfigParser: get returns string value", "[klipper_config]") {
     KlipperConfigParser parser;
@@ -255,9 +249,7 @@ negative: -10
     REQUIRE(parser.get_int("printer", "missing", 42) == 42);
 }
 
-// ============================================================================
 // Multi-line Values
-// ============================================================================
 
 TEST_CASE("KlipperConfigParser: parse gcode block with indented continuation", "[klipper_config]") {
     KlipperConfigParser parser;
@@ -336,9 +328,7 @@ next_key: value
     REQUIRE(parser.get("gcode_macro EMPTY", "next_key") == "value");
 }
 
-// ============================================================================
 // Comments and Blank Lines
-// ============================================================================
 
 TEST_CASE("KlipperConfigParser: comment lines preserved in serialize output", "[klipper_config]") {
     KlipperConfigParser parser;
@@ -372,9 +362,7 @@ TEST_CASE("KlipperConfigParser: content with only comments", "[klipper_config]")
     REQUIRE(output.find("# Comment 2") != std::string::npos);
 }
 
-// ============================================================================
 // Roundtrip (CRITICAL)
-// ============================================================================
 
 TEST_CASE("KlipperConfigParser: parse then serialize produces identical output",
           "[klipper_config]") {
@@ -462,9 +450,7 @@ led_index: AFC_Indicator:2
     REQUIRE(output == content);
 }
 
-// ============================================================================
 // Modification
-// ============================================================================
 
 TEST_CASE("KlipperConfigParser: set changes existing value", "[klipper_config]") {
     KlipperConfigParser parser;
@@ -522,9 +508,7 @@ TEST_CASE("KlipperConfigParser: set preserves original separator style", "[klipp
     REQUIRE(output.find("equals_key = new_val") != std::string::npos);
 }
 
-// ============================================================================
 // AFC-specific
-// ============================================================================
 
 TEST_CASE("KlipperConfigParser: parse real AFC.cfg snippet", "[klipper_config]") {
     KlipperConfigParser parser;
@@ -619,9 +603,7 @@ variable_unloading_speed: 18
     REQUIRE(output.find("variable_unloading_speed: 18") != std::string::npos);
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE("KlipperConfigParser: empty content", "[klipper_config]") {
     KlipperConfigParser parser;
@@ -702,9 +684,7 @@ TEST_CASE("KlipperConfigParser: key with empty value after separator", "[klipper
     REQUIRE(parser.get("section", "empty_equals").empty());
 }
 
-// ============================================================================
 // Klipper configfile.py semantics (RawConfigParser, strict=False)
-// ============================================================================
 
 TEST_CASE("KlipperConfigParser: values follow Klipper's configparser", "[klipper_config]") {
     struct Case {

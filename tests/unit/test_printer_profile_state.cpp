@@ -422,9 +422,7 @@ TEST_CASE("Print Tune shows exactly the label for the resolved z-offset tune hin
     CHECK(visible == std::vector<std::string>{"z_offset_help_text_all_heads"});
 }
 
-// ============================================================================
 // Z-offset calibration strategy: what holds Z0
-// ============================================================================
 //
 // Klipper registers Z_ENDSTOP_CALIBRATE and Z_OFFSET_APPLY_ENDSTOP only when
 // [stepper_z] sets position_endstop, i.e. Z homes on a switch

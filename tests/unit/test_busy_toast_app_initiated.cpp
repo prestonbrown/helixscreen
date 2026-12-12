@@ -76,9 +76,7 @@ class MacroActivityFixture : public helix::BusyGuardFixture {
 
 } // namespace
 
-// ============================================================================
 // Balance — the counter must never leak upward
-// ============================================================================
 
 TEST_CASE_METHOD(MacroActivityFixture,
                  "execute_gcode balances the macro counter when BOTH callbacks are null",
@@ -148,9 +146,7 @@ TEST_CASE_METHOD(MacroActivityFixture, "execute_gcode stamps exactly one note_do
     CHECK(drain_inflight() == 2);
 }
 
-// ============================================================================
 // Nothing that was refused, and nothing discretionary, may stamp
-// ============================================================================
 
 TEST_CASE_METHOD(MacroActivityFixture, "execute_gcode does not stamp when klippy is halted",
                  "[busy_guard][1206][mock]") {
@@ -188,9 +184,7 @@ TEST_CASE_METHOD(MacroActivityFixture, "execute_gcode never stamps discretionary
     CHECK_FALSE(macro_note_done_fired());
 }
 
-// ============================================================================
 // The toast decision itself
-// ============================================================================
 
 TEST_CASE_METHOD(MacroActivityFixture,
                  "busy toast is suppressed while an app-initiated macro is in flight",
@@ -255,9 +249,7 @@ TEST_CASE_METHOD(MacroActivityFixture,
     CHECK_FALSE(state.calibration_state().claim_busy_queue_toast());
 }
 
-// ============================================================================
 // The in-flight age ceiling
-// ============================================================================
 //
 // execute_gcode wraps both callbacks, and the request tracker settles a
 // registered request exactly once (success / JSON-RPC error / timeout / send
@@ -354,9 +346,7 @@ TEST_CASE_METHOD(MacroActivityFixture,
     CHECK_FALSE(state.calibration_state().claim_busy_queue_toast());
 }
 
-// ============================================================================
 // Busy episodes the user's own discretionary commands began
-// ============================================================================
 //
 // Each SET_PIN reads idle_timeout "Printing" for ~0.8 s, so light taps 0.2 s
 // apart hold one episode up past IdleTimeoutBusy::kSettle on an idle printer.

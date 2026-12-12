@@ -33,13 +33,9 @@
 using helix::ui::ContextMenu;
 using CardWidth = ContextMenu::CardWidth;
 
-// ============================================================================
 // compute_card_width
-// ============================================================================
 
-// ============================================================================
 // decide_column_flow
-// ============================================================================
 
 TEST_CASE("decide_column_flow: stacked, then side by side, then wrapped", "[context_menu][fit]") {
     using Flow = ContextMenu::ColumnFlow;
@@ -112,9 +108,7 @@ TEST_CASE("compute_card_width: a share policy without fit clamps the share to [m
     CHECK(ContextMenu::compute_card_width(share, 600, 999, 10, false) == 240);
 }
 
-// ============================================================================
 // PrinterSwitchMenu
-// ============================================================================
 
 namespace {
 

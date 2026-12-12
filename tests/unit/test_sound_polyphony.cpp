@@ -10,9 +10,7 @@
 
 using Catch::Approx;
 
-// ============================================================================
 // MockBackend — minimal SoundBackend for voice interface testing
-// ============================================================================
 
 // Anonymous namespace gives this MockBackend internal linkage so it cannot be
 // merged with the differently-laid-out MockBackend in test_sound_sequencer.cpp
@@ -38,18 +36,14 @@ class MockBackend : public SoundBackend {
 
 } // namespace
 
-// ============================================================================
 // Helper: load a theme from a JSON string via a temp file
-// ============================================================================
 
 static std::optional<SoundTheme> load_test_theme(const std::string& json_str) {
     // SoundThemeParser::load_from_string() exists — use it directly
     return SoundThemeParser::load_from_string(json_str);
 }
 
-// ============================================================================
 // Chord parsing tests
-// ============================================================================
 
 TEST_CASE("Chord parsing — 3 notes", "[sound][polyphony]") {
     const std::string json = R"({
@@ -140,9 +134,7 @@ TEST_CASE("Chord parsing — notes overrides note", "[sound][polyphony]") {
     CHECK(step.freq_hz == Approx(261.63f).epsilon(0.01));
 }
 
-// ============================================================================
 // Backend voice interface tests
-// ============================================================================
 
 TEST_CASE("Backend voice_count default", "[sound][polyphony]") {
     MockBackend backend;

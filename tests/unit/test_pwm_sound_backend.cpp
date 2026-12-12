@@ -25,9 +25,7 @@
 
 using Catch::Approx;
 
-// ============================================================================
 // Helpers — temp directory sysfs mock
-// ============================================================================
 
 /// Create a fake sysfs PWM directory structure under a temp path.
 /// Returns the base_path (caller must clean up).
@@ -69,9 +67,7 @@ static void cleanup_mock_sysfs(const std::string& base) {
     system(cmd.c_str());
 }
 
-// ============================================================================
 // Sysfs path construction
-// ============================================================================
 
 TEST_CASE("PWM backend builds its channel path from base, chip and channel", "[sound][pwm]") {
     struct Row {
@@ -90,9 +86,7 @@ TEST_CASE("PWM backend builds its channel path from base, chip and channel", "[s
     }
 }
 
-// ============================================================================
 // Frequency to period conversion
-// ============================================================================
 
 TEST_CASE("freq_to_period_ns converts a frequency to its period in nanoseconds", "[sound][pwm]") {
     // 1e9 / 440 = 2272727.27... truncates to 2272727.
@@ -119,9 +113,7 @@ TEST_CASE("freq_to_period_ns handles A4 tuning frequency", "[sound][pwm]") {
     REQUIRE(period <= 2272728);
 }
 
-// ============================================================================
 // Waveform duty cycle mapping
-// ============================================================================
 
 TEST_CASE("Square wave maps to 50% duty ratio", "[sound][pwm]") {
     float ratio = PWMSoundBackend::waveform_duty_ratio(Waveform::SQUARE);
@@ -143,9 +135,7 @@ TEST_CASE("Sine wave maps to 40% duty ratio", "[sound][pwm]") {
     REQUIRE(ratio == Approx(0.40f));
 }
 
-// ============================================================================
 // Capability flags
-// ============================================================================
 
 TEST_CASE("PWM backend reports correct capabilities", "[sound][pwm]") {
     PWMSoundBackend backend;
@@ -169,9 +159,7 @@ TEST_CASE("PWM backend reports correct capabilities", "[sound][pwm]") {
     REQUIRE(backend.owns_sysfs_pwm_channel());
 }
 
-// ============================================================================
 // Audible floor: min_tick_ms default + HELIX_PWM_MIN_NOTE_MS override
-// ============================================================================
 
 TEST_CASE("min note floor defaults to 20 ms and HELIX_PWM_MIN_NOTE_MS clamps to 10-100",
           "[sound][pwm]") {
@@ -232,9 +220,7 @@ TEST_CASE("min note floor defaults to 20 ms and HELIX_PWM_MIN_NOTE_MS clamps to 
     cleanup_mock_sysfs(base);
 }
 
-// ============================================================================
 // PCM constants
-// ============================================================================
 
 TEST_CASE("PCM sample rate is 8 kHz", "[sound][pwm]") {
     // Piezo roll-off is ~3-4 kHz; rendering faster buys no audible content
@@ -259,9 +245,7 @@ TEST_CASE("park_probe_frames derives frames from poll interval and rate", "[soun
     REQUIRE(PWMSoundBackend::park_probe_frames() == 80);
 }
 
-// ============================================================================
 // PCM pacing statics
-// ============================================================================
 
 TEST_CASE("samples_behind measures whole-sample lateness", "[sound][pwm]") {
     const int64_t base = 1000000000000LL;
@@ -297,9 +281,7 @@ TEST_CASE("resync_sample_index clamps to zero and floors", "[sound][pwm]") {
     REQUIRE(PWMSoundBackend::resync_sample_index(base + 8 * interval - 1, base, interval) == 7);
 }
 
-// ============================================================================
 // initialize() / shutdown() lifecycle
-// ============================================================================
 
 /// Create a fake sysfs pwmchip directory whose channel is NOT exported.
 /// Returns the base_path (caller must clean up).
@@ -359,9 +341,7 @@ TEST_CASE("PWM backend fails to initialize with missing sysfs paths", "[sound][p
     REQUIRE_FALSE(backend.initialize());
 }
 
-// ============================================================================
 // Channel auto-export on initialize()
-// ============================================================================
 
 TEST_CASE("initialize writes channel number to export when channel missing", "[sound][pwm]") {
     auto base = create_mock_sysfs_unexported(0);
@@ -451,9 +431,7 @@ TEST_CASE("PWM backend shutdown disables PWM output", "[sound][pwm]") {
     cleanup_mock_sysfs(base);
 }
 
-// ============================================================================
 // set_tone() writes correct sysfs values
-// ============================================================================
 
 TEST_CASE("set_tone writes period to sysfs", "[sound][pwm]") {
     auto base = create_mock_sysfs(0, 6);
@@ -554,9 +532,7 @@ TEST_CASE("set_tone with zero frequency disables PWM", "[sound][pwm]") {
     cleanup_mock_sysfs(base);
 }
 
-// ============================================================================
 // silence() behavior
-// ============================================================================
 
 TEST_CASE("silence disables PWM output", "[sound][pwm]") {
     auto base = create_mock_sysfs(0, 6);
@@ -591,9 +567,7 @@ TEST_CASE("silence is safe to call when already silent", "[sound][pwm]") {
     cleanup_mock_sysfs(base);
 }
 
-// ============================================================================
 // Waveform switching affects duty cycle
-// ============================================================================
 
 TEST_CASE("set_waveform changes duty cycle on next set_tone", "[sound][pwm]") {
     auto base = create_mock_sysfs(0, 6);
@@ -624,9 +598,7 @@ TEST_CASE("set_waveform changes duty cycle on next set_tone", "[sound][pwm]") {
     cleanup_mock_sysfs(base);
 }
 
-// ============================================================================
 // Enable/disable sequencing — avoid redundant writes
-// ============================================================================
 
 TEST_CASE("Repeated set_tone does not re-write enable if already enabled", "[sound][pwm]") {
     auto base = create_mock_sysfs(0, 6);
@@ -650,9 +622,7 @@ TEST_CASE("Repeated set_tone does not re-write enable if already enabled", "[sou
     cleanup_mock_sysfs(base);
 }
 
-// ============================================================================
 // Tone-mode only (PC-speaker mode)
-// ============================================================================
 
 TEST_CASE("PWM backend does not advertise a PCM render source", "[sound][pwm]") {
     auto base = create_mock_sysfs(0, 6);
@@ -716,9 +686,7 @@ TEST_CASE("set_tone re-emits after silence resets dedup", "[sound][pwm]") {
     cleanup_mock_sysfs(base);
 }
 
-// ============================================================================
 // Piezo-band octave shift
-// ============================================================================
 
 TEST_CASE("shift_to_piezo_band clamps into the piezo loud band by octaves", "[sound][pwm]") {
     // The transducer is weak below ~300 Hz and ultrasonic past ~4 kHz; the
@@ -769,9 +737,7 @@ TEST_CASE("set_tone shifts out-of-band notes into the piezo band", "[sound][pwm]
     cleanup_mock_sysfs(base);
 }
 
-// ============================================================================
 // Frequency changes update period correctly
-// ============================================================================
 
 TEST_CASE("Changing frequency updates period in sysfs", "[sound][pwm]") {
     auto base = create_mock_sysfs(0, 6);
@@ -790,9 +756,7 @@ TEST_CASE("Changing frequency updates period in sysfs", "[sound][pwm]") {
     cleanup_mock_sysfs(base);
 }
 
-// ============================================================================
 // Edge cases
-// ============================================================================
 
 TEST_CASE("set_tone before initialize does not crash", "[sound][pwm]") {
     // FIXED_TMP_OK: read-only input: no sysfs is at this path
@@ -850,9 +814,7 @@ TEST_CASE("PWM backend amplitude clamped to 0-1 range", "[sound][pwm]") {
     cleanup_mock_sysfs(base);
 }
 
-// ============================================================================
 // PCM render loop (virtual clock)
-// ============================================================================
 
 namespace {
 
@@ -1214,9 +1176,7 @@ TEST_CASE("render thread applies SCHED_IDLE", "[sound][pwm]") {
 }
 #endif // SCHED_IDLE
 
-// ============================================================================
 // PCM render loop (real clock) — [slow], excluded from make test-run
-// ============================================================================
 
 TEST_CASE("render loop paces near 8 kHz with real clock", "[sound][pwm][slow]") {
     auto base = create_mock_sysfs(0, 6);
@@ -1269,9 +1229,7 @@ TEST_CASE("clear_render_source joins promptly while parked", "[sound][pwm][slow]
     cleanup_mock_sysfs(base);
 }
 
-// ============================================================================
 // Channel never left sounding
-// ============================================================================
 
 TEST_CASE("set_tone keeps a quiet tone audible", "[sound][pwm]") {
     // Master volume arrives squared in the amplitude (a 25% slider is 0.06),
@@ -1321,9 +1279,7 @@ TEST_CASE("silence_signal_safe disables the live channel until shutdown", "[soun
     cleanup_mock_sysfs(base);
 }
 
-// ============================================================================
 // Named buzzer channel: setting, with the env var as an override
-// ============================================================================
 
 TEST_CASE("resolve_channel reads the setting when no override is set", "[sound][pwm]") {
     int chip = -1;
@@ -1363,9 +1319,7 @@ TEST_CASE("resolve_channel skips a malformed value", "[sound][pwm]") {
     CHECK_FALSE(PWMSoundBackend::resolve_channel("", nullptr, chip, channel));
 }
 
-// ============================================================================
 // open_named_channel: the named-buzzer step of SoundManager::create_backend
-// ============================================================================
 
 TEST_CASE("open_named_channel opens a configured channel whose sysfs node exists", "[sound][pwm]") {
     auto base = create_mock_sysfs(1, 2);

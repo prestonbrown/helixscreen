@@ -81,9 +81,7 @@ TEST_CASE("Render mode: unset and empty are different answers", "[gcode_viewer][
     CHECK(decide_render_mode("", true).mode == GcodeViewerRenderMode::Layer2D);
 }
 
-// ============================================================================
 // PREVIEW LADDER — shared by every G-code preview card
-// ============================================================================
 
 TEST_CASE("decide_preview_mode - command line outranks everything", "[gcode][render_mode]") {
     // --render-2d must win even with the env var set and a conflicting setting.

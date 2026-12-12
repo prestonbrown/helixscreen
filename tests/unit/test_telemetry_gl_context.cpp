@@ -26,9 +26,7 @@
 using helix::Config;
 using helix::DisplaySettingsManager;
 
-// ============================================================================
 // GL renderer and render mode [telemetry][gl_renderer]
-// ============================================================================
 
 namespace {
 

@@ -11,9 +11,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // SafetySettingsManager Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "SafetySettingsManager default values after init",
                  "[safety_settings]") {

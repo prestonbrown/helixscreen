@@ -62,9 +62,7 @@ int count_fill(const Canvas& c) {
 
 } // namespace
 
-// ============================================================================
 // Shape
-// ============================================================================
 
 TEST_CASE("humidity_drop: the drop fits its box, centred", "[humidity_drop]") {
     for (int size : {16, 24, 48, 128}) {
@@ -144,9 +142,7 @@ TEST_CASE("humidity_drop: stroke and wave scale with the drop, with floors", "[h
     CHECK(stroke_width(big) <= 3.5f);
 }
 
-// ============================================================================
 // Level
-// ============================================================================
 
 TEST_CASE("humidity_drop: fill fraction clamps and flags unknown", "[humidity_drop]") {
     CHECK(fill_fraction(0) == 0.0f);
@@ -293,9 +289,7 @@ TEST_CASE("humidity_drop: only a drawn, partial fill animates, and only with ani
     CHECK_FALSE(should_animate(true, true, kUnknown));
 }
 
-// ============================================================================
 // Rasterization
-// ============================================================================
 
 TEST_CASE("humidity_drop: nothing paints outside the drop, at any size, level or phase",
           "[humidity_drop]") {
@@ -411,9 +405,7 @@ TEST_CASE("humidity_drop: unknown draws a faint outline only", "[humidity_drop]"
     CHECK(unknown.at(x, static_cast<int>(s.cy)).a == 0);
 }
 
-// ============================================================================
 // Widget
-// ============================================================================
 
 namespace {
 lv_obj_t* make_drop(lv_obj_t* parent, const char* subject, const char* size = "md") {

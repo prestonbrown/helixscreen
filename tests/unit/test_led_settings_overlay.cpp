@@ -222,9 +222,7 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
     ctrl.set_startup_brightness(80);
 }
 
-// ---------------------------------------------------------------------------
 // Macro devices: the card list and its edit form, driven through widget names
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -411,9 +409,7 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
     CHECK_FALSE(shown("macro_on_text"));
 }
 
-// ---------------------------------------------------------------------------
 // Auto-state rows
-// ---------------------------------------------------------------------------
 
 namespace {
 

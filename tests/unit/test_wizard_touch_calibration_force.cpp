@@ -24,9 +24,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // Test Fixture
-// ============================================================================
 
 class WizardTouchCalForceFixture {
   public:
@@ -42,9 +40,7 @@ class WizardTouchCalForceFixture {
     }
 };
 
-// ============================================================================
 // Tests
-// ============================================================================
 
 TEST_CASE_METHOD(WizardTouchCalForceFixture,
                  "WizardTouchCalibrationStep - force flag overrides auto-skip",

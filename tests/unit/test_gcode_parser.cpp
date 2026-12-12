@@ -486,9 +486,7 @@ TEST_CASE("GCodeParser - Travel move characteristics", "[gcode][parser]") {
     }
 }
 
-// ============================================================================
 // Metadata Extraction Tests
-// ============================================================================
 
 TEST_CASE("extract_header_metadata - OrcaSlicer file footer parsing", "[gcode][metadata]") {
     // Note: OrcaSlicer places print time and filament usage at the END of the file,
@@ -739,9 +737,7 @@ TEST_CASE("extract_header_metadata - Real exclude_object_test file",
     }
 }
 
-// ============================================================================
 // Filament Type Detection Tests
-// ============================================================================
 
 TEST_CASE("extract_header_metadata - Filament type parsing", "[gcode][metadata][filament_type]") {
     // A multi-extruder value is kept whole, semicolons and all; consumers split it.
@@ -783,9 +779,7 @@ TEST_CASE("extract_header_metadata - Real multi-extruder file", "[gcode][metadat
     }
 }
 
-// ============================================================================
 // Layer Counting Tests
-// ============================================================================
 
 TEST_CASE("GCodeParser - Layer counting with LAYER_CHANGE markers", "[gcode][parser][layers]") {
     GCodeParser parser;
@@ -884,9 +878,7 @@ TEST_CASE("GCodeParser - Z-hop handling", "[gcode][parser][layers][zhop]") {
     }
 }
 
-// ============================================================================
 // Thumbnail Extraction from Content Tests
-// ============================================================================
 
 TEST_CASE("get_best_thumbnail_from_content - Basic extraction", "[gcode][thumbnail]") {
     SECTION("Extract thumbnail from minimal valid gcode content") {
@@ -1311,9 +1303,7 @@ TEST_CASE("GCodeParser - Real 3DBenchy layer count", "[gcode][parser][layers][in
     }
 }
 
-// ============================================================================
 // Extrusion width metadata parsing
-// ============================================================================
 
 namespace {
 std::vector<float> extrusion_widths(const ParsedGCodeFile& file) {

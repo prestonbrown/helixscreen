@@ -209,10 +209,9 @@ TEST_CASE("BusThread concurrent start+submit: on_thread never races thread_id_",
 }
 
 TEST_CASE("BusThread submit racing with stop: no orphan tasks", "[bt][bus_thread][slow]") {
-    // Regression: submit()'s pre-check of running_/stopping_ was outside mu_,
-    // so a concurrent stop() could drain the queue between the check and the
-    // emplace — leaving the newly-pushed item as an orphan whose promise never
-    // resolved until ~BusThread. With the in-lock re-check, every future
+    // submit() re-checks running_/stopping_ under mu_: a concurrent stop() could
+    // otherwise drain the queue between the check and the emplace, orphaning the
+    // new item with a promise that never resolves until ~BusThread. Every future
     // either completes successfully or throws; none hang.
     for (int iter = 0; iter < 50; ++iter) {
         BusThread bt(nullptr);

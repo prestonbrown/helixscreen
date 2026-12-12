@@ -25,9 +25,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // Mock Panel Pattern (mirrors the real AMS/timelapse/retraction pattern)
-// ============================================================================
 
 namespace {
 
@@ -81,9 +79,7 @@ int* get_or_create_panel_buggy(MockPanelGlobals& g, lv_obj_t* parent) {
 
 } // namespace
 
-// ============================================================================
 // Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "Panel registry: correct cleanup enables recreation",
                  "[shutdown][registry][panel-lifecycle]") {
@@ -207,9 +203,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Panel registry: destroy_all runs in reverse o
     REQUIRE(destruction_order[2] == "A");
 }
 
-// ============================================================================
 // Shutdown ordering: subject deinit must not resurrect a destroyed panel
-// ============================================================================
 //
 // Application::shutdown() runs StaticPanelRegistry::destroy_all() first, then
 // StaticSubjectRegistry::deinit_all(). A deinit callback written as

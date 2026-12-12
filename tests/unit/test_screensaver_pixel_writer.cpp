@@ -350,9 +350,7 @@ TEST_CASE("an RGB565 add finer than one level shows as an ordered pattern",
     CHECK(white == 0xFFFF);
 }
 
-// ============================================================================
 // Shared colour helpers: where each one rounds, clamps or truncates.
-// ============================================================================
 
 TEST_CASE("to_u8 rounds half up and clamps to a byte", "[screensaver][pixel_writer]") {
     CHECK(helix::ui::to_u8(0.49f) == 0);

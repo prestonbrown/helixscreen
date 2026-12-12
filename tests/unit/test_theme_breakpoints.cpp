@@ -16,12 +16,10 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // breakpoint_for() + responsive_pick() — the shared primitives that
 // theme_manager_get_breakpoint_suffix() and every responsive site now route
 // through. The tier boundaries are load-bearing: the landscape display is tuned
 // against them and must not shift (memory project_portrait_landscape_invariant_rule).
-// ============================================================================
 
 TEST_CASE("breakpoint_for classifies each tier at its inclusive boundary", "[theme][breakpoints]") {
     REQUIRE(breakpoint_for(1) == UiBreakpoint::Micro);
@@ -78,9 +76,7 @@ TEST_CASE("responsive_pick + breakpoint_for reproduce the public suffix ladder",
     REQUIRE(std::string(suffix(600)) == theme_manager_get_breakpoint_suffix(600));
 }
 
-// ============================================================================
 // print_tune z-offset tokens (ui_xml/print_tune_tokens.xml)
-// ============================================================================
 //
 // These three size the z-offset row of ui_xml/components/tune_z_offset.xml in
 // both orientations. Flat literals at every tier leave the four z-step buttons

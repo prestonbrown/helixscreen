@@ -186,7 +186,6 @@ TEST_CASE("CFS daemon notices for different bays never supersede each other",
     CHECK(held.sent == std::vector<std::string>{"external", "T2C", "T2B"});
 }
 
-// ---------------------------------------------------------------------------
 // The backend's stock write path
 
 namespace {

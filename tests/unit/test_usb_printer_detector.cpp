@@ -15,9 +15,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // UsbPrinterDetector static method tests (no USB hardware needed)
-// ============================================================================
 
 TEST_CASE("USB printer detector", "[label-printer][usb-detect]") {
     SECTION("known printer table includes Phomemo M110") {

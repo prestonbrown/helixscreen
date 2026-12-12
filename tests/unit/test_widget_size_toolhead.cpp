@@ -591,9 +591,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: any velocity at all counts as movin
     CHECK(subject_text("toolhead_x_text") == "105.0");
 }
 
-// ============================================================================
 // The interactive plate
-// ============================================================================
 
 TEST_CASE_METHOD(PlateFixture, "toolhead plate: a homed tap drops a target and moves nothing",
                  "[widget_size][toolhead][interactive]") {

@@ -19,9 +19,7 @@
 
 using nlohmann::json;
 
-// ============================================================================
 // parse_pre_print_option — strategy variants
-// ============================================================================
 
 TEST_CASE("parse_pre_print_option parses MacroParam strategy", "[pre_print_option][parse]") {
     json j = {{"id", "bed_mesh"},
@@ -123,9 +121,7 @@ TEST_CASE("parse_pre_print_option parses RuntimeCommand strategy", "[pre_print_o
     CHECK(p.command_disabled == "WASTE_CHUTE_CLOSE");
 }
 
-// ============================================================================
 // parse_pre_print_option — error paths
-// ============================================================================
 
 TEST_CASE("parse_pre_print_option rejects unknown strategy string", "[pre_print_option][parse]") {
     json j = {{"id", "weird"}, {"strategy", "telepathy"}, {"param_name", "X"}};
@@ -181,9 +177,7 @@ TEST_CASE("parse_pre_print_option rejects missing required fields", "[pre_print_
     }
 }
 
-// ============================================================================
 // parse_pre_print_option_set — set-level behavior
-// ============================================================================
 
 TEST_CASE("parse_pre_print_option_set yields empty set for empty options array",
           "[pre_print_option][set]") {
@@ -289,9 +283,7 @@ TEST_CASE("PrePrintOptionSet::find locates options by id", "[pre_print_option][s
     CHECK(found->id == "bed_mesh");
 }
 
-// ============================================================================
 // Rendering helpers
-// ============================================================================
 
 TEST_CASE("render_macro_param emits KEY=value for both states", "[pre_print_option][render]") {
     json j = {{"id", "bed_mesh"},

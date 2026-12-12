@@ -418,9 +418,7 @@ TEST_CASE("reference_screw_z is empty without a base screw", "[calibration][scre
     REQUIRE_FALSE(reference_screw_z({r}).has_value());
 }
 
-// ============================================================================
 // Mock fidelity — what --test prints must be what Klipper really prints
-// ============================================================================
 
 namespace {
 
@@ -564,9 +562,7 @@ TEST_CASE("MockScrewsTiltState judges its simulated bed on the spread",
     }
 }
 
-// ============================================================================
 // Reference screw: settled-vs-turnable
-// ============================================================================
 
 /**
  * The reference screw carries no adjustment, so the user must never be told to
@@ -622,9 +618,7 @@ TEST_CASE("A non-reference screw inside the window is settled", "[calibration][s
     REQUIRE(screw_is_settled(screws[1], report.in_spec[1]));
 }
 
-// ============================================================================
 // Re-centring hint: move the datum instead of everything else
-// ============================================================================
 
 TEST_CASE("Re-centring declines when the other screws disagree among themselves",
           "[calibration][screws_tilt]") {

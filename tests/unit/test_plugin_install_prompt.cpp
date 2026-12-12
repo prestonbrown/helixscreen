@@ -643,9 +643,7 @@ TEST_CASE_METHOD(PromptFixture, "a deferred prompt waits until the completion mo
     CHECK_FALSE(PrintSelectPanelTestAccess::plugin_prompt_waiting_for_screen(*panel_));
 }
 
-// ============================================================================
 // The startup check of an installed plugin (PluginSelfHeal), as the panel runs it
-// ============================================================================
 
 namespace {
 

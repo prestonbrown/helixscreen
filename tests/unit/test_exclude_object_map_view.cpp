@@ -17,9 +17,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // Object color palette token tests
-// ============================================================================
 
 TEST_CASE_METHOD(XMLTestFixture, "all 8 object color tokens are registered",
                  "[exclude_map][tokens]") {
@@ -39,18 +37,14 @@ TEST_CASE_METHOD(XMLTestFixture, "all 8 object color tokens are registered",
     }
 }
 
-// ============================================================================
 // Coordinate mapping tests
-// ============================================================================
 
 #include "ui_exclude_object_map_view.h"
 
 using helix::ui::ExcludeObjectMapView;
 using helix::ui::ExcludeTapMode;
 
-// ============================================================================
 // Coordinate mapping tests
-// ============================================================================
 
 TEST_CASE("Coordinate mapping: mm to pixels", "[exclude_map][coords]") {
     SECTION("square bed in square viewport") {
@@ -86,9 +80,7 @@ TEST_CASE("Coordinate mapping: mm to pixels", "[exclude_map][coords]") {
     }
 }
 
-// ============================================================================
 // Bed size fallback: derive bed extents from object bounding boxes
-// ============================================================================
 
 TEST_CASE("Bed size fallback from object extents", "[exclude_map][bed_size]") {
     // When bed dimensions are unknown (0x0), the caller derives them from the
@@ -103,9 +95,7 @@ TEST_CASE("Bed size fallback from object extents", "[exclude_map][bed_size]") {
     REQUIRE(cy < 250.0f);
 }
 
-// ============================================================================
 // CoordMapper edge cases
-// ============================================================================
 
 TEST_CASE("CoordMapper edge cases", "[exclude_map][coords]") {
     SECTION("very narrow bed (portrait)") {
@@ -127,9 +117,7 @@ TEST_CASE("CoordMapper edge cases", "[exclude_map][coords]") {
     }
 }
 
-// ============================================================================
 // create()/destroy() lifecycle — canvas-buffer ordering + deferred deletion
-// ============================================================================
 //
 // Regression for the LVGL event-list-corruption bug: destroy() must NOT call a
 // bare synchronous lv_obj_delete(root_) (it can run inside a UpdateQueue
@@ -595,9 +583,7 @@ TEST_CASE_METHOD(XMLTestFixture, "Every object rect and its badge fit inside the
     }
 }
 
-// ============================================================================
 // Mini mode and resize
-// ============================================================================
 
 namespace {
 lv_obj_t* make_host(int w, int h) {

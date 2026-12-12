@@ -16,9 +16,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // AudioSettingsManager Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "AudioSettingsManager default values after init",
                  "[audio_settings]") {

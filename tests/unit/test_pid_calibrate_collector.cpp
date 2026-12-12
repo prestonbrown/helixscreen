@@ -29,9 +29,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Test Fixture
-// ============================================================================
 
 class PIDCalibrateTestFixture : public LVGLTestFixture {
   public:
@@ -63,9 +61,7 @@ class PIDCalibrateTestFixture : public LVGLTestFixture {
     std::vector<float> progress_tolerances_;
 };
 
-// ============================================================================
 // Tests
-// ============================================================================
 
 TEST_CASE_METHOD(PIDCalibrateTestFixture, "PID calibrate collector parses results",
                  "[pid_calibrate]") {

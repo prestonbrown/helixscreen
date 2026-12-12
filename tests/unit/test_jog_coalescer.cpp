@@ -287,9 +287,7 @@ TEST_CASE("jog_refused_for_unknown_position: refuses unless envelope and positio
     CHECK(helix::jog_refused_for_unknown_position(false, false) == true);
 }
 
-// ============================================================================
 // Absolute targets: latest target wins
-// ============================================================================
 
 using helix::AxisTarget;
 

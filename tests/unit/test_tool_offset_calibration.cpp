@@ -88,9 +88,7 @@ std::string resolved_entry_description(const PrinterDiscovery& hw) {
 
 } // namespace
 
-// ============================================================================
 // Capability
-// ============================================================================
 
 TEST_CASE("tool offset calibration: needs a tool changer AND the macro", "[tool_offset_cal]") {
     // A tool changer without the macro has nothing to run; a single-toolhead
@@ -127,9 +125,7 @@ TEST_CASE("tool offset calibration: a U1 calibrates through its own guided flow"
     CHECK(resolved_guided_flow(calibrating_toolchanger()).empty());
 }
 
-// ============================================================================
 // A changer firmware whose calibration opens a printer-side prompt
-// ============================================================================
 
 namespace {
 
@@ -320,9 +316,7 @@ TEST_CASE("tool offset calibration: a macro toolchanger and a bare printer send 
     CHECK(resolved_panel_gcode(bare).empty());
 }
 
-// ============================================================================
 // INDX: the entry seats a tool by hand
-// ============================================================================
 
 namespace {
 
@@ -384,9 +378,7 @@ TEST_CASE("tool offset calibration: the Advanced row's description follows the l
     PrinterStateTestAccess::reset(state);
 }
 
-// ============================================================================
 // Precedence across every procedure
-// ============================================================================
 
 TEST_CASE("tool offset calibration: each procedure outranks the ones after it",
           "[tool_offset_cal]") {

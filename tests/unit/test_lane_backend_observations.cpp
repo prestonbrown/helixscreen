@@ -2102,9 +2102,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE's REST bridge files on the same lanes as 
     CHECK_FALSE(slot1.firmware->color_rgb.has_value());
 }
 
-// ============================================================================
 // Snapmaker
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "Snapmaker's RFID product line is not a spool name",
                  "[lane][ingest][snapmaker]") {
@@ -2290,9 +2288,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "an override never reaches Snapmaker's vendor-
     CHECK(lane.firmware->material == "PLA");
 }
 
-// ============================================================================
 // Tool changer
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "a tool changer senses docking and declares nothing",
                  "[lane][ingest][toolchanger]") {
@@ -2613,9 +2609,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a Snapmaker edit leaves the tag's next readin
     CHECK(*read.firmware->total_weight_g == 1000.0F);
 }
 
-// ---------------------------------------------------------------------------
 // QIDI Box
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(LVGLTestFixture, "Qidi's saved ids resolve into a vendor cache",
                  "[lane][ingest][qidi]") {
@@ -3059,9 +3053,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "what the colordict admits decides the write-b
     CHECK(QidiBoxTestAccess::resolve_color_id(palette_of(widened, {1, 2, 3}), kNearRed) == 3);
 }
 
-// ---------------------------------------------------------------------------
 // Mock
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(LVGLTestFixture, "the mock's simulated population becomes lane readings",
                  "[lane][ingest][mock]") {
@@ -3275,10 +3267,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "a second backend paints its own lane, not bac
 // are live, the other two pin the two states where a missing store is
 // expected and must stay quiet.
 
-// ============================================================================
 // A lane written from outside a backend reaches its cached slot on request
 // (prestonbrown/helixscreen#1653)
-// ============================================================================
 
 namespace {
 
@@ -3460,9 +3450,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "clearing a Snapmaker spool restates the tag's
     }
 }
 
-// ============================================================================
 // Tag readings: what each tag-reading backend keeps of the tag under an edit
-// ============================================================================
 
 using helix::ams::TagField;
 

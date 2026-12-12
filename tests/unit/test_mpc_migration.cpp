@@ -46,9 +46,7 @@ std::string value_of(const std::vector<ConfigEdit>& edits, const std::string& ke
 
 } // namespace
 
-// ============================================================================
 // needs_control_migration()
-// ============================================================================
 
 TEST_CASE("PID heater selecting MPC needs a migration", "[mpc_migration]") {
     REQUIRE(PIDCalibrationPanel::needs_control_migration(ControlType::PID, CalibMethod::MPC));
@@ -72,9 +70,7 @@ TEST_CASE("An unknown control type never migrates", "[mpc_migration]") {
         PIDCalibrationPanel::needs_control_migration(ControlType::UNKNOWN, CalibMethod::MPC));
 }
 
-// ============================================================================
 // build_control_migration_edits()
-// ============================================================================
 
 TEST_CASE("Migrating to MPC sets control and adds heater_power", "[mpc_migration]") {
     auto edits = PIDCalibrationPanel::build_control_migration_edits(CalibMethod::MPC, 50);
@@ -133,9 +129,7 @@ TEST_CASE("Migrating to MPC names the part fan unless the section names a fan", 
               .empty());
 }
 
-// ============================================================================
 // Round trip through the real editor
-// ============================================================================
 
 TEST_CASE("PID -> MPC -> PID round trip leaves no MPC keys active", "[mpc_migration]") {
     KlipperConfigEditor editor;
@@ -189,9 +183,7 @@ TEST_CASE("PID -> MPC -> PID round trip leaves no MPC keys active", "[mpc_migrat
     REQUIRE(to_pid->find("step_pin: PA1") != std::string::npos);
 }
 
-// ============================================================================
 // Klipper's autosave block
-// ============================================================================
 
 TEST_CASE("Migration edits leave the SAVE_CONFIG block untouched", "[mpc_migration]") {
     // Klipper refuses to start with "autosave state corrupted" if a "#*# " line
@@ -220,9 +212,7 @@ TEST_CASE("Migration edits leave the SAVE_CONFIG block untouched", "[mpc_migrati
     }
 }
 
-// ============================================================================
 // Sections whose control key lives in the autosave block
-// ============================================================================
 
 TEST_CASE("Migration works when the section has no active control key", "[mpc_migration]") {
     // Klipper's SAVE_CONFIG writes `control` into the autosave block, not the
@@ -257,9 +247,7 @@ TEST_CASE("Migration works when the section has no active control key", "[mpc_mi
     }
 }
 
-// ============================================================================
 // cooling_fan offer for heaters already on MPC
-// ============================================================================
 
 TEST_CASE("cooling_fan is offered only to an MPC heater with a free part fan", "[mpc_migration]") {
     const auto offers = PIDCalibrationPanel::offers_cooling_fan;

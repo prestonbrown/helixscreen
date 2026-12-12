@@ -213,9 +213,7 @@ class UpgradeNudgeFixture : public LVGLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // 1. AD5X-IFS idle-unload toast suppression
-// ============================================================================
 
 TEST_CASE_METHOD(Ad5xToastFixture,
                  "AD5X head-empty during a pre-print block is NOT swallowed as an idle unload",
@@ -294,9 +292,7 @@ TEST_CASE_METHOD(SensorEdgeToastFixture,
     }
 }
 
-// ============================================================================
 // 1b. Runout-surface ownership while a job holds the machine (#1388)
-// ============================================================================
 
 TEST_CASE_METHOD(SensorEdgeToastFixture,
                  "CFS head-empty mid-print yields to the backend that owns the runout surface",
@@ -377,9 +373,7 @@ TEST_CASE_METHOD(SensorEdgeToastFixture,
     }
 }
 
-// ============================================================================
 // 2. UpgradeNudge visibility gate
-// ============================================================================
 
 TEST_CASE_METHOD(UpgradeNudgeFixture, "upgrade nudge is visible when the printer is idle",
                  "[updates][upgrade-nudge][job-holds-machine]") {

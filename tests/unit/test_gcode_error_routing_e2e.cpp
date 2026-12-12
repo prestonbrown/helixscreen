@@ -171,7 +171,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     process_lvgl(20);
 }
 
-// ---------------------------------------------------------------------------
 // MODAL_WITH_RECOVER path: AFC jam → real recovery modal actually SHOWN.
 //
 // Unlike the generic PresentAs::MODAL arm above (which terminates in the
@@ -269,7 +268,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     process_lvgl(20);
 }
 
-// ---------------------------------------------------------------------------
 // MODAL_WITH_RECOVER path: Happy Hare runout → real recovery modal actually SHOWN.
 //
 // Mirrors the AFC routing-e2e case above. Confirms that an HH-classified `!!`

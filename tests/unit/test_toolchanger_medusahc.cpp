@@ -117,9 +117,7 @@ TEST_CASE("A toolchanger's status maps to an action, and the unready ones refuse
     }
 }
 
-// ============================================================================
 // Feeder capability
-// ============================================================================
 
 TEST_CASE("MedusaHC resolves a feeder", "[ams][toolchanger][feeder]") {
     auto hw = medusahc_discovery();
@@ -273,14 +271,12 @@ TEST_CASE("An unknown device action is refused even with a feeder", "[ams][toolc
     CHECK(h.sent().empty());
 }
 
-// ============================================================================
 // Dock sensors stamp the slots
 //
 // refresh_slot_statuses_locked() used to be a two-way split on the carriage
 // tool, on the reasoning that "a toolhead is always physically there". With the
 // dock sensors that stops being true: a dock reporting empty for a tool that is
 // not on the head means the hot end has been taken out of the machine.
-// ============================================================================
 
 TEST_CASE("An empty dock stamps its slot EMPTY", "[ams][toolchanger][docks]") {
     ToolChangerHelper tc(4);
@@ -328,9 +324,7 @@ TEST_CASE("A frame with no dock fields leaves the stamps alone", "[ams][toolchan
     CHECK(tc.get_slot_info(2).status == SlotStatus::EMPTY);
 }
 
-// ============================================================================
 // Which command drives the swap
-// ============================================================================
 
 /// Discovery for a changer whose own extra does the swapping: no [toolchanger],
 /// tools enumerated off the extruders.
@@ -386,9 +380,7 @@ TEST_CASE("Unmounting uses the machine's own drop command", "[ams][toolchanger][
     CHECK(tc.sent().back() == "DROP_TOOL");
 }
 
-// ============================================================================
 // Phase vocabulary
-// ============================================================================
 //
 // Irbis3D/MedusaHC-Python-Controller klippy/extras/medusahc.py `operation`:
 // idle / changing / dropping / picking. The words name the swap DIRECTION.
@@ -434,9 +426,7 @@ TEST_CASE("A swap reported only as 'changing' still reads as busy",
     CHECK(tc.get_current_action() == AmsAction::IDLE);
 }
 
-// ============================================================================
 // Step model
-// ============================================================================
 
 TEST_CASE("A controller that names the direction gets the four-step bar",
           "[ams][toolchanger][steps]") {
@@ -998,9 +988,7 @@ TEST_CASE("A fresh dispatch does not inherit the previous swap's gripper latch",
     CHECK(tc.get_system_info().operation_phase == -1);
 }
 
-// ============================================================================
 // Wording and refusals
-// ============================================================================
 
 TEST_CASE("Discovery makes a MedusaHC changer load and unload through the carriage",
           "[ams][toolchanger][labels][mount_feed]") {
@@ -1101,9 +1089,7 @@ TEST_CASE("A dock-sensor fault reaches the LIVE half of the loaded signal too",
     CHECK(tc.slot_is_actively_loaded(1));
 }
 
-// ============================================================================
 // Partial status frames
-// ============================================================================
 
 TEST_CASE("A partial medusahc frame leaves the mounted tool alone",
           "[ams][toolchanger][medusahc]") {
@@ -1141,9 +1127,7 @@ TEST_CASE("A partial medusahc frame does not empty the mounted tool's slot",
     CHECK(tc.get_slot_info(1).status == SlotStatus::LOADED);
 }
 
-// ============================================================================
 // The overloaded -2
-// ============================================================================
 
 TEST_CASE("A -2 during a swap is transitional, not a sensor fault",
           "[ams][toolchanger][medusahc]") {
@@ -1231,9 +1215,7 @@ TEST_CASE("A -2 at rest is still a fault, and names the docks", "[ams][toolchang
     CHECK_FALSE(err->title.empty());
 }
 
-// ============================================================================
 // Filament in the tube
-// ============================================================================
 
 TEST_CASE("An ejected tool draws no filament in its tube", "[ams][toolchanger][medusahc]") {
     ToolChangerHelper tc(4);
@@ -1253,9 +1235,7 @@ TEST_CASE("An ejected tool draws no filament in its tube", "[ams][toolchanger][m
     CHECK(tc.get_slot_filament_segment(0) == PathSegment::NOZZLE);
 }
 
-// ============================================================================
 // The mock's dock-sensor fault
-// ============================================================================
 
 namespace {
 /// Advance the mock's swap one notification at a time until it rests, and

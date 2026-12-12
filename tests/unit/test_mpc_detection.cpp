@@ -59,9 +59,7 @@ class ScopedKalico {
 };
 } // namespace
 
-// ============================================================================
 // PrinterDiscovery is_kalico tests
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery::is_kalico() returns false by default", "[mpc_detection]") {
     PrinterDiscovery discovery;
@@ -83,9 +81,7 @@ TEST_CASE("PrinterDiscovery::is_kalico() cleared on clear()", "[mpc_detection]")
     REQUIRE_FALSE(discovery.is_kalico());
 }
 
-// ============================================================================
 // Heater Control Type Query Tests
-// ============================================================================
 
 class MPCDetectionTestFixture : public LVGLTestFixture {
   public:

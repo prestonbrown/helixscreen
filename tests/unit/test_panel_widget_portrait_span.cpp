@@ -418,9 +418,7 @@ TEST_CASE_METHOD(PortraitSpanFixture, "Portrait still disables a widget that can
     mgr.clear_panel_config(panel_id);
 }
 
-// =============================================================================
 // Minimum-first allocation (#1216, second round)
-// =============================================================================
 //
 // Asking for the largest span that fits made auto-placement actively worse than
 // no fix at all: at 480x800 `tips` took a reduced 3x2 — 6 of 18 cells — and

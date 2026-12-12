@@ -21,7 +21,6 @@
 
 using namespace helix::gcode;
 
-// ---------------------------------------------------------------------------
 // What crease shading costs, on real files. Hidden behind [.]: it prints
 // numbers rather than asserting behaviour, and timings are machine-dependent.
 //
@@ -31,7 +30,6 @@ using namespace helix::gcode;
 //                      assets/test_gcodes/)
 // HELIX_CREASE_PNG_DIR when set, writes <name>.png per file: crease off on the
 //                      left, on on the right, same view
-// ---------------------------------------------------------------------------
 
 namespace {
 

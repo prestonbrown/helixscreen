@@ -680,9 +680,7 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
     CHECK(lv_obj_is_hidden(section));
 }
 
-// ============================================================================
 // The API key field (prestonbrown/helixscreen#1929)
-// ============================================================================
 
 namespace {
 

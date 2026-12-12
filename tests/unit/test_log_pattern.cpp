@@ -84,9 +84,7 @@ TEST_CASE("System sinks keep level text for grep-ability", "[logging][pattern]")
     REQUIRE(contains(pattern_for_sink(SinkKind::Journald), "%l"));
 }
 
-// ---------------------------------------------------------------------------
 // #1218 — monotonic column, date field, and clock-step annotation
-// ---------------------------------------------------------------------------
 
 using helix::logging::format_monotonic;
 using helix::logging::is_clock_step;
@@ -232,9 +230,7 @@ TEST_CASE("Each sink formatter tracks its own clock-step state", "[logging][patt
     REQUIRE(std::string(buf.data(), buf.size()).find("CLOCK_STEP") != std::string::npos);
 }
 
-// ============================================================================
 // MonotonicRingSink — the bundle's log_tail source
-// ============================================================================
 //
 // spdlog's stock ringbuffer_sink stores raw messages and formats them in
 // last_formatted(), so `%*` read the DUMP instant and every line in a 2000-line

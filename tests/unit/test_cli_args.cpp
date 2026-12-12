@@ -21,9 +21,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // CliArgs Tests
-// ============================================================================
 
 TEST_CASE("parse_cli_args: --detect-printer with host/port", "[cli_args][detect]") {
     const char* argv[] = {"helix-screen", "--detect-printer", "--host",
@@ -90,9 +88,7 @@ TEST_CASE("CliArgs: default values", "[cli_args]") {
     }
 }
 
-// ============================================================================
 // Screen size parsing
-// ============================================================================
 
 TEST_CASE("parse_screen_size_string: named presets", "[cli_args]") {
     int w = 0, h = 0;
@@ -171,9 +167,7 @@ TEST_CASE("parse_screen_size_string: WxH", "[cli_args]") {
     }
 }
 
-// ============================================================================
 // Remote-control flags
-// ============================================================================
 
 TEST_CASE("parse_cli_args: remote-control flag defaults", "[cli_args][remote]") {
     CliArgs args;
@@ -399,9 +393,7 @@ TEST_CASE("parse_cli_args: --real-moonraker implies --real-ams", "[cli_args][moc
     }
 }
 
-// ============================================================================
 // --sim-speed
-// ============================================================================
 
 TEST_CASE("parse_cli_args: --sim-speed", "[cli_args][simclock]") {
     ScopedRuntimeConfig scoped_config;

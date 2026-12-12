@@ -145,9 +145,7 @@ TEST_CASE("Homing quick actions carry a message for every outcome", "[controls][
     REQUIRE(text.failed_fmt.find("{}") != std::string::npos);
 }
 
-// =============================================================================
 // Saved parameter defaults on the macro quick buttons
-// =============================================================================
 
 namespace {
 
@@ -253,9 +251,7 @@ TEST_CASE_METHOD(QuickButtonMacroFixture, "Quick button sends no params without 
     CHECK_FALSE(script_sent_containing(mock_client, "MY_MACRO TEMP"));
 }
 
-// =============================================================================
 // The dedicated leveling buttons
-// =============================================================================
 
 TEST_CASE_METHOD(QuickButtonMacroFixture, "Leveling buttons run the macro assigned to Bed Level",
                  "[controls][quick_action][leveling_macro]") {
@@ -310,9 +306,7 @@ TEST_CASE_METHOD(QuickButtonMacroFixture, "The QGL button sends its own command 
     CHECK(script_sent_containing(mock_client, "QUAD_GANTRY_LEVEL"));
 }
 
-// =============================================================================
 // The light toggle in a Quick Actions slot
-// =============================================================================
 
 namespace helix {
 void register_led_widget();

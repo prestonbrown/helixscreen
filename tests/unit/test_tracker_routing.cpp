@@ -160,9 +160,7 @@ TEST_CASE_METHOD(TrackerRoutingFixture, "Per-extruder dispatch ignores unmapped 
     }
 }
 
-// ---------------------------------------------------------------------------
 // Single-extruder multi-slot backend: aggregate path with current_slot routing
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "Aggregate routing: single-extruder multi-slot decrements only current_slot",
@@ -230,10 +228,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     ams.clear_external_spool_info();
 }
 
-// ---------------------------------------------------------------------------
 // Gating through the tracker: the sink rules (test_consumption_sink_ams.cpp)
 // as the tracker's own loop applies them to routed per-extruder deltas.
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(TrackerRoutingFixture, "Gating: slot with spoolman_id != 0 not tracked",
                  "[tracker][gating]") {

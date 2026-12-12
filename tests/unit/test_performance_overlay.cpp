@@ -35,9 +35,7 @@ using helix::ui::UiOverlayPerformance;
 using helix::ui::UiOverlayPerformanceTestAccess;
 using helix::ui::UpdateQueue;
 
-// ============================================================================
 // Fixture
-// ============================================================================
 
 namespace {
 
@@ -118,9 +116,7 @@ void set_mcus(std::initializer_list<const char*> mcu_names) {
 
 } // namespace
 
-// ============================================================================
 // Tests
-// ============================================================================
 
 TEST_CASE_METHOD(PerfOverlayFixture, "PerformanceOverlay renders MCU rows dynamically",
                  "[performance][xml]") {
@@ -152,7 +148,6 @@ TEST_CASE_METHOD(PerfOverlayFixture, "PerformanceOverlay renders MCU rows dynami
     REQUIRE(lv_obj_get_child_count(card) == 3);
 }
 
-// ============================================================================
 // #1061 regression tests
 //
 // On 32-bit ARM, rebuilding perf_metric_row widgets (height="content" =
@@ -162,7 +157,6 @@ TEST_CASE_METHOD(PerfOverlayFixture, "PerformanceOverlay renders MCU rows dynami
 // window overflows int32 fill arithmetic → SIGSEGV. The overlay gates rebuilds on
 // an actual change to the names string and forces a synchronous layout pass so
 // rows never linger with unresolved coordinates. See (prestonbrown/helixscreen#1061).
-// ============================================================================
 
 // Test A: identical perf_mcu_names notifications must NOT rebuild the rows.
 TEST_CASE_METHOD(PerfOverlayFixture, "PerformanceOverlay gates rebuild on actual name change",
@@ -251,7 +245,6 @@ TEST_CASE_METHOD(PerfOverlayFixture, "PerformanceOverlay resolves row layout syn
     }
 }
 
-// ============================================================================
 // L077 regression: the overlay's observer on perf_mcu_names must carry
 // PerformanceState's subject lifetime token.
 //
@@ -266,7 +259,6 @@ TEST_CASE_METHOD(PerfOverlayFixture, "PerformanceOverlay resolves row layout syn
 // This test frees the perf subjects out from under a live observer, then tears
 // the observer down. Without the lifetime token the reset() below SEGVs; with it,
 // ObserverGuard::reset() detects the dead subject and releases instead of removing.
-// ============================================================================
 TEST_CASE_METHOD(PerfOverlayFixture,
                  "PerformanceOverlay perf_mcu_names observer survives subject teardown",
                  "[performance][uaf][L077]") {
@@ -308,7 +300,6 @@ TEST_CASE_METHOD(PerfOverlayFixture,
     REQUIRE(UiOverlayPerformance::instance().root() == nullptr);
 }
 
-// ============================================================================
 // Overlay lifecycle registration
 //
 // The System settings Performance row pushed its overlay straight onto the nav
@@ -322,7 +313,6 @@ TEST_CASE_METHOD(PerfOverlayFixture,
 // correct registration: it marks the overlay as deliberately lifecycle-less.
 // Tests run with strict registration, which aborts on an unregistered push — so
 // completing this test at all is half the assertion.
-// ============================================================================
 TEST_CASE_METHOD(PerfOverlayFixture, "PerformanceOverlay registers with the nav stack when pushed",
                  "[performance][navigation][overlay]") {
     auto& nav = NavigationManager::instance();

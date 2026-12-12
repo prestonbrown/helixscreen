@@ -730,9 +730,7 @@ TEST_CASE_METHOD(XMLTestFixture, "The zone detail names positions in the backend
     AmsState::instance().set_backend(nullptr);
 }
 
-// ---------------------------------------------------------------------------
 // Standalone dryers on the box screen and the box list
-// ---------------------------------------------------------------------------
 
 namespace {
 

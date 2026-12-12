@@ -116,9 +116,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "printer image: the light chip has no text l
     CHECK(lv_obj_get_style_border_width(light, LV_PART_MAIN) == 1);
 }
 
-// ---------------------------------------------------------------------------
 // Live data: PrinterState -> chip shown/text, layout, taps
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -1257,9 +1255,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(long_pressed == 1);
 }
 
-// ---------------------------------------------------------------------------
 // Leader lines, bed glow, and the image moving aside
-// ---------------------------------------------------------------------------
 
 namespace {
 

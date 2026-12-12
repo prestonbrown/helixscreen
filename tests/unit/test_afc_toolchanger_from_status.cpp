@@ -155,9 +155,7 @@ TEST_CASE("AFC.system still wins when present — it carries strictly more",
     CHECK(afc.extruder_infos() == std::vector<std::string>{"extruder", "extruder1"});
 }
 
-// ============================================================================
 // End-to-end: status payload in, toolchanger G-code out (#1200)
-// ============================================================================
 //
 // The only input is a status frame, so these prove the payload the firmware
 // really sends reaches the dispatch.

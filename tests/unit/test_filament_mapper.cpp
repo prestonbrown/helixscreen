@@ -1569,9 +1569,7 @@ TEST_CASE("pick_slot: Auto, or a lane no longer present, leaves no warnings",
     CHECK_FALSE(gone.color_mismatch);
 }
 
-// ============================================================================
 // The external spool as a pick (#2295)
-// ============================================================================
 
 namespace {
 

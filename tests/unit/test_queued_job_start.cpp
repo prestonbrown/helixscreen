@@ -414,9 +414,7 @@ TEST_CASE_METHOD(StarterFixture,
     StaticPanelRegistry::instance().destroy_all();
 }
 
-// ============================================================================
 // One PrintPreparationManager for the app
-// ============================================================================
 
 namespace {
 

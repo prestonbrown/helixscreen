@@ -14,9 +14,7 @@
 
 using namespace helix::version;
 
-// ============================================================================
 // parse_version() tests
-// ============================================================================
 
 TEST_CASE("parse_version() handles valid version strings", "[version][parse]") {
     SECTION("full semver") {
@@ -185,9 +183,7 @@ TEST_CASE("parse_version() rejects trailing garbage and a fourth number", "[vers
     REQUIRE(parse_version("1.2.3  ").has_value());
 }
 
-// ============================================================================
 // Version comparison tests
-// ============================================================================
 
 TEST_CASE("Version comparison operators", "[version][comparison]") {
     SECTION("equality") {
@@ -251,9 +247,7 @@ TEST_CASE("Version comparison operators", "[version][comparison]") {
     }
 }
 
-// ============================================================================
 // check_version_constraint() tests
-// ============================================================================
 
 TEST_CASE("check_version_constraint() with >= operator", "[version][constraint]") {
     SECTION("exact match") {
@@ -381,9 +375,7 @@ TEST_CASE("check_version_constraint() edge cases", "[version][constraint][edge]"
     }
 }
 
-// ============================================================================
 // to_string() tests
-// ============================================================================
 
 TEST_CASE("to_string() formats versions correctly", "[version][to_string]") {
     SECTION("regular version") {
@@ -402,9 +394,7 @@ TEST_CASE("to_string() formats versions correctly", "[version][to_string]") {
     }
 }
 
-// ============================================================================
 // Real-world constraint examples from task spec
-// ============================================================================
 
 TEST_CASE("Version constraint examples from spec", "[version][constraint][spec]") {
     // Examples from the task specification table
@@ -429,9 +419,7 @@ TEST_CASE("Version constraint examples from spec", "[version][constraint][spec]"
     }
 }
 
-// ============================================================================
 // Precedence corpus
-// ============================================================================
 //
 // tests/fixtures/version_precedence.txt is the single ordering corpus. The bats
 // test for scripts/version-compare.sh reads the same file, so the two
@@ -522,9 +510,7 @@ TEST_CASE("Precedence corpus orders strictly ascending", "[version][precedence][
     samples.done(6 * n + 7 * (n * (n - 1) / 2));
 }
 
-// ============================================================================
 // check_version_constraint() ignores the prerelease on purpose
-// ============================================================================
 
 TEST_CASE("check_version_constraint() compares the core triple only",
           "[version][constraint][prerelease]") {
@@ -563,9 +549,7 @@ TEST_CASE("check_version_constraint() compares the core triple only",
     }
 }
 
-// ============================================================================
 // Prerelease parsing and validation
-// ============================================================================
 
 TEST_CASE("parse_version() captures prerelease identifiers", "[version][parse][prerelease]") {
     SECTION("multiple identifiers") {
@@ -658,9 +642,7 @@ TEST_CASE("parse_version() rejects malformed prereleases", "[version][parse][pre
     }
 }
 
-// ============================================================================
 // Prerelease precedence
-// ============================================================================
 
 TEST_CASE("A prerelease ranks below the release of its triple", "[version][precedence]") {
     const Version beta{1, 1, 0, "beta.1"};
@@ -734,9 +716,7 @@ TEST_CASE("Build metadata does not affect precedence", "[version][precedence]") 
     REQUIRE(*pre_a < *a);
 }
 
-// ============================================================================
 // core() drops the prerelease
-// ============================================================================
 
 TEST_CASE("core() keeps the triple and drops the prerelease", "[version][core]") {
     const Version beta{1, 1, 0, "beta.5"};
@@ -748,9 +728,7 @@ TEST_CASE("core() keeps the triple and drops the prerelease", "[version][core]")
     REQUIRE(release.core() == release);
 }
 
-// ============================================================================
 // to_string() round-trips the prerelease
-// ============================================================================
 
 TEST_CASE("to_string() round-trips a prerelease", "[version][to_string][prerelease]") {
     REQUIRE(to_string(Version{1, 1, 0, "beta.1"}) == "1.1.0-beta.1");
@@ -765,9 +743,7 @@ TEST_CASE("to_string() round-trips a prerelease", "[version][to_string][prerelea
     }
 }
 
-// ============================================================================
 // helix::docs_url() tests
-// ============================================================================
 
 TEST_CASE("helix::docs_url() opens the running release line's docs", "[version][docs_url]") {
     REQUIRE(helix::docs_url(1, 1, "guide/") == "https://helixscreen.org/1.1/guide/");

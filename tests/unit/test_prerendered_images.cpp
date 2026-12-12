@@ -102,9 +102,7 @@ class PrinterImageManagerTestAccess {
 };
 } // namespace helix
 
-// ============================================================================
 // Splash Screen Size Selection Tests
-// ============================================================================
 
 TEST_CASE("get_splash_size_name returns correct size category", "[assets][splash]") {
     // Classes are UiBreakpoint tiers selected from the narrow axis, so a
@@ -179,9 +177,7 @@ TEST_CASE("get_prerendered_splash_path generates correct paths", "[assets][splas
     }
 }
 
-// ============================================================================
 // Printer Image Size Selection Tests
-// ============================================================================
 
 TEST_CASE("get_printer_image_size returns correct target size", "[assets][printer]") {
     SECTION("Small displays (< 600px) get 150px images") {
@@ -248,9 +244,7 @@ TEST_CASE("get_prerendered_printer_path generates correct paths", "[assets][prin
     }
 }
 
-// ============================================================================
 // Fallback Behavior Tests
-// ============================================================================
 
 TEST_CASE("Prerendered paths fall back to PNG when .bin missing", "[assets][fallback]") {
     SECTION("Splash fallback is PNG") {
@@ -273,9 +267,7 @@ TEST_CASE("Prerendered paths fall back to PNG when .bin missing", "[assets][fall
     }
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE("Prerendered image edge cases", "[assets][edge]") {
     SECTION("Zero width defaults sensibly") {
@@ -307,9 +299,7 @@ TEST_CASE("Prerendered image edge cases", "[assets][edge]") {
     }
 }
 
-// ============================================================================
 // LZ4 Compression Validation Tests
-// ============================================================================
 
 // LVGL binary image header layout (little-endian):
 //   byte 0:    magic (0x19)
@@ -437,9 +427,7 @@ TEST_CASE("LZ4-compressed prerendered images have valid headers", "[assets][lz4]
     }
 }
 
-// ============================================================================
 // Cache source selection (sharpness)
-// ============================================================================
 
 namespace {
 
@@ -525,9 +513,7 @@ TEST_CASE("Cache larger than the prerendered tier is sourced from the PNG",
     std::filesystem::remove_all(tmp, ec);
 }
 
-// ============================================================================
 // Cache naming and invalidation
-// ============================================================================
 
 // Every navigation back to the home panel refreshes the printer image, and a
 // cache entry it can no longer name is rebuilt by a decode-and-resize costing

@@ -40,9 +40,7 @@ namespace helix {
 void register_preheat_widget();
 } // namespace helix
 
-// ============================================================================
 // Helper: build a vector of ToolInfo for testing
-// ============================================================================
 
 static std::vector<ToolInfo> make_test_tools(int count) {
     std::vector<ToolInfo> tools;
@@ -56,9 +54,7 @@ static std::vector<ToolInfo> make_test_tools(int count) {
     return tools;
 }
 
-// ============================================================================
 // collect_preheat_heaters: one target, or none
-// ============================================================================
 
 TEST_CASE("PreheatWidget: collect_preheat_heaters aims a target at one tool or none",
           "[preheat][panel_widget]") {
@@ -76,9 +72,7 @@ TEST_CASE("PreheatWidget: collect_preheat_heaters aims a target at one tool or n
     CHECK(PreheatWidget::collect_preheat_heaters({}, -1).empty());
 }
 
-// ============================================================================
 // collect_preheat_heaters: 6-tool printer (Voron Stealth Changer)
-// ============================================================================
 
 // Builds a tool whose heater names are written out rather than generated. An
 // expectation produced by the same rule as the fixture passes even when the code
@@ -118,7 +112,6 @@ TEST_CASE("PreheatWidget: collect_preheat_heaters reads each tool's own heater, 
     CHECK(heaters[4] == "extruder2");
 }
 
-// ============================================================================
 // cycle_tool_target
 //
 // Drives the real PreheatWidget::cycle_tool_target() through
@@ -130,7 +123,6 @@ TEST_CASE("PreheatWidget: collect_preheat_heaters reads each tool's own heater, 
 // expands ToolState's list to one entry per filament lane, and every lane on a
 // single-hotend printer feeds the same nozzle. Cycling over lanes would offer
 // "T0 / T1 / T2 / T3" as four names for one heater.
-// ============================================================================
 
 namespace {
 
@@ -314,14 +306,12 @@ TEST_CASE_METHOD(LVGLTestFixture,
     helix::ui::UpdateQueue::instance().drain_until_empty();
 }
 
-// ============================================================================
 // collect_preheat_heaters: AMS lanes share a hotend
 //
 // set_ams_topology() expands ToolState's list to one entry per filament lane,
 // and every lane on a single-hotend printer resolves to the same heater. The
 // "all tools" preheat must send one target per heater, not one per lane. The
 // count it returns is also what the confirmation toast reports.
-// ============================================================================
 
 TEST_CASE("PreheatWidget: collect_preheat_heaters keeps every distinct heater in tool order",
           "[preheat][panel_widget]") {
@@ -349,13 +339,9 @@ TEST_CASE("PreheatWidget: collect_preheat_heaters keeps every distinct heater in
     REQUIRE(heaters[2] == "extruder2");
 }
 
-// ============================================================================
 // set_temperatures_multi: the "Preheat: ..." confirmation toast
-// ============================================================================
 
-// ============================================================================
 // Heads with no heater: a changer with more tools than enumerated extruders
-// ============================================================================
 
 namespace {
 

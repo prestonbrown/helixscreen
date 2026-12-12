@@ -78,9 +78,7 @@ ThemePalette palette_of(const helix::ModePalette& mp, bool dark, helix::ButtonSt
 
 } // namespace
 
-// ============================================================================
 // readable_accent_text
-// ============================================================================
 
 TEST_CASE("readable_accent_text returns an accent that already reads unchanged",
           "[theme][button_style]") {
@@ -132,9 +130,7 @@ TEST_CASE("readable_accent_text moves toward the mode's pole", "[theme][button_s
     CHECK(is_reddish(out));
 }
 
-// ============================================================================
 // button_look across the shipped themes
-// ============================================================================
 
 // Every shipped theme, every mode it has, every non-solid style: an accent
 // button's label reads at 4.5:1 on its fill (the card behind an outline).
@@ -222,9 +218,7 @@ TEST_CASE("button_look draws each style's fill and border", "[theme][button_styl
     }
 }
 
-// ============================================================================
 // ui_button and the dialog confirm
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "a tonal theme gives a danger button an elevated fill with readable red text",

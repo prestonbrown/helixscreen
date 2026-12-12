@@ -30,9 +30,7 @@
 using namespace helix;
 using MPCResult = MoonrakerAdvancedAPI::MPCResult;
 
-// ============================================================================
 // Test Fixture
-// ============================================================================
 
 class MPCCalibrateTestFixture : public LVGLTestFixture {
   public:
@@ -65,9 +63,7 @@ class MPCCalibrateTestFixture : public LVGLTestFixture {
     std::vector<std::string> progress_descriptions_;
 };
 
-// ============================================================================
 // Tests
-// ============================================================================
 
 // Kalico sends the result as one respond_info: one message of "// " lines. The fan
 // list is empty without a cooling_fan, and its %.6g can print exponents.

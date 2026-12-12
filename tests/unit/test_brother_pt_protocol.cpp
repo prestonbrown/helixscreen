@@ -61,7 +61,7 @@ TEST_CASE("Brother PT label size for 3.5mm tape", "[label][brother-pt]") {
     REQUIRE(size->width_mm == 4);
 }
 
-// --- Task 2: Status request/parse/error ---
+// Status request/parse/error
 
 TEST_CASE("Brother PT status request command", "[label][brother-pt]") {
     auto cmd = brother_pt_build_status_request();
@@ -145,7 +145,7 @@ TEST_CASE("Brother PT error string", "[label][brother-pt]") {
     REQUIRE(brother_pt_error_string(media).find("ver") != std::string::npos);
 }
 
-// --- Task 3: PackBits compression ---
+// PackBits compression
 
 TEST_CASE("Brother PT PackBits - all zeros", "[label][brother-pt]") {
     std::vector<uint8_t> row(16, 0x00);
@@ -172,7 +172,7 @@ TEST_CASE("Brother PT PackBits - mixed run", "[label][brother-pt]") {
     REQUIRE(compressed.size() < 16);
 }
 
-// --- Task 4: Raster builder ---
+// Raster builder
 
 TEST_CASE("Brother PT raster - invalidation header", "[label][brother-pt]") {
     LabelBitmap bitmap(70, 100);

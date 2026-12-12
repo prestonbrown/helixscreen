@@ -151,9 +151,7 @@ TEST_CASE_METHOD(ClockWidgetFixture, "ClockWidget: subjects populated on attach"
     widget.detach_tile();
 }
 
-// ---------------------------------------------------------------------------
 // Locale-aware date formatting tests
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(HelixTestFixture, "Locale date formatting", "[clock_widget][i18n]") {
     // Fixed time: Friday, February 28, 2026 14:30:00

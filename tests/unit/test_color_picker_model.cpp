@@ -34,9 +34,7 @@ using Kind = ColorRecents::Kind;
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // Palettes
-// ---------------------------------------------------------------------------
 
 TEST_CASE("Palette tables have the grid sizes their callers lay out", "[color_picker]") {
     CHECK(helix::color_palette(ColorPalette::Filament).size() == 60);
@@ -76,9 +74,7 @@ TEST_CASE("The LED grid's first row runs warm to cool", "[color_picker]") {
     }
 }
 
-// ---------------------------------------------------------------------------
 // HSV
-// ---------------------------------------------------------------------------
 
 TEST_CASE("HSV converts both ways for primaries and grays", "[color_picker]") {
     CHECK(helix::rgb_to_hsv(0xFF0000) == Hsv{0, 100, 100});
@@ -147,9 +143,7 @@ TEST_CASE("A channel change recomputes the RGB", "[color_picker]") {
     CHECK(m.rgb() == 0x0000FF);
 }
 
-// ---------------------------------------------------------------------------
 // Hex keypad
-// ---------------------------------------------------------------------------
 
 TEST_CASE("Hex keypad: OK waits for six digits, backspace removes one", "[color_picker]") {
     HexKeypad k;
@@ -171,9 +165,7 @@ TEST_CASE("Hex keypad: OK waits for six digits, backspace removes one", "[color_
     CHECK_FALSE(k.push('G'));
 }
 
-// ---------------------------------------------------------------------------
 // Recents
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(HelixTestFixture, "Recents: a fresh install reads the seed lists",
                  "[color_picker]") {

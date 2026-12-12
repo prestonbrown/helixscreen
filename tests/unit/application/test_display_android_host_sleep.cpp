@@ -135,9 +135,7 @@ SleepMechanism legacy_mechanism(bool use_hardware_blank, bool can_power_off) {
 
 } // namespace
 
-// ============================================================================
 // The pure selector
-// ============================================================================
 
 TEST_CASE("Android idle sleep hands the panel to the OS instead of painting an overlay",
           "[application][display][sleep][android][1245]") {
@@ -231,9 +229,7 @@ TEST_CASE("non-Android sleep selection is bit-for-bit the pre-#1245 behaviour",
     }
 }
 
-// ============================================================================
 // Suspend/resume self-heal — m_display_sleeping must not stick
-// ============================================================================
 
 TEST_CASE("a suspend/resume cycle while host-sleeping forces a wake",
           "[application][display][sleep][android][1245]") {
@@ -256,9 +252,7 @@ TEST_CASE("a suspend/resume cycle while host-sleeping forces a wake",
     REQUIRE_FALSE(helix::host_sleep_needs_wake(false, 7, 7));
 }
 
-// ============================================================================
 // Wiring — enter_sleep()/restore must go through the selector
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "enter_sleep records the selected mechanism (overlay on host)",
                  "[application][display][sleep][1245]") {

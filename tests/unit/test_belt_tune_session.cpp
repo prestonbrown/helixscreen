@@ -168,9 +168,7 @@ BeltComparison cmp_with(std::vector<BeltPeakPair> pairs, std::vector<BeltPeak> u
 
 } // namespace
 
-// ============================================================================
 // Shape warning, real captures, tolerance
-// ============================================================================
 
 TEST_CASE("shape warning: an unpaired tallest peak above the amplitude floor", "[belt][tune]") {
     SECTION("both tallest peaks unpaired") {
@@ -293,9 +291,7 @@ TEST_CASE("tune peak: prominence over the unexcited floor", "[belt][tune]") {
     }
 }
 
-// ============================================================================
 // Stages, already matched, calibration
-// ============================================================================
 
 TEST_CASE("tune stages: screw and unknown calibrate, spring baselines, nothing is NO_ZONE",
           "[belt][tune]") {
@@ -654,9 +650,7 @@ TEST_CASE("calibration: a sweep outside CALIBRATE changes nothing", "[belt][tune
     }
 }
 
-// ============================================================================
 // Baseline pair and repeatability
-// ============================================================================
 
 TEST_CASE("baseline: a zone is measured twice before any verdict", "[belt][tune]") {
     auto s = session_for(104.0f, 98.0f, BeltTensionerKind::SCREW);
@@ -846,9 +840,7 @@ TEST_CASE("no-turn rounds on real data: a repeat narrow sweep is never a turn ve
     CHECK(s.hz_per_turn() == Catch::Approx(1.715f).margin(0.03f));
 }
 
-// ============================================================================
 // Range, zone bins, OUT_OF_WINDOW
-// ============================================================================
 
 TEST_CASE("range: a widened zone at the top of a K1C band still sweeps inside it", "[belt][tune]") {
     constexpr float kK1cMax = 133.33f;
@@ -900,9 +892,7 @@ TEST_CASE("zone bins only: margin spikes never move the gap; an edge spike moves
               .outcome == BeltTuneOutcome::OUT_OF_WINDOW);
 }
 
-// ============================================================================
 // Outcomes
-// ============================================================================
 
 TEST_CASE("tune round outcomes", "[belt][tune]") {
     // A at 104 is the reference; B, adjusted, at 100 after its calibration turn.
@@ -1054,9 +1044,7 @@ TEST_CASE("tune OUT_OF_WINDOW: re-centred on the reference, widened, once per zo
     }
 }
 
-// ============================================================================
 // IMPLAUSIBLE
-// ============================================================================
 
 TEST_CASE("implausible: a gap move past the bound is dropped and its turns carry", "[belt][tune]") {
     // Rate 2 Hz/turn; one turn bounds the move at max(6, 3 x 1 x 2) = 6 Hz.
@@ -1118,9 +1106,7 @@ TEST_CASE("implausible: without a rate the bound is 6 Hz", "[belt][tune]") {
     }
 }
 
-// ============================================================================
 // Turn sizes and the rate
-// ============================================================================
 
 TEST_CASE("tune advice: screw turns from the calibration's rate, half a turn up to two",
           "[belt][tune]") {
@@ -1259,9 +1245,7 @@ TEST_CASE("turn counts read as quarter-fraction glyphs", "[belt][tune]") {
     CHECK(format_belt_turns(0.1f) == "0");
 }
 
-// ============================================================================
 // No-turn rounds
-// ============================================================================
 
 TEST_CASE("tune session: an unrecorded stepper is a round with no turn", "[belt][tune]") {
     auto s = tuning(112.0f, 98.0f, 100.0f, BeltTensionerKind::SCREW);
@@ -1367,9 +1351,7 @@ TEST_CASE("tune advice: the doubled turn survives a repeat check and a peakless 
     CHECK(s.advice().turns == std::optional<float>(2.0f));
 }
 
-// ============================================================================
 // Hints and zones
-// ============================================================================
 
 TEST_CASE("tune hints: unpaired zones and stalled rounds", "[belt][tune]") {
     SECTION("an unpaired tallest peak shows the mechanical causes at once") {
@@ -1511,9 +1493,7 @@ TEST_CASE("tune zones: spring walks every candidate", "[belt][tune]") {
     CHECK_FALSE(s.next_zone());
 }
 
-// ============================================================================
 // In-plane zone candidates, centroids, power and the sweep window
-// ============================================================================
 
 namespace {
 

@@ -506,9 +506,7 @@ TEST_CASE("parse_slice_info ignores slot and plate numbers no print can have", "
     CHECK(helix::three_mf::plate_of_gcode_entry("Metadata/plate_99999999999.gcode") == 0);
 }
 
-// ---------------------------------------------------------------------------
 // model_settings.config: plate names and the entries each plate points at
-// ---------------------------------------------------------------------------
 
 namespace {
 

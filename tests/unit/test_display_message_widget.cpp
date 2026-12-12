@@ -27,9 +27,7 @@
 
 using namespace helix;
 
-// ---------------------------------------------------------------------------
 // Pure decision
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -74,9 +72,7 @@ TEST_CASE("display_message layout: the icon gives way before the text",
     CHECK(decide_display_message_layout(input(400, 24)).show_icon);
 }
 
-// ---------------------------------------------------------------------------
 // Bound outcome
-// ---------------------------------------------------------------------------
 
 namespace {
 

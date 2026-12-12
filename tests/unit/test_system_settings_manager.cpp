@@ -18,9 +18,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // SystemSettingsManager Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager default values after init",
                  "[system_settings]") {
@@ -169,9 +167,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager language options string
     REQUIRE(names.at(SystemSettingsManager::language_code_to_index("ja")) == "日本語");
 }
 
-// ============================================================================
 // Log level subject
-// ============================================================================
 
 namespace {
 

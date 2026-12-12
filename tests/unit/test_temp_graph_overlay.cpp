@@ -42,9 +42,7 @@
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-// =============================================================================
 // Y-axis auto-scaling helper
-// =============================================================================
 //
 // The scaling logic is private inside TempGraphOverlay::update_y_axis_range().
 // We replicate the algorithm here as a free function so we can unit test
@@ -85,9 +83,7 @@ float compute_y_axis_max(float current_max, float max_temp, const YAxisParams& p
 
 } // namespace
 
-// =============================================================================
 // Global Accessor Pattern
-// =============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "TempGraphOverlay: global accessor returns same instance",
                  "[temp_graph_overlay]") {
@@ -97,9 +93,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "TempGraphOverlay: global accessor returns sam
     REQUIRE(&first == &second);
 }
 
-// =============================================================================
 // Visibility snapshot (consumed by home graph card "follow" mode)
-// =============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "TempGraphOverlay: visibility snapshot starts unset until overlay opens",
@@ -115,9 +109,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(every_entry_named);
 }
 
-// =============================================================================
 // Destructor / Cleanup
-// =============================================================================
 
 TEST_CASE_METHOD(
     LVGLTestFixture,
@@ -185,9 +177,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "TempGraphOverlay: cleanup after init_subjects
     REQUIRE(overlay.cleanup_called());
 }
 
-// =============================================================================
 // Tool pick: the card mirrors the picked extruder, and nozzle sends reach it
-// =============================================================================
 //
 // The static XML callbacks resolve the GLOBAL overlay, and repoint_nozzle_card
 // needs no widget tree, so these cases wire the real overlay object against a
@@ -278,9 +268,7 @@ TEST_CASE_METHOD(
     helix::ui::TargetTool::instance().deinit_subjects();
 }
 
-// =============================================================================
 // Visibility / Lifecycle State
-// =============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "TempGraphOverlay: initially not visible",
                  "[temp_graph_overlay]") {
@@ -294,17 +282,13 @@ TEST_CASE_METHOD(LVGLTestFixture, "TempGraphOverlay: root is null before create"
     REQUIRE(overlay.get_root() == nullptr);
 }
 
-// =============================================================================
 // Series Color Palette
-// =============================================================================
 // SERIES_COLORS and PALETTE_SIZE are private, so we cannot access them directly.
 // The compiler enforces the array has PALETTE_SIZE (8) entries via the static
 // declaration.  The color values are verified visually and by the implementation
 // assigning distinct hex codes (see ui_overlay_temp_graph.cpp).
 
-// =============================================================================
 // Y-axis Auto-scaling Logic
-// =============================================================================
 
 TEST_CASE("TempGraphOverlay: Y-axis stays at floor when temps are low",
           "[temp_graph_overlay][scaling]") {

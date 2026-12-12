@@ -107,7 +107,6 @@ helix::PromptData make_prompt(const std::string& title, int n_buttons) {
     return data;
 }
 
-// ---------------------------------------------------------------------------
 // Observable end-state helpers
 //
 // The defect class this file exists for — safe_delete_deferred_raw corrupting
@@ -277,9 +276,7 @@ class ActionPromptStressFixture : public LVGLUITestFixture {
 
 } // namespace
 
-// ============================================================================
 // Baseline — kept so regressions in show_prompt() itself surface here first
-// ============================================================================
 
 TEST_CASE_METHOD(ActionPromptStressFixture, "ActionPromptModal stress: rapid show/hide",
                  "[action_prompt][stress][.ui_integration]") {
@@ -370,9 +367,7 @@ TEST_CASE_METHOD(ActionPromptStressFixture, "ActionPromptModal stress: alternati
     require_no_heap_growth(heap_warm, heap_bytes(), "alternating-shapes");
 }
 
-// ============================================================================
 // Harsher variants — designed to actually trip ASan
-// ============================================================================
 
 // Open a parent modal first so action_prompt sits at depth 2, matching the
 // EB93VR9T breadcrumb shape exactly:

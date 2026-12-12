@@ -15,9 +15,7 @@ using nlohmann::json;
 
 namespace ju = helix::json_util;
 
-// ============================================================================
 // safe_string tests
-// ============================================================================
 
 TEST_CASE("safe_string returns value for normal string", "[json_utils]") {
     json j = {{"name", "PLA Red"}};
@@ -46,9 +44,7 @@ TEST_CASE("safe_string handles empty string", "[json_utils]") {
     CHECK(helix::json_util::safe_string(j, "name") == "");
 }
 
-// ============================================================================
 // safe_int tests
-// ============================================================================
 
 TEST_CASE("safe_int returns value for normal int", "[json_utils]") {
     json j = {{"id", 42}};
@@ -89,9 +85,7 @@ TEST_CASE("safe_int handles float JSON values", "[json_utils]") {
     CHECK(helix::json_util::safe_int(j, "id") == 3);
 }
 
-// ============================================================================
 // safe_float tests
-// ============================================================================
 
 TEST_CASE("safe_float returns value for normal float", "[json_utils]") {
     json j = {{"density", 1.24f}};
@@ -139,9 +133,7 @@ TEST_CASE("safe_float returns default for inf string", "[json_utils]") {
     CHECK(helix::json_util::safe_float(j, "weight") == 0.0f);
 }
 
-// ============================================================================
 // safe_double tests
-// ============================================================================
 
 TEST_CASE("safe_double returns value for normal double", "[json_utils]") {
     json j = {{"weight", 1000.5}};
@@ -174,11 +166,9 @@ TEST_CASE("safe_double returns default for infinity value", "[json_utils]") {
     CHECK(helix::json_util::safe_double(j, "weight") == 0.0);
 }
 
-// ============================================================================
 // Non-object receiver — every helper must survive `j` itself not being an
 // object. nlohmann's .value() throws type_error.306 here; contains() returns
 // false without throwing, which is what the helpers are built on.
-// ============================================================================
 
 TEST_CASE("helpers return default when receiver is not an object", "[json_utils]") {
     const json nul = json(nullptr);
@@ -206,9 +196,7 @@ TEST_CASE("default-constructed json is a safe receiver", "[json_utils]") {
     CHECK(ju::safe_string(data, "version", "unknown") == "unknown");
 }
 
-// ============================================================================
 // safe_bool tests
-// ============================================================================
 
 TEST_CASE("safe_bool returns value for real booleans", "[json_utils]") {
     json j = {{"yes", true}, {"no", false}};
@@ -279,9 +267,7 @@ TEST_CASE("safe_bool returns default for object and array types", "[json_utils]"
     CHECK(ju::safe_bool(j, "a", true) == true);
 }
 
-// ============================================================================
 // safe_int range guard
-// ============================================================================
 
 TEST_CASE("safe_int returns default for values outside int range", "[json_utils]") {
     json j;
@@ -311,9 +297,7 @@ TEST_CASE("safe_int returns default for non-finite float", "[json_utils]") {
     CHECK(ju::safe_int(j, "v", -1) == -1);
 }
 
-// ============================================================================
 // safe_int64 tests
-// ============================================================================
 
 TEST_CASE("safe_int64 round-trips values int cannot hold", "[json_utils]") {
     json j;
@@ -356,9 +340,7 @@ TEST_CASE("safe_int64 rejects out-of-range and non-finite floats", "[json_utils]
     CHECK(ju::safe_int64(j, "v", -1) == -1);
 }
 
-// ============================================================================
 // safe_uint64 tests
-// ============================================================================
 
 TEST_CASE("safe_uint64 round-trips large unsigned values", "[json_utils]") {
     json j;
@@ -404,9 +386,7 @@ TEST_CASE("safe_uint64 rejects out-of-range and non-finite floats", "[json_utils
     CHECK(ju::safe_uint64(j, "v", 5u) == 5u);
 }
 
-// ============================================================================
 // safe_size_t tests
-// ============================================================================
 
 TEST_CASE("safe_size_t behaves as safe_uint64 within range", "[json_utils]") {
     json j = {{"v", 4096}};
@@ -437,9 +417,7 @@ TEST_CASE("safe_size_t rejects negatives rather than wrapping", "[json_utils]") 
     CHECK(ju::safe_size_t(j, "v", 5u) == static_cast<std::size_t>(5));
 }
 
-// ============================================================================
 // Notification payload
-// ============================================================================
 // A method callback is handed the whole JSON-RPC message, and Moonraker wraps a
 // notification's payload in a single-element params array. Three subscribers
 // walk down to it, so the walk is one function.
@@ -483,9 +461,7 @@ TEST_CASE("notification_payload rejects frames shaped any other way",
               .empty());
 }
 
-// ============================================================================
 // safe_dump
-// ============================================================================
 
 namespace {
 
@@ -533,9 +509,7 @@ TEST_CASE("safe_dump honors the indent argument", "[json_utils][safe_dump]") {
     CHECK(ju::safe_dump(j, 2).find("\n  ") != std::string::npos);
 }
 
-// ============================================================================
 // UTF-8 decoder table
-// ============================================================================
 
 TEST_CASE("dump() escapes multi-byte UTF-8 through the real decoder table",
           "[json_utils][safe_dump]") {
@@ -603,9 +577,7 @@ TEST_CASE("find_object find_array and find_path accept only the container they n
     CHECK(ju::find_path(j, "a", "0") == nullptr);
 }
 
-// ============================================================================
 // read_field / read_integer_field: strict readers, nullopt on any mismatch
-// ============================================================================
 
 TEST_CASE("read_field reads only the asked type", "[json_utils]") {
     json j = {{"s", ""}, {"b", true}, {"i", 7}, {"f", -2.75}, {"null", nullptr}};

@@ -883,9 +883,7 @@ TEST_CASE("find_catalog_placement: shrinks toward the minimum, rowspan first, wh
     }
 }
 
-// ---------------------------------------------------------------------------
 // Undoing a trash removal from its toast
-// ---------------------------------------------------------------------------
 
 namespace {
 

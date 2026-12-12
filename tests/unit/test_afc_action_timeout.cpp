@@ -101,9 +101,7 @@ bool ends_with_timed_out(const std::string& s) {
 
 } // namespace
 
-// ============================================================================
 // Budgets
-// ============================================================================
 
 TEST_CASE("AFC busy state past its budget surfaces ERROR", "[ams][afc][timeout]") {
     AfcActionTimeoutHelper h;
@@ -196,9 +194,7 @@ TEST_CASE("AFC IDLE never times out", "[ams][afc][timeout]") {
     REQUIRE_FALSE(h.latched());
 }
 
-// ============================================================================
 // Latch — the AFC-specific anti-flap
-// ============================================================================
 
 TEST_CASE("AFC repeating the timed-out state keeps ERROR and does not restart the clock",
           "[ams][afc][timeout][i18n]") {
@@ -286,9 +282,7 @@ TEST_CASE("AFC clear_fault drops the timeout latch", "[ams][afc][timeout]") {
     REQUIRE(h.action() == AmsAction::LOADING);
 }
 
-// ============================================================================
 // Where the clock is stamped
-// ============================================================================
 
 TEST_CASE("AFC repeating the same state does not restart the timeout clock",
           "[ams][afc][timeout]") {
@@ -333,9 +327,7 @@ TEST_CASE("AFC legacy 'status' and authoritative 'current_state' in one frame sh
     REQUIRE(h.action() == AmsAction::ERROR);
 }
 
-// ============================================================================
 // Watchdog path — no status update at all
-// ============================================================================
 
 TEST_CASE("AFC get_system_info surfaces the timeout with no status update", "[ams][afc][timeout]") {
     // The sidebar's 1.5s stall watchdog polls get_system_info() whenever the

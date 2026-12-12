@@ -65,9 +65,7 @@ ApplyInputs idle_inputs() {
 
 } // namespace
 
-// ============================================================================
 // Detection
-// ============================================================================
 
 TEST_CASE("Firmware update: each host gets its own firmware's row", "[fwupdate]") {
     CHECK(id_of(host(Board::SnapmakerU1)) == "snapmaker_u1_stock");
@@ -113,9 +111,7 @@ TEST_CASE("Firmware update: the unverified-apply flag is exactly HELIX_FWUPDATE_
     ::unsetenv("HELIX_FWUPDATE_UNVERIFIED_APPLY");
 }
 
-// ============================================================================
 // Images
-// ============================================================================
 
 TEST_CASE("Firmware update: image files are checked against the row's rule", "[fwupdate]") {
     const Provider& u1 = u1_stock();
@@ -159,9 +155,7 @@ TEST_CASE("Firmware update: images are found in each stick's root only, in name 
     std::filesystem::remove_all(b);
 }
 
-// ============================================================================
 // Preconditions
-// ============================================================================
 
 TEST_CASE("Firmware update: a job, an unknown print state, a running update or no room blocks",
           "[fwupdate]") {
@@ -214,9 +208,7 @@ TEST_CASE("Firmware update: the stock U1 confirm says HelixScreen is removed", "
     CHECK(confirm_points(*provider_for(host(Board::Cc1))).empty());
 }
 
-// ============================================================================
 // Apply plan and progress
-// ============================================================================
 
 TEST_CASE("Firmware update: the stock U1 plan launches systemUpgrade.sh detached", "[fwupdate]") {
     // FIXED_TMP_OK: read-only input: apply_plan only builds the plan
@@ -282,9 +274,7 @@ TEST_CASE("Firmware update: stock U1 script lines map to stages", "[fwupdate]") 
           Stage::None);
 }
 
-// ============================================================================
 // Starting a vendor update
-// ============================================================================
 
 namespace {
 struct FakeRunner {
@@ -384,9 +374,7 @@ TEST_CASE("Firmware update: the log tail returns whole new lines only", "[fwupda
     std::filesystem::remove_all(dir);
 }
 
-// ============================================================================
 // Moonraker update_manager
-// ============================================================================
 
 TEST_CASE("Update manager: entries, what each has available, HelixScreen's own left out",
           "[fwupdate]") {

@@ -1252,9 +1252,7 @@ TEST_CASE_METHOD(MoveTabFixture, "motion: the header title stays on one line",
           lv_font_get_line_height(lv_obj_get_style_text_font(title, LV_PART_MAIN)));
 }
 
-// ============================================================================
 // The Z jog floor: a Z jog never ends below Z 0, whatever position_min allows
-// ============================================================================
 
 namespace {
 

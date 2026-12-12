@@ -51,9 +51,7 @@ template <typename F> bool pump_until(F done) {
 
 } // namespace
 
-// ============================================================================
 // Which addresses a sweep asks
-// ============================================================================
 
 TEST_CASE("LAN sweep: a /24 is every host address, ours included", "[lan_sweep]") {
     const auto hosts = lan_sweep_hosts(net(ip(192, 168, 1, 42), ip(255, 255, 255, 0)));
@@ -87,9 +85,7 @@ TEST_CASE("LAN sweep: a public or unknown network is not swept", "[lan_sweep]") 
     CHECK(lan_sweep_hosts(net(0, 0)).empty());
 }
 
-// ============================================================================
 // What counts as Moonraker
-// ============================================================================
 
 TEST_CASE("LAN sweep: only Moonraker's /server/info answer counts", "[lan_sweep]") {
     const std::string moonraker = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n"
@@ -144,9 +140,7 @@ TEST_CASE("LAN sweep: only Moonraker's /server/info answer counts", "[lan_sweep]
     CHECK_FALSE(is_moonraker_server_info_response("HTTP/1.1 200 OK\r\n\r\n{\"result\":"));
 }
 
-// ============================================================================
 // Merging with mDNS, and the dropdown
-// ============================================================================
 
 TEST_CASE("Printer discovery: one entry per address, mDNS's name kept", "[lan_sweep]") {
     const std::vector<DiscoveredPrinter> mdns = {
@@ -414,9 +408,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Printer discovery: mDNS and sweep updates mer
     CHECK_FALSE(discovery.is_discovering());
 }
 
-// ============================================================================
 // The sweep itself, with the network faked at the probe
-// ============================================================================
 
 namespace {
 
@@ -619,9 +611,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "LAN sweep: workers that never start do not ho
     CHECK(updates == 1);
 }
 
-// ============================================================================
 // Test Connection
-// ============================================================================
 
 namespace {
 
@@ -744,9 +734,7 @@ TEST_CASE("Connection test: /server/info gives Klipper's state", "[lan_sweep][co
     CHECK(read_server_info_response("HTTP/1.1 200 OK\r\n\r\n<html></html>").klippy_state.empty());
 }
 
-// ============================================================================
 // Moonraker behind its login (prestonbrown/helixscreen#1929)
-// ============================================================================
 
 TEST_CASE("Connection test: a 401 from Moonraker is a login it requires", "[lan_sweep][api-key]") {
     const MoonrakerProbe refused =

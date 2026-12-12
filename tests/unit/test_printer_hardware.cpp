@@ -26,9 +26,7 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
-// ============================================================================
 // guess_bed_heater() Tests
-// ============================================================================
 
 TEST_CASE("PrinterHardware::guess_bed_heater", "[printer][guessing]") {
     std::vector<std::string> sensors;
@@ -102,9 +100,7 @@ TEST_CASE("PrinterHardware::guess_bed_heater", "[printer][guessing]") {
     }
 }
 
-// ============================================================================
 // guess_hotend_heater() Tests
-// ============================================================================
 
 TEST_CASE("PrinterHardware::guess_hotend_heater", "[printer][guessing]") {
     std::vector<std::string> sensors;
@@ -202,9 +198,7 @@ TEST_CASE("PrinterHardware::guess_hotend_heater", "[printer][guessing]") {
     }
 }
 
-// ============================================================================
 // guess_bed_sensor() Tests
-// ============================================================================
 
 TEST_CASE("PrinterHardware::guess_bed_sensor", "[printer][guessing]") {
     std::vector<std::string> fans;
@@ -275,9 +269,7 @@ TEST_CASE("PrinterHardware::guess_bed_sensor", "[printer][guessing]") {
     }
 }
 
-// ============================================================================
 // guess_hotend_sensor() Tests
-// ============================================================================
 
 TEST_CASE("PrinterHardware::guess_hotend_sensor", "[printer][guessing]") {
     std::vector<std::string> fans;
@@ -369,9 +361,7 @@ TEST_CASE("PrinterHardware::guess_hotend_sensor", "[printer][guessing]") {
     }
 }
 
-// ============================================================================
 // guess_part_cooling_fan() Tests
-// ============================================================================
 
 TEST_CASE("PrinterHardware::guess_part_cooling_fan", "[printer][guessing]") {
     std::vector<std::string> heaters;
@@ -427,18 +417,14 @@ TEST_CASE("PrinterHardware::guess_part_cooling_fan", "[printer][guessing]") {
     }
 }
 
-// ============================================================================
 // guess_chamber_fan() Tests
-// ============================================================================
 
-// ----------------------------------------------------------------------------
 // Creality K2 Plus rig: two Klipper objects historically shared the bare name
 // "chamber_fan" - [heater_fan chamber_fan] (the PTC heater's own blower) and
 // [temperature_fan chamber_fan] (the chamber exhaust). The PTC blower was
 // renamed to chamber_heater_fan on the test rig to remove that collision.
 // These cases pin guess_chamber_fan() against the real object list on both the
 // stock and renamed configs, so the rename cannot silently change detection.
-// ----------------------------------------------------------------------------
 
 TEST_CASE("PrinterHardware::guess_chamber_fan - Creality K2 Plus object list",
           "[printer][guessing]") {
@@ -553,9 +539,7 @@ TEST_CASE("PrinterHardware::guess_chamber_fan", "[printer][guessing]") {
     }
 }
 
-// ============================================================================
 // guess_exhaust_fan() Tests
-// ============================================================================
 
 TEST_CASE("PrinterHardware::guess_exhaust_fan", "[printer][guessing]") {
     std::vector<std::string> heaters;
@@ -635,9 +619,7 @@ TEST_CASE("PrinterHardware::guess_exhaust_fan", "[printer][guessing]") {
     }
 }
 
-// ============================================================================
 // guess_main_led_strip() Tests
-// ============================================================================
 
 TEST_CASE("PrinterHardware::guess_main_led_strip", "[printer][guessing]") {
     std::vector<std::string> heaters;
@@ -764,9 +746,7 @@ TEST_CASE("PrinterHardware::guess_main_led_strip", "[printer][guessing]") {
     }
 }
 
-// ============================================================================
 // Real-world Mock Data Tests
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture, "PrinterHardware with MoonrakerClientMock data",
                  "[printer][guessing][mock]") {
@@ -862,9 +842,7 @@ TEST_CASE_METHOD(HelixTestFixture, "PrinterHardware with MoonrakerClientMock dat
     }
 }
 
-// ============================================================================
 // Edge Cases and Complex Scenarios
-// ============================================================================
 
 TEST_CASE("PrinterHardware edge cases", "[printer][guessing][edge]") {
     std::vector<std::string> sensors;

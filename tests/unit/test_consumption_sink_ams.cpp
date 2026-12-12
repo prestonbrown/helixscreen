@@ -237,9 +237,7 @@ TEST_CASE_METHOD(AmsSlotSinkFixture,
     REQUIRE(mock->get_slot_info(0).remaining_weight_g == before);
 }
 
-// ---------------------------------------------------------------------------
 // Tracker sink registry
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "FilamentConsumptionTracker: register_sink returns a usable handle",
@@ -574,11 +572,9 @@ TEST_CASE_METHOD(SlotPersistFixture,
     CHECK(remaining > 296.0f);
 }
 
-// ---------------------------------------------------------------------------
 // A slot mapped to an extruder Klipper does not report never receives a delta,
 // so it silently stops tracking. The tracker names such mappings at print
 // start instead (prestonbrown/helixscreen#1373).
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(AmsSlotSinkFixture,
                  "tracker reports slot mappings past the printer's extruder count",

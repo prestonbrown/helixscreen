@@ -42,9 +42,7 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
-// ============================================================================
 // Self-Registration Pattern Tests
-// ============================================================================
 
 TEST_CASE("StaticSubjectRegistry basic operations", "[shutdown][registry]") {
     LVGLTestFixture fixture;
@@ -242,9 +240,7 @@ TEST_CASE("XMLTestFixture leaves no PrinterState entry behind in the registry",
     REQUIRE(printer_state_entries() == before);
 }
 
-// ============================================================================
 // XML names are withdrawn with their owner
-// ============================================================================
 
 TEST_CASE("SubjectManager::publish withdraws the name on deinit_all", "[shutdown][xml_name]") {
     LVGLTestFixture fixture;

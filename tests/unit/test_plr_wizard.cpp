@@ -43,9 +43,7 @@ const std::vector<PlrConfirmation> kTier2All = {PlrConfirmation::PartAttached,
 
 } // namespace
 
-// ===========================================================================
 // plr_prepare_moves_head / plr_z_step_kind
-// ===========================================================================
 
 TEST_CASE("plr_z_step_kind: the Z step says where prepare left the nozzle", "[plr][wizard]") {
     using helix::PlrPluginBackend;
@@ -72,9 +70,7 @@ TEST_CASE("plr_z_step_kind: the Z step says where prepare left the nozzle", "[pl
     CHECK_FALSE(helix::plr_prepare_moves_head(none));
 }
 
-// ===========================================================================
 // plr_bed_decision
-// ===========================================================================
 
 TEST_CASE("plr_bed_decision: ok, wait, cold", "[plr][wizard]") {
     CHECK(helix::plr_bed_decision(60.0f, 60.0f, 5.0f) == PlrBedState::Ok);
@@ -94,9 +90,7 @@ TEST_CASE("plr_bed_decision: edges of each band", "[plr][wizard]") {
     CHECK(helix::plr_bed_decision(60.0f, 70.0f, 5.0f) == PlrBedState::Ok);
 }
 
-// ===========================================================================
 // plr_required_confirmations / plr_commit_allowed
-// ===========================================================================
 
 TEST_CASE("plr_required_confirmations: per tier and per warning", "[plr][wizard]") {
     SECTION("tier 1 jogs to the part") {
@@ -169,9 +163,7 @@ TEST_CASE("plr_commit_allowed: every required confirmation, a resumable tier, a 
     CHECK_FALSE(helix::plr_commit_allowed(no_id, kTier2All, PlrBedState::Ok));
 }
 
-// ===========================================================================
 // plr_next_wizard_step
-// ===========================================================================
 
 TEST_CASE("plr_next_wizard_step: the happy path, tier 2", "[plr][wizard]") {
     PlrPlanView plan = plan_with_tier(2);
@@ -282,9 +274,7 @@ TEST_CASE("plr_next_wizard_step: a step past Offer without a plan fails", "[plr]
     CHECK(helix::plr_next_wizard_step(in) == PlrWizardStep::Failed);
 }
 
-// ===========================================================================
 // Wire readers
-// ===========================================================================
 
 TEST_CASE("plr_confirmation_name round-trips every confirmation", "[plr][wizard]") {
     for (PlrConfirmation c : {PlrConfirmation::PartAttached, PlrConfirmation::NozzleClear,

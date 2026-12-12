@@ -605,9 +605,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     mgr.clear_panel_config(panel_id);
 }
 
-// ============================================================================
 // Per-printer config cache invalidation on printer switch (#804 regression)
-// ============================================================================
 //
 // PanelWidgetConfig instances are cached process-wide inside PanelWidgetManager
 // and only reload from disk when marked dirty. Switching the active printer
@@ -674,11 +672,9 @@ TEST_CASE_METHOD(HelixTestFixture,
     mgr.clear_all_panel_configs();
 }
 
-// ============================================================================
 // Klipper-not-READY layout clobber (raza616 report): the home/tile layout
 // reverts to a previous arrangement after ANY reset — power cycle, Klipper
 // restart, or FIRMWARE_RESTART.
-// ============================================================================
 //
 // Root cause: while Klipper is not READY (but connected), populate_widgets()
 // injects a *temporary* `firmware_restart` widget that occupies a grid cell

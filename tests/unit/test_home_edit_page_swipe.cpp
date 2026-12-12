@@ -5371,9 +5371,7 @@ TEST_CASE_METHOD(EditHomeFixture,
     CHECK(widget_on(1, "fan") != nullptr);
 }
 
-// ============================================================================
 // Drag surfaces: a widget's drag-consuming object keeps the hold and the swipe
-// ============================================================================
 
 namespace {
 
@@ -5479,9 +5477,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "mark_drag_surface sets the flag and the input
     CHECK_FALSE(helix::ui::is_drag_surface_hit(child, child));
 }
 
-// ---------------------------------------------------------------------------
 // Undo on the removal toast
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(EditHomeFixture, "Undo shows the widget back on its own page",
                  "[undo][home][grid_edit]") {
@@ -5547,9 +5543,7 @@ TEST_CASE_METHOD(EditHomeFixture, "opening the widget catalog withdraws the undo
     CHECK_FALSE(config().is_placed("temperature"));
 }
 
-// ---------------------------------------------------------------------------
 // The tile callout (prestonbrown/helixscreen#2025)
-// ---------------------------------------------------------------------------
 
 namespace {
 

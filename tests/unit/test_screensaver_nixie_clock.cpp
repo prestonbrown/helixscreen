@@ -100,9 +100,7 @@ void run_for(NixieClockSim& sim, TestFrame& frame, const FlipFace& face, uint32_
 
 } // namespace
 
-// ============================================================================
 // The tubes
-// ============================================================================
 
 TEST_CASE("the nixie clock draws a lit numeral in each tube over its dark wire stack, in "
           "either format",
@@ -264,9 +262,7 @@ TEST_CASE("a level that does not fade swaps the numeral at once",
     }
 }
 
-// ============================================================================
 // Cathode cycling
-// ============================================================================
 
 TEST_CASE("every ten minutes of the time the tubes run through all ten numerals and fade back",
           "[screensaver][screensaver_nixie_clock]") {
@@ -320,9 +316,7 @@ TEST_CASE("the cathodes never cycle on a level that does not fade or while a pri
     }
 }
 
-// ============================================================================
 // Layout, print and memory
-// ============================================================================
 
 TEST_CASE("the tubes, colon tubes and their sealed tips fit every screen at the widest drift, "
           "small row included, with the AM/PM socket inside the first tube",
@@ -487,9 +481,7 @@ TEST_CASE("the cached tube art is sized for the screen and freed by clear",
     CHECK(sim.heap_bytes() == 0);
 }
 
-// ============================================================================
 // The saver
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "the nixie clock saver counts down the print its source reports",
                  "[screensaver][screensaver_nixie_clock]") {

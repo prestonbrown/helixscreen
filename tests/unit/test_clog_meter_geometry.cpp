@@ -28,9 +28,7 @@ constexpr int kMode_Buffer = static_cast<int>(ClogMeterMode::Buffer);
 constexpr int kTrack = 200;
 } // namespace
 
-// ===========================================================================
 // clog_meter_tint
-// ===========================================================================
 
 TEST_CASE("clog_meter_tint: a warning is danger whatever the mode", "[clog][tint][1017]") {
     for (int mode : {kMode_Encoder, kMode_Flowguard, kMode_Buffer}) {
@@ -80,9 +78,7 @@ TEST_CASE("clog_meter_tint: a negative reading tints by magnitude", "[clog][tint
           clog_meter_tint(kMode_Encoder, 100, 0).mix_a);
 }
 
-// ===========================================================================
 // clog_meter_is_safe
-// ===========================================================================
 
 TEST_CASE("clog_meter_is_safe: a buffer at zero reports nothing", "[clog][safe][1017]") {
     CHECK(clog_meter_is_safe(kMode_Buffer, 0));
@@ -105,9 +101,7 @@ TEST_CASE("clog_meter_is_safe: no hardware is not the safe state", "[clog][safe]
     CHECK_FALSE(clog_meter_is_safe(static_cast<int>(ClogMeterMode::None), 0));
 }
 
-// ===========================================================================
 // clog_meter_status
-// ===========================================================================
 
 TEST_CASE("clog_meter_status: the backend's warning outranks the threshold",
           "[clog][status][1017]") {
@@ -147,9 +141,7 @@ TEST_CASE("clog_meter_status: an unset threshold has no opinion", "[clog][status
     CHECK(clog_meter_status(kMode_Encoder, 50, 0, 0) == ClogMeterStatus::Ok);
 }
 
-// ===========================================================================
 // ClogMeterSample — the derived state both renderers must agree on
-// ===========================================================================
 
 TEST_CASE("ClogMeterSample: only Flowguard reads out from a centre", "[clog][model][1017]") {
     // The arc encodes this as LV_ARC_MODE_SYMMETRICAL over 0..200 and the bar
@@ -195,9 +187,7 @@ TEST_CASE("ClogMeterSample: a default sample draws nothing", "[clog][model][1017
     CHECK(clog_bar_geometry(s.mode, s.value, s.danger_pct, s.peak_pct, kTrack).fill_w == 0);
 }
 
-// ===========================================================================
 // clog_bar_geometry — linear modes
-// ===========================================================================
 
 TEST_CASE("clog_bar_geometry: a linear mode fills from the left", "[clog][bar][1017]") {
     auto g = clog_bar_geometry(kMode_Encoder, /*value=*/25, /*danger=*/75, /*peak=*/40, kTrack);
@@ -224,9 +214,7 @@ TEST_CASE("clog_bar_geometry: an empty and a full linear reading", "[clog][bar][
     CHECK(full.peak_x <= kTrack - 2);
 }
 
-// ===========================================================================
 // clog_bar_geometry — Flowguard's symmetrical range
-// ===========================================================================
 
 TEST_CASE("clog_bar_geometry: Flowguard fills out from the centre", "[clog][bar][1017]") {
     const int centre = kTrack / 2;
@@ -279,9 +267,7 @@ TEST_CASE("clog_bar_geometry: the Flowguard peak follows the side in fault", "[c
     CHECK(tangle.peak_x < kTrack / 2);
 }
 
-// ===========================================================================
 // Degenerate inputs
-// ===========================================================================
 
 TEST_CASE("clog_bar_geometry: a zero-width track draws nothing", "[clog][bar][1017]") {
     // Reached on the first layout pass, before the track has been measured.
@@ -306,9 +292,7 @@ TEST_CASE("clog_bar_geometry: out-of-range values are clamped, not wrapped", "[c
     CHECK(silly_danger.danger_hi_w == 0); // shading collapses, it does not invert
 }
 
-// ===========================================================================
 // Buffer reading bands
-// ===========================================================================
 
 TEST_CASE("pressure_status: off center is normal; only an end stop warns, nothing faults",
           "[clog][status][pressure]") {
@@ -384,9 +368,7 @@ TEST_CASE("pressure_target_side: a deadband of five points either way",
     CHECK(pressure_target_side(56, 50) == PressureTargetSide::Above);
 }
 
-// ===========================================================================
 // Motion: a filament motion sensor's state (#1823)
-// ===========================================================================
 
 namespace {
 constexpr int kMode_Motion = static_cast<int>(ClogMeterMode::Motion);

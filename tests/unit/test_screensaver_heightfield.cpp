@@ -88,9 +88,7 @@ class RowScene : public HeightfieldScene {
 
 } // namespace
 
-// ============================================================================
 // Slices, fog, bilinear
-// ============================================================================
 
 TEST_CASE("slices run from near to far, each thicker by the grow factor",
           "[screensaver][heightfield]") {
@@ -178,9 +176,7 @@ TEST_CASE("bilinear sampling interpolates between cells and wraps or clamps",
     CHECK(bilinear_sample(grid, 2, 2, 0.0f, 1.5f, true) == Catch::Approx(1.0f));
 }
 
-// ============================================================================
 // render
-// ============================================================================
 
 TEST_CASE("samples cost columns times slices", "[screensaver][heightfield]") {
     const HeightfieldView v = test_view(40, 30, 20);
@@ -569,9 +565,7 @@ TEST_CASE("render allocates nothing and heap stays constant", "[screensaver][hei
     CHECK(r.heap_bytes() == 0);
 }
 
-// ============================================================================
 // resolve and upscale
-// ============================================================================
 
 TEST_CASE("resolve composes under coverage over the background", "[screensaver][heightfield]") {
     HeightfieldView v = test_view(8, 20, 1);

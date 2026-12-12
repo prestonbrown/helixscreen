@@ -123,7 +123,6 @@ TEST_CASE_METHOD(ThumbnailRaceFixture,
     CHECK(proc->pending_tasks() == 0);
 }
 
-// ---------------------------------------------------------------------------
 // process_file_async: the read belongs to the worker, not the caller.
 //
 // ThumbnailCache::process_and_callback() must not slurp the whole PNG on the
@@ -131,7 +130,6 @@ TEST_CASE_METHOD(ThumbnailRaceFixture,
 // listing populates, scrolling a gcode folder would put a synchronous
 // whole-file read on the LVGL loop per card. process_file_async() takes the
 // path instead and opens it inside the pool task.
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(ThumbnailRaceFixture, "process_file_async opens the file on the worker thread",
                  "[thumbnail][threading][slow]") {

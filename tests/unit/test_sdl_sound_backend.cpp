@@ -18,9 +18,7 @@
 
 using Catch::Approx;
 
-// ============================================================================
 // Helpers
-// ============================================================================
 
 static constexpr int kSampleRate = 44100;
 static constexpr int kSamples10ms = 441; // 10ms at 44100Hz
@@ -53,13 +51,9 @@ static int count_positive(const float* buffer, int num_samples) {
     return count;
 }
 
-// ============================================================================
 // Backend capability flags
-// ============================================================================
 
-// ============================================================================
 // Subsystem lifecycle
-// ============================================================================
 
 // initialize() takes a reference on SDL's audio subsystem. shutdown() used to
 // close the device but never release that reference, so the subsystem stayed up
@@ -144,9 +138,7 @@ TEST_CASE("SDL backend reports correct capabilities", "[sound][sdl]") {
     REQUIRE(backend.min_tick_ms() == Approx(1.0f));
 }
 
-// ============================================================================
 // Square wave generation
-// ============================================================================
 
 TEST_CASE("Square wave generates bipolar signal", "[sound][sdl]") {
     // One full period at 440Hz = ~100.2 samples at 44100Hz
@@ -190,9 +182,7 @@ TEST_CASE("Square wave RMS at full amplitude is close to 1.0", "[sound][sdl]") {
     REQUIRE(rms == Approx(1.0f).margin(0.01f));
 }
 
-// ============================================================================
 // Sine wave generation
-// ============================================================================
 
 TEST_CASE("Sine wave first samples match expected values", "[sound][sdl]") {
     std::vector<float> buffer(kSamples10ms);
@@ -233,9 +223,7 @@ TEST_CASE("Sine wave stays within amplitude bounds", "[sound][sdl]") {
     REQUIRE(max_abs <= 0.7f + 0.001f);
 }
 
-// ============================================================================
 // Saw wave generation
-// ============================================================================
 
 TEST_CASE("Saw wave ramps from -amplitude to +amplitude", "[sound][sdl]") {
     // Use a low frequency so each period has many samples
@@ -275,9 +263,7 @@ TEST_CASE("Saw wave is mostly monotonically increasing within a period", "[sound
     REQUIRE(increasing_ratio > 0.95f);
 }
 
-// ============================================================================
 // Triangle wave generation
-// ============================================================================
 
 TEST_CASE("Triangle wave ramps up and down symmetrically", "[sound][sdl]") {
     constexpr float freq = 100.0f;
@@ -314,9 +300,7 @@ TEST_CASE("Triangle wave has lower RMS than square wave", "[sound][sdl]") {
     REQUIRE(rms_tri == Approx(1.0f / std::sqrt(3.0f)).margin(0.02f));
 }
 
-// ============================================================================
 // Amplitude scaling
-// ============================================================================
 
 TEST_CASE("Amplitude scaling constrains output range", "[sound][sdl]") {
     std::vector<float> buffer(kSamples10ms);
@@ -369,9 +353,7 @@ TEST_CASE("Zero amplitude works for all waveforms", "[sound][sdl]") {
     }
 }
 
-// ============================================================================
 // Phase continuity
-// ============================================================================
 
 TEST_CASE("Phase continuity across generate_samples calls", "[sound][sdl]") {
     // Generate two consecutive buffers and check the boundary is smooth
@@ -419,9 +401,7 @@ TEST_CASE("Phase continuity produces identical output to single call", "[sound][
     }
 }
 
-// ============================================================================
 // Biquad filter
-// ============================================================================
 
 TEST_CASE("Lowpass filter attenuates high frequencies", "[sound][sdl]") {
     // Generate 10kHz sine
@@ -508,9 +488,7 @@ TEST_CASE("Filter preserves silence", "[sound][sdl]") {
     }
 }
 
-// ============================================================================
 // Backend set_tone / silence integration
-// ============================================================================
 
 TEST_CASE("set_tone stores frequency and amplitude for generation", "[sound][sdl]") {
     SDLSoundBackend backend;
@@ -562,9 +540,7 @@ TEST_CASE("silence() results in zero amplitude output", "[sound][sdl]") {
     REQUIRE(rms == 0.0f);
 }
 
-// ============================================================================
 // Waveform switching
-// ============================================================================
 
 TEST_CASE("set_waveform switches active waveform type", "[sound][sdl]") {
     SDLSoundBackend backend;
@@ -617,9 +593,7 @@ TEST_CASE("All four waveforms produce distinct signals", "[sound][sdl]") {
     }
 }
 
-// ============================================================================
 // Edge cases and robustness
-// ============================================================================
 
 TEST_CASE("Very high frequency produces valid output", "[sound][sdl]") {
     std::vector<float> buffer(kSamples10ms);

@@ -325,9 +325,7 @@ TEST_CASE_METHOD(ValidatorFixture, "A pass that shows no notice spends no warnin
     CHECK(count == 1);
 }
 
-// ============================================================================
 // A sensor role held by a sensor discovery no longer lists
-// ============================================================================
 
 namespace {
 

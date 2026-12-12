@@ -9,9 +9,7 @@
 using helix::LabelBitmap;
 using namespace helix::label;
 
-// ---------------------------------------------------------------------------
 // Page dimensions
-// ---------------------------------------------------------------------------
 
 TEST_CASE("Page dimensions - Letter at 300 DPI", "[label][sheet]") {
     auto dims = get_page_dimensions(PaperSize::LETTER, 300);
@@ -32,9 +30,7 @@ TEST_CASE("Page dimensions - A4 at 300 DPI", "[label][sheet]") {
     REQUIRE(dims.height_mm == Catch::Approx(297.0f).margin(0.1f));
 }
 
-// ---------------------------------------------------------------------------
 // PWG media keywords
-// ---------------------------------------------------------------------------
 
 TEST_CASE("PWG media keyword - Letter", "[label][sheet]") {
     REQUIRE(std::string(get_pwg_media_keyword(PaperSize::LETTER)) == "na_letter_8.5x11in");
@@ -44,9 +40,7 @@ TEST_CASE("PWG media keyword - A4", "[label][sheet]") {
     REQUIRE(std::string(get_pwg_media_keyword(PaperSize::A4)) == "iso_a4_210x297mm");
 }
 
-// ---------------------------------------------------------------------------
 // Templates
-// ---------------------------------------------------------------------------
 
 TEST_CASE("Template count", "[label][sheet]") {
     const auto& templates = get_sheet_templates();
@@ -97,9 +91,7 @@ TEST_CASE("Templates for paper - A4", "[label][sheet]") {
     }
 }
 
-// ---------------------------------------------------------------------------
 // sheet_template_to_label_size
-// ---------------------------------------------------------------------------
 
 TEST_CASE("sheet_template_to_label_size", "[label][sheet]") {
     const auto& templates = get_sheet_templates();
@@ -115,9 +107,7 @@ TEST_CASE("sheet_template_to_label_size", "[label][sheet]") {
     REQUIRE(ls.name == "Avery 5160");
 }
 
-// ---------------------------------------------------------------------------
 // tile_labels_on_page
-// ---------------------------------------------------------------------------
 
 TEST_CASE("tile_labels_on_page - page dimensions", "[label][sheet]") {
     LabelBitmap label(10, 10);
@@ -256,9 +246,7 @@ TEST_CASE("tile_labels_on_page - label placement", "[label][sheet]") {
     REQUIRE(page.get_pixel(x2, y2));
 }
 
-// ---------------------------------------------------------------------------
 // sheet_template_options
-// ---------------------------------------------------------------------------
 
 TEST_CASE("sheet_template_options", "[label][sheet]") {
     auto options = sheet_template_options();

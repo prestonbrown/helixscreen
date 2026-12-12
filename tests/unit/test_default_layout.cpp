@@ -40,9 +40,7 @@ extern "C" void lv_xml_component_init(void);
 using namespace helix;
 namespace fs = std::filesystem;
 
-// ============================================================================
 // RAII helper: change CWD to a temp directory, restore on destruction
-// ============================================================================
 //
 // build_default_grid() opens "config/default_layout.json" relative to CWD.
 // Tests use this guard to control which file (if any) the function sees.
@@ -133,9 +131,7 @@ class TempCwdGuard {
     bool had_config_dir_ = false;
 };
 
-// ============================================================================
 // Helper: count of widget defs that build_default_grid() includes
-// ============================================================================
 //
 // build_default_grid() includes every widget definition once (multi-instance
 // widgets are included as their base ID; additional instances are user-added).
@@ -144,9 +140,7 @@ static size_t grid_widget_count() {
     return get_all_widget_defs().size();
 }
 
-// ============================================================================
 // Helper: find entry by ID in a vector
-// ============================================================================
 
 static const PanelWidgetEntry* find_entry(const std::vector<PanelWidgetEntry>& entries,
                                           const std::string& id) {
@@ -157,9 +151,7 @@ static const PanelWidgetEntry* find_entry(const std::vector<PanelWidgetEntry>& e
     return nullptr;
 }
 
-// ============================================================================
 // Tests
-// ============================================================================
 
 // The runtime breakpoint is Micro (index 0), whose placement key is "tiny", so
 // the JSON below places under "tiny" and adds other tiers only to prove they are
@@ -303,9 +295,7 @@ TEST_CASE("default_layout: the layout file's anchors, and the fallback when it h
     }
 }
 
-// ============================================================================
 // RAII helper: register an ams_slot_count subject for testing
-// ============================================================================
 //
 // Ensures the XML "globals" scope exists so lv_xml_register_subject() and
 // lv_xml_get_subject() work in the unit-test environment (no full lv_init).
@@ -342,9 +332,7 @@ class AmsSubjectGuard {
     lv_subject_t* subject_ = nullptr;
 };
 
-// ============================================================================
 // Helper: set breakpoint and restore on scope exit
-// ============================================================================
 
 class BreakpointGuard {
   public:
@@ -372,9 +360,7 @@ class BreakpointGuard {
     int original_ = 0;
 };
 
-// ============================================================================
 // bed_temperature conditional placement tests
-// ============================================================================
 
 TEST_CASE("default_layout: bed_temperature is on and last at every tier, with or without an AMS",
           "[default_layout][regression]") {
@@ -453,9 +439,7 @@ TEST_CASE_METHOD(HelixTestFixture, "default_layout: reset_all clears leaked ams_
     REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_slot_count")) == 0);
 }
 
-// ============================================================================
 // Portrait anchor variants (#1216)
-// ============================================================================
 //
 // A 480x800 portrait panel has a cramped axis of 480, the same MEDIUM
 // breakpoint as an 800x480 landscape one, so a table keyed by breakpoint alone
@@ -986,9 +970,7 @@ TEST_CASE("default_layout: no shipped table mixes authored and inherited placeme
     }
 }
 
-// ============================================================================
 // Grid-qualified placements
-// ============================================================================
 //
 // A breakpoint names a panel, not a grid. The high-DPI UI scale multiplies the
 // cell edge, so one panel at one tier has a different track count per scale --
@@ -1246,9 +1228,7 @@ TEST_CASE("default_layout: every grid-qualified table fits the grid it names",
     // guards the keys a later edit adds; the cases above cover the key itself.
 }
 
-// ============================================================================
 // Capability slots resolved by build_default_grid()
-// ============================================================================
 
 namespace {
 
@@ -1428,9 +1408,7 @@ TEST_CASE("default_layout: an AMS on a medium grid too narrow for the slot is au
     CHECK_FALSE(f->enabled);
 }
 
-// ============================================================================
 // The shipped tables: slot structure and printer personas
-// ============================================================================
 
 namespace {
 

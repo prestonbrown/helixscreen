@@ -81,9 +81,7 @@ class NozzleCleanCapabilityFixture : public HelixTestFixture {
 
 } // namespace
 
-// ============================================================================
 // Capability resolution
-// ============================================================================
 
 TEST_CASE_METHOD(NozzleCleanCapabilityFixture,
                  "nozzle_clean - a recognised macro name still grants the capability",
@@ -151,9 +149,7 @@ TEST_CASE_METHOD(NozzleCleanCapabilityFixture,
     REQUIRE_FALSE(overrides.has_nozzle_clean());
 }
 
-// ============================================================================
 // One shared name table
-// ============================================================================
 
 TEST_CASE_METHOD(NozzleCleanCapabilityFixture,
                  "nozzle_clean - both consumers read the same name table",

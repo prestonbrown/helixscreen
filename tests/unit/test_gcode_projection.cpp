@@ -16,9 +16,7 @@
 using namespace helix::gcode;
 using Catch::Approx;
 
-// ============================================================================
 // project() TESTS
-// ============================================================================
 
 TEST_CASE("project: TOP_DOWN maps center to canvas center", "[projection]") {
     ProjectionParams params;
@@ -149,9 +147,7 @@ TEST_CASE("project: ISOMETRIC view center maps to canvas center", "[projection]"
     REQUIRE(p.y == 50);
 }
 
-// ============================================================================
 // compute_auto_fit() TESTS
-// ============================================================================
 
 TEST_CASE("compute_auto_fit: basic square bounding box", "[projection]") {
     AABB bb;
@@ -233,9 +229,7 @@ TEST_CASE("compute_auto_fit: TOP_DOWN offset_z stays zero", "[projection]") {
     REQUIRE(fit.offset_z == Catch::Approx(0.0f));
 }
 
-// ============================================================================
 // CONTENT OFFSET — framing against a translucent bottom strip
-// ============================================================================
 
 namespace {
 
@@ -374,9 +368,7 @@ TEST_CASE("compute_auto_fit - reports the projected content extent", "[gcode][pr
     }
 }
 
-// ============================================================================
 // ELONGATION — who is allowed under the strip
-// ============================================================================
 
 namespace {
 
@@ -459,7 +451,6 @@ TEST_CASE("compute_auto_fit - zero occlusion ignores shape entirely", "[gcode][p
     }
 }
 
-// ============================================================================
 // THUMBNAIL-PARITY FRAMING — the print-file detail view
 //
 // The detail view shows the slicer's embedded thumbnail and swaps in the live
@@ -468,7 +459,6 @@ TEST_CASE("compute_auto_fit - zero occlusion ignores shape entirely", "[gcode][p
 // 12% (the #preview_offset_y token), contain-fit — so the swap is not a jump
 // in size or position. The cases below pin that geometry on the real detail
 // card (368x390, the same numbers the occlusion cases above use).
-// ============================================================================
 
 namespace {
 
@@ -645,13 +635,11 @@ TEST_CASE("parity_content_offset_y - pins the model centre, not its edges",
     REQUIRE(parity_content_offset_y(kParityCw, 0) == Approx(0.0f));
 }
 
-// ===========================================================================
 // Clip-space projection helpers (DRY-4)
 //
 // One copy of the eight-corner / point-to-segment math shared by
 // gcode_gles_renderer.cpp and gcode_layer_renderer.cpp. These cases pin the
 // predicate that matters.
-// ===========================================================================
 
 namespace {
 
@@ -811,9 +799,7 @@ TEST_CASE("thumbnail_parity::LIFT matches the #preview_offset_y design token",
     REQUIRE(token == Approx(-100.0f * projection::thumbnail_parity::kLift).margin(0.05f));
 }
 
-// ============================================================================
 // DEPTH SHADING: dark filaments
-// ============================================================================
 
 namespace {
 /// apply_shading on a grey: every channel is `c`, and stays equal.

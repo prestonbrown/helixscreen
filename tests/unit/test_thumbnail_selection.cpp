@@ -14,9 +14,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // ThumbnailInfo Tests
-// ============================================================================
 
 TEST_CASE("ThumbnailInfo pixel_count calculation", "[assets]") {
     SECTION("Calculates correct pixel count for standard dimensions") {
@@ -46,9 +44,7 @@ TEST_CASE("ThumbnailInfo pixel_count calculation", "[assets]") {
     }
 }
 
-// ============================================================================
 // Largest thumbnail for an unmeasured box
-// ============================================================================
 
 static std::string largest(const FileMetadata& metadata) {
     return helix::select_and_resolve_thumbnail(metadata.thumbnails, "", 0, 0);
@@ -180,9 +176,7 @@ TEST_CASE("FileMetadata thumbnails: an unmeasured box takes the largest", "[asse
     }
 }
 
-// ============================================================================
 // ThumbnailProcessor Resolution Target Tests
-// ============================================================================
 
 #include "../../include/thumbnail_processor.h"
 
@@ -247,14 +241,12 @@ TEST_CASE("ThumbnailProcessor breakpoint selection", "[assets][processor]") {
     }
 }
 
-// ============================================================================
 // Card-fitted thumbnail targets (#1208)
 //
 // The resolution ladder above infers a card size from the display. Those guesses
 // drifted from what PrintSelectPanel actually lays out, so the pre-scaled .bin
 // overhung the card and LVGL cropped the model. get_target_for_card() derives the
 // target from the measured card instead.
-// ============================================================================
 
 namespace {
 

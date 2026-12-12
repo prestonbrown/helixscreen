@@ -44,9 +44,7 @@ using helix::faultpath::lane_sensor_at;
 
 namespace {
 
-// ---------------------------------------------------------------------------
 // The five producers, verbatim (Python literals rendered with real newlines).
-// ---------------------------------------------------------------------------
 
 // AFC.py:1294
 const std::string kMsgHub = "filament did not trigger hub sensor, CHECK FILAMENT PATH\n"
@@ -83,9 +81,7 @@ const std::string kMsgPreGearWithLane =
 
 } // namespace
 
-// ============================================================================
 // Mapping
-// ============================================================================
 
 TEST_CASE("every AFC diagram-bearing message maps to a position", "[afc][fault][position]") {
     struct Case {
@@ -159,9 +155,7 @@ TEST_CASE("unrelated console text is not a fault position", "[afc][fault][positi
     }
 }
 
-// ============================================================================
 // Stripping
-// ============================================================================
 
 TEST_CASE("the art rows are stripped and the sentence survives byte-for-byte",
           "[afc][fault][position]") {
@@ -226,9 +220,7 @@ TEST_CASE("CRLF art rows are still recognised", "[afc][fault][position]") {
             "filament did not trigger hub sensor, CHECK FILAMENT PATH\r");
 }
 
-// ============================================================================
 // The lane sensor at fault
-// ============================================================================
 
 TEST_CASE("AFC's two lane load faults are at the load sensor", "[afc][fault][sensor]") {
     // Both fire with the prep switch made and the load switch never reached.
@@ -259,9 +251,7 @@ TEST_CASE("a lane fault naming no lane is the current lane's", "[afc][fault][sen
     CHECK(lane_sensor_at(kMsgNotLoaded, "lane1", false, lanes) == LaneSensor::NONE);
 }
 
-// ============================================================================
 // The prep sensor at fault
-// ============================================================================
 
 namespace {
 // AFC_lane.py _perform_pause_runout, verbatim.

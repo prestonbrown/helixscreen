@@ -172,9 +172,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a second long-press does not displace the p
     CHECK(h.manager->get_pending_object() == "Part_1");
 }
 
-// ============================================================================
 // Every way the confirmation closes resolves the pending guard
-// ============================================================================
 
 namespace {
 

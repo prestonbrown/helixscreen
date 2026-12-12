@@ -96,9 +96,7 @@ class ActionPromptLayoutFixture : public LVGLUITestFixture {
 
 } // namespace
 
-// ----------------------------------------------------------------------------
 // 4 regular buttons must share a single row (the R2 bug case).
-// ----------------------------------------------------------------------------
 TEST_CASE_METHOD(ActionPromptLayoutFixture, "ActionPromptModal: 4 regular buttons fit on one row",
                  "[action_prompt][layout][ui_integration]") {
     auto data = make_regular_prompt(4);
@@ -125,10 +123,8 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture, "ActionPromptModal: 4 regular button
     modal_.hide();
 }
 
-// ----------------------------------------------------------------------------
 // Regression: 3 regular buttons still share one row AND stay content-sized
 // (NOT forced to equal width). Guards against regressing the <= 3 path.
-// ----------------------------------------------------------------------------
 TEST_CASE_METHOD(ActionPromptLayoutFixture,
                  "ActionPromptModal: 3 regular buttons stay content-sized on one row",
                  "[action_prompt][layout][ui_integration]") {
@@ -163,11 +159,9 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
     modal_.hide();
 }
 
-// ----------------------------------------------------------------------------
 // The real AFC calibration prompt: four short lane buttons plus a longer
 // "Calibrate All". Whichever layout the fit check picks, no label may be
 // clipped — that is the invariant, not the row count.
-// ----------------------------------------------------------------------------
 TEST_CASE_METHOD(ActionPromptLayoutFixture,
                  "ActionPromptModal: AFC calibration buttons are never clipped",
                  "[action_prompt][layout][ui_integration]") {
@@ -202,7 +196,6 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
     modal_.hide();
 }
 
-// ----------------------------------------------------------------------------
 // Many buttons with labels too long to share one row must WRAP, not clip.
 //
 // The >= 4 rule above is a button *count* test, but the property that actually
@@ -210,7 +203,6 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
 // presets ("PLA 220/60" ...) gets ~40px per equal-width cell on a 480px card,
 // so every label is clipped to a couple of glyphs. Wrapping is the correct
 // answer once the row genuinely cannot hold them.
-// ----------------------------------------------------------------------------
 TEST_CASE_METHOD(ActionPromptLayoutFixture,
                  "ActionPromptModal: long labels spread over several lines instead of clipping",
                  "[action_prompt][layout][ui_integration]") {
@@ -256,10 +248,8 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
     modal_.hide();
 }
 
-// ----------------------------------------------------------------------------
 // prompt_button_group_start/end: each group is a row of its own, and the
 // ungrouped buttons around it are not pulled into it.
-// ----------------------------------------------------------------------------
 namespace {
 int32_t screen_y(lv_obj_t* obj) {
     lv_area_t a;
@@ -536,9 +526,7 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
     modal_.hide();
 }
 
-// ----------------------------------------------------------------------------
 // choose_button_row_layout(): the row layout decision, without widgets
-// ----------------------------------------------------------------------------
 TEST_CASE("choose_button_row_layout picks wrap, one row or a grid", "[action_prompt][layout]") {
     using helix::ui::ButtonRowKind;
     using helix::ui::choose_button_row_layout;
@@ -604,10 +592,8 @@ TEST_CASE("choose_button_row_layout picks wrap, one row or a grid", "[action_pro
     }
 }
 
-// ----------------------------------------------------------------------------
 // AFC_CALIBRATION on a six-unit AFC: a grid of unit buttons, every one
 // reachable by scrolling, and both footer buttons on the card.
-// ----------------------------------------------------------------------------
 namespace {
 
 lv_area_t coords_of(lv_obj_t* obj) {

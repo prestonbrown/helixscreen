@@ -325,9 +325,7 @@ TEST_CASE("KlipperConfigEditor - include resolution", "[config][includes]") {
     }
 }
 
-// ============================================================================
 // apply_edits() tests
-// ============================================================================
 
 TEST_CASE("apply_edits changes existing key value", "[mpc_config_edit]") {
     KlipperConfigEditor editor;
@@ -449,13 +447,11 @@ TEST_CASE("apply_edits REMOVE_KEY comments out the key", "[mpc_config_edit]") {
     REQUIRE(result->find("pid_ki: 1.292") != std::string::npos);
 }
 
-// ============================================================================
 // Glob includes — the conf.d/*.cfg layout
 //
 // Reproduces the layout on a Voron whose printer.cfg carries
 // `[include conf.d/*.cfg]` and whose [input_shaper] lives in
 // conf.d/options.cfg. Editing input shaper settings has to find that file.
-// ============================================================================
 
 TEST_CASE("KlipperConfigEditor - glob include resolution", "[config][includes][glob]") {
     KlipperConfigEditor editor;
@@ -497,14 +493,12 @@ TEST_CASE("KlipperConfigEditor - glob include resolution", "[config][includes][g
     }
 }
 
-// ============================================================================
 // Mock-backed config file serving
 //
 // The file-transfer mock reads from assets/test_gcodes/ by basename, so a
 // nested config path like conf.d/options.cfg can never be served. An
 // injectable in-memory map is what makes the async config-editing paths
 // testable at all.
-// ============================================================================
 
 TEST_CASE("MoonrakerAPIMock serves injected config files by full path", "[config][editor][mock]") {
     helix::PrinterState state;
@@ -568,14 +562,12 @@ TEST_CASE("MoonrakerAPIMock serves injected config files by full path", "[config
     }
 }
 
-// ============================================================================
 // load_config_files() over Moonraker — the glob-include layout
 //
 // resolve_includes() is pure and handles globs, so the download step must not
 // skip an include containing '*': a section living in a glob-included file
 // would never be in the map and safe_multi_edit() would fail with "Section not
 // found".
-// ============================================================================
 
 TEST_CASE("KlipperConfigEditor::load_config_files finds sections behind a glob include",
           "[config][editor][glob]") {
@@ -682,13 +674,11 @@ TEST_CASE("KlipperConfigEditor::load_config_files still resolves plain includes"
     CHECK(editor.get_cached_file("probe.cfg").has_value());
 }
 
-// ============================================================================
 // Creating a section that is not in the file yet
 //
 // A printer that has never been shaper-calibrated has no [input_shaper] at all,
 // so "edit the section" is not enough — the section itself has to be created,
 // above the SAVE_CONFIG block Klipper owns.
-// ============================================================================
 
 TEST_CASE("apply_edits creates an absent section", "[config][editor]") {
     KlipperConfigEditor editor;
@@ -809,7 +799,6 @@ TEST_CASE("add_section places a new section above SAVE_CONFIG", "[config][editor
     }
 }
 
-// ============================================================================
 // safe_multi_edit() and a section no active file declares
 //
 // apply_edits() creates an absent section for an all-ADD_KEY list, so
@@ -821,7 +810,6 @@ TEST_CASE("add_section places a new section above SAVE_CONFIG", "[config][editor
 //
 // Both cases here return before any HttpExecutor work is submitted, so neither
 // leaves a worker behind.
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "safe_multi_edit creates an absent section for an all-ADD_KEY edit list",
@@ -921,7 +909,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(*written == root);
 }
 
-// ============================================================================
 // The FIRMWARE_RESTART health monitor must not outlive the editor
 //
 // The monitor runs on an HttpExecutor::fast() worker and captures `this` (a
@@ -930,7 +917,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
 // (StaticPanelRegistry::destroy_all, application.cpp) well before the executor
 // workers are stopped, so the destructor is what has to cancel the monitor and
 // wait for it - otherwise the poll loop dereferences a freed editor.
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "KlipperConfigEditor destructor cancels and joins the restart health monitor",

@@ -138,9 +138,7 @@ int extra_children(const BouncingPrinterScreensaver& ss) {
 
 } // namespace
 
-// ============================================================================
 // Bouncing printer and logo
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "the sprite fills with colour from the bottom as the print goes",
                  "[screensaver][bounce]") {
@@ -333,9 +331,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a failed print tints the sprite red", "[scree
     CHECK(ss->confetti() == nullptr);
 }
 
-// ============================================================================
 // Flying toasters
-// ============================================================================
 
 namespace {
 
@@ -497,9 +493,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a finished print pops toast", "[screensaver][
     idle.done(4000 / 33);
 }
 
-// ============================================================================
 // Restarting on a finished print
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a bouncing saver restarted on a finished print, its old overlay not yet deleted, "

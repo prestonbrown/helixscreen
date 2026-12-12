@@ -33,17 +33,13 @@ static void drain() {
     helix::ui::UpdateQueue::instance().drain();
 }
 
-// ============================================================================
 // Test Panel Class - Mimics a real panel for testing
-// ============================================================================
 
 struct TestPanel {
     int int_value = 0;
 };
 
-// ============================================================================
 // Deferred safety test — observer reassignment during notification
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "Factory: observe<int> safe under observer reassignment",
                  "[factory][observer][safety]") {
@@ -88,9 +84,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Factory: observe<int> safe under observer rea
     inner_guard.reset();
 }
 
-// ============================================================================
 // Dispatch and teardown contract, pinned for every family
-// ============================================================================
 
 namespace {
 bool queue_empty() {
@@ -377,13 +371,11 @@ TEST_CASE_METHOD(LVGLTestFixture,
     guard.reset();
 }
 
-// ============================================================================
 // SubjectLifetime with several holders: ObserverGuard detects a dead subject by
 // the bool value, not by shared_ptr expiry (#816).
 //
 // When a dynamic subject is destroyed, the source sets *lifetime = false then
 // resets its shared_ptr. Other services may still hold copies (refcount > 0).
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "SubjectLifetime: guard skips remove when bool is false but refcount > 0",

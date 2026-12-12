@@ -97,9 +97,7 @@ class MockProbeDiscoveryFixture : public LVGLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // 1. The mock's configfile payload carries a probe section
-// ============================================================================
 
 TEST_CASE_METHOD(MockProbeDiscoveryFixture,
                  "Mock configfile.config carries a probe section with z_offset",
@@ -158,9 +156,7 @@ TEST_CASE_METHOD(MockProbeDiscoveryFixture,
     }
 }
 
-// ============================================================================
 // 2. discover_printer() feeds that section to ProbeSensorManager
-// ============================================================================
 
 TEST_CASE_METHOD(MockProbeDiscoveryFixture,
                  "MoonrakerClientMock::discover_printer seeds probe z_offset from configfile",
@@ -213,9 +209,7 @@ TEST_CASE_METHOD(MockProbeDiscoveryFixture,
     REQUIRE(psm.get_z_offset() == Catch::Approx(-0.185f));
 }
 
-// ============================================================================
 // 3. The mock's probe status matches what each upstream module publishes
-// ============================================================================
 
 namespace {
 
@@ -335,9 +329,7 @@ TEST_CASE_METHOD(MockProbeDiscoveryFixture, "Mock objects list carries each prob
     }
 }
 
-// ============================================================================
 // 4. A configfile-only accelerometer reaches AccelSensorManager
-// ============================================================================
 
 namespace {
 

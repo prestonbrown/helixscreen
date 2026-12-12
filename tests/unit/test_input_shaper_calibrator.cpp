@@ -123,9 +123,7 @@ class HomingGateAPI : public MoonrakerAPI {
 
 } // namespace
 
-// ============================================================================
 // Test Fixture
-// ============================================================================
 
 /**
  * @brief Test fixture for InputShaperCalibrator testing
@@ -277,9 +275,7 @@ class InputShaperCalibratorTestFixture : public LVGLTestFixture {
     std::string captured_error_;
 };
 
-// ============================================================================
 // State Machine Tests
-// ============================================================================
 
 TEST_CASE_METHOD(InputShaperCalibratorTestFixture, "InputShaperCalibrator initial state is IDLE",
                  "[calibrator][input_shaper][state]") {
@@ -365,9 +361,7 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture, "cancel() is safe to call whe
     REQUIRE(calibrator_.get_state() == InputShaperCalibrator::State::IDLE);
 }
 
-// ============================================================================
 // check_accelerometer() Tests
-// ============================================================================
 
 TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
                  "check_accelerometer changes state to CHECKING_ADXL",
@@ -458,9 +452,7 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
     CHECK(calibrator_.get_state() == InputShaperCalibrator::State::IDLE);
 }
 
-// ============================================================================
 // run_calibration() Tests
-// ============================================================================
 
 TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
                  "run_calibration transitions to the axis's TESTING state",
@@ -620,9 +612,7 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
     CHECK(calibrator_.get_state() == InputShaperCalibrator::State::TESTING_Y);
 }
 
-// ============================================================================
 // Progress Callback Tests
-// ============================================================================
 
 TEST_CASE_METHOD(InputShaperCalibratorTestFixture, "progress callback is called during calibration",
                  "[calibrator][input_shaper][progress]") {
@@ -662,9 +652,7 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture, "progress callback is called 
     CHECK(saw_analyzing);
 }
 
-// ============================================================================
 // apply_settings() Tests
-// ============================================================================
 
 TEST_CASE_METHOD(InputShaperCalibratorTestFixture, "apply_settings sends SET_INPUT_SHAPER",
                  "[calibrator][input_shaper][apply]") {
@@ -802,9 +790,7 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture, "apply_settings accepts a ver
     CHECK(mock_client_.gcode_script_history()[0].find("SHAPER_FREQ_X=1000") != std::string::npos);
 }
 
-// ============================================================================
 // Error Handling Tests
-// ============================================================================
 
 TEST_CASE_METHOD(InputShaperCalibratorTestFixture, "error callback receives meaningful message",
                  "[calibrator][input_shaper][error]") {
@@ -864,9 +850,7 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
     CHECK(calibrator_.get_state() == InputShaperCalibrator::State::IDLE);
 }
 
-// ============================================================================
 // Move Semantics Tests
-// ============================================================================
 
 TEST_CASE("InputShaperCalibrator is movable", "[calibrator][input_shaper][move]") {
     // Pins the unique_ptr<AsyncLifetimeGuard> indirection documented at
@@ -883,9 +867,7 @@ TEST_CASE("InputShaperCalibrator is movable", "[calibrator][input_shaper][move]"
     CHECK(calibrator3.get_state() == InputShaperCalibrator::State::IDLE);
 }
 
-// ============================================================================
 // Integration Scenario Tests
-// ============================================================================
 
 TEST_CASE_METHOD(InputShaperCalibratorTestFixture, "Full calibration workflow scenario",
                  "[calibrator][input_shaper][integration]") {
@@ -929,9 +911,7 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture, "Full calibration workflow sc
     reset_callbacks();
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE_METHOD(InputShaperCalibratorTestFixture, "multiple cancel calls are safe",
                  "[calibrator][input_shaper][edge_case]") {
@@ -961,9 +941,7 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture, "get_results is always valid 
     CHECK(calibrator_.get_state() == InputShaperCalibrator::State::IDLE);
 }
 
-// ============================================================================
 // firmware_halt_message() — classify firmware-halt faults (#1021)
-// ============================================================================
 //
 // When a calibration command (G28, MEASURE_AXES_NOISE, SHAPER_CALIBRATE)
 // trips a Klipper "Internal error on command" / shutdown — e.g. the Creality

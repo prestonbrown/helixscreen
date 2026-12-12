@@ -182,9 +182,7 @@ TEST_CASE_METHOD(SenderFixture, "move sender: a coalesced move is dropped once m
     CHECK(held().size() == 2);
 }
 
-// ============================================================================
 // Z goes out absolute, never below the floor
-// ============================================================================
 
 TEST_CASE_METHOD(SenderFixture, "move sender: a Z jog goes out as an absolute target",
                  "[move_sender][z-floor]") {

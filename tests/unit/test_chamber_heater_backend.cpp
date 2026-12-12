@@ -472,9 +472,7 @@ TEST_CASE("keyword_confidence pins the keyword rule", "[chamber][backend]") {
     }
 }
 
-// ============================================================================
 // Dryer (#1299)
-// ============================================================================
 
 // Stock drives a drying cycle through two commands that take whole hours, and
 // the binding refuses anything outside 1-12. The cycle is the appliance

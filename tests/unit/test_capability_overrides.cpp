@@ -10,9 +10,7 @@
 
 using json = nlohmann::json;
 
-// ============================================================================
 // OverrideState Parsing Tests
-// ============================================================================
 
 TEST_CASE("CapabilityOverrides - parse_state", "[printer][overrides]") {
     SECTION("Parses 'auto' variants") {
@@ -54,9 +52,7 @@ TEST_CASE("CapabilityOverrides - state_to_string", "[printer][overrides]") {
     REQUIRE(CapabilityOverrides::state_to_string(OverrideState::DISABLE) == "disable");
 }
 
-// ============================================================================
 // Override State Tests
-// ============================================================================
 
 TEST_CASE("CapabilityOverrides - get/set override", "[printer][overrides]") {
     CapabilityOverrides overrides;
@@ -84,9 +80,7 @@ TEST_CASE("CapabilityOverrides - get/set override", "[printer][overrides]") {
     }
 }
 
-// ============================================================================
 // Three-State Logic Tests
-// ============================================================================
 
 TEST_CASE("CapabilityOverrides - is_available logic", "[printer][overrides]") {
     CapabilityOverrides overrides;
@@ -168,9 +162,7 @@ TEST_CASE("CapabilityOverrides - convenience methods", "[printer][overrides]") {
     }
 }
 
-// ============================================================================
 // No Capabilities Set Tests
-// ============================================================================
 
 TEST_CASE("CapabilityOverrides - no capabilities set", "[printer][overrides]") {
     CapabilityOverrides overrides;
@@ -192,9 +184,7 @@ TEST_CASE("CapabilityOverrides - no capabilities set", "[printer][overrides]") {
     }
 }
 
-// ============================================================================
 // Summary Tests
-// ============================================================================
 
 TEST_CASE("CapabilityOverrides - summary", "[printer][overrides]") {
     CapabilityOverrides overrides;
@@ -233,9 +223,7 @@ TEST_CASE("CapabilityOverrides - summary", "[printer][overrides]") {
     }
 }
 
-// ============================================================================
 // Speaker Override Tests
-// ============================================================================
 
 TEST_CASE("CapabilityOverrides - speaker override", "[printer][overrides]") {
     CapabilityOverrides overrides;
@@ -312,9 +300,7 @@ TEST_CASE("CapabilityOverrides - led override", "[printer][overrides]") {
     }
 }
 
-// ============================================================================
 // Copy and Move Tests
-// ============================================================================
 
 TEST_CASE("CapabilityOverrides - copy semantics", "[printer][overrides]") {
     CapabilityOverrides original;

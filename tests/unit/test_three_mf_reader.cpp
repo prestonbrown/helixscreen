@@ -468,9 +468,7 @@ TEST_CASE_METHOD(ReaderFixture,
     CHECK(transfers.ranges == 2);
 }
 
-// ---------------------------------------------------------------------------
 // model_settings.config through the reader
-// ---------------------------------------------------------------------------
 
 namespace {
 

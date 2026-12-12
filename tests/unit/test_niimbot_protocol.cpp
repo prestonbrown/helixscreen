@@ -10,9 +10,7 @@
 using namespace helix;
 using namespace helix::label;
 
-// ============================================================================
 // Packet building
-// ============================================================================
 
 TEST_CASE("niimbot_build_packet - basic structure", "[niimbot][protocol]") {
     auto pkt = niimbot_build_packet(NiimbotCmd::Heartbeat, uint8_t(0x01));
@@ -63,9 +61,7 @@ TEST_CASE("niimbot_build_packet - multi-byte data", "[niimbot][protocol]") {
     REQUIRE(pkt[3] == 0x04);   // length
 }
 
-// ============================================================================
 // Print job building
-// ============================================================================
 
 TEST_CASE("niimbot_build_print_job - produces correct packet sequence", "[niimbot][protocol]") {
     // Create a small 8x4 bitmap (1 byte wide, 4 rows)
@@ -135,9 +131,7 @@ TEST_CASE("niimbot_build_print_job - blank rows use PrintEmptyRow", "[niimbot][p
     REQUIRE(found_empty);
 }
 
-// ============================================================================
 // Label sizes
-// ============================================================================
 
 TEST_CASE("niimbot_b21_sizes - returns valid sizes", "[niimbot][protocol]") {
     auto sizes = niimbot_b21_sizes();

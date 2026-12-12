@@ -52,9 +52,7 @@ void configure_slot(const std::string& slot_name, const std::string& macro) {
 
 } // namespace
 
-// ============================================================================
 // Configured macro validation
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture, "Configured macro the printer defines stays usable",
                  "[standard_macros][macro_availability]") {
@@ -131,9 +129,7 @@ TEST_CASE_METHOD(HelixTestFixture, "Demoted macro survives a save of another slo
             "CLEAR_NOZZLE");
 }
 
-// ============================================================================
 // Reactivity — availability tracks the printer's live macro list
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "Macro availability flips when the printer's macro list changes",
                  "[standard_macros][macro_availability][reactive]") {
@@ -185,9 +181,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Macro availability flips when the printer's m
     lv_observer_delete(obs);
 }
 
-// ============================================================================
 // Filament dispatch — a phantom macro must not win tier 1
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture, "Missing Load macro falls through to the raw-gcode tier",
                  "[standard_macros][macro_availability][filament]") {
@@ -233,9 +227,7 @@ TEST_CASE_METHOD(HelixTestFixture, "Present Load macro still wins tier 1",
     REQUIRE(plan.tier == helix::ui::FilamentTier::Macro);
 }
 
-// ============================================================================
 // Controls panel — the rendered button follows the printer, not the config file
-// ============================================================================
 
 namespace {
 

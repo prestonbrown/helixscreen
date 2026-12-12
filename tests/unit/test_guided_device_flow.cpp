@@ -369,9 +369,7 @@ TEST_CASE_METHOD(GuidedFlowFixture, "section action buttons take the standard bu
     CHECK(lv_obj_get_height(btn) == theme_manager_get_spacing("button_height"));
 }
 
-// ============================================================================
 // Controls come from the setting_*_row components and carry every field
-// ============================================================================
 
 TEST_CASE_METHOD(GuidedFlowFixture, "a disabled control is locked, and a toggle says why",
                  "[ams][device-section]") {

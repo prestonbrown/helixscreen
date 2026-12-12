@@ -59,9 +59,7 @@ struct CacheReset {
 
 } // namespace
 
-// ============================================================================
 // Detection
-// ============================================================================
 
 TEST_CASE("INDX: the indx object alone registers the backend", "[ams][indx][detect]") {
     auto hw = discover(indx_objects());
@@ -134,9 +132,7 @@ TEST_CASE("INDX: one extruder and T<n> macros never also register a tool changer
     }
 }
 
-// ============================================================================
 // Contract
-// ============================================================================
 
 TEST_CASE("INDX: the stock macro set is recognized", "[ams][indx][contract]") {
     auto contract = indx::check_contract(discover(indx_objects()));
@@ -229,9 +225,7 @@ TEST_CASE("INDX: docks_calibrated comes from indx_api.screen, never TOOL_POSITIO
     CHECK(subs["gcode_macro TOOL_POSITIONS"] == json::array({"tool_count", "no_heat_tools"}));
 }
 
-// ============================================================================
 // Status
-// ============================================================================
 
 TEST_CASE("INDX: active_tool -1 and n", "[ams][indx][status]") {
     auto empty =
@@ -332,9 +326,7 @@ TEST_CASE("INDX: a frame with nothing INDX in it reads as nothing", "[ams][indx]
     CHECK_FALSE(indx::read_status(json::array()).has_value());
 }
 
-// ============================================================================
 // Commands
-// ============================================================================
 
 TEST_CASE("INDX: change sends T<n> when the macro exists, else CHANGE_TOOL",
           "[ams][indx][commands]") {
@@ -395,9 +387,7 @@ TEST_CASE("INDX: unknown dock calibration never refuses motion",
     CHECK(indx::motion_blocked_reason(ok, state).empty());
 }
 
-// ============================================================================
 // Heat
-// ============================================================================
 
 TEST_CASE("INDX: heating needs a mounted tool with a hotend", "[ams][indx][heat]") {
     CHECK_FALSE(indx::heat_blocked_reason(-1, {}).empty());
@@ -406,9 +396,7 @@ TEST_CASE("INDX: heating needs a mounted tool with a hotend", "[ams][indx][heat]
     CHECK(indx::heat_blocked_reason(0, {}).empty());
 }
 
-// ============================================================================
 // Phase-3 device actions
-// ============================================================================
 
 namespace {
 
@@ -546,9 +534,7 @@ TEST_CASE("INDX contract: filament model command", "[ams][indx][contract]") {
     CHECK_FALSE(indx::preset_for_material("Xenomat-9", presets).has_value());
 }
 
-// ============================================================================
 // The INDX Suite's screen API (indx_api.screen, API 1.2)
-// ============================================================================
 
 namespace {
 

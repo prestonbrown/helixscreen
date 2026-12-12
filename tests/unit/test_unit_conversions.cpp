@@ -8,9 +8,7 @@
 using namespace helix::units;
 using json = nlohmann::json;
 
-// ============================================================================
 // Temperature Conversion Tests
-// ============================================================================
 
 TEST_CASE("to_decidegrees converts correctly", "[unit_conversions][temperature]") {
     SECTION("zero degrees") {
@@ -42,9 +40,7 @@ TEST_CASE("from_decidegrees converts correctly", "[unit_conversions][temperature
     REQUIRE(from_decidegrees(-100) == -10.0);
 }
 
-// ============================================================================
 // Percent Conversion Tests
-// ============================================================================
 
 TEST_CASE("to_percent converts correctly", "[unit_conversions][percent]") {
     SECTION("standard values") {
@@ -85,9 +81,7 @@ TEST_CASE("from_percent converts correctly", "[unit_conversions][percent]") {
     REQUIRE(from_percent(150) == 1.5);
 }
 
-// ============================================================================
 // Length Conversion Tests
-// ============================================================================
 
 TEST_CASE("to_centimm converts correctly", "[unit_conversions][length]") {
     SECTION("standard values") {
@@ -114,9 +108,7 @@ TEST_CASE("from_centimm converts correctly", "[unit_conversions][length]") {
     REQUIRE(from_centimm(-100) == -1.0);
 }
 
-// ============================================================================
 // Speed Conversion Tests
-// ============================================================================
 
 TEST_CASE("json_to_* convert a numeric field and fall back to the default otherwise",
           "[unit_conversions][json]") {
@@ -159,9 +151,7 @@ TEST_CASE("mm_per_sec_to_mm_per_min converts correctly", "[unit_conversions][spe
     REQUIRE(mm_per_sec_to_mm_per_min(100.0) == 6000);
 }
 
-// ============================================================================
 // Round-trip Tests
-// ============================================================================
 
 TEST_CASE("round-trip conversions maintain precision", "[unit_conversions][roundtrip]") {
     SECTION("temperature round-trip") {

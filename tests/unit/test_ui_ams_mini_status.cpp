@@ -713,9 +713,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_mini: both create paths share the frame
     lv_obj_delete(host);
 }
 
-// ============================================================================
 // The home Filament tile: its caption gives way to the spool view
-// ============================================================================
 
 namespace {
 /// What the home Filament tile draws at one box.

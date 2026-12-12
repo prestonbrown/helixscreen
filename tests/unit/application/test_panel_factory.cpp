@@ -19,9 +19,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // PanelFactory Constants Tests
-// ============================================================================
 
 TEST_CASE("PanelFactory has correct panel count", "[application][panels]") {
     REQUIRE(kUiPanelCount == 6);

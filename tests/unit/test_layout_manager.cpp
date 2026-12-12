@@ -19,9 +19,7 @@ struct LayoutFixture {
     }
 };
 
-// ============================================================================
 // Screen dimensions
-// ============================================================================
 
 TEST_CASE_METHOD(LayoutFixture, "LayoutManager stores screen dimensions", "[layout-manager]") {
     auto& lm = LayoutManager::instance();
@@ -47,9 +45,7 @@ TEST_CASE_METHOD(LayoutFixture, "LayoutManager stores screen dimensions", "[layo
     }
 }
 
-// ============================================================================
 // Detection via init()
-// ============================================================================
 
 TEST_CASE_METHOD(LayoutFixture, "Standard landscape resolutions", "[layout-manager]") {
     auto& lm = LayoutManager::instance();
@@ -167,9 +163,7 @@ TEST_CASE_METHOD(LayoutFixture, "Square resolution is STANDARD", "[layout-manage
     REQUIRE(lm.type() == LayoutType::STANDARD);
 }
 
-// ============================================================================
 // Override
-// ============================================================================
 
 TEST_CASE_METHOD(LayoutFixture, "Override forces layout type", "[layout-manager]") {
     auto& lm = LayoutManager::instance();
@@ -212,9 +206,7 @@ TEST_CASE_METHOD(LayoutFixture, "Empty override clears override", "[layout-manag
     REQUIRE(lm.type() == LayoutType::STANDARD);
 }
 
-// ============================================================================
 // is_standard()
-// ============================================================================
 
 TEST_CASE_METHOD(LayoutFixture, "is_standard returns true only for STANDARD", "[layout-manager]") {
     auto& lm = LayoutManager::instance();
@@ -249,9 +241,7 @@ TEST_CASE_METHOD(LayoutFixture, "is_standard returns true only for STANDARD", "[
     }
 }
 
-// ============================================================================
 // name()
-// ============================================================================
 
 TEST_CASE_METHOD(LayoutFixture, "name returns correct string for each type", "[layout-manager]") {
     auto& lm = LayoutManager::instance();
@@ -286,9 +276,7 @@ TEST_CASE_METHOD(LayoutFixture, "name returns correct string for each type", "[l
     }
 }
 
-// ============================================================================
 // What a resize asks of the built views (#1261)
-// ============================================================================
 
 TEST_CASE("a resize is a rotation only when it crosses portrait and landscape",
           "[layout-manager][runtime-rotation]") {

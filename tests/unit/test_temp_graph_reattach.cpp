@@ -122,9 +122,7 @@ std::unique_ptr<TempGraphController> make_stale_controller(lv_obj_t* parent, int
 
 } // namespace
 
-// ============================================================================
 // The attach-time fire must not reach the chart
-// ============================================================================
 
 TEST_CASE_METHOD(TempGraphReattachFixture,
                  "Reattach does not push the stale subject value onto the chart",

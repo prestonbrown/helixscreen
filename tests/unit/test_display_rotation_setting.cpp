@@ -29,9 +29,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Index <-> degrees mapping
-// ============================================================================
 
 TEST_CASE("DisplayRotation: dropdown index maps to degrees", "[display_settings][rotation]") {
     REQUIRE(DisplaySettingsManager::index_to_rotation_degrees(0) == 0);
@@ -56,9 +54,7 @@ TEST_CASE("DisplayRotation: dropdown index maps to degrees", "[display_settings]
     REQUIRE(DisplaySettingsManager::rotation_degrees_to_index(360) == 0);
 }
 
-// ============================================================================
 // Persistence
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "DisplayRotation: each value persists to /display/rotate",
                  "[display_settings][rotation]") {
@@ -100,9 +96,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplayRotation: probe is pinned even when ch
     REQUIRE(config->get<bool>("/display/rotation_probed", false) == true);
 }
 
-// ============================================================================
 // Validation and no-op handling
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "DisplayRotation: out-of-range values are rejected, not stored",
                  "[display_settings][rotation]") {
@@ -144,9 +138,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplayRotation: restart is signalled only on
     REQUIRE(DisplaySettingsManager::instance().set_display_rotation(0) == false);
 }
 
-// ============================================================================
 // The settings row itself
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "DisplayRotation: the settings row is present and populated",
                  "[display_settings][rotation][ui]") {
@@ -261,9 +253,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     path = saved_path;
 }
 
-// ============================================================================
 // Screen Orientation: the apps' live rotation policy (#1261, #2122)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "ScreenOrientation: the row shows only in the apps and follows the setting",
@@ -321,9 +311,7 @@ TEST_CASE("ScreenOrientation: each choice allows its orientations on iOS",
     CHECK(std::string(helix::sdl_orientations_for(7)) == portrait);
 }
 
-// ============================================================================
 // The dim-timeout row: Screen Dim, Screensaver after, or neither
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "DimRow: settings_dim_row_kind shows at most one row",
                  "[display_settings][dim_row][ui]") {

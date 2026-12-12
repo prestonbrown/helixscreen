@@ -200,9 +200,7 @@ TEST_CASE_METHOD(PowerPanelTeardownFixture,
     CHECK(PowerPanelTestAccess::device_row_count(panel()) == 0);
 }
 
-// ============================================================================
 // Row teardown must not delete synchronously inside an UpdateQueue batch
-// ============================================================================
 //
 // clear_device_list() runs from populate_device_list(), whose only production
 // caller is the deferred get_power_devices reply. Deleting N rows synchronously

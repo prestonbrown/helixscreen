@@ -91,9 +91,7 @@ json ready(json record) {
 
 } // namespace
 
-// ============================================================================
 // Decision
-// ============================================================================
 
 TEST_CASE("file analysis is asked of the plugin only while the feature is ready",
           "[plugin_file_analysis]") {
@@ -122,9 +120,7 @@ TEST_CASE("file analysis is asked of the plugin only while the feature is ready"
     }
 }
 
-// ============================================================================
 // Reply
-// ============================================================================
 
 TEST_CASE("a ready reply carries the record", "[plugin_file_analysis]") {
     const FileAnalysisReply reply = helix::parse_file_analysis_reply(ready(record_json()));
@@ -177,9 +173,7 @@ TEST_CASE("pending, disabled and unreadable replies carry no record", "[plugin_f
           FileAnalysisReply::Status::Invalid);
 }
 
-// ============================================================================
 // Merge
-// ============================================================================
 
 TEST_CASE("the record answers per field; what it leaves open keeps the metadata's",
           "[plugin_file_analysis]") {
@@ -220,9 +214,7 @@ TEST_CASE("a record with no tools changes nothing", "[plugin_file_analysis]") {
     CHECK(facts.palette.colors == std::vector<std::string>{"#ABCDEF"});
 }
 
-// ============================================================================
 // FileStartFactsLoader
-// ============================================================================
 
 namespace {
 
@@ -414,9 +406,7 @@ TEST_CASE_METHOD(AnalysisLoaderFixture,
     }
 }
 
-// ============================================================================
 // Layer index sidecar fetch
-// ============================================================================
 
 TEST_CASE_METHOD(AnalysisLoaderFixture, "the sidecar the record names reaches the load",
                  "[plugin_file_analysis][layer_index]") {

@@ -28,9 +28,7 @@ Ipv4Config static_config(const char* address, int prefix, const char* gateway,
 
 } // namespace
 
-// ============================================================================
 // Address arithmetic
-// ============================================================================
 
 TEST_CASE("parse_ipv4 accepts only a strict dotted quad", "[ipv4]") {
     REQUIRE(parse_ipv4("192.168.1.50") == 0xC0A80132u);
@@ -93,9 +91,7 @@ TEST_CASE("prefix_to_netmask covers both ends", "[ipv4]") {
     REQUIRE(prefix_to_netmask(-3) == "0.0.0.0");
 }
 
-// ============================================================================
 // Form validation
-// ============================================================================
 
 TEST_CASE("validate_ipv4_form accepts a good form and builds the config", "[ipv4]") {
     const auto v =
@@ -232,9 +228,7 @@ TEST_CASE("Ipv4Link names round-trip", "[ipv4]") {
     REQUIRE_FALSE(ipv4_link_from_name("bluetooth"));
 }
 
-// ============================================================================
 // Mock backend store
-// ============================================================================
 
 TEST_CASE("MockIpv4Config stores what is applied and can be told to fail", "[ipv4]") {
     unsetenv("HELIX_MOCK_IPV4_APPLY_FAIL");
@@ -258,9 +252,7 @@ TEST_CASE("MockIpv4Config stores what is applied and can be told to fail", "[ipv
     REQUIRE(got == s);
 }
 
-// ============================================================================
 // NetworkManager
-// ============================================================================
 
 TEST_CASE("nm_active_uuid_for_device and nm_uuid_is_active read the active rows", "[ipv4]") {
     const std::string out = "aaaa-1111:eth0\n"
@@ -333,9 +325,7 @@ TEST_CASE("nm_ipv4_modify_argv writes manual and auto", "[ipv4]") {
                                                   "ipv4.gateway", "", "ipv4.dns", "9.9.9.9"});
 }
 
-// ============================================================================
 // Confirm-or-revert
-// ============================================================================
 
 TEST_CASE("Ipv4RevertCountdown counts whole seconds on the caller's clock", "[ipv4]") {
     Ipv4RevertCountdown c;
@@ -439,9 +429,7 @@ TEST_CASE("only another run's record for the link is stale", "[ipv4]") {
     REQUIRE_FALSE(is_stale_pending_ipv4_revert(p, Ipv4Link::Wifi));
 }
 
-// ============================================================================
 // Restore targets (prestonbrown/helixscreen#1900 review)
-// ============================================================================
 
 TEST_CASE("nm_inactive_profile_for_link picks the newest idle profile of the link's type",
           "[ipv4]") {

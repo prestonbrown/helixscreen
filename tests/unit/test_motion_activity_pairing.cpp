@@ -58,9 +58,7 @@ class MotionPairingFixture : public helix::BusyGuardFixture {
 
 } // namespace
 
-// ============================================================================
 // Balanced on both terminal paths
-// ============================================================================
 
 TEST_CASE_METHOD(MotionPairingFixture,
                  "motion execute_gcode balances the inflight count on the success path",
@@ -103,9 +101,7 @@ TEST_CASE_METHOD(MotionPairingFixture,
     CHECK(drain_inflight() == 0);
 }
 
-// ============================================================================
 // Exactly one note_done per stamped send
-// ============================================================================
 
 TEST_CASE_METHOD(MotionPairingFixture, "motion execute_gcode stamps exactly one note_done per send",
                  "[motion][busy_guard][mock]") {
@@ -122,9 +118,7 @@ TEST_CASE_METHOD(MotionPairingFixture, "motion execute_gcode stamps exactly one 
     CHECK(drain_inflight() == 2);
 }
 
-// ============================================================================
 // Non-discretionary gcode is never attributed to app motion
-// ============================================================================
 
 TEST_CASE_METHOD(MotionPairingFixture, "motion execute_gcode never stamps non-discretionary gcode",
                  "[motion][busy_guard][mock]") {
@@ -145,9 +139,7 @@ TEST_CASE_METHOD(MotionPairingFixture, "motion execute_gcode never stamps non-di
     CHECK_FALSE(motion_note_done_fired());
 }
 
-// ============================================================================
 // Early-return guard paths never stamp
-// ============================================================================
 
 TEST_CASE_METHOD(MotionPairingFixture,
                  "motion execute_gcode does not stamp when the busy guard refuses the send",

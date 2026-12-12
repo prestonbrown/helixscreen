@@ -15,9 +15,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // Info Retrieval Tests
-// ============================================================================
 
 TEST_CASE("Ethernet Manager: get_info returns valid struct", "[network][info]") {
     EthernetManager manager;
@@ -34,9 +32,7 @@ TEST_CASE("Ethernet Manager: get_info returns valid struct", "[network][info]") 
     }
 }
 
-// ============================================================================
 // IP Address Retrieval Tests
-// ============================================================================
 
 TEST_CASE("Ethernet Manager: get_ip_address behavior", "[network][ip]") {
     EthernetManager manager;
@@ -64,9 +60,7 @@ TEST_CASE("Ethernet Manager: get_ip_address behavior", "[network][ip]") {
     }
 }
 
-// ============================================================================
 // Mock Backend Tests (if using mock)
-// ============================================================================
 
 #ifdef USE_MOCK_ETHERNET
 TEST_CASE("Ethernet Manager: Mock backend returns expected values", "[network][mock]") {
@@ -90,9 +84,7 @@ TEST_CASE("Ethernet Manager: Mock backend returns expected values", "[network][m
 }
 #endif
 
-// ============================================================================
 // Edge Cases and Error Handling
-// ============================================================================
 
 TEST_CASE("Ethernet Manager: Multiple info queries", "[network][info]") {
     EthernetManager manager;
@@ -124,9 +116,7 @@ TEST_CASE("Ethernet Manager: Repeated interface checks", "[network][interface]")
     REQUIRE(result2 == result3);
 }
 
-// ============================================================================
 // Integration Tests
-// ============================================================================
 
 TEST_CASE("Ethernet Manager: Interface and info consistency", "[network][integration]") {
     EthernetManager manager;
@@ -140,9 +130,7 @@ TEST_CASE("Ethernet Manager: Interface and info consistency", "[network][integra
     }
 }
 
-// ============================================================================
 // Async API Tests (proposed — must not block UI thread)
-// ============================================================================
 //
 // The synchronous get_info() path runs libhv ifconfig() + per-interface sysfs
 // reads which can stall the caller when NetworkManager / the kernel is wonky.
@@ -327,9 +315,7 @@ TEST_CASE("Ethernet selection reports the interface that carries traffic",
     }
 }
 
-// ============================================================================
 // Link observers (#1976)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "EthernetManager tells link observers about a cable change",
                  "[network][ethernet_link][1976]") {

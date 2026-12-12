@@ -292,9 +292,7 @@ TEST_CASE("AFC shared extruders: configfile extruder_name gives toolheads E<n> i
     CHECK(badges == expected);
 }
 
-// ============================================================================
 // The unresolvable-extruder warning must not fire before configfile answers
-// ============================================================================
 //
 // A section named `e0` is REQUIRED to carry `extruder_name` — AFC refuses to
 // start otherwise (AFC_extruder.py:384) — so any machine that boots already

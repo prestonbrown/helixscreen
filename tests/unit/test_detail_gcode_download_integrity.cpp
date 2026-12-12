@@ -164,9 +164,7 @@ class DetailDownloadFixture : public LVGLUITestFixture {
 
 } // namespace
 
-// ============================================================================
 // Fix 1: transient download failure must not poison the persistent cache
-// ============================================================================
 
 TEST_CASE_METHOD(DetailDownloadFixture,
                  "failed shared download does not persist a tools-used cache entry",
@@ -224,9 +222,7 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     pop_and_drain();
 }
 
-// ============================================================================
 // Fix 2: canonical disk probe + oversize-reject cleanup
-// ============================================================================
 
 TEST_CASE_METHOD(DetailDownloadFixture,
                  "stale on-disk copy with a mismatched size is re-downloaded",
@@ -299,9 +295,7 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     pop_and_drain();
 }
 
-// ============================================================================
 // Fix 3: timeout-fueled readiness must not authorize removal (settlement gate)
-// ============================================================================
 
 TEST_CASE_METHOD(DetailDownloadFixture,
                  "preflight timeout readiness does not authorize removing the file under a late "
@@ -372,9 +366,7 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     pop_and_drain();
 }
 
-// ============================================================================
 // Footer read: the chips' answer without the whole-file download + parse
-// ============================================================================
 
 TEST_CASE_METHOD(DetailDownloadFixture,
                  "footer read answers tools_used without downloading the whole file",
@@ -500,9 +492,7 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     pop_and_drain();
 }
 
-// ============================================================================
 // A tools-used cache hit must not suppress the footer read
-// ============================================================================
 //
 // ToolsUsedCache persists ONE of the three things a G-code footer answers: the
 // used-tool set. It says nothing about the per-tool colors or the per-tool
@@ -585,9 +575,7 @@ TEST_CASE_METHOD(DetailDownloadFixture, "nothing outstanding issues no footer re
     pop_and_drain();
 }
 
-// ============================================================================
 // A Print tap waits for the printer-stopping command check
-// ============================================================================
 
 namespace {
 
@@ -702,10 +690,8 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     pop_and_drain();
 }
 
-// ============================================================================
 // Files with nothing for the viewer to draw keep the thumbnail
 // (prestonbrown/helixscreen#1713)
-// ============================================================================
 
 namespace {
 int subject_int(const char* name) {
@@ -821,9 +807,7 @@ TEST_CASE_METHOD(DetailDownloadFixture, "A G-code file with no layers keeps the 
     pop_and_drain();
 }
 
-// ============================================================================
 // USB files: Moonraker has no copy until one is printed
-// ============================================================================
 
 namespace {
 

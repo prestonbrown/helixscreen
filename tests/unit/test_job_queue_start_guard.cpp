@@ -528,9 +528,7 @@ TEST_CASE_METHOD(QueuedStartFixture,
     CHECK(*pending == "0001");
 }
 
-// ============================================================================
 // The home tile's starter shares the after-start bookkeeping
-// ============================================================================
 
 namespace {
 
@@ -592,9 +590,7 @@ TEST_CASE_METHOD(QueuedStartFixture,
     CHECK(warnings.contains("Could not remove the job from the queue"));
 }
 
-// ============================================================================
 // The home tile's start button
-// ============================================================================
 
 namespace {
 

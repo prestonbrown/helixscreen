@@ -21,9 +21,7 @@
 
 using helix::mesh::BedMeshRenderThread;
 
-// ============================================================================
 // Lifecycle tests
-// ============================================================================
 
 TEST_CASE("BedMeshRenderThread stop without start is safe", "[bed_mesh][slow]") {
     BedMeshRenderThread thread;
@@ -57,9 +55,7 @@ TEST_CASE("BedMeshRenderThread destructor stops cleanly", "[bed_mesh][slow]") {
     thread.reset(); // destructor should join without hanging
 }
 
-// ============================================================================
 // Buffer access tests
-// ============================================================================
 
 TEST_CASE("BedMeshRenderThread buffer state before any render", "[bed_mesh][slow]") {
     BedMeshRenderThread thread;
@@ -80,9 +76,7 @@ TEST_CASE("BedMeshRenderThread buffer state before any render", "[bed_mesh][slow
     thread.stop();
 }
 
-// ============================================================================
 // Request coalescing / no-crash tests
-// ============================================================================
 
 TEST_CASE("BedMeshRenderThread request without renderer does not crash", "[bed_mesh][slow]") {
     BedMeshRenderThread thread;
@@ -153,9 +147,7 @@ TEST_CASE("BedMeshRenderThread set_colors is safe while running", "[bed_mesh][sl
     thread.stop();
 }
 
-// ============================================================================
 // Buffer ownership
-// ============================================================================
 
 namespace {
 struct MeshFixture {

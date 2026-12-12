@@ -216,9 +216,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
           "heater_generic chamber");
 }
 
-// ============================================================================
 // sensor_row sections
-// ============================================================================
 
 namespace {
 
@@ -622,9 +620,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Sensor settings: no section's last row draw
     }
 }
 
-// ============================================================================
 // Toggles, clicked on the real switches
-// ============================================================================
 
 namespace {
 

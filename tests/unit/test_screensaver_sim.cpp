@@ -39,9 +39,7 @@ struct Frame : helix::test::TestFrame {
 
 } // namespace
 
-// ============================================================================
 // StarfieldSim: one frame of stars
-// ============================================================================
 
 TEST_CASE("StarfieldSim dirties only around stars near the centre",
           "[screensaver][starfield_sim]") {
@@ -170,9 +168,7 @@ TEST_CASE("the active star count sets how many rects a frame pushes",
     CHECK(sim.active_count() == 1); // clamped: a level never empties the sky
 }
 
-// ============================================================================
 // StarfieldSim: the planet a print approaches
-// ============================================================================
 
 namespace {
 
@@ -405,9 +401,7 @@ TEST_CASE("a failed print's planet shrinks and drifts away", "[screensaver][star
     }
 }
 
-// ============================================================================
 // StarfieldScreensaver: stepping and invalidating in the timer callback
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "a starfield frame invalidates only what its step changed",
                  "[screensaver][starfield_sim]") {

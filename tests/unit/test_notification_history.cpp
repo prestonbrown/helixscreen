@@ -28,9 +28,7 @@ static NotificationHistoryEntry make_entry(ToastSeverity severity, const char* m
     return entry;
 }
 
-// ============================================================================
 // Basic Operations Tests
-// ============================================================================
 
 TEST_CASE("NotificationHistory: Singleton returns same instance", "[ui][singleton]") {
     NotificationHistory& instance1 = NotificationHistory::instance();
@@ -81,9 +79,7 @@ TEST_CASE("NotificationHistory: Get all returns entries newest first", "[ui][bas
     REQUIRE(std::string(entries[2].message) == "First"); // Oldest last
 }
 
-// ============================================================================
 // Circular Buffer Tests
-// ============================================================================
 
 TEST_CASE("NotificationHistory: Circular buffer caps at MAX_ENTRIES", "[ui][circular]") {
     NotificationHistory& history = NotificationHistory::instance();
@@ -124,9 +120,7 @@ TEST_CASE("NotificationHistory: Circular buffer overwrites oldest entries", "[ui
     REQUIRE(std::string(entries[NotificationHistory::MAX_ENTRIES - 1].message) == "Message 1");
 }
 
-// ============================================================================
 // Unread Count Tests
-// ============================================================================
 
 TEST_CASE("NotificationHistory: Unread count tracks unread entries", "[ui][unread]") {
     NotificationHistory& history = NotificationHistory::instance();
@@ -170,9 +164,7 @@ TEST_CASE("NotificationHistory: New entries after mark_all_read are unread", "[u
     REQUIRE(history.get_unread_count() == 1);
 }
 
-// ============================================================================
 // Severity Priority Tests
-// ============================================================================
 
 TEST_CASE("NotificationHistory: Get highest unread severity", "[ui][severity]") {
     NotificationHistory& history = NotificationHistory::instance();
@@ -202,9 +194,7 @@ TEST_CASE("NotificationHistory: Get highest unread severity", "[ui][severity]") 
     REQUIRE(history.get_highest_unread_severity() == ToastSeverity::WARNING);
 }
 
-// ============================================================================
 // Filter Tests
-// ============================================================================
 
 TEST_CASE("NotificationHistory: Filter by severity", "[ui][filter]") {
     NotificationHistory& history = NotificationHistory::instance();
@@ -234,9 +224,7 @@ TEST_CASE("NotificationHistory: Filter by severity", "[ui][filter]") {
     REQUIRE(all.size() == 5);
 }
 
-// ============================================================================
 // Thread Safety Tests
-// ============================================================================
 
 TEST_CASE("NotificationHistory: Thread-safe concurrent adds", "[ui][thread][slow]") {
     NotificationHistory& history = NotificationHistory::instance();
@@ -316,9 +304,7 @@ TEST_CASE("NotificationHistory: Thread-safe concurrent read/write", "[ui][thread
     REQUIRE(read_count > 0);
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE("NotificationHistory: Message truncation", "[ui][edge]") {
     NotificationHistory& history = NotificationHistory::instance();
@@ -355,9 +341,7 @@ TEST_CASE("NotificationHistory: Empty title and message handling", "[ui][edge]")
     REQUIRE(entries[0].message[0] == '\0');
 }
 
-// ============================================================================
 // Action Field Tests
-// ============================================================================
 
 TEST_CASE("NotificationHistory: Action field stored and retrieved", "[ui][action]") {
     NotificationHistory& history = NotificationHistory::instance();
@@ -398,9 +382,7 @@ TEST_CASE("NotificationHistory: Empty action field by default", "[ui][action]") 
     REQUIRE(entries[0].action[0] == '\0');
 }
 
-// ============================================================================
 // Revision counter (prestonbrown/helixscreen#1525)
-// ============================================================================
 
 TEST_CASE("NotificationHistory: version increments on add and clear", "[ui][version]") {
     NotificationHistory& history = NotificationHistory::instance();

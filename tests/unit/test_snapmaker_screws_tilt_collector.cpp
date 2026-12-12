@@ -111,9 +111,7 @@ class AutoScrewsCollectorTestFixture : public LVGLTestFixture {
     std::string captured_error_;
 };
 
-// ============================================================================
 // The exit discipline
-// ============================================================================
 
 TEST_CASE_METHOD(AutoScrewsCollectorTestFixture,
                  "auto screws collector sends the gated exit on success",
@@ -198,9 +196,7 @@ TEST_CASE_METHOD(AutoScrewsCollectorTestFixture,
     }
 }
 
-// ============================================================================
 // The plate gate: fail closed, never probe through the sheet
-// ============================================================================
 
 TEST_CASE_METHOD(AutoScrewsCollectorTestFixture,
                  "auto screws plate gate classifies the DETECT_BED_PLATE verdict",
@@ -238,9 +234,7 @@ TEST_CASE_METHOD(AutoScrewsCollectorTestFixture,
     }
 }
 
-// ============================================================================
 // Dialect dispatch in calculate_screws_tilt()
-// ============================================================================
 
 TEST_CASE_METHOD(AutoScrewsCollectorTestFixture,
                  "calculate_screws_tilt dispatches on the screws-tilt dialect",
@@ -284,9 +278,7 @@ TEST_CASE_METHOD(AutoScrewsCollectorTestFixture,
     }
 }
 
-// ============================================================================
 // Connect-time reconciliation of a leftover state
-// ============================================================================
 
 TEST_CASE_METHOD(AutoScrewsCollectorTestFixture,
                  "reconcile_on_connect clears stale states and leaves in-flight ones",

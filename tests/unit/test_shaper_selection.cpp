@@ -56,9 +56,7 @@ InputShaperResult make_result() {
 
 } // namespace
 
-// ============================================================================
 // No selection - the firmware recommendation
-// ============================================================================
 
 TEST_CASE("No selection falls back to the recommendation", "[input_shaper][selection]") {
     const InputShaperResult res = make_result();
@@ -114,9 +112,7 @@ TEST_CASE("An empty recommendation with no selection is not valid", "[input_shap
     CHECK_FALSE(sel.from_selection);
 }
 
-// ============================================================================
 // Selection joined to the console list
-// ============================================================================
 
 TEST_CASE("Selecting a curve with a console counterpart uses the console metrics",
           "[input_shaper][selection]") {
@@ -166,9 +162,7 @@ TEST_CASE("The name join is case-insensitive", "[input_shaper][selection]") {
     CHECK(sel.metrics_known);
 }
 
-// ============================================================================
 // Selection with no console counterpart
-// ============================================================================
 
 TEST_CASE("A curve absent from the console list reports unknown metrics",
           "[input_shaper][selection]") {
@@ -186,9 +180,7 @@ TEST_CASE("A curve absent from the console list reports unknown metrics",
     CHECK(sel.is_valid());          // still applyable - type and freq are known
 }
 
-// ============================================================================
 // The regression that matters: different lengths, different orders
-// ============================================================================
 
 TEST_CASE("Selection resolves by name, never by position", "[input_shaper][selection]") {
     // Five console fits in Klipper's print order; three CSV curves in a

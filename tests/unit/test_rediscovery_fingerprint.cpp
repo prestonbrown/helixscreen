@@ -138,8 +138,6 @@ std::string describe_delta(const helix::PrinterDiscovery& a, const helix::Printe
 
 } // namespace
 
-// ============================================================================
-
 TEST_CASE("Re-discovery on the same connection keeps the hardware fingerprint stable",
           "[discovery][hardware_fingerprint][rediscovery]") {
     LVGLTestFixture fixture;

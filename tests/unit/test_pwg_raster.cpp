@@ -15,9 +15,7 @@ static uint32_t read_be32(const uint8_t* p) {
            (static_cast<uint32_t>(p[2]) << 8) | static_cast<uint32_t>(p[3]);
 }
 
-// ---------------------------------------------------------------------------
 // PackBits encoding
-// ---------------------------------------------------------------------------
 
 // Decodes one PWG Raster scanline (PWG 5102.4 / CUPS raster compression, 1-byte pixels):
 // 0..127 repeats the next pixel count+1 times, 129..255 copies 257-count literal pixels.
@@ -137,9 +135,7 @@ TEST_CASE("PackBits encoding - empty input", "[label][pwg]") {
     REQUIRE(out.empty());
 }
 
-// ---------------------------------------------------------------------------
 // Page header
-// ---------------------------------------------------------------------------
 
 TEST_CASE("Page header size", "[label][pwg]") {
     PageParams params;
@@ -232,9 +228,7 @@ TEST_CASE("Page header - sRGB fields", "[label][pwg]") {
     REQUIRE(read_be32(hdr.data() + 420) == 3);
 }
 
-// ---------------------------------------------------------------------------
 // Full generation
-// ---------------------------------------------------------------------------
 
 TEST_CASE("Page header - sync word", "[label][pwg]") {
     LabelBitmap bmp(8, 8);
@@ -353,9 +347,7 @@ TEST_CASE("Generate - 1bpp to 8bpp conversion", "[label][pwg]") {
     REQUIRE(out[data_start + 5] == 0xFF);
 }
 
-// ---------------------------------------------------------------------------
 // Multi-page generation
-// ---------------------------------------------------------------------------
 
 TEST_CASE("Generate multi - empty", "[label][pwg]") {
     std::vector<const LabelBitmap*> pages;

@@ -62,9 +62,7 @@ struct PresetSlotGuard {
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // THE LIVE BUG
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(HelixTestFixture,
                  "Preheat widget label and applied temps follow a reassigned preset slot",
@@ -208,9 +206,7 @@ TEST_CASE_METHOD(HelixTestFixture,
     MaterialSettingsManager::instance().clear_preset_filament(0);
 }
 
-// ---------------------------------------------------------------------------
 // TEMP PANELS / HEATER PRESETS
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(HelixTestFixture, "Temp panel presets reflect the user's configured materials",
                  "[presets][temp_panel]") {
@@ -269,9 +265,7 @@ TEST_CASE_METHOD(HelixTestFixture, "PID presets resolve the right material's tem
     REQUIRE(helix::compute_heater_presets(HeaterType::Bed).material[2] == asa->bed_temp);
 }
 
-// ---------------------------------------------------------------------------
 // AMS ENVIRONMENT FALLBACK
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(HelixTestFixture, "AMS environment fallback uses the unified preset list",
                  "[presets][ams]") {
@@ -291,9 +285,7 @@ TEST_CASE_METHOD(HelixTestFixture, "AMS environment fallback uses the unified pr
     REQUIRE(std::find(fallback.begin(), fallback.end(), "PA") == fallback.end());
 }
 
-// ---------------------------------------------------------------------------
 // CHAMBER — deliberately NOT material-derived
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(HelixTestFixture,
                  "Chamber presets are a sane enclosure ladder, not inline literals",
@@ -354,9 +346,7 @@ TEST_CASE_METHOD(HelixTestFixture, "Reassigning a preset slot notifies its name 
     CHECK(temp_notes > temps_before);
 }
 
-// ---------------------------------------------------------------------------
 // The preset button label promises only what the preset will send.
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Preset temperature label shows the bed only while presets heat the bed",

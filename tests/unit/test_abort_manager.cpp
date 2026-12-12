@@ -42,9 +42,7 @@ using namespace helix::ui;
 
 // Minimal reset helper using public API only
 
-// ============================================================================
 // Test Fixture
-// ============================================================================
 
 /**
  * @brief Test fixture for AbortManager tests
@@ -241,9 +239,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
     CHECK_FALSE(m.interrupted_a_command());
 }
 
-// ============================================================================
 // Initial State Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: Initial state is IDLE",
                  "[abort][state][init]") {
@@ -252,9 +248,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: Initial state is IDLE",
     REQUIRE(state_name() == "IDLE");
 }
 
-// ============================================================================
 // Lazy Modal Creation Tests (crash fix: no eager GPU-blur backdrop at startup)
-// ============================================================================
 
 // init_subjects() must NOT eagerly build the abort backdrop. Building it runs
 // create_blurred_backdrop -> init_gpu_blur (EGL/Mali init), which hard-faults
@@ -293,9 +287,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
     REQUIRE(AbortManagerTestAccess::backdrop(m) == nullptr);
 }
 
-// ============================================================================
 // Start Abort Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: start_abort transitions from IDLE",
                  "[abort][state][start]") {
@@ -347,9 +339,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
     REQUIRE(AbortManager::instance().get_state() == AbortManager::State::TRY_HEATER_INTERRUPT);
 }
 
-// ============================================================================
 // Kalico Detection Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: HEATER_INTERRUPT success on Kalico",
                  "[abort][kalico][detection]") {
@@ -410,9 +400,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
     REQUIRE(AbortManager::instance().get_state() == AbortManager::State::PROBE_QUEUE);
 }
 
-// ============================================================================
 // Kalico Caching Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture,
                  "AbortManager: Second abort uses cached Kalico status - DETECTED",
@@ -470,9 +458,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
             AbortManager::HeaterInterruptSupport::UNSUPPORTED);
 }
 
-// ============================================================================
 // Queue Probe Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: M115 response indicates queue responsive",
                  "[abort][queue][probe]") {
@@ -500,9 +486,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: M115 timeout indicates 
     REQUIRE(AbortManager::instance().get_state() == AbortManager::State::SENT_ESTOP);
 }
 
-// ============================================================================
 // Cancel Print Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: cancel RPC success completes abort",
                  "[abort][cancel][success]") {
@@ -533,9 +517,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: cancel RPC timeout esca
     REQUIRE(AbortManager::instance().get_state() == AbortManager::State::SENT_ESTOP);
 }
 
-// ============================================================================
 // Full Escalation Path Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture,
                  "AbortManager: Full escalation path M112 -> RESTART -> RECONNECT",
@@ -578,9 +560,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: Cancel timeout triggers
     REQUIRE(AbortManager::instance().get_state() == AbortManager::State::COMPLETE);
 }
 
-// ============================================================================
 // Modal Stays Until Ready Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture,
                  "AbortManager: Modal stays visible until klippy_state == READY",
@@ -630,9 +610,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
     REQUIRE(AbortManager::instance().last_result_message().find("timeout") != std::string::npos);
 }
 
-// ============================================================================
 // Suppression-Flag Clearing Tests (K2 trsync stuck-recovery path)
-// ============================================================================
 //
 // shutdown_recovery_in_progress_ suppresses the global recovery dialog
 // (EmergencyStopOverlay::is_recovery_suppressed) while AbortManager is
@@ -813,9 +791,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
     REQUIRE(AbortManager::instance().is_handling_shutdown() == false);
 }
 
-// ============================================================================
 // No Connection-Time Probe Tests (CRITICAL)
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: HEATER_INTERRUPT NOT sent at init time",
                  "[abort][kalico][critical]") {
@@ -849,9 +825,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: init_subjects does not 
     REQUIRE(AbortManager::instance().get_commands_sent_count() == 0);
 }
 
-// ============================================================================
 // Kalico Detection from printer.info Tests (#685)
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture,
                  "AbortManager: Resolves Kalico from printer.info on first abort",
@@ -892,9 +866,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
     REQUIRE(AbortManager::instance().get_state() == AbortManager::State::TRY_HEATER_INTERRUPT);
 }
 
-// ============================================================================
 // Timeout Value Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: Timeout constants are correct",
                  "[abort][timeout][constants]") {
@@ -906,9 +878,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: Timeout constants are c
     REQUIRE(AbortManager::kReconnectTimeoutMs == 30000);
 }
 
-// ============================================================================
 // State Name Helper Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: get_state_name returns correct names",
                  "[abort][state][debug]") {
@@ -970,9 +940,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: get_state_name returns 
     }
 }
 
-// ============================================================================
 // Progress Message Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture,
                  "AbortManager: Progress messages update during state machine",
@@ -1040,9 +1008,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
     }
 }
 
-// ============================================================================
 // Subject Integration Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: Subjects are initialized correctly",
                  "[abort][subjects][init]") {
@@ -1088,9 +1054,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: State subject updates d
     lv_observer_delete(observer);
 }
 
-// ============================================================================
 // Error Handling Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture,
                  "AbortManager: API errors during abort are handled gracefully",
@@ -1121,9 +1085,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
     }
 }
 
-// ============================================================================
 // Thread Safety Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: State is atomic",
                  "[abort][threading][safety]") {
@@ -1141,9 +1103,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: State is atomic",
     REQUIRE(aborting == true);
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: Edge cases", "[abort][edge]") {
     SECTION("Multiple rapid start_abort calls") {
@@ -1184,9 +1144,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: Edge cases", "[abort][e
     }
 }
 
-// ============================================================================
 // Integration with PrinterState (KlippyState Observer)
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: Observes klippy_state for reconnection",
                  "[abort][integration][printerstate]") {
@@ -1206,9 +1164,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: Observes klippy_state f
     // (This would be tested with a mock PrinterState in full integration)
 }
 
-// ============================================================================
 // Soft Cancel Path (Queue Responsive) Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture,
                  "AbortManager: Happy path - queue responsive, cancel succeeds",
@@ -1255,9 +1211,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: Happy path with Kalico"
     REQUIRE(AbortManager::instance().get_state() == AbortManager::State::COMPLETE);
 }
 
-// ============================================================================
 // Worst Case Escalation Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture,
                  "AbortManager: Worst case - full escalation to FIRMWARE_RESTART",
@@ -1295,9 +1249,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
              msg.find("Home") != std::string::npos));
 }
 
-// ============================================================================
 // PrintOutcome Integration Tests (FAILING until set_print_outcome implemented)
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture,
                  "AbortManager: Abort complete sets print_outcome to CANCELLED",
@@ -1375,9 +1327,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
     REQUIRE(outcome == PrintOutcome::CANCELLED);
 }
 
-// ============================================================================
 // Print State Observation During Cancel
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture,
                  "AbortManager: Print state STANDBY during SENT_CANCEL completes abort",
@@ -1535,9 +1485,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
     REQUIRE(AbortManager::instance().get_state() == AbortManager::State::SENT_ESTOP);
 }
 
-// ============================================================================
 // Cancel Escalation Settings Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AbortManagerTestFixture,
                  "AbortManager: Escalation disabled - cancel timeout never fires",

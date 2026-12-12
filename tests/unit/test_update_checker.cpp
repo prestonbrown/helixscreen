@@ -74,9 +74,7 @@
 using namespace helix::version;
 using json = nlohmann::json;
 
-// ============================================================================
 // Helper Functions for UpdateChecker Logic
-// ============================================================================
 
 namespace {
 
@@ -138,9 +136,7 @@ bool wait_until_runs(pid_t pid, const std::string& script, std::chrono::millisec
 
 } // anonymous namespace
 
-// ============================================================================
 // Version Parsing Behind Update Detection
-// ============================================================================
 
 TEST_CASE("Self-restart sentinel creates a missing fallback dir", "[update_checker][sentinel]") {
     namespace fs = std::filesystem;
@@ -425,9 +421,7 @@ TEST_CASE("Version parsing semantics update detection rests on", "[update_checke
     }
 }
 
-// ============================================================================
 // GitHub Release JSON Parsing
-// ============================================================================
 
 TEST_CASE("GitHub release JSON parsing", "[update_checker][json]") {
     UpdateChecker::ReleaseInfo release;
@@ -596,9 +590,7 @@ TEST_CASE("GitHub release JSON parsing", "[update_checker][json]") {
     }
 }
 
-// ============================================================================
 // Release Asset Keys (prestonbrown/helixscreen#1789)
-// ============================================================================
 
 TEST_CASE("release_asset_keys gives a Creator 5 no legacy asset",
           "[update_checker][platform][1789]") {
@@ -996,9 +988,7 @@ TEST_CASE("GitHub release takes the first asset key it carries", "[update_checke
     }
 }
 
-// ============================================================================
 // Version Prefix Stripping
-// ============================================================================
 
 TEST_CASE("Version prefix stripping", "[update_checker][version]") {
     SECTION("strips lowercase v") {
@@ -1022,9 +1012,7 @@ TEST_CASE("Version prefix stripping", "[update_checker][version]") {
     }
 }
 
-// ============================================================================
 // Error Handling Scenarios
-// ============================================================================
 
 TEST_CASE("Update checker error scenarios", "[update_checker][error]") {
     UpdateChecker::ReleaseInfo release;
@@ -1056,9 +1044,7 @@ TEST_CASE("Update checker error scenarios", "[update_checker][error]") {
     CHECK_FALSE(error.empty());
 }
 
-// ============================================================================
 // UpdateChecker Interface Tests (TO BE ENABLED)
-// ============================================================================
 //
 // These tests define the expected UpdateChecker interface. They will fail to
 // compile until update_checker.h is created. Uncomment after implementation.
@@ -1223,9 +1209,7 @@ TEST_CASE("UpdateChecker callback is optional", "[update_checker][callback][slow
     }
 }
 
-// ============================================================================
 // Real-World Scenario Tests
-// ============================================================================
 
 TEST_CASE("Real-world update scenarios", "[update_checker][scenarios]") {
     SECTION("typical GitHub release response") {
@@ -1275,9 +1259,7 @@ TEST_CASE("Real-world update scenarios", "[update_checker][scenarios]") {
     }
 }
 
-// ============================================================================
 // Edge Cases and Boundary Conditions
-// ============================================================================
 
 TEST_CASE("Version edge cases", "[update_checker][edge]") {
     SECTION("version with build metadata") {
@@ -1298,9 +1280,7 @@ TEST_CASE("Version edge cases", "[update_checker][edge]") {
     }
 }
 
-// ============================================================================
 // LVGL Subject Integration Tests
-// ============================================================================
 
 TEST_CASE("UpdateChecker subject initialization", "[update_checker][subjects]") {
     auto& checker = UpdateChecker::instance();
@@ -1389,9 +1369,7 @@ TEST_CASE("JSON edge cases", "[update_checker][json][edge]") {
     }
 }
 
-// ============================================================================
 // Download Status Types and Subjects
-// ============================================================================
 
 TEST_CASE("UpdateChecker download status enum values", "[update_checker]") {
     REQUIRE(static_cast<int>(UpdateChecker::DownloadStatus::Idle) == 0);
@@ -2001,9 +1979,7 @@ TEST_CASE("UpdateChecker platform key defaults to pi in native build",
     checker.shutdown();
 }
 
-// ============================================================================
 // Dismissed Version Tests
-// ============================================================================
 
 TEST_CASE("UpdateChecker dismissed version logic", "[update_checker][dismissed]") {
     auto& checker = UpdateChecker::instance();
@@ -2052,9 +2028,7 @@ TEST_CASE("UpdateChecker dismissed version logic", "[update_checker][dismissed]"
     checker.shutdown();
 }
 
-// ============================================================================
 // Auto-Check Timer Tests
-// ============================================================================
 
 TEST_CASE("UpdateChecker auto-check timer lifecycle", "[update_checker][auto_check]") {
     auto& checker = UpdateChecker::instance();
@@ -2115,9 +2089,7 @@ TEST_CASE("UpdateChecker notification subjects exist after init", "[update_check
     checker.shutdown();
 }
 
-// ============================================================================
 // Installer Resolution Tests (tarball extraction preference)
-// ============================================================================
 
 namespace {
 
@@ -2278,14 +2250,12 @@ TEST_CASE("Tarball installer extraction creates correct structure", "[update_che
     remove_dir(tmp);
 }
 
-// ============================================================================
 // extract_installer_from_tarball tests
 //
 // These tests exercise the actual production code path that was silently broken
 // by the gunzip -k incompatibility on older BusyBox. They call
 // UpdateChecker::extract_installer_from_tarball() directly to verify the logic
 // that do_install() depends on.
-// ============================================================================
 
 namespace {
 
@@ -2914,9 +2884,7 @@ TEST_CASE("extract_installer_from_tarball: works with empty PATH (systemd regres
     REQUIRE(!result.empty());
 }
 
-// ============================================================================
 // Platform Key & Architecture Validation
-// ============================================================================
 
 TEST_CASE("current_key returns a known platform", "[update_checker][platform]") {
     std::string platform = helix::platform::current_key();
@@ -3087,7 +3055,6 @@ TEST_CASE("display_name returns correct strings for known platforms",
     REQUIRE(helix::platform::display_name("unknown-platform") == "unknown-platform");
 }
 
-// ============================================================================
 // Zip integrity verification (prestonbrown/helixscreen#993)
 //
 // Release archives ship as .zip, and `unzip -t` support depends on the
@@ -3108,7 +3075,6 @@ TEST_CASE("display_name returns correct strings for known platforms",
 // resolves python3/unzip from absolute system directories, so a test cannot
 // shadow them via PATH. That path is covered by the installer's bats suite
 // ("python has no zlib (AD5M)") and was verified on the device itself.
-// ============================================================================
 
 namespace {
 
@@ -3238,7 +3204,6 @@ TEST_CASE("verify_zip_integrity tells an intact zip from a damaged one",
     }
 }
 
-// ============================================================================
 // Zip member extraction / tool availability
 //
 // Not every platform ships `unzip`: the Creality K2's OpenWrt firmware has no
@@ -3248,7 +3213,6 @@ TEST_CASE("verify_zip_integrity tells an intact zip from a damaged one",
 // dev/CI machines). The python fallback cannot be forced here — the
 // implementation resolves tools from absolute system directories, so a test
 // cannot shadow them via PATH. That branch was verified on K2 hardware.
-// ============================================================================
 
 TEST_CASE("available_zip_tool finds a usable tool on this system", "[update_checker][zip]") {
     // A dev/CI host has unzip, python3, or both; None would mean zip releases
@@ -3301,9 +3265,7 @@ TEST_CASE("extract_zip_member extracts one member, executable, and only if prese
     }
 }
 
-// ============================================================================
 // release_info.json self-repair (prestonbrown/helixscreen#993)
-// ============================================================================
 //
 // Moonraker's type:web updater downloads the release asset named by
 // release_info.json's asset_name. A missing or stale name makes Moonraker fall
@@ -3539,9 +3501,7 @@ TEST_CASE("repair_release_info: an unwritable install dir fails softly",
     remove_dir(tmp);
 }
 
-// ============================================================================
 // Channel version relation (drives the downgrade path)
-// ============================================================================
 //
 // compare_channel_version() replaced a strict `latest > current` test. That
 // rule was correct while every install tracked one ever-advancing line, and
@@ -3606,9 +3566,7 @@ TEST_CASE("compare_channel_version: prerelease suffixes order by precedence",
     CHECK(compare_channel_version("1.1.0", "1.1.0-rc.1") == ChannelVersionRelation::Older);
 }
 
-// ============================================================================
 // GitHub-fallback asset selection (drives self-update on the fallback path)
-// ============================================================================
 //
 // A release carries one tarball per platform key, and some keys are prefixes
 // of others (x86 and x86-desktop). Selection must anchor the version's 'v'
@@ -3656,7 +3614,6 @@ TEST_CASE("ReleaseInfo::is_downgrade defaults to false", "[update_checker][chann
     CHECK_FALSE(info.is_downgrade);
 }
 
-// ============================================================================
 // Download worker lifetime — the LVGL thread must never wait on it
 //
 // A Snapmaker U1 user reported in-app updates "always froze and required a
@@ -3667,7 +3624,6 @@ TEST_CASE("ReleaseInfo::is_downgrade defaults to false", "[update_checker][chann
 // worker reads AFTER downloadFile() returns, while the modal immediately resets
 // the status to Idle — so "Install -> Cancel -> Install" walked straight past
 // the DownloadStatus guard and into an hour-long join on the UI thread.
-// ============================================================================
 
 namespace {
 
@@ -4370,9 +4326,7 @@ TEST_CASE_METHOD(HelixTestFixture,
     checker.shutdown();
 }
 
-// ============================================================================
 // moonraker.conf channel sync
-// ============================================================================
 
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"

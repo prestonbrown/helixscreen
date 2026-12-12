@@ -90,9 +90,7 @@ TEST_CASE_METHOD(BoundsFixture, "AxisBounds tolerates negative envelope (delta/c
     REQUIRE(b.x_max == Catch::Approx(150.0f));
 }
 
-// ============================================================================
 // G-code space: machine = gcode + homing_origin
-// ============================================================================
 
 TEST_CASE_METHOD(BoundsFixture, "to_gcode_space is the identity at zero origin",
                  "[motion][bounds]") {

@@ -28,9 +28,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Helper: Initialize Config with a temp directory for isolated testing
-// ============================================================================
 
 namespace {
 
@@ -86,9 +84,7 @@ void settle() {
 }
 } // namespace
 
-// ============================================================================
 // The bypass record round trip (no filament backend: AmsState's own store)
-// ============================================================================
 
 TEST_CASE("get_external_spool_info is empty with no bypass record", "[external_spool][bypass]") {
     ExternalSpoolCommitFixture fixture;
@@ -227,9 +223,7 @@ TEST_CASE("AmsState external_spool_color subject defaults to 0 when no spool",
     CHECK(color == 0);
 }
 
-// ============================================================================
 // Step 3: commit_external_spool_edit (single authority for external spool writes)
-// ============================================================================
 
 TEST_CASE("commit_external_spool_edit set arm syncs active spool and persists",
           "[external-spool][commit]") {
@@ -298,10 +292,8 @@ TEST_CASE("commit_external_spool_edit keeps manual entry without spoolman id",
     CHECK(fixture.client.spoolman_mock().get_mock_active_spool_id() == 7);
 }
 
-// ============================================================================
 // The bypass lane (#1632): the external spool's Spoolman record and meter file
 // onto kBypassLaneId, and get_external_spool_info() reads through resolve().
-// ============================================================================
 
 namespace {
 
@@ -520,10 +512,8 @@ TEST_CASE("clearing the external spool resets the bypass lane", "[external_spool
     CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
 }
 
-// ============================================================================
 // active_spool_describes_bypass() — the guard both arms of Application's
 // notify_active_spool_set handler consult before writing the bypass record.
-// ============================================================================
 
 TEST_CASE("active_spool_describes_bypass: true with no AMS at all",
           "[external-spool][bypass-guard]") {

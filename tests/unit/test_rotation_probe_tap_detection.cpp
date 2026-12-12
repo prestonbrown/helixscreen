@@ -27,9 +27,7 @@
 
 using helix::TapLatch;
 
-// ============================================================================
 // Helpers
-// ============================================================================
 
 namespace {
 
@@ -157,9 +155,7 @@ class ResizeFixture : public LVGLTestFixture {
     }
 };
 
-// ============================================================================
 // TapLatch - edge detection
-// ============================================================================
 
 TEST_CASE("TapLatch latches an observed press and consume() clears it",
           "[display][rotation_probe][tap_latch]") {
@@ -252,9 +248,7 @@ TEST_CASE("TapLatch survives a tap whose press is visible and release follows",
     REQUIRE_FALSE(latch.latched());
 }
 
-// ============================================================================
 // Resize fanout suspension - the probe's poll loop must not block
-// ============================================================================
 
 TEST_CASE_METHOD(ResizeFixture, "Resize fanout runs when not suspended",
                  "[display][rotation_probe][resize]") {

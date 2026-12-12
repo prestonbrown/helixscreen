@@ -265,11 +265,9 @@ TEST_CASE_METHOD(CorrelationFixture, "cross-channel dedup is unaffected by toast
     CHECK(r.suppressions >= 1);
 }
 
-// ============================================================================
 // The invariant, stated directly: ONE Klipper rejection produces exactly ONE
 // user-visible report. Zero is the silent-failure bug; two is the key69 bug.
 // Both surfaces are counted here, so neither can regress unnoticed.
-// ============================================================================
 
 TEST_CASE_METHOD(CorrelationFixture, "a gcode rejection nobody claims reports exactly once",
                  "[moonraker][tracker][dedup][errors]") {

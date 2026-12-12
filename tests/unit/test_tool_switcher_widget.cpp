@@ -118,9 +118,7 @@ TEST_CASE("ToolSwitcherWidget: not enabled by default (requires multi-tool)",
     REQUIRE_FALSE(def->default_enabled);
 }
 
-// ============================================================================
 // The rail, the face and the sheet as drawn (prestonbrown/helixscreen#1784)
-// ============================================================================
 
 namespace {
 
@@ -924,9 +922,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     ToolState::instance().deinit_subjects();
 }
 
-// ============================================================================
 // The feeder and the changer fault
-// ============================================================================
 
 namespace {
 
@@ -1220,9 +1216,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(state_of(1) == static_cast<int>(S::Idle));
 }
 
-// ============================================================================
 // Physical heads only: lanes are chosen in the filament panel
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "tool_switcher: a hub-fed rig draws one segment per physical head, not per lane",
@@ -1589,9 +1583,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(gcode.second != "T0");
 }
 
-// ============================================================================
 // Every span the tile allows draws whole words
-// ============================================================================
 
 namespace {
 

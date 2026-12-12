@@ -199,9 +199,7 @@ TEST_CASE("try_reserve on a vector fails cleanly and leaves it untouched",
     CHECK(v.capacity() >= 1000);
 }
 
-// ============================================================================
 // read_capped_body: the lane's body read, against a scripted transport
-// ============================================================================
 
 namespace {
 

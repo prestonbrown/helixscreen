@@ -30,9 +30,7 @@
 using json = nlohmann::json;
 using namespace helix;
 
-// ============================================================================
 // The pure predicate
-// ============================================================================
 
 TEST_CASE("job_holds_machine: true for every state in which a job owns the toolhead",
           "[core][print_state][job_holds_machine]") {
@@ -49,9 +47,7 @@ TEST_CASE("job_holds_machine: false when no job owns the toolhead",
     REQUIRE_FALSE(job_holds_machine(PrintState::Error));
 }
 
-// ============================================================================
 // The published subject
-// ============================================================================
 
 namespace {
 
@@ -183,7 +179,6 @@ TEST_CASE_METHOD(JobHoldsMachineFixture, "job_holds_machine subject: 0 for every
     }
 }
 
-// ============================================================================
 // The XML seam
 //
 // Two ways the binding fails silently:
@@ -192,7 +187,6 @@ TEST_CASE_METHOD(JobHoldsMachineFixture, "job_holds_machine subject: 0 for every
 //      control stays enabled and nothing crashes.
 //   2. A sweep "finishes the job" by putting the bindings on print_active,
 //      reopening the hole that job_holds_machine closes.
-// ============================================================================
 #include "../test_fixtures.h"
 
 #include <fstream>
@@ -234,14 +228,12 @@ TEST_CASE_METHOD(XMLTestFixture, "the bypass tile is disabled during a host-side
     REQUIRE_FALSE(lv_obj_has_state(tile, LV_STATE_DISABLED));
 }
 
-// ============================================================================
 // The guard arrives by construction
 //
 // The moves_machine attribute is what makes "did anyone forget one" answerable:
 // the engine installs the machine_motion_blocked -> disabled binding for the
 // element itself, so a machine-moving control is guarded the moment its XML
 // says it moves the machine. This test pins that construction, not a spelling.
-// ============================================================================
 
 TEST_CASE_METHOD(XMLTestFixture, "moves_machine installs the toolhead guard by construction",
                  "[ui][xml][job_holds_machine]") {
@@ -274,7 +266,6 @@ TEST_CASE_METHOD(XMLTestFixture, "moves_machine installs the toolhead guard by c
     REQUIRE_FALSE(lv_obj_has_state(control, LV_STATE_DISABLED));
 }
 
-// ============================================================================
 // The census
 //
 // The gate walks every .xml under ui_xml/ and asks one question per file: does
@@ -287,7 +278,6 @@ TEST_CASE_METHOD(XMLTestFixture, "moves_machine installs the toolhead guard by c
 // classification a human wrote. It cannot read a callback and work out that the
 // button homes the toolhead, so a control that needs a guard and sits in a file
 // already classified as guarded still passes (prestonbrown/helixscreen#1518).
-// ============================================================================
 
 #include <algorithm>
 #include <filesystem>

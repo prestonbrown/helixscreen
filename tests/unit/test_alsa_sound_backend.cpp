@@ -92,7 +92,6 @@ TEST_CASE("ALSASoundBackend::float_to_s16 silence stays silent", "[sound][alsa]"
     }
 }
 
-// ============================================================================
 // suspend()/resume() — idle parking + the resume handoff.
 //
 // Regression (v0.99.114, 08f49c420): resume() was fire-and-forget, so the
@@ -104,7 +103,6 @@ TEST_CASE("ALSASoundBackend::float_to_s16 silence stays silent", "[sound][alsa]"
 // All tests use the ALSA "null" PCM plugin: a real in-process device with no
 // hardware dependency, so the threading paths run against genuine snd_pcm_*
 // calls deterministically.
-// ============================================================================
 
 namespace {
 
@@ -311,7 +309,6 @@ TEST_CASE("ALSASoundBackend::set_filter while a source renders leaves the render
     backend.shutdown();
 }
 
-// ============================================================================
 // Short sounds vs the ALSA start threshold (prestonbrown/helixscreen#1337)
 //
 // start_threshold is set to (buffer_size - period_size), derived from the
@@ -321,7 +318,6 @@ TEST_CASE("ALSASoundBackend::set_filter while a source renders leaves the render
 // a PREPARED stream is a no-op, and the prepare() on the next resume discards
 // the queue - the sound is silently swallowed. The park path must therefore
 // start such a stream before draining it.
-// ============================================================================
 
 TEST_CASE("ALSASoundBackend: queued-but-unstarted stream is started before drain",
           "[sound][alsa]") {

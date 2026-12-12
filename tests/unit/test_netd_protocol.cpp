@@ -28,9 +28,7 @@ using helix_test::b64;
 using helix_test::EnvVarGuard;
 using helix_test::unb64;
 
-// ============================================================================
 // parse_snapshot_line — known fields, case-insensitive keys, merge semantics
-// ============================================================================
 
 TEST_CASE("netd snapshot line parses every known field", "[netd][protocol]") {
     NetdSnapshot snap;
@@ -181,9 +179,7 @@ TEST_CASE("netd awaiting_address reads a join past association",
     CHECK_FALSE(snap.joined_state());
 }
 
-// ============================================================================
 // parse_ack
-// ============================================================================
 
 TEST_CASE("netd parse_ack classifies OK and ERR lines", "[netd][protocol]") {
     Ack ack = helix::netd::parse_ack("OK");
@@ -210,9 +206,7 @@ TEST_CASE("netd parse_ack returns None for non-ack lines", "[netd][protocol]") {
     }
 }
 
-// ============================================================================
 // parse_scan_row
-// ============================================================================
 
 TEST_CASE("netd scan row parses a full secured saved row", "[netd][protocol]") {
     const std::string line =
@@ -279,9 +273,7 @@ TEST_CASE("netd scan row rejects malformed rows", "[netd][protocol]") {
             .has_value());
 }
 
-// ============================================================================
 // Command encoders
-// ============================================================================
 
 TEST_CASE("netd plain commands encode without a trailing newline", "[netd][protocol]") {
     REQUIRE(helix::netd::encode_get() == "GET");
@@ -332,9 +324,7 @@ TEST_CASE("netd encode_connect_wifi empty ssid encodes an empty token", "[netd][
     REQUIRE(helix::netd::encode_connect_wifi("", "pw") == "CONNECT_WIFI ssid= psk=" + b64("pw"));
 }
 
-// ============================================================================
 // LineAssembler
-// ============================================================================
 
 TEST_CASE("netd LineAssembler carries a partial line across feeds", "[netd][protocol]") {
     LineAssembler assembler;
@@ -415,9 +405,7 @@ TEST_CASE("netd LineAssembler reset drops the carried partial", "[netd][protocol
     REQUIRE(lines[0] == "ECTED");
 }
 
-// ============================================================================
 // socket_path / binary_path / available — per-call getenv, filesystem probe
-// ============================================================================
 
 TEST_CASE("netd socket_path and binary_path read the env per call and default",
           "[netd][protocol]") {
@@ -525,9 +513,7 @@ TEST_CASE("netd available probes socket stat and binary X_OK per call", "[netd][
     ::rmdir(dir_s.c_str());
 }
 
-// ============================================================================
 // query_snapshot — blocking one-shot GET against a fake daemon
-// ============================================================================
 
 namespace {
 
@@ -791,10 +777,8 @@ TEST_CASE("netd query_snapshot marks a mode-less reply as not authoritative", "[
     ::rmdir(dir_s.c_str());
 }
 
-// ============================================================================
 // Reason classification — the vocabulary behind ack attribution between a
 // pending scan and a pending join.
-// ============================================================================
 
 TEST_CASE("netd auth failure reasons classify exactly", "[netd][protocol]") {
     REQUIRE(helix::netd::is_auth_failure_reason("WRONG_KEY"));
@@ -805,12 +789,10 @@ TEST_CASE("netd auth failure reasons classify exactly", "[netd][protocol]") {
     REQUIRE_FALSE(helix::netd::is_auth_failure_reason(""));
 }
 
-// ============================================================================
 // Authority edge — an explicit MODE= with an EMPTY value is the daemon
 // answering, but saying nothing about the transport. Treating it as
 // authoritative would blank a live kernel ethernet row (the exact blanking
 // the saw_mode flag exists to prevent).
-// ============================================================================
 
 TEST_CASE("netd query_snapshot treats an empty MODE= value as not authoritative",
           "[netd][protocol]") {
@@ -839,9 +821,7 @@ TEST_CASE("netd query_snapshot treats an empty MODE= value as not authoritative"
     ::rmdir(dir_s.c_str());
 }
 
-// ============================================================================
 // set_nonblocking
-// ============================================================================
 
 TEST_CASE("netd set_nonblocking flips O_NONBLOCK both ways", "[netd][protocol]") {
     int sv[2] = {-1, -1};

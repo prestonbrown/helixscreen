@@ -10,9 +10,7 @@
 using namespace helix;
 using namespace helix::gcode;
 
-// ============================================================================
 // Basic Detection Tests
-// ============================================================================
 
 TEST_CASE("GCodeOpsDetector - Direct command detection", "[gcode][ops]") {
     GCodeOpsDetector detector;
@@ -83,9 +81,7 @@ TEST_CASE("GCodeOpsDetector - Macro call detection", "[gcode][ops]") {
     }
 }
 
-// ============================================================================
 // START_PRINT Parameter Detection Tests
-// ============================================================================
 
 TEST_CASE("GCodeOpsDetector - START_PRINT parameter detection", "[gcode][ops]") {
     GCodeOpsDetector detector;
@@ -189,9 +185,7 @@ TEST_CASE("GCodeOpsDetector - START_PRINT temperature extraction", "[gcode][ops]
     }
 }
 
-// ============================================================================
 // Scanning Limit Tests
-// ============================================================================
 
 TEST_CASE("GCodeOpsDetector - Scanning limits", "[gcode][ops]") {
     DetectionConfig config;
@@ -239,9 +233,7 @@ TEST_CASE("GCodeOpsDetector - Scanning limits", "[gcode][ops]") {
     }
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE("GCodeOpsDetector - Edge cases", "[gcode][ops]") {
     GCodeOpsDetector detector;
@@ -287,9 +279,7 @@ TEST_CASE("GCodeOpsDetector - Edge cases", "[gcode][ops]") {
     }
 }
 
-// ============================================================================
 // Display Name Tests
-// ============================================================================
 
 TEST_CASE("GCodeOpsDetector - Display names", "[gcode][ops]") {
     GCodeOpsDetector detector;
@@ -313,9 +303,7 @@ TEST_CASE("GCodeOpsDetector - Display names", "[gcode][ops]") {
     }
 }
 
-// ============================================================================
 // Custom Pattern Tests
-// ============================================================================
 
 TEST_CASE("GCodeOpsDetector - Custom patterns", "[gcode][ops]") {
     GCodeOpsDetector detector;
@@ -330,9 +318,7 @@ TEST_CASE("GCodeOpsDetector - Custom patterns", "[gcode][ops]") {
     }
 }
 
-// ============================================================================
 // Real-world G-code Snippet Tests
-// ============================================================================
 
 TEST_CASE("GCodeOpsDetector - Robustness edge cases", "[gcode][ops][edge]") {
     GCodeOpsDetector detector;
@@ -438,9 +424,7 @@ G1 X0 Y0 Z0.3 E0.5
     }
 }
 
-// ============================================================================
 // Commands the printer treats as an emergency stop
-// ============================================================================
 
 TEST_CASE("GCodeOpsDetector - command_word", "[gcode][ops][printer_stop]") {
     CHECK(GCodeOpsDetector::command_word("M729") == "M729");

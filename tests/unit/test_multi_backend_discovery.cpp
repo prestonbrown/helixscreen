@@ -206,7 +206,6 @@ TEST_CASE_METHOD(MultiBackendFixture,
     REQUIRE(hw.ace_object_names() == std::vector<std::string>{"ace"});
 }
 
-// ----------------------------------------------------------------------------
 // multiACE on a Snapmaker U1 (prestonbrown/helixscreen#1426)
 //
 // A U1 running multiACE reports both `ace` and the U1's own `filament_detect`.
@@ -215,7 +214,6 @@ TEST_CASE_METHOD(MultiBackendFixture,
 // the rule must fire on both markers together, must NOT fire on either marker
 // alone, and must not reach past ACE to a filament system we can read. Drop any
 // one of those and it becomes "ACE never wins" or "the U1 never wins".
-// ----------------------------------------------------------------------------
 
 TEST_CASE_METHOD(MultiBackendFixture,
                  "PrinterDiscovery: ace alongside filament_detect keeps the Snapmaker backend",
@@ -279,7 +277,6 @@ TEST_CASE_METHOD(MultiBackendFixture,
     REQUIRE(systems[0].type == helix::AmsType::SNAPMAKER);
 }
 
-// ----------------------------------------------------------------------------
 // PAXX AFC-Lite on a Snapmaker U1
 //
 // PAXX ships a status-only stub that impersonates AFC so Fluidd and Mainsail
@@ -292,7 +289,6 @@ TEST_CASE_METHOD(MultiBackendFixture,
 // literal `AFC_unit`. The matrix below is the rule: it must fire on the stub
 // marker together with the U1's, and must leave both real AFC on a U1 and the
 // stub marker alone untouched.
-// ----------------------------------------------------------------------------
 
 TEST_CASE_METHOD(MultiBackendFixture,
                  "PrinterDiscovery: AFC-Lite alongside filament_detect keeps the Snapmaker backend",
@@ -365,7 +361,6 @@ TEST_CASE_METHOD(MultiBackendFixture,
     REQUIRE(systems[0].type == helix::AmsType::AFC);
 }
 
-// ----------------------------------------------------------------------------
 // Z-Mod's AFC shim on the FlashForge Creator 5
 //
 // Z-Mod 1.7.4 publishes an AFC-shaped surface (the `zmod_afclite` extra
@@ -378,7 +373,6 @@ TEST_CASE_METHOD(MultiBackendFixture,
 // fingerprint (`zmod_color` + the carriage grab buttons, the same predicate
 // the toolchanger provider rows use) names the machine, and the toolchanger
 // backend keeps it. Object names from field bundle 5WSPTZBL.
-// ----------------------------------------------------------------------------
 
 TEST_CASE_METHOD(MultiBackendFixture,
                  "PrinterDiscovery: Z-Mod's AFC shim on a Creator 5 keeps the tool changer",
@@ -455,14 +449,12 @@ TEST_CASE_METHOD(MultiBackendFixture,
     REQUIRE(systems[0].type == helix::AmsType::AFC);
 }
 
-// ----------------------------------------------------------------------------
 // Z-Mod's built-in AFC emulation (Z-Mod's AFC=1, prestonbrown/helixscreen#2033)
 //
 // Current Z-Mod publishes `AFC`, `AFC_IFS <unit>` and `AFC_lane lane1..N` on
 // the AD5X and the Creator 5 Pro, with no `zmod_afclite` object. `zmod_color`
 // beside `AFC` names it. The C5 keeps the tool changer, the AD5X keeps its IFS
 // backend, and a real AFC install (no zmod_color) keeps AFC.
-// ----------------------------------------------------------------------------
 
 namespace {
 nlohmann::json zmod_builtin_afc_objects() {
@@ -560,9 +552,7 @@ TEST_CASE_METHOD(MultiBackendFixture,
     REQUIRE(systems[0].type == helix::AmsType::HAPPY_HARE);
 }
 
-// ============================================================================
 // Backend storage: AmsState holds the printer's one backend
-// ============================================================================
 
 TEST_CASE_METHOD(MultiBackendFixture, "AmsState: set_backend replaces the backend",
                  "[ams][multi-backend]") {
@@ -602,9 +592,7 @@ TEST_CASE_METHOD(MultiBackendFixture, "AmsState: clear_backends removes the back
     ams.deinit_subjects();
 }
 
-// ============================================================================
 // Slot subject accessors
-// ============================================================================
 
 TEST_CASE_METHOD(MultiBackendFixture, "AmsState: token'd slot accessors hand out the flat subjects",
                  "[ams][multi-backend]") {
@@ -679,9 +667,7 @@ TEST_CASE_METHOD(MultiBackendFixture,
     ams.deinit_subjects();
 }
 
-// ============================================================================
 // Task 5: Multi-backend init flow tests
-// ============================================================================
 
 TEST_CASE_METHOD(MultiBackendFixture, "AmsState: init_backend_from_hardware with single system",
                  "[ams][multi-backend]") {
@@ -718,9 +704,7 @@ TEST_CASE_METHOD(MultiBackendFixture, "AmsState: init_backends skips when no sys
     ams.deinit_subjects();
 }
 
-// ============================================================================
 // Task 8: Integration and lifecycle tests
-// ============================================================================
 
 TEST_CASE_METHOD(MultiBackendFixture, "AmsState: backend full lifecycle", "[ams][multi-backend]") {
     lv_init_safe();

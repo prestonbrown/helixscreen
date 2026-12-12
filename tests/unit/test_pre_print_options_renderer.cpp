@@ -501,7 +501,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     renderer.clear();
 }
 
-// ============================================================================
 // PrePrintOption::requires_macro — is_macro_gate_closed + filter_macro_gated_options
 //
 // Issue #1122 regression: a `requires_macro` option whose macro isn't
@@ -514,7 +513,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 // handing the set to the renderer. These tests lock in the helper contract
 // AND an end-to-end "K2 Plus + no LOAD_AI_RUN -> zero ai_detect rows"
 // regression using the live printer DB entry.
-// ============================================================================
 
 TEST_CASE("is_macro_gate_closed: empty requires_macro is never gated",
           "[print_file_detail][pre_print_options][requires_macro]") {

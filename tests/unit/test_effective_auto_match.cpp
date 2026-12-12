@@ -155,10 +155,8 @@ struct AutoMatchFixture : public LVGLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // PrintSelectDetailView — src/ui/print/ui_print_select_detail_view.cpp
 // Consumed by effective_mappings() (swatches + pre-flight gate).
-// ============================================================================
 
 TEST_CASE_METHOD(AutoMatchFixture,
                  "PrintSelectDetailView::effective_auto_match: a backend that honors the choice by "
@@ -257,9 +255,7 @@ TEST_CASE_METHOD(AutoMatchFixture,
     CHECK(view.effective_auto_match());
 }
 
-// ============================================================================
 // PrintStatusPanel no longer asks this question.
-// ============================================================================
 //
 // The live render used to resolve its per-tool colors with the same auto-match,
 // so the two had to agree and this file tested both. It does not any more: once
@@ -269,7 +265,6 @@ TEST_CASE_METHOD(AutoMatchFixture,
 // survives only where it answers the right question — pre-print, in the detail
 // view above, deciding what mapping to SEND. Its coverage there is what remains.
 
-// ---------------------------------------------------------------------------
 // AmsState::seed_tool_mappings — the ONE place the seeding rule lives.
 //
 // Three surfaces resolve the tool->slot seed: the mapping card, the mapping
@@ -278,7 +273,6 @@ TEST_CASE_METHOD(AutoMatchFixture,
 // they had already drifted - two cleared firmware mappings before colour
 // matching and one did not, and two read the RAW auto-colour setting where the
 // third read the effective, backend-aware predicate.
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(AutoMatchFixture,
                  "AmsState::seed_tool_mappings uses the EFFECTIVE predicate, not the raw setting",

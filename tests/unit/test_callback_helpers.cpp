@@ -17,9 +17,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // Test Callbacks (static functions matching lv_event_cb_t signature)
-// ============================================================================
 
 static int g_callback_a_count = 0;
 static int g_callback_b_count = 0;
@@ -32,9 +30,7 @@ static void test_callback_b(lv_event_t* /*e*/) {
     g_callback_b_count++;
 }
 
-// ============================================================================
 // register_xml_callbacks Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "register_xml_callbacks registers without crash",
                  "[callback_helpers]") {
@@ -110,9 +106,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(g_callback_a_count == 0);
 }
 
-// ============================================================================
 // Table lambdas: the exception guard and the event readers
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "a lambda table entry resolves and fires like a function entry",
                  "[callback_helpers]") {

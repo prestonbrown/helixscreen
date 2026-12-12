@@ -296,9 +296,7 @@ TEST_CASE("RecoveryAction carries an optional style", "[error-center][model]") {
     REQUIRE(b.gcode == "RESUME");
 }
 
-// ============================================================================
 // Translation reaches the table, not just the hard-coded fallbacks
-// ============================================================================
 
 #include "../lvgl_test_fixture.h"
 #include "translation_loader.h"

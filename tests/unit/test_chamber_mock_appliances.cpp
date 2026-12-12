@@ -286,9 +286,7 @@ TEST_CASE_METHOD(HelixTestFixture, "HELIX_MOCK_OBJECTS legacy shapes still parse
     }
 }
 
-// ============================================================================
 // Stock Panda Breath
-// ============================================================================
 
 namespace {
 constexpr const char* kStockPairEnv = "heater_generic panda_breath panda_breath";

@@ -20,9 +20,7 @@
 
 using namespace helix::ui::screensaver;
 
-// ============================================================================
 // MotionClock
-// ============================================================================
 
 TEST_CASE("MotionClock reports the time between calls", "[screensaver_motion]") {
     MotionClock clock;
@@ -57,9 +55,7 @@ TEST_CASE("MotionClock reset restarts the measurement", "[screensaver_motion]") 
     CHECK(clock.advance(90025) == 25);
 }
 
-// ============================================================================
 // flight_pos_at
-// ============================================================================
 
 TEST_CASE("flight_pos_at holds the start position until the delay ends", "[screensaver_motion]") {
     const FlightPos pos = flight_pos_at(4999, 700, -80, 10000, 5000, 1600);
@@ -110,9 +106,7 @@ TEST_CASE("flight_pos_at is exact at the end of a long 24 s flight", "[screensav
     CHECK(pos.y == 1599);
 }
 
-// ============================================================================
 // flap_frame_at
-// ============================================================================
 
 namespace {
 std::vector<int> flap_sequence(int32_t delay_ms, uint32_t step_ms, uint8_t initial, int count) {
@@ -147,9 +141,7 @@ TEST_CASE("flap_frame_at shows the initial frame until the delay ends", "[screen
     CHECK(flap_sequence(4000, 50, 2, 3) == std::vector<int>{2, 3, 2});
 }
 
-// ============================================================================
 // StepAccumulator
-// ============================================================================
 
 TEST_CASE("StepAccumulator carries a partial step", "[screensaver_motion]") {
     StepAccumulator acc;
@@ -184,9 +176,7 @@ TEST_CASE("StepAccumulator reset drops the partial step", "[screensaver_motion]"
     CHECK(acc.steps_due(10, 100, 3) == 1);
 }
 
-// ============================================================================
 // Owned random numbers
-// ============================================================================
 
 TEST_CASE("unit_random stays within [0, 1] and spans it", "[screensaver_motion]") {
     helix::test::SampleChecks samples;
@@ -221,9 +211,7 @@ TEST_CASE("random_below stays within [0, n) and reaches every value", "[screensa
     }
 }
 
-// ============================================================================
 // Shared rng and wrap helpers, each proven equal to the spellings the savers write by hand
-// ============================================================================
 
 namespace {
 
@@ -361,9 +349,7 @@ TEST_CASE("wrap_period is fireflies' wrap360 and never returns the period",
 
 #if HELIX_ENABLE_SCREENSAVER
 
-// ============================================================================
 // Starfield and pipes run on frame time
-// ============================================================================
 
 namespace {
 

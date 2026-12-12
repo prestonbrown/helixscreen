@@ -568,9 +568,7 @@ TEST_CASE("bypass widget: gated on ams_supports_bypass", "[ams][bypass-home]") {
     CHECK_FALSE(def->default_enabled);
 }
 
-// ============================================================================
 // ensure_engaged_then(): the continuation a bypass Load hangs off
-// ============================================================================
 //
 // A Load offered on the bypass spool has to reach the toolhead through the
 // bypass path, so it must not dispatch until bypass is actually engaged. These

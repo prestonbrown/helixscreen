@@ -145,9 +145,7 @@ TEST_CASE("choose_prompt: a type mismatch never stacks on a deferred debt",
     CHECK(choose_prompt(g, [] { return false; }) == HardwarePrompt::None);
 }
 
-// ============================================================================
 // Type mismatch: toast + history entry, then the review modal
-// ============================================================================
 
 namespace {
 

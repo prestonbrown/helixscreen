@@ -126,10 +126,8 @@ TEST_CASE("comment lines containing tool tokens are not rewritten", "[remap][gco
     CHECK(helix::GcodeToolRemapper::apply_to_string(in, remap) == in);
 }
 
-// ---------------------------------------------------------------------------
 // File form: the production rewrite path. Peak memory is one line, so the
 // oracle below is what guarantees a 400MB job gets the same bytes a 4KB one does.
-// ---------------------------------------------------------------------------
 
 namespace {
 // Runs `in_text` through apply_to_file() via real files, and checks the
@@ -286,10 +284,8 @@ TEST_CASE("near-miss tokens are left alone", "[remap][gcode][stream]") {
     CHECK(stream_remap("; printing T1_bracket.gcode\n", remap) == "; printing T1_bracket.gcode\n");
 }
 
-// ---------------------------------------------------------------------------
 // INITIAL_TOOL: the one start-macro parameter whose meaning is fixed by the
 // slicer's own placeholder name, so it is rewritten like a T line.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("INITIAL_TOOL is remapped on a start macro line", "[remap][gcode]") {
     std::map<int, int> remap = {{0, 1}};

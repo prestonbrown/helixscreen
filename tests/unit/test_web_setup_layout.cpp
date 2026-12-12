@@ -70,9 +70,7 @@ json apply_body(int clock_col = 4) {
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // Pure parts
-// ---------------------------------------------------------------------------
 
 TEST_CASE("web_setup: schema carries the catalog in tracks, availability and the pages as given",
           "[web_setup]") {
@@ -233,9 +231,7 @@ TEST_CASE("web_setup: only plain page file names are served", "[web_setup]") {
     }
 }
 
-// ---------------------------------------------------------------------------
 // LayoutEndpoint on a real PanelWidgetConfig
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -521,9 +517,7 @@ TEST_CASE("web_setup: a held apply is dropped when the editor opens first",
     CHECK(fx.layout()["apply_pending"] == false);
 }
 
-// ---------------------------------------------------------------------------
 // Server routes
-// ---------------------------------------------------------------------------
 
 namespace {
 

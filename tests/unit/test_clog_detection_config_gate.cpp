@@ -33,9 +33,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // 1. The gcode decision itself
-// ============================================================================
 
 TEST_CASE("Detection-mode gcode is emitted for Happy Hare of unknown version", "[clog][gate]") {
     // Before the connect-time query names a version, the pre-3.42 names.
@@ -74,9 +72,7 @@ TEST_CASE("Detection-mode gcode is never emitted for backends without the settin
     }
 }
 
-// ============================================================================
 // 2. The UI half — the XML sections hide on the same signal
-// ============================================================================
 
 TEST_CASE_METHOD(XMLTestFixture, "Clog config hides mode/length when the backend has no gcode",
                  "[clog][gate][xml]") {

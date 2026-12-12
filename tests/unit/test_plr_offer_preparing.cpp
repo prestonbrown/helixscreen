@@ -177,10 +177,8 @@ TEST_CASE_METHOD(PlrOfferPreparingFixture,
     CHECK_FALSE(was_offered(controller));
 }
 
-// ===========================================================================
 // Qidi backend: was_interrupted is the availability signal, so the offer
 // decision reduces to the idle signal exactly as on Snapmaker.
-// ===========================================================================
 
 namespace {
 
@@ -418,10 +416,8 @@ TEST_CASE_METHOD(QidiPlrOfferFixture, "Saved-file veto: Discard sticks across a 
     CHECK_FALSE(was_offered(controller));
 }
 
-// ===========================================================================
 // HelixPrint plugin (GENERIC): the plugin's status reply is the availability
 // signal, gated on the `plr` feature.
-// ===========================================================================
 
 namespace {
 
@@ -1081,11 +1077,9 @@ TEST_CASE_METHOD(PluginPlrOfferFixture, "Plugin PLR leaves an identical stored p
     ps.set_printer_type_sync("");
 }
 
-// ===========================================================================
 // A host-stack restart under a running print: the plugin can push its offering
 // status before print_stats reports standby, so the lifecycle still reads the
 // dead job when the offer is first evaluated.
-// ===========================================================================
 
 TEST_CASE_METHOD(PluginPlrOfferFixture,
                  "Plugin PLR offers once the dead job's lifecycle drops to idle",

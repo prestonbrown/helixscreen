@@ -97,9 +97,7 @@ size_t count_of(const std::string& hay, const std::string& needle) {
 
 } // namespace
 
-// ============================================================================
 // Property 1 — the typed character never appears in a log line
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Keyboard: a typed passphrase is not reconstructable from the ring buffer",
@@ -141,9 +139,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(tail.find("pressed_char") == std::string::npos);
 }
 
-// ============================================================================
 // Property 2 — keystrokes do not evict the diagnostic window
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Keyboard: keystrokes do not flood the log ring buffer",
                  "[ui][keyboard][log_ring]") {
@@ -180,9 +176,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Keyboard: keystrokes do not flood the log r
     REQUIRE(tail.find("DIAGNOSTIC-MARKER-BEFORE-TYPING") != std::string::npos);
 }
 
-// ============================================================================
 // Property 3 — password fields are identifiable at the point of logging
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Keyboard: password context is detected from the live textarea",
                  "[ui][keyboard][security]") {

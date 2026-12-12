@@ -48,9 +48,7 @@ void write_lines(const fs::path& p, int n, const std::string& prefix = "line") {
 
 } // namespace
 
-// ============================================================================
 // tail_file()
-// ============================================================================
 
 TEST_CASE("helix::logs::tail_file returns last N lines", "[log_collector]") {
     TempDirGuard tmp;
@@ -143,11 +141,9 @@ TEST_CASE("helix::logs::tail_file returns empty when file is empty", "[log_colle
     REQUIRE(result.empty());
 }
 
-// ============================================================================
 // tail_syslog_from() — the filter logic under test. tail_syslog() itself just
 // forwards to tail_syslog_from with /var/log/{messages,syslog} — an integration
 // detail we don't try to exercise from unit tests.
-// ============================================================================
 
 TEST_CASE("helix::logs::tail_syslog_from keeps only helix-screen lines", "[log_collector]") {
     TempDirGuard tmp;
@@ -223,9 +219,7 @@ TEST_CASE("helix::logs::tail_syslog_from returns empty when no matching lines", 
     REQUIRE(result.empty());
 }
 
-// ============================================================================
 // tail_best() cascade
-// ============================================================================
 
 TEST_CASE("helix::logs::tail_best uses provided paths first", "[log_collector]") {
     TempDirGuard tmp;
@@ -258,9 +252,7 @@ TEST_CASE("helix::logs::tail_best steps over a missing path to the next one", "[
     REQUIRE(result.find("cascade 1\n") == std::string::npos);
 }
 
-// ============================================================================
 // default_file_paths() composition
-// ============================================================================
 
 TEST_CASE("helix::logs::default_file_paths always includes /var/log and /tmp", "[log_collector]") {
     auto paths = helix::logs::default_file_paths();
@@ -272,13 +264,11 @@ TEST_CASE("helix::logs::default_file_paths always includes /var/log and /tmp", "
     REQUIRE(paths.back() == "/tmp/helixscreen.log");
 }
 
-// ============================================================================
 // default_file_paths() mod_data gating — AD5X mod-tree recognition (ZMOD or
 // Forge-X) is helix::flashforge_mod_tree(); its own tests live
 // in test_platform_info.cpp, pinned to the launcher's heap-diag gate
 // (tests/shell/test_helix_launcher_env.bats, "heap diag:" cases). Here we pin
 // the consumer side: which log paths the cascade gains on each layout.
-// ============================================================================
 
 TEST_CASE("helix::logs::default_file_paths gates the AD5X mod_data logs on the layout",
           "[log_collector]") {

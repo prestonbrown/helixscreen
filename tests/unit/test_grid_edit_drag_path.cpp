@@ -401,9 +401,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     mgr.clear_panel_config(panel_id);
 }
 
-// ===========================================================================
 // handle_drag_start's ownership guard is anchored at the press origin (#1169)
-// ===========================================================================
 //
 // press_owns_widget()'s own tests pin the predicate, not which point
 // handle_drag_start() feeds it. Only a gesture driven through the real indev

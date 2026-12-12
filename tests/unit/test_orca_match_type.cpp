@@ -261,9 +261,7 @@ TEST_CASE_METHOD(TableFixture, "merge_user_orca_overrides supersedes a case-vari
     CHECK(filament::orca_match_type("silk") == "");
 }
 
-// ============================================================================
 // Orca table reader
-// ============================================================================
 //
 // The reader walks assets/filaments.json with a SAX handler rather than
 // building a DOM, because the two tables it wants (426 bytes) sit beside a

@@ -82,9 +82,7 @@ int brightness(Rgb c) {
 
 } // namespace
 
-// ============================================================================
 // FireworksSim
-// ============================================================================
 
 TEST_CASE("the fireworks sky is a gradient with faint stars over rolling hills, in either format",
           "[screensaver][fireworks_sim]") {
@@ -412,9 +410,7 @@ TEST_CASE("a fireworks level request waits for the next shell launch",
     CHECK(sim.level() == kFireworksLevelCount - 1);
 }
 
-// ============================================================================
 // The print
-// ============================================================================
 
 namespace {
 

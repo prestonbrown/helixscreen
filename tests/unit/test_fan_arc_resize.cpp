@@ -38,9 +38,7 @@ static void make_fan_card(lv_obj_t* parent, int card_w, int card_h, int containe
 // default arc_width remains. Tier→stroke mapping is verified separately in
 // test_progress_arc.cpp.
 
-// ============================================================================
 // fan_arc_resize_to_fit() — sizing math tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "fan arc resize: a null or empty card is safe",
                  "[fan][arc][resize]") {
@@ -133,9 +131,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "fan_arc_resize_to_fit: track scales with arc 
     REQUIRE(track_w > 0);
 }
 
-// ============================================================================
 // fan_arc_attach_auto_resize() — callback attachment tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "fan_arc_attach_auto_resize: triggers initial resize",
                  "[fan][arc][resize]") {

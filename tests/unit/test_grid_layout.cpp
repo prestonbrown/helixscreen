@@ -40,7 +40,6 @@ constexpr GridDimensions kGrid8x6{8, 6};
 
 // ======================================================================// Descriptor array
 // generation
-// ======================================================================
 TEST_CASE("GridLayout make_col_dsc: correct length and values", "[grid_layout][descriptor]") {
     SECTION("6 cols") {
         auto dsc = GridLayout::make_col_dsc(6);
@@ -95,7 +94,6 @@ TEST_CASE("GridLayout make_row_dsc: correct length and values", "[grid_layout][d
 
 // ======================================================================// Widget placement —
 // successful
-// ======================================================================
 TEST_CASE("GridLayout place: single widget at origin", "[grid_layout][placement]") {
     GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
     REQUIRE(grid.place({"widget_a", 0, 0, 2, 1}));
@@ -119,7 +117,6 @@ TEST_CASE("GridLayout place: widget filling entire grid", "[grid_layout][placeme
 }
 
 // ======================================================================// Collision detection
-// ======================================================================
 TEST_CASE("GridLayout place: rejects overlapping placements", "[grid_layout][collision]") {
     GridLayout grid(UiBreakpoint::Tiny, kGrid6x4);
     REQUIRE(grid.place({"w1", 1, 1, 2, 2})); // occupies (1,1)-(2,2)
@@ -148,7 +145,6 @@ TEST_CASE("GridLayout can_place: returns false for occupied cells", "[grid_layou
 }
 
 // ======================================================================// Out-of-bounds rejection
-// ======================================================================
 TEST_CASE("GridLayout place: rejects out-of-bounds placements", "[grid_layout][bounds]") {
     GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
 
@@ -170,7 +166,6 @@ TEST_CASE("GridLayout place: rejects out-of-bounds placements", "[grid_layout][b
 }
 
 // ======================================================================// find_available()
-// ======================================================================
 TEST_CASE("GridLayout find_available: finds first open position", "[grid_layout][find]") {
     GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
     grid.place({"w1", 0, 0, 2, 1});
@@ -231,7 +226,6 @@ TEST_CASE("GridLayout find_available: large widget in fragmented grid", "[grid_l
 }
 
 // ======================================================================// remove()
-// ======================================================================
 TEST_CASE("GridLayout remove: removes existing widget", "[grid_layout][remove]") {
     GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
     grid.place({"w1", 0, 0, 2, 2});
@@ -251,7 +245,6 @@ TEST_CASE("GridLayout remove: returns false for nonexistent widget", "[grid_layo
 }
 
 // ======================================================================// clear()
-// ======================================================================
 TEST_CASE("GridLayout clear: removes all placements", "[grid_layout][clear]") {
     GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
     grid.place({"w1", 0, 0, 1, 1});
@@ -264,7 +257,6 @@ TEST_CASE("GridLayout clear: removes all placements", "[grid_layout][clear]") {
 }
 
 // ======================================================================// filter_for_grid()
-// ======================================================================
 TEST_CASE("GridLayout filter_for_grid: separates fitting vs non-fitting", "[grid_layout][filter]") {
     std::vector<GridPlacement> all = {
         {"fits_1", 0, 0, 2, 2},   // fits in 6x4
@@ -297,7 +289,6 @@ TEST_CASE("GridLayout filter_for_grid: all fit in an 8x6 grid", "[grid_layout][f
 
 // ======================================================================// Breakpoint transition
 // scenarios
-// ======================================================================
 TEST_CASE("GridLayout breakpoint transition: LARGE placement does not fit MICRO",
           "[grid_layout][transition]") {
     // A widget placed at col 7 in an 8-col (LARGE) grid should not fit in a
@@ -339,7 +330,6 @@ TEST_CASE("GridLayout breakpoint transition: LARGE placement partially fits in S
 
 // ======================================================================// Instance breakpoint
 // accessor
-// ======================================================================
 TEST_CASE("GridLayout instance: breakpoint and dimensions match", "[grid_layout][instance]") {
     UiBreakpoint bps[] = {UiBreakpoint::Micro,  UiBreakpoint::Tiny,  UiBreakpoint::Small,
                           UiBreakpoint::Medium, UiBreakpoint::Large, UiBreakpoint::XLarge};
@@ -375,7 +365,6 @@ TEST_CASE("GridLayout dimensions: out-of-range breakpoints clamp to the array bo
 
 // ======================================================================// PanelWidgetDef
 // scalability constraints
-// ======================================================================
 TEST_CASE("PanelWidgetDef: default (non-scalable) widget", "[widget_def][scalability]") {
     PanelWidgetDef def{};
     def.colspan = 1;
@@ -579,7 +568,6 @@ TEST_CASE("PanelWidgetDef: half-cell defaults to off", "[widget_def][half_cell]"
 
 // ======================================================================// Descriptor generation
 // with dynamic sizing
-// ======================================================================
 TEST_CASE("GridLayout make_col_dsc: descriptor length matches the computed column count",
           "[grid_layout][descriptor][dynamic]") {
     // A wide, short content box, so the column count is well clear of both

@@ -674,9 +674,7 @@ TEST_CASE_METHOD(ChamberTemps, "a one-poll link flap never reaches the banner",
           "30.4°C");
 }
 
-// ============================================================================
 // Dryer (#1299)
-// ============================================================================
 
 // The drying cycle reaches two subjects: whether it runs, and the readout the
 // card shows. The readout pairs the live chamber temperature with the cycle's

@@ -24,9 +24,7 @@ struct M300Fixture {
 
 } // namespace
 
-// ============================================================================
 // One tone
-// ============================================================================
 
 TEST_CASE_METHOD(M300Fixture, "M300 backend sends one tone as M300 S<freq> P<min tick>",
                  "[sound][m300]") {
@@ -67,9 +65,7 @@ TEST_CASE_METHOD(M300Fixture, "M300 backend sends one tone as M300 S<freq> P<min
     }
 }
 
-// ============================================================================
 // Sequences
-// ============================================================================
 
 TEST_CASE_METHOD(M300Fixture, "M300 backend sends a tone or a silence only when it changes",
                  "[sound][m300]") {
@@ -135,9 +131,7 @@ TEST_CASE_METHOD(M300Fixture, "M300 backend reports correct default capabilities
     REQUIRE_FALSE(backend.supports_filter());
 }
 
-// ============================================================================
 // A busy printer
-// ============================================================================
 
 TEST_CASE_METHOD(M300Fixture, "M300 backend sends nothing while the printer is busy",
                  "[sound][m300]") {

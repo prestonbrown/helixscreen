@@ -10,9 +10,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // Helper Functions
-// ============================================================================
 
 /**
  * @brief Count the number of buttons in a layout map (excluding newlines and sentinel)
@@ -85,9 +83,7 @@ static bool has_flag(lv_buttonmatrix_ctrl_t ctrl, lv_buttonmatrix_ctrl_t flag) {
     return (ctrl & flag) != 0;
 }
 
-// ============================================================================
 // Lowercase Alphabet Layout Tests
-// ============================================================================
 
 TEST_CASE("Keyboard Layout: Lowercase alphabet - basic structure", "[ui][layout][alpha_lc]") {
     const char* const* map = keyboard_layout_get_map(KEYBOARD_LAYOUT_ALPHA_LC, false);
@@ -208,9 +204,7 @@ TEST_CASE("Keyboard Layout: Lowercase alphabet - control map flags", "[ui][layou
     }
 }
 
-// ============================================================================
 // Uppercase Alphabet Layout Tests
-// ============================================================================
 
 TEST_CASE("Keyboard Layout: Uppercase alphabet - basic structure", "[ui][layout][alpha_uc]") {
     SECTION("Caps lock mode (caps symbol)") {
@@ -282,9 +276,7 @@ TEST_CASE("Keyboard Layout: Uppercase vs lowercase - character mapping", "[ui][l
     }
 }
 
-// ============================================================================
 // Numbers and Symbols Layout Tests
-// ============================================================================
 
 TEST_CASE("Keyboard Layout: Numbers and symbols - structure", "[ui][layout][numbers]") {
     const char* const* map = keyboard_layout_get_map(KEYBOARD_LAYOUT_NUMBERS_SYMBOLS, false);
@@ -392,9 +384,7 @@ TEST_CASE("Keyboard Layout: Numbers and symbols - control flags", "[ui][layout][
     }
 }
 
-// ============================================================================
 // Alternative Symbols Layout Tests
-// ============================================================================
 
 TEST_CASE("Keyboard Layout: Alternative symbols - structure", "[ui][layout][alt_symbols]") {
     const char* const* map = keyboard_layout_get_map(KEYBOARD_LAYOUT_ALT_SYMBOLS, false);
@@ -454,9 +444,7 @@ TEST_CASE("Keyboard Layout: Alternative symbols - control flags", "[ui][layout][
     }
 }
 
-// ============================================================================
 // Spacebar Text Tests
-// ============================================================================
 
 TEST_CASE("Keyboard Layout: Spacebar text constant", "[ui][layout][spacebar]") {
     const char* spacebar = keyboard_layout_get_spacebar_text();
@@ -478,9 +466,7 @@ TEST_CASE("Keyboard Layout: Spacebar text constant", "[ui][layout][spacebar]") {
     }
 }
 
-// ============================================================================
 // Layout Consistency Tests
-// ============================================================================
 
 TEST_CASE("Keyboard Layout: All layouts have matching button and control counts",
           "[ui][layout][consistency]") {
@@ -523,9 +509,7 @@ TEST_CASE("Keyboard Layout: All layouts have matching button and control counts"
     }
 }
 
-// ============================================================================
 // Key Width Tests
-// ============================================================================
 
 TEST_CASE("Keyboard Layout: Key widths are valid", "[ui][layout][widths]") {
     SECTION("Lowercase alphabet - regular keys are width 4") {
@@ -563,9 +547,7 @@ TEST_CASE("Keyboard Layout: Key widths are valid", "[ui][layout][widths]") {
     }
 }
 
-// ============================================================================
 // Fallback Behavior Tests
-// ============================================================================
 
 TEST_CASE("Keyboard Layout: Invalid mode falls back to lowercase", "[ui][layout][fallback]") {
     // Cast to invalid enum value
@@ -589,9 +571,7 @@ TEST_CASE("Keyboard Layout: Invalid mode falls back to lowercase", "[ui][layout]
     }
 }
 
-// ============================================================================
 // Row Structure Tests
-// ============================================================================
 
 TEST_CASE("Keyboard Layout: Row structure validation", "[ui][layout][rows]") {
     SECTION("Lowercase alphabet row 1 has 10 keys (q-p)") {
@@ -640,9 +620,7 @@ TEST_CASE("Keyboard Layout: Row structure validation", "[ui][layout][rows]") {
     }
 }
 
-// ============================================================================
 // Special Button Tests
-// ============================================================================
 
 TEST_CASE("Keyboard Layout: Special buttons present in all layouts", "[ui][layout][special]") {
     const char* const* layouts[] = {keyboard_layout_get_map(KEYBOARD_LAYOUT_ALPHA_LC, false),
@@ -666,9 +644,7 @@ TEST_CASE("Keyboard Layout: Special buttons present in all layouts", "[ui][layou
     }
 }
 
-// ============================================================================
 // Mode Switching Button Tests
-// ============================================================================
 
 TEST_CASE("Keyboard Layout: Mode switching buttons", "[ui][layout][mode_switch]") {
     SECTION("Alpha layouts have ?123 button") {
@@ -694,9 +670,7 @@ TEST_CASE("Keyboard Layout: Mode switching buttons", "[ui][layout][mode_switch]"
     }
 }
 
-// ============================================================================
 // Control Map Flag Combination Tests
-// ============================================================================
 
 TEST_CASE("Keyboard Layout: Control flags are properly combined", "[ui][layout][flags]") {
     SECTION("Letter keys have POPOVER + NO_REPEAT + width") {
@@ -724,9 +698,7 @@ TEST_CASE("Keyboard Layout: Control flags are properly combined", "[ui][layout][
     }
 }
 
-// ============================================================================
 // Layout Completeness Tests
-// ============================================================================
 
 TEST_CASE("Keyboard Layout: All printable ASCII available", "[ui][layout][completeness]") {
     // Collect all buttons from all layouts
@@ -771,9 +743,7 @@ TEST_CASE("Keyboard Layout: All printable ASCII available", "[ui][layout][comple
     }
 }
 
-// ============================================================================
 // Installing a layout (prestonbrown/helixscreen#1884)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "Keyboard Layout: popovers off strips every preview bubble",
                  "[ui][layout][keyboard_popover]") {

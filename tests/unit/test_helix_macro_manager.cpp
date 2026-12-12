@@ -45,9 +45,7 @@ int standalone_mentions(const std::string& text, const std::string& name) {
 
 } // namespace
 
-// ============================================================================
 // Test Fixtures
-// ============================================================================
 
 // DEFERRED: All tests using this fixture crash with SIGSEGV during destruction
 // The crash is in unordered_set<string> destructor with corrupted pointer 0x4079000000000000 (=
@@ -89,9 +87,7 @@ class MacroManagerTestFixture {
     MacroManager manager_;
 };
 
-// ============================================================================
 // Status Detection Tests
-// ============================================================================
 
 TEST_CASE_METHOD(MacroManagerTestFixture,
                  "MacroManager - is_installed returns false when no macros", "[config][status]") {
@@ -168,9 +164,7 @@ TEST_CASE("MacroManager - version_less compares components numerically", "[confi
     CHECK_FALSE(M::version_less("2.1.0", "2.1"));
 }
 
-// ============================================================================
 // Macro Content Tests
-// ============================================================================
 
 TEST_CASE("MacroManager - get_macro_content returns valid Klipper config", "[config][content]") {
     std::string content = MacroManager::get_macro_content();
@@ -428,9 +422,7 @@ TEST_CASE("MacroManager - get_macro_names ignores a commented-out section header
     CHECK(std::find(names.begin(), names.end(), "HELIX_PHASE_QGL") == names.end());
 }
 
-// ============================================================================
 // HELIX_CLEAN_NOZZLE Macro Tests
-// ============================================================================
 
 TEST_CASE("MacroManager - HELIX_CLEAN_NOZZLE has configurable brush position",
           "[config][content]") {
@@ -443,9 +435,7 @@ TEST_CASE("MacroManager - HELIX_CLEAN_NOZZLE has configurable brush position",
     REQUIRE(content.find("variable_wipe_count") != std::string::npos);
 }
 
-// ============================================================================
 // HELIX_BED_MESH_IF_NEEDED Macro Tests
-// ============================================================================
 
 TEST_CASE("MacroManager - HELIX_BED_MESH_IF_NEEDED has age-based logic", "[config][content]") {
     std::string content = MacroManager::get_macro_content();
@@ -460,9 +450,7 @@ TEST_CASE("MacroManager - HELIX_BED_MESH_IF_NEEDED has age-based logic", "[confi
     REQUIRE(content.find("bed_mesh.profile_name") != std::string::npos);
 }
 
-// ============================================================================
 // Version Tests
-// ============================================================================
 
 TEST_CASE("MacroManager - get_version returns valid semver", "[config][version]") {
     std::string version = MacroManager::get_version();
@@ -484,9 +472,7 @@ TEST_CASE("MacroManager - filename constant is valid", "[config][constants]") {
     REQUIRE(filename.find(".cfg") != std::string::npos);
 }
 
-// ============================================================================
 // Integration-Style Tests (using mock)
-// ============================================================================
 
 // Step 1 of both install_files() and update_files() is upload_macro_file(),
 // which goes through MoonrakerAPI::transfers() over HTTP - not over the
@@ -553,9 +539,7 @@ TEST_CASE_METHOD(MacroManagerTestFixture,
     }
 }
 
-// ============================================================================
 // Staging Flow via the Mock File API
-// ============================================================================
 //
 // The mock transfer API keeps an in-memory config root (set_config_files):
 // downloads read it, uploads write it. install_files() chains upload ->
@@ -849,9 +833,7 @@ TEST_CASE_METHOD(MacroStageFixture,
     }
 }
 
-// ============================================================================
 // helix_skips.cfg staging
-// ============================================================================
 
 namespace {
 
@@ -992,9 +974,7 @@ TEST_CASE_METHOD(MacroStageFixture, "a commented-out include is neither counted 
     }
 }
 
-// ============================================================================
 // moonraker-timelapse's macros through helix_macros.cfg
-// ============================================================================
 
 namespace {
 constexpr const char* kTimelapseRepo = "/home/biqu/moonraker-timelapse";

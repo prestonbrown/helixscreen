@@ -69,9 +69,7 @@ TEST_CASE_METHOD(XMLTestFixture, "favorite_macro_config_modal instantiates + tab
     lv_obj_delete(dlg);
 }
 
-// =============================================================================
 // Saved parameter defaults on the widget's run path
-// =============================================================================
 
 namespace {
 
@@ -210,9 +208,7 @@ TEST_CASE_METHOD(FavoriteMacroRunFixture,
     helix::MacroParamDefaults::instance().clear("MY_MACRO");
 }
 
-// =============================================================================
 // Options tab: the "Default Parameters" entry and its editor
-// =============================================================================
 
 namespace {
 

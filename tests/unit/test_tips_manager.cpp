@@ -129,9 +129,7 @@ class TipsManagerTestFixture {
     }
 };
 
-// ============================================================================
 // Initialization and Loading
-// ============================================================================
 
 TEST_CASE_METHOD(TipsManagerTestFixture, "TipsManager: init() loads valid JSON file",
                  "[ui][init]") {
@@ -172,9 +170,7 @@ TEST_CASE_METHOD(TipsManagerTestFixture, "TipsManager: handles empty categories"
     REQUIRE(mgr->get_total_tips() == 0);
 }
 
-// ============================================================================
 // Random Tip Selection
-// ============================================================================
 
 TEST_CASE_METHOD(TipsManagerTestFixture, "TipsManager: get_random_tip() returns valid tip",
                  "[ui][random]") {
@@ -200,9 +196,7 @@ TEST_CASE_METHOD(TipsManagerTestFixture,
     REQUIRE(tip.title.empty());
 }
 
-// ============================================================================
 // Unique Tip Selection (Session Tracking)
-// ============================================================================
 
 TEST_CASE_METHOD(TipsManagerTestFixture,
                  "TipsManager: get_random_unique_tip() returns different tips", "[ui][unique]") {
@@ -265,9 +259,7 @@ TEST_CASE_METHOD(TipsManagerTestFixture, "TipsManager: reset_viewed_tips() clear
     REQUIRE(it == tip_ids_after_reset.end());
 }
 
-// ============================================================================
 // Category Filtering
-// ============================================================================
 
 TEST_CASE_METHOD(TipsManagerTestFixture, "TipsManager: get_tips_by_category() returns correct tips",
                  "[ui][category]") {
@@ -298,9 +290,7 @@ TEST_CASE_METHOD(TipsManagerTestFixture, "TipsManager: get_all_categories() retu
     REQUIRE(categories.size() == 2);
 }
 
-// ============================================================================
 // Tag Filtering
-// ============================================================================
 
 TEST_CASE_METHOD(TipsManagerTestFixture, "TipsManager: get_tips_by_tag() returns matching tips",
                  "[ui][tag]") {
@@ -336,9 +326,7 @@ TEST_CASE_METHOD(TipsManagerTestFixture, "TipsManager: get_all_tags() returns un
     REQUIRE(std::is_sorted(tags.begin(), tags.end()));
 }
 
-// ============================================================================
 // Difficulty Filtering
-// ============================================================================
 
 TEST_CASE_METHOD(TipsManagerTestFixture, "TipsManager: get_tips_by_difficulty() filters correctly",
                  "[ui][difficulty]") {
@@ -363,9 +351,7 @@ TEST_CASE_METHOD(TipsManagerTestFixture,
     REQUIRE(tips_lower.size() == tips_upper.size());
 }
 
-// ============================================================================
 // Priority Filtering
-// ============================================================================
 
 TEST_CASE_METHOD(TipsManagerTestFixture, "TipsManager: get_tips_by_priority() filters correctly",
                  "[ui][priority]") {
@@ -380,9 +366,7 @@ TEST_CASE_METHOD(TipsManagerTestFixture, "TipsManager: get_tips_by_priority() fi
     REQUIRE(low_tips.size() == 1);    // tip-003
 }
 
-// ============================================================================
 // Keyword Search
-// ============================================================================
 
 TEST_CASE_METHOD(TipsManagerTestFixture, "TipsManager: search_by_keyword() finds in title",
                  "[ui][search]") {
@@ -439,9 +423,7 @@ TEST_CASE_METHOD(TipsManagerTestFixture,
     REQUIRE(tips.size() == 0);
 }
 
-// ============================================================================
 // Specific Tip Lookup
-// ============================================================================
 
 TEST_CASE_METHOD(TipsManagerTestFixture, "TipsManager: get_tip_by_id() returns correct tip",
                  "[ui][lookup]") {
@@ -463,9 +445,7 @@ TEST_CASE_METHOD(TipsManagerTestFixture,
     REQUIRE(tip.id.empty());
 }
 
-// ============================================================================
 // Thread Safety (Basic Test)
-// ============================================================================
 
 TEST_CASE_METHOD(TipsManagerTestFixture, "TipsManager: concurrent access is thread-safe",
                  "[ui][thread_safety][slow]") {

@@ -100,9 +100,7 @@ int expected_minutes(float target_z, float base_point) {
 
 } // namespace
 
-// ============================================================================
 // Direction, coordinates, names, reference flags
-// ============================================================================
 
 TEST_CASE("parse_auto_screws_tilt maps status fields to ScrewTiltResult",
           "[calibration][screws_tilt][auto_screws]") {
@@ -167,9 +165,7 @@ TEST_CASE("parse_auto_screws_tilt maps status fields to ScrewTiltResult",
     }
 }
 
-// ============================================================================
 // target_z comes from the field, not a recomputed mean
-// ============================================================================
 
 TEST_CASE("parse_auto_screws_tilt reads the target_z field, not a recomputed mean",
           "[calibration][screws_tilt][auto_screws]") {
@@ -211,10 +207,8 @@ TEST_CASE("parse_auto_screws_tilt reads the target_z field, not a recomputed mea
     }
 }
 
-// ============================================================================
 // Pitch invariance - the property that lets us ship without the U1's real
 // wheel thread pitch
-// ============================================================================
 
 TEST_CASE("parse_auto_screws_tilt verdicts are invariant to thread pitch",
           "[calibration][screws_tilt][auto_screws]") {
@@ -254,9 +248,7 @@ TEST_CASE("parse_auto_screws_tilt verdicts are invariant to thread pitch",
     }
 }
 
-// ============================================================================
 // Unusable payloads are errors, never zero-valued screws
-// ============================================================================
 
 TEST_CASE("parse_auto_screws_tilt fails loudly on unusable payloads",
           "[calibration][screws_tilt][auto_screws]") {
@@ -318,9 +310,7 @@ TEST_CASE("parse_auto_screws_tilt fails loudly on unusable payloads",
     }
 }
 
-// ============================================================================
 // Held-state predicate: is a leftover calibration state safe to clear?
-// ============================================================================
 
 TEST_CASE("auto_screws stale_calibration_state decides a held state is safe to clear",
           "[calibration][screws_tilt][auto_screws]") {
@@ -358,9 +348,7 @@ TEST_CASE("auto_screws stale_calibration_state decides a held state is safe to c
     }
 }
 
-// ============================================================================
 // Field accessors over status snapshots and query responses
-// ============================================================================
 
 namespace {
 

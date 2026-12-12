@@ -158,13 +158,11 @@ TEST_CASE("Column-to-point mapping spans the data and clamps at the end",
     }
 }
 
-// ============================================================================
 // Series line (series_line_points, series_stroke_width)
 //
 // The series line is drawn from the same column mapping as the fill, through
 // the curve's row in every pixel column, so it is one continuous line that sits
 // on the fill's top edge. Collinear columns collapse into one segment.
-// ============================================================================
 
 namespace {
 

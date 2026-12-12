@@ -33,9 +33,7 @@
 
 using namespace helix;
 using namespace helix::test;
-// ============================================================================
 // Machine captures (prestonbrown/helixscreen#1603)
-// ============================================================================
 //
 // Real-machine captures live in tests/fixtures/printers/<model>.json, so adding
 // a printer is a capture and a file. They are OBSERVATIONS of what a machine
@@ -60,9 +58,7 @@ const nlohmann::json& load_detection_corpus() {
 
 } // namespace
 
-// ============================================================================
 // Test Fixtures and Helpers
-// ============================================================================
 
 /**
  * @brief Test fixture providing common hardware configurations
@@ -84,9 +80,7 @@ class PrinterDetectorFixture {
     }
 };
 
-// ============================================================================
 // Detection corpus: hardware -> expected model
-// ============================================================================
 //
 // One row of tests/fixtures/printers/detection_cases.json per printer shape:
 // the hardware a machine reports and what detection must make of it. A new
@@ -301,9 +295,7 @@ TEST_CASE("PrinterDetector: corpus rows are unique and use only known keys",
     REQUIRE(names.size() == corpus.size());
 }
 
-// ============================================================================
 // Heuristic Type Tests
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterDetectorFixture, "PrinterDetector: fan_combo missing one pattern fails",
                  "[printer][heuristics]") {
@@ -337,9 +329,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture, "PrinterDetector: fan_combo missing one
     REQUIRE(result.confidence < full.confidence);
 }
 
-// ============================================================================
 // Database Loading Tests
-// ============================================================================
 
 TEST_CASE("PrinterDetector: Database loads successfully", "[printer][database]") {
     // First detection loads database
@@ -400,9 +390,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     REQUIRE(second.confidence == first.confidence);
 }
 
-// ============================================================================
 // Helper Method Tests
-// ============================================================================
 
 TEST_CASE("PrinterDetector: detected() helper returns true for valid match", "[printer][helpers]") {
     PrinterDetectionResult result{
@@ -417,9 +405,7 @@ TEST_CASE("PrinterDetector: detected() helper returns false for no match", "[pri
     REQUIRE_FALSE(result.detected());
 }
 
-// ============================================================================
 // Enhanced Detection Tests - Build Volume
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterDetectorFixture,
                  "PrinterDetector: build_volume_range heuristic - K2 Plus vs K2 Pro",
@@ -887,9 +873,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     REQUIRE(result.tied_count > 1);
 }
 
-// ============================================================================
 // Enhanced Detection Tests - Combined Heuristics
-// ============================================================================
 
 // A delta rig's class evidence - delta kinematics, delta_calibrate, the
 // stepper_a/b/c naming - is carried by every delta vendor in the database, so
@@ -1093,11 +1077,8 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     }
 }
 
-// ============================================================================
 // LED-Based Detection Tests (AD5M Pro vs AD5M)
-// ============================================================================
 
-// ----------------------------------------------------------------------------
 // led_required: absence as evidence (prestonbrown/helixscreen#1498)
 //
 // The chamber light is the only hardware that separates a 5M Pro from a plain
@@ -1105,7 +1086,6 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
 // machine the Pro entry matches everything the plain entry does and the two
 // tie; nothing scores the light's absence. led_required does, but only on a
 // list that was reported: an empty list before discovery has run says nothing.
-// ----------------------------------------------------------------------------
 
 namespace {
 PrinterHardwareData plain_ad5m_reporting(bool objects_reported) {
@@ -1206,9 +1186,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     CHECK_FALSE(result.ambiguous());
 }
 
-// ----------------------------------------------------------------------------
 // Creality CFS family (prestonbrown/helixscreen#1498)
-// ----------------------------------------------------------------------------
 
 namespace {
 /// A CFS-equipped K1-series machine as its object list reports it; the caller
@@ -1334,7 +1312,6 @@ TEST_CASE("PrinterDetector: auto_detect carries the reported flag from discovery
     CHECK_FALSE(parsed.objects_reported());
 }
 
-// ============================================================================
 // Regression: the real stock Qidi Q2 fingerprint, transcribed from the
 // printer.cfg a Q2 owner attached to prestonbrown/helixscreen#1047. The Q2
 // ships `[probe_air]` and `[multi_color_controller]` — objects the database
@@ -1346,7 +1323,6 @@ TEST_CASE("PrinterDetector: auto_detect carries the reported flag from discovery
 // Two firmware generations are covered because they fail differently: 1.1.1
 // has no M4029 macro, so nothing vetoes the Artillery M1 Pro; 01.01.02+ added
 // M4029, which vetoes the M1 Pro but leaves the Qidi Max 4 winning.
-// ============================================================================
 
 namespace {
 // Stock Q2 on 1.1.1 firmware (no M4029 macro). The 01.01.02+ generation adds
@@ -1400,10 +1376,8 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     REQUIRE(result.type_name != "Qidi Max 4");
 }
 
-// ============================================================================
 // A real Qidi Q2, as its owner's machine reports itself
 // (prestonbrown/helixscreen#1431)
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterDetectorFixture,
                  "PrinterDetector: a Q2 that reports no model string is ambiguous, not a Plus 4",
@@ -1602,9 +1576,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     CHECK(with_result.type_name.rfind("Qidi", 0) == 0);
 }
 
-// ============================================================================
 // A real Elegoo Centauri Carbon, as the bench machine reports itself
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterDetectorFixture,
                  "PrinterDetector: a Centauri Carbon on COSMOS identifies as itself",
@@ -1676,9 +1648,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     CHECK(result.runner_up_type_name != "Elegoo Centauri Carbon 2");
 }
 
-// ============================================================================
 // A real FLSUN T1 Pro on stock FLSUN OS
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterDetectorFixture,
                  "PrinterDetector: _START_PRINT_VARS off corexy is not a k2-improvements K2",
@@ -1855,9 +1825,7 @@ TEST_CASE("PrinterDetector: the Qidi Q2 entry collects the stock QIDI macros it 
     }
 }
 
-// ============================================================================
 // A score several models share is not an identification
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterDetectorFixture,
                  "PrinterDetector: an exact tie between models is not a confident detection",
@@ -1901,9 +1869,7 @@ TEST_CASE("PrinterDetector: a separated winner is still auto-saved", "[detection
     CHECK(PrinterDetector::meets_autosave_threshold(separated));
 }
 
-// ============================================================================
 // Contradicting the user costs more evidence than filling a blank
-// ============================================================================
 
 TEST_CASE("PrinterDetector: telling a user their saved type is wrong needs at least as much "
           "evidence as filling an unset one",
@@ -1960,9 +1926,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     REQUIRE_FALSE(PrinterDetector::meets_autosave_threshold(result));
 }
 
-// ============================================================================
 // Combined Heuristics - MCU + Other Evidence
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterDetectorFixture,
                  "PrinterDetector: detect() exposes the runner-up candidate",
@@ -1987,9 +1951,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     REQUIRE(r.runner_up_confidence > 0);
 }
 
-// ============================================================================
 // Negative Tests - MCU Should Not Cause False Positives
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterDetectorFixture,
                  "PrinterDetector: Common MCU should not cause false positive",
@@ -2018,9 +1980,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     }
 }
 
-// ============================================================================
 // Pre-Print Option Set Database Tests
-// ============================================================================
 
 TEST_CASE("PrinterDetector: Pre-print option set lookup", "[printer][capabilities]") {
     SECTION("AD5M Pro returns expected option set") {
@@ -2114,9 +2074,7 @@ TEST_CASE("PrePrintOptionSet: Helper methods work correctly", "[printer][capabil
     }
 }
 
-// ============================================================================
 // User Extensions and Load Status Tests
-// ============================================================================
 
 TEST_CASE("PrinterDetector: get_load_status returns valid data", "[printer][extensions]") {
     // Force reload to ensure clean state
@@ -2240,9 +2198,7 @@ TEST_CASE("PrinterDetector: visible machines carry manufacturers, pseudo-entries
     CHECK(ad5m->manufacturer == "FlashForge");
 }
 
-// ============================================================================
 // Combined Scoring Tests
-// ============================================================================
 
 TEST_CASE("PrinterDetector: Combined scoring rewards multiple matches",
           "[printer][combined_scoring]") {
@@ -2359,9 +2315,7 @@ TEST_CASE("PrinterDetector: match_count in result reflects actual matches",
     REQUIRE(result.reason.find("+") != std::string::npos);
 }
 
-// ============================================================================
 // Kinematics Filtering Tests
-// ============================================================================
 
 TEST_CASE("PrinterDetector: a kinematics filter keeps its own class and drops the others",
           "[printer][kinematics_filter]") {
@@ -2436,9 +2390,7 @@ TEST_CASE("PrinterDetector: Filtered list is smaller than unfiltered",
     REQUIRE(corexy.size() < all.size());
 }
 
-// ============================================================================
 // tool_count Heuristic Tests
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterDetectorFixture,
                  "PrinterDetector: tool_count counts only strict extruder names",
@@ -2475,9 +2427,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     REQUIRE(result.type_name == "Voron 2.4");
 }
 
-// ============================================================================
 // Creator 5 Pro Detection Tests (two firmwares, one machine)
-// ============================================================================
 // The same hardware runs either the FlashForge fork (K4C5: ff_* printer
 // objects) or Z-Mod (ghzserg/z_c5pro: no ff_* objects, but head-dock grab
 // buttons). zmod_color alone is NOT a C5 fingerprint - AD5X Z-Mod carries it
@@ -2712,9 +2662,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     }
 }
 
-// ============================================================================
 // Creality Nebula Pad host
-// ============================================================================
 
 namespace {
 bool names_flashforge(const std::string& type_name) {
@@ -2742,9 +2690,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     REQUIRE_FALSE(PrinterDetector::meets_autosave_threshold(result));
 }
 
-// ============================================================================
 // Z-Offset Calibration Strategy Lookup
-// ============================================================================
 
 TEST_CASE("Z-offset calibration strategy lookup", "[printer_detector]") {
     SECTION("FlashForge AD5M ForgeX returns firmware_managed strategy") {
@@ -2809,9 +2755,7 @@ TEST_CASE("Z-offset persistence flags lookup", "[printer_detector][zoffset]") {
     }
 }
 
-// ============================================================================
 // Bed Mesh Calibration Gcode Override
-// ============================================================================
 
 TEST_CASE("Bed mesh calibration gcode override", "[printer_detector]") {
     PrinterDetector::reload();
@@ -2919,9 +2863,7 @@ TEST_CASE("Centauri Carbon preset buttons name only commands COSMOS defines",
     REQUIRE(buttons >= 3);
 }
 
-// ============================================================================
 // Resident Database Tests
-// ============================================================================
 
 TEST_CASE("PrinterDetector: resident database strips heuristics, preserves lookups",
           "[printer_detector][memory]") {
@@ -3093,9 +3035,7 @@ TEST_CASE("Creality K1 printer detection", "[printer_detector]") {
     config->set<std::string>(type_path, "");
 }
 
-// ============================================================================
 // Seed-config resolution: HELIX_DATA_DIR fallback
-// ============================================================================
 
 namespace {
 
@@ -3302,9 +3242,7 @@ TEST_CASE("PrinterDetector: preset_default survives database array order, not ju
     fs::remove_all(temp_root);
 }
 
-// ============================================================================
 // hide_manual_z_calibration — opt-in per printer
-// ============================================================================
 
 TEST_CASE("PrinterDetector: hide_manual_z_calibration defaults to false",
           "[printer_detector][tool_offset_cal]") {
@@ -3363,9 +3301,7 @@ TEST_CASE("PrinterDetector: hide_manual_z_calibration reads the database field",
     fs::remove_all(temp_root);
 }
 
-// ============================================================================
 // print_start_default_phases — per-printer first-print ETA defaults
-// ============================================================================
 
 TEST_CASE("PrinterDetector: print_start_default_phases returns each printer's measured durations",
           "[printer][preprint]") {
@@ -3738,9 +3674,7 @@ TEST_CASE("PrinterDetector: print_start_default_phases give each Voron only its 
     }
 }
 
-// ============================================================================
 // apply_preset_with_variants — ZMOD vs ForgeX firmware variants
-// ============================================================================
 
 namespace helix {
 
@@ -3943,9 +3877,7 @@ TEST_CASE_METHOD(
     TearDown();
 }
 
-// ============================================================================
 // Type Mismatch Warning Decider
-// ============================================================================
 
 namespace {
 /// The scalar decision for a detection that separated its rivals: what a
@@ -4030,9 +3962,7 @@ TEST_CASE("Type mismatch: a saved type is offered a stronger later database matc
     }
 }
 
-// ============================================================================
 // Renamed Database Entries
-// ============================================================================
 
 TEST_CASE("canonical_type_name resolves former database names", "[detector][mismatch]") {
     using PD = PrinterDetector;
@@ -4089,9 +4019,7 @@ TEST_CASE("a renamed entry does not warn once the saved name is canonicalised",
     REQUIRE(warns_when_separated(PD::canonical_type_name(legacy), "Voron Trident", 100, none));
 }
 
-// ============================================================================
 // LED Heuristic Exclusivity (#1284)
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterDetectorFixture,
                  "PrinterDetector: chamber_light LED alone stays below high-confidence threshold",
@@ -4113,9 +4041,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
             PrinterDetector::MismatchDecision::Warn);
 }
 
-// ============================================================================
 // Auto-Save Confidence Gate
-// ============================================================================
 //
 // The installer (scripts/lib/installer/printer_seed.sh) has always
 // gated the install-time preset seed on HELIX_DETECT_MIN_CONFIDENCE=85 AND
@@ -4165,9 +4091,7 @@ TEST_CASE("meets_autosave_threshold table", "[detector][autosave]") {
     }
 }
 
-// ============================================================================
 // Reported Voron 2.4 misdetection (debug bundle QS846GMM)
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterDetectorFixture,
                  "PrinterDetector: a genuine FlashForge survives having its saved type cleared",
@@ -4218,7 +4142,6 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
 }
 
 // Build volume reaches detection from configfile.settings
-// ============================================================================
 
 // The creality_k2_plus and creality_k2_pro database entries are identical apart
 // from their k2plus/k2pro hostname heuristic and their build_volume_range
@@ -4562,9 +4485,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture, "PrinterDetector: a build volume alone 
     }
 }
 
-// ============================================================================
 // Class evidence vs model evidence
-// ============================================================================
 //
 // A chamber thermistor and an MCU part number describe a CLASS of printer, not a
 // model. Scored as identifying they outrank every signal a simpler machine has:
@@ -4605,9 +4526,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture, "PrinterDetector: class evidence alone 
     }
 }
 
-// ============================================================================
 // Saved-vs-detected type mismatch: the decline reason
-// ============================================================================
 //
 // Every non-Warn outcome declines silently in the shipped flow. A debug bundle
 // is the only view we get of a reporter's run, so the reason has to be a value
@@ -4686,9 +4605,7 @@ TEST_CASE("PrinterDetector: type mismatch decline reasons are distinguishable", 
     }
 }
 
-// ============================================================================
 // Reported Voron Trident misdetection (debug bundle TZT85MQ3)
-// ============================================================================
 
 // A saved printer type must still reach PrinterState. The type resolves the
 // pre-print option set, the z-offset calibration strategy, the purge-line
@@ -4950,9 +4867,7 @@ TEST_CASE_METHOD(helix::VariantPresetFixture,
     TearDown();
 }
 
-// ============================================================================
 // Preset installs: nobody is asked, so detection has to decide
-// ============================================================================
 
 namespace {
 

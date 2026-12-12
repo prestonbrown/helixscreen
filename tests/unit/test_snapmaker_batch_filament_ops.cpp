@@ -232,9 +232,7 @@ void click(lv_obj_t* dialog, const char* button) {
 
 } // namespace
 
-// ============================================================================
 // batch_feed_gcode — the pure script builder
-// ============================================================================
 
 TEST_CASE("Snapmaker batch_feed_gcode joins one AUTO_FEEDING line per slot", "[snapmaker][batch]") {
     SECTION("ordering is preserved, load verb") {
@@ -295,9 +293,7 @@ TEST_CASE("Snapmaker batch_feed_gcode drives AUTO_FEEDING_BATCH when the firmwar
     }
 }
 
-// ============================================================================
 // do_filament_batch — validation and the single-script dispatch
-// ============================================================================
 
 TEST_CASE_METHOD(BatchFixture, "Snapmaker batch dispatch sends ONE script for the whole batch",
                  "[snapmaker][batch]") {
@@ -333,10 +329,8 @@ TEST_CASE_METHOD(BatchFixture, "Snapmaker batch dispatch sends ONE script for th
     }
 }
 
-// ============================================================================
 // set_discovery: the batch shape comes from the discovery handed to the
 // backend, not the global PrinterState
-// ============================================================================
 
 TEST_CASE_METHOD(BatchFixture, "Batch shape follows the discovery the backend was handed",
                  "[snapmaker][batch]") {
@@ -382,9 +376,7 @@ TEST_CASE_METHOD(BatchFixture, "Batch shape follows the discovery the backend wa
     }
 }
 
-// ============================================================================
 // The shared gate: capability, claim, print refusal
-// ============================================================================
 
 TEST_CASE_METHOD(BatchFixture, "Batch filament ops are not_supported on a plain backend",
                  "[ams][batch]") {
@@ -438,9 +430,7 @@ TEST_CASE_METHOD(BatchFixture, "A batch is refused while printing", "[ams][batch
     REQUIRE(sent_gcodes().size() == 2);
 }
 
-// ============================================================================
 // channel_snapshot — the per-channel feeder fields the status parse keeps
-// ============================================================================
 
 TEST_CASE_METHOD(BatchFixture, "Snapmaker keeps the per-channel feeder fields",
                  "[snapmaker][batch]") {
@@ -493,9 +483,7 @@ TEST_CASE_METHOD(BatchFixture, "A feeder delta keeps the fields it does not ment
     }
 }
 
-// ============================================================================
 // batch cursor — the progress line the channel parse renders per head
-// ============================================================================
 
 TEST_CASE_METHOD(BatchFixture, "A finished batch leaves no progress line behind",
                  "[snapmaker][batch][i18n]") {
@@ -540,9 +528,7 @@ TEST_CASE_METHOD(BatchFixture, "A batch head whose unload settles in one frame s
     CHECK(backend().batch_plan().active);
 }
 
-// ============================================================================
 // slot_op_eligibility — the direction-dependent refusal, from channel state
-// ============================================================================
 
 TEST_CASE_METHOD(BatchFixture, "Snapmaker eligibility follows channel state",
                  "[snapmaker][batch]") {
@@ -636,12 +622,10 @@ TEST_CASE_METHOD(BatchFixture, "A backend without the override stays permissive"
           helix::AmsBackend::FilamentOpEligibility::Eligible);
 }
 
-// ============================================================================
 // operation_working_slot: the one derivation of "the head an operation is
 // working on" (batch cursor while a batch runs, else the in-progress channel,
 // else none). The sidebar header reads it through AmsState; current_slot
 // stays the carriage answer throughout.
-// ============================================================================
 
 TEST_CASE_METHOD(BatchFixture,
                  "A batch unload's working head is the cursor head, not the carriage tool",
@@ -811,9 +795,7 @@ TEST_CASE_METHOD(BatchFixture, "A batch the firmware ends mid-head leaves no wor
           helix::ui::lane_label(backend().lane_noun(), 3));
 }
 
-// ============================================================================
 // The head picker, opened by the sidebar's Load and Unload buttons
-// ============================================================================
 
 namespace {
 /// Builds the production sidebar inside a panel, the way ams_panel.xml does,

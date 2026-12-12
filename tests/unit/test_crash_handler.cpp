@@ -48,9 +48,7 @@
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
-// ============================================================================
 // Helper: create a temporary directory for test isolation
-// ============================================================================
 
 class CrashTestFixture {
   public:
@@ -98,9 +96,7 @@ class CrashTestFixture {
     std::string crash_path_;
 };
 
-// ============================================================================
 // Crash File Detection [telemetry][crash]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashTestFixture, "Crash: has_crash_file needs a non-empty file",
                  "[telemetry][crash]") {
@@ -111,9 +107,7 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: has_crash_file needs a non-empty file
     REQUIRE(crash_handler::has_crash_file(crash_path()));
 }
 
-// ============================================================================
 // Crash File Format Parsing [telemetry][crash]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashTestFixture, "Crash: parse reads the signal handler's record",
                  "[telemetry][crash]") {
@@ -362,9 +356,7 @@ TEST_CASE("Crash: stop requests are not crash signals", "[telemetry][crash]") {
     }
 }
 
-// ============================================================================
 // Crash File Cleanup [telemetry][crash]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashTestFixture, "Crash: remove_crash_file deletes the file, if any",
                  "[telemetry][crash]") {
@@ -377,9 +369,7 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: remove_crash_file deletes the file, i
     REQUIRE_FALSE(crash_handler::has_crash_file(crash_path()));
 }
 
-// ============================================================================
 // recent_error lines
-// ============================================================================
 
 // recent_error* labeled keys collapse into one ordered array (newest first).
 TEST_CASE_METHOD(CrashTestFixture, "Crash: parse crash file groups recent_error lines",
@@ -403,11 +393,9 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: parse crash file groups recent_error 
     REQUIRE(result["recent_errors"][2] == "oldest failure");
 }
 
-// ============================================================================
 // End-to-end: real glibc abort propagates via __abort_msg into the crash file.
 // Forks a child, triggers a malloc-corruption abort, parent reads the dump.
 // glibc-only — gated below so musl/uclibc/macOS skip cleanly.
-// ============================================================================
 #if defined(__linux__) && defined(__GLIBC__)
 #include <dlfcn.h>
 #include <sys/wait.h>
@@ -603,9 +591,7 @@ TEST_CASE_METHOD(CrashTestFixture,
 #endif // sanitizers
 #endif // __linux__ && __GLIBC__
 
-// ============================================================================
 // Wrap-safe monotonic durations (uptime, heap-snapshot age)
-// ============================================================================
 
 TEST_CASE("Crash: elapsed_ms computes wrap-safe monotonic deltas", "[telemetry][crash]") {
     using crash_handler::detail::elapsed_ms;
@@ -758,9 +744,7 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: recent ERROR log lines captured into 
 }
 #endif // __linux__
 
-// ============================================================================
 // Install / Uninstall (no real signals) [telemetry][crash]
-// ============================================================================
 
 namespace {
 
@@ -809,9 +793,7 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: install and uninstall swap the SIGSEG
     }
 }
 
-// ============================================================================
 // write_exception_record [telemetry][crash]
-// ============================================================================
 //
 // The exception path writes with async-signal-safe primitives behind a
 // re-entrance guard, so it cannot re-crash under memory pressure.
@@ -1030,9 +1012,7 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: TelemetryManager reports the crash fi
     }
 }
 
-// ============================================================================
 // Fault info in the mock record and the telemetry event [telemetry][crash]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashTestFixture,
                  "Crash: write_mock_crash_file includes fault and register fields",
@@ -1049,9 +1029,7 @@ TEST_CASE_METHOD(CrashTestFixture,
     REQUIRE(result.contains("reg_sp"));
 }
 
-// ============================================================================
 // The full register file: formatting, read-back, old files [telemetry][crash]
-// ============================================================================
 
 TEST_CASE("Crash: a register line formats as reg_<name>:0x<hex>", "[telemetry][crash]") {
     const std::string all_f = "0x" + std::string(2 * sizeof(uintptr_t), 'f');
@@ -1141,9 +1119,7 @@ TEST_CASE_METHOD(CrashTestFixture,
     }
 }
 
-// ============================================================================
 // Breadcrumb ring + extended parser coverage [telemetry][crash]
-// ============================================================================
 //
 // Protects the signal-handler-adjacent code paths that a future refactor
 // could silently break: ring wraparound math, string truncation in

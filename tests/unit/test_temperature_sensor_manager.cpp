@@ -40,9 +40,7 @@ using namespace helix;
 using namespace helix::sensors;
 using json = nlohmann::json;
 
-// ============================================================================
 // Test Access
-// ============================================================================
 
 namespace helix::sensors {
 class TemperatureSensorManagerTestAccess {
@@ -63,9 +61,7 @@ class TemperatureSensorManagerTestAccess {
 };
 } // namespace helix::sensors
 
-// ============================================================================
 // Test Fixture
-// ============================================================================
 
 class TemperatureSensorTestFixture : public LVGLTestFixture {
   public:
@@ -116,9 +112,7 @@ class TemperatureSensorTestFixture : public LVGLTestFixture {
 
 // Static members
 
-// ============================================================================
 // Type Helper Tests (temperature_sensor_types.h)
-// ============================================================================
 
 TEST_CASE("TemperatureSensorTypes - role string conversion", "[temperature][types]") {
     SECTION("temp_role_to_string") {
@@ -164,9 +158,7 @@ TEST_CASE("TemperatureSensorTypes - type string conversion", "[temperature][type
     }
 }
 
-// ============================================================================
 // Sensor Discovery Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - discovery",
                  "[temperature][discovery]") {
@@ -249,9 +241,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - disco
     }
 }
 
-// ============================================================================
 // Auto-Categorization Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - auto-categorization",
                  "[temperature][roles]") {
@@ -308,9 +298,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - auto-
     }
 }
 
-// ============================================================================
 // Display Name Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - display names",
                  "[temperature][display]") {
@@ -347,9 +335,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - displ
     }
 }
 
-// ============================================================================
 // State Update Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - state updates",
                  "[temperature][state]") {
@@ -403,9 +389,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - state
     }
 }
 
-// ============================================================================
 // Sorted Output Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - sorted output",
                  "[temperature][sorting]") {
@@ -429,9 +413,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - sorte
     }
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - edge cases",
                  "[temperature][edge]") {
@@ -459,9 +441,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - edge 
     }
 }
 
-// ============================================================================
 // Chamber Override Log Level
-// ============================================================================
 
 namespace {} // namespace
 
@@ -502,9 +482,7 @@ TEST_CASE_METHOD(
     REQUIRE(levels[0] == spdlog::level::debug);
 }
 
-// ============================================================================
 // heater_generic objects
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture,
                  "TemperatureSensorManager - heater_generic is a sensor with a target",
@@ -600,9 +578,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture,
     CHECK(names["heater_generic chamber"] != names["temperature_sensor chamber"]);
 }
 
-// ============================================================================
 // Discovery by kind
-// ============================================================================
 
 TEST_CASE_METHOD(
     TemperatureSensorTestFixture,
@@ -721,9 +697,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture,
         CHECK(c.role == TemperatureSensorRole::CHAMBER);
 }
 
-// ============================================================================
 // Per-sensor subject lifetime
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture,
                  "TemperatureSensorManager - a vanished sensor's subjects are removed and expire",
@@ -774,9 +748,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture,
     CHECK(mgr().get_temp_subject("heater_generic dryer") != nullptr);
 }
 
-// ============================================================================
 // MCU and host by sensor_type, stepper driver overtemperature
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture,
                  "TemperatureSensorManager - a sensor_type names the MCU and host sensors",

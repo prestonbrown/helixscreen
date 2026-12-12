@@ -52,9 +52,7 @@ std::string token(const char* name) {
 
 } // namespace
 
-// ============================================================================
 // Defect 2 — AssetManager must be re-entrant and tier-aware
-// ============================================================================
 
 TEST_CASE_METHOD(XMLTestFixture, "A rising breakpoint registers the font tiers startup skipped",
                  "[application][assets][fonts][theme][1210]") {
@@ -116,9 +114,7 @@ TEST_CASE_METHOD(XMLTestFixture, "Re-registering at the same or a lower tier is 
     CHECK(lv_xml_get_font_silent(nullptr, "noto_sans_8") != nullptr);
 }
 
-// ============================================================================
 // Defect 1 — the refresh path must move the font tokens
-// ============================================================================
 
 TEST_CASE_METHOD(XMLTestFixture, "Refresh moves the font tokens, not just the px tokens",
                  "[theme][fonts][1210]") {
@@ -149,9 +145,7 @@ TEST_CASE_METHOD(XMLTestFixture, "Refresh moves the font tokens, not just the px
     CHECK(token("font_body") == "noto_sans_18");
 }
 
-// ============================================================================
 // Same shape again — the <icon> widget memoizes icon_font_* per size
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Icon faces follow a runtime breakpoint change",
                  "[ui_icon][theme][fonts][1210]") {
@@ -219,9 +213,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Icon faces follow a runtime breakpoint chan
     theme_manager_refresh_layout_constants(disp);
 }
 
-// ============================================================================
 // Notes section of #1210 — ui_switch_init_size_presets() had the same shape
-// ============================================================================
 
 TEST_CASE_METHOD(XMLTestFixture, "Switch size presets follow a runtime breakpoint change",
                  "[ui_switch][theme][fonts][1210]") {

@@ -13,9 +13,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // DetectedResolution Struct Tests
-// ============================================================================
 
 TEST_CASE("DetectedResolution: default construction", "[display_resolution]") {
     DetectedResolution res;
@@ -74,9 +72,7 @@ TEST_CASE("DetectedResolution: partial initialization", "[display_resolution]") 
     }
 }
 
-// ============================================================================
 // Screen Size Constants Tests
-// ============================================================================
 
 TEST_CASE("Screen size constants: TINY preset", "[display_resolution][constants]") {
     REQUIRE(UI_SCREEN_TINY_W == 480);
@@ -137,9 +133,7 @@ TEST_CASE("Screen size constants: size ordering", "[display_resolution][constant
     }
 }
 
-// ============================================================================
 // Breakpoint Boundary Tests
-// ============================================================================
 
 TEST_CASE("Breakpoint mapping: MICRO max boundary", "[display_resolution][breakpoint]") {
     REQUIRE(UI_BREAKPOINT_MICRO_MAX == 272);
@@ -205,9 +199,7 @@ TEST_CASE("Breakpoint mapping: LARGE max boundary", "[display_resolution][breakp
     }
 }
 
-// ============================================================================
 // Screen Size to Breakpoint Mapping Tests
-// ============================================================================
 
 TEST_CASE("Breakpoint mapping: MICRO screen size", "[display_resolution][breakpoint]") {
     // MICRO is 480x272, height=272 → MICRO breakpoint
@@ -265,9 +257,7 @@ TEST_CASE("Breakpoint mapping: ultra-wide display", "[display_resolution][breakp
     REQUIRE(strcmp(theme_manager_get_breakpoint_suffix(height), "_small") == 0);
 }
 
-// ============================================================================
 // Arbitrary Resolution Breakpoint Mapping Tests
-// ============================================================================
 
 TEST_CASE("Breakpoint mapping: arbitrary resolutions", "[display_resolution][breakpoint]") {
     SECTION("480x400 (small) → SMALL (height=400)") {
@@ -301,9 +291,7 @@ TEST_CASE("Breakpoint mapping: arbitrary resolutions", "[display_resolution][bre
     }
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE("Breakpoint mapping: edge cases", "[display_resolution][breakpoint]") {
     SECTION("Very small resolution") {
@@ -323,9 +311,7 @@ TEST_CASE("Breakpoint mapping: edge cases", "[display_resolution][breakpoint]") 
     }
 }
 
-// ============================================================================
 // DisplayBackend Base Class Tests
-// ============================================================================
 
 TEST_CASE("DisplayBackend: detect_resolution default", "[display_resolution][backend]") {
     // The base class default implementation returns invalid

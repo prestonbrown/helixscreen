@@ -119,9 +119,7 @@ void reload_from_disk(Config* cfg) {
 
 } // namespace
 
-// ============================================================================
 // Detection and the capability questions
-// ============================================================================
 
 TEST_CASE("z-offset persistence: a plain printer needs nothing", "[zoffset][persistence]") {
     // The overwhelming majority: the live gcode_move offset IS the truth, so no
@@ -192,9 +190,7 @@ TEST_CASE("z-offset persistence: a near-miss macro detects nothing", "[zoffset][
     CHECK(helix::zoffset::persistence_provider_name(hw).empty());
 }
 
-// ============================================================================
 // Per-head offsets on a head changer
-// ============================================================================
 
 namespace {
 
@@ -236,9 +232,7 @@ TEST_CASE("z-offset persistence: only a Z-Mod head changer keeps the offset per 
     CHECK_FALSE(helix::zoffset::firmware_applies_z_offset_per_head(forge_x_printer()));
 }
 
-// ============================================================================
 // Reading the stored value
-// ============================================================================
 
 TEST_CASE("z-offset persistence: reads the stored offset as microns", "[zoffset][persistence]") {
     auto result = helix::zoffset::read_persisted_offset_microns(zmod_frame(json{{"z", -0.15}}));
@@ -367,9 +361,7 @@ TEST_CASE("z-offset persistence: Forge-X frames without the value mean no news",
     CHECK_FALSE(read_persisted_offset_microns(json{{"mod_params", json::object()}}).has_value());
 }
 
-// ============================================================================
 // The enable gate
-// ============================================================================
 
 TEST_CASE("z-offset persistence: enable gate requires a firmware that needs it",
           "[zoffset][persistence]") {
@@ -411,9 +403,7 @@ TEST_CASE("z-offset persistence: enable gate stands down when the firmware alrea
     CHECK_FALSE(should_enable_persistence(true, false, true, false));
 }
 
-// ============================================================================
 // Reading the firmware's current enable state (prestonbrown/helixscreen#1432)
-// ============================================================================
 
 TEST_CASE("z-offset persistence: ZMOD's enable flag comes from save_variables",
           "[zoffset][persistence][1432]") {
@@ -500,9 +490,7 @@ TEST_CASE("z-offset persistence: the enable flag is read from the matched firmwa
     CHECK(tri(persistence_already_enabled(forge_x_printer(), both)) == "off");
 }
 
-// ============================================================================
 // Helper-Script save-zoffset (prestonbrown/helixscreen#1401)
-// ============================================================================
 
 TEST_CASE("z-offset persistence: Helper-Script's wrapper is detected by the wrapper object",
           "[zoffset][persistence][1401]") {
@@ -552,9 +540,7 @@ TEST_CASE("z-offset persistence: ZMOD outranks the Helper-Script wrapper",
     CHECK(helix::zoffset::persistence_provider_name(hw) == "ZMOD");
 }
 
-// ============================================================================
 // Refuting an over-matched provider (prestonbrown/helixscreen#1401)
-// ============================================================================
 //
 // The Helper-Script row detects on the WRAPPER object, which proves something
 // shadows SET_GCODE_OFFSET but not that the shadow stores anything - wrapping
@@ -672,9 +658,7 @@ TEST_CASE("z-offset persistence: unambiguous providers are never refutable",
     CHECK_FALSE(status_refutes_persistence(printer_with_macros({"START_PRINT"}), no_zoffset_key));
 }
 
-// ============================================================================
 // Claiming the one-shot enable (prestonbrown/helixscreen#1432)
-// ============================================================================
 
 TEST_CASE("z-offset persistence: the enable is claimed once and never again",
           "[zoffset][persistence][1432]") {
@@ -839,9 +823,7 @@ TEST_CASE("z-offset persistence: each printer gets its own claim", "[zoffset][pe
     CHECK_FALSE(claim_persistence_enable(cfg, hw, &status, /*print_active=*/false));
 }
 
-// ============================================================================
 // QIDI stock firmware (prestonbrown/helixscreen#2234)
-// ============================================================================
 //
 // QIDI keeps the offset as a flat `z_offset` save-variable: PRINT_START applies
 // it absolutely, PRINT_END stores the live offset back and leaves it standing.

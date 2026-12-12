@@ -8,9 +8,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // SnapshotQrScanner lifecycle tests
-// ============================================================================
 
 TEST_CASE("SnapshotQrScanner lifecycle", "[qr]") {
     SECTION("default state is not running") {
@@ -51,9 +49,7 @@ TEST_CASE("SnapshotQrScanner destructor stops cleanly", "[qr][slow]") {
     scanner.reset(); // destructor should join the poll thread promptly
 }
 
-// ============================================================================
 // QrDecoder spoolman ID parsing tests
-// ============================================================================
 
 TEST_CASE("QrDecoder spoolman ID parsing", "[qr]") {
     SECTION("web+spoolman format") {

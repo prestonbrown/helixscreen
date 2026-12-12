@@ -57,9 +57,7 @@ PrinterDiscovery u1() {
 
 } // namespace
 
-// ============================================================================
 // Capability gate
-// ============================================================================
 
 TEST_CASE("PA calibration is unsupported on a printer with no measuring firmware",
           "[pa_calibration]") {
@@ -177,9 +175,7 @@ TEST_CASE("PA plausibility band brackets a healthy direct-drive value", "[pa_cal
     REQUIRE_FALSE(pacal::is_plausible(hw, 0.0f));
 }
 
-// ============================================================================
 // Collector
-// ============================================================================
 
 class PACalibrateTestFixture : public LVGLTestFixture {
   public:
@@ -345,9 +341,7 @@ TEST_CASE_METHOD(PACalibrateTestFixture, "PA collector completes exactly once", 
     REQUIRE(captured_k_ == Catch::Approx(0.0412f).margin(0.00001f));
 }
 
-// ============================================================================
 // Stock FlashForge eBoard sweep: detection and the run driver
-// ============================================================================
 
 namespace {
 

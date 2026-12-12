@@ -133,9 +133,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "clog meter: a buffer fault counter is named b
     }
 }
 
-// ===========================================================================
 // A Klipper filament_motion_sensor as the last-priority source (#1823)
-// ===========================================================================
 
 namespace {
 

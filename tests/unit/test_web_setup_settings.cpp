@@ -29,9 +29,7 @@ using namespace helix;
 using namespace helix::web_setup;
 using json = nlohmann::json;
 
-// ---------------------------------------------------------------------------
 // The real settings pages
-// ---------------------------------------------------------------------------
 
 TEST_CASE("web settings: every row on the Settings pages is acted on or excluded, and no "
           "entry names a row the pages lack",
@@ -95,9 +93,7 @@ TEST_CASE("web settings: every row the hub shows opens a known page", "[web_setu
     CHECK(seen == static_cast<int>(hub_pages().size()));
 }
 
-// ---------------------------------------------------------------------------
 // The scanner on pages of its own
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -286,9 +282,7 @@ TEST_CASE("web settings: the scanner reads rows, components, groups and hide bin
     CHECK(o->hidden_when == std::vector<std::string>{"(sys_ok eq 0)"});
 }
 
-// ---------------------------------------------------------------------------
 // The endpoint
-// ---------------------------------------------------------------------------
 
 namespace {
 

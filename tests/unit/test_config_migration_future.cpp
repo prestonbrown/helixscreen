@@ -270,9 +270,7 @@ void check_untargeted_survived(const json& doc, int stamp) {
 
 } // namespace
 
-// ============================================================================
 // A future config is left unstamped
-// ============================================================================
 
 TEST_CASE_METHOD(MigrationFutureFixture,
                  "Config migration: a newer config_version is not stamped down",
@@ -296,9 +294,7 @@ TEST_CASE_METHOD(MigrationFutureFixture,
     CHECK(config.get<int>("/config_version", -1) == future);
 }
 
-// ============================================================================
 // A future config's unknown keys survive a round trip
-// ============================================================================
 
 TEST_CASE_METHOD(MigrationFutureFixture,
                  "Config migration: unknown keys from a newer build survive a save",
@@ -325,9 +321,7 @@ TEST_CASE_METHOD(MigrationFutureFixture,
     CHECK(raw["appearance"]["show_widget_labels"] == false);
 }
 
-// ============================================================================
 // Regression guard: the ordinary path still migrates
-// ============================================================================
 
 TEST_CASE_METHOD(MigrationFutureFixture,
                  "Config migration: an older config_version is still migrated and stamped",
@@ -350,9 +344,7 @@ TEST_CASE_METHOD(MigrationFutureFixture,
     CHECK(config.get<int>("/config_version", -1) == kCurrentConfigVersion);
 }
 
-// ============================================================================
 // devel -> stable -> devel, with a config someone actually uses
-// ============================================================================
 
 TEST_CASE_METHOD(MigrationFutureFixture,
                  "Config round trip: a populated config is byte-identical after repeated boots",
@@ -390,9 +382,7 @@ TEST_CASE_METHOD(MigrationFutureFixture,
     CHECK(back_on_devel == after_stable);
 }
 
-// ============================================================================
 // Stamp rollback: replaying the ladder over already-migrated data
-// ============================================================================
 //
 // Reachable because the "don't stamp a newer config down" guard only landed in
 // v0.99.112 (2026-08-13). Every release before it rewrites config_version to
@@ -533,11 +523,9 @@ TEST_CASE_METHOD(MigrationFutureFixture,
     CHECK(replayed["input"]["calibration"]["a"] == 1.0021);
 }
 
-// ============================================================================
 // Pre-migration snapshot (#1305): a migrating boot keeps the document it
 // started from beside settings.json, since the save that follows refreshes the
 // rolling backup with the migrated one.
-// ============================================================================
 
 namespace {
 

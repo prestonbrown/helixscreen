@@ -27,9 +27,7 @@
 
 #include "../../catch_amalgamated.hpp"
 
-// ============================================================================
 // RuntimeConfig Tests (MoonrakerManager dependency)
-// ============================================================================
 
 TEST_CASE("MoonrakerManager uses RuntimeConfig for mock decisions", "[application][config]") {
     RuntimeConfig config;
@@ -101,9 +99,7 @@ TEST_CASE("RuntimeConfig mock_ams_gate_count", "[application][config]") {
     REQUIRE(config.mock_ams_gate_count == 8);
 }
 
-// ============================================================================
 // Mid-Print Detection Tests (should_start_print_collector)
-// ============================================================================
 // Tests the logic that prevents "Preparing Print" from showing when the app
 // starts while a print is already in progress.
 
@@ -113,9 +109,7 @@ TEST_CASE("RuntimeConfig mock_ams_gate_count", "[application][config]") {
 
 using namespace helix;
 
-// ============================================================================
 // HELIX_MOCK_PRINTER authoritative-over-saved-type contract
-// ============================================================================
 // PrinterDetector::auto_detect_and_save() short-circuits when a printer type is
 // already persisted in config, so MoonrakerManager::init() settles the saved
 // type from HELIX_MOCK_PRINTER before detection runs.
@@ -365,9 +359,7 @@ TEST_CASE("should_start_print_collector - mid-print error recovery does not rest
     }
 }
 
-// ============================================================================
 // Pre-print Completion Gate (should_complete_preprint)
-// ============================================================================
 // FIX C: the pre-print → printing hand-off must be gated on the REAL first
 // layer (print_stats.info.current_layer >= 1), NOT raw print_duration. On the
 // Snapmaker U1 (and any firmware whose PRINT_START purges/auto-feeds during
@@ -498,9 +490,7 @@ TEST_CASE("should_complete_preprint - non-layer-reporting printer falls back to 
     }
 }
 
-// ============================================================================
 // Shutdown Observer Release Contract (generalized; original: issue #888)
-// ============================================================================
 // `Application::shutdown()` deinit's all PrinterState subjects via
 // StaticSubjectRegistry::deinit_all() BEFORE destroying singletons that the
 // Application owns directly (m_moonraker, etc.). Subject memory is freed at
@@ -844,9 +834,7 @@ TEST_CASE("should_complete_preprint - completes when the layer-zero sample is ne
     }
 }
 
-// ============================================================================
 // PrintCollectorArming - boot-join arming state
-// ============================================================================
 
 TEST_CASE("PrintCollectorArming re-arms on reset so a printer switch cannot join mid-print",
           "[application][print_start][regression]") {
@@ -877,9 +865,7 @@ TEST_CASE("PrintCollectorArming re-arms on reset so a printer switch cannot join
     }
 }
 
-// ============================================================================
 // Collector teardown vs a live preparing job
-// ============================================================================
 
 TEST_CASE("should_stop_print_collector spares a collector armed at commit",
           "[application][print_start][preparing]") {
@@ -940,7 +926,6 @@ TEST_CASE("should_stop_collector_on_klippy_state ends a printer-announced start 
         MoonrakerManager::should_stop_collector_on_klippy_state(KlippyState::STARTUP, false));
 }
 
-// ============================================================================
 // Retiring a preparing job that never became a print
 //
 // The collector is armed at COMMIT, so every exit from the preparing window has
@@ -957,7 +942,6 @@ TEST_CASE("should_stop_collector_on_klippy_state ends a printer-announced start 
 // NOTE: this covers the DECISION. The dispatch that calls it lives in an
 // ObserverGuard inside MoonrakerManager, which has heavy dependencies and is not
 // constructible here (see the header note at the top of this file).
-// ============================================================================
 
 TEST_CASE("should_stop_collector_on_retirement stops unless the printer took the job",
           "[application][print_start_collector]") {
@@ -976,14 +960,12 @@ TEST_CASE("should_stop_collector_on_retirement stops unless the printer took the
     }
 }
 
-// ============================================================================
 // Klippy leaving READY ends the pre-print window
 //
 // A verify_heater shutdown mid-PRINT_START leaves print_stats reporting PAUSED
 // on some firmware (Snapmaker U1), and should_stop_print_collector() spares
 // every state that has a job, so the print-state observer alone keeps the
 // collector posting ETA updates for a print that can no longer run.
-// ============================================================================
 
 TEST_CASE("should_stop_collector_on_klippy_state stops on shutdown and error",
           "[application][print_start_collector]") {
@@ -1001,9 +983,7 @@ TEST_CASE("should_stop_collector_on_klippy_state stops on shutdown and error",
     }
 }
 
-// ============================================================================
 // Printer-edge collector arming — the observer path, not the pure predicate
-// ============================================================================
 // Every case above pins should_start_print_collector() as a function; none
 // drives the print-state observer that wires it to a live collector. That
 // observer is the path a print started by ANOTHER client (Mainsail) takes,

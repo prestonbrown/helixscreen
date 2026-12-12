@@ -58,9 +58,7 @@ static HardwareIssue make_info(const std::string& name, const std::string& msg =
     return HardwareIssue::info(name, HardwareType::FAN, msg);
 }
 
-// ============================================================================
 // Initial Value Tests - Document default initialization behavior
-// ============================================================================
 
 TEST_CASE("Hardware validation characterization: initial values after init",
           "[characterization][hardware-validation][init]") {
@@ -83,9 +81,7 @@ TEST_CASE("Hardware validation characterization: initial values after init",
     }
 }
 
-// ============================================================================
 // Empty Result Tests - Verify behavior with no issues
-// ============================================================================
 
 TEST_CASE_METHOD(FreshRegisteredPrinterState,
                  "Hardware validation characterization: empty result (no issues)",
@@ -116,9 +112,7 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState,
     }
 }
 
-// ============================================================================
 // Critical Issues Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FreshRegisteredPrinterState,
                  "Hardware validation characterization: critical issues only",
@@ -166,9 +160,7 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState,
     CHECK(detail.count == 1);
 }
 
-// ============================================================================
 // Warning Issues Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FreshRegisteredPrinterState,
                  "Hardware validation characterization: warning issues only",
@@ -198,9 +190,7 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState,
     }
 }
 
-// ============================================================================
 // Info Issues Tests (newly discovered)
-// ============================================================================
 
 TEST_CASE_METHOD(FreshRegisteredPrinterState,
                  "Hardware validation characterization: info issues only (newly discovered)",
@@ -228,9 +218,7 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState,
     }
 }
 
-// ============================================================================
 // Mixed Issues Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FreshRegisteredPrinterState, "Hardware validation characterization: mixed issues",
                  "[characterization][hardware-validation][setter]") {
@@ -263,13 +251,9 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState, "Hardware validation characterizat
     }
 }
 
-// ============================================================================
 // Version Increment Tests
-// ============================================================================
 
-// ============================================================================
 // get_hardware_validation_result Tests
-// ============================================================================
 
 TEST_CASE_METHOD(
     FreshRegisteredPrinterState,
@@ -304,8 +288,6 @@ TEST_CASE_METHOD(
         REQUIRE(stored.expected_missing[0].hardware_name == "probe");
     }
 }
-
-// ============================================================================
 
 TEST_CASE_METHOD(FreshRegisteredPrinterState,
                  "Hardware validation characterization: string formatting and pluralization",
@@ -355,9 +337,7 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState,
     }
 }
 
-// ============================================================================
 // has_hardware_issues() Convenience Method Test
-// ============================================================================
 
 TEST_CASE_METHOD(FreshRegisteredPrinterState,
                  "Hardware validation characterization: has_hardware_issues() method",
@@ -375,9 +355,7 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState,
     }
 }
 
-// ============================================================================
 // Observer Notification Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FreshRegisteredPrinterState,
                  "Hardware validation characterization: observer fires when validation changes",
@@ -402,9 +380,7 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState,
     }
 }
 
-// ============================================================================
 // Reset Cycle Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FreshRegisteredPrinterState,
                  "Hardware validation characterization: subjects survive a reset cycle",
@@ -423,9 +399,7 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState,
     REQUIRE(lv_subject_get_int(get_subject_by_name("hardware_critical_count")) == 0);
 }
 
-// ============================================================================
 // Headline Badge Level Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FreshRegisteredPrinterState,
                  "Hardware validation characterization: status_level drives the headline badge",

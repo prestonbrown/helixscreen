@@ -167,9 +167,7 @@ class PrinterSwitchFixture : public ApplicationTestFixture {
 
 } // namespace
 
-// ============================================================================
 // switch_printer() — re-entrancy latch
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterSwitchFixture,
                  "PrinterSession::switch_printer is ignored while a soft restart is running",
@@ -192,9 +190,7 @@ TEST_CASE_METHOD(PrinterSwitchFixture,
     CHECK(ApplicationTestAccess::soft_restart_in_progress(app_));
 }
 
-// ============================================================================
 // switch_printer() — unknown printer id
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterSwitchFixture,
                  "PrinterSession::switch_printer rejects an unknown printer without mutating state",
@@ -223,9 +219,7 @@ TEST_CASE_METHOD(PrinterSwitchFixture,
     CHECK_FALSE(ApplicationTestAccess::soft_restart_in_progress(app_));
 }
 
-// ============================================================================
 // cancel_add_printer_wizard() — recovery surgery
-// ============================================================================
 
 TEST_CASE_METHOD(
     PrinterSwitchFixture,
@@ -307,9 +301,7 @@ TEST_CASE_METHOD(
     CHECK(invalidations_ == 0);
 }
 
-// ============================================================================
 // Discovery session state across a printer scope
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterSwitchFixture,
                  "Application: a new printer scope's first discovery counts as a hardware change "
@@ -331,9 +323,7 @@ TEST_CASE_METHOD(PrinterSwitchFixture,
     CHECK_FALSE(ApplicationTestAccess::hardware_setup_prompt_shown(app_));
 }
 
-// ============================================================================
 // Success paths: the order the soft restart runs its steps in
-// ============================================================================
 
 TEST_CASE_METHOD(
     PrinterSwitchFixture,

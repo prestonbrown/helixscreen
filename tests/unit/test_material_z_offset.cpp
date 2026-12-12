@@ -53,9 +53,7 @@ json vars_frame(const json& vars) {
 
 } // namespace
 
-// ============================================================================
 // Detection
-// ============================================================================
 
 TEST_CASE("material zoffset: which printers get a row", "[material_zoffset]") {
     SECTION("a plain printer has none") {
@@ -143,9 +141,7 @@ TEST_CASE("material zoffset: each setup step stays until it is done or not neede
     }
 }
 
-// ============================================================================
 // Reading
-// ============================================================================
 
 TEST_CASE("material zoffset: reading _START_PRINT_VARS", "[material_zoffset]") {
     auto hw = vars_printer();
@@ -254,9 +250,7 @@ TEST_CASE("material zoffset: which entry a material uses", "[material_zoffset]")
     }
 }
 
-// ============================================================================
 // Writing
-// ============================================================================
 
 TEST_CASE("material zoffset: what a save sends", "[material_zoffset]") {
     SECTION("_START_PRINT_VARS: live variable plus the file") {
@@ -337,9 +331,7 @@ TEST_CASE("material zoffset: meshes and the screen's material hint", "[material_
     CHECK(mz::start_hint_gcode(vars, "PETG", "a.gcode").empty());
 }
 
-// ============================================================================
 // The primary material
-// ============================================================================
 
 TEST_CASE("material zoffset: the primary material", "[material_zoffset]") {
     using TM = mz::ToolMaterial;

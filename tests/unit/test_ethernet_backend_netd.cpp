@@ -43,10 +43,8 @@ namespace fs = std::filesystem;
 // Shared netd test helpers (wait_until et al) live in netd_test_server.h.
 using helix_test::wait_until;
 
-// ============================================================================
 // Fixture: fake sysfs tree (eth0 with an address file, plus lo/wlan0 the
 // scan must skip) + fake daemon + repointed env.
-// ============================================================================
 class EthernetNetdFixture {
   public:
     EthernetNetdFixture() {
@@ -117,10 +115,8 @@ class EthernetNetdFixture {
     std::string dir_;
 };
 
-// ============================================================================
 // 1. MODE=ETHERNET STATE=ONLINE with an address => fully connected info,
 //    with the interface and MAC resolved from the fake sysfs tree.
-// ============================================================================
 TEST_CASE_METHOD(EthernetNetdFixture, "netd ethernet online snapshot maps to connected info",
                  "[netd][ethernet]") {
     const EthernetInfo info = query_with_reply({"MODE=ETHERNET", "STATE=ONLINE", "IP=10.0.0.5"});
@@ -132,10 +128,8 @@ TEST_CASE_METHOD(EthernetNetdFixture, "netd ethernet online snapshot maps to con
     REQUIRE(info.status == "Connected");
 }
 
-// ============================================================================
 // 2. STATE=CONNECTED counts as connected too — connected_state() covers both
 //    carrying states, not just ONLINE.
-// ============================================================================
 TEST_CASE_METHOD(EthernetNetdFixture, "netd ethernet STATE=CONNECTED counts as connected too",
                  "[netd][ethernet]") {
     const EthernetInfo info =
@@ -146,9 +140,7 @@ TEST_CASE_METHOD(EthernetNetdFixture, "netd ethernet STATE=CONNECTED counts as c
     REQUIRE(info.status == "Connected");
 }
 
-// ============================================================================
 // 3. Ethernet mode still waiting for DHCP: disconnected, status names the wait.
-// ============================================================================
 TEST_CASE_METHOD(EthernetNetdFixture, "netd ethernet DHCP_WAIT reports the wait",
                  "[netd][ethernet]") {
     const EthernetInfo info = query_with_reply({"MODE=ETHERNET", "STATE=DHCP_WAIT", "IP="});
@@ -158,9 +150,7 @@ TEST_CASE_METHOD(EthernetNetdFixture, "netd ethernet DHCP_WAIT reports the wait"
     REQUIRE(info.status == "Waiting for address");
 }
 
-// ============================================================================
 // 4. NO_CARRIER: cable out / link down.
-// ============================================================================
 TEST_CASE_METHOD(EthernetNetdFixture, "netd ethernet NO_CARRIER reports no carrier",
                  "[netd][ethernet]") {
     const EthernetInfo info = query_with_reply({"MODE=ETHERNET", "STATE=NO_CARRIER"});
@@ -170,9 +160,7 @@ TEST_CASE_METHOD(EthernetNetdFixture, "netd ethernet NO_CARRIER reports no carri
     REQUIRE(info.status == "No carrier");
 }
 
-// ============================================================================
 // 5. A carrying state with no address yet is NOT connected.
-// ============================================================================
 TEST_CASE_METHOD(EthernetNetdFixture, "netd ethernet online without an address is not connected",
                  "[netd][ethernet]") {
     const EthernetInfo info = query_with_reply({"MODE=ETHERNET", "STATE=ONLINE"});
@@ -182,10 +170,8 @@ TEST_CASE_METHOD(EthernetNetdFixture, "netd ethernet online without an address i
     REQUIRE(info.status == "No address yet");
 }
 
-// ============================================================================
 // 6. WiFi is the active transport: the ethernet row must stay disconnected
 //    even though the daemon reports a live connection.
-// ============================================================================
 TEST_CASE_METHOD(EthernetNetdFixture, "netd wifi-active snapshot keeps ethernet disconnected",
                  "[netd][ethernet]") {
     const EthernetInfo info = query_with_reply({"MODE=WIFI", "STATE=CONNECTED", "IP=10.0.0.4"});
@@ -195,11 +181,9 @@ TEST_CASE_METHOD(EthernetNetdFixture, "netd wifi-active snapshot keeps ethernet 
     REQUIRE(info.status == "WiFi is the active connection");
 }
 
-// ============================================================================
 // 7. Daemon unreachable: disconnected with the daemon named in the status,
 //    while has_interface() stays true from sysfs — visibility must not flap
 //    when the daemon restarts.
-// ============================================================================
 TEST_CASE_METHOD(EthernetNetdFixture, "netd unreachable daemon leaves sysfs detection intact",
                  "[netd][ethernet]") {
     // Repoint inside the case; the guard restores the fake server's path.
@@ -218,11 +202,9 @@ TEST_CASE_METHOD(EthernetNetdFixture, "netd unreachable daemon leaves sysfs dete
     REQUIRE(backend_->has_interface());
 }
 
-// ============================================================================
 // 4b. Daemon unreachable while the KERNEL still carries a live address: the
 //     kernel reading is the answer — a daemon death mid-session must not
 //     blank a row whose address is still up.
-// ============================================================================
 TEST_CASE_METHOD(EthernetNetdFixture, "netd dead daemon falls back to kernel truth",
                  "[netd][ethernet]") {
     kernel_connected = true; // the stub's kernel state, injected at construction
@@ -236,12 +218,10 @@ TEST_CASE_METHOD(EthernetNetdFixture, "netd dead daemon falls back to kernel tru
     REQUIRE(info.status == "Connected (daemon unavailable)");
 }
 
-// ============================================================================
 // 4c. A reachable daemon whose reply carries no MODE= line (an ERR verdict):
 //     the answer decides nothing about which transport owns the link, so the
 //     kernel reading of a live eth0 must stand — not be blanked by treating
 //     the mode-less snapshot as authoritative.
-// ============================================================================
 TEST_CASE_METHOD(EthernetNetdFixture, "netd err-only reply keeps the kernel ethernet reading",
                  "[netd][ethernet]") {
     kernel_connected = true; // the stub's kernel state, injected at construction
@@ -255,10 +235,8 @@ TEST_CASE_METHOD(EthernetNetdFixture, "netd err-only reply keeps the kernel ethe
     REQUIRE(info.status == "Connected (daemon unavailable)");
 }
 
-// ============================================================================
 // 8. One-shot contract: every get_info() is its own connection carrying
 //    exactly one GET — no SUBSCRIBE, nothing persistent.
-// ============================================================================
 TEST_CASE_METHOD(EthernetNetdFixture,
                  "netd ethernet get_info is one connection and one GET per call",
                  "[netd][ethernet]") {
@@ -294,10 +272,8 @@ TEST_CASE_METHOD(EthernetNetdFixture,
     }
 }
 
-// ============================================================================
 // 9. has_interface is pure sysfs classification: lo + wlan0 is not ethernet.
 //    No daemon involved — a bare test case with its own tree.
-// ============================================================================
 TEST_CASE("netd ethernet has_interface is false with only lo and wlan0", "[netd][ethernet]") {
     char dir_template[] = "/tmp/helix_netd_eth_none_XXXXXX";
     char* dir = ::mkdtemp(dir_template);
@@ -314,10 +290,8 @@ TEST_CASE("netd ethernet has_interface is false with only lo and wlan0", "[netd]
     fs::remove_all(root, ec);
 }
 
-// ============================================================================
 // 10. Name classification edges: an unrecognized-but-ethernet naming scheme
 //     (end0, RK3588 boards) counts; virtual bridges and veth pairs never do.
-// ============================================================================
 TEST_CASE("netd ethernet has_interface accepts end0 and rejects virtual bridges",
           "[netd][ethernet]") {
     char keep_template[] = "/tmp/helix_netd_eth_end0_XXXXXX";
@@ -341,13 +315,11 @@ TEST_CASE("netd ethernet has_interface accepts end0 and rejects virtual bridges"
     fs::remove_all(skip, ec);
 }
 
-// ============================================================================
 // Factory selection: with the daemon's socket present (the fixture's
 // HELIX_NETD_SOCKET), EthernetBackend::create() returns the netd backend,
 // proven behaviorally — the returned backend GETs the fake daemon and maps
 // the snapshot. Assertions are host-independent (the factory reads the real
 // /sys, whose interface names vary by CI machine).
-// ============================================================================
 TEST_CASE_METHOD(EthernetNetdFixture, "netd ethernet factory selects the netd backend",
                  "[netd][ethernet]") {
     std::unique_ptr<EthernetBackend> selected = EthernetBackend::create();
@@ -372,7 +344,6 @@ TEST_CASE_METHOD(EthernetNetdFixture, "netd ethernet factory selects the netd ba
     REQUIRE(info.ip_address == "10.0.0.7");
 }
 
-// ============================================================================
 // The default kernel reader is built ONCE per backend, not once per poll.
 //
 // ~EthernetBackendLinux writes an unconditional line to stderr (it can run
@@ -385,7 +356,6 @@ TEST_CASE_METHOD(EthernetNetdFixture, "netd ethernet factory selects the netd ba
 //
 // Deliberately NOT the fixture: this needs the constructor's own default
 // reader, which the fixture replaces with a host-independent stub.
-// ============================================================================
 namespace {
 
 /// Redirects stderr into a temp file for the object's lifetime. RAII rather

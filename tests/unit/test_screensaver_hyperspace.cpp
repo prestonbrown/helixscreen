@@ -156,9 +156,7 @@ int best_hue_turn(const std::array<double, kHueBins>& before,
 
 } // namespace
 
-// ============================================================================
 // HyperspaceSim
-// ============================================================================
 
 TEST_CASE("a hyperspace flight replays exactly from a seed, and another seed differs",
           "[screensaver][hyperspace_sim]") {
@@ -440,9 +438,7 @@ TEST_CASE("an odd-sized hyperspace frame fills every pixel and never writes past
     CHECK(edge_lit > (OW + kOh) / 2);
 }
 
-// ============================================================================
 // HyperspaceSim: the print's light at the end of the tunnel
-// ============================================================================
 
 namespace {
 
@@ -636,8 +632,6 @@ TEST_CASE("a failed print dims the light and closes the tunnel", "[screensaver][
     }
 }
 
-// ============================================================================
 // HyperspaceScreensaver
-// ============================================================================
 
 #endif // HELIX_ENABLE_SCREENSAVER

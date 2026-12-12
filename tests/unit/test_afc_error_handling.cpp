@@ -39,9 +39,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Test Helper
-// ============================================================================
 
 namespace helix {
 
@@ -123,9 +121,7 @@ class AfcErrorHandlingHelper : public AmsBackendAfc {
 };
 } // namespace helix
 
-// ============================================================================
 // Message Deduplication Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "AFC Error Handling: Message deduplication",
                  "[afc][error_handling][dedup]") {
@@ -177,9 +173,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC Error Handling: Message deduplication",
     }
 }
 
-// ============================================================================
 // Toast Suppression Tests (AFC prompt active)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "AFC Error Handling: Toast suppression when AFC prompt is active",
                  "[afc][error_handling][suppression]") {
@@ -246,9 +240,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC Error Handling: Toast suppression when AF
     }
 }
 
-// ============================================================================
 // Message Type to Severity Mapping Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "AFC Error Handling: Message type to severity mapping",
                  "[afc][error_handling][severity]") {
@@ -272,9 +264,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC Error Handling: Message type to severity 
     }
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "AFC Error Handling: Edge cases", "[afc][error_handling][edge]") {
     AfcErrorHandlingHelper afc;
@@ -301,9 +291,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC Error Handling: Edge cases", "[afc][error
     }
 }
 
-// ============================================================================
 // Latched Messages Across Sessions (#1589)
-// ============================================================================
 //
 // AFC latches printer.AFC.message: the entry stays long after the condition
 // that produced it resolved, and it survives HelixScreen restarts. A fresh
@@ -607,9 +595,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
-// ============================================================================
 // The store fails open when it cannot keep a record (#1589)
-// ============================================================================
 //
 // A record that outlives the condition it describes is worse than no record:
 // it suppresses the first sighting of that text in every later session. So
@@ -715,9 +701,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
-// ============================================================================
 // Prompt lines and an AFC error arriving in one burst
-// ============================================================================
 //
 // Prompt lines reach the manager through the UpdateQueue, so an AFC error
 // parsed on the WebSocket thread right behind them can be judged before the
@@ -753,9 +737,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     ActionPromptManager::set_instance(nullptr);
 }
 
-// ============================================================================
 // AFC's own bookkeeping errors go to history only
-// ============================================================================
 //
 // AFC reports a failed Moonraker metadata lookup (every Kalico PA tower pass,
 // a virtual job with no file) as an error message. It stops nothing, so it

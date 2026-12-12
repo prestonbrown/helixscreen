@@ -7,9 +7,7 @@
 
 using namespace helix::bluetooth;
 
-// ============================================================================
 // is_hid_scanner_uuid
-// ============================================================================
 
 TEST_CASE("is_hid_scanner_uuid - matches classic HID UUID", "[bluetooth][scanner]") {
     REQUIRE(is_hid_scanner_uuid("00001124-0000-1000-8000-00805f9b34fb"));
@@ -49,9 +47,7 @@ TEST_CASE("is_hid_scanner_uuid - rejects random UUID", "[bluetooth][scanner]") {
     REQUIRE_FALSE(is_hid_scanner_uuid("deadbeef-1234-5678-9abc-def012345678"));
 }
 
-// ============================================================================
 // is_likely_bt_scanner
-// ============================================================================
 
 TEST_CASE("is_likely_bt_scanner - matches 'barcode' in name", "[bluetooth][scanner]") {
     REQUIRE(is_likely_bt_scanner("CT10 Barcode Scanner"));

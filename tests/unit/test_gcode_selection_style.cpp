@@ -10,10 +10,8 @@
 
 using namespace helix::gcode;
 
-// ---------------------------------------------------------------------------
 // resolve(): the single answer to "how does a selected/excluded segment look",
 // shared by every renderer. These cases pin that answer.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("plain extrusion keeps the caller's color at full opacity", "[gcode_selection_style]") {
     auto s = selection::resolve(/*excluded=*/false, /*highlighted=*/false, /*is_extrusion=*/true);
@@ -79,12 +77,10 @@ TEST_CASE("travel moves are never tagged", "[gcode_selection_style]") {
     REQUIRE(s.opa != kSelectedAlpha);
 }
 
-// ---------------------------------------------------------------------------
 // outline_width_px(): the rim is measured in SCREEN PIXELS by both renderers.
 //
 // A world-space width cannot hold a visible rim: 0.25mm at the plate-wide zoom
 // the viewer opens on is about half a pixel, which reads as speckle or nothing.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("the rim is at least one pixel on any panel", "[gcode_selection_style]") {
     for (int w : {128, 320, 321, 480, 800, 1024, 1920}) {
@@ -119,9 +115,7 @@ TEST_CASE("a half-resolution readback never rounds the rim away", "[gcode_select
     REQUIRE(selection::outline_width_px_scaled(319, 159) >= 1);
 }
 
-// ---------------------------------------------------------------------------
 // bracket_arm_length(): the one arm length both renderers draw corner brackets with.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("bracket arm is 20% of the shortest edge", "[gcode_selection_style]") {
     AABB bbox{glm::vec3(0.0f), glm::vec3(20.0f, 30.0f, 40.0f)};
@@ -148,10 +142,8 @@ TEST_CASE("an empty bbox yields no arm rather than inf or nan", "[gcode_selectio
     REQUIRE(selection::bracket_arm_length(empty) == 0.0f);
 }
 
-// ---------------------------------------------------------------------------
 // to_vec4(): the GLES path needs the same constants as normalized floats, exact
 // to the byte. 0.75 * 255 = 191, so a hand-rounded 0.75f is not 0xC0 (192).
-// ---------------------------------------------------------------------------
 
 TEST_CASE("to_vec4 round-trips the bracket color exactly", "[gcode_selection_style]") {
     // The SHIPPED bracket color, not the sentinel: this case is about the exact
@@ -170,7 +162,6 @@ TEST_CASE("to_vec4 carries alpha through", "[gcode_selection_style]") {
     REQUIRE(v.a == Catch::Approx(153.0f / 255.0f));
 }
 
-// ---------------------------------------------------------------------------
 // The compiled defaults and the XML tokens are two statements of one value.
 //
 // selection::Palette carries defaults only so the headless fixtures render the
@@ -185,7 +176,6 @@ TEST_CASE("to_vec4 carries alpha through", "[gcode_selection_style]") {
 // Parsed with a plain scan rather than the XML engine on purpose: the point is
 // to check the bytes a human edits, without needing LVGL, a display, or the
 // theme registered.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("Palette defaults match ui_xml/gcode_tokens.xml", "[gcode_selection_style][tokens]") {
     std::ifstream f("ui_xml/gcode_tokens.xml");

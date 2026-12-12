@@ -33,9 +33,7 @@ using namespace helix;
 
 namespace {
 
-// ============================================================================
 // In-memory: per-printer isolation
-// ============================================================================
 
 class TwoPrinterPresetFixture : public HelixTestFixture {
   protected:
@@ -102,9 +100,7 @@ TEST_CASE_METHOD(TwoPrinterPresetFixture, "Config::clear_preset also drops a leg
     CHECK_FALSE(ConfigTestAccess::data(config).contains("preset"));
 }
 
-// ============================================================================
 // On-disk: the legacy root-level marker lift
-// ============================================================================
 
 class RootPresetLiftFixture : public HelixTestFixture {
   protected:

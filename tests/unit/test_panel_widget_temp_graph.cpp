@@ -98,9 +98,7 @@ class TempGraphFeatureFixture : public LVGLTestFixture {
     lv_obj_t* screen;
 };
 
-// ============================================================================
 // Feature Flags Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TempGraphFeatureFixture, "Feature flags default to all-on after create",
                  "[ui][temp_graph][features]") {
@@ -214,9 +212,7 @@ TEST_CASE_METHOD(TempGraphFeatureFixture, "Gradient opacity zeroed when GRADIENT
     ui_temp_graph_destroy(graph);
 }
 
-// ============================================================================
 // Registry tests
-// ============================================================================
 
 TEST_CASE("TempGraphWidget: registered in widget registry", "[temp_graph][panel_widget]") {
     init_widget_registrations();
@@ -239,7 +235,6 @@ TEST_CASE("TempGraphWidget: registered in widget registry", "[temp_graph][panel_
     REQUIRE(def->hardware_gate_subject == nullptr);
 }
 
-// ============================================================================
 // features_for_size tests
 //
 // features_for_size(width_px, height_px) — each SECTION below is chosen to
@@ -251,7 +246,6 @@ TEST_CASE("TempGraphWidget: registered in widget registry", "[temp_graph][panel_
 //                                   and height not (and vice versa) must both
 //                                   leave it off; only the case satisfying
 //                                   both turns it on.
-// ============================================================================
 
 using helix::widget_size::h_tall;
 using helix::widget_size::w_normal;
@@ -447,9 +441,7 @@ TEST_CASE("TempGraphWidget: build_series tolerates malformed name/color JSON typ
     CHECK(lv_color_eq(color_of("extruder"), lv_color_hex(0x123456)));
 }
 
-// ============================================================================
 // Generation counter rejects stale callbacks
-// ============================================================================
 
 TEST_CASE("TempGraphWidget: generation counter increments on config save path",
           "[temp_graph][panel_widget][generation]") {
@@ -474,9 +466,7 @@ TEST_CASE("TempGraphWidget: generation counter increments on config save path",
     REQUIRE(w1.get_component_name() == w2.get_component_name());
 }
 
-// ============================================================================
 // features_for_size edge cases
-// ============================================================================
 
 TEST_CASE("TempGraphWidget::features_for_size edge cases", "[temp_graph][panel_widget][features]") {
     SECTION("far larger than any defined tier: includes READOUTS") {
@@ -508,11 +498,9 @@ TEST_CASE("TempGraphWidget::features_for_size edge cases", "[temp_graph][panel_w
     }
 }
 
-// ============================================================================
 // attach() initial_features seed — pins the feature mask that
 // TempGraphWidget::attach() hands the controller before the first real
 // on_size_changed() call arrives.
-// ============================================================================
 
 TEST_CASE("TempGraphWidget::attach() seed extents yield everything but readouts",
           "[temp_graph][panel_widget][features]") {
@@ -541,9 +529,7 @@ TEST_CASE("TempGraphWidget::attach() seed extents yield everything but readouts"
     REQUIRE(f == (TEMP_GRAPH_ALL_FEATURES & ~TEMP_GRAPH_FEATURE_READOUTS));
 }
 
-// ============================================================================
 // Follow-overlay mode (home graph card "follow my graph selection")
-// ============================================================================
 
 namespace {
 auto names_of = [](const std::vector<TempGraphSeriesSpec>& specs) {
@@ -631,9 +617,7 @@ TEST_CASE("TempGraphWidget: follow_overlay on with no snapshot falls back to con
     REQUIRE(std::find(names.begin(), names.end(), "heater_bed") == names.end());
 }
 
-// ============================================================================
 // sensor_display_name: extruders, bed, chamber
-// ============================================================================
 
 #include "app_globals.h"
 #include "core/update_queue.h"
@@ -671,9 +655,7 @@ TEST_CASE("sensor_display_name maps Klipper names to user-facing labels",
     ps.temperature_state().init_extruders({});
 }
 
-// ============================================================================
 // merge_discovered_extruders helper
-// ============================================================================
 
 TEST_CASE("merge_discovered_extruders adds missing entries and is idempotent",
           "[temp_graph][panel_widget][config]") {
@@ -725,13 +707,11 @@ TEST_CASE("merge_discovered_extruders honors the enabled flag",
     ps.temperature_state().init_extruders({});
 }
 
-// ============================================================================
 // apply_config_save — RP293UCW regression: save callback must tolerate a
 // widget container that was freed between modal-open and modal-save (panel
 // rebuild during the modal window). Old behavior reattached to the stale
 // pointer; new behavior re-reads widget_obj_ at save time and skips the
 // reattach when it's gone.
-// ============================================================================
 
 TEST_CASE_METHOD(TempGraphFeatureFixture,
                  "TempGraphWidget::apply_config_save: stale widget_obj_ does not crash",
@@ -786,9 +766,7 @@ TEST_CASE_METHOD(TempGraphFeatureFixture,
     lv_obj_delete(container);
 }
 
-// ============================================================================
 // Regression: widget attached before discovery is short a nozzle series
-// ============================================================================
 //
 // A dashboard widget attaches at app startup, before the WebSocket connects, so
 // merge_discovered_extruders() at attach time finds nothing and the series list
@@ -935,9 +913,7 @@ TEST_CASE("TempGraphWidget: default config lists aux heaters but not the chamber
     CHECK_FALSE(has("temperature_sensor chamber"));
 }
 
-// ============================================================================
 // Config modal: series colour swatches
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "TempGraphWidget config: series colours are painter circles that cycle",
@@ -968,9 +944,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(lv_color_eq(helix::ui::swatch_color_of(disc), temp_graph_series_color(3)));
 }
 
-// ============================================================================
 // Config modal: rows are the XML temp_graph_series_row bound to subjects
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "TempGraphWidget config: one bound row per series, switches and follow save",
@@ -1026,9 +1000,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(saved["follow_overlay"] == true);
 }
 
-// ============================================================================
 // Follow active tool: a toolchanger's graph shows the mounted nozzle
-// ============================================================================
 
 namespace {
 

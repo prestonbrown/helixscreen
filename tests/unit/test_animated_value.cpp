@@ -19,9 +19,7 @@
 using namespace helix;
 using namespace helix::ui;
 
-// ============================================================================
 // Test Fixture with Settings Initialization
-// ============================================================================
 
 class AnimatedValueTestFixture : public LVGLTestFixture {
   public:
@@ -34,9 +32,7 @@ class AnimatedValueTestFixture : public LVGLTestFixture {
     }
 };
 
-// ============================================================================
 // Basic Binding Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AnimatedValueTestFixture,
                  "AnimatedValue: bind invokes callback with initial value", "[animated_value]") {
@@ -81,9 +77,7 @@ TEST_CASE_METHOD(AnimatedValueTestFixture, "AnimatedValue: unbind clears state",
     REQUIRE(callback_count == 0);
 }
 
-// ============================================================================
 // Animation Behavior Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AnimatedValueTestFixture, "AnimatedValue: starts animation on value change",
                  "[animated_value]") {
@@ -135,9 +129,7 @@ TEST_CASE_METHOD(AnimatedValueTestFixture, "AnimatedValue: retargets on new valu
     animated.unbind();
 }
 
-// ============================================================================
 // Threshold Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AnimatedValueTestFixture, "AnimatedValue: skips animation below threshold",
                  "[animated_value]") {
@@ -187,9 +179,7 @@ TEST_CASE_METHOD(AnimatedValueTestFixture, "AnimatedValue: animates at or above 
     animated.unbind();
 }
 
-// ============================================================================
 // Animations Disabled Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AnimatedValueTestFixture, "AnimatedValue: instant update when animations disabled",
                  "[animated_value]") {
@@ -218,9 +208,7 @@ TEST_CASE_METHOD(AnimatedValueTestFixture, "AnimatedValue: instant update when a
     animated.unbind();
 }
 
-// ============================================================================
 // RAII Cleanup Tests
-// ============================================================================
 
 TEST_CASE_METHOD(AnimatedValueTestFixture, "AnimatedValue: destructor cleans up",
                  "[animated_value]") {
@@ -278,9 +266,7 @@ TEST_CASE_METHOD(AnimatedValueTestFixture, "AnimatedValue: move construction tra
     moved.unbind();
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE_METHOD(AnimatedValueTestFixture, "AnimatedValue: null subject bind is no-op",
                  "[animated_value][edge]") {
@@ -325,9 +311,7 @@ TEST_CASE_METHOD(AnimatedValueTestFixture, "AnimatedValue: rebind cleans up prev
     animated.unbind();
 }
 
-// ============================================================================
 // No-op Animation Regression Tests
-// ============================================================================
 //
 // lv_subject_add_observer() fires its callback immediately on registration
 // with the subject's current value (lv_observer.c:525). bind() has just set

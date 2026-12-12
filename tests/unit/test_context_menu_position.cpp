@@ -43,9 +43,7 @@ lv_point_t at_click(lv_point_t card, int32_t x, int32_t y, lv_point_t bounds) {
 
 } // namespace
 
-// ============================================================================
 // BelowAnchor
-// ============================================================================
 
 TEST_CASE("compute_card_pos: card sits centred under its anchor", "[context-menu][position]") {
     // Anchor 100..200 wide, so its midpoint is 150; an 80px card starts at 110.
@@ -89,9 +87,7 @@ TEST_CASE("compute_card_pos: centring off the right edge clamps to the margin",
     CHECK(pos.x == 800 - 80 - kMargin);
 }
 
-// ============================================================================
 // ClickPoint
-// ============================================================================
 
 TEST_CASE("compute_card_pos: click-anchored card hangs off the pointer",
           "[context-menu][position]") {
@@ -116,9 +112,7 @@ TEST_CASE("compute_card_pos: click-anchored card slides up rather than flipping"
     CHECK(pos.y == 480 - 60 - kMargin);
 }
 
-// ============================================================================
 // Oversized cards - the clamp order
-// ============================================================================
 
 TEST_CASE("compute_card_pos: a card taller than the screen keeps its top on screen",
           "[context-menu][position]") {
@@ -141,9 +135,7 @@ TEST_CASE("compute_card_pos: an oversized click-anchored card clamps the same wa
     CHECK(pos.y == kMargin);
 }
 
-// ============================================================================
 // AroundAnchor
-// ============================================================================
 
 namespace {
 
@@ -260,9 +252,7 @@ TEST_CASE("compute_card_pos: at 480x272 the tile callout stays on screen beside 
     }
 }
 
-// ============================================================================
 // side_of_anchor + compute_caret
-// ============================================================================
 
 namespace {
 

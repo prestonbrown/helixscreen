@@ -37,9 +37,7 @@ float cross_coupling(const TouchCalibration& cal) {
 
 } // namespace
 
-// ============================================================================
 // The three-point solve
-// ============================================================================
 
 TEST_CASE("TouchCalibration: the three-point solve maps each touch onto its screen point",
           "[touch-calibration][compute][transform][coefficients]") {
@@ -177,9 +175,7 @@ TEST_CASE("TouchCalibration: an invalid calibration passes points through untouc
     CHECK(result.y == 300);
 }
 
-// ============================================================================
 // Device classification
-// ============================================================================
 
 TEST_CASE("TouchCalibration: name and bus classifiers",
           "[touch-calibration][usb-detect]"
@@ -382,9 +378,7 @@ TEST_CASE("TouchCalibration: ABS range against the display", "[touch-calibration
     }
 }
 
-// ============================================================================
 // Post-solve validation
-// ============================================================================
 
 TEST_CASE("TouchCalibration: validate_calibration_result", "[touch-calibration][validate]") {
     const Triple targets_800 = {{{120, 86}, {400, 408}, {680, 86}}};
@@ -437,9 +431,7 @@ TEST_CASE("TouchCalibration: validate_calibration_result", "[touch-calibration][
     }
 }
 
-// ============================================================================
 // The wizard's sample filtering
-// ============================================================================
 
 TEST_CASE("TouchCalibrationPanel: a point needs two clean samples of three",
           "[touch-calibration][filtering]") {
@@ -500,9 +492,7 @@ TEST_CASE("TouchCalibrationPanel: rejects calibration with bad matrix",
     REQUIRE(failure_reason.find("unusual") != std::string::npos);
 }
 
-// ============================================================================
 // sysfs capability parsing
-// ============================================================================
 
 TEST_CASE("TouchCalibration: parse_abs_capabilities", "[touch-calibration][capabilities]") {
     // Words arrive most significant first. Single-touch is ABS_X + ABS_Y (bits
@@ -559,9 +549,7 @@ TEST_CASE("TouchCalibration: parse_input_prop_direct", "[touch-calibration][capa
     }
 }
 
-// ============================================================================
 // Axis transposition
-// ============================================================================
 
 TEST_CASE("TouchCalibration: detect_axis_transposition flags only a cross-coupled solve",
           "[touch-calibration][axis-swap]") {
@@ -664,9 +652,7 @@ TEST_CASE("TouchCalibration: a transposed panel is exact before and after detect
     lands_on_targets();
 }
 
-// ============================================================================
 // Stored calibrations from older builds
-// ============================================================================
 
 TEST_CASE("TouchCalibration: should_invalidate_unstamped_calibration truth table",
           "[touch-calibration][rotation][provenance][1394]") {
@@ -705,9 +691,7 @@ TEST_CASE("TouchCalibration: should_invalidate_legacy_calibration truth table",
                                                  /*mismatch*/ false) == false);
 }
 
-// ============================================================================
 // Read-callback wrapper: context handle, not indev user_data
-// ============================================================================
 //
 // The calibrated read path keeps its CalibrationContext in its own static
 // storage, so a stale or corrupted indev user_data slot cannot reach the
@@ -831,9 +815,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
-// ============================================================================
 // Shipped platform defaults
-// ============================================================================
 //
 // A printer-embedded package ships for exactly one panel. Where we have measured
 // that panel, the coefficients ride along so touch works before the user has

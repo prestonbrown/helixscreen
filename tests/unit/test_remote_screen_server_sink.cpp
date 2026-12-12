@@ -357,10 +357,8 @@ TEST_CASE("store: a rejected last stripe still completes a refresh whose other s
     CHECK(store.full_generation() == 1);
 }
 
-// ---------------------------------------------------------------------------
 // The pairing code is never served: a frame drawn while it was on the display is
 // replaced by the placeholder until a whole repaint without it has landed.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("secret: a frame drawn with the code shown serves the placeholder, not the screen",
           "[remote_screen][server_sink][secret]") {

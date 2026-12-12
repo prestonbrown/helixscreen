@@ -75,9 +75,7 @@ struct ToolSwitcherGateFixture : public LVGLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // Defect 2: the refusal has to reach the user
-// ============================================================================
 
 TEST_CASE_METHOD(ToolSwitcherGateFixture,
                  "tool switcher surfaces a backend tool-change failure instead of swallowing it",
@@ -108,9 +106,7 @@ TEST_CASE_METHOD(ToolSwitcherGateFixture, "a successful tool change raises no er
     CHECK(warnings.empty());
 }
 
-// ============================================================================
 // Defect 1: PRINTING is refused up front, not offered behind a modal
-// ============================================================================
 
 TEST_CASE_METHOD(ToolSwitcherGateFixture, "PRINTING refuses the tool change and says why",
                  "[ams][tool-switcher][safety][paused]") {
@@ -135,9 +131,7 @@ TEST_CASE_METHOD(ToolSwitcherGateFixture, "PRINTING refuses the tool change and 
     CHECK(warnings[0].find("Cannot run filament operation while printing") != std::string::npos);
 }
 
-// ============================================================================
 // PAUSED: allowed, except on a backend whose filament macros home themselves
-// ============================================================================
 
 TEST_CASE_METHOD(ToolSwitcherGateFixture,
                  "PAUSED still permits the tool change when the backend never homes",
@@ -182,14 +176,12 @@ TEST_CASE_METHOD(ToolSwitcherGateFixture, "PAUSED refuses on a self-homing backe
     REQUIRE(warnings.size() == 1);
 }
 
-// ============================================================================
 // The greying has to track the print state LIVE
 //
 // PanelWidget instances are recycled across home-panel rebuilds, so the gate is
 // published from attach() (via the print-state observer) and from every size
 // change. Registering the observer only in on_size_changed() would leave a
 // reused instance correct on first build and stale forever after.
-// ============================================================================
 
 TEST_CASE_METHOD(ToolSwitcherGateFixture,
                  "the published gate follows the print state as it changes",
@@ -226,9 +218,7 @@ TEST_CASE_METHOD(ToolSwitcherGateFixture,
     lv_obj_delete(host);
 }
 
-// ============================================================================
 // States that were never gated stay ungated
-// ============================================================================
 
 TEST_CASE_METHOD(ToolSwitcherGateFixture, "inactive print states never block a tool change",
                  "[ams][tool-switcher][safety][paused]") {
@@ -242,9 +232,7 @@ TEST_CASE_METHOD(ToolSwitcherGateFixture, "inactive print states never block a t
     }
 }
 
-// ============================================================================
 // Park (prestonbrown/helixscreen#1784)
-// ============================================================================
 
 TEST_CASE_METHOD(ToolSwitcherGateFixture, "Park docks the mounted tool when the machine is free",
                  "[ams][tool-switcher][1784]") {
@@ -299,13 +287,11 @@ TEST_CASE_METHOD(ToolSwitcherGateFixture, "Park is never sent to a backend that 
     CHECK(backend->park_calls == 0);
 }
 
-// ============================================================================
 // A sheet left open when a print starts (prestonbrown/helixscreen#1784)
 //
 // The sheet is raised while the machine is free, so nothing about it was
 // refused when it opened. A print that starts while it is up must still refuse
 // whatever it offers, through the same refusals as every other tap.
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "a sheet left open when a print starts refuses the head and Park it offers",
@@ -347,9 +333,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(h.widget().has_overlay_open());
 }
 
-// ============================================================================
 // Confirm tool changes
-// ============================================================================
 
 namespace {
 

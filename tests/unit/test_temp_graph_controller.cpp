@@ -27,9 +27,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Test Fixture
-// ============================================================================
 
 // XMLTestFixture brings the theme up, as the app does before any graph exists: a graph
 // binds the theme's change subject when it is created.
@@ -280,9 +278,7 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
     ps.temperature_state().set_chamber_heater_name("");
 }
 
-// ============================================================================
 // Regression test for #1124 — persistent graph misses post-connect history
-// ============================================================================
 //
 // A graph built before the WebSocket connects (persistent panels created at
 // app startup: filament mini graph, home dashboard widget) runs its
@@ -419,9 +415,7 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
     CHECK(count_series_points_eq(controller->graph(), 2000) > 0);
 }
 
-// ============================================================================
 // Regression tests for #1117 — deferred-delete / queued-callback races
-// ============================================================================
 //
 // Crash signature: SIGSEGV in TempGraphController::setup_observers() on K1
 // after ~6h uptime. Root cause: a queued connection-state observer fires
@@ -533,9 +527,7 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
     REQUIRE(controller == nullptr);
 }
 
-// ============================================================================
 // Regression: series built before extruder discovery must still go live
-// ============================================================================
 //
 // get_extruder_temp_subject() is a plain map lookup that returns nullptr until
 // PrinterTemperatureState::init_extruders() runs. Persistent graphs (the home
@@ -678,9 +670,7 @@ TEST_CASE("sample_due puts every series on the same wall-clock slots", "[temp_gr
     CHECK_FALSE(TempGraphController::sample_due(base + 100, base + slot - 100));
 }
 
-// ============================================================================
 // A controller whose chart was deleted stops feeding it
-// ============================================================================
 
 TEST_CASE_METHOD(TempGraphControllerFixture,
                  "Controller makes no graph calls after its container is deleted",
@@ -710,9 +700,7 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
     controller.reset();
 }
 
-// ============================================================================
 // Per-series visibility (TempGraphSeriesSpec::visible, set_series_visible)
-// ============================================================================
 
 namespace {
 

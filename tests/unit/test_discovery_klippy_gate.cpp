@@ -61,9 +61,7 @@ class TestDiscoveryClient : public helix::testing::MockClientSubclass {
     }
 };
 
-// ============================================================================
 // Tests
-// ============================================================================
 
 TEST_CASE("Discovery proceeds only when Klippy is ready or shut down", "[discovery][klippy_gate]") {
     using KS = MoonrakerClientMock::KlippyState;
@@ -143,9 +141,7 @@ TEST_CASE("Discovery does not call printer.objects.list when Klippy not ready",
     REQUIRE(error_reason.find("Method not found") == std::string::npos);
 }
 
-// ============================================================================
 // Status claims settled before the hardware callback (OpenAMS)
-// ============================================================================
 
 namespace {
 
@@ -275,9 +271,7 @@ TEST_CASE("Discovery settles the OpenAMS claim before the hardware callback",
     }
 }
 
-// ============================================================================
 // Every step of the chain drops a reply from a dead pass
-// ============================================================================
 
 namespace {
 
@@ -463,9 +457,7 @@ TEST_CASE("A discovery step acts on its reply only while its pass is current",
     }
 }
 
-// ============================================================================
 // A reply whose result is not what the step expects
-// ============================================================================
 
 TEST_CASE("Discovery completes when a step's reply carries a result it cannot read",
           "[discovery][klippy_gate][1293]") {
@@ -652,9 +644,7 @@ TEST_CASE("The last MCU reply publishes what the fan-out gathered, whichever way
     CHECK(hardware.mcu_versions().size() == gathered.size());
 }
 
-// ============================================================================
 // Sensor toggle command resolved from configfile.settings
-// ============================================================================
 
 namespace {
 

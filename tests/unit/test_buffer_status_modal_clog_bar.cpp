@@ -5,10 +5,9 @@
  * @file test_buffer_status_modal_clog_bar.cpp
  * @brief The Buffer Status modal carries the clog reading, not just its mode.
  *
- * The modal opens off the FlowGuard tile and used to show strictly less than
- * the tile that opened it: one "Clog detection" row printing "Automatic" /
- * "Manual" / "Off" with no value, no threshold and no peak. It now embeds
- * clog_bar_body, the same bar the tile draws.
+ * The modal opens off the FlowGuard tile and shows what that tile shows: it embeds
+ * clog_bar_body, the same bar the tile draws, rather than a bare "Clog detection"
+ * row printing "Automatic" / "Manual" / "Off" with no value, threshold or peak.
  *
  * What is worth pinning is the embedding, not the geometry — clog_bar_geometry
  * is tested directly in test_clog_meter_geometry.cpp, and the widget-side

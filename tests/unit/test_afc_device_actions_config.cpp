@@ -3,7 +3,7 @@
 
 /**
  * @file test_afc_device_actions_config.cpp
- * @brief Unit tests for AFC config-backed device actions (Phase 3)
+ * @brief Unit tests for AFC config-backed device actions
  *
  * Tests for AFC configuration file integration with device actions:
  * - Hub & Cutter settings (from AFC.cfg)
@@ -95,9 +95,7 @@ static const DeviceSection* find_section(const std::vector<DeviceSection>& secti
     return it != sections.end() ? &(*it) : nullptr;
 }
 
-// =============================================================================
 // Device Sections Tests
-// =============================================================================
 
 TEST_CASE("AFC device sections", "[ams][afc][device_actions][config]") {
     AmsBackendAfc backend(nullptr, nullptr);
@@ -139,9 +137,7 @@ TEST_CASE("AFC device sections", "[ams][afc][device_actions][config]") {
     }
 }
 
-// =============================================================================
 // Hub Actions Tests
-// =============================================================================
 
 TEST_CASE("Hub actions present when config loaded", "[ams][afc][device_actions][config]") {
     AmsBackendAfc backend(nullptr, nullptr);
@@ -327,13 +323,9 @@ TEST_CASE("Purge actions read from AFC config", "[ams][afc][device_actions][conf
     }
 }
 
-// =============================================================================
 // Execute Hub Toggle Tests
-// =============================================================================
 
-// =============================================================================
 // Purge and Brush Toggle Tests
-// =============================================================================
 
 TEST_CASE("Purge and brush toggles send G-code", "[ams][afc][device_actions][config]") {
     AmsBackendAfc backend(nullptr, nullptr);
@@ -352,9 +344,7 @@ TEST_CASE("Purge and brush toggles send G-code", "[ams][afc][device_actions][con
     }
 }
 
-// =============================================================================
 // Config Values Match Parser Tests
-// =============================================================================
 
 TEST_CASE("Config sections show correct values from parser", "[ams][afc][device_actions][config]") {
     AmsBackendAfc backend(nullptr, nullptr);
@@ -414,9 +404,7 @@ assisted_retract: True
     }
 }
 
-// =============================================================================
 // Error Handling Tests
-// =============================================================================
 
 TEST_CASE("Config actions fail gracefully when config not loaded",
           "[ams][afc][device_actions][config]") {

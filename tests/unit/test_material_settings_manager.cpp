@@ -36,9 +36,7 @@ struct MaterialSettingsFixture : LVGLTestFixture {
     }
 };
 
-// ============================================================================
 // MaterialSettingsManager Tests
-// ============================================================================
 
 TEST_CASE_METHOD(MaterialSettingsFixture, "MaterialSettingsManager init with no config",
                  "[material_settings]") {
@@ -123,9 +121,7 @@ TEST_CASE_METHOD(MaterialSettingsFixture, "MaterialSettingsManager clear nonexis
     CHECK_FALSE(MaterialSettingsManager::instance().has_override("NonExistent"));
 }
 
-// ============================================================================
 // find_material override integration tests
-// ============================================================================
 
 TEST_CASE_METHOD(MaterialSettingsFixture, "find_material returns overridden nozzle temps",
                  "[material_settings][filament]") {
@@ -381,9 +377,7 @@ TEST_CASE_METHOD(MaterialSettingsFixture, "get_all_overrides returns all set ove
     MaterialSettingsManager::instance().clear_override("ABS");
 }
 
-// ============================================================================
 // Preset materials tests
-// ============================================================================
 
 TEST_CASE_METHOD(MaterialSettingsFixture, "MaterialSettingsManager preset defaults when unset",
                  "[material_settings][presets]") {
@@ -457,9 +451,7 @@ TEST_CASE_METHOD(MaterialSettingsFixture,
     CHECK(p[3] == "TPU");
 }
 
-// ============================================================================
 // Overlay persistence and the settings.json migration
-// ============================================================================
 
 namespace {
 

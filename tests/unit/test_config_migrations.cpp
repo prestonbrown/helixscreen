@@ -27,14 +27,12 @@ json stale_display() {
 
 } // namespace
 
-// ============================================================================
 // v12 -> v13 and v14 -> v15: the stale AD5X display pair
 //
 // Both repair sleep_backlight_off=false with hardware_blank=0, starting one version
 // below the migration under test. Starting from v12 runs v13 and then v15, and v15
 // would repair a config v13 left alone, so the config value alone cannot say which
 // migration did the repair: each repair logs its own tag, and the case asserts on that.
-// ============================================================================
 
 TEST_CASE_METHOD(ConfigMigrationFixture, "both AD5X sleep migrations repair the same stale pair",
                  "[config][migration]") {
@@ -83,9 +81,7 @@ TEST_CASE_METHOD(ConfigMigrationFixture, "both AD5X sleep migrations repair the 
     }
 }
 
-// ============================================================================
 // v17 -> v18: touch-calibration recheck
-// ============================================================================
 
 TEST_CASE_METHOD(ConfigMigrationFixture,
                  "Config migration v18: sets recheck_pending=true from a v17 config",

@@ -18,9 +18,7 @@
 using namespace helix::calibration;
 namespace fs = std::filesystem;
 
-// ============================================================================
 // Test Helpers
-// ============================================================================
 
 namespace {
 
@@ -68,9 +66,7 @@ const char* kRawPsdOnlyCsv = "freq, psd_x, psd_y, psd_z, psd_xyz\n"
 
 } // anonymous namespace
 
-// ============================================================================
 // Tests
-// ============================================================================
 
 TEST_CASE("Valid CSV parse with all columns", "[shaper_csv]") {
     TempCsvFile csv(kRealisticCsv);
@@ -233,9 +229,7 @@ TEST_CASE("Parser detects shaper columns without marker", "[shaper_csv]") {
     CHECK(data.shaper_curves[2].values[0] == Catch::Approx(0.789f * 0.500f)); // ei row 0
 }
 
-// ============================================================================
 // Resonance CSV (TEST_RESONANCES OUTPUT=resonances)
-// ============================================================================
 
 static const char* kMainlineResonancesCsv = "freq,psd_x,psd_y,psd_z,psd_xyz\n"
                                             "5.0,1.0e+01,2.0e+01,3.0e+00,3.3e+01\n"

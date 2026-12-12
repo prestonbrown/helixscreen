@@ -445,9 +445,7 @@ TEST_CASE_METHOD(BedDryingFixture,
     CHECK(sent("SET_IDLE_TIMEOUT TIMEOUT=600"));
 }
 
-// -----------------------------------------------------------------------------
 // The unload and the plate move before the spools go on
-// -----------------------------------------------------------------------------
 //
 // Both take a minute or more with nothing else on screen, so the banner shows
 // each step, and stopping from it must stop the flow for good.

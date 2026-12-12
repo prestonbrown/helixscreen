@@ -24,9 +24,7 @@ using helix::JzPwmRenderParams;
 using helix::JzPwmSoundBackend;
 using helix::JzPwmVoiceKnobs;
 
-// ============================================================================
 // jz_pwm_render_step - the pure duty-encoding renderer
-// ============================================================================
 
 static NoteEvent plain_note(float freq, float ms, float velocity = 0.8f) {
     NoteEvent e;
@@ -214,9 +212,7 @@ TEST_CASE("voices_to_events: octave shift moves register, ceiling holds", "[soun
     REQUIRE(down[0].freq_hz == Catch::Approx(55.0f));
 }
 
-// ============================================================================
 // jz_pwm_render_phrase - multi-row phrase buffer
-// ============================================================================
 
 static JzPhraseRow row(float f0, float f1, float f2, float f3, float ms) {
     JzPhraseRow r;
@@ -309,9 +305,7 @@ TEST_CASE("phrase_clip: truncates to budget on a row boundary", "[sound][jz]") {
     REQUIRE(rows[1].ms == 200.0f);
 }
 
-// ============================================================================
 // jz_voice_should_flush - the burst-start gate
-// ============================================================================
 
 TEST_CASE("should_flush: never mid-burst, never early, never when clean", "[sound][jz]") {
     // mid-burst: last call microseconds ago, slots hold a half-updated mix
@@ -350,9 +344,7 @@ TEST_CASE("render: swing_scale scales the normalization target", "[sound][jz]") 
     REQUIRE(std::abs(half_peak - full_peak / 2) <= 2);
 }
 
-// ============================================================================
 // JzPwmSoundBackend - behavior without hardware
-// ============================================================================
 
 TEST_CASE("backend: unavailable host reports unavailable", "[sound][jz]") {
     // The dev host has no /dev/jz_pwm; the rig does. This test asserts

@@ -125,9 +125,7 @@ class OverlayWidthFixture : public LVGLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // The two widths are distinct and derived as documented
-// ============================================================================
 
 TEST_CASE_METHOD(OverlayWidthFixture, "Destination width is wider than transient by the gap",
                  "[overlay][width][1178]") {
@@ -142,9 +140,7 @@ TEST_CASE_METHOD(OverlayWidthFixture, "Destination width is wider than transient
     CHECK(destination > transient);
 }
 
-// ============================================================================
 // Inheritance through the live stack
-// ============================================================================
 
 TEST_CASE_METHOD(OverlayWidthFixture, "Overlay from a non-Settings root is transient",
                  "[overlay][width][1178]") {
@@ -198,9 +194,7 @@ TEST_CASE_METHOD(OverlayWidthFixture, "Drill-downs inside Settings stay destinat
     CHECK(lv_obj_get_width(child) == expected_destination());
 }
 
-// ============================================================================
 // Promotion travels with the panel, not the push site
-// ============================================================================
 
 TEST_CASE_METHOD(OverlayWidthFixture, "A promoted panel is a destination from any root",
                  "[overlay][width][1178]") {
@@ -234,9 +228,7 @@ TEST_CASE_METHOD(OverlayWidthFixture, "Drill-downs of a promoted panel inherit d
     CHECK(lv_obj_get_width(child) == expected_destination());
 }
 
-// ============================================================================
 // The multi-entry case — the reason width is not an XML attribute
-// ============================================================================
 
 TEST_CASE_METHOD(OverlayWidthFixture, "The same cached widget gets both widths",
                  "[overlay][width][1178]") {
@@ -264,9 +256,7 @@ TEST_CASE_METHOD(OverlayWidthFixture, "The same cached widget gets both widths",
     CHECK(from_controls != from_settings);
 }
 
-// ============================================================================
 // Opting out of push-time width
-// ============================================================================
 
 TEST_CASE_METHOD(OverlayWidthFixture,
                  "nav::set_overlay_width_unmanaged exempts an overlay from push-time width",

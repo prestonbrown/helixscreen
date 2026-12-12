@@ -51,9 +51,7 @@ bool any_contains(const std::vector<std::string>& haystack, const std::string& f
 
 } // namespace
 
-// ============================================================================
 // Creality K1C — output_pin used for BOTH a light and fans
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery: K1C classifies output_pin light vs fans by name",
           "[printer_discovery][real_hardware]") {
@@ -162,9 +160,7 @@ TEST_CASE("PrinterDiscovery: K1C classifies output_pin light vs fans by name",
     }
 }
 
-// ============================================================================
 // Snapmaker U1 — output_pin used for hotend heater switches
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery: U1 heater-switch output_pins are never lights or fans",
           "[printer_discovery][real_hardware]") {
@@ -389,9 +385,7 @@ TEST_CASE("PrinterDiscovery: U1 heater-switch output_pins are never lights or fa
     }
 }
 
-// ============================================================================
 // Voron V2.4 (Kalico) — neopixels and led_effect, no output_pin
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery: Voron neopixels and led_effects discovered",
           "[printer_discovery][real_hardware]") {

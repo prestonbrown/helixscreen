@@ -27,9 +27,7 @@ struct TestModeGuard {
     }
 };
 
-// ============================================================================
 // brightness_cli_command (#972) — Creality Sonic Pad `brightness` helper
-// ============================================================================
 
 // Forward declaration of the pure command builder (defined in backlight_backend.cpp,
 // outside the __linux__ guard so it is testable on any host).
@@ -71,9 +69,7 @@ TEST_CASE("brightness_cli_command: floor lifts the lowest on-levels",
             "brightness -s 1; brightness -d 255");
 }
 
-// ============================================================================
 // raw_from_percent (#1709): percent -> raw with a per-panel floor
-// ============================================================================
 
 TEST_CASE("raw_from_percent: no floor keeps the plain linear map", "[api][backlight][1709]") {
     REQUIRE(helix::backlight::detail::raw_from_percent(0, 255, 0) == 0);
@@ -121,9 +117,7 @@ struct ScopedBacklightFloor {
     }
 };
 
-// ============================================================================
 // BacklightBackend::supports_hardware_blank() Tests
-// ============================================================================
 
 TEST_CASE("BacklightBackend supports_hardware_blank defaults to false", "[api][backlight]") {
     // Ensure test_mode is off (prior tests may have left it enabled)
@@ -165,9 +159,7 @@ TEST_CASE("BacklightBackend factory creates Simulated backend in test mode", "[a
     REQUIRE(backend->get_brightness() == 100);
 }
 
-// ============================================================================
 // Sysfs backend bl_power tests (Linux only)
-// ============================================================================
 
 #ifdef __linux__
 namespace fs = std::filesystem;
@@ -421,9 +413,7 @@ TEST_CASE("Sysfs supports_dimming() returns true when max_brightness > 1",
 
 #endif // __linux__
 
-// ============================================================================
 // BacklightBackendNone::supports_dimming() Tests
-// ============================================================================
 
 TEST_CASE("None backend supports_dimming() mirrors simulate flag", "[api][backlight]") {
     // In test mode (simulated), supports_dimming should be true

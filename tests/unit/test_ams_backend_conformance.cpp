@@ -205,9 +205,7 @@ std::vector<std::string> bad_index_leaks(helix::AmsBackend& backend,
     return leaks;
 }
 
-// ============================================================================
 // Source 1: everything the factory builds, idle, before any status
-// ============================================================================
 
 struct FactoryConformance : public LVGLTestFixture {
     FactoryConformance() : mock_client(MoonrakerClientMock::PrinterType::VORON_24) {
@@ -374,9 +372,7 @@ TEST_CASE_METHOD(FactoryConformance,
     CHECK(slots_seen > 0);
 }
 
-// ============================================================================
 // Source 2: mock-hardware personas, populated by the mock's own frame
-// ============================================================================
 
 namespace {
 

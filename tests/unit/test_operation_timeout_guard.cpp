@@ -31,9 +31,7 @@ int count_lvgl_timers() {
 
 } // namespace
 
-// ============================================================================
 // Basic State Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: default state is inactive",
                  "[operation_timeout_guard]") {
@@ -96,9 +94,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: end without begin is s
     REQUIRE_FALSE(guard.is_active());
 }
 
-// ============================================================================
 // Subject Integration Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: init_subject registers subject",
                  "[operation_timeout_guard]") {

@@ -41,9 +41,7 @@ constexpr uint64_t kMb = 1024ULL * 1024ULL;
 
 } // namespace
 
-// ============================================================================
 // Where the report comes from
-// ============================================================================
 
 TEST_CASE("Storage reads the plugin's report only when its feature is ready",
           "[plugin_storage][plugin_feature]") {
@@ -75,9 +73,7 @@ TEST_CASE("Automatic cleanup is plugin-only: greyed with Install without the plu
                              false) == PluginSwitchMode::Switch);
 }
 
-// ============================================================================
 // The plugin's report
-// ============================================================================
 
 TEST_CASE("A plugin storage report parses per consumer", "[plugin_storage]") {
     const json result = {
@@ -129,9 +125,7 @@ TEST_CASE("A reply that is not a storage report is refused", "[plugin_storage]")
     CHECK_FALSE(no_volume->total.has_value());
 }
 
-// ============================================================================
 // File-API fallback
-// ============================================================================
 
 TEST_CASE("The fallback sorts gcodes files into the plugin's consumers", "[plugin_storage]") {
     gcode::set_plugin_link_dir("");
@@ -294,9 +288,7 @@ TEST_CASE("An upload must leave the free-space floor", "[plugin_storage]") {
     CHECK(upload_space(std::nullopt, 10) == UploadSpace::Unknown);
 }
 
-// ============================================================================
 // The service
-// ============================================================================
 
 namespace {
 

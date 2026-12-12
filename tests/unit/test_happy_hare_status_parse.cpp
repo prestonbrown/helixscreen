@@ -225,9 +225,7 @@ TEST_CASE("Happy Hare status parse sensors, drying and the endless-spool bit",
     CHECK(emu.endless_spool_enabled == false);
 }
 
-// ============================================================================
 // Happy Hare v4 layout
-// ============================================================================
 
 TEST_CASE("Happy Hare layout: a v4 install is recognised from mmu_machine",
           "[happy_hare][status_parse][hh_v4]") {

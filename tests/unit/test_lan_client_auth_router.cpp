@@ -111,9 +111,7 @@ class LanAuthRouterFixture : public XMLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // Raising the prompt
-// ============================================================================
 
 TEST_CASE_METHOD(LanAuthRouterFixture, "lan auth router: a well-formed request raises the prompt",
                  "[lanauth][router]") {
@@ -149,9 +147,7 @@ TEST_CASE_METHOD(LanAuthRouterFixture, "lan auth router: a malformed request rai
     CHECK(ModalStack::instance().top_dialog() == nullptr);
 }
 
-// ============================================================================
 // One request at a time
-// ============================================================================
 
 TEST_CASE_METHOD(LanAuthRouterFixture,
                  "lan auth router: a client re-filing refreshes its prompt in place",
@@ -206,9 +202,7 @@ TEST_CASE_METHOD(LanAuthRouterFixture,
     CHECK(rpc->params["clientid"] == "orca-abc");
 }
 
-// ============================================================================
 // Answering
-// ============================================================================
 
 TEST_CASE_METHOD(LanAuthRouterFixture, "lan auth router: Allow approves the asking client",
                  "[lanauth][router]") {
@@ -254,9 +248,7 @@ TEST_CASE_METHOD(LanAuthRouterFixture, "lan auth router: Deny puts the refusal o
     CHECK(ModalStack::instance().top_dialog() == nullptr);
 }
 
-// ============================================================================
 // The gate cannot wedge shut
-// ============================================================================
 
 TEST_CASE_METHOD(LanAuthRouterFixture,
                  "lan auth router: a prompt dismissed without an answer releases the gate",
@@ -300,9 +292,7 @@ TEST_CASE_METHOD(LanAuthRouterFixture,
     CHECK(rpc->params["clientid"] == "app-phone");
 }
 
-// ============================================================================
 // Teardown
-// ============================================================================
 
 TEST_CASE_METHOD(LanAuthRouterFixture, "lan auth router: the destructor stops listening",
                  "[lanauth][router]") {

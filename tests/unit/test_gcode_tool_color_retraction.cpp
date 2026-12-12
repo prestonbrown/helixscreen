@@ -101,9 +101,7 @@ std::unique_ptr<RibbonGeometry> make_palette_geometry(uint32_t t0, uint32_t t1) 
 
 } // namespace
 
-// ============================================================================
 // 3D (GLES) — the palette is overwritten in place, so only a snapshot restores
-// ============================================================================
 
 #ifdef ENABLE_GLES_3D
 
@@ -222,9 +220,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a single-tool 3D model takes the single filam
 
 #endif // ENABLE_GLES_3D
 
-// ============================================================================
 // 2D — retraction runs through set_tool_color_palette(), so that has to clear
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "an empty 2D override answer leaves the slicer palette alone",
                  "[gcode][colors][retraction]") {
@@ -270,9 +266,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(resolved(renderer, 0) == kFallback);
 }
 
-// ============================================================================
 // Widget — the wiring, end to end
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "a dead AMS answer retracts the viewer's applied tool colours",
                  "[gcode_viewer][colors][retraction]") {

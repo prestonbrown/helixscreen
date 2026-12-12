@@ -102,7 +102,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "queue resumes after thaw — buffered + post-
     REQUIRE(resumed_ran);
 }
 
-// ---------------------------------------------------------------------------
 // observe<int> + ScopedFreeze interaction
 //
 // observe<int> defers its initial callback via queue_update(). Under the
@@ -112,7 +111,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "queue resumes after thaw — buffered + post-
 // needed. Pre-2026-05-11 the initial fire was silently dropped (the root
 // cause of the "carousel fans show 0%" bug); this is preserved as a
 // regression test for the buffer-and-splice behavior.
-// ---------------------------------------------------------------------------
 
 namespace {
 struct FakePanel {
