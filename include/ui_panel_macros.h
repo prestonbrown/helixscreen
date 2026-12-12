@@ -142,7 +142,9 @@ class MacrosPanel : public OverlayBase {
 
     // === Run path (unchanged) ===
     void fetch_params_and_execute(const std::string& macro_name);
-    void fetch_params_and_run(const std::string& macro_name);
+    /// @p held_job_confirmed: the user accepted running it while a print holds
+    /// the machine, so the plain-run "Run X?" is not asked again.
+    void fetch_params_and_run(const std::string& macro_name, bool held_job_confirmed = false);
     void execute_with_params(const std::string& macro_name, const helix::MacroParamResult& result);
     static std::string prettify_macro_name(const std::string& name);
 
@@ -188,6 +190,7 @@ class MacrosPanel : public OverlayBase {
     helix::MacroParamModal param_modal_;
     std::string pending_dangerous_macro_; ///< Macro awaiting danger confirmation
     std::string pending_run_macro_;       ///< Macro awaiting generic run confirmation
+    std::string pending_held_macro_;      ///< Macro awaiting the print-on-the-bed confirmation
 
     // === Scalar subjects (registered in init_subjects; NOT reclaimed) ===
     SubjectManager subjects_;

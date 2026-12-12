@@ -402,6 +402,9 @@ MacroRunDecision decide_macro_run(const CachedMacroInfo& cached, const MacroRunR
     if (req.dangerous && !req.dangerous_confirmed) {
         return {MacroRunAction::ConfirmDangerous, {}};
     }
+    if (req.job_holds_machine && !req.held_job_confirmed && !req.dangerous) {
+        return {MacroRunAction::ConfirmHeldJob, {}};
+    }
 
     // A click that will raise no param modal - the caller never allows one, or
     // the macro takes no parameters. A saved record rides along with the
@@ -409,11 +412,11 @@ MacroRunDecision decide_macro_run(const CachedMacroInfo& cached, const MacroRunR
     // names), so an ask-off filament load still heats with the temp the
     // surface computed.
     if (!req.prompt_for_params || cached.knowledge == MacroParamKnowledge::KNOWN_NO_PARAMS) {
-        // The dangerous-macro confirm already ran; a second "Run X?" on top of
-        // it would ask the same question twice. The confirmed run still sends
+        // A dangerous or held-job confirm already ran; a second "Run X?" on
+        // top of it would ask the same question twice. The confirmed run still sends
         // the same params.
         std::map<std::string, std::string> params = plain_run_params(cached, req);
-        if (req.confirm_plain_run && !req.dangerous) {
+        if (req.confirm_plain_run && !req.dangerous && !req.held_job_confirmed) {
             return {MacroRunAction::ConfirmRun, std::move(params)};
         }
         return {MacroRunAction::Run, std::move(params)};

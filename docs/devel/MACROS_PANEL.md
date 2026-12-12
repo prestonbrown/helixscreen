@@ -34,6 +34,7 @@ MacrosPanel (overlay)
 ├── on_macro_card_clicked (static callback)
 │   └── fetch_params_and_execute()
 │       ├── Dangerous? → modal_confirm() → fetch_params_and_run()
+│       ├── A print holds the machine? → modal_confirm() → fetch_params_and_run(held)
 │       └── Safe? → fetch_params_and_run()
 │           ├── KNOWN_NO_PARAMS → execute_macro()
 │           ├── KNOWN_PARAMS → MacroParamModal → execute_with_params()
@@ -99,6 +100,17 @@ Dangerous macros are the one gate nothing can turn off. The Macro Button widget'
 per-instance "Require Confirmation?" opt-out (below) is checked *after* this
 branch has already returned, so opting out cannot arm a one-tap `EMERGENCY_STOP`
 (#925).
+
+## A print on the bed
+
+While a print holds the machine (printing or paused, `job_holds_machine()`), every
+macro tapped in the Macros panel asks "Run Macro During Print?" once before it runs
+or opens its parameter modal. Any macro may move the toolhead, and which ones do
+cannot be told from the name: a nozzle-clean macro run on a paused print crossed the
+bed at Z 5 through a 41 mm part (bundle 4DVFM577). It is one tap of friction, never a
+refusal. A dangerous macro keeps its own dialog instead, and an accepted dialog is
+never followed by the Safety setting's "Run X?". The quick buttons are greyed out
+during a print (`moves_machine`) and do not need it.
 
 ---
 

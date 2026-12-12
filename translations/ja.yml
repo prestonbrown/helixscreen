@@ -192,6 +192,7 @@ translations:
   A print holds the printer.: "印刷中のためプリンターを使用できません。"
   A print is already running.: すでに印刷中です。
   A print is in progress - restart still pending: '印刷中です - 再起動は保留中'
+  A print is on the bed. {} may move the toolhead into it. Run it?: 'ベッド上に印刷物があります。{} はツールヘッドを印刷物に接触させる可能性があります。実行しますか？'
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: このゲートで印刷中です。HelixScreen 側のコピーはクリアしました。印刷終了後に再度クリアしてください。
   A print is running. Apply the result after it ends.: 印刷中です。終了後に結果を適用してください。
   A print started: '印刷が開始されました'
@@ -3423,6 +3424,7 @@ translations:
   Run Calibration Wizard: 'キャリブレーションウィザードを実行'
   Run Dangerous Macro?: 危険なマクロを実行しますか？
   Run Macro: マクロを実行
+  Run Macro During Print?: '印刷中にマクロを実行しますか？'
   Run Macro?: マクロを実行しますか？
   Run a Klipper macro when preheating this material: この素材の予熱時に Klipper マクロを実行
   Run a cold pull or replace the nozzle: コールドプルを行うか、ノズルを交換してください

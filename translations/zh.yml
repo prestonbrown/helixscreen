@@ -191,6 +191,7 @@ translations:
   A print holds the printer.: "打印任务正在占用打印机。"
   A print is already running.: 已有打印正在进行。
   A print is in progress - restart still pending: '打印进行中 - 重启待执行'
+  A print is on the bed. {} may move the toolhead into it. Run it?: '热床上有打印件。{} 可能会将工具头移入打印件。要运行吗？'
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: 此通道正在打印中。HelixScreen 已清除本地副本；打印结束后请再次清空。
   A print is running. Apply the result after it ends.: 正在打印。请在打印结束后应用结果。
   A print started: '打印已开始'
@@ -3414,6 +3415,7 @@ translations:
   Run Calibration Wizard: '运行校准向导'
   Run Dangerous Macro?: 运行危险宏？
   Run Macro: 运行宏
+  Run Macro During Print?: '打印期间运行宏？'
   Run Macro?: 运行宏？
   Run a Klipper macro when preheating this material: 预热此材料时运行 Klipper 宏
   Run a cold pull or replace the nozzle: 请执行冷拉清理或更换喷嘴
