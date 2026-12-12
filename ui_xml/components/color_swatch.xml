@@ -17,6 +17,8 @@
                          selected_subject value that rings it
        color_subject     color subject for the fill
        color             a fixed fill (a #token or hex) when there is no subject
+       color_hex_subject string subject of one hex color ("#RRGGBB"); text that names no
+                         color paints the unknown-color grey (a plugin's way to show any color)
        colors_subject    string subject of comma-separated hex colours; two or
                          more draw the spool's multi-colour split
        finish_subject    string subject naming the filament ("PLA Silk"); its
@@ -38,6 +40,7 @@
     <prop name="index" type="string" default="0"/>
     <prop name="color_subject" type="string" default=""/>
     <prop name="color" type="string" default=""/>
+    <prop name="color_hex_subject" type="string" default=""/>
     <prop name="colors_subject" type="string" default=""/>
     <prop name="finish_subject" type="string" default=""/>
     <prop name="translucent_subject" type="string" default=""/>
@@ -74,8 +77,9 @@
     <style name="styles.led_ring_holder"/>
     <bind_style_if_eq name="$ring" subject="$selected_subject" ref_value="$index"/>
     <swatch_paint name="color_swatch_disc"
-                  width="100%" height="100%" color="$color" bind_color="$color_subject" bind_colors="$colors_subject"
-                  bind_finish="$finish_subject" bind_translucent="$translucent_subject">
+                  width="100%" height="100%" color="$color" bind_color="$color_subject"
+                  bind_color_hex="$color_hex_subject" bind_colors="$colors_subject" bind_finish="$finish_subject"
+                  bind_translucent="$translucent_subject">
       <style name="$fill"/>
     </swatch_paint>
     <event_cb trigger="clicked" callback="$callback" user_data="$index"/>

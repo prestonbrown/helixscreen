@@ -509,6 +509,47 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     color_subject.reset();
 }
 
+TEST_CASE("swatch_color_from_hex: any spelling of a color, else the unknown grey", "[swatch]") {
+    auto rgb = [](const char* hex) { return helix::ui::swatch_color_from_hex(hex); };
+    CHECK(lv_color_eq(rgb("#FF8000"), lv_color_hex(0xFF8000)));
+    CHECK(lv_color_eq(rgb("ff8000"), lv_color_hex(0xFF8000)));
+    CHECK(lv_color_eq(rgb("0xFF8000"), lv_color_hex(0xFF8000)));
+    CHECK(lv_color_eq(rgb("#FF800080"), lv_color_hex(0xFF8000)));
+    const lv_color_t grey = lv_color_hex(helix::ui::kSwatchUnknownRgb);
+    for (const char* bad :
+         {"", "#", "red", "#12345", "#GG0000", "#FF8000 trailing", "#FF80001234"}) {
+        INFO("hex: '" << bad << "'");
+        CHECK(lv_color_eq(rgb(bad), grey));
+    }
+    CHECK(lv_color_eq(rgb(nullptr), grey));
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "swatch_paint: bind_color_hex follows a string subject",
+                 "[swatch]") {
+    static helix::Subject hex_subject;
+    static char hex_buf[64];
+    hex_subject.init_string(hex_buf, nullptr, sizeof(hex_buf), "#12AB34");
+    lv_xml_register_subject(nullptr, "test_swatch_hex", &hex_subject);
+
+    const char* attrs[] = {"bind_color_hex", "test_swatch_hex", "width", "40", "height", "40",
+                           nullptr};
+    auto* sw = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "swatch_paint", attrs));
+    REQUIRE(sw != nullptr);
+    auto painted = [sw]() { return lv_color_to_u32(helix::ui::swatch_color_of(sw)) & 0xFFFFFF; };
+    CHECK(painted() == 0x12AB34);
+    lv_subject_set_string(&hex_subject, "#FF0000");
+    CHECK(painted() == 0xFF0000);
+    // Junk paints the grey and the next valid value paints again.
+    lv_subject_set_string(&hex_subject, "not a color");
+    CHECK(painted() == helix::ui::kSwatchUnknownRgb);
+    lv_subject_set_string(&hex_subject, "#0000FF");
+    CHECK(painted() == 0x0000FF);
+
+    lv_obj_delete(sw);
+    lv_xml_unregister_subject(nullptr, "test_swatch_hex");
+    hex_subject.reset();
+}
+
 // Object paint
 
 TEST_CASE_METHOD(LVGLTestFixture, "apply_swatch_color: one colour, or the multi-colour list",

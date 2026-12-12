@@ -254,6 +254,7 @@ Allowed elements (`src/ui/plugin/plugin_xml_policy.cpp#is_allowed_element`):
 - the structural `component`, `view`, `api`, `prop`
 - `style`, `remove_style*`, `play_timeline_event`, `bind_*` elements
 - `event_cb`
+- `color_dot`, the app's color swatch for a color that is only shown (below)
 - the app chrome widgets `overlay_panel`, `ui_card`, `icon` (its `src` an app icon name or
   one of the plugin's own `icons`, §5), `text_heading`,
   `text_body`, `text_muted`, `text_small`, `text_xs`, `text_tiny`
@@ -360,6 +361,28 @@ A plugin component sizes itself the way an app component does.
   `ui_is_portrait` in a conditional bind, for example
   `<bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="2"/>` hides an
   object below the small tier.
+
+### color_dot
+
+`<color_dot color_hex_subject="<id>__tag_color" size="#space_xl"/>` draws the app's own
+color swatch (`docs/devel/COLOR_SWATCHES.md`): a round disc with the same contrast edge
+as a spool color anywhere else. `color_hex_subject` names one of the plugin's **string**
+subjects holding a hex color, and the disc repaints whenever the subject changes:
+
+```lua
+local tag_color = helix.ui.subject("tag_color", "string")
+tag_color:set("#E8442F")
+```
+
+| Subject text | Disc |
+|---|---|
+| `#RRGGBB`, `RRGGBB`, `0xRRGGBB`, or `#RGB` | that color |
+| `#RRGGBBAA` | the color; the alpha byte is dropped |
+| anything else, including empty | the app's unknown-color grey (`#808080`) |
+
+`color` takes a fixed color (a `#token` or hex) and `colors_subject` a comma-separated
+list of hex colors (two or more draw the multi-color split). `color_dot` takes no tap:
+put the click on its row. Its `size` is a token or pixels.
 
 ### plugin_canvas
 

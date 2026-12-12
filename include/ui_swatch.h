@@ -85,6 +85,14 @@ bool swatch_colors_need_edge(const std::vector<lv_color_t>& colors,
 /// trimmed); unparseable entries are skipped.
 std::vector<lv_color_t> parse_multi_colors(const std::string& csv);
 
+/// The grey a hex string that names no color paints: the app's unknown-color grey.
+inline constexpr uint32_t kSwatchUnknownRgb = 0x808080;
+
+/// The color a hex string names ("#RRGGBB", "RRGGBB", "0xRRGGBB"; an alpha byte is
+/// dropped), or the unknown-color grey when it names none. Never fails: a plugin
+/// publishes whatever string it was handed.
+lv_color_t swatch_color_from_hex(const char* hex);
+
 /// The finish a filament name announces ("PLA Silk", "Galaxy Black").
 SwatchFinish swatch_finish_from_variant(std::string_view name);
 
