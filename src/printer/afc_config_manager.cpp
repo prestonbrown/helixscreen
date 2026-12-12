@@ -11,8 +11,9 @@
 
 AfcConfigManager::AfcConfigManager(helix::IMoonrakerAPI* api) : api_(api) {}
 
-AfcConfigManager::AfcConfigManager(helix::IMoonrakerAPI* api, helix::LifetimeToken token)
-    : api_(api), token_(std::move(token)) {}
+AfcConfigManager::AfcConfigManager(helix::IMoonrakerAPI* api, helix::LifetimeToken token,
+                                   std::string filename)
+    : api_(api), token_(std::move(token)), loaded_filename_(std::move(filename)) {}
 
 void AfcConfigManager::load(const std::string& filename, Callback on_done) {
     load_attempt(filename, std::move(on_done), 1);
@@ -97,14 +98,35 @@ bool AfcConfigManager::has_unsaved_changes() const {
     return dirty_;
 }
 
-void AfcConfigManager::write_key(const std::string& section, const std::string& key,
-                                 const std::string& value, Callback on_done) {
-    parser_.set(section, key, value);
+void AfcConfigManager::edit(Edit change, Callback on_done) {
+    change(parser_);
     dirty_ = true;
-    writes_.push_back({section, key, value, std::move(on_done)});
+    writes_.push_back({std::move(change), std::move(on_done)});
     if (writes_.size() == 1) {
         start_write();
     }
+}
+
+void AfcConfigManager::write_key(const std::string& section, const std::string& key,
+                                 const std::string& value, Callback on_done) {
+    const auto has_key = [](const KlipperConfigParser& p, const std::string& sec,
+                            const std::string& k) {
+        const auto keys = p.get_keys(sec);
+        return std::find(keys.begin(), keys.end(), k) != keys.end();
+    };
+    const bool had_key = has_key(parser_, section, key);
+    edit(
+        [this, section, key, value, had_key, has_key](KlipperConfigParser& file) -> std::string {
+            if (!file.has_section(section)) {
+                return fmt::format("{} no longer has [{}]", loaded_filename_, section);
+            }
+            if (had_key && !has_key(file, section, key)) {
+                return fmt::format("{} no longer has {} in [{}]", loaded_filename_, key, section);
+            }
+            file.set(section, key, value);
+            return {};
+        },
+        std::move(on_done));
 }
 
 void AfcConfigManager::on_main(const std::optional<helix::LifetimeToken>& token, const char* tag,
@@ -136,31 +158,20 @@ void AfcConfigManager::start_write() {
 }
 
 void AfcConfigManager::write_into(const std::string& fresh) {
-    const PendingWrite& w = writes_.front();
     KlipperConfigParser file;
-    file.parse(fresh);
-    KlipperConfigParser loaded;
-    loaded.parse(original_content_);
-    const auto has_key = [](const KlipperConfigParser& p, const std::string& section,
-                            const std::string& key) {
-        const auto keys = p.get_keys(section);
-        return std::find(keys.begin(), keys.end(), key) != keys.end();
-    };
     std::string refusal;
-    if (!file.has_section(w.section)) {
-        refusal = fmt::format("{} no longer has [{}]", loaded_filename_, w.section);
-    } else if (has_key(loaded, w.section, w.key) && !has_key(file, w.section, w.key)) {
-        refusal = fmt::format("{} no longer has {} in [{}]", loaded_filename_, w.key, w.section);
+    if (!file.parse(fresh)) {
+        refusal = fmt::format("{} could not be read", loaded_filename_);
+    } else {
+        refusal = writes_.front().edit(file);
     }
     if (!refusal.empty()) {
-        spdlog::warn("[AfcConfigManager] Not writing {}: {}", w.key, refusal);
+        spdlog::warn("[AfcConfigManager] Not writing {}: {}", loaded_filename_, refusal);
         finish_write(false, refusal, &fresh);
         return;
     }
-    file.set(w.section, w.key, w.value);
     const std::string content = file.serialize();
-    spdlog::info("[AfcConfigManager] Writing {} to {} ({} bytes)", w.key, loaded_filename_,
-                 content.size());
+    spdlog::info("[AfcConfigManager] Writing {} ({} bytes)", loaded_filename_, content.size());
     auto token = token_;
     api_->transfers().upload_file(
         "config", loaded_filename_, content,
@@ -178,16 +189,18 @@ void AfcConfigManager::finish_write(bool ok, const std::string& err, const std::
     PendingWrite done = std::move(writes_.front());
     writes_.pop_front();
     if (!ok) {
-        spdlog::error("[AfcConfigManager] Writing {} to {} failed: {}", done.key, loaded_filename_,
-                      err);
+        spdlog::error("[AfcConfigManager] Writing {} failed: {}", loaded_filename_, err);
     }
     if (file_now) {
+        // The file is there as it now reads, whether or not a load ever reached it.
         original_content_ = *file_now;
+        loaded_ = true;
+        state_ = LoadState::Loaded;
     }
     parser_ = KlipperConfigParser();
     parser_.parse(original_content_);
     for (const auto& w : writes_) {
-        parser_.set(w.section, w.key, w.value);
+        w.edit(parser_);
     }
     dirty_ = !writes_.empty();
     if (done.on_done) {

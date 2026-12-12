@@ -1953,13 +1953,21 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// the listing and each load have finished. A failed listing is retried once.
     void load_afc_unit_configs(std::function<void()> done, int retries_left = 1);
 
-    /// The loaded file holding [AFC_hub @p hub] and that section's name, AFC.cfg first.
-    /// An empty @p hub means the first hub section of any loaded file.
+    /// The loaded file Klipper takes [AFC_hub @p hub]'s @p key from, and that section's name.
+    /// Klipper reads [include AFC/*.cfg] in sorted order and a later value wins, so this is the
+    /// last file in that order whose section sets the key, else the last holding the section.
+    /// An empty @p key asks only for a file holding the section; an empty @p hub means the
+    /// first hub section in that order.
     struct HubConfig {
         AfcConfigManager* config = nullptr;
         std::string section;
     };
-    [[nodiscard]] HubConfig hub_config_unlocked(const std::string& hub) const;
+    [[nodiscard]] HubConfig hub_config_unlocked(const std::string& hub,
+                                                const std::string& key = {}) const;
+    /// The loaded AFC files in the order Klipper reads them.
+    [[nodiscard]] std::vector<AfcConfigManager*> config_files_in_load_order() const;
+    /// The hub a section names, as AFC takes it: the section name's last word.
+    [[nodiscard]] static std::string hub_name_of_section(const std::string& section);
 
     /// Whether any [AFC_hub] section of AFC.cfg or a unit file says `cut: True`.
     [[nodiscard]] bool any_config_hub_cuts() const;
@@ -2000,10 +2008,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     std::optional<bool> form_tip_runtime_;
     /// One tip forming command with its answer (SET_TIP_FORMING, AFC_TOGGLE_MACRO).
     void send_tip_forming_command(const std::string& cmd, Done done);
-    /// The save landed: the backend's copy of AFC.cfg and its own state follow it.
-    void tip_forming_saved(const helix::tip::TipFormValues& v,
-                           const std::vector<std::pair<std::string, std::string>>& lines,
-                           bool turn_on, const std::string& written);
+    /// The save landed: the backend's own state follows it (its copy of AFC.cfg already does).
+    void tip_forming_saved(const helix::tip::TipFormValues& v, bool turn_on);
     /// The [AFC] flags that decide which toolhead service macros a load runs
     /// (do_poop_kick_wipe). Unset until AFC.cfg has loaded (all steps show); once loaded, a key it
     /// omits is off, as in AFC.

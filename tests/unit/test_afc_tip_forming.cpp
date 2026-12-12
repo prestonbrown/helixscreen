@@ -240,37 +240,40 @@ TEST_CASE("AFC runs a pass's steps on the lane and answers when each ends", "[af
     CHECK_FALSE(last_ok); // no such lane
 }
 
-TEST_CASE_METHOD(SaveFixture, "AFC saves the changed values into AFC.cfg as it is now",
+TEST_CASE_METHOD(SaveFixture, "AFC's tuner save and another AFC.cfg write both land",
                  "[afc_tip_forming]") {
     // The file as a web editor left it after connect, comments included.
     api->transfers_mock().set_config_files({{"AFC/AFC.cfg", std::string(kAfcCfg) + "# edited\n"}});
-    // The backend's own copy holds an unrelated edit whose write is still in flight.
     AfcTestAccess::afc_config(*backend) = std::make_unique<AfcConfigManager>(api.get());
     AfcTestAccess::afc_config(*backend)->load_from_string(kAfcCfg, "AFC/AFC.cfg");
-    api->transfers_mock().mock_hold_next_config_upload();
+    // Another setting's write is still in flight when the tuner saves.
+    api->transfers_mock().mock_hold_config_uploads();
     AfcTestAccess::afc_config(*backend)->write_key("AFC", "poop", "True", nullptr);
+    std::pair<bool, std::string> answer{false, "no answer"};
+    backend->as<ITipForming>()->save_tip_forming(
+        tuned(), /*turn_on=*/true, [&answer](bool ok, const std::string& e) { answer = {ok, e}; });
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    api->transfers_mock().mock_hold_config_uploads(false);
+    api->transfers_mock().release_held_config_uploads();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
 
-    const auto answer = save(/*turn_on=*/true);
     CHECK(answer.first);
     const std::string text = written();
+    CHECK(text.find("poop: True") != std::string::npos);
     CHECK(text.find("cooling_moves: 8") != std::string::npos);
     CHECK(text.find("# strokes") != std::string::npos);
     CHECK(text.find("unloading_speed_start: 80") != std::string::npos);
     CHECK(text.find("unloading_speed: 40") != std::string::npos);
     CHECK(text.find("form_tip: True") != std::string::npos);
     CHECK(text.find("# edited") != std::string::npos);
-    CHECK(text.find("poop") == std::string::npos); // not written by this save
-    // The backend's copy follows the file, its own edit kept.
-    const std::string copy = AfcTestAccess::afc_config(*backend)->parser().serialize();
-    CHECK(copy.find("cooling_moves: 8") != std::string::npos);
-    CHECK(copy.find("poop: True") != std::string::npos);
+    CHECK(AfcTestAccess::afc_config(*backend)->parser().serialize() == text);
 }
 
 TEST_CASE_METHOD(SaveFixture, "AFC's failed save leaves nothing staged", "[afc_tip_forming]") {
     api->transfers_mock().set_config_files({{"AFC/AFC.cfg", kAfcCfg}});
     api->transfers_mock().set_config_file_error(
         "AFC/AFC.cfg", MoonrakerError::file_not_found("download_file", "gone"));
-    AfcTestAccess::afc_config(*backend) = std::make_unique<AfcConfigManager>(nullptr);
+    AfcTestAccess::afc_config(*backend) = std::make_unique<AfcConfigManager>(api.get());
     AfcTestAccess::afc_config(*backend)->load_from_string(kAfcCfg, "AFC/AFC.cfg");
 
     const auto answer = save(true);

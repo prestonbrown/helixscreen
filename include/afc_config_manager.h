@@ -37,8 +37,13 @@ class AfcConfigManager {
         Failed,  ///< the fetch failed twice for another reason (network, server)
     };
 
+    /// Changes a parsed copy of the file; returns why it refuses, or empty to write the result.
+    using Edit = std::function<std::string(KlipperConfigParser& file)>;
+
     explicit AfcConfigManager(helix::IMoonrakerAPI* api);
-    AfcConfigManager(helix::IMoonrakerAPI* api, helix::LifetimeToken token);
+    /// @p filename names the file writes go to before any load does.
+    AfcConfigManager(helix::IMoonrakerAPI* api, helix::LifetimeToken token,
+                     std::string filename = {});
     ~AfcConfigManager() = default;
 
     /// Load a config file from the printer via Moonraker.
@@ -46,12 +51,16 @@ class AfcConfigManager {
     /// missing file is retried once.
     void load(const std::string& filename, Callback on_done);
 
-    /// Set @p key in @p section, and write it into the file the copy was loaded from: the
-    /// file is fetched again, only that key changes in it, and that is written back, so edits
-    /// made elsewhere since the load stay. A file that no longer has the section, or the key
-    /// the copy had, is left alone and the write refused. Writes run one at a time, in order.
-    /// After each, the copy follows the file plus any writes still queued; a failed one is
-    /// dropped from it. Changes are unsaved from the call until the last write answers.
+    /// Write @p edit into the file: the file is fetched again, @p edit changes that fresh copy,
+    /// and the result is written back, so edits made elsewhere since the load stay. An edit
+    /// that refuses leaves the file alone and answers with its reason. Every write to this
+    /// file goes through here, one at a time, in order. The copy shows each edit from the call;
+    /// after each write it follows the file plus the edits still queued, so a failed one drops
+    /// out. Changes are unsaved from the call until the last write answers.
+    void edit(Edit change, Callback on_done);
+
+    /// edit() setting @p key in @p section: refused when the file no longer has the section,
+    /// or no longer has the key the copy had.
     void write_key(const std::string& section, const std::string& key, const std::string& value,
                    Callback on_done);
 
@@ -63,7 +72,7 @@ class AfcConfigManager {
     KlipperConfigParser& parser();
     const KlipperConfigParser& parser() const;
 
-    /// True while a write_key() has not been answered.
+    /// True while an edit() has not been answered.
     bool has_unsaved_changes() const;
 
     /// Revert to the last-loaded state, clearing all modifications.
@@ -90,9 +99,7 @@ class AfcConfigManager {
     LoadState state_{LoadState::Pending};
 
     struct PendingWrite {
-        std::string section;
-        std::string key;
-        std::string value;
+        Edit edit;
         Callback on_done;
     };
     std::deque<PendingWrite> writes_; ///< front() is in flight

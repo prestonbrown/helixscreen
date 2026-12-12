@@ -7140,7 +7140,7 @@ void AmsBackendAfc::load_afc_configs() {
 
     // Create managers if not yet created (share lifetime token for callback safety)
     if (!afc_config_) {
-        afc_config_ = std::make_unique<AfcConfigManager>(api_, lifetime_.token());
+        afc_config_ = std::make_unique<AfcConfigManager>(api_, lifetime_.token(), "AFC/AFC.cfg");
     }
 
     // Track completion of AFC.cfg and the unit files
@@ -7447,8 +7447,8 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
 
     // The hub the bowden slider sets, in whichever file holds its section (AFC.cfg, or the
     // unit's own AFC_<unit>.cfg as AFC's installer writes it).
-    const HubConfig hub = loaded ? hub_config_unlocked(bowden_hub_unlocked(-1)) : HubConfig{};
-    const bool hub_ready = hub.config != nullptr;
+    const std::string hub_name = bowden_hub_unlocked(-1);
+    const bool hub_ready = loaded && hub_config_unlocked(hub_name).config != nullptr;
     const bool hub_failed = loaded && !hub_ready && hub_config_fetch_failed();
 
     for (auto& a : actions) {
@@ -7456,7 +7456,10 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
         if (row == nullptr) {
             continue;
         }
-        const bool ready = row->source == ConfigSource::Hub ? hub_ready : cfg_ready;
+        // A section AFC.cfg lacks has nothing to edit: upstream's AFC.cfg has no [AFC_poop].
+        const bool ready = row->source == ConfigSource::Hub
+                               ? hub_ready
+                               : cfg_ready && afc_config_->parser().has_section(row->section);
         a.enabled = ready;
         if (!ready) {
             const bool failed =
@@ -7465,7 +7468,9 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
                                       : TR_NOOP("Loading configuration...");
             continue;
         }
+        // A hub's key reads from the file whose value Klipper uses.
         const bool on_hub = row->source == ConfigSource::Hub;
+        const HubConfig hub = on_hub ? hub_config_unlocked(hub_name, row->key) : HubConfig{};
         const auto& parser = on_hub ? hub.config->parser() : afc_config_->parser();
         const std::string section = on_hub ? hub.section : row->section;
         if (row->is_bool) {
@@ -7475,9 +7480,9 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
         }
     }
 
-    // A setting whose file the printer does not have, or whose hub's [AFC_hub] section no
-    // loaded file holds, has nothing to edit (COSMOS keeps AFC's config read-only elsewhere,
-    // with no AFC/ directory), so it goes. A fetch that failed keeps it, disabled, saying so.
+    // A setting whose file the printer does not have, or whose section no loaded file holds,
+    // has nothing to edit (COSMOS keeps AFC's config read-only elsewhere, with no AFC/
+    // directory), so it goes. A fetch that failed keeps it, disabled, saying so.
     actions.erase(std::remove_if(actions.begin(), actions.end(),
                                  [&](const DeviceAction& a) {
                                      const auto* row = find_config_backed_action(a.id);
@@ -7487,7 +7492,7 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
                                      if (row->source == ConfigSource::Hub) {
                                          return loaded && !hub_failed;
                                      }
-                                     return cfg_state == LoadState::Missing;
+                                     return cfg_state == LoadState::Missing || cfg_ready;
                                  }),
                   actions.end());
 
@@ -7543,14 +7548,20 @@ AmsError AmsBackendAfc::write_config_setting(const std::string& action_id, const
         return AmsErrorHelper::not_supported("Unknown action: " + action_id);
     }
     const ConfigBackedAction& row = *found_row;
+    // AFC reads these at startup. Only the hub's bowden length has a command that applies
+    // it now (SET_BOWDEN_LENGTH, muxed on the hub's name); the others wait for a restart.
+    const bool live =
+        row.source == ConfigSource::Hub && std::string_view(row.key) == "afc_bowden_length";
     AfcConfigManager* config = nullptr;
     std::string section;
+    std::string hub_name;
+    std::optional<float> live_length;
     switch (row.source) {
     case ConfigSource::Hub: {
         std::lock_guard<std::mutex> lock(mutex_);
-        // The hub the bowden slider sets, as get_device_actions() showed it.
+        // The hub the bowden slider sets, in the file whose value Klipper uses.
         if (configs_loaded_.load(std::memory_order_acquire)) {
-            HubConfig found = hub_config_unlocked(bowden_hub_unlocked(-1));
+            HubConfig found = hub_config_unlocked(bowden_hub_unlocked(-1), row.key);
             config = found.config;
             section = std::move(found.section);
         }
@@ -7558,6 +7569,8 @@ AmsError AmsBackendAfc::write_config_setting(const std::string& action_id, const
             return AmsError(AmsResult::WRONG_STATE, "No hub section found in AFC config",
                             lv_tr("No hub configured"), lv_tr("Check AFC configuration"));
         }
+        hub_name = hub_name_of_section(section);
+        live_length = hub_bowden_length_unlocked(hub_name);
         break;
     }
     case ConfigSource::Afc:
@@ -7575,7 +7588,6 @@ AmsError AmsBackendAfc::write_config_setting(const std::string& action_id, const
     const bool has_key = std::find(keys.begin(), keys.end(), row.key) != keys.end();
     std::string text;
     bool unchanged = false;
-    std::optional<float> length; // afc_bowden_length, which SET_BOWDEN_LENGTH applies live
     if (row.is_bool) {
         const auto [val, value_err] = printer::device_action_value<bool>(value, row.what);
         if (!value_err) {
@@ -7590,36 +7602,38 @@ AmsError AmsBackendAfc::write_config_setting(const std::string& action_id, const
         }
         text = fmt::format("{:g}", val);
         unchanged = has_key && parser.get_float(section, row.key, val + 1.0f) == val;
-        length = val;
+        // The running length is the hub's own, which a SET_BOWDEN_LENGTH since startup moves
+        // away from the file's.
+        if (live && live_length) {
+            if (AmsError range_err = check_bowden_length(val, live_length); !range_err) {
+                return range_err;
+            }
+            if (*live_length != val) {
+                if (AmsError err = execute_gcode(
+                        fmt::format("SET_BOWDEN_LENGTH HUB={} LENGTH={}", hub_name, text));
+                    !err) {
+                    return err;
+                }
+            }
+        }
     }
     if (unchanged) {
         return AmsErrorHelper::success();
     }
 
-    // AFC reads these at startup. Only the hub's bowden length has a command that applies
-    // it now (SET_BOWDEN_LENGTH, muxed on the hub's name); the others wait for a restart.
-    const bool live =
-        row.source == ConfigSource::Hub && std::string_view(row.key) == "afc_bowden_length";
-    if (live) {
-        const std::string hub = section.substr(std::string_view("AFC_hub ").size());
-        if (AmsError err = execute_gcode(
-                fmt::format("SET_BOWDEN_LENGTH HUB={} LENGTH={}", hub, static_cast<int>(*length)));
-            !err) {
-            return err;
-        }
-    }
     const std::string file = config->loaded_filename();
     config->write_key(section, row.key, text,
-                      [file, key = std::string(row.key), live](bool ok, const std::string& err) {
+                      [file, key = std::string(row.key)](bool ok, const std::string& err) {
                           if (!ok) {
                               NOTIFY_ERROR("{}: {}", lv_tr("Failed to save configuration"), err);
                               spdlog::error("[AMS AFC] Writing {} to {} failed: {}", key, file,
                                             err);
-                          } else if (!live) {
-                              NOTIFY_INFO("{}", lv_tr("Applies after the next Klipper restart"));
                           }
                       });
-    return AmsErrorHelper::success();
+    // The control's own confirmation carries the note, so one toast says both.
+    return live ? AmsErrorHelper::success()
+                : AmsError(AmsResult::SUCCESS, "", "",
+                           lv_tr("Applies after the next Klipper restart"));
 }
 
 AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,

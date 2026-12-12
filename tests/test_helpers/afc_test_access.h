@@ -144,6 +144,9 @@ class AfcTestAccess {
     template <class B> static void load_afc_configs(B& b) {
         b.load_afc_configs();
     }
+    template <class B> static auto& hub_bowden_lengths(B& b) {
+        return b.hub_bowden_lengths_;
+    }
     template <class B> static auto& unit_configs(B& b) {
         return b.unit_configs_;
     }

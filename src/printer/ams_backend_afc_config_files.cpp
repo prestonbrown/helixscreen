@@ -12,6 +12,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <map>
 #include <memory>
 
 namespace {
@@ -86,45 +87,73 @@ void AmsBackendAfc::load_afc_unit_configs(std::function<void()> done, int retrie
         });
 }
 
-AmsBackendAfc::HubConfig AmsBackendAfc::hub_config_unlocked(const std::string& hub) const {
-    const auto holds = [&hub](const std::unique_ptr<AfcConfigManager>& config) -> std::string {
-        if (!config || !config->is_loaded()) {
-            return {};
-        }
-        for (auto& section : config->parser().get_sections_matching("AFC_hub")) {
-            if (hub.empty() || section == "AFC_hub " + hub) {
-                return section;
-            }
-        }
+std::string AmsBackendAfc::hub_name_of_section(const std::string& section) {
+    const size_t end = section.find_last_not_of(" \t");
+    if (end == std::string::npos) {
         return {};
-    };
-    if (auto section = holds(afc_config_); !section.empty()) {
-        return {afc_config_.get(), std::move(section)};
+    }
+    const size_t space = section.find_last_of(" \t", end);
+    const size_t start = space == std::string::npos ? 0 : space + 1;
+    return section.substr(start, end + 1 - start);
+}
+
+std::vector<AfcConfigManager*> AmsBackendAfc::config_files_in_load_order() const {
+    std::vector<AfcConfigManager*> files;
+    if (afc_config_ && afc_config_->is_loaded()) {
+        files.push_back(afc_config_.get());
     }
     for (const auto& [path, config] : unit_configs_) {
-        if (auto section = holds(config); !section.empty()) {
-            return {config.get(), std::move(section)};
+        if (config && config->is_loaded()) {
+            files.push_back(config.get());
         }
     }
-    return {};
+    // [include AFC/*.cfg] reads the glob sorted: AFC.cfg, then AFC_<unit>.cfg.
+    std::sort(files.begin(), files.end(), [](const auto* a, const auto* b) {
+        return a->loaded_filename() < b->loaded_filename();
+    });
+    return files;
+}
+
+AmsBackendAfc::HubConfig AmsBackendAfc::hub_config_unlocked(const std::string& hub,
+                                                            const std::string& key) const {
+    const auto files = config_files_in_load_order();
+    std::string name = hub;
+    HubConfig holder;
+    HubConfig with_key;
+    for (AfcConfigManager* config : files) {
+        const auto& parser = config->parser();
+        for (const auto& section : parser.get_sections_matching("AFC_hub")) {
+            if (name.empty()) {
+                name = hub_name_of_section(section);
+            }
+            if (hub_name_of_section(section) != name) {
+                continue;
+            }
+            holder = {config, section};
+            if (!key.empty()) {
+                const auto keys = parser.get_keys(section);
+                if (std::find(keys.begin(), keys.end(), key) != keys.end()) {
+                    with_key = {config, section};
+                }
+            }
+        }
+    }
+    return with_key.config ? with_key : holder;
 }
 
 bool AmsBackendAfc::any_config_hub_cuts() const {
-    const auto cuts = [](const std::unique_ptr<AfcConfigManager>& config) {
-        if (!config || !config->is_loaded()) {
-            return false;
-        }
+    // Per hub, the cut value of the last file in load order that sets it.
+    std::map<std::string, bool> cut;
+    for (const AfcConfigManager* config : config_files_in_load_order()) {
         const auto& parser = config->parser();
         for (const auto& section : parser.get_sections_matching("AFC_hub")) {
-            if (parser.get_bool(section, "cut", false)) {
-                return true;
+            const auto keys = parser.get_keys(section);
+            if (std::find(keys.begin(), keys.end(), "cut") != keys.end()) {
+                cut[hub_name_of_section(section)] = parser.get_bool(section, "cut", false);
             }
         }
-        return false;
-    };
-    return cuts(afc_config_) ||
-           std::any_of(unit_configs_.begin(), unit_configs_.end(),
-                       [&cuts](const auto& entry) { return cuts(entry.second); });
+    }
+    return std::any_of(cut.begin(), cut.end(), [](const auto& entry) { return entry.second; });
 }
 
 bool AmsBackendAfc::hub_config_fetch_failed() const {

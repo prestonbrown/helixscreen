@@ -1000,6 +1000,19 @@ void MoonrakerFileTransferAPIMock::upload_file_from_path(
     }
 }
 
+void MoonrakerFileTransferAPIMock::release_held_config_uploads() {
+    auto held = std::move(held_config_uploads_);
+    held_config_uploads_.clear();
+    for (auto& upload : held) {
+        if (!config_files_.empty()) {
+            config_files_[upload.path] = upload.content;
+        }
+        if (upload.on_success) {
+            upload.on_success();
+        }
+    }
+}
+
 void MoonrakerFileTransferAPIMock::upload_file(const std::string& root, const std::string& path,
                                                const std::string& content,
                                                SuccessCallback on_success, ErrorCallback on_error) {
@@ -1007,8 +1020,8 @@ void MoonrakerFileTransferAPIMock::upload_file(const std::string& root, const st
                  path, content.size());
     if (root == "config") {
         config_uploads_.push_back(path);
-        if (hold_next_config_upload_) {
-            hold_next_config_upload_ = false;
+        if (hold_config_uploads_) {
+            held_config_uploads_.push_back({path, content, std::move(on_success)});
             return;
         }
         if (const auto it = config_upload_errors_.find(path); it != config_upload_errors_.end()) {

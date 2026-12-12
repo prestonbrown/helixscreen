@@ -348,10 +348,18 @@ class MoonrakerFileTransferAPIMock : public MoonrakerFileTransferAPI {
         config_upload_errors_[path] = std::move(error);
     }
 
-    /// Make the next upload_file(root == "config") record and never answer, as a write
-    /// still in flight.
-    void mock_hold_next_config_upload() {
-        hold_next_config_upload_ = true;
+    /// Make later upload_file(root == "config") calls record and wait, as writes still in
+    /// flight: nothing is stored and neither callback runs until release_held_config_uploads().
+    void mock_hold_config_uploads(bool hold = true) {
+        hold_config_uploads_ = hold;
+    }
+
+    /// Store and answer every held config upload, in the order they were asked. One a
+    /// callback asks for while this runs waits for the next release.
+    void release_held_config_uploads();
+
+    [[nodiscard]] size_t held_config_uploads() const {
+        return held_config_uploads_.size();
     }
 
     /// Every config-root path upload_file() was asked to write, in call order.
@@ -544,7 +552,13 @@ class MoonrakerFileTransferAPIMock : public MoonrakerFileTransferAPI {
     /// Config paths whose upload fails, and how.
     std::map<std::string, MoonrakerError> config_upload_errors_;
     std::vector<std::string> config_uploads_;
-    bool hold_next_config_upload_ = false;
+    bool hold_config_uploads_ = false;
+    struct HeldConfigUpload {
+        std::string path;
+        std::string content;
+        SuccessCallback on_success;
+    };
+    std::vector<HeldConfigUpload> held_config_uploads_;
 
     /// Recorded upload_file_from_path() calls (test spy)
     std::vector<PathUploadRecord> path_uploads_;
