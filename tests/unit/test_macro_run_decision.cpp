@@ -461,3 +461,13 @@ TEST_CASE("a dangerous macro on a held job asks once, in the dangerous dialog",
     after.dangerous_confirmed = true;
     CHECK(decide_macro_run(no_params(), after).action == MacroRunAction::Run);
 }
+
+TEST_CASE("a print-control macro runs on a held job without the held-job dialog",
+          "[macro][run_decision][held_job]") {
+    MacroRunRequest req = panel_click_held(false, false);
+    req.print_control = true;
+    CHECK(decide_macro_run(no_params(), req).action == MacroRunAction::Run);
+    // The Safety setting's "Run X?" still applies to it as on an idle printer.
+    req.confirm_plain_run = true;
+    CHECK(decide_macro_run(no_params(), req).action == MacroRunAction::ConfirmRun);
+}

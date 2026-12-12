@@ -31,6 +31,7 @@
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 #include "settings_manager.h"
+#include "standard_macros.h"
 #include "static_panel_registry.h"
 #include "static_subject_registry.h"
 #include "ui/ui_widget_helpers.h"
@@ -517,6 +518,7 @@ void MacrosPanel::fetch_params_and_execute(const std::string& macro_name) {
         helix::SafetySettingsManager::instance().get_macro_require_confirmation();
     req.job_holds_machine =
         job_holds_machine(get_printer_state().print_state().get_print_lifecycle());
+    req.print_control = StandardMacros::instance().is_print_control_macro(macro_name);
     const helix::MacroRunAction first =
         helix::decide_macro_run(helix::MacroParamCache::instance().get(macro_name), req).action;
 

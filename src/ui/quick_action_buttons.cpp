@@ -215,6 +215,7 @@ void QuickActionButtons::execute(size_t index, IMoonrakerAPI* api, const Lifetim
     run_req.saved_values = MacroParamDefaults::instance().get(info.get_macro()).values;
     run_req.job_holds_machine =
         job_holds_machine(get_printer_state().print_state().get_print_lifecycle());
+    run_req.print_control = StandardMacros::instance().is_print_control_macro(info.get_macro());
     const MacroRunDecision decision = decide_macro_run(cached, run_req);
 
     // The buttons grey out during a print, but the remote-control server reaches

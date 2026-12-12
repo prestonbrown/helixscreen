@@ -424,3 +424,29 @@ TEST_CASE_METHOD(QuickButtonMacroFixture,
     CHECK(ModalStack::instance().top_dialog() == nullptr);
     job_is("standby");
 }
+
+TEST_CASE_METHOD(QuickButtonMacroFixture,
+                 "Print-control macros, by name or by the cancel/pause/resume slots, skip the "
+                 "held-job dialog",
+                 "[home_macro][macro][held_job]") {
+    auto& macros = StandardMacros::instance();
+    macros.reset();
+    CHECK(macros.is_print_control_macro("CANCEL_PRINT"));
+    CHECK(macros.is_print_control_macro("pause"));
+    CHECK(macros.is_print_control_macro("RESUME"));
+    CHECK_FALSE(macros.is_print_control_macro("CLEAN_NOZZLE"));
+    CHECK_FALSE(macros.is_print_control_macro("VENDOR_STOP_JOB"));
+    CHECK_FALSE(macros.is_print_control_macro(""));
+
+    // A firmware's own cancel macro, assigned to the slot, counts too.
+    macros.set_macro(StandardMacroSlot::Cancel, "VENDOR_STOP_JOB");
+    CHECK(macros.is_print_control_macro("VENDOR_STOP_JOB"));
+
+    job_is("paused");
+    helix::run_home_macro(
+        &mock_api, {"VENDOR_STOP_JOB", /*require_confirmation=*/false, test_screen(), "Test"});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(script_sent_containing(mock_client, "VENDOR_STOP_JOB"));
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    job_is("standby");
+}

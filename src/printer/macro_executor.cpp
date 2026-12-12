@@ -402,7 +402,7 @@ MacroRunDecision decide_macro_run(const CachedMacroInfo& cached, const MacroRunR
     if (req.dangerous && !req.dangerous_confirmed) {
         return {MacroRunAction::ConfirmDangerous, {}};
     }
-    if (req.job_holds_machine && !req.held_job_confirmed && !req.dangerous) {
+    if (req.job_holds_machine && !req.held_job_confirmed && !req.dangerous && !req.print_control) {
         return {MacroRunAction::ConfirmHeldJob, {}};
     }
 
