@@ -166,7 +166,10 @@ The plugin applies the same marker itself (`firmware_prompts_recovery`, over
 configfile's `gcode_macro _zrestore` and `gcode_macro _zrestore_ok`), so an app
 without this row is covered too: availability reads `firmware_recovery` (the
 feature row says the firmware has its own recovery), no snapshot is saved, the
-offer is blocked by `firmware_recovery`, and prepare and commit refuse.
+offer is blocked by `firmware_recovery`, and prepare and commit refuse. Until
+a configfile read succeeds the marker is unknown, which blocks the offer
+(`klipper_config_unread`), the plan, prepare and commit; a failed later read
+keeps the last answer. Klipper counts as ready for a resume only after the read.
 
 The row exists to displace GENERIC. Both recoveries running after one power cut
 drive the same machine at once: the plugin declares Z and homes XY while the

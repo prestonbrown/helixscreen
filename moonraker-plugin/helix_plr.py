@@ -835,7 +835,7 @@ class OfferInputs(NamedTuple):
     print_duration: Optional[float] = None
     resume_rows: bool = True  # QIDI backend: its print_state file_position row exists
     lift_room: bool = True  # MIN_LIFT_MM fits under the top of Z travel
-    firmware_prompt: bool = False  # the firmware offers its own recovery
+    firmware_prompt: Optional[bool] = False  # the firmware offers its own recovery; None: unread
 
 
 class OfferVerdict(NamedTuple):
@@ -866,7 +866,9 @@ def offer_verdict(i: OfferInputs) -> OfferVerdict:
         blocked.append("no_lift_room")
     if not i.klippy_ready:
         blocked.append("klippy_not_ready")
-    if i.firmware_prompt:
+    if i.firmware_prompt is None:
+        blocked.append(GUARD_UNREAD)
+    elif i.firmware_prompt:
         blocked.append("firmware_recovery")
     return OfferVerdict(not blocked, blocked)
 
@@ -1012,8 +1014,9 @@ class HelixPlr:
         # unlisted_guard() for this Klippy connection, GUARD_UNREAD until
         # its configfile is read.
         self.guard = GUARD_UNREAD  # type: Optional[str]
-        # firmware_prompts_recovery() of this Klippy connection's configfile.
-        self.firmware_prompt = False
+        # firmware_prompts_recovery() of the last configfile read; None until
+        # one succeeds, which blocks every resume.
+        self.firmware_prompt = None  # type: Optional[bool]
         self.gantry_settings = None  # type: Optional[Dict[str, Any]]
         self._writing = False
         self._macro_vars = {}  # type: Dict[str, Tuple[str, ...]]
@@ -1225,7 +1228,10 @@ class HelixPlr:
             settings = await self._refresh_homing()
         except Exception as e:
             logging.warning("HelixPrint: PLR could not read the homing config: %s", e)
-        self.firmware_prompt = firmware_prompts_recovery(settings)
+        # A failed read keeps what the last one found, and with none, the
+        # unknown blocks every resume.
+        if isinstance(settings, dict):
+            self.firmware_prompt = firmware_prompts_recovery(settings)
         try:
             status = await apis.subscribe_objects(snapshot_objects(objects))
         except Exception as e:
@@ -2274,6 +2280,9 @@ class HelixPlr:
         is refused outright (firmware_prompt)."""
         if not self.klippy_ready:
             raise self._error("plr_klippy_error", "Klipper is not ready", 503)
+        if self.firmware_prompt is None:
+            raise self._error("plr_klippy_error", "%s: whether the firmware runs its own "
+                              "recovery is not known yet" % GUARD_UNREAD, 503)
         if self.firmware_prompt:
             raise self._error("plr_no_plan", "firmware_recovery: the printer's firmware runs "
                               "its own power-loss recovery", 409)
