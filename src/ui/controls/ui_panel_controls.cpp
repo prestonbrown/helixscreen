@@ -652,7 +652,9 @@ void ControlsPanel::populate_secondary_fans() {
                       helix::ui::tr_plural("%d additional fan", "%d additional fans",
                                            static_cast<uint64_t>(additional)),
                       additional);
-        const char* attrs[] = {"caption", more_buf, nullptr};
+        char short_buf[16];
+        std::snprintf(short_buf, sizeof(short_buf), "+%d", additional);
+        const char* attrs[] = {"caption", more_buf, "caption_short", short_buf, nullptr};
         lv_xml_create(secondary_fans_list_, "controls_fan_more_row", attrs);
     }
 

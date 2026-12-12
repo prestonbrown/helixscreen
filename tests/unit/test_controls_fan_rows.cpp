@@ -8,6 +8,7 @@
 #include "ui_panel_controls.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/scoped_geometry.h"
 #include "core/update_queue.h"
 #include "i18n_plural.h"
 #include "printer_fan_state.h"
@@ -125,8 +126,8 @@ TEST_CASE_METHOD(ControlsFanRowsFixture,
     REQUIRE(r[1].size() == 3);
     CHECK(r[1][0] == display_name("fan_generic exhaust"));
 
-    // Two fans did not fit.
-    REQUIRE(r[2].size() == 2);
+    // Two fans did not fit: the caption, its compact form, the chevron.
+    REQUIRE(r[2].size() == 3);
     CHECK(r[2][0] == "2 additional fans");
 }
 
@@ -152,8 +153,51 @@ TEST_CASE_METHOD(ControlsFanRowsFixture, "Controls fan rows say 'fan' for a sing
 
     const auto r = rows();
     REQUIRE(r.size() == 3);
-    REQUIRE(r[2].size() == 2);
+    REQUIRE(r[2].size() == 3);
     CHECK(r[2][0] == "1 additional fan");
+}
+
+TEST_CASE_METHOD(ControlsFanRowsFixture,
+                 "Controls fan overflow wraps its caption, and at 480x272 shows only the count",
+                 "[controls][fans][fan-rows]") {
+    state().fan_state().init_fans({"fan", "fan_generic a", "fan_generic b", "fan_generic c"});
+    auto overflow_row = [this]() {
+        lv_obj_t* l = list();
+        return lv_obj_get_child(l, static_cast<int32_t>(lv_obj_get_child_count(l)) - 1);
+    };
+
+    SECTION("800x480: the caption, wrapped inside the row") {
+        build_and_activate();
+        // Russian's caption is wider than the card.
+        helix::SystemSettingsManager::instance().set_language("ru");
+        settle();
+        lv_obj_update_layout(test_screen());
+        lv_obj_t* caption = lv_obj_find_by_name(overflow_row(), "more_fans_label");
+        lv_obj_t* count = lv_obj_find_by_name(overflow_row(), "more_fans_count");
+        REQUIRE(caption != nullptr);
+        REQUIRE(count != nullptr);
+        CHECK_FALSE(lv_obj_has_flag(caption, LV_OBJ_FLAG_HIDDEN));
+        CHECK(lv_obj_has_flag(count, LV_OBJ_FLAG_HIDDEN));
+        // The text stops short of the chevron at the row's end.
+        lv_obj_t* chevron = lv_obj_get_child(overflow_row(), -1);
+        lv_area_t chevron_box;
+        lv_area_t text_box;
+        lv_obj_get_coords(chevron, &chevron_box);
+        lv_obj_get_coords(caption, &text_box);
+        CHECK(text_box.x2 < chevron_box.x1);
+    }
+
+    SECTION("480x272: the count alone") {
+        helix::test::ScopedGeometry micro(480, 272);
+        build_and_activate();
+        lv_obj_t* caption = lv_obj_find_by_name(overflow_row(), "more_fans_label");
+        lv_obj_t* count = lv_obj_find_by_name(overflow_row(), "more_fans_count");
+        REQUIRE(caption != nullptr);
+        REQUIRE(count != nullptr);
+        CHECK(lv_obj_has_flag(caption, LV_OBJ_FLAG_HIDDEN));
+        CHECK_FALSE(lv_obj_has_flag(count, LV_OBJ_FLAG_HIDDEN));
+        CHECK(std::string(lv_label_get_text(count)) == "+1");
+    }
 }
 
 TEST_CASE_METHOD(ControlsFanRowsFixture, "Controls fan rows follow a language switch",

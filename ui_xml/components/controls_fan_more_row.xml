@@ -1,16 +1,26 @@
 <?xml version="1.0"?>
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- "N additional fans" overflow line under the Controls cooling card's fan rows. -->
+<!-- "N additional fans" overflow line under the Controls cooling card's fan rows.
+     The caption wraps where it is long; at 480x272 the card has room for "+N" only. -->
 <component>
   <api>
     <prop name="caption" type="string" default=""/>
+    <prop name="caption_short" type="string" default=""/>
   </api>
   <view name="controls_fan_more_row"
         extends="lv_obj" width="100%" height="content" style_bg_opa="0" style_border_width="0" style_pad_all="0"
         scrollable="false" clickable="false" flex_flow="row" style_flex_main_place="space_between"
         style_flex_cross_place="center" style_flex_track_place="center">
-    <text_small name="more_fans_label" text="$caption" style_text_color="#text_muted" clickable="false"/>
+    <text_small name="more_fans_label"
+                width="0" flex_grow="1" text="$caption" style_text_color="#text_muted" clickable="false">
+      <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+    </text_small>
+    <text_small name="more_fans_count"
+                width="0" flex_grow="1" text="$caption_short" style_text_color="#text_muted" clickable="false"
+                hidden="true">
+      <bind_flag_if cond="ui_breakpoint gt 0" flag="hidden"/>
+    </text_small>
     <icon src="chevron_right" size="xs" variant="secondary" clickable="false"/>
   </view>
 </component>
