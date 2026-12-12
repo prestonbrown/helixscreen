@@ -634,15 +634,25 @@ static bool gradient_ensure_cache_buf(ui_temp_graph_t* graph, const temp_graph_g
 
     if (!graph->gradient_cache_buf || graph->gradient_cache_w != g.cw ||
         graph->gradient_cache_h != g.ch) {
-        // The draw callback blits the old buffer; drain before replacing it.
-        helix::safe_draw_buf_destroy(graph->gradient_cache_buf, "tg_grad");
+        // The old buffer is freed only after the canvas lets go of it:
+        // lv_canvas_set_draw_buf() and lv_image_set_src() read the canvas's
+        // current image source, and a freed one is a use-after-free read.
+        lv_draw_buf_t* old_buf = graph->gradient_cache_buf;
         graph->gradient_cache_buf = lv_draw_buf_create(g.cw, g.ch, LV_COLOR_FORMAT_ARGB8888, 0);
         if (graph->gradient_cache_buf) {
+            // Cleared before set_draw_buf: its image-source probe reads the pixels.
+            lv_draw_buf_clear(graph->gradient_cache_buf, nullptr);
             // Bind the draw-buf directly. lv_canvas_set_buffer() would treat its
             // pointer arg as raw pixel data; passing a lv_draw_buf_t* there makes
             // the canvas rasterize ~cw*ch*4 bytes onto the 40-byte struct address
             // (heap overrun). set_draw_buf assigns the buffer as-is.
             lv_canvas_set_draw_buf(graph->gradient_canvas, graph->gradient_cache_buf);
+        } else if (old_buf) {
+            lv_image_set_src(graph->gradient_canvas, nullptr);
+        }
+        // The draw callback blits the old buffer; this drains it before the free.
+        helix::safe_draw_buf_destroy(old_buf, "tg_grad");
+        if (graph->gradient_cache_buf) {
             graph->gradient_cache_w = g.cw;
             graph->gradient_cache_h = g.ch;
             graph->gradient_cache_dirty = true;
