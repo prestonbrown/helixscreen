@@ -361,6 +361,13 @@ class DebugBundleCollector {
 
     /// Read crash_history.json from config_dir (past crash submissions)
     static nlohmann::json collect_crash_history(const std::string& config_dir);
+    /// Take the watchdog's copy of the kernel OOM report (its `kill_oom_report:`
+    /// lines) out of @p crash_txt and return it, one kernel log line each. The
+    /// bundle carries it as `kill_oom_report`, which outlives a reboot's kernel log.
+    static std::vector<std::string> take_kill_oom_report(std::string& crash_txt);
+
+    /// The `timestamp:` epoch of a raw crash record; -1 when it has none.
+    static long long crash_record_epoch(const std::string& crash_txt);
 
     /// Get double-hashed device ID from telemetry_device.json (for R2 cross-ref)
     static std::string collect_device_id(const std::string& device_file);

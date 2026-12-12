@@ -61,22 +61,34 @@ std::string tail_syslog(int num_lines);
 /// supplied `paths` list instead of /var/log. Same filter as `tail_syslog`.
 /// Production code should call `tail_syslog()` — this exists so tests can
 /// feed fake syslog files without touching /var/log.
-/// @p exclude_pid, when not -1, leaves out that process's "helix-screen[<pid>]"
-/// lines: the running app's, so what remains is the runs before it.
+/// @p exclude_pids leaves out those processes' lines ("<identifier>[<pid>]:"): the
+/// running app's, so what remains is the runs before it.
 std::string tail_syslog_from(const std::vector<std::string>& paths, int num_lines,
-                             long exclude_pid = -1);
+                             const std::vector<long>& exclude_pids = {});
+
+/// Where the dead run's log is, relative to this process.
+enum class DeadRun {
+    ThisBoot,     ///< the watchdog that saw the death is this process's parent
+    PreviousBoot, ///< the machine rebooted since: the run's lines are in the previous boot
+};
 
 /// The last @p num_lines syslog or journal lines of helix-screen runs before this
 /// process, with the watchdog's and splash's lines. After a kill, the dead run's
 /// own log lived only there; this process's ring holds none of it. "" when the
-/// app logs to neither.
-std::string tail_previous_runs(int num_lines);
+/// app logs to neither. For a PreviousBoot death the journal is read from the
+/// previous boot, "" when it kept none, and a syslog file leaves out this boot's
+/// watchdog too, since none of its lines describe the dead run.
+std::string tail_previous_runs(int num_lines, DeadRun where = DeadRun::ThisBoot);
 
-/// Run `journalctl SYSLOG_IDENTIFIER=helix-screen -n NUM --no-pager -b 0` and
+/// Whether a crash recorded at @p crash_epoch happened before this boot, which
+/// started @p uptime_s seconds before @p now_epoch. False when either is unknown (< 0).
+bool crash_predates_boot(long long crash_epoch, long long now_epoch, double uptime_s);
+
+/// Run `journalctl SYSLOG_IDENTIFIER=helix-screen -n NUM --no-pager -b BOOT` and
 /// return its output. Returns empty if journalctl isn't installed, the journal
-/// is empty for this identifier, or the call fails. The `-b 0` flag restricts
-/// to the current boot so we don't drag in old noise.
-std::string tail_journal(int num_lines);
+/// is empty for this identifier, or the call fails. @p boot is journalctl's boot
+/// offset: 0 this boot, -1 the one before it (absent from a volatile journal).
+std::string tail_journal(int num_lines, int boot = 0);
 
 /// Run @p cmd through popen and return its stdout, keeping the last
 /// @p max_lines lines. Append "2>/dev/null" to @p cmd to silence stderr.

@@ -63,6 +63,10 @@
 using json = nlohmann::json;
 namespace helix {
 
+namespace {
+double read_uptime_s();
+} // namespace
+
 // =============================================================================
 // Main collect
 // =============================================================================
@@ -207,10 +211,18 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         // uploads the bundle.
         auto crash_txt = collect_crash_txt(config_dir);
         if (!crash_txt.empty()) {
+            if (auto report = take_kill_oom_report(crash_txt); !report.empty()) {
+                bundle["kill_oom_report"] = report;
+            }
             bundle["crash_txt"] = crash_txt;
             // The dead run's own log: this process's ring starts after it, and on a
             // syslog or journal target the lines before the death survive only there.
-            auto previous = helix::logs::tail_previous_runs(kPreviousRunLogMaxLines);
+            const auto where = helix::logs::crash_predates_boot(
+                                   crash_record_epoch(crash_txt),
+                                   static_cast<long long>(std::time(nullptr)), read_uptime_s())
+                                   ? helix::logs::DeadRun::PreviousBoot
+                                   : helix::logs::DeadRun::ThisBoot;
+            auto previous = helix::logs::tail_previous_runs(kPreviousRunLogMaxLines, where);
             if (!previous.empty()) {
                 bundle["previous_run_log"] = sanitize_text_block(previous);
             }
@@ -3023,6 +3035,41 @@ std::string DebugBundleCollector::collect_crash_txt(const std::string& config_di
         spdlog::debug("[DebugBundle] Failed to read crash.txt: {}", e.what());
         return {};
     }
+}
+
+std::vector<std::string> DebugBundleCollector::take_kill_oom_report(std::string& crash_txt) {
+    constexpr std::string_view kKey = "kill_oom_report:";
+    std::vector<std::string> report;
+    std::string rest;
+    rest.reserve(crash_txt.size());
+    std::istringstream in(crash_txt);
+    std::string line;
+    while (std::getline(in, line)) {
+        if (line.compare(0, kKey.size(), kKey) == 0) {
+            report.push_back(line.substr(kKey.size()));
+        } else {
+            rest += line;
+            rest += '\n';
+        }
+    }
+    if (!report.empty()) {
+        crash_txt = std::move(rest);
+    }
+    return report;
+}
+
+long long DebugBundleCollector::crash_record_epoch(const std::string& crash_txt) {
+    constexpr std::string_view kKey = "timestamp:";
+    std::istringstream in(crash_txt);
+    std::string line;
+    while (std::getline(in, line)) {
+        if (line.compare(0, kKey.size(), kKey) == 0) {
+            const auto epoch = helix::text_io::parse_leading<long long>(
+                std::string_view(line).substr(kKey.size()));
+            return epoch && *epoch >= 0 ? *epoch : -1;
+        }
+    }
+    return -1;
 }
 
 // =============================================================================

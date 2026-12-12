@@ -272,6 +272,14 @@ CrashReporter::CrashReport CrashReporter::collect_report() {
     copy_field("kill_peak_rss_kb", report.kill.peak_rss_kb);
     copy_field("kill_mem_total_kb", report.kill.mem_total_kb);
     copy_field("kill_mem_available_kb", report.kill.mem_available_kb);
+    copy_field("kill_mem_free_kb", report.kill.mem_free_kb);
+    copy_field("kill_mem_cma_total_kb", report.kill.mem_cma_total_kb);
+    copy_field("kill_mem_cma_free_kb", report.kill.mem_cma_free_kb);
+    copy_field("kill_mem_shmem_kb", report.kill.mem_shmem_kb);
+    copy_field("kill_mem_anon_kb", report.kill.mem_anon_kb);
+    copy_field("kill_gpu_drivers", report.kill.gpu_drivers);
+    copy_field("kill_gpu_mem_kb", report.kill.gpu_mem_kb);
+    copy_field("kill_gpu_mem_peak_kb", report.kill.gpu_mem_peak_kb);
 
     // Heap snapshot (cached from main loop)
     auto copy_heap = [&](const char* key, long& dst) {
@@ -454,6 +462,21 @@ nlohmann::json CrashReporter::report_to_json(const CrashReport& report) {
         }
         if (k.mem_available_kb >= 0) {
             j["kill_mem_available_kb"] = k.mem_available_kb;
+        }
+        for (const auto& [key, value] :
+             {std::pair<const char*, long long>{"kill_mem_free_kb", k.mem_free_kb},
+              {"kill_mem_cma_total_kb", k.mem_cma_total_kb},
+              {"kill_mem_cma_free_kb", k.mem_cma_free_kb},
+              {"kill_mem_shmem_kb", k.mem_shmem_kb},
+              {"kill_mem_anon_kb", k.mem_anon_kb},
+              {"kill_gpu_mem_kb", k.gpu_mem_kb},
+              {"kill_gpu_mem_peak_kb", k.gpu_mem_peak_kb}}) {
+            if (value >= 0) {
+                j[key] = value;
+            }
+        }
+        if (!k.gpu_drivers.empty()) {
+            j["kill_gpu_drivers"] = k.gpu_drivers;
         }
     }
     j["backtrace"] = report.backtrace;
@@ -661,6 +684,18 @@ std::string CrashReporter::report_to_text(const CrashReport& report) {
             }
             if (report.kill.mem_available_kb >= 0) {
                 ss << ", " << report.kill.mem_available_kb << " kB available after the kill";
+            }
+            ss << "\n";
+        }
+        if (report.kill.mem_cma_free_kb >= 0 && report.kill.mem_cma_total_kb > 0) {
+            ss << "CMA free:  " << report.kill.mem_cma_free_kb << " kB of "
+               << report.kill.mem_cma_total_kb << " kB after the kill\n";
+        }
+        if (!report.kill.gpu_drivers.empty()) {
+            ss << "GPU:       " << report.kill.gpu_drivers;
+            if (report.kill.gpu_mem_kb >= 0) {
+                ss << ", " << report.kill.gpu_mem_kb << " kB at the last sample, peak "
+                   << report.kill.gpu_mem_peak_kb << " kB";
             }
             ss << "\n";
         }

@@ -1958,10 +1958,14 @@ nlohmann::json crash_handler::read_crash_file(const std::string& crash_file_path
             } else if (key == "version") {
                 result["app_version"] = value;
             } else if (key == "kill_cause" || key == "kill_oom_invoker" ||
-                       key == "kill_oom_function") {
+                       key == "kill_oom_function" || key == "kill_gpu_drivers") {
                 result[key] = value;
             } else if (key == "kill_oom_order" || key == "kill_peak_rss_kb" ||
-                       key == "kill_mem_total_kb" || key == "kill_mem_available_kb") {
+                       key == "kill_mem_total_kb" || key == "kill_mem_available_kb" ||
+                       key == "kill_mem_free_kb" || key == "kill_mem_cma_total_kb" ||
+                       key == "kill_mem_cma_free_kb" || key == "kill_mem_shmem_kb" ||
+                       key == "kill_mem_anon_kb" || key == "kill_gpu_mem_kb" ||
+                       key == "kill_gpu_mem_peak_kb") {
                 // The watchdog's numbers about a SIGKILL; a value that is not one is dropped.
                 if (const auto n = helix::text_io::parse_leading<long long>(value); n && *n >= 0) {
                     result[key] = *n;

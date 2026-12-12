@@ -260,10 +260,19 @@ std::string tail_file(const std::vector<std::string>& paths, int num_lines, Tail
     return {};
 }
 
+namespace {
+
+/// Whether @p line was logged by one of @p pids: its identifier ends "[<pid>]:".
+bool logged_by(const std::string& line, const std::vector<long>& pids) {
+    return std::any_of(pids.begin(), pids.end(), [&line](long pid) {
+        return line.find("[" + std::to_string(pid) + "]:") != std::string::npos;
+    });
+}
+
+} // namespace
+
 std::string tail_syslog_from(const std::vector<std::string>& paths, int num_lines,
-                             long exclude_pid) {
-    const std::string excluded =
-        exclude_pid >= 0 ? "helix-screen[" + std::to_string(exclude_pid) + "]" : std::string{};
+                             const std::vector<long>& exclude_pids) {
     for (const auto& path : paths) {
         std::ifstream file(path);
         if (!file.good())
@@ -274,8 +283,8 @@ std::string tail_syslog_from(const std::vector<std::string>& paths, int num_line
         while (std::getline(file, line)) {
             // Leaving out a pid means reading runs of our own processes, so only
             // their own lines ("helix-screen[1234]:"), not other daemons' about them.
-            if ((excluded.empty() ? is_helix_line(line) : is_helix_process_line(line)) &&
-                (excluded.empty() || line.find(excluded) == std::string::npos)) {
+            if ((exclude_pids.empty() ? is_helix_line(line) : is_helix_process_line(line)) &&
+                !logged_by(line, exclude_pids)) {
                 push_bounded(lines, std::move(line), num_lines);
             }
         }
@@ -296,39 +305,45 @@ std::string tail_syslog(int num_lines) {
     return tail_syslog_from({"/var/log/messages", "/var/log/syslog"}, num_lines);
 }
 
-std::string tail_journal(int num_lines) {
+std::string tail_journal(int num_lines, int boot) {
     // All helix sinks (systemd_sink, syslog_sink) use "helix-screen" as the
     // SYSLOG_IDENTIFIER — matches entries from both sink types in the journal.
     // `--no-pager` is critical — without it journalctl tries to invoke less
-    // and hangs on a non-TTY.
-    //
-    // Tradeoff on `-b 0`: when the crash reporter runs at next-boot after a
-    // watchdog-triggered reboot, the pre-crash activity lives in the previous
-    // boot's journal and `-b 0` misses it. The common case (crash while the
-    // service is up, systemd restarts the unit in place) keeps `-b 0` right:
-    // the journal still has the pre-crash tail without days of older noise.
-    // Widen to `-b -1..0` if we start losing context on watchdog reboots.
+    // and hangs on a non-TTY. One boot at a time keeps days of older noise out.
     const int lines = num_lines > 0 ? num_lines : 2000;
-    const std::string cmd = "journalctl SYSLOG_IDENTIFIER=helix-screen -b 0 --no-pager -n " +
-                            std::to_string(lines) + " 2>/dev/null";
+    const std::string cmd = "journalctl SYSLOG_IDENTIFIER=helix-screen -b " + std::to_string(boot) +
+                            " --no-pager -n " + std::to_string(lines) + " 2>/dev/null";
     return run_capture_tail(cmd, lines, "journalctl");
 }
 
-std::string tail_previous_runs(int num_lines) {
-    const long self = static_cast<long>(::getpid());
-    if (auto result = tail_syslog_from({"/var/log/messages", "/var/log/syslog"}, num_lines, self);
+bool crash_predates_boot(long long crash_epoch, long long now_epoch, double uptime_s) {
+    if (crash_epoch < 0 || now_epoch < 0 || uptime_s < 0) {
+        return false;
+    }
+    return static_cast<double>(crash_epoch) < static_cast<double>(now_epoch) - uptime_s;
+}
+
+std::string tail_previous_runs(int num_lines, DeadRun where) {
+    std::vector<long> excluded{static_cast<long>(::getpid())};
+    if (where == DeadRun::PreviousBoot && std::getenv("HELIX_SUPERVISED") != nullptr) {
+        excluded.push_back(static_cast<long>(::getppid()));
+    }
+    if (auto result =
+            tail_syslog_from({"/var/log/messages", "/var/log/syslog"}, num_lines, excluded);
         !result.empty()) {
         return result;
+    }
+    if (where == DeadRun::PreviousBoot) {
+        return tail_journal(num_lines, -1);
     }
     // The journal's short output spells the identifier the same way. Most of its
     // newest lines are this run's, so read further back than the lines kept; a run
     // that has already logged more than that leaves this empty.
-    const std::string excluded = "helix-screen[" + std::to_string(self) + "]";
     std::istringstream journal(tail_journal(num_lines * 8));
     std::deque<std::string> lines;
     std::string line;
     while (std::getline(journal, line)) {
-        if (line.find(excluded) == std::string::npos) {
+        if (!logged_by(line, excluded)) {
             push_bounded(lines, std::move(line), num_lines);
         }
     }

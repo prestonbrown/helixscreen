@@ -224,6 +224,41 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
 }
 
 TEST_CASE_METHOD(CrashReporterTestFixture,
+                 "CrashReporter: an OOM kill carries the CMA and GPU memory the watchdog read",
+                 "[crash_reporter][oom_kill]") {
+    namespace cr_rec = helix::crash_record;
+    cr_rec::KillEvidence ev;
+    ev.peak_rss_kb = 175008;
+    ev.meminfo = "MemTotal:         747836 kB\nMemFree:          401000 kB\n"
+                 "MemAvailable:     432700 kB\nShmem:              9000 kB\n"
+                 "AnonPages:        120000 kB\nCmaTotal:         262144 kB\n"
+                 "CmaFree:          250000 kB\n";
+    ev.at_start = {3, -1};
+    ev.at_death = {4, -1};
+    cr_rec::note_gpu_sample(ev, {"v3d vc4", 131072});
+    cr_rec::note_gpu_sample(ev, {"v3d vc4", 98304});
+    REQUIRE(cr_rec::write_record_if_absent(
+        (temp_dir_ / "crash.txt").string(),
+        cr_rec::format_kill_record(ev, "1.2.3", 1707350400, "watchdog"), 0));
+
+    auto report = cr.collect_report();
+    const auto j = cr.report_to_json(report);
+    CHECK(j.value("kill_mem_free_kb", -1) == 401000);
+    CHECK(j.value("kill_mem_cma_total_kb", -1) == 262144);
+    CHECK(j.value("kill_mem_cma_free_kb", -1) == 250000);
+    CHECK(j.value("kill_mem_shmem_kb", -1) == 9000);
+    CHECK(j.value("kill_mem_anon_kb", -1) == 120000);
+    CHECK(j.value("kill_gpu_drivers", "") == "v3d vc4");
+    CHECK(j.value("kill_gpu_mem_kb", -1) == 98304);
+    CHECK(j.value("kill_gpu_mem_peak_kb", -1) == 131072);
+
+    const std::string text = cr.report_to_text(report);
+    CHECK(text.find("CMA free:  250000 kB of 262144 kB after the kill\n") != std::string::npos);
+    CHECK(text.find("GPU:       v3d vc4, 98304 kB at the last sample, peak 131072 kB\n") !=
+          std::string::npos);
+}
+
+TEST_CASE_METHOD(CrashReporterTestFixture,
                  "CrashReporter: a SIGKILL no OOM counter explains is not called an OOM kill",
                  "[crash_reporter][oom_kill]") {
     namespace cr_rec = helix::crash_record;

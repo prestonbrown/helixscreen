@@ -349,7 +349,7 @@ TEST_CASE("helix::logs::tail_syslog_from can leave out the running process",
             << "Dec  4 15:33:34 host sudo: user : COMMAND=/usr/bin/helix-screen-tool\n";
     }
 
-    const auto result = helix::logs::tail_syslog_from({path.string()}, 100, 5570);
+    const auto result = helix::logs::tail_syslog_from({path.string()}, 100, {5570});
     CHECK(result.find("helix-screen[30015]") != std::string::npos);
     CHECK(result.find("helix-watchdog[30014]") != std::string::npos);
     CHECK(result.find("helix-screen[55700]") != std::string::npos);
@@ -357,4 +357,32 @@ TEST_CASE("helix::logs::tail_syslog_from can leave out the running process",
     // Only our processes' own lines, not other daemons' lines about them.
     CHECK(result.find("systemd[1]") == std::string::npos);
     CHECK(result.find("sudo") == std::string::npos);
+}
+
+TEST_CASE("helix::logs::tail_syslog_from leaves out every process it is given",
+          "[log_collector][oom_kill]") {
+    // After a reboot the watchdog is this boot's too: none of its lines are the dead run's.
+    TempDirGuard tmp;
+    auto path = tmp.path / "messages";
+    {
+        std::ofstream ofs(path);
+        ofs << "Dec 12 00:00:01 host helix-screen[30015]: [PrintHealth] rss=33MB\n"
+            << "Dec 12 00:01:51 host helix-screen[1696]: [Watchdog] Launching\n"
+            << "Dec 12 00:01:52 host helix-screen[1708]: [Application] init\n"
+            << "Dec 12 00:01:53 host helix-screen[16960]: other run\n";
+    }
+    const auto result = helix::logs::tail_syslog_from({path.string()}, 100, {1708, 1696});
+    CHECK(result.find("helix-screen[30015]") != std::string::npos);
+    CHECK(result.find("helix-screen[16960]") != std::string::npos);
+    CHECK(result.find("[1696]:") == std::string::npos);
+    CHECK(result.find("[1708]:") == std::string::npos);
+}
+
+TEST_CASE("helix::logs::crash_predates_boot", "[log_collector][oom_kill]") {
+    // Booted 30 s before 23:02:00Z; the kill was at 23:00:13Z.
+    CHECK(helix::logs::crash_predates_boot(1797030013, 1797030120, 30.0));
+    // A kill this boot: the watchdog relaunched the app in place.
+    CHECK_FALSE(helix::logs::crash_predates_boot(1797030013, 1797030120, 1533.0 + 120.0));
+    CHECK_FALSE(helix::logs::crash_predates_boot(-1, 1797030120, 30.0));
+    CHECK_FALSE(helix::logs::crash_predates_boot(1797030013, 1797030120, -1.0));
 }
