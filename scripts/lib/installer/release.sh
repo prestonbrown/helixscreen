@@ -11,8 +11,9 @@
 [ -n "${_HELIX_RELEASE_SOURCED:-}" ] && return 0
 _HELIX_RELEASE_SOURCED=1
 
-# The manifest signature check (_check_manifest_signature). The bundled installer carries it
-# as its own module; sourced on its own, this file brings it along.
+# The manifest signature check (_check_manifest_signature), and helix_wget
+# (download_file_any_tool). The bundled installer carries both as modules of their own;
+# sourced on its own, this file brings them along.
 if [ -z "${_HELIX_BUNDLED_INSTALLER:-}" ]; then
     # shellcheck disable=SC3028  # BASH_SOURCE under bash (the tests); LIB_DIR under ash
     _helix_release_sh="${BASH_SOURCE:-${LIB_DIR:-scripts/lib/installer}/release.sh}"
@@ -23,6 +24,8 @@ if [ -z "${_HELIX_BUNDLED_INSTALLER:-}" ]; then
     esac
     # shellcheck source=scripts/lib/installer/signature.sh
     . "$_helix_release_sh/signature.sh"
+    # shellcheck source=scripts/lib/installer/helix_print_conf.sh
+    . "$_helix_release_sh/helix_print_conf.sh"
 fi
 
 # R2 CDN configuration (overridable via environment)
@@ -105,9 +108,10 @@ _has_real_curl() {
 # 403 to the default Python-urllib/x.y UA, so anything backed by urllib must
 # override it -- including a system `wget` that is secretly a python shim, which
 # is what some K2 firmware ships in place of the removed BusyBox applet.
-# The fetch helpers pass it to curl and wget as well; the download helpers do
-# not, because a shim that rejects -U would turn a working 60MB transfer into a
-# retry, and their callers already fall through to the next candidate URL.
+# The fetch helpers and download_file_any_tool pass it to curl and wget as well;
+# download_file and download_file_http do not, because a shim that rejects -U
+# would turn a working 60MB transfer into a retry, and their callers already
+# fall through to the next candidate URL.
 _INSTALLER_UA="helixscreen-installer/1.0"
 
 # Core python urllib GET (fallback when curl/wget unavailable). Writes the
@@ -336,27 +340,31 @@ download_file() {
 }
 
 # Download a small file (a signature, the verifier) to @2, trying curl, wget and python in
-# turn until one succeeds, as fetch_url does. download_file commits to the first tool that
-# exists, so a device whose curl cannot reach HTTPS while its wget or python can would fetch
-# a manifest and then fail on its signature. Only an HTTP success counts: curl -f, and wget
-# and urllib, fail on an error status. Args: url dest [max_seconds]
+# turn until one succeeds, as fetch_url does, so a device whose curl cannot reach HTTPS while
+# its wget or python can still gets the file. Only an HTTP success counts: curl -f, wget and
+# urllib all fail on an error status. Each tool gets one try with a short timeout
+# (_SMALL_DOWNLOAD_TIMEOUT: curl's connect, wget's and urllib's per operation; helix_wget
+# stops GNU wget's 20 retries), so a blackholed host costs about 40 s per URL, not
+# minutes. Args: url dest
+_SMALL_DOWNLOAD_TIMEOUT=10
 download_file_any_tool() {
-    local url=$1 dest=$2 max_secs=${3:-60}
+    local url=$1 dest=$2 t=$_SMALL_DOWNLOAD_TIMEOUT
     rm -f "$dest"
     if _has_real_curl &&
-        curl -fsSL --connect-timeout 10 --max-time "$max_secs" -A "$_INSTALLER_UA" \
+        curl -fsSL --connect-timeout "$t" --max-time 60 -A "$_INSTALLER_UA" \
             -o "$dest" "$url" 2>/dev/null && [ -s "$dest" ]; then
         return 0
     fi
     rm -f "$dest"
     if command -v wget >/dev/null 2>&1; then
-        if { wget -q -T "$max_secs" -U "$_INSTALLER_UA" -O "$dest" "$url" 2>/dev/null ||
-            wget -q -T "$max_secs" -O "$dest" "$url" 2>/dev/null; } && [ -s "$dest" ]; then
+        # A wget that rejects -U (an old BusyBox, a shim) gets one bare retry.
+        if { helix_wget -q -T "$t" -U "$_INSTALLER_UA" -O "$dest" "$url" 2>/dev/null ||
+            helix_wget -q -T "$t" -O "$dest" "$url" 2>/dev/null; } && [ -s "$dest" ]; then
             return 0
         fi
         rm -f "$dest"
     fi
-    if _has_python && _py_download "$url" "$dest" "$max_secs" && [ -s "$dest" ]; then
+    if _has_python && _py_download "$url" "$dest" "$t" && [ -s "$dest" ]; then
         return 0
     fi
     rm -f "$dest"

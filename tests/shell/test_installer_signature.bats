@@ -68,7 +68,7 @@ setup() {
     fetch_url_http() { echo "FETCH http $1" >> "$CALLS"; serve "$1"; }
     download_file() { echo "DOWNLOAD https $1" >> "$CALLS"; serve_file "$1" "$2"; }
     download_file_http() { echo "DOWNLOAD http $1" >> "$CALLS"; serve_file "$1" "$2"; }
-    download_file_any_tool() { echo "ANY-TOOL $1" >> "$CALLS"; return 1; }
+    download_file_any_tool() { echo "DOWNLOAD ${1%%://*} $1" >> "$CALLS"; serve_file "$1" "$2"; }
 }
 
 make_stub_verifier() {
@@ -167,29 +167,31 @@ serve_file() {
 }
 
 @test "an error page in place of the signature reads as missing, never as a tampered signature" {
-    # The real download_file over a curl that answers 404 with a body, as R2 and the mirror do.
+    # The real download_file_any_tool over a curl that answers 404 with a body, as R2 and the
+    # mirror do, and a wget that fails on it; no python, so nothing reaches the network.
     unset _HELIX_RELEASE_SOURCED
     source "$RELEASE_SH"
     log_warn() { echo "WARN: $1" >&2; }
     log_error() { echo "ERROR: $1" >&2; }
     fetch_url() { serve "$1"; }
-    type download_file | grep -q _DOWNLOAD_HTTP_CODE
+    _has_python() { return 1; }
     # The verifier is found first; the install's own copy needs no download.
     cp "$SERVER/helix-verify" "$INSTALL_DIR/bin/helix-verify"
     mkdir -p "$BATS_TEST_TMPDIR/bin"
     cat > "$BATS_TEST_TMPDIR/bin/curl" <<'SH'
 #!/bin/sh
 [ "$1" = --version ] && { echo "curl 8.5.0"; exit 0; }
-out=""
+out="" fail=no
 while [ $# -gt 0 ]; do
-    case "$1" in -o) out=$2; shift ;; esac
-    url=$1
+    case "$1" in
+        -o) out=$2; shift ;;
+        -f*) fail=yes ;;
+    esac
     shift
 done
+[ "$fail" = yes ] && exit 22
 echo '<html><body>404 Not Found</body></html>' > "$out"
-printf '\n404'
 SH
-    # wget, for the plain-HTTP mirror, fails on the 404 as wget does.
     printf '#!/bin/sh\nexit 8\n' > "$BATS_TEST_TMPDIR/bin/wget"
     chmod 755 "$BATS_TEST_TMPDIR/bin/curl" "$BATS_TEST_TMPDIR/bin/wget"
     PATH="$BATS_TEST_TMPDIR/bin:$PATH"
@@ -206,11 +208,33 @@ SH
 @test "a signature HTTPS cannot fetch comes from the plain-HTTP mirror (#2312)" {
     # The manifest came over HTTPS, but nothing here can download a file over HTTPS.
     check_https_capability() { return 0; }
-    download_file() { echo "DOWNLOAD https $1" >> "$CALLS"; return 1; }
+    download_file_any_tool() {
+        echo "DOWNLOAD ${1%%://*} $1" >> "$CALLS"
+        case "$1" in https://*) return 1 ;; esac
+        serve_file "$1" "$2"
+    }
     run _fetch_channel_manifest stable
     [ "$status" -eq 0 ]
     contains "Release signature verified" "$output"
     lacks "Cannot verify the release" "$output"
+    grep -q "DOWNLOAD http http://dl.test/stable/manifest.json.minisig" "$CALLS"
+}
+
+@test "a bad signature from the plain-HTTP mirror is refused, never missing or verified (#2312)" {
+    # HTTPS fetches nothing; the mirror serves a signature that does not verify.
+    check_https_capability() { return 0; }
+    download_file_any_tool() {
+        echo "DOWNLOAD ${1%%://*} $1" >> "$CALLS"
+        case "$1" in https://*) return 1 ;; esac
+        serve_file "$1" "$2"
+    }
+    STUB_RC=1
+    run _fetch_channel_manifest stable
+    [ "$status" -eq 1 ]
+    contains "signature was REFUSED: the signature does not match the manifest" "$output"
+    lacks "Cannot verify the release" "$output"
+    lacks "Release signature verified" "$output"
+    [ -f "$RAN" ]
     grep -q "DOWNLOAD http http://dl.test/stable/manifest.json.minisig" "$CALLS"
 }
 

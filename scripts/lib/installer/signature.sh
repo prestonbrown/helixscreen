@@ -79,21 +79,6 @@ _signature_required() {
     [ -n "$(_helix_verify_pin "$(_helix_verify_platform)")" ]
 }
 
-# Download @1 to @2 only when the server answers 200: an error page is never a signature or
-# a verifier. download_file checks curl's status code; wget and python fail on an HTTP error.
-# When the transport's usual tool fails, every other tool is tried, as fetch_url does for the
-# manifest: one tool that cannot reach the server must not cost the signature.
-# Args: url, dest, transport ("https" or "http")
-_fetch_file_ok() {
-    rm -f "$2"
-    if [ "$3" = "https" ]; then
-        download_file "$1" "$2" 60 2>/dev/null
-    else
-        download_file_http "$1" "$2" 60 2>/dev/null
-    fi && return 0
-    download_file_any_tool "$1" "$2" 60
-}
-
 # A minisign signature is four short lines; anything past this is not one.
 _HELIX_MINISIG_MAX_BYTES=1024
 
@@ -110,9 +95,9 @@ _fetch_minisig() {
     local ch=$1 transport=$2 sf=$3 base size
     base="$HTTP_BASE_URL"
     [ "$transport" = "https" ] && base="$R2_BASE_URL"
-    if ! { _fetch_file_ok "${base}/${ch}/manifest.json.minisig" "$sf" "$transport" ||
+    if ! { download_file_any_tool "${base}/${ch}/manifest.json.minisig" "$sf" ||
         { [ "$transport" = "https" ] &&
-            _fetch_file_ok "${HTTP_BASE_URL}/${ch}/manifest.json.minisig" "$sf" http; }; } ||
+            download_file_any_tool "${HTTP_BASE_URL}/${ch}/manifest.json.minisig" "$sf"; }; } ||
         [ ! -s "$sf" ] || [ "$(head -c 19 "$sf" 2>/dev/null)" != "untrusted comment: " ]; then
         rm -f "$sf"
         _R2_MANIFEST_SIGNATURE="missing"
@@ -158,7 +143,7 @@ _helix_verify_fetch() {
 
     path="verify/${plat}/${pin}/helix-verify"
     if check_https_capability; then
-        if _fetch_file_ok "${R2_BASE_URL}/${path}" "$dest.download" https &&
+        if download_file_any_tool "${R2_BASE_URL}/${path}" "$dest.download" &&
             _helix_verify_take "$dest.download" "$dest" "$pin"; then
             rm -f "$dest.download"
             echo "$dest"
@@ -167,7 +152,7 @@ _helix_verify_fetch() {
         [ -f "$dest.download" ] && log_warn "Discarded a downloaded helix-verify that does not match its pin."
         rm -f "$dest.download"
     fi
-    if _fetch_file_ok "${HTTP_BASE_URL}/${path}" "$dest.download" http &&
+    if download_file_any_tool "${HTTP_BASE_URL}/${path}" "$dest.download" &&
         _helix_verify_take "$dest.download" "$dest" "$pin"; then
         rm -f "$dest.download"
         echo "$dest"
