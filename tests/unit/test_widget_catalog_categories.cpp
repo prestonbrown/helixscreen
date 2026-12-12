@@ -569,13 +569,13 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
 TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
                  "Widget catalog: selecting a widget inside a category closes both levels",
                  "[widget_catalog][1016]") {
-    // Find a single-instance, ungated widget and make sure it reads as unplaced,
-    // so its row is clickable rather than dimmed.
+    // Find an ungated widget and make sure it reads as unplaced, so its row is
+    // clickable rather than dimmed.
     const PanelWidgetDef* target = nullptr;
     const WidgetCategoryDef* target_cat = nullptr;
     for (const auto& cat : get_widget_categories()) {
         for (const auto* def : WidgetCatalogOverlay::widgets_in_category(cat.id)) {
-            if (!def->multi_instance && def->hardware_gate_subject == nullptr) {
+            if (def->hardware_gate_subject == nullptr) {
                 target = def;
                 target_cat = &cat;
                 break;
@@ -611,9 +611,10 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
     lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
     settle();
 
-    // The selection is reported exactly once, with the id of the row tapped.
+    // The selection is reported exactly once, for the widget whose row was tapped
+    // (a placed multi-instance widget comes back as a new copy's instance id).
     REQUIRE(selected_ids_.size() == 1);
-    CHECK(selected_ids_[0] == std::string(target->id));
+    CHECK(std::string(widget_type_id(selected_ids_[0])) == std::string(target->id));
 
     // And both overlays are gone, with the close reported exactly once.
     CHECK(close_count_ == 1);
