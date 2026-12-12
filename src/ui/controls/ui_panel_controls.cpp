@@ -37,6 +37,7 @@
 #include "i18n_plural.h"
 #include "lvgl.h"
 #include "moonraker_api.h"
+#include "observe_language.h"
 #include "printer_fan_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -415,6 +416,17 @@ void ControlsPanel::register_observers() {
             }
         },
         printer_state_.get_subjects_lifetime());
+
+    // Text formatted here with lv_tr() is re-formatted in the new language. While
+    // the panel is hidden the fan texts wait for on_activate(), which rebuilds them.
+    language_observer_ = helix::ui::observe_language_change(this, [](ControlsPanel* self) {
+        self->update_more_sensors();
+        if (self->active_) {
+            self->update_fan_display();
+            if (self->secondary_fans_list_)
+                self->populate_secondary_fans();
+        }
+    });
 
     // Sensor discovery can land off the main thread; the link's subjects are touched there.
     temp_sensor_count_observer_ = observe<int>(

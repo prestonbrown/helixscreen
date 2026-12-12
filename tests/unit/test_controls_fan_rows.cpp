@@ -9,9 +9,12 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "core/update_queue.h"
+#include "i18n_plural.h"
 #include "printer_fan_state.h"
 #include "printer_state.h"
+#include "system_settings_manager.h"
 
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -151,6 +154,25 @@ TEST_CASE_METHOD(ControlsFanRowsFixture, "Controls fan rows say 'fan' for a sing
     REQUIRE(r.size() == 3);
     REQUIRE(r[2].size() == 2);
     CHECK(r[2][0] == "1 additional fan");
+}
+
+TEST_CASE_METHOD(ControlsFanRowsFixture, "Controls fan rows follow a language switch",
+                 "[controls][fans][fan-rows][i18n]") {
+    state().fan_state().init_fans({"fan", "fan_generic a", "fan_generic b", "fan_generic c"});
+    build_and_activate();
+    REQUIRE(rows().at(0).at(1) == "Off");
+
+    helix::SystemSettingsManager::instance().set_language("de");
+    settle();
+    const std::string off = lv_tr("Off");
+    REQUIRE(off != "Off");
+    char more[64];
+    std::snprintf(more, sizeof(more),
+                  helix::ui::tr_plural("%d additional fan", "%d additional fans", 1), 1);
+    const auto r = rows();
+    REQUIRE(r.size() == 3);
+    CHECK(r[0][1] == off);
+    CHECK(r[2][0] == more);
 }
 
 TEST_CASE_METHOD(ControlsFanRowsFixture, "Controls fan row speed follows the fan, no overflow row",

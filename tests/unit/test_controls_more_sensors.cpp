@@ -11,9 +11,12 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/discovery_of_objects.h"
 #include "core/update_queue.h"
+#include "i18n_plural.h"
 #include "printer_state.h"
+#include "system_settings_manager.h"
 #include "temperature_sensor_manager.h"
 
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -136,6 +139,23 @@ TEST_CASE_METHOD(ControlsMoreSensorsFixture, "Controls more-sensors row follows 
     TemperatureSensorManager::instance().discover({});
     settle();
     CHECK(caption().empty());
+}
+
+TEST_CASE_METHOD(ControlsMoreSensorsFixture, "Controls more-sensors row follows a language switch",
+                 "[controls][temps][more-sensors][i18n]") {
+    TemperatureSensorManager::instance().discover(helix::test::discovery_of(
+        {"temperature_sensor mcu_temp", "temperature_sensor raspberry_pi"}));
+    build_and_activate();
+    REQUIRE(caption() == "2 more sensors");
+
+    helix::SystemSettingsManager::instance().set_language("de");
+    settle();
+    char want[64];
+    std::snprintf(want, sizeof(want), helix::ui::tr_plural(nullptr, "%d more sensors", 2), 2);
+    REQUIRE(std::string(want) != "2 more sensors");
+    lv_obj_t* label = lv_obj_find_by_name(panel_obj, "more_sensors_label");
+    REQUIRE(label != nullptr);
+    CHECK(std::string(lv_label_get_text(label)) == want);
 }
 
 TEST_CASE_METHOD(ControlsMoreSensorsFixture, "Controls more-sensors row is a tap target",
