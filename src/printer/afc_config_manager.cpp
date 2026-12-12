@@ -142,8 +142,18 @@ bool AfcConfigManager::has_unsaved_changes() const {
     return dirty_;
 }
 
-void AfcConfigManager::mark_dirty() {
+void AfcConfigManager::write_key(const std::string& section, const std::string& key,
+                                 const std::string& value, Callback on_done) {
+    parser_.set(section, key, value);
     dirty_ = true;
+    save(loaded_filename_, [this, on_done](bool ok, const std::string& err) {
+        if (!ok) {
+            discard_changes();
+        }
+        if (on_done) {
+            on_done(ok, err);
+        }
+    });
 }
 
 void AfcConfigManager::discard_changes() {

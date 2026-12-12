@@ -342,6 +342,23 @@ class MoonrakerFileTransferAPIMock : public MoonrakerFileTransferAPI {
         return config_downloads_;
     }
 
+    /// Make upload_file(root == "config", @p path) fail with @p error; the file keeps
+    /// its content.
+    void set_config_upload_error(const std::string& path, MoonrakerError error) {
+        config_upload_errors_[path] = std::move(error);
+    }
+
+    /// Make the next upload_file(root == "config") record and never answer, as a write
+    /// still in flight.
+    void mock_hold_next_config_upload() {
+        hold_next_config_upload_ = true;
+    }
+
+    /// Every config-root path upload_file() was asked to write, in call order.
+    [[nodiscard]] const std::vector<std::string>& config_uploads() const {
+        return config_uploads_;
+    }
+
     // ========================================================================
     // Overridden HTTP File Transfer Methods (use local files instead of HTTP)
     // ========================================================================
@@ -524,6 +541,10 @@ class MoonrakerFileTransferAPIMock : public MoonrakerFileTransferAPI {
     /// Config paths whose download fails, and how.
     std::map<std::string, MoonrakerError> config_file_errors_;
     std::vector<std::string> config_downloads_;
+    /// Config paths whose upload fails, and how.
+    std::map<std::string, MoonrakerError> config_upload_errors_;
+    std::vector<std::string> config_uploads_;
+    bool hold_next_config_upload_ = false;
 
     /// Recorded upload_file_from_path() calls (test spy)
     std::vector<PathUploadRecord> path_uploads_;

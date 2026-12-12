@@ -1003,10 +1003,21 @@ void MoonrakerFileTransferAPIMock::upload_file_from_path(
 void MoonrakerFileTransferAPIMock::upload_file(const std::string& root, const std::string& path,
                                                const std::string& content,
                                                SuccessCallback on_success, ErrorCallback on_error) {
-    (void)on_error; // Unused - mock always succeeds
-
     spdlog::info("[MoonrakerAPIMock] Mock upload_file: root='{}', path='{}', size={} bytes", root,
                  path, content.size());
+    if (root == "config") {
+        config_uploads_.push_back(path);
+        if (hold_next_config_upload_) {
+            hold_next_config_upload_ = false;
+            return;
+        }
+        if (const auto it = config_upload_errors_.find(path); it != config_upload_errors_.end()) {
+            if (on_error) {
+                on_error(it->second);
+            }
+            return;
+        }
+    }
 
     // Record writes to the injected config root so tests can assert on what a
     // config edit actually wrote, and so a later download reads it back.

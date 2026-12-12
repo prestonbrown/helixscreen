@@ -144,6 +144,9 @@ class AfcTestAccess {
     template <class B> static void load_afc_configs(B& b) {
         b.load_afc_configs();
     }
+    template <class B> static auto& unit_configs(B& b) {
+        return b.unit_configs_;
+    }
     template <class B> static auto& configs_loaded(B& b) {
         return b.configs_loaded_;
     }

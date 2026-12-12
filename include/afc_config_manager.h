@@ -21,9 +21,8 @@ class IMoonrakerAPI;
  * Usage:
  *   AfcConfigManager mgr(&api);
  *   mgr.load("AFC/AFC.cfg", [](bool ok, const std::string& err) { ... });
- *   mgr.parser().set("AFC_hub Turtle_1", "afc_bowden_length", "500");
- *   mgr.mark_dirty();
- *   mgr.save("AFC/AFC.cfg", [](bool ok, const std::string& err) { ... });
+ *   mgr.write_key("AFC_hub Turtle_1", "afc_bowden_length", "500",
+ *                 [](bool ok, const std::string& err) { ... });
  */
 class AfcConfigManager {
   public:
@@ -49,6 +48,12 @@ class AfcConfigManager {
     /// Save current state back to the printer via Moonraker.
     void save(const std::string& filename, Callback on_done);
 
+    /// Set @p key in @p section and write the file it was loaded from at once, every other
+    /// line as loaded. A failed write puts the copy back to the file as last loaded or saved.
+    /// Changes are unsaved from the call until the write answers.
+    void write_key(const std::string& section, const std::string& key, const std::string& value,
+                   Callback on_done);
+
     /// Load directly from a string (for testing or when content is already available).
     /// Sets loaded state and stores content as the baseline for discard.
     void load_from_string(const std::string& content, const std::string& filename);
@@ -57,11 +62,8 @@ class AfcConfigManager {
     KlipperConfigParser& parser();
     const KlipperConfigParser& parser() const;
 
-    /// Returns true if any modifications have been made since last load/save.
+    /// True while a write_key() has not been answered.
     bool has_unsaved_changes() const;
-
-    /// Explicitly mark the config as having unsaved changes.
-    void mark_dirty();
 
     /// Revert to the last-loaded state, clearing all modifications.
     void discard_changes();

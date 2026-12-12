@@ -452,61 +452,13 @@ TEST_CASE("Purge actions read from AFC config", "[ams][afc][device_actions][conf
 // Execute Hub Toggle Tests
 // =============================================================================
 
-TEST_CASE("Execute hub toggle modifies config", "[ams][afc][device_actions][config]") {
-    AmsBackendAfc backend(nullptr, nullptr);
-    AmsBackendAfcConfigHelper::load_test_configs(backend);
-
-    SECTION("toggle hub_cut_enabled to false") {
-        auto result = backend.execute_device_action("hub_cut_enabled", std::any(false));
-        CHECK(result.success());
-
-        // Verify config was modified
-        auto* cfg = AmsBackendAfcConfigHelper::get_afc_config(backend);
-        REQUIRE(cfg != nullptr);
-        CHECK(cfg->parser().get_bool("AFC_hub Turtle_1", "cut", true) == false);
-        CHECK(cfg->has_unsaved_changes());
-    }
-
-    SECTION("toggle assisted_retract to true") {
-        auto result = backend.execute_device_action("assisted_retract", std::any(true));
-        CHECK(result.success());
-
-        auto* cfg = AmsBackendAfcConfigHelper::get_afc_config(backend);
-        REQUIRE(cfg != nullptr);
-        CHECK(cfg->parser().get_bool("AFC_hub Turtle_1", "assisted_retract", false) == true);
-        CHECK(cfg->has_unsaved_changes());
-    }
-}
-
 // =============================================================================
 // Execute Macro Var Slider Tests
 // =============================================================================
 
-TEST_CASE("Execute macro var slider modifies config", "[ams][afc][device_actions][config]") {
+TEST_CASE("Purge and brush toggles send G-code", "[ams][afc][device_actions][config]") {
     AmsBackendAfc backend(nullptr, nullptr);
     AmsBackendAfcConfigHelper::load_test_configs(backend);
-    // The tip-forming sliders are offered, and so run, only while tip forming is the method.
-    AmsBackendAfcConfigHelper::set_forms_tip(backend);
-
-    SECTION("change ramming_volume") {
-        auto result = backend.execute_device_action("ramming_volume", std::any(45.0f));
-        CHECK(result.success());
-
-        auto* cfg = AmsBackendAfcConfigHelper::get_macro_vars_config(backend);
-        REQUIRE(cfg != nullptr);
-        CHECK(cfg->parser().get_float("gcode_macro AFC_MacroVars", "variable_ramming_volume",
-                                      0.0f) == Catch::Approx(45.0f));
-        CHECK(cfg->has_unsaved_changes());
-    }
-
-    SECTION("change purge_length edits afc_config_ AFC_poop section") {
-        auto result = backend.execute_device_action("purge_length", std::any(150.0f));
-        CHECK(result.success());
-
-        auto* cfg = AmsBackendAfcConfigHelper::get_afc_config(backend);
-        REQUIRE(cfg != nullptr);
-        CHECK(cfg->parser().get_float("AFC_poop", "purge_length", 0.0f) == Catch::Approx(150.0f));
-    }
 
     SECTION("purge_enabled sends G-code (always succeeds without config)") {
         // purge_enabled now uses AFC_TOGGLE_MACRO G-code, not config edits
@@ -642,33 +594,6 @@ TEST_CASE("Config actions fail gracefully when config not loaded",
     SECTION("purge_length fails without config") {
         auto result = backend.execute_device_action("purge_length", std::any(50.0f));
         CHECK_FALSE(result.success());
-    }
-}
-
-TEST_CASE("Hub slider action modifies config", "[ams][afc][device_actions][config]") {
-    AmsBackendAfc backend(nullptr, nullptr);
-    AmsBackendAfcConfigHelper::load_test_configs(backend);
-
-    SECTION("change hub_cut_dist") {
-        auto result = backend.execute_device_action("hub_cut_dist", std::any(65.0f));
-        CHECK(result.success());
-
-        auto* cfg = AmsBackendAfcConfigHelper::get_afc_config(backend);
-        REQUIRE(cfg != nullptr);
-        CHECK(cfg->parser().get_float("AFC_hub Turtle_1", "cut_dist", 0.0f) ==
-              Catch::Approx(65.0f));
-        CHECK(cfg->has_unsaved_changes());
-    }
-
-    SECTION("change hub_bowden_length") {
-        auto result = backend.execute_device_action("hub_bowden_length", std::any(800.0f));
-        CHECK(result.success());
-
-        auto* cfg = AmsBackendAfcConfigHelper::get_afc_config(backend);
-        REQUIRE(cfg != nullptr);
-        CHECK(cfg->parser().get_float("AFC_hub Turtle_1", "afc_bowden_length", 0.0f) ==
-              Catch::Approx(800.0f));
-        CHECK(cfg->has_unsaved_changes());
     }
 }
 

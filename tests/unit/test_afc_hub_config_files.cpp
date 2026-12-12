@@ -9,6 +9,7 @@
 #include "ams_backend_afc.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "notice.h"
 #include "printer_state.h"
 #include "test_helpers/afc_test_access.h"
 
@@ -122,6 +123,37 @@ float float_value(const DeviceAction* a) {
     return *v;
 }
 
+/// AFC_Macro_Vars.cfg holding the variables the tip-forming sliders edit.
+constexpr const char* kMacroVarsCfg = R"([gcode_macro AFC_MacroVars]
+variable_ramming_volume: 20   # mm3 rammed before the cooling moves
+variable_unloading_speed_start: 80
+gcode:
+)";
+
+/// A backend whose G-code is recorded instead of sent.
+class RecordingAfc : public AmsBackendAfc {
+  public:
+    using AmsBackendAfc::AmsBackendAfc;
+    std::vector<std::string> sent;
+    AmsError execute_gcode(const std::string& gcode) override {
+        sent.push_back(gcode);
+        return AmsErrorHelper::success();
+    }
+};
+
+/// Every notice published while it lives.
+struct NoticeCapture {
+    static inline std::vector<Notice> notices;
+    NoticeSubscriber previous;
+    NoticeCapture()
+        : previous(set_notice_subscriber([](const Notice& n) { notices.push_back(n); })) {
+        notices.clear();
+    }
+    ~NoticeCapture() {
+        set_notice_subscriber(previous);
+    }
+};
+
 constexpr const char* kHubIds[] = {"hub_cut_enabled", "hub_cut_dist", "hub_bowden_length",
                                    "assisted_retract"};
 
@@ -130,7 +162,7 @@ struct HubFilesFixture : LVGLTestFixture {
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
     helix::PrinterState state;
     std::unique_ptr<MoonrakerAPIMock> api;
-    std::unique_ptr<AmsBackendAfc> backend;
+    std::unique_ptr<RecordingAfc> backend;
     std::map<std::string, std::string> files;
 
     HubFilesFixture() {
@@ -140,7 +172,7 @@ struct HubFilesFixture : LVGLTestFixture {
 
     std::vector<DeviceAction> fetch(std::vector<std::string> hubs) {
         api->set_config_files(files);
-        backend = std::make_unique<AmsBackendAfc>(api.get(), nullptr);
+        backend = std::make_unique<RecordingAfc>(api.get(), nullptr);
         AfcTestAccess::hub_names(*backend) = std::move(hubs);
         AfcTestAccess::load_afc_configs(*backend);
         REQUIRE(
@@ -228,7 +260,7 @@ TEST_CASE_METHOD(HubFilesFixture,
     api->set_config_files(files);
     api->transfers_mock().set_config_file_error("AFC/AFC_Turtle_1.cfg",
                                                 MoonrakerError::timeout("download_file", 5000));
-    backend = std::make_unique<AmsBackendAfc>(api.get(), nullptr);
+    backend = std::make_unique<RecordingAfc>(api.get(), nullptr);
     AfcTestAccess::hub_names(*backend) = {"Turtle_1"};
     AfcTestAccess::load_afc_configs(*backend);
     REQUIRE(advance_until([this] { return AfcTestAccess::configs_loaded(*backend).load(); }, 1000));
@@ -268,4 +300,83 @@ TEST_CASE_METHOD(HubFilesFixture, "Two hubs in two unit files each read and writ
         CHECK(changed_lines(turtle1, file("AFC/AFC_Turtle_1.cfg")).size() == 1);
         CHECK(file("AFC/AFC_Turtle_2.cfg") == turtle2);
     }
+}
+
+TEST_CASE_METHOD(HubFilesFixture, "Each AFC setting writes exactly its key to the file holding it",
+                 "[ams][afc][device_actions][config]") {
+    files = {{"AFC/AFC.cfg", kAfcCfg},
+             {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg},
+             {"AFC/AFC_Macro_Vars.cfg", kMacroVarsCfg}};
+    struct Edit {
+        const char* id;
+        std::any value;
+        const char* file;
+        const char* line;
+    };
+    const Edit edit = GENERATE(
+        Edit{"hub_cut_enabled", std::any(true), "AFC/AFC_Turtle_1.cfg", "cut: True"},
+        Edit{"assisted_retract", std::any(true), "AFC/AFC_Turtle_1.cfg", "assisted_retract: True"},
+        Edit{"purge_length", std::any(90.0f), "AFC/AFC.cfg", "purge_length: 90"},
+        Edit{"ramming_volume", std::any(35.0f), "AFC/AFC_Macro_Vars.cfg",
+             "variable_ramming_volume: 35"});
+    CAPTURE(edit.id);
+    fetch({"Turtle_1"});
+    AfcTestAccess::set_forms_tip(*backend); // the tip-forming sliders run only then
+    NoticeCapture notices;
+    set(edit.id, edit.value);
+
+    CHECK(api->transfers_mock().config_uploads() == std::vector<std::string>{edit.file});
+    const auto changed = changed_lines(files[edit.file], file(edit.file));
+    REQUIRE(changed.size() == 1);
+    CHECK(changed[0].rfind(edit.line, 0) == 0);
+    // AFC reads these at startup and has no command that applies them now.
+    CHECK(backend->sent.empty());
+    REQUIRE(NoticeCapture::notices.size() == 1);
+    CHECK(NoticeCapture::notices[0].message == "Applies after the next Klipper restart");
+}
+
+TEST_CASE_METHOD(HubFilesFixture, "A hub's bowden length is applied now and saved to its file",
+                 "[ams][afc][device_actions][config]") {
+    files = {{"AFC/AFC.cfg", kAfcCfg}, {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg}};
+    fetch({"Turtle_1"});
+    NoticeCapture notices;
+    set("hub_bowden_length", std::any(1500.0f));
+
+    CHECK(backend->sent == std::vector<std::string>{"SET_BOWDEN_LENGTH HUB=Turtle_1 LENGTH=1500"});
+    const auto changed = changed_lines(kTurtle1Cfg, file("AFC/AFC_Turtle_1.cfg"));
+    REQUIRE(changed.size() == 1);
+    CHECK(changed[0].rfind("afc_bowden_length: 1500", 0) == 0);
+    CHECK(NoticeCapture::notices.empty());
+}
+
+TEST_CASE_METHOD(HubFilesFixture, "A failed AFC setting write says so and keeps the file's value",
+                 "[ams][afc][device_actions][config]") {
+    files = {{"AFC/AFC.cfg", kAfcCfg}, {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg}};
+    fetch({"Turtle_1"});
+    api->transfers_mock().set_config_upload_error("AFC/AFC_Turtle_1.cfg",
+                                                  MoonrakerError::timeout("upload_file", 5000));
+    NoticeCapture notices;
+    set("hub_cut_dist", std::any(42.0f));
+
+    REQUIRE(NoticeCapture::notices.size() == 1);
+    CHECK(NoticeCapture::notices[0].severity == NoticeSeverity::ERROR);
+    CHECK(NoticeCapture::notices[0].message.rfind("Failed to save configuration", 0) == 0);
+    CHECK_FALSE(
+        AfcTestAccess::unit_configs(*backend).at("AFC/AFC_Turtle_1.cfg")->has_unsaved_changes());
+    CHECK(float_value(find_action(backend->get_device_actions(), "hub_cut_dist")) == 50.0f);
+    CHECK(file("AFC/AFC_Turtle_1.cfg") == kTurtle1Cfg);
+}
+
+TEST_CASE_METHOD(HubFilesFixture, "An AFC setting set to the value its file holds writes nothing",
+                 "[ams][afc][device_actions][config]") {
+    files = {{"AFC/AFC.cfg", kAfcCfg}, {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg}};
+    fetch({"Turtle_1"});
+    NoticeCapture notices;
+    set("hub_cut_dist", std::any(50.0f));
+    set("hub_bowden_length", std::any(1725.0f));
+    set("hub_cut_enabled", std::any(false));
+
+    CHECK(api->transfers_mock().config_uploads().empty());
+    CHECK(backend->sent.empty());
+    CHECK(NoticeCapture::notices.empty());
 }

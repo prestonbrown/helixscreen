@@ -1965,6 +1965,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// Whether a fetch that could hold a hub section failed for a reason other than absence.
     [[nodiscard]] bool hub_config_fetch_failed() const;
 
+    /// Write config-backed setting @p action_id to the file that holds it: nothing when the
+    /// file already has @p value, a toast when the write fails or waits for a restart.
+    AmsError write_config_setting(const std::string& action_id, const std::any& value);
+
     /// Detect tip method (cut vs tip-form) from loaded AFC config.
     /// Temporary: will be replaced by direct Moonraker status query when AFC
     /// exposes tool_cut/form_tip in get_status().

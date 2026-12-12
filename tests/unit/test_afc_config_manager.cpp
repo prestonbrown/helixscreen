@@ -85,22 +85,20 @@ TEST_CASE("AfcConfigManager dirty tracking - initial state", "[afc_config]") {
     CHECK_FALSE(mgr.has_unsaved_changes());
 }
 
-TEST_CASE("AfcConfigManager dirty tracking - mark_dirty", "[afc_config]") {
-    AfcConfigManager mgr(nullptr);
-    mgr.mark_dirty();
-    CHECK(mgr.has_unsaved_changes());
-}
-
-TEST_CASE("AfcConfigManager dirty tracking - mark then clear via discard", "[afc_config]") {
-    AfcConfigManager mgr(nullptr);
-
-    // Simulate a load by setting content directly
+TEST_CASE("AfcConfigManager write_key that fails puts the file's values back", "[afc_config]") {
+    AfcConfigManager mgr(nullptr); // no API: every write fails
     mgr.load_from_string(kAfcCfgContent, "AFC/AFC.cfg");
 
-    mgr.mark_dirty();
-    CHECK(mgr.has_unsaved_changes());
+    bool answered = false;
+    bool ok = true;
+    mgr.write_key("AFC_hub Turtle_1", "cut_dist", "55", [&](bool success, const std::string&) {
+        answered = true;
+        ok = success;
+    });
 
-    mgr.discard_changes();
+    CHECK(answered);
+    CHECK_FALSE(ok);
+    CHECK(mgr.parser().get_int("AFC_hub Turtle_1", "cut_dist") == 40);
     CHECK_FALSE(mgr.has_unsaved_changes());
 }
 
@@ -121,7 +119,6 @@ TEST_CASE("AfcConfigManager discard reverts to original content", "[afc_config]"
     // Modify values
     mgr.parser().set("AFC_hub Turtle_1", "afc_bowden_length", "600");
     mgr.parser().set("AFC_hub Turtle_1", "cut_dist", "50");
-    mgr.mark_dirty();
 
     // Verify modifications took effect
     CHECK(mgr.parser().get_int("AFC_hub Turtle_1", "afc_bowden_length") == 600);
@@ -133,15 +130,6 @@ TEST_CASE("AfcConfigManager discard reverts to original content", "[afc_config]"
     // Verify original values are restored
     CHECK(mgr.parser().get_int("AFC_hub Turtle_1", "afc_bowden_length") == 450);
     CHECK(mgr.parser().get_int("AFC_hub Turtle_1", "cut_dist") == 40);
-    CHECK_FALSE(mgr.has_unsaved_changes());
-}
-
-TEST_CASE("AfcConfigManager discard with no prior load is safe", "[afc_config]") {
-    AfcConfigManager mgr(nullptr);
-    mgr.mark_dirty();
-
-    // Discard without loading should not crash and should clear dirty flag
-    mgr.discard_changes();
     CHECK_FALSE(mgr.has_unsaved_changes());
 }
 
@@ -189,10 +177,8 @@ TEST_CASE("AfcConfigManager full workflow: parse, modify, discard, verify", "[af
     CHECK(mgr.parser().get("AFC_stepper lane1", "hub") == "Turtle_1");
     CHECK(mgr.parser().get("AFC", "default_material_temps") == "PLA:210, ABS:250, PETG:235");
 
-    // Modify a value and mark dirty
+    // Modify a value
     mgr.parser().set("AFC", "default_material_temps", "PLA:215, ABS:260, PETG:240");
-    mgr.mark_dirty();
-    CHECK(mgr.has_unsaved_changes());
 
     // Verify modification is visible
     CHECK(mgr.parser().get("AFC", "default_material_temps") == "PLA:215, ABS:260, PETG:240");
@@ -221,7 +207,6 @@ TEST_CASE("AfcConfigManager serialize produces saveable content", "[afc_config]"
 
     // Modify a value
     mgr.parser().set("AFC_hub Turtle_1", "afc_bowden_length", "500");
-    mgr.mark_dirty();
 
     // Serialize should reflect the modification
     std::string serialized = mgr.parser().serialize();
@@ -242,8 +227,6 @@ TEST_CASE("AfcConfigManager load_from_string resets previous state", "[afc_confi
     // First load
     mgr.load_from_string(kAfcCfgContent, "AFC/AFC.cfg");
     mgr.parser().set("AFC", "tool_start", "extruder1");
-    mgr.mark_dirty();
-    CHECK(mgr.has_unsaved_changes());
 
     // Second load should reset everything
     mgr.load_from_string(kAfcMacroVarsContent, "AFC/AFC_Macro_Vars.cfg");

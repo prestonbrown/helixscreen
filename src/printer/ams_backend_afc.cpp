@@ -7609,6 +7609,95 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     return actions;
 }
 
+AmsError AmsBackendAfc::write_config_setting(const std::string& action_id, const std::any& value) {
+    const auto* found_row = find_config_backed_action(action_id);
+    if (found_row == nullptr) {
+        return AmsErrorHelper::not_supported("Unknown action: " + action_id);
+    }
+    const ConfigBackedAction& row = *found_row;
+    AfcConfigManager* config = nullptr;
+    std::string section;
+    switch (row.source) {
+    case ConfigSource::Hub: {
+        std::lock_guard<std::mutex> lock(mutex_);
+        // The hub the bowden slider sets, as get_device_actions() showed it.
+        if (configs_loaded_.load(std::memory_order_acquire)) {
+            HubConfig found = hub_config_unlocked(bowden_hub_unlocked(-1));
+            config = found.config;
+            section = std::move(found.section);
+        }
+        if (!config) {
+            return AmsError(AmsResult::WRONG_STATE, "No hub section found in AFC config",
+                            lv_tr("No hub configured"), lv_tr("Check AFC configuration"));
+        }
+        break;
+    }
+    case ConfigSource::Macro:
+        config = macro_vars_config_.get();
+        section = kMacroVarsSection;
+        break;
+    case ConfigSource::Afc:
+        config = afc_config_.get();
+        section = row.section;
+        break;
+    }
+    if (!config || !config->is_loaded()) {
+        return AmsError(AmsResult::WRONG_STATE, "AFC config not loaded",
+                        lv_tr("Configuration not available"), lv_tr("Wait for config to load"));
+    }
+
+    const auto& parser = config->parser();
+    const auto keys = parser.get_keys(section);
+    const bool has_key = std::find(keys.begin(), keys.end(), row.key) != keys.end();
+    std::string text;
+    bool unchanged = false;
+    std::optional<float> length; // afc_bowden_length, which SET_BOWDEN_LENGTH applies live
+    if (row.is_bool) {
+        const auto [val, value_err] = printer::device_action_value<bool>(value, row.what);
+        if (!value_err) {
+            return value_err;
+        }
+        text = val ? "True" : "False";
+        unchanged = has_key && parser.get_bool(section, row.key, !val) == val;
+    } else {
+        const auto [val, value_err] = printer::device_action_value<float>(value, row.what);
+        if (!value_err) {
+            return value_err;
+        }
+        text = fmt::format("{:g}", val);
+        unchanged = has_key && parser.get_float(section, row.key, val + 1.0f) == val;
+        length = val;
+    }
+    if (unchanged) {
+        return AmsErrorHelper::success();
+    }
+
+    // AFC reads these at startup. Only the hub's bowden length has a command that applies
+    // it now (SET_BOWDEN_LENGTH, muxed on the hub's name); the others wait for a restart.
+    const bool live =
+        row.source == ConfigSource::Hub && std::string_view(row.key) == "afc_bowden_length";
+    if (live) {
+        const std::string hub = section.substr(std::string_view("AFC_hub ").size());
+        if (AmsError err = execute_gcode(
+                fmt::format("SET_BOWDEN_LENGTH HUB={} LENGTH={}", hub, static_cast<int>(*length)));
+            !err) {
+            return err;
+        }
+    }
+    const std::string file = config->loaded_filename();
+    config->write_key(section, row.key, text,
+                      [file, key = std::string(row.key), live](bool ok, const std::string& err) {
+                          if (!ok) {
+                              NOTIFY_ERROR("{}: {}", lv_tr("Failed to save configuration"), err);
+                              spdlog::error("[AMS AFC] Writing {} to {} failed: {}", key, file,
+                                            err);
+                          } else if (!live) {
+                              NOTIFY_INFO("{}", lv_tr("Applies after the next Klipper restart"));
+                          }
+                      });
+    return AmsErrorHelper::success();
+}
+
 AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
                                                  const std::any& value) {
     spdlog::info("[AMS AFC] Executing device action: {}", action_id);
@@ -7849,63 +7938,6 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         return AmsErrorHelper::success();
     }
 
-    // Config-backed hub and tip-forming macro var actions. A hub setting is written at once
-    // to the file holding the hub's section; a macro var only marks its file dirty.
-    if (const auto* row = find_config_backed_action(action_id);
-        row != nullptr && row->source != ConfigSource::Afc) {
-        const bool hub = row->source == ConfigSource::Hub;
-        AfcConfigManager* config = nullptr;
-        std::string section = kMacroVarsSection;
-        if (hub) {
-            HubConfig found;
-            {
-                std::lock_guard<std::mutex> lock(mutex_);
-                // The hub the bowden slider sets, as get_device_actions() showed it.
-                if (configs_loaded_.load(std::memory_order_acquire)) {
-                    found = hub_config_unlocked(bowden_hub_unlocked(-1));
-                }
-            }
-            if (!found.config) {
-                return AmsError(AmsResult::WRONG_STATE, "No hub section found in AFC config",
-                                lv_tr("No hub configured"), lv_tr("Check AFC configuration"));
-            }
-            config = found.config;
-            section = std::move(found.section);
-        } else {
-            config = macro_vars_config_.get();
-            if (!config || !config->is_loaded()) {
-                return AmsError(AmsResult::WRONG_STATE, "Macro vars config not loaded",
-                                lv_tr("Configuration not available"),
-                                lv_tr("Wait for config to load"));
-            }
-        }
-        std::string text;
-        if (row->is_bool) {
-            const auto [val, value_err] = printer::device_action_value<bool>(value, row->what);
-            if (!value_err) {
-                return value_err;
-            }
-            text = val ? "True" : "False";
-        } else {
-            const auto [val, value_err] = printer::device_action_value<float>(value, row->what);
-            if (!value_err) {
-                return value_err;
-            }
-            text = fmt::format("{:g}", val);
-        }
-        config->parser().set(section, row->key, text);
-        config->mark_dirty();
-        if (hub) {
-            config->save(
-                config->loaded_filename(), [file = config->loaded_filename(),
-                                            key = row->key](bool ok, const std::string& err) {
-                    if (!ok)
-                        spdlog::error("[AMS AFC] Failed to save {} to {}: {}", key, file, err);
-                });
-        }
-        return AmsErrorHelper::success();
-    }
-
     // Purge/wipe toggles — immediate via AFC_TOGGLE_MACRO G-code
     if (action_id == "purge_enabled") {
         const auto [val, value_err] = printer::device_action_value<bool>(value, "purge state");
@@ -7924,23 +7956,9 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         return AmsErrorHelper::success();
     }
 
-    // Purge length — config-backed, no runtime G-code available
-    if (action_id == "purge_length") {
-        if (!afc_config_ || !afc_config_->is_loaded()) {
-            return AmsError(AmsResult::WRONG_STATE, "AFC config not loaded",
-                            lv_tr("Configuration not available"), lv_tr("Wait for config to load"));
-        }
-        const auto [val, value_err] = printer::device_action_value<float>(value, "purge length");
-        if (!value_err) {
-            return value_err;
-        }
-        afc_config_->parser().set("AFC_poop", "purge_length", fmt::format("{:g}", val));
-        afc_config_->mark_dirty();
-        afc_config_->save("AFC/AFC.cfg", [](bool ok, const std::string& err) {
-            if (!ok)
-                spdlog::error("[AMS AFC] Failed to save purge_length: {}", err);
-        });
-        return AmsErrorHelper::success();
+    // The other config-backed settings are written at once to the file that holds them.
+    if (find_config_backed_action(action_id) != nullptr) {
+        return write_config_setting(action_id, value);
     }
 
     return AmsErrorHelper::not_supported("Unknown action: " + action_id);
