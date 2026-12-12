@@ -6210,7 +6210,7 @@
     },
     {
       "id": "sovol_sv08_max",
-      "toolhead_style": "sovol_sv08",
+      "toolhead_style": "sovol_zero",
       "name": "Sovol SV08 Max",
       "manufacturer": "Sovol",
       "heater_power": {
@@ -6297,6 +6297,7 @@
     },
     {
       "id": "sovol_zero",
+      "toolhead_style": "sovol_zero",
       "name": "Sovol Zero",
       "manufacturer": "Sovol",
       "image": "sovol-zero.png",
@@ -7299,6 +7300,7 @@
     },
     {
       "id": "anycubic_kobra_s1",
+      "toolhead_style": "anycubic_kobra_s1",
       "enclosed": true,
       "name": "Anycubic Kobra S1",
       "manufacturer": "Anycubic",

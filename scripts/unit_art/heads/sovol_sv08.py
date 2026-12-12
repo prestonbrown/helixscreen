@@ -77,15 +77,19 @@ def _vent(d):
                 d.disc(x, VENT_Z + row * 0.025, 0.0095, y - 0.003, DARK, sides=8, amb=0.9, dif=0.2, spec=0.0)
 
 
-def _flank(d):
-    x = 0.275 * WIDEN + 0.001
-    cy, cz, r, n = 0.24, 0.48, 0.075, 24
+def flank_vent(d, x, cy, cz, r, shell, n=24):
+    """The round vent on a Sovol head's flank: a dark disc behind a cross and a ring in the shell's color."""
     d.facet([(x, cy + r * math.cos(2 * math.pi * i / n), cz + r * math.sin(2 * math.pi * i / n)) for i in range(n)], DARK, amb=0.9, dif=0.2, spec=0.0)
     if d.detail:
-        d.scene.line([(x + 0.001, cy - r, cz), (x + 0.001, cy + r, cz)], BLUE, 0.009)
-        d.scene.line([(x + 0.001, cy, cz - r), (x + 0.001, cy, cz + r)], BLUE, 0.009)
+        d.scene.line([(x + 0.001, cy - r, cz), (x + 0.001, cy + r, cz)], shell, 0.009)
+        d.scene.line([(x + 0.001, cy, cz - r), (x + 0.001, cy, cz + r)], shell, 0.009)
         ring = [(x + 0.001, cy + r * 0.55 * math.cos(2 * math.pi * i / n), cz + r * 0.55 * math.sin(2 * math.pi * i / n)) for i in range(n + 1)]
-        d.scene.line(ring, BLUE, 0.009)
+        d.scene.line(ring, shell, 0.009)
+
+
+def _flank(d):
+    x = 0.275 * WIDEN + 0.001
+    flank_vent(d, x, 0.24, 0.48, 0.075, BLUE)
     d.facet([(x, 0.115, 0.26), (x, 0.145, 0.26), (x, 0.145, 0.68), (x, 0.115, 0.68)], RECESS)
 
 

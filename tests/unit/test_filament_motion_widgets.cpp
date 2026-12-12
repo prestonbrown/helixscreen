@@ -87,8 +87,8 @@ TEST_CASE("filament_motion_glyph ends its column on every head's filament inlet"
           "[filament-chevrons][filament-motion-glyph]") {
     using helix::ToolheadStyle;
     for (const lv_area_t& box : kPanelBoxes) {
-        for (int s = static_cast<int>(ToolheadStyle::DEFAULT);
-             s <= static_cast<int>(ToolheadStyle::MEDUSAHC); ++s) {
+        for (int s = static_cast<int>(ToolheadStyle::DEFAULT); s <= helix::kLastToolheadStyle;
+             ++s) {
             const auto style = static_cast<ToolheadStyle>(s);
             CAPTURE(s, box.x1, lv_area_get_width(&box));
             const helix::ui::MotionGlyphLayout L =

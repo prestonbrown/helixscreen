@@ -136,6 +136,16 @@ class Drawing:
                 self.facet(pts, blade, amb=0.9, dif=0.2, spec=0.0)
         self.disc(cx, cz, r * 0.36, y - 0.002, hub, amb=0.9, dif=0.4)
 
+    def blower(self, cx, cz, r, y, throat="#1c1d21", blade="#45464b", hub="#2b2c30", hub_r=0.62):
+        """A blower seen from its inlet: a dark throat ringed by fine curved blades on the large tier, round a large hub."""
+        self.disc(cx, cz, r, y, throat, amb=0.9, dif=0.2, spec=0.0)
+        if self.detail:
+            for i in range(28):
+                t = 2 * math.pi * i / 28
+                arc = [(cx + r * k * math.cos(t + 0.5 * (k - 0.66)), y - 0.001, cz + r * k * math.sin(t + 0.5 * (k - 0.66))) for k in (0.66, 0.78, 0.9, 0.97)]
+                self.scene.line(arc, blade, r * 0.04)
+        self.disc(cx, cz, r * hub_r, y - 0.002, hub, amb=0.8, dif=0.45, spec=0.2)
+
     def tube(self, cx, cy, z0, z1, r, color, sides=14):
         """An upright cylinder: its camera-facing strips, then its top."""
         foot = circle(cx, cy, r, sides)
@@ -205,6 +215,9 @@ LETTER_STROKES = {
     "S": [[(1, 1), (0, 1), (0, 0.5), (1, 0.5), (1, 0), (0, 0)]],
     "H": [[(0, 0), (0, 1)], [(1, 0), (1, 1)], [(0, 0.5), (1, 0.5)]],
     "O": [[(0, 0), (1, 0), (1, 1), (0, 1), (0, 0)]],
+    "N": [[(0, 0), (0, 1), (1, 0), (1, 1)]],
+    "U": [[(0, 1), (0, 0), (1, 0), (1, 1)]],
+    "B": [[(0, 0), (0, 1), (0.75, 1), (1, 0.78), (0.75, 0.5), (0, 0.5)], [(0.75, 0.5), (1, 0.25), (0.75, 0), (0, 0)]],
     "G": [[(1, 1), (0, 1), (0, 0), (1, 0), (1, 0.45), (0.5, 0.45)]],
     "i": [[(0.5, 0), (0.5, 0.7)], [(0.5, 0.88), (0.5, 1)]],
     "s": [[(1, 0.7), (0, 0.7), (0, 0.35), (1, 0.35), (1, 0), (0, 0)]],
