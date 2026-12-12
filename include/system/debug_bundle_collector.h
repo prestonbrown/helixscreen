@@ -305,12 +305,13 @@ class DebugBundleCollector {
     static std::string last_klippy_log_stamp(const std::string& log);
 
     /// The latest time Klippy is known to have connected, 0 when none: the last
-    /// "Klippy Connection Established" in @p moonraker_log (local time, read
-    /// only when @p moonraker_clock_is_local) and the last klippy_ready in
-    /// @p journal. @p from names which one won.
+    /// "Klippy Connection Established" in @p moonraker_log, its stamp read in
+    /// the zone of the POSIX rule @p moonraker_posix_tz (nullptr: unknown, so
+    /// skipped), and the last klippy_ready in @p journal. @p from names which
+    /// one won.
     static std::time_t last_klippy_connection(const std::string& moonraker_log,
                                               const std::vector<JournalEntry>& journal,
-                                              bool moonraker_clock_is_local, std::string* from);
+                                              const char* moonraker_posix_tz, std::string* from);
 
     /// The `klipper_log_meta` section. `stale` is true when the log was last
     /// written more than kLogStaleSlackS before Klippy's latest connection (a
