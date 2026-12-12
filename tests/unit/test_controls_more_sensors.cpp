@@ -10,6 +10,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/discovery_of_objects.h"
+#include "../test_helpers/scoped_geometry.h"
 #include "core/update_queue.h"
 #include "i18n_plural.h"
 #include "printer_state.h"
@@ -156,6 +157,30 @@ TEST_CASE_METHOD(ControlsMoreSensorsFixture, "Controls more-sensors row follows 
     lv_obj_t* label = lv_obj_find_by_name(panel_obj, "more_sensors_label");
     REQUIRE(label != nullptr);
     CHECK(std::string(lv_label_get_text(label)) == want);
+}
+
+TEST_CASE_METHOD(ControlsMoreSensorsFixture,
+                 "Controls more-sensors caption stops short of its chevron in a long language",
+                 "[controls][temps][more-sensors][i18n]") {
+    TemperatureSensorManager::instance().discover(
+        helix::test::discovery_of({"temperature_sensor mcu_temp", "temperature_sensor raspberry_pi",
+                                   "temperature_fan exhaust_fan"}));
+    // The 480x320 card is the narrowest that shows the caption beside its chevron.
+    helix::test::ScopedGeometry tiny(480, 320);
+    build_and_activate();
+    // French's caption is wider than the temperature card.
+    helix::SystemSettingsManager::instance().set_language("fr");
+    settle();
+    lv_obj_update_layout(test_screen());
+
+    lv_obj_t* label = lv_obj_find_by_name(panel_obj, "more_sensors_label");
+    REQUIRE(label != nullptr);
+    lv_obj_t* chevron = lv_obj_get_child(list(), -1);
+    lv_area_t text_box;
+    lv_area_t chevron_box;
+    lv_obj_get_coords(label, &text_box);
+    lv_obj_get_coords(chevron, &chevron_box);
+    CHECK(text_box.x2 < chevron_box.x1);
 }
 
 TEST_CASE_METHOD(ControlsMoreSensorsFixture, "Controls more-sensors row is a tap target",

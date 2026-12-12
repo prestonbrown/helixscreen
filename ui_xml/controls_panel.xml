@@ -365,8 +365,8 @@
               <bind_flag_if_eq subject="controls_more_sensors_count" flag="hidden" ref_value="0"/>
               <event_cb trigger="clicked" callback="on_controls_more_sensors"/>
               <text_small name="more_sensors_label"
-                          bind_text="controls_more_sensors" style_text_color="#text_muted" clickable="false"
-                          event_bubble="true"/>
+                          width="0" flex_grow="1" bind_text="controls_more_sensors" style_text_color="#text_muted"
+                          clickable="false" event_bubble="true"/>
               <icon src="chevron_right" size="xs" variant="secondary" clickable="false" event_bubble="true"/>
             </lv_obj>
           </ui_card>
