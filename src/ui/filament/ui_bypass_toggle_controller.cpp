@@ -79,7 +79,7 @@ void BypassToggleController::toggle() {
         return;
     }
 
-    if (pending_bypass_enable_ && lv_tick_elaps(pending_since_) >= kPendingChainMs) {
+    if (pending_bypass_enable_ && pending_expired(backend->get_system_info())) {
         spdlog::warn("[BypassToggle] Unload before bypass never finished; starting over");
         cancel_pending();
     }
@@ -188,6 +188,14 @@ void BypassToggleController::mark_in_flight(bool was_active) {
     in_flight_ = true;
     in_flight_from_ = was_active;
     in_flight_since_ = lv_tick_get();
+}
+
+bool BypassToggleController::pending_expired(const AmsSystemInfo& info) {
+    if (info.is_busy()) {
+        pending_since_ = lv_tick_get();
+        return false;
+    }
+    return lv_tick_elaps(pending_since_) >= kPendingChainMs;
 }
 
 bool BypassToggleController::command_in_flight(const AmsBackend& backend) const {

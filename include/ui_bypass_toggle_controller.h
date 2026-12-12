@@ -39,9 +39,10 @@ class BypassToggleController {
     /// backend has not yet reported the change. Happy Hare's disable homes the
     /// selector (MMU_HOME), which takes several seconds on a QIDI Box.
     static constexpr uint32_t kInFlightMs = 15000;
-    /// How long an armed unload-then-enable chain holds off taps. A Happy Hare
-    /// unload runs 15-40 s; one that fails without an ERROR leaves the lane
-    /// loaded and the chain armed, so a tap after this starts over.
+    /// How long an armed unload-then-enable chain may sit with the backend idle
+    /// before it is given up. A Happy Hare unload runs 15-40 s; one that fails
+    /// without an ERROR leaves the lane loaded and the chain armed. Time the
+    /// backend spends busy does not count, so a slow cold-nozzle unload is kept.
     static constexpr uint32_t kPendingChainMs = 90000;
 
     BypassToggleController() = default;
@@ -110,6 +111,9 @@ class BypassToggleController {
     uint32_t in_flight_since_ = 0;
     /// Remember that a command flipping bypass away from @p was_active went out.
     void mark_in_flight(bool was_active);
+    /// Whether the pending chain has sat kPendingChainMs with the backend idle.
+    /// A busy backend restarts the count, since that is the chain still working.
+    [[nodiscard]] bool pending_expired(const AmsSystemInfo& info);
     /// Whether a tap now lands on a command still in flight.
     [[nodiscard]] bool command_in_flight(const AmsBackend& backend) const;
     /// Continuation armed by ensure_engaged_then(), cleared as soon as it runs

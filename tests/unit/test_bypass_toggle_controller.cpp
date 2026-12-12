@@ -258,9 +258,17 @@ class StuckUnloadBackend : public helix::test::ChainingMockBackend {
   public:
     using ChainingMockBackend::ChainingMockBackend;
     int unload_calls = 0;
+    bool busy = false; ///< the unload still running (a cold nozzle heating first)
     AmsError unload_filament(int /*slot_index*/) override {
         ++unload_calls;
         return AmsErrorHelper::success();
+    }
+    AmsSystemInfo get_system_info() const override {
+        AmsSystemInfo info = ChainingMockBackend::get_system_info();
+        if (busy) {
+            info.action = AmsAction::UNLOADING;
+        }
+        return info;
     }
 };
 } // namespace
@@ -279,6 +287,21 @@ TEST_CASE("bypass toggle chain: a stuck unload holds taps only for a while", "[a
     fx.process_lvgl(BypassToggleController::kPendingChainMs + 100);
     fx.controller.toggle();
     CHECK(fx.backend->unload_calls == 2);
+}
+
+TEST_CASE("bypass toggle chain: a slow unload still running is not given up",
+          "[ams][bypass-home]") {
+    BypassToggleFixtureOf<StuckUnloadBackend> fx;
+    seed_print_state(PrintJobState::STANDBY);
+    fx.controller.toggle();
+    REQUIRE(fx.controller.pending_enable());
+    fx.backend->busy = true;
+
+    fx.process_lvgl(BypassToggleController::kPendingChainMs + 100);
+    fx.controller.toggle();
+    CHECK(fx.backend->unload_calls == 1);
+    CHECK(fx.controller.pending_enable());
+    fx.backend->busy = false;
 }
 
 TEST_CASE("bypass toggle chain: unload completes -> enable fires", "[ams][bypass-home]") {
