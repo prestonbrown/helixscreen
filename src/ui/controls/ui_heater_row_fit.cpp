@@ -34,8 +34,9 @@ void fit_heater_row(lv_obj_t* widget) {
 
     // What the line holds besides the name: the reading, and the icon group's
     // other visible parts with the gaps between them and the name.
+    // The icon group's own gaps, and the gap the line keeps before the reading.
     const int32_t gap = lv_obj_get_style_pad_column(group, LV_PART_MAIN);
-    int32_t reserved = lv_obj_get_width(reading);
+    int32_t reserved = lv_obj_get_width(reading) + gap_beside(line);
     const uint32_t count = lv_obj_get_child_count(group);
     for (uint32_t i = 0; i < count; ++i) {
         lv_obj_t* child = lv_obj_get_child(group, static_cast<int32_t>(i));
