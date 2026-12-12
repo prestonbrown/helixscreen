@@ -1,5 +1,5 @@
 diff --git a/src/drivers/sdl/lv_sdl_window.c b/src/drivers/sdl/lv_sdl_window.c
-index 76d2497ef..e770cc8d1 100644
+index 76d2497ef..99b757c41 100644
 --- a/src/drivers/sdl/lv_sdl_window.c
 +++ b/src/drivers/sdl/lv_sdl_window.c
 @@ -20,6 +20,16 @@
@@ -95,9 +95,17 @@ index 76d2497ef..e770cc8d1 100644
      return dsc->zoom;
  }
  
-@@ -257,12 +293,79 @@ static void sdl_event_handler(lv_timer_t * t)
+@@ -256,13 +292,87 @@ static void sdl_event_handler(lv_timer_t * t)
+                 case SDL_WINDOWEVENT_EXPOSED:
                      lv_sdl_backend_ops.redraw(disp);
                      break;
++#ifdef HELIX_PLATFORM_IOS
++                /* SDL's renderer recentres its viewport on these, which would put
++                 * the canvas back under the Dynamic Island; the placement below
++                 * is put back on each, paired with a RESIZED or not. */
++                case SDL_WINDOWEVENT_SIZE_CHANGED:
++                case SDL_WINDOWEVENT_DISPLAY_CHANGED:
++#endif
                  case SDL_WINDOWEVENT_RESIZED:
 -                    dsc->ignore_size_chg = 1;
 -                    int32_t hres = (int32_t)((float)(event.window.data1) / dsc->zoom);
@@ -180,7 +188,7 @@ index 76d2497ef..e770cc8d1 100644
                      break;
                  case SDL_WINDOWEVENT_CLOSE:
                      lv_display_delete(disp);
-@@ -272,15 +375,152 @@ static void sdl_event_handler(lv_timer_t * t)
+@@ -272,16 +382,152 @@ static void sdl_event_handler(lv_timer_t * t)
              }
          }
          if(event.type == SDL_QUIT) {
@@ -203,9 +211,9 @@ index 76d2497ef..e770cc8d1 100644
 +            extern void helix_notify_app_foregrounded(void);
 +            helix_notify_app_foregrounded();
 +        }
-+    }
-+}
-+
+     }
+ }
+ 
 +#ifdef HELIX_SDL_APP_SCREEN
 +/* On Android LVGL draws at the native surface size: how large the UI reads on a
 + * dense panel is the UI scale's job (src/application/application_display.cpp),
@@ -302,8 +310,7 @@ index 76d2497ef..e770cc8d1 100644
 +    /* SDL centres a logical size on the whole surface; the safe area is not
 +     * centred (the top inset outgrows the bottom one upright), so the canvas is
 +     * placed in it by hand. SDL maps touch through this viewport and scale, and
-+     * resets both on each size change, before this runs again for the
-+     * SDL_WINDOWEVENT_RESIZED that comes with it. */
++     * resets both on each size or display change, after which this runs again. */
 +    {
 +        const SDL_Rect viewport = {placement.x, placement.y, placement.w, placement.h};
 +        SDL_RenderSetScale(renderer, 1.0f, 1.0f);
@@ -317,7 +324,7 @@ index 76d2497ef..e770cc8d1 100644
 +            "logical resolution unchanged: %dx%d (native %dx%d, %.1fx)",
 +            logical_w, logical_h, native_w, native_h, (double)scale);
 +        return;
-     }
++    }
 +
 +    lv_sdl_window_t * dsc = lv_display_get_driver_data(disp);
 +    dsc->ignore_size_chg = 1;
@@ -331,12 +338,13 @@ index 76d2497ef..e770cc8d1 100644
 +    HELIX_APP_LOG(HELIX_APP_LOG_INFO,
 +        "logical %dx%d -> %dx%d (native %dx%d, %.1fx)",
 +        prev_w, prev_h, logical_w, logical_h, native_w, native_h, (double)scale);
- }
++}
 +#endif
- 
++
  static lv_result_t window_create(lv_display_t * disp)
  {
-@@ -297,24 +537,124 @@ static lv_result_t window_create(lv_display_t * disp)
+     LV_ASSERT(disp != NULL);
+@@ -297,24 +543,124 @@ static lv_result_t window_create(lv_display_t * disp)
  #if LV_SDL_FULLSCREEN
      flag |= SDL_WINDOW_FULLSCREEN;
  #endif
@@ -463,7 +471,7 @@ index 76d2497ef..e770cc8d1 100644
      return LV_RESULT_OK;
  }
  
-@@ -339,19 +679,24 @@ static void res_chg_event_cb(lv_event_t * e)
+@@ -339,19 +685,24 @@ static void res_chg_event_cb(lv_event_t * e)
  
  static void release_disp_cb(lv_event_t * e)
  {
