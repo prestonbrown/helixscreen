@@ -158,6 +158,7 @@ All developer documentation lives here. When working on features, look up the re
 | `printer-research/FLASHFORGE_CREATOR5_FIRMWARE.md` | Creator 5 stock firmware RE: decryption, image layout, stock UI features vs HelixScreen |
 | `printer-research/ANYCUBIC_ACE_DRIVER_LANDSCAPE.md` | Every ACE Pro / ACE 2 Klipper driver project: lineage, status surfaces, which backend reads each. Read before touching ACE detection |
 | `printer-research/ANYCUBIC_ACE_KOBRA_S1_LOG_ANALYSIS.md` | Kobra S1 + ACE Pro real-log analysis: the ACEPRO driver on the `klipper-kobra-s1` firmware (`[ace_status]`), command surface, inventory model |
+| `printer-research/BAMBU_LAN_PROTOCOL_RESEARCH.md` | Bambu Lab LAN protocol: MQTT topics and commands, the unsolved remote print start, FTPS, camera, authorization control. Read before any Bambu backend work |
 
 ## Reference
 

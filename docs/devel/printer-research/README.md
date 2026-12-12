@@ -55,6 +55,7 @@ documents below record which.
 | [ANYCUBIC_ACE_DRIVER_LANDSCAPE.md](ANYCUBIC_ACE_DRIVER_LANDSCAPE.md) | Every Klipper driver for the ACE Pro / ACE 2 Pro (Kobra-S1/ACEPRO and its forks, multiACE, AFC, ace2k): lineage, status surfaces, which HelixScreen backend reads each |
 | [ANYCUBIC_ACE_KOBRA_S1_LOG_ANALYSIS.md](ANYCUBIC_ACE_KOBRA_S1_LOG_ANALYSIS.md) | ACE Pro on the mainline-Python Kobra S1 fork, from real logs; raw samples in [`kobra-s1-ace-1098/`](kobra-s1-ace-1098/README.md) |
 | [BTT_K_TOUCH_HARDWARE.md](BTT_K_TOUCH_HARDWARE.md) | K-Touch (ESP32-S3) hardware recon and stock firmware layout |
+| [BAMBU_LAN_PROTOCOL_RESEARCH.md](BAMBU_LAN_PROTOCOL_RESEARCH.md) | Bambu Lab LAN protocol (MQTT, FTPS, camera, authorization) for a future native backend; why the bambu-moonraker-shim is no base for it |
 | [KLIPPER_FORKS_AND_PORTS.md](KLIPPER_FORKS_AND_PORTS.md) | Vendor Klipper reimplementations, how vendors skip Moonraker, MQTT-vs-Moonraker transport notes |
 
 ## Add-on touchscreens
