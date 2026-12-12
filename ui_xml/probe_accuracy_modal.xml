@@ -15,8 +15,7 @@
       <bind_flag_if_not_eq subject="probe_acc_state" flag="hidden" ref_value="1"/>
       <!-- Progress text: "Sample 3 of 10: z=1.2341" -->
       <text_muted name="probe_acc_progress_text"
-                  width="100%" text="Preparing..." translation_tag="Preparing..." bind_text="probe_acc_progress_text"
-                  style_text_align="center"/>
+                  width="100%" text="Preparing..." bind_text="probe_acc_progress_text" style_text_align="center"/>
       <!-- Progress bar -->
       <progress_bar name="probe_acc_progress_bar" width="90%" bind_value="probe_acc_progress"/>
     </lv_obj>
@@ -81,8 +80,8 @@
       <icon src="alert_circle" size="lg" variant="danger"/>
       <text_heading width="100%" text="Probe Accuracy Failed" style_text_align="center"/>
       <text_muted name="probe_acc_error_text"
-                  width="100%" text="An error occurred." translation_tag="An error occurred."
-                  bind_text="probe_acc_error_msg" long_mode="wrap" style_text_align="left"/>
+                  width="100%" text="An error occurred." bind_text="probe_acc_error_msg" long_mode="wrap"
+                  style_text_align="left"/>
     </lv_obj>
 
     <dialog_frame-footer>

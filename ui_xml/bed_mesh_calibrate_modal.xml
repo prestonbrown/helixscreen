@@ -16,8 +16,7 @@
       <bind_flag_if_not_eq subject="bed_mesh_calibrate_state" flag="hidden" ref_value="1"/>
       <!-- Progress text -->
       <text_muted name="probe_progress_text"
-                  width="100%" text="Initializing..." translation_tag="Initializing..." bind_text="bed_mesh_probe_text"
-                  style_text_align="center"/>
+                  width="100%" text="Initializing..." bind_text="bed_mesh_probe_text" style_text_align="center"/>
       <!-- Determinate progress bar (hidden when indeterminate) -->
       <progress_bar name="probe_progress_bar" width="90%" bind_value="bed_mesh_probe_progress">
         <bind_flag_if_eq subject="bed_mesh_probe_indeterminate" flag="hidden" ref_value="1"/>
@@ -40,8 +39,8 @@
       <!-- Profile name input -->
       <text_input name="calibrate_profile_name_input"
                   width="100%" height="#input_height" placeholder_text="Profile name (e.g., default)"
-                  placeholder_tag="Profile name (e.g., default)" translation_tag="Profile name (e.g., default)"
-                  bind_text="bed_mesh_calibrate_name" style_margin_top="#space_xs"/>
+                  placeholder_tag="Profile name (e.g., default)" bind_text="bed_mesh_calibrate_name"
+                  style_margin_top="#space_xs"/>
     </lv_obj>
     <!-- ============================================================ -->
     <!-- STATE: ERROR (state=3) - Error message -->
@@ -57,8 +56,7 @@
       <text_heading text="Calibration Failed"/>
       <!-- Error message (bound to subject) -->
       <text_muted name="error_message_label"
-                  width="100%" text="An error occurred during calibration."
-                  translation_tag="An error occurred during calibration." bind_text="bed_mesh_error_message"
+                  width="100%" text="An error occurred during calibration." bind_text="bed_mesh_error_message"
                   long_mode="wrap" style_text_align="left"/>
     </lv_obj>
     <!-- Button rows, one per state; each carries its own top divider. -->

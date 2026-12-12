@@ -79,6 +79,11 @@ class ProjectRegistry:
     # for that attribute (e.g. setting_toggle_row's `disabled` is a subject
     # name, shadowing lv_obj's boolean of the same name).
 
+    bound_text_props: dict[str, list[tuple[str, str, str]]] = field(default_factory=dict)
+    # component tag -> [(text prop, tag prop, subject prop)] for each child that
+    # takes text="$text" translation_tag="$tag" bind_text="$subject": static text
+    # or a subject, whichever the caller supplies.
+
     @classmethod
     def from_files(cls, paths: list[Path]) -> ProjectRegistry:
         """Scan all files and merge definitions into a single registry."""
@@ -103,6 +108,8 @@ class ProjectRegistry:
         self.event_callback_names |= other.event_callback_names
         self.font_names |= other.font_names
         self.component_view_names.update(other.component_view_names)
+        for comp_tag, triples in other.bound_text_props.items():
+            self.bound_text_props.setdefault(comp_tag, []).extend(triples)
         for comp_tag, params in other.component_params.items():
             if comp_tag in self.component_params:
                 self.component_params[comp_tag] |= params
@@ -424,6 +431,15 @@ def _collect_registry_from_file(path: Path) -> ProjectRegistry:
 
         if prop_types:
             registry.component_params[component_tag] = prop_types
+
+        for elem in elements:
+            attrs = elem.attributes
+            values = [attrs.get(k, "") for k in ("text", "translation_tag", "bind_text")]
+            if all(v.startswith("$") and len(v) > 1 for v in values):
+                text_prop, tag_prop, subject_prop = (v[1:] for v in values)
+                registry.bound_text_props.setdefault(component_tag, []).append(
+                    (text_prop, tag_prop, subject_prop)
+                )
 
         # Find the primary <view> (direct child of <component>) with an extends attr
         for elem in elements:

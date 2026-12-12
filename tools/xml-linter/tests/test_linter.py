@@ -631,11 +631,46 @@ class TestLinterTextAfterBindText:
     def test_text_after_bind_text_is_refused(self, schema: Schema, tmp_path: Path) -> None:
         assert self._late(schema, tmp_path, 'bind_text="s" text="0.000"') == ["text"]
 
-    def test_translation_tag_after_bind_text_is_refused(self, schema: Schema, tmp_path: Path) -> None:
+    def test_translation_tag_with_bind_text_is_refused_in_any_order(
+        self, schema: Schema, tmp_path: Path
+    ) -> None:
         assert self._late(schema, tmp_path, 'bind_text="s" translation_tag="Off"') == ["translation_tag"]
+        assert self._late(schema, tmp_path, 'translation_tag="Off" bind_text="s"') == ["translation_tag"]
 
     def test_text_before_bind_text_is_clean(self, schema: Schema, tmp_path: Path) -> None:
-        assert self._late(schema, tmp_path, 'text="0.000" translation_tag="Off" bind_text="s"') == []
+        assert self._late(schema, tmp_path, 'text="0.000" bind_text="s"') == []
+
+    def test_a_component_child_taking_both_as_props_is_clean(
+        self, schema: Schema, tmp_path: Path
+    ) -> None:
+        assert self._late(schema, tmp_path, 'text="$t" translation_tag="$t_tag" bind_text="$t_subject"') == []
+
+    def test_a_caller_giving_a_literal_and_a_subject_must_clear_the_tag(
+        self, schema: Schema, tmp_path: Path
+    ) -> None:
+        from helix_xml_linter.crossref import ProjectRegistry
+
+        comp = tmp_path / "titled.xml"
+        comp.write_text(
+            '<component><api><prop name="title" type="string" default=""/>'
+            '<prop name="title_tag" type="string" default=""/>'
+            '<prop name="title_subject" type="string" default=""/></api>'
+            '<view extends="lv_obj"><lv_label text="$title" translation_tag="$title_tag" '
+            'bind_text="$title_subject"/></view></component>'
+        )
+
+        def refused(attrs: str) -> list[str]:
+            caller = tmp_path / "caller.xml"
+            caller.write_text(f'<component><view extends="lv_obj"><titled {attrs}/></view></component>')
+            registry = ProjectRegistry.from_files([comp, caller])
+            result = Linter(schema, LinterConfig(enable_xref=False), project_registry=registry).lint_file(caller)
+            return [d.attribute for d in result.diagnostics if d.check == CheckType.TEXT_AFTER_BIND_TEXT]
+
+        assert refused('title="Timelapse" title_subject="s"') == ["title_tag"]
+        assert refused('title="Timelapse" title_tag="Timelapse" title_subject="s"') == ["title_tag"]
+        assert refused('title="Timelapse" title_tag="" title_subject="s"') == []
+        assert refused('title="Timelapse"') == []
+        assert refused('title_subject="s"') == []
 
     def test_text_without_bind_text_is_clean(self, schema: Schema, tmp_path: Path) -> None:
         assert self._late(schema, tmp_path, 'text="0.000" long_mode="dots"') == []

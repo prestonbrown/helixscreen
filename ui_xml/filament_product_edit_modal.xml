@@ -86,9 +86,10 @@
     <!-- Actions: secondary = Delete / Restore Defaults (hidden in Add mode), primary = Save -->
     <dialog_frame-footer>
       <modal_button_row secondary_text="Delete"
-                        secondary_subject="$secondary_text_subject" secondary_show_subject="$show_secondary_subject"
-                        secondary_variant="primary" secondary_callback="filament_product_secondary_cb"
-                        primary_text="Save" primary_callback="filament_product_save_cb"/>
+                        secondary_tag="" secondary_subject="$secondary_text_subject"
+                        secondary_show_subject="$show_secondary_subject" secondary_variant="primary"
+                        secondary_callback="filament_product_secondary_cb" primary_text="Save"
+                        primary_callback="filament_product_save_cb"/>
     </dialog_frame-footer>
   </view>
 </component>

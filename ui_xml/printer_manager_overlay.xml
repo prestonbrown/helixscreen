@@ -151,7 +151,7 @@
           <setting_group_header title="SOFTWARE" event_bubble="true"/>
           <!-- The firmware row names the Klipper fork the printer runs. -->
           <setting_info_row name="pm_row_klipper"
-                            label="Klipper" icon="toy_brick_outline" bind_label="klipper_firmware_name"
+                            label="Klipper" label_tag="" icon="toy_brick_outline" bind_label="klipper_firmware_name"
                             event_bubble="true" bind_value="klipper_version"/>
           <setting_info_row name="pm_row_moonraker"
                             label="Moonraker" icon="toy_brick_outline" event_bubble="true"

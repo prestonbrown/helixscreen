@@ -109,28 +109,74 @@ class Linter:
         if self._should_skip_element(element):
             return diagnostics
 
-        # A label applies its attributes in written order, so text= or a
-        # translation_tag= after bind_text= overwrites the bound value when the
-        # widget is built: one made while its subject already holds a value shows
-        # the placeholder until the value next changes.
+        # A label applies its attributes in written order, so text= after
+        # bind_text= overwrites the bound value when the widget is built. A
+        # translation_tag= on a bound label is worse in any order: the label
+        # re-applies the tag's text on every language switch, over whatever the
+        # binding last showed.
         names = list(element.attributes)
         if "bind_text" in names:
             bind_at = names.index("bind_text")
-            for late in ("text", "translation_tag"):
-                if late in names and names.index(late) > bind_at:
-                    diagnostics.append(
-                        Diagnostic(
-                            file=element.source_file,
-                            line=element.line,
-                            column=element.column,
-                            severity=Severity.ERROR,
-                            check=CheckType.TEXT_AFTER_BIND_TEXT,
-                            message=f"{late}= after bind_text= overwrites the bound value; "
-                            "write it before bind_text=",
-                            element=element.tag,
-                            attribute=late,
-                        )
+            if "text" in names and names.index("text") > bind_at:
+                diagnostics.append(
+                    Diagnostic(
+                        file=element.source_file,
+                        line=element.line,
+                        column=element.column,
+                        severity=Severity.ERROR,
+                        check=CheckType.TEXT_AFTER_BIND_TEXT,
+                        message="text= after bind_text= overwrites the bound value; "
+                        "write it before bind_text=",
+                        element=element.tag,
+                        attribute="text",
                     )
+                )
+            tag = element.attributes.get("translation_tag", "")
+            bound = element.attributes["bind_text"]
+            # A component child with both as $props is plumbing: the caller
+            # supplies static text or a subject, and the caller check below
+            # refuses a caller that supplies both.
+            plumbing = tag.startswith("$") and bound.startswith("$")
+            if tag and bound and not plumbing:
+                diagnostics.append(
+                    Diagnostic(
+                        file=element.source_file,
+                        line=element.line,
+                        column=element.column,
+                        severity=Severity.ERROR,
+                        check=CheckType.TEXT_AFTER_BIND_TEXT,
+                        message="translation_tag= on a bound label re-applies the tag's text "
+                        "over the bound value on a language switch; drop it",
+                        element=element.tag,
+                        attribute="translation_tag",
+                    )
+                )
+
+        # A caller that gives such a component a literal text and a subject: the
+        # literal implies the tag, which then overwrites the bound value on a
+        # language switch.
+        registry = self._project_registry
+        triples = registry.bound_text_props.get(element.tag, []) if registry else []
+        for text_prop, tag_prop, subject_prop in triples:
+            literal = element.attributes.get(text_prop, "")
+            subject = element.attributes.get(subject_prop, "")
+            is_literal = bool(literal) and not literal.startswith(("$", "#", "@"))
+            tag_cleared = element.attributes.get(tag_prop) == ""
+            if is_literal and subject and not tag_cleared:
+                diagnostics.append(
+                    Diagnostic(
+                        file=element.source_file,
+                        line=element.line,
+                        column=element.column,
+                        severity=Severity.ERROR,
+                        check=CheckType.TEXT_AFTER_BIND_TEXT,
+                        message=f"{text_prop}= with {subject_prop}= gives the bound label a "
+                        f"translation tag that overwrites it on a language switch; "
+                        f'write {tag_prop}=""',
+                        element=element.tag,
+                        attribute=tag_prop,
+                    )
+                )
 
         # Resolve the widget name (may be a component that extends a real widget)
         widget_name = self._resolve_widget_name(element, extends_map)

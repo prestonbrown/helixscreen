@@ -331,7 +331,7 @@
           </lv_obj>
         </if>
         <wizard_frame_footer name="zo_footer"
-                             back_text="Back" back_callback="on_zoffset_back_clicked" back_name="btn_abort"
+                             back_text="Back" back_tag="" back_callback="on_zoffset_back_clicked" back_name="btn_abort"
                              back_subject="zoffset_back_text" compact_texts="2" back_compact_subject="zoffset_back_text"
                              skip_callback="on_zoffset_skip_clicked" skip_hide_subject="zoffset_not_run"
                              primary_text="Paper drags: done" primary_callback="on_zoffset_accept_clicked"

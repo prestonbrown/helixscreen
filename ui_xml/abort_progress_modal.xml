@@ -13,8 +13,8 @@
       <spinner size="lg"/>
       <!-- Progress message (dynamically bound to abort_progress_message subject) -->
       <text_muted name="abort_message_label"
-                  width="100%" text="Processing..." translation_tag="Processing..." bind_text="abort_progress_message"
-                  long_mode="wrap" style_text_align="center"/>
+                  width="100%" text="Processing..." bind_text="abort_progress_message" long_mode="wrap"
+                  style_text_align="center"/>
       <!-- E-Stop escape hatch. The body gap alone spaces it from the message, so
            at 480x272 it sits whole on the card with nothing to scroll to. -->
       <ui_button name="abort_estop_btn"

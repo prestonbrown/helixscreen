@@ -14,7 +14,7 @@
 
     <!-- ==================== HEADER ==================== -->
     <header_bar name="overlay_header"
-                z_offset_save_subject="" title="New Spool: Step 1 of 3" title_tag="New Spool"
+                z_offset_save_subject="" title="New Spool: Step 1 of 3" title_tag=""
                 title_subject="spool_wizard_step_label"/>
 
     <!-- ==================== CONTENT AREA ==================== -->

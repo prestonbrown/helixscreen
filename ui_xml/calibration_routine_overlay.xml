@@ -30,7 +30,7 @@
         style_bg_color="#card_bg" style_pad_all="0" style_pad_gap="0" style_border_width="0" scrollable="false"
         flex_flow="column">
     <header_bar name="overlay_header"
-                title="Calibration" title_subject="cal_routine_title" title_long_mode="dots"
+                title="Calibration" title_tag="" title_subject="cal_routine_title" title_long_mode="dots"
                 back_button_callback="on_cal_routine_back"/>
     <!-- ================================================================ -->
     <!-- INTRO (0) -->

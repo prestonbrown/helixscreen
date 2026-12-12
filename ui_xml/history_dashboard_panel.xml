@@ -107,7 +107,7 @@
                 height="content" style_pad_all="0" flex_flow="row" style_flex_main_place="space_between"
                 style_flex_cross_place="center" scrollable="false">
           <text_muted text="Prints Trend"/>
-          <text_small name="trend_period" text="Last 7 days" translation_tag="Last 7 days" bind_text="trend_period"/>
+          <text_small name="trend_period" text="Last 7 days" bind_text="trend_period"/>
         </lv_obj>
         <!-- Chart container - will be populated by C++ -->
         <lv_obj name="trend_chart_container"

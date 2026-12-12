@@ -38,7 +38,8 @@
     <lv_obj name="player_top_bar" width="100%" height="content" align="top_mid" style_pad_all="0" scrollable="false">
       <style name="bar"/>
       <bind_flag_if_eq subject="timelapse_player_controls" flag="hidden" ref_value="0"/>
-      <header_bar name="player_header" title="Timelapse" title_subject="timelapse_player_title" title_transform="none"/>
+      <header_bar name="player_header"
+                  title="Timelapse" title_tag="" title_subject="timelapse_player_title" title_transform="none"/>
     </lv_obj>
     <!-- Bottom bar: play/pause/replay, elapsed, scrub, total -->
     <lv_obj name="player_bottom_bar"
