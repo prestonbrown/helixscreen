@@ -1549,6 +1549,23 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     std::optional<zmod_direct_feed::Settings> zmod_feed_;
     /// SAVE_ZMOD_DATA is defined. Set once by set_discovery() before start().
     bool has_zmod_settings_macro_ = false;
+    /// The lessWaste/bambufy _IFS_VARS macro is defined, rows or not: the
+    /// plugin owns bypass. Set once by set_discovery() before start().
+    bool has_ifs_vars_macro_ = false;
+    /// The bypass state a write just asked the firmware for, reported until a
+    /// frame shows it, the write fails, or a frame after the write's answer
+    /// shows otherwise.
+    std::optional<bool> bypass_pending_;
+    /// The pending write has been answered.
+    bool bypass_write_answered_ = false;
+    /// What the firmware's own state says bypass is.
+    [[nodiscard]] bool firmware_bypass_locked() const;
+    /// Settle bypass_pending_ against a frame just applied.
+    void settle_bypass_pending_locked();
+    /// Send @p gcode as the write switching bypass to @p target;
+    /// @p on_answered runs on main once the firmware has taken it.
+    AmsError send_bypass_write(const std::string& gcode, bool target,
+                               std::function<void()> on_answered = nullptr);
     /// Where the user's settings wait while direct feed is on. Main thread.
     std::unique_ptr<zmod_direct_feed::SavedSettingsStore> direct_feed_store_ =
         std::make_unique<zmod_direct_feed::ConfigSavedSettingsStore>();

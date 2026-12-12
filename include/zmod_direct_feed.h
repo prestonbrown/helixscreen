@@ -21,8 +21,8 @@
 
 namespace helix::zmod_direct_feed {
 
-/// The three settings as Z-Mod reads them. A missing or non-integer variable
-/// reads as Z-Mod's own default, as its macros do.
+/// The three settings as Z-Mod reads them. A missing, non-integer or
+/// out-of-range variable reads as Z-Mod's own default, as GET_ZMOD_DATA does.
 struct Settings {
     int autoinsert = 1;
     int silent = 0;

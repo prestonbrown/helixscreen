@@ -5,12 +5,15 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ad5x_ifs_test_fixtures.h"
+#include "../test_helpers/scoped_config_write_counter.h"
 #include "ams_backend_ad5x_ifs.h"
+#include "config.h"
 #include "core/update_queue.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
 #include "test_helpers/ad5x_ifs_test_access.h"
 #include "test_helpers/backend_harness.h"
+#include "test_helpers/config_test_access.h"
 #include "test_helpers/registered_backend.h"
 #include "zmod_direct_feed.h"
 
@@ -76,12 +79,36 @@ struct DirectFeedRig : helix::test::Ad5xRunoutFixture {
         // G-code is refused while Klipper reads as halted.
         get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
         helix::PrinterDiscovery hw;
-        hw.parse_objects(json::array({"zmod_ifs", "zmod_color", "gcode_macro SAVE_ZMOD_DATA"}));
-        hw.set_server_takes_print_start_tools(true);
-        backend.set_discovery(hw);
+        discover({});
         Ad5xIfsTestAccess::set_direct_feed_store(
             backend, std::make_unique<FakeStore>(store, [this] { return scripts().size(); }));
         Ad5xIfsTestAccess::set_head_switch(backend, true, false);
+    }
+
+    /// Discovery of a stock Z-Mod AD5X plus @p extra objects.
+    void discover(const std::vector<std::string>& extra) {
+        json objects = json::array({"zmod_ifs", "zmod_color", "gcode_macro SAVE_ZMOD_DATA"});
+        for (const auto& o : extra) {
+            objects.push_back(o);
+        }
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(objects);
+        hw.set_server_takes_print_start_tools(true);
+        backend.set_discovery(hw);
+    }
+
+    void variables(const json& vars) {
+        backend.fire_status(json{{"save_variables", {{"variables", vars}}}});
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
+    bool sent_zmod_settings() {
+        for (const auto& script : scripts()) {
+            if (script.rfind("SAVE_ZMOD_DATA", 0) == 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     ~DirectFeedRig() override {
@@ -210,4 +237,150 @@ TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: refused while a print runs o
     CHECK_FALSE(backend.disable_bypass().success());
     CHECK(scripts().empty());
     CHECK(store->saves == 0);
+}
+
+TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: absent or out-of-range keys read as defaults",
+                 "[ams][ad5x_ifs][direct_feed]") {
+    SECTION("an untouched Z-Mod has no rows") {
+        variables(json::object());
+    }
+    SECTION("values GET_ZMOD_DATA would not accept") {
+        variables({{"autoinsert", 7}, {"silent", 3}, {"use_trash_on_print", -1}});
+        CHECK_FALSE(backend.is_bypass_active());
+    }
+    REQUIRE(backend.enable_bypass().success());
+    CHECK(store->record == Settings{1, 0, 1});
+}
+
+TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: enable waits for the printer's settings",
+                 "[ams][ad5x_ifs][direct_feed]") {
+    CHECK_FALSE(backend.enable_bypass().success());
+    CHECK(scripts().empty());
+    CHECK(store->saves == 0);
+}
+
+TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: a plugin or module machine gets no Z-Mod write",
+                 "[ams][ad5x_ifs][direct_feed]") {
+    SECTION("the plugin's macro before it has written any row") {
+        discover({"gcode_macro _IFS_VARS"});
+    }
+    SECTION("the standalone module") {
+        Ad5xIfsTestAccess::set_module_live(backend, true);
+    }
+    firmware_settings(1, 0, 1);
+
+    backend.enable_bypass();
+    backend.disable_bypass();
+    CHECK_FALSE(sent_zmod_settings());
+    CHECK(store->saves == 0);
+}
+
+TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: the plugin's bypass writes its own switch",
+                 "[ams][ad5x_ifs][direct_feed]") {
+    discover({"gcode_macro _IFS_VARS"});
+    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
+    firmware_settings(1, 0, 1);
+
+    REQUIRE(backend.enable_bypass().success());
+    REQUIRE(backend.disable_bypass().success());
+    CHECK(scripts() == std::vector<std::string>{"_IFS_VARS external=1", "_IFS_VARS external=0"});
+}
+
+TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: bypass reads on from the moment it is asked",
+                 "[ams][ad5x_ifs][direct_feed]") {
+    firmware_settings(1, 0, 1);
+    REQUIRE(backend.enable_bypass().success());
+    CHECK(backend.is_bypass_active());
+
+    SECTION("a frame from before the write changes nothing") {
+        firmware_settings(1, 0, 1);
+        CHECK(backend.is_bypass_active());
+    }
+    SECTION("a failed write drops it") {
+        fail_last_script();
+        CHECK_FALSE(backend.is_bypass_active());
+    }
+    SECTION("a frame after the answer that shows no direct feed drops it") {
+        answer_last_script();
+        firmware_settings(1, 0, 1);
+        CHECK_FALSE(backend.is_bypass_active());
+    }
+    SECTION("the firmware's own frame takes over") {
+        firmware_settings(0, 2, 0);
+        answer_last_script();
+        firmware_settings(1, 1, 1);
+        CHECK_FALSE(backend.is_bypass_active());
+    }
+}
+
+TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: bypass on is offered without the override",
+                 "[ams][ad5x_ifs][direct_feed]") {
+    firmware_settings(1, 0, 1);
+    CHECK_FALSE(backend.get_system_info().supports_bypass);
+
+    firmware_settings(1, 2, 1);
+    CHECK(backend.get_system_info().supports_bypass);
+}
+
+TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: leaving direct feed in Z-Mod drops the record",
+                 "[ams][ad5x_ifs][direct_feed]") {
+    store->record = Settings{1, 1, 2};
+    firmware_settings(0, 2, 0);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(store->record.has_value());
+
+    SECTION("left in Z-Mod's own menu") {
+        firmware_settings(1, 1, 1);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK_FALSE(store->record.has_value());
+    }
+    SECTION("not while HelixScreen's own enable is on its way") {
+        store->record.reset();
+        firmware_settings(1, 1, 2);
+        REQUIRE(backend.enable_bypass().success());
+        firmware_settings(1, 1, 2);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(store->record == Settings{1, 1, 2});
+    }
+}
+
+TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: the plugin's bypass also sends no lane map",
+                 "[ams][ad5x_ifs][direct_feed]") {
+    discover({"gcode_macro _IFS_VARS"});
+    Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(backend, false);
+    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
+    const json tools = json::array({1, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5});
+
+    variables({{"less_waste_tools", tools}, {"less_waste_external", 0}});
+    REQUIRE(backend.print_start_params({{0, 2}}) == helix::PrintStartParams{{"tools", "3"}});
+
+    variables({{"less_waste_tools", tools}, {"less_waste_external", 1}});
+    CHECK(backend.print_start_params({{0, 2}}).empty());
+}
+
+TEST_CASE("Z-Mod direct feed: a restore never writes SILENT=2 back",
+          "[ams][ad5x_ifs][direct_feed]") {
+    CHECK(helix::zmod_direct_feed::restore_gcode(Settings{0, 2, 0}) == "SAVE_ZMOD_DATA SILENT=0");
+}
+
+TEST_CASE("Z-Mod direct feed: the saved settings live in the printer's own config",
+          "[ams][ad5x_ifs][direct_feed]") {
+    HelixTestFixture fixture;
+    ScopedConfigWriteCounter writes;
+    helix::Config& config = *helix::Config::get_instance();
+    std::string& printer = helix::ConfigTestAccess::active_printer_id(config);
+    const std::string own = printer;
+    helix::zmod_direct_feed::ConfigSavedSettingsStore store;
+
+    store.save(Settings{0, 1, 2});
+    CHECK(writes.writes() == 1);
+    CHECK(store.load() == Settings{0, 1, 2});
+
+    printer = own + "-other";
+    CHECK_FALSE(store.load().has_value());
+    printer = own;
+
+    store.clear();
+    CHECK(writes.writes() == 2);
+    CHECK_FALSE(store.load().has_value());
 }

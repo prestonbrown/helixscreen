@@ -13,19 +13,22 @@ namespace helix::zmod_direct_feed {
 
 namespace {
 
+/// Per printer (under Config::df()); vendor-named, so it stays in this module.
 constexpr const char* kRecordKey = "ams/zmod_direct_feed_saved";
 
-Settings read_fields(const nlohmann::json& obj, const Settings& fallback) {
-    Settings s = fallback;
-    if (const auto v = json_util::read_integer_field(obj, "autoinsert")) {
-        s.autoinsert = *v;
-    }
-    if (const auto v = json_util::read_integer_field(obj, "silent")) {
-        s.silent = *v;
-    }
-    if (const auto v = json_util::read_integer_field(obj, "use_trash_on_print")) {
-        s.use_trash_on_print = *v;
-    }
+/// @p key's value when it is an integer in [0, @p max], else @p fallback: a
+/// value outside the range reads as the default, as GET_ZMOD_DATA reads it.
+int read_setting(const nlohmann::json& obj, const char* key, int max, int fallback) {
+    const auto v = json_util::read_integer_field(obj, key);
+    return v && *v >= 0 && *v <= max ? *v : fallback;
+}
+
+Settings read_fields(const nlohmann::json& obj) {
+    const Settings defaults;
+    Settings s;
+    s.autoinsert = read_setting(obj, "autoinsert", 1, defaults.autoinsert);
+    s.silent = read_setting(obj, "silent", 2, defaults.silent);
+    s.use_trash_on_print = read_setting(obj, "use_trash_on_print", 2, defaults.use_trash_on_print);
     return s;
 }
 
@@ -37,7 +40,7 @@ std::string save_call(const Settings& s) {
 } // namespace
 
 Settings read_settings(const nlohmann::json& variables) {
-    return read_fields(variables, Settings{});
+    return read_fields(variables);
 }
 
 std::string enable_gcode() {
@@ -61,7 +64,7 @@ std::optional<Settings> ConfigSavedSettingsStore::load() const {
     if (!record.is_object()) {
         return std::nullopt;
     }
-    return read_fields(record, Settings{});
+    return read_fields(record);
 }
 
 void ConfigSavedSettingsStore::save(const Settings& s) {
