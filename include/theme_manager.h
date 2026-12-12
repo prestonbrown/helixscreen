@@ -634,7 +634,7 @@ void theme_manager_refresh_base_font(lv_display_t* display); // NAMESPACE_OK: th
  *
  * Both must follow LayoutManager::type() so a --layout override and the XML
  * that branches on them agree. LayoutManager isn't constructed until
- * late startup, so the startup seed (theme_manager_init) still uses
+ * late startup (Application's Phase 8b), so the startup seed (theme_manager_init) still uses
  * detect_layout_type(); once LayoutManager is up, call this to publish the
  * override-aware value. theme_manager_refresh_layout_constants() also calls it
  * internally, but that runs before LayoutManager::init() on the startup

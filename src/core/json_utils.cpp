@@ -124,7 +124,12 @@ ObjectBuilder& ObjectBuilder::add(const char* key, int value) {
     return *this;
 }
 
-ObjectBuilder& ObjectBuilder::add(const char* key, std::int64_t value) {
+ObjectBuilder& ObjectBuilder::add(const char* key, long value) {
+    object_[key] = value;
+    return *this;
+}
+
+ObjectBuilder& ObjectBuilder::add(const char* key, long long value) {
     object_[key] = value;
     return *this;
 }

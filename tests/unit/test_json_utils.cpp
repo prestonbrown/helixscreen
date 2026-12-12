@@ -653,10 +653,15 @@ TEST_CASE("string_array over a runtime list keeps order, duplicates and emptines
 TEST_CASE("ObjectBuilder stores a 64-bit value past the int range as an integer",
           "[json_utils][builder]") {
     const std::int64_t big = 1'700'000'000'000LL;
-    const json built = helix::json_util::ObjectBuilder().add("timestamp", big).add("n", 3).build();
+    // long and long long are distinct types on every target; both must store the value.
+    const json built = helix::json_util::ObjectBuilder()
+                           .add("timestamp", big)
+                           .add("ll", static_cast<long long>(big))
+                           .add("n", 3)
+                           .build();
     REQUIRE(built["timestamp"].is_number_integer());
     CHECK(built["timestamp"].get<std::int64_t>() == big);
-    CHECK(built.dump() == R"({"n":3,"timestamp":1700000000000})");
+    CHECK(built.dump() == R"({"ll":1700000000000,"n":3,"timestamp":1700000000000})");
 }
 
 TEST_CASE("for_each_member visits every member of an object in key order",
