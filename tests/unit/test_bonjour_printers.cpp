@@ -45,6 +45,10 @@ TEST_CASE("split_bonjour_service_type separates type and domain", "[bonjour]") {
     auto bare = split_bonjour_service_type("_ipp._tcp");
     CHECK(bare.type == "_ipp._tcp");
     CHECK(bare.domain == "local.");
+
+    auto udp = split_bonjour_service_type("_x._udp.example.com");
+    CHECK(udp.type == "_x._udp");
+    CHECK(udp.domain == "example.com.");
 }
 
 TEST_CASE("bonjour_printers lists only resolved services, once each", "[bonjour]") {
@@ -68,6 +72,19 @@ TEST_CASE("bonjour_printers lists only resolved services, once each", "[bonjour]
     CHECK(printers[1].name == "trident");
     CHECK(printers[1].ip_address == "192.168.1.30");
     CHECK(printers[1].port == 7126);
+}
+
+TEST_CASE("bonjour_printers names a printer from TXT ty, then product", "[bonjour]") {
+    BonjourService product_only = service("A", "a.local.", 7125, {"10.0.0.1"});
+    product_only.txt.product = "Prusa Core One";
+    BonjourService both = service("B", "b.local.", 7125, {"10.0.0.2"});
+    both.txt.product = "Generic";
+    both.txt.model_name = "Voron 2.4";
+
+    const auto printers = bonjour_printers({product_only, both});
+    REQUIRE(printers.size() == 2);
+    CHECK(printers[0].name == "Prusa Core One");
+    CHECK(printers[1].name == "Voron 2.4");
 }
 
 TEST_CASE("discovered_printers_differ compares the set of IP and port", "[bonjour]") {
