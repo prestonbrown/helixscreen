@@ -1128,9 +1128,10 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
             break;
         case MoonrakerClientMock::KlippyState::ERROR:
             state_str = "error";
-            state_message = self->impl().klippy_error_message().empty()
-                                ? "Printer is in error state"
-                                : self->impl().klippy_error_message();
+            state_message = self->impl().klippy_error_message();
+            if (state_message.empty()) {
+                state_message = "Printer is in error state";
+            }
             break;
         }
 

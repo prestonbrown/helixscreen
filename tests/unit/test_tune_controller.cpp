@@ -33,7 +33,7 @@ class TuneFixture : public LVGLTestFixture {
         api.reset();
     }
 
-    const std::string& last_sent() const {
+    std::string last_sent() const {
         return mock_client.last_send_script();
     }
 

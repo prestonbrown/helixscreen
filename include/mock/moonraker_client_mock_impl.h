@@ -164,9 +164,11 @@ class MoonrakerClientMock::Impl {
         restart_outcome_.store(state);
     }
     void set_klippy_error_message(std::string message) {
+        std::lock_guard<std::mutex> lock(klippy_error_mutex_);
         klippy_error_message_ = std::move(message);
     }
-    const std::string& klippy_error_message() const {
+    std::string klippy_error_message() const {
+        std::lock_guard<std::mutex> lock(klippy_error_mutex_);
         return klippy_error_message_;
     }
 
@@ -963,6 +965,10 @@ class MoonrakerClientMock::Impl {
      */
     void trigger_restart(bool is_firmware);
 
+    /// Moonraker's notify_klippy_* frame: its method callbacks, then what the real
+    /// client does with it (state, the recovery event, rediscovery on ready).
+    void deliver_klippy_notification(const std::string& method);
+
     /**
      * @brief `[medusahc]` status in the schema of the selected variant.
      *
@@ -1496,18 +1502,20 @@ class MoonrakerClientMock::Impl {
      */
     TemperatureStore build_historical_temperature_store() const;
     uint32_t last_send_timeout_ms() const {
+        std::lock_guard<std::mutex> lock(last_send_mutex_);
         return last_send_timeout_ms_;
     }
     bool last_send_silent() const {
+        std::lock_guard<std::mutex> lock(last_send_mutex_);
         return last_send_silent_;
     }
-    const helix::rpc_error_policy::CallerIntent& current_send_intent() const {
-        return current_send_intent_;
-    }
-    const std::string& last_send_method() const {
+    helix::rpc_error_policy::CallerIntent current_send_intent() const;
+    std::string last_send_method() const {
+        std::lock_guard<std::mutex> lock(last_send_mutex_);
         return last_send_method_;
     }
-    const std::string& last_send_script() const {
+    std::string last_send_script() const {
+        std::lock_guard<std::mutex> lock(last_send_mutex_);
         return last_send_script_;
     }
     void fail_next(const std::string& method,
@@ -1725,6 +1733,8 @@ class MoonrakerClientMock::Impl {
     std::atomic<helix::RequestId> mock_request_id_counter_{0};
 
     // Test inspection: last send_jsonrpc(method,params,succ,err,timeout_ms,silent) args.
+    // Sends come from the caller's thread and from the restart thread's rediscovery.
+    mutable std::mutex last_send_mutex_; ///< guards last_send_* and current_send_intent_
     std::string last_send_method_;
     std::string last_send_script_; // `script` param when method == printer.gcode.script
     uint32_t last_send_timeout_ms_{0};
@@ -1735,7 +1745,7 @@ class MoonrakerClientMock::Impl {
     /// like the real client. Construction leaves it false so fixtures that
     /// never simulate a link keep getting answers (the mock's initial
     /// ConnectionState is DISCONNECTED and must not gate sends by itself).
-    bool sim_link_down_{false};
+    std::atomic<bool> sim_link_down_{false}; ///< also read by the restart thread
     std::atomic<bool> update_manager_busy_{false};
     mutable std::mutex update_manager_mutex_; ///< guards the entries and the job
     std::map<std::string, MockUpdateEntry> update_manager_entries_;
@@ -1752,13 +1762,14 @@ class MoonrakerClientMock::Impl {
         json{{"schema_version", 1}, {"spoolman_online", true}, {"bays", json::object()}};
     std::vector<json> openams_spoolman_edits_;
 
-    // Intent of the in-flight send_jsonrpc() dispatch, read by the method
-    // handlers via current_send_intent().
+    // Intent of the last send_jsonrpc() dispatch, for tests; a handler reads its
+    // own send's through current_send_intent(). Guarded by last_send_mutex_.
     helix::rpc_error_policy::CallerIntent current_send_intent_{};
 
     // Generic fault injection (fail_next / defer_next) and per-method send
     // counts. Guarded by fault_mutex_; callbacks never run under it.
     struct HeldRequest {
+        helix::rpc_error_policy::CallerIntent intent;
         json params;
         helix::SharedCallback<void(const json&)> success_cb;
         helix::SharedCallback<void(const MoonrakerError&)> error_cb;
@@ -1975,6 +1986,8 @@ class MoonrakerClientMock::Impl {
     // Klippy service state (for RESTART/FIRMWARE_RESTART simulation)
     std::atomic<KlippyState> klippy_state_{KlippyState::READY};
     std::atomic<KlippyState> restart_outcome_{KlippyState::READY};
+    // printer.info reads it on the restart thread's poll step too.
+    mutable std::mutex klippy_error_mutex_;
     std::string klippy_error_message_;
 
     // Fan speed tracking (multiple fans by name)
@@ -2088,6 +2101,12 @@ class MoonrakerClientMock::Impl {
     std::thread restart_thread_;
     std::atomic<bool> restart_pending_{false};
     mutable std::mutex restart_mutex_; // Protects restart_thread_ lifecycle
+
+    // The callbacks of the last connect(), which a restart's notify_klippy_* frames
+    // reach as the real client's do.
+    helix::SharedCallback<void()> last_on_connected_;
+    helix::SharedCallback<void()> last_on_disconnected_;
+    mutable std::mutex connect_callbacks_mutex_;
 
     // Method handler registry (populated at construction)
     std::unordered_map<std::string, mock_internal::MethodHandler> method_handlers_;

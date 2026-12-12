@@ -124,7 +124,7 @@ struct BedMeshTileFixture : public LVGLUITestFixture {
         mock_api.execute_gcode("M117 sentinel", nullptr, nullptr);
         REQUIRE(last_sent() == "M117 sentinel");
     }
-    const std::string& last_sent() const {
+    std::string last_sent() const {
         return mock.last_send_script();
     }
     void tap(lv_obj_t* obj) {

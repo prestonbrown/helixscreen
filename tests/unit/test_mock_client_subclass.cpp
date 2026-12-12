@@ -4,6 +4,7 @@
 // A test client that overrides MoonrakerClientMock must still exist for as long
 // as the mock's own threads deliver into it (prestonbrown/helixscreen#2299).
 
+#include "../helix_test_fixture.h"
 #include "moonraker_client_mock.h"
 #include "test_helpers/mock_client_subclass.h"
 
@@ -86,6 +87,8 @@ class SlowDeliveryClient : public helix::testing::MockClientSubclass {
 
 TEST_CASE("A mock subclass is destroyed only after the restart thread's delivery into it ends",
           "[2299][mock]") {
+    // Outlives the client: drains what the restart's klippy notifications queue.
+    HelixTestFixture fixture;
     auto timeline = std::make_shared<Timeline>();
     {
         helix::testing::ShutdownFirst<SlowDeliveryClient> client(timeline);

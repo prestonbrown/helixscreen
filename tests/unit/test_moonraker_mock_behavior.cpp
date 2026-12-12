@@ -62,9 +62,11 @@
 #include "../../include/moonraker_api_mock.h"
 #include "../../include/moonraker_client_mock.h"
 #include "../../include/printer_hardware.h"
+#include "../../include/printer_network_state.h"
 #include "../../include/printer_state.h"
 #include "../../include/runtime_config.h"
 #include "../helix_test_fixture.h"
+#include "../lvgl_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/scoped_runtime_config.h"
 #include "mock/moonraker_client_mock_impl.h"
@@ -76,6 +78,7 @@
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <functional>
 #include <mutex>
 #include <set>
 #include <thread>
@@ -2931,7 +2934,8 @@ TEST_CASE("MoonrakerClientMock Z offset tracking", "[slow][mock][offset]") {
 
 // RESTART / FIRMWARE_RESTART Tests
 
-TEST_CASE("MoonrakerClientMock restart simulation", "[slow][mock][restart]") {
+TEST_CASE_METHOD(HelixTestFixture, "MoonrakerClientMock restart simulation",
+                 "[slow][mock][restart]") {
     // Use 100x speedup so restart delay is 20-30ms instead of 2-3 seconds
     // IMPORTANT: fixture must be declared BEFORE mock so it's destroyed AFTER mock.
     // This prevents use-after-free when restart thread dispatches to callbacks.
@@ -2942,7 +2946,7 @@ TEST_CASE("MoonrakerClientMock restart simulation", "[slow][mock][restart]") {
     auto sub_id = mock.register_notify_update(fixture.create_capture_callback());
     fixture.reset();
 
-    SECTION("RESTART sets klippy_state to startup temporarily") {
+    SECTION("RESTART sends no webhooks frame until the reloaded Klippy's ready one") {
         mock.gcode_script("RESTART");
 
         // Wait for the "ready" state notification to arrive
@@ -2963,9 +2967,7 @@ TEST_CASE("MoonrakerClientMock restart simulation", "[slow][mock][restart]") {
             }
         }
 
-        REQUIRE(states.size() >= 2);
-        REQUIRE(states[0] == "startup");
-        REQUIRE(states.back() == "ready");
+        CHECK(states == std::vector<std::string>{"ready"});
     }
 
     SECTION("RESTART clears active print") {
@@ -3026,6 +3028,166 @@ TEST_CASE("MoonrakerClientMock restart simulation", "[slow][mock][restart]") {
     (void)sub_id; // Callback auto-unregisters when mock destructs
 }
 
+// A Klipper restart drops Klippy's process: Moonraker sends notify_klippy_disconnected,
+// then notify_klippy_ready once it is back, and the client reruns discovery on ready.
+// The fixture drains what the notifications queue for PrinterState after the mock is gone.
+TEST_CASE_METHOD(
+    HelixTestFixture,
+    "MoonrakerClientMock restart reaches the client as Moonraker's klippy notifications",
+    "[mock][restart]") {
+    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
+
+    std::mutex order_mutex;
+    std::vector<std::string> order;
+    std::atomic<int> connected{0};
+    auto record = [&](const char* what) {
+        std::lock_guard<std::mutex> lock(order_mutex);
+        order.emplace_back(what);
+    };
+    mock.register_method_callback("notify_klippy_disconnected", "restart_test",
+                                  [&](const json&) { record("disconnected"); });
+    mock.register_method_callback("notify_klippy_ready", "restart_test",
+                                  [&](const json&) { record("ready"); });
+    mock.connect("ws://test", [&]() { connected.fetch_add(1); }, []() {});
+    REQUIRE(connected.load() == 1);
+    auto seen = [&]() {
+        std::lock_guard<std::mutex> lock(order_mutex);
+        return order;
+    };
+    auto wait_until = [](const std::function<bool()>& done, int timeout_ms) {
+        const auto deadline =
+            std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
+        while (!done()) {
+            if (std::chrono::steady_clock::now() > deadline) {
+                return false;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        return true;
+    };
+
+    SECTION("a restart that comes back ready reruns discovery") {
+        mock.gcode_script("FIRMWARE_RESTART");
+        REQUIRE(wait_until([&]() { return connected.load() == 2; }, 2000));
+        CHECK(seen() == std::vector<std::string>{"disconnected", "ready"});
+    }
+
+    SECTION("a restart that ends in a config error never announces ready") {
+        mock.set_restart_outcome(MoonrakerClientMock::KlippyState::ERROR);
+        mock.gcode_script("RESTART");
+        REQUIRE(wait_until(
+            [&]() { return mock.get_klippy_state() == MoonrakerClientMock::KlippyState::ERROR; },
+            2000));
+        CHECK(seen() == std::vector<std::string>{"disconnected"});
+        CHECK(connected.load() == 1);
+    }
+
+    mock.disconnect();
+}
+
+// The rediscovery a restart's notify_klippy_ready starts runs on the mock's restart
+// thread, as the real client's runs on its socket thread, while the app keeps
+// sending from its own. A TSan run of this case reports any send bookkeeping the
+// two share unguarded.
+TEST_CASE_METHOD(HelixTestFixture, "MoonrakerClientMock rediscovery sends beside the caller's",
+                 "[mock][restart]") {
+    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
+    std::atomic<int> discovered{0};
+    mock.connect(
+        "ws://test", [&]() { mock.discover_printer([&]() { discovered.fetch_add(1); }); }, []() {});
+    REQUIRE(discovered.load() == 1);
+
+    mock.gcode_script("FIRMWARE_RESTART");
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    int sends = 0;
+    bool recorded = true;
+    while (discovered.load() < 2 && std::chrono::steady_clock::now() < deadline) {
+        mock.send_jsonrpc(
+            "printer.gcode.script", json{{"script", "M115"}}, [](const json&) {},
+            [](const MoonrakerError&) {}, 0, /*silent=*/true);
+        recorded = recorded && !mock.last_send_method().empty();
+        ++sends;
+    }
+    CHECK(discovered.load() == 2);
+    CHECK(sends > 0);
+    CHECK(recorded);
+    mock.disconnect();
+}
+
+// Klippy's SHUTDOWN from the disconnect and the ERROR the restart ends in reach
+// PrinterState through one queue, in that order, as the real client's
+// notification and printer.info poll do; a status frame beside them can be
+// applied first and then lose to the queued SHUTDOWN.
+TEST_CASE_METHOD(LVGLTestFixture, "A mock restart into a config error ends in ERROR",
+                 "[mock][restart]") {
+    get_printer_state().init_subjects(false);
+    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
+    mock.connect("ws://test", []() {}, []() {});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
+    auto global_state = []() {
+        return static_cast<helix::KlippyState>(
+            lv_subject_get_int(get_printer_state().network_state().get_klippy_state_subject()));
+    };
+
+    mock.set_restart_outcome(MoonrakerClientMock::KlippyState::ERROR);
+    mock.gcode_script("RESTART");
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (global_state() != helix::KlippyState::ERROR &&
+           std::chrono::steady_clock::now() < deadline) {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    REQUIRE(global_state() == helix::KlippyState::ERROR);
+    // Nothing still queued may overwrite it.
+    for (int i = 0; i < 10; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+    CHECK(global_state() == helix::KlippyState::ERROR);
+    mock.disconnect();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+}
+
+// Moonraker cannot tell a client whose socket is closed that Klippy went away.
+TEST_CASE_METHOD(HelixTestFixture, "A mock restart after disconnect() sends no klippy notification",
+                 "[mock][restart]") {
+    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
+    std::atomic<int> notified{0};
+    mock.register_method_callback("notify_klippy_disconnected", "link_down_test",
+                                  [&](const json&) { notified.fetch_add(1); });
+    mock.connect("ws://test", []() {}, []() {});
+    mock.disconnect();
+
+    mock.gcode_script("RESTART");
+    CHECK(notified.load() == 0);
+}
+
+// While Klippy restarts its subscription is gone, so the simulation tick's status
+// carries no webhooks state for it; the client's SHUTDOWN from the disconnect stands.
+TEST_CASE_METHOD(HelixTestFixture, "The mock's status tick says nothing of a restarting Klippy",
+                 "[mock][restart][slow]") {
+    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
+    std::mutex frames_mutex;
+    std::vector<std::string> webhooks_states;
+    mock.connect("ws://test", []() {}, []() {});
+    mock.register_notify_update([&](const json& n) {
+        if (n.contains("params") && n["params"][0].contains("webhooks")) {
+            std::lock_guard<std::mutex> lock(frames_mutex);
+            webhooks_states.push_back(n["params"][0]["webhooks"].value("state", ""));
+        }
+    });
+
+    mock.set_klippy_state(MoonrakerClientMock::KlippyState::STARTUP);
+    // The tick publishes once a second of real time, whatever the speedup.
+    std::this_thread::sleep_for(std::chrono::milliseconds(1300));
+    {
+        std::lock_guard<std::mutex> lock(frames_mutex);
+        CHECK(webhooks_states.empty());
+    }
+    mock.disconnect();
+}
+
 // EXCLUDE_OBJECT G-code Parsing Tests
 
 /**
@@ -3038,7 +3200,8 @@ TEST_CASE("MoonrakerClientMock restart simulation", "[slow][mock][restart]") {
  *   EXCLUDE_OBJECT NAME=Part_1
  *   EXCLUDE_OBJECT NAME="Part With Spaces"
  */
-TEST_CASE("MoonrakerClientMock parses EXCLUDE_OBJECT command", "[slow][mock][gcode][print]") {
+TEST_CASE_METHOD(HelixTestFixture, "MoonrakerClientMock parses EXCLUDE_OBJECT command",
+                 "[slow][mock][gcode][print]") {
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
     mock.connect("ws://test", []() {}, []() {});
 
@@ -3153,7 +3316,8 @@ TEST_CASE("MoonrakerClientMock handles emergency_stop", "[mock][emergency][slow]
     }
 }
 
-TEST_CASE("MoonrakerClientMock handles printer restart commands", "[mock][restart][slow]") {
+TEST_CASE_METHOD(HelixTestFixture, "MoonrakerClientMock handles printer restart commands",
+                 "[mock][restart][slow]") {
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
     mock.connect("ws://test", []() {}, []() {});
 

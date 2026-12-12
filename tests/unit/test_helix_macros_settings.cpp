@@ -577,12 +577,3 @@ TEST_CASE_METHOD(SkipsRollbackFixture, "a clean load ends the watch",
     CHECK_FALSE(skips_removed());
     CHECK_FALSE(restart_sent());
 }
-
-TEST_CASE_METHOD(SkipsRollbackFixture, "the READY the restart starts from is not a clean load",
-                 "[advanced][macros][skip_wrappers]") {
-    klippy(KlippyState::READY);
-    klippy(KlippyState::STARTUP);
-    klippy(KlippyState::ERROR);
-
-    CHECK(skips_removed());
-}

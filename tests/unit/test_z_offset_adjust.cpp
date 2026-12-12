@@ -46,7 +46,7 @@ class ZOffsetFixture : public LVGLTestFixture {
         lv_subject_set_string(state.motion_state().get_homed_axes_subject(), axes);
     }
 
-    const std::string& last_sent() const {
+    std::string last_sent() const {
         return mock_client.last_send_script();
     }
 

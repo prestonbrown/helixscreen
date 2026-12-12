@@ -126,7 +126,7 @@ class PrintTuneZOffsetFixture : public LVGLUITestFixture {
         state().set_hardware(std::move(hw));
     }
 
-    const std::string& last_gcode() const {
+    std::string last_gcode() const {
         return mock_client.last_send_script();
     }
 

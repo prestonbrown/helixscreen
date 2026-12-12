@@ -277,16 +277,15 @@ auto MoonrakerClientMock::last_send_silent() const -> bool {
     return impl_->last_send_silent();
 }
 
-auto MoonrakerClientMock::current_send_intent() const
-    -> const helix::rpc_error_policy::CallerIntent& {
+auto MoonrakerClientMock::current_send_intent() const -> helix::rpc_error_policy::CallerIntent {
     return impl_->current_send_intent();
 }
 
-auto MoonrakerClientMock::last_send_method() const -> const std::string& {
+auto MoonrakerClientMock::last_send_method() const -> std::string {
     return impl_->last_send_method();
 }
 
-auto MoonrakerClientMock::last_send_script() const -> const std::string& {
+auto MoonrakerClientMock::last_send_script() const -> std::string {
     return impl_->last_send_script();
 }
 

@@ -328,7 +328,7 @@ struct SpeedFlowActionFixture : public SpeedFlowFixture {
         helix::tune::set_speed_percent(&mock_api, 77);
         REQUIRE(last_sent() == "M220 S77");
     }
-    const std::string& last_sent() const {
+    std::string last_sent() const {
         return mock.last_send_script();
     }
     void tap(lv_obj_t* obj) {

@@ -782,17 +782,18 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     /// and never reach MoonrakerRequestTracker, so they read this to make the
     /// same helix::rpc_error_policy::decide() call the tracker makes on real
     /// hardware — otherwise mock and hardware drift on who reports an error.
-    /// It keeps the last dispatched value, so tests can also read it after the
-    /// call to assert what intent a caller declared.
-    const helix::rpc_error_policy::CallerIntent& current_send_intent() const;
+    /// Inside a handler it is that thread's own send, whatever another thread
+    /// sends meanwhile; elsewhere it is the last dispatched value, so tests can
+    /// read it after the call to assert what intent a caller declared.
+    helix::rpc_error_policy::CallerIntent current_send_intent() const;
 
     /// Test inspection: the most recent RPC method name passed to the 5-arg send_jsonrpc().
-    const std::string& last_send_method() const;
+    std::string last_send_method() const;
 
     /// Test inspection: the `script` param of the most recent printer.gcode.script RPC
     /// passed to the 5-arg send_jsonrpc(). Empty until the first such call. Used by
     /// tests that verify the exact G-code a caller routes through the send chokepoint.
-    const std::string& last_send_script() const;
+    std::string last_send_script() const;
 
     /// Test helper: the next send of @p method answers @p err through its error
     /// callback without reaching the handler, so nothing the handler would

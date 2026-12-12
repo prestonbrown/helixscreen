@@ -16,6 +16,7 @@
  * 5. Backward compatibility (mocks work without shared state)
  */
 
+#include "../helix_test_fixture.h"
 #include "../mocks/mock_printer_state.h"
 #include "../test_helpers/mock_printer.h"
 #include "moonraker_api_mock.h"
@@ -148,7 +149,9 @@ TEST_CASE("MockPrinterState thread safety", "[mock][shared_state][threading][slo
 // Shared State Between Mocks
 // ============================================================================
 
-class SharedStateTestFixture {
+// HelixTestFixture drains what a restart's klippy notifications queue for PrinterState,
+// after the client is gone.
+class SharedStateTestFixture : public HelixTestFixture {
   public:
     SharedStateTestFixture() : client_(MoonrakerClientMock::PrinterType::VORON_24) {
         // Create shared state
