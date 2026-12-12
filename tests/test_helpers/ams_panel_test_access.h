@@ -39,6 +39,10 @@ class AmsPanelTestAccess {
     static void sync_bypass(AmsPanel& p) {
         p.update_bypass_spool_from_state();
     }
+    /// What the panel runs when bypass support, its state or its always-show setting changes.
+    static void bypass_changed(AmsPanel& p) {
+        p.sync_bypass_path();
+    }
     /// Re-read the endless-spool relation from the backend into the arrows widget.
     static void update_endless_arrows(AmsPanel& p) {
         p.update_endless_arrows_from_backend();

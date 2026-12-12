@@ -155,6 +155,12 @@ class AmsBackendMock : public AmsBackend,
         bypass_is_virtual_ = value;
     }
 
+    /// Test hook: the firmware reports a bypass position, or stops reporting one.
+    void set_supports_bypass_for_testing(bool value) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        system_info_.supports_bypass = value;
+    }
+
     /**
      * @brief Test hook: enable identity extruder->slot mapping so routing tests
      *        can exercise the per-extruder dispatch path. When true,

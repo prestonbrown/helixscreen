@@ -3137,6 +3137,54 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS unit art: a bypass that appears with the panel open stands on its merge line",
+                 "[ams][tray][ui_integration][unit-art][bypass]") {
+    const int size = GENERATE(range(0, kHostSizes));
+    host_at(size);
+    unit_name_ = "ACE 1";
+    // The panel opens on a firmware that reports no bypass.
+    build_mock("passive", 4, /*ace=*/true, /*openams=*/false, /*buffer=*/false, -1);
+    auto* mock = static_cast<AmsBackendMock*>(AmsState::instance().get_backend());
+    mock->set_supports_bypass_for_testing(false);
+    AmsState::instance().sync_from_backend();
+    build_panel(/*tool_changer=*/false);
+    const auto settle = [&] {
+        AmsState::instance().sync_from_backend();
+        for (int i = 0; i < 3; ++i) {
+            process_lvgl(30);
+            lv_obj_update_layout(test_screen());
+        }
+    };
+    settle();
+    auto& w = helix::AmsPanelTestAccess::bypass(*panel_);
+    REQUIRE(w.valid());
+    REQUIRE(lv_obj_is_hidden(w.box));
+
+    // The firmware starts reporting one while the path still lays out no bypass, as it does
+    // when the panel's bypass observers run first.
+    mock->set_supports_bypass_for_testing(true);
+    AmsState::instance().sync_from_backend();
+    lv_obj_t* path = helix::AmsPanelTestAccess::path_canvas(*panel_);
+    ui_filament_path_canvas_set_show_bypass(path, false);
+    ui_filament_path_canvas_set_bypass_room(path, false);
+    helix::AmsPanelTestAccess::bypass_changed(*panel_);
+    REQUIRE_FALSE(lv_obj_is_hidden(w.box));
+    // The path draws the bypass and the spool has a merge line to stand on.
+    int32_t merge_x = 0, merge_y = 0;
+    REQUIRE(ui_filament_path_canvas_get_bypass_merge_pos(path, &merge_x, &merge_y));
+    lv_obj_update_layout(test_screen());
+    lv_area_t appeared;
+    lv_obj_get_coords(w.box, &appeared);
+    // Placed again from nothing, it stands where it appeared.
+    helix::AmsPanelTestAccess::place_bypass(*panel_);
+    lv_obj_update_layout(test_screen());
+    lv_area_t placed;
+    lv_obj_get_coords(w.box, &placed);
+    CAPTURE(size, appeared.x1, appeared.y1, placed.x1, placed.y1);
+    CHECK((placed.x1 == appeared.x1 && placed.y1 == appeared.y1 && placed.x2 == appeared.x2));
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit art: a bypass tube into the spool's side runs up to its drawn rim",
                  "[ams][tray][ui_integration][unit-art][bypass]") {
     // A six-lane Box Turtle fills a panel this narrow, so no lane-sized card fits beside it
