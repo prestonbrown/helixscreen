@@ -168,3 +168,33 @@ TEST_CASE("transform_from_config XORs the user's flip with Moonraker's", "[camer
     CHECK_FALSE(t.flip_h); // Moonraker flips, user flips: net none
     CHECK(t.flip_v);
 }
+
+TEST_CASE("transform_frame turns a still the way a camera view turns its frames",
+          "[camera_frame]") {
+    // 3x2, pixel (x, y) holds {x, y, 9}.
+    CameraFrame f;
+    f.w = 3;
+    f.h = 2;
+    for (int y = 0; y < 2; ++y)
+        for (int x = 0; x < 3; ++x)
+            f.bgr.insert(f.bgr.end(), {static_cast<uint8_t>(x), static_cast<uint8_t>(y), 9});
+    auto at = [](const CameraFrame& c, int x, int y) {
+        const size_t i = (static_cast<size_t>(y) * c.w + x) * 3;
+        return std::make_pair(int(c.bgr[i]), int(c.bgr[i + 1]));
+    };
+
+    CameraStream::Transform none;
+    CHECK(transform_frame(f, none).bgr == f.bgr);
+
+    CameraStream::Transform turn;
+    turn.rotation = CameraRotation::Rotate90;
+    const CameraFrame t = transform_frame(f, turn);
+    CHECK(t.w == 2);
+    CHECK(t.h == 3);
+    CHECK(at(t, 0, 0) == std::make_pair(0, 1)); // bottom-left lands top-left
+
+    CameraStream::Transform mirror;
+    mirror.flip_h = true;
+    const CameraFrame m = transform_frame(f, mirror);
+    CHECK(at(m, 0, 0) == std::make_pair(2, 0));
+}
