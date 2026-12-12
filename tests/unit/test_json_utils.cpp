@@ -641,6 +641,24 @@ TEST_CASE("string_array of nothing is an empty array, not null", "[json_utils]")
     CHECK(built.empty());
 }
 
+TEST_CASE("string_array over a runtime list keeps order, duplicates and emptiness",
+          "[json_utils]") {
+    const json built = helix::json_util::string_array(std::vector<std::string>{"b", "a", "b"});
+    CHECK(built == json::array({"b", "a", "b"}));
+    const json none = helix::json_util::string_array(std::vector<std::string>{});
+    CHECK(none.is_array());
+    CHECK(none.empty());
+}
+
+TEST_CASE("ObjectBuilder stores a 64-bit value past the int range as an integer",
+          "[json_utils][builder]") {
+    const std::int64_t big = 1'700'000'000'000LL;
+    const json built = helix::json_util::ObjectBuilder().add("timestamp", big).add("n", 3).build();
+    REQUIRE(built["timestamp"].is_number_integer());
+    CHECK(built["timestamp"].get<std::int64_t>() == big);
+    CHECK(built.dump() == R"({"n":3,"timestamp":1700000000000})");
+}
+
 TEST_CASE("for_each_member visits every member of an object in key order",
           "[json_utils][for_each]") {
     const json obj = {{"b", 2}, {"a", 1}, {"c", nullptr}};
