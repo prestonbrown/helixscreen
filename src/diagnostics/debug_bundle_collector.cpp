@@ -359,14 +359,9 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
     if (!klipper_log.empty()) {
         try {
             std::string from;
-            // Only a Moonraker on this host stamps in a zone we can read.
-            const std::optional<std::string> moonraker_zone =
-                options.log_locator || moonraker_on_this_host()
-                    ? helix::timezone_env::host_log_posix_tz()
-                    : std::nullopt;
-            const std::time_t connected =
-                last_klippy_connection(moonraker_log, LocalEventJournal::instance().snapshot(),
-                                       moonraker_zone ? moonraker_zone->c_str() : nullptr, &from);
+            const std::time_t connected = klippy_connected_for_bundle(
+                moonraker_log, LocalEventJournal::instance().snapshot(),
+                options.log_locator || moonraker_on_this_host(), std::time(nullptr), &from);
             json meta = assess_klipper_log(klipper_origin, last_klippy_log_stamp(klipper_log),
                                            connected, from);
             const std::string banner = stale_klipper_log_banner(meta);
@@ -2799,7 +2794,7 @@ std::string DebugBundleCollector::last_klippy_log_stamp(const std::string& log) 
 std::time_t DebugBundleCollector::last_klippy_connection(const std::string& moonraker_log,
                                                          const std::vector<JournalEntry>& journal,
                                                          const char* moonraker_posix_tz,
-                                                         std::string* from) {
+                                                         std::string* from, std::time_t not_after) {
     std::time_t best = 0;
     std::string best_from;
 
@@ -2809,7 +2804,12 @@ std::time_t DebugBundleCollector::last_klippy_connection(const std::string& moon
         for_each_line_backward(moonraker_log, [&](std::string_view line) {
             if (line.find("Klippy Connection Established") == std::string_view::npos)
                 return false;
-            const std::time_t t = zone_stamp_to_time(leading_iso_stamp(line), moonraker_posix_tz);
+            std::time_t t = zone_stamp_to_time(leading_iso_stamp(line), moonraker_posix_tz);
+            if (not_after > 0 && t > not_after) {
+                spdlog::warn("[DebugBundle] moonraker.log's last Klippy connection reads after "
+                             "this bundle; its zone is not the host's, so it is not used");
+                t = 0;
+            }
             if (t > 0) {
                 best = t;
                 best_from = "moonraker.log";
@@ -2831,6 +2831,17 @@ std::time_t DebugBundleCollector::last_klippy_connection(const std::string& moon
     if (from != nullptr)
         *from = best_from;
     return best;
+}
+
+std::time_t
+DebugBundleCollector::klippy_connected_for_bundle(const std::string& moonraker_log,
+                                                  const std::vector<JournalEntry>& journal,
+                                                  bool moonraker_same_host, std::time_t bundle_time,
+                                                  std::string* from, const char* localtime_path) {
+    const std::optional<std::string> zone =
+        moonraker_same_host ? helix::timezone_env::host_log_posix_tz(localtime_path) : std::nullopt;
+    return last_klippy_connection(moonraker_log, journal, zone ? zone->c_str() : nullptr, from,
+                                  bundle_time > 0 ? bundle_time + kLogStaleSlackS : 0);
 }
 
 json DebugBundleCollector::assess_klipper_log(const LogOrigin& origin,
