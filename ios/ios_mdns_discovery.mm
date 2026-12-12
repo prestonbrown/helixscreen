@@ -41,6 +41,10 @@ namespace {
 /// Instances a Session resolves at once; more are left unlisted.
 constexpr size_t kMaxInstances = 64;
 
+/// Wait before reconnecting to mDNSResponder, so a daemon that stays down is retried
+/// once a second instead of in a busy loop.
+constexpr int64_t kReconnectDelayNs = 1000LL * 1000 * 1000;
+
 /// What the main thread reads: the published list and the caller's callback.
 struct Published {
     std::mutex mutex;
@@ -56,6 +60,8 @@ class Session;
 struct Instance {
     Session* session = nullptr;
     BonjourService service;
+    std::string type;       ///< Bonjour type the browser reported, for re-resolving
+    std::string domain;     ///< Bonjour domain the browser reported
     int browse_results = 0; ///< One per interface the browser reports it on
     DNSServiceRef resolve = nullptr;
     DNSServiceRef addrinfo = nullptr;
@@ -102,7 +108,8 @@ class Session : public std::enable_shared_from_this<Session> {
           if (auto strong = weak.lock(); strong && strong->live_)
               strong->on_result(old_result, new_result);
         });
-        open_connection();
+        if (!open_connection())
+            schedule_reconnect();
         nw_browser_start(browser_);
     }
 
@@ -178,14 +185,51 @@ class Session : public std::enable_shared_from_this<Session> {
         }
     }
 
+    /// Rebuild every dns_sd query on a fresh connection, a moment from now. Runs on the
+    /// queue outside any callback, so no ref is freed while its own callback is running.
+    /// The browser keeps running throughout.
+    void schedule_reconnect() {
+        if (reconnect_pending_)
+            return;
+        reconnect_pending_ = true;
+        std::weak_ptr<Session> weak = weak_from_this();
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, kReconnectDelayNs), queue_, ^{
+          if (auto strong = weak.lock(); strong && strong->live_)
+              strong->reconnect();
+        });
+    }
+
+    void reconnect() {
+        reconnect_pending_ = false;
+        spdlog::info("[MdnsDiscovery] Reconnecting to mDNSResponder for {}", type_.type);
+        for (auto& [name, instance] : instances_)
+            instance->stop_all();
+        close_connection();
+        if (!open_connection()) {
+            schedule_reconnect();
+            return;
+        }
+        for (auto it = instances_.begin(); it != instances_.end();) {
+            Instance& instance = *it->second;
+            instance.service.hostname.clear();
+            instance.service.addresses.clear();
+            if (start_resolve(instance))
+                ++it;
+            else
+                it = instances_.erase(it);
+        }
+        publish();
+    }
+
     /// Start resolving @p instance on the shared connection.
-    bool start_resolve(Instance& instance, const char* type, const char* domain) {
+    bool start_resolve(Instance& instance) {
         if (!connection_)
             return false;
         DNSServiceRef ref = connection_;
-        const DNSServiceErrorType err = DNSServiceResolve(
-            &ref, kDNSServiceFlagsShareConnection, kDNSServiceInterfaceIndexAny,
-            instance.service.instance_name.c_str(), type, domain, &Session::on_resolved, &instance);
+        const DNSServiceErrorType err =
+            DNSServiceResolve(&ref, kDNSServiceFlagsShareConnection, kDNSServiceInterfaceIndexAny,
+                              instance.service.instance_name.c_str(), instance.type.c_str(),
+                              instance.domain.c_str(), &Session::on_resolved, &instance);
         if (err != kDNSServiceErr_NoError) {
             spdlog::warn("[MdnsDiscovery] Resolve of '{}' could not start: error {}",
                          instance.service.instance_name, err);
@@ -252,8 +296,11 @@ class Session : public std::enable_shared_from_this<Session> {
 
         const char* type = nw_endpoint_get_bonjour_service_type(endpoint);
         const char* domain = nw_endpoint_get_bonjour_service_domain(endpoint);
-        start_resolve(*slot, type ? type : type_.type.c_str(),
-                      domain ? domain : type_.domain.c_str());
+        slot->type = type ? type : type_.type;
+        slot->domain = domain ? domain : type_.domain;
+        // Without a resolve the slot is dropped, so the next browse result retries it.
+        if (!start_resolve(*slot))
+            instances_.erase(name);
     }
 
     void removed(nw_endpoint_t endpoint) {
@@ -277,6 +324,10 @@ class Session : public std::enable_shared_from_this<Session> {
         Session* session = instance->session;
         if (!session->live_)
             return;
+        if (err == kDNSServiceErr_ServiceNotRunning) {
+            session->schedule_reconnect();
+            return;
+        }
         if (err != kDNSServiceErr_NoError || !hosttarget) {
             spdlog::debug("[MdnsDiscovery] Resolve of '{}' failed: error {}",
                           instance->service.instance_name, err);
@@ -329,6 +380,10 @@ class Session : public std::enable_shared_from_this<Session> {
         Session* session = instance->session;
         if (!session->live_)
             return;
+        if (err == kDNSServiceErr_ServiceNotRunning) {
+            session->schedule_reconnect();
+            return;
+        }
         // A missing AAAA (or A) record is an answer too: no address of that family.
         if (err == kDNSServiceErr_NoError && address) {
             char text[INET6_ADDRSTRLEN] = {};
@@ -364,6 +419,7 @@ class Session : public std::enable_shared_from_this<Session> {
     nw_browser_t browser_ = nil;
     DNSServiceRef connection_ = nullptr; ///< Shared by every query below; freed last
     size_t dropped_ = 0;                 ///< Instances left out past kMaxInstances
+    bool reconnect_pending_ = false;
     bool live_ = true;
     std::map<std::string, std::unique_ptr<Instance>> instances_;
 };
