@@ -138,9 +138,7 @@ class PrinterDiscovery {
      */
     void clear();
 
-    // ========================================================================
     // Hardware Lists
-    // ========================================================================
 
     [[nodiscard]] const std::vector<std::string>& heaters() const {
         return heaters_;
@@ -166,9 +164,7 @@ class PrinterDiscovery {
         return steppers_;
     }
 
-    // ========================================================================
     // Classified objects and config sections
-    // ========================================================================
 
     /// Objects from printer.objects.list whose class is one of @p kinds, in discovery order.
     [[nodiscard]] std::vector<std::string>
@@ -189,9 +185,7 @@ class PrinterDiscovery {
         return objects_of({hw::ObjectKind::Mcu});
     }
 
-    // ========================================================================
     // Capability Flags
-    // ========================================================================
 
     [[nodiscard]] bool has_qgl() const {
         return has_qgl_;
@@ -510,9 +504,7 @@ class PrinterDiscovery {
         return has_chamber_heater() || has_chamber_sensor();
     }
 
-    // ========================================================================
     // AMS/MMU Detection
-    // ========================================================================
 
     [[nodiscard]] AmsType mmu_type() const {
         return mmu_type_;
@@ -693,9 +685,7 @@ class PrinterDiscovery {
         return mmu_servo_names_;
     }
 
-    // ========================================================================
     // Macro Detection
-    // ========================================================================
 
     [[nodiscard]] const std::unordered_set<std::string>& macros() const {
         return macros_;
@@ -1067,9 +1057,7 @@ class PrinterDiscovery {
         return macros_.size();
     }
 
-    // ========================================================================
     // Printer Info (populated from server.info / printer.info)
-    // ========================================================================
 
     /**
      * @brief Set printer hostname from printer.info

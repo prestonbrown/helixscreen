@@ -23,9 +23,7 @@
 // Include theme_loader for ModePalette and ThemeData definitions
 #include "theme_loader.h"
 
-// ============================================================================
 // Table-Driven Style System Types
-// ============================================================================
 
 /// Style roles - each represents a semantic style in the theme system.
 /// Used to index into the style table for O(1) lookups.
@@ -337,10 +335,6 @@ class ThemeManager {
     void apply_palette(const ThemePalette& palette);
 };
 
-// ============================================================================
-// End Table-Driven Style System Types
-// ============================================================================
-
 // Theme colors: Use theme_manager_get_color() to retrieve from globals.xml
 // Available tokens: primary_color, text_primary, text_muted, success_color, etc.
 
@@ -450,9 +444,8 @@ void theme_manager_deinit();
  *                   breakpoint matched to the cramped axis).
  * @return one of "_micro", "_tiny", "_small", "_medium", "_large", "_xlarge",
  *         "_xxlarge". The band boundaries are the UI_BREAKPOINT_*_MAX defines in
- *         include/ui_breakpoint.h and are not repeated here - this list used to
- *         omit both "_micro" and "_xxlarge", which hid that a 480x272 screen
- *         (min dimension 272, so "_micro") is a tier of its own.
+ *         include/ui_breakpoint.h and are not repeated here. A 480x272 screen
+ *         (min dimension 272) is "_micro", a tier of its own.
  */
 const char* theme_manager_get_breakpoint_suffix(int32_t resolution);
 
@@ -641,7 +634,7 @@ void theme_manager_refresh_base_font(lv_display_t* display); // NAMESPACE_OK: th
  *
  * Both must follow LayoutManager::type() so a --layout override and the XML
  * that branches on them agree. LayoutManager isn't constructed until
- * Phase 8b, so the startup seed (theme_manager_init) still uses
+ * late startup, so the startup seed (theme_manager_init) still uses
  * detect_layout_type(); once LayoutManager is up, call this to publish the
  * override-aware value. theme_manager_refresh_layout_constants() also calls it
  * internally, but that runs before LayoutManager::init() on the startup
@@ -1321,9 +1314,7 @@ const lv_font_t* theme_manager_get_font(const char* token);
  */
 const char* theme_manager_size_to_font_token(const char* size, const char* default_size = "sm");
 
-// ============================================================================
 // Multi-File Responsive Constants API
-// ============================================================================
 // These functions extend the responsive constant system to work with ALL XML
 // files, not just globals.xml. Component-local constants are aggregated with
 // last-wins precedence (alphabetical order, so component files can override

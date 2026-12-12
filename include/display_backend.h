@@ -430,9 +430,7 @@ class DisplayBackend {
     /// reach so PINCH and two-finger pan are the only two-finger gestures that win.
     static void configure_touch_gestures(lv_indev_t* indev);
 
-    // ========================================================================
     // Display Creation
-    // ========================================================================
 
     /**
      * @brief Initialize the display
@@ -446,9 +444,7 @@ class DisplayBackend {
      */
     virtual lv_display_t* create_display(int width, int height) = 0;
 
-    // ========================================================================
     // Input Device Creation
-    // ========================================================================
 
     /**
      * @brief Create pointer input device (mouse/touchscreen)
@@ -523,9 +519,7 @@ class DisplayBackend {
         return false;
     }
 
-    // ========================================================================
     // Backend Information
-    // ========================================================================
 
     /**
      * @brief Get the backend type
@@ -815,9 +809,7 @@ class DisplayBackend {
         return false; // Not supported by default
     }
 
-    // ========================================================================
     // Touch Calibration
-    // ========================================================================
 
     /**
      * @brief Apply new touch calibration coefficients
@@ -907,9 +899,7 @@ class DisplayBackend {
         return false;
     }
 
-    // ========================================================================
     // Factory Methods
-    // ========================================================================
 
     /**
      * @brief Create a specific backend type
@@ -1044,9 +1034,7 @@ inline bool display_is_rotated(lv_display_t* disp = nullptr) {
     return display_rotation_degrees(disp) != 0;
 }
 
-// ============================================================================
 // Backend-Specific Headers (conditionally included)
-// ============================================================================
 
 // These are only available when the corresponding backend is compiled in.
 // Check with #ifdef HELIX_DISPLAY_SDL etc.
