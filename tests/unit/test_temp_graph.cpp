@@ -9,7 +9,10 @@
 #include "../test_helpers/process_async_timers.h"
 #include "../ui_test_utils.h"
 #include "lvgl/lvgl.h"
+#include "lvgl/lvgl_private.h"
 #include "misc/lv_timer_private.h"
+
+#include <cstring>
 
 #include "../catch_amalgamated.hpp"
 
@@ -1564,6 +1567,55 @@ TEST_CASE_METHOD(LVGLTestFixture, "ui_temp_graph: a frame rebuilds a stale gradi
     lv_refr_now(nullptr);
 
     CHECK_FALSE(ui_temp_graph_gradient_cache_is_dirty(graph));
+    ui_temp_graph_destroy(graph);
+}
+
+namespace {
+int g_invalid_image_src_logs = 0;
+void count_invalid_image_src(lv_log_level_t level, const char* buf) {
+    if (level >= LV_LOG_LEVEL_ERROR && buf != nullptr && std::strstr(buf, "invalid magic")) {
+        ++g_invalid_image_src_logs;
+    }
+}
+} // namespace
+
+// A resized graph swaps its gradient buffer. The canvas reads its current image
+// source while taking the new one, so the old buffer must still be alive then:
+// freed first, LVGL reads freed memory. That read logs "invalid magic" only when
+// the allocator has not handed the old block straight back for the new buffer,
+// so the case also pins the order itself: allocated while the old buffer is
+// alive, the new one cannot share its address.
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "ui_temp_graph: a resize swaps the gradient buffer it still holds",
+                 "[temp_graph][gradient_cache]") {
+    ui_temp_graph_t* graph = ui_temp_graph_create(test_screen());
+    REQUIRE(graph != nullptr);
+    lv_obj_t* chart = ui_temp_graph_get_chart(graph);
+    lv_obj_set_size(chart, 400, 200);
+    SeriesId s = ui_temp_graph_add_series(graph, "Nozzle", lv_color_hex(0xFF4444));
+    REQUIRE(s != SeriesId::None);
+    for (float t : {20.0f, 60.0f, 120.0f, 180.0f})
+        ui_temp_graph_update_series(graph, s, t);
+    lv_refr_now(nullptr);
+    REQUIRE(graph->gradient_cache_buf != nullptr);
+
+    const lv_log_print_g_cb_t previous_cb = LV_GLOBAL_DEFAULT()->custom_log_print_cb;
+    g_invalid_image_src_logs = 0;
+    lv_log_register_print_cb(&count_invalid_image_src);
+    for (int32_t w : {380, 360, 340, 320, 300}) {
+        CAPTURE(w);
+        const int32_t old_w = graph->gradient_cache_w;
+        const lv_draw_buf_t* old_buf = graph->gradient_cache_buf;
+        lv_obj_set_size(chart, w, w / 2);
+        ui_temp_graph_update_series(graph, s, 150.0f);
+        lv_refr_now(nullptr);
+        REQUIRE(graph->gradient_cache_w != old_w);
+        CHECK(graph->gradient_cache_buf != old_buf);
+        CHECK(lv_image_get_src(graph->gradient_canvas) == graph->gradient_cache_buf);
+    }
+    lv_log_register_print_cb(previous_cb);
+
+    CHECK(g_invalid_image_src_logs == 0);
     ui_temp_graph_destroy(graph);
 }
 
