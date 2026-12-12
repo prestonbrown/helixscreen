@@ -102,6 +102,7 @@ void PrinterProfileState::init_subjects(bool register_xml) {
                      register_xml);
     INIT_SUBJECT_INT(z_offset_reapplied_per_head, z_offset_reapplied_per_head() ? 1 : 0, subjects_,
                      register_xml);
+    INIT_SUBJECT_INT(z_offset_cal_refused, z_offset_cal_refused() ? 1 : 0, subjects_, register_xml);
     subjects_initialized_ = true;
 }
 
@@ -224,6 +225,7 @@ bool PrinterProfileState::set_z_offset_per_head(bool per_head) {
 void PrinterProfileState::publish_z_offset_reapplied_per_head() {
     if (subjects_initialized_) {
         lv_subject_set_int(&z_offset_reapplied_per_head_, z_offset_reapplied_per_head() ? 1 : 0);
+        lv_subject_set_int(&z_offset_cal_refused_, z_offset_cal_refused() ? 1 : 0);
     }
 }
 

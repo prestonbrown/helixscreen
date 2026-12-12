@@ -994,7 +994,8 @@ void AmsBackendToolChanger::handle_status(const nlohmann::json& params) {
         // pickup it names a tool that is not on the head. Applied AFTER the
         // toolchanger parse above so it wins within the same frame.
         if (tool_sensor_.present) {
-            if (auto reading = helix::toolchanger_addon::read_tool(params)) {
+            if (auto reading =
+                    helix::toolchanger_addon::read_tool(params, tool_sensor_.provider_name)) {
                 apply_tool_sensor_locked(*reading);
                 state_changed = true;
             }
@@ -1274,6 +1275,16 @@ void AmsBackendToolChanger::apply_tool_sensor_locked(
             dock_seated_.resize(i + 1);
         }
         dock_seated_[i] = reading.docks[i];
+    }
+    // Per-head filament switches (WonderMaker ZR), merged the same way.
+    for (size_t i = 0; i < reading.head_filament.size(); ++i) {
+        if (!reading.head_filament[i].has_value()) {
+            continue;
+        }
+        if (i >= head_filament_.size()) {
+            head_filament_.resize(i + 1);
+        }
+        head_filament_[i] = reading.head_filament[i];
     }
 
     refresh_slot_statuses_locked();
@@ -2821,7 +2832,23 @@ HeadFilamentOps AmsBackendToolChanger::head_filament_ops(int head) const {
     const bool feeds = tool_feed_.present && head >= 0 &&
                        static_cast<size_t>(head) < tool_feed_.head_gcode.size() &&
                        !tool_feed_.head_gcode[static_cast<size_t>(head)].empty();
-    return head_ops_for(feeds, unload_is_manual());
+    HeadFilamentOps ops = head_ops_for(feeds, unload_is_manual());
+    if (!tool_feed_.unload_for(head).empty()) {
+        ops.unload = FilamentOpSupport::Automatic;
+        ops.unload_reason.clear();
+    }
+    return ops;
+}
+
+bool AmsBackendToolChanger::slot_has_filament_at_toolhead(int slot_index) const {
+    // Only where the firmware can unload that head: a per-head switch on a
+    // machine without an unload would offer a button that cannot work.
+    if (tool_feed_.unload_for(slot_index).empty()) {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    return slot_index >= 0 && static_cast<size_t>(slot_index) < head_filament_.size() &&
+           head_filament_[static_cast<size_t>(slot_index)].value_or(false);
 }
 
 AmsError AmsBackendToolChanger::do_load_filament(int slot_index) {
@@ -2867,6 +2894,23 @@ AmsError AmsBackendToolChanger::do_unload_filament(int slot_index) {
             }
         }
         return start_mount_feed({head}, /*load=*/false);
+    }
+    // A firmware unload command for the head (WonderMaker ZR): it mounts a
+    // docked head, heats, retracts and puts the carriage back itself.
+    {
+        int head = slot_index;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (head < 0) {
+                head = system_info_.current_slot;
+            }
+        }
+        const std::string& cmd = tool_feed_.unload_for(head);
+        if (!cmd.empty()) {
+            spdlog::info("[AMS ToolChanger] Unloading tool {} via {}: {}", head,
+                         tool_feed_.provider_name, cmd);
+            return dispatch_operation(std::string(cmd), AmsAction::UNLOADING);
+        }
     }
     // Without a feed nothing reverses on a tool changer: taking filament out is
     // the user's job, and an unload never unmounts a tool (park_active_tool() does).

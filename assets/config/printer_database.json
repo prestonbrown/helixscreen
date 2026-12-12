@@ -8616,6 +8616,49 @@
           "reason": "Hostname contains 'duender'"
         }
       ]
+    },
+    {
+      "id": "wondermaker_zr_ultra_s",
+      "name": "WonderMaker ZR Ultra S",
+      "manufacturer": "WonderMaker",
+      "image": "generic-corexy.png",
+      "preset": "wondermaker_zr_ultra_s",
+      "enclosed": true,
+      "toolhead_style": "default",
+      "print_start_profile": "wondermaker_zr",
+      "z_offset_calibration_strategy": "probe_calibrate",
+      "tool_change_resets_z_offset": true,
+      "calibration": {
+        "bed_mesh_gcode": "G28\nG29",
+        "bed_mesh_self_prepares": true
+      },
+      "plr": {
+        "tier": 0,
+        "note": "Four-head tool changer. The stock touchscreen program has its own power-loss recovery; HelixScreen's resume is not evaluated for a tool-changer resume yet."
+      },
+      "heuristics": [
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^custom_hall$",
+          "confidence": 99,
+          "reason": "[custom_hall] carriage hall sensor, an extra only the WonderMaker/Makerbase Klipper ships"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "TM-T1",
+          "confidence": 90,
+          "reason": "Stock hostname TM-T1"
+        },
+        {
+          "type": "object_required",
+          "field": "printer_objects",
+          "pattern": "heater_generic chamber",
+          "confidence": 0,
+          "reason": "The S has the chamber heater (zru-s.cfg); a ZR Ultra without it is not an S"
+        }
+      ]
     }
   ]
 }

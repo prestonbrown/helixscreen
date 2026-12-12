@@ -177,8 +177,16 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
         t.filament_ops_self_home = true;
         return t;
     }();
+    /// A feed and an unload command, both owning their heat (WonderMaker ZR):
+    /// the UI preheats neither way, and the firmware mounts a docked head.
+    static constexpr BackendTraits kTraitsWithFeedAndUnload = [] {
+        BackendTraits t = kTraitsWithFeed;
+        t.supports_auto_heat_on_unload = true;
+        return t;
+    }();
     [[nodiscard]] BackendTraits traits() const override {
-        BackendTraits t = tool_feed_.present ? kTraitsWithFeed
+        BackendTraits t = tool_feed_.present ? (tool_feed_.has_unload() ? kTraitsWithFeedAndUnload
+                                                                        : kTraitsWithFeed)
                           : mounts_to_feed_  ? kTraitsMountFeed
                                              : kTraits;
         t.tool_number_style = tool_number_style_;
@@ -400,6 +408,10 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
      * dock sensors to get the right answer.
      */
     [[nodiscard]] bool slot_is_actively_loaded(int slot_index) const override;
+
+    /// A per-head filament switch (WonderMaker ZR's filament<n>) reading filament,
+    /// on a head the firmware can unload. False everywhere else.
+    [[nodiscard]] bool slot_has_filament_at_toolhead(int slot_index) const override;
 
     /// On a changer that mounts to feed, every docked tool is an Unload target:
     /// nothing senses filament in a head (head_has_filament() knows only what

@@ -83,10 +83,18 @@ TEST_CASE("the Z offset step is offered for a probe or an endstop strategy, not 
         in.z_strategy = c.strategy;
         CHECK((step_named(applicable_steps(in), "z_offset") != nullptr) == c.offered);
     }
+    // Per-head offsets refuse only the strategy that ends in an absolute
+    // SET_GCODE_OFFSET; probe and endstop results are not re-applied per head.
     CatalogInputs per_head;
-    per_head.z_strategy = ZOffsetCalibrationStrategy::ENDSTOP;
+    per_head.has_probe = true;
     per_head.z_offset_reapplied_per_head = true;
+    per_head.z_strategy = ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
     CHECK(step_named(applicable_steps(per_head), "z_offset") == nullptr);
+    per_head.z_strategy = ZOffsetCalibrationStrategy::PROBE_CALIBRATE;
+    CHECK(step_named(applicable_steps(per_head), "z_offset") != nullptr);
+    per_head.has_probe = false;
+    per_head.z_strategy = ZOffsetCalibrationStrategy::ENDSTOP;
+    CHECK(step_named(applicable_steps(per_head), "z_offset") != nullptr);
 }
 
 TEST_CASE("each step appears only with the capability that runs it", "[calibration_catalog]") {
@@ -136,8 +144,10 @@ TEST_CASE("Z offset steps aside where another routine owns the Z offset", "[cali
     REQUIRE(step_named(applicable_steps(in), "z_offset") != nullptr);
 
     in.z_offset_reapplied_per_head = true;
+    in.z_strategy = ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
     CHECK(step_named(applicable_steps(in), "z_offset") == nullptr);
     in.z_offset_reapplied_per_head = false;
+    in.z_strategy = ZOffsetCalibrationStrategy{};
 
     in.probe_sets_nozzle_height = true;
     CHECK(step_named(applicable_steps(in), "z_offset") == nullptr);

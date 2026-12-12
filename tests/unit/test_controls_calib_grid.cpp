@@ -290,7 +290,7 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
 }
 
 TEST_CASE_METHOD(ControlsCalibGridFixture,
-                 "Controls Z Calibration steps aside where the firmware keeps a Z offset per head",
+                 "Controls Z Calibration steps aside where it would end on one head's own offset",
                  "[controls][calib-grid][per_head]") {
     build();
     show(0, 0, 0, 0, 0);
@@ -305,14 +305,14 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
         return false;
     };
 
-    set("z_offset_reapplied_per_head", 0);
+    set("z_offset_cal_refused", 0);
     settle();
     CHECK_FALSE(tile_hidden());
 
-    set("z_offset_reapplied_per_head", 1);
+    set("z_offset_cal_refused", 1);
     settle();
     CHECK(tile_hidden());
-    set("z_offset_reapplied_per_head", 0);
+    set("z_offset_cal_refused", 0);
 }
 
 TEST_CASE_METHOD(ControlsCalibGridFixture,

@@ -684,7 +684,7 @@ void ZOffsetCalibrationPanel::start_once_bed_clear() {
         return;
     }
 
-    if (get_printer_state().profile_state().z_offset_reapplied_per_head()) {
+    if (get_printer_state().profile_state().z_offset_cal_refused()) {
         spdlog::warn("[ZOffsetCal] Refusing to start: each head's own Z offset is applied at "
                      "pickup");
         on_calibration_result(false, per_head_refusal());
@@ -767,7 +767,7 @@ bool ZOffsetCalibrationPanel::can_begin_now() const {
     return api_ && is_visible() && state_ == State::IDLE &&
            lv_subject_get_int(ps.print_state().get_print_active_subject()) == 0 && klippy &&
            lv_subject_get_int(klippy) == static_cast<int>(KlippyState::READY) &&
-           !ps.profile_state().z_offset_reapplied_per_head();
+           !ps.profile_state().z_offset_cal_refused();
 }
 
 void ZOffsetCalibrationPanel::close_tool_confirm() {
@@ -1039,7 +1039,7 @@ void ZOffsetCalibrationPanel::send_accept() {
 
     // Reachable without Start: a manual probe already running at connect opens
     // this panel in ADJUSTING. Its result would land on the mounted head.
-    if (get_printer_state().profile_state().z_offset_reapplied_per_head()) {
+    if (get_printer_state().profile_state().z_offset_cal_refused()) {
         spdlog::warn("[ZOffsetCal] Refusing to accept: each head's own Z offset is applied at "
                      "pickup");
         on_calibration_result(false, per_head_refusal());

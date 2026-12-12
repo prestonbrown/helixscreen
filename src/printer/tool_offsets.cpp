@@ -5,6 +5,7 @@
 #include "indx_contract.h"
 #include "json_utils.h"
 #include "printer_discovery.h"
+#include "toolchanger_addon.h"
 
 #include <algorithm>
 #include <cmath>
@@ -228,6 +229,24 @@ const nlohmann::json* save_variables(const nlohmann::json& status) {
     return helix::json_util::find_object(*sv, "variables");
 }
 
+/// WonderMaker ZR: save_variables `t<n>_offset` = [x, y, z] in mm, measured
+/// against T0 (whose entry is 0, 0, 0) by the printer's own calibration
+/// (CALIBRATE_OFFSET_ALL_*, CALIBRATE_TOOL_Z_OFFSET on its load-cell post).
+/// Its tool change applies them with SET_GCODE_OFFSET.
+std::optional<int> read_wondermaker_zr(const nlohmann::json& status,
+                                       const std::string& /*store_object*/, Axis axis,
+                                       int tool_index, const std::string& /*tool_name*/) {
+    const nlohmann::json* vars = save_variables(status);
+    if (!vars || tool_index < 0) {
+        return std::nullopt;
+    }
+    auto it = vars->find("t" + std::to_string(tool_index) + "_offset");
+    if (it == vars->end() || !it->is_array() || it->size() != 3) {
+        return std::nullopt;
+    }
+    return to_microns((*it)[static_cast<size_t>(axis_index(axis))]);
+}
+
 std::optional<int> read_indx(const nlohmann::json& status, const std::string& /*store_object*/,
                              Axis axis, int tool_index, const std::string& /*tool_name*/) {
     // The INDX Suite's screen copy first; null there (never saved) is no reading.
@@ -385,6 +404,13 @@ const std::vector<Provider>& providers() {
     static const std::vector<Provider> table = {
         {"INDX save_variables", &helix::indx::present, &supports_axis_all, &status_objects_none,
          &read_indx, &read_global_z_indx, nullptr, nullptr, false, nullptr, -1},
+        // Read-only: the printer measures and writes these itself. Its
+        // tool-changer subscription already carries save_variables. The bed
+        // probe belongs to T0: Z homing and probing always mount T0, and the
+        // other heads' offsets are measured against it.
+        {"WonderMaker ZR save_variables", &helix::toolchanger_addon::wondermaker_zr_present,
+         &supports_axis_all, &status_objects_none, &read_wondermaker_zr, nullptr, nullptr, nullptr,
+         false, nullptr, 0},
         {"TOOL_OFFSET macro", &detect_tool_offset_macro, &supports_axis_all,
          &status_objects_tool_offset_macro, &read_tool_offset_macro, nullptr,
          &set_tool_offset_macro, &save_tool_offset_macro, false, &activate_tool_offset_macro, -1},
