@@ -12,6 +12,10 @@
 // a LifetimeToken's defer(), and stop() invalidates the token on the main thread, so a
 // result already queued is dropped. stop() also tears the Session down on its queue
 // with dispatch_sync, after which no handler or callback runs again.
+//
+// Every dns_sd query of a Session shares one connection to mDNSResponder
+// (kDNSServiceFlagsShareConnection), so a crowded network costs one socket, not two per
+// instance. Child refs are freed before the shared one, always on the queue.
 
 #include "async_lifetime_guard.h"
 #include "bonjour_printers.h"
@@ -33,6 +37,9 @@
 using namespace helix;
 
 namespace {
+
+/// Instances a Session resolves at once; more are left unlisted.
+constexpr size_t kMaxInstances = 64;
 
 /// What the main thread reads: the published list and the caller's callback.
 struct Published {
@@ -95,6 +102,7 @@ class Session : public std::enable_shared_from_this<Session> {
           if (auto strong = weak.lock(); strong && strong->live_)
               strong->on_result(old_result, new_result);
         });
+        open_connection();
         nw_browser_start(browser_);
     }
 
@@ -107,6 +115,7 @@ class Session : public std::enable_shared_from_this<Session> {
         for (auto& [name, instance] : instances_)
             instance->stop_all();
         instances_.clear();
+        close_connection();
     }
 
     /// Send the current list to the caller, changed or not.
@@ -145,6 +154,47 @@ class Session : public std::enable_shared_from_this<Session> {
     }
 
   private:
+    /// Open the connection every query of this Session shares. False leaves none open.
+    bool open_connection() {
+        DNSServiceErrorType err = DNSServiceCreateConnection(&connection_);
+        if (err != kDNSServiceErr_NoError) {
+            spdlog::warn("[MdnsDiscovery] No connection to mDNSResponder: error {}", err);
+            connection_ = nullptr;
+            return false;
+        }
+        err = DNSServiceSetDispatchQueue(connection_, queue_);
+        if (err != kDNSServiceErr_NoError) {
+            spdlog::warn("[MdnsDiscovery] mDNSResponder connection has no queue: error {}", err);
+            close_connection();
+            return false;
+        }
+        return true;
+    }
+
+    void close_connection() {
+        if (connection_) {
+            DNSServiceRefDeallocate(connection_);
+            connection_ = nullptr;
+        }
+    }
+
+    /// Start resolving @p instance on the shared connection.
+    bool start_resolve(Instance& instance, const char* type, const char* domain) {
+        if (!connection_)
+            return false;
+        DNSServiceRef ref = connection_;
+        const DNSServiceErrorType err = DNSServiceResolve(
+            &ref, kDNSServiceFlagsShareConnection, kDNSServiceInterfaceIndexAny,
+            instance.service.instance_name.c_str(), type, domain, &Session::on_resolved, &instance);
+        if (err != kDNSServiceErr_NoError) {
+            spdlog::warn("[MdnsDiscovery] Resolve of '{}' could not start: error {}",
+                         instance.service.instance_name, err);
+            return false;
+        }
+        instance.resolve = ref;
+        return true;
+    }
+
     void on_state(nw_browser_state_t state, nw_error_t error) {
         switch (state) {
         case nw_browser_state_ready:
@@ -183,11 +233,17 @@ class Session : public std::enable_shared_from_this<Session> {
         const char* name = nw_endpoint_get_bonjour_service_name(endpoint);
         if (!name)
             return;
-        auto& slot = instances_[name];
-        if (slot) {
-            ++slot->browse_results;
+        if (auto known = instances_.find(name); known != instances_.end()) {
+            ++known->second->browse_results;
             return;
         }
+        if (instances_.size() >= kMaxInstances) {
+            ++dropped_;
+            spdlog::debug("[MdnsDiscovery] Over {} instances of {}: '{}' left out ({} so far)",
+                          kMaxInstances, type_.type, name, dropped_);
+            return;
+        }
+        auto& slot = instances_[name];
         slot = std::make_unique<Instance>();
         slot->session = this;
         slot->service.instance_name = name;
@@ -196,15 +252,8 @@ class Session : public std::enable_shared_from_this<Session> {
 
         const char* type = nw_endpoint_get_bonjour_service_type(endpoint);
         const char* domain = nw_endpoint_get_bonjour_service_domain(endpoint);
-        const DNSServiceErrorType err = DNSServiceResolve(
-            &slot->resolve, 0, kDNSServiceInterfaceIndexAny, name, type ? type : type_.type.c_str(),
-            domain ? domain : type_.domain.c_str(), &Session::on_resolved, slot.get());
-        if (err != kDNSServiceErr_NoError) {
-            spdlog::warn("[MdnsDiscovery] Resolve of '{}' could not start: error {}", name, err);
-            slot->resolve = nullptr;
-            return;
-        }
-        DNSServiceSetDispatchQueue(slot->resolve, queue_);
+        start_resolve(*slot, type ? type : type_.type.c_str(),
+                      domain ? domain : type_.domain.c_str());
     }
 
     void removed(nw_endpoint_t endpoint) {
@@ -254,20 +303,20 @@ class Session : public std::enable_shared_from_this<Session> {
         spdlog::debug("[MdnsDiscovery] Resolved '{}' -> {}:{}", service.instance_name, hosttarget,
                       service.port);
 
-        if (service.hostname != hosttarget || !instance->addrinfo) {
+        if ((service.hostname != hosttarget || !instance->addrinfo) && session->connection_) {
             instance->stop_addrinfo();
             service.hostname = hosttarget;
             service.addresses.clear();
-            const DNSServiceErrorType aerr =
-                DNSServiceGetAddrInfo(&instance->addrinfo, 0, kDNSServiceInterfaceIndexAny,
-                                      kDNSServiceProtocol_IPv4 | kDNSServiceProtocol_IPv6,
-                                      hosttarget, &Session::on_address, instance);
+            DNSServiceRef ref = session->connection_;
+            const DNSServiceErrorType aerr = DNSServiceGetAddrInfo(
+                &ref, kDNSServiceFlagsShareConnection, kDNSServiceInterfaceIndexAny,
+                kDNSServiceProtocol_IPv4 | kDNSServiceProtocol_IPv6, hosttarget,
+                &Session::on_address, instance);
             if (aerr != kDNSServiceErr_NoError) {
                 spdlog::warn("[MdnsDiscovery] Address lookup for {} could not start: error {}",
                              hosttarget, aerr);
-                instance->addrinfo = nullptr;
             } else {
-                DNSServiceSetDispatchQueue(instance->addrinfo, session->queue_);
+                instance->addrinfo = ref;
             }
         }
         session->publish();
@@ -313,6 +362,8 @@ class Session : public std::enable_shared_from_this<Session> {
     LifetimeToken token_;
     std::shared_ptr<Published> published_;
     nw_browser_t browser_ = nil;
+    DNSServiceRef connection_ = nullptr; ///< Shared by every query below; freed last
+    size_t dropped_ = 0;                 ///< Instances left out past kMaxInstances
     bool live_ = true;
     std::map<std::string, std::unique_ptr<Instance>> instances_;
 };
