@@ -309,6 +309,21 @@ FIRMWARE_RECOVERY_FIELDS = (("print_stats", "power_loss"), ("virtual_sdcard", "p
 FIRMWARE_RECOVERY_SECTIONS = ("gcode_macro detect_interruption",
                               "gcode_macro resume_interrupted")
 
+# configfile sections of a firmware that raises its own interrupted-print
+# prompt at boot and resumes from its own record (Z-Mod's restore prompt and
+# its Restore action). Both must be present: one alone is a user's own macro.
+FIRMWARE_PROMPT_SECTIONS = ("gcode_macro _zrestore", "gcode_macro _zrestore_ok")
+
+
+def firmware_prompts_recovery(configfile_settings: Any) -> bool:
+    """Whether the firmware offers its own recovery. PLR then never acts on
+    this printer, listed or not: two recoveries would drive it at once."""
+    if not isinstance(configfile_settings, dict):
+        return False
+    names = {str(name).lower() for name in configfile_settings}
+    return all(section in names for section in FIRMWARE_PROMPT_SECTIONS)
+
+
 # The guard until unlisted_guard() runs over a configfile read on the current
 # Klippy connection: an unlisted printer is withheld until Klipper is read.
 GUARD_UNREAD = "klipper_config_unread"
@@ -820,6 +835,7 @@ class OfferInputs(NamedTuple):
     print_duration: Optional[float] = None
     resume_rows: bool = True  # QIDI backend: its print_state file_position row exists
     lift_room: bool = True  # MIN_LIFT_MM fits under the top of Z travel
+    firmware_prompt: bool = False  # the firmware offers its own recovery
 
 
 class OfferVerdict(NamedTuple):
@@ -850,6 +866,8 @@ def offer_verdict(i: OfferInputs) -> OfferVerdict:
         blocked.append("no_lift_room")
     if not i.klippy_ready:
         blocked.append("klippy_not_ready")
+    if i.firmware_prompt:
+        blocked.append("firmware_recovery")
     return OfferVerdict(not blocked, blocked)
 
 
@@ -994,6 +1012,8 @@ class HelixPlr:
         # unlisted_guard() for this Klippy connection, GUARD_UNREAD until
         # its configfile is read.
         self.guard = GUARD_UNREAD  # type: Optional[str]
+        # firmware_prompts_recovery() of this Klippy connection's configfile.
+        self.firmware_prompt = False
         self.gantry_settings = None  # type: Optional[Dict[str, Any]]
         self._writing = False
         self._macro_vars = {}  # type: Dict[str, Tuple[str, ...]]
@@ -1093,6 +1113,8 @@ class HelixPlr:
             return False, "no_virtual_sdcard"
         if self.store_error is not None:
             return False, "store_unwritable"
+        if self.firmware_prompt:
+            return False, "firmware_recovery"
         if self.listed_tier < 1:
             # No profile yet, or a model the app's database lists at tier 0.
             return False, self.listed_reason or "not_listed"
@@ -1203,6 +1225,7 @@ class HelixPlr:
             settings = await self._refresh_homing()
         except Exception as e:
             logging.warning("HelixPrint: PLR could not read the homing config: %s", e)
+        self.firmware_prompt = firmware_prompts_recovery(settings)
         try:
             status = await apis.subscribe_objects(snapshot_objects(objects))
         except Exception as e:
@@ -1790,6 +1813,8 @@ class HelixPlr:
         - generic needs safe XY homing (effective_tier); tier 3 is not in v1
           and acts at tier 2.
         """
+        if self.firmware_prompt:
+            return "none", 0
         tier = min(profile.tier, 2)
         if tier >= 2 and not profile.z_holds_unpowered:
             tier = 1
@@ -1833,6 +1858,7 @@ class HelixPlr:
             print_duration=snapshot.get("print_duration") if snapshot else None,
             resume_rows=rows,
             lift_room=self._lift_room(profile, snapshot),
+            firmware_prompt=self.firmware_prompt,
         )
         return offer_verdict(inputs), tier
 
@@ -2241,12 +2267,16 @@ class HelixPlr:
     async def _check_ready(self, gcode_idle: bool = False) -> Tuple[str, Optional[float]]:
         """Klipper ready and idle; returns (toolhead.homed_axes, toolhead Z).
 
-        With `gcode_idle`, also no G-code running: idle_timeout reads
-        "Printing" while any client's command executes, such as a firmware's
-        own restore. A command that ends within GCODE_IDLE_WAIT_S (a jog, a
-        temperature set) is waited out."""
+        With `gcode_idle`, also an idle toolhead: idle_timeout reads
+        "Printing" while moves, dwells or heater waits are queued, and for
+        0.5 s after. A wait that ends within GCODE_IDLE_WAIT_S (a jog, a
+        temperature set) is waited out. A firmware that runs its own recovery
+        is refused outright (firmware_prompt)."""
         if not self.klippy_ready:
             raise self._error("plr_klippy_error", "Klipper is not ready", 503)
+        if self.firmware_prompt:
+            raise self._error("plr_no_plan", "firmware_recovery: the printer's firmware runs "
+                              "its own power-loss recovery", 409)
         objects = {"print_stats": ["state"], "toolhead": ["homed_axes", "position"]}
         if gcode_idle:
             objects["idle_timeout"] = ["state"]
@@ -2259,7 +2289,7 @@ class HelixPlr:
             if not gcode_idle or _obj(status, "idle_timeout").get("state") != "Printing":
                 break
             if self.clock() - started >= GCODE_IDLE_WAIT_S:
-                raise self._error("plr_busy", "printer is running G-code from another client; "
+                raise self._error("plr_busy", "the printer is busy running G-code; "
                                   "let it finish, then resume", 409)
             await self._sleep(READY_POLL_S)
         th = _obj(status, "toolhead")
