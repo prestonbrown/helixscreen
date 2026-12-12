@@ -32,9 +32,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Test Fixtures
-// ============================================================================
 
 namespace {
 
@@ -82,9 +80,7 @@ class MetadataAPITestFixture : public LVGLTestFixture {
     std::unique_ptr<MoonrakerAPI> api;
 };
 
-// ============================================================================
 // Metadata API Tests
-// ============================================================================
 
 TEST_CASE_METHOD(MetadataAPITestFixture, "get_file_metadata calls success callback with valid file",
                  "[metadata][api]") {
@@ -475,9 +471,7 @@ TEST_CASE_METHOD(MetadataAPITestFixture, "File list sizes and times sent as JSON
     }
 }
 
-// ============================================================================
 // USB Source Symlink Detection Tests
-// ============================================================================
 
 namespace {
 // Read a registered subject's current int value by name. Fails the calling
@@ -651,9 +645,7 @@ TEST_CASE("PrintSelectUsbSource switches from USB to PRINTER when symlink detect
     REQUIRE(usb_source.get_current_source() == FileSource::PRINTER);
 }
 
-// ============================================================================
 // Integration-style Tests
-// ============================================================================
 
 TEST_CASE_METHOD(MetadataAPITestFixture, "list_files for usb path returns empty when no symlink",
                  "[usb][symlink][integration]") {

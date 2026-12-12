@@ -72,9 +72,7 @@ static void require_same_widget_state(const std::vector<PanelWidgetEntry>& a,
     REQUIRE(enabled_a == enabled_b);
 }
 
-// ============================================================================
 // Test fixture — access Config internals via ConfigTestAccess
-// ============================================================================
 
 namespace helix {
 class PanelWidgetConfigFixture {
@@ -155,9 +153,7 @@ const PanelWidgetEntry* find_entry(const std::vector<PanelWidgetEntry>& v, const
 
 } // namespace
 
-// ============================================================================
 // Registry tests
-// ============================================================================
 
 TEST_CASE("PanelWidgetRegistry: every def is complete, unique and findable by id",
           "[panel_widget][widget_config]") {
@@ -219,9 +215,7 @@ TEST_CASE("PanelWidgetRegistry: hardware widgets are gated and always-available 
     }
 }
 
-// ============================================================================
 // Registry tests — category taxonomy
-// ============================================================================
 
 TEST_CASE("PanelWidgetRegistry: the category table is complete and partitions the defs",
           "[panel_widget][widget_config]") {
@@ -293,9 +287,7 @@ TEST_CASE("PanelWidgetRegistry: known widgets keep their category",
     }
 }
 
-// ============================================================================
 // Config tests — the default set, and the inputs that fall back to it
-// ============================================================================
 
 /// Every registry widget is present once, with the enabled state the defaults
 /// builder gives it (bed_temperature's is breakpoint- and AMS-dependent).
@@ -346,9 +338,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     require_default_set(wc.entries());
 }
 
-// ============================================================================
 // Config tests — load from explicit JSON
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: a saved list loads in order, drops what it cannot use, and "
@@ -424,9 +414,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     }
 }
 
-// ============================================================================
 // Config tests — save produces expected JSON
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: save produces expected JSON structure",
@@ -515,9 +503,7 @@ TEST_CASE_METHOD(
     CHECK_FALSE(wc.entries()[1].enabled);
 }
 
-// ============================================================================
 // Config tests: add_page
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: add_page inserts at a position, appends by default, and "
@@ -572,9 +558,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     REQUIRE(reloaded.main_page_index() == wc.main_page_index());
 }
 
-// ============================================================================
 // Config tests — reorder
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture, "PanelWidgetConfig: reorder moves one entry",
                  "[panel_widget][widget_config]") {
@@ -641,9 +625,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     REQUIRE(wc.entries()[3].id == id0);
 }
 
-// ============================================================================
 // Config tests — toggle enabled
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: set_enabled toggles an entry and ignores a bad index",
@@ -667,9 +649,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     REQUIRE(wc.is_enabled("nonexistent") == false);
 }
 
-// ============================================================================
 // Config tests — save-load round trip
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: reorder + toggle + save + reload preserves everything",
@@ -693,9 +673,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     require_same_widget_state(wc1.entries(), wc2.entries());
 }
 
-// ============================================================================
 // Per-panel config tests
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: different panels have independent configs",
@@ -722,9 +700,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     REQUIRE(home_wc2.entries()[0].enabled == false);
 }
 
-// ============================================================================
 // Migration tests — legacy home_widgets → panel_widgets.home
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: migrates legacy home_widgets to panel_widgets.home",
@@ -847,9 +823,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     REQUIRE(get_data().contains("home_widgets"));
 }
 
-// ============================================================================
 // Grid coordinate tests
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: grid coordinates load, default to -1 when missing, and "
@@ -1103,9 +1077,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture, "PanelWidgetConfig: is_grid_format de
     REQUIRE(wc2.is_grid_format()); // Pre-grid configs auto-migrate
 }
 
-// ============================================================================
 // Multi-page tests — page_count and default page
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture, "PanelWidgetConfig: default config creates single page",
                  "[panel_widget][widget_config][multipage]") {
@@ -1121,9 +1093,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture, "PanelWidgetConfig: default config cr
     REQUIRE(&wc.entries() == &wc.page_entries(0));
 }
 
-// ============================================================================
 // Multi-page tests — legacy migration wraps in single page
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: legacy array format migrates to single-page format",
@@ -1155,9 +1125,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     REQUIRE(root.contains("next_page_id"));
 }
 
-// ============================================================================
 // Multi-page tests — add and remove pages
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: add_page and remove_page keep the page list consistent",
@@ -1234,9 +1202,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture, "PanelWidgetConfig: remove_page adjus
     }
 }
 
-// ============================================================================
 // Multi-page tests — cross-page operations
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: id lookups and edits search every page",
@@ -1305,9 +1271,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     CHECK(wc.page_entries(0)[0].enabled);
 }
 
-// ============================================================================
 // Multi-page tests — placement and page population
-// ============================================================================
 
 /// The page of every entry named @p id, one element per entry, in page order.
 static std::vector<size_t> pages_holding(const PanelWidgetConfig& wc, const std::string& id) {
@@ -1536,9 +1500,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     CHECK(wc.page_entries(1).empty());
 }
 
-// ============================================================================
 // Multi-page tests — backward compatibility
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: reorder and set_enabled operate on page 0",
@@ -1567,9 +1529,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     REQUIRE(wc.page_entries(1)[0].enabled == true);
 }
 
-// ============================================================================
 // Multi-page tests — reset_to_defaults
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: reset_to_defaults removes extra pages",
@@ -1591,9 +1551,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     REQUIRE(wc.entries().size() == default_grid_widget_count());
 }
 
-// ============================================================================
 // Multi-page tests — save/reload round-trip
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture, "PanelWidgetConfig: multi-page save-reload round-trip",
                  "[panel_widget][widget_config][multipage]") {
@@ -1660,9 +1618,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     REQUIRE(wc.page_id(2) == "page_2");
 }
 
-// ============================================================================
 // migrate_stuck_ams_filament_swap: repairs an ams widget left unplaced beside a placed filament
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: a stuck ams(-1,-1) beside a placed filament swaps, and only "
@@ -1772,9 +1728,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     REQUIRE(p1_fil->row == 2);
 }
 
-// ============================================================================
 // Preset seeds are default-layout overlays
-// ============================================================================
 
 namespace {
 
@@ -2033,9 +1987,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     }
 }
 
-// ============================================================================
 // A layout that names no coordinate system
-// ============================================================================
 //
 // From config version 24 on, a panel node that places widgets also says which
 // system its numbers count in: `grid` for tracks, `layout_units` for pre-v22
@@ -2196,9 +2148,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     CHECK(wc.has_pending_anchors());
 }
 
-// ============================================================================
 // A node that outlived the build that wrote it
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: save keeps panel keys this build does not know",
@@ -2258,9 +2208,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     CHECK(get_saved_root().contains("pages"));
 }
 
-// ============================================================================
 // Unknown widget ids: a plugin's placement outlives the plugin
-// ============================================================================
 //
 // A plugin widget id (gone-plug__tile) has a definition only while its plugin
 // is loaded. The layout must keep the entry verbatim across any number of
@@ -2348,9 +2296,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     CHECK_FALSE(PanelWidgetConfig::has_uninterpretable_coordinates(saved, 30));
 }
 
-// ============================================================================
 // Save omits only what the reader re-appends
-// ============================================================================
 
 namespace {
 const PanelWidgetDef* first_def_where(bool default_enabled, bool multi_instance) {
@@ -2467,9 +2413,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
                        [&](const json& item) { return item["id"] == off_def->id; }));
 }
 
-// ============================================================================
 // The default block: which arrangement the defaults builder produced
-// ============================================================================
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: reset stamps a default block whose hash matches",
@@ -2627,9 +2571,7 @@ TEST_CASE("PanelWidgetRegistry: screen-scoped widgets are exactly the six",
     REQUIRE_FALSE(is_screen_scoped("no_such_widget"));
 }
 
-// ============================================================================
 // import_layout: a layout authored for another grid
-// ============================================================================
 
 namespace {
 

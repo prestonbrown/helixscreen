@@ -113,9 +113,7 @@ TEST_CASE("HelixPluginInstaller is_local_moonraker WSS handling", "[plugin_insta
     }
 }
 
-// ============================================================================
 // Test: HelixPluginInstaller Class
-// ============================================================================
 
 TEST_CASE("HelixPluginInstaller", "[plugin_installer]") {
     SECTION("is_local_moonraker detects localhost connections") {
@@ -388,9 +386,7 @@ TEST_CASE("the remote install command for main fetches main's wrapper from GitHu
           "moonraker-plugin/remote-install.sh | sh -s -- main");
 }
 
-// ============================================================================
 // Test: Preference Management
-// ============================================================================
 
 // Note: Preference tests are integration tests that require a Config singleton.
 // Since Config is typically initialized once at startup, these tests verify
@@ -471,9 +467,7 @@ TEST_CASE("decide_plugin_prompt_snooze survives a clock it cannot trust", "[plug
     }
 }
 
-// ============================================================================
 // Test: Install Script Path Resolution
-// ============================================================================
 
 TEST_CASE("HelixPluginInstaller script path", "[plugin_installer]") {
     SandboxedInstaller sandbox;
@@ -533,9 +527,7 @@ TEST_CASE("HelixPluginInstaller finds install.sh in the install tree it runs fro
     }
 }
 
-// ============================================================================
 // Test: Install State Machine
-// ============================================================================
 
 TEST_CASE("HelixPluginInstaller state", "[plugin_installer]") {
     SECTION("initial state is IDLE") {
@@ -557,9 +549,7 @@ TEST_CASE("HelixPluginInstaller state", "[plugin_installer]") {
     }
 }
 
-// ============================================================================
 // Test: Local Install Error Paths
-// ============================================================================
 
 TEST_CASE("HelixPluginInstaller local install error handling", "[plugin_installer]") {
     SECTION("a local install fails when not connected to local Moonraker") {
@@ -768,9 +758,7 @@ TEST_CASE("moonraker_process_identity names each Moonraker process by pid and st
     CHECK(helix::moonraker_process_identity(proc.path()).empty());
 }
 
-// ============================================================================
 // Test: uninstall_local() Error Paths
-// ============================================================================
 
 TEST_CASE("HelixPluginInstaller uninstall_local error handling", "[plugin_installer]") {
     using Outcome = helix::UninstallOutcome;

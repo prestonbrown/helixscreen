@@ -29,9 +29,7 @@ using helix::ui::decide_tool_change;
 using helix::ui::ToolChangeInputs;
 using helix::ui::ToolChangeVerdict;
 
-// ============================================================================
 // decide_tool_change(): pure
-// ============================================================================
 
 namespace {
 ToolChangeInputs idle_inputs() {
@@ -168,9 +166,7 @@ TEST_CASE("decide_tool_change: a refusal outranks busy", "[tool_change][decision
     CHECK(decide_tool_change(in).verdict == ToolChangeVerdict::RefuseSpoolsOnBed);
 }
 
-// ============================================================================
 // offer_tool_change(): the dispatch every surface shares
-// ============================================================================
 
 namespace {
 

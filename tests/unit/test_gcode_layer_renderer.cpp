@@ -115,9 +115,7 @@ ParsedGCodeFile make_single_object_gcode(const std::string& name, float y) {
 
 } // namespace
 
-// =============================================================================
 // Exclude Object Support
-// =============================================================================
 
 TEST_CASE("auxiliary geometry never renders", "[layer_renderer][render_gate]") {
     // Purge/tower segments are already outside the fit bounds; the draw gate
@@ -247,9 +245,7 @@ TEST_CASE("the exclude and highlight setters take any name set, with or without 
     }
 }
 
-// =============================================================================
 // Pick Object At - the top-down fixture
-// =============================================================================
 
 TEST_CASE("pick_object_at returns the named object under the tap, and nothing elsewhere",
           "[layer_renderer][pick][exclude]") {
@@ -316,9 +312,7 @@ TEST_CASE("pick_object_at returns the named object under the tap, and nothing el
     }
 }
 
-// =============================================================================
 // Crash-diagnostics breadcrumb
-// =============================================================================
 
 // Verifies the breadcrumb added to GCodeLayerRenderer::render_layers_to_cache
 // actually fires on the real render path. A SIGBUS was seen inside that path on
@@ -370,7 +364,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "render_layers_to_cache emits gcode breadcrumb
     REQUIRE(found);
 }
 
-// =============================================================================
 // Pick Object At - whole-stack hit testing
 //
 // The view draws every layer up to current_layer_, so picking has to match. A
@@ -380,7 +373,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "render_layers_to_cache emits gcode breadcrumb
 // ParsedGCodeFile::objects with real 3D bounding boxes (make_test_gcode() above
 // deliberately does not), which is what the parser produces and what the
 // projected-AABB stage of the picker consumes.
-// =============================================================================
 
 namespace {
 
@@ -739,7 +731,6 @@ TEST_CASE("pick_object_at in streaming mode walks past uncached layers",
     CHECK(result.value() == "base");
 }
 
-// =============================================================================
 // Pick Object At - an invisible object must not be pickable
 //
 // Stage 1 projects each object's whole 3D bounding box, but render() only draws
@@ -747,7 +738,6 @@ TEST_CASE("pick_object_at in streaming mode walks past uncached layers",
 // object that has not started printing is fully pickable while completely
 // invisible, and a partly-printed one claims screen area above its drawn top.
 // You cannot exclude what you cannot see, so both are UX failures.
-// =============================================================================
 
 TEST_CASE("pick_object_at ignores an object that has not started printing",
           "[layer_renderer][pick]") {
@@ -915,12 +905,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "hidden supports stay out of the solid cache a
           0);
 }
 
-// ===========================================================================
 // Picking under FRONT, the projection the preview ships with. FRONT rotates XY
 // by 45 degrees and folds Z into screen y, so a footprint and a segment
 // distance there differ from TOP_DOWN's; these cases name every click in world
 // millimetres and derive the pixels through the same projection.
-// ===========================================================================
 
 namespace {
 
@@ -1082,7 +1070,6 @@ TEST_CASE("FRONT: a tap within reach of two objects picks the nearer segment",
     CHECK(hit_alpha.value() == "alpha");
 }
 
-// ===========================================================================
 // Selection index-map wiring.
 //
 // Selection is classified by interned object index through SelectionState, which
@@ -1091,7 +1078,6 @@ TEST_CASE("FRONT: a tap within reach of two objects picks the nearer segment",
 // setter cases above, which only check that the setters accept a set, stay green.
 //
 // These assert the rendered colour, which is the end of the chain.
-// ===========================================================================
 
 namespace {
 
@@ -1172,7 +1158,6 @@ TEST_CASE("swapping to a different file with the same object count re-maps",
     REQUIRE_FALSE(is_excluded_colour(renderer, second, second.layers[0].segments[1]));
 }
 
-// ===========================================================================
 // Selection halo (the white silhouette outline).
 //
 // A selected object keeps its filament colour and is marked by a white halo
@@ -1184,7 +1169,6 @@ TEST_CASE("swapping to a different file with the same object count re-maps",
 // Asserted by counting white pixels rather than probing coordinates: FRONT view
 // is isometric, so where a segment lands is a projection detail, but "white
 // appears only when something is selected" is the actual contract.
-// ===========================================================================
 
 namespace {
 
@@ -1339,12 +1323,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "clearing the selection removes the halo",
     REQUIRE(draw() == 0);
 }
 
-// ===========================================================================
 // Recoloring a built preview.
 //
 // Both caches hold pixels, so a color change that does not drop them leaves the
 // old color on screen until something unrelated invalidates.
-// ===========================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "a new extrusion color repaints a completed solid cache",
                  "[layer_renderer][color]") {
@@ -1419,7 +1401,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a new extrusion colour or a tool palette drop
     }
 }
 
-// ===========================================================================
 // Scrubbing the layer slider backwards.
 //
 // The rim is not re-derived per frame: it is stamped into the solid cache as
@@ -1427,7 +1408,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a new extrusion colour or a tool palette drop
 // throws those pixels away therefore has to drop the flag with them, which is
 // what makes the cache reset one shared operation rather than a rule each branch
 // spells out for itself.
-// ===========================================================================
 
 namespace {
 
@@ -1521,7 +1501,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "scrubbing back down the stack keeps the selec
     REQUIRE(bottom.white > 0);
 }
 
-// =============================================================================
 // First-output reveal gate
 //
 // The viewer fires its one-shot first-frame callback (which hides the slicer
@@ -1530,7 +1509,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "scrubbing back down the stack keeps the selec
 // the solid cache keeps building visibly on top of it afterwards. Waiting for
 // the full build instead left the render drawing behind a mostly-transparent
 // OrcaSlicer thumbnail for the whole build window.
-// =============================================================================
 
 TEST_CASE("reveal_ready_2d: the ghost copy alone is enough, a pending build alone is not",
           "[layer_renderer][reveal]") {
@@ -1780,7 +1758,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a ghost replaced, cancelled or torn down drop
     }
 }
 
-// =============================================================================
 // Solid-cache batch budget
 //
 // render_layers_to_cache() draws a layers_per_frame_ batch on the CALLING
@@ -1788,7 +1765,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a ghost replaced, cancelled or torn down drop
 // streaming mode a miss parses the layer right there, so on a slow board a
 // full batch can cost hundreds of milliseconds per frame (#1706). The batch
 // has to be bounded by wall clock, not layer count.
-// =============================================================================
 
 namespace {
 

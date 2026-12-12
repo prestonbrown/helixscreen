@@ -209,9 +209,7 @@ TEST_CASE_METHOD(SleepWhilePrintingFixture, "a display awake hold keeps an idle 
     DisplayManagerTestAccess::restore_display_output(mgr);
 }
 
-// ============================================================================
 // A print starting wakes the display
-// ============================================================================
 
 namespace {
 
@@ -363,9 +361,7 @@ TEST_CASE("DisplayAwakeToken holds at most once and releases what it took",
     CHECK_FALSE(helix::display_awake_hold().is_held());
 }
 
-// ============================================================================
 // A job the screen can no longer see stops holding it awake (#2215)
-// ============================================================================
 
 TEST_CASE_METHOD(
     SleepWhilePrintingFixture,

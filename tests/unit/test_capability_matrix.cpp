@@ -26,9 +26,7 @@
 using namespace helix;
 using namespace helix::gcode;
 
-// ============================================================================
 // Test Helpers
-// ============================================================================
 
 /**
  * @brief Create a database-style option set for testing
@@ -107,9 +105,7 @@ static void add_scan_op(ScanResult& result, OperationType type, OperationEmbeddi
     result.operations.push_back(op);
 }
 
-// ============================================================================
 // Test Cases: Empty Matrix Behavior
-// ============================================================================
 
 TEST_CASE("CapabilityMatrix: Empty matrix behavior", "[capability_matrix][print_preparation]") {
     CapabilityMatrix matrix;
@@ -147,9 +143,7 @@ TEST_CASE("CapabilityMatrix: Empty matrix behavior", "[capability_matrix][print_
     }
 }
 
-// ============================================================================
 // Test Cases: Single Source - Database
-// ============================================================================
 
 TEST_CASE("CapabilityMatrix: Single source - database (AD5M style)",
           "[capability_matrix][print_preparation]") {
@@ -197,9 +191,7 @@ TEST_CASE("CapabilityMatrix: Single source - database (AD5M style)",
     }
 }
 
-// ============================================================================
 // Test Cases: Single Source - Macro Analysis
-// ============================================================================
 
 TEST_CASE("CapabilityMatrix: Single source - macro analysis",
           "[capability_matrix][print_preparation]") {
@@ -268,9 +260,7 @@ TEST_CASE("CapabilityMatrix: Macro analysis with OPT_IN semantic",
     }
 }
 
-// ============================================================================
 // Test Cases: Single Source - File Scan
-// ============================================================================
 
 TEST_CASE("CapabilityMatrix: Single source - file scan", "[capability_matrix][print_preparation]") {
     CapabilityMatrix matrix;
@@ -371,9 +361,7 @@ TEST_CASE("CapabilityMatrix: Database capability with empty param is skipped",
     }
 }
 
-// ============================================================================
 // Test Cases: Priority Ordering (Critical)
-// ============================================================================
 
 TEST_CASE("CapabilityMatrix: Priority ordering - DATABASE > MACRO_ANALYSIS > FILE_SCAN",
           "[capability_matrix][print_preparation][priority]") {
@@ -471,9 +459,7 @@ TEST_CASE("CapabilityMatrix: Priority - FILE_SCAN used when only source",
     }
 }
 
-// ============================================================================
 // Test Cases: Multiple Operations
-// ============================================================================
 
 TEST_CASE("CapabilityMatrix: Multiple operations", "[capability_matrix][print_preparation]") {
     CapabilityMatrix matrix;
@@ -564,9 +550,7 @@ TEST_CASE("CapabilityMatrix: Mixed sources for different operations",
     }
 }
 
-// ============================================================================
 // Test Cases: Semantic Handling
-// ============================================================================
 
 TEST_CASE("CapabilityMatrix: Semantic handling - OPT_OUT vs OPT_IN",
           "[capability_matrix][print_preparation][semantic]") {
@@ -623,9 +607,7 @@ TEST_CASE("CapabilityMatrix: Semantic handling - OPT_OUT vs OPT_IN",
     }
 }
 
-// ============================================================================
 // Test Cases: Clear Behavior
-// ============================================================================
 
 TEST_CASE("CapabilityMatrix: Clear behavior", "[capability_matrix][print_preparation]") {
     CapabilityMatrix matrix;
@@ -667,9 +649,7 @@ TEST_CASE("CapabilityMatrix: Clear behavior", "[capability_matrix][print_prepara
     }
 }
 
-// ============================================================================
 // Test Cases: Edge Cases
-// ============================================================================
 
 TEST_CASE("CapabilityMatrix: Edge cases", "[capability_matrix][print_preparation][edge]") {
     SECTION("Adding empty database caps does not add capabilities") {
@@ -719,9 +699,7 @@ TEST_CASE("CapabilityMatrix: Edge cases", "[capability_matrix][print_preparation
     }
 }
 
-// ============================================================================
 // Test Cases: Capability Name Mapping
-// ============================================================================
 
 TEST_CASE("CapabilityMatrix: Database capability name mapping",
           "[capability_matrix][print_preparation]") {
@@ -772,9 +750,7 @@ TEST_CASE("CapabilityMatrix: Database capability name mapping",
     }
 }
 
-// ============================================================================
 // Test Cases: Line Number Tracking
-// ============================================================================
 
 TEST_CASE("CapabilityMatrix: Line number tracking for file operations",
           "[capability_matrix][print_preparation]") {

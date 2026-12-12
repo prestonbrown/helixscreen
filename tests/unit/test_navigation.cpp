@@ -105,9 +105,7 @@ TEST_CASE_METHOD(NavigationTestFixture, "All panels are accessible", "[core][nav
     }
 }
 
-// ============================================================================
 // L081 Mech D defense: indev reset primitive
-// ============================================================================
 // The nav teardown paths (go_back, switch_to_panel_impl, clear_overlay_stack)
 // each call lv_indev_reset(nullptr, nullptr) before destroying widgets, so
 // any in-flight pointer event can't dispatch to memory we're about to free.
@@ -142,9 +140,7 @@ TEST_CASE_METHOD(NavigationTestFixture, "lv_indev_reset(NULL, NULL) clears in-fl
     lv_obj_delete(widget);
 }
 
-// ============================================================================
 // Navbar Icon Visibility Tests (XML Integration)
-// ============================================================================
 // These tests verify that navbar icons show/hide correctly based on
 // connection state and klippy state. They require full XML registration.
 
@@ -684,9 +680,7 @@ TEST_CASE_METHOD(AppShellTestFixture, "App shell: the nav bar changes edges with
     REQUIRE(port_nav_y + port_nav_h == shell_h);
 }
 
-// ============================================================================
 // Overlay Instance Registration Tests
-// ============================================================================
 
 #include "ui_nav_manager.h"
 
@@ -734,9 +728,7 @@ TEST_CASE_METHOD(NavbarIconTestFixture, "Overlay registration accepts IPanelLife
     lv_obj_delete(test_overlay);
 }
 
-// ============================================================================
 // Self-healing panel_stack_ against out-of-band widget deletion (bundle ZW6ATWSL)
-// ============================================================================
 // Regression for the SIGSEGV where OverlayBase::destroy_overlay_ui() deletes an
 // overlay that is still on panel_stack_ (the klippy MCU-shutdown teardown path),
 // leaving a dangling pointer that the next push_overlay() dereferences via
@@ -885,9 +877,7 @@ TEST_CASE_METHOD(NavbarIconTestFixture,
     lv_obj_delete(rebuilt);
 }
 
-// ============================================================================
 // Backdrop tap must not dismiss the overlay while the on-screen keyboard is up
-// ============================================================================
 // Reported on Snapmaker U1 v0.91: entering the Spoolman IP was impossible — the
 // on-screen keyboard closed and the settings overlay popped on nearly every
 // keystroke. Overlays are narrower than the screen (hor_res - nav_width) and sit
@@ -937,9 +927,7 @@ TEST_CASE_METHOD(NavbarIconTestFixture,
     lv_obj_delete(base);
 }
 
-// ============================================================================
 // Overlay freed BEFORE the deferred push drains (bundle MBUX7WUN)
-// ============================================================================
 // push_overlay() queues its whole body via queue_update, capturing the raw
 // overlay_panel pointer. If the overlay is destroyed between the queue call and
 // the drain — e.g. a print that fails Klipper config validation
@@ -990,9 +978,7 @@ TEST_CASE_METHOD(NavbarIconTestFixture,
     lv_obj_delete(base);
 }
 
-// ============================================================================
 // push_overlay onto an EMPTY stack must not deref panel_stack_.back() (UB)
-// ============================================================================
 // push_overlay's "deactivate previous overlay" else-branch derefs
 // panel_stack_.back(). With the old `is_first_overlay = (size() == 1)`, an empty
 // stack (size 0) fell into that else-branch and called back() on an empty vector
@@ -1025,9 +1011,7 @@ TEST_CASE_METHOD(NavbarIconTestFixture, "push_overlay onto empty stack does not 
     REQUIRE(nav.is_panel_in_stack(overlay) == false);
 }
 
-// ============================================================================
 // is_panel_on_top: "will go_back() pop THIS panel?" (#1221)
-// ============================================================================
 // A deferred callback that pushed an overlay earlier cannot assume it is still
 // the top when it finally runs. PrintStartController's failure handler pushed
 // print status, then called go_back() up to a minute later after a preparation

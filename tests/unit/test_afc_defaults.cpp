@@ -11,9 +11,7 @@
 
 using namespace helix::printer;
 
-// ============================================================================
 // Sections
-// ============================================================================
 
 TEST_CASE("AFC default sections count", "[defaults][afc]") {
     auto sections = afc_default_sections();
@@ -65,9 +63,7 @@ TEST_CASE("AFC default sections have unique IDs", "[defaults][afc]") {
     }
 }
 
-// ============================================================================
 // Actions
-// ============================================================================
 
 TEST_CASE("AFC default actions count", "[defaults][afc]") {
     auto actions = afc_default_actions();
@@ -235,9 +231,7 @@ TEST_CASE("AFC speed sliders have correct range", "[defaults][afc]") {
     }
 }
 
-// ============================================================================
 // Capabilities
-// ============================================================================
 
 TEST_CASE("AFC default capabilities are correct", "[defaults][afc]") {
     auto caps = afc_default_capabilities();

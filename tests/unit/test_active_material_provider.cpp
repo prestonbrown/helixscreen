@@ -24,9 +24,7 @@ struct OverrideFixture {
     }
 };
 
-// ============================================================================
 // build_active_material() — Unit tests (no singletons needed)
-// ============================================================================
 
 TEST_CASE("build_active_material: slot with known material uses DB temps",
           "[active_material][build]") {
@@ -145,9 +143,7 @@ TEST_CASE("build_active_material: material alias resolved", "[active_material][b
     CHECK(result.material_name == "Nylon"); // Keep original name for display
 }
 
-// ============================================================================
 // Three-tier precedence (#961): user_override > vendor_preset > db_default
-// ============================================================================
 // Decision (Preston, 2026-05-19): user override wins absolutely. Even
 // RFID-attested vendor temps (Snapmaker, QIDI) do NOT override a user
 // setting. Resolution is per-field — overriding only nozzle_min should
@@ -239,7 +235,6 @@ TEST_CASE_METHOD(OverrideFixture,
     CHECK(result.material_info.bed_temp == 78);    // tier 2: vendor
 }
 
-// ============================================================================
 // The print temperature comes from the loaded spool: the catalog product
 // picked for the slot (slot.catalog_id), else the lane's own temperature,
 // else the middle of the material range. A user range (Material Temps) is
@@ -379,9 +374,7 @@ TEST_CASE("SlotInfo::nozzle_print_temp: a staged product temp inside the range w
     CHECK(slot.nozzle_print_temp() == 215);
 }
 
-// ============================================================================
 // Spool preset matching logic tests
-// ============================================================================
 
 TEST_CASE("build_active_material: nozzle_recommended() computes midpoint",
           "[active_material][preset]") {

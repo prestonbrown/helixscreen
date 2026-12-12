@@ -54,9 +54,7 @@ TEST_CASE("label_printer_score case insensitive", "[label]") {
     REQUIRE(helix::label_printer_score(make_printer("hp laserjet")) == 0);
 }
 
-// ============================================================================
 // pick_discovered_printer
-// ============================================================================
 
 namespace {
 const std::vector<helix::RankedNetworkPrinter> kRanked = {

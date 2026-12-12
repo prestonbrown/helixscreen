@@ -37,12 +37,10 @@
 using namespace helix;
 namespace fs = std::filesystem;
 
-// ============================================================================
 // Helper: Create a minimal valid PNG file (4x4 RGBA, all red)
 //
 // PNG format: signature + IHDR + IDAT (raw stored) + IEND
 // This creates a valid but tiny PNG that stbi can decode.
-// ============================================================================
 static void write_test_png(const std::string& path, int width = 4, int height = 4) {
     // For simplicity, write a raw RGBA buffer and use stbi to confirm it loads.
     // We'll use a minimal valid PNG. The easiest approach: write the raw bytes
@@ -165,9 +163,7 @@ static std::vector<uint8_t> read_file_bytes(const std::string& path) {
     return buf;
 }
 
-// ============================================================================
 // Scoped temp directory for test isolation
-// ============================================================================
 namespace {
 struct TempDir {
     fs::path path;
@@ -186,9 +182,7 @@ struct TempDir {
 };
 } // namespace
 
-// ============================================================================
 // Tests
-// ============================================================================
 
 TEST_CASE("PrinterImageManager init creates custom_images dir", "[printer_image_manager]") {
     TempDir tmp;

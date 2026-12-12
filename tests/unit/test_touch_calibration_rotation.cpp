@@ -125,7 +125,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "range fit solves on an unrotated display",
     CHECK(panel.get_calibration()->capture_rotation == 0);
 }
 
-// ---------------------------------------------------------------------------
 // The solver and the backends must answer "is the display rotated?" the same
 // way. They did not: the solver asked LVGL while the fbdev/DRM stored-range
 // gate asked `/display/rotate`, and the two inputs disagree in both
@@ -133,7 +132,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "range fit solves on an unrotated display",
 // cases below pin it against a config key that says something else, and assert
 // the solver's observable half in the same test so a gate that drifts back to
 // the key cannot pass one and fail the other silently.
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(LVGLTestFixture, "rotation from CLI/env still gates the range stage",
                  "[touch-calibration][rotation][1394]") {
@@ -182,13 +180,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "a rotation the display never applied leaves t
     CHECK(panel.get_range_fit().valid);
 }
 
-// ============================================================================
 // Affine composition with display rotation
 //
 // The affine runs in the read callback, BEFORE lv_display_rotate_point(), so it
 // receives panel-space coordinates. The wizard solves it against logical-space
 // targets. Everything below pins the two together.
-// ============================================================================
 
 TEST_CASE("rotate_panel_to_logical matches lv_display_rotate_point",
           "[touch-calibration][rotation]") {
@@ -344,13 +340,11 @@ TEST_CASE("a calibration survives the display being rotated after it was solved"
     REQUIRE(delivered.y == expected.y);
 }
 
-// ---------------------------------------------------------------------------
 // Provenance: what an ABSENT rotation key means
 //
 // The placement above is only as good as the rotation handed to it. A record
 // written before the key existed carries none, and the value chosen for it
 // decides which basis the matrix lands in.
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "an unstamped calibration on an unrotated display loads as panel-space",

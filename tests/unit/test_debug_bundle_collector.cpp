@@ -43,9 +43,7 @@
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
-// ============================================================================
 // Fixture: isolated temp directory for settings/crash file tests
-// ============================================================================
 
 class DebugBundleTestFixture {
   public:
@@ -69,9 +67,7 @@ class DebugBundleTestFixture {
     fs::path temp_dir_;
 };
 
-// ============================================================================
 // collect() tests [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: a local log fallback names its file and its age",
           "[debug-bundle]") {
@@ -109,9 +105,7 @@ TEST_CASE("DebugBundleCollector: collect() returns valid JSON with expected keys
     REQUIRE_FALSE(bundle["timestamp"].get<std::string>().empty());
 }
 
-// ============================================================================
 // collect_system_info() tests [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: collect_system_info() projects its Diagnostics",
           "[debug-bundle]") {
@@ -220,9 +214,7 @@ TEST_CASE("DebugBundleCollector: system section agrees with diagnostics section"
           json(static_cast<int>(mach.at("uptime_seconds").get<double>())));
 }
 
-// ============================================================================
 // collect_sanitized_settings() tests [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: sanitize strips sensitive keys", "[debug-bundle]") {
     // Test the sanitization logic directly via collect() with a known JSON structure
@@ -249,9 +241,7 @@ TEST_CASE("DebugBundleCollector: sanitize strips sensitive keys", "[debug-bundle
     REQUIRE(settings.is_object());
 }
 
-// ============================================================================
 // gzip_compress() tests [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: gzip_compress() round-trips correctly", "[debug-bundle]") {
     std::string original = "Hello, this is a test string for gzip compression. "
@@ -291,9 +281,7 @@ TEST_CASE("DebugBundleCollector: gzip_compress() handles empty input", "[debug-b
     REQUIRE_FALSE(compressed.empty());
 }
 
-// ============================================================================
 // BundleOptions defaults [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: BundleOptions defaults are reasonable", "[debug-bundle]") {
     helix::BundleOptions opts;
@@ -301,9 +289,7 @@ TEST_CASE("DebugBundleCollector: BundleOptions defaults are reasonable", "[debug
     REQUIRE(opts.include_moonraker_logs == false);
 }
 
-// ============================================================================
 // BundleResult defaults [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: BundleResult defaults are reasonable", "[debug-bundle]") {
     helix::BundleResult result;
@@ -312,9 +298,7 @@ TEST_CASE("DebugBundleCollector: BundleResult defaults are reasonable", "[debug-
     REQUIRE(result.error_message.empty());
 }
 
-// ============================================================================
 // collect_printer_info() basic test [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: collect_printer_info() returns valid JSON", "[debug-bundle]") {
     // Printer may not be connected, but should not crash
@@ -380,9 +364,7 @@ TEST_CASE("DebugBundleCollector: collect_printer_info() renders a snapshot witho
     }
 }
 
-// ============================================================================
 // walk_include_tree() — the traversal that shipped a UAF in v0.99.112
-// ============================================================================
 
 namespace {
 /// Fetcher backed by a table; anything not in the table is a 404.
@@ -477,9 +459,7 @@ TEST_CASE("DebugBundleCollector: walk_include_tree reports HTTP errors but skips
     CHECK(files["broken.cfg"]["error"] == "HTTP 500");
 }
 
-// ============================================================================
 // Klipper/Moonraker stubs [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: klipper log tail returns empty when not connected",
           "[debug-bundle]") {
@@ -493,9 +473,7 @@ TEST_CASE("DebugBundleCollector: moonraker log tail returns empty when not conne
     REQUIRE(log.empty());
 }
 
-// ============================================================================
 // sanitize_value() tests [debug-bundle][sanitize]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: sanitize_value redacts secrets and identifiers",
           "[debug-bundle][sanitize][privacy][1352]") {
@@ -652,9 +630,7 @@ TEST_CASE("DebugBundleCollector: sanitize_value passes diagnostic text through",
     }
 }
 
-// ============================================================================
 // IP addresses and hardware serials (#1352)
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: sanitize_json redacts hardware serial numbers",
           "[debug-bundle][privacy][1352]") {
@@ -739,9 +715,7 @@ TEST_CASE("DebugBundleCollector: is_sensitive_key matches serial_number but not 
     REQUIRE(out["mcu host"]["serial"].get<std::string>() != "[REDACTED]");
 }
 
-// ============================================================================
 // collect_moonraker_info() tests [debug-bundle][moonraker]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: collect_moonraker_info returns object with expected keys",
           "[debug-bundle][moonraker]") {
@@ -799,9 +773,7 @@ TEST_CASE("DebugBundleCollector: collect includes moonraker section", "[debug-bu
     REQUIRE(bundle["moonraker"].is_object());
 }
 
-// ============================================================================
 // collect_filament_system_info(json::array()) tests [debug-bundle][filament]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: collect_filament_system_info returns object with expected keys",
           "[debug-bundle][filament]") {
@@ -1070,9 +1042,7 @@ TEST_CASE("DebugBundleCollector: extract_gcode_macro_names handles empty and non
     CHECK(macros[0].get<std::string>() == "KEPT");
 }
 
-// ============================================================================
 // printer.cfg + [include] tree [debug-bundle][printer-config]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: parse_include_patterns finds Klipper includes",
           "[debug-bundle][printer-config]") {
@@ -1195,9 +1165,7 @@ TEST_CASE("DebugBundleCollector: config bodies sanitize per line, not whole-file
     CHECK(clean.find("[REDACTED_EMAIL]") != std::string::npos);
 }
 
-// ============================================================================
 // Realistic Moonraker config sanitization [debug-bundle][sanitize]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: sanitize_json handles realistic moonraker config",
           "[debug-bundle][sanitize]") {
@@ -1277,9 +1245,7 @@ TEST_CASE("DebugBundleCollector: sanitize_json handles realistic moonraker confi
             "mainsail-crew/mainsail");
 }
 
-// ============================================================================
 // collect_crash_report_txt() tests [debug-bundle][crash]
-// ============================================================================
 
 TEST_CASE_METHOD(DebugBundleTestFixture,
                  "DebugBundleCollector: collect_crash_report_txt reads the report if present",
@@ -1292,9 +1258,7 @@ TEST_CASE_METHOD(DebugBundleTestFixture,
         std::string::npos);
 }
 
-// ============================================================================
 // collect_device_id() tests [debug-bundle]
-// ============================================================================
 
 TEST_CASE_METHOD(DebugBundleTestFixture,
                  "DebugBundleCollector: collect_device_id hashes the telemetry device id",
@@ -1310,9 +1274,7 @@ TEST_CASE_METHOD(DebugBundleTestFixture,
     CHECK(result.find("550e8400") == std::string::npos); // never the raw UUID
 }
 
-// ============================================================================
 // collect_log_tail() path fixes [debug-bundle][log]
-// ============================================================================
 
 TEST_CASE_METHOD(DebugBundleTestFixture,
                  "DebugBundleCollector: collect_log_tail finds helix.log in XDG path",
@@ -1350,14 +1312,12 @@ TEST_CASE_METHOD(DebugBundleTestFixture,
     CHECK(result.find("fallback line 1") != std::string::npos);
 }
 
-// ============================================================================
 // log_tail / crash section sanitization [debug-bundle][privacy]
 //
 // These sections used to be inserted into the bundle verbatim while every
 // other text section went through the sanitizer — and log_tail is the section
 // densest in identifying data, because the ring captures at debug regardless
 // of the user's configured verbosity (#1191).
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: sanitize_text_block redacts per line", "[debug-bundle][privacy]") {
     // The 4 KB ReDoS guard in sanitize_value() would swallow a whole log as one
@@ -1445,7 +1405,6 @@ TEST_CASE_METHOD(DebugBundleTestFixture,
           std::string::npos);
 }
 
-// ============================================================================
 // Update diagnostics [debug-bundle][update]
 //
 // Bundle 3Q2GB74K ("cannot update HelixScreen", pi32) was undiagnosable because
@@ -1453,7 +1412,6 @@ TEST_CASE_METHOD(DebugBundleTestFixture,
 // About overlay binds both "Check for Updates" and "Install Update" to
 // show_update_settings = !update_install_suppressed(); when that is true the
 // rows are absent and the user has no in-app path to an update at all.
-// ============================================================================
 
 namespace {
 
@@ -1675,7 +1633,6 @@ TEST_CASE("app_globals: compute_update_install_suppressed truth table", "[debug-
     REQUIRE(compute_update_install_suppressed(true, false) == true);  // both
 }
 
-// ----------------------------------------------------------------------------
 // The diagnostics snapshot must survive "no check has ever run"
 //
 // UpdateChecker keeps two Config-derived caches. cached_channel_ /
@@ -1686,7 +1643,6 @@ TEST_CASE("app_globals: compute_update_install_suppressed truth table", "[debug-
 // check_for_updates() would leave every bundle from a device that never checked
 // reporting an empty channel — which is precisely the device filing a "cannot
 // update" report.
-// ----------------------------------------------------------------------------
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "DebugBundleCollector: update section is populated by init() alone",
@@ -1751,9 +1707,7 @@ TEST_CASE("DebugBundleCollector: build_update_info reports an unsnapshotted upda
     REQUIRE(upd["r2_base_url"].get<std::string>() == "unknown");
 }
 
-// ============================================================================
 // condense_klipper_log — repeating-shape collapse
-// ============================================================================
 
 namespace {
 
@@ -1912,9 +1866,7 @@ TEST_CASE("DebugBundleCollector: condense_klipper_log handles degenerate input",
     REQUIRE(count_lines_with(all, "Stats ") == 5);
 }
 
-// ============================================================================
 // resolve_log_tail_lines — ship the whole ring, not the floor
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: log_tail ships the whole ring, not the 2000-line floor",
           "[debug-bundle][klippy]") {
@@ -1941,9 +1893,7 @@ TEST_CASE("DebugBundleCollector: log_tail ships the whole ring, not the 2000-lin
     }
 }
 
-// ============================================================================
 // pick_rotated_sibling — reach the log the crash actually landed in
-// ============================================================================
 
 namespace {
 
@@ -2053,9 +2003,7 @@ TEST_CASE("DebugBundleCollector: pick_rotated_sibling finds the crash's real log
     }
 }
 
-// ============================================================================
 // condense_klipper_log — threshold tuning for moonraker.log
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: condense threshold preserves EVERY proc_stats shutdown block",
           "[debug-bundle][klippy]") {
@@ -2103,9 +2051,7 @@ TEST_CASE("DebugBundleCollector: condense threshold preserves EVERY proc_stats s
     }
 }
 
-// ============================================================================
 // condense_klipper_log — Klipper config-dump elision
-// ============================================================================
 
 namespace {
 
@@ -2336,9 +2282,7 @@ TEST_CASE("DebugBundleCollector: a printer's Moonraker API key never reaches a b
     CHECK(out.dump().find("0123456789abcdef0123456789abcdef") == std::string::npos);
 }
 
-// ============================================================================
 // kernel_log [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: kernel_log keeps kill and crash lines only", "[debug-bundle]") {
     using helix::DebugBundleCollector;
@@ -2955,9 +2899,7 @@ TEST_CASE("DebugBundleCollector: collect() always carries a kernel_log section",
         CHECK(bundle["kernel_log"].contains("note"));
 }
 
-// ============================================================================
 // klipper_log freshness [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: the running klippy.py's -l names its live log", "[debug-bundle]") {
     using helix::DebugBundleCollector;
@@ -3096,9 +3038,7 @@ TEST_CASE("DebugBundleCollector: klipper_log_meta scrubs the log path", "[debug-
     CHECK(meta["path"].get<std::string>().find("someone@example.com") == std::string::npos);
 }
 
-// ============================================================================
 // launcher_log [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: launcher_log tails the freshest launcher log, capped and "
           "scrubbed",

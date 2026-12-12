@@ -100,9 +100,7 @@ TEST_CASE("a named heater Klipper does not report is not the chamber heater",
     }
 }
 
-// ============================================================================
 // resolve_sensor()
-// ============================================================================
 
 namespace {
 

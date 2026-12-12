@@ -29,9 +29,7 @@
 namespace fs = std::filesystem;
 using namespace helix;
 
-// ============================================================================
 // Migration v18 -> v19: /preset_materials strings -> objects
-// ============================================================================
 
 namespace {
 
@@ -148,9 +146,7 @@ TEST_CASE_METHOD(MigrationV19Fixture,
     REQUIRE(arr[1]["bed"] == 55);
 }
 
-// ============================================================================
 // MaterialSettingsManager::{set,get,clear}_preset_filament
-// ============================================================================
 
 struct PresetFilamentFixture : HelixTestFixture {
     PresetFilamentFixture() {

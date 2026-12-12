@@ -891,9 +891,7 @@ TEST_CASE_METHOD(LedApplyColorFixture, "overlay: a tapped effect chip no frame a
     CHECK(access.int_subject("led_active_chip") == -1);
 }
 
-// ============================================================================
 // The XML view over the model
-// ============================================================================
 
 namespace {
 

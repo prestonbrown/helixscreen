@@ -219,13 +219,11 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
 }
 
-// ============================================================================
 // Cold-nozzle gate on filament-moving recovery actions
 //
 // A recovery tapped into a cold nozzle fails the same way the operation that
 // raised the error did: three things can zero the heater between the fault and
 // the tap (post-op cooldown, TURN_OFF_HEATERS on print ERROR, idle_timeout).
-// ============================================================================
 
 TEST_CASE_METHOD(RecoveryPreheatFixture,
                  "A needs_hot_nozzle recovery preheats instead of firing into a cold nozzle",
@@ -358,9 +356,7 @@ TEST_CASE_METHOD(RecoveryPreheatFixture, "A second tap replaces the pending reco
     CHECK(gcode_count(mock_client_, "TOOL_UNLOAD") == 0);
 }
 
-// ============================================================================
 // Recovery actions that ask before sending
-// ============================================================================
 
 namespace {
 
@@ -485,9 +481,7 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     process_lvgl(20);
 }
 
-// ============================================================================
 // The fault renders as the standard dialog with a modal_button_row
-// ============================================================================
 
 namespace {
 

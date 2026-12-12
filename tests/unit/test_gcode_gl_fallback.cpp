@@ -47,7 +47,6 @@ TEST_CASE("gl_draw_error_is_fatal falls back only on errors that leave the drive
     }
 }
 
-// ---------------------------------------------------------------------------
 // Layer 1: proactive GL_RENDERER denylist (issues #966 / #1084 / #1085)
 //
 // The reactive glGetError() guard above cannot catch an in-driver SIGSEGV:
@@ -55,7 +54,6 @@ TEST_CASE("gl_draw_error_is_fatal falls back only on errors that leave the drive
 // denylist gates the GPU path BEFORE the first draw, keying off the
 // GL_RENDERER string that Panfrost/Mali drivers report. These tests FAIL if
 // the predicate is weakened or removed.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("gl_renderer_is_panfrost matches known-bad Panfrost GPUs", "[gcode][gl_fallback]") {
     // The exact GL_RENDERER strings from the crash reports.
@@ -157,11 +155,9 @@ TEST_CASE("parse_mesa_version reads major.minor from GL_VERSION", "[gcode][gl_fa
     }
 }
 
-// ---------------------------------------------------------------------------
 // Bounded draws: Mesa panfrost allocates each draw's varyings as one buffer
 // sized by its vertex count and holds them until the batch is submitted, so
 // draws are split at kMaxDrawVertices and flushed every kFlushEveryVertices.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("plan_draw_chunks splits a range at the cap", "[gcode][gl_fallback]") {
     using helix::gcode::DrawChunk;
@@ -290,7 +286,6 @@ TEST_CASE("HELIX_GPU_DRAW_CHUNKS=off, exactly, switches chunking off", "[gcode][
     }
 }
 
-// ---------------------------------------------------------------------------
 // Software-renderer refusal: the EGL presentation rung must not accept llvmpipe
 //
 // A software rasterizer creates a context and answers every GL call, so the
@@ -298,7 +293,6 @@ TEST_CASE("HELIX_GPU_DRAW_CHUNKS=off, exactly, switches chunking off", "[gcode][
 // it costs more CPU than the software path it replaces, which is the opposite
 // of why the rung exists. These tests FAIL if the predicate stops recognising
 // a software renderer, or starts rejecting real hardware.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("Software renderers are refused", "[gcode][gl_fallback][egl]") {
     using helix::gcode::gl_renderer_is_software;
@@ -349,7 +343,6 @@ TEST_CASE("Software refusal and the 3D draw denylist are independent",
     REQUIRE(gl_renderer_is_software("llvmpipe (LLVM 15.0.6, 128 bits)"));
 }
 
-// ---------------------------------------------------------------------------
 // GPU triangle budget: slow render drivers cap geometry by triangle count
 //
 // Memory is not the only ceiling on 3D geometry. VideoCore IV (Pi 0-3) draws
@@ -358,7 +351,6 @@ TEST_CASE("Software refusal and the 3D draw denylist are independent",
 // The budget is keyed off the kernel driver behind the DRM render node, not
 // the GL_RENDERER string, because the tier is chosen before any GL context
 // exists. These tests FAIL if the vc4 cap or its exclusions stop working.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("gpu_triangle_budget caps vc4 render drivers", "[gcode][gl_fallback]") {
     using helix::gcode::gpu_triangle_budget;
@@ -412,7 +404,6 @@ TEST_CASE("A pinned triangle cap only lowers the derived one", "[gcode][gl_fallb
     CHECK(pinned_triangle_cap(kVc4TriangleBudget, nullptr) == kVc4TriangleBudget);
 }
 
-// ---------------------------------------------------------------------------
 // Init-failure fallback: "no GL at all" must reach the viewer (issue #1555)
 //
 // The denylist and fatal-draw-error layers above only fire once a GL context
@@ -431,7 +422,6 @@ TEST_CASE("A pinned triangle cap only lowers the derived one", "[gcode][gl_fallb
 // Escape hatch: SDL_VIDEODRIVER already set to something else wins (the
 // fixture forces with overwrite=0), so a developer who exports x11 on a GL
 // box gets a red here that is environmental, not a code bug.
-// ---------------------------------------------------------------------------
 
 #ifdef ENABLE_GLES_3D
 #include "gcode_camera.h"

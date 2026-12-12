@@ -79,7 +79,6 @@ TEST_CASE("AFC lane_data names and brands yield to the user's own", "[ams][afc][
     CHECK(afc.get_slot_info(1).spool_name.empty());
 }
 
-// ============================================================================
 // Mid-repopulation payloads
 //
 // AFC empties the whole lane_data namespace at the start of every PREP and
@@ -87,7 +86,6 @@ TEST_CASE("AFC lane_data names and brands yield to the user's own", "[ams][afc][
 // namespace sits partially populated for seconds on every boot while
 // query_lane_data() is one-shot. Klipper's object list is the authority on
 // which lanes exist; the database is a supplement.
-// ============================================================================
 
 TEST_CASE("AFC lane_data never resizes a registry that already exists",
           "[ams][afc][lane-data-race]") {

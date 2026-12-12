@@ -86,18 +86,14 @@ using namespace helix;
 
 namespace {
 
-// ---------------------------------------------------------------------------
 // Detector proof
-// ---------------------------------------------------------------------------
 
 bool has_kind(const OverflowReport& r, OverflowKind k) {
     return std::any_of(r.findings.begin(), r.findings.end(),
                        [k](const OverflowFinding& f) { return f.kind == k; });
 }
 
-// ---------------------------------------------------------------------------
 // Sweep
-// ---------------------------------------------------------------------------
 
 /// Reduce the tips database to its one longest title, and return that title.
 ///
@@ -489,9 +485,7 @@ Rendered render_at(lv_obj_t* screen, const PanelWidgetDef& def, const CellMetric
 
 } // namespace
 
-// ===========================================================================
 // The detector must go red before anything it reports can be believed
-// ===========================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "overflow detector: a child past the content box is geometry",
                  "[content_fits][detector]") {
@@ -670,9 +664,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_delete(parent);
 }
 
-// ===========================================================================
 // The sweep
-// ===========================================================================
 
 TEST_CASE_METHOD(ContentFitsFixture,
                  "every home widget renders its content at its authored minimum",

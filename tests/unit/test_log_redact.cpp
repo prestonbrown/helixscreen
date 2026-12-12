@@ -42,9 +42,7 @@ bool leaks(const std::string& token, const std::string& secret) {
 
 } // namespace
 
-// =============================================================================
 // The core property: the input must not survive into the output
-// =============================================================================
 
 TEST_CASE("redact::ssid does not leak the network name", "[redact][privacy]") {
     // Shapes a real scan produces: spaces, punctuation, a vendor default with a
@@ -106,9 +104,7 @@ TEST_CASE("redact::mac emits a fixed-width token that cannot embed an address",
     }
 }
 
-// =============================================================================
 // Usefulness: tokens must still correlate within a session
-// =============================================================================
 
 TEST_CASE("redact::ssid is stable within a process", "[redact]") {
     // This is the whole reason for hashing rather than dropping the field:
@@ -134,9 +130,7 @@ TEST_CASE("redact::ssid separates the ssid and mac namespaces", "[redact]") {
     REQUIRE(ssid("aa:bb:cc:dd:ee:ff") != mac("aa:bb:cc:dd:ee:ff"));
 }
 
-// =============================================================================
 // Shape and edge cases
-// =============================================================================
 
 TEST_CASE("redact::ssid handles an empty name", "[redact]") {
     REQUIRE(ssid("") == "net#<none>");
@@ -164,9 +158,7 @@ TEST_CASE("redact::ssid handles non-ASCII and control bytes", "[redact][privacy]
     REQUIRE(token.rfind("net#", 0) == 0);
 }
 
-// =============================================================================
 // Salt behaviour
-// =============================================================================
 
 TEST_CASE("redact::tokens change when the salt changes", "[redact][privacy]") {
     // Per-boot salting is what stops tokens being correlated across sessions or
@@ -184,13 +176,11 @@ TEST_CASE("redact::tokens change when the salt changes", "[redact][privacy]") {
     REQUIRE(ip_with_salt("203.0.113.5", 0x1111111111111111ULL) == a);
 }
 
-// =============================================================================
 // IP addresses (#1352)
 //
 // Fixtures for the routable side are drawn from the RFC5737 / RFC3849
 // documentation ranges, for the same reason the SSIDs above are invented: a
 // real routable address committed to a public repo is somebody's house.
-// =============================================================================
 
 using helix::redact::ip_scope;
 using helix::redact::ips_in_text;
@@ -391,9 +381,7 @@ TEST_CASE("redact::ips_in_text tokens are stable within a line and distinguish h
     REQUIRE(as_ip.substr(3) != as_mac.substr(4));
 }
 
-// ============================================================================
 // telemetry_text: free text bound for anonymous telemetry (#1813)
-// ============================================================================
 
 using helix::redact::telemetry_text;
 

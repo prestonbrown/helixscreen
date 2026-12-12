@@ -36,10 +36,8 @@ helix::test::ScopedTempDir& scaling_cache_dir() {
 
 } // namespace
 
-// ============================================================================
 // Test PNG data (solid-color images of various aspect ratios); the square
 // 10x10 one is kTinyPng
-// ============================================================================
 
 // clang-format off
 // Wide 40x20 PNG (2:1 aspect ratio, 93 bytes)
@@ -80,9 +78,7 @@ static const std::vector<uint8_t> png_100x30 = {
     0xAE, 0x42, 0x60, 0x82};
 // clang-format on
 
-// ============================================================================
 // Scaling invariant: output dimensions never exceed target (CONTAIN strategy)
-// ============================================================================
 
 TEST_CASE("ThumbnailProcessor output fits within target dimensions",
           "[assets][processor][scaling]") {
@@ -199,9 +195,7 @@ TEST_CASE("ThumbnailProcessor preserves aspect ratio", "[assets][processor][scal
     }
 }
 
-// ============================================================================
 // Cover: the box filled exactly by the middle of the source
-// ============================================================================
 
 namespace {
 

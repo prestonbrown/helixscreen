@@ -143,9 +143,7 @@ TEST_CASE("scroll guard settings come from config unless the environment overrid
     }
 }
 
-// ============================================================================
 // The live chain
-// ============================================================================
 
 namespace {
 

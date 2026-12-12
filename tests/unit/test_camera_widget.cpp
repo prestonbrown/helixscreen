@@ -30,9 +30,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Registry: camera widget definition
-// ============================================================================
 
 #if HELIX_HAS_CAMERA
 
@@ -53,9 +51,7 @@ TEST_CASE("CameraWidget: registered in widget registry", "[camera][panel_widget]
     REQUIRE(def->max_rowspan == 6);
 }
 
-// ============================================================================
 // MJPEG boundary parser
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture, "CameraStream: start with empty URLs does nothing", "[camera]") {
     // Also the camera teardown path: a stream that never started is destroyed at the end.
@@ -137,9 +133,7 @@ TEST_CASE("CameraStream: decode-time downscale is gated on the turbojpeg scaling
     }
 }
 
-// ============================================================================
 // Pixel copy: RGB → LVGL BGR swap
-// ============================================================================
 
 TEST_CASE("CameraStream: copy_pixels_rgb_to_lvgl swaps R and B channels", "[camera]") {
     // 2x2 image: known RGB values
@@ -253,9 +247,7 @@ TEST_CASE("CameraStream: copy_pixels_rgb_to_lvgl with both flips", "[camera]") {
     CHECK(dst[11] == 0xAA);
 }
 
-// ============================================================================
 // Pixel copy: BGR no-swap paths (turbojpeg output)
-// ============================================================================
 
 TEST_CASE("CameraStream: copy_pixels_to_lvgl BGR no-swap fast path", "[camera]") {
     const int W = 2, H = 1;
@@ -308,9 +300,7 @@ TEST_CASE("CameraStream: copy_pixels_to_lvgl BGR with vertical flip", "[camera]"
     CHECK(dst[5] == 0xCC);
 }
 
-// ============================================================================
 // Boundary parsing from Content-Type
-// ============================================================================
 
 TEST_CASE("CameraStream: parse_boundary extracts boundary from Content-Type", "[camera]") {
     SECTION("standard boundary") {
@@ -340,9 +330,7 @@ TEST_CASE("CameraStream: parse_boundary extracts boundary from Content-Type", "[
     }
 }
 
-// ============================================================================
 // Worker-thread liveness — running_ must mean "the worker is alive" (#1245)
-// ============================================================================
 
 /// Bounded, real-clock wait for the worker to drop its liveness flag. Bounded
 /// so a regression fails the assertion instead of hanging the suite; the
@@ -642,9 +630,7 @@ TEST_CASE_METHOD(HelixTestFixture, "CameraStream: snapshot fallback keeps is_run
     helix::ui::UpdateQueue::instance().drain();
 }
 
-// ============================================================================
 // Two camera tiles
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "CameraWidget: two tiles keep their own status line",
                  "[camera][panel_widget][multi_instance]") {

@@ -179,9 +179,7 @@ TEST_CASE("layer index: progress is reported and ends at the whole file",
     }
 }
 
-// ============================================================================
 // Axis value parsing must agree with strtof
-// ============================================================================
 //
 // The index scan replaced std::strtof with a fast decimal path for the plain
 // forms slicers emit. That was not a guess: a micro-benchmark on a K2 Plus put

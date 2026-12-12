@@ -109,12 +109,10 @@ TEST_CASE("HeaterIconBinder: bind_subjects still binds when only one subject is 
     binder.unbind();
 }
 
-// ============================================================================
 // Coverage below exercises a real bind() against a real icon widget and a real
 // PrinterState — the path every Task 5-7 call site depends on. The four cases
 // above would all still pass against a binder whose bind() silently did
 // nothing: none of them ever calls bind() itself.
-// ============================================================================
 
 namespace {
 

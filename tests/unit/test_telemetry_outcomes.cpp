@@ -69,9 +69,7 @@ TEST_CASE("Failure class: no evidence is unknown for a failure and none for a ca
     CHECK(class_of("", false) == "none");
 }
 
-// ============================================================================
 // filament_op [telemetry][filament_op]
-// ============================================================================
 
 namespace {
 

@@ -33,11 +33,9 @@ using helix::PrinterTemperatureState;
 using helix::temperature_rules::build_heater_gcode;
 using helix::temperature_rules::build_heater_off_gcode;
 
-// ============================================================================
 // Chamber keypad/preset clamping to the Klipper-configured max_temp.
 // A 60°C chamber must not offer 80°C on the keypad, nor a preset above its
 // ceiling. configured_max <= 0 means "not yet read from config" → use default.
-// ============================================================================
 
 TEST_CASE("heater_effective_max_deg uses configured max when known", "[chamber][limits]") {
     using helix::heater_effective_max_deg;
@@ -738,9 +736,7 @@ TEST_CASE("PrinterDiscovery gives the chamber to its heater", "[discovery][chamb
     REQUIRE(discovery.chamber_sensor_name().empty());
 }
 
-// ============================================================================
 // G-code generation tests
-// ============================================================================
 
 // 19. build_heater_gcode generates correct gcode for all heater types
 TEST_CASE("build_heater_gcode generates correct gcode for all heater types", "[chamber][gcode]") {
@@ -1138,9 +1134,7 @@ TEST_CASE("build_heater_off_gcode generates correct off gcode", "[chamber][gcode
     }
 }
 
-// ============================================================================
 // Mock client validation tests
-// ============================================================================
 
 // 23. Mock client accepts correct chamber gcode format (HEATER=chamber)
 TEST_CASE("Mock client accepts correct SET_HEATER_TEMPERATURE HEATER=chamber format",
@@ -1176,12 +1170,10 @@ TEST_CASE("Mock client rejects invalid SET_HEATER_TEMPERATURE HEATER=heater_gene
     mock.disconnect();
 }
 
-// ============================================================================
 // XML scope isolation: raw chamber subjects must NOT be XML-bindable; only the
 // canonical synthesized subjects (chamber_effective_target, chamber_mode) should be.
 // Prevents future XML from accidentally binding the raw heater/fan targets which
 // read 0 during Maintaining mode and show false "Off" status.
-// ============================================================================
 
 TEST_CASE("chamber raw subjects are NOT XML-registered; canonical subjects ARE",
           "[chamber][xml][structural]") {
@@ -1204,12 +1196,10 @@ TEST_CASE("chamber raw subjects are NOT XML-registered; canonical subjects ARE",
     ts.deinit_subjects();
 }
 
-// ============================================================================
 // The chamber status area classifies against the EFFECTIVE target with the
 // chamber mode in hand. In Maintaining the effective target is the cooling-fan
 // ceiling (positive) while the raw heater target reads 0, so a mode-blind call
 // on the raw target says "nothing happening" while the room is being held.
-// ============================================================================
 
 TEST_CASE("chamber status classifies against the effective target, mode-aware",
           "[chamber][controls][status]") {

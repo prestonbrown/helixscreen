@@ -241,9 +241,7 @@ TEST_CASE_METHOD(SaveModeFixture, "A press on the closing dialog reaches nothing
     CHECK(runs == 0);
 }
 
-// =============================================================================
 // UNKNOWN macros: the free-form KEY=VALUE text
-// =============================================================================
 
 TEST_CASE_METHOD(SaveModeFixture, "An UNKNOWN macro's saved values prefill one free-form field",
                  "[macro][macro_params][macro_param_defaults_modal]") {

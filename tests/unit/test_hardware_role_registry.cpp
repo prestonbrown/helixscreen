@@ -189,7 +189,6 @@ TEST_CASE("resolve_role_from_config: no persist leaves config untouched", "[hwro
     cfg->set<std::string>(key, orig); // restore
 }
 
-// ---------------------------------------------------------------------------
 // Save/restore helper for the seven guided role keys so each test below starts
 // from a known clean slate regardless of residual singleton Config state.
 namespace {
@@ -221,9 +220,7 @@ struct GuidedKeyStash {
 };
 } // namespace
 
-// ---------------------------------------------------------------------------
 // heal_heater_roles: the discovery-time batch over the hotend and bed roles.
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -308,9 +305,7 @@ TEST_CASE("guess never returns a non-candidate", "[hwrole][guess]") {
     }
 }
 
-// ---------------------------------------------------------------------------
 // settle_unreported_roles: only a role naming hardware never reported is settled
-// ---------------------------------------------------------------------------
 
 // A K1C on a modded Klipper config keeps the k1c preset's stock exhaust name,
 // output_pin fan1, which this printer never had. Every boot() validates as

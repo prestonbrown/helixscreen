@@ -64,9 +64,7 @@ int channel_sum(Rgb c) {
 
 } // namespace
 
-// ============================================================================
 // Grid and growth rules
-// ============================================================================
 
 TEST_CASE("the grid follows the screen's aspect with 15 nodes on the long axis",
           "[screensaver][pipes_sim]") {
@@ -256,9 +254,7 @@ TEST_CASE("a pipe's straight weight is 1-4, or 25-100 one time in 20", "[screens
     CHECK(counts[100] > 0);
 }
 
-// ============================================================================
 // One screen of pipes
-// ============================================================================
 
 TEST_CASE("pieces sit where the original draws them", "[screensaver][pipes_sim]") {
     const PipeGridDims dims{15, 9, 15};
@@ -474,9 +470,7 @@ TEST_CASE("a screen replays exactly from a seed", "[screensaver][pipes_sim]") {
     helix::test::check_replays(run, 77, 78);
 }
 
-// ============================================================================
 // Materials and lighting
-// ============================================================================
 
 TEST_CASE("the material table is the original's 16", "[screensaver][pipes_sim]") {
     REQUIRE(kPipeMaterialCount == 16);
@@ -531,9 +525,7 @@ TEST_CASE("the brightest point of a material faces the half vector", "[screensav
     samples.done(200 * materials);
 }
 
-// ============================================================================
 // Meshes
-// ============================================================================
 
 namespace {
 
@@ -718,9 +710,7 @@ TEST_CASE("an elbow's centreline bends round (0, r, -r)", "[screensaver][pipes_s
     }
 }
 
-// ============================================================================
 // Renderer
-// ============================================================================
 
 namespace {
 
@@ -1053,9 +1043,7 @@ TEST_CASE("a released renderer holds no buffers", "[screensaver][pipes_sim]") {
     CHECK(r.heap_bytes() == 0);
 }
 
-// ============================================================================
 // Dissolve
-// ============================================================================
 
 namespace {
 
@@ -1165,9 +1153,7 @@ TEST_CASE("two dissolves from one seed clear in the same order", "[screensaver][
     helix::test::check_replays(order, 11, 12);
 }
 
-// ============================================================================
 // PipesSim
-// ============================================================================
 
 namespace {
 
@@ -1476,9 +1462,7 @@ TEST_CASE("a cleared pipes sim holds no buffers", "[screensaver][pipes_sim]") {
     CHECK(sim.screen().grid().heap_bytes() == 0);
 }
 
-// ============================================================================
 // The print
-// ============================================================================
 
 namespace {
 

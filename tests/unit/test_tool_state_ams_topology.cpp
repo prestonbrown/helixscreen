@@ -202,13 +202,11 @@ TEST_CASE_METHOD(
     UpdateQueue::instance().drain();
 }
 
-// =============================================================================
 // REGRESSION TESTS — final code review found two ToolChanger-printer regressions
 // in the original #956 series. These tests fail without commit 1e9e4a69d's fixes
 // (extruder_name preservation in set_ams_topology + narrowed update_from_status
 // guard). Cite [L065] friend pattern: no public *_for_testing accessors;
 // PrinterDiscovery's public parse_objects API is the injection point.
-// =============================================================================
 
 #include "printer_discovery.h"
 
@@ -362,11 +360,9 @@ TEST_CASE_METHOD(ToolStateFixture,
     UpdateQueue::instance().drain();
 }
 
-// =============================================================================
 // extruder_count() vs tool_count(): the nozzle tool badge is gated on physical
 // hotends, so an AMS feeding one extruder must not make the nozzle icon claim
 // to be "tool 0".
-// =============================================================================
 
 namespace {
 /// Single-extruder printer — one hotend, no toolchanger.
@@ -441,7 +437,6 @@ TEST_CASE_METHOD(ToolStateFixture, "A real 4-extruder ToolChanger does report mu
     CHECK(lv_subject_get_int(ts.get_extruder_count_subject()) == ts.extruder_count());
 }
 
-// =============================================================================
 // nozzle_label(): "Nozzle" vs "Nozzle <n>"
 //
 // The label sits directly beside a nozzle temperature readout in both the
@@ -449,7 +444,6 @@ TEST_CASE_METHOD(ToolStateFixture, "A real 4-extruder ToolChanger does report mu
 // looking at". An AMS's lanes all feed the same hotend, so naming that hotend
 // after the loaded lane says nothing, the same reason the nozzle_icon badge
 // is gated on extruder count.
-// =============================================================================
 
 TEST_CASE_METHOD(ToolStateFixture, "nozzle_label stays plain when AMS lanes share one hotend",
                  "[tool-state][ams][ams-topology][nozzle-label]") {
@@ -531,9 +525,7 @@ TEST_CASE_METHOD(ToolStateFixture, "nozzle_label keeps a tool name its owner con
     REQUIRE(ts.nozzle_label() == "Nozzle Right");
 }
 
-// ============================================================================
 // Tool badge staleness — the badge index must follow an AMS-driven toolchange
-// ============================================================================
 
 namespace {
 
@@ -638,9 +630,7 @@ TEST_CASE_METHOD(ToolBadgeFixture, "tool badge stays hidden and empty on a singl
     REQUIRE(badge_text().empty());
 }
 
-// ============================================================================
 // Init order — the AMS push must not land on subjects that do not exist yet
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "[ToolState][ams-topology] topology before init_subjects is refused whole",
@@ -672,11 +662,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE_FALSE(ts.ams_topology_active());
 }
 
-// ============================================================================
 // Empty carriage — on a tool changer, "no tool on the carriage" is a real
 // state, not "nothing loaded". Lane-based topologies keep -1 -> T0: the one
 // hotend is still T0 regardless of which lane feeds it.
-// ============================================================================
 
 TEST_CASE_METHOD(ToolStateFixture, "An empty carriage stays empty on a tool changer topology",
                  "[tool-state][ams-topology][empty-carriage]") {
@@ -727,12 +715,10 @@ TEST_CASE("A tool changer's topology allows an empty carriage",
     CHECK(topo->active_tool == -1);
 }
 
-// ============================================================================
 // A backend-owned active tool. A backend whose carriage can be empty but owns
 // no tool table still decides which head is mounted, because toolhead.extruder
 // names the last head used rather than a mounted one
 // (prestonbrown/helixscreen#1784).
-// ============================================================================
 
 namespace {
 
@@ -955,12 +941,10 @@ TEST_CASE_METHOD(ToolStateFixture, "multiple toolheads means a tool changer, nev
     }
 }
 
-// =============================================================================
 // Physical heads on a hub-fed rig. A StealthChanger whose AFC units feed some
 // heads through hubs publishes one tool per lane, so the tool list is longer
 // than the head list, and each lane tool must keep the extruder it prints
 // through.
-// =============================================================================
 
 namespace {
 

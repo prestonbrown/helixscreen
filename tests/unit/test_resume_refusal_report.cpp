@@ -331,9 +331,7 @@ TEST_CASE_METHOD(ResumeRefusalFixture, "a refusal on a printer that is not pause
     CHECK_FALSE(explanation_on_screen());
 }
 
-// ============================================================================
 // A resume or pause that outlives its RPC
-// ============================================================================
 //
 // printer.gcode.script answers only when the macro finishes. A firmware RESUME
 // that reheats a nozzle its PAUSE turned off runs for minutes (bundle

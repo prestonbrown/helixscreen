@@ -85,9 +85,7 @@ TouchObservedExtremes observe_all(std::initializer_list<Point> samples) {
 
 } // namespace
 
-// ============================================================================
 // The out-of-range predicate: unambiguous, no threshold, no sample floor
-// ============================================================================
 
 TEST_CASE("touch_range_violation: readings inside a normal range prove nothing",
           "[touch][touch-diagnostics]") {
@@ -270,9 +268,7 @@ TEST_CASE("touch_axis_span_ratio: degenerate inputs return zero rather than divi
     CHECK(touch_axis_span_ratio(100, 200, 3200, 900) == Approx(100.0 / 2300.0));
 }
 
-// ============================================================================
 // The accumulator
-// ============================================================================
 
 TEST_CASE("TouchObservedExtremes: the first sample seeds both bounds",
           "[touch][touch-diagnostics]") {
@@ -308,9 +304,7 @@ TEST_CASE("TouchObservedExtremes: negative readings widen the low bound",
     CHECK(obs.distinct_samples == 2);
 }
 
-// ============================================================================
 // The transposed-range guess, tested against what the digitizer emits
-// ============================================================================
 
 // Waveshare 2.8in DSI: declares X 0..639, Y 0..479 on a 480x640 framebuffer and
 // emits exactly that, so X runs past the 480-px axis the guess programmed.
@@ -436,9 +430,7 @@ TEST_CASE("touch_range_violation: a stored range with no declaration is judged o
     CHECK(touch_range_violation(observe_all({{400, 2}}), cfg).y);
 }
 
-// ============================================================================
 // The read-callback seam that feeds it
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "touch diagnostics: no raw source means no diagnostics at all",
                  "[touch][touch-diagnostics][wrapper]") {
@@ -839,9 +831,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "touch diagnostics: the span check latches for
     lv_indev_delete(indev);
 }
 
-// ============================================================================
 // The bundle section
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: build_touch_info degrades to a reason when unavailable",
           "[debug-bundle][touch-diagnostics]") {

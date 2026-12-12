@@ -138,9 +138,7 @@ void collect_labels(lv_obj_t* obj, std::vector<std::string>& out) {
 
 } // namespace
 
-// ============================================================================
 // Fixture
-// ============================================================================
 
 class WidgetCatalogCategoryFixture : public LVGLUITestFixture {
   public:
@@ -308,9 +306,7 @@ class WidgetCatalogCategoryFixture : public LVGLUITestFixture {
     std::vector<std::string> selected_ids_;
 };
 
-// ============================================================================
 // Grouping — pure, no overlay needed
-// ============================================================================
 
 TEST_CASE("Widget catalog: every def belongs to exactly one category", "[widget_catalog][1016]") {
     const auto& defs = get_all_widget_defs();
@@ -375,9 +371,7 @@ TEST_CASE("Widget catalog: every category def resolves and is uniquely identifie
     }
 }
 
-// ============================================================================
 // Top level
-// ============================================================================
 
 TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
                  "Widget catalog: top level lists categories plus an unavailable row, not widgets",
@@ -496,9 +490,7 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
     force_close();
 }
 
-// ============================================================================
 // Teardown
-// ============================================================================
 
 TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
                  "Widget catalog: backing out of a category keeps the catalog open",
@@ -623,9 +615,7 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
     CHECK_FALSE(NavigationManager::instance().has_open_overlays());
 }
 
-// ============================================================================
 // Hardware gating applies to multi-instance widgets too
-// ============================================================================
 
 TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
                  "Widget catalog: a gated multi-instance widget is dimmed and unselectable",
@@ -715,9 +705,7 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
     force_close();
 }
 
-// ============================================================================
 // Size badge units
-// ============================================================================
 
 /// The deepest label in a row's right-hand group is the size badge. "Placed"
 /// sits in the same group as a bare label, so the badge is found by its own
@@ -817,9 +805,7 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
     force_close();
 }
 
-// ============================================================================
 // Search (flat type-to-filter over the whole registry)
-// ============================================================================
 
 namespace {
 
@@ -1047,9 +1033,7 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
     force_close();
 }
 
-// ============================================================================
 // Hardware gates that move while the catalog is open
-// ============================================================================
 
 namespace {
 
@@ -1281,9 +1265,7 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
     CHECK(lv_ll_get_len(&gate->subs_ll) == observers_closed);
 }
 
-// ============================================================================
 // Runtime definitions under an open catalog
-// ============================================================================
 
 namespace {
 

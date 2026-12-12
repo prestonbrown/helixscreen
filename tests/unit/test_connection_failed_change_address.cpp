@@ -445,9 +445,7 @@ TEST_CASE_METHOD(ConnFailedFixture,
     helix::ConfigTestAccess::active_printer_id(*cfg) = saved_active;
 }
 
-// ============================================================================
 // Re-discovering a printer whose address changed (#1217)
-// ============================================================================
 
 TEST_CASE("find_moved_printer picks the one printer carrying the saved identity",
           "[connection][mdns][rediscover]") {

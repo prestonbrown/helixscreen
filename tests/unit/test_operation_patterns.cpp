@@ -7,9 +7,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // String Utility Tests (Phase 1)
-// ============================================================================
 
 TEST_CASE("operation_patterns - to_upper utility", "[operation_patterns][string]") {
     SECTION("Converts lowercase to uppercase") {
@@ -53,9 +51,7 @@ TEST_CASE("operation_patterns - to_lower utility", "[operation_patterns][string]
     }
 }
 
-// ============================================================================
 // Parameter Matching Tests (Phase 3)
-// ============================================================================
 
 TEST_CASE("operation_patterns - match_parameter_to_category", "[operation_patterns][param]") {
     SECTION("Matches PERFORM variations (OPT_IN semantics)") {
@@ -166,9 +162,7 @@ TEST_CASE("operation_patterns - match_parameter_to_category", "[operation_patter
     }
 }
 
-// ============================================================================
 // Existing Helper Function Tests
-// ============================================================================
 
 TEST_CASE("operation_patterns - category_name consistency", "[operation_patterns]") {
     SECTION("All categories have human-readable names") {

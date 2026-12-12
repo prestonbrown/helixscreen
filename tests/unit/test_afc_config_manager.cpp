@@ -40,9 +40,7 @@ variable_purge_length: 30
 variable_brush_enabled: False
 )";
 
-// ============================================================================
 // Construction
-// ============================================================================
 
 TEST_CASE("AfcConfigManager construction with nullptr API", "[afc_config]") {
     AfcConfigManager mgr(nullptr);
@@ -52,9 +50,7 @@ TEST_CASE("AfcConfigManager construction with nullptr API", "[afc_config]") {
     CHECK(mgr.loaded_filename().empty());
 }
 
-// ============================================================================
 // Parser access
-// ============================================================================
 
 TEST_CASE("AfcConfigManager parser access returns usable reference", "[afc_config]") {
     AfcConfigManager mgr(nullptr);
@@ -76,9 +72,7 @@ TEST_CASE("AfcConfigManager const parser access", "[afc_config]") {
     CHECK(const_mgr.parser().get("AFC", "tool_end") == "extruder");
 }
 
-// ============================================================================
 // Dirty tracking
-// ============================================================================
 
 TEST_CASE("AfcConfigManager dirty tracking - initial state", "[afc_config]") {
     AfcConfigManager mgr(nullptr);
@@ -102,9 +96,7 @@ TEST_CASE("AfcConfigManager write_key that fails puts the file's values back", "
     CHECK_FALSE(mgr.has_unsaved_changes());
 }
 
-// ============================================================================
 // Discard changes
-// ============================================================================
 
 TEST_CASE("AfcConfigManager discard reverts to original content", "[afc_config]") {
     AfcConfigManager mgr(nullptr);
@@ -133,9 +125,7 @@ TEST_CASE("AfcConfigManager discard reverts to original content", "[afc_config]"
     CHECK_FALSE(mgr.has_unsaved_changes());
 }
 
-// ============================================================================
 // State queries
-// ============================================================================
 
 TEST_CASE("AfcConfigManager is_loaded initially false", "[afc_config]") {
     AfcConfigManager mgr(nullptr);
@@ -159,9 +149,7 @@ TEST_CASE("AfcConfigManager loaded_filename tracks filename", "[afc_config]") {
     CHECK(mgr.loaded_filename() == "AFC/AFC_Macro_Vars.cfg");
 }
 
-// ============================================================================
 // Integration with KlipperConfigParser
-// ============================================================================
 
 TEST_CASE("AfcConfigManager full workflow: parse, modify, discard, verify", "[afc_config]") {
     AfcConfigManager mgr(nullptr);

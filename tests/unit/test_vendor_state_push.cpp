@@ -75,9 +75,7 @@ json ace_slots(const char* material) {
 
 } // namespace
 
-// ============================================================================
 // The rule
-// ============================================================================
 
 TEST_CASE("vendor state: push only while the plugin's feature is ready", "[plugin_vendor]") {
     SECTION("no plugin") {
@@ -178,9 +176,7 @@ TEST_CASE("vendor state: the backends keep a slow backstop poll while pushing", 
     }
 }
 
-// ============================================================================
 // AD5X IFS
-// ============================================================================
 
 TEST_CASE("AD5X IFS ignores a push while it polls", "[plugin_vendor][ad5x_ifs]") {
     helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(nullptr, nullptr);
@@ -297,9 +293,7 @@ TEST_CASE_METHOD(PluginStateFixture,
     CHECK_FALSE(client.fire_notification(kVendorStateNotifyMethod, push));
 }
 
-// ============================================================================
 // ACE
-// ============================================================================
 
 TEST_CASE_METHOD(PluginStateFixture,
                  "ACE applies the plugin's pushed bridge answers as its REST poll would",

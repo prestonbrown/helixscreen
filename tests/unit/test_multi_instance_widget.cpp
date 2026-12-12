@@ -112,9 +112,7 @@ TEST_CASE("Fan widget is multi-instance", "[panel_widget][multi_instance]") {
     }
 }
 
-// ============================================================================
 // Config migration fixture
-// ============================================================================
 
 namespace helix {
 class MultiInstanceMigrationFixture {

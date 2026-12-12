@@ -217,9 +217,7 @@ class SaveConfigFixture : public LVGLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // The chip the user picked is what gets written
-// ============================================================================
 
 TEST_CASE_METHOD(SaveConfigFixture,
                  "save_configuration writes the selected shaper, not the "
@@ -246,9 +244,7 @@ TEST_CASE_METHOD(SaveConfigFixture,
     CHECK_FALSE(has_substr(written, "44.9"));
 }
 
-// ============================================================================
 // No chip selected falls back to the recommendation
-// ============================================================================
 
 TEST_CASE_METHOD(SaveConfigFixture,
                  "save_configuration falls back to the recommendation when no chip is selected",
@@ -271,9 +267,7 @@ TEST_CASE_METHOD(SaveConfigFixture,
     CHECK_FALSE(has_substr(written, "shaper_freq_y: 35.0"));
 }
 
-// ============================================================================
 // Nothing valid writes nothing at all
-// ============================================================================
 
 TEST_CASE_METHOD(SaveConfigFixture, "save_configuration with no valid result uploads nothing",
                  "[input_shaper][save_config]") {
@@ -305,9 +299,7 @@ TEST_CASE_METHOD(SaveConfigFixture, "save_configuration with no valid result upl
     CHECK(uploaded(kRootPath) == std::string(kRootCfg));
 }
 
-// ============================================================================
 // A printer that has never been calibrated has no [input_shaper] to edit
-// ============================================================================
 
 TEST_CASE_METHOD(SaveConfigFixture, "save_configuration creates [input_shaper] when it is absent",
                  "[input_shaper][save_config]") {
@@ -338,9 +330,7 @@ TEST_CASE_METHOD(SaveConfigFixture, "save_configuration creates [input_shaper] w
     CHECK(has_substr(options, "step_pin: PA2"));
 }
 
-// ============================================================================
 // Saving is a config rewrite, never SAVE_CONFIG
-// ============================================================================
 
 TEST_CASE_METHOD(SaveConfigFixture, "save_configuration never issues SAVE_CONFIG",
                  "[input_shaper][save_config]") {
@@ -365,7 +355,6 @@ TEST_CASE_METHOD(SaveConfigFixture, "save_configuration never issues SAVE_CONFIG
     CHECK(has_substr(uploaded(kOptionsPath), "shaper_type_x: mzv"));
 }
 
-// ============================================================================
 // The panel is already gone when the verdict lands
 //
 // handle_save_clicked() calls save_configuration() and then immediately
@@ -373,7 +362,6 @@ TEST_CASE_METHOD(SaveConfigFixture, "save_configuration never issues SAVE_CONFIG
 // callback fires against an expired panel token. Routing the toast through that
 // token dropped the whole callback - including the one message that tells the
 // user Klipper failed to restart and their config was rolled back.
-// ============================================================================
 
 TEST_CASE_METHOD(SaveConfigFixture, "the auto-revert warning survives the panel closing",
                  "[input_shaper][save_config]") {

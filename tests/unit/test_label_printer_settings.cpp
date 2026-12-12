@@ -9,9 +9,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // LabelPrinterSettingsManager Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "LabelPrinterSettingsManager default values after init",
                  "[label]") {

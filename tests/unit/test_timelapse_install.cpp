@@ -34,9 +34,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // has_timelapse_section
-// ============================================================================
 
 TEST_CASE("has_timelapse_section finds a live [timelapse] header and nothing else",
           "[timelapse][config]") {
@@ -64,9 +62,7 @@ TEST_CASE("has_timelapse_section finds a live [timelapse] header and nothing els
     }
 }
 
-// ============================================================================
 // append_timelapse_config
-// ============================================================================
 
 TEST_CASE("append_timelapse_config: adds timelapse sections", "[timelapse][config]") {
     std::string config = "[printer]\nkinematics: corexy\n";
@@ -177,9 +173,7 @@ TEST_CASE("Timelapse config can coexist with spoolman config", "[timelapse][conf
                                                        "update_manager timelapse") == true);
 }
 
-// ============================================================================
 // Screensaver
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "a screensaver wake resumes the install wizard where it was",
                  "[timelapse][suspend]") {
@@ -210,9 +204,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a screensaver wake resumes the install wiza
     helix::ui::UpdateQueue::instance().drain_until_empty();
 }
 
-// ============================================================================
 // Layout: the remote route's action is on screen
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "the SSH step's Check Again sits on screen",
                  "[timelapse][layout][ui_integration]") {
@@ -262,9 +254,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the SSH step's Check Again sits on screen",
     overlay.cleanup();
 }
 
-// ============================================================================
 // Local install: runs, reopens, prints
-// ============================================================================
 
 namespace {
 using helix::CommandResult;
@@ -439,9 +429,7 @@ TEST_CASE_METHOD(LocalInstallFixture, "no HOME to clone under takes the SSH rout
     overlay.cleanup();
 }
 
-// ============================================================================
 // The timelapse macro card both screens share
-// ============================================================================
 
 namespace {
 using MacroCard = helix::ui::TimelapseMacroCard::Card;

@@ -19,9 +19,7 @@
 
 using namespace helix::bluetooth;
 
-// ============================================================================
 // is_label_printer_uuid
-// ============================================================================
 
 // Only the first eight characters are compared, case-insensitively; no dash is required.
 TEST_CASE("is_label_printer_uuid - accepts the SPP and Phomemo BLE prefixes in any case",
@@ -57,9 +55,7 @@ TEST_CASE(
     }
 }
 
-// ============================================================================
 // uuid_is_ble
-// ============================================================================
 
 TEST_CASE("uuid_is_ble - accepts the Phomemo prefix in any case", "[bluetooth][discovery]") {
     for (const char* uuid : {"0000ff00-0000-1000-8000-00805f9b34fb", "0000ff00",
@@ -83,9 +79,7 @@ TEST_CASE("uuid_is_ble - rejects null, short strings, SPP and other UUIDs",
     }
 }
 
-// ============================================================================
 // is_likely_label_printer — device name heuristics
-// ============================================================================
 
 TEST_CASE("is_likely_label_printer - null and empty", "[bluetooth][discovery]") {
     REQUIRE_FALSE(is_likely_label_printer(nullptr));
@@ -162,9 +156,7 @@ TEST_CASE("is_likely_label_printer - M/Q without digit is not matched", "[blueto
     REQUIRE_FALSE(is_likely_label_printer("Quiet Fan"));
 }
 
-// ============================================================================
 // is_likely_label_printer — case insensitivity
-// ============================================================================
 
 TEST_CASE("is_likely_label_printer - QL prefix case insensitive variants",
           "[bluetooth][discovery]") {
@@ -227,9 +219,7 @@ TEST_CASE("is_likely_label_printer - Niimbot keyword case insensitive", "[blueto
     REQUIRE(is_likely_label_printer("NiImBoT D11"));
 }
 
-// ============================================================================
 // is_likely_label_printer — near-misses that must NOT match
-// ============================================================================
 
 TEST_CASE("is_likely_label_printer - single letters alone do not match", "[bluetooth][discovery]") {
     REQUIRE_FALSE(is_likely_label_printer("M"));
@@ -278,9 +268,7 @@ TEST_CASE("is_likely_label_printer - whitespace-only name does not match",
     REQUIRE_FALSE(is_likely_label_printer("\t"));
 }
 
-// ============================================================================
 // is_likely_label_printer — Niimbot models with suffixes
-// ============================================================================
 
 TEST_CASE("is_likely_label_printer - Niimbot B21 with suffixes", "[bluetooth][discovery]") {
     REQUIRE(is_likely_label_printer("B21-A4F3"));
@@ -300,9 +288,7 @@ TEST_CASE("is_likely_label_printer - Niimbot D110 with suffixes", "[bluetooth][d
     REQUIRE(is_likely_label_printer("d110"));
 }
 
-// ============================================================================
 // is_likely_label_printer — Supvan / KataSymbol models with suffixes
-// ============================================================================
 
 TEST_CASE("is_likely_label_printer - Supvan keyword and models", "[bluetooth][discovery]") {
     REQUIRE(is_likely_label_printer("Supvan E10"));
@@ -334,9 +320,7 @@ TEST_CASE("is_likely_label_printer - T50M with suffixes", "[bluetooth][discovery
     REQUIRE(is_likely_label_printer("t50m"));
 }
 
-// ============================================================================
 // is_likely_label_printer — generic keyword matches
-// ============================================================================
 
 TEST_CASE("is_likely_label_printer - keyword 'label' alone matches", "[bluetooth][discovery]") {
     REQUIRE(is_likely_label_printer("label"));
@@ -360,9 +344,7 @@ TEST_CASE("is_likely_label_printer - keyword 'printer' case insensitive",
     REQUIRE(is_likely_label_printer("My Printer"));
 }
 
-// ============================================================================
 // is_likely_label_printer — devices that must be filtered (not label printers)
-// ============================================================================
 
 TEST_CASE("is_likely_label_printer - smart home devices rejected", "[bluetooth][discovery]") {
     REQUIRE_FALSE(is_likely_label_printer("Philips Hue"));
@@ -424,9 +406,7 @@ TEST_CASE("is_likely_label_printer - Dymo model table", "[bluetooth][discovery]"
     REQUIRE(is_likely_label_printer("Dymo LW-550"));
 }
 
-// ============================================================================
 // name_suggests_ble
-// ============================================================================
 
 using helix::bluetooth::name_suggests_ble;
 
@@ -481,9 +461,7 @@ TEST_CASE("name_suggests_ble - generic names are NOT BLE", "[bluetooth][discover
     REQUIRE_FALSE(name_suggests_ble("Philips Hue"));
 }
 
-// ============================================================================
 // is_brother_printer
-// ============================================================================
 
 using helix::bluetooth::is_brother_printer;
 
@@ -518,9 +496,7 @@ TEST_CASE("is_brother_printer - non-Brother models", "[bluetooth][discovery]") {
     REQUIRE_FALSE(is_brother_printer(""));
 }
 
-// ============================================================================
 // find_brand
-// ============================================================================
 
 using helix::bluetooth::find_brand;
 

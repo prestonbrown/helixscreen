@@ -130,9 +130,7 @@ template <typename Saver> struct SaverFixture : LVGLTestFixture {};
         HyperspaceScreensaver, FlipClockScreensaver, FirefliesScreensaver, AquaScreensaver,        \
         HighFlyScreensaver, NixieClockScreensaver, AnalogClockScreensaver, EyesScreensaver
 
-// ============================================================================
 // Every saver
-// ============================================================================
 
 TEMPLATE_TEST_CASE_METHOD(SaverFixture,
                           "a saver's level 0 runs at the configured period, else 16 ms, with the "
@@ -158,9 +156,7 @@ TEMPLATE_TEST_CASE_METHOD(SaverFixture,
     CHECK((info->depths & helix::ui::SAVER_DEPTH_32) != 0);
 }
 
-// ============================================================================
 // Every canvas saver
-// ============================================================================
 
 TEMPLATE_TEST_CASE_METHOD(SaverFixture,
                           "a canvas saver draws in its canvas format with its sim's ladder",

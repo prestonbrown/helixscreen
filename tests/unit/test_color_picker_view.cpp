@@ -328,9 +328,7 @@ TEST_CASE_METHOD(PickerFixture, "ColorPickerView: a custom strip is fixed and de
     CHECK_FALSE(view.strip_editing());
 }
 
-// ---------------------------------------------------------------------------
 // ColorPickerModal (the LED control's picker)
-// ---------------------------------------------------------------------------
 
 namespace {
 

@@ -18,9 +18,7 @@
 using namespace helix;
 using Catch::Approx;
 
-// ============================================================================
 // MockBackend: records all set_tone() and silence() calls with timestamps
-// ============================================================================
 
 // Anonymous namespace gives this MockBackend internal linkage. Without it, the
 // linker would merge this definition with the differently-laid-out MockBackend
@@ -145,9 +143,7 @@ class NoteRecordingBackend : public SoundBackend {
 
 } // namespace
 
-// ============================================================================
 // Helpers
-// ============================================================================
 
 static SoundDefinition make_tone(float freq, float dur_ms, float vel = 0.8f) {
     SoundStep step;
@@ -205,9 +201,7 @@ static bool wait_until_done(SoundSequencer& seq, int timeout_ms = 30000) {
     return true;
 }
 
-// ============================================================================
 // 1. Single tone step: correct freq sent to backend, silenced after duration
-// ============================================================================
 
 /// A started sequencer over a recording backend, shut down after the case.
 struct StartedSequencer {
@@ -256,9 +250,7 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: single tone step plays corre
     CHECK(backend->silence_count() > 0);
 }
 
-// ============================================================================
 // 2. Multi-step sequence: steps play in order
-// ============================================================================
 
 TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: multi-step sequence plays in order",
                  "[sound][sequencer][slow]") {
@@ -293,9 +285,7 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: multi-step sequence plays in
     CHECK(saw_1500_after_1000);
 }
 
-// ============================================================================
 // 3. Pause step: silence() called, correct duration gap
-// ============================================================================
 
 TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: pause step produces silence",
                  "[sound][sequencer][slow]") {
@@ -345,9 +335,7 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: pause step produces silence"
     CHECK(has_2000);
 }
 
-// ============================================================================
 // 3b. Audible floor: steps shorter than min_tick_ms are stretched to the tick
-// ============================================================================
 
 // The sequencer can only advance a step on a tick, and it sleeps the
 // backend's min_tick_ms() between ticks — so every step sounds for at least
@@ -412,9 +400,7 @@ TEST_CASE("SoundSequencer: sub-floor steps are stretched to the min_tick_ms inte
     CHECK(span_at_50 >= 45.0f);
 }
 
-// ============================================================================
 // 4. ADSR attack: amplitude ramps from 0 to ~1.0 during attack phase
-// ============================================================================
 
 TEST_CASE_METHOD(LoudSequencer, "SoundSequencer: ADSR attack ramps amplitude up",
                  "[sound][sequencer][slow]") {
@@ -482,9 +468,7 @@ TEST_CASE_METHOD(LoudSequencer, "SoundSequencer: ADSR attack ramps amplitude up"
     }
 }
 
-// ============================================================================
 // 5. ADSR decay: amplitude drops from 1.0 toward sustain level
-// ============================================================================
 
 TEST_CASE_METHOD(LoudSequencer, "SoundSequencer: ADSR decay drops amplitude toward sustain",
                  "[sound][sequencer][slow]") {
@@ -531,9 +515,7 @@ TEST_CASE_METHOD(LoudSequencer, "SoundSequencer: ADSR decay drops amplitude towa
     CHECK(found_sustain);
 }
 
-// ============================================================================
 // 6. ADSR sustain: amplitude holds at sustain level
-// ============================================================================
 
 TEST_CASE_METHOD(LoudSequencer, "SoundSequencer: ADSR sustain holds amplitude",
                  "[sound][sequencer][slow]") {
@@ -578,9 +560,7 @@ TEST_CASE_METHOD(LoudSequencer, "SoundSequencer: ADSR sustain holds amplitude",
     CHECK(ratio > 0.7f);
 }
 
-// ============================================================================
 // 7. ADSR release: amplitude fades to 0 at end of step
-// ============================================================================
 
 TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: ADSR release fades amplitude to zero",
                  "[sound][sequencer][slow]") {
@@ -625,9 +605,7 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: ADSR release fades amplitude
     CHECK(tones.back().amplitude < 0.5f);
 }
 
-// ============================================================================
 // 8. LFO on frequency: freq oscillates around base frequency
-// ============================================================================
 
 TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: LFO modulates frequency",
                  "[sound][sequencer][slow]") {
@@ -665,9 +643,7 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: LFO modulates frequency",
     CHECK(max_freq < 1300.0f);
 }
 
-// ============================================================================
 // 9. LFO on amplitude: amplitude modulates
-// ============================================================================
 
 TEST_CASE_METHOD(LoudSequencer, "SoundSequencer: LFO modulates amplitude",
                  "[sound][sequencer][slow]") {
@@ -703,9 +679,7 @@ TEST_CASE_METHOD(LoudSequencer, "SoundSequencer: LFO modulates amplitude",
     CHECK(max_amp > 0.6f);
 }
 
-// ============================================================================
 // 10. Sweep on frequency: freq interpolates from start to end
-// ============================================================================
 
 TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: sweep interpolates frequency",
                  "[sound][sequencer][slow]") {
@@ -743,9 +717,7 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: sweep interpolates frequency
     CHECK(increase_ratio > 0.8f);
 }
 
-// ============================================================================
 // 11. Priority: EVENT sound replaces UI sound
-// ============================================================================
 
 TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: EVENT priority replaces UI sound",
                  "[sound][sequencer][slow]") {
@@ -775,9 +747,7 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: EVENT priority replaces UI s
     CHECK(saw_event_freq);
 }
 
-// ============================================================================
 // 12. Priority: UI sound does NOT replace EVENT sound
-// ============================================================================
 
 TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: UI priority does NOT replace EVENT sound",
                  "[sound][sequencer][slow]") {
@@ -804,9 +774,7 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: UI priority does NOT replace
     }
 }
 
-// ============================================================================
 // 13. Priority: ALARM replaces everything
-// ============================================================================
 
 TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: ALARM replaces EVENT sound",
                  "[sound][sequencer][slow]") {
@@ -835,9 +803,7 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: ALARM replaces EVENT sound",
     CHECK(saw_alarm);
 }
 
-// ============================================================================
 // 14. Repeat: sequence plays N times
-// ============================================================================
 
 TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: repeat plays sequence N times",
                  "[sound][sequencer][slow]") {
@@ -858,9 +824,7 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: repeat plays sequence N time
     CHECK(tones.size() > 5);
 }
 
-// ============================================================================
 // 15. stop(): playback halts, backend silenced
-// ============================================================================
 
 TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: stop halts playback and silences",
                  "[sound][sequencer][slow]") {
@@ -878,9 +842,7 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: stop halts playback and sile
     CHECK(backend->silence_count() > 0);
 }
 
-// ============================================================================
 // 16. is_playing(): true during playback, false after
-// ============================================================================
 
 TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: is_playing reflects playback state",
                  "[sound][sequencer][slow]") {
@@ -895,9 +857,7 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: is_playing reflects playback
     CHECK_FALSE(seq.is_playing());
 }
 
-// ============================================================================
 // 17. play() is non-blocking (returns immediately)
-// ============================================================================
 
 TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: play is non-blocking",
                  "[sound][sequencer][slow]") {
@@ -915,9 +875,7 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: play is non-blocking",
     seq.stop();
 }
 
-// ============================================================================
 // 18. Rapid play() calls: last one wins for same priority
-// ============================================================================
 
 TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: rapid play calls - last wins",
                  "[sound][sequencer][slow]") {
@@ -943,9 +901,7 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: rapid play calls - last wins
     CHECK(saw_2000);
 }
 
-// ============================================================================
 // 19. Empty sequence: no crash, no playback
-// ============================================================================
 
 TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: empty sequence does not crash",
                  "[sound][sequencer][slow]") {
@@ -971,9 +927,7 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: empty sequence does not cras
     CHECK(backend->tone_count() == 0);
 }
 
-// ============================================================================
 // 20. Zero-duration step: skipped gracefully
-// ============================================================================
 
 TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: zero-duration step is skipped",
                  "[sound][sequencer][slow]") {
@@ -1009,9 +963,7 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: zero-duration step is skippe
     CHECK(saw_1000);
 }
 
-// ============================================================================
 // Device park lifecycle
-// ============================================================================
 //
 // The backend opens the audio device in initialize(); the sequencer owns when it
 // is parked. A printer with sounds turned off never plays anything, so if the
@@ -1069,9 +1021,7 @@ TEST_CASE_METHOD(StartedSequencer,
     CHECK(UITest::wait_until([&] { return backend->suspend_calls.load() > suspends_before; }));
 }
 
-// ============================================================================
 // External tick handover
-// ============================================================================
 //
 // SoundManager frees the TrackerPlayer the tick callback points at as soon as
 // set_external_tick(nullptr) returns, so the call must not return while the
@@ -1151,9 +1101,7 @@ TEST_CASE("SoundSequencer: an external tick that finishes is dropped and the dev
     seq.shutdown();
 }
 
-// ============================================================================
 // Per-play shaping: output class, noise fallback, exp decay
-// ============================================================================
 
 static SoundDefinition make_tap_with_outputs() {
     SoundDefinition def;

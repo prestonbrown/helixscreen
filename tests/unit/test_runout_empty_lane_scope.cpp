@@ -510,7 +510,6 @@ TEST_CASE("has_real_runout: no AMS backend -> behaves like has_any_runout", "[ru
     CHECK(fsm.has_real_runout());
 }
 
-// ============================================================================
 // FIX A core — find_empty_required_lanes(tools_used, remap): lane-truth scoped
 // to the tools the print actually uses, names the offending (tool, slot) pairs.
 // FIX B core — compute_scoped_runout_value(tools_used, remap): the -1/0/1/2
@@ -518,7 +517,6 @@ TEST_CASE("has_real_runout: no AMS backend -> behaves like has_any_runout", "[ru
 //
 // Lane truth comes from the AMS backend (filament_exist[head] -> slot present),
 // NOT the per-tool motion sensor (which reads false when staged-but-retracted).
-// ============================================================================
 
 TEST_CASE_METHOD(
     FourLaneRunout,
@@ -723,9 +721,7 @@ TEST_CASE("scoped runout: no AMS backend -> falls back to aggregate runout (unch
     CHECK(fsm.compute_scoped_runout_value({0}, {}) == 1);
 }
 
-// ============================================================================
 // Review fixes — issues 6, 8, 5/7 (remap consistency, multi-backend scope)
-// ============================================================================
 
 TEST_CASE_METHOD(FourLaneRunout,
                  "scoped runout (issue 6): unresolvable/UNKNOWN slot is NOT flagged empty",

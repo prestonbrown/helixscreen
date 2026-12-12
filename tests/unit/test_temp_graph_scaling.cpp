@@ -8,9 +8,7 @@
 // Default params for most tests (matches mini graph defaults)
 static constexpr TempGraphScaleParams P{};
 
-// ============================================================================
 // Basic Behavior Tests
-// ============================================================================
 
 TEST_CASE("Y-axis scaling returns unchanged value when no scaling needed", "[scaling][basic]") {
     SECTION("Room temperature - stays at floor") {
@@ -32,9 +30,7 @@ TEST_CASE("Y-axis scaling returns unchanged value when no scaling needed", "[sca
     }
 }
 
-// ============================================================================
 // Expansion Tests
-// ============================================================================
 
 TEST_CASE("Y-axis expands when temps approach max", "[scaling][expand]") {
     SECTION("Expand from 150 to 200 at 80% threshold") {
@@ -61,9 +57,7 @@ TEST_CASE("Y-axis expands when temps approach max", "[scaling][expand]") {
     }
 }
 
-// ============================================================================
 // Shrink Tests
-// ============================================================================
 
 TEST_CASE("Y-axis shrinks when temps drop below threshold", "[scaling][shrink]") {
     SECTION("Shrink from 200 to 150 when temps low") {
@@ -96,9 +90,7 @@ TEST_CASE("Y-axis shrinks when temps drop below threshold", "[scaling][shrink]")
     }
 }
 
-// ============================================================================
 // Buffer Max Floor Tests
-// ============================================================================
 
 TEST_CASE("Buffer max prevents Y-axis from shrinking below visible data", "[scaling][buffer]") {
     SECTION("Spike in buffer prevents shrink") {
@@ -120,9 +112,7 @@ TEST_CASE("Buffer max prevents Y-axis from shrinking below visible data", "[scal
     }
 }
 
-// ============================================================================
 // Hysteresis Tests (prevent oscillation)
-// ============================================================================
 
 TEST_CASE("Hysteresis prevents oscillation near thresholds", "[scaling][hysteresis]") {
     SECTION("Dead zone between expand and shrink thresholds") {
@@ -156,9 +146,7 @@ TEST_CASE("Hysteresis prevents oscillation near thresholds", "[scaling][hysteres
     }
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE("Edge cases for Y-axis scaling", "[scaling][edge]") {
     SECTION("Zero temperatures") {
@@ -199,9 +187,7 @@ TEST_CASE("Edge cases for Y-axis scaling", "[scaling][edge]") {
     }
 }
 
-// ============================================================================
 // Multi-step Scaling Tests
-// ============================================================================
 
 TEST_CASE("Multi-step scaling scenarios", "[scaling][integration]") {
     SECTION("Full heat cycle: room temp -> 300 -> cool down") {
@@ -238,9 +224,7 @@ TEST_CASE("Multi-step scaling scenarios", "[scaling][integration]") {
     }
 }
 
-// ============================================================================
 // Legacy Wrapper Tests
-// ============================================================================
 
 TEST_CASE("Legacy mini graph wrapper", "[scaling][legacy]") {
     SECTION("Basic usage without buffer_max") {
@@ -255,9 +239,7 @@ TEST_CASE("Legacy mini graph wrapper", "[scaling][legacy]") {
     }
 }
 
-// ============================================================================
 // Custom Parameters Tests
-// ============================================================================
 
 TEST_CASE("Custom scale parameters", "[scaling][params]") {
     SECTION("Widget uses different thresholds") {

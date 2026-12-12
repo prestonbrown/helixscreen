@@ -11,9 +11,7 @@
 using namespace helix;
 using json = nlohmann::json;
 
-// ============================================================================
 // Test fixture — reuse Config internals access pattern
-// ============================================================================
 
 // Fixture using ConfigTestAccess for Config::data
 namespace helix {
@@ -37,9 +35,7 @@ class ThermistorConfigFixture {
 };
 } // namespace helix
 
-// ============================================================================
 // Registry: thermistor widget definition
-// ============================================================================
 
 TEST_CASE("ThermistorWidget: registered in widget registry", "[thermistor][panel_widget]") {
     const auto* def = find_widget_def("thermistor");
@@ -51,9 +47,7 @@ TEST_CASE("ThermistorWidget: registered in widget registry", "[thermistor][panel
     REQUIRE(def->default_enabled == false); // opt-in widget
 }
 
-// ============================================================================
 // Config field serialization
-// ============================================================================
 
 // PanelWidgetConfig keeps a sensor tile's config object verbatim across a load
 // and a save/load: the single "sensor", the carousel "sensors" list (empty or

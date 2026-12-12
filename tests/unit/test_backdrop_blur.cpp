@@ -15,9 +15,7 @@
 
 using namespace helix::ui::detail;
 
-// ============================================================================
 // box_blur_argb8888 Tests
-// ============================================================================
 
 TEST_CASE("box_blur: 1x1 white pixel stays white", "[backdrop_blur][box_blur]") {
     // ARGB8888: A=0xFF, R=0xFF, G=0xFF, B=0xFF
@@ -94,9 +92,7 @@ TEST_CASE("box_blur: handles zero iterations gracefully", "[backdrop_blur][box_b
     REQUIRE(buf == original);
 }
 
-// ============================================================================
 // downscale_2x_argb8888 Tests
-// ============================================================================
 
 TEST_CASE("downscale_2x: 4x4 to 2x2 with correct averaging", "[backdrop_blur][downscale]") {
     constexpr int sw = 4, sh = 4;
@@ -197,9 +193,7 @@ TEST_CASE("downscale_2x: handles padded source stride", "[backdrop_blur][downsca
     REQUIRE(dst[3] == 255);
 }
 
-// ============================================================================
 // Circuit Breaker Tests
-// ============================================================================
 
 TEST_CASE("circuit breaker: disabled after null parent failure",
           "[backdrop_blur][circuit_breaker]") {
@@ -232,9 +226,7 @@ TEST_CASE("circuit breaker: cleanup keeps blur disabled", "[backdrop_blur][circu
     reset_circuit_breaker();
 }
 
-// ============================================================================
 // Teardown drain (#1673)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "backdrop image delete drains the draw units before freeing",
                  "[backdrop_blur][drawbuf][1673]") {
@@ -255,9 +247,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "backdrop image delete drains the draw units b
     CHECK(spy.waits() >= 1);
 }
 
-// ============================================================================
 // Modal backdrop by display depth
-// ============================================================================
 
 TEST_CASE("a 16-bit build dims whatever format its framebuffer runs",
           "[backdrop_blur][modal][backdrop]") {

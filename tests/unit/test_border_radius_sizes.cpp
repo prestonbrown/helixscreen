@@ -63,9 +63,7 @@ TEST_CASE("BorderRadiusSizes: nearest_size_index migration", "[theme]") {
     REQUIRE(BorderRadiusSizes::nearest_size_index(3) == 1);
 }
 
-// ============================================================================
 // Theme JSON migration tests
-// ============================================================================
 
 #include "theme_loader.h"
 

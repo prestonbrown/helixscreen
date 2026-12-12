@@ -158,9 +158,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "destroy_overlay_ui stops when its drain frees
     lv_obj_delete(root);
 }
 
-// ============================================================================
 // show(): the lazy create + register + push contract
-// ============================================================================
 
 namespace {
 

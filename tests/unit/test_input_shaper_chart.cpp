@@ -31,9 +31,7 @@
 using namespace helix::calibration;
 namespace fs = std::filesystem;
 
-// ============================================================================
 // Test Helpers
-// ============================================================================
 
 namespace {
 
@@ -79,9 +77,7 @@ const char* kRealisticCsv =
 
 } // anonymous namespace
 
-// ============================================================================
 // Test 1: CSV data populates the frequency bins and the per-axis raw PSD
-// ============================================================================
 
 TEST_CASE("CSV data populates frequency bins and raw PSD", "[input_shaper_chart]") {
     TempCsvFile csv(kRealisticCsv);
@@ -114,9 +110,7 @@ TEST_CASE("CSV data populates frequency bins and raw PSD", "[input_shaper_chart]
     }
 }
 
-// ============================================================================
 // Test 2: CSV data populates shaper_curves
-// ============================================================================
 
 TEST_CASE("CSV data populates shaper curves", "[input_shaper_chart]") {
     TempCsvFile csv(kRealisticCsv);
@@ -164,9 +158,7 @@ TEST_CASE("CSV data populates shaper curves", "[input_shaper_chart]") {
     }
 }
 
-// ============================================================================
 // Test 3: Recommended shaper identification
-// ============================================================================
 
 TEST_CASE("Recommended shaper is identified from all_shapers", "[input_shaper_chart]") {
     // Build a result with all_shapers populated (as mock/collector would)
@@ -242,9 +234,7 @@ TEST_CASE("Recommended shaper is identified from all_shapers", "[input_shaper_ch
     }
 }
 
-// ============================================================================
 // Test 4: Unreadable / unusable CSV produces no frequency data
-// ============================================================================
 
 TEST_CASE("Unusable CSV input produces no frequency data", "[input_shaper_chart]") {
     // This is the precondition the collector turns into
@@ -319,9 +309,7 @@ TEST_CASE("Unusable CSV input produces no frequency data", "[input_shaper_chart]
     }
 }
 
-// ============================================================================
 // Test 5: Shaper curves match expected count (5 standard Klipper shapers)
-// ============================================================================
 
 TEST_CASE("Shaper curves match expected count from standard Klipper CSV", "[input_shaper_chart]") {
     TempCsvFile csv(kRealisticCsv);

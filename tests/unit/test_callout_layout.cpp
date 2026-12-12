@@ -513,9 +513,7 @@ TEST_CASE("a budget chip with no tagged point docks beside the lined chips, not 
             CHECK(c.has_line);
 }
 
-// ---------------------------------------------------------------------------
 // Elbow leader lines: 45 degrees toward the chip, then straight into its edge
-// ---------------------------------------------------------------------------
 
 using callout::detail::leader_elbow;
 
@@ -614,9 +612,7 @@ TEST_CASE("leader lines from the layout end level into side chips, vertical into
     }
 }
 
-// ---------------------------------------------------------------------------
 // Pinned chips slide apart instead of landing on each other
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -923,9 +919,7 @@ TEST_CASE("pinned drops expendable docked chips when the docked row overflows",
     CHECK(find(roomy, CalloutKind::SpeedFlow) != nullptr);
 }
 
-// ---------------------------------------------------------------------------
 // Band layout: chips beside the part they name, the toolhead as one block
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -1214,9 +1208,7 @@ TEST_CASE("a lined tile keeps its labels and drops an idle chip instead",
     CHECK(pinned.unlabeled);
 }
 
-// ---------------------------------------------------------------------------
 // A chip taller than one text line (the two-line speed/flow chip)
-// ---------------------------------------------------------------------------
 
 namespace {
 

@@ -30,9 +30,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // parse_env_lines_skipped
-// ============================================================================
 
 TEST_CASE("env-refusal: empty and absent values parse to no entries", "[1712]") {
     CHECK(parse_env_lines_skipped("").empty());
@@ -77,9 +75,7 @@ TEST_CASE("env-refusal: malformed entries are dropped, not fatal", "[1712]") {
     CHECK(entries[1].reason == "also-ok");
 }
 
-// ============================================================================
 // parse_env_file_refused
-// ============================================================================
 
 TEST_CASE("env-refusal: the refusal record splits into its four fields", "[1712]") {
     const EnvFileRefusal r = parse_env_file_refused("owner|1000|root:root|/etc/helixscreen/env");
@@ -114,9 +110,7 @@ TEST_CASE("env-refusal: unknown kinds and missing fields decide to no refusal", 
         parse_env_file_refused("it is writable by other users (/etc/env). chmod 644").valid);
 }
 
-// ============================================================================
 // env_refusal_copy: one line, one command, chosen by the kind
-// ============================================================================
 
 TEST_CASE("env-refusal: a mode refusal names only the chmod", "[1712]") {
     const EnvRefusalCopy copy =
@@ -148,9 +142,7 @@ TEST_CASE("env-refusal: an other refusal carries the launcher's short reason", "
     CHECK(copy.fix == "See the log");
 }
 
-// ============================================================================
 // decide_env_refusal_notice
-// ============================================================================
 
 TEST_CASE("env-refusal: null and empty handoffs decide to nothing", "[1712]") {
     const auto notice = decide_env_refusal_notice(nullptr, nullptr);
@@ -210,11 +202,9 @@ TEST_CASE("env-refusal: a complete handoff stays exact at the cap size", "[1712]
     CHECK_FALSE(notice.skipped_truncated);
 }
 
-// ============================================================================
 // surface_env_refusal_from_launcher: the glue, observed at the notification
 // hooks for ui_notification_warning() and ui_notification_warning_sticky().
 // Both hand the hook the JOINED "message - detail" history row.
-// ============================================================================
 
 namespace {
 

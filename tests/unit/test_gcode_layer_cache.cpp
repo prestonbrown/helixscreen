@@ -417,7 +417,6 @@ TEST_CASE("GCodeLayerCache thread safety", "[gcode][cache][thread][slow]") {
     }
 }
 
-// =============================================================================
 // Main-thread stall regression
 //
 // get_or_load() used to hold mutex_ across the loader() call, which does a file
@@ -429,7 +428,6 @@ TEST_CASE("GCodeLayerCache thread safety", "[gcode][cache][thread][slow]") {
 // thumbnail-only rendering.
 //
 // The contract these pin: work on layer A must never delay work on layer B.
-// =============================================================================
 
 namespace {
 

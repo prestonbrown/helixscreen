@@ -199,9 +199,7 @@ TEST_CASE("save_theme_to_file and load_theme_from_file roundtrip", "[theme]") {
     std::remove(path.c_str());
 }
 
-// ============================================================================
 // Two-Tier Theme Loading Tests
-// ============================================================================
 
 TEST_CASE("get_default_themes_directory returns defaults path", "[theme]") {
     auto path = helix::get_default_themes_directory();

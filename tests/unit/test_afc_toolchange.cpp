@@ -109,9 +109,7 @@ TEST_CASE("AFC backend parses toolchange fields from status update", "[afc][tool
     }
 }
 
-// ============================================================================
 // Regression tests for #379: AFC + toolchanger lane tracking
-// ============================================================================
 
 namespace helix {
 
@@ -347,9 +345,7 @@ TEST_CASE("Mock backend supports toolchange simulation", "[afc][toolchange][mock
     }
 }
 
-// ============================================================================
 // AmsState subject tests (require LVGL)
-// ============================================================================
 
 #include "ui_ams_tool_text.h"
 
@@ -454,9 +450,7 @@ TEST_CASE("AmsState toolchange text formatting", "[afc][toolchange][format]") {
     }
 }
 
-// ============================================================================
 // Rendered toolchange text — the AFC wire value all the way to the label
-// ============================================================================
 
 // Drives the real formatter observers from src/ui/filament/ui_ams_tool_text.cpp over the
 // real AmsState subjects, fed by the real AFC parser. Nothing here reimplements

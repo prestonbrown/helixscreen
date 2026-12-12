@@ -78,9 +78,7 @@ G1 X20 Y20 E10
 
 } // namespace
 
-// =============================================================================
 // Streaming Config Tests
-// =============================================================================
 
 TEST_CASE("GCodeStreamingConfig decision logic", "[gcode][streaming][config]") {
     SECTION("small files should not trigger streaming in AUTO mode") {
@@ -133,9 +131,7 @@ TEST_CASE("GCodeStreamingConfig decision logic", "[gcode][streaming][config]") {
     }
 }
 
-// =============================================================================
 // Layer Renderer Streaming Integration Tests
-// =============================================================================
 
 TEST_CASE("GCodeLayerRenderer streaming integration", "[gcode][streaming][renderer]") {
     TempGCodeFile temp_file(kMultiLayerGcode);
@@ -239,9 +235,7 @@ TEST_CASE("GCodeLayerRenderer streaming integration", "[gcode][streaming][render
     }
 }
 
-// =============================================================================
 // Controller and Renderer Integration Tests
-// =============================================================================
 
 TEST_CASE("Streaming controller prefetch integration", "[gcode][streaming]") {
     // Create a larger file with more layers
@@ -279,9 +273,7 @@ TEST_CASE("Streaming controller prefetch integration", "[gcode][streaming]") {
     }
 }
 
-// =============================================================================
 // Async Loading Tests
-// =============================================================================
 
 TEST_CASE("Streaming controller async open integration", "[gcode][streaming][async]") {
     TempGCodeFile temp_file(kMultiLayerGcode);
@@ -319,9 +311,7 @@ TEST_CASE("Streaming controller async open integration", "[gcode][streaming][asy
     }
 }
 
-// =============================================================================
 // Ghost Mode Disabled in Streaming Tests
-// =============================================================================
 
 TEST_CASE("Ghost mode behavior in streaming mode", "[gcode][streaming][renderer]") {
     TempGCodeFile temp_file(kMultiLayerGcode);

@@ -26,9 +26,7 @@
 
 using namespace helix;
 
-// =============================================================================
 // MemoryThresholds::for_device()
-// =============================================================================
 
 TEST_CASE("MemoryThresholds for constrained device", "[memory_monitor]") {
     MemoryInfo info;
@@ -123,9 +121,7 @@ TEST_CASE("MemoryThresholds: 512MB-class AD5X classifies as good, not normal", "
     REQUIRE(t.growth_5min_kb == 5u * 1024);
 }
 
-// =============================================================================
 // assess_memory_pressure(): the level it lands on
-// =============================================================================
 
 TEST_CASE("assess_memory_pressure level: no pressure when under thresholds", "[memory_monitor]") {
     MemoryStats stats;
@@ -409,9 +405,7 @@ TEST_CASE("assess_memory_pressure level: available memory triggers critical", "[
     REQUIRE(level == MemoryPressureLevel::critical);
 }
 
-// =============================================================================
 // Hysteresis tests
-// =============================================================================
 
 TEST_CASE("assess_memory_pressure level: RSS hysteresis holds a level until it falls below clear",
           "[memory_monitor]") {
@@ -468,9 +462,7 @@ TEST_CASE("assess_memory_pressure level: available memory hysteresis", "[memory_
     }
 }
 
-// =============================================================================
 // Zero-stats guard (non-Linux)
-// =============================================================================
 
 TEST_CASE("assess_memory_pressure level: zero stats produce no pressure", "[memory_monitor]") {
     MemoryStats stats; // All zeros
@@ -483,9 +475,7 @@ TEST_CASE("assess_memory_pressure level: zero stats produce no pressure", "[memo
     REQUIRE(level == MemoryPressureLevel::none);
 }
 
-// =============================================================================
 // Pressure responder registry
-// =============================================================================
 
 TEST_CASE("MemoryMonitor pressure responder registration", "[memory_monitor]") {
     auto& monitor = MemoryMonitor::instance();
@@ -513,9 +503,7 @@ TEST_CASE("MemoryMonitor pressure responder registration", "[memory_monitor]") {
     }
 }
 
-// =============================================================================
 // pressure_level_to_string
-// =============================================================================
 
 TEST_CASE("pressure_level_to_string", "[memory_monitor]") {
     REQUIRE(std::string(pressure_level_to_string(MemoryPressureLevel::none)) == "none");
@@ -524,9 +512,7 @@ TEST_CASE("pressure_level_to_string", "[memory_monitor]") {
     REQUIRE(std::string(pressure_level_to_string(MemoryPressureLevel::critical)) == "critical");
 }
 
-// =============================================================================
 // Additional edge case tests
-// =============================================================================
 
 TEST_CASE("assess_memory_pressure level: critical drops directly to none", "[memory_monitor]") {
     MemoryInfo sys;
@@ -611,9 +597,7 @@ TEST_CASE("assess_memory_pressure level: sustained time cannot invent pressure t
     REQUIRE(level == MemoryPressureLevel::none);
 }
 
-// =============================================================================
 // assess_memory_pressure() / describe_memory_pressure()
-// =============================================================================
 
 namespace {
 // A ~415MB Pi driving a printer mid-print: RSS 127MB flat, ~165MB free.
@@ -700,9 +684,7 @@ TEST_CASE("memory_pressure_cause_code: every cause has its own measurement-free 
     CHECK(std::string(memory_pressure_cause_code(MemoryPressureCause::none)) == "none");
 }
 
-// =============================================================================
 // should_report_memory_pressure()
-// =============================================================================
 
 TEST_CASE("should_report_memory_pressure: a held level reports once", "[memory_monitor]") {
     MemoryReportState state;
@@ -751,9 +733,7 @@ TEST_CASE("should_report_memory_pressure: the interval floor defers without cons
 }
 
 #ifdef __linux__
-// =============================================================================
 // Pressure-response completion ordering
-// =============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "MemoryMonitor: pressure completion sample runs after async widget deletes",
@@ -949,9 +929,7 @@ TEST_CASE(
 }
 #endif
 
-// =============================================================================
 // should_release_heap_on_pressure()
-// =============================================================================
 
 TEST_CASE("should_release_heap_on_pressure: each rise releases once, a held level never",
           "[memory_monitor][heap-trim]") {

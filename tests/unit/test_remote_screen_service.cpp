@@ -458,9 +458,7 @@ TEST_CASE_METHOD(RemoteScreenFixture, "service: firmware-provided screen never s
     CHECK_FALSE(svc.running());
 }
 
-// ---------------------------------------------------------------------------
 // Remote touches reach LVGL's input pipeline
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -893,9 +891,7 @@ TEST_CASE_METHOD(RemoteScreenFixture,
     CHECK(listed() == 1);
 }
 
-// ---------------------------------------------------------------------------
 // Web Setup's lock PIN across the service's own lifecycle
-// ---------------------------------------------------------------------------
 
 namespace {
 

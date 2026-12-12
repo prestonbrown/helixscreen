@@ -32,9 +32,7 @@ using namespace helix;
 using namespace helix::ui;
 using json = nlohmann::json;
 
-// ============================================================================
 // Slicer Preference When Active
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture,
                  "Slicer progress: display_status overrides virtual_sdcard when non-zero",
@@ -138,9 +136,7 @@ TEST_CASE_METHOD(HelixTestFixture, "Slicer progress: slicer-only update advances
     REQUIRE(lv_subject_get_int(state.print_state().get_print_progress_subject()) == 25);
 }
 
-// ============================================================================
 // Fallback -- No Slicer Data
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture,
                  "Slicer progress: virtual_sdcard used when display_status never appears",
@@ -183,9 +179,7 @@ TEST_CASE_METHOD(HelixTestFixture,
     REQUIRE(lv_subject_get_int(state.print_state().get_print_progress_subject()) == 35);
 }
 
-// ============================================================================
 // Reset on New Print
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture, "Slicer progress: slicer active flag resets on new print",
                  "[print][progress][slicer]") {
@@ -223,9 +217,7 @@ TEST_CASE_METHOD(HelixTestFixture, "Slicer progress: slicer active flag resets o
     REQUIRE(lv_subject_get_int(state.print_state().get_print_progress_subject()) == 40);
 }
 
-// ============================================================================
 // Terminal State Guard
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture, "Slicer progress: cannot go backward in COMPLETE state",
                  "[print][progress][slicer]") {
@@ -253,9 +245,7 @@ TEST_CASE_METHOD(HelixTestFixture, "Slicer progress: cannot go backward in COMPL
     REQUIRE(lv_subject_get_int(state.print_state().get_print_progress_subject()) == 98);
 }
 
-// ============================================================================
 // Time Estimation Uses Slicer Progress
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture,
                  "Slicer progress: time estimation uses slicer progress when active",
@@ -306,9 +296,7 @@ TEST_CASE_METHOD(HelixTestFixture,
     REQUIRE(lv_subject_get_int(state.print_state().get_print_time_left_subject()) == 145);
 }
 
-// ============================================================================
 // A Paused Print Does Not Advance
-// ============================================================================
 
 /*
  * Klipper expires the M73 value behind display_status.progress and substitutes

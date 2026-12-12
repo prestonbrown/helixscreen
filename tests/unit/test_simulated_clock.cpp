@@ -40,9 +40,7 @@ class GlobalSpeedScope {
 
 } // namespace
 
-// ============================================================================
 // Clamping — one range for every consumer
-// ============================================================================
 
 TEST_CASE("SimSpeed: every factor lands in the one shared range", "[sim][simclock][clamp]") {
     REQUIRE(SimSpeed::of(1.0).factor() == Catch::Approx(helix::sim::kMinSpeed));
@@ -74,9 +72,7 @@ TEST_CASE("SimSpeed: global() reads the --sim-speed flag", "[sim][simclock][clam
     }
 }
 
-// ============================================================================
 // The two operations run in opposite directions
-// ============================================================================
 
 TEST_CASE("SimSpeed: shortening a wait and accelerating progress are inverses",
           "[sim][simclock][direction]") {
@@ -120,9 +116,7 @@ TEST_CASE("SimSpeed: shortening a wait and accelerating progress are inverses",
     }
 }
 
-// ============================================================================
 // A subsystem multiplier composed over the global flag
-// ============================================================================
 
 TEST_CASE("SimSpeed: a subsystem multiplier composes over the global flag",
           "[sim][simclock][compose]") {
@@ -183,9 +177,7 @@ TEST_CASE("SimSpeed: a subsystem multiplier composes over the global flag",
     }
 }
 
-// ============================================================================
 // The clock, and the seam that drives it
-// ============================================================================
 
 TEST_CASE("SimulatedClock: the manual scope drives simulated time without sleeping",
           "[sim][simclock][seam]") {

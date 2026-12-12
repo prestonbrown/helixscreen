@@ -89,7 +89,6 @@ constexpr uint32_t kOpaqueWhite = 0xFFFFFFFFu;
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // The reason this unit exists.
 //
 // gcode_layer_renderer.cpp had four near-identical thick-line rasterizers whose
@@ -109,7 +108,6 @@ constexpr uint32_t kOpaqueWhite = 0xFFFFFFFFu;
 //
 // These cases are the specification: one width formula, N contiguous rows for
 // width N, identical between AA and non-AA.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("thick_line_offsets yields exactly `width` distinct integer offsets", "[gcode_raster]") {
     // Tests the width FORMULA directly rather than rasterized coverage, because
@@ -350,7 +348,6 @@ TEST_CASE("an AA line entering from off-surface lands on the right side of row 0
     }
 }
 
-// ===========================================================================
 // stroke_selection_rim(): the white silhouette, derived from the alpha tag.
 //
 // This replaced a dilate-and-overpaint halo, which was not a silhouette
@@ -359,7 +356,6 @@ TEST_CASE("an AA line entering from off-surface lands on the right side of row 0
 // where consecutive layers land on each other, and floods on a sloped one, where
 // each layer's white sticks out past the layer above it. A test cone went solid
 // white by layer 120. The cases below pin the properties that failure lacked.
-// ===========================================================================
 
 namespace {
 
@@ -614,7 +610,6 @@ TEST_CASE("an antialiased line never tags a pixel as selected", "[gcode_raster]"
     REQUIRE(tagged == 0);
 }
 
-// ===========================================================================
 // Channel order.
 //
 // The 2D solid cache and the ghost buffer are ARGB8888, which is B, G, R, A in
@@ -623,7 +618,6 @@ TEST_CASE("an antialiased line never tags a pixel as selected", "[gcode_raster]"
 // The swap is invisible for as long as the outline token stays white, which is
 // exactly how it survived: gcode_selection_outline is #FFFFFF today, so the two
 // orders produce identical bytes and only a non-grey token separates them.
-// ===========================================================================
 
 namespace {
 /// Deliberately not grey, and with three distinct channel values, so a swapped
@@ -667,9 +661,7 @@ TEST_CASE("the two channel orders disagree on a non-grey rim", "[gcode_raster]")
     REQUIRE(bgra.mem != rgba.mem);
 }
 
-// ===========================================================================
 // Exclusion hatch: red stripes over every kExcludedAlpha pixel, nowhere else.
-// ===========================================================================
 
 namespace {
 constexpr uint32_t kGreyBody = 0x808080;

@@ -32,9 +32,7 @@ using namespace helix;
 using namespace helix::sensors;
 using json = nlohmann::json;
 
-// ============================================================================
 // Test Access
-// ============================================================================
 
 namespace helix::sensors {
 class LoadCellManagerTestAccess {
@@ -59,9 +57,7 @@ PrinterDiscovery discovery_of(const std::vector<std::string>& objects) {
 
 } // namespace
 
-// ============================================================================
 // Test Fixture
-// ============================================================================
 
 class LoadCellTestFixture : public LVGLTestFixture {
   public:
@@ -120,9 +116,7 @@ class LoadCellTestFixture : public LVGLTestFixture {
 
 // Static members
 
-// ============================================================================
 // State Update Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LoadCellTestFixture, "LoadCellManager - state updates", "[load_cell][state]") {
     discover_test_sensors();
@@ -229,9 +223,7 @@ TEST_CASE_METHOD(LoadCellTestFixture, "LoadCellManager - state updates", "[load_
     }
 }
 
-// ============================================================================
 // Roles and the AmsState push
-// ============================================================================
 
 namespace {
 constexpr uint8_t kSpool = static_cast<uint8_t>(LoadCellRole::SPOOL_WEIGHT);

@@ -220,9 +220,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "glass shades a locally colored card and spare
     CHECK(corner.green == corner.blue);
 }
 
-// ============================================================================
 // Theme styles in glass mode
-// ============================================================================
 
 namespace {
 
@@ -332,9 +330,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "glass survives a dark/light switch and takes 
     CHECK(style_num(StyleRole::Button, LV_STYLE_SHADOW_WIDTH) == 12);
 }
 
-// ============================================================================
 // The rest of the chrome
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "glass: controls are recessed tracks with raised handles",
                  "[glass]") {
@@ -408,9 +404,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "glass: an outlined part keeps its own border"
     CHECK(same_pixels(snapshot(outlined), flat));
 }
 
-// ============================================================================
 // Widgets created while glass is on
-// ============================================================================
 
 namespace {
 
@@ -540,9 +534,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "glass: a faded widget is shaded, a translucen
     CHECK(same_pixels(snapshot(translucent), translucent_flat));
 }
 
-// ============================================================================
 // Outlines
-// ============================================================================
 
 namespace {
 

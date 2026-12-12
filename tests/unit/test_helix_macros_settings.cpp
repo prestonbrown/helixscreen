@@ -124,9 +124,7 @@ struct MacrosSettingsFixture : LVGLUITestFixture {
 
 } // namespace
 
-// ============================================================================
 // Status subject mapping (what the rows bind against)
-// ============================================================================
 
 TEST_CASE_METHOD(MacrosSettingsFixture, "helix_macros_status maps every discovery state",
                  "[advanced][macros][1271]") {
@@ -196,9 +194,7 @@ TEST_CASE_METHOD(MacrosSettingsFixture,
     REQUIRE(macros_status() == static_cast<int>(S::Installed));
 }
 
-// ============================================================================
 // Install / update actions
-// ============================================================================
 
 TEST_CASE_METHOD(MacrosSettingsFixture, "confirmed install stages files and restarts when idle",
                  "[advanced][macros][1271]") {
@@ -393,9 +389,7 @@ TEST_CASE_METHOD(MacrosSettingsFixture, "install row refuses to act on unknown s
     CHECK_FALSE(api_.get_uploaded_config("helix_macros.cfg").has_value());
 }
 
-// ============================================================================
 // Row visibility (the XML bind itself)
-// ============================================================================
 
 TEST_CASE_METHOD(MacrosSettingsFixture, "helper macro rows follow helix_macros_status",
                  "[advanced][macros][1271][xml]") {
@@ -502,9 +496,7 @@ TEST_CASE_METHOD(MacrosSettingsFixture, "setup wires the macro restart observer"
     lv_obj_delete(root);
 }
 
-// ============================================================================
 // Skip wrappers: one rollback when Klipper will not start with them
-// ============================================================================
 
 namespace {
 

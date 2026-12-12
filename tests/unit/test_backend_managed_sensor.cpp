@@ -99,9 +99,7 @@ bool is_ams(const std::string& bare, const helix::PrinterDiscovery& d) {
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // Happy Hare: bare extruder / toolhead / filament_tension / filament_compression
-// ---------------------------------------------------------------------------
 TEST_CASE("backend-managed sensor: Happy Hare named sensors", "[ams][sensor-ownership]") {
     auto hh = make_discovery(AmsType::HAPPY_HARE);
     REQUIRE(hh.mmu_type() == AmsType::HAPPY_HARE);
@@ -123,10 +121,8 @@ TEST_CASE("backend-managed sensor: Happy Hare named sensors", "[ams][sensor-owne
     CHECK_FALSE(is_ams("tool_end", hh));
 }
 
-// ---------------------------------------------------------------------------
 // AFC: tool_start/tool_end, <lane>_prep/_load/_selector,
 //      <buffer>_expanded/_compressed, *_home_pin
-// ---------------------------------------------------------------------------
 TEST_CASE("backend-managed sensor: AFC named + per-lane + per-buffer sensors",
           "[ams][sensor-ownership]") {
     auto afc = make_discovery(AmsType::AFC);
@@ -230,10 +226,8 @@ TEST_CASE("backend-managed sensor: AFC per-extruder toolhead sensors", "[ams][se
     CHECK_FALSE(is_ams("extruder_tool_start", plain));
 }
 
-// ---------------------------------------------------------------------------
 // AD5X IFS: ifs_motion_sensor, head_switch_sensor,
 //           _ifs_port_sensor_N, _ifs_motion_sensor_N
-// ---------------------------------------------------------------------------
 TEST_CASE("backend-managed sensor: AD5X IFS named sensors", "[ams][sensor-ownership]") {
     auto ifs = make_discovery(AmsType::AD5X_IFS);
     REQUIRE(ifs.mmu_type() == AmsType::AD5X_IFS);
@@ -249,9 +243,7 @@ TEST_CASE("backend-managed sensor: AD5X IFS named sensors", "[ams][sensor-owners
     CHECK_FALSE(is_ams("ifs_port_sensor_1", ifs)); // missing leading underscore
 }
 
-// ---------------------------------------------------------------------------
 // CFS: bare "filament_sensor"
-// ---------------------------------------------------------------------------
 TEST_CASE("backend-managed sensor: CFS toolhead sensor", "[ams][sensor-ownership]") {
     auto cfs = make_discovery(AmsType::CFS);
     REQUIRE(cfs.mmu_type() == AmsType::CFS);
@@ -276,10 +268,8 @@ TEST_CASE("backend-managed sensor: a named claim lapses once the backend reports
     CHECK(PrinterHardware::is_ams_sensor("filament_switch_sensor lane1", cfs, true));
 }
 
-// ---------------------------------------------------------------------------
 // Backends with NO named-sensor case in the switch (default → substring only).
 // "filament_sensor" must NOT be suppressed for these; "extruder" must NOT be.
-// ---------------------------------------------------------------------------
 TEST_CASE("backend-managed sensor: ACE/ToolChanger have no named-sensor ownership",
           "[ams][sensor-ownership]") {
     for (AmsType t : {AmsType::ACE, AmsType::TOOL_CHANGER}) {
@@ -292,10 +282,8 @@ TEST_CASE("backend-managed sensor: ACE/ToolChanger have no named-sensor ownershi
     }
 }
 
-// ---------------------------------------------------------------------------
 // Substring fallback is type-independent and fires even with NO MMU detected.
 // This path is unchanged by the refactor — guard it so we don't regress it.
-// ---------------------------------------------------------------------------
 TEST_CASE("backend-managed sensor: keyword substring path is type-independent",
           "[ams][sensor-ownership]") {
     auto none = make_no_mmu_discovery();

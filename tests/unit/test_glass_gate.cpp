@@ -183,9 +183,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "glass probe draws offscreen and reports a tim
     CHECK(helix::ui::measure_glass_frame_ms(0, 240) == 0.0);
 }
 
-// ============================================================================
 // The running gate
-// ============================================================================
 
 namespace {
 

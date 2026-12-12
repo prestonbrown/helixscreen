@@ -44,9 +44,7 @@ std::vector<AccelSample> two_exact_samples() {
 
 } // namespace
 
-// ============================================================================
 // Step 1: render_capture() - pure, exact bytes
-// ============================================================================
 
 TEST_CASE("render_capture writes the exact three-comment-line format",
           "[belt_tension][belt_capture]") {
@@ -141,9 +139,7 @@ TEST_CASE("render_capture's header round-trips through parse_accel_csv unchanged
     }
 }
 
-// ============================================================================
 // Step 2: round-trip against a real fixture
-// ============================================================================
 
 TEST_CASE("a real fixture survives render_capture unchanged",
           "[belt_tension][belt_capture][golden]") {
@@ -192,9 +188,7 @@ TEST_CASE("parse_capture_sample_rate returns 0 when the key is missing",
     CHECK(parse_capture_sample_rate("") == 0.0f);
 }
 
-// ============================================================================
 // BeltCaptureWriter - directory gating and file output
-// ============================================================================
 
 namespace {
 

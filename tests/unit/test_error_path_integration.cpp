@@ -41,9 +41,7 @@ nlohmann::json status_frame(const nlohmann::json& status, double eventtime) {
             {"params", nlohmann::json::array({status, eventtime})}};
 }
 
-// ---------------------------------------------------------------------------
 // Link loss during a print
-// ---------------------------------------------------------------------------
 
 class LinkLossFixture : public LVGLTestFixture {
   public:
@@ -132,9 +130,7 @@ TEST_CASE_METHOD(LinkLossFixture,
     CHECK(lv_subject_get_int(state().print_state().get_print_progress_subject()) == 80);
 }
 
-// ---------------------------------------------------------------------------
 // AMS: the hardware disagrees with what the UI holds
-// ---------------------------------------------------------------------------
 
 namespace {
 

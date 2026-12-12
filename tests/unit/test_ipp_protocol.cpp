@@ -18,9 +18,7 @@ static uint32_t read_be32(const uint8_t* p) {
            (static_cast<uint32_t>(p[2]) << 8) | static_cast<uint32_t>(p[3]);
 }
 
-// ---------------------------------------------------------------------------
 // IppRequest encoding
-// ---------------------------------------------------------------------------
 
 TEST_CASE("IppRequest encoding - version and operation", "[label][ipp]") {
     IppRequest req(Operation::GET_PRINTER_ATTRIBUTES, 42);
@@ -303,9 +301,7 @@ TEST_CASE("IppRequest encoding - job attributes group", "[label][ipp]") {
     REQUIRE(name == "copies");
 }
 
-// ---------------------------------------------------------------------------
 // IppResponse parsing
-// ---------------------------------------------------------------------------
 
 // Helper to build a minimal IPP response with operation attributes
 static std::vector<uint8_t> build_minimal_response(StatusCode status, uint32_t req_id) {
@@ -448,9 +444,7 @@ TEST_CASE("IppResponse parsing - multi-valued attributes", "[label][ipp]") {
     REQUIRE(all[1]->as_string() == "image/pwg-raster");
 }
 
-// ---------------------------------------------------------------------------
 // Convenience builders
-// ---------------------------------------------------------------------------
 
 TEST_CASE("build_get_printer_attributes - basic", "[label][ipp]") {
     auto req = build_get_printer_attributes("ipp://printer.local/ipp/print",
@@ -487,9 +481,7 @@ TEST_CASE("build_print_job - basic", "[label][ipp]") {
     REQUIRE(buf_str.find("na_letter_8.5x11in") != std::string::npos);
 }
 
-// ---------------------------------------------------------------------------
 // make_printer_uri
-// ---------------------------------------------------------------------------
 
 TEST_CASE("make_printer_uri - basic", "[label][ipp]") {
     auto uri = make_printer_uri("192.168.1.100", 9100, "ipp/print");
@@ -520,9 +512,7 @@ TEST_CASE("make_printer_uri - TLS uses the ipps scheme", "[label][ipp][2034]") {
             "ipps://192.168.2.3:8631/ipp/print");
 }
 
-// ---------------------------------------------------------------------------
 // normalize_resource_path
-// ---------------------------------------------------------------------------
 
 TEST_CASE("normalize_resource_path strips leading slashes and falls back to ipp/print",
           "[label][ipp][ipp_rp]") {
@@ -534,9 +524,7 @@ TEST_CASE("normalize_resource_path strips leading slashes and falls back to ipp/
     CHECK(normalize_resource_path("/") == "ipp/print");
 }
 
-// ---------------------------------------------------------------------------
 // StatusCode is_success
-// ---------------------------------------------------------------------------
 
 TEST_CASE("StatusCode is_success", "[label][ipp]") {
     IppResponse ok_resp;

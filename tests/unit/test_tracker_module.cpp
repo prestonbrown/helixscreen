@@ -16,9 +16,7 @@
 
 using namespace helix::audio;
 
-// ---------------------------------------------------------------------------
 // Minimal MOD builder — constructs a valid 1-pattern ProTracker MOD in memory
-// ---------------------------------------------------------------------------
 
 static std::vector<uint8_t> build_minimal_mod() {
     // Size: 1084 (header) + 1 pattern * 64 rows * 4 channels * 4 bytes = 1084 + 1024 = 2108
@@ -70,9 +68,7 @@ static std::vector<uint8_t> build_minimal_mod() {
     return buf;
 }
 
-// ---------------------------------------------------------------------------
 // Tests
-// ---------------------------------------------------------------------------
 
 TEST_CASE("TrackerModule: reject garbage data", "[tracker]") {
     // Random bytes with no valid magic

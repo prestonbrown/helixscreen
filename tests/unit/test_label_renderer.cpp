@@ -169,11 +169,9 @@ TEST_CASE("LabelRenderer MINIMAL QR code capped size", "[label]") {
     REQUIRE(max_y <= 300);          // QR should be capped around 250px + margin
 }
 
-// ============================================================================
 // Untracked spools (spoolman_id == 0): no Spoolman record, so the QR code and
 // the "#n" ID text must be omitted rather than rendering "web+spoolman:s-0"
 // and "#0". Negative IDs stay reserved for preview/test labels and keep a QR.
-// ============================================================================
 
 /// A spool with no Spoolman record — the AMS slot editor's untracked case.
 static SpoolInfo make_untracked_spool() {
@@ -368,12 +366,10 @@ TEST_CASE("LabelRenderer STANDARD richer spool produces more content", "[label]"
     REQUIRE(rich_label.height() >= minimal_label.height());
 }
 
-// ============================================================================
 // Spool number prominence (prestonbrown/helixscreen#1491). The number is what
 // a person reads off a label when picking a spool from a rack, so every layout
 // prints it on its own line at least as large as the vendor line, never lets
 // the weight/length line truncate it, and MINIMAL prints it beside the QR.
-// ============================================================================
 
 /// Row bands (as row_bands) restricted to columns x >= x_min, so the text
 /// column beside a QR can be measured line by line.

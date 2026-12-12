@@ -133,9 +133,7 @@ struct SafetyTextHarness {
 
 } // namespace
 
-// ============================================================================
 // The invariant itself - pure, no LVGL, no network
-// ============================================================================
 
 TEST_CASE("SafetyLimits: negative temperature floors clamp to zero", "[1353][safety_limits]") {
     SafetyLimits limits;
@@ -191,9 +189,7 @@ TEST_CASE("SafetyLimits: clamping is idempotent", "[1353][safety_limits]") {
     CHECK(limits.min_extrude_temp_celsius == Catch::Approx(once.min_extrude_temp_celsius));
 }
 
-// ============================================================================
 // Call site 1: the Klipper config parse
-// ============================================================================
 
 TEST_CASE_METHOD(NegativeMinTempFixture,
                  "Klipper's negative min_temp is not adopted into SafetyLimits",
@@ -283,9 +279,7 @@ TEST_CASE_METHOD(NegativeMinTempFixture, "A positive configured min_extrude_temp
     CHECK(api_->get_safety_limits().min_extrude_temp_celsius == Catch::Approx(190.0));
 }
 
-// ============================================================================
 // Call site 2: explicit limits - and what the user ends up reading
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "FilamentPanel never asks the user to heat to a negative temperature",

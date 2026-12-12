@@ -110,9 +110,7 @@ NoteEvent tone(float freq, float ms) {
 
 } // namespace
 
-// ============================================================================
 // Probes
-// ============================================================================
 
 TEST_CASE("find_player: env override names the binary or disables", "[sound][pcmpipe]") {
     TempDir dir;
@@ -178,9 +176,7 @@ TEST_CASE("initialize refuses a player that is not executable", "[sound][pcmpipe
     CHECK(backend.spawn_count() == 0);
 }
 
-// ============================================================================
 // End to end against a fake player
-// ============================================================================
 
 TEST_CASE("a sound burst spawns the player once and streams the rendered tone",
           "[sound][pcmpipe]") {

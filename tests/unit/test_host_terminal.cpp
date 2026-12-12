@@ -33,9 +33,7 @@ using helix::terminal::OutputBuffer;
 using helix::terminal::PtySession;
 using helix::terminal::TerminalScreen;
 
-// ---------------------------------------------------------------------------
 // TerminalScreen
-// ---------------------------------------------------------------------------
 
 TEST_CASE("TerminalScreen draws text and moves the cursor", "[host_terminal]") {
     TerminalScreen screen(4, 20, 10);
@@ -125,9 +123,7 @@ TEST_CASE("TerminalScreen resize keeps the cursor on the grid", "[host_terminal]
     CHECK(screen.cols() == 1);
 }
 
-// ---------------------------------------------------------------------------
 // OutputBuffer
-// ---------------------------------------------------------------------------
 
 TEST_CASE("OutputBuffer holds the reader back while full", "[host_terminal]") {
     OutputBuffer buffer(4);
@@ -164,9 +160,7 @@ TEST_CASE("OutputBuffer close releases a blocked reader and refuses more", "[hos
     CHECK_FALSE(buffer.append("q", was_empty));
 }
 
-// ---------------------------------------------------------------------------
 // PtySession
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -383,9 +377,7 @@ TEST_CASE("choose_shell prefers an executable $SHELL, else /bin/sh", "[host_term
     CHECK(helix::terminal::choose_shell("", yes) == "/bin/sh");
 }
 
-// ---------------------------------------------------------------------------
 // Overlay helpers and the platform gate
-// ---------------------------------------------------------------------------
 
 TEST_CASE("Host Terminal classifies what the capture field was about to insert",
           "[host_terminal]") {

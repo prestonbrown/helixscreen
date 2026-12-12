@@ -169,9 +169,7 @@ TEST_CASE_METHOD(HelixTestFixture, "ThumbnailProcessor pre-scales a JPEG thumbna
     ThumbnailProcessorTestAccess::destroy(proc);
 }
 
-// ============================================================================
 // Cache keys and freshness
-// ============================================================================
 
 namespace {
 
@@ -236,9 +234,7 @@ TEST_CASE("A cached thumbnail is found only under the source it was saved as",
     cache.invalidate(helix::thumbnail_cache_id(helix::ThumbnailSource::Usb, id));
 }
 
-// ============================================================================
 // Cache behaviour the shared rules drive
-// ============================================================================
 
 namespace {
 

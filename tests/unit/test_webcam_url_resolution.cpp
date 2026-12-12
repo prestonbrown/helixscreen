@@ -43,9 +43,7 @@ std::string resolve_with_base(const std::string& base, const std::string& url) {
 }
 } // namespace
 
-// ============================================================================
 // resolve_webcam_url — port handling
-// ============================================================================
 
 TEST_CASE("resolve_webcam_url strips Moonraker default port 7125", "[api][webcam]") {
     // Direct-to-Moonraker: webcam served by reverse proxy on :80, so port dropped.
@@ -84,9 +82,7 @@ TEST_CASE("resolve_webcam_url handles empty inputs", "[api][webcam]") {
     REQUIRE(resolve_with_base("garbage-no-scheme", "/webcam") == "garbage-no-scheme/webcam");
 }
 
-// ============================================================================
 // is_usable_snapshot_url — image vs HTML page
-// ============================================================================
 
 TEST_CASE("is_usable_snapshot_url rejects HTML viewer pages", "[discovery][webcam]") {
     // The Creality K2 "iframe" service advertises these — HTML, never a JPEG.

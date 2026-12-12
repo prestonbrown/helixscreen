@@ -52,9 +52,7 @@
 using namespace helix;
 using namespace helix::calibration;
 
-// ============================================================================
 // 1. CSV Parsing - parse_accel_csv
-// ============================================================================
 
 TEST_CASE("parse_accel_csv handles Klipper format", "[belt_tension][csv]") {
     SECTION("valid CSV with header") {
@@ -103,9 +101,7 @@ TEST_CASE("parse_accel_csv handles Klipper format", "[belt_tension][csv]") {
     }
 }
 
-// ============================================================================
 // 2. FFT/PSD Computation
-// ============================================================================
 
 TEST_CASE("compute_psd produces frequency spectrum", "[belt_tension][fft]") {
     // Generate a known sine wave at 100 Hz, sampled at 3200 Hz
@@ -167,9 +163,7 @@ TEST_CASE("compute_psd frequency resolution scales with sample count", "[belt_te
     CHECK(psd_long.size() >= psd_short.size());
 }
 
-// ============================================================================
 // 3. Peak Finding
-// ============================================================================
 
 TEST_CASE("find_peak_frequency with known data", "[belt_tension][peak]") {
     // Create synthetic PSD with clear Gaussian peak at 110 Hz
@@ -222,9 +216,7 @@ TEST_CASE("find_peak_frequency with dual peaks", "[belt_tension][peak]") {
     CHECK(peak.frequency == Catch::Approx(100.0f).margin(2.0f));
 }
 
-// ============================================================================
 // 4. Similarity Calculation
-// ============================================================================
 
 TEST_CASE("calculate_similarity between curves", "[belt_tension][similarity]") {
     SECTION("identical curves = 100%") {
@@ -270,9 +262,7 @@ TEST_CASE("calculate_similarity between curves", "[belt_tension][similarity]") {
     }
 }
 
-// ============================================================================
 // 5. State Machine - BeltTensionCalibrator
-// ============================================================================
 
 TEST_CASE("BeltTensionCalibrator initial state", "[belt_tension][calibrator]") {
     BeltTensionCalibrator cal;
@@ -358,9 +348,7 @@ TEST_CASE("BeltTensionCalibrator State enum values are distinct", "[belt_tension
     CHECK(State::ERROR != State::IDLE);
 }
 
-// ============================================================================
 // 5b. One-Path Measurement (mock client end to end)
-// ============================================================================
 
 /**
  * @brief Calibrator over the mock client, with the printer already homed
@@ -776,9 +764,7 @@ TEST_CASE_METHOD(BeltCalibratorFixture, "cancel during settle silences its ack",
     CHECK_FALSE(called);
 }
 
-// ============================================================================
 // BeltTensionHardware Tests
-// ============================================================================
 
 TEST_CASE("BeltTensionHardware default construction", "[belt_tension][types]") {
     BeltTensionHardware hw;
@@ -787,9 +773,7 @@ TEST_CASE("BeltTensionHardware default construction", "[belt_tension][types]") {
     CHECK(hw.kinematics_name.empty());
 }
 
-// ============================================================================
 // Enum Coverage
-// ============================================================================
 
 TEST_CASE("BeltPath enum values", "[belt_tension][types]") {
     CHECK(BeltPath::PATH_A != BeltPath::PATH_B);
@@ -801,9 +785,7 @@ TEST_CASE("KinematicsType enum values", "[belt_tension][types]") {
     CHECK(KinematicsType::UNKNOWN != KinematicsType::CARTESIAN);
 }
 
-// ============================================================================
 // Mock Data for End-to-End Pipeline Tests
-// ============================================================================
 
 namespace {
 
@@ -875,9 +857,7 @@ MockBeltPair generate_mismatched_belt_pair(float target = 110.0f) {
 
 } // anonymous namespace
 
-// ============================================================================
 // 6. End-to-End Pipeline: CSV -> PSD -> Peak
-// ============================================================================
 
 TEST_CASE("End-to-end pipeline: 110 Hz resonance detection", "[belt_tension][mock][pipeline]") {
     // Generate mock CSV with 110 Hz resonance
@@ -959,9 +939,7 @@ TEST_CASE("End-to-end pipeline: mismatched belt pair", "[belt_tension][mock][pip
     }
 }
 
-// ============================================================================
 // 7. Mock Pipeline: Different Sample Rates and Durations
-// ============================================================================
 
 TEST_CASE("Pipeline with short duration data (0.25s)", "[belt_tension][mock][pipeline]") {
     // Shorter capture should still detect frequency, just with less precision
@@ -998,9 +976,7 @@ TEST_CASE("Pipeline with different sample rates", "[belt_tension][mock][pipeline
     }
 }
 
-// ============================================================================
 // 8. Mock State Machine: Calibrator Without API
-// ============================================================================
 
 TEST_CASE("BeltTensionCalibrator state transitions without API (error paths)",
           "[belt_tension][mock][calibrator]") {
@@ -1022,9 +998,7 @@ TEST_CASE("BeltTensionCalibrator state transitions without API (error paths)",
     }
 }
 
-// ============================================================================
 // 9. Mock Analysis Edge Cases
-// ============================================================================
 
 TEST_CASE("Pipeline with low-frequency resonance (30 Hz)", "[belt_tension][mock][pipeline]") {
     // Very loose belt, near the lower detection limit

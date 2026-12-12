@@ -313,9 +313,7 @@ std::vector<Idle> idle_modes() {
 
 } // namespace
 
-// ============================================================================
 // The latch on its own
-// ============================================================================
 
 namespace {
 using S = helix::WakeTouchLatch::Sample;
@@ -416,9 +414,7 @@ TEST_CASE("the wake latch changes nothing while the display is awake", "[display
     CHECK_FALSE(latch.swallowing());
 }
 
-// ============================================================================
 // The live input chain
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a held wake touch wakes the display on the press and clicks nothing",

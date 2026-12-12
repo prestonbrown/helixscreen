@@ -31,9 +31,7 @@
 
 using namespace helix;
 using namespace helix::ui;
-// ============================================================================
 // Initialization Tests - Document default initialization behavior
-// ============================================================================
 
 TEST_CASE("Versions characterization: klipper_version initializes to em dash",
           "[characterization][versions][init]") {
@@ -58,9 +56,7 @@ TEST_CASE_METHOD(FreshPrinterState,
     REQUIRE(std::string(version) == "—");
 }
 
-// ============================================================================
 // Version Subject Update Tests - Verify subject updates work correctly
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Versions characterization: each version setter publishes the display form",
@@ -77,9 +73,7 @@ TEST_CASE_METHOD(FreshPrinterState,
           "Debian GNU/Linux 12 (bookworm)");
 }
 
-// ============================================================================
 // Version Subject Independence Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Versions characterization: version subjects are independent",
                  "[characterization][versions][independence]") {
@@ -103,9 +97,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Versions characterization: version subjects
     }
 }
 
-// ============================================================================
 // Reset Cycle Tests - Verify subjects reset to default values
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Versions characterization: versions reset to em dash after reset cycle",
@@ -158,7 +150,6 @@ TEST_CASE_METHOD(FreshPrinterState,
     REQUIRE(std::string(lv_subject_get_string(moonraker)) == "v0.8.0");
 }
 
-// ============================================================================
 // Placeholder Normalization Tests
 //
 // Some Moonraker forks (QIDI's on the Q2 / Max 4) report a literal "?" instead
@@ -166,7 +157,6 @@ TEST_CASE_METHOD(FreshPrinterState,
 // missing key. Neither is meaningful to display, so the public setters collapse
 // them (and empty/whitespace) to a translated "Unknown". A real version passes
 // through untouched. Regression coverage for prestonbrown/helixscreen#1068.
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Versions: placeholder version strings normalize to Unknown",
                  "[versions][setter][normalization]") {
@@ -236,9 +226,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Versions: placeholder version strings norma
     }
 }
 
-// ============================================================================
 // Observer Notification Tests - Verify observers fire on state changes
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Versions characterization: observer fires when klipper_version changes",

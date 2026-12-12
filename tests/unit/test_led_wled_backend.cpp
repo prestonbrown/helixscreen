@@ -163,9 +163,7 @@ TEST_CASE("WledBackend: strip management", "[led][wled]") {
     REQUIRE(backend.strips().empty());
 }
 
-// ============================================================================
 // Strip State Management
-// ============================================================================
 
 TEST_CASE("WledBackend: default strip state is off with full brightness", "[led][wled]") {
     WledBackend backend;
@@ -220,9 +218,7 @@ TEST_CASE("WledBackend: multiple strip states are independent", "[led][wled]") {
     REQUIRE(b.active_preset == 5);
 }
 
-// ============================================================================
 // poll_status (without API, behavior check)
-// ============================================================================
 
 TEST_CASE("WledBackend: poll_status with no API calls on_complete", "[led][wled]") {
     WledBackend backend;
@@ -231,9 +227,7 @@ TEST_CASE("WledBackend: poll_status with no API calls on_complete", "[led][wled]
     REQUIRE(completed);
 }
 
-// ============================================================================
 // wled_strip_map() — /machine/wled/strips envelope unwrapping (#1241)
-// ============================================================================
 
 TEST_CASE("wled_strip_map: unwraps the real Moonraker result.strips envelope",
           "[led][wled][1241]") {
@@ -345,9 +339,7 @@ TEST_CASE("wled_strip_map: unusable input yields an empty object, not a crash",
     }
 }
 
-// ============================================================================
 // poll_status / discovery against the mock's real-shaped envelope (#1241)
-// ============================================================================
 
 /// LED tests that drive the controller leak a deferred connection-state
 /// notification into the UpdateQueue; drain it here rather than in whichever

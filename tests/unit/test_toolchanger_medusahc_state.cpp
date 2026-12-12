@@ -76,9 +76,7 @@ void latch_sensor_fault(ToolChangerHelper& tc) {
 
 } // namespace
 
-// ============================================================================
 // The docks outrank toolchanger.tool_number
-// ============================================================================
 
 TEST_CASE("A toolchanger-only delta does not override the dock sensors",
           "[ams][toolchanger][medusahc][state]") {
@@ -135,9 +133,7 @@ TEST_CASE("A toolchanger 'ready' frame does not clear a dock-sensor fault",
     CHECK_FALSE(tc.current_error().has_value());
 }
 
-// ============================================================================
 // No swap against an unknown carriage
-// ============================================================================
 
 TEST_CASE("A dock-sensor fault refuses park and tool change",
           "[ams][toolchanger][medusahc][state]") {
@@ -257,9 +253,7 @@ TEST_CASE("Klipper restart: a swap latched mid-'changing' clears",
     CHECK(tc.get_system_info().operation_phase == -1);
 }
 
-// ============================================================================
 // Recover and reset
-// ============================================================================
 
 TEST_CASE("Recover and reset send INITIALIZE_TOOLCHANGER only where it exists",
           "[ams][toolchanger][medusahc][state]") {
@@ -283,9 +277,7 @@ TEST_CASE("Recover and reset send INITIALIZE_TOOLCHANGER only where it exists",
     }
 }
 
-// ============================================================================
 // Swap commands and tool mapping beside klipper-toolchanger
-// ============================================================================
 
 TEST_CASE("Beside klipper-toolchanger a MedusaHC mounts with T<n> and parks with its own drop",
           "[ams][toolchanger][medusahc][commands]") {
@@ -321,9 +313,7 @@ TEST_CASE("A MedusaHC maps tools by rewriting the file, with or without klipper-
     CHECK(standalone.get_remap_strategy() == AmsBackend::RemapStrategy::GcodeRewrite);
 }
 
-// ============================================================================
 // Physical tools, not G-code numbers
-// ============================================================================
 
 TEST_CASE("A dock reading is a physical tool, not klipper-toolchanger's tool number",
           "[ams][toolchanger][medusahc][state]") {
@@ -363,9 +353,7 @@ TEST_CASE("An out-of-range dock reading never becomes the current slot",
     }
 }
 
-// ============================================================================
 // Remapping on a changer with no ASSIGN_TOOL
-// ============================================================================
 
 TEST_CASE("A refused remap on a T<n> changer leaves the table alone",
           "[ams][toolchanger][medusahc][state]") {

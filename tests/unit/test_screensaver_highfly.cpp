@@ -155,9 +155,7 @@ ClockReading print_reading(ClockMode mode, int32_t pct) {
 
 } // namespace
 
-// ============================================================================
 // Field, textures, envelope
-// ============================================================================
 
 TEST_CASE("the cloud field tiles and never steps more than the talus slope",
           "[screensaver][highfly]") {
@@ -262,9 +260,7 @@ TEST_CASE("a fly-through eases in, holds and clears", "[screensaver][highfly]") 
     samples.done(kSteps);
 }
 
-// ============================================================================
 // Clock layout
-// ============================================================================
 
 TEST_CASE("the high fly clock fits every screen at every drift", "[screensaver][highfly][clock]") {
     struct Size {
@@ -321,9 +317,7 @@ TEST_CASE("the clock sits at the cloud line", "[screensaver][highfly][clock]") {
     }
 }
 
-// ============================================================================
 // HighFlySim
-// ============================================================================
 
 TEST_CASE("a high fly run replays exactly from a seed, and another seed differs",
           "[screensaver][highfly]") {
@@ -875,9 +869,7 @@ TEST_CASE(
     CHECK(sim.heap_bytes() == 0);
 }
 
-// ============================================================================
 // Print progress
-// ============================================================================
 
 TEST_CASE("the big numerals count down during a print", "[screensaver][highfly][clock]") {
     using helix::ui::highfly_numerals;
@@ -1298,9 +1290,7 @@ TEST_CASE("HighFly: a paused print slows the flight to a quarter",
     CHECK(sim.elapsed_s() - from == Catch::Approx(10.0 * helix::ui::kHighflyPausedSpeed));
 }
 
-// ============================================================================
 // HighFlyScreensaver
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "the high fly saver shows the print its source reports",
                  "[screensaver][highfly]") {

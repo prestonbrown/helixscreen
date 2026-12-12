@@ -227,9 +227,7 @@ write_pending_record(const std::string& text = "{\"backend_index\":0,\"tool_mapp
 
 } // namespace
 
-// ============================================================================
 // The #1270 failure: Klipper refuses everything, controller declares victory
-// ============================================================================
 
 TEST_CASE("remap restore: halted Klipper does not consume the saved mapping",
           "[remap-restore][1270]") {
@@ -252,14 +250,12 @@ TEST_CASE("remap restore: halted Klipper does not consume the saved mapping",
     CHECK(AmsState::instance().pending_tool_map_restore().backend_index == 0);
 }
 
-// ============================================================================
 // A refused send is not a delivered send. A slot bound refuses a lane on a
 // detached unit: the box got smaller mid-print, and the snapshot still names
 // the missing bay. The record must survive so the next startup's replay
 // retries the refused entries and skips the ones that took — a reattached
 // unit gets its routing back. Clearing here makes a temporary detach a
 // permanent loss of the pre-print mapping.
-// ============================================================================
 
 TEST_CASE("remap restore: refused sends retain the record for replay", "[remap-restore][1623]") {
     LVGLTestFixture fx;
@@ -378,9 +374,7 @@ TEST_CASE("remap restore: a new print keeps the retained snapshot and disarms it
     h.controller.set_detail_view(nullptr);
 }
 
-// ============================================================================
 // An unrestored map is still the printer's own (prestonbrown/helixscreen#1859)
-// ============================================================================
 
 namespace {
 helix::ToolMapping
@@ -1292,9 +1286,7 @@ TEST_CASE("remap restore: CFS retries when the box reports the refused bay's uni
     AmsState::instance().set_backend(nullptr);
 }
 
-// ============================================================================
 // The gate must not break the normal path
-// ============================================================================
 
 TEST_CASE("remap restore: ready Klipper consumes the snapshot, sending only what differs",
           "[remap-restore][1270]") {
@@ -1322,9 +1314,7 @@ TEST_CASE("remap restore: ready Klipper consumes the snapshot, sending only what
     CHECK(AmsState::instance().pending_tool_map_restore().backend_index == -1);
 }
 
-// ============================================================================
 // Deferral has to actually resolve, or the gate just leaks the snapshot
-// ============================================================================
 
 TEST_CASE("remap restore: deferred restore fires when Klipper becomes ready",
           "[remap-restore][1270]") {
@@ -1346,7 +1336,6 @@ TEST_CASE("remap restore: deferred restore fires when Klipper becomes ready",
     CHECK(pending_mapping().empty());
 }
 
-// ============================================================================
 // #1386: registration must not read the PREVIOUS job's terminal state.
 //
 // execute_print_start() registers the restore observer BEFORE start_now calls
@@ -1354,7 +1343,6 @@ TEST_CASE("remap restore: deferred restore fires when Klipper becomes ready",
 // job for the whole preparing window. The observer fires on attach, so the
 // old code saw the stale terminal value and reverted the remaps ~150ms after
 // sending them.
-// ============================================================================
 
 TEST_CASE("remap restore: previous job's terminal state does not revert fresh remaps",
           "[remap-restore][1386]") {
@@ -1420,9 +1408,7 @@ TEST_CASE("remap restore: latch arms when this job goes live, fires at its end",
     CHECK(pending_mapping().empty());
 }
 
-// ============================================================================
 // Firmware confirmation: the send is not the proof
-// ============================================================================
 
 TEST_CASE(
     "remap restore: an echoing backend waits for firmware; its own optimistic write is no proof",
@@ -1473,7 +1459,6 @@ TEST_CASE("remap restore: firmware confirms only the mapping that matches the sn
     CHECK(AmsState::instance().pending_tool_map_restore().backend_index == -1);
 }
 
-// ============================================================================
 // Per-backend echo capability (#1270). Which backends can confirm at all was
 // established by reading firmware sources and probing hardware, not assumed:
 //   AFC  — per-lane `map` over the subscription
@@ -1482,7 +1467,6 @@ TEST_CASE("remap restore: firmware confirms only the mapping that matches the sn
 //          where BOX_MODIFY_TN no-ops (#968) so no confirming frame ever arrives
 //   AD5X — zmod_ifs.py has no get_status at all; nothing to confirm against
 // A backend that wrongly claims support waits forever and strands the record.
-// ============================================================================
 
 TEST_CASE("remap restore: echoing backends advertise confirmation support",
           "[remap-restore][1270]") {
@@ -1503,9 +1487,7 @@ TEST_CASE("remap restore: echoing backends advertise confirmation support",
     CHECK_FALSE(cfs.reports_firmware_tool_mapping());
 }
 
-// ============================================================================
 // The registry seam itself: only firmware writes move the generation.
-// ============================================================================
 
 TEST_CASE("remap restore: only firmware-sourced registry writes bump the generation",
           "[remap-restore][1270]") {

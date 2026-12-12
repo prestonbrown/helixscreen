@@ -169,12 +169,10 @@ TEST_CASE("has_any_preprint_options: framework option count drives card alone",
     REQUIRE(read_aggregate(state) == 1);
 }
 
-// ---------------------------------------------------------------------------
 // #1094: the synthesized timelapse pre-print option must seed its default from
 // the global moonraker-timelapse `enabled` setting, not a hardcoded false.
 // Otherwise starting a print with the toggle untouched (default OFF) silently
 // writes enabled=False globally — turning off a user's global timelapse config.
-// ---------------------------------------------------------------------------
 
 const PrePrintOption* find_timelapse_option(PrinterState& state) {
     UpdateQueue::instance().drain();
@@ -224,12 +222,10 @@ TEST_CASE("timelapse pre-print label is English text, not a semantic i18n key",
     REQUIRE(tl->label_key == "Timelapse");
 }
 
-// ---------------------------------------------------------------------------
 // A firmware that owns timelapse declares an option for that capability in the
 // database. Synthesising the plugin row on top of it gives the user two
 // timelapse toggles, and where the plugin API is served by a compatibility stub
 // the synthesised one silently does nothing.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("a database option owning the timelapse capability suppresses the synthesized row",
           "[printer_state][preprint][timelapse][capability]") {
@@ -326,11 +322,9 @@ TEST_CASE("firmware-owned timelapse needs no plugin component",
           static_cast<int>(TimelapseOwner::Firmware));
 }
 
-// ---------------------------------------------------------------------------
 // The plugin's global setting has one home: discovery seeds it and every
 // successful write refreshes it, so the Print Status button and the pre-print
 // default read the same value.
-// ---------------------------------------------------------------------------
 
 namespace {
 

@@ -124,9 +124,7 @@ class ProbeSaver : public helix::ui::SaverBase {
 
 } // namespace
 
-// ============================================================================
 // merge_dirty_areas
-// ============================================================================
 
 TEST_CASE("merged dirty areas number at most the limit and cover every input",
           "[screensaver][screensaver_parts]") {
@@ -168,9 +166,7 @@ TEST_CASE("merging joins the pair that adds the fewest pixels",
     CHECK(areas[1] == DirtyRect{500, 400, 509, 409});
 }
 
-// ============================================================================
 // SaverOverlay
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a saver overlay is an opaque black touch-absorbing child of the top layer",
@@ -194,9 +190,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(lv_obj_is_hidden(obj));
 }
 
-// ============================================================================
 // SaverCanvas
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a saver canvas allocates at LVGL's stride for its format and starts opaque black",
@@ -325,9 +319,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     overlay.destroy();
 }
 
-// ============================================================================
 // SaverFrameTimer
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a saver frame timer calls back with the time since its previous call",
@@ -377,9 +369,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "cancelling a saver frame timer neuters it",
     CHECK(calls == 0);
 }
 
-// ============================================================================
 // SaverBase
-// ============================================================================
 
 TEST_CASE_METHOD(
     LVGLTestFixture,
@@ -700,10 +690,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     overlay.destroy();
 }
 
-// ============================================================================
 // Shared frame, buffer, vector and constant helpers, each proven equal to the spellings the
 // savers write by hand
-// ============================================================================
 
 namespace {
 
@@ -925,9 +913,7 @@ TEST_CASE("SAVER_PI and SAVER_TWO_PI are every saver's float pi and 2 pi",
     CHECK(screensaver_same_bits(helix::ui::kSaverTwoPi, 2.0f * 3.14159265f));
 }
 
-// ============================================================================
 // SimSaver, ClockSaver and the clock text decisions
-// ============================================================================
 
 namespace {
 
@@ -1449,9 +1435,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     canvas.release();
 }
 
-// ============================================================================
 // The sim test kit
-// ============================================================================
 
 TEST_CASE("a test frame's padding check sees one stray byte", "[screensaver][screensaver_parts]") {
     for (const auto format : {helix::ui::PixelFormat::XRGB8888, helix::ui::PixelFormat::RGB565}) {
@@ -1503,9 +1487,7 @@ TEST_CASE("a frame hash covers every pixel and no padding, and opacity counts th
     CHECK(helix::test::fnv1a(helix::test::kFnv1aOffset, &a, 1) == 0xaf63dc4c8601ec8cULL);
 }
 
-// ============================================================================
 // Saver images
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "a saver decodes an image once into a buffer it owns",
                  "[screensaver][screensaver_parts]") {

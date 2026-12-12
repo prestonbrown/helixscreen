@@ -168,9 +168,7 @@ void configure_named_tools(const std::vector<std::string>& names) {
 
 } // namespace
 
-// ============================================================================
 // The verdict (prestonbrown/helixscreen#1784)
-// ============================================================================
 
 TEST_CASE_METHOD(ToolSwitcherFixture,
                  "tool_switcher: publishes the mode its measured box earns, and re-decides on "
@@ -282,9 +280,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     CHECK(subject_int("tool_switcher_detail_rows") == 4);
 }
 
-// ============================================================================
 // Per-head pools
-// ============================================================================
 
 TEST_CASE_METHOD(ToolSwitcherFixture,
                  "tool_switcher: segments read \"Tool 1\" over \"T0\" where every head's lines "
@@ -475,9 +471,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     CHECK(subject_string(seg(kHeads - 1, "label")) == expected_seg_label(kHeads - 1));
 }
 
-// ============================================================================
 // Detail rows
-// ============================================================================
 
 TEST_CASE_METHOD(ToolSwitcherFixture,
                  "tool_switcher: the detail block lists the mounted head first",
@@ -547,9 +541,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     CHECK(subject_int("tool_switcher_detail_rows") == 4);
 }
 
-// ============================================================================
 // The face and the picker
-// ============================================================================
 
 TEST_CASE_METHOD(ToolSwitcherFixture,
                  "tool_switcher: a tool number no listed tool carries names no head",
@@ -573,9 +565,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     CHECK((face == "Choose head" || face == "None"));
 }
 
-// ============================================================================
 // #1769: the face and the picker name the tool the way G-code does
-// ============================================================================
 
 namespace {
 
@@ -692,9 +682,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     }
 }
 
-// ============================================================================
 // #1784: the picker offers Park only where the backend can dock a tool
-// ============================================================================
 
 TEST_CASE_METHOD(ToolSwitcherFixture,
                  "tool_switcher: the picker shows Park only where the backend can park",

@@ -256,9 +256,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK_FALSE(owner.ref.names_dying(obj)); // letting go forgets the address
 }
 
-// ============================================================================
 // WeakWidget
-// ============================================================================
 
 using helix::ui::WeakWidget;
 
@@ -398,9 +396,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "WeakWidget copied and destroyed off the LVGL 
     CHECK(back.get() == nullptr);
 }
 
-// ============================================================================
 // Shared helpers take handles, so their callers need no check
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "safe_delete on a handle deletes it if live and lets go",
                  "[widget_ref]") {

@@ -101,9 +101,7 @@ TEST_CASE("a new press after cancel starts clean", "[hold_repeat]") {
     CHECK(hr.swallow_click());
 }
 
-// ============================================================================
 // The shared LVGL binding
-// ============================================================================
 
 #include "../lvgl_test_fixture.h"
 
@@ -177,9 +175,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "HoldRepeatTimer release stops ticks and keeps
     timer.cancel();
     CHECK_FALSE(timer.swallow_click());
 }
-// ============================================================================
 // Panel level: a blocked jog cancels the Z hold repeat
-// ============================================================================
 
 #include "ui_nav_manager.h"
 #include "ui_panel_motion.h"
@@ -345,10 +341,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a hold that repeated jogs exactly once on r
     helix::ui::UpdateQueue::instance().drain();
 }
 
-// ============================================================================
 // Limit feedback: a fresh press at a limit warns every time, repeat ticks
 // stay silent, and the Z buttons render their limit state.
-// ============================================================================
 
 TEST_CASE("z_direction_blocked decides from the bound the button drives toward",
           "[motion][limits]") {

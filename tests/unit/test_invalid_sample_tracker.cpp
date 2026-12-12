@@ -63,9 +63,7 @@ std::vector<Emission> feed_invalid(InvalidSampleTracker& tracker, const std::str
 
 } // namespace
 
-// ============================================================================
 // The bug itself: volume must not scale with sample count
-// ============================================================================
 
 TEST_CASE("InvalidSampleTracker bounds log volume over a permanent bad run", "[1348][logging]") {
     InvalidSampleTracker tracker;
@@ -122,9 +120,7 @@ TEST_CASE("InvalidSampleTracker keeps the heartbeat under the cap over a long ru
     }
 }
 
-// ============================================================================
 // Diagnostic content: the bounded lines must still say what went wrong
-// ============================================================================
 
 TEST_CASE("InvalidSampleTracker reports the opening transition with the offending value",
           "[1348][logging]") {
@@ -198,9 +194,7 @@ TEST_CASE("InvalidSampleTracker treats a second bad run as a fresh transition", 
     CHECK(again.duration_ms == 0);
 }
 
-// ============================================================================
 // Isolation and edges
-// ============================================================================
 
 TEST_CASE("InvalidSampleTracker tracks each key independently", "[1348][logging]") {
     InvalidSampleTracker tracker;

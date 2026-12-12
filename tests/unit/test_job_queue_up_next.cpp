@@ -86,9 +86,7 @@ std::string button_label_text(lv_obj_t* btn) {
 
 } // namespace
 
-// ============================================================================
 // Pure pieces
-// ============================================================================
 
 TEST_CASE("format_up_next_text composes prefix, name and remaining count", "[job_queue][up_next]") {
     SECTION("empty queue yields no line at all") {
@@ -136,9 +134,7 @@ TEST_CASE("decide_up_next_tap routes by whether the printer can take a job",
     }
 }
 
-// ============================================================================
 // Subject wiring
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "up next subjects publish settled before the count",
                  "[job_queue][up_next][subjects]") {
@@ -246,9 +242,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "invalidate drops job_queue_loaded and keeps
     CHECK(jqs.has_ever_loaded());
 }
 
-// ============================================================================
 // XML wiring
-// ============================================================================
 
 TEST_CASE("JobQueueState subject init registers the queue-start XML callbacks",
           "[job_queue][up_next]") {

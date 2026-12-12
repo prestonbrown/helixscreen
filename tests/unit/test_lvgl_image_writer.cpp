@@ -26,9 +26,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Helper: read entire file into a byte vector
-// ============================================================================
 static std::vector<uint8_t> read_file_bytes(const std::string& path) {
     std::ifstream f(path, std::ios::binary | std::ios::ate);
     if (!f)
@@ -40,9 +38,7 @@ static std::vector<uint8_t> read_file_bytes(const std::string& path) {
     return buf;
 }
 
-// ============================================================================
 // LVGL Image Writer Tests
-// ============================================================================
 
 TEST_CASE("write_lvgl_bin produces valid LVGL header", "[lvgl_image_writer]") {
     auto tmp_dir = std::filesystem::temp_directory_path() / "helix_test_lvgl_writer";

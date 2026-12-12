@@ -298,9 +298,7 @@ class Q2CompressionFixture : public XMLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // Defect 1 — VERIFY must run under the matrix it is asking the user to verify
-// ============================================================================
 
 TEST_CASE_METHOD(Q2CompressionFixture,
                  "Q2 compression: VERIFY installs the newly captured matrix, making Accept "
@@ -397,9 +395,7 @@ TEST_CASE_METHOD(Q2CompressionFixture,
     CHECK(raw.y < kMicroH);
 }
 
-// ============================================================================
 // Defect 2 — an escape affordance deliverable everywhere a finger can reach
-// ============================================================================
 
 TEST_CASE_METHOD(Q2CompressionFixture,
                  "Q2 compression: hold-anywhere abort is deliverable across the whole reachable "
@@ -633,9 +629,7 @@ TEST_CASE_METHOD(Q2CompressionFixture,
     }
 }
 
-// ============================================================================
 // Defect 3 — the VERIFY timeout loop must terminate
-// ============================================================================
 
 TEST_CASE_METHOD(Q2CompressionFixture,
                  "Q2 compression: VERIFY timeouts are bounded and then abort the session",
@@ -698,9 +692,7 @@ TEST_CASE_METHOD(Q2CompressionFixture,
     CHECK(panel_->get_state() == helix::TouchCalibrationPanel::State::POINT_1);
 }
 
-// ============================================================================
 // Defect 4 — VERIFY touches must reach the fast-revert counters
-// ============================================================================
 
 TEST_CASE_METHOD(Q2CompressionFixture,
                  "Q2 compression: a VERIFY touch increments the counters the fast-revert net "
@@ -750,9 +742,7 @@ TEST_CASE_METHOD(Q2CompressionFixture,
     CHECK(helix::TouchCalibrationPanelTestAccess::fast_revert_would_fire(*panel_));
 }
 
-// ============================================================================
 // Defect 5 — capture press markers must land in the space touches track in
-// ============================================================================
 
 namespace {
 
@@ -840,9 +830,7 @@ TEST_CASE_METHOD(Q2CompressionFixture,
     CHECK(centre.y == 0);
 }
 
-// ============================================================================
 // VERIFY previews the solved evdev range (prestonbrown/helixscreen#1714)
-// ============================================================================
 
 namespace {
 
@@ -906,9 +894,7 @@ TEST_CASE_METHOD(Q2CompressionFixture,
     CHECK(sink_.affine_enabled);
 }
 
-// ============================================================================
 // Screensaver: a suspend keeps the capture session
-// ============================================================================
 
 TEST_CASE_METHOD(Q2CompressionFixture,
                  "Touch calibration: a screensaver wake resumes the capture session",

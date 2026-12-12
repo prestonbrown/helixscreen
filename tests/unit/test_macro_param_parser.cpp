@@ -13,9 +13,7 @@ using helix::MacroDefaultKind;
 using helix::MacroParam;
 using helix::parse_macro_params;
 
-// ============================================================================
 // parse_macro_params Tests
-// ============================================================================
 
 TEST_CASE("parse_macro_params - no params", "[macro_params]") {
     auto result = parse_macro_params("G28\nG1 X0 Y0 Z5");
@@ -147,9 +145,7 @@ M104 S{extruder_temp}
     CHECK(param_map["FILAMENT_TYPE"] == "PLA");
 }
 
-// ============================================================================
 // 'in params' conditional pattern tests
-// ============================================================================
 
 TEST_CASE("parse_macro_params - single-quoted in params", "[macro_params]") {
     auto result = parse_macro_params("{% if 'PURGE_LINE' in params %}\n"
@@ -215,9 +211,7 @@ TEST_CASE("parse_macro_params - in params mixed with dot access", "[macro_params
     CHECK(param_map.count("CHAMBER_TEMP") == 1);
 }
 
-// ============================================================================
 // parse_raw_macro_params Tests
-// ============================================================================
 
 TEST_CASE("parse_raw_macro_params - basic", "[macro_params]") {
     auto result = helix::parse_raw_macro_params("TEMP=200 SPEED=50");
@@ -291,9 +285,7 @@ TEST_CASE("parse_macro_params - no default value", "[macro_params]") {
     CHECK(result[0].default_value.empty());
 }
 
-// ============================================================================
 // Default kinds, and the hint an empty field shows
-// ============================================================================
 
 namespace {
 
@@ -383,9 +375,7 @@ TEST_CASE("parse_macro_params - quotes at both ends do not make a string literal
     CHECK(p.default_value == "'a' ~ suffix ~ 'b'");
 }
 
-// ============================================================================
 // Template shapes at the edges of the default filter
-// ============================================================================
 
 TEST_CASE("parse_macro_params - a template that ends at a parameter name",
           "[macro_params][macro_defaults]") {

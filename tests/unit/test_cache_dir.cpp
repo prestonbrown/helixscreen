@@ -35,9 +35,7 @@ static void cleanup_dir(const std::string& path) {
     std::filesystem::remove_all(path, ec);
 }
 
-// ============================================================================
 // get_helix_cache_dir() Tests
-// ============================================================================
 
 TEST_CASE("get_helix_cache_dir HELIX_CACHE_DIR override", "[cache]") {
     helix::ScopedEnv guard("HELIX_CACHE_DIR");
@@ -125,9 +123,7 @@ TEST_CASE("get_helix_cache_dir different subdirs get different paths", "[cache]"
     cleanup_dir(dir_b);
 }
 
-// ============================================================================
 // peek_helix_cache_dir() — resolution without materialization
-// ============================================================================
 //
 // The cascade must not answer "where does the cache go?" by calling ensure_dir()
 // and reading success as the verdict: asking the question would create the
@@ -230,9 +226,7 @@ TEST_CASE("a candidate under an unwritable parent is skipped, not created", "[ca
     cleanup_dir(got);
 }
 
-// ============================================================================
 // Stale-cache reclamation
-// ============================================================================
 
 #include "../test_helpers/helix_cache_dir_test_access.h"
 
@@ -343,10 +337,8 @@ TEST_CASE("the sweep reclaims NOTHING on a host build", "[cache]") {
     cleanup_dir(root);
 }
 
-// ---------------------------------------------------------------------------
 // select_stale_paths() — the gate's decision over candidate shapes a host build
 // never produces. The public sweep can only demonstrate the desktop case here.
-// ---------------------------------------------------------------------------
 
 #include "system/helix_cache_dir_internal.h"
 
@@ -428,11 +420,9 @@ TEST_CASE("select_stale_paths returns nothing when no rung is usable", "[cache]"
     CHECK(select_stale_paths(device_shape(), none_viable).empty());
 }
 
-// ---------------------------------------------------------------------------
 // migrate_state_root() — the state-root rename over a real temp tree. Which
 // roots a platform uses is a platform question; this is the filesystem half,
 // so any two paths drive it.
-// ---------------------------------------------------------------------------
 
 using helix::cache::detail::migrate_state_root;
 
@@ -514,9 +504,7 @@ TEST_CASE("migrate_state_root drops empty legacy scaffolding", "[cache]") {
     cleanup_dir(root);
 }
 
-// ---------------------------------------------------------------------------
 // migrate_state_identity() - the telemetry identity follows a state root move
-// ---------------------------------------------------------------------------
 
 using helix::cache::detail::migrate_state_identity;
 
@@ -576,9 +564,7 @@ TEST_CASE("migrate_state_identity does nothing without a legacy identity", "[cac
     cleanup_dir(root);
 }
 
-// ---------------------------------------------------------------------------
 // board_cache_candidates() - the platform rung is a per-board table
-// ---------------------------------------------------------------------------
 
 #include "board_identity.h"
 #include "platform_info.h"

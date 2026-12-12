@@ -108,9 +108,7 @@ int narrowest_side_gap(const std::vector<PortedPlacement>& v, int cols, int rows
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // legacy_grid_cols — the frozen pre-v22 column table
-// ---------------------------------------------------------------------------
 
 TEST_CASE("legacy_grid_cols: landscape reads the frozen breakpoint table", "[layout_port][grid]") {
     // main GRID_DIMS: micro/tiny/small/medium = 6 cols, large/xlarge = 8.
@@ -135,9 +133,7 @@ TEST_CASE("legacy_grid_cols: ultrawide divides width and floors at 4", "[layout_
     CHECK(legacy_grid_cols(1920, 440) == 12);
 }
 
-// ---------------------------------------------------------------------------
 // legacy_grid_rows — recovered from the layout, not from a table
-// ---------------------------------------------------------------------------
 
 TEST_CASE("legacy_grid_rows: taken from the tallest placement", "[layout_port][grid]") {
     std::vector<LegacyPlacement> saved = {
@@ -170,9 +166,7 @@ TEST_CASE("legacy_grid_rows: a disabled widget's stale row does not count", "[la
     CHECK(legacy_grid_rows(saved) == 4);
 }
 
-// ---------------------------------------------------------------------------
 // port_legacy_layout
-// ---------------------------------------------------------------------------
 
 TEST_CASE("port_legacy_layout: a proportional grid reproduces the layout exactly",
           "[layout_port][grid]") {

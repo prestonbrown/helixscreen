@@ -39,9 +39,7 @@ static lv_obj_t* create_test_split_button(const char* options = "PLA\nPETG\nABS"
     return sb;
 }
 
-// =============================================================================
 // C++ API: set_options / set_selected / get_selected
-// =============================================================================
 
 TEST_CASE("split_button set_options updates dropdown", "[split_button]") {
     lv_init_safe();
@@ -74,9 +72,7 @@ TEST_CASE("split_button nullptr safety", "[split_button]") {
     ui_split_button_set_text(nullptr, "test");
 }
 
-// =============================================================================
 // text_format logic (tested via snprintf pattern matching)
-// =============================================================================
 
 TEST_CASE("text_format produces correct output", "[split_button]") {
     SECTION("format with %s substitution") {
@@ -118,9 +114,7 @@ TEST_CASE("text_format produces correct output", "[split_button]") {
     }
 }
 
-// =============================================================================
 // Init function (registration)
-// =============================================================================
 
 TEST_CASE("ui_split_button_init does not crash", "[split_button]") {
     lv_init_safe();
@@ -141,9 +135,7 @@ TEST_CASE("ui_split_button_init does not crash", "[split_button]") {
     REQUIRE(proc->apply_cb != nullptr);
 }
 
-// =============================================================================
 // Deferred-callback lifetime safety (#980)
-// =============================================================================
 
 /**
  * @brief XML fixture that registers the real ui_split_button widget so tests

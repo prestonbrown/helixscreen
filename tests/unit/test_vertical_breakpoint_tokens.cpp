@@ -90,9 +90,7 @@ std::string resolved(const std::unordered_map<std::string, std::string>& m, cons
 
 } // namespace
 
-// ============================================================================
 // Stage 1 — the vertical accessor
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "responsive_vertical_dimension returns the vertical axis",
                  "[theme][breakpoints][1209]") {
@@ -134,9 +132,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "responsive_vertical_dimension returns the ver
     }
 }
 
-// ============================================================================
 // Stage 2 — which tokens follow which ladder
-// ============================================================================
 
 TEST_CASE("Only the declared height tokens follow the vertical ladder",
           "[theme][breakpoints][1209]") {
@@ -232,10 +228,8 @@ TEST_CASE_METHOD(XMLTestFixture, "Landscape token resolution is byte-identical t
     }
 }
 
-// ============================================================================
 // Both registration sites must agree — a token that gets the vertical tier at
 // startup and the cramped tier on resize is worse than not doing this at all.
-// ============================================================================
 
 TEST_CASE_METHOD(XMLTestFixture, "Startup registration matches the shared resolver",
                  "[theme][breakpoints][1209]") {

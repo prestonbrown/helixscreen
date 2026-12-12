@@ -144,9 +144,7 @@ void configure_manager(PrintPreparationManager& manager, PrinterState& ps, PrePr
 
 } // namespace
 
-// ============================================================================
 // Label: single toggle relabels based on adaptive_active
-// ============================================================================
 
 TEST_CASE("PrePrint adaptive: bed_mesh label reflects adaptive_active", "[adaptive][preprint]") {
     lv_init_safe();
@@ -166,9 +164,7 @@ TEST_CASE("PrePrint adaptive: bed_mesh label reflects adaptive_active", "[adapti
     }
 }
 
-// ============================================================================
 // Emission: ENABLED + adaptive_active -> enable param AND adaptive token
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture,
                  "PrePrint adaptive: enabled + active emits SKIP_LEVELING=0 and ADAPTIVE=1",
@@ -206,9 +202,7 @@ TEST_CASE_METHOD(HelixTestFixture, "PrePrint adaptive: honors custom adaptive pa
     REQUIRE_FALSE(has_param_name(params, "ADAPTIVE"));
 }
 
-// ============================================================================
 // Non-adaptive printer: unchanged behavior (no ADAPTIVE)
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture,
                  "PrePrint adaptive: non-adaptive printer enabled emits no params",
@@ -230,9 +224,7 @@ TEST_CASE_METHOD(HelixTestFixture,
     REQUIRE_FALSE(has_param_name(params, "SKIP_LEVELING"));
 }
 
-// ============================================================================
 // Disabled: skip param only, never ADAPTIVE (adaptive or not)
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture,
                  "PrePrint adaptive: disabled emits SKIP_LEVELING=1 and no ADAPTIVE",
@@ -253,13 +245,11 @@ TEST_CASE_METHOD(HelixTestFixture,
     REQUIRE_FALSE(has_param_name(params, "ADAPTIVE"));
 }
 
-// ============================================================================
 // Deliverability gate (#1269): the adaptive pair is the ONLY emission that
 // fires on ENABLED, so it has no plugin-gated toggle hiding it the way every
 // DISABLED emitter does. Emitting params that cannot be written into the file
 // made start_print() drop them and warn on EVERY print, for the default state,
 // with no visible control that could stop it.
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture,
                  "PrePrint adaptive: no plugin and no pre-start mechanism emits nothing",
@@ -333,9 +323,7 @@ TEST_CASE_METHOD(HelixTestFixture,
     REQUIRE_FALSE(has_param_name(params, "ADAPTIVE"));
 }
 
-// ============================================================================
 // apply_dynamic_options drives adaptive_active end to end
-// ============================================================================
 
 TEST_CASE("PrePrint adaptive: AD5M database entry forwards ADAPTIVE", "[adaptive][preprint]") {
     // The shipped FlashForge AD5M entry must carry adaptive_param on its

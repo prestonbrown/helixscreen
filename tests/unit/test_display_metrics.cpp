@@ -54,9 +54,7 @@ constexpr double kRemapScale = 1.578;
 
 } // namespace
 
-// ============================================================================
 // No-regression guarantee — the whole point of the deadband
-// ============================================================================
 
 TEST_CASE("every measured fleet panel keeps scale 1.0", "[display_metrics][dpi]") {
     for (const auto& p : kFleet) {
@@ -82,9 +80,7 @@ TEST_CASE("deadband ends just above the highest verified-good panel", "[display_
     REQUIRE(DisplayMetrics::ui_scale_for_dpi(300.0) > 1.0);
 }
 
-// ============================================================================
 // The high-DPI correction actually lands on target
-// ============================================================================
 
 TEST_CASE("a high-DPI panel renders at the physical size of a 225 DPI panel",
           "[display_metrics][dpi]") {
@@ -118,9 +114,7 @@ TEST_CASE("scale is monotonic and capped", "[display_metrics][dpi]") {
     }
 }
 
-// ============================================================================
 // Trust filtering — 6 of 8 devices lie
-// ============================================================================
 
 TEST_CASE("implausible reported DPI is rejected", "[display_metrics][dpi]") {
     // CB1/HDMI5 reports 890x500mm for a 5" panel, computing to 23 DPI.
@@ -148,9 +142,7 @@ TEST_CASE("simpledrm's synthesized 96 DPI is not treated as a measurement",
     REQUIRE(DisplayMetrics::dpi_is_trustworthy(405.0));
 }
 
-// ============================================================================
 // Known-panel table — integrated displays only
-// ============================================================================
 
 TEST_CASE("integrated-panel boards have a known panel", "[display_metrics][panel]") {
     for (Board board : {Board::Ad5m, Board::Cc1, Board::K1, Board::K2}) {
@@ -355,9 +347,7 @@ TEST_CASE("K1 presets leave the panel mount to the board table", "[display_metri
     }
 }
 
-// ============================================================================
 // Source precedence
-// ============================================================================
 
 TEST_CASE("user override beats every other source", "[display_metrics][resolve]") {
     auto r = DisplayMetrics::resolve_dpi(300, 405.0, Board::Ad5m);
@@ -395,9 +385,7 @@ TEST_CASE("out-of-range user override is ignored rather than obeyed",
     REQUIRE(r.source != DpiSource::UserOverride);
 }
 
-// ============================================================================
 // scaled_px
-// ============================================================================
 
 TEST_CASE("scaled_px rounds and never returns zero for a positive input",
           "[display_metrics][dpi]") {
@@ -408,10 +396,8 @@ TEST_CASE("scaled_px rounds and never returns zero for a positive input",
     REQUIRE(DisplayMetrics::scaled_px(1, 1.0) >= 1);
 }
 
-// ============================================================================
 // Font remapping — the ladder tops out at 40 (26 light), so the scale needs
 // the larger faces added in FONTS_XXLARGE
-// ============================================================================
 
 TEST_CASE("font names remap to the nearest larger face", "[display_metrics][font]") {
     const double scale = kRemapScale;
@@ -464,9 +450,7 @@ TEST_CASE("unparseable or unknown font names pass through", "[display_metrics][f
     REQUIRE(DisplayMetrics::scaled_font_name("", scale) == "");
 }
 
-// ============================================================================
 // Active scale
-// ============================================================================
 
 TEST_CASE("active scale defaults to 1.0 and rejects shrinking values", "[display_metrics][scale]") {
     DisplayMetrics::set_active_scale(1.5);
@@ -483,9 +467,7 @@ TEST_CASE("active scale defaults to 1.0 and rejects shrinking values", "[display
     DisplayMetrics::set_active_scale(1.0); // restore for other tests
 }
 
-// ============================================================================
 // UI scale setting
-// ============================================================================
 
 TEST_CASE("Automatic follows the DPI-derived scale", "[display_metrics][scale]") {
     const double automatic = DisplayMetrics::kScaleSettingAutomatic;

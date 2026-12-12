@@ -184,9 +184,7 @@ TEST_CASE_METHOD(RejectionStateFixture, "what a glue reports at connect decides 
     }
 }
 
-// ============================================================================
 // TemperatureController: the route around the gcode queue
-// ============================================================================
 
 namespace {
 
@@ -483,9 +481,7 @@ TEST_CASE_METHOD(RouteFixture, "the banner's Retry never queues gcode behind a j
     }
 }
 
-// ============================================================================
 // When the user hears about it
-// ============================================================================
 
 TEST_CASE("the chamber prompt arms once per rejection", "[chamber][rejection][prompt]") {
     ChamberStallArbiter arbiter;
@@ -648,9 +644,7 @@ TEST_CASE_METHOD(RouteFixture, "Cancel print ends the chamber wait the way it ca
     AbortManagerTestAccess::reset(AbortManager::instance());
 }
 
-// ============================================================================
 // The prompt itself: its observers, show and hide, and Cancel from it
-// ============================================================================
 
 namespace {
 

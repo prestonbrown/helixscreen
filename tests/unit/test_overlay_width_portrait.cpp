@@ -48,9 +48,7 @@ constexpr int32_t kGap = 16;
 
 } // namespace
 
-// ============================================================================
 // Classification — shared with ui_is_portrait
-// ============================================================================
 
 TEST_CASE("is_portrait_layout covers every portrait class", "[layout-manager][portrait]") {
     CHECK(is_portrait_layout(LayoutType::PORTRAIT));
@@ -63,9 +61,7 @@ TEST_CASE("is_portrait_layout covers every portrait class", "[layout-manager][po
     CHECK_FALSE(is_portrait_layout(LayoutType::MICRO));
 }
 
-// ============================================================================
 // Overlay widths
-// ============================================================================
 
 TEST_CASE("Landscape overlays still reserve the nav strip", "[theme][overlay-width][portrait]") {
     // Guards the #1178 behaviour: the vertical nav bar occupies real horizontal

@@ -132,9 +132,7 @@ void make_existing_checkout(const TempHome& home) {
 
 } // namespace
 
-// ============================================================================
 // Route
-// ============================================================================
 
 TEST_CASE("timelapse setup takes the local route only for a local Moonraker it can install on",
           "[timelapse][local_install]") {
@@ -167,9 +165,7 @@ TEST_CASE("timelapse setup takes the local route only for a local Moonraker it c
     }
 }
 
-// ============================================================================
 // Command sequence
-// ============================================================================
 
 TEST_CASE("the timelapse macros are included only when Klipper lacks them",
           "[timelapse][local_install]") {
@@ -441,9 +437,7 @@ TEST_CASE("make_timelapse_install_plan names the clone under home", "[timelapse]
     CHECK_FALSE(plan.repo_present);
 }
 
-// ============================================================================
 // HelixPrint through the same engine
-// ============================================================================
 
 TEST_CASE("HelixPrint's recipe runs only install.sh --auto: nothing to fetch, no dependencies",
           "[timelapse][local_install][plugin_installer]") {
@@ -468,9 +462,7 @@ TEST_CASE("HelixPrint's recipe runs only install.sh --auto: nothing to fetch, no
     CHECK(fake.calls.size() == 1);
 }
 
-// ============================================================================
 // Mock knob
-// ============================================================================
 
 TEST_CASE("HELIX_MOCK_TIMELAPSE values", "[timelapse][local_install]") {
     using mock::TimelapseHost;
@@ -488,9 +480,7 @@ TEST_CASE("HELIX_MOCK_TIMELAPSE values", "[timelapse][local_install]") {
     CHECK_FALSE(mock::parse_timelapse_helix_macros(nullptr));
 }
 
-// ============================================================================
 // The real runner
-// ============================================================================
 
 #if defined(__linux__)
 TEST_CASE("run_process children read /dev/null and hold none of the app's descriptors",

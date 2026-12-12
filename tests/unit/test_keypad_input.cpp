@@ -194,7 +194,6 @@ TEST_CASE("KeypadInput digit limit transitions", "[keypad]") {
     }
 }
 
-// ============================================================================
 // Configurable digit caps
 //
 // The 3-digit default is temperature-shaped (nozzle tops out at 350C). Machine
@@ -202,7 +201,6 @@ TEST_CASE("KeypadInput digit limit transitions", "[keypad]") {
 // (retract length 6.0mm), so the cap is derived from the configured maximum
 // rather than hard-coded. The defaults above must keep behaving exactly as
 // they did -- every existing case in this file exercises them.
-// ============================================================================
 
 TEST_CASE("keypad_int_digits_for derives the cap from the range maximum", "[keypad]") {
     using helix::ui::keypad_int_digits_for;

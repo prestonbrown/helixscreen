@@ -35,9 +35,7 @@
 using namespace helix;
 using namespace helix::ui;
 
-// ============================================================================
 // Test Fixture
-// ============================================================================
 
 class PrinterNameSyncFixture {
   public:
@@ -80,9 +78,7 @@ class PrinterNameSyncFixture {
     Config* config_ = nullptr;
 };
 
-// ============================================================================
 // Tests
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterNameSyncFixture, "resolve: local name already set skips DB reads",
                  "[name-sync]") {

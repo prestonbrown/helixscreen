@@ -602,9 +602,7 @@ TEST_CASE_METHOD(HelixTestFixture, "DetectionManager bed check switch waits for 
     m.reset_for_test();
 }
 
-// ---------------------------------------------------------------------------
 // The two switches on the settings screen reach the manager
-// ---------------------------------------------------------------------------
 
 namespace {
 /// A source whose firmware detects by itself, so it follows the switch.

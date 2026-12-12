@@ -181,9 +181,7 @@ void require_lane_data_landed(const AmsSystemInfo& info) {
 
 } // namespace
 
-// ============================================================================
 // Nothing is mounted — the machine is idle and every source agrees
-// ============================================================================
 
 TEST_CASE("AFC toolchanger: idle machine elects no current slot", "[ams][afc][1229][toolchanger]") {
     auto fixture = load_fixture("afc_toolchanger_multiunit.json");
@@ -219,9 +217,7 @@ TEST_CASE("AFC toolchanger: idle machine elects no current slot", "[ams][afc][12
     CHECK(info.current_tool == -1);
 }
 
-// ============================================================================
 // A tool that goes away must take its elected slot with it
-// ============================================================================
 
 TEST_CASE("AFC toolchanger: dropping the mounted tool clears the elected slot",
           "[ams][afc][1229][toolchanger]") {
@@ -263,9 +259,7 @@ TEST_CASE("AFC toolchanger: dropping the mounted tool clears the elected slot",
     CHECK(info.filament_loaded == false);
 }
 
-// ============================================================================
 // Klipper's toolchanger is the fallback when AFC does not report on_shuttle
-// ============================================================================
 
 TEST_CASE("AFC toolchanger: falls back to Klipper toolchanger when on_shuttle is absent",
           "[ams][afc][1229][toolchanger]") {
@@ -313,9 +307,7 @@ TEST_CASE("AFC toolchanger: falls back to Klipper toolchanger when on_shuttle is
     CHECK(info.current_slot == -1);
 }
 
-// ============================================================================
 // AFC's own on_shuttle signal, without any Klipper toolchanger object
-// ============================================================================
 
 TEST_CASE("AFC toolchanger: on_shuttle decides mount state with no Klipper toolchanger",
           "[ams][afc][1229][toolchanger]") {
@@ -450,9 +442,7 @@ TEST_CASE("AFC toolchanger: a mounted head no lane feeds names no tool",
     CHECK(info.current_tool == -1);
 }
 
-// ============================================================================
 // Shape — the units and lanes the capture actually describes
-// ============================================================================
 
 TEST_CASE("AFC toolchanger: three units and ten lanes are discovered",
           "[ams][afc][1229][toolchanger]") {
@@ -470,9 +460,7 @@ TEST_CASE("AFC toolchanger: three units and ten lanes are discovered",
     CHECK(info.units.size() == 3);
 }
 
-// ============================================================================
 // Bypass — off in the capture, so nothing may present it as engaged
-// ============================================================================
 
 TEST_CASE("AFC toolchanger: bypass reads inactive when the firmware says so",
           "[ams][afc][1229][toolchanger][bypass]") {
@@ -490,9 +478,7 @@ TEST_CASE("AFC toolchanger: bypass reads inactive when the firmware says so",
     CHECK_FALSE(afc.is_bypass_active());
 }
 
-// ============================================================================
 // A lane whose routing is not yet known must not be treated as direct-routed
-// ============================================================================
 
 TEST_CASE("Bypass node visibility rule", "[ams][afc][1229][toolchanger][bypass]") {
     using helix::ui::bypass_node_visible;
@@ -528,9 +514,7 @@ TEST_CASE("Bypass node visibility rule", "[ams][afc][1229][toolchanger][bypass]"
     }
 }
 
-// ============================================================================
 // Firmware may report no bypass on a machine that has one
-// ============================================================================
 
 // Happy Hare defaults [mmu_machine] has_bypass to 0 for mmu_vendor "Other" — what
 // a Qidi Box under Happy Hare reports — so the owner of a working PTFE bypass gets
@@ -655,9 +639,7 @@ TEST_CASE("AFC toolchanger: a lane with unknown routing does not split its unit"
     CHECK(afc.get_unit_topology(ams_index) == PathTopology::HUB);
 }
 
-// ============================================================================
 // Routing — every AMS_1 lane goes through the hub, so the unit is not MIXED
-// ============================================================================
 
 TEST_CASE("AFC toolchanger: AMS_1 lanes all route through their hub",
           "[ams][afc][1229][toolchanger][topology]") {

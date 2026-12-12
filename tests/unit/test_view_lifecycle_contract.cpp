@@ -123,9 +123,7 @@ void register_rebuild_component() {
 
 } // namespace
 
-// ============================================================================
 // The guard invalidation belongs to the base, not to the subclass
-// ============================================================================
 
 TEST_CASE_METHOD(MoonrakerTestFixture,
                  "An overlay that overrides nothing still loses its screen-scoped callbacks",
@@ -193,9 +191,7 @@ TEST_CASE_METHOD(MoonrakerTestFixture, "Deactivation is idempotent across repeat
     CHECK(token_after_first.expired());
 }
 
-// ============================================================================
 // The two guards differ, and the difference is the whole point of having both
-// ============================================================================
 
 TEST_CASE_METHOD(MoonrakerTestFixture, "The object-scoped guard survives deactivation",
                  "[1516][lifecycle][navigation]") {
@@ -235,9 +231,7 @@ TEST_CASE_METHOD(MoonrakerTestFixture, "Destruction expires both guards",
     CHECK(object->expired());
 }
 
-// ============================================================================
 // The reason is a parameter, not a singleton query
-// ============================================================================
 
 TEST_CASE_METHOD(MoonrakerTestFixture, "Each deactivation reason reaches the hook unchanged",
                  "[1516][lifecycle][navigation]") {
@@ -259,9 +253,7 @@ TEST_CASE("Every reason has its own log name", "[1516][lifecycle]") {
     CHECK(std::string(deactivate_reason_name(DeactivateReason::Rebuild)) == "rebuild");
 }
 
-// ============================================================================
 // The call sites send the right reason
-// ============================================================================
 
 TEST_CASE_METHOD(MoonrakerTestFixture, "An overlay rebuild reports Rebuild, not NavigateAway",
                  "[1516][lifecycle][hot-reload]") {
@@ -342,9 +334,7 @@ TEST_CASE_METHOD(MoonrakerTestFixture, "App shutdown reports Shutdown, not Navig
     process_lvgl(50);
 }
 
-// ============================================================================
 // A concrete overlay inherits the sequence rather than restating it
-// ============================================================================
 
 // The cases above construct their own stubs, so they pin what the base does and
 // nothing about whether a real subclass still lets it happen. ProbeOverlay parks

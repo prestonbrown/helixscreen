@@ -581,10 +581,8 @@ TEST_CASE("no root panel takes text input, so the keyboard never opens over a li
     }
 }
 
-// ============================================================================
 // The spools-on-the-bed button: the same navbar treatment as the E-stop, so a
 // bed-drying latch stays visible beside overlays that cover the banner.
-// ============================================================================
 
 namespace {
 

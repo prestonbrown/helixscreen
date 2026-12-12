@@ -31,9 +31,7 @@
 
 #include "../../catch_amalgamated.hpp"
 
-// ============================================================================
 // RuntimeConfig Tests (SubjectInitializer dependency)
-// ============================================================================
 
 TEST_CASE("RuntimeConfig defaults to non-test mode", "[application][subjects][config]") {
     RuntimeConfig config;

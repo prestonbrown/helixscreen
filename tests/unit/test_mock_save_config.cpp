@@ -222,9 +222,7 @@ TEST_CASE_METHOD(SaveConfigFixture, "mock: SAVE_CONFIG's own rpc still fails, as
     CHECK(client.impl().tool_offset(1, helix::Axis::Z) == Catch::Approx(-0.075));
 }
 
-// ============================================================================
 // X and Y: the same three stores, per axis
-// ============================================================================
 
 TEST_CASE_METHOD(SaveConfigFixture, "mock: SET_TOOL_PARAMETER on X moves only X",
                  "[mock][toolchanger]") {

@@ -14,7 +14,6 @@ namespace {
 const std::vector<std::string> kTable = {"cube_1", "cube_2", "calicat", "stand_s"};
 }
 
-// ---------------------------------------------------------------------------
 // Classification is by INTERNED INDEX, not by name.
 //
 // The renderers used to resolve an index to a std::string per segment per frame
@@ -30,7 +29,6 @@ const std::vector<std::string> kTable = {"cube_1", "cube_2", "calicat", "stand_s
 // thread, so a reference into it could dangle. Classifying on the index sidesteps
 // the whole problem: the per-segment test becomes an array lookup with no string
 // and no lock.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("classify resolves excluded and highlighted state by index", "[gcode_selection_state]") {
     SelectionState s;
@@ -122,11 +120,9 @@ TEST_CASE("support for an unmapped index is left to the caller", "[gcode_selecti
     REQUIRE(s.is_support(-1) == false);
 }
 
-// ---------------------------------------------------------------------------
 // Invalidation scope. A real change to either set invalidates both caches,
 // since the ghost pass dims exclusions and draws the selection; an unchanged
 // set invalidates nothing.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("an unchanged selection requires no invalidation", "[gcode_selection_state]") {
     SelectionState s;
@@ -154,13 +150,11 @@ TEST_CASE("clearing a selection is a change", "[gcode_selection_state]") {
     REQUIRE(s.set_highlighted({}) == InvalidationScope::SolidAndGhost);
 }
 
-// ---------------------------------------------------------------------------
 // Hash memoization. GCodeGLESRenderer's frame-skip compares highlight_set_hash
 // to decide whether it can blit the previous frame instead of re-rendering, so
 // the hash must be stable for equal sets regardless of insertion order, and must
 // change when the set changes. Get this wrong and the 3D view either renders
 // every frame (perf) or never updates the selection (correctness).
-// ---------------------------------------------------------------------------
 
 TEST_CASE("equal highlight sets hash equally regardless of order", "[gcode_selection_state]") {
     SelectionState a, b;

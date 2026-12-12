@@ -29,10 +29,8 @@
 using json = nlohmann::json;
 using namespace helix;
 
-// ---------------------------------------------------------------------------
 // Local test fixture (separate name from helix::HardwareValidatorConfigFixture
 // in test_hardware_validator.cpp to avoid ODR collision)
-// ---------------------------------------------------------------------------
 namespace helix {
 class RoleValidatorFixture {
   protected:
@@ -62,9 +60,7 @@ class RoleValidatorFixture {
 };
 } // namespace helix
 
-// ---------------------------------------------------------------------------
 // Pre-heal + validate: stale role healed upstream → validator stays silent
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(helix::RoleValidatorFixture,
                  "pre-healed part-fan role is silent in validator (no newly_discovered entry)",
@@ -105,9 +101,7 @@ TEST_CASE_METHOD(helix::RoleValidatorFixture,
     }
 }
 
-// ---------------------------------------------------------------------------
 // Unresolved role naming hardware never reported: nothing to warn about
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(helix::RoleValidatorFixture,
                  "validator stays silent for a role naming hardware this printer never reported",
@@ -132,9 +126,7 @@ TEST_CASE_METHOD(helix::RoleValidatorFixture,
                        }));
 }
 
-// ---------------------------------------------------------------------------
 // Resolved: configured role still live → no issue emitted
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(helix::RoleValidatorFixture, "validator emits no issue when all roles resolve",
                  "[hwvalidate][roles]") {
@@ -158,9 +150,7 @@ TEST_CASE_METHOD(helix::RoleValidatorFixture, "validator emits no issue when all
     REQUIRE_FALSE(any_role_issue);
 }
 
-// ---------------------------------------------------------------------------
 // Pre-heal + validate: stale heater role healed upstream → validator stays silent
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(helix::RoleValidatorFixture,
                  "pre-healed hotend-heater role is silent in validator (no newly_discovered entry)",
@@ -199,9 +189,7 @@ TEST_CASE_METHOD(helix::RoleValidatorFixture,
     }
 }
 
-// ---------------------------------------------------------------------------
 // load_seen_hardware: every fan and heater the inventory has an entry for
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(helix::RoleValidatorFixture,
                  "load_seen_hardware reads the fans and heaters of the inventory",

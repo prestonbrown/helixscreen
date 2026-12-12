@@ -1033,9 +1033,7 @@ TEST_CASE("NM backend: a link leaving the activated state clears the address at 
     backend.stop();
 }
 
-// ============================================================================
 // Saved profiles
-// ============================================================================
 
 TEST_CASE("NM backend: saved Wi-Fi profiles parse from connection show",
           "[network][nm][parsing][wifi_saved]") {

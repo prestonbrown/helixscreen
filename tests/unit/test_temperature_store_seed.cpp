@@ -48,9 +48,7 @@ namespace {
 constexpr int64_t kNow = 1700000000000LL;
 } // namespace
 
-// ============================================================================
 // Test Fixture
-// ============================================================================
 
 class TempStoreSeedTestFixture : public LVGLTestFixture {
     static bool queue_initialized;
@@ -79,9 +77,7 @@ class TempStoreSeedTestFixture : public LVGLTestFixture {
 
 bool TempStoreSeedTestFixture::queue_initialized = false;
 
-// ============================================================================
 // seed_from_store — fill an empty manager
-// ============================================================================
 
 TEST_CASE_METHOD(TempStoreSeedTestFixture, "seed_from_store fills empty history", "[temp][seed]") {
     TemperatureStore store;
@@ -121,9 +117,7 @@ TEST_CASE_METHOD(TempStoreSeedTestFixture, "seed_from_store fills empty history"
     }
 }
 
-// ============================================================================
 // seed_from_store — the store wins inside its own window
-// ============================================================================
 
 TEST_CASE_METHOD(TempStoreSeedTestFixture, "seed_from_store supersedes samples in its window",
                  "[temp][seed]") {
@@ -146,9 +140,7 @@ TEST_CASE_METHOD(TempStoreSeedTestFixture, "seed_from_store supersedes samples i
     REQUIRE(s.back().temp_deci == 1020); // 102.0 -> 1020
 }
 
-// ============================================================================
 // seed_from_store — local history the store does not cover must survive
-// ============================================================================
 
 TEST_CASE_METHOD(TempStoreSeedTestFixture,
                  "seed_from_store keeps local history older than the store window",
@@ -186,9 +178,7 @@ TEST_CASE_METHOD(TempStoreSeedTestFixture,
     REQUIRE((s.back().timestamp_ms - s.front().timestamp_ms) >= 600000);
 }
 
-// ============================================================================
 // seed_from_store — no duplicate / near-duplicate timestamps
-// ============================================================================
 
 TEST_CASE_METHOD(TempStoreSeedTestFixture, "seed_from_store leaves no near-duplicate timestamps",
                  "[temp][seed][1245]") {
@@ -226,9 +216,7 @@ TEST_CASE_METHOD(TempStoreSeedTestFixture, "seed_from_store leaves no near-dupli
     }
 }
 
-// ============================================================================
 // seed_from_store — store values go through the live sanity filter
-// ============================================================================
 
 TEST_CASE_METHOD(TempStoreSeedTestFixture, "seed_from_store rejects out-of-range store values",
                  "[temp][seed][1245]") {
@@ -269,9 +257,7 @@ TEST_CASE_METHOD(TempStoreSeedTestFixture, "seed_from_store leaves history alone
     REQUIRE(s.front().temp_deci == 2000);
 }
 
-// ============================================================================
 // seed_from_store — kHistorySize cap keeps the newest samples
-// ============================================================================
 
 TEST_CASE_METHOD(TempStoreSeedTestFixture, "seed_from_store caps at HISTORY_SIZE", "[temp][seed]") {
     const size_t n = TemperatureHistoryManager::kHistorySize + 100; // 1300
@@ -303,9 +289,7 @@ TEST_CASE_METHOD(TempStoreSeedTestFixture, "seed_from_store caps at HISTORY_SIZE
         static_cast<int>(std::lround(temps[n - TemperatureHistoryManager::kHistorySize] * 10.0f)));
 }
 
-// ============================================================================
 // RPC — mock returns an empty store; direct parse of a populated payload
-// ============================================================================
 
 TEST_CASE("get_temperature_store returns a realistic populated store via mock", "[temp][seed]") {
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);

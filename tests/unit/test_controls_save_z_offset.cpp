@@ -397,9 +397,7 @@ TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
     settle();
 }
 
-// ============================================================================
 // QIDI stock firmware and filament workflows (prestonbrown/helixscreen#2234)
-// ============================================================================
 
 namespace {
 

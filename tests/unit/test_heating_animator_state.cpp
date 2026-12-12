@@ -49,13 +49,11 @@ TEST_CASE("HeatingIconAnimator: decidegree tolerance matches the label's degrees
     REQUIRE(classify_heat_state(197, 200, 2) == HeatState::Heating);
 }
 
-// ============================================================================
 // update(current, target, mode) — chamber Maintaining-mode awareness.
 //
 // These need a real attached icon: update() early-returns when icon_ is null
 // (see the "unattached update does not change state" case above), so state_
 // and the pulse animation only move once attach() has run.
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "HeatingIconAnimator: default mode is a passthrough (nozzle/bed unaffected)",

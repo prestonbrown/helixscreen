@@ -32,9 +32,7 @@ void drain_skip_counters() {
 
 } // namespace
 
-// ============================================================================
 // Pure token tests (no LVGL needed)
-// ============================================================================
 
 TEST_CASE("Token valid when no invalidation", "[lifetime_guard]") {
     AsyncLifetimeGuard guard;
@@ -99,9 +97,7 @@ TEST_CASE("Double invalidate still works correctly", "[lifetime_guard]") {
     REQUIRE_FALSE(t2.expired());
 }
 
-// ============================================================================
 // Defer tests (need LVGL for UpdateQueue)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "Defer runs when valid", "[lifetime_guard]") {
     AsyncLifetimeGuard guard;
@@ -185,9 +181,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Defer after invalidate uses new generation",
     REQUIRE(second_ran);
 }
 
-// ============================================================================
 // LifetimeToken::defer() tests (need LVGL for UpdateQueue)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "Token defer runs when valid", "[lifetime_guard]") {
     AsyncLifetimeGuard guard;
@@ -275,9 +269,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Token defer queued before invalidate is skipp
     REQUIRE_FALSE(ran);
 }
 
-// ============================================================================
 // Bg-thread expired() detector (3XNZQB2R / cluster:pstat-async-delete)
-// ============================================================================
 //
 // These tests verify expired()'s correctness invariant under bg-thread use.
 // The *anomaly reporting* side-effect (helix_lvgl_anomaly call + spdlog
@@ -360,9 +352,7 @@ TEST_CASE_METHOD(BgDetectorFixture, "expired() under tight bg-thread loop doesn'
     bg.join();
 }
 
-// ---------------------------------------------------------------------------
 // expired_no_lvgl() — the audited-callsite spelling
-// ---------------------------------------------------------------------------
 //
 // These deliberately run WITHOUT BgDetectorFixture. Strict mode is on for the
 // suite, so any call that still routes through report_bg_expired_check()
@@ -469,9 +459,7 @@ TEST_CASE_METHOD(BgDetectorFixture, "Thread safety — concurrent token and inva
     REQUIRE(invalidate_count.load() > 0);
 }
 
-// ============================================================================
 // Skip-rate telemetry tests — helix::async_lifetime counter module
-// ============================================================================
 
 TEST_CASE("async_lifetime counters start empty after reset", "[lifetime_guard][telemetry]") {
     drain_skip_counters();
@@ -631,9 +619,7 @@ TEST_CASE("async_lifetime repeated tags after snapshot count fresh",
     REQUIRE(second.entries[0].count == 1);
 }
 
-// ============================================================================
 // Integration: skip paths actually invoke note_skipped
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "AsyncLifetimeGuard::defer skip path increments counter",
                  "[lifetime_guard][telemetry]") {
@@ -729,9 +715,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Non-skipped callbacks do NOT increment counte
     REQUIRE(snap.entries.empty());
 }
 
-// ============================================================================
 // run_next_tick
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "run_next_tick token form skips an invalidated owner",
                  "[lifetime_guard][next_tick]") {

@@ -44,9 +44,7 @@ PrinterDiscovery medusahc_hw(bool official_macros = false) {
 
 } // namespace
 
-// ============================================================================
 // Which objects get subscribed
-// ============================================================================
 
 TEST_CASE("A MedusaHC subscribes both its sensor objects", "[toolchanger][toolsource]") {
     auto objects = toolchanger_addon::required_status_objects(medusahc_hw());
@@ -63,9 +61,7 @@ TEST_CASE("A plain tool changer subscribes nothing extra", "[toolchanger][toolso
     CHECK(toolchanger_addon::required_status_objects(hw).empty());
 }
 
-// ============================================================================
 // Reading the official Irbis3D schema
-// ============================================================================
 
 TEST_CASE("The official medusahc schema is read", "[toolchanger][toolsource]") {
     auto r = read_tool(json{{"medusahc",
@@ -110,9 +106,7 @@ TEST_CASE("An explicit sensor_error flag is honoured", "[toolchanger][toolsource
     CHECK(r->sensor_error);
 }
 
-// ============================================================================
 // pin_watch alone (Irbis3D stock, no [medusahc] object at all)
-// ============================================================================
 
 TEST_CASE("pin_watch alone still gives the mounted tool", "[toolchanger][toolsource]") {
     // Config (a): the 250-star stock repo has no [medusahc]. pin_watch.py's
@@ -132,9 +126,7 @@ TEST_CASE("medusahc wins over pin_watch when both are in the frame", "[toolchang
     CHECK(r->current_tool == 2);
 }
 
-// ============================================================================
 // No news is not "cleared"
-// ============================================================================
 
 TEST_CASE("A frame with none of our fields reads as no news", "[toolchanger][toolsource]") {
     // Moonraker only republishes CHANGED fields. Returning a default reading here
@@ -145,9 +137,7 @@ TEST_CASE("A frame with none of our fields reads as no news", "[toolchanger][too
     CHECK_FALSE(read_tool(json::array()).has_value());
 }
 
-// ============================================================================
 // Feeder macro selection
-// ============================================================================
 
 TEST_CASE("The feeder uses the plain OPEN/CLOSE names on every MedusaHC build",
           "[toolchanger][toolsource][feeder]") {
@@ -162,9 +152,7 @@ TEST_CASE("The feeder uses the plain OPEN/CLOSE names on every MedusaHC build",
     }
 }
 
-// ============================================================================
 // Feeder macro override
-// ============================================================================
 
 TEST_CASE("The macro picker offers only plausible macros", "[toolchanger][feeder][macro]") {
     PrinterDiscovery hw;
@@ -222,7 +210,6 @@ TEST_CASE("The picker's first option is the auto sentinel", "[toolchanger][feede
     CHECK(f.macro_options[0] == std::string(toolchanger_addon::kAutoMacro));
 }
 
-// ============================================================================
 // Per-dock state
 //
 // Sergei (Irbis3D, 2026-08-24) on what `sensors` carries: "e is the toolhead
@@ -231,7 +218,6 @@ TEST_CASE("The picker's first option is the auto sentinel", "[toolchanger][feede
 // seated in its dock." So a dock reading 0 for a tool that is not on the head
 // means that hot end is physically absent, which is a state the tool number
 // alone cannot express.
-// ============================================================================
 
 TEST_CASE("The sensors dict gives per-dock occupancy", "[toolchanger][toolsource][docks]") {
     // Sergei's own example: T3 on the head, everything else docked.
@@ -295,9 +281,7 @@ TEST_CASE("The controller's target tool is read, and absent means no news",
     CHECK_FALSE(silent->target_tool.has_value());
 }
 
-// ============================================================================
 // Who owns the swap
-// ============================================================================
 
 TEST_CASE("A MedusaHC beside klipper-toolchanger still swaps with its own commands",
           "[toolchanger][toolsource][commands]") {
@@ -387,9 +371,7 @@ TEST_CASE("A printer with no changer module at all swaps with plain T<n>",
     CHECK(cmds.unselect.empty());
 }
 
-// ============================================================================
 // Which -2 readings are faults
-// ============================================================================
 
 TEST_CASE("A swap in flight makes a derived -2 transitional, not a fault",
           "[toolchanger][toolsource]") {

@@ -292,10 +292,8 @@ TEST_CASE_METHOD(LedAutoStateFixture, "setup_default_mappings includes all 6 sta
     state.deinit();
 }
 
-// ============================================================================
 // Lifecycle wiring guarantees: these lock in the behavior that the production
 // wiring (printer_discovery init / application teardown deinit) depends on.
-// ============================================================================
 
 // init() must load the persisted per-printer config (enabled flag + mappings).
 // This is the core value the production wiring relies on: when printer_discovery

@@ -80,9 +80,7 @@ namespace fs = std::filesystem;
 
 // TelemetryManager is a global singleton (not namespaced)
 
-// ============================================================================
 // UUID v4 Generation [telemetry][uuid]
-// ============================================================================
 
 TEST_CASE("UUID v4: random 8-4-4-4-12 hex with version 4 and an RFC 4122 variant",
           "[telemetry][uuid]") {
@@ -101,9 +99,7 @@ TEST_CASE("UUID v4: random 8-4-4-4-12 hex with version 4 and an RFC 4122 variant
     REQUIRE(uuids.size() == kNumUuids);
 }
 
-// ============================================================================
 // Double-hash Anonymization [telemetry][hash]
-// ============================================================================
 
 TEST_CASE("sha256_hex matches the FIPS 180-4 test vectors", "[telemetry][hash]") {
     REQUIRE(helix::sha256_hex("") ==
@@ -129,9 +125,7 @@ TEST_CASE("hash_device_id: a stable, salted 64-hex SHA-256 of the UUID", "[telem
     CHECK(std::regex_match(TelemetryManager::hash_device_id("", ""), hex64));
 }
 
-// ============================================================================
 // Event Queue [telemetry][queue]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Queue: enqueue, snapshot and clear", "[telemetry][queue]") {
     auto& tm = TelemetryManager::instance();
@@ -242,9 +236,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Queue: respects max capacity and drops o
     REQUIRE(last_event["event"] == "print_outcome");
 }
 
-// ============================================================================
 // Session Event Schema [telemetry][session]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Session event: envelope, app and host fields, no PII",
                  "[telemetry][session]") {
@@ -325,9 +317,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Session event: app.board is the resolved
     CHECK(event["app"]["platform"] == helix::platform::current_key());
 }
 
-// ============================================================================
 // Print Outcome Event Schema [telemetry][print_outcome]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Print outcome event: carries the job's figures, no file",
                  "[telemetry][print_outcome]") {
@@ -664,9 +654,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     PrinterStateTestAccess::reset(state);
 }
 
-// ============================================================================
 // filament_op [telemetry][filament_op]
-// ============================================================================
 
 namespace {
 
@@ -861,9 +849,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     }
 }
 
-// ============================================================================
 // Enable/Disable Toggle [telemetry][toggle]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Toggle: recording follows the enabled flag",
                  "[telemetry][toggle]") {
@@ -890,9 +876,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Toggle: recording follows the enabled fl
     REQUIRE(tm.queue_size() == 3);
 }
 
-// ============================================================================
 // Queue File Round-Trip (Persistence) [telemetry][persistence]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Persistence: the queue file round-trips the queue",
                  "[telemetry][persistence]") {
@@ -979,9 +963,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     REQUIRE(tm.queue_size() == 0);
 }
 
-// ============================================================================
 // Queue size, drain capacity and retry spacing [telemetry][send][1476]
-// ============================================================================
 
 TEST_CASE("Drain: a send window keeps up with the unattended producers",
           "[telemetry][queue][send][1476]") {
@@ -1160,9 +1142,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     REQUIRE(TelemetryManagerTestAccess::last_send_time(tm) == half_a_window);
 }
 
-// ============================================================================
 // Device ID consistency across events [telemetry][hash]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Device ID: consistent across session and print outcome events",
@@ -1187,9 +1167,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     REQUIRE(std::regex_match(id1, hex_regex));
 }
 
-// ============================================================================
 // Transmission [telemetry][transmission]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Transmission: try_send leaves the queue alone with nothing to do",
@@ -1268,9 +1246,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Transmission: remove_sent_events drops f
     CHECK(tm.queue_size() == 0);
 }
 
-// ============================================================================
 // Auto-send Scheduler [telemetry][scheduler]
-// ============================================================================
 
 /**
  * @brief TelemetryTestFixture plus a live LVGL, for the auto-send timers
@@ -1355,9 +1331,7 @@ TEST_CASE_METHOD(TelemetrySchedulerFixture, "Scheduler: shutdown stops auto-send
     tm.init(temp_dir().string());
 }
 
-// ============================================================================
 // Update Failed Event [telemetry][update]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Update failed event: envelope and the fields each failure carries",
@@ -1447,9 +1421,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Update failed event: carries the failure
         CHECK_FALSE(snapshot[2].contains(field));
 }
 
-// ============================================================================
 // Update Success Event [telemetry][update]
-// ============================================================================
 
 namespace {
 
@@ -1522,9 +1494,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Write update success flag: creates valid
     REQUIRE(flag.contains("timestamp"));
 }
 
-// ============================================================================
 // Post-Update Crash Suppression [telemetry][update][crash]
-// ============================================================================
 
 // A crash.txt beside update_success.json is the expected restart that ends an
 // update, not a real crash: no event, both files left for their owners
@@ -1618,7 +1588,6 @@ TEST_CASE_METHOD(
     CHECK(frame_of("bt:0x55512ab0\n") == "");
 }
 
-// ============================================================================
 // Bundle-Consent Crash Reporting [telemetry][crash][consent]
 //
 // When a user explicitly consents to send a crash *bundle* (the crash report
@@ -1626,7 +1595,6 @@ TEST_CASE_METHOD(
 // crash event — even if the telemetry opt-in is OFF. This keeps fleet-wide
 // crash rates visible. enqueue_crash_event_unconditional() implements the
 // opt-in bypass; the modal calls it after a successful bundle upload.
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Bundle consent: a consented bundle reports its crash exactly once",
@@ -1672,9 +1640,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     }
 }
 
-// ============================================================================
 // Memory Snapshot Event [telemetry][memory]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "record_memory_snapshot creates valid event",
                  "[telemetry][memory]") {
@@ -1703,9 +1669,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "record_memory_snapshot creates valid eve
     CHECK(event["uptime_sec"].get<int>() >= 0);
 }
 
-// ============================================================================
 // Hardware Profile Event [telemetry][hardware]
-// ============================================================================
 
 TEST_CASE("classify_moonraker_locality distinguishes local, remote and unknown",
           "[telemetry][hardware]") {
@@ -1857,9 +1821,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     REQUIRE(saw_hw_profile);
 }
 
-// ============================================================================
 // Settings Snapshot Event [telemetry][settings]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "record_settings_snapshot creates valid event",
                  "[telemetry][settings]") {
@@ -2001,9 +1963,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "settings_snapshot spoolman_configured fo
     CHECK(event["spoolman_configured"] == false);
 }
 
-// ============================================================================
 // Overlay ids [telemetry][overlay_id]
-// ============================================================================
 
 TEST_CASE("overlay_telemetry_id: object name, then lifecycle name, then 'unnamed'",
           "[telemetry][overlay_id]") {
@@ -2028,9 +1988,7 @@ TEST_CASE("overlay_telemetry_id: object name, then lifecycle name, then 'unnamed
         CHECK(helix::overlay_telemetry_id(r.object_name, r.lifecycle_name) == r.expected);
     }
 }
-// ============================================================================
 // Panel Usage Event [telemetry][panel_usage]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "record_panel_usage creates valid event",
                  "[telemetry][panel_usage]") {
@@ -2070,9 +2028,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "record_panel_usage creates valid event",
     CHECK(overlay_visits["wifi_settings"] == 1);
 }
 
-// ============================================================================
 // Connection Stability Event [telemetry][connection]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "record_connection_stability creates valid event",
                  "[telemetry][connection]") {
@@ -2102,9 +2058,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "record_connection_stability creates vali
     CHECK(event["klippy_shutdown_count"] == 0);
 }
 
-// ============================================================================
 // Print Start Context Event [telemetry][print_start]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "record_print_start_context creates valid event",
                  "[telemetry][print_start]") {
@@ -2141,9 +2095,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "print_start_context file size bucketing"
     CHECK(event["estimated_duration_bucket"] == "<30min");
 }
 
-// ============================================================================
 // Error Encountered Event [telemetry][error]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "record_error records one event per category",
                  "[telemetry][error]") {
@@ -2170,9 +2122,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "record_error records one event per categ
     tm.record_error(std::string(32, 'x'), "code", "ctx");
     CHECK(tm.queue_size() == 4);
 }
-// ============================================================================
 // New Events Disabled Behavior [telemetry][disabled]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "new events are no-op when disabled",
                  "[telemetry][disabled]") {
@@ -2210,9 +2160,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "record_error rejects categories outside 
     CHECK(tm.queue_size() == 1);
 }
 
-// ============================================================================
 // PII Absence Tests for New Event Types [telemetry][pii]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "New events do not leak PII", "[telemetry]") {
     auto& tm = TelemetryManager::instance();
@@ -2283,9 +2231,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "New events do not leak PII", "[telemetry
     }
 }
 
-// ============================================================================
 // Frame Time Sampling [telemetry][frame]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Frame time: the snapshot counts frames and drops over 33ms",
                  "[telemetry][frame]") {
@@ -2386,9 +2332,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Frame time: idle frames under 500us are 
     }
 }
 
-// ============================================================================
 // Periodic Snapshots [telemetry][snapshot]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Snapshot: panel_usage carries snapshot_seq and is_shutdown",
                  "[telemetry][snapshot]") {
@@ -2420,9 +2364,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Snapshot: panel_usage carries snapshot_s
     }
 }
 
-// ============================================================================
 // Delta snapshots [telemetry][snapshot][delta]
-// ============================================================================
 
 namespace {
 
@@ -3347,9 +3289,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK(event["app_version"] == "unknown");
 }
 
-// ============================================================================
 // Settings Changes [telemetry][settings]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Settings changes: pending changes flush as one event",
                  "[telemetry][settings]") {
@@ -3372,9 +3312,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Settings changes: pending changes flush 
     CHECK(event["changes"][0]["new_value"] == "light");
 }
 
-// ============================================================================
 // Per-Panel Breakdown [telemetry][frame]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Frame time: snapshot includes per-panel breakdown in panels object",
@@ -3450,9 +3388,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     REQUIRE(event["panels"].empty());
 }
 
-// ============================================================================
 // AsyncLifetime Skip Snapshot [telemetry][lifetime]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "AsyncLifetime snapshot: empty window is not enqueued",
                  "[telemetry][lifetime]") {
@@ -3530,9 +3466,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     REQUIRE(event["tags"][0]["tag"] == "AfterOptIn::cb");
 }
 
-// ============================================================================
 // Event envelope [telemetry][envelope]
-// ============================================================================
 
 namespace {
 
@@ -3615,9 +3549,7 @@ TEST_CASE("Telemetry hardware profile names the filament system by its slug",
     CHECK(TelemetryManagerTestAccess::hw_ams_section(tm, none)["type"] == "unknown");
 }
 
-// ============================================================================
 // Device identity location [telemetry][identity] (#2085)
-// ============================================================================
 
 namespace {
 
@@ -3776,9 +3708,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Identity: no identity dir keeps the file
     CHECK_FALSE(fs::exists(d.state));
 }
 
-// ============================================================================
 // calibration_outcome [telemetry][calibration_outcome]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "calibration_outcome carries the step's type and fixed tokens, never free text",
@@ -3798,9 +3728,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK(events[0]["duration_bucket"] == "5-15min");
 }
 
-// ============================================================================
 // hardware_profile macros section [telemetry][hw_macros]
-// ============================================================================
 
 TEST_CASE("hardware_profile macro flags report what discovery matched", "[telemetry][hw_macros]") {
     auto section_for = [](std::vector<std::string> objects) {
@@ -3829,9 +3757,7 @@ TEST_CASE("hardware_profile macro flags report what discovery matched", "[teleme
     }
 }
 
-// ============================================================================
 // Screen time, modal opens and feature actions [telemetry][panel_usage]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Screen time: each second goes to the top overlay, the bare panel or idle",
@@ -4010,9 +3936,7 @@ TEST_CASE_METHOD(TelemetryModalFixture,
     lv_obj_delete(root);
 }
 
-// ============================================================================
 // Usage history: first use and last run dates [telemetry][usage_history]
-// ============================================================================
 
 TEST_CASE("Usage history dates: a day string round-trips; a date that is not one is refused",
           "[telemetry][usage_history]") {
@@ -4162,9 +4086,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK(outcome()["days_since_coach"] == 31);
 }
 
-// ============================================================================
 // Setup wizard funnel [telemetry][wizard_run]
-// ============================================================================
 
 namespace {
 
@@ -4279,9 +4201,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK(queued_events(tm, "wizard_run").empty());
 }
 
-// ============================================================================
 // Bounces: a pop-up the user closed within 3 s [telemetry][panel_usage][bounce]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Bounces: only a close the user made within 3 s of the open counts",

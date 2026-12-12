@@ -133,10 +133,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the router decodes an unknown coded fault's
     get_printer_state().set_hardware(PrinterDiscovery{});
 }
 
-// ============================================================================
 // Translation: the fault table holds the English source; the wording becomes
 // user-facing at the detail/message assignment, which is where lv_tr() lives.
-// ============================================================================
 
 #include "translation_loader.h"
 
@@ -181,10 +179,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a standing fault's message stays the firmwa
     lv_translation_set_language(helix::ui::kIdentityLocale);
 }
 
-// ============================================================================
 // Standing faults: the exception_manager list reaches the screen through the
 // same classify -> wording -> presentation path a console line takes.
-// ============================================================================
 
 namespace {
 
@@ -413,11 +409,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a standing fault renders translated",
     get_printer_state().set_hardware(PrinterDiscovery{});
 }
 
-// ============================================================================
 // Raise notifications: the firmware pushes every raise on a websocket method
 // the provider table names, and the coded copy must win over the console
 // prose of the same fault.
-// ============================================================================
 
 namespace {
 
@@ -624,10 +618,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a printer without the code channel ignores 
     get_printer_state().set_hardware(PrinterDiscovery{});
 }
 
-// ============================================================================
 // Feed failures: the feeder module's codes carry our cause and fix, never the
 // firmware's state dump, and a print they pause waits on a dialog.
-// ============================================================================
 
 #include "../test_helpers/recovery_modal_presenter_test_access.h"
 #include "../test_helpers/toast_log.h"

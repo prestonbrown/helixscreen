@@ -184,9 +184,7 @@ class ConfigPluginMockClient : public helix::testing::MockClientSubclass {
 
 } // namespace
 
-// ============================================================================
 // One fixture tree, two parsers
-// ============================================================================
 
 TEST_CASE("Config fixture tree: the app's include resolution matches the plugin's",
           "[plugin_config_edit][config][includes]") {
@@ -233,9 +231,7 @@ TEST_CASE("Config fixture tree: the app's include resolution matches the plugin'
     }
 }
 
-// ============================================================================
 // The route, over every plugin_feature state
-// ============================================================================
 
 TEST_CASE("config_edit_route over every plugin_feature state", "[plugin_config_edit][config]") {
     struct Row {
@@ -265,9 +261,7 @@ TEST_CASE("config_edit_route over every plugin_feature state", "[plugin_config_e
     }
 }
 
-// ============================================================================
 // The edit list the plugin path sends
-// ============================================================================
 
 TEST_CASE("plan_plugin_config_edits carries each option's current value",
           "[plugin_config_edit][config]") {
@@ -406,9 +400,7 @@ TEST_CASE("plugin_config_edit_backups reads the backups a config_edit names",
     CHECK(plugin_config_edit_backups(json::object()).empty());
 }
 
-// ============================================================================
 // The editor takes the plugin path when the feature is ready
-// ============================================================================
 
 namespace {
 
@@ -503,9 +495,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "safe_multi_edit keeps the file API when the p
     CHECK(written->find("shaper_freq_x: 41.6") != std::string::npos);
 }
 
-// ============================================================================
 // A job that holds the machine refuses every write and restart
-// ============================================================================
 
 namespace {
 
@@ -776,9 +766,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(copies[0]["dest"] == "config/printer.cfg");
 }
 
-// ============================================================================
 // A restart counts only when Klippy is READY on the new config (#2157)
-// ============================================================================
 
 namespace {
 
@@ -1041,9 +1029,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "safe_edit_value takes the plugin path when it
     CHECK(writes[0]["edits"][0]["value"] == "1.3");
 }
 
-// ============================================================================
 // Backups and the SAVE_CONFIG block on the file-API path
-// ============================================================================
 
 TEST_CASE("config backups live under .helix_backups at the file's own path",
           "[plugin_config_edit][config]") {

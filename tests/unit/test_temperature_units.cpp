@@ -85,9 +85,7 @@ void erase_display_key(const char* key) {
 
 } // namespace
 
-// ============================================================================
 // The conversion and its one rounding rule
-// ============================================================================
 
 TEST_CASE("temperature units: Celsius converts to the display unit", "[temp_units]") {
     CHECK(units::celsius_to_unit(0, kF) == Catch::Approx(32.0));
@@ -144,9 +142,7 @@ TEST_CASE("temperature units: a Celsius axis ticks on round values of the unit s
     CHECK(units::temp_axis_ticks(0, 300, 0, kF).empty());
 }
 
-// ============================================================================
 // Every shared route in °F
-// ============================================================================
 
 TEST_CASE("temperature units: the shared readouts show °F", "[temp_units]") {
     FahrenheitScope f;
@@ -216,9 +212,7 @@ TEST_CASE("temperature units: the keypad takes °F and hands back whole Celsius"
     CHECK(std::string(plain.unit_label) == "°C");
 }
 
-// ============================================================================
 // Region defaults
-// ============================================================================
 
 TEST_CASE("temperature units: region defaults follow the zone, then the language", "[temp_units]") {
     using helix::region_defaults;
@@ -243,9 +237,7 @@ TEST_CASE("temperature units: region defaults follow the zone, then the language
     CHECK(helix::default_date_format_for_language("en-US") == DateFormat::MDY);
 }
 
-// ============================================================================
 // The date formatter, for each order
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "temperature units: dates follow the chosen order",
                  "[temp_units][date_format]") {
@@ -273,9 +265,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "temperature units: dates follow the chosen or
     erase_display_key("date_format");
 }
 
-// ============================================================================
 // Settings persistence
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "temperature units: both settings persist",
                  "[temp_units][settings]") {

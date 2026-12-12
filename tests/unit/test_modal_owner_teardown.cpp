@@ -136,9 +136,7 @@ lv_obj_t* make_z_order_sentinel(lv_obj_t* screen) {
 
 } // namespace
 
-// ============================================================================
 // Owner-aware static hide
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Static Modal::hide runs instance teardown for owned modal",
                  "[modal][1230]") {
@@ -243,9 +241,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "on_hide reaching back into static hide does
     CHECK(ModalStack::instance().stack_empty());
 }
 
-// ============================================================================
 // Stacking: the next modal down must be raised on the delegate path too
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Hiding an owned modal raises the modal beneath it",
                  "[modal][1230]") {
@@ -277,9 +273,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Hiding an owned modal raises the modal bene
     CHECK(ModalStack::instance().stack_empty());
 }
 
-// ============================================================================
 // Regression: the static (unowned) path is unchanged
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "A modal whose backdrop was deleted behind the stack stays inert",
@@ -399,9 +393,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Hiding a statically shown top modal raises 
     CHECK(ModalStack::instance().stack_empty());
 }
 
-// ============================================================================
 // The owner-less path has to disarm its own dialog
-// ============================================================================
 
 // The buttons that matter are NOT direct children. print_cancel_confirm_modal
 // mounts a modal_button_row, whose own view is an lv_obj wrapping a divider and
@@ -562,9 +554,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Instance hide disarms through the shared pa
     CHECK(ModalStack::instance().stack_empty());
 }
 
-// ============================================================================
 // The confirmation helpers are owned by an instance (#1379)
-// ============================================================================
 
 // modal_confirm()/modal_alert() pushed through the static factory with
 // owner = nullptr would leave nothing observing their close: no on_hide(), no
@@ -626,9 +616,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A helper dialog disarms through its owner",
     CHECK(ModalStack::instance().stack_empty());
 }
 
-// ============================================================================
 // The declarative form attaches nothing to a widget (#1383)
-// ============================================================================
 
 // modal_confirm() takes std::function, so on_ok() invokes it directly and the
 // modal closes itself. No lv_event_cb_t reaches a button and there is no
@@ -737,9 +725,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ESC reports a dismissal, not the cancel cal
     CHECK(cancelled == 0);
 }
 
-// ============================================================================
 // The dismissal callback's lifetime tie (#1379 review follow-up)
-// ============================================================================
 
 // on_dismiss is a std::function the caller supplies, and the dialog outlives its
 // exit animation - so a capture whose owner dies first is a use-after-free. That
@@ -1079,9 +1065,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A button with no callback reports a dismiss
     CHECK(ModalStack::instance().stack_empty());
 }
 
-// ============================================================================
 // A caller's own close is not a dismissal
-// ============================================================================
 
 // on_dismiss fired on ANY close where no button callback ran - including the
 // caller's own Modal::hide() from teardown. Deferred through async_call, the

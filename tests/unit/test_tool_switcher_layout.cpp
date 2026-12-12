@@ -408,9 +408,7 @@ TEST_CASE("Tool switcher strip: about 9% of the cell, never under 3 px", "[tool_
     CHECK(tool_switcher_strip_px(0) == 3);
 }
 
-// ============================================================================
 // Action cells: Park and the feeder
-// ============================================================================
 
 namespace {
 // An eight-track strip one cell tall: 2x1 plus two more cells of 119 px pitch.
@@ -504,9 +502,7 @@ TEST_CASE("Tool switcher layout: no action offered decides exactly as before",
     }
 }
 
-// ============================================================================
 // The picker grid
-// ============================================================================
 
 TEST_CASE("Tool picker: at most three columns up to six heads, four beyond, rows balanced",
           "[tool_switcher][picker]") {
@@ -589,9 +585,7 @@ TEST_CASE("Tool picker: a small screen shrinks the cells to the floor, then scro
     CHECK(fit_tool_picker_grid(0, 440, 150, kMin, kGap, 72).cols == 0);
 }
 
-// ============================================================================
 // The filament band and the cell state
-// ============================================================================
 
 TEST_CASE("Tool switcher band: labelled where a small line fits, else a plain bar",
           "[tool_switcher][band]") {

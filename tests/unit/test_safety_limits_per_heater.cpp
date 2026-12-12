@@ -197,7 +197,6 @@ TEST_CASE("An upper-cased section header is stored where the lookup will find it
     REQUIRE(is_safe_temperature(65.0, limits, "heater_generic CHAMBER"));
 }
 
-// ---------------------------------------------------------------------------
 // The other half of #1355: the keypad's own ceiling.
 //
 // FilamentPanel handed its three keypads compiled-in members - nozzle 500
@@ -206,7 +205,6 @@ TEST_CASE("An upper-cased section header is stored where the lookup will find it
 // and the nozzle offered 400 on a 290C machine. ControlsPanel had already been
 // asking TemperatureController the same question for its three keypads, so this
 // is the panel joining it rather than a second answer.
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -312,7 +310,6 @@ TEST_CASE("An unknown heater max leaves the keypad on the heater default",
     REQUIRE(nozzle == 350.0f);
 }
 
-// ---------------------------------------------------------------------------
 // The parse itself.
 //
 // Everything above pins the TYPE. None of it would notice
@@ -324,7 +321,6 @@ TEST_CASE("An unknown heater max leaves the keypad on the heater default",
 // Both sections the mock reports sit BELOW the 400C default (heater_bed is a
 // hardcoded 120), which is the property that makes them a pin: widen-only
 // discards a number lower than what it already holds.
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -408,9 +404,7 @@ TEST_CASE("A parsed hotend ceiling bounds what set_temperature will send",
     REQUIRE(is_safe_temperature(100.0, limits, "heater_bed"));
 }
 
-// ============================================================================
 // Queued op-button updates before init_subjects (prestonbrown/helixscreen#1393)
-// ============================================================================
 
 TEST_CASE_METHOD(KeypadCeilingFixture,
                  "A queued op-button update before init_subjects touches nothing",

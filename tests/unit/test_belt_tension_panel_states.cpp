@@ -429,9 +429,7 @@ class BeltPanelFixture : public XMLTestFixture {
     lv_obj_t* view_ = nullptr;
 };
 
-// ============================================================================
 // XML shape
-// ============================================================================
 
 static bool has(const std::string& text, const std::string& part) {
     return text.find(part) != std::string::npos;
@@ -525,9 +523,7 @@ TEST_CASE("the start page says when the belts were last compared", "[belt][panel
     history.clear();
 }
 
-// ============================================================================
 // Run flow
-// ============================================================================
 
 TEST_CASE("Start settles, then runs A then B and lands on RESULTS", "[belt][panel]") {
     BeltPanelFixture fx;
@@ -959,9 +955,7 @@ TEST_CASE("the host's free RAM decides whether Start asks, refuses or just start
     }
 }
 
-// ============================================================================
 // Tuning loop
-// ============================================================================
 
 namespace {
 
@@ -2590,9 +2584,7 @@ TEST_CASE("every locale's tuning strings fit their buffers", "[belt][panel][tune
     lv_translation_set_language(helix::ui::kIdentityLocale);
 }
 
-// ============================================================================
 // Compact layouts: below medium, or portrait
-// ============================================================================
 
 namespace {
 
@@ -2982,9 +2974,7 @@ TEST_CASE("cleanup closes the Re-test menu", "[belt][panel][compact]") {
     CHECK(helix::ui::ContextMenu::active() == nullptr);
 }
 
-// ============================================================================
 // Ultrawide: the chart grows on the left, the rest sits in a sidebar
-// ============================================================================
 
 TEST_CASE("TUNING on ultrawide puts the chart beside a sidebar with the full hero",
           "[belt][panel][ultrawide][tune]") {
@@ -3054,9 +3044,7 @@ TEST_CASE("RESULTS on ultrawide keeps both Re-test buttons in the sidebar",
     }
 }
 
-// ============================================================================
 // Portrait: width is scarce, height is spare
-// ============================================================================
 
 namespace {
 
@@ -3402,9 +3390,7 @@ TEST_CASE("portrait shows the full tuning hero, stacked", "[belt][panel][portrai
     }
 }
 
-// ============================================================================
 // Settling laps
-// ============================================================================
 
 TEST_CASE("the run title reads Settling belts while the laps run", "[belt][panel][settle]") {
     BeltPanelFixture fx;
@@ -3635,9 +3621,7 @@ TEST_CASE("a tool changer's laps keep to the central half", "[belt][panel][settl
     CHECK(std::find(history.begin(), history.end(), first_corner) != history.end());
 }
 
-// ============================================================================
 // Notes, similarity history, ghost scale, labels
-// ============================================================================
 
 TEST_CASE("a path measured earlier in this run reads done", "[belt][panel]") {
     BeltPanelFixture fx;
@@ -3824,9 +3808,7 @@ TEST_CASE("a genuine 0% earlier similarity still shows", "[belt][panel]") {
     CHECK(fx.state_int("bt_has_similarity_was") == 1);
 }
 
-// ============================================================================
 // Live sweep preview (prestonbrown/helixscreen#1812)
-// ============================================================================
 
 namespace {
 
@@ -4177,9 +4159,7 @@ TEST_CASE("the screensaver keeps the stream; leaving stops it", "[belt][panel][p
     CHECK(fx.panel_preview().state() == LiveSweepPreview::State::IDLE);
 }
 
-// ============================================================================
 // Which belt is which: names and Identify
-// ============================================================================
 
 namespace {
 

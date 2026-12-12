@@ -89,9 +89,7 @@ TEST_CASE("populate_discovery: non-object info is skipped", "[detect_cmd]") {
     REQUIRE(disc.hostname().empty());
 }
 
-// ============================================================================
 // The object list has to survive parse_objects()
-// ============================================================================
 //
 // parse_objects() classifies the Klipper object list into heaters, sensors,
 // fans, macros and so on, but for a long time it kept no copy of the raw list.

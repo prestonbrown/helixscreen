@@ -24,9 +24,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // RAM Detection Tests (/proc/meminfo parsing)
-// ============================================================================
 
 TEST_CASE("RAM detection: parse typical meminfo content", "[platform][meminfo]") {
     // Typical /proc/meminfo content from a Raspberry Pi 4 (4GB model)
@@ -102,9 +100,7 @@ TEST_CASE("parse_meminfo_kb matches a key only at the start of a line",
     REQUIRE(parse_meminfo_kb("MemAvailable:\t8192 kB", "MemAvailable") == 8192);
 }
 
-// ============================================================================
 // CPU Core Detection Tests (/proc/cpuinfo parsing)
-// ============================================================================
 
 TEST_CASE("CPU detection: parse quad-core ARM (Pi 4)", "[platform][cpuinfo]") {
     // Typical /proc/cpuinfo from Raspberry Pi 4 (quad-core)
@@ -294,9 +290,7 @@ TEST_CASE("CPU detection: handle empty content", "[platform][cpuinfo][edge]") {
     REQUIRE(cpu_info.bogomips == 0.0f);
 }
 
-// ============================================================================
 // Tier Classification Tests
-// ============================================================================
 
 TEST_CASE("Tier classification: EMBEDDED for very low RAM", "[platform][tier]") {
     // Less than 512MB RAM = EMBEDDED, regardless of cores
@@ -392,9 +386,7 @@ TEST_CASE("Tier classification: tiers have different capabilities", "[platform][
     REQUIRE(embedded.supports_animations != standard.supports_animations);
 }
 
-// ============================================================================
 // Derived Capabilities Tests
-// ============================================================================
 
 TEST_CASE("Derived capabilities: EMBEDDED tier settings", "[platform][capabilities]") {
     auto caps = PlatformCapabilities::from_metrics(256, 1, 200.0f);
@@ -403,9 +395,7 @@ TEST_CASE("Derived capabilities: EMBEDDED tier settings", "[platform][capabiliti
     REQUIRE_FALSE(caps.supports_animations);
 }
 
-// ============================================================================
 // Raw Metrics Storage Tests
-// ============================================================================
 
 TEST_CASE("Metrics storage: values are preserved", "[platform][metrics]") {
     auto caps = PlatformCapabilities::from_metrics(2048, 4, 1234.5f);
@@ -415,9 +405,7 @@ TEST_CASE("Metrics storage: values are preserved", "[platform][metrics]") {
     REQUIRE(caps.bogomips == Catch::Approx(1234.5f));
 }
 
-// ============================================================================
 // Tier String Conversion Tests
-// ============================================================================
 
 TEST_CASE("Tier to string: EMBEDDED", "[platform][string]") {
     REQUIRE(platform_tier_to_string(PlatformTier::EMBEDDED) == "embedded");
@@ -439,9 +427,7 @@ TEST_CASE("detect_from carries the efficiency-core flag from cpuinfo", "[platfor
     CHECK(caps.cpu_cores == 4);
 }
 
-// ============================================================================
 // Integration Test (on supported platforms: Linux and macOS)
-// ============================================================================
 
 TEST_CASE("detect(): returns valid capabilities on supported platforms",
           "[platform][integration][!mayfail]") {

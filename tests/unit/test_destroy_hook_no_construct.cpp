@@ -74,9 +74,7 @@ bool xml_subject_exists(const char* name) {
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // HomePanel ("HomePanelSubjects", StaticPanelRegistry)
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(DestroyHookFixture, "HomePanelSubjects hook builds no panel when none was built",
                  "[destroy_hook][home]") {
@@ -123,9 +121,7 @@ TEST_CASE_METHOD(DestroyHookFixture, "HomePanelSubjects hook deinits the live gl
     CHECK_FALSE(subject_at_check_);
 }
 
-// ---------------------------------------------------------------------------
 // BedMeshPanel ("BedMeshPanelSubjects", StaticPanelRegistry)
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(DestroyHookFixture,
                  "BedMeshPanelSubjects hook builds no panel when none was built",
@@ -170,9 +166,7 @@ TEST_CASE_METHOD(DestroyHookFixture, "BedMeshPanelSubjects hook deinits the live
     CHECK_FALSE(subject_at_check_);
 }
 
-// ---------------------------------------------------------------------------
 // BeltTensionPanel ("BeltTensionPanel", StaticSubjectRegistry)
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(DestroyHookFixture,
                  "BeltTensionPanel deinit hook builds no panel when none was built",

@@ -198,9 +198,7 @@ TEST_CASE("http: a port already in use fails start cleanly", "[remote_screen][ht
     CHECK(second.port() == 0);
 }
 
-// ---------------------------------------------------------------------------
 // Control routes
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -498,9 +496,7 @@ TEST_CASE("http: pairing past the attempt limit is 429 with Retry-After",
     CHECK(limited.has_header("retry-after: "));
 }
 
-// ---------------------------------------------------------------------------
 // MJPEG stream
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -729,9 +725,7 @@ TEST_CASE("stream: the encoder stops once its only stream closes", "[remote_scre
     CHECK(after == settled);
 }
 
-// ---------------------------------------------------------------------------
 // Who counts as a viewer
-// ---------------------------------------------------------------------------
 
 TEST_CASE("viewer: a plain snapshot captures frames but is no page viewer; a marked poll is",
           "[remote_screen][http][remote_viewer]") {

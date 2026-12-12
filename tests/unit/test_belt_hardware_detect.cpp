@@ -111,9 +111,7 @@ TEST_CASE("detect_belt_hardware's two-RPC chain completes without escaping an ex
     CHECK((completed || errored));
 }
 
-// ============================================================================
 // hw.has_adxl sourcing (regression: was permanently false via AccelSensorManager)
-// ============================================================================
 
 TEST_CASE("detect_belt_hardware reports has_adxl from a bare [adxl345] section",
           "[belt_tension][detect]") {
@@ -220,10 +218,8 @@ TEST_CASE("detect_belt_hardware reports has_adxl false with no accelerometer sec
     CHECK_FALSE(detected.has_adxl);
 }
 
-// ============================================================================
 // Kinematics classification: COREXY only where the two diagonals are the two
 // belt paths (prestonbrown/helixscreen#1721)
-// ============================================================================
 
 TEST_CASE("detect_belt_hardware classifies only belt-path kinematics as COREXY", "[belt][detect]") {
     auto detected = detect_with_kinematics("corexz");

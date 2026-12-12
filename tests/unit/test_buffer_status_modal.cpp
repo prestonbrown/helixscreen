@@ -9,9 +9,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // Test Wrapper — accesses private members via friend declaration
-// ============================================================================
 
 class TestableBufferStatusModal : public BufferStatusModal {
   public:
@@ -66,9 +64,7 @@ class TestableBufferStatusModal : public BufferStatusModal {
     }
 };
 
-// ============================================================================
 // Helpers
-// ============================================================================
 
 static helix::AmsSystemInfo make_hh_info() {
     helix::AmsSystemInfo info;
@@ -104,9 +100,7 @@ static helix::AmsSystemInfo make_afc_info(int unit_count = 1) {
     return info;
 }
 
-// ============================================================================
 // Happy Hare populate
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate HH with bias",
                  "[modals][buffer_status]") {
@@ -258,9 +252,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate HH flow rate",
     }
 }
 
-// ============================================================================
 // AFC populate
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate AFC with buffer health",
                  "[modals][buffer_status]") {
@@ -348,9 +340,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate AFC out-of-range u
     }
 }
 
-// ============================================================================
 // Unknown AMS type
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate unknown type",
                  "[modals][buffer_status]") {
@@ -364,9 +354,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate unknown type",
     REQUIRE(modal.show_meter_value() == 0);
 }
 
-// ============================================================================
 // Systems with no buffer hardware at all
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal explains itself on a system with no buffer",
                  "[modals][buffer_status]") {

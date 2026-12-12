@@ -317,9 +317,7 @@ class ChamberOverlayFixture : public XMLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // Card-path visibility and content (landscape, diagnostics in the card)
-// ============================================================================
 
 TEST_CASE_METHOD(ChamberOverlayFixture,
                  "temp graph overlay chamber card diagnostics visibility and content",
@@ -584,9 +582,7 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
     }
 }
 
-// ============================================================================
 // Micro landscape (480x272): the same card, compacted, still everything
-// ============================================================================
 
 TEST_CASE_METHOD(ChamberOverlayFixture,
                  "micro landscape renders the compact card, nothing under the chart",
@@ -650,9 +646,7 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
     }
 }
 
-// ============================================================================
 // Geometry: the fit contract at each landscape breakpoint
-// ============================================================================
 
 TEST_CASE_METHOD(ChamberOverlayFixture, "chamber card fits the right column at 480x320 faulted",
                  "[chamber][panel][geometry]") {
@@ -789,10 +783,8 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
     CHECK(abs_y2(custom) <= abs_y2(strip));
 }
 
-// ============================================================================
 // Round-4 layout contracts: the header stays inside the card, no label
 // ellipsizes, and the button block holds a fixed height across states
-// ============================================================================
 
 TEST_CASE_METHOD(ChamberOverlayFixture,
                  "chamber card header keeps the status inside the card at the narrow widths",
@@ -1053,10 +1045,8 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
     CHECK(abs_y2(custom) <= abs_y2(strip));
 }
 
-// ============================================================================
 // Switch and Reset actions delegate to the globally-registered
 // TemperatureController
-// ============================================================================
 
 TEST_CASE_METHOD(ChamberOverlayFixture, "chamber card controls drive the controller",
                  "[chamber][panel][xml][actions]") {
@@ -1165,14 +1155,10 @@ TEST_CASE_METHOD(ChamberOverlayFixture, "chamber card controls drive the control
         std::shared_ptr<TemperatureController>{});
 }
 
-// ============================================================================
 // Formatter subjects: the parse block writes display-ready strings alongside
 // the raw ints (raw ints render bare; XML has no deci/percent formatter).
-// ============================================================================
 
-// ============================================================================
 // Dryer row (#1299)
-// ============================================================================
 
 TEST_CASE_METHOD(ChamberOverlayFixture, "chamber dryer row follows the cycle",
                  "[chamber][panel][xml][dryer][1299]") {

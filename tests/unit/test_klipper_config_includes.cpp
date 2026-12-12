@@ -19,9 +19,7 @@
 
 using namespace helix::system;
 
-// ---------------------------------------------------------------------------
 // extract_includes
-// ---------------------------------------------------------------------------
 
 TEST_CASE("extract_includes - parses include directives", "[config][includes]") {
     SECTION("Single include") {
@@ -88,9 +86,7 @@ TEST_CASE("extract_includes - parses include directives", "[config][includes]") 
     }
 }
 
-// ---------------------------------------------------------------------------
 // config_get_directory
-// ---------------------------------------------------------------------------
 
 TEST_CASE("config_get_directory - extracts parent directory", "[config][includes]") {
     SECTION("Root file returns empty string") {
@@ -106,9 +102,7 @@ TEST_CASE("config_get_directory - extracts parent directory", "[config][includes
     }
 }
 
-// ---------------------------------------------------------------------------
 // config_resolve_path
-// ---------------------------------------------------------------------------
 
 TEST_CASE("config_resolve_path - resolves include relative to current file", "[config][includes]") {
     SECTION("Absolute include ignores the including file's directory") {
@@ -141,9 +135,7 @@ TEST_CASE("config_resolve_path - resolves include relative to current file", "[c
     }
 }
 
-// ---------------------------------------------------------------------------
 // config_glob_match
-// ---------------------------------------------------------------------------
 
 TEST_CASE("config_glob_match - glob pattern matching", "[config][includes]") {
     SECTION("Exact match") {
@@ -171,9 +163,7 @@ TEST_CASE("config_glob_match - glob pattern matching", "[config][includes]") {
     }
 }
 
-// ---------------------------------------------------------------------------
 // config_match_glob
-// ---------------------------------------------------------------------------
 
 TEST_CASE("config_match_glob - matches files against glob pattern", "[config][includes]") {
     SECTION("Basic glob matches files in subdirectory") {
@@ -192,9 +182,7 @@ TEST_CASE("config_match_glob - matches files against glob pattern", "[config][in
     }
 }
 
-// ---------------------------------------------------------------------------
 // resolve_active_files - core integration tests
-// ---------------------------------------------------------------------------
 
 TEST_CASE("resolve_active_files - a file included from two places is read twice",
           "[config][includes]") {
@@ -346,7 +334,6 @@ TEST_CASE("resolve_active_files - determines active config files", "[config][inc
     }
 }
 
-// ============================================================================
 // Glob directory-separator semantics
 //
 // Klipper resolves includes with glob.glob(pattern, recursive=True)
@@ -354,7 +341,6 @@ TEST_CASE("resolve_active_files - determines active config files", "[config][inc
 // separators while a single `*` still never matches a '/'. Matching `/` with a
 // single star silently pulls sections from nested files into the parent
 // directory's include, so an edit lands in a file Klipper never read.
-// ============================================================================
 
 TEST_CASE("config_glob_match - single star stops at directory separator",
           "[config][includes][glob]") {
@@ -385,9 +371,7 @@ TEST_CASE("config_glob_match - single star stops at directory separator",
     }
 }
 
-// ---------------------------------------------------------------------------
 // download_include_graph
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -689,9 +673,7 @@ TEST_CASE("download_include_graph - a request refused for anything but a full qu
     CHECK(std::count(dl.requested.begin(), dl.requested.end(), "b.cfg") == 1);
 }
 
-// ---------------------------------------------------------------------------
 // api_config_download: the walk never reaches a destroyed API
-// ---------------------------------------------------------------------------
 
 namespace {
 

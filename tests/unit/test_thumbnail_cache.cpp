@@ -18,9 +18,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // ThumbnailCache Directory Tests
-// ============================================================================
 
 TEST_CASE("ThumbnailCache cache directory initialization", "[assets][cache]") {
     // Get the singleton - this will initialize with the determined directory
@@ -170,9 +168,7 @@ TEST_CASE("ThumbnailCache size management", "[assets][cache]") {
     }
 }
 
-// ============================================================================
 // ThumbnailCache Thread Safety Tests
-// ============================================================================
 
 TEST_CASE("ThumbnailCache get_cache_dir is thread-safe", "[assets][cache][thread]") {
     ThumbnailCache& cache = get_thumbnail_cache();
@@ -187,9 +183,7 @@ TEST_CASE("ThumbnailCache get_cache_dir is thread-safe", "[assets][cache][thread
     }
 }
 
-// ============================================================================
 // Cache Path Edge Cases
-// ============================================================================
 
 TEST_CASE("ThumbnailCache path edge cases", "[assets][cache]") {
     ThumbnailCache& cache = get_thumbnail_cache();
@@ -212,9 +206,7 @@ TEST_CASE("ThumbnailCache path edge cases", "[assets][cache]") {
     }
 }
 
-// ============================================================================
 // Cache Age Validation Tests
-// ============================================================================
 
 TEST_CASE("ThumbnailCache age validation", "[assets][cache][invalidation]") {
     ThumbnailCache& cache = get_thumbnail_cache();
@@ -267,9 +259,7 @@ TEST_CASE("ThumbnailCache age validation", "[assets][cache][invalidation]") {
     }
 }
 
-// ============================================================================
 // save_raw_png Tests (for USB thumbnail extraction fallback)
-// ============================================================================
 
 TEST_CASE("ThumbnailCache save_raw_png saves valid PNG data", "[assets][cache][save_raw_png]") {
     ThumbnailCache& cache = get_thumbnail_cache();
@@ -487,9 +477,7 @@ TEST_CASE("ThumbnailCache invalidation removes all variants", "[assets][cache][i
     }
 }
 
-// ============================================================================
 // ThumbnailCache + HELIX_CACHE_DIR Integration
-// ============================================================================
 
 TEST_CASE("ThumbnailCache respects HELIX_CACHE_DIR via get_helix_cache_dir", "[assets][cache]") {
     // Save and restore env var

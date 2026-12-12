@@ -54,9 +54,7 @@ bool contains(const std::vector<std::string>& v, const std::string& s) {
 
 } // namespace
 
-// ============================================================================
 // Subscription surface
-// ============================================================================
 
 TEST_CASE("lan auth: the notification is its own capability probe", "[lanauth]") {
     // No discovery gate exists by design — a firmware without a broker simply
@@ -71,9 +69,7 @@ TEST_CASE("lan auth: a notification from no provider is ignored", "[lanauth]") {
                                                frame(snapmaker_payload("orca-abc"))));
 }
 
-// ============================================================================
 // Parsing
-// ============================================================================
 
 TEST_CASE("lan auth: a well-formed Snapmaker request parses", "[lanauth]") {
     auto req =
@@ -135,9 +131,7 @@ TEST_CASE("lan auth: missing optional fields still yield an answerable request",
     CHECK(req->app_id.empty());
 }
 
-// ============================================================================
 // Naming the requester
-// ============================================================================
 
 TEST_CASE("lan auth: the client id prefix names the asking product", "[lanauth]") {
     // Nothing else in the payload says who is asking, and the popup is asking
@@ -160,9 +154,7 @@ TEST_CASE("lan auth: an unrecognized client is left unnamed, not guessed", "[lan
     CHECK(req->requester.empty());
 }
 
-// ============================================================================
 // Building the answer
-// ============================================================================
 
 TEST_CASE("lan auth: approving mirrors the stock screen's own request", "[lanauth]") {
     auto req =
@@ -222,9 +214,7 @@ TEST_CASE("lan auth: a request naming no provider cannot be answered", "[lanauth
     CHECK_FALSE(helix::lan_auth::build_decision(orphan, true));
 }
 
-// ============================================================================
 // Prompt wording
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "lan auth: the prompt names the app when it can", "[lanauth]") {
     PendingRequest req;
@@ -249,9 +239,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "lan auth: an unnamed client gets a truthful p
     CHECK(message.find("Snapmaker") == std::string::npos);
 }
 
-// ============================================================================
 // Reading the firmware's answer
-// ============================================================================
 
 TEST_CASE("lan auth: only the firmware's own success counts as paired", "[lanauth]") {
     // The RPC completing means the component received the decision, not that
@@ -281,9 +269,7 @@ TEST_CASE("lan auth: the failure log can name the state the firmware sent", "[la
     CHECK(LanClientAuthRouter::decision_state(json::object()).empty());
 }
 
-// ============================================================================
 // Denial suppression (prestonbrown/helixscreen#1376)
-// ============================================================================
 
 TEST_CASE("lan auth: a denied client is suppressed inside the window", "[lanauth][1376]") {
     using helix::lan_auth::suppressed_by_denial;

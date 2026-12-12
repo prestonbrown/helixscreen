@@ -287,9 +287,7 @@ TEST_CASE_METHOD(SkipToggleFixture, "an empty mesh as Klipper reports it offers 
     CHECK_FALSE(offered("bed_mesh"));
 }
 
-// ============================================================================
 // HELIX_MOCK_SKIP_WRAPPERS
-// ============================================================================
 
 TEST_CASE("the mock with HELIX_MOCK_SKIP_WRAPPERS has the wrappers loaded",
           "[skip_wrappers][mock]") {
@@ -329,9 +327,7 @@ TEST_CASE("the mock without the knob has no wrappers", "[skip_wrappers][mock]") 
     CHECK_FALSE(mock.impl().consume_skip(Op::Qgl));
 }
 
-// ============================================================================
 // A queued job started from the home tile
-// ============================================================================
 
 namespace {
 

@@ -112,9 +112,7 @@ MacroRunRequest with_saved(MacroRunRequest req, bool ask,
 
 } // namespace
 
-// ============================================================================
 // Rule 1: an unconfirmed dangerous macro beats everything else
-// ============================================================================
 
 TEST_CASE("dangerous and unconfirmed returns ConfirmDangerous regardless of anything else",
           "[macro][run_decision]") {
@@ -142,9 +140,7 @@ TEST_CASE("dangerous and unconfirmed returns ConfirmDangerous regardless of anyt
     }
 }
 
-// ============================================================================
 // Rule 2: a plain run (no param modal will be raised)
-// ============================================================================
 
 TEST_CASE("KNOWN_NO_PARAMS runs, with a plain confirm only when asked and not dangerous",
           "[macro][run_decision]") {
@@ -191,9 +187,7 @@ TEST_CASE("prompt_for_params=false runs immediately with whatever was offered",
     }
 }
 
-// ============================================================================
 // Rule 3: KNOWN_PARAMS - prefill restricted to declared names
-// ============================================================================
 
 TEST_CASE("a prefill covering every declared parameter runs without a prompt",
           "[macro][run_decision]") {
@@ -231,10 +225,8 @@ TEST_CASE("a partial prefill prompts, carrying only the declared names it matche
     }
 }
 
-// ============================================================================
 // Rule 3b: saved per-macro defaults - prefill and plain-run values, never a
 // silent auto-run
-// ============================================================================
 
 TEST_CASE("saved values prefill the prompt but never complete it", "[macro][run_decision]") {
     SECTION("a full set of saved values still prompts while Ask for parameters is on") {
@@ -365,9 +357,7 @@ TEST_CASE("an unconfirmed dangerous macro outranks saved values", "[macro][run_d
     CHECK(decision.params.empty());
 }
 
-// ============================================================================
 // Rule 4: UNKNOWN always prompts free-form, prefilled with saved values only
-// ============================================================================
 
 TEST_CASE("UNKNOWN prompts free-form and ignores known_values", "[macro][run_decision]") {
     auto decision = decide_macro_run(unknown_params(), router_click(false, {{"TEMP", "210"}}));
@@ -391,9 +381,7 @@ TEST_CASE("saved defaults are offered for declared and free-form parameters only
     CHECK_FALSE(helix::macro_takes_saved_defaults(MacroParamKnowledge::KNOWN_NO_PARAMS));
 }
 
-// ============================================================================
 // Caller mappings
-// ============================================================================
 
 TEST_CASE("favorite widget: the per-widget opt-out runs anything with no dialog",
           "[macro][run_decision]") {

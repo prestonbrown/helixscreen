@@ -22,9 +22,7 @@
 static_assert(HELIX_SUBJECT_DEBUG_REGISTRY_ENABLED,
               "the subject debug registry is compiled out of a non-ESP32 build");
 
-// ============================================================================
 // Register and Lookup Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "SubjectDebugRegistry: register subject and look it up by pointer",
@@ -58,9 +56,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(info == nullptr);
 }
 
-// ============================================================================
 // type_name() Tests
-// ============================================================================
 
 TEST_CASE("SubjectDebugRegistry: type_name returns correct strings for each type",
           "[subject_debug][registry][type_name]") {
@@ -103,9 +99,7 @@ TEST_CASE("SubjectDebugRegistry: type_name returns correct strings for each type
     }
 }
 
-// ============================================================================
 // Multiple Subject Registration Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "SubjectDebugRegistry: multiple subjects can be registered",
                  "[subject_debug][registry][multiple]") {
@@ -145,9 +139,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "SubjectDebugRegistry: multiple subjects can b
     REQUIRE(info3->line == 30);
 }
 
-// ============================================================================
 // Singleton Tests
-// ============================================================================
 
 TEST_CASE("SubjectDebugRegistry: singleton returns same instance",
           "[subject_debug][registry][singleton]") {
@@ -157,9 +149,7 @@ TEST_CASE("SubjectDebugRegistry: singleton returns same instance",
     REQUIRE(&instance1 == &instance2);
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "SubjectDebugRegistry: re-registering same pointer updates info",
                  "[subject_debug][registry][edge]") {
@@ -194,9 +184,7 @@ TEST_CASE("SubjectDebugRegistry: lookup with nullptr returns nullptr",
     REQUIRE(info == nullptr);
 }
 
-// ============================================================================
 // Registration Macros
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "SubjectDebugRegistry: the subject macros record their subjects",
                  "[subject_debug][registry][macros]") {

@@ -8,9 +8,7 @@
 using namespace helix::mesh;
 using Catch::Approx;
 
-// ============================================================================
 // mesh_col_to_world_x() Tests
-// ============================================================================
 
 TEST_CASE("Bed Mesh Transform: mesh_col_to_world_x - center column", "[calibration][transform]") {
     SECTION("3x3 mesh, center column") {
@@ -105,9 +103,7 @@ TEST_CASE("Bed Mesh Transform: mesh_col_to_world_x - edge cases",
     }
 }
 
-// ============================================================================
 // mesh_row_to_world_y() Tests
-// ============================================================================
 
 TEST_CASE("Bed Mesh Transform: mesh_row_to_world_y - center row", "[calibration][transform]") {
     SECTION("3x3 mesh, center row") {
@@ -199,9 +195,7 @@ TEST_CASE("Bed Mesh Transform: mesh_row_to_world_y - edge cases",
     }
 }
 
-// ============================================================================
 // mesh_z_to_world_z() Tests
-// ============================================================================
 
 TEST_CASE("Bed Mesh Transform: mesh_z_to_world_z - centered at zero", "[calibration][transform]") {
     SECTION("Z height equals center") {
@@ -273,9 +267,7 @@ TEST_CASE("Bed Mesh Transform: mesh_z_to_world_z - edge cases", "[calibration][t
     }
 }
 
-// ============================================================================
 // Integration Tests - Complete Mesh Transformation
-// ============================================================================
 
 TEST_CASE("Bed Mesh Transform: Integration - 3x3 mesh", "[calibration][transform][integration]") {
     int cols = 3, rows = 3;

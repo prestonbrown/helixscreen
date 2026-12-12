@@ -124,9 +124,7 @@ class SettingsScopeFixture : public HelixTestFixture {
     }
 };
 
-// ============================================================================
 // Live readers — no subject cache, so routing alone decides the answer
-// ============================================================================
 
 TEST_CASE_METHOD(
     SettingsScopeFixture,
@@ -230,9 +228,7 @@ TEST_CASE_METHOD(SettingsScopeFixture,
     CHECK(sm.get_console_filter_user_add() == a_add);
 }
 
-// ============================================================================
 // Cached readers — the subject/member reload is what makes the switch visible
-// ============================================================================
 
 TEST_CASE_METHOD(SettingsScopeFixture,
                  "SettingsManager: subject-backed settings reload per printer across a switch",
@@ -337,9 +333,7 @@ TEST_CASE_METHOD(SettingsScopeFixture,
     CHECK_FALSE(cfg->exists(b(wizard::CHAMBER_HEATER)));
 }
 
-// ============================================================================
 // show_printer_switcher — the trap: global, but stored inside /printers
-// ============================================================================
 
 TEST_CASE_METHOD(SettingsScopeFixture,
                  "SettingsManager: show_printer_switcher is global despite living under /printers",
@@ -380,9 +374,7 @@ TEST_CASE_METHOD(SettingsScopeFixture,
     CHECK(cfg->get_active_printer_id() == kPrinterA);
 }
 
-// ============================================================================
 // Full accessor inventory — one write each, exact storage location pinned
-// ============================================================================
 
 TEST_CASE_METHOD(SettingsScopeFixture,
                  "SettingsManager: every accessor writes to its pinned config scope",
@@ -612,9 +604,7 @@ TEST_CASE_METHOD(SettingsScopeFixture,
     }
 }
 
-// ============================================================================
 // Persistence — the on-disk shape a reboot actually sees
-// ============================================================================
 
 // Same approach as RootPresetLiftFixture in test_config_preset_per_printer.cpp:
 // a temp dir plus HELIX_CONFIG_DIR, so a second Config instance re-reads the

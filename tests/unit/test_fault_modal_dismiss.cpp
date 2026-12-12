@@ -277,9 +277,7 @@ TEST_CASE_METHOD(FaultModalFixture, "Clearing the fault carrier leaves fault ale
     CHECK(helix::ui::tracked_fault_modal_count() == 1);
 }
 
-// ============================================================================
 // The wiring: a Klipper READY transition must actually reach the sweep.
-// ============================================================================
 
 namespace {
 
@@ -433,10 +431,8 @@ TEST_CASE_METHOD(KlippyRecoveryFixture, "A shutdown with no reason text keeps th
     CHECK_FALSE(fault_carrier_showing());
 }
 
-// ============================================================================
 // The dialog never shows a READY-era state_message under a fault title, in
 // either delivery order of the shutdown edge and the webhooks frame.
-// ============================================================================
 
 namespace {
 

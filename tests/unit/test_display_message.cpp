@@ -25,9 +25,7 @@ using namespace helix;
 using namespace helix::ui;
 using json = nlohmann::json;
 
-// ============================================================================
 // Basic Message Parsing
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Display message: parses string message from display_status",
                  "[print][display_message]") {
@@ -72,9 +70,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Display message: parses string message from
     }
 }
 
-// ============================================================================
 // Clearing Semantics
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Display message: survives the transition into PRINTING",
                  "[print][display_message]") {
@@ -228,9 +224,7 @@ TEST_CASE_METHOD(FreshPrinterState,
     REQUIRE(lv_subject_get_int(state.print_state().get_display_message_visible_subject()) == 1);
 }
 
-// ============================================================================
 // Subscription responses for an ended job
-// ============================================================================
 
 namespace {
 std::string shown_message(PrinterState& state) {
@@ -362,9 +356,7 @@ TEST_CASE_METHOD(FreshPrinterState,
     }
 }
 
-// ============================================================================
 // Initial State
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Display message: initializes empty",
                  "[print][display_message]") {
@@ -372,9 +364,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Display message: initializes empty",
     REQUIRE(std::string(msg) == "");
 }
 
-// ============================================================================
 // Visibility Subject
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Display message: visibility subject tracks non-empty state",
                  "[print][display_message]") {
@@ -433,9 +423,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Display message: visibility subject tracks 
     }
 }
 
-// ============================================================================
 // Long Message Handling
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Display message: truncates long messages safely",
                  "[print][display_message]") {
@@ -450,9 +438,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Display message: truncates long messages sa
     REQUIRE(std::strlen(msg) < 200); // Truncated
 }
 
-// ============================================================================
 // print_active parity (guards the declarative visibility binding)
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "print_active tracks PrintJobState across a full job lifecycle",
                  "[print][display_message]") {

@@ -33,9 +33,7 @@ GuidedLoad steps() {
 
 } // namespace
 
-// ============================================================================
 // The table
-// ============================================================================
 
 TEST_CASE("guided_load: QIDI's M604 is a wizard, rendered for the temperature", "[guided_load]") {
     const GuidedLoad g = steps();
@@ -122,9 +120,7 @@ TEST_CASE("restore_after: the stock unload gets its sensor back, nothing else do
     CHECK(restore_after("UNLOAD_FILAMENT").empty());
 }
 
-// ============================================================================
 // Firmware that stops for a hand push
-// ============================================================================
 
 TEST_CASE("GuidedLoadFlow: a waiting printer feeds once on the sensor edge", "[guided_load]") {
     GuidedLoadFlow flow(steps(), /*waits_for_push=*/true);
@@ -204,9 +200,7 @@ TEST_CASE("GuidedLoadFlow: a reply with nothing in flight changes nothing", "[gu
     CHECK(flow.stage() == GuidedLoadStage::AwaitPush);
 }
 
-// ============================================================================
 // Firmware whose load macro already extruded
-// ============================================================================
 
 TEST_CASE("GuidedLoadFlow: an extruding printer opens on the question", "[guided_load]") {
     GuidedLoadFlow flow(steps(), /*waits_for_push=*/false);
@@ -250,9 +244,7 @@ TEST_CASE("GuidedLoadFlow: steps with no flush, release or cleanup send nothing 
     CHECK(cancelled.stage() == GuidedLoadStage::Cancelled);
 }
 
-// ============================================================================
 // A manual load: the screen heats first (prestonbrown/helixscreen#2000)
-// ============================================================================
 
 TEST_CASE("GuidedLoadFlow: a manual load sends nothing until the nozzle is hot",
           "[guided_load][manual_load]") {

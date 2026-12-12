@@ -25,9 +25,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // Task 1.1: StyleRole Enum Tests
-// ============================================================================
 
 TEST_CASE("StyleRole enum has expected values", "[theme-manager][style-role]") {
     REQUIRE(static_cast<int>(StyleRole::Card) >= 0);
@@ -44,9 +42,7 @@ TEST_CASE("StyleRole::COUNT equals total style count", "[theme-manager][style-ro
     REQUIRE(count <= 60);
 }
 
-// ============================================================================
 // Task 1.2: ThemePalette Struct Tests
-// ============================================================================
 
 TEST_CASE("Palette holds semantic colors", "[theme-manager][palette]") {
     ThemePalette p{};
@@ -55,9 +51,7 @@ TEST_CASE("Palette holds semantic colors", "[theme-manager][palette]") {
     REQUIRE(p.border_radius >= 0);
 }
 
-// ============================================================================
 // Task 1.3: StyleEntry and Configure Function Type Tests
-// ============================================================================
 
 TEST_CASE("StyleEntry holds role and configure function", "[theme-manager][style-entry]") {
     auto configure_red = [](lv_style_t* s, const ThemePalette& p) {
@@ -68,9 +62,7 @@ TEST_CASE("StyleEntry holds role and configure function", "[theme-manager][style
     REQUIRE(entry.configure != nullptr);
 }
 
-// ============================================================================
 // Task 2.1: ThemeManager Singleton Tests
-// ============================================================================
 
 #include "../lvgl_test_fixture.h"
 
@@ -86,9 +78,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ThemeManager::get_style returns valid style f
     REQUIRE(card != btn);
 }
 
-// ============================================================================
 // Phase 3: Style Configure Function Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "Card style has correct properties after init",
                  "[theme-manager][card-style]") {
@@ -328,9 +318,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "All registered configure functions are called
     }
 }
 
-// ============================================================================
 // Phase 4: Dark/Light Mode Switching Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "ThemeManager toggles dark mode", "[theme-manager][dark-mode]") {
     auto& tm = ThemeManager::instance();
@@ -452,9 +440,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "restore_theme leaves a theme standing where
     CHECK(helix::active_theme().name == noted.name);
 }
 
-// ============================================================================
 // Phase 4: Color Lookup API Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "get_color returns palette colors",
                  "[theme-manager][get-color]") {
@@ -475,9 +461,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "get_color returns palette colors",
     REQUIRE(unknown.blue == 0xFF);
 }
 
-// ============================================================================
 // Phase 4: Preview System Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "preview_palette applies temporarily",
                  "[theme-manager][preview]") {
@@ -508,9 +492,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "preview_palette applies temporarily",
     REQUIRE(reverted_bg.color.red == original_bg.color.red);
 }
 
-// ============================================================================
 // Contrast Text API Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "theme_manager_get_contrast_color returns light text on dark, dark on light",
@@ -522,10 +504,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(theme_compute_brightness(theme_manager_get_contrast_color(lv_color_hex(0xECEFF4))) < 128);
 }
 
-// ============================================================================
 // responsive_dimension() — picks the smaller screen axis so portrait layouts
 // adapt to their cramped width instead of their tall height.
-// ============================================================================
 
 namespace {
 // Bufferless display: responsive_dimension() only reads the resolution, never
@@ -595,9 +575,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_display_delete(d);
 }
 
-// ============================================================================
 // theme_manager_get_readable_on: contrast on an accent fill
-// ============================================================================
 
 TEST_CASE("theme_manager_get_readable_on returns white on a dark fill", "[theme]") {
     lv_color_t fg = theme_manager_get_readable_on(lv_color_hex(0x1B3A5C));
@@ -676,10 +654,8 @@ TEST_CASE("theme_manager_get_readable_on clears WCAG AA on every shipped theme a
     REQUIRE(combinations >= 18 * 5);
 }
 
-// ============================================================================
 // theme_manager_get_contrast_adjusted_text: the palette's own text colour,
 // shifted toward its pole only as far as 4:1 requires
-// ============================================================================
 
 // Passing palette text comes back byte-for-byte: no shift, no rounding.
 TEST_CASE("contrast_adjusted_text returns passing palette text unchanged",
@@ -781,10 +757,8 @@ TEST_CASE("contrast_adjusted_text clears 4:1 for palette text on every shipped a
     REQUIRE(combinations >= 18 * 5);
 }
 
-// ============================================================================
 // theme_manager_get_contrast_adjusted_text (translucent overload): contrast is
 // judged against the fill as it renders, composited over its backing
-// ============================================================================
 
 // The edit-mode chrome pills: the palette's text colour drawn at LV_OPA_50
 // over the card. The icon must clear WCAG AA (4.5:1) against the pill as it

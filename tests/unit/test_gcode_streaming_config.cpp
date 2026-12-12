@@ -27,9 +27,7 @@ static constexpr size_t KB = 1024;
 static constexpr size_t MB = 1024 * 1024;
 static constexpr size_t kGbKb = 1024ULL * 1024; // 1GB in KB
 
-// ============================================================================
 // MemoryInfo::is_low_ram_device() tests (the <=2GB tier)
-// ============================================================================
 
 TEST_CASE("is_low_ram_device returns true for 1GB device", "[gcode]") {
     auto mem = make_mem(1 * kGbKb);
@@ -66,9 +64,7 @@ TEST_CASE("is_low_ram_device returns false when total_kb is 0 (unknown)", "[gcod
     REQUIRE_FALSE(mem.is_low_ram_device());
 }
 
-// ============================================================================
 // should_use_gcode_streaming(file_size, mem) testable overload
-// ============================================================================
 
 TEST_CASE("Testable overload full-parses a small file on a 2GB device with memory to spare",
           "[gcode]") {
@@ -79,11 +75,9 @@ TEST_CASE("Testable overload full-parses a small file on a 2GB device with memor
     REQUIRE_FALSE(should_use_gcode_streaming(small_file, mem));
 }
 
-// ============================================================================
 // Low-RAM fit check: the Pi 3B numbers the plan measured (856MB total,
 // ~600MB available with the app running; a Benchy's 3D geometry is ~25-35MB
 // on top of the parse)
-// ============================================================================
 
 TEST_CASE("A low-RAM board full-parses a Benchy-sized file", "[gcode]") {
     // 2.9MB Benchy on a Pi 3B: the print-status preview must be allowed to
@@ -163,9 +157,7 @@ TEST_CASE("Testable overload falls back for unknown available memory on 8GB devi
     REQUIRE(should_use_gcode_streaming(large_file, mem));
 }
 
-// ============================================================================
 // The "streaming" config section feeds the same decision
-// ============================================================================
 
 namespace {
 template <typename T> struct ScopedConfigValue {
@@ -195,9 +187,7 @@ TEST_CASE("threshold_mb streams files above it even when RAM would allow a full 
     CHECK_FALSE(should_use_gcode_streaming(1 * MB, mem));
 }
 
-// ============================================================================
 // A screen's streaming opt-out only counts when a full-parse 3D render can run
-// ============================================================================
 
 /**
  * PrintSelectDetailView calls helix::ui::gcode_viewer_disable_streaming() so a

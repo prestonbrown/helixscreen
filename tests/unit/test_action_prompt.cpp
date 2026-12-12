@@ -28,9 +28,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Line Parsing Tests
-// ============================================================================
 
 TEST_CASE("parse_action_line: Extracts command from action messages", "[action_prompt][parser]") {
     SECTION("Valid action lines return command type and payload") {
@@ -241,9 +239,7 @@ TEST_CASE("ActionPromptManager: A glued prompt_begin still builds a prompt",
     CHECK(shown->buttons[0].is_footer);
 }
 
-// ============================================================================
 // Button Spec Parsing Tests
-// ============================================================================
 
 TEST_CASE("parse_button_spec: Simple label only", "[action_prompt][button]") {
     SECTION("Label becomes both label and gcode") {
@@ -408,9 +404,7 @@ TEST_CASE("parse_button_spec: Edge cases", "[action_prompt][button][edge]") {
     }
 }
 
-// ============================================================================
 // Hex Color Parsing Tests
-// ============================================================================
 
 TEST_CASE("parse_button_spec: Hex color field (4th field)", "[action_prompt][button][hex_color]") {
     SECTION("Full 4-field spec with hex color") {
@@ -562,9 +556,7 @@ TEST_CASE("parse_button_spec: Hex color in the 3rd field",
     }
 }
 
-// ============================================================================
 // State Machine Tests
-// ============================================================================
 
 TEST_CASE("ActionPromptManager: State transitions", "[action_prompt][state]") {
     ActionPromptManager manager;
@@ -649,9 +641,7 @@ TEST_CASE("ActionPromptManager: Invalid state transitions", "[action_prompt][sta
     }
 }
 
-// ============================================================================
 // Full Prompt Building Tests
-// ============================================================================
 
 TEST_CASE("ActionPromptManager: Simple prompt construction", "[action_prompt][build]") {
     ActionPromptManager manager;
@@ -891,9 +881,7 @@ TEST_CASE("ActionPromptManager: Button groups", "[action_prompt][build][groups]"
     }
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE("ActionPromptManager: Edge cases", "[action_prompt][edge]") {
     ActionPromptManager manager;
@@ -982,9 +970,7 @@ TEST_CASE("ActionPromptManager: Edge cases", "[action_prompt][edge]") {
     }
 }
 
-// ============================================================================
 // Notify Command Tests
-// ============================================================================
 
 TEST_CASE("ActionPromptManager: notify command", "[action_prompt][notify]") {
     ActionPromptManager manager;
@@ -1016,9 +1002,7 @@ TEST_CASE("ActionPromptManager: notify command", "[action_prompt][notify]") {
     }
 }
 
-// ============================================================================
 // Callback Tests
-// ============================================================================
 
 TEST_CASE("ActionPromptManager: Callbacks", "[action_prompt][callback]") {
     ActionPromptManager manager;
@@ -1080,9 +1064,7 @@ TEST_CASE("ActionPromptManager: Callbacks", "[action_prompt][callback]") {
     }
 }
 
-// ============================================================================
 // Integration/Realistic Tests
-// ============================================================================
 
 TEST_CASE("ActionPromptManager: Realistic prompt sequences", "[action_prompt][integration]") {
     ActionPromptManager manager;
@@ -1158,9 +1140,7 @@ TEST_CASE("ActionPromptManager: Realistic prompt sequences", "[action_prompt][in
     }
 }
 
-// ============================================================================
 // Data Structure Tests
-// ============================================================================
 
 TEST_CASE("PromptButton: Default values", "[action_prompt][data]") {
     PromptButton button;
@@ -1181,9 +1161,7 @@ TEST_CASE("PromptData: Default values", "[action_prompt][data]") {
     REQUIRE(prompt.current_group_id == -1);
 }
 
-// ============================================================================
 // Test/Development Helper Tests
-// ============================================================================
 
 TEST_CASE("ActionPromptManager: trigger_test_prompt creates comprehensive test prompt",
           "[action_prompt][test][helper]") {
@@ -1288,9 +1266,7 @@ TEST_CASE("ActionPromptManager: trigger_test_notify sends notification",
     }
 }
 
-// ============================================================================
 // Integration with ActionPromptManager
-// ============================================================================
 
 TEST_CASE("ActionPromptManager: on_show receives the complete prompt",
           "[action_prompt][integration]") {
@@ -1318,9 +1294,7 @@ TEST_CASE("ActionPromptManager: on_show receives the complete prompt",
     }
 }
 
-// ============================================================================
 // Static Accessor Tests (is_showing / current_prompt_name)
-// ============================================================================
 
 TEST_CASE("ActionPromptManager: Static is_showing() accessor", "[action_prompt][static]") {
     SECTION("is_showing returns false when idle") {
@@ -1420,9 +1394,7 @@ TEST_CASE("ActionPromptManager: registering a manager publishes the prompt it is
     CHECK_FALSE(ActionPromptManager::is_showing());
 }
 
-// ============================================================================
 // Closing on screen (closed_on_screen)
-// ============================================================================
 
 namespace {
 /// A manager whose prompt "AFC Lane Error" is SHOWING, registered as the instance.
@@ -1522,9 +1494,7 @@ TEST_CASE("ActionPromptManager: closed_on_screen leaves a prompt that is not sho
     CHECK(manager.has_active_prompt());
 }
 
-// ============================================================================
 // Line sink: lines from other threads are applied on the main thread
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "ActionPromptManager: the line sink applies lines only on drain",
                  "[action_prompt][threading]") {

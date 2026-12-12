@@ -400,9 +400,7 @@ TEST_CASE("ThermalRateManager takes measured rates from the printer database", "
     }
 }
 
-// ============================================================================
 // Composite Remaining: thermal model + predictor defaults (no history)
-// ============================================================================
 
 TEST_CASE("ThermalRateManager composite estimate without predictor history", "[thermal_rate]") {
     // Simulates what the collector does: thermal model for heating + predictor defaults

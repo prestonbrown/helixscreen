@@ -23,9 +23,7 @@ using Result = helix::InFlightGuard::AcquireResult;
 using Clock = helix::InFlightGuard::Clock;
 using namespace std::chrono_literals;
 
-// ============================================================================
 // Basic acquire / release lifecycle
-// ============================================================================
 
 TEST_CASE("InFlightGuard: fresh guard acquires and becomes active", "[inflight]") {
     InFlightGuard g(30000ms);
@@ -58,9 +56,7 @@ TEST_CASE("InFlightGuard: release clears active and re-enables acquire", "[infli
     REQUIRE(g.active() == true);
 }
 
-// ============================================================================
 // Stuck self-heal (mirrors PrintSelectPanel #911 behavior)
-// ============================================================================
 
 TEST_CASE("InFlightGuard: stuck request self-heals and re-bases started_at", "[inflight]") {
     InFlightGuard g(30000ms);
@@ -97,10 +93,8 @@ TEST_CASE("InFlightGuard: force acquires while active (not stuck) and bumps star
     REQUIRE(g.is_stuck(t1 + 30s) == true);
 }
 
-// ============================================================================
 // is_stuck boundary — the guard uses >=, so exactly-threshold IS stuck.
 // (Matches refresh_should_skip's "exactly threshold -> self-heal" case.)
-// ============================================================================
 
 TEST_CASE("InFlightGuard: is_stuck boundary at exactly the threshold", "[inflight]") {
     InFlightGuard g(30000ms);
@@ -129,11 +123,9 @@ TEST_CASE("InFlightGuard: idle guard is never stuck", "[inflight]") {
     REQUIRE(g.is_stuck(Clock::now() + 1h) == false);
 }
 
-// ============================================================================
 // Coverage parity with the retired refresh_should_skip tests (#911):
 //   not-in-flight -> never skip; force -> never skip; under threshold -> skip;
 //   over/at threshold -> self-heal. Also short + zero thresholds.
-// ============================================================================
 
 TEST_CASE("InFlightGuard: not-in-flight never skips (any elapsed time)", "[inflight]") {
     InFlightGuard g(30000ms);

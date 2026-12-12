@@ -800,9 +800,7 @@ TEST_CASE("wpa config check finds a name saved in hex", "[network][wpa][2218]") 
     CHECK(wpa_config_has_network("network={\n\tssid=\"Home\"\n}\n", "Home"));
 }
 
-// ============================================================================
 // Saved networks: joining without a password, and falling back after a join
-// ============================================================================
 
 namespace {
 

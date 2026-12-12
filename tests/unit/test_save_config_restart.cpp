@@ -20,9 +20,7 @@
 using helix::ui::SaveRestartLatch;
 using helix::ui::should_extend_save_timeout;
 
-// ============================================================================
 // SaveRestartLatch tests
-// ============================================================================
 //
 // Observed K2 timeline this models:
 //   t=0    SAVE_CONFIG sent, panel enters SAVING, Klipper begins restarting
@@ -148,9 +146,7 @@ TEST_CASE("SaveRestartLatch: latched save still exhausts its extension budget",
     // Budget exhausted -> terminal failure even though the latch is set.
     REQUIRE_FALSE(should_extend_save_timeout(latch.restart_latched(), 4, 4));
 }
-// ============================================================================
 // should_extend_save_timeout tests
-// ============================================================================
 //
 // Regression cover for the Creality K2 + CFS save path: SAVE_CONFIG restarts
 // Klipper, and Creality's motor_control_wrapper.py chains a second config write

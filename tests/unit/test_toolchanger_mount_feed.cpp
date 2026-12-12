@@ -64,9 +64,7 @@ using helix::test::ScopedGcodeToolStyle;
 using helix::test::start_load_to_mount;
 using helix::test::start_printing;
 
-// ============================================================================
 // The plan
-// ============================================================================
 
 TEST_CASE("mount-to-feed: a load prompts at the dock, then mounts, heats, purges and restores",
           "[toolchanger][mount_feed]") {
@@ -138,9 +136,7 @@ TEST_CASE("mount-to-feed: only the button's own echo is a reply", "[toolchanger]
     CHECK(mf::parse_reply("echo: something") == mf::Reply::None);
 }
 
-// ============================================================================
 // The run
-// ============================================================================
 
 TEST_CASE("mount-to-feed: the run waits on the operator and cleans up on Cancel",
           "[toolchanger][mount_feed]") {
@@ -178,9 +174,7 @@ TEST_CASE("mount-to-feed: a failure turns the rest into heater off and restore",
     CHECK(run.finished());
 }
 
-// ============================================================================
 // The backend
-// ============================================================================
 
 TEST_CASE("MedusaHC loads through the carriage and puts the old tool back",
           "[toolchanger][mount_feed][medusahc]") {
@@ -369,9 +363,7 @@ TEST_CASE("MedusaHC shows the mount-to-feed steps for a load and an unload",
     CHECK(unload.steps[3].label == "Restore tool");
 }
 
-// ============================================================================
 // The operator wait
-// ============================================================================
 
 TEST_CASE("mount-to-feed: the operator wait times out into the cleanup",
           "[toolchanger][mount_feed]") {
@@ -405,9 +397,7 @@ TEST_CASE("mount-to-feed: a prompt dismissed without an answer reads as a dismis
     CHECK_FALSE(mf::may_be_prompt_signal("echo: unrelated"));
 }
 
-// ============================================================================
 // Several tools in one run
-// ============================================================================
 
 TEST_CASE("mount-to-feed: a load of several tools asks once, then works tool by tool",
           "[toolchanger][mount_feed][batch]") {
@@ -519,9 +509,7 @@ TEST_CASE("mount-to-feed: a run knows which heaters its acked stages left set",
     CHECK(run.heads_left_heating().empty());
 }
 
-// ============================================================================
 // Load all / Unload all on the backend
-// ============================================================================
 
 TEST_CASE("MedusaHC loads several tools in one sequenced run, preheating the next",
           "[toolchanger][mount_feed][medusahc][batch]") {
@@ -731,9 +719,7 @@ TEST_CASE("MedusaHC's step model spans every tool of a multi-tool run",
     CHECK(tc.get_system_info().operation_phase == 0);
 }
 
-// ============================================================================
 // Review fixes
-// ============================================================================
 
 TEST_CASE("mount-to-feed: an abort before the first mount never touches the previous tool's "
           "heater",

@@ -134,9 +134,7 @@ class ProbeSensorTestFixture : public LVGLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // Type Helper Tests (probe_sensor_types.h)
-// ============================================================================
 
 TEST_CASE("ProbeSensorTypes - role string conversion", "[probe][types]") {
     SECTION("probe_role_to_string") {
@@ -211,9 +209,7 @@ TEST_CASE("Probe type string conversions - new types", "[probe][types]") {
     }
 }
 
-// ============================================================================
 // Sensor Discovery Tests
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - discovery", "[probe][discovery]") {
     SECTION("Discovers standard probe and makes it the Z probe") {
@@ -323,9 +319,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - discovery", "[pro
     }
 }
 
-// ============================================================================
 // Role Assignment Tests
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - role assignment", "[probe][roles]") {
     discover_test_sensors();
@@ -360,9 +354,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - role assignment",
     }
 }
 
-// ============================================================================
 // State Update Tests
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - state updates", "[probe][state]") {
     discover_test_sensors();
@@ -445,9 +437,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - state updates", "
     }
 }
 
-// ============================================================================
 // Subject Value Tests
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - z_offset subject",
                  "[probe][subjects]") {
@@ -501,9 +491,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - z_offset subject"
     }
 }
 
-// ============================================================================
 // Config Persistence Tests
-// ============================================================================
 
 namespace {
 json load_probe_fixture() {
@@ -546,9 +534,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - unknown saved sen
     }
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - edge cases", "[probe][edge]") {
     SECTION("No state for an unassigned role") {
@@ -571,9 +557,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - edge cases", "[pr
     }
 }
 
-// ============================================================================
 // New Probe Type Discovery Tests
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - discovery of new probe types",
                  "[probe][discovery]") {
@@ -625,9 +609,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - discovery of new 
     }
 }
 
-// ============================================================================
 // Config-only probe sections
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - config-only probe sections",
                  "[probe][discovery][config]") {
@@ -848,9 +830,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - active probe", "[
     }
 }
 
-// ============================================================================
 // Macro-based Probe Detection Tests
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - macro-based probe detection",
                  "[probe][discovery][macros]") {
@@ -952,9 +932,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture,
     }
 }
 
-// ============================================================================
 // Probe Type Display String Tests
-// ============================================================================
 
 TEST_CASE("Probe type display strings", "[probe][types]") {
     REQUIRE(probe_type_to_display_string(ProbeSensorType::STANDARD) == "Probe");
@@ -968,9 +946,7 @@ TEST_CASE("Probe type display strings", "[probe][types]") {
     REQUIRE(probe_type_to_display_string(ProbeSensorType::LOADCELL) == "Load Cell");
 }
 
-// ============================================================================
 // Null Field Handling Tests
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - null fields in status",
                  "[probe][state][loadcell]") {
@@ -1001,9 +977,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - null fields in st
     }
 }
 
-// ============================================================================
 // Cartographer Status Source Tests
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture,
                  "ProbeSensorManager - Cartographer reads the probe object it registers",
@@ -1024,9 +998,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture,
     REQUIRE(state->triggered);
 }
 
-// ============================================================================
 // Subscriptions
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - extra_subscriptions per type",
                  "[probe][subscription]") {
@@ -1082,9 +1054,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture,
     }
 }
 
-// ============================================================================
 // z_offset seeding from the configfile
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - discovery seeds z_offset",
                  "[probe][discovery][config]") {
@@ -1173,9 +1143,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - status refresh is
     REQUIRE(z_offset_subject() == -1);
 }
 
-// ============================================================================
 // Single probe is the Z probe
-// ============================================================================
 
 // Klipper's bltouch/smart_effector/probe_eddy_current, Beacon and Cartographer all
 // register the generic probe object beside their own. The pair is one probe, so a fresh

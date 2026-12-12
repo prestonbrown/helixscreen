@@ -26,9 +26,7 @@
 
 using namespace helix::application;
 
-// ============================================================================
 // SplashScreenManager tests
-// ============================================================================
 
 TEST_CASE("SplashScreenManager: no splash pid", "[splash][application]") {
     SplashScreenManager mgr;
@@ -169,9 +167,7 @@ TEST_CASE("SplashScreenManager: elapsed time tracking", "[splash][application]")
     }
 }
 
-// =============================================================================
 // Signal escalation tests — use real forked processes
-// =============================================================================
 
 // A forked child leads its own session, so a kill aimed at the test binary's
 // process group (a mutation cap, a sweep's shard timeout) never reaches it.

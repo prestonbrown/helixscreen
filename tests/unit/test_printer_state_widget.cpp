@@ -30,9 +30,7 @@
 
 using namespace helix;
 
-// ---------------------------------------------------------------------------
 // Classification
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -86,9 +84,7 @@ TEST_CASE("machine status: Klipper not ready outranks the job", "[printer_state]
           MachineStatus::KlipperError);
 }
 
-// ---------------------------------------------------------------------------
 // Pure layout decision
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -123,9 +119,7 @@ TEST_CASE("printer_state layout: fits once the dot fits", "[printer_state][layou
     CHECK_FALSE(decide_printer_state_layout(input(10, 10)).show_word);
 }
 
-// ---------------------------------------------------------------------------
 // Bound outcome
-// ---------------------------------------------------------------------------
 
 namespace {
 

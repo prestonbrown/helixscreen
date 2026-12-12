@@ -69,9 +69,7 @@ class GcodeCaptureClient : public helix::MoonrakerClient {
 
 } // namespace
 
-// ============================================================================
 // Site 1: moonraker_client.cpp — MoonrakerClient::gcode_script()
-// ============================================================================
 
 TEST_CASE("MoonrakerClient::gcode_script sends the command byte-for-byte",
           "[moonraker][gcode_verbatim][gate]") {
@@ -116,9 +114,7 @@ TEST_CASE("MoonrakerClient::gcode_script appends no trailing comment character",
     CHECK(client.last_script.size() == std::string("G28").size());
 }
 
-// ============================================================================
 // Sites 2 & 3: MoonrakerAPI::execute_gcode() and the motion API
-// ============================================================================
 
 namespace {
 
@@ -199,9 +195,7 @@ TEST_CASE_METHOD(ExecuteGcodeFixture, "motion API sends a jog move verbatim",
     CHECK(sent.back() != ' ');
 }
 
-// ============================================================================
 // The named regression: Elegoo CC1 / COSMOS 26.07.0 homing_override rawparams
-// ============================================================================
 
 TEST_CASE_METHOD(ExecuteGcodeFixture,
                  "CC1/COSMOS homing_override: bare G28 carries no rawparams payload",

@@ -34,9 +34,7 @@
 #include "hv/json.hpp"
 
 using namespace helix;
-// ============================================================================
 // Initial State Tests - Document non-obvious default initialization
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Motion characterization: non-obvious initial values after init",
@@ -50,9 +48,7 @@ TEST_CASE_METHOD(FreshPrinterState,
     }
 }
 
-// ============================================================================
 // Position Update Tests - Verify toolhead position parsing
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Motion characterization: position updates from JSON",
                  "[characterization][motion][position]") {
@@ -104,9 +100,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Motion characterization: position updates f
     }
 }
 
-// ============================================================================
 // Homed Axes Update Tests - Verify homing state parsing
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Motion characterization: homed_axes updates from JSON",
                  "[characterization][motion][homing]") {
@@ -143,9 +137,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Motion characterization: homed_axes updates
     }
 }
 
-// ============================================================================
 // Speed/Flow Factor Update Tests - Verify percentage conversion
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Motion characterization: speed_factor updates from JSON",
                  "[characterization][motion][speed]") {
@@ -257,9 +249,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Motion characterization: flow_factor update
     }
 }
 
-// ============================================================================
 // Z-Offset Update Tests - Verify micron conversion
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Motion characterization: gcode_z_offset updates from JSON",
                  "[characterization][motion][zoffset]") {
@@ -292,9 +282,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Motion characterization: gcode_z_offset upd
     }
 }
 
-// ============================================================================
 // Pending Z-Offset Delta Tests - Verify accumulation methods
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Motion characterization: pending_z_offset_delta methods",
                  "[characterization][motion][pending_z]") {
@@ -341,9 +329,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Motion characterization: pending_z_offset_d
     }
 }
 
-// ============================================================================
 // Observer Notification Tests - Verify observers fire on motion changes
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Motion characterization: observer fires when position_x changes",
@@ -437,9 +423,7 @@ TEST_CASE_METHOD(FreshPrinterState,
     lv_observer_delete(observer);
 }
 
-// ============================================================================
 // Independence Tests - Verify motion subjects are independent
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Motion characterization: toolhead update does not affect gcode_move subjects",
@@ -521,9 +505,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Motion characterization: simultaneous updat
     REQUIRE(lv_subject_get_int(state.motion_state().get_gcode_z_offset_subject()) == -50);
 }
 
-// ============================================================================
 // Reset Cycle Tests - Verify subjects survive reset_for_testing cycle
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Motion characterization: subjects survive reset_for_testing cycle",
@@ -585,9 +567,7 @@ TEST_CASE_METHOD(FreshPrinterState,
     REQUIRE(homed_axes_before == homed_axes_after);
 }
 
-// ============================================================================
 // Partial Update Tests - Document behavior with incomplete data
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Motion characterization: partial status updates preserve other values",
@@ -633,9 +613,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Motion characterization: empty status does 
     REQUIRE(lv_subject_get_int(state.motion_state().get_position_x_subject()) == 10000); // centimm
 }
 
-// ============================================================================
 // Observer Independence Tests - Verify observer isolation
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Motion characterization: observers on different subjects are independent",
@@ -718,10 +696,8 @@ TEST_CASE_METHOD(FreshPrinterState,
     lv_observer_delete(observer3);
 }
 
-// ============================================================================
 // Gcode Position Tests - Verify gcode_position_x/y/z subjects read from
 // gcode_move["gcode_position"] (commanded position), NOT gcode_move["position"]
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Motion characterization: gcode_position updates from gcode_move.gcode_position",

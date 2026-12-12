@@ -14,9 +14,7 @@
 using namespace helix;
 using namespace helix::logging;
 
-// ============================================================================
 // parse_level() tests
-// ============================================================================
 
 TEST_CASE("parse_level: valid level strings", "[logging][config]") {
     SECTION("trace") {
@@ -64,9 +62,7 @@ TEST_CASE("parse_level: returns default for invalid input", "[logging][config]")
     }
 }
 
-// ============================================================================
 // verbosity_to_level() tests
-// ============================================================================
 
 TEST_CASE("verbosity_to_level: CLI verbosity flags", "[logging][config]") {
     SECTION("-v (1) = info") {
@@ -92,9 +88,7 @@ TEST_CASE("verbosity_to_level: CLI verbosity flags", "[logging][config]") {
     }
 }
 
-// ============================================================================
 // to_hv_level() tests
-// ============================================================================
 
 TEST_CASE("to_hv_level: spdlog to libhv level mapping", "[logging][config]") {
     // libhv levels: VERBOSE(0) < DEBUG(1) < INFO(2) < WARN(3) < ERROR(4) < FATAL(5) < SILENT(6)
@@ -193,9 +187,7 @@ TEST_CASE("libhv log lines reach spdlog tagged [libhv]", "[logging][config][libh
     }
 }
 
-// ============================================================================
 // resolve_log_level() tests
-// ============================================================================
 
 TEST_CASE("resolve_log_level: precedence rules", "[logging][config]") {
     SECTION("CLI verbosity takes precedence over config") {
@@ -232,9 +224,7 @@ TEST_CASE("resolve_log_level: precedence rules", "[logging][config]") {
     }
 }
 
-// ============================================================================
 // Existing parse_log_target() tests (ensure we didn't break it)
-// ============================================================================
 
 TEST_CASE("parse_log_target: valid targets", "[logging][config]") {
     REQUIRE(parse_log_target("auto") == LogTarget::Auto);
@@ -258,7 +248,6 @@ TEST_CASE("log_target_name: round-trip", "[logging][config]") {
     REQUIRE(std::string(log_target_name(LogTarget::Console)) == "console");
 }
 
-// ============================================================================
 // should_add_console() tests — the console sink gate (#1105)
 //
 // Regression cover for: `helix-screen --test -vv | tee log.txt` produced ZERO
@@ -274,7 +263,6 @@ TEST_CASE("log_target_name: round-trip", "[logging][config]") {
 // double-log every line into the journal / launcher.log, which is exactly the
 // Snapmaker U1 tmpfs blowout (498 MB /tmp/helixscreen.log) the TTY gate exists
 // to prevent.  Hence: force on TTY/pipe, never on regular file or socket.
-// ============================================================================
 
 TEST_CASE("should_add_console: Console target always attaches console", "[logging][config]") {
     // Console is the ONLY sink for this target — dropping it means no output at all.
@@ -371,7 +359,6 @@ TEST_CASE("should_add_console: enable_console=false vetoes every combination",
     }
 }
 
-// ============================================================================
 // test_mode dimension (#1105 gap closer)
 //
 // #1105's literal repro is `./build/bin/helix-screen --test -vv`. On a TTY that
@@ -380,7 +367,6 @@ TEST_CASE("should_add_console: enable_console=false vetoes every combination",
 // nothing.  --test never runs in production (no systemd unit, init script, procd
 // shim, or launcher passes it), so attaching the console unconditionally in test
 // mode cannot reach a daemonized double-log path and carries no blowout risk.
-// ============================================================================
 
 TEST_CASE("should_add_console: test mode attaches console for ANY stdout kind",
           "[logging][config]") {
@@ -430,9 +416,7 @@ TEST_CASE("should_add_console: production guard intact when test mode is off",
     }
 }
 
-// ============================================================================
 // Ring capacity scales with device RAM
-// ============================================================================
 
 TEST_CASE("ring_capacity_for_ram scales with the machine", "[logging][config][ring]") {
     using helix::logging::ring_capacity_for_ram;
@@ -471,14 +455,12 @@ TEST_CASE("ring_capacity_for_ram scales with the machine", "[logging][config][ri
     }
 }
 
-// ============================================================================
 // HELIX_LOG_* environment precedence (issue #1249)
 //
 // The launcher translating HELIX_LOG_* into --log-* flags is not enough: a
 // systemd unit's Environment=, a direct exec, and third-party init scripts all
 // start helix-screen without it. Application::init_logging() therefore reads
 // the variables itself, through log_env_override() + resolve_log_setting().
-// ============================================================================
 
 namespace {
 

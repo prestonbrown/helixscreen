@@ -12,9 +12,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // dns_resolv_build_query() tests
-// ============================================================================
 
 TEST_CASE("dns_resolv_build_query() encodes valid hostnames", "[dns][query]") {
     uint8_t buf[512];
@@ -131,9 +129,7 @@ TEST_CASE("dns_resolv_build_query() rejects invalid input", "[dns][query]") {
     }
 }
 
-// ============================================================================
 // dns_resolv_parse_response() tests
-// ============================================================================
 
 // Helper: build a minimal DNS response packet
 static int build_test_response(uint8_t* buf, int buflen, uint16_t txid, uint8_t rcode,
@@ -288,9 +284,7 @@ TEST_CASE("dns_resolv_parse_response() rejects bad responses", "[dns][response]"
     }
 }
 
-// ============================================================================
 // CNAME handling tests
-// ============================================================================
 
 TEST_CASE("dns_resolv_parse_response() handles CNAME then A record", "[dns][response][cname]") {
     // Build a response with CNAME followed by A record
@@ -382,9 +376,7 @@ TEST_CASE("dns_resolv_parse_response() handles CNAME then A record", "[dns][resp
     CHECK(std::string(ip_str) == "10.20.30.40");
 }
 
-// ============================================================================
 // dns_resolv_get_nameservers_from() tests
-// ============================================================================
 
 TEST_CASE("dns_resolv_get_nameservers_from() parses resolv.conf", "[dns][resolv]") {
     char nameservers[DNS_RESOLV_MAX_NAMESERVERS][DNS_RESOLV_NAMESERVER_LEN];

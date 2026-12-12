@@ -29,9 +29,7 @@
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
-// ============================================================================
 // Fixture: isolated temp directory and its own CrashReporter
-// ============================================================================
 
 // Friend-class access pattern (L065): keep test-only knobs out of the
 // production CrashReporter API.
@@ -86,9 +84,7 @@ class CrashReporterTestFixture {
     CrashReporter cr;
 };
 
-// ============================================================================
 // Detection Tests [crash_reporter]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashReporterTestFixture,
                  "CrashReporter: has_crash_report returns true when crash.txt exists",
@@ -113,9 +109,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     REQUIRE_FALSE(cr.has_crash_report());
 }
 
-// ============================================================================
 // Report Collection [crash_reporter]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashReporterTestFixture,
                  "CrashReporter: collect_report parses signal from crash.txt", "[crash_reporter]") {
@@ -365,9 +359,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: crash reports carry t
     CHECK(cr.report_to_text(report).find(report.platform + " / creator5-pro") != std::string::npos);
 }
 
-// ============================================================================
 // Log Tail [crash_reporter]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: get_log_tail returns last 50 lines",
                  "[crash_reporter]") {
@@ -493,9 +485,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     REQUIRE(report.log_tail.find("post_crash_after_restart") == std::string::npos);
 }
 
-// ============================================================================
 // Report Formatting [crash_reporter]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashReporterTestFixture,
                  "CrashReporter: report_to_json includes all required fields", "[crash_reporter]") {
@@ -600,9 +590,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: report_to_text includ
     REQUIRE(text.find("Version") != std::string::npos);
 }
 
-// ============================================================================
 // GitHub URL Generation [crash_reporter]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: the GitHub issue body names the board",
                  "[crash_reporter]") {
@@ -668,9 +656,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     REQUIRE(url.find("https://github.com") == 0);
 }
 
-// ============================================================================
 // File Save [crash_reporter]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashReporterTestFixture,
                  "CrashReporter: save_to_file creates crash_report.txt in config dir",
@@ -729,9 +715,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: save_to_file returns 
     cr.init(temp_dir_.string());
 }
 
-// ============================================================================
 // Singleton Lifecycle [crash_reporter]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: re-init resets state cleanly",
                  "[crash_reporter]") {
@@ -773,9 +757,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: shutdown clears state
     cr.init(temp_dir_.string());
 }
 
-// ============================================================================
 // Fingerprint & Deduplication [crash_reporter]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: fingerprint matches server-side formula",
                  "[crash_reporter]") {
@@ -835,9 +817,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     helix::CrashHistory::instance().shutdown();
 }
 
-// ============================================================================
 // Phase 2: Fault Info & Register State in CrashReport [crash_reporter]
-// ============================================================================
 
 /// Helper to write a V2 crash file with fault/register fields
 void write_crash_file_v2(const fs::path& dir, int signal = 11, const std::string& name = "SIGSEGV",
@@ -956,9 +936,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: generate_github_url i
     REQUIRE(url.size() <= 2000);
 }
 
-// ============================================================================
 // Phase 3: Stack Dump, Extra Registers, Full Memory Map [crash_reporter]
-// ============================================================================
 
 /// Helper to write a V3 crash file with stack dump, extra registers, and memory map
 void write_crash_file_v3(const fs::path& dir) {
@@ -1050,9 +1028,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     REQUIRE(j["memory_map"].size() == 3);
 }
 
-// ============================================================================
 // Heap snapshot clock plausibility
-// ============================================================================
 //
 // The snapshot is taken by the running process, so its age can never exceed the
 // process uptime. One debug bundle reported 120036989ms (33.3h) against a 9.8h

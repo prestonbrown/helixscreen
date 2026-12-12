@@ -8,9 +8,7 @@
 
 using namespace helix::mesh;
 
-// ============================================================================
 // Construction & Dimensions
-// ============================================================================
 
 TEST_CASE("PixelBuffer: dimensions and stride", "[bed_mesh]") {
     PixelBuffer buf(100, 50);
@@ -34,9 +32,7 @@ TEST_CASE("PixelBuffer: 1x1 buffer", "[bed_mesh]") {
     REQUIRE(buf.stride() == 4);
 }
 
-// ============================================================================
 // clear()
-// ============================================================================
 
 TEST_CASE("PixelBuffer: clear fills all pixels", "[bed_mesh]") {
     PixelBuffer buf(3, 2);
@@ -69,9 +65,7 @@ TEST_CASE("PixelBuffer: clear with zeros", "[bed_mesh]") {
     CHECK(p[3] == 0);
 }
 
-// ============================================================================
 // set_pixel() & BGRA byte order
-// ============================================================================
 
 TEST_CASE("PixelBuffer: set_pixel writes correct BGRA values", "[bed_mesh]") {
     PixelBuffer buf(4, 4);
@@ -107,9 +101,7 @@ TEST_CASE("PixelBuffer: set_pixel at corners", "[bed_mesh]") {
     CHECK(buf.pixel_at(9, 9)[2] == 50);
 }
 
-// ============================================================================
 // Out-of-bounds safety
-// ============================================================================
 
 TEST_CASE("PixelBuffer: out-of-bounds set_pixel is no-op", "[bed_mesh]") {
     PixelBuffer buf(5, 5);
@@ -153,9 +145,7 @@ TEST_CASE("PixelBuffer: operations on zero-size buffer", "[bed_mesh]") {
     CHECK(buf.pixel_at(0, 0) == nullptr);
 }
 
-// ============================================================================
 // fill_hline()
-// ============================================================================
 
 TEST_CASE("PixelBuffer: fill_hline draws correct span", "[bed_mesh]") {
     PixelBuffer buf(10, 5);
@@ -230,9 +220,7 @@ TEST_CASE("PixelBuffer: fill_hline zero or negative width is no-op", "[bed_mesh]
     }
 }
 
-// ============================================================================
 // Alpha blending
-// ============================================================================
 
 TEST_CASE("PixelBuffer: fill_hline alpha blending", "[bed_mesh]") {
     PixelBuffer buf(5, 1);
@@ -298,9 +286,7 @@ TEST_CASE("PixelBuffer: alpha blend mid-value accuracy", "[bed_mesh]") {
     CHECK(p[0] <= 26);
 }
 
-// ============================================================================
 // draw_line()
-// ============================================================================
 
 TEST_CASE("PixelBuffer: draw_line horizontal", "[bed_mesh]") {
     PixelBuffer buf(20, 10);
@@ -382,9 +368,7 @@ TEST_CASE("PixelBuffer: draw_line clipped to bounds", "[bed_mesh]") {
     CHECK(buf.pixel_at(5, 5)[2] == 255);
 }
 
-// ============================================================================
 // fill_triangle_solid()
-// ============================================================================
 
 TEST_CASE("BedMeshBuffer solid triangle fill", "[bed_mesh]") {
     SECTION("fills interior pixels") {
@@ -492,9 +476,7 @@ TEST_CASE("BedMeshBuffer solid triangle fill", "[bed_mesh]") {
     }
 }
 
-// ============================================================================
 // fill_triangle_gradient()
-// ============================================================================
 
 TEST_CASE("BedMeshBuffer gradient triangle fill", "[bed_mesh]") {
     SECTION("produces color interpolation near vertices") {

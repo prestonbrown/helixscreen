@@ -215,9 +215,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     process_lvgl(400);
 }
 
-// ============================================================================
 // A modal over a screen that changes beneath it
-// ============================================================================
 //
 // A modal's backdrop is a picture of the screen taken when it opened. A dialog
 // that stays up while navigation changes the screen beneath it (a stacked

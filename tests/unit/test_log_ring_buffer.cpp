@@ -52,9 +52,7 @@ void init_console_logging(spdlog::level::level_enum level = spdlog::level::warn)
 
 } // namespace
 
-// ============================================================================
 // tail_ring_buffer() basics
-// ============================================================================
 
 TEST_CASE("tail_ring_buffer captures emitted lines newest-last", "[log_ring][subprocess]") {
     const auto child = helix::run_in_forked_child([] {
@@ -213,9 +211,7 @@ TEST_CASE("set_runtime_level keeps the ring buffer capturing DEBUG at WARN",
     REQUIRE(child.value("effective") == std::to_string(spdlog::level::warn));
 }
 
-// ============================================================================
 // init_early() → init() handoff
-// ============================================================================
 
 TEST_CASE("init_early installs a ring sink whose contents survive into init",
           "[log_ring][subprocess]") {
@@ -301,9 +297,7 @@ TEST_CASE("init_early installs a ring sink whose contents survive into init",
     REQUIRE(child.value("rebuilt").find("early-config-marker-INFO-7f3a") == std::string::npos);
 }
 
-// ============================================================================
 // tail_best() prefers the ring buffer
-// ============================================================================
 
 TEST_CASE("tail_best prefers the ring buffer over file/syslog when populated",
           "[log_ring][subprocess]") {
@@ -342,9 +336,7 @@ TEST_CASE("tail_best honors an explicit paths list and skips the ring buffer",
             std::string::npos);
 }
 
-// ============================================================================
 // init_early() routes libhv into spdlog
-// ============================================================================
 
 TEST_CASE("init_early sends libhv's log lines into the ring",
           "[log_ring][libhv][1317][subprocess]") {

@@ -480,9 +480,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(green_right == 0);
 }
 
-// ============================================================================
 // Hubs: a box only where two or more routes enter one nozzle
-// ============================================================================
 
 namespace {
 
@@ -994,9 +992,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Overview canvas: the buffer setters carry pos
     lv_obj_delete(canvas);
 }
 
-// ----------------------------------------------------------------------------
 // The junction row: hub boxes never overlap each other or a direct drop.
-// ----------------------------------------------------------------------------
 
 namespace {
 
@@ -1227,10 +1223,8 @@ TEST_CASE("Overview plan: a crowded junction row narrows its boxes, never below 
     }
 }
 
-// ----------------------------------------------------------------------------
 // Route spacing: on the rigs the mocks model, no two routes cross or run closer
 // than a haloed tube's width, except where they deliberately meet inside a box.
-// ----------------------------------------------------------------------------
 
 namespace {
 

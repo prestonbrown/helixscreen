@@ -45,9 +45,7 @@ using helix::Axis;
 using helix::JogButtonStep;
 using helix::MotionLayout;
 
-// ============================================================================
 // Pure helpers
-// ============================================================================
 
 TEST_CASE("jog steps: distances sort ascending and duplicates merge", "[motion-layout]") {
     // The shipped table: Coarse inner repeats Fine outer, Turbo inner Coarse outer.
@@ -140,9 +138,7 @@ TEST_CASE_METHOD(HelixTestFixture, "motion layout setting defaults to the pad an
     s.set_motion_layout(MotionLayout::Pad);
 }
 
-// ============================================================================
 // Panel
-// ============================================================================
 
 namespace {
 

@@ -23,9 +23,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Test Fixtures
-// ============================================================================
 
 class HelixPrintAPITestFixture : public LVGLTestFixture {
   public:
@@ -56,9 +54,7 @@ class HelixPrintAPITestFixture : public LVGLTestFixture {
     ModifiedPrintResult modified_print_result;
 };
 
-// ============================================================================
 // Plugin Detection Tests
-// ============================================================================
 
 TEST_CASE_METHOD(HelixPrintAPITestFixture, "HelixPrint API - has_helix_plugin initial state",
                  "[print][api]") {
@@ -90,9 +86,7 @@ TEST_CASE_METHOD(HelixPrintAPITestFixture,
     REQUIRE(state.plugin_status_state().service_has_helix_plugin() == false);
 }
 
-// ============================================================================
 // Fallback Test Client
-// ============================================================================
 //
 // Scripts two RPC methods to exercise the resilience fallback in
 // start_modified_print(): the helix_print plugin's print_modified endpoint
@@ -305,9 +299,7 @@ TEST_CASE("HelixPrint API - a print_modified refused as invalid is final", "[pri
     CHECK(error_code == 400);
 }
 
-// ============================================================================
 // print_modified's own RPC ceiling, and what the fallback may act on
-// ============================================================================
 
 TEST_CASE("print_modified outlives a print-start macro that heats synchronously",
           "[print][api][1451]") {
@@ -396,9 +388,7 @@ TEST_CASE("a print_modified refused for space is final: no stock start replaces 
     CHECK_FALSE(helix::screen_start_ledger().withdraw_any());
 }
 
-// ============================================================================
 // Modified Print API Validation Tests (v2.0 - Path-Based)
-// ============================================================================
 
 TEST_CASE_METHOD(HelixPrintAPITestFixture,
                  "HelixPrint API - start_modified_print validates original filename",
@@ -515,9 +505,7 @@ TEST_CASE_METHOD(HelixPrintAPITestFixture,
     }
 }
 
-// ============================================================================
 // ModifiedPrintResult Structure Tests
-// ============================================================================
 
 TEST_CASE("HelixPrint API - ModifiedPrintResult structure", "[print][api]") {
     ModifiedPrintResult result;
@@ -542,9 +530,7 @@ TEST_CASE("HelixPrint API - ModifiedPrintResult structure", "[print][api]") {
     }
 }
 
-// ============================================================================
 // Modification List Tests
-// ============================================================================
 
 TEST_CASE_METHOD(HelixPrintAPITestFixture, "HelixPrint API - handles empty modifications list",
                  "[print][api]") {
@@ -586,9 +572,7 @@ TEST_CASE_METHOD(HelixPrintAPITestFixture, "HelixPrint API - handles multiple mo
     }
 }
 
-// ============================================================================
 // Path Format Tests (v2.0 API)
-// ============================================================================
 
 TEST_CASE_METHOD(HelixPrintAPITestFixture, "HelixPrint API - accepts various valid temp paths",
                  "[print][api]") {

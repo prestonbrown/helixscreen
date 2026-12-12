@@ -45,9 +45,7 @@ TEST_CASE("PrinterState: printer type lookup is case-insensitive",
     REQUIRE_FALSE(state.profile_state().pre_print_option_set().empty());
 }
 
-// ============================================================================
 // Capability answers that arrive before the subjects exist
-// ============================================================================
 
 /**
  * Discovery runs on the WebSocket thread and its answers reach PrinterState
@@ -170,9 +168,7 @@ TEST_CASE("PrinterCapabilitiesState: the ripple check needs an accelerometer and
     caps.deinit_subjects();
 }
 
-// ============================================================================
 // External z-offset persistence override (prestonbrown/helixscreen#1401)
-// ============================================================================
 
 TEST_CASE("PrinterState: an external z-offset persistence provider forces firmware-managed save",
           "[printer_state][capabilities][1401]") {
@@ -211,9 +207,7 @@ TEST_CASE("PrinterState: an external z-offset persistence provider forces firmwa
     REQUIRE(lv_subject_get_int(state.profile_state().get_z_offset_can_save_subject()) == 1);
 }
 
-// ============================================================================
 // Refuting an over-matched persistence provider (prestonbrown/helixscreen#1401)
-// ============================================================================
 //
 // One provider row is keyed on the SET_GCODE_OFFSET wrapper object, which
 // proves a wrapper is installed but not that it stores the offset - benign
@@ -406,9 +400,7 @@ TEST_CASE("PrinterState: the enclosure top follows status frames",
     }
 }
 
-// ============================================================================
 // Z-offset strategy from the discovered Z endstop
-// ============================================================================
 
 namespace {
 

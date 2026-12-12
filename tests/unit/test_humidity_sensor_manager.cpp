@@ -102,9 +102,7 @@ class HumiditySensorTestFixture : public LVGLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // Type Helper Tests (humidity_sensor_types.h)
-// ============================================================================
 
 TEST_CASE("HumiditySensorTypes - role string conversion", "[humidity][types]") {
     SECTION("humidity_role_to_string") {
@@ -167,13 +165,9 @@ TEST_CASE("HumiditySensorTypes - type string conversion", "[humidity][types]") {
     }
 }
 
-// ============================================================================
 // Sensor Discovery Tests
-// ============================================================================
 
-// ============================================================================
 // Discovery
-// ============================================================================
 
 TEST_CASE_METHOD(HumiditySensorTestFixture, "HumiditySensorManager - discovery",
                  "[humidity][discovery]") {
@@ -233,9 +227,7 @@ TEST_CASE_METHOD(HumiditySensorTestFixture, "HumiditySensorManager - discovery",
     }
 }
 
-// ============================================================================
 // Roles
-// ============================================================================
 
 TEST_CASE_METHOD(HumiditySensorTestFixture, "HumiditySensorManager - roles", "[humidity][roles]") {
     SECTION("Sensors named chamber and dryer take CHAMBER and DRYER") {
@@ -281,9 +273,7 @@ TEST_CASE_METHOD(HumiditySensorTestFixture, "HumiditySensorManager - roles", "[h
     }
 }
 
-// ============================================================================
 // Status and subject
-// ============================================================================
 
 TEST_CASE_METHOD(HumiditySensorTestFixture, "HumiditySensorManager - chamber humidity subject",
                  "[humidity][state]") {

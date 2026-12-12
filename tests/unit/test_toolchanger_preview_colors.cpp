@@ -102,9 +102,7 @@ std::set<int> tools_in_layer(GCodeStreamingController& ctrl, size_t layer) {
 
 } // namespace
 
-// ============================================================================
 // A. The streaming layer index is tool-aware
-// ============================================================================
 
 TEST_CASE("Layer index: a standalone T survives leading whitespace",
           "[gcode][toolchanger][layer_index]") {
@@ -219,9 +217,7 @@ TEST_CASE("Layer index: a per-layer entry stays 40 bytes", "[gcode][toolchanger]
     REQUIRE(sizeof(StreamingLayerEntry) == 40);
 }
 
-// ============================================================================
 // B. The used-tool set and per-tool info are available in streaming mode
-// ============================================================================
 
 TEST_CASE("Streaming: the index answers which tools the file prints with",
           "[gcode][toolchanger][streaming]") {
@@ -290,9 +286,7 @@ TEST_CASE("build_used_tool_info: tools outside the palette are dropped, empty se
     }
 }
 
-// ============================================================================
 // D. A shorter override vector must not discard slicer palette entries
-// ============================================================================
 
 TEST_CASE("Palette: a shorter override vector does not truncate the slicer palette",
           "[gcode][toolchanger][palette]") {
@@ -405,9 +399,7 @@ TEST_CASE("Palette: a longer override vector still grows the palette",
     REQUIRE(lv_color_to_u32(pal.resolve(2, sentinel)) == lv_color_to_u32(lv_color_hex(0xCCCCCC)));
 }
 
-// ============================================================================
 // F. ONE colour rule: colour(tool N) = colour of the lane that actually prints N
-// ============================================================================
 
 namespace {
 
@@ -543,9 +535,7 @@ TEST_CASE("Routing: a tool routed to an EMPTY lane resolves unknown, not to its 
     REQUIRE(colors[1] == 0x080A0D); // the loaded head still answers normally
 }
 
-// ============================================================================
 // effective_routing — which map may answer when the backend publishes nothing
-// ============================================================================
 //
 // This is the seam the identity answer came back through. The pure colour
 // resolver already refused an empty routing, but its CALLER substituted the

@@ -157,9 +157,7 @@ const std::vector<std::string> kTwoSensors = {"extruder", "temperature_sensor ch
 
 } // namespace
 
-// ============================================================================
 // Discovery and reconcile
-// ============================================================================
 
 TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: discover adopts objects of its kinds",
                  "[sensor_manager_base]") {
@@ -189,9 +187,7 @@ TEST_CASE_METHOD(SensorManagerFixture,
     CHECK(role_of_name("temperature_sensor board") == kChamber);
 }
 
-// ============================================================================
 // Roles
-// ============================================================================
 
 TEST_CASE_METHOD(SensorManagerFixture,
                  "SensorManager: set_role takes an exclusive role from the other holder",
@@ -214,9 +210,7 @@ TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: a shared role keeps both 
     CHECK(role_of_name("temperature_sensor board") == kAux);
 }
 
-// ============================================================================
 // Publishing and threading
-// ============================================================================
 
 TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: sync mode refreshes inline",
                  "[sensor_manager_base]") {
@@ -305,9 +299,7 @@ TEST_CASE_METHOD(SensorManagerFixture,
     CHECK(mgr.refresh_count == before + 2);
 }
 
-// ============================================================================
 // Settings persistence
-// ============================================================================
 
 // Each fixture is a settings shape users have on disk today. It goes through the
 // real manager: discovery of its sensors, load_settings(), then save_settings().
@@ -396,9 +388,7 @@ TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: an unknown saved role rea
     CHECK(SensorManagerTestAccess::settings_json(mgr)["sensors"][0]["role"] == "none");
 }
 
-// ============================================================================
 // Settings rows
-// ============================================================================
 
 TEST_CASE_METHOD(SensorManagerFixture,
                  "SensorManager: offered_roles lists offered roles in RoleSpec order",
@@ -439,9 +429,7 @@ TEST_CASE_METHOD(SensorManagerFixture,
     CHECK(mgr.row(5).name.empty());
 }
 
-// ============================================================================
 // Registry
-// ============================================================================
 
 TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: the registry walks registered managers",
                  "[sensor_manager_base]") {
@@ -461,9 +449,7 @@ TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: the registry walks regist
     CHECK(mgr.sensor_count() == 2);
 }
 
-// ============================================================================
 // DynamicSubjectMap
-// ============================================================================
 
 TEST_CASE("DynamicSubjectMap removes subjects for vanished keys and expires their lifetime",
           "[sensor_manager_base]") {
@@ -504,9 +490,7 @@ TEST_CASE("DynamicSubjectMap removes subjects for vanished keys and expires thei
     CHECK_FALSE(*a_life);
 }
 
-// ============================================================================
 // The configfile pass
-// ============================================================================
 
 TEST_CASE("Only managers that read config sections rediscover on the configfile pass",
           "[sensor_manager_base]") {

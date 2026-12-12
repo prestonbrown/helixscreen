@@ -201,9 +201,7 @@ TEST_CASE_METHOD(CalibrationSendFixture,
     CHECK(accept_sends() == "SET_GCODE_OFFSET Z=-0.150");
 }
 
-// ============================================================================
 // The per-printer Z-offset save setting (#1766)
-// ============================================================================
 
 namespace {
 
@@ -347,9 +345,7 @@ TEST_CASE_METHOD(CalibrationSendFixture, "Calibration accept: an eddy probe save
     CHECK(after_accept(sent) == std::vector<std::string>{"SAVE_CONFIG"});
 }
 
-// ============================================================================
 // Deactivation: only walking away abandons a run
-// ============================================================================
 
 namespace {
 
@@ -426,9 +422,7 @@ TEST_CASE_METHOD(CalibrationSendFixture,
     CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::COMPLETE);
 }
 
-// ============================================================================
 // A failed run does not leave Klipper in a manual probe session
-// ============================================================================
 
 namespace {
 
@@ -507,9 +501,7 @@ TEST_CASE_METHOD(CalibrationSendFixture,
     CHECK(client.last_send_script().empty());
 }
 
-// ============================================================================
 // Start: the head goes over the plate centre before the calibrate command
-// ============================================================================
 
 namespace {
 
@@ -1285,9 +1277,7 @@ TEST_CASE_METHOD(CalibrationSendFixture,
     lv_subject_set_int(lv_xml_get_subject(nullptr, "zoffset_warm_bed"), 0);
 }
 
-// ============================================================================
 // Guided run: open_for_run() stages the result and hands it back on Continue
-// ============================================================================
 
 namespace {
 

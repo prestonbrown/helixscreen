@@ -454,9 +454,7 @@ TEST_CASE_METHOD(PreStartGateFixture,
     CHECK(errors[0].rfind("Failed to start print: ", 0) == 0);
 }
 
-// ============================================================================
 // printer.print.start's own RPC ceiling
-// ============================================================================
 
 TEST_CASE("start_print outlives a print-start macro that heats synchronously",
           "[moonraker][job][pre_start][1451]") {

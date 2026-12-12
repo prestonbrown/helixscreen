@@ -21,9 +21,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // Regex Parsing Tests (standalone, no collector instance needed)
-// ============================================================================
 
 namespace {
 
@@ -60,9 +58,7 @@ bool is_error_line(const std::string& line) {
 
 } // namespace
 
-// ============================================================================
 // Regex Parsing Tests
-// ============================================================================
 
 TEST_CASE("BedMeshCollector parses 'Probing point X/Y' format", "[bed_mesh_collector][regex]") {
     int current = 0, total = 0;
@@ -149,9 +145,7 @@ TEST_CASE("BedMeshCollector rejects invalid lines", "[bed_mesh_collector][regex]
     }
 }
 
-// ============================================================================
 // Completion Detection Tests
-// ============================================================================
 
 TEST_CASE("BedMeshCollector detects completion markers", "[bed_mesh_collector][completion]") {
     SECTION("standard completion message") {
@@ -173,9 +167,7 @@ TEST_CASE("BedMeshCollector detects completion markers", "[bed_mesh_collector][c
     }
 }
 
-// ============================================================================
 // Error Detection Tests
-// ============================================================================
 
 TEST_CASE("BedMeshCollector detects error markers", "[bed_mesh_collector][error]") {
     SECTION("emergency error prefix") {
@@ -200,9 +192,7 @@ TEST_CASE("BedMeshCollector detects error markers", "[bed_mesh_collector][error]
     }
 }
 
-// ============================================================================
 // Progress Callback Integration Tests
-// ============================================================================
 
 TEST_CASE("BedMeshCollector progress callback receives correct values",
           "[bed_mesh_collector][callback]") {
@@ -276,9 +266,7 @@ TEST_CASE("BedMeshCollector handles mixed format progress lines",
     REQUIRE(progress_calls[3].first == 4);
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE("BedMeshCollector handles edge case probe counts", "[bed_mesh_collector][edge]") {
     int current = 0, total = 0;
@@ -302,9 +290,7 @@ TEST_CASE("BedMeshCollector handles edge case probe counts", "[bed_mesh_collecto
     }
 }
 
-// ============================================================================
 // Probe Samples Per Point (fallback "probe at" path)
-// ============================================================================
 
 /**
  * @brief Drive the real ProbePointCounter over a linear sweep of mesh points
@@ -386,9 +372,7 @@ TEST_CASE("is_probe_result_line detects standard Klipper probe output",
     REQUIRE_FALSE(helix::is_probe_result_line("ok"));
 }
 
-// ============================================================================
 // parse_probe_position — underpins sample deduplication
-// ============================================================================
 
 TEST_CASE("parse_probe_position extracts X,Y from comma-separated form",
           "[bed_mesh_collector][probe_position]") {
@@ -421,9 +405,7 @@ TEST_CASE("parse_probe_position rejects non-probe lines", "[bed_mesh_collector][
     REQUIRE_FALSE(helix::parse_probe_position("probe at is z=0").has_value());
 }
 
-// ============================================================================
 // parse_adapted_probe_count — stock Klipper adaptive bed_mesh signal
-// ============================================================================
 
 TEST_CASE("parse_adapted_probe_count extracts N*M from Klipper line",
           "[bed_mesh_collector][adapted]") {
@@ -473,9 +455,7 @@ TEST_CASE("parse_adapted_probe_count rejects unrelated lines", "[bed_mesh_collec
     REQUIRE_FALSE(helix::parse_adapted_probe_count("").has_value());
 }
 
-// ============================================================================
 // Sample dedupe — drives the REAL helix::ProbePointCounter
-// ============================================================================
 //
 // A local reimplementation of the dedupe rule stays green while the production
 // collector does no dedupe at all and divides by a config-derived sample count
@@ -751,10 +731,8 @@ TEST_CASE("ProbePointCounter reset clears both counters", "[bed_mesh_collector][
     REQUIRE(counter.feed(probe_line(20.0, 10.0)) == 1);
 }
 
-// ============================================================================
 // Standalone probes: a PROBE command's samples end in "Result is z=" and are
 // not mesh points
-// ============================================================================
 
 namespace {
 

@@ -25,9 +25,7 @@
 using namespace helix;
 using json = nlohmann::json;
 
-// ============================================================================
 // 1. File list response parsing - result extraction
-// ============================================================================
 
 TEST_CASE("File list response with result wrapper is parsed correctly", "[accel_csv][parsing]") {
     // Simulate the JSON-RPC response format: {"result": [{...}, ...]}
@@ -81,9 +79,7 @@ TEST_CASE("File list response without result field is handled", "[accel_csv][par
     REQUIRE_FALSE(null_result["result"].is_array());
 }
 
-// ============================================================================
 // 2. CSV content response parsing - result extraction
-// ============================================================================
 
 TEST_CASE("CSV content response extracts string from result", "[accel_csv][parsing]") {
     std::string expected_csv = "#time,accel_x,accel_y,accel_z\n"
@@ -106,9 +102,7 @@ TEST_CASE("CSV content response extracts string from result", "[accel_csv][parsi
     }
 }
 
-// ============================================================================
 // 3. Mock data_store file list
-// ============================================================================
 
 TEST_CASE("Mock returns data_store accelerometer files", "[accel_csv][mock]") {
     PrinterState state;
@@ -153,9 +147,7 @@ TEST_CASE("Mock returns data_store accelerometer files", "[accel_csv][mock]") {
     CHECK(found_y);
 }
 
-// ============================================================================
 // 4. Mock server.files.get_file returns CSV content
-// ============================================================================
 
 TEST_CASE("Mock get_file returns CSV content for accelerometer data", "[accel_csv][mock]") {
     PrinterState state;

@@ -91,9 +91,7 @@ AquaWater calm_water() {
 
 } // namespace
 
-// ============================================================================
 // AquaWater
-// ============================================================================
 
 TEST_CASE("the tank modes keep the dispersion relation", "[screensaver][aqua]") {
     AquaWater water;
@@ -208,9 +206,7 @@ TEST_CASE("evaluate allocates nothing", "[screensaver][aqua]") {
     CHECK(water.heap_bytes() == 0);
 }
 
-// ============================================================================
 // AquaSplashes: Preston's droplet rule
-// ============================================================================
 
 TEST_CASE("a droplet is removed only once it is below the surface at its own position",
           "[screensaver][aqua][droplets]") {
@@ -341,9 +337,7 @@ TEST_CASE("droplets stay inside the tank depth", "[screensaver][aqua][droplets]"
     samples.done(2 * flying);
 }
 
-// ============================================================================
 // Rings and layout
-// ============================================================================
 
 TEST_CASE("the rings fill through the day, the hour and the minute", "[screensaver][aqua][clock]") {
     const int32_t t1 = 10 * 3600 + 30 * 60 + 15;
@@ -627,9 +621,7 @@ TEST_CASE("the clock fits in the water at every drift and screen size",
     }
 }
 
-// ============================================================================
 // AquaSim
-// ============================================================================
 
 TEST_CASE("aqua draws the same frames on several lanes as on one", "[screensaver][aqua]") {
     const size_t lanes = GENERATE(size_t{2}, size_t{3});
@@ -1041,9 +1033,7 @@ TEST_CASE("aqua frames and step-downs never grow the heap, and the still rung ke
     CHECK(sim.heap_bytes() == 0);
 }
 
-// ============================================================================
 // AquaScreensaver
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "the aqua saver shows the print its source reports",
                  "[screensaver][aqua]") {

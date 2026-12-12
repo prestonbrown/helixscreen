@@ -179,10 +179,8 @@ TEST_CASE("The non-Native backends answer their own remap strategy", "[ams][stra
     CHECK(ace.get_remap_strategy() == AmsBackend::RemapStrategy::None);
 }
 
-// ---------------------------------------------------------------------------
 // remap_ready(): a backend can be BUILT to remap and not be able to yet, because the
 // firmware object it writes through has not been discovered. Only AD5X IFS has such a gate.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("Backends declare remap readiness, defaulting to ready", "[ams][strategy]") {
     SECTION("A backend with no discovery gate is ready on construction") {
@@ -277,13 +275,11 @@ TEST_CASE("remap_is_persistent separates the routes that outlive the send", "[am
     CHECK_FALSE(helix::printer::remap_is_persistent(RS::None));
 }
 
-// ---------------------------------------------------------------------------
 // owns_tool_mapping_table(): a DIFFERENT question, and the U1 is where the two
 // part company. It decides whether AmsState hands ToolState an AMS tool->slot
 // topology or leaves it enumerating extruders. Routing it through remap
 // capability would give the U1 — four independent extruders, remapped through a
 // pre-print send, owning no table — a topology it has never had.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("owns_tool_mapping_table is answered independently of remap capability",
           "[ams][strategy]") {
@@ -320,11 +316,9 @@ TEST_CASE("owns_tool_mapping_table is answered independently of remap capability
     }
 }
 
-// ---------------------------------------------------------------------------
 // requires_preprint_send(): a backend capability that gates whether
 // PrintStartController must emit build_preprint_gcode() BEFORE PRINT_START. Only
 // Snapmaker U1 needs the pre-send; everyone else takes the synchronous start path.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("Only Snapmaker requires a pre-print send", "[ams][strategy][preprint]") {
     SnapmakerProbe sm;

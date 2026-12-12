@@ -232,9 +232,7 @@ TEST_CASE_METHOD(AnimatorPrefFixture, "the preference does not pulse a heater th
     animator.detach();
 }
 
-// ============================================================================
 // Pulse cost — the per-frame path must write less, and look identical.
-// ============================================================================
 
 // The pulse moves the opacity and nothing else, so a step that skips the colour
 // write must still leave the state colour on the icon.
@@ -328,9 +326,7 @@ TEST_CASE_METHOD(AnimatorPrefFixture, "a wrapper's child icon follows the tint a
     animator.detach();
 }
 
-// ============================================================================
 // Move semantics — the pulse and the observers must follow the object.
-// ============================================================================
 
 // A move leaves the source a corpse the caller is free to destroy. Anything
 // still registered against it — the pulse animation's `var`, the preference

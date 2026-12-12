@@ -139,9 +139,7 @@ void configure_tools(int count, int active_index = 0) {
 
 } // namespace
 
-// ============================================================================
 // NozzleTempsWidget
-// ============================================================================
 
 TEST_CASE_METHOD(HomeWidgetTeardownFixture,
                  "nozzle_temps drops cached row and bed pointers when the page tree is deleted raw",
@@ -251,9 +249,7 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
     CHECK(NozzleTempsTestAccess::bed_temp_label(*widget) != nullptr);
 }
 
-// ============================================================================
 // ToolSwitcherWidget
-// ============================================================================
 
 namespace {
 
@@ -354,9 +350,7 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
     CHECK(ToolSwitcherTestAccess::tile_root(*attached.widget) == new_tile);
 }
 
-// ============================================================================
 // ThermistorWidget
-// ============================================================================
 
 TEST_CASE_METHOD(HomeWidgetTeardownFixture,
                  "thermistor queued temp apply survives a drain after the tree dies",
@@ -440,9 +434,7 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
     CHECK(ThermistorTestAccess::carousel_name_label(*widget, 1) == nullptr);
 }
 
-// ============================================================================
 // CameraWidget
-// ============================================================================
 //
 // CameraWidget is the only one of these widgets that deliberately does not
 // expire its guard on detach: the MJPEG stream keeps running across a
@@ -591,7 +583,6 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
 
 #endif // HELIX_HAS_CAMERA
 
-// --------------------------------------------------------------------------
 // PrintStatsWidget
 //
 // This one publishes through static lv_subject_t values rather than into its
@@ -600,7 +591,6 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
 // the cached root: detach() calls lv_obj_set_user_data(widget_obj_, nullptr),
 // so a widget_obj_ that outlives its object writes into freed memory on the
 // next teardown.
-// --------------------------------------------------------------------------
 
 TEST_CASE_METHOD(HomeWidgetTeardownFixture,
                  "print_stats drops its cached root when the page tree is deleted raw",
@@ -645,7 +635,6 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
     SUCCEED("tile torn down after the widget without touching freed memory");
 }
 
-// --------------------------------------------------------------------------
 // ShutdownWidget
 //
 // Its verification timer carries a heap VerifyCtx*, not `this`, and its
@@ -653,7 +642,6 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
 // widget. What is left is the same cached-root exposure: detach() calls
 // lv_obj_set_user_data(widget_obj_, nullptr), and it also holds the button
 // pointer it registered a click handler on.
-// --------------------------------------------------------------------------
 
 TEST_CASE_METHOD(HomeWidgetTeardownFixture,
                  "shutdown drops its cached root and button when the page tree is deleted raw",
@@ -699,7 +687,6 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
     SUCCEED("tile torn down after the widget without touching freed memory");
 }
 
-// --------------------------------------------------------------------------
 // NetworkWidget
 //
 // The one here that needs more than pointer drops. Its signal-poll timer holds
@@ -708,7 +695,6 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
 // module-owned static subject rather than the tree, so it is not a UAF by
 // itself — but it keeps polling a screen that is gone, and at process teardown
 // that subject dies first.
-// --------------------------------------------------------------------------
 
 /// Pins the WiFi backend to its mock for the two cases below.
 ///

@@ -101,9 +101,7 @@ bool vec_has(const std::vector<std::string>& v, const std::string& s) {
 
 } // namespace
 
-// ============================================================================
 // Detection
-// ============================================================================
 
 TEST_CASE("tool offsets: a single-toolhead printer has none", "[tool_offsets]") {
     // This is what gates the tune panel's tool selector. A printer with one
@@ -128,9 +126,7 @@ TEST_CASE("tool offsets: klipper-toolchanger needs no extra subscription", "[too
     CHECK(to_::required_status_objects(toolchanger_printer()).empty());
 }
 
-// ============================================================================
 // Precedence: the trap that makes row order load-bearing
-// ============================================================================
 
 TEST_CASE("tool offsets: the TOOL_OFFSET macro outranks klipper-toolchanger", "[tool_offsets]") {
     // A MedusaHC ships [toolchanger] and [tool T0..T3], so it matches BOTH
@@ -220,9 +216,7 @@ TEST_CASE("tool offsets: a printer without per-tool offsets reads nothing", "[to
         to_::read_tool_offset_microns(to_::OffsetReader{}, frame, Axis::Z, 0, "T0").has_value());
 }
 
-// ============================================================================
 // Config casing: detection is case-insensitive, Klipper's keys are not
-// ============================================================================
 
 TEST_CASE("tool offsets: a mixed-case macro is subscribed as printer.cfg spells it",
           "[tool_offsets]") {
@@ -285,9 +279,7 @@ TEST_CASE("tool offsets: a mixed-case macro still owns its frame", "[tool_offset
     CHECK(*to_::read_tool_offset_microns(reader, frame, Axis::Z, 1, "T1") == -200);
 }
 
-// ============================================================================
 // Reading
-// ============================================================================
 
 TEST_CASE("tool offsets: klipper-toolchanger reads off the tool's own object", "[tool_offsets]") {
     const to_::OffsetReader reader = to_::resolve_reader(toolchanger_printer());
@@ -357,9 +349,7 @@ TEST_CASE("tool offsets: a malformed or empty frame is ignored", "[tool_offsets]
                     .has_value());
 }
 
-// ============================================================================
 // Writing and persisting
-// ============================================================================
 
 TEST_CASE("tool offsets: the klipper-toolchanger write is a bare decimal", "[tool_offsets]") {
     // klipper-toolchanger runs VALUE= through Python's ast.literal_eval(), so
@@ -434,9 +424,7 @@ TEST_CASE("tool offsets: a negative tool index emits nothing", "[tool_offsets]")
     CHECK(to_::set_tool_offset_gcode(tool_offset_macro_printer(), Axis::Z, -1, -50).empty());
 }
 
-// ============================================================================
 // Axes: which of X / Y / Z each firmware keeps
-// ============================================================================
 
 TEST_CASE("tool offsets: klipper-toolchanger writes X and Y through their own parameter",
           "[tool_offsets]") {
@@ -608,9 +596,7 @@ TEST_CASE("tool offsets: a malformed X field is not a reading", "[tool_offsets]"
                     .has_value());
 }
 
-// ============================================================================
 // Read-only models: offsets the printer measures and keeps itself
-// ============================================================================
 
 namespace {
 
@@ -710,9 +696,7 @@ TEST_CASE("tool offsets: only klipper-toolchanger's probe offset belongs to T0",
     CHECK_FALSE(to_::probe_reference_tool(stock_medusahc_printer()).has_value());
 }
 
-// ============================================================================
 // Reforge (ff_toolchange): read like klipper-toolchanger, saved by SAVE_CONFIG
-// ============================================================================
 
 namespace {
 

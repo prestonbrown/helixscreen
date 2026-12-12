@@ -145,9 +145,7 @@ std::string expected_fit_reason(const PanelWidgetDef& def) {
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // The placement search, driven directly
-// ---------------------------------------------------------------------------
 
 TEST_CASE("find_catalog_placement places at the origin cell when it is free",
           "[widget_catalog][fit]") {
@@ -215,9 +213,7 @@ TEST_CASE("find_catalog_placement returns nothing on a full grid", "[widget_cata
     CHECK_FALSE(find_catalog_placement(grid, def, 2, 2, CELL, CELL).has_value());
 }
 
-// ---------------------------------------------------------------------------
 // The catalog's rows, under a fit predicate
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Catalog: a widget the fit predicate refuses is dimmed, unclickable and says why",

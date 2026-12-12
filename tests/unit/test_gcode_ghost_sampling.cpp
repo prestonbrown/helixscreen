@@ -187,12 +187,10 @@ TEST_CASE("plan_ghost_sampling: an unsized canvas still yields a usable stride",
     CHECK(plan.count < kGhostMinSampledLayers * 2);
 }
 
-// ---------------------------------------------------------------------------
 // The model's own Z extent, not the canvas, bounds useful work in FRONT view.
 // A layer moves dz * cos(45deg) * scale rows up the screen, so a flat plate
 // spans a few dozen rows however tall the canvas is, and every layer between
 // two samples one row apart is painted over by the next.
-// ---------------------------------------------------------------------------
 
 using helix::gcode::front_view_z_rows;
 using helix::gcode::ghost_model_budget;

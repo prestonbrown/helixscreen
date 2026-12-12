@@ -38,9 +38,7 @@ PlrDetectResult confirmed_detect() {
 
 } // namespace
 
-// ===========================================================================
 // Backend selection
-// ===========================================================================
 
 TEST_CASE("plr_select_backend: no capability markers => NONE", "[plr][backend]") {
     PlrCapabilitySignals caps;
@@ -78,9 +76,7 @@ TEST_CASE("plr_select_backend: both markers => SNAPMAKER wins (no probe needed)"
     REQUIRE(helix::plr_select_backend(caps) == PlrBackendType::SNAPMAKER);
 }
 
-// ===========================================================================
 // Creality availability — BOTH states required
-// ===========================================================================
 
 TEST_CASE("plr_probe_recovery_available: both states true after a completed probe",
           "[plr][backend][creality]") {
@@ -120,9 +116,7 @@ TEST_CASE("plr_probe_recovery_available: idle printer response (both false)",
     REQUIRE(helix::plr_probe_recovery_available(r) == false);
 }
 
-// ===========================================================================
 // Probe response parsing
-// ===========================================================================
 
 TEST_CASE("plr_parse_check_continue_response: idle K1C response parses",
           "[plr][backend][creality]") {
@@ -169,9 +163,7 @@ TEST_CASE("plr_parse_check_continue_response: half a payload => not completed",
     REQUIRE(r.completed == false);
 }
 
-// ===========================================================================
 // Plan building — Snapmaker (must be byte-identical to the pre-refactor gcode)
-// ===========================================================================
 
 TEST_CASE("plr_build_plan: SNAPMAKER uses the fork's restore/clear gcode", "[plr][backend]") {
     PlrRecoveryPlan plan =
@@ -194,9 +186,7 @@ TEST_CASE("plr_build_plan: SNAPMAKER does not depend on the Creality probe", "[p
     REQUIRE(plan.recovery_file.empty()); // prompt degrades to the generic body
 }
 
-// ===========================================================================
 // Plan building — Creality, including the resume-without-detect invariant
-// ===========================================================================
 
 TEST_CASE("plr_build_plan: CREALITY builds SDCARD_PRINT_FILE with ISCONTINUEPRINT=1",
           "[plr][backend][creality]") {
@@ -285,9 +275,7 @@ TEST_CASE("plr_build_plan: CREALITY sends the sidecar path relative and quoted",
     REQUIRE(plan.recovery_file == path);
 }
 
-// ===========================================================================
 // Sidecar path -> SDCARD_PRINT_FILE name
-// ===========================================================================
 
 TEST_CASE("plr_creality_sdcard_relative_name: strips the known data roots", "[plr][backend]") {
     REQUIRE(helix::plr_creality_sdcard_relative_name("/usr/data/printer_data/gcodes/a.gcode") ==
@@ -320,7 +308,6 @@ TEST_CASE("plr_creality_sdcard_relative_name: unrecognizable root left alone", "
             "/somewhere/else/a.gcode");
 }
 
-// ===========================================================================
 // Qidi backend - passive, like Snapmaker's
 //
 // The stock PRINT_START chain (save_last_file) leaves
@@ -328,7 +315,6 @@ TEST_CASE("plr_creality_sdcard_relative_name: unrecognizable root left alone", "
 // CLEAR_LAST_FILE, which sets it false. So the variable reads true at boot
 // after power loss, and ALSO during every normal print, which the offer's
 // printer_idle gate scopes to the boot case.
-// ===========================================================================
 
 TEST_CASE("plr_select_backend: qidi macro + was_interrupted => QIDI", "[plr][backend][qidi]") {
     PlrCapabilitySignals caps;
@@ -517,9 +503,7 @@ TEST_CASE("plr_resume_macro_present: DETECT_INTERRUPTION alone marks Python-comm
     REQUIRE(fields["save_variables"].is_null());
 }
 
-// ===========================================================================
 // Provider table: subscription fields, status readers, availability
-// ===========================================================================
 
 namespace {
 
@@ -653,9 +637,7 @@ TEST_CASE("plr_build_plan: NONE backend yields no actions at all", "[plr][backen
     REQUIRE(plan.discard_available() == false);
 }
 
-// ===========================================================================
 // Filename safety predicate
-// ===========================================================================
 
 TEST_CASE("plr_is_safe_recovery_filename: ordinary names accepted", "[plr][backend]") {
     REQUIRE(helix::plr_is_safe_recovery_filename("benchy.gcode") == true);
@@ -681,9 +663,7 @@ TEST_CASE("plr_is_safe_recovery_filename: shlex quoting characters rejected", "[
     REQUIRE(helix::plr_is_safe_recovery_filename("a\\b.gcode") == false);
 }
 
-// ===========================================================================
 // Sidecar parsing (best-effort filename source)
-// ===========================================================================
 
 TEST_CASE("plr_parse_creality_sidecar: file_path extracted", "[plr][backend][creality]") {
     REQUIRE(helix::plr_parse_creality_sidecar(
@@ -724,9 +704,7 @@ TEST_CASE("plr_parse_power_loss_signal: numeric presence only", "[plr][backend]"
     REQUIRE_FALSE(helix::plr_parse_power_loss_signal(json::object()));
 }
 
-// ===========================================================================
 // GENERIC (HelixPrint plugin) selection: the design's precedence table
-// ===========================================================================
 
 namespace {
 

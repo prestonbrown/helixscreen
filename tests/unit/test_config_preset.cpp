@@ -647,7 +647,6 @@ TEST_CASE_METHOD(PresetConfigFixture, "Config::apply_preset_file integrates with
     TearDown();
 }
 
-// ============================================================================
 // Device-level display/input seeding is scoped to on-device installs
 //
 // A preset's top-level "display" and "input" blocks describe the PRINTER'S OWN
@@ -655,7 +654,6 @@ TEST_CASE_METHOD(PresetConfigFixture, "Config::apply_preset_file integrates with
 // correct when HelixScreen is the thing driving that panel. A separate host (a
 // Pi with its own touchscreen, a desktop) that merely talks to the printer over
 // the network must not inherit them.
-// ============================================================================
 
 /// TEST-NET-1 (RFC 5737). Guaranteed never assigned to a real interface, so
 /// is_moonraker_on_same_host()'s getifaddrs() scan can't accidentally match it
@@ -907,9 +905,7 @@ TEST_CASE_METHOD(PresetConfigFixture,
     TearDown();
 }
 
-// ============================================================================
 // apply_preset_file post-wizard migration 2: default_macros
-// ============================================================================
 
 namespace {
 

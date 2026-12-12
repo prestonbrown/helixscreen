@@ -40,9 +40,7 @@ int remove_compiled_font_sources(const std::string& fonts_dir);
 void remove_extracted_translations(const std::string& target_dir);
 } // namespace helix
 
-// ============================================================================
 // RAII temp directory helper
-// ============================================================================
 
 namespace {
 class TempDir {
@@ -80,9 +78,7 @@ static void write_file(const fs::path& path, const std::string& content) {
     ofs << content;
 }
 
-// ============================================================================
 // Extraction Tests
-// ============================================================================
 
 TEST_CASE("Extracts files from source to target directory", "[android][asset]") {
     TempDir source("asset_src");
@@ -218,9 +214,7 @@ TEST_CASE("Returns FAILED when source directory does not exist", "[android][asse
     REQUIRE(result == AssetExtractionResult::FAILED);
 }
 
-// ============================================================================
 // BUILD_STAMP gate — the APK extraction path's skip/retry policy
-// ============================================================================
 
 TEST_CASE("Build stamp is trimmed of trailing whitespace", "[android][asset][stamp]") {
     CHECK(trim_build_stamp("1754923312345\n") == "1754923312345");
@@ -276,9 +270,7 @@ TEST_CASE("Matching stamps skip extraction", "[android][asset][stamp]") {
     CHECK_FALSE(asset_extraction_can_skip("1754923312345", "1754923300000"));
 }
 
-// ============================================================================
 // Extraction success gate — when the stamp may be recorded
-// ============================================================================
 
 TEST_CASE("A clean extraction may record its stamp", "[android][asset][stamp]") {
     CHECK(asset_extraction_succeeded(12, 12, 0));
@@ -302,9 +294,7 @@ TEST_CASE("An empty manifest is not a successful extraction", "[android][asset][
     CHECK_FALSE(asset_extraction_succeeded(0, 0, 0));
 }
 
-// ============================================================================
 // config/ shipping policy — nothing user-owned leaves the package
-// ============================================================================
 
 TEST_CASE("User config is never extracted from the package", "[android][asset][config]") {
     // A packaged settings.json would carry the packager's moonraker_host and a
@@ -346,9 +336,7 @@ TEST_CASE("Shipped config seeds still extract", "[android][asset][config]") {
     CHECK_FALSE(is_non_shippable_config_file("default_layout.json"));
 }
 
-// ============================================================================
 // User config layer: an update may seed it, never rewrite it
-// ============================================================================
 
 TEST_CASE("config/ and everything under it is the user layer", "[android][asset][config]") {
     CHECK(asset_dir_is_user_layer("config"));
@@ -366,9 +354,7 @@ TEST_CASE("Shipped trees outside config/ are rewritten on update", "[android][as
     CHECK_FALSE(asset_dir_is_user_layer(""));
 }
 
-// ============================================================================
 // App-private storage layout
-// ============================================================================
 
 static bool is_under(const std::string& path, const std::string& dir) {
     return path == dir || path.rfind(dir + "/", 0) == 0;
@@ -404,9 +390,7 @@ TEST_CASE("A trailing slash on the files dir does not leak into the layout",
     CHECK(layout.backup_fallback_dir == "/data/data/org.helixscreen.app/files/.helixscreen");
 }
 
-// ============================================================================
 // Auto Backup rules cover exactly the user's state in that layout
-// ============================================================================
 
 namespace {
 using Rule = std::pair<std::string, std::string>; // {"include"|"exclude", path}
@@ -477,9 +461,7 @@ TEST_CASE("Auto Backup includes the config layer and the settings backups",
     }
 }
 
-// ============================================================================
 // Font C sources left by an earlier install are reclaimed
-// ============================================================================
 
 TEST_CASE("Only font C sources are removed from an extracted fonts dir",
           "[android][asset][fonts]") {

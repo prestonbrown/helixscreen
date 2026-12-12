@@ -10,9 +10,7 @@ using Catch::Approx;
 using helix::audio::shape_for_playback;
 using helix::audio::StepOutput;
 
-// ============================================================================
 // Helper: minimal valid theme JSON
-// ============================================================================
 
 static const char* kMinimalThemeJson = R"({
     "name": "test-theme",
@@ -77,9 +75,7 @@ static const char* kCompleteThemeJson = R"({
     }
 })";
 
-// ============================================================================
 // 1. Parse valid complete theme JSON
-// ============================================================================
 
 TEST_CASE("SoundTheme: parse valid complete theme", "[sound][theme]") {
     auto theme = SoundThemeParser::load_from_string(kCompleteThemeJson);
@@ -116,9 +112,7 @@ TEST_CASE("SoundTheme: parse valid complete theme", "[sound][theme]") {
     CHECK(toggle.steps[1].freq_hz == Approx(1800));
 }
 
-// ============================================================================
 // 2. Note name to frequency
-// ============================================================================
 
 TEST_CASE("SoundTheme: note_to_freq basic notes", "[sound][theme]") {
     // A4 = 440 Hz (concert pitch, the reference)
@@ -173,9 +167,7 @@ TEST_CASE("SoundTheme: note_to_freq invalid notes", "[sound][theme]") {
     CHECK(SoundThemeParser::note_to_freq("H4") == Approx(0.0f));
 }
 
-// ============================================================================
 // 3. Musical durations at 120 BPM
-// ============================================================================
 
 TEST_CASE("SoundTheme: musical_duration_to_ms at 120 BPM", "[sound][theme]") {
     const float bpm = 120.0f;
@@ -204,9 +196,7 @@ TEST_CASE("SoundTheme: invalid musical durations", "[sound][theme]") {
     CHECK(SoundThemeParser::musical_duration_to_ms("4n", 0) == Approx(0.0f)); // 0 BPM = invalid
 }
 
-// ============================================================================
 // 4. ADSR envelope parsing with all fields
-// ============================================================================
 
 TEST_CASE("SoundTheme: ADSR envelope parsing", "[sound][theme]") {
     auto theme = SoundThemeParser::load_from_string(kCompleteThemeJson);
@@ -221,9 +211,7 @@ TEST_CASE("SoundTheme: ADSR envelope parsing", "[sound][theme]") {
     CHECK(env.release_ms == Approx(1));
 }
 
-// ============================================================================
 // 5. ADSR defaults when fields omitted
-// ============================================================================
 
 TEST_CASE("SoundTheme: ADSR defaults from theme defaults", "[sound][theme]") {
     auto theme = SoundThemeParser::load_from_string(kCompleteThemeJson);
@@ -239,9 +227,7 @@ TEST_CASE("SoundTheme: ADSR defaults from theme defaults", "[sound][theme]") {
     CHECK(env.release_ms == Approx(100));
 }
 
-// ============================================================================
 // 6. LFO parsing
-// ============================================================================
 
 TEST_CASE("SoundTheme: LFO parsing with target/rate/depth", "[sound][theme]") {
     auto theme = SoundThemeParser::load_from_string(kCompleteThemeJson);
@@ -255,9 +241,7 @@ TEST_CASE("SoundTheme: LFO parsing with target/rate/depth", "[sound][theme]") {
     CHECK(lfo.depth == Approx(0.5f));
 }
 
-// ============================================================================
 // 7. Sweep parsing
-// ============================================================================
 
 TEST_CASE("SoundTheme: sweep parsing with target/end", "[sound][theme]") {
     auto theme = SoundThemeParser::load_from_string(kCompleteThemeJson);
@@ -270,9 +254,7 @@ TEST_CASE("SoundTheme: sweep parsing with target/end", "[sound][theme]") {
     CHECK(sweep.end_value == Approx(2400));
 }
 
-// ============================================================================
 // 8. Filter parsing
-// ============================================================================
 
 TEST_CASE("SoundTheme: filter parsing with type/cutoff/sweep_to", "[sound][theme]") {
     auto theme = SoundThemeParser::load_from_string(kCompleteThemeJson);
@@ -286,9 +268,7 @@ TEST_CASE("SoundTheme: filter parsing with type/cutoff/sweep_to", "[sound][theme
     CHECK(filter.sweep_to == Approx(4000));
 }
 
-// ============================================================================
 // 9. Step with "note" field uses note_to_freq
-// ============================================================================
 
 TEST_CASE("SoundTheme: step with note field resolves to freq", "[sound][theme]") {
     auto theme = SoundThemeParser::load_from_string(kCompleteThemeJson);
@@ -307,9 +287,7 @@ TEST_CASE("SoundTheme: step with note field resolves to freq", "[sound][theme]")
     CHECK(pc.steps[3].freq_hz == Approx(1046.50f).epsilon(0.01));
 }
 
-// ============================================================================
 // 10. Step with "freq" field uses raw Hz
-// ============================================================================
 
 TEST_CASE("SoundTheme: step with freq field uses raw Hz", "[sound][theme]") {
     auto theme = SoundThemeParser::load_from_string(kCompleteThemeJson);
@@ -319,9 +297,7 @@ TEST_CASE("SoundTheme: step with freq field uses raw Hz", "[sound][theme]") {
     CHECK(tap.steps[0].freq_hz == Approx(4000));
 }
 
-// ============================================================================
 // 11. Step with "pause" field creates pause step
-// ============================================================================
 
 TEST_CASE("SoundTheme: pause step", "[sound][theme]") {
     auto theme = SoundThemeParser::load_from_string(kCompleteThemeJson);
@@ -336,9 +312,7 @@ TEST_CASE("SoundTheme: pause step", "[sound][theme]") {
     CHECK(alert.steps[1].freq_hz == Approx(0));
 }
 
-// ============================================================================
 // 12. Theme defaults applied to steps that omit wave/vel/env
-// ============================================================================
 
 TEST_CASE("SoundTheme: theme defaults applied to steps", "[sound][theme]") {
     auto theme = SoundThemeParser::load_from_string(kCompleteThemeJson);
@@ -355,9 +329,7 @@ TEST_CASE("SoundTheme: theme defaults applied to steps", "[sound][theme]") {
     CHECK(tap.steps[0].velocity == Approx(0.9f)); // explicitly set
 }
 
-// ============================================================================
 // 13. Invalid JSON returns nullopt (not crash)
-// ============================================================================
 
 TEST_CASE("SoundTheme: invalid JSON returns nullopt", "[sound][theme]") {
     CHECK_FALSE(SoundThemeParser::load_from_string("not json at all").has_value());
@@ -367,9 +339,7 @@ TEST_CASE("SoundTheme: invalid JSON returns nullopt", "[sound][theme]") {
     CHECK_FALSE(SoundThemeParser::load_from_string("42").has_value());
 }
 
-// ============================================================================
 // 14. Missing "sounds" key returns nullopt
-// ============================================================================
 
 TEST_CASE("SoundTheme: missing sounds key returns nullopt", "[sound][theme]") {
     const char* json = R"({
@@ -379,9 +349,7 @@ TEST_CASE("SoundTheme: missing sounds key returns nullopt", "[sound][theme]") {
     CHECK_FALSE(SoundThemeParser::load_from_string(json).has_value());
 }
 
-// ============================================================================
 // 15. Empty sounds map is valid
-// ============================================================================
 
 TEST_CASE("SoundTheme: empty sounds map is valid", "[sound][theme]") {
     auto theme = SoundThemeParser::load_from_string(kMinimalThemeJson);
@@ -391,9 +359,7 @@ TEST_CASE("SoundTheme: empty sounds map is valid", "[sound][theme]") {
     CHECK(theme->sounds.empty());
 }
 
-// ============================================================================
 // 16. Unknown wave type defaults to SQUARE with warning
-// ============================================================================
 
 TEST_CASE("SoundTheme: unknown wave type defaults to SQUARE", "[sound][theme]") {
     const char* json = R"({
@@ -414,9 +380,7 @@ TEST_CASE("SoundTheme: unknown wave type defaults to SQUARE", "[sound][theme]") 
     CHECK(step.wave == Waveform::SQUARE);
 }
 
-// ============================================================================
 // 17. Frequency clamped to 20-20000 Hz range
-// ============================================================================
 
 TEST_CASE("SoundTheme: frequency clamped to audible range", "[sound][theme]") {
     const char* json = R"({
@@ -442,9 +406,7 @@ TEST_CASE("SoundTheme: frequency clamped to audible range", "[sound][theme]") {
     CHECK(theme->sounds.at("normal").steps[0].freq_hz == Approx(440));
 }
 
-// ============================================================================
 // 18. Duration clamped to 1-30000 ms
-// ============================================================================
 
 TEST_CASE("SoundTheme: duration clamped to valid range", "[sound][theme]") {
     const char* json = R"({
@@ -466,9 +428,7 @@ TEST_CASE("SoundTheme: duration clamped to valid range", "[sound][theme]") {
     CHECK(theme->sounds.at("long").steps[0].duration_ms == Approx(30000));
 }
 
-// ============================================================================
 // 19. Velocity clamped to 0.0-1.0
-// ============================================================================
 
 TEST_CASE("SoundTheme: velocity clamped to 0.0-1.0", "[sound][theme]") {
     const char* json = R"({
@@ -490,9 +450,7 @@ TEST_CASE("SoundTheme: velocity clamped to 0.0-1.0", "[sound][theme]") {
     CHECK(theme->sounds.at("loud").steps[0].velocity == Approx(1.0f));
 }
 
-// ============================================================================
 // 20. BPM on sound definition overrides theme-level for duration calc
-// ============================================================================
 
 TEST_CASE("SoundTheme: BPM on sound definition used for musical durations", "[sound][theme]") {
     auto theme = SoundThemeParser::load_from_string(kCompleteThemeJson);
@@ -508,9 +466,7 @@ TEST_CASE("SoundTheme: BPM on sound definition used for musical durations", "[so
     CHECK(pc.steps[3].duration_ms == Approx(428.57f).epsilon(0.1));
 }
 
-// ============================================================================
 // 21. Repeat field parsed correctly, defaults to 1
-// ============================================================================
 
 TEST_CASE("SoundTheme: repeat field", "[sound][theme]") {
     auto theme = SoundThemeParser::load_from_string(kCompleteThemeJson);
@@ -523,9 +479,7 @@ TEST_CASE("SoundTheme: repeat field", "[sound][theme]") {
     CHECK(theme->sounds.at("button_tap").repeat == 1);
 }
 
-// ============================================================================
 // Edge cases: theme with no defaults section
-// ============================================================================
 
 TEST_CASE("SoundTheme: theme without defaults section uses struct defaults", "[sound][theme]") {
     const char* json = R"({
@@ -554,17 +508,13 @@ TEST_CASE("SoundTheme: theme without defaults section uses struct defaults", "[s
     CHECK(step.velocity == Approx(0.8f));
 }
 
-// ============================================================================
 // Edge case: load_from_file with nonexistent file
-// ============================================================================
 
 TEST_CASE("SoundTheme: load_from_file with nonexistent file returns nullopt", "[sound][theme]") {
     CHECK_FALSE(SoundThemeParser::load_from_file("/nonexistent/path/theme.json").has_value());
 }
 
-// ============================================================================
 // Tactile sounds: noise, exponential decay, synth-only steps, humanize
-// ============================================================================
 
 static const char* kTactileThemeJson = R"({
     "name": "tactile",

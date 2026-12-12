@@ -62,9 +62,7 @@ class DataRootFixture {
     }
 };
 
-// ============================================================================
 // is_valid_data_root
-// ============================================================================
 
 TEST_CASE_METHOD(DataRootFixture, "is_valid_data_root: directory with ui_xml/ is valid",
                  "[data_root][validation]") {
@@ -102,9 +100,7 @@ TEST_CASE_METHOD(DataRootFixture, "is_valid_data_root: ui_xml as file (not dir) 
     REQUIRE_FALSE(helix::is_valid_data_root(dir.string()));
 }
 
-// ============================================================================
 // resolve_data_root_from_exe — deployed layout (/bin)
-// ============================================================================
 
 TEST_CASE_METHOD(DataRootFixture, "resolve: deployed layout strips /bin from exe path",
                  "[data_root][resolve]") {
@@ -125,9 +121,7 @@ TEST_CASE_METHOD(DataRootFixture, "resolve: deployed layout with different binar
     REQUIRE(result == install.string());
 }
 
-// ============================================================================
 // resolve_data_root_from_exe — dev layout (/build/bin)
-// ============================================================================
 
 TEST_CASE_METHOD(DataRootFixture, "resolve: dev layout strips /build/bin from exe path",
                  "[data_root][resolve]") {
@@ -151,9 +145,7 @@ TEST_CASE_METHOD(DataRootFixture, "resolve: /build/bin preferred over /bin when 
     REQUIRE(result == install.string());
 }
 
-// ============================================================================
 // resolve_data_root_from_exe — failure cases
-// ============================================================================
 
 TEST_CASE_METHOD(DataRootFixture, "resolve: returns empty when ui_xml missing",
                  "[data_root][resolve]") {
@@ -210,9 +202,7 @@ TEST_CASE_METHOD(DataRootFixture, "resolve: deep nested deploy path works",
     REQUIRE(result == install.string());
 }
 
-// ============================================================================
 // get_user_config_dir() — HELIX_CONFIG_DIR override
-// ============================================================================
 
 TEST_CASE("get_user_config_dir: returns HELIX_CONFIG_DIR when set", "[data_root][config_dir]") {
     helix::ScopedEnv g("HELIX_CONFIG_DIR", nullptr);
@@ -235,9 +225,7 @@ TEST_CASE("get_user_config_dir: returns 'config' when env is empty", "[data_root
     REQUIRE(helix::get_user_config_dir() == "config");
 }
 
-// ============================================================================
 // get_data_dir() — HELIX_DATA_DIR override + fallback
-// ============================================================================
 
 TEST_CASE("get_data_dir: returns HELIX_DATA_DIR when set", "[data_root][data_dir]") {
     helix::ScopedEnv g("HELIX_DATA_DIR", nullptr);
@@ -259,9 +247,7 @@ TEST_CASE("get_data_dir: returns '.' when env is empty", "[data_root][data_dir]"
     REQUIRE(helix::get_data_dir() == ".");
 }
 
-// ============================================================================
 // writable_path(relpath) — always config_dir/relpath
-// ============================================================================
 
 TEST_CASE("writable_path: joins HELIX_CONFIG_DIR with relpath", "[data_root][writable_path]") {
     helix::ScopedEnv g("HELIX_CONFIG_DIR", nullptr);
@@ -294,10 +280,8 @@ TEST_CASE("writable_path: strips trailing slash from env", "[data_root][writable
             "/etc/klipper/config/helixscreen/settings.json");
 }
 
-// ============================================================================
 // find_readable(relpath) — config_dir/relpath if exists, else
 //                          data_dir/assets/config/relpath
-// ============================================================================
 
 TEST_CASE_METHOD(DataRootFixture, "find_readable: returns config_dir path when file exists there",
                  "[data_root][find_readable]") {
@@ -390,9 +374,7 @@ TEST_CASE_METHOD(DataRootFixture,
     REQUIRE(p == "config/foo.json");
 }
 
-// ============================================================================
 // resolve_install_root: the install tree, wherever the binary is launched from
-// ============================================================================
 
 TEST_CASE("resolve_install_root finds a PAXX package launched through its bind mount",
           "[data_root][install_root]") {

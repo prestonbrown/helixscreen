@@ -87,10 +87,8 @@ TEST_CASE("SSAO: unrecognized env values fall through to the tier", "[gcode_view
     }
 }
 
-// ---------------------------------------------------------------------------
 // decide_antialias_enabled(): the expensive half, split out so a constrained
 // device is not forced to choose between "looks flat" and "builds slowly".
-// ---------------------------------------------------------------------------
 
 TEST_CASE("antialiasing follows HELIX_SSAO in both directions", "[gcode_viewer][ssao]") {
     // The override means ALL of enhanced shading, so comparisons stay honest.

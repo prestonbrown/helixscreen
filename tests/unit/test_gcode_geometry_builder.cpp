@@ -87,9 +87,7 @@ SimplificationOptions merging(bool on, float tolerance_mm = 0.1f) {
 
 } // namespace
 
-// ============================================================================
 // QuantizationParams and SimplificationOptions
-// ============================================================================
 
 TEST_CASE("Geometry Builder: QuantizationParams keeps the box and round-trips inside it",
           "[gcode][geometry][quantization][edge]") {
@@ -169,9 +167,7 @@ TEST_CASE("Geometry Builder: SimplificationOptions::validate clamps to its range
     CHECK(options.min_segment_length_mm == Approx(0.0001f));
 }
 
-// ============================================================================
 // RibbonGeometry
-// ============================================================================
 
 TEST_CASE("Geometry Builder: RibbonGeometry - construction and destruction",
           "[gcode][geometry][ribbon]") {
@@ -297,9 +293,7 @@ TEST_CASE("Geometry Builder: RibbonGeometry - memory usage", "[gcode][geometry][
     REQUIRE(geometry.memory_usage() == before_mesh + 256 * sizeof(RibbonVertex));
 }
 
-// ============================================================================
 // GeometryBuilder - colour
-// ============================================================================
 
 TEST_CASE("Geometry Builder: auxiliary geometry never reaches the ribbon",
           "[gcode][geometry][aux_skip]") {
@@ -377,9 +371,7 @@ TEST_CASE("Geometry Builder: Color computation - no palette or color is one colo
     CHECK((geometry.color_palette[0] & 0xFFFFFFu) == 0x26A69Au);
 }
 
-// ============================================================================
 // GeometryBuilder - what a build collects, merges and emits
-// ============================================================================
 
 TEST_CASE("Geometry Builder: a build counts its input, merges only collinear runs, and emits "
           "geometry for extrusions",
@@ -604,9 +596,7 @@ TEST_CASE("Geometry Builder: BuildStats - statistics tracking", "[gcode][geometr
     REQUIRE(stats.simplification_ratio <= 1.0f);
 }
 
-// ============================================================================
 // Budget integration tests
-// ============================================================================
 
 TEST_CASE("GeometryBuilder: respects tube_sides from BudgetConfig", "[gcode][budget][builder]") {
     const ParsedGCodeFile gcode = zigzag(100, 1.0f);
@@ -663,9 +653,7 @@ TEST_CASE("GeometryBuilder: budget check counts the GPU copy of each strip",
     REQUIRE(builder.was_budget_exceeded());
 }
 
-// ============================================================================
 // expand_strips() Tests
-// ============================================================================
 
 TEST_CASE("expand_strips data matches manual expansion", "[gcode][geometry][expand_strips]") {
     // Minimal geometry: 1 layer, 1 segment
@@ -740,9 +728,7 @@ TEST_CASE("expand_strips data matches manual expansion", "[gcode][geometry][expa
     }
 }
 
-// ============================================================================
 // PackedVertex GPU layout
-// ============================================================================
 
 TEST_CASE("Geometry Builder: PackedVertex is 12 bytes with GL-friendly offsets",
           "[gcode][geometry][packed_vertex]") {
@@ -855,9 +841,7 @@ TEST_CASE("Geometry Builder: moving RibbonGeometry preserves every member",
     }
 }
 
-// ============================================================================
 // Per-object vertex runs (GLES selection silhouette)
-// ============================================================================
 //
 // The 3D shell pass needs to draw one object's triangles out of a VBO that is
 // grouped per LAYER and carries no object identity. RibbonGeometry::object_runs is
@@ -1105,9 +1089,7 @@ TEST_CASE("Geometry Builder: segments outside any object do not join a run",
           layer_vertices);
 }
 
-// ===========================================================================
 // AABB helpers + the tube-expansion constants
-// ===========================================================================
 
 TEST_CASE("default_plate_bbox is the 200x200 fallback for an empty box", "[gcode][aabb]") {
     // Callers substitute this when a box is empty, because the +/-inf sentinels
@@ -1184,9 +1166,7 @@ TEST_CASE("Geometry Builder: a cancelled build emits no geometry", "[gcode][geom
     REQUIRE(cancelled.vertices.empty());
 }
 
-// ============================================================================
 // Moving mesh band layers
-// ============================================================================
 //
 // The weak-GPU moving mesh is this builder run with set_band_layers(n): exterior
 // shells are kept on every n-th layer, counted from the first printed layer, and
@@ -1413,9 +1393,7 @@ TEST_CASE("Geometry Builder: band layers default to off", "[gcode][geometry][ban
     REQUIRE(builder.last_stats().input_segments == 6); // every layer, every feature
 }
 
-// ============================================================================
 // Wall ribbons
-// ============================================================================
 
 TEST_CASE("Geometry Builder: wall ribbons draw an outer wall as one two-sided strip",
           "[gcode][geometry][bands][ribbons]") {

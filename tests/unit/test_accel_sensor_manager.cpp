@@ -34,9 +34,7 @@ using namespace helix;
 using namespace helix::sensors;
 using json = nlohmann::json;
 
-// ============================================================================
 // Test Fixture
-// ============================================================================
 
 namespace {
 
@@ -90,9 +88,7 @@ class AccelSensorTestFixture : public LVGLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // Type Helper Tests (accel_sensor_types.h)
-// ============================================================================
 
 TEST_CASE("AccelSensorTypes - type string conversion", "[accel][types]") {
     SECTION("accel_type_to_string") {
@@ -114,9 +110,7 @@ TEST_CASE("AccelSensorTypes - type string conversion", "[accel][types]") {
     }
 }
 
-// ============================================================================
 // Discovery from config sections
-// ============================================================================
 
 TEST_CASE_METHOD(AccelSensorTestFixture, "AccelSensorManager - config-based discovery",
                  "[accel][discovery][config]") {
@@ -216,9 +210,7 @@ TEST_CASE_METHOD(AccelSensorTestFixture, "AccelSensorManager - Beacon onboard ac
     }
 }
 
-// ============================================================================
 // Status, roles and settings
-// ============================================================================
 
 TEST_CASE_METHOD(AccelSensorTestFixture, "AccelSensorManager - status frames change nothing",
                  "[accel][state]") {
@@ -247,13 +239,11 @@ TEST_CASE_METHOD(AccelSensorTestFixture, "AccelSensorManager - has no roles", "[
     }
 }
 
-// ============================================================================
 // Discovery wiring (#1262)
 //
 // Klipper accelerometers have no get_status(), so they exist only in
 // configfile.config. The discovery sequence's configfile arm records those
 // sections in PrinterDiscovery; discover(hw) turns them into manager entries.
-// ============================================================================
 
 namespace {
 

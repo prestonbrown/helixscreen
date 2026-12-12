@@ -300,11 +300,9 @@ TEST_CASE(
     }
 }
 
-// --------------------------------------------------------------------------
 // Swap-preheat guard: keep_previous_hot floors the nozzle target at the hotter
 // of the latched last-nonzero target and the current actual nozzle temp so a
 // filament switch never drops below what's needed to purge the old material.
-// --------------------------------------------------------------------------
 namespace {
 // Drive the latch + actual nozzle temp through the REAL status path. Feeding a
 // non-zero target latches last_nonzero_target; a later 0 clears the live target

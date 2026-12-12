@@ -113,9 +113,7 @@ bool has_action(const helix::ErrorEvent& e, const std::string& gcode_prefix) {
 
 } // namespace
 
-// ============================================================================
 // The trigger and the latch move together
-// ============================================================================
 
 TEST_CASE("AFC error_state and the ERROR action arrive together", "[ams][afc][1171]") {
     AfcCurrentErrorHelper afc;
@@ -138,9 +136,7 @@ TEST_CASE("AFC error_state and the ERROR action arrive together", "[ams][afc][11
     CHECK_FALSE(afc.current_error().has_value());
 }
 
-// ============================================================================
 // current_error() contents
-// ============================================================================
 
 TEST_CASE("AFC current_error carries the fault text and a recovery set", "[ams][afc][1171]") {
     AfcCurrentErrorHelper afc;
@@ -201,9 +197,7 @@ TEST_CASE("AFC current_error carries the fault text and a recovery set", "[ams][
     }
 }
 
-// ============================================================================
 // Recovery set adapts to where the filament actually is
-// ============================================================================
 
 TEST_CASE("AFC recovery set matches the toolhead state", "[ams][afc][1171]") {
     SECTION("filament at the toolhead offers a heated unload, not a cold eject") {
@@ -242,9 +236,7 @@ TEST_CASE("AFC recovery set matches the toolhead state", "[ams][afc][1171]") {
     }
 }
 
-// ============================================================================
 // The stuck-action latch is ours, not AFC's
-// ============================================================================
 
 TEST_CASE("AFC current_error stays silent for a fault AFC does not claim", "[ams][afc][1171]") {
     AfcCurrentErrorHelper afc;

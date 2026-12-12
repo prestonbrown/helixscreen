@@ -80,7 +80,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "PowerDeviceState deinit clears all subjects",
     REQUIRE(state.get_status_subject("psu", lt) == nullptr);
 }
 
-// ============================================================================
 // locked_while_printing during a pre-print block
 //
 // A device flagged locked_while_printing is typically the printer PSU or a bound
@@ -95,7 +94,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "PowerDeviceState deinit clears all subjects",
 // and the Preparing cases below drop to 1 (unlocked). Re-point the observer back
 // to print_state_enum and they fail too — the wire never moves during the block,
 // so reevaluate_lock_states() would never run.
-// ============================================================================
 
 namespace {
 
@@ -217,14 +215,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "PowerDeviceState teardown detaches its print-
     }
 }
 
-// ============================================================================
 // Rediscovery after a Klipper restart
 //
 // notify_klippy_ready re-runs discovery, which calls set_devices() with the
 // same list. Tiles subscribe to a device's subject once, at attach, and the
 // home panel does not rebuild when its widget list is unchanged, so a device
 // still present must keep the subject those tiles watch.
-// ============================================================================
 
 namespace {
 

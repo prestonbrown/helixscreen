@@ -317,9 +317,7 @@ TEST_CASE("timezone_env: the Android device zone counts as a known system zone",
     CHECK(host_zone_known(nullptr, true, nullptr));
 }
 
-// ---------------------------------------------------------------------------
 // The host's POSIX TZ string, read from a TZif file's footer
-// ---------------------------------------------------------------------------
 
 namespace {
 

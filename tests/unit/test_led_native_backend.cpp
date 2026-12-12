@@ -15,9 +15,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Fixture for tests that need mock API + configurable LED strips
-// ============================================================================
 
 struct LedPinConfigFixture : public HelixTestFixture {
     MoonrakerClientMock mock_client{MoonrakerClientMock::PrinterType::VORON_24};
@@ -146,9 +144,7 @@ TEST_CASE("NativeBackend: update_from_status corrects wrong RGBW guess", "[led][
     REQUIRE(backend.strips()[0].supports_white == false);
 }
 
-// ============================================================================
 // LED pin config detection from configfile (white-only vs RGBW)
-// ============================================================================
 
 TEST_CASE("NativeBackend: update_pin_config detects white-only LED", "[led][native][pin_config]") {
     helix::led::NativeBackend backend;
@@ -307,9 +303,7 @@ TEST_CASE_METHOD(LedPinConfigFixture,
     }
 }
 
-// ============================================================================
 // Integration: LedController with mock API — pin config + color commands
-// ============================================================================
 
 TEST_CASE_METHOD(LedPinConfigFixture, "LedController: set_look sends white-only for white-only LED",
                  "[led][controller][pin_config]") {
@@ -436,14 +430,12 @@ TEST_CASE_METHOD(LedPinConfigFixture,
     REQUIRE(ctrl.get_startup_brightness() == 60);
 }
 
-// ============================================================================
 // StripColor::decompose — the W channel carries the level on white-only strips
 //
 // Klipper's white-only `[led main_led]` (white_pin only, no RGB pins) reports
 // its level in the 4th color_data slot: [[0.0, 0.0, 0.0, 0.15]].  Excluding W
 // from the brightness max reads that back as 0%, and re-applying 0% then wrote
 // the user's light OFF (#1129).
-// ============================================================================
 
 TEST_CASE("StripColor::decompose: white-only level comes from the W channel",
           "[led][native][decompose][white_only]") {

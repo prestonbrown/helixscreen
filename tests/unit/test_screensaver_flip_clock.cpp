@@ -168,9 +168,7 @@ template <typename Saver> size_t lit_text_in(Saver& ss, const DirtyRect& box) {
 
 } // namespace
 
-// ============================================================================
 // Faces
-// ============================================================================
 
 TEST_CASE("the clock face shows 24-hour time with a leading zero and no marker",
           "[screensaver][screensaver_flip_clock]") {
@@ -213,9 +211,7 @@ TEST_CASE("the countdown face shows H:MM:SS under an hour, past ten hours and at
     CHECK(cards_text(countdown_face(kClockMaxCountdownS + 3600)) == "999:59:59");
 }
 
-// ============================================================================
 // FlipClockState
-// ============================================================================
 
 TEST_CASE("the cards show the time, a running print's percent before its estimate, then the "
           "countdown",
@@ -589,9 +585,7 @@ TEST_CASE("the flip clock reads every print lifecycle state, and an idle printer
           ClockPrintPhase::PRINTING);
 }
 
-// ============================================================================
 // Layout
-// ============================================================================
 
 TEST_CASE("every face fits every screen shape at the widest drift, small row included",
           "[screensaver][screensaver_flip_clock]") {
@@ -725,9 +719,7 @@ TEST_CASE("the drift moves the cards once per step and stays within its range",
     CHECK(moved);
 }
 
-// ============================================================================
 // FlipClockSim
-// ============================================================================
 
 TEST_CASE("the flip clock draws light digits on dark cards over black, in either format",
           "[screensaver][screensaver_flip_clock]") {
@@ -1335,9 +1327,7 @@ TEST_CASE("a flip clock run replays exactly and a different print draws differen
     check_replays(run, hms(2, 0, 0), hms(3, 0, 0));
 }
 
-// ============================================================================
 // FlipClockScreensaver
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "the flip clock saver counts down the print its source reports",
                  "[screensaver][screensaver_flip_clock]") {

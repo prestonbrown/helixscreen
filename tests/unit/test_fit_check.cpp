@@ -182,9 +182,7 @@ PrintStartContext ctx_for(const FitFile& file, bool with_machine = true) {
 
 } // namespace
 
-// ============================================================================
 // The shared table
-// ============================================================================
 
 TEST_CASE("printer limits match the table the plugin reads too", "[plugin_fitcheck]") {
     const json cases = shared_cases();
@@ -237,9 +235,7 @@ TEST_CASE("limits of something that is not settings are unknown", "[plugin_fitch
     CHECK_FALSE(m.tool_count.has_value());
 }
 
-// ============================================================================
 // What this screen adds and reads
-// ============================================================================
 
 TEST_CASE("the screen names a known model and drops the tool count for a filament system",
           "[plugin_fitcheck]") {
@@ -767,9 +763,7 @@ TEST_CASE("a one-extruder printer judges the tools a record says the file sends"
     }
 }
 
-// ============================================================================
 // The gate
-// ============================================================================
 
 TEST_CASE("the fit gate follows the printer-stopping check", "[plugin_fitcheck]") {
     const auto& gates = default_print_start_gates();
@@ -926,9 +920,7 @@ TEST_CASE("a file that fits, or a printer whose config is unread, passes", "[plu
           CheckResult::Verdict::Pass);
 }
 
-// ============================================================================
 // The switch
-// ============================================================================
 
 TEST_CASE("the hold is a plugin-only switch that acts, homed in Safety & Alerts",
           "[plugin_fitcheck]") {
@@ -954,9 +946,7 @@ TEST_CASE("the hold is a plugin-only switch that acts, homed in Safety & Alerts"
     CHECK(lines[0].label != lines[0].name);
 }
 
-// ============================================================================
 // The detail view
-// ============================================================================
 
 namespace {
 

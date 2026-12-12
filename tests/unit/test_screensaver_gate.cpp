@@ -36,9 +36,7 @@ CpuSample at(double wall_s, double cpu_s) {
 
 } // namespace
 
-// ============================================================================
 // Budget and decision
-// ============================================================================
 
 TEST_CASE("the saver budget follows the core count and drops while printing",
           "[screensaver][screensaver_gate]") {
@@ -146,9 +144,7 @@ TEST_CASE("a raise never reaches a rung above the ceiling", "[screensaver][scree
     CHECK(decide_saver_level_up(3, 10, 2) == GateDecision::STEP_UP);
 }
 
-// ============================================================================
 // Idle baseline and windows
-// ============================================================================
 
 TEST_CASE("the idle baseline is 0 under 3 s of samples and the rate over the last 10 s after",
           "[screensaver][screensaver_gate]") {
@@ -215,9 +211,7 @@ TEST_CASE("the process CPU clock moves forward with work and time",
     CHECK(after.wall_ns > before.wall_ns);
 }
 
-// ============================================================================
 // Environment switches
-// ============================================================================
 
 TEST_CASE("screensaver gate switches parse strictly and ignore malformed values",
           "[screensaver][screensaver_gate]") {
@@ -246,9 +240,7 @@ TEST_CASE("screensaver gate switches parse strictly and ignore malformed values"
     }
 }
 
-// ============================================================================
 // Level store
-// ============================================================================
 
 TEST_CASE("the display backend key names the running display path",
           "[screensaver][screensaver_gate]") {

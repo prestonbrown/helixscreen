@@ -15,9 +15,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // parse_hex_color Tests
-// ============================================================================
 
 TEST_CASE("parse_hex_color: valid 6-digit formats", "[color][parse]") {
     uint32_t rgb;
@@ -160,9 +158,7 @@ TEST_CASE("parse_hex_color: invalid inputs", "[color][parse]") {
     }
 }
 
-// ============================================================================
 // 8-digit #RRGGBBAA (prestonbrown/helixscreen#1419)
-// ============================================================================
 
 TEST_CASE("parse_hex_color: 8-digit #RRGGBBAA drops alpha", "[color][parse]") {
     uint32_t rgb = 0;
@@ -220,9 +216,7 @@ TEST_CASE("parse_hex_color: 8-digit through the optional overload", "[color][par
     REQUIRE(*purple == 0x800080);
 }
 
-// ============================================================================
 // parse_hex_color optional overload Tests
-// ============================================================================
 
 TEST_CASE("parse_hex_color optional overload", "[color]") {
     SECTION("parses standard 6-digit hex with #") {
@@ -255,9 +249,7 @@ TEST_CASE("parse_hex_color optional overload", "[color]") {
     }
 }
 
-// ============================================================================
 // describe_color Tests
-// ============================================================================
 
 TEST_CASE("describe_color: basic colors", "[color][describe]") {
     SECTION("Pure red") {
@@ -329,9 +321,7 @@ TEST_CASE("is_derived_color_name accepts every name describe_color gives", "[col
     samples.done(16 * 16 * 16);
 }
 
-// ============================================================================
 // nearest_palette_key Tests
-// ============================================================================
 
 TEST_CASE("nearest_palette_key picks the closest entry by RGB distance", "[color_utils][palette]") {
     const std::vector<std::pair<int, uint32_t>> palette = {

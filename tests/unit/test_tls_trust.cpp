@@ -428,9 +428,7 @@ TEST_CASE("trusted_request keeps credentials on its own origin only", "[tls]") {
     SSL_CTX_free(static_cast<SSL_CTX*>(ctx));
 }
 
-// ============================================================================
 // TransferFailure: why a request came back empty (#1813)
-// ============================================================================
 
 namespace {
 
@@ -825,9 +823,7 @@ TEST_CASE("trusted_download leaves the failure empty on success", "[tls][transfe
     SSL_CTX_free(static_cast<SSL_CTX*>(ctx));
 }
 
-// ============================================================================
 // Body limit: a response body is never held past the request's limit (#2239)
-// ============================================================================
 
 namespace {
 
@@ -910,9 +906,7 @@ TEST_CASE("trusted_request keeps a body of exactly its limit", "[tls][transfer_f
     CHECK_FALSE(resp->http_cb);
 }
 
-// ============================================================================
 // libhv's HTTP parser and hostile sizes (patches/libhv-chunk-size.patch)
-// ============================================================================
 
 TEST_CASE("a chunk size past 31 bits ends the request without a crash", "[tls][libhv]") {
     // Sizes an int cannot hold with the 1 the parser adds for its reserve: INT_MAX, 2^31,

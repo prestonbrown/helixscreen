@@ -7,9 +7,7 @@
 
 using namespace helix::input;
 
-// ============================================================================
 // KeyboardShortcuts unit tests
-// ============================================================================
 
 TEST_CASE("KeyboardShortcuts: basic key registration and firing", "[keyboard][input]") {
     KeyboardShortcuts shortcuts;

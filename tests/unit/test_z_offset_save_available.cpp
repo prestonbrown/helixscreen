@@ -195,9 +195,7 @@ TEST_CASE_METHOD(SaveAvailableFixture, "save_available(): the click handler and 
     CHECK(published() == 0);
 }
 
-// ============================================================================
 // The per-printer "offer Z-offset saves" setting (#1766)
-// ============================================================================
 
 TEST_CASE_METHOD(SaveAvailableFixture,
                  "z_offset_save_enabled: a toolchanger hides every save by default",

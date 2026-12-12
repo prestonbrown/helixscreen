@@ -21,9 +21,7 @@
 using json = nlohmann::json;
 using namespace helix;
 
-// ============================================================================
 // StandardMacroInfo Tests
-// ============================================================================
 
 TEST_CASE("StandardMacroInfo - is_empty", "[standard_macros]") {
     StandardMacroInfo info;
@@ -130,9 +128,7 @@ TEST_CASE("StandardMacroInfo - get_source", "[standard_macros]") {
     }
 }
 
-// ============================================================================
 // Slot Name Conversion Tests
-// ============================================================================
 
 TEST_CASE("StandardMacros - slot_to_name", "[standard_macros]") {
     REQUIRE(StandardMacros::slot_to_name(StandardMacroSlot::LoadFilament) == "load_filament");
@@ -170,9 +166,7 @@ TEST_CASE("StandardMacros - slot_from_name", "[standard_macros]") {
     }
 }
 
-// ============================================================================
 // Auto-Detection Tests
-// ============================================================================
 
 TEST_CASE("StandardMacros - auto-detection", "[standard_macros]") {
     auto& macros = StandardMacros::instance();
@@ -335,9 +329,7 @@ TEST_CASE("StandardMacros - auto-detection", "[standard_macros]") {
     }
 }
 
-// ============================================================================
 // HELIX Fallback Tests
-// ============================================================================
 
 TEST_CASE("StandardMacros - HELIX fallbacks", "[standard_macros]") {
     auto& macros = StandardMacros::instance();
@@ -387,9 +379,7 @@ TEST_CASE("StandardMacros - HELIX fallbacks", "[standard_macros]") {
     }
 }
 
-// ============================================================================
 // Reset and Initialization State Tests
-// ============================================================================
 
 TEST_CASE("StandardMacros - reset clears detection", "[standard_macros]") {
     auto& macros = StandardMacros::instance();
@@ -440,9 +430,7 @@ TEST_CASE("StandardMacros - all() returns all slots", "[standard_macros]") {
     // user's saved macro assignments and this test is the tripwire.
 }
 
-// ============================================================================
 // ScrewsTilt slot
-// ============================================================================
 
 TEST_CASE("StandardMacros - ScrewsTilt slot", "[standard_macros][screws_tilt]") {
     auto& macros = StandardMacros::instance();
@@ -512,9 +500,7 @@ TEST_CASE("StandardMacros - ScrewsTilt slot", "[standard_macros][screws_tilt]") 
     }
 }
 
-// ============================================================================
 // ParkToolhead slot
-// ============================================================================
 
 TEST_CASE("StandardMacros - ParkToolhead slot", "[standard_macros][park_toolhead]") {
     auto& macros = StandardMacros::instance();
@@ -698,9 +684,7 @@ TEST_CASE("NozzleOffsetCal sends exactly the assigned macro",
     }
 }
 
-// ============================================================================
 // Shipped tier — the sequence the printer database ships for one machine
-// ============================================================================
 
 TEST_CASE("StandardMacroInfo - shipped outranks detection, configured outranks shipped",
           "[standard_macros][shipped_macro]") {

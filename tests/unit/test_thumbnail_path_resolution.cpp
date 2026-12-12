@@ -15,9 +15,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // Core Path Resolution
-// ============================================================================
 
 // A file's thumbnail path is relative to the file; the URL path is that relative path under the
 // file's own directory.
@@ -32,9 +30,7 @@ TEST_CASE("resolve_thumbnail_path: a thumbnail path gets its file's directory as
           "a/b/c/d/.thumbs/model-32x32.png");
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE("resolve_thumbnail_path: empty thumbnail path returns empty",
           "[thumbnail][path][resolution]") {
