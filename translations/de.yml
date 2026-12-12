@@ -1533,7 +1533,6 @@ translations:
   'Cut position saved: {}': 'Schnittposition gespeichert: {}'
   Cut the filament end square and push it into this head's feeder until it grabs, then load the head again.: 'Filamentende gerade abschneiden und in die Zuführung dieses Kopfs schieben, bis es greift, dann den Kopf erneut laden.'
   Cut tip: 'Spitze schneiden'
-  Cutter Enabled: 'Schneider aktiviert'
   Cutter and purge chute calibration: Kalibrierung von Schneider und Auswurfschacht
   Cutter blade didn't sever filament: Schneidklinge hat das Filament nicht durchtrennt
   Cutter calibration completed: Schneider-Kalibrierung abgeschlossen
@@ -2623,6 +2622,7 @@ translations:
   Hub: Hub
   Hub & Cutter: 'Hub & Schneider'
   Hub Bowden Length: 'Hub-Bowden-Länge'
+  Hub Cutter: 'Hub-Schneider'
   'Hub: clear': 'Hub: frei'
   'Hub: filament': 'Hub: Filament'
   Hue: Farbton

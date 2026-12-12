@@ -1433,7 +1433,6 @@
   <translation tag="Cut the filament end square and push it into this head&apos;s feeder until it grabs, then load the head again." es="Corta recto el extremo del filamento y empújalo en el alimentador de este cabezal hasta que lo agarre, y vuelve a cargar el cabezal."/>
   <translation tag="Cut tip" es="Cortar la punta"/>
   <translation tag="Cutter Calibration" es="Calibración del cortador"/>
-  <translation tag="Cutter Enabled" es="Cortador activado"/>
   <translation tag="Cutter and purge chute calibration" es="Calibración del cortador y del conducto de purga"/>
   <translation tag="Cutter blade didn&apos;t sever filament" es="La cuchilla no cortó el filamento"/>
   <translation tag="Cutter calibration completed" es="Calibración del cortador completada"/>
@@ -2504,6 +2503,7 @@
   <translation tag="Hub" es="Hub"/>
   <translation tag="Hub &amp; Cutter" es="Hub y cortador"/>
   <translation tag="Hub Bowden Length" es="Longitud del bowden del hub"/>
+  <translation tag="Hub Cutter" es="Cortador del hub"/>
   <translation tag="Hub: clear" es="Hub: libre"/>
   <translation tag="Hub: filament" es="Hub: filamento"/>
   <translation tag="Hue" es="Tono"/>

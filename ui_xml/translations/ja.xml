@@ -1433,7 +1433,6 @@
   <translation tag="Cut the filament end square and push it into this head&apos;s feeder until it grabs, then load the head again." ja="フィラメントの先端をまっすぐに切り、このヘッドのフィーダーがつかむまで押し込んでから、再度装填してください。"/>
   <translation tag="Cut tip" ja="先端をカット"/>
   <translation tag="Cutter Calibration" ja="カッターのキャリブレーション"/>
-  <translation tag="Cutter Enabled" ja="カッター有効"/>
   <translation tag="Cutter and purge chute calibration" ja="カッターとパージシュートのキャリブレーション"/>
   <translation tag="Cutter blade didn&apos;t sever filament" ja="カッターの刃がフィラメントを切断できませんでした"/>
   <translation tag="Cutter calibration completed" ja="カッターのキャリブレーションが完了しました"/>
@@ -2504,6 +2503,7 @@
   <translation tag="Hub" ja="ハブ"/>
   <translation tag="Hub &amp; Cutter" ja="ハブとカッター"/>
   <translation tag="Hub Bowden Length" ja="ハブのボーデン長"/>
+  <translation tag="Hub Cutter" ja="ハブカッター"/>
   <translation tag="Hub: clear" ja="ハブ: 空き"/>
   <translation tag="Hub: filament" ja="ハブ: フィラメントあり"/>
   <translation tag="Hue" ja="色相"/>

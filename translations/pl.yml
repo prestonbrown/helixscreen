@@ -1536,7 +1536,6 @@ translations:
   'Cut position saved: {}': 'Zapisano pozycję cięcia: {}'
   Cut the filament end square and push it into this head's feeder until it grabs, then load the head again.: Utnij koniec filamentu prosto i wsuń go do podajnika tej głowicy, aż złapie, potem załaduj głowicę ponownie.
   Cut tip: Utnij końcówkę
-  Cutter Enabled: Obcinak włączony
   Cutter and purge chute calibration: Kalibracja obcinaka i zsypu
   Cutter blade didn't sever filament: Ostrze obcinaka nie przecięło filamentu
   Cutter calibration completed: Kalibracja obcinaka zakończona
@@ -2640,6 +2639,7 @@ translations:
   Hub: Hub
   Hub & Cutter: Hub i obcinak
   Hub Bowden Length: Długość Bowdena do huba
+  Hub Cutter: Obcinak huba
   'Hub: clear': 'Hub: wolny'
   'Hub: filament': 'Hub: filament'
   Hue: Odcień

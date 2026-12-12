@@ -1478,7 +1478,6 @@
   <translation tag="Cut the filament end square and push it into this head&apos;s feeder until it grabs, then load the head again." ru="Ровно обрежьте конец филамента и вставьте его в фидер этой головки до захвата, затем снова загрузите головку."/>
   <translation tag="Cut tip" ru="Обрезка кончика"/>
   <translation tag="Cutter Calibration" ru="Калибровка резака"/>
-  <translation tag="Cutter Enabled" ru="Резак включён"/>
   <translation tag="Cutter and purge chute calibration" ru="Калибровка резака и лотка прочистки"/>
   <translation tag="Cutter blade didn&apos;t sever filament" ru="Лезвие не перерезало филамент"/>
   <translation tag="Cutter calibration completed" ru="Калибровка резака завершена"/>
@@ -2552,6 +2551,7 @@
   <translation tag="Hub" ru="Хаб"/>
   <translation tag="Hub &amp; Cutter" ru="Хаб и резак"/>
   <translation tag="Hub Bowden Length" ru="Длина боудена хаба"/>
+  <translation tag="Hub Cutter" ru="Резак хаба"/>
   <translation tag="Hub: clear" ru="Хаб: свободен"/>
   <translation tag="Hub: filament" ru="Хаб: филамент"/>
   <translation tag="Hue" ru="Оттенок"/>

@@ -28,6 +28,7 @@
 #include "display_numbering.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl.h"
+#include "notice.h"
 #include "print_lifecycle_state.h"
 #include "tool_state.h"
 #include "ui/ui_widget_helpers.h"
@@ -258,6 +259,17 @@ std::string device_action_disabled_cond(const helix::printer::DeviceAction& acti
 }
 
 namespace {
+
+/// A control's confirmation toast, with the backend's note (its success suggestion, such
+/// as when the change takes effect) as the toast's second line.
+void confirm_done(const AmsError& result, const std::string& message) {
+    if (result.suggestion.empty()) {
+        NOTIFY_INFO("{}", message);
+        return;
+    }
+    spdlog::info("[USER] {} ({})", message, result.suggestion);
+    helix::publish_detail_notification(helix::NoticeSeverity::INFO, message, result.suggestion);
+}
 
 /// The slider positions one unit of @p action's value spans.
 SliderScale slider_scale(const helix::printer::DeviceAction& action) {
@@ -545,8 +557,9 @@ void AmsDeviceSectionDetailOverlay::apply_slider_value(const helix::printer::Dev
     // The value travels as float, the type the section's sliders have always sent.
     AmsError result = execute(action, std::any(static_cast<float>(sent)));
     if (result.success()) {
-        NOTIFY_INFO(lv_tr("{} set to {}"), device_action_label(action),
-                    slider_value_text(sent, scale, action.unit));
+        confirm_done(result,
+                     fmt::format(fmt::runtime(lv_tr("{} set to {}")), device_action_label(action),
+                                 slider_value_text(sent, scale, action.unit)));
     } else if (slider) {
         // The backend kept its old value; so does the row.
         const double kept =
@@ -609,9 +622,11 @@ void AmsDeviceSectionDetailOverlay::on_toggle_changed(lv_event_t* e) {
         const bool new_value = lv_obj_has_state(sw, LV_STATE_CHECKED);
         spdlog::debug("[AmsDeviceSectionDetailOverlay] Toggle changed: {} = {}", action->id,
                       new_value);
-        if (overlay.execute(*action, std::any(new_value)).success()) {
-            NOTIFY_INFO(new_value ? lv_tr("{} enabled") : lv_tr("{} disabled"),
-                        device_action_label(*action));
+        if (const AmsError result = overlay.execute(*action, std::any(new_value));
+            result.success()) {
+            confirm_done(result, fmt::format(fmt::runtime(new_value ? lv_tr("{} enabled")
+                                                                    : lv_tr("{} disabled")),
+                                             device_action_label(*action)));
         } else if (new_value) {
             lv_obj_remove_state(sw, LV_STATE_CHECKED);
         } else {

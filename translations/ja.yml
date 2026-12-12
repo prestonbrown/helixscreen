@@ -1533,7 +1533,6 @@ translations:
   'Cut position saved: {}': '切断位置を保存しました: {}'
   Cut the filament end square and push it into this head's feeder until it grabs, then load the head again.: 'フィラメントの先端をまっすぐに切り、このヘッドのフィーダーがつかむまで押し込んでから、再度装填してください。'
   Cut tip: '先端をカット'
-  Cutter Enabled: 'カッター有効'
   Cutter and purge chute calibration: カッターとパージシュートのキャリブレーション
   Cutter blade didn't sever filament: カッターの刃がフィラメントを切断できませんでした
   Cutter calibration completed: カッターのキャリブレーションが完了しました
@@ -2623,6 +2622,7 @@ translations:
   Hub: ハブ
   Hub & Cutter: 'ハブとカッター'
   Hub Bowden Length: 'ハブのボーデン長'
+  Hub Cutter: 'ハブカッター'
   'Hub: clear': 'ハブ: 空き'
   'Hub: filament': 'ハブ: フィラメントあり'
   Hue: 色相

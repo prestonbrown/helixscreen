@@ -1433,7 +1433,6 @@
   <translation tag="Cut the filament end square and push it into this head&apos;s feeder until it grabs, then load the head again." en="Cut the filament end square and push it into this head&apos;s feeder until it grabs, then load the head again."/>
   <translation tag="Cut tip" en="Cut tip"/>
   <translation tag="Cutter Calibration" en="Cutter Calibration"/>
-  <translation tag="Cutter Enabled" en="Cutter Enabled"/>
   <translation tag="Cutter and purge chute calibration" en="Cutter and purge chute calibration"/>
   <translation tag="Cutter blade didn&apos;t sever filament" en="Cutter blade didn&apos;t sever filament"/>
   <translation tag="Cutter calibration completed" en="Cutter calibration completed"/>
@@ -2504,6 +2503,7 @@
   <translation tag="Hub" en="Hub"/>
   <translation tag="Hub &amp; Cutter" en="Hub &amp; Cutter"/>
   <translation tag="Hub Bowden Length" en="Hub Bowden Length"/>
+  <translation tag="Hub Cutter" en="Hub Cutter"/>
   <translation tag="Hub: clear" en="Hub: clear"/>
   <translation tag="Hub: filament" en="Hub: filament"/>
   <translation tag="Hue" en="Hue"/>

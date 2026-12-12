@@ -1478,7 +1478,6 @@
   <translation tag="Cut the filament end square and push it into this head&apos;s feeder until it grabs, then load the head again." pl="Utnij koniec filamentu prosto i wsuń go do podajnika tej głowicy, aż złapie, potem załaduj głowicę ponownie."/>
   <translation tag="Cut tip" pl="Utnij końcówkę"/>
   <translation tag="Cutter Calibration" pl="Kalibracja obcinaka"/>
-  <translation tag="Cutter Enabled" pl="Obcinak włączony"/>
   <translation tag="Cutter and purge chute calibration" pl="Kalibracja obcinaka i zsypu"/>
   <translation tag="Cutter blade didn&apos;t sever filament" pl="Ostrze obcinaka nie przecięło filamentu"/>
   <translation tag="Cutter calibration completed" pl="Kalibracja obcinaka zakończona"/>
@@ -2552,6 +2551,7 @@
   <translation tag="Hub" pl="Hub"/>
   <translation tag="Hub &amp; Cutter" pl="Hub i obcinak"/>
   <translation tag="Hub Bowden Length" pl="Długość Bowdena do huba"/>
+  <translation tag="Hub Cutter" pl="Obcinak huba"/>
   <translation tag="Hub: clear" pl="Hub: wolny"/>
   <translation tag="Hub: filament" pl="Hub: filament"/>
   <translation tag="Hue" pl="Odcień"/>

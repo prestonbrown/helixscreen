@@ -1533,7 +1533,6 @@ translations:
   'Cut position saved: {}': 'Posição de corte salva: {}'
   Cut the filament end square and push it into this head's feeder until it grabs, then load the head again.: 'Corte a ponta do filamento reta e empurre-a no alimentador deste cabeçote até ele prender, e carregue o cabeçote novamente.'
   Cut tip: 'Cortar a ponta'
-  Cutter Enabled: 'Cortador habilitado'
   Cutter and purge chute calibration: Calibração do cortador e da calha de purga
   Cutter blade didn't sever filament: A lâmina não cortou o filamento
   Cutter calibration completed: Calibração do cortador concluída
@@ -2623,6 +2622,7 @@ translations:
   Hub: Hub
   Hub & Cutter: 'Hub e cortador'
   Hub Bowden Length: 'Comprimento do bowden do hub'
+  Hub Cutter: 'Cortador do hub'
   'Hub: clear': 'Hub: livre'
   'Hub: filament': 'Hub: filamento'
   Hue: Matiz

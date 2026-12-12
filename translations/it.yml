@@ -1533,7 +1533,6 @@ translations:
   'Cut position saved: {}': 'Posizione di taglio salvata: {}'
   Cut the filament end square and push it into this head's feeder until it grabs, then load the head again.: 'Taglia dritta l''estremità del filamento e spingila nell''alimentatore di questa testina finché non fa presa, poi carica di nuovo la testina.'
   Cut tip: 'Taglia la punta'
-  Cutter Enabled: 'Taglierina abilitata'
   Cutter and purge chute calibration: Calibrazione taglierina e condotto di spurgo
   Cutter blade didn't sever filament: La lama non ha reciso il filamento
   Cutter calibration completed: Calibrazione taglierina completata
@@ -2623,6 +2622,7 @@ translations:
   Hub: Hub
   Hub & Cutter: 'Hub e taglierina'
   Hub Bowden Length: 'Lunghezza del bowden dell''hub'
+  Hub Cutter: "Taglierina dell'hub"
   'Hub: clear': 'Hub: libero'
   'Hub: filament': 'Hub: filamento'
   Hue: Tonalità

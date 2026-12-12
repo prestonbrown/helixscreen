@@ -48,7 +48,7 @@ constexpr DeviceActionRow kAfcActions[] = {
     {.id = "led_extruder", .label = TR_NOOP("Toolhead LED"), .section = "setup", .type = ActionType::BUTTON, .icon = "lightbulb_on", .description = TR_NOOP("Toggle toolhead LED for an extruder")},
     {.id = "quiet_mode", .label = TR_NOOP("Toggle Quiet Mode"), .section = "setup", .type = ActionType::BUTTON, .icon = "volume_off", .description = TR_NOOP("Enable/disable quiet operation mode")},
 
-    {.id = "hub_cut_enabled", .label = TR_NOOP("Cutter Enabled"), .section = "hub", .type = ActionType::TOGGLE, .value = V::Bool, .number = 0, .icon = "tune", .description = TR_NOOP("Enable or disable the hub cutter")},
+    {.id = "hub_cut_enabled", .label = TR_NOOP("Hub Cutter"), .section = "hub", .type = ActionType::TOGGLE, .value = V::Bool, .number = 0, .icon = "tune", .description = TR_NOOP("Enable or disable the hub cutter")},
     {.id = "hub_cut_dist", .label = TR_NOOP("Cut Distance"), .section = "hub", .type = ActionType::SLIDER, .value = V::Float, .number = 50.0, .min_value = 0.0f, .max_value = 100.0f, .unit = "mm", .icon = "ruler", .description = TR_NOOP("Distance for hub cutter operation")},
     {.id = "hub_bowden_length", .label = TR_NOOP("Hub Bowden Length"), .section = "hub", .type = ActionType::SLIDER, .value = V::Float, .number = 450.0, .min_value = 100.0f, .max_value = 2000.0f, .unit = "mm", .icon = "ruler", .description = TR_NOOP("Bowden tube length from hub to toolhead")},
     {.id = "assisted_retract", .label = TR_NOOP("Assisted Retract"), .section = "hub", .type = ActionType::TOGGLE, .value = V::Bool, .number = 0, .icon = "undo", .description = TR_NOOP("Enable assisted retraction at hub")},

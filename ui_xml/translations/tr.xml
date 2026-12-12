@@ -1433,7 +1433,6 @@
   <translation tag="Cut the filament end square and push it into this head&apos;s feeder until it grabs, then load the head again." tr="Filament ucunu düz kesin ve besleyici tutana kadar içeri itin; ardından kafayı yeniden yükleyin."/>
   <translation tag="Cut tip" tr="Ucu kes"/>
   <translation tag="Cutter Calibration" tr="Kesici Kalibrasyonu"/>
-  <translation tag="Cutter Enabled" tr="Kesici Etkin"/>
   <translation tag="Cutter and purge chute calibration" tr="Kesici ve atık kanalı kalibrasyonu"/>
   <translation tag="Cutter blade didn&apos;t sever filament" tr="Kesici bıçak filamenti kesemedi"/>
   <translation tag="Cutter calibration completed" tr="Kesici kalibrasyonu tamamlandı"/>
@@ -2504,6 +2503,7 @@
   <translation tag="Hub" tr="Dağıtıcı"/>
   <translation tag="Hub &amp; Cutter" tr="Dağıtıcı ve Kesici"/>
   <translation tag="Hub Bowden Length" tr="Dağıtıcı Bowden Uzunluğu"/>
+  <translation tag="Hub Cutter" tr="Dağıtıcı Kesici"/>
   <translation tag="Hub: clear" tr="Birleştirme noktası: boş"/>
   <translation tag="Hub: filament" tr="Birleştirme noktası: filament var"/>
   <translation tag="Hue" tr="Renk tonu"/>

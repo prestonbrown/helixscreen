@@ -1433,7 +1433,6 @@
   <translation tag="Cut the filament end square and push it into this head&apos;s feeder until it grabs, then load the head again." zh="请将耗材端部剪平，推入此工具头的送料器直到被咬住，然后重新装载。"/>
   <translation tag="Cut tip" zh="切断尖端"/>
   <translation tag="Cutter Calibration" zh="切刀校准"/>
-  <translation tag="Cutter Enabled" zh="切刀已启用"/>
   <translation tag="Cutter and purge chute calibration" zh="切刀与排料口校准"/>
   <translation tag="Cutter blade didn&apos;t sever filament" zh="切刀未能切断耗材"/>
   <translation tag="Cutter calibration completed" zh="切刀校准完成"/>
@@ -2504,6 +2503,7 @@
   <translation tag="Hub" zh="集线器"/>
   <translation tag="Hub &amp; Cutter" zh="集线器与切刀"/>
   <translation tag="Hub Bowden Length" zh="集线器波顿管长度"/>
+  <translation tag="Hub Cutter" zh="集线器切刀"/>
   <translation tag="Hub: clear" zh="集线器: 空闲"/>
   <translation tag="Hub: filament" zh="集线器: 有耗材"/>
   <translation tag="Hue" zh="色相"/>
