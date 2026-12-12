@@ -37,6 +37,8 @@ SHROUD_HALF, SHROUD_BOTTOM = _len(30), _z(455)
 FAN_Z, BEZEL_R, FAN_R, HUB_R = _z(174), _len(69), _len(63), 30 / 63
 WORD_Z, WORD_H, WORD_W = _z(312), _len(17), _len(143)
 DEPTH = 0.42
+# Depth into the head of the foot's face, the shroud's face and the notch's back wall.
+FOOT_FRONT, SHROUD_FRONT, NOTCH_BACK = 0.012, 0.03, 0.08
 TIP = (0.0, 0.1, 0.0)
 
 
@@ -59,13 +61,18 @@ def _flat(z):
 
 
 def _foot(d):
-    """Two legs tapering to the bottom, joined above the notch the shroud hangs in."""
+    """Two legs tapering to the bottom, joined above the notch the shroud hangs in; one half mirrored about the centre.
+
+    Back to front: the foot's body behind the notch, the notch's shadowed back wall, the shroud, then the legs' front,
+    so each part covers only what stands behind it."""
+    right = LEG_EDGE[::-1]
+    body = [(-x, z) for x, z in reversed(right)] + right
+    d.solid(body, NOTCH_BACK, DEPTH, FOOT, amb=0.95, dif=0.2, spec=0.0)
+    d.face([(-NOTCH_HALF, BOTTOM), (NOTCH_HALF, BOTTOM), (NOTCH_HALF, NOTCH_TOP), (-NOTCH_HALF, NOTCH_TOP)], NOTCH_BACK - 0.001, FOOT_SHADOW, amb=1.0, dif=0.0, spec=0.0)
+    d.solid([(-SHROUD_HALF, SHROUD_BOTTOM), (SHROUD_HALF, SHROUD_BOTTOM), (SHROUD_HALF, NOTCH_TOP), (-SHROUD_HALF, NOTCH_TOP)], SHROUD_FRONT, NOTCH_BACK, SHROUD, amb=0.9, dif=0.3, spec=0.1)
     right = [(NOTCH_HALF, NOTCH_TOP), (NOTCH_HALF, BOTTOM)] + LEG_EDGE[::-1]
-    outline = [(-x, z) for x, z in reversed(right)] + right
-    d.solid(outline, 0.012, DEPTH, FOOT, amb=0.95, dif=0.2, spec=0.0)
-    # The notch's back wall, in shadow, and the shroud standing in it.
-    d.face([(-NOTCH_HALF, BOTTOM), (NOTCH_HALF, BOTTOM), (NOTCH_HALF, NOTCH_TOP), (-NOTCH_HALF, NOTCH_TOP)], 0.06, FOOT_SHADOW, amb=1.0, dif=0.0, spec=0.0)
-    d.solid([(-SHROUD_HALF, SHROUD_BOTTOM), (SHROUD_HALF, SHROUD_BOTTOM), (SHROUD_HALF, NOTCH_TOP), (-SHROUD_HALF, NOTCH_TOP)], 0.03, 0.2, SHROUD, amb=0.9, dif=0.3, spec=0.1)
+    legs = [(-x, z) for x, z in reversed(right)] + right
+    d.solid(legs, FOOT_FRONT, NOTCH_BACK, FOOT, amb=0.95, dif=0.2, spec=0.0)
 
 
 def _front_face(d, half, z0, z1, corner, color, steps):
