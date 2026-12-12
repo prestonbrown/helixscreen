@@ -410,7 +410,7 @@ TEST_CASE("Every line the pluck view writes fits its buffer in every language",
         {"Next: belt B", BeltPluckController::kShortTextBytes},
         {"{:.1f} Hz apart", BeltPluckController::kShortTextBytes},
     };
-    for (const char* lang : {"en", "de", "es", "fr", "it", "ja", "pl", "pt", "ru", "zh"}) {
+    for (const char* lang : {"en", "de", "es", "fr", "it", "ja", "nl", "pl", "pt", "ru", "zh"}) {
         helix::ScopedLanguage scoped(lang);
         for (const auto& line : lines) {
             const std::string text = lv_tr(line.key);
@@ -427,7 +427,7 @@ TEST_CASE("Compare's advice fits its buffer in every language", "[belt][pluck_vi
         compare_pluck_belts(72.0f, 70.0f), compare_pluck_belts(70.0f, 75.0f),
         compare_pluck_belts(75.0f, 70.0f), compare_pluck_belts(62.7f, 78.1f),
         compare_pluck_belts(78.1f, 62.7f)};
-    for (const char* lang : {"en", "de", "es", "fr", "it", "ja", "pl", "pt", "ru", "zh"}) {
+    for (const char* lang : {"en", "de", "es", "fr", "it", "ja", "nl", "pl", "pt", "ru", "zh"}) {
         helix::ScopedLanguage scoped(lang);
         for (const auto& c : cases) {
             const std::string advice = helix::ui::pluck_advice(c);

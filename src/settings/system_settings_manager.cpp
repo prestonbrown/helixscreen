@@ -49,22 +49,22 @@ static int spdlog_level_to_index(spdlog::level::level_enum level) {
 }
 
 // Language options - codes and display names
-// Order: en, en-GB, de, fr, es, ru, pt, it, pl, tr, zh, ja (indices 0-11). A regional
+// Order: en, en-GB, de, fr, es, ru, pt, it, pl, tr, nl, zh, ja (indices 0-12). A regional
 // variant sits right after its base language and is named in it ("English (UK)").
 // The CJK pair comes last so the ESP32 firmware (HELIX_HAS_CJK=0) drops it by
 // shortening the list, and every other index keeps its meaning: it ships no CJK
 // font and no ja/zh pack (scripts/esp32_stage_assets.py, CJK_LOCALES). A saved
 // zh/ja there reads as English. Settings store the code, so an index is
 // never persisted.
-static const char* kLanguageCodes[] = {"en", "en-GB", "de", "fr", "es", "ru",
-                                       "pt", "it",    "pl", "tr", "zh", "ja"};
-static const int kLanguageCount = HELIX_HAS_CJK ? 12 : 10;
+static const char* kLanguageCodes[] = {"en", "en-GB", "de", "fr", "es", "ru", "pt",
+                                       "it", "pl",    "tr", "nl", "zh", "ja"};
+static const int kLanguageCount = HELIX_HAS_CJK ? 13 : 11;
 static const char* kLanguageOptionsText =
     HELIX_HAS_CJK
         ? "English\nEnglish (UK)\nDeutsch\nFrançais\nEspañol\nРусский\nPortuguês\nItaliano"
-          "\nPolski\nTürkçe\n中文\n日本語"
+          "\nPolski\nTürkçe\nNederlands\n中文\n日本語"
         : "English\nEnglish (UK)\nDeutsch\nFrançais\nEspañol\nРусский\nPortuguês\nItaliano"
-          "\nPolski\nTürkçe";
+          "\nPolski\nTürkçe\nNederlands";
 
 using settings::Scope;
 // Row order is SystemSettingsManager::Key.
