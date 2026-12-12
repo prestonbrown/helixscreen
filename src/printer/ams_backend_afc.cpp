@@ -85,12 +85,18 @@ struct AfcUnitTypeRow {
     bool lanes_count_from_one;
     /// Its lanes have no espooler motor, so AFC registers no AFC_RESET_MOTOR_TIME.
     bool no_lane_motor_timer;
+    /// Its lanes have no prep switch (AFC_lane.py's ONLY_LOAD_TYPES): a lane's runout is
+    /// raised from its load switch, in the same sentence a prep runout uses.
+    bool no_prep_switch;
 };
 
 constexpr AfcUnitTypeRow kAfcUnitTypeRows[] = {
     // Elegoo CANVAS (COSMOS's AFC_canvas.py): CALIBRATION_UNSUPPORTED; its lanes are
     // CANVAS_1..4 under labels 1-4 on its front, each driven by a DC motor, not an espooler.
-    {"canvas", true, true, true},
+    // canvas.cfg gives each lane `prep: !canvas:FILAMENT0`, so it keeps its prep switch.
+    {"canvas", true, true, true, false},     {"HTLF", false, false, false, true},
+    {"Claymore", false, false, false, true}, {"OpenAMS", false, false, false, true},
+    {"ACE", false, false, false, true},      {"ACE2", false, false, false, true},
 };
 
 const AfcUnitTypeRow* afc_unit_type_row(const std::string& type) {
@@ -100,6 +106,17 @@ const AfcUnitTypeRow* afc_unit_type_row(const std::string& type) {
         }
     }
     return nullptr;
+}
+
+/// Whether @p lane sits in a unit whose lanes have a prep switch. A lane no unit lists has one.
+bool lane_has_prep_switch(const std::vector<AfcUnitInfo>& units, const std::string& lane) {
+    for (const AfcUnitInfo& unit : units) {
+        if (std::find(unit.lanes.begin(), unit.lanes.end(), lane) != unit.lanes.end()) {
+            const AfcUnitTypeRow* row = afc_unit_type_row(unit.type);
+            return !(row && row->no_prep_switch);
+        }
+    }
+    return true;
 }
 
 /// Whether every unit in @p units is a type whose row says @p field.
@@ -861,8 +878,19 @@ PathSegment AmsBackendAfc::infer_error_segment() const {
 
 bool AmsBackendAfc::slot_has_prep_sensor(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    // AFC always has prep sensors on all lanes
-    return slot_index >= 0 && slot_index < system_info_.total_slots;
+    if (slot_index < 0 || slot_index >= system_info_.total_slots)
+        return false;
+    return lane_has_prep_switch(unit_infos_, slots_.name_of(slot_index));
+}
+
+InsertIdentity AmsBackendAfc::slot_insert_identity(int /*slot_index*/) const {
+    return InsertIdentity::NotRead;
+}
+
+std::optional<bool> AmsBackendAfc::slot_insert_presence(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const SlotInfo* slot = slot_info_locked(slot_index);
+    return slot ? slot_status_reports_filament(slot->status) : std::nullopt;
 }
 
 bool AmsBackendAfc::slot_has_load_sensor(int slot_index) const {
@@ -6146,6 +6174,8 @@ SlotError AmsBackendAfc::lane_error_locked(const std::string& lane) const {
         lanes.push_back(slots_.name_of(i));
     err.sensor =
         faultpath::lane_sensor_at(last_seen_message_, lane, lane == current_lane_name_, lanes);
+    if (err.sensor == LaneSensor::PREP && !lane_has_prep_switch(unit_infos_, lane))
+        err.sensor = LaneSensor::LOAD;
     return err;
 }
 

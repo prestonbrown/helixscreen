@@ -6,6 +6,7 @@
 
 #include "ui_ams_lane_settings.h"
 #include "ui_callback_helpers.h"
+#include "ui_insert_notice.h"
 #include "ui_language_refresh.h"
 #include "ui_panel_filament.h"
 #include "ui_print_select_detail_view.h"
@@ -28,6 +29,7 @@
 #include "config.h"
 #include "core/update_queue.h"
 #include "error_event.h"
+#include "filament_insert_watcher.h"
 #include "filament_mapper.h"
 #include "filament_op_execute.h"
 #include "filament_op_router.h"
@@ -1142,6 +1144,90 @@ TEST_CASE("AFC's prep runout lights the lane's prep sensor", "[ams][afc][fault][
            {"type", "error"}}}});
     REQUIRE(helper.get_slot_info(1).error.has_value());
     CHECK(helper.get_slot_info(1).error->sensor == LaneSensor::PREP);
+}
+
+namespace {
+
+/// A Box Turtle (lane0, lane1) beside an OpenAMS (lane2, lane3), whose lanes have no prep
+/// switch (AFC_lane.py's ONLY_LOAD_TYPES).
+void feed_turtle_beside_openams(AmsBackendAfcTestHelper& helper) {
+    helper.initialize_test_lanes_zero_based(4);
+    helper.initialize_slots_from_discovery();
+    nlohmann::json afc_state;
+    afc_state["units"] = nlohmann::json::array({"Box_Turtle Turtle_1", "OpenAMS AMS_1"});
+    afc_state["lanes"] = nlohmann::json::array({"lane0", "lane1", "lane2", "lane3"});
+    afc_state["extruders"] = nlohmann::json::array({"extruder"});
+    helper.feed_afc_state(afc_state);
+    nlohmann::json params;
+    params["AFC_BoxTurtle Turtle_1"] = {{"lanes", {"lane0", "lane1"}},
+                                        {"extruders", {"extruder"}},
+                                        {"hubs", {"Turtle_1"}},
+                                        {"buffers", nlohmann::json::array()}};
+    params["AFC_OpenAMS AMS_1"] = {{"lanes", {"lane2", "lane3"}},
+                                   {"extruders", {"extruder"}},
+                                   {"hubs", {"Hub_1"}},
+                                   {"buffers", nlohmann::json::array()}};
+    helper.feed_status_update(params);
+    REQUIRE(helper.get_unit_infos().size() == 2);
+}
+
+} // namespace
+
+TEST_CASE("AFC's runout sentence on a unit without prep switches lights the load sensor",
+          "[ams][afc][fault][sensor][prep]") {
+    // AFC_lane.py raises "Runout triggered for lane <name>" from handle_prep_runout, and from
+    // handle_load_runout on a unit whose lanes have no prep switch.
+    AmsBackendAfcTestHelper helper;
+    feed_turtle_beside_openams(helper);
+
+    const auto runout = [&](const std::string& lane) {
+        helper.feed_afc_stepper(lane, {{"status", "Error"}});
+        helper.feed_afc_state(
+            {{"message",
+              {{"message", "Runout triggered for lane " + lane +
+                               " and runout lane is not setup to switch to another lane.\n"
+                               "Please manually load next spool into toolhead and then hit "
+                               "resume to continue."},
+               {"type", "error"}}}});
+    };
+
+    SECTION("a Box Turtle lane runs out at its prep switch") {
+        runout("lane1");
+        REQUIRE(helper.get_slot_info(1).error.has_value());
+        CHECK(helper.get_slot_info(1).error->sensor == LaneSensor::PREP);
+    }
+    SECTION("an OpenAMS lane runs out at its load switch") {
+        runout("lane3");
+        REQUIRE(helper.get_slot_info(3).error.has_value());
+        CHECK(helper.get_slot_info(3).error->sensor == LaneSensor::LOAD);
+    }
+}
+
+TEST_CASE("AFC draws a prep sensor only on lanes of a unit with prep switches",
+          "[ams][afc][sensor][prep]") {
+    AmsBackendAfcTestHelper helper;
+    feed_turtle_beside_openams(helper);
+    CHECK(helper.slot_has_prep_sensor(0));
+    CHECK(helper.slot_has_prep_sensor(1));
+    CHECK_FALSE(helper.slot_has_prep_sensor(2));
+    CHECK_FALSE(helper.slot_has_prep_sensor(3));
+    CHECK_FALSE(helper.slot_has_prep_sensor(4));
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "AFC opens the editor on a spool inserted in a lane without a prep switch",
+                 "[ams][afc][insert_watcher][prep]") {
+    helix::ui::reset_insert_offers_for_test();
+    AmsBackendAfcTestHelper helper;
+    feed_turtle_beside_openams(helper);
+    FilamentInsertWatcher watcher(nullptr);
+    FilamentInsertContext ctx;
+    ctx.setting_enabled = true;
+
+    helper.feed_afc_stepper("lane3", {{"status", "None"}, {"load", false}});
+    REQUIRE(watcher.judge_lanes(helper, ctx) == -1);
+    helper.feed_afc_stepper("lane3", {{"status", "Loaded"}, {"load", true}});
+    CHECK(watcher.judge_lanes(helper, ctx) == 3);
 }
 
 TEST_CASE("AFC clearing a fault drops the lane's stale Error marking",
