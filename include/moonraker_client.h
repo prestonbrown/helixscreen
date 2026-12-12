@@ -760,6 +760,17 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
 
   protected:
     /**
+     * @brief Act on a notify_klippy_* notification once its method callbacks have run
+     *
+     * Sets Klippy's state, abandons pending requests and starts the printer.info poll
+     * when Klippy goes away, emits the event, and reruns @p on_connected (discovery)
+     * where the notification asks for it. Any other method is ignored.
+     */
+    void handle_klippy_notification(const std::string& method,
+                                    const helix::SharedCallback<void()>& on_connected,
+                                    const helix::SharedCallback<void()>& on_disconnected);
+
+    /**
      * @brief Transition to new connection state
      *
      * @param new_state The new state to transition to

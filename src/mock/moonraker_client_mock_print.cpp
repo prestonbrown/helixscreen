@@ -219,10 +219,11 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
     // the klippy state would leave the mock claiming a print still runs on a
     // machine that just rebooted, with unsaved per-tool offsets alive.
     //
-    // trigger_restart() dispatches the webhooks status update a real restart
-    // arrives as, to whoever subscribed to THIS client rather than the
-    // process-global get_printer_state(), and returns to READY without an
-    // lv_timer, which never fires in a test that does not pump LVGL.
+    // trigger_restart() delivers what a real restart arrives as - Moonraker's
+    // notify_klippy_disconnected and notify_klippy_ready, which the client acts on
+    // as the real one does, and the webhooks frame of the reloaded Klippy - and
+    // returns to READY without an lv_timer, which never fires in a test that does
+    // not pump LVGL.
     //
     // The ack is right, though, and stays: Moonraker's do_restart() catches
     // "Klippy Disconnected" and returns "ok" (klippy_apis.py). That is exactly

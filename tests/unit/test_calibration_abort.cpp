@@ -25,10 +25,10 @@
 // The mock routes the two halves of the sequence to different objects:
 // printer.emergency_stop queues helix::ui::queue_update(SHUTDOWN) onto the
 // process-global PrinterState (fires when the queue is drained), while
-// printer.firmware_restart sets THIS client's klippy_state to STARTUP
-// synchronously and returns it to READY on a background thread after 3 s
-// divided by the speedup. So M112 is proven by the global state's subject,
-// the restart by the client leaving and re-entering READY.
+// printer.firmware_restart delivers notify_klippy_disconnected synchronously,
+// sets THIS client's klippy_state to STARTUP, and returns it to READY on a
+// background thread after 3 s divided by the speedup. So M112 is proven by the
+// global state's subject, the restart by the client leaving and re-entering READY.
 //
 // Order is proven by the final print phase: emergency_stop_internal() sets
 // the mock's phase to ERROR and trigger_restart() clears it to IDLE, so a
@@ -50,9 +50,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "emergency_stop_and_restart sends M112 then a 
                 get_printer_state().network_state().get_klippy_state_subject())) ==
             helix::KlippyState::READY);
 
-    // Every webhooks state the client announces, in order. The return to READY
-    // is announced from the mock's restart thread, so the record is shared and
-    // locked, and outlives this frame for a thread that reports late.
+    // Every webhooks state the client announces and its klippy disconnect, in
+    // order. The return to READY is announced from the mock's restart thread, so
+    // the record is shared and locked, and outlives this frame for a thread that
+    // reports late.
     struct WebhookStates {
         std::mutex mutex;
         std::vector<std::string> seen;
@@ -70,6 +71,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "emergency_stop_and_restart sends M112 then a 
         std::lock_guard<std::mutex> lock(states->mutex);
         states->seen.push_back((*webhooks)["state"].get<std::string>());
     });
+    client.register_method_callback("notify_klippy_disconnected", "calibration_abort_test",
+                                    [states](const nlohmann::json&) {
+                                        std::lock_guard<std::mutex> lock(states->mutex);
+                                        states->seen.emplace_back("disconnected");
+                                    });
     const auto announced = [&states] {
         std::lock_guard<std::mutex> lock(states->mutex);
         return states->seen;
@@ -82,10 +88,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "emergency_stop_and_restart sends M112 then a 
     // cannot say so, since its restart thread may already have returned it to
     // READY on a slow runner.
     const auto at_return = announced();
-    const auto startup = std::find(at_return.begin(), at_return.end(), "startup");
-    REQUIRE(startup != at_return.end());
+    const auto restart = std::find(at_return.begin(), at_return.end(), "disconnected");
+    REQUIRE(restart != at_return.end());
     // The mock announces M112's shutdown to this client too, ahead of the restart.
-    CHECK(std::find(at_return.begin(), startup, "shutdown") != startup);
+    CHECK(std::find(at_return.begin(), restart, "shutdown") != restart);
 
     bool saw_shutdown = false;
     bool back_to_ready = false;

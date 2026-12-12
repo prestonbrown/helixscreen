@@ -816,51 +816,59 @@ void MoonrakerClient::on_ws_message(const std::string& msg) {
                 }
             }
 
-            if (const std::optional<KlippyNotification> klippy =
-                    classify_klippy_notification(method, discovery_.is_completed())) {
-                switch (klippy->kind) {
-                case KlippyNotificationKind::Disconnected:
-                    spdlog::warn("[Moonraker Client] Klipper disconnected from Moonraker");
-                    break;
-                case KlippyNotificationKind::Shutdown:
-                    spdlog::warn("[Moonraker Client] Klipper entered shutdown state");
-                    break;
-                case KlippyNotificationKind::Ready:
-                    spdlog::info("[Moonraker Client] Klipper ready");
-                    stop_klippy_state_poll("Klippy ready");
-                    break;
-                }
-
-                if (!watch_only_.load(std::memory_order_acquire)) {
-                    get_printer_state().set_klippy_state(klippy->state);
-                }
-
-                if (klippy->abandon_requests) {
-                    tracker_.cleanup_all();
-                }
-                if (klippy->kind == KlippyNotificationKind::Disconnected &&
-                    !watch_only_.load(std::memory_order_acquire)) {
-                    start_klippy_state_poll();
-                }
-
-                emit_event(klippy->event);
-
-                if (klippy->kind == KlippyNotificationKind::Disconnected && on_disconnected) {
-                    helix::contain_exceptions("[Moonraker Client] Disconnection callback",
-                                              on_disconnected);
-                }
-
-                if (klippy->rediscover) {
-                    spdlog::info("[Moonraker Client] Running discovery after {}", method);
-                    invoke_connected_callback(on_connected, method.c_str());
-                }
-            }
+            handle_klippy_notification(method, on_connected, on_disconnected);
         }
     } catch (const std::exception& e) {
         LOG_ERROR_INTERNAL("[Moonraker Client] onmessage callback threw unexpected exception: {}",
                            e.what());
     } catch (...) {
         LOG_ERROR_INTERNAL("[Moonraker Client] onmessage callback threw unknown exception");
+    }
+}
+
+void MoonrakerClient::handle_klippy_notification(
+    const std::string& method, const helix::SharedCallback<void()>& on_connected,
+    const helix::SharedCallback<void()>& on_disconnected) {
+    const std::optional<KlippyNotification> klippy =
+        classify_klippy_notification(method, discovery_.is_completed());
+    if (!klippy) {
+        return;
+    }
+
+    switch (klippy->kind) {
+    case KlippyNotificationKind::Disconnected:
+        spdlog::warn("[Moonraker Client] Klipper disconnected from Moonraker");
+        break;
+    case KlippyNotificationKind::Shutdown:
+        spdlog::warn("[Moonraker Client] Klipper entered shutdown state");
+        break;
+    case KlippyNotificationKind::Ready:
+        spdlog::info("[Moonraker Client] Klipper ready");
+        stop_klippy_state_poll("Klippy ready");
+        break;
+    }
+
+    if (!watch_only_.load(std::memory_order_acquire)) {
+        get_printer_state().set_klippy_state(klippy->state);
+    }
+
+    if (klippy->abandon_requests) {
+        tracker_.cleanup_all();
+    }
+    if (klippy->kind == KlippyNotificationKind::Disconnected &&
+        !watch_only_.load(std::memory_order_acquire)) {
+        start_klippy_state_poll();
+    }
+
+    emit_event(klippy->event);
+
+    if (klippy->kind == KlippyNotificationKind::Disconnected && on_disconnected) {
+        helix::contain_exceptions("[Moonraker Client] Disconnection callback", on_disconnected);
+    }
+
+    if (klippy->rediscover) {
+        spdlog::info("[Moonraker Client] Running discovery after {}", method);
+        invoke_connected_callback(on_connected, method.c_str());
     }
 }
 

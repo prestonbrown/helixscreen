@@ -963,6 +963,10 @@ class MoonrakerClientMock::Impl {
      */
     void trigger_restart(bool is_firmware);
 
+    /// Moonraker's notify_klippy_* frame: its method callbacks, then what the real
+    /// client does with it (state, the recovery event, rediscovery on ready).
+    void deliver_klippy_notification(const std::string& method);
+
     /**
      * @brief `[medusahc]` status in the schema of the selected variant.
      *
@@ -2088,6 +2092,12 @@ class MoonrakerClientMock::Impl {
     std::thread restart_thread_;
     std::atomic<bool> restart_pending_{false};
     mutable std::mutex restart_mutex_; // Protects restart_thread_ lifecycle
+
+    // The callbacks of the last connect(), which a restart's notify_klippy_* frames
+    // reach as the real client's do.
+    helix::SharedCallback<void()> last_on_connected_;
+    helix::SharedCallback<void()> last_on_disconnected_;
+    mutable std::mutex connect_callbacks_mutex_;
 
     // Method handler registry (populated at construction)
     std::unordered_map<std::string, mock_internal::MethodHandler> method_handlers_;

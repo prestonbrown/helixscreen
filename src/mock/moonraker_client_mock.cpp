@@ -833,9 +833,9 @@ void MoonrakerClientMock::Impl::shutdown() {
     calibration_timers_.clear();
 }
 
-int MoonrakerClientMock::Impl::connect_body(
-    const char* url, helix::SharedCallback<void()> on_connected,
-    [[maybe_unused]] helix::SharedCallback<void()> on_disconnected) {
+int MoonrakerClientMock::Impl::connect_body(const char* url,
+                                            helix::SharedCallback<void()> on_connected,
+                                            helix::SharedCallback<void()> on_disconnected) {
     spdlog::debug("[MoonrakerClientMock] Simulating connection to: {}", url ? url : "(null)");
 
     // Record the URL exactly as the real connect() does. Without this,
@@ -903,14 +903,17 @@ int MoonrakerClientMock::Impl::connect_body(
         start_replay_timer();
     }
 
+    {
+        std::lock_guard<std::mutex> lock(connect_callbacks_mutex_);
+        last_on_connected_ = on_connected;
+        last_on_disconnected_ = on_disconnected;
+    }
+
     // Immediately invoke connection callback
     if (on_connected) {
         spdlog::debug("[MoonrakerClientMock] Simulated connection successful");
         on_connected();
     }
-
-    // Store disconnect callback (never invoked in mock, but stored for consistency)
-    // Note: Not needed for this simple mock implementation
 
     return 0; // Success
 }
@@ -4183,7 +4186,21 @@ void MoonrakerClientMock::Impl::advance_print_start_simulation() {
 
 // Restart Simulation Helper Methods
 
+void MoonrakerClientMock::Impl::deliver_klippy_notification(const std::string& method) {
+    helix::SharedCallback<void()> on_connected;
+    helix::SharedCallback<void()> on_disconnected;
+    {
+        std::lock_guard<std::mutex> lock(connect_callbacks_mutex_);
+        on_connected = last_on_connected_;
+        on_disconnected = last_on_disconnected_;
+    }
+    dispatch_method_callback(method, json{{"jsonrpc", "2.0"}, {"method", method}});
+    hub_.handle_klippy_notification(method, on_connected, on_disconnected);
+}
+
 void MoonrakerClientMock::Impl::trigger_restart(bool is_firmware) {
+    // Klippy's process goes away, and Moonraker says so before anything else.
+    deliver_klippy_notification("notify_klippy_disconnected");
     klippy_state_.store(KlippyState::STARTUP);
     motor_confirm_axes_.clear();
     apply_written_config();
@@ -4237,13 +4254,8 @@ void MoonrakerClientMock::Impl::trigger_restart(bool is_firmware) {
         dispatch_configfile_update();
     }
 
-    // Dispatch klippy state change notification
-    json status = {{"webhooks",
-                    {{"state", "startup"},
-                     {"state_message", is_firmware ? "Firmware restart in progress"
-                                                   : "Klipper restart in progress"}}}};
-    dispatch_status_update(status);
-
+    // No status frame while Klippy is down: its subscription went with it, and the
+    // client hears of it again through notify_klippy_ready or its printer.info poll.
     spdlog::info("[MoonrakerClientMock] {} triggered - klippy_state='startup'",
                  is_firmware ? "FIRMWARE_RESTART" : "RESTART");
 
@@ -4289,6 +4301,11 @@ void MoonrakerClientMock::Impl::trigger_restart(bool is_firmware) {
             json ready_status = {
                 {"webhooks", {{"state", ready ? "ready" : "error"}, {"state_message", message}}}};
             hub_.dispatch_status_update(ready_status);
+            // Moonraker announces only a successful start; a failed one is found by the
+            // client's printer.info poll.
+            if (ready) {
+                deliver_klippy_notification("notify_klippy_ready");
+            }
 
             spdlog::info("[MoonrakerClientMock] {} complete - klippy_state='{}'",
                          is_firmware ? "FIRMWARE_RESTART" : "RESTART", ready ? "ready" : "error");
