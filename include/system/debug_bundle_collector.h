@@ -280,9 +280,23 @@ class DebugBundleCollector {
     /// the zone of the POSIX rule @p moonraker_posix_tz (nullptr: unknown, so
     /// skipped), and the last klippy_ready in @p journal. @p from names which
     /// one won.
+    /// A moonraker.log time later than @p not_after (when set) cannot have
+    /// happened, its zone is wrong, and it is discarded.
     static std::time_t last_klippy_connection(const std::string& moonraker_log,
                                               const std::vector<JournalEntry>& journal,
-                                              const char* moonraker_posix_tz, std::string* from);
+                                              const char* moonraker_posix_tz, std::string* from,
+                                              std::time_t not_after = 0);
+
+    /// last_klippy_connection() as a bundle taken at @p bundle_time reads it: a
+    /// Moonraker on this host stamps in the host's zone
+    /// (timezone_env::host_log_posix_tz over @p localtime_path); a remote one's
+    /// zone is unknown. A connection after the bundle (beyond kLogStaleSlackS)
+    /// is discarded.
+    static std::time_t klippy_connected_for_bundle(const std::string& moonraker_log,
+                                                   const std::vector<JournalEntry>& journal,
+                                                   bool moonraker_same_host,
+                                                   std::time_t bundle_time, std::string* from,
+                                                   const char* localtime_path = "/etc/localtime");
 
     /// The `klipper_log_meta` section. `stale` is true when the log was last
     /// written more than kLogStaleSlackS before Klippy's latest connection (a

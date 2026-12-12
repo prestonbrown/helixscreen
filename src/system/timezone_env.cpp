@@ -292,13 +292,13 @@ std::optional<std::int64_t> posix_local_to_utc(const char* posix_tz, int year, i
     return wall - static_cast<std::int64_t>(summer ? dst_offset : std_offset) * 60;
 }
 
-std::optional<std::string> host_log_posix_tz() {
+std::optional<std::string> host_log_posix_tz(const char* localtime_path) {
     const std::optional<std::string> inherited = inherited_tz();
-    if (auto rule = system_posix_tz(inherited ? inherited->c_str() : nullptr)) {
+    if (auto rule = system_posix_tz(inherited ? inherited->c_str() : nullptr, localtime_path)) {
         return rule;
     }
-    // With no TZ inherited and no /etc/localtime, libc runs the host in UTC.
-    if (!inherited && ::access("/etc/localtime", F_OK) != 0) {
+    // With no TZ inherited and no localtime file, libc runs the host in UTC.
+    if (!inherited && ::access(localtime_path, F_OK) != 0) {
         return std::string("UTC0");
     }
     return std::nullopt;

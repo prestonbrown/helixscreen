@@ -51,9 +51,10 @@ void apply_system();
 // The POSIX rule of the zone this host's other processes (Moonraker, Klipper)
 // write their logs in: system_posix_tz() of the TZ this process inherited,
 // never the zone apply() chose for the screen. "UTC0" when the host names no
-// zone at all, which is what libc then uses. Nothing when the host names one
-// whose rule cannot be read.
-[[nodiscard]] std::optional<std::string> host_log_posix_tz();
+// zone at all (no inherited TZ, no @p localtime_path), which is what libc then
+// uses. Nothing when the host names one whose rule cannot be read.
+[[nodiscard]] std::optional<std::string>
+host_log_posix_tz(const char* localtime_path = "/etc/localtime");
 
 // Whether @p tz can be carried in a JSON string and handed to a device as a
 // POSIX TZ value: 1-63 printable ASCII characters, none of them a space, ';',
