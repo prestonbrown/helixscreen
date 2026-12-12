@@ -55,6 +55,7 @@ target_compile_definitions(main PRIVATE
 # (patches/lvgl_sdl_window.patch).
 target_compile_definitions(lvgl PRIVATE HELIX_PLATFORM_IOS)
 target_sources(main PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ios_safe_area.m")
+target_sources(main PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ios_orientation.mm")
 # HTTPS for the update check, telemetry and https camera snapshots: libhv has no SSL here.
 target_sources(main PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ios_https.mm")
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/ios_https.mm"

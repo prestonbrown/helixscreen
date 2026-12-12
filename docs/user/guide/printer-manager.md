@@ -71,6 +71,8 @@ On a few shipped pictures, the spools in the picture take the colors of the fila
 
 - **FlashForge AD5X**: the four IFS spools. Owners have checked which spool is which port.
 - **Elegoo Centauri Carbon 2 (Combo)**: the four spools on the side rack. The positions follow Elegoo's default tube routing (port 1 top front, 2 bottom front, 3 bottom rear, 4 top rear), which nobody has checked on a real printer yet. If your tubes run differently, the colors show on the wrong spools: please [open an issue](https://github.com/prestonbrown/helixscreen/issues) with a photo of your rack.
+- **Anycubic Kobra S1 Max (ACE)**: the four ACE spools, slot 1 on the left to slot 4 on the right, as the numbers on the ACE's feed ports show.
+- **Creality K2, K2 Plus and K2 Pro with a CFS**: the four CFS spools, slot A on the left to slot D on the right. This follows the order the printer's screen lists them in and has not been checked on a real CFS yet: if the colors land on the wrong spools, please [open an issue](https://github.com/prestonbrown/helixscreen/issues) with a photo.
 
 An empty slot's spool shows no filament. A slot with no color or material set keeps the photo's own spool. Your own photos are never recolored.
 

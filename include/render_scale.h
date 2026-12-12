@@ -49,6 +49,36 @@ extern "C" {
 /// One axis of the logical canvas: `native / scale`, rounded to the nearest pixel.
 int helix_render_logical_size(int native, float scale);
 
+/// The safe-area insets of a native surface, in native pixels: the strips the
+/// notch, Dynamic Island, status area and home indicator keep for the system.
+typedef struct {
+    int left;
+    int top;
+    int right;
+    int bottom;
+} helix_render_insets_t;
+
+/// Where the iOS app draws: a logical canvas, and the native rectangle SDL
+/// presents it in.
+typedef struct {
+    float scale;       ///< native pixels per logical pixel
+    int32_t logical_w; ///< LVGL's canvas
+    int32_t logical_h;
+    int32_t x; ///< the native rectangle the canvas fills, inside the safe area
+    int32_t y;
+    int32_t w;
+    int32_t h;
+} helix_render_placement_t;
+
+/// The iOS canvas for a native surface `native_w` x `native_h` with `insets`, on
+/// a panel of `hdpi` pixels per inch:
+///  - the scale is helix_render_scale_for_density() of the long side, so turning
+///    the device keeps it
+///  - the canvas fits inside the safe area at that scale, centred in it
+///  - insets that leave no safe area are ignored
+helix_render_placement_t helix_render_safe_placement(int native_w, int native_h,
+                                                     helix_render_insets_t insets, float hdpi);
+
 /// An inclusive rectangle, LVGL's lv_area_t layout.
 typedef struct {
     int32_t x1;

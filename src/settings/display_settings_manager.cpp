@@ -81,6 +81,22 @@ static void android_set_orientation_policy(int policy) {
 }
 #endif // __ANDROID__
 
+#ifdef HELIX_PLATFORM_IOS
+#include "system/ios_orientation.h"
+#endif
+
+namespace helix {
+const char* sdl_orientations_for(int screen_orientation) {
+    // SDL_HINT_ORIENTATIONS words, indexed by the setting: Auto, Landscape, Portrait.
+    static constexpr const char* kSdlOrientations[] = {
+        "LandscapeLeft LandscapeRight Portrait PortraitUpsideDown",
+        "LandscapeLeft LandscapeRight",
+        "Portrait PortraitUpsideDown",
+    };
+    return kSdlOrientations[std::clamp(screen_orientation, 0, 2)];
+}
+} // namespace helix
+
 using namespace helix;
 
 // Display dim option values (seconds) - time before screen dims to lower brightness
@@ -422,6 +438,8 @@ void DisplaySettingsManager::init_subjects() {
 #ifdef __ANDROID__
     android_set_navbar_always_visible(get_keep_navbar_visible());
     android_set_orientation_policy(get_screen_orientation());
+#elif defined(HELIX_PLATFORM_IOS)
+    ios_set_orientations(sdl_orientations_for(get_screen_orientation()));
 #endif
 
     // Platform flags for XML conditional visibility (ephemeral, not persisted):
@@ -889,6 +907,8 @@ void DisplaySettingsManager::set_screen_orientation(int orientation) {
 
 #ifdef __ANDROID__
     android_set_orientation_policy(clamped);
+#elif defined(HELIX_PLATFORM_IOS)
+    ios_set_orientations(sdl_orientations_for(clamped));
 #endif
 }
 

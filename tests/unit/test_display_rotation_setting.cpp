@@ -23,6 +23,8 @@
 #include "screensaver_registry.h"
 #include "test_helpers/config_test_access.h"
 
+#include <string>
+
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
@@ -260,19 +262,19 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 // ============================================================================
-// Screen Orientation: Android's live rotation policy (#1261)
+// Screen Orientation: the apps' live rotation policy (#1261, #2122)
 // ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ScreenOrientation: the row shows only on Android and follows the setting",
+                 "ScreenOrientation: the row shows only in the apps and follows the setting",
                  "[display_settings][runtime-rotation][ui]") {
     auto& dsm = DisplaySettingsManager::instance();
-    lv_subject_t* is_android = lv_xml_get_subject(nullptr, "settings_is_android");
-    REQUIRE(is_android != nullptr);
-    const int was_android = lv_subject_get_int(is_android);
+    lv_subject_t* is_app = lv_xml_get_subject(nullptr, "settings_is_sandboxed_app");
+    REQUIRE(is_app != nullptr);
+    const int was_app = lv_subject_get_int(is_app);
 
     helix::settings::get_display_settings_overlay().register_callbacks();
-    lv_subject_set_int(is_android, 1);
+    lv_subject_set_int(is_app, 1);
     lv_obj_t* overlay = static_cast<lv_obj_t*>(
         lv_xml_create(lv_screen_active(), "settings_display_overlay", nullptr));
     REQUIRE(overlay != nullptr);
@@ -294,12 +296,29 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     dsm.set_screen_orientation(1);
     CHECK(lv_dropdown_get_selected(dropdown) == 1);
 
-    lv_subject_set_int(is_android, 0);
+    lv_subject_set_int(is_app, 0);
     CHECK(lv_obj_is_hidden(row));
 
     dsm.set_screen_orientation(0);
-    lv_subject_set_int(is_android, was_android);
+    lv_subject_set_int(is_app, was_app);
     lv_obj_delete(overlay);
+}
+
+TEST_CASE("ScreenOrientation: each choice allows its orientations on iOS",
+          "[display_settings][runtime-rotation]") {
+    const std::string auto_turn = helix::sdl_orientations_for(0);
+    for (const char* word : {"LandscapeLeft", "LandscapeRight", "Portrait", "PortraitUpsideDown"}) {
+        INFO(word);
+        CHECK(auto_turn.find(word) != std::string::npos);
+    }
+    const std::string landscape = helix::sdl_orientations_for(1);
+    CHECK(landscape.find("Landscape") != std::string::npos);
+    CHECK(landscape.find("Portrait") == std::string::npos);
+    const std::string portrait = helix::sdl_orientations_for(2);
+    CHECK(portrait.find("Portrait") != std::string::npos);
+    CHECK(portrait.find("Landscape") == std::string::npos);
+    // A value past the last choice reads as the last choice.
+    CHECK(std::string(helix::sdl_orientations_for(7)) == portrait);
 }
 
 // ============================================================================

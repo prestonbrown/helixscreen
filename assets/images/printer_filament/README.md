@@ -54,6 +54,8 @@ Current masks:
 | --- | --- | --- |
 | `flashforge-adventurer-5x` | 1 top front, 2 bottom front, 3 bottom rear, 4 top rear | Confirmed by an owner photo (#2309); the 1/4 order is owner-reported |
 | `elegoo-centauri-carbon-2` | 1 top front, 2 bottom front, 3 bottom rear, 4 top rear | Unconfirmed: from the tube colors at the CANVAS ports in Elegoo's render |
+| `anycubic-kobra-s1-max` | 1 left, 2 center left, 3 center right, 4 right | Confirmed by the port numbers molded on the ACE 2 Pro in Anycubic's component photo |
+| `creality-k2-cfs`, `creality-k2-plus-cfs`, `creality-k2-pro-cfs` | 1 left, 2 center left, 3 center right, 4 right | Unconfirmed: A-D left to right from the screen's slot order; no source shows the physical bays |
 
 ## Authoring a mask
 

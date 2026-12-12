@@ -21,6 +21,7 @@
 #include "display_backend.h"
 #include "display_manager.h"
 #include "display_metrics.h"
+#include "display_settings_manager.h"
 #include "display_sleep_listener.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "input_settings_manager.h"
@@ -159,6 +160,13 @@ bool Application::init_display() {
     DisplayManager::Config config;
     config.width = m_screen_width;
     config.height = m_screen_height;
+#ifdef HELIX_PLATFORM_IOS
+    // UIKit asks which orientations the app allows as soon as SDL creates the window,
+    // and SDL creates it in a shape that set allows, so the Screen Orientation choice
+    // goes in first and the app opens the way it stays.
+    SDL_SetHint(SDL_HINT_ORIENTATIONS,
+                sdl_orientations_for(DisplaySettingsManager::instance().get_screen_orientation()));
+#endif
     // The first-boot orientation is applied by display init, as the configured
     // rotation, so it is in place before the backends create their input devices
     // and gate the stored touch range on it (#1428): the kernel's
