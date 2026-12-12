@@ -1218,8 +1218,6 @@ class HelixPlr:
             logging.warning("HelixPrint: PLR could not list Klipper objects: %s", e)
             return GUARD_UNREAD
         self.has_virtual_sdcard = "virtual_sdcard" in objects
-        self.klippy_ready = True
-        self._klippy_generation += 1
         self.gantry_settings = None
         # The guard is decided from this ready's own read: a superseded
         # ready's write to gantry_settings can land during these awaits.
@@ -1229,9 +1227,12 @@ class HelixPlr:
         except Exception as e:
             logging.warning("HelixPrint: PLR could not read the homing config: %s", e)
         # A failed read keeps what the last one found, and with none, the
-        # unknown blocks every resume.
+        # unknown blocks every resume. Klipper counts as ready for a resume
+        # only once this is decided.
         if isinstance(settings, dict):
             self.firmware_prompt = firmware_prompts_recovery(settings)
+        self.klippy_ready = True
+        self._klippy_generation += 1
         try:
             status = await apis.subscribe_objects(snapshot_objects(objects))
         except Exception as e:

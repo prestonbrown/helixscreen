@@ -2018,6 +2018,21 @@ def test_a_failed_read_keeps_what_the_last_read_found(plr, helix, resume):
     assert "firmware_recovery" in run(plr.status_reply())["offer"]["blocked_by"]
 
 
+def test_klipper_is_not_ready_for_a_resume_until_the_configfile_is_read(plr, helix, resume):
+    plr.firmware_prompt = None
+    plr.klippy_ready = False
+    refused = []
+
+    async def resume_meanwhile():
+        try:
+            await plr._check_ready(gcode_idle=True)
+        except Exception as e:
+            refused.append(str(e))
+
+    ready_again(plr, helix, during_read=resume_meanwhile)
+    assert len(refused) == 1
+
+
 def test_a_failed_start_unmarks_and_turns_heaters_off(plr, helix, resume, monkeypatch):
     unmarked = []
     monkeypatch.setattr(helix, "unmark_helix_initiated", lambda name: unmarked.append(name))
