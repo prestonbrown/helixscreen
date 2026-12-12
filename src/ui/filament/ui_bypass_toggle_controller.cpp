@@ -79,9 +79,20 @@ void BypassToggleController::toggle() {
         return;
     }
 
+    if (pending_bypass_enable_ && pending_expired(backend->get_system_info())) {
+        spdlog::warn("[BypassToggle] Unload before bypass never finished; starting over");
+        cancel_pending();
+    }
+    if (pending_bypass_enable_ || command_in_flight(*backend)) {
+        spdlog::info("[BypassToggle] Ignored — a bypass change is still in flight");
+        NOTIFY_INFO(lv_tr("Bypass is still changing"));
+        return;
+    }
+
     if (backend->is_bypass_active()) {
         AmsError error = backend->disable_bypass();
         if (error.result == AmsResult::SUCCESS) {
+            mark_in_flight(true);
             NOTIFY_INFO(lv_tr("Bypass disabled"));
         }
         if (error.result != AmsResult::SUCCESS) {
@@ -143,6 +154,8 @@ bool BypassToggleController::begin_engage() {
     if (unload_first(info, *backend)) {
         spdlog::info("[BypassToggle] Unloading slot {} before enabling bypass", info.current_slot);
         pending_bypass_enable_ = true;
+        pending_since_ = lv_tick_get();
+        arm_expiry_timer();
         // Subscribe BEFORE starting the unload: a backend that finishes inside
         // the dispatch emits its events from there, and the sync those queue is
         // the revision bump that settles the chain.
@@ -162,6 +175,7 @@ bool BypassToggleController::begin_engage() {
 bool BypassToggleController::enable_now(AmsBackend* backend) {
     AmsError error = backend->enable_bypass();
     if (error.result == AmsResult::SUCCESS) {
+        mark_in_flight(false);
         NOTIFY_INFO(lv_tr("Bypass enabled"));
         fire_on_ready();
         return true;
@@ -169,6 +183,25 @@ bool BypassToggleController::enable_now(AmsBackend* backend) {
     helix::ui::notify_ams_error(error, lv_tr("Bypass failed"));
     on_ready_ = nullptr;
     return false;
+}
+
+void BypassToggleController::mark_in_flight(bool was_active) {
+    in_flight_ = true;
+    in_flight_from_ = was_active;
+    in_flight_since_ = lv_tick_get();
+}
+
+bool BypassToggleController::pending_expired(const AmsSystemInfo& info) {
+    if (info.is_busy()) {
+        pending_since_ = lv_tick_get();
+        return false;
+    }
+    return lv_tick_elaps(pending_since_) >= kPendingChainMs;
+}
+
+bool BypassToggleController::command_in_flight(const AmsBackend& backend) const {
+    return in_flight_ && backend.is_bypass_active() == in_flight_from_ &&
+           lv_tick_elaps(in_flight_since_) < kInFlightMs;
 }
 
 void BypassToggleController::fire_on_ready() {
@@ -200,6 +233,13 @@ bool BypassToggleController::poll_pending_engage() {
         cancel_pending();
         return true;
     }
+    // Idle past the expiry with the lane still loaded is an unload that failed
+    // without an ERROR; a lane that clears later belongs to some other unload.
+    if (pending_expired(info)) {
+        spdlog::warn("[BypassToggle] Unload before bypass never finished; giving it up");
+        cancel_pending();
+        return true;
+    }
     // The same question begin_engage() asked to arm the chain. Still true means
     // the lane the unload has to clear is still loaded — including the window
     // before the dispatched op has started, which is why a bare "backend is
@@ -224,6 +264,23 @@ void BypassToggleController::cancel_pending() {
     // would run it against whatever the NEXT engage settles on.
     on_ready_ = nullptr;
     disarm_backend_observer();
+    expiry_timer_.reset();
+}
+
+void BypassToggleController::arm_expiry_timer() {
+    // `this` outlives the timer: expiry_timer_ neuters it on reset and on
+    // destruction, and cancel_pending() resets it.
+    lv_timer_t* t = lv_timer_create(
+        [](lv_timer_t* timer) {
+            auto* self = static_cast<BypassToggleController*>(lv_timer_get_user_data(timer));
+            self->expiry_timer_.release(); // repeat_count 1: LVGL frees it
+            if (self->pending_bypass_enable_ && !self->poll_pending_engage()) {
+                self->arm_expiry_timer(); // still busy: look again later
+            }
+        },
+        kPendingChainMs, this);
+    lv_timer_set_repeat_count(t, 1);
+    expiry_timer_.reset(t);
 }
 
 void BypassToggleController::arm_backend_observer() {

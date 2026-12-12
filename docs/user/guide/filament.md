@@ -228,12 +228,24 @@ HelixScreen shows one filament system per printer. When a printer has more than 
 |--------|-------------|
 | **CFS** | Creality Filament System (K2 series, plus K1/K1C/K1 Max with the official CFS upgrade) |
 | **Happy Hare** | MMU2, ERCF, 3MS, Tradrack, EMU |
-| **AFC** | Box Turtle, OpenAMS, ViViD |
+| **AFC** | Box Turtle, OpenAMS, ViViD, Elegoo CANVAS (on COSMOS) |
 | **OpenAMS** | klipper_openams without AFC. Needs a klipper_openams version that publishes its UI API; Load and Unload also need the `OPENAMS_LOAD` / `OPENAMS_UNLOAD` macros from its `oams_macros.cfg` |
 | **ACE** | Anycubic ACE Pro (via ValgACE/BunnyACE/DuckACE Klipper drivers) |
 | **Tool Changer** | Toolchanger-based filament routing |
 | **AD5X IFS** | FlashForge Adventurer 5X Intelligent Filament Switching (requires ZMOD firmware v1.7.0 or newer) |
 | **SnapSwap** | Snapmaker U1 4-toolhead changer (parallel, one independent toolhead per slot) |
+
+### Elegoo CANVAS
+
+The CANVAS, the four-color unit of the Centauri Carbon 2 Combo (also sold for the Centauri Carbon), works when the printer runs the [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware with CANVAS turned on (`elegoo_canvas = True` in COSMOS's settings). COSMOS runs it through AFC, so it appears as an AFC unit named **CANVAS 1** and is drawn as the CANVAS.
+
+- **Four lanes, numbered 1 to 4** as on the unit's front, feeding tools T0 to T3 and meeting at a four-way hub on the toolhead.
+- **Load, unload and eject** work as on other AFC units. COSMOS cuts the filament at the toolhead and can unload with a cold nozzle when the printer is idle.
+- **RFID spool tags:** when you load a lane within two minutes of scanning a spool, COSMOS fills in that lane's material, color, weight and temperature. HelixScreen shows them like any other lane details. COSMOS's own pop-up for a scan also appears on the screen.
+- **No calibration:** the CANVAS has none, so **Run Calibration Wizard** is grayed out. The bowden length setting is grayed out, showing its 8 mm, because the CANVAS hub sits that close to the extruder and the setting starts at 100 mm.
+- **No AFC.cfg settings:** COSMOS keeps AFC's configuration in its read-only firmware files, so the settings HelixScreen edits in `AFC.cfg` (hub cutter, purge, brush) are not shown.
+
+This support is **Preliminary**: it was built from the COSMOS configuration and has not been tested on a real CANVAS. [Tell us](settings/help-about.md) how it works for you.
 
 Each system displays its own logo in the AMS panel header. Happy Hare and AFC show their firmware logos; specific hardware variants (ERCF, Box Turtle, ViViD, the QIDI Box, etc.) show hardware-specific logos when detected.
 

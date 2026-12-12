@@ -113,21 +113,24 @@ six repository secrets exist, as `publish-android` does without `PLAY_SERVICE_AC
 | `APP_STORE_CONNECT_ISSUER_ID` | The issuer id shown beside the keys |
 | `APP_STORE_CONNECT_API_KEY` | The text of the `.p8` key file |
 
-The team id and the profile name are read out of the profile, so neither is a secret.
-
 Once configured:
 
-- **Build.** `build-ios` runs on every release and on a `workflow_dispatch` dry run. It
-  configures with `-G Xcode -DCMAKE_OSX_SYSROOT=iphoneos`, because `xcodebuild archive` and
-  `-exportArchive` do the signing and a Ninja build cannot produce an archive. It uploads the
-  signed IPA as the `release-ios` artifact, so a dry run proves the IPA before any tag.
+- **Build.** `build-ios` runs on every release and on a `workflow_dispatch` dry run. It makes the
+  same Ninja build as the simulator with `-DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_BUILD_TYPE=Release`,
+  then signs by hand: it fills in the Info.plist keys App Store Connect expects from Xcode
+  (`DTPlatformName`, `DTSDKBuild`, `DTXcode`, `MinimumOSVersion` and the rest, each only when the
+  build did not write it), embeds the provisioning profile as `embedded.mobileprovision`, runs
+  `codesign` with the profile's entitlements and the Apple Distribution identity from a
+  throwaway keychain, and zips the bundle as `Payload/HelixScreen.app` into an IPA. The IPA is
+  the `release-ios` artifact, so a dry run proves it before any tag. An Xcode-generated CMake
+  project is not used: its archive action never writes the static libraries it links.
 - **Publish.** `publish-ios` uploads that IPA to TestFlight with `xcrun altool`. It runs only
   after the GitHub release is published, and only on the stable channel, for the reason
   `publish-android` does: App Store Connect never accepts a build number twice, and the number is
   a one-way ratchet.
 
-The Xcode-generator archive path has not run on a real runner yet; the first dry run with the
-secrets in place is its verification.
+The signing steps have not run on a real runner yet; the first dry run with the secrets in place
+is their verification.
 
 ## Not supported
 
@@ -135,7 +138,7 @@ secrets in place is its verification.
   runtime.
 - **Host terminal and anything that runs a program.** iOS has no `fork`, `exec`, `system` or
   `popen`; the child-process paths are compiled out.
-- **Timelapse playback.** `HELIX_HAS_TIMELAPSE_VIEWER` is 0 in this build: the player decodes with
-  the platform codec, and iOS has no frame source for it yet.
+- **Timelapse playback.** `HELIX_HAS_TIMELAPSE_VIEWER` is 0 in this build: the viewer is
+  compiled out because an iOS app can spawn no ffmpeg process and has no platform frame source.
 - **Power controls for the device itself.** An app cannot shut down or restart the phone, so power
   controls act on the printer only.

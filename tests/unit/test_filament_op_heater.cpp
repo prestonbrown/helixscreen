@@ -747,6 +747,30 @@ TEST_CASE_METHOD(HeaterFixture, "A backend op's end on the action feed schedules
         drain_all();
         CHECK_FALSE(cd.has_pending_timer());
     }
+    SECTION("an op the firmware answered without starting ends its watch") {
+        heater->get().watch_backend_completion(ticket);
+        drain_all();
+        lv_subject_t* ignored = helix::AmsState::instance().get_ams_operation_ignored_subject();
+        lv_subject_set_int(ignored, lv_subject_get_int(ignored) + 1);
+        drain_all();
+        // A later, unrelated op's end is not this one's.
+        lv_subject_set_int(action, static_cast<int>(helix::AmsAction::LOADING));
+        drain_all();
+        lv_subject_set_int(action, static_cast<int>(helix::AmsAction::IDLE));
+        drain_all();
+        CHECK_FALSE(cd.has_pending_timer());
+    }
+    SECTION("an ignored report does not end a watch whose op is running") {
+        heater->get().watch_backend_completion(ticket);
+        lv_subject_set_int(action, static_cast<int>(helix::AmsAction::LOADING));
+        drain_all();
+        lv_subject_t* ignored = helix::AmsState::instance().get_ams_operation_ignored_subject();
+        lv_subject_set_int(ignored, lv_subject_get_int(ignored) + 1);
+        drain_all();
+        lv_subject_set_int(action, static_cast<int>(helix::AmsAction::IDLE));
+        drain_all();
+        CHECK(cd.has_pending_timer());
+    }
     SECTION("a ticket the heater did not heat for is not watched") {
         heater->get().watch_backend_completion(0);
         lv_subject_set_int(action, static_cast<int>(helix::AmsAction::LOADING));

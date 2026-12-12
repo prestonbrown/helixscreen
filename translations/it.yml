@@ -496,6 +496,7 @@ translations:
   Animations: Animazioni
   Anonymous data to help improve HelixScreen: Dati anonimi per migliorare HelixScreen
   Anonymous usage statistics: Statistiche di utilizzo anonime
+  Another client has been running a command for {} — try again when it finishes: 'Un altro client sta eseguendo un comando da {} — riprova quando ha finito'
   Another extruder found. Is it a tool?: 'Trovato un altro estrusore. È uno strumento?'
   Another filament is already in the toolhead, so the Box will not feed {}.: Nella testina c'è già un altro filamento, quindi il Box non alimenterà {}.
   Another filament operation is heating the nozzle.: "Un'altra operazione sul filamento sta riscaldando l'ugello."
@@ -785,6 +786,7 @@ translations:
   Bypass filament is loaded: 'Il filamento del bypass è caricato'
   ? Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?
   : Il bypass è attivo, ma questa stampa usa gli slot AMS. La stampante potrebbe rifiutare il caricamento di uno slot mentre il filamento del bypass è nella testina. Rimuovi il filamento e disattiva il bypass prima di stampare. Avviare comunque?
+  Bypass is still changing: 'Il bypass sta ancora cambiando'
   Bypass mode is not currently active: 'La modalità bypass non è attiva'
   Bypass mode is on: 'La modalità bypass è attiva'
   Bypass off macro: 'Macro di disattivazione bypass'
@@ -1451,6 +1453,7 @@ translations:
   Could not pick up head T{1}: Impossibile prelevare la testina T{1}
   Could not prepare a folder for the update log: 'Impossibile preparare una cartella per il registro dell''aggiornamento'
   Could not reach Spoolman at: Impossibile raggiungere Spoolman a
+  Could not read the AFC config: 'Impossibile leggere la configurazione AFC'
   Could not read the current IPv4 settings.: 'Impossibile leggere le impostazioni IPv4 attuali.'
   Could not read the free space on the printer: 'Impossibile leggere lo spazio libero della stampante'
   "Could not read the printer's limits: {}": 'Impossibile leggere i limiti della stampante: {}'
@@ -3064,6 +3067,7 @@ translations:
   Load into which tool?: 'In quale strumento caricare?'
   Push filament into the toolhead by hand, then tap Resume.: "Spingi il filamento a mano nella testina, poi tocca Riprendi."
   Load it in the filament panel, then tap Resume.: 'Caricalo nel pannello filamento, poi tocca Riprendi.'
+  'Load not sent: the printer reported an error while it waited': 'Caricamento non inviato: la stampante ha segnalato un errore durante l''attesa'
   Load or unload filament.: Carica o scarica il filamento.
   Load It Back: 'Ricarica'
   Load Profile: 'Carica profilo'
@@ -4940,6 +4944,7 @@ translations:
   Set the screen brightness and when it rests. You can change these later in Settings.: 'Scegli la luminosità dello schermo e quando va a riposo. Puoi cambiare tutto più tardi in Impostazioni.'
   Set the slot's filament information, or load the slot by hand.: Imposta le informazioni sul filamento dello slot, oppure carica lo slot a mano.
   Set this to Spoolman's currency if you use both.: "Imposta qui la valuta di Spoolman se usi entrambi."
+  Set to {} in the config, outside this control's range: 'Impostato a {} nella configurazione, fuori dall''intervallo di questo controllo'
   Set up: Configura
   Set up your label printer in Settings: Configura la stampante etichette nelle Impostazioni
   Set what is really selected and loaded. Nothing moves.: 'Imposta cosa è davvero selezionato e caricato. Nulla si muove.'
@@ -5566,7 +5571,9 @@ translations:
   'The filament sensor saw the filament stop: the spool is empty, or the filament is not moving.': 'Il sensore filamento ha visto il filamento fermarsi: la bobina è vuota oppure il filamento non si muove.'
   The filament sensor still reads empty, so the firmware refused to resume.: Il sensore filamento risulta ancora vuoto, quindi il firmware si è rifiutato di riprendere.
   The filament stopped moving on its way to the head.: 'Il filamento ha smesso di muoversi lungo il percorso verso la testina.'
+  The filament system didn't start the operation. Check the console.: 'Il sistema di filamento non ha avviato l''operazione. Controlla la console.'
   The filament system is busy. Try again when it is idle.: 'Il sistema di filamento è occupato. Riprova quando è libero.'
+  The filament system is still busy, so the load was not sent: 'Il sistema di filamento è ancora occupato, quindi il caricamento non è stato inviato'
   The filament system needs attention: 'Il sistema filamento richiede attenzione'
   The filament system reported an error: Il sistema filamento ha segnalato un errore
   The file asks for more extrusion than the head allows.: 'Il file richiede più estrusione di quanta la testina ne consenta.'
@@ -6079,6 +6086,7 @@ translations:
   This tool probes each bed screw and tells you how much to adjust.: Questo strumento sonda ogni vite del piano e indica quanto regolare.
   This toolhead has no flow type to change: "Questa testina non ha un tipo di flusso da cambiare"
   This toolhead has no such flow type: "Questa testina non ha questo tipo di flusso"
+  This unit has no calibration: 'Questa unità non ha calibrazione'
   'This update asks for new permissions:': 'Questo aggiornamento richiede nuovi permessi:'
   This update removes HelixScreen from the printer.: 'Questo aggiornamento rimuove HelixScreen dalla stampante.'
   This upgrades the printer's operating system packages.: 'Questo aggiorna i pacchetti del sistema operativo della stampante.'
@@ -6534,6 +6542,7 @@ translations:
   Waiting for the AFC configuration: 'In attesa della configurazione di AFC'
   Waiting for the chamber to heat: In attesa che la camera si riscaldi
   Waiting for the filament system to report its state: In attesa dello stato del sistema filamento
+  Waiting for the hub's bowden length: 'In attesa della lunghezza del bowden dall''hub'
   Waiting for the printer: In attesa della stampante
   Waiting for the printer to finish: "In attesa che la stampante finisca"
   Waiting for the printer to finish its command: "In attesa che la stampante finisca il suo comando"

@@ -2342,5 +2342,301 @@
     "expect": "Anycubic Kobra X",
     "runner_up": "Anycubic Kobra",
     "autosave": true
+  },
+  {
+    "name": "Centauri Carbon 2 on COSMOS identifies by its own macros, not as a CC1",
+    "note": "Built from COSMOS centauri-carbon-2 machine.cfg and macros.cfg (no capture exists). The COSMOS macros ship on both models; M6211, G180 and canvas_filament_sensor are the CC2's.",
+    "hardware": {
+      "heaters": [
+        "extruder",
+        "heater_bed"
+      ],
+      "sensors": [
+        "temperature_host mainboard"
+      ],
+      "fans": [
+        "heater_fan extruder",
+        "fan",
+        "temperature_fan mainboard"
+      ],
+      "leds": [],
+      "hostname": "cosmos",
+      "printer_objects": [
+        "configfile",
+        "print_stats",
+        "virtual_sdcard",
+        "pause_resume",
+        "bed_mesh",
+        "probe",
+        "load_cell_probe",
+        "heater_bed",
+        "extruder",
+        "heater_fan extruder",
+        "fan",
+        "temperature_fan mainboard",
+        "screws_tilt_adjust",
+        "mcu",
+        "mcu bed",
+        "mcu hotend",
+        "gcode_macro _COSMOS_SETTINGS",
+        "gcode_macro _KAMP_Settings",
+        "gcode_macro ELEGOO_PURGE",
+        "gcode_macro LINE_PURGE",
+        "gcode_macro SMART_PARK",
+        "gcode_macro PRINT_START",
+        "gcode_macro PRINT_END",
+        "gcode_macro CLEAN_NOZZLE",
+        "gcode_macro MOVE_TO_TRAY",
+        "gcode_macro KICK",
+        "gcode_macro M6211",
+        "gcode_macro G180",
+        "gcode_button toolhead_front_cover_detection",
+        "canvas_filament_sensor",
+        "filament_switch_sensor filament_sensor",
+        "filament_motion_sensor filament_motion"
+      ],
+      "steppers": [
+        "stepper_x",
+        "stepper_y",
+        "stepper_z",
+        "extruder"
+      ],
+      "kinematics": "corexy",
+      "build_volume": {
+        "x_min": -2,
+        "x_max": 256.5,
+        "y_min": -2,
+        "y_max": 270,
+        "z_max": 258
+      }
+    },
+    "expect": "Elegoo Centauri Carbon 2"
+  },
+  {
+    "name": "Centauri Carbon 2 Combo with CANVAS identifies as the CC2",
+    "note": "canvas.cfg removes canvas_filament_sensor and the stock runout sensors and adds the AFC CANVAS objects; M6211 and G180 still name the CC2.",
+    "hardware": {
+      "heaters": [
+        "extruder",
+        "heater_bed"
+      ],
+      "sensors": [
+        "temperature_host mainboard"
+      ],
+      "fans": [
+        "heater_fan extruder",
+        "fan",
+        "temperature_fan mainboard"
+      ],
+      "leds": [],
+      "hostname": "cosmos",
+      "printer_objects": [
+        "configfile",
+        "print_stats",
+        "virtual_sdcard",
+        "pause_resume",
+        "bed_mesh",
+        "probe",
+        "load_cell_probe",
+        "heater_bed",
+        "extruder",
+        "heater_fan extruder",
+        "fan",
+        "temperature_fan mainboard",
+        "screws_tilt_adjust",
+        "mcu",
+        "mcu bed",
+        "mcu hotend",
+        "gcode_macro _COSMOS_SETTINGS",
+        "gcode_macro _KAMP_Settings",
+        "gcode_macro ELEGOO_PURGE",
+        "gcode_macro LINE_PURGE",
+        "gcode_macro SMART_PARK",
+        "gcode_macro PRINT_START",
+        "gcode_macro PRINT_END",
+        "gcode_macro CLEAN_NOZZLE",
+        "gcode_macro MOVE_TO_TRAY",
+        "gcode_macro KICK",
+        "gcode_macro M6211",
+        "gcode_macro G180",
+        "gcode_button toolhead_front_cover_detection",
+        "AFC",
+        "AFC_canvas CANVAS_1",
+        "AFC_hub toolhead_4way_hub",
+        "AFC_extruder extruder",
+        "canvas_rfid CANVAS_1",
+        "mcu canvas",
+        "AFC_canvas_lane CANVAS_1",
+        "AFC_lane CANVAS_1",
+        "AFC_stepper CANVAS_1",
+        "AFC_canvas_lane CANVAS_2",
+        "AFC_lane CANVAS_2",
+        "AFC_stepper CANVAS_2",
+        "AFC_canvas_lane CANVAS_3",
+        "AFC_lane CANVAS_3",
+        "AFC_stepper CANVAS_3",
+        "AFC_canvas_lane CANVAS_4",
+        "AFC_lane CANVAS_4",
+        "AFC_stepper CANVAS_4"
+      ],
+      "steppers": [
+        "stepper_x",
+        "stepper_y",
+        "stepper_z",
+        "extruder"
+      ],
+      "kinematics": "corexy",
+      "build_volume": {
+        "x_min": -2,
+        "x_max": 256.5,
+        "y_min": -2,
+        "y_max": 270,
+        "z_max": 258
+      }
+    },
+    "expect": "Elegoo Centauri Carbon 2"
+  },
+  {
+    "name": "Centauri Carbon with a CANVAS fitted stays a CC1",
+    "note": "COSMOS centauri-carbon-1 canvas.cfg adds the CANVAS objects and canvas-toolhead.cfg the front-cover button the CC2 also has; the CC1's hotend LED rules out the CC2.",
+    "hardware": {
+      "heaters": [
+        "extruder",
+        "heater_bed"
+      ],
+      "sensors": [
+        "temperature_sensor chamber",
+        "temperature_sensor mcu_toolhead",
+        "temperature_sensor mcu_bed",
+        "temperature_host mainboard"
+      ],
+      "fans": [
+        "heater_fan extruder",
+        "fan",
+        "fan_generic aux_fan",
+        "fan_generic case_fan",
+        "temperature_fan mainboard"
+      ],
+      "leds": [
+        "led case",
+        "led hotend"
+      ],
+      "hostname": "cosmos",
+      "printer_objects": [
+        "configfile",
+        "print_stats",
+        "virtual_sdcard",
+        "pause_resume",
+        "bed_mesh",
+        "probe",
+        "load_cell_probe",
+        "heater_bed",
+        "extruder",
+        "heater_fan extruder",
+        "fan",
+        "temperature_fan mainboard",
+        "screws_tilt_adjust",
+        "mcu",
+        "mcu bed",
+        "mcu hotend",
+        "gcode_macro _COSMOS_SETTINGS",
+        "gcode_macro _KAMP_Settings",
+        "gcode_macro ELEGOO_PURGE",
+        "gcode_macro LINE_PURGE",
+        "gcode_macro SMART_PARK",
+        "gcode_macro PRINT_START",
+        "gcode_macro PRINT_END",
+        "gcode_macro CLEAN_NOZZLE",
+        "gcode_macro MOVE_TO_TRAY",
+        "gcode_macro KICK",
+        "gcode_macro M729",
+        "gcode_macro M8213",
+        "led case",
+        "led hotend",
+        "temperature_sensor chamber",
+        "temperature_sensor mcu_toolhead",
+        "temperature_sensor mcu_bed",
+        "fan_generic aux_fan",
+        "fan_generic case_fan",
+        "gcode_button extruder_board_detect",
+        "AFC",
+        "AFC_canvas CANVAS_1",
+        "AFC_hub toolhead_4way_hub",
+        "AFC_extruder extruder",
+        "canvas_rfid CANVAS_1",
+        "mcu canvas",
+        "AFC_canvas_lane CANVAS_1",
+        "AFC_lane CANVAS_1",
+        "AFC_stepper CANVAS_1",
+        "AFC_canvas_lane CANVAS_2",
+        "AFC_lane CANVAS_2",
+        "AFC_stepper CANVAS_2",
+        "AFC_canvas_lane CANVAS_3",
+        "AFC_lane CANVAS_3",
+        "AFC_stepper CANVAS_3",
+        "AFC_canvas_lane CANVAS_4",
+        "AFC_lane CANVAS_4",
+        "AFC_stepper CANVAS_4",
+        "gcode_button toolhead_front_cover_detection",
+        "temperature_sensor Mcu_canvas"
+      ],
+      "steppers": [
+        "stepper_x",
+        "stepper_y",
+        "stepper_z",
+        "extruder"
+      ],
+      "kinematics": "corexy",
+      "build_volume": {
+        "x_min": -2,
+        "x_max": 256.5,
+        "y_min": -2,
+        "y_max": 270,
+        "z_max": 258
+      }
+    },
+    "expect": "Elegoo Centauri Carbon"
+  },
+  {
+    "name": "A generic CoreXY load-cell printer is not a Centauri Carbon 2",
+    "note": "A load cell and CoreXY describe a class of printer; on the CC2 entry they only corroborate, so it neither leads nor ties the CC1 entry here.",
+    "hardware": {
+      "heaters": [
+        "extruder",
+        "heater_bed"
+      ],
+      "sensors": [],
+      "fans": [
+        "fan",
+        "heater_fan hotend_fan"
+      ],
+      "leds": [],
+      "hostname": "mainsailos",
+      "printer_objects": [
+        "load_cell_probe",
+        "probe",
+        "bed_mesh"
+      ],
+      "steppers": [
+        "stepper_x",
+        "stepper_y",
+        "stepper_z",
+        "extruder"
+      ],
+      "kinematics": "corexy",
+      "build_volume": {
+        "x_min": 0,
+        "x_max": 256,
+        "y_min": 0,
+        "y_max": 270,
+        "z_max": 250
+      }
+    },
+    "not": [
+      "Elegoo Centauri Carbon 2"
+    ],
+    "runner_not_contains": [
+      "Centauri Carbon 2"
+    ]
   }
 ]

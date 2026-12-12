@@ -218,6 +218,109 @@ TEST_CASE("bypass toggle: standby allows enable/disable", "[ams][bypass-home]") 
     CHECK_FALSE(fx.backend->is_bypass_active());
 }
 
+namespace {
+/// Happy Hare's shape: disable_bypass() sends MMU_HOME and the bypass reading
+/// changes only when the firmware reports the homed selector.
+class SlowDisableBackend : public helix::test::ChainingMockBackend {
+  public:
+    using ChainingMockBackend::ChainingMockBackend;
+    int disable_calls = 0;
+    AmsError disable_bypass() override {
+        ++disable_calls;
+        return AmsErrorHelper::success();
+    }
+};
+} // namespace
+
+TEST_CASE("bypass toggle: a second tap while the disable is in flight sends nothing",
+          "[ams][bypass-home]") {
+    BypassToggleFixtureOf<SlowDisableBackend> fx;
+    seed_print_state(PrintJobState::STANDBY);
+    REQUIRE(fx.backend->unload_active_filament().result == AmsResult::SUCCESS);
+    fx.backend->wait_for_operation_thread();
+    UpdateQueue::instance().drain();
+    REQUIRE(fx.backend->enable_bypass().result == AmsResult::SUCCESS);
+
+    fx.controller.toggle();
+    fx.controller.toggle();
+    CHECK(fx.backend->disable_calls == 1);
+
+    // The firmware never answered: once the window passes a tap is a new request.
+    fx.process_lvgl(BypassToggleController::kInFlightMs + 100);
+    fx.controller.toggle();
+    CHECK(fx.backend->disable_calls == 2);
+}
+
+namespace {
+/// Happy Hare's failed unload: acked, Unloading then Idle, the lane still
+/// loaded, and no ERROR, so the unload-first chain never settles.
+class StuckUnloadBackend : public helix::test::ChainingMockBackend {
+  public:
+    using ChainingMockBackend::ChainingMockBackend;
+    int unload_calls = 0;
+    bool busy = false; ///< the unload still running (a cold nozzle heating first)
+    AmsError unload_filament(int /*slot_index*/) override {
+        ++unload_calls;
+        return AmsErrorHelper::success();
+    }
+    AmsSystemInfo get_system_info() const override {
+        AmsSystemInfo info = ChainingMockBackend::get_system_info();
+        if (busy) {
+            info.action = AmsAction::UNLOADING;
+        }
+        return info;
+    }
+};
+} // namespace
+
+TEST_CASE("bypass toggle chain: a stuck unload holds taps only for a while", "[ams][bypass-home]") {
+    BypassToggleFixtureOf<StuckUnloadBackend> fx;
+    seed_print_state(PrintJobState::STANDBY);
+
+    fx.controller.toggle();
+    REQUIRE(fx.controller.pending_enable());
+    REQUIRE(fx.backend->unload_calls == 1);
+
+    fx.controller.toggle();
+    CHECK(fx.backend->unload_calls == 1);
+
+    fx.process_lvgl(BypassToggleController::kPendingChainMs + 100);
+    fx.controller.toggle();
+    CHECK(fx.backend->unload_calls == 2);
+}
+
+TEST_CASE("bypass toggle chain: a slow unload still running is not given up",
+          "[ams][bypass-home]") {
+    BypassToggleFixtureOf<StuckUnloadBackend> fx;
+    seed_print_state(PrintJobState::STANDBY);
+    fx.controller.toggle();
+    REQUIRE(fx.controller.pending_enable());
+    fx.backend->busy = true;
+
+    fx.process_lvgl(BypassToggleController::kPendingChainMs + 100);
+    fx.controller.toggle();
+    CHECK(fx.backend->unload_calls == 1);
+    CHECK(fx.controller.pending_enable());
+    fx.backend->busy = false;
+}
+
+TEST_CASE("bypass toggle chain: a stuck chain nobody taps never enables on a later unload",
+          "[ams][bypass-home]") {
+    BypassToggleFixtureOf<StuckUnloadBackend> fx;
+    seed_print_state(PrintJobState::STANDBY);
+    fx.controller.toggle();
+    REQUIRE(fx.controller.pending_enable());
+
+    fx.process_lvgl(BypassToggleController::kPendingChainMs + 100);
+    CHECK_FALSE(fx.controller.pending_enable());
+
+    // Some other unload clears the lane later: nobody asked for bypass now.
+    REQUIRE(fx.backend->ChainingMockBackend::unload_filament(0).result == AmsResult::SUCCESS);
+    fx.backend->wait_for_operation_thread();
+    deliver_sensor_frame();
+    CHECK_FALSE(fx.backend->is_bypass_active());
+}
+
 TEST_CASE("bypass toggle chain: unload completes -> enable fires", "[ams][bypass-home]") {
     BypassToggleFixture fx;
     seed_print_state(PrintJobState::STANDBY);

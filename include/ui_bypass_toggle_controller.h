@@ -5,6 +5,7 @@
 
 #include "ams_types.h"
 #include "core/observer_guard.h"
+#include "core/timer_guard.h"
 
 #include <functional>
 
@@ -35,6 +36,16 @@ namespace helix::ui {
 /// cancelled — a settled controller stays detached.
 class BypassToggleController {
   public:
+    /// How long a sent enable or disable holds off further taps while the
+    /// backend has not yet reported the change. Happy Hare's disable homes the
+    /// selector (MMU_HOME), which takes several seconds on a QIDI Box.
+    static constexpr uint32_t kInFlightMs = 15000;
+    /// How long an armed unload-then-enable chain may sit with the backend idle
+    /// before it is given up. A Happy Hare unload runs 15-40 s; one that fails
+    /// without an ERROR leaves the lane loaded and the chain armed. Time the
+    /// backend spends busy does not count, so a slow cold-nozzle unload is kept.
+    static constexpr uint32_t kPendingChainMs = 90000;
+
     BypassToggleController() = default;
     ~BypassToggleController();
 
@@ -91,10 +102,31 @@ class BypassToggleController {
     void disarm_backend_observer();
 
     bool pending_bypass_enable_ = false;
+    /// lv_tick when the pending chain was armed or last saw the backend busy.
+    uint32_t pending_since_ = 0;
+    /// An enable or disable went out and the backend has not reported it yet.
+    bool in_flight_ = false;
+    /// is_bypass_active() when that command went out; a change ends the wait.
+    bool in_flight_from_ = false;
+    /// lv_tick when that command went out; kInFlightMs after it, taps count again.
+    uint32_t in_flight_since_ = 0;
+    /// Remember that a command flipping bypass away from @p was_active went out.
+    void mark_in_flight(bool was_active);
+    /// Whether the pending chain has sat kPendingChainMs with the backend idle.
+    /// A busy backend restarts the count, since that is the chain still working.
+    [[nodiscard]] bool pending_expired(const AmsSystemInfo& info);
+    /// Whether a tap now lands on a command still in flight.
+    [[nodiscard]] bool command_in_flight(const AmsBackend& backend) const;
     /// Continuation armed by ensure_engaged_then(), cleared as soon as it runs
     /// or the chain gives up — never left armed for the next unrelated toggle().
     std::function<void()> on_ready_;
     ObserverGuard backend_observer_;
+    /// Re-checks the pending chain at its expiry, so a chain nobody taps is still
+    /// given up before an unrelated later unload can settle it. Neutered on
+    /// reset and destruction.
+    helix::ui::LvglTimerGuard expiry_timer_;
+    /// (Re)arm expiry_timer_ for kPendingChainMs.
+    void arm_expiry_timer();
 };
 
 } // namespace helix::ui

@@ -151,19 +151,6 @@ void AdvancedPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     // after the user has left the panel.
     wire_macro_restart_observer();
 
-    // Builds without the timelapse viewer (the ESP32 panel has no camera; the iOS app has no
-    // ffmpeg child process to decode with) keep the row's open handler a no-op, so the row is
-    // hidden. Imperative rather than a stacked bind_flag because the row already carries a
-    // printer_has_timelapse binding and this helix-xml build has no compound-condition
-    // (subject_expr/cond) support.
-    if (!helix::ui::timelapse_viewer_available()) {
-        if (auto* timelapse_row =
-                helix::ui::find_required(panel_, "row_timelapse_videos", get_name())) {
-            // DECLARATIVE_OK: compile-time capability, no runtime subject exists
-            lv_obj_set_hidden(timelapse_row, true);
-        }
-    }
-
     spdlog::debug("[{}] Setup complete", get_name());
 }
 

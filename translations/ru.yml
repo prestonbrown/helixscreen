@@ -496,6 +496,7 @@ translations:
   Animations: Анимации
   Anonymous data to help improve HelixScreen: Анонимные данные для улучшения HelixScreen
   Anonymous usage statistics: Анонимная статистика использования
+  Another client has been running a command for {} — try again when it finishes: 'Другой клиент выполняет команду уже {} — повторите попытку, когда она завершится'
   Another extruder found. Is it a tool?: 'Найден ещё один экструдер. Это инструмент?'
   Another filament is already in the toolhead, so the Box will not feed {}.: В печатающей головке уже есть другой филамент, поэтому Бокс не будет подавать {}.
   Another filament operation is heating the nozzle.: "Другая операция с филаментом нагревает сопло."
@@ -785,6 +786,7 @@ translations:
   Bypass filament is loaded: 'Филамент обхода загружен'
   ? Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?
   : Активен байпас, но эта печать использует слоты AMS. Принтер может отказаться загружать слот, пока филамент байпаса находится в печатающей головке. Извлеките филамент и выключите байпас перед печатью. Всё равно начать?
+  Bypass is still changing: 'Байпас ещё переключается'
   Bypass mode is not currently active: 'Режим обхода сейчас не активен'
   Bypass mode is on: 'Режим обхода включён'
   Bypass off macro: 'Макрос выключения обхода'
@@ -1451,6 +1453,7 @@ translations:
   Could not pick up head T{1}: Не удалось взять головку T{1}
   Could not prepare a folder for the update log: 'Не удалось подготовить папку для журнала обновления'
   Could not reach Spoolman at: Не удалось связаться со Spoolman по адресу
+  Could not read the AFC config: 'Не удалось прочитать конфигурацию AFC'
   Could not read the current IPv4 settings.: 'Не удалось прочитать текущие настройки IPv4.'
   Could not read the free space on the printer: 'Не удалось прочитать свободное место на принтере'
   "Could not read the printer's limits: {}": 'Не удалось прочитать пределы принтера: {}'
@@ -3064,6 +3067,7 @@ translations:
   Load into which tool?: 'В какой инструмент загрузить?'
   Push filament into the toolhead by hand, then tap Resume.: "Вставьте филамент в печатающую головку вручную, затем нажмите «Продолжить»."
   Load it in the filament panel, then tap Resume.: 'Загрузите его на панели филамента, затем нажмите «Продолжить».'
+  'Load not sent: the printer reported an error while it waited': 'Загрузка не отправлена: принтер сообщил об ошибке во время ожидания'
   Load or unload filament.: Загружайте или выгружайте филамент.
   Load It Back: 'Загрузить обратно'
   Load Profile: 'Загрузить профиль'
@@ -4940,6 +4944,7 @@ translations:
   Set the screen brightness and when it rests. You can change these later in Settings.: 'Настройте яркость экрана и когда он отдыхает. Всё это можно изменить позже в Настройках.'
   Set the slot's filament information, or load the slot by hand.: Задайте сведения о филаменте слота или загрузите слот вручную.
   Set this to Spoolman's currency if you use both.: "Если используете оба, выберите здесь валюту Spoolman."
+  Set to {} in the config, outside this control's range: 'В конфигурации задано {}, вне диапазона этого регулятора'
   Set up: Настроить
   Set up your label printer in Settings: Настройте принтер этикеток в Настройках
   Set what is really selected and loaded. Nothing moves.: 'Укажите, что на самом деле выбрано и загружено. Ничего не двигается.'
@@ -5566,7 +5571,9 @@ translations:
   'The filament sensor saw the filament stop: the spool is empty, or the filament is not moving.': 'Датчик филамента зафиксировал остановку филамента: катушка пуста или филамент не движется.'
   The filament sensor still reads empty, so the firmware refused to resume.: Датчик филамента всё ещё показывает пусто, поэтому прошивка отказалась продолжить печать.
   The filament stopped moving on its way to the head.: 'Филамент остановился на пути к головке.'
+  The filament system didn't start the operation. Check the console.: 'Система подачи филамента не начала операцию. Проверьте консоль.'
   The filament system is busy. Try again when it is idle.: 'Система подачи занята. Повторите, когда она освободится.'
+  The filament system is still busy, so the load was not sent: 'Система подачи филамента всё ещё занята, поэтому загрузка не отправлена'
   The filament system needs attention: 'Системе подачи филамента требуется внимание'
   The filament system reported an error: Система филамента сообщила об ошибке
   The file asks for more extrusion than the head allows.: 'Файл требует большей экструзии, чем допускает головка.'
@@ -6079,6 +6086,7 @@ translations:
   This tool probes each bed screw and tells you how much to adjust.: Этот инструмент проверяет каждый винт стола и показывает, насколько его нужно отрегулировать.
   This toolhead has no flow type to change: "У этой головки нет типа потока для изменения"
   This toolhead has no such flow type: "У этой головки нет такого типа потока"
+  This unit has no calibration: 'У этого блока нет калибровки'
   'This update asks for new permissions:': 'Это обновление запрашивает новые разрешения:'
   This update removes HelixScreen from the printer.: 'Это обновление удаляет HelixScreen с принтера.'
   This upgrades the printer's operating system packages.: 'Будут обновлены пакеты операционной системы принтера.'
@@ -6534,6 +6542,7 @@ translations:
   Waiting for the AFC configuration: 'Ожидание конфигурации AFC'
   Waiting for the chamber to heat: Ожидание нагрева камеры
   Waiting for the filament system to report its state: Ожидание состояния системы филамента
+  Waiting for the hub's bowden length: 'Ожидание длины боудена от хаба'
   Waiting for the printer: Ожидание принтера
   Waiting for the printer to finish: "Ожидание завершения работы принтера"
   Waiting for the printer to finish its command: "Ожидание завершения команды принтера"

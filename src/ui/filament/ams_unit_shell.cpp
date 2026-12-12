@@ -77,6 +77,8 @@ constexpr ShellRow kShellRows[] = {
     {"afc", "\nace ", "ace_pro", nullptr, 0},
     {"afc", "\nace2 ", "ace_pro", nullptr, 0},
     {"afc", "\ncfs ", "cfs", nullptr, 0},
+    // COSMOS's AFC fork types an Elegoo CANVAS "canvas" (AFC_canvas.py).
+    {"afc", "\ncanvas ", "elegoo_canvas", nullptr, 0},
     // "htlf " is the type token: Claymore instances are often named HTLF_claymore_N.
     {"afc", "htlf ", "htlf", nullptr, 0},
     // AFC types the HTLF Claymore "Claymore".

@@ -67,6 +67,11 @@ struct EditActions {
 [[nodiscard]] EditActions actions_for_field(bool password, bool field_has_text,
                                             bool clipboard_has_text);
 
+/// Whether copied text reaches the system clipboard another app pastes from:
+/// an SDL window with its video running. False on a framebuffer display, where
+/// only the in-app clipboard exists, and in tests.
+[[nodiscard]] bool os_clipboard_available();
+
 /// Store @p text (clipped to kMaxBytes), and mirror it to the OS clipboard where there is one.
 void set_text(std::string_view text);
 

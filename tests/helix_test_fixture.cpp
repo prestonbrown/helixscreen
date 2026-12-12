@@ -5,6 +5,7 @@
 
 #include "ui_ams_edit_overlay.h"
 #include "ui_ams_lane_pull_out_modal.h"
+#include "ui_ams_sidebar.h"
 #include "ui_animations_pref.h"
 #include "ui_insert_notice.h"
 #include "ui_modal.h"
@@ -880,6 +881,10 @@ void HelixTestFixture::reset_all(bool case_start) {
     // dozens of tests in a fast suite. A record left by an error-routing test
     // would silence AmsErrorBridge's fallback toast in an unrelated later one.
     helix::fault_surface_correlation::clear_for_test();
+
+    // A sidebar load left waiting on a busy filament system by one case must not
+    // dispatch into the next case's backend.
+    helix::ui::drop_busy_load_wait();
 
     // rpc_error_correlation records expire on wall clock too: a caller-handled
     // message left by one test suppresses the same message's router toast in

@@ -17,13 +17,14 @@ inline PrinterImageFilamentPalette printer_image_filament_palette(const AmsSyste
         if (unit.absent)
             continue;
         for (const auto& slot : unit.slots) {
-            if (slot.global_index < 0 || static_cast<size_t>(slot.global_index) >= palette.size() ||
-                slot.status == SlotStatus::UNKNOWN)
+            // set() refuses an index past kMaxSlots: no mask can label it.
+            if (slot.global_index < 0 || slot.status == SlotStatus::UNKNOWN)
                 continue;
+            const auto index = static_cast<size_t>(slot.global_index);
             if (slot.status == SlotStatus::EMPTY) {
-                palette[slot.global_index] = {0, false, true};
+                palette.set(index, {0, false, true});
             } else if (slot.has_filament_info()) {
-                palette[slot.global_index] = {slot.color_rgb, true, true};
+                palette.set(index, {slot.color_rgb, true, true});
             }
         }
     }

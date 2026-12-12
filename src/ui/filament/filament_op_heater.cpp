@@ -235,6 +235,7 @@ void FilamentOpHeater::forget(FilamentOpTicket ticket) {
                    watches_.end());
     if (watches_.empty()) {
         action_observer_.reset();
+        ignored_observer_.reset();
     }
     holds_.erase(std::remove_if(holds_.begin(), holds_.end(),
                                 [ticket](const Hold& h) { return h.ticket == ticket; }),
@@ -923,10 +924,34 @@ void FilamentOpHeater::watch_backend_completion(FilamentOpTicket ticket) {
     lv_subject_t* action = AmsState::instance().get_ams_action_subject();
     const int current = action ? lv_subject_get_int(action) : -1;
     watches_.push_back(Watch{ticket, current, false, now() + kBackendWatchTimeout});
+    if (!ignored_observer_) {
+        lv_subject_t* ignored = AmsState::instance().get_ams_operation_ignored_subject();
+        ignored_seen_ = lv_subject_get_int(ignored);
+        ignored_observer_ = observe<int>(
+            ignored, this,
+            [](FilamentOpHeater* self, int count) { self->on_operation_ignored(count); },
+            AmsState::instance().get_subjects_lifetime());
+    }
     if (!action_observer_) {
         action_observer_ = observe<int>(
             action, this, [](FilamentOpHeater* self, int value) { self->on_ams_action(value); },
             AmsState::instance().get_subjects_lifetime());
+    }
+}
+
+void FilamentOpHeater::on_operation_ignored(int count) {
+    if (count == ignored_seen_) {
+        return;
+    }
+    ignored_seen_ = count;
+    std::vector<FilamentOpTicket> ignored;
+    for (const auto& w : watches_) {
+        if (!w.seen_busy) {
+            ignored.push_back(w.ticket);
+        }
+    }
+    for (FilamentOpTicket ticket : ignored) {
+        op_failed(ticket);
     }
 }
 

@@ -26,6 +26,7 @@
 #include <chrono>
 #include <cstdint>
 #include <deque>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -1086,6 +1087,12 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      */
     [[nodiscard]] std::string klipper_extruder_name_unlocked(const std::string& section_name) const;
 
+    /// The hub a bowden slider addresses: tool @p tool_index's unit's hub, or for -1 (the
+    /// single slider) the first hub. Empty when there is none. mutex_ held.
+    [[nodiscard]] std::string bowden_hub_unlocked(int tool_index) const;
+    /// What @p hub last stated as its afc_bowden_length; nullopt before it has. mutex_ held.
+    [[nodiscard]] std::optional<float> hub_bowden_length_unlocked(const std::string& hub) const;
+
     /**
      * @brief AFC_extruder SECTION name for a tool index, or "" if unknown.
      *
@@ -1752,7 +1759,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     std::string last_message_type_;      ///< Type of last system message ("error", "warning", etc.)
     std::vector<std::string> hub_names_; ///< Discovered hub names
     std::vector<std::string> buffer_names_; ///< Discovered buffer names
-    float bowden_length_{450.0f};           ///< Bowden tube length from hub (default 450mm)
+    /// Each hub's afc_bowden_length, from its own status; a hub absent has not stated one.
+    std::map<std::string, float> hub_bowden_lengths_;
 
     /// T-commands AFC has actually registered with Klipper (AFC.maps, v1.2.0+).
     /// Kept as a cross-check against the mapping we derive from each lane's

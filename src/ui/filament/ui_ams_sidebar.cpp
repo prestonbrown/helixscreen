@@ -34,6 +34,7 @@
 #include "core/observer_factory.h"
 #include "core/static_subject_registry.h"
 #include "core/subject.h"
+#include "fault_surface_correlation.h"
 #include "filament_database.h"
 #include "filament_op_dispatch.h"
 #include "filament_op_execute.h"
@@ -111,10 +112,137 @@ void release_operation() {
     AmsState::instance().sync_from_backend();
 }
 
+constexpr uint32_t kBackendBusyWaitMs = AmsOperationSidebar::kBackendBusyWaitMs;
+
+void dispatch_backend_load(int slot_index, FilamentOpTicket ticket, bool waited);
+
+/// One load waiting for the filament system to finish its own operation. Never
+/// more than one: a newer wait replaces it. Freed only from the update queue,
+/// never from inside its own observer or timer.
+struct BusyLoadWait {
+    int slot_index = -1;
+    FilamentOpTicket ticket = 0;
+    uint64_t generation = 0;
+    /// fault_surface_correlation::surfaced_count() when the wait began.
+    uint64_t faults_at_start = 0;
+    /// AmsState::backend_generation() when the wait began: a printer switch
+    /// meanwhile means the load belongs to a backend that is gone.
+    uint64_t backend_generation = 0;
+    ObserverGuard action_watch;
+    LvglTimerGuard cap_timer;
+};
+BusyLoadWait* g_busy_load_wait = nullptr;
+uint64_t g_busy_load_generation = 0;
+
+/// End the wait @p generation names, if it is still the live one, and dispatch
+/// its load once; @p capped (the firmware never came back) sends nothing.
+void finish_busy_load_wait(uint64_t generation, bool capped) {
+    BusyLoadWait* wait = g_busy_load_wait;
+    if (!wait || wait->generation != generation) {
+        return;
+    }
+    const int slot_index = wait->slot_index;
+    const FilamentOpTicket ticket = wait->ticket;
+    const bool faulted = fault_surface_correlation::surfaced_count() != wait->faults_at_start;
+    const bool switched = AmsState::instance().backend_generation() != wait->backend_generation;
+    g_busy_load_wait = nullptr;
+    delete wait;
+    if (switched) {
+        spdlog::info("[AmsSidebar] The printer's filament system changed during the wait; slot "
+                     "{} not loaded",
+                     slot_index);
+        backend_refused(ticket);
+        release_operation();
+        return;
+    }
+    if (capped) {
+        NOTIFY_WARNING(lv_tr("The filament system is still busy, so the load was not sent"));
+        backend_refused(ticket);
+        release_operation();
+        return;
+    }
+    if (faulted) {
+        // Happy Hare's failed load goes Loading -> Idle with only a console
+        // fault; loading into it would run under that fault's dialog. The count
+        // does not say which system raised the fault, so the user is told why the
+        // load did not go. Inert on ESP32, where nothing records faults.
+        spdlog::info("[AmsSidebar] A fault surfaced during the wait; slot {} not loaded",
+                     slot_index);
+        NOTIFY_WARNING(lv_tr("Load not sent: the printer reported an error while it waited"));
+        backend_refused(ticket);
+        release_operation();
+        return;
+    }
+    dispatch_backend_load(slot_index, ticket, /*waited=*/true);
+}
+
+} // namespace
+
+void drop_busy_load_wait() {
+    delete g_busy_load_wait;
+    g_busy_load_wait = nullptr;
+}
+
+namespace {
+
+/// The filament system is running an operation of its own: dispatch once its
+/// action reaches IDLE or ERROR, or once kBackendBusyWaitMs passes.
+void wait_for_backend_then_load(int slot_index, FilamentOpTicket ticket) {
+    if (BusyLoadWait* old = g_busy_load_wait) {
+        g_busy_load_wait = nullptr;
+        backend_refused(old->ticket);
+        delete old;
+    }
+    spdlog::info("[AmsSidebar] Filament system busy with its own operation; slot {} loads once "
+                 "it finishes",
+                 slot_index);
+    auto* wait = new BusyLoadWait{};
+    wait->slot_index = slot_index;
+    wait->ticket = ticket;
+    wait->generation = ++g_busy_load_generation;
+    wait->faults_at_start = fault_surface_correlation::surfaced_count();
+    wait->backend_generation = AmsState::instance().backend_generation();
+    g_busy_load_wait = wait;
+    const uint64_t generation = wait->generation;
+
+    wait->action_watch = observe<int>(
+        AmsState::instance().get_ams_action_subject(), wait,
+        [generation](BusyLoadWait*, int action) {
+            if (ams_action_holds_system(static_cast<AmsAction>(action))) {
+                return;
+            }
+            // One more tick first: a `!!` line that lands just after the Idle
+            // status is still processed before the fault count is read.
+            helix::ui::queue_update("AmsSidebar::busy_load_wait", [generation]() {
+                helix::ui::queue_update("AmsSidebar::busy_load_wait_settled", [generation]() {
+                    finish_busy_load_wait(generation, false);
+                });
+            });
+        },
+        AmsState::instance().get_subjects_lifetime());
+
+    lv_timer_t* t = lv_timer_create(
+        [](lv_timer_t* timer) {
+            const auto gen =
+                static_cast<uint64_t>(reinterpret_cast<uintptr_t>(lv_timer_get_user_data(timer)));
+            if (g_busy_load_wait && g_busy_load_wait->generation == gen) {
+                g_busy_load_wait->cap_timer.release(); // repeat_count 1: LVGL frees it
+            }
+            spdlog::warn("[AmsSidebar] Filament system still busy after {} ms; load not sent",
+                         kBackendBusyWaitMs);
+            helix::ui::queue_update("AmsSidebar::busy_load_cap",
+                                    [gen]() { finish_busy_load_wait(gen, true); });
+        },
+        kBackendBusyWaitMs, reinterpret_cast<void*>(static_cast<uintptr_t>(generation)));
+    lv_timer_set_repeat_count(t, 1);
+    wait->cap_timer.reset(t);
+}
+
 /// A tier-1 load, re-planned against the backend as it is now: it runs after a
 /// preheat the firmware may have picked up or dropped a tool during, which
 /// flips load-vs-swap. Needs no sidebar, so it runs after the AMS panel closes.
-void dispatch_backend_load(int slot_index, FilamentOpTicket ticket) {
+/// @p waited: this load already waited out an operation the firmware ran itself.
+void dispatch_backend_load(int slot_index, FilamentOpTicket ticket, bool waited) {
     AmsBackend* backend = AmsState::instance().get_backend();
     if (!backend) {
         spdlog::warn("[AmsSidebar] Backend vanished before load dispatch (slot {})", slot_index);
@@ -124,6 +252,26 @@ void dispatch_backend_load(int slot_index, FilamentOpTicket ticket) {
     }
     AmsSystemInfo info;
     const BackendCaps caps = helix::ui::read_backend_caps(backend, info, slot_index);
+    if (!waited && ams_action_holds_system(info.action)) {
+        wait_for_backend_then_load(slot_index, ticket);
+        return;
+    }
+    if (waited && info.action == AmsAction::ERROR) {
+        // The firmware's own operation failed; its fault owns the screen.
+        spdlog::info("[AmsSidebar] Filament system faulted; slot {} not loaded", slot_index);
+        backend_refused(ticket);
+        release_operation();
+        return;
+    }
+    if (waited && info.filament_loaded && info.current_slot == slot_index) {
+        spdlog::info("[AmsSidebar] Filament system loaded slot {} itself; nothing to send",
+                     slot_index);
+        if (auto* heater = get_filament_op_heater()) {
+            heater->op_succeeded(ticket);
+        }
+        release_operation();
+        return;
+    }
     const FilamentOpPlan plan = plan_live_load(info, caps, slot_index);
     if (plan.tier != FilamentTier::AmsBackend) {
         // Only the tier-1 path reaches here, so anything else means the backend
@@ -2017,7 +2165,9 @@ void AmsOperationSidebar::handle_load_with_preheat(int slot_index) {
     run_backend_op_after_preheat(
         FilamentHeatOp::Load,
         helix::ui::preheat_skip_reason(plan, StandardMacroSlot::LoadFilament, backend), slot_index,
-        [slot_index](FilamentOpTicket ticket) { dispatch_backend_load(slot_index, ticket); });
+        [slot_index](FilamentOpTicket ticket) {
+            dispatch_backend_load(slot_index, ticket, /*waited=*/false);
+        });
 }
 
 void AmsOperationSidebar::run_backend_op_after_preheat(

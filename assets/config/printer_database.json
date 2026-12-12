@@ -3895,6 +3895,19 @@
           "reason": "256×270 build volume"
         },
         {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "^gcode_macro M6211$",
+          "reason": "COSMOS centauri-carbon-2 macros.cfg guard macro: a Centauri Carbon 2"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^AFC_canvas ",
+          "confidence": 85,
+          "reason": "Elegoo CANVAS unit (COSMOS AFC), fitted to the Centauri Carbon range"
+        },
+        {
           "type": "object_exists",
           "field": "printer_objects",
           "pattern": "load_cell_probe",
@@ -3967,19 +3980,80 @@
         }
       },
       "image": "elegoo-centauri-carbon-2.png",
-      "_heuristics_comment": "No Klipper capture of a CC2 exists yet, so only a hostname that spells the model out identifies one. The COSMOS macros are what a Klipper Centauri Carbon reports, so a machine carrying them stays on the elegoo_centauri_carbon entry whatever its hostname says.",
+      "_heuristics_comment": "No Klipper capture of a CC2 exists yet; these heuristics are read from COSMOS's own config (OpenCentauri/cosmos meta-opencentauri/recipes-apps/klipper/files/centauri-carbon-2/machine.cfg and macros.cfg, against centauri-carbon-1/). The COSMOS macros (_COSMOS_SETTINGS, ELEGOO_PURGE) ship on both models, so they only say Centauri Carbon. What separates them: the CC2's macros.cfg defines M6211 and G180, and its machine.cfg [canvas_filament_sensor] (removed again when CANVAS is enabled); the CC1's machine.cfg defines [led hotend], which the CC2 has none of. COSMOS sets no model in the hostname: the real CC1 capture reports the image default, cosmos, so the hostname rows below only catch a user-named machine. The open-frame Centauri 2 runs the same image with enclosed=False, reports the same objects and identifies as this entry: only the enclosed model's enclosed.cfg objects (servo case_servo, fan_generic aux_fan / case_fan, led case, temperature_sensor chamber) tell them apart, by their absence, which no exclude can express.",
       "heuristics": [
         {
-          "type": "object_exclude",
-          "field": "printer_objects",
-          "pattern": "gcode_macro _COSMOS_SETTINGS",
-          "reason": "COSMOS macro: an original Centauri Carbon"
+          "type": "kinematics_exclude",
+          "field": "kinematics",
+          "pattern": "cartesian",
+          "reason": "Centauri Carbon 2 is CoreXY; the Elegoo cartesians are not it"
         },
         {
           "type": "object_exclude",
           "field": "printer_objects",
-          "pattern": "gcode_macro ELEGOO_PURGE",
-          "reason": "COSMOS kamp.cfg macro: an original Centauri Carbon"
+          "pattern": "^led hotend$",
+          "reason": "COSMOS centauri-carbon-1 machine.cfg's hotend LED: an original Centauri Carbon"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^gcode_macro M6211$",
+          "confidence": 95,
+          "reason": "COSMOS centauri-carbon-2 macros.cfg guard macro M6211"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^gcode_macro G180$",
+          "confidence": 90,
+          "reason": "COSMOS centauri-carbon-2 macros.cfg guard macro G180"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^canvas_filament_sensor$",
+          "confidence": 90,
+          "reason": "COSMOS centauri-carbon-2 machine.cfg filament sensor (absent with CANVAS enabled)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^AFC_canvas ",
+          "confidence": 85,
+          "reason": "Elegoo CANVAS unit (COSMOS AFC), fitted to the Centauri Carbon range"
+        },
+        {
+          "type": "macro_match",
+          "field": "macros",
+          "pattern": "_COSMOS_SETTINGS",
+          "confidence": 85,
+          "reason": "COSMOS firmware settings macro (OpenCentauri)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "load_cell_probe",
+          "confidence": 70,
+          "corroborating": true,
+          "reason": "Strain-gauge load cell probe"
+        },
+        {
+          "type": "kinematics_match",
+          "field": "kinematics",
+          "pattern": "corexy",
+          "confidence": 40,
+          "corroborating": true,
+          "reason": "CoreXY kinematics"
+        },
+        {
+          "type": "build_volume_range",
+          "field": "bed_mesh",
+          "min_x": 250,
+          "max_x": 260,
+          "min_y": 260,
+          "max_y": 275,
+          "confidence": 50,
+          "reason": "256.5×270 build volume"
         },
         {
           "type": "hostname_match",

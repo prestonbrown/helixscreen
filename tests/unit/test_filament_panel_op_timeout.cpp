@@ -97,7 +97,20 @@ class StubBackend : public helix::AmsBackendMock {
     [[nodiscard]] bool slot_has_filament_at_toolhead(int slot) const override {
         return slot == loaded_slot_;
     }
+    void set_event_callback(EventCallback callback) override {
+        events_ = callback;
+        helix::AmsBackendMock::set_event_callback(std::move(callback));
+    }
+    /// What Happy Hare's backend does when the reply came with the action at Idle.
+    void report_ignored() {
+        if (events_) {
+            events_(kEventOperationIgnored, "MMU_LOAD GATE=0");
+        }
+    }
+    EventCallback events_;
+    int load_calls = 0;
     helix::AmsError load_filament(int) override {
+        ++load_calls;
         return helix::AmsErrorHelper::success();
     }
     helix::AmsError unload_filament(int) override {
@@ -291,6 +304,36 @@ TEST_CASE_METHOD(LVGLUITestFixture, "#1183: AmsAction::IDLE still completes the 
     CHECK(TA::op_load_state(*h.panel) == 2); // done/checkmark, not merely non-busy
     CHECK_FALSE(TA::backend_op_active(*h.panel));
     CHECK_FALSE(TA::op_in_flight(*h.panel));
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "A backend load the firmware answers without starting fails",
+                 "[ui_integration][filament][backend_ignored]") {
+    // Moonraker answers ok for MMU_LOAD and Happy Hare's action never leaves Idle;
+    // the backend reports that from the reply.
+    TimeoutHarness h(*this);
+    TA::execute_load(*h.panel);
+    REQUIRE(TA::op_load_state(*h.panel) == 1);
+
+    h.mock->report_ignored();
+    process_lvgl(20);
+
+    CHECK(TA::op_load_state(*h.panel) == 0);
+    CHECK_FALSE(TA::operation_active(*h.panel));
+    CHECK_FALSE(TA::backend_op_active(*h.panel));
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "A backend load runs on through a long pre-op homing",
+                 "[ui_integration][filament][backend_ignored]") {
+    // An unhomed printer homes first; the load is sent about 19 s later. Nothing
+    // may end the op in between, and a second tap must not dispatch again.
+    TimeoutHarness h(*this);
+    TA::execute_load(*h.panel);
+    process_lvgl(30000);
+
+    CHECK(TA::op_load_state(*h.panel) == 1);
+    CHECK(TA::operation_active(*h.panel));
+    TA::handle_load_button(*h.panel);
+    CHECK(h.mock->load_calls == 1);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "#1183: a timed-out gcode op stops its spinner too",

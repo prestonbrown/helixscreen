@@ -3,6 +3,7 @@
 // Out-of-line PrinterDiscovery members: the object-list scan and config parsers.
 
 #include "ace_vocabulary.h"         // ace::kInstanceObjectPrefix
+#include "afc_status_parse.h"       // afc::is_unit_lane_class_object
 #include "ams_types.h"              // ams_type_to_string
 #include "chamber_heater_backend.h" // chamber::match, chamber::keyword_confidence
 #include "core/text_io.h"
@@ -369,6 +370,11 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
             if (!lane_name.empty()) {
                 afc_lane_names_.push_back(lane_name);
             }
+        }
+        // A unit type's own lane class (`AFC_canvas_lane CANVAS_1`): the lane also
+        // registers as `AFC_lane <name>`, which names it above.
+        else if (helix::afc::is_unit_lane_class_object(name)) {
+            // Nothing to collect: the AFC_lane alias carries the lane.
         }
         // AFC unit-level objects (BoxTurtle, OpenAMS, ViViD, NightOwl, etc.)
         // Any AFC_ object not matching known component prefixes is a unit type

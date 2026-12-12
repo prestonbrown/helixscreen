@@ -185,6 +185,22 @@ struct UnitsDelta {
 /// The Klipper status key AFC publishes a unit type's object under.
 [[nodiscard]] std::string unit_klipper_key(const std::string& type, const std::string& name);
 
+/**
+ * Whether @p object_name is a lane published under its unit type's own lane class,
+ * `AFC_<type>_lane <name>` (`AFC_canvas_lane CANVAS_1`). Such a lane also registers
+ * itself as `AFC_lane <name>` and `AFC_stepper <name>` for frontends, so the alias
+ * objects carry its status and this name is neither a unit nor a second lane.
+ */
+[[nodiscard]] bool is_unit_lane_class_object(std::string_view object_name);
+
+/**
+ * The AFC objects worth subscribing to, from @p afc_objects: each lane once. A unit
+ * type's own lane class is dropped, and `AFC_stepper <name>` where `AFC_lane <name>`
+ * names the same lane object.
+ */
+[[nodiscard]] std::vector<std::string>
+distinct_status_objects(const std::vector<std::string>& afc_objects);
+
 /// The `AFC` object.
 struct StateDelta {
     std::optional<std::string> version; ///< Non-empty

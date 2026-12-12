@@ -924,6 +924,18 @@ bool PrinterState::is_external_blocking_operation_active() {
         calibration_state().idle_timeout_busy().printing_since());
 }
 
+std::optional<std::chrono::seconds> PrinterState::other_client_busy_for() {
+    IdleTimeoutBusy& busy = calibration_state().idle_timeout_busy();
+    if (print_state().is_in_print_start() ||
+        lv_subject_get_int(calibration_state().get_manual_probe_active_subject()) != 0 ||
+        !busy.blocking() || is_busy_episode_app_initiated() ||
+        app_macro_activity().recently_active()) {
+        return std::nullopt;
+    }
+    return std::chrono::duration_cast<std::chrono::seconds>(BusyClock::now() -
+                                                            busy.printing_since());
+}
+
 bool PrinterState::is_busy_episode_app_initiated() {
     IdleTimeoutBusy& busy = calibration_state().idle_timeout_busy();
     return busy.blocking() && app_command_episode_.owns(busy.printing_since());

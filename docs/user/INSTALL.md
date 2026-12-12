@@ -81,6 +81,7 @@ The command above works on every supported printer, but each family has its own 
 | Flashforge Adventurer 5X | [Adventurer 5X Install](guide/install-ad5x.md): the ZMOD firmware mod installs and updates HelixScreen |
 | Flashforge Creator 5 / Creator 5 Pro | The [Z-Mod wiki](https://wiki.zmod.link/C5PRO/): Z-Mod installs and updates HelixScreen itself. On [Reforge](https://github.com/Klipper4FlashForge/firmware), HelixScreen ships with the firmware |
 | Elegoo Centauri Carbon | [Centauri Carbon Install](guide/install-cc1.md): needs the OpenCentauri COSMOS firmware, 26.07.0 or newer |
+| Elegoo Centauri Carbon 2 | [Centauri Carbon 2 Install](guide/install-cc2.md): untested; needs OpenCentauri COSMOS with CC2 support |
 | Creality Sonic Pad | [Sonic Pad Install](guide/install-sonicpad.md): needs the SonicPad-Debian firmware |
 | QIDI Q2 / Max 4 / Plus 5 | [QIDI Install](guide/install-qidi.md): replaces QIDI's screen program. Read the QIDI Studio and cloud notice first |
 | Snapmaker U1 | [Snapmaker U1 Install](guide/install-u1.md): stock firmware 1.2 or newer with Root access, or PAXX Extended Firmware |

@@ -3,12 +3,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
   <!-- The update channel picker, shared by Settings > Updates and the setup wizard. The
-       wrapper hides with show_update_settings so that, with no channel to pick, it takes no
+       wrapper hides with show_update_settings, and where the build follows only Stable
+       (platform_update_channels_supported), so that, with no channel to pick, it takes no
        place in a setting_group's dividers. -->
   <view name="update_channel_rows"
         extends="lv_obj" width="100%" height="content" style_bg_opa="0" style_border_width="0" style_pad_all="0"
         style_pad_gap="0" flex_flow="column" scrollable="false">
-    <bind_flag_if_eq subject="show_update_settings" flag="hidden" ref_value="0"/>
+    <bind_flag_if cond="show_update_settings eq 0 or platform_update_channels_supported eq 0" flag="hidden"/>
     <!-- UpdatesSettingsOverlay::sync_update_channel_rows() seeds the selection from the
          effective channel rather than binding it to update_channel, so an unknown stored
          value shows as the Stable it is followed as. -->

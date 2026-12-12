@@ -500,6 +500,7 @@ translations:
   Animations: Animations
   Anonymous data to help improve HelixScreen: Anonymous data to help improve HelixScreen
   Anonymous usage statistics: Anonymous usage statistics
+  Another client has been running a command for {} — try again when it finishes: Another client has been running a command for {} — try again when it finishes
   Another extruder found. Is it a tool?: Another extruder found. Is it a tool?
   Another filament is already in the toolhead, so the Box will not feed {}.: Another filament is already in the toolhead, so the Box will not feed {}.
   Another filament operation is heating the nozzle.: Another filament operation is heating the nozzle.
@@ -789,6 +790,7 @@ translations:
   Bypass filament is loaded: Bypass filament is loaded
   ? Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?
   : Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?
+  Bypass is still changing: Bypass is still changing
   Bypass mode is not currently active: Bypass mode is not currently active
   Bypass mode is on: Bypass mode is on
   Bypass off macro: Bypass off macro
@@ -1452,6 +1454,7 @@ translations:
   Could not pick up head T{1}: Could not pick up head T{1}
   Could not prepare a folder for the update log: Could not prepare a folder for the update log
   Could not reach Spoolman at: Could not reach Spoolman at
+  Could not read the AFC config: Could not read the AFC config
   Could not read the current IPv4 settings.: Could not read the current IPv4 settings.
   Could not read the free space on the printer: Could not read the free space on the printer
   "Could not read the printer's limits: {}": "Could not read the printer's limits: {}"
@@ -3040,6 +3043,7 @@ translations:
   Load into which tool?: Load into which tool?
   Push filament into the toolhead by hand, then tap Resume.: Push filament into the toolhead by hand, then tap Resume.
   Load it in the filament panel, then tap Resume.: Load it in the filament panel, then tap Resume.
+  'Load not sent: the printer reported an error while it waited': 'Load not sent: the printer reported an error while it waited'
   Load or unload filament.: Load or unload filament.
   Load It Back: Load It Back
   Load Profile: Load Profile
@@ -4914,6 +4918,7 @@ translations:
   Set the screen brightness and when it rests. You can change these later in Settings.: Set the screen brightness and when it rests. You can change these later in Settings.
   Set the slot's filament information, or load the slot by hand.: Set the slot's filament information, or load the slot by hand.
   Set this to Spoolman's currency if you use both.: Set this to Spoolman's currency if you use both.
+  Set to {} in the config, outside this control's range: Set to {} in the config, outside this control's range
   Set up: Set up
   Set up your label printer in Settings: Set up your label printer in Settings
   Set what is really selected and loaded. Nothing moves.: Set what is really selected and loaded. Nothing moves.
@@ -5533,7 +5538,9 @@ translations:
   'The filament sensor saw the filament stop: the spool is empty, or the filament is not moving.': 'The filament sensor saw the filament stop: the spool is empty, or the filament is not moving.'
   The filament sensor still reads empty, so the firmware refused to resume.: The filament sensor still reads empty, so the firmware refused to resume.
   The filament stopped moving on its way to the head.: The filament stopped moving on its way to the head.
+  The filament system didn't start the operation. Check the console.: The filament system didn't start the operation. Check the console.
   The filament system is busy. Try again when it is idle.: The filament system is busy. Try again when it is idle.
+  The filament system is still busy, so the load was not sent: The filament system is still busy, so the load was not sent
   The filament system needs attention: The filament system needs attention
   The filament system reported an error: The filament system reported an error
   The file asks for more extrusion than the head allows.: The file asks for more extrusion than the head allows.
@@ -6040,6 +6047,7 @@ translations:
   This tool probes each bed screw and tells you how much to adjust.: This tool probes each bed screw and tells you how much to adjust.
   This toolhead has no flow type to change: This toolhead has no flow type to change
   This toolhead has no such flow type: This toolhead has no such flow type
+  This unit has no calibration: This unit has no calibration
   'This update asks for new permissions:': 'This update asks for new permissions:'
   This update removes HelixScreen from the printer.: This update removes HelixScreen from the printer.
   This upgrades the printer's operating system packages.: This upgrades the printer's operating system packages.
@@ -6501,6 +6509,7 @@ translations:
   Waiting for the AFC configuration: Waiting for the AFC configuration
   Waiting for the chamber to heat: Waiting for the chamber to heat
   Waiting for the filament system to report its state: Waiting for the filament system to report its state
+  Waiting for the hub's bowden length: Waiting for the hub's bowden length
   Waiting for the printer: Waiting for the printer
   Waiting for the printer to finish: Waiting for the printer to finish
   Waiting for the printer to finish its command: Waiting for the printer to finish its command

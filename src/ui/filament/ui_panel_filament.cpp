@@ -653,6 +653,11 @@ void FilamentPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
         },
         AmsState::instance().get_subjects_lifetime());
 
+    ams_ignored_observer_ = observe<int>(
+        AmsState::instance().get_ams_operation_ignored_subject(), this,
+        [](FilamentPanel* self, int /*count*/) { self->handle_backend_not_started(); },
+        AmsState::instance().get_subjects_lifetime());
+
     // Load persisted preset-material assignments (default PLA/PETG/ABS/TPU if unset)
     helix::MaterialSettingsManager::instance().init(); // idempotent
 
@@ -1750,6 +1755,22 @@ void FilamentPanel::handle_operation_timeout() {
     if (op_showing_busy_) {
         op_failed(*op_showing_busy_);
     }
+}
+
+// Moonraker answers `ok` for a filament-system command the firmware ignored, and
+// the action then never moves, so no edge would ever end the op. The backend
+// tells the two apart from the reply and ticks ams_operation_ignored.
+void FilamentPanel::handle_backend_not_started() {
+    if (!backend_op_active_ || !op_in_flight_) {
+        return;
+    }
+    spdlog::warn("[{}] The filament system answered without starting the operation", get_name());
+    const FilamentOp op = *op_in_flight_;
+    operation_guard_.end();
+    backend_op_active_ = false;
+    op_in_flight_.reset();
+    op_failed(op);
+    NOTIFY_WARNING(lv_tr("The filament system didn't start the operation. Check the console."));
 }
 
 // Klipper aborts a macro body at an unknown command and reports it through

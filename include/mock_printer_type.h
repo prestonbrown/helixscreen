@@ -24,6 +24,7 @@ enum class PrinterType {
     CREALITY_K2_PLUS,         // Creality K2 Plus (CFS box, chamber heater)
     SNAPMAKER_U1,             // Snapmaker U1 (4 independent extruders, SnapSwap mock hardware)
     FLASHFORGE_CREATOR5_AFC,  // FlashForge Creator 5 Pro on Reforge with AFC over its changer
+    ELEGOO_CC2,               // Elegoo Centauri Carbon 2 Combo on COSMOS (CANVAS through AFC)
 };
 
 } // namespace helix::mock

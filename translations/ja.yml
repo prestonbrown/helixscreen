@@ -496,6 +496,7 @@ translations:
   Animations: アニメーション
   Anonymous data to help improve HelixScreen: HelixScreen改善のための匿名データ
   Anonymous usage statistics: 匿名の使用統計
+  Another client has been running a command for {} — try again when it finishes: '別のクライアントが {} 前からコマンドを実行中です — 終了してからもう一度お試しください'
   Another extruder found. Is it a tool?: '別のエクストルーダーが見つかりました。ツールですか？'
   Another filament is already in the toolhead, so the Box will not feed {}.: ツールヘッドに別のフィラメントがあるため、ボックスは {} を送りません。
   Another filament operation is heating the nozzle.: "別のフィラメント操作がノズルを加熱しています。"
@@ -785,6 +786,7 @@ translations:
   Bypass filament is loaded: 'バイパスのフィラメントが装填されています'
   ? Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?
   : バイパスが有効ですが、この印刷はAMSスロットを使用します。バイパスのフィラメントがツールヘッドにある間は、プリンターがスロットの装填を拒否する場合があります。印刷前にフィラメントを取り除き、バイパスをオフにしてください。それでも印刷を開始しますか？
+  Bypass is still changing: 'バイパスはまだ切り替え中です'
   Bypass mode is not currently active: 'バイパスモードは現在アクティブではありません'
   Bypass mode is on: 'バイパスモードがオンです'
   Bypass off macro: 'バイパスオフのマクロ'
@@ -1451,6 +1453,7 @@ translations:
   Could not pick up head T{1}: ヘッド T{1} を取り上げられませんでした
   Could not prepare a folder for the update log: '更新ログ用のフォルダーを作成できませんでした'
   Could not reach Spoolman at: 'Spoolman に接続できません:'
+  Could not read the AFC config: 'AFCの設定を読み込めませんでした'
   Could not read the current IPv4 settings.: '現在のIPv4設定を読み取れませんでした。'
   Could not read the free space on the printer: 'プリンターの空き容量を読み取れませんでした'
   "Could not read the printer's limits: {}": 'プリンターの限界値を読み取れませんでした: {}'
@@ -3064,6 +3067,7 @@ translations:
   Load into which tool?: 'どのツールにロードしますか？'
   Push filament into the toolhead by hand, then tap Resume.: "フィラメントを手でツールヘッドに押し込んでから、再開をタップしてください。"
   Load it in the filament panel, then tap Resume.: 'フィラメントパネルでロードしてから、再開をタップしてください。'
+  'Load not sent: the printer reported an error while it waited': 'ロードは送信されませんでした: 待機中にプリンターがエラーを報告しました'
   Load or unload filament.: フィラメントを装填または排出します。
   Load It Back: '再装填'
   Load Profile: 'プロファイルを読み込む'
@@ -4940,6 +4944,7 @@ translations:
   Set the screen brightness and when it rests. You can change these later in Settings.: '画面の明るさと休止するタイミングを設定します。すべて後で「設定」から変更できます。'
   Set the slot's filament information, or load the slot by hand.: スロットのフィラメント情報を設定するか、スロットに手動で装填してください。
   Set this to Spoolman's currency if you use both.: "両方を使う場合は、ここを Spoolman の通貨に合わせてください。"
+  Set to {} in the config, outside this control's range: '設定で{}に設定されています。この操作の範囲外です'
   Set up: セットアップ
   Set up your label printer in Settings: 設定でラベルプリンターをセットアップしてください
   Set what is really selected and loaded. Nothing moves.: '実際に選択・装填されている状態を設定します。何も動きません。'
@@ -5566,7 +5571,9 @@ translations:
   'The filament sensor saw the filament stop: the spool is empty, or the filament is not moving.': 'フィラメントセンサーがフィラメントの停止を検出しました: スプールが空か、フィラメントが動いていません。'
   The filament sensor still reads empty, so the firmware refused to resume.: フィラメントセンサーがまだ空を示しているため、ファームウェアが再開を拒否しました。
   The filament stopped moving on its way to the head.: 'ヘッドへ送る途中でフィラメントが止まりました。'
+  The filament system didn't start the operation. Check the console.: 'フィラメントシステムが操作を開始しませんでした。コンソールを確認してください。'
   The filament system is busy. Try again when it is idle.: 'フィラメントシステムが動作中です。待機状態になってから再試行してください。'
+  The filament system is still busy, so the load was not sent: 'フィラメントシステムがまだ処理中のため、ロードは送信されませんでした'
   The filament system needs attention: 'フィラメントシステムの対応が必要です'
   The filament system reported an error: フィラメントシステムがエラーを報告しました
   The file asks for more extrusion than the head allows.: 'ファイルの押し出し量がヘッドの上限を超えています。'
@@ -6079,6 +6086,7 @@ translations:
   This tool probes each bed screw and tells you how much to adjust.: このツールは各ベッドネジをプローブし、どのくらい調整が必要かを教えます。
   This toolhead has no flow type to change: "このツールヘッドには変更できるフロータイプがありません"
   This toolhead has no such flow type: "このツールヘッドにそのフロータイプはありません"
+  This unit has no calibration: 'このユニットにはキャリブレーションがありません'
   'This update asks for new permissions:': 'この更新は新しい権限を要求します：'
   This update removes HelixScreen from the printer.: 'この更新はプリンターから HelixScreen を削除します。'
   This upgrades the printer's operating system packages.: 'プリンターのOSパッケージを更新します。'
@@ -6534,6 +6542,7 @@ translations:
   Waiting for the AFC configuration: 'AFCの設定を待っています'
   Waiting for the chamber to heat: チャンバーの加熱を待っています
   Waiting for the filament system to report its state: フィラメントシステムの状態報告を待機中
+  Waiting for the hub's bowden length: 'ハブのボーデン長を待っています'
   Waiting for the printer: プリンターを待っています
   Waiting for the printer to finish: "プリンターの終了を待っています"
   Waiting for the printer to finish its command: "プリンターのコマンド終了を待っています"

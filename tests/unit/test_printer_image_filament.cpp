@@ -46,9 +46,16 @@ TEST_CASE_METHOD(HelixTestFixture, "slot snapshots map global indices and preser
         info.units[0].slots[0].status = helix::SlotStatus::UNKNOWN;
         CHECK(helix::printer_image_filament_palette(&info) == PrinterImageFilamentPalette{});
     }
-    SECTION("out of range indices cannot repaint a lane") {
+    SECTION("a second unit's slots reach the palette up to the label limit") {
         info.units[0].slots[0].color_rgb = 0xff0000;
-        for (int index : {-1, 4, 100}) {
+        info.units[0].slots[0].global_index = 15;
+        const auto palette = helix::printer_image_filament_palette(&info);
+        CHECK(palette.size() == 16);
+        CHECK(palette[15].color == 0xff0000);
+    }
+    SECTION("indices no mask can label cannot repaint a lane") {
+        info.units[0].slots[0].color_rgb = 0xff0000;
+        for (int index : {-1, 16, 100}) {
             info.units[0].slots[0].global_index = index;
             CHECK(helix::printer_image_filament_palette(&info) == PrinterImageFilamentPalette{});
         }
@@ -58,7 +65,7 @@ TEST_CASE_METHOD(HelixTestFixture, "slot snapshots map global indices and preser
 TEST_CASE_METHOD(HelixTestFixture, "tier masks sample labels without a full-resolution copy",
                  "[printer_image][filament_image]") {
     PrinterImageFilamentPalette palette{};
-    palette[0] = {0xffffff, true, true};
+    palette.set(0, {0xffffff, true, true});
     std::vector<uint8_t> pixels(741 * 800 * 4, 255);
     std::vector<uint8_t> mask(278 * 300 * 4, 0);
     for (size_t i = 0; i < mask.size(); i += 4) {
@@ -78,23 +85,23 @@ TEST_CASE_METHOD(HelixTestFixture,
                  "an empty spool silhouette disappears without repainting hardware",
                  "[printer_image][filament_image]") {
     PrinterImageFilamentPalette palette{};
-    palette[2] = {0, true, true};
+    palette.set(2, {0, true, true});
     const std::vector<uint8_t> original{20, 30, 40, 255};
     const std::vector<uint8_t> mask{0, 0, 3, 255};
     auto pixels = original;
     REQUIRE(helix::recolor_printer_image_filament(pixels, 1, 1, mask, 1, 1, palette));
     CHECK(pixels == original); // A loaded black spool keeps its flange.
-    palette[2].present = false;
+    palette.set(2, {0, false, true});
     REQUIRE(helix::recolor_printer_image_filament(pixels, 1, 1, mask, 1, 1, palette));
     CHECK(pixels == std::vector<uint8_t>{0, 0, 0, 0});
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "filament artwork follows physical lane order and emptiness",
                  "[printer_image][filament_image]") {
-    PrinterImageFilamentPalette palette{{{0x0acc38, true, true},
-                                         {0x161616, true, true},
-                                         {0xffffff, false, true},
-                                         {0x0acc38, true, true}}};
+    PrinterImageFilamentPalette palette{{0x0acc38, true, true},
+                                        {0x161616, true, true},
+                                        {0xffffff, false, true},
+                                        {0x0acc38, true, true}};
     std::vector<uint8_t> pixels(5 * 4, 255);
     const std::vector<uint8_t> mask{1, 255, 0, 255, 2, 255, 0, 255, 3, 255,
                                     0, 255, 4, 128, 0, 255, 0, 255, 0, 255};
@@ -126,8 +133,8 @@ TEST_CASE_METHOD(HelixTestFixture, "malformed filament masks never partly repain
     const std::vector<uint8_t> original{10, 20, 30, 40, 50, 60, 70, 80};
     auto pixels = original;
     PrinterImageFilamentPalette palette{};
-    palette[0] = {0xff0000, true, true};
-    const std::vector<uint8_t> invalid{1, 255, 0, 255, 5, 255, 0, 255};
+    palette.set(0, {0xff0000, true, true});
+    const std::vector<uint8_t> invalid{1, 255, 0, 255, 17, 255, 0, 255};
     CHECK_FALSE(helix::recolor_printer_image_filament(pixels, 2, 1, invalid, 2, 1, palette));
     CHECK(pixels == original);
     CHECK_FALSE(helix::recolor_printer_image_filament(pixels, 2, 1, {1, 255}, 2, 1, palette));
@@ -138,14 +145,14 @@ TEST_CASE_METHOD(HelixTestFixture, "malformed filament masks never partly repain
 TEST_CASE_METHOD(HelixTestFixture, "filament palette cache keys distinguish black from empty",
                  "[printer_image][filament_image]") {
     PrinterImageFilamentPalette palette{};
-    palette[2] = {0, true, true};
+    palette.set(2, {0, true, true});
     const auto loaded_black = helix::printer_image_filament_key(palette);
-    palette[2].present = false;
+    palette.set(2, {0, false, true});
     const auto empty = helix::printer_image_filament_key(palette);
     CHECK(empty != loaded_black);
-    palette[2].color = 0xff0000;
+    palette.set(2, {0xff0000, false, true});
     CHECK(helix::printer_image_filament_key(palette) == empty);
-    palette[2].present = true;
+    palette.set(2, {0xff0000, true, true});
     CHECK(helix::printer_image_filament_key(palette) != loaded_black);
 }
 
@@ -161,4 +168,52 @@ TEST_CASE_METHOD(HelixTestFixture, "filament mask art is opt-in and custom pictu
               .empty());
     CHECK(
         helix::printer_image_filament_mask("A:assets/images/printers/generic-corexy.png").empty());
+}
+
+TEST_CASE_METHOD(HelixTestFixture, "masks label any slot up to the palette limit",
+                 "[printer_image][filament_image]") {
+    PrinterImageFilamentPalette palette{};
+    palette.set(5, {0xff0000, true, true});
+    const std::vector<uint8_t> original{10, 20, 30, 255, 40, 50, 60, 255};
+
+    SECTION("a sixth lane takes its slot's color") {
+        auto pixels = original;
+        REQUIRE(helix::recolor_printer_image_filament(
+            pixels, 2, 1, {6, 255, 0, 255, 2, 255, 0, 255}, 2, 1, palette));
+        CHECK(std::vector<uint8_t>(pixels.begin(), pixels.begin() + 4) ==
+              std::vector<uint8_t>{255, 0, 0, 255});
+        // Lane 2 lies past nothing known in this palette: its pixels stay.
+        CHECK(std::vector<uint8_t>(pixels.begin() + 4, pixels.end()) ==
+              std::vector<uint8_t>{40, 50, 60, 255});
+    }
+    SECTION("a label past the palette keeps its pixels") {
+        auto pixels = original;
+        const std::vector<uint8_t> mask{16, 255, 16, 255, 7, 255, 0, 255};
+        REQUIRE(helix::recolor_printer_image_filament(pixels, 2, 1, mask, 2, 1, palette));
+        CHECK(pixels == original);
+    }
+    SECTION("a label no palette can hold rejects the mask") {
+        auto pixels = original;
+        CHECK_FALSE(helix::recolor_printer_image_filament(
+            pixels, 2, 1, {17, 255, 0, 255, 6, 255, 0, 255}, 2, 1, palette));
+        CHECK_FALSE(helix::recolor_printer_image_filament(
+            pixels, 2, 1, {6, 255, 17, 255, 6, 255, 0, 255}, 2, 1, palette));
+        CHECK(pixels == original);
+    }
+}
+
+TEST_CASE_METHOD(HelixTestFixture, "palettes that show the same art compare and key alike",
+                 "[printer_image][filament_image]") {
+    PrinterImageFilamentPalette four{};
+    four.set(0, {0x00ff00, true, true});
+    PrinterImageFilamentPalette grown = four;
+    grown.set(9, {0xff0000, true, true});
+    CHECK(grown != four);
+    CHECK(helix::printer_image_filament_key(grown) != helix::printer_image_filament_key(four));
+    grown.set(9, {});
+    CHECK(grown == four);
+    CHECK(grown.size() == 1);
+    CHECK(helix::printer_image_filament_key(grown) == helix::printer_image_filament_key(four));
+    CHECK_FALSE(grown.set(PrinterImageFilamentPalette::kMaxSlots, {0xff0000, true, true}));
+    CHECK(grown == four);
 }

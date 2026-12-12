@@ -4,6 +4,7 @@
 #include "moonraker_gcode_guards.h"
 
 #include "core/text_io.h"
+#include "format_utils.h"
 #include "gcode_homing.h"
 #include "json_utils.h"
 #include "moonraker_validation.h"
@@ -37,6 +38,19 @@ const char* restart_while_printing_message() {
 } // namespace helix
 
 namespace helix::api {
+
+MoonrakerError busy_refusal(helix::PrinterState& state, const std::string& method) {
+    const auto held = state.other_client_busy_for();
+    if (!held) {
+        return MoonrakerError::refusal(method, TR_NOOP("Printer is busy — try again in a moment"));
+    }
+    MoonrakerError err = MoonrakerError::refusal(
+        method, TR_NOOP("Another client has been running a command for {} — try again when it "
+                        "finishes"));
+    err.message_args = {helix::format::duration(static_cast<int>(held->count()))};
+    err.message = err.user_message(); // logs read the English text, placeholders filled
+    return err;
+}
 
 bool reject_homing_during_active_print(
     const std::string& gcode, helix::PrinterState& state, bool silent,

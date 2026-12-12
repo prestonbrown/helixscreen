@@ -166,6 +166,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// Load, unload and tool change: ensure_homed_then() with an error leg that
     /// emits kEventError, which ends an operation Happy Hare never reported.
     AmsError dispatch_filament_op(std::string cmd);
+    /// The reply to filament op @p op arrived: emit kEventOperationIgnored when
+    /// the action never left IDLE in between. Happy Hare answers MMU_LOAD,
+    /// MMU_UNLOAD and T<n> only when they finish, so an op it ran shows a busy
+    /// action before its reply; any pre-op G28 comes and goes before this.
+    void on_filament_op_answered(uint64_t op, const std::string& cmd);
 
   public:
     // Recovery
@@ -810,6 +815,10 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     DryerInfo dryer_info_;
     /// printer.mmu.action as Happy Hare spells it ("Preload", "Checking", ...).
     std::string action_word_;
+    /// The latest filament op dispatched, and whether the action has left IDLE
+    /// since it was sent. Guarded by mutex_.
+    uint64_t filament_op_seq_ = 0;
+    bool filament_op_left_idle_ = false;
     /// Each gate's LaneMotion from the action word; caller holds mutex_.
     void refresh_lane_motion_locked();
     std::time_t dry_end_epoch_ = 0; ///< HelixScreen-initiated drying end (epoch s), 0 = none

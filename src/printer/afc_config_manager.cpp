@@ -12,8 +12,14 @@ AfcConfigManager::AfcConfigManager(helix::IMoonrakerAPI* api, helix::LifetimeTok
     : api_(api), token_(std::move(token)) {}
 
 void AfcConfigManager::load(const std::string& filename, Callback on_done) {
+    load_attempt(filename, std::move(on_done), 1);
+}
+
+void AfcConfigManager::load_attempt(const std::string& filename, Callback on_done,
+                                    int retries_left) {
     if (!api_) {
         spdlog::error("[AfcConfigManager] Cannot load '{}': no API connection", filename);
+        state_ = LoadState::Failed;
         if (on_done) {
             on_done(false, "No API connection");
         }
@@ -41,13 +47,23 @@ void AfcConfigManager::load(const std::string& filename, Callback on_done) {
                 apply();
             }
         },
-        // Download error — also bg thread; marshal the user callback to main.
-        [token, filename, on_done](const MoonrakerError& err) {
-            spdlog::error("[AfcConfigManager] Failed to download '{}': {}", filename, err.message);
-            if (!on_done)
-                return;
+        // Download error — also bg thread; the retry and the user callback run on main.
+        [this, token, filename, on_done, retries_left](const MoonrakerError& err) {
+            const bool missing =
+                err.type == MoonrakerErrorType::FILE_NOT_FOUND || err.is_not_found();
+            spdlog::error("[AfcConfigManager] Failed to download '{}': {}{}", filename, err.message,
+                          missing || retries_left == 0 ? "" : " (retrying)");
             auto msg = err.message;
-            auto deliver = [on_done, msg]() { on_done(false, msg); };
+            auto deliver = [this, filename, on_done, msg, missing, retries_left]() {
+                if (!missing && retries_left > 0) {
+                    load_attempt(filename, on_done, retries_left - 1);
+                    return;
+                }
+                state_ = missing ? LoadState::Missing : LoadState::Failed;
+                if (on_done) {
+                    on_done(false, msg);
+                }
+            };
             if (token) {
                 token->defer("AfcConfigManager::load_err", std::move(deliver));
             } else {
@@ -109,6 +125,7 @@ void AfcConfigManager::load_from_string(const std::string& content, const std::s
     loaded_filename_ = filename;
     dirty_ = false;
     loaded_ = true;
+    state_ = LoadState::Loaded;
     parser_ = KlipperConfigParser();
     parser_.parse(content);
 }

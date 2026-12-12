@@ -463,6 +463,7 @@
   <translation tag="Animations" en="Animations"/>
   <translation tag="Anonymous data to help improve HelixScreen" en="Anonymous data to help improve HelixScreen"/>
   <translation tag="Anonymous usage statistics" en="Anonymous usage statistics"/>
+  <translation tag="Another client has been running a command for {} — try again when it finishes" en="Another client has been running a command for {} — try again when it finishes"/>
   <translation tag="Another extruder found. Is it a tool?" en="Another extruder found. Is it a tool?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." en="Another filament is already in the toolhead, so the Box will not feed {}."/>
   <translation tag="Another filament operation is heating the nozzle." en="Another filament operation is heating the nozzle."/>
@@ -751,6 +752,7 @@
   <translation tag="Bypass filament is at the toolhead. Unload it before turning off bypass." en="Bypass filament is at the toolhead. Unload it before turning off bypass."/>
   <translation tag="Bypass filament is loaded" en="Bypass filament is loaded"/>
   <translation tag="Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?" en="Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?"/>
+  <translation tag="Bypass is still changing" en="Bypass is still changing"/>
   <translation tag="Bypass mode is not currently active" en="Bypass mode is not currently active"/>
   <translation tag="Bypass mode is on" en="Bypass mode is on"/>
   <translation tag="Bypass off macro" en="Bypass off macro"/>
@@ -1349,6 +1351,7 @@
   <translation tag="Could not pick up head T{1}" en="Could not pick up head T{1}"/>
   <translation tag="Could not prepare a folder for the update log" en="Could not prepare a folder for the update log"/>
   <translation tag="Could not reach Spoolman at" en="Could not reach Spoolman at"/>
+  <translation tag="Could not read the AFC config" en="Could not read the AFC config"/>
   <translation tag="Could not read the current IPv4 settings." en="Could not read the current IPv4 settings."/>
   <translation tag="Could not read the free space on the printer" en="Could not read the free space on the printer"/>
   <translation tag="Could not read the printer&apos;s limits: {}" en="Could not read the printer&apos;s limits: {}"/>
@@ -2925,6 +2928,7 @@
   <translation tag="Load filament, then start the print again." en="Load filament, then start the print again."/>
   <translation tag="Load into which tool?" en="Load into which tool?"/>
   <translation tag="Load it in the filament panel, then tap Resume." en="Load it in the filament panel, then tap Resume."/>
+  <translation tag="Load not sent: the printer reported an error while it waited" en="Load not sent: the printer reported an error while it waited"/>
   <translation tag="Load or unload filament." en="Load or unload filament."/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." en="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion."/>
   <translation tag="Load stopped" en="Load stopped"/>
@@ -4782,6 +4786,7 @@
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." en="Set the screen brightness and when it rests. You can change these later in Settings."/>
   <translation tag="Set the slot&apos;s filament information, or load the slot by hand." en="Set the slot&apos;s filament information, or load the slot by hand."/>
   <translation tag="Set this to Spoolman&apos;s currency if you use both." en="Set this to Spoolman&apos;s currency if you use both."/>
+  <translation tag="Set to {} in the config, outside this control&apos;s range" en="Set to {} in the config, outside this control&apos;s range"/>
   <translation tag="Set up" en="Set up"/>
   <translation tag="Set up your label printer in Settings" en="Set up your label printer in Settings"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." en="Set what is really selected and loaded. Nothing moves."/>
@@ -5381,7 +5386,9 @@
   <translation tag="The filament sensor saw the filament stop: the spool is empty, or the filament is not moving." en="The filament sensor saw the filament stop: the spool is empty, or the filament is not moving."/>
   <translation tag="The filament sensor still reads empty, so the firmware refused to resume." en="The filament sensor still reads empty, so the firmware refused to resume."/>
   <translation tag="The filament stopped moving on its way to the head." en="The filament stopped moving on its way to the head."/>
+  <translation tag="The filament system didn&apos;t start the operation. Check the console." en="The filament system didn&apos;t start the operation. Check the console."/>
   <translation tag="The filament system is busy. Try again when it is idle." en="The filament system is busy. Try again when it is idle."/>
+  <translation tag="The filament system is still busy, so the load was not sent" en="The filament system is still busy, so the load was not sent"/>
   <translation tag="The filament system needs attention" en="The filament system needs attention"/>
   <translation tag="The filament system reported an error" en="The filament system reported an error"/>
   <translation tag="The filament system went away" en="The filament system went away"/>
@@ -5839,6 +5846,7 @@
   <translation tag="This toolhead has no automatic feeder. Load the filament by hand." en="This toolhead has no automatic feeder. Load the filament by hand."/>
   <translation tag="This toolhead has no flow type to change" en="This toolhead has no flow type to change"/>
   <translation tag="This toolhead has no such flow type" en="This toolhead has no such flow type"/>
+  <translation tag="This unit has no calibration" en="This unit has no calibration"/>
   <translation tag="This update asks for new permissions:" en="This update asks for new permissions:"/>
   <translation tag="This update removes HelixScreen from the printer." en="This update removes HelixScreen from the printer."/>
   <translation tag="This upgrades the printer&apos;s operating system packages." en="This upgrades the printer&apos;s operating system packages."/>
@@ -6299,6 +6307,7 @@
   <translation tag="Waiting for the AFC configuration" en="Waiting for the AFC configuration"/>
   <translation tag="Waiting for the chamber to heat" en="Waiting for the chamber to heat"/>
   <translation tag="Waiting for the filament system to report its state" en="Waiting for the filament system to report its state"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" en="Waiting for the hub&apos;s bowden length"/>
   <translation tag="Waiting for the printer" en="Waiting for the printer"/>
   <translation tag="Waiting for the printer to finish" en="Waiting for the printer to finish"/>
   <translation tag="Waiting for the printer to finish its command" en="Waiting for the printer to finish its command"/>

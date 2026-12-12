@@ -62,7 +62,8 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `regen_images.sh` | Pre-render splash screen images to LVGL binary format |
 | `regen_placeholder_images.sh` | Generate placeholder/fallback images |
 | `regen_printer_images.sh` | Process printer model images for the printer database |
-| `trim_printer_images.py` | Crop printer images to visible content and remap `regions.json`; `--check` in quality-checks |
+| `trim_printer_images.py` | Crop printer images to visible content, remap `regions.json` and rebuild any filament mask from its moved spec; `--check` in quality-checks |
+| `printer_filament_mask.py` | A printer picture's live-filament mask from its spec in `printer_filament_specs/` (the spec is also its sidecar) (venv python); the output still needs a check against a photo. Format: `assets/images/printer_filament/README.md`; tests `tests/python/test_printer_filament_mask.py` |
 | `gen_splash_3d.py` | Composite 3D logo onto full-screen splash canvases |
 | `LVGLImage.py` | Python library for LVGL binary image format conversion |
 

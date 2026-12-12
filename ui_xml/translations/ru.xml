@@ -499,6 +499,7 @@
   <translation tag="Animations" ru="Анимации"/>
   <translation tag="Anonymous data to help improve HelixScreen" ru="Анонимные данные для улучшения HelixScreen"/>
   <translation tag="Anonymous usage statistics" ru="Анонимная статистика использования"/>
+  <translation tag="Another client has been running a command for {} — try again when it finishes" ru="Другой клиент выполняет команду уже {} — повторите попытку, когда она завершится"/>
   <translation tag="Another extruder found. Is it a tool?" ru="Найден ещё один экструдер. Это инструмент?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." ru="В печатающей головке уже есть другой филамент, поэтому Бокс не будет подавать {}."/>
   <translation tag="Another filament operation is heating the nozzle." ru="Другая операция с филаментом нагревает сопло."/>
@@ -793,6 +794,7 @@
   <translation tag="Bypass filament is at the toolhead. Unload it before turning off bypass." ru="Филамент обхода находится в печатающей головке. Выгрузите его перед выключением обхода."/>
   <translation tag="Bypass filament is loaded" ru="Филамент обхода загружен"/>
   <translation tag="Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?" ru="Активен байпас, но эта печать использует слоты AMS. Принтер может отказаться загружать слот, пока филамент байпаса находится в печатающей головке. Извлеките филамент и выключите байпас перед печатью. Всё равно начать?"/>
+  <translation tag="Bypass is still changing" ru="Байпас ещё переключается"/>
   <translation tag="Bypass mode is not currently active" ru="Режим обхода сейчас не активен"/>
   <translation tag="Bypass mode is on" ru="Режим обхода включён"/>
   <translation tag="Bypass off macro" ru="Макрос выключения обхода"/>
@@ -1394,6 +1396,7 @@
   <translation tag="Could not pick up head T{1}" ru="Не удалось взять головку T{1}"/>
   <translation tag="Could not prepare a folder for the update log" ru="Не удалось подготовить папку для журнала обновления"/>
   <translation tag="Could not reach Spoolman at" ru="Не удалось связаться со Spoolman по адресу"/>
+  <translation tag="Could not read the AFC config" ru="Не удалось прочитать конфигурацию AFC"/>
   <translation tag="Could not read the current IPv4 settings." ru="Не удалось прочитать текущие настройки IPv4."/>
   <translation tag="Could not read the free space on the printer" ru="Не удалось прочитать свободное место на принтере"/>
   <translation tag="Could not read the printer&apos;s limits: {}" ru="Не удалось прочитать пределы принтера: {}"/>
@@ -2973,6 +2976,7 @@
   <translation tag="Load filament, then start the print again." ru="Загрузите филамент, затем запустите печать заново."/>
   <translation tag="Load into which tool?" ru="В какой инструмент загрузить?"/>
   <translation tag="Load it in the filament panel, then tap Resume." ru="Загрузите его на панели филамента, затем нажмите «Продолжить»."/>
+  <translation tag="Load not sent: the printer reported an error while it waited" ru="Загрузка не отправлена: принтер сообщил об ошибке во время ожидания"/>
   <translation tag="Load or unload filament." ru="Загружайте или выгружайте филамент."/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." ru="Загружайте или выгружайте более короткими шагами или увеличьте max_extrude_only_distance в секции экструдера. Убедитесь, что слайсер и стартовый G-code согласованы по относительной или абсолютной экструзии."/>
   <translation tag="Load stopped" ru="Загрузка остановлена"/>
@@ -4842,6 +4846,7 @@
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." ru="Настройте яркость экрана и когда он отдыхает. Всё это можно изменить позже в Настройках."/>
   <translation tag="Set the slot&apos;s filament information, or load the slot by hand." ru="Задайте сведения о филаменте слота или загрузите слот вручную."/>
   <translation tag="Set this to Spoolman&apos;s currency if you use both." ru="Если используете оба, выберите здесь валюту Spoolman."/>
+  <translation tag="Set to {} in the config, outside this control&apos;s range" ru="В конфигурации задано {}, вне диапазона этого регулятора"/>
   <translation tag="Set up" ru="Настроить"/>
   <translation tag="Set up your label printer in Settings" ru="Настройте принтер этикеток в Настройках"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." ru="Укажите, что на самом деле выбрано и загружено. Ничего не двигается."/>
@@ -5447,7 +5452,9 @@
   <translation tag="The filament sensor saw the filament stop: the spool is empty, or the filament is not moving." ru="Датчик филамента зафиксировал остановку филамента: катушка пуста или филамент не движется."/>
   <translation tag="The filament sensor still reads empty, so the firmware refused to resume." ru="Датчик филамента всё ещё показывает пусто, поэтому прошивка отказалась продолжить печать."/>
   <translation tag="The filament stopped moving on its way to the head." ru="Филамент остановился на пути к головке."/>
+  <translation tag="The filament system didn&apos;t start the operation. Check the console." ru="Система подачи филамента не начала операцию. Проверьте консоль."/>
   <translation tag="The filament system is busy. Try again when it is idle." ru="Система подачи занята. Повторите, когда она освободится."/>
+  <translation tag="The filament system is still busy, so the load was not sent" ru="Система подачи филамента всё ещё занята, поэтому загрузка не отправлена"/>
   <translation tag="The filament system needs attention" ru="Системе подачи филамента требуется внимание"/>
   <translation tag="The filament system reported an error" ru="Система филамента сообщила об ошибке"/>
   <translation tag="The filament system went away" ru="Система подачи больше недоступна"/>
@@ -5905,6 +5912,7 @@
   <translation tag="This toolhead has no automatic feeder. Load the filament by hand." ru="У этой печатающей головки нет автоматического фидера. Загрузите филамент вручную."/>
   <translation tag="This toolhead has no flow type to change" ru="У этой головки нет типа потока для изменения"/>
   <translation tag="This toolhead has no such flow type" ru="У этой головки нет такого типа потока"/>
+  <translation tag="This unit has no calibration" ru="У этого блока нет калибровки"/>
   <translation tag="This update asks for new permissions:" ru="Это обновление запрашивает новые разрешения:"/>
   <translation tag="This update removes HelixScreen from the printer." ru="Это обновление удаляет HelixScreen с принтера."/>
   <translation tag="This upgrades the printer&apos;s operating system packages." ru="Будут обновлены пакеты операционной системы принтера."/>
@@ -6365,6 +6373,7 @@
   <translation tag="Waiting for the AFC configuration" ru="Ожидание конфигурации AFC"/>
   <translation tag="Waiting for the chamber to heat" ru="Ожидание нагрева камеры"/>
   <translation tag="Waiting for the filament system to report its state" ru="Ожидание состояния системы филамента"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" ru="Ожидание длины боудена от хаба"/>
   <translation tag="Waiting for the printer" ru="Ожидание принтера"/>
   <translation tag="Waiting for the printer to finish" ru="Ожидание завершения работы принтера"/>
   <translation tag="Waiting for the printer to finish its command" ru="Ожидание завершения команды принтера"/>

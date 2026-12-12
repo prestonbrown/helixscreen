@@ -496,6 +496,7 @@ translations:
   Animations: 动画
   Anonymous data to help improve HelixScreen: 匿名数据以帮助改进 HelixScreen
   Anonymous usage statistics: 匿名使用统计
+  Another client has been running a command for {} — try again when it finishes: '另一个客户端已运行命令 {} — 请在其完成后重试'
   Another extruder found. Is it a tool?: '发现另一个挤出机。它是工具吗？'
   Another filament is already in the toolhead, so the Box will not feed {}.: 工具头内已有其他耗材，料盒不会送入 {}。
   Another filament operation is heating the nozzle.: "其他耗材操作正在加热喷嘴。"
@@ -785,6 +786,7 @@ translations:
   Bypass filament is loaded: '旁通耗材已装载'
   ? Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?
   : 旁路已启用，但此打印使用 AMS 槽位。当旁路耗材仍在工具头中时，打印机可能拒绝装载槽位。请在打印前取出耗材并关闭旁路。仍要开始打印吗？
+  Bypass is still changing: '旁通仍在切换中'
   Bypass mode is not currently active: '旁通模式当前未启用'
   Bypass mode is on: '旁通模式已开启'
   Bypass off macro: '关闭旁路宏'
@@ -1451,6 +1453,7 @@ translations:
   Could not pick up head T{1}: 无法拾取工具头 T{1}
   Could not prepare a folder for the update log: '无法为更新日志准备文件夹'
   Could not reach Spoolman at: 无法连接 Spoolman：
+  Could not read the AFC config: '无法读取 AFC 配置'
   Could not read the current IPv4 settings.: '无法读取当前的 IPv4 设置。'
   Could not read the free space on the printer: '无法读取打印机的可用空间'
   "Could not read the printer's limits: {}": '无法读取打印机的限制：{}'
@@ -3064,6 +3067,7 @@ translations:
   Load into which tool?: '装入哪个工具？'
   Push filament into the toolhead by hand, then tap Resume.: "请用手将耗材推入工具头，然后点按恢复。"
   Load it in the filament panel, then tap Resume.: '请在耗材面板中装载，然后点按恢复。'
+  'Load not sent: the printer reported an error while it waited': '未发送进料：等待期间打印机报告了错误'
   Load or unload filament.: 装载或卸载耗材。
   Load It Back: '重新加载'
   Load Profile: '加载配置'
@@ -4940,6 +4944,7 @@ translations:
   Set the screen brightness and when it rests. You can change these later in Settings.: '设置屏幕亮度以及何时休眠。以后可在“设置”中更改。'
   Set the slot's filament information, or load the slot by hand.: 请设置该槽位的耗材信息，或手动加载该槽位。
   Set this to Spoolman's currency if you use both.: "如果两者都使用，请在此设置为 Spoolman 的货币。"
+  Set to {} in the config, outside this control's range: '配置中设为 {}，超出此控件的范围'
   Set up: 设置
   Set up your label printer in Settings: 在设置中配置标签打印机
   Set what is really selected and loaded. Nothing moves.: '设置实际选择和加载的状态。不会移动任何部件。'
@@ -5566,7 +5571,9 @@ translations:
   'The filament sensor saw the filament stop: the spool is empty, or the filament is not moving.': 耗材传感器检测到耗材停止：料盘已空，或耗材未移动。
   The filament sensor still reads empty, so the firmware refused to resume.: 耗材传感器仍显示为空，固件拒绝恢复。
   The filament stopped moving on its way to the head.: '耗材在送往工具头的途中停止移动。'
+  The filament system didn't start the operation. Check the console.: '耗材系统未开始该操作。请查看控制台。'
   The filament system is busy. Try again when it is idle.: '耗材系统正忙，请在空闲后重试。'
+  The filament system is still busy, so the load was not sent: '耗材系统仍在忙碌，因此未发送进料'
   The filament system needs attention: '耗材系统需要处理'
   The filament system reported an error: 耗材系统报告错误
   The file asks for more extrusion than the head allows.: '文件要求的挤出量超过工具头允许范围。'
@@ -6079,6 +6086,7 @@ translations:
   This tool probes each bed screw and tells you how much to adjust.: 此工具探测每个热床螺丝并告诉您需要调整多少。
   This toolhead has no flow type to change: "此工具头没有可更改的流量类型"
   This toolhead has no such flow type: "此工具头没有该流量类型"
+  This unit has no calibration: '此单元没有校准'
   'This update asks for new permissions:': '此更新请求新的权限：'
   This update removes HelixScreen from the printer.: '此更新会从打印机上移除 HelixScreen。'
   This upgrades the printer's operating system packages.: '这将升级打印机的操作系统软件包。'
@@ -6534,6 +6542,7 @@ translations:
   Waiting for the AFC configuration: '正在等待 AFC 配置'
   Waiting for the chamber to heat: 正在等待腔室加热
   Waiting for the filament system to report its state: 正在等待耗材系统报告状态
+  Waiting for the hub's bowden length: '正在等待集线器的波顿管长度'
   Waiting for the printer: 正在等待打印机
   Waiting for the printer to finish: "正在等待打印机完成"
   Waiting for the printer to finish its command: "正在等待打印机完成命令"

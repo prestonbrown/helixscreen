@@ -498,6 +498,7 @@ translations:
   "Animations": "Animasyonlar"
   "Anonymous data to help improve HelixScreen": "HelixScreen geliştirmelerine yardımcı olacak anonim veriler"
   "Anonymous usage statistics": "Anonim kullanım istatistikleri"
+  Another client has been running a command for {} — try again when it finishes: 'Başka bir istemci {} süredir bir komut çalıştırıyor — bittiğinde yeniden deneyin'
   "Another extruder found. Is it a tool?": "Başka bir ekstrüder bulundu. Bu bir baskı kafası mı?"
   "Another filament is already in the toolhead, so the Box will not feed {}.": "Baskı kafasında başka bir filament bulunduğundan Box, {} filamentini beslemeyecek."
   "Another filament operation is heating the nozzle.": "Başka bir filament işlemi nozulu ısıtıyor."
@@ -783,6 +784,7 @@ translations:
   "Bypass filament is loaded": "Harici besleme filamenti yüklü"
   ? "Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?"
   : "Harici besleme açık, ancak baskı AMS yuvalarını kullanıyor. Harici filament baskı kafasındayken yazıcı yuvalardan yükleme yapmayabilir. Baskıdan önce filamenti çıkarıp harici beslemeyi kapatın. Yine de başlatılsın mı?"
+  Bypass is still changing: 'Bypass hâlâ değişiyor'
   "Bypass mode is not currently active": "Harici besleme modu şu anda etkin değil"
   "Bypass mode is on": "Harici besleme modu açık"
   "Bypass off macro": "Baypas kapatma makrosu"
@@ -1442,6 +1444,7 @@ translations:
   "Could not pick up head T{1}": "T{1} kafası alınamadı"
   "Could not prepare a folder for the update log": "Güncelleme günlüğü için klasör hazırlanamadı"
   "Could not reach Spoolman at": "Spoolman adresine ulaşılamadı:"
+  Could not read the AFC config: 'AFC yapılandırması okunamadı'
   "Could not read the current IPv4 settings.": "Mevcut IPv4 ayarları okunamadı."
   "Could not read the free space on the printer": "Yazıcının boş alanı okunamadı"
   "Could not read the printer's limits: {}": "Yazıcının sınırları okunamadı: {}"
@@ -3012,6 +3015,7 @@ translations:
   "Load into which tool?": "Hangi baskı kafasına yüklensin?"
   "Push filament into the toolhead by hand, then tap Resume.": "Filamenti baskı kafasına elle itin, ardından Devam Et’e dokunun."
   "Load it in the filament panel, then tap Resume.": "Filament panelinden yükleyin, ardından Devam Et'e dokunun."
+  'Load not sent: the printer reported an error while it waited': 'Yükleme gönderilmedi: yazıcı beklerken bir hata bildirdi'
   "Load or unload filament.": "Filament yükleyin veya boşaltın."
   "Load It Back": "Geri Yükle"
   "Load Profile": "Profil Yükle"
@@ -4874,6 +4878,7 @@ translations:
   "Set the screen brightness and when it rests. You can change these later in Settings.": "Parlaklık ve uyku süresini ayarlayın. Daha sonra değiştirilebilir."
   "Set the slot's filament information, or load the slot by hand.": "Yuvanın filament bilgilerini belirleyin veya yuvaya filamenti elle yükleyin."
   "Set this to Spoolman's currency if you use both.": "Her ikisini de kullanıyorsanız bu birimi Spoolman'ın para birimiyle eşleştirin."
+  Set to {} in the config, outside this control's range: 'Yapılandırmada {} olarak ayarlı, bu kontrolün aralığı dışında'
   "Set up": "Kur"
   "Set up your label printer in Settings": "Etiket yazıcınızı Ayarlar'dan kurun"
   "Set what is really selected and loaded. Nothing moves.": "Gerçekte seçili ve yüklü olanı belirtin. Herhangi bir hareket gerçekleşmez."
@@ -5483,7 +5488,9 @@ translations:
   "The filament sensor saw the filament stop: the spool is empty, or the filament is not moving.": "Filament sensörü hareketin durduğunu algıladı: makara boş veya filament ilerlemiyor."
   "The filament sensor still reads empty, so the firmware refused to resume.": "Filament sensörü hâlâ boş gösterdiğinden ürün yazılımı baskıyı sürdürmeyi reddetti."
   "The filament stopped moving on its way to the head.": "Filament baskı kafasına giderken hareket etmeyi durdurdu."
+  The filament system didn't start the operation. Check the console.: 'Filament sistemi işlemi başlatmadı. Konsolu kontrol edin.'
   "The filament system is busy. Try again when it is idle.": "Filament sistemi meşgul. Boşa çıktığında tekrar deneyin."
+  The filament system is still busy, so the load was not sent: 'Filament sistemi hâlâ meşgul, bu yüzden yükleme gönderilmedi'
   "The filament system needs attention": "Filament sistemi kontrol gerektiriyor"
   "The filament system reported an error": "Filament sistemi hata bildirdi"
   "The file asks for more extrusion than the head allows.": "Dosya, baskı kafasının izin verdiğinden fazla ekstrüzyon istiyor."
@@ -5977,6 +5984,7 @@ translations:
   "This tool probes each bed screw and tells you how much to adjust.": "Bu araç her tabla vidasını ölçer ve ne kadar ayarlamanız gerektiğini bildirir."
   "This toolhead has no flow type to change": "Bu baskı kafasında değiştirilebilecek akış türü yok"
   "This toolhead has no such flow type": "Bu baskı kafasında böyle bir akış türü yok"
+  This unit has no calibration: 'Bu ünitenin kalibrasyonu yok'
   "This update asks for new permissions:": "Bu güncelleme yeni izinler istiyor:"
   "This update removes HelixScreen from the printer.": "Bu güncelleme HelixScreen’i yazıcıdan kaldırır."
   "This upgrades the printer's operating system packages.": "Bu işlem yazıcının işletim sistemi paketlerini yükseltir."
@@ -6429,6 +6437,7 @@ translations:
   "Waiting for the AFC configuration": "AFC yapılandırması bekleniyor"
   "Waiting for the chamber to heat": "Kabinin ısınması bekleniyor"
   "Waiting for the filament system to report its state": "Filament sisteminin durum bildirmesi bekleniyor"
+  Waiting for the hub's bowden length: 'Hub''dan bowden uzunluğu bekleniyor'
   "Waiting for the printer": "Yazıcı bekleniyor"
   "Waiting for the printer to finish": "Yazıcının işlemi bitirmesi bekleniyor"
   "Waiting for the printer to finish its command": "Yazıcının komutu tamamlaması bekleniyor"

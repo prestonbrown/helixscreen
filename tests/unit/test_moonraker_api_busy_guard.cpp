@@ -204,7 +204,6 @@ TEST_CASE_METHOD(BusyGuardApiFixture, "execute_gcode refuses a raw move while ho
 
     CHECK(error_called);
     CHECK(captured_error.type == MoonrakerErrorType::NOT_READY);
-    CHECK(captured_error.message == "Printer is busy — try again in a moment");
     CHECK(mock_client.gcode_script_history().empty());
 }
 
@@ -527,20 +526,6 @@ TEST_CASE("MoonrakerError::user_message prefers a populated message for NOT_READ
           "Request timed out. The printer may be busy.");
 }
 
-TEST_CASE_METHOD(BusyGuardApiFixture, "busy refusal reaches the user as the busy reason",
-                 "[busy_guard][mock][errors]") {
-    set_idle_printing(true);
-    set_print_state(PrintJobState::STANDBY);
-
-    // A move is refused (benign fan/temp/LED queue instead); its message
-    // is what the toast renders.
-    api->execute_gcode("G0 X10 F3000", nullptr,
-                       [this](const MoonrakerError& err) { error_cb(err); });
-
-    REQUIRE(error_called);
-    CHECK(captured_error.user_message() == "Printer is busy — try again in a moment");
-}
-
 // Motion API routes through the same guard
 
 TEST_CASE_METHOD(BusyGuardApiFixture, "motion execute_gcode refuses discretionary move while busy",
@@ -582,6 +567,51 @@ IdleTimeoutBusy::clock::time_point observe_episode_start(PrinterState& state,
 }
 
 } // namespace
+
+TEST_CASE_METHOD(BusyGuardApiFixture, "busy refusal reaches the user as the busy reason",
+                 "[busy_guard][mock][motion][errors]") {
+    // The jog is refused in every case; only another client's command is
+    // named as such, with how long it has run.
+    set_print_state(PrintJobState::STANDBY);
+    set_idle_printing(true);
+    observe_episode_start(state, std::chrono::seconds(45));
+    const std::string generic = "Printer is busy — try again in a moment";
+    auto jog = [this]() {
+        error_called = false;
+        api->motion().move_axis('X', 10.0, 3000.0, nullptr,
+                                [this](const MoonrakerError& err) { error_cb(err); });
+        REQUIRE(error_called);
+        return captured_error.user_message();
+    };
+
+    SECTION("the episode is another client's") {
+        const std::string other =
+            "Another client has been running a command for 45s — try again when it finishes";
+        CHECK(jog() == other);
+        CHECK(captured_error.message == other); // the log line reads the same
+    }
+    SECTION("a manual probe holds the printer") {
+        set_manual_probe(true);
+        CHECK(jog() == generic);
+        set_manual_probe(false);
+    }
+    SECTION("a print is starting") {
+        set_print_start_phase(state, PrintStartPhase::HOMING);
+        CHECK(jog() == generic);
+        set_print_start_phase(state, PrintStartPhase::IDLE);
+    }
+    SECTION("this screen's own silent macro is running") {
+        // Happy Hare's G28 and MMU_LOAD go out silent from the filament op.
+        state.app_macro_activity().note_sent();
+        CHECK(jog() == generic);
+        state.app_macro_activity().note_done();
+    }
+    SECTION("this screen started the episode") {
+        const auto start = observe_episode_start(state, std::chrono::seconds(5));
+        state.app_command_episode().note_untracked_send(start - std::chrono::milliseconds(100));
+        CHECK(jog() == generic);
+    }
+}
 
 TEST_CASE_METHOD(BusyGuardApiFixture,
                  "chained jogs into an external episode are refused once it settles",

@@ -1740,6 +1740,10 @@ struct AmsSystemInfo {
     int current_tool = -1; ///< Active tool (-1=none, -2=bypass for HH)
     int current_slot = -1; ///< Active slot (-1=none, -2=bypass for HH)
 
+    /// How the hardware itself numbers its lanes, where it differs from its system's
+    /// (AmsTypeTraits::lanes_count_from_zero); nullopt to follow the system.
+    std::optional<bool> lanes_count_from_zero;
+
     /// The head a load/unload operation is working on right now: the batch
     /// cursor while a batch runs, else the head whose channel is mid-op, else
     /// -1. current_slot stays the carriage answer ("tool on the carriage"),

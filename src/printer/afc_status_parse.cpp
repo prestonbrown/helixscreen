@@ -15,6 +15,7 @@
 #include <cctype>
 #include <cmath>
 #include <iterator>
+#include <unordered_set>
 
 namespace helix::afc {
 namespace {
@@ -431,6 +432,46 @@ std::string unit_klipper_key(const std::string& type, const std::string& name) {
                            klipper_type.end());
     }
     return "AFC_" + klipper_type + " " + name;
+}
+
+bool is_unit_lane_class_object(std::string_view object_name) {
+    constexpr std::string_view kPrefix = "AFC_";
+    constexpr std::string_view kLaneSuffix = "_lane";
+    const size_t space = object_name.find(' ');
+    if (space == std::string_view::npos || object_name.substr(0, kPrefix.size()) != kPrefix) {
+        return false;
+    }
+    const std::string_view type = object_name.substr(kPrefix.size(), space - kPrefix.size());
+    // "AFC_lane" itself is the alias every lane registers, not a unit type's class.
+    return type.size() > kLaneSuffix.size() &&
+           type.substr(type.size() - kLaneSuffix.size()) == kLaneSuffix;
+}
+
+std::vector<std::string> distinct_status_objects(const std::vector<std::string>& afc_objects) {
+    constexpr std::string_view kStepper = "AFC_stepper ";
+    constexpr std::string_view kLane = "AFC_lane ";
+    const auto suffix_after = [](std::string_view name, std::string_view prefix) {
+        return name.size() > prefix.size() && name.substr(0, prefix.size()) == prefix
+                   ? name.substr(prefix.size())
+                   : std::string_view{};
+    };
+    std::unordered_set<std::string_view> lane_names;
+    for (const auto& name : afc_objects) {
+        if (const auto lane = suffix_after(name, kLane); !lane.empty()) {
+            lane_names.insert(lane);
+        }
+    }
+    std::vector<std::string> out;
+    out.reserve(afc_objects.size());
+    for (const auto& name : afc_objects) {
+        const auto stepper = suffix_after(name, kStepper);
+        if (is_unit_lane_class_object(name) ||
+            (!stepper.empty() && lane_names.count(stepper) != 0)) {
+            continue;
+        }
+        out.push_back(name);
+    }
+    return out;
 }
 
 StateDelta parse_state(const nlohmann::json& afc) {

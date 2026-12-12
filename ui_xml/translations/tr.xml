@@ -463,6 +463,7 @@
   <translation tag="Animations" tr="Animasyonlar"/>
   <translation tag="Anonymous data to help improve HelixScreen" tr="HelixScreen geliştirmelerine yardımcı olacak anonim veriler"/>
   <translation tag="Anonymous usage statistics" tr="Anonim kullanım istatistikleri"/>
+  <translation tag="Another client has been running a command for {} — try again when it finishes" tr="Başka bir istemci {} süredir bir komut çalıştırıyor — bittiğinde yeniden deneyin"/>
   <translation tag="Another extruder found. Is it a tool?" tr="Başka bir ekstrüder bulundu. Bu bir baskı kafası mı?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." tr="Baskı kafasında başka bir filament bulunduğundan Box, {} filamentini beslemeyecek."/>
   <translation tag="Another filament operation is heating the nozzle." tr="Başka bir filament işlemi nozulu ısıtıyor."/>
@@ -751,6 +752,7 @@
   <translation tag="Bypass filament is at the toolhead. Unload it before turning off bypass." tr="Harici besleme filamenti baskı kafasında. Harici beslemeyi kapatmadan önce filamenti boşaltın."/>
   <translation tag="Bypass filament is loaded" tr="Harici besleme filamenti yüklü"/>
   <translation tag="Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?" tr="Harici besleme açık, ancak baskı AMS yuvalarını kullanıyor. Harici filament baskı kafasındayken yazıcı yuvalardan yükleme yapmayabilir. Baskıdan önce filamenti çıkarıp harici beslemeyi kapatın. Yine de başlatılsın mı?"/>
+  <translation tag="Bypass is still changing" tr="Bypass hâlâ değişiyor"/>
   <translation tag="Bypass mode is not currently active" tr="Harici besleme modu şu anda etkin değil"/>
   <translation tag="Bypass mode is on" tr="Harici besleme modu açık"/>
   <translation tag="Bypass off macro" tr="Baypas kapatma makrosu"/>
@@ -1349,6 +1351,7 @@
   <translation tag="Could not pick up head T{1}" tr="T{1} kafası alınamadı"/>
   <translation tag="Could not prepare a folder for the update log" tr="Güncelleme günlüğü için klasör hazırlanamadı"/>
   <translation tag="Could not reach Spoolman at" tr="Spoolman adresine ulaşılamadı:"/>
+  <translation tag="Could not read the AFC config" tr="AFC yapılandırması okunamadı"/>
   <translation tag="Could not read the current IPv4 settings." tr="Mevcut IPv4 ayarları okunamadı."/>
   <translation tag="Could not read the free space on the printer" tr="Yazıcının boş alanı okunamadı"/>
   <translation tag="Could not read the printer&apos;s limits: {}" tr="Yazıcının sınırları okunamadı: {}"/>
@@ -2925,6 +2928,7 @@
   <translation tag="Load filament, then start the print again." tr="Filament yükleyin, ardından baskıyı yeniden başlatın."/>
   <translation tag="Load into which tool?" tr="Hangi baskı kafasına yüklensin?"/>
   <translation tag="Load it in the filament panel, then tap Resume." tr="Filament panelinden yükleyin, ardından Devam Et&apos;e dokunun."/>
+  <translation tag="Load not sent: the printer reported an error while it waited" tr="Yükleme gönderilmedi: yazıcı beklerken bir hata bildirdi"/>
   <translation tag="Load or unload filament." tr="Filament yükleyin veya boşaltın."/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." tr="Filamenti daha kısa adımlarla yükleyip boşaltın veya ekstrüder bölümündeki max_extrude_only_distance değerini yükseltin. Dilimleyiciyle başlangıç G-code komutlarının bağıl/mutlak ekstrüzyon ayarlarının uyumlu olduğunu kontrol edin."/>
   <translation tag="Load stopped" tr="Yükleme durdu"/>
@@ -4782,6 +4786,7 @@
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." tr="Parlaklık ve uyku süresini ayarlayın. Daha sonra değiştirilebilir."/>
   <translation tag="Set the slot&apos;s filament information, or load the slot by hand." tr="Yuvanın filament bilgilerini belirleyin veya yuvaya filamenti elle yükleyin."/>
   <translation tag="Set this to Spoolman&apos;s currency if you use both." tr="Her ikisini de kullanıyorsanız bu birimi Spoolman&apos;ın para birimiyle eşleştirin."/>
+  <translation tag="Set to {} in the config, outside this control&apos;s range" tr="Yapılandırmada {} olarak ayarlı, bu kontrolün aralığı dışında"/>
   <translation tag="Set up" tr="Kur"/>
   <translation tag="Set up your label printer in Settings" tr="Etiket yazıcınızı Ayarlar&apos;dan kurun"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." tr="Gerçekte seçili ve yüklü olanı belirtin. Herhangi bir hareket gerçekleşmez."/>
@@ -5381,7 +5386,9 @@
   <translation tag="The filament sensor saw the filament stop: the spool is empty, or the filament is not moving." tr="Filament sensörü hareketin durduğunu algıladı: makara boş veya filament ilerlemiyor."/>
   <translation tag="The filament sensor still reads empty, so the firmware refused to resume." tr="Filament sensörü hâlâ boş gösterdiğinden ürün yazılımı baskıyı sürdürmeyi reddetti."/>
   <translation tag="The filament stopped moving on its way to the head." tr="Filament baskı kafasına giderken hareket etmeyi durdurdu."/>
+  <translation tag="The filament system didn&apos;t start the operation. Check the console." tr="Filament sistemi işlemi başlatmadı. Konsolu kontrol edin."/>
   <translation tag="The filament system is busy. Try again when it is idle." tr="Filament sistemi meşgul. Boşa çıktığında tekrar deneyin."/>
+  <translation tag="The filament system is still busy, so the load was not sent" tr="Filament sistemi hâlâ meşgul, bu yüzden yükleme gönderilmedi"/>
   <translation tag="The filament system needs attention" tr="Filament sistemi kontrol gerektiriyor"/>
   <translation tag="The filament system reported an error" tr="Filament sistemi hata bildirdi"/>
   <translation tag="The filament system went away" tr="Filament sisteminin bağlantısı kesildi"/>
@@ -5839,6 +5846,7 @@
   <translation tag="This toolhead has no automatic feeder. Load the filament by hand." tr="Bu baskı kafasında otomatik besleyici yok. Filamenti elle yükleyin."/>
   <translation tag="This toolhead has no flow type to change" tr="Bu baskı kafasında değiştirilebilecek akış türü yok"/>
   <translation tag="This toolhead has no such flow type" tr="Bu baskı kafasında böyle bir akış türü yok"/>
+  <translation tag="This unit has no calibration" tr="Bu ünitenin kalibrasyonu yok"/>
   <translation tag="This update asks for new permissions:" tr="Bu güncelleme yeni izinler istiyor:"/>
   <translation tag="This update removes HelixScreen from the printer." tr="Bu güncelleme HelixScreen’i yazıcıdan kaldırır."/>
   <translation tag="This upgrades the printer&apos;s operating system packages." tr="Bu işlem yazıcının işletim sistemi paketlerini yükseltir."/>
@@ -6299,6 +6307,7 @@
   <translation tag="Waiting for the AFC configuration" tr="AFC yapılandırması bekleniyor"/>
   <translation tag="Waiting for the chamber to heat" tr="Kabinin ısınması bekleniyor"/>
   <translation tag="Waiting for the filament system to report its state" tr="Filament sisteminin durum bildirmesi bekleniyor"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" tr="Hub&apos;dan bowden uzunluğu bekleniyor"/>
   <translation tag="Waiting for the printer" tr="Yazıcı bekleniyor"/>
   <translation tag="Waiting for the printer to finish" tr="Yazıcının işlemi bitirmesi bekleniyor"/>
   <translation tag="Waiting for the printer to finish its command" tr="Yazıcının komutu tamamlaması bekleniyor"/>

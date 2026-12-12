@@ -83,6 +83,13 @@ class RecoveryModalPresenter {
 
     [[nodiscard]] bool is_visible() const;
 
+    /// Whether a tapped load is being followed toward an offer of Resume
+    /// (RecoveryAction::resume_after_load_lane). Its own operation starting is
+    /// not a new fault episode.
+    [[nodiscard]] bool watching_load() const {
+        return load_watch_lane_ >= 0;
+    }
+
     /// The fault the dialog shows, nullptr when none is on screen.
     [[nodiscard]] const helix::ErrorEvent* shown_fault() const;
 

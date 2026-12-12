@@ -911,8 +911,7 @@ jobs:
   #   APP_STORE_CONNECT_KEY_ID        App Store Connect API key id
   #   APP_STORE_CONNECT_ISSUER_ID     the issuer id shown beside the keys
   #   APP_STORE_CONNECT_API_KEY       the .p8 key file's text
-  # The team id comes from the provisioning profile, not a secret. See
-  # docs/devel/IOS.md for one-time setup.
+  # See docs/devel/IOS.md for one-time setup.
   #
   # Secrets cannot be read in a job-level `if:`, so a small Linux job reads them
   # and the macOS jobs hang off its output. Unconfigured, a release spends a few
@@ -949,9 +948,10 @@ jobs:
         fi
 
   # Builds on a dry run too, so a workflow_dispatch proves the IPA before any
-  # tag. The device build goes through the Xcode generator because `xcodebuild
-  # archive` and -exportArchive do the signing; the Ninja build the simulator
-  # job uses cannot produce an archive.
+  # tag. The device build is the same Ninja build as the simulator job's, signed
+  # by hand: codesign with the profile's entitlements, then zip the bundle into an
+  # IPA. The Xcode project CMake generates cannot archive, because it links the
+  # static libraries from paths an archive never writes.
   build-ios:
     name: Build (iOS IPA)
     needs: [ios-config, validate-shell, plan]
@@ -981,9 +981,8 @@ jobs:
     - name: Apply submodule patches
       run: make apply-patches
 
-    # A throwaway keychain holds the certificate for this job only, and the
-    # profile goes where Xcode looks for installed profiles. The team id and the
-    # profile's name are read out of the profile so neither is a secret.
+    # A throwaway keychain holds the certificate for this job only. The profile
+    # is decoded for its entitlements and embedded in the bundle.
     - name: Install the signing certificate and provisioning profile
       id: signing
       env:
@@ -1004,62 +1003,85 @@ jobs:
 
         printf '%s' "$PROFILE" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
         security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
-        uuid="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")"
-        name="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")"
-        team="$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")"
-        mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-        cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$uuid.mobileprovision"
         rm -f "$RUNNER_TEMP/cert.p12"
-        echo "profile_name=$name" >> "$GITHUB_OUTPUT"
-        echo "team=$team" >> "$GITHUB_OUTPUT"
+        identity="$(security find-identity -v -p codesigning "$keychain" | awk '/Apple Distribution/ {print $2; exit}')"
+        [ -n "$identity" ] || { echo "::error::no Apple Distribution identity in the imported certificate"; exit 1; }
+        echo "keychain=$keychain" >> "$GITHUB_OUTPUT"
+        echo "identity=$identity" >> "$GITHUB_OUTPUT"
 
-    - name: Configure (device, Xcode generator)
-      env:
-        TEAM: ${{ steps.signing.outputs.team }}
-        PROFILE_NAME: ${{ steps.signing.outputs.profile_name }}
+    - name: Build HelixScreen.app (device, unsigned)
       run: |
-        cmake -S ios -B build/ios-device -G Xcode \
+        set -euo pipefail
+        cmake -S ios -B build/ios-device -G Ninja \
           -DCMAKE_SYSTEM_NAME=iOS \
           -DCMAKE_OSX_SYSROOT=iphoneos \
           -DCMAKE_OSX_ARCHITECTURES=arm64 \
-          -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGN_STYLE=Manual \
-          -DCMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM="$TEAM" \
-          -DCMAKE_XCODE_ATTRIBUTE_PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
-          -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY="Apple Distribution"
+          -DCMAKE_BUILD_TYPE=Release
+        ninja -C build/ios-device
+        test -x build/ios-device/HelixScreen.app/HelixScreen
 
-    - name: Archive and export the IPA
-      env:
-        TEAM: ${{ steps.signing.outputs.team }}
-        PROFILE_NAME: ${{ steps.signing.outputs.profile_name }}
+    # App Store Connect rejects a build whose Info.plist lacks the keys Xcode
+    # stamps in, and a CMake build writes only some of them. Each missing key is
+    # added from the toolchain that built the app; keys already present stay.
+    - name: Stamp the Xcode build keys into Info.plist
       run: |
         set -euo pipefail
-        xcodebuild archive \
-          -project build/ios-device/HelixScreen.xcodeproj \
-          -scheme main -configuration Release \
-          -destination 'generic/platform=iOS' \
-          -archivePath "$RUNNER_TEMP/HelixScreen.xcarchive"
-        cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
-        <?xml version="1.0" encoding="UTF-8"?>
-        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-        <plist version="1.0"><dict>
-          <key>method</key><string>app-store-connect</string>
-          <key>teamID</key><string>$TEAM</string>
-          <key>signingStyle</key><string>manual</string>
-          <key>provisioningProfiles</key>
-          <dict><key>org.helixscreen.app</key><string>$PROFILE_NAME</string></dict>
-        </dict></plist>
-        PLIST
-        xcodebuild -exportArchive \
-          -archivePath "$RUNNER_TEMP/HelixScreen.xcarchive" \
-          -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
-          -exportPath release-ios
+        plist="build/ios-device/HelixScreen.app/Info.plist"
+        sdk_version="$(xcrun --sdk iphoneos --show-sdk-version)"
+        sdk_build="$(xcrun --sdk iphoneos --show-sdk-build-version)"
+        xcode_version="$(xcodebuild -version | awk '/^Xcode/ {print $2}')"
+        xcode_build="$(xcodebuild -version | awk '/^Build version/ {print $3}')"
+        # Xcode packs its version as MMmp, e.g. 16.4 -> 1640.
+        IFS=. read -r xmajor xminor xpatch <<< "${xcode_version}.0"
+        xcode_code="$(printf '%02d%d%d' "$xmajor" "${xminor:-0}" "${xpatch:-0}")"
+        set_key() {
+          # $1 key, $2 type, $3 value
+          /usr/libexec/PlistBuddy -c "Print :$1" "$plist" >/dev/null 2>&1 \
+            || /usr/libexec/PlistBuddy -c "Add :$1 $2 $3" "$plist"
+        }
+        set_key DTPlatformName string iphoneos
+        set_key DTPlatformVersion string "$sdk_version"
+        set_key DTPlatformBuild string "$sdk_build"
+        set_key DTSDKName string "iphoneos${sdk_version}"
+        set_key DTSDKBuild string "$sdk_build"
+        set_key DTXcode string "$xcode_code"
+        set_key DTXcodeBuild string "$xcode_build"
+        set_key DTCompiler string com.apple.compilers.llvm.clang.1_0
+        set_key BuildMachineOSBuild string "$(sw_vers -buildVersion)"
+        # The deployment target the build was configured with (ios/CMakeLists.txt).
+        min_os="$(sed -n 's/^CMAKE_OSX_DEPLOYMENT_TARGET:[A-Z]*=//p' build/ios-device/CMakeCache.txt)"
+        [ -n "$min_os" ] || { echo "::error::no CMAKE_OSX_DEPLOYMENT_TARGET in the device build's cache"; exit 1; }
+        set_key MinimumOSVersion string "$min_os"
+        /usr/libexec/PlistBuddy -c "Print :CFBundleSupportedPlatforms" "$plist" >/dev/null 2>&1 || {
+          /usr/libexec/PlistBuddy -c "Add :CFBundleSupportedPlatforms array" "$plist"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleSupportedPlatforms:0 string iPhoneOS" "$plist"
+        }
+        /usr/libexec/PlistBuddy -c "Print" "$plist"
+
+    # The entitlements come from the provisioning profile, which is what Xcode
+    # signs with too. The profile rides inside the bundle as
+    # embedded.mobileprovision.
+    - name: Sign the app and package the IPA
+      env:
+        KEYCHAIN: ${{ steps.signing.outputs.keychain }}
+        IDENTITY: ${{ steps.signing.outputs.identity }}
+      run: |
+        set -euo pipefail
+        app="build/ios-device/HelixScreen.app"
+        /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' "$RUNNER_TEMP/profile.plist" > "$RUNNER_TEMP/entitlements.plist"
+        cp "$RUNNER_TEMP/profile.mobileprovision" "$app/embedded.mobileprovision"
+        codesign --force --sign "$IDENTITY" --keychain "$KEYCHAIN" \
+          --entitlements "$RUNNER_TEMP/entitlements.plist" "$app"
+        codesign --verify --strict --verbose=2 "$app"
+        mkdir -p release-ios "$RUNNER_TEMP/ipa/Payload"
+        cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
+        (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/release-ios/HelixScreen.ipa" Payload)
         ls -la release-ios
 
     - name: Remove the signing keychain
       if: always()
       run: |
         security delete-keychain "$RUNNER_TEMP/helix-signing.keychain-db" || true
-        rm -f "$HOME"/Library/MobileDevice/Provisioning\ Profiles/*.mobileprovision
 
     - name: Upload IPA
       uses: actions/upload-artifact@v7
@@ -1098,10 +1120,10 @@ jobs:
         set -euo pipefail
         mkdir -p "$HOME/.appstoreconnect/private_keys"
         printf '%s' "$ASC_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+        trap 'rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"' EXIT
         xcrun altool --upload-app --type ios \
           --file release-ios/*.ipa \
           --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER"
-        rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
 
   # ============================================================================
   # Build the ESP32 (BTT K-Touch) firmware zip, beta

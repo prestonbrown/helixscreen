@@ -463,6 +463,7 @@
   <translation tag="Animations" it="Animazioni"/>
   <translation tag="Anonymous data to help improve HelixScreen" it="Dati anonimi per migliorare HelixScreen"/>
   <translation tag="Anonymous usage statistics" it="Statistiche di utilizzo anonime"/>
+  <translation tag="Another client has been running a command for {} — try again when it finishes" it="Un altro client sta eseguendo un comando da {} — riprova quando ha finito"/>
   <translation tag="Another extruder found. Is it a tool?" it="Trovato un altro estrusore. È uno strumento?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." it="Nella testina c&apos;è già un altro filamento, quindi il Box non alimenterà {}."/>
   <translation tag="Another filament operation is heating the nozzle." it="Un&apos;altra operazione sul filamento sta riscaldando l&apos;ugello."/>
@@ -751,6 +752,7 @@
   <translation tag="Bypass filament is at the toolhead. Unload it before turning off bypass." it="Il filamento del bypass è nella testina. Scaricalo prima di disattivare il bypass."/>
   <translation tag="Bypass filament is loaded" it="Il filamento del bypass è caricato"/>
   <translation tag="Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?" it="Il bypass è attivo, ma questa stampa usa gli slot AMS. La stampante potrebbe rifiutare il caricamento di uno slot mentre il filamento del bypass è nella testina. Rimuovi il filamento e disattiva il bypass prima di stampare. Avviare comunque?"/>
+  <translation tag="Bypass is still changing" it="Il bypass sta ancora cambiando"/>
   <translation tag="Bypass mode is not currently active" it="La modalità bypass non è attiva"/>
   <translation tag="Bypass mode is on" it="La modalità bypass è attiva"/>
   <translation tag="Bypass off macro" it="Macro di disattivazione bypass"/>
@@ -1349,6 +1351,7 @@
   <translation tag="Could not pick up head T{1}" it="Impossibile prelevare la testina T{1}"/>
   <translation tag="Could not prepare a folder for the update log" it="Impossibile preparare una cartella per il registro dell&apos;aggiornamento"/>
   <translation tag="Could not reach Spoolman at" it="Impossibile raggiungere Spoolman a"/>
+  <translation tag="Could not read the AFC config" it="Impossibile leggere la configurazione AFC"/>
   <translation tag="Could not read the current IPv4 settings." it="Impossibile leggere le impostazioni IPv4 attuali."/>
   <translation tag="Could not read the free space on the printer" it="Impossibile leggere lo spazio libero della stampante"/>
   <translation tag="Could not read the printer&apos;s limits: {}" it="Impossibile leggere i limiti della stampante: {}"/>
@@ -2925,6 +2928,7 @@
   <translation tag="Load filament, then start the print again." it="Carica il filamento, poi avvia di nuovo la stampa."/>
   <translation tag="Load into which tool?" it="In quale strumento caricare?"/>
   <translation tag="Load it in the filament panel, then tap Resume." it="Caricalo nel pannello filamento, poi tocca Riprendi."/>
+  <translation tag="Load not sent: the printer reported an error while it waited" it="Caricamento non inviato: la stampante ha segnalato un errore durante l&apos;attesa"/>
   <translation tag="Load or unload filament." it="Carica o scarica il filamento."/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." it="Carica o scarica a passi più brevi, oppure aumenta max_extrude_only_distance nella sezione dell&apos;estrusore. Verifica che lo slicer e il G-code iniziale concordino sull&apos;estrusione relativa o assoluta."/>
   <translation tag="Load stopped" it="Caricamento interrotto"/>
@@ -4782,6 +4786,7 @@
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." it="Scegli la luminosità dello schermo e quando va a riposo. Puoi cambiare tutto più tardi in Impostazioni."/>
   <translation tag="Set the slot&apos;s filament information, or load the slot by hand." it="Imposta le informazioni sul filamento dello slot, oppure carica lo slot a mano."/>
   <translation tag="Set this to Spoolman&apos;s currency if you use both." it="Imposta qui la valuta di Spoolman se usi entrambi."/>
+  <translation tag="Set to {} in the config, outside this control&apos;s range" it="Impostato a {} nella configurazione, fuori dall&apos;intervallo di questo controllo"/>
   <translation tag="Set up" it="Configura"/>
   <translation tag="Set up your label printer in Settings" it="Configura la stampante etichette nelle Impostazioni"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." it="Imposta cosa è davvero selezionato e caricato. Nulla si muove."/>
@@ -5381,7 +5386,9 @@
   <translation tag="The filament sensor saw the filament stop: the spool is empty, or the filament is not moving." it="Il sensore filamento ha visto il filamento fermarsi: la bobina è vuota oppure il filamento non si muove."/>
   <translation tag="The filament sensor still reads empty, so the firmware refused to resume." it="Il sensore filamento risulta ancora vuoto, quindi il firmware si è rifiutato di riprendere."/>
   <translation tag="The filament stopped moving on its way to the head." it="Il filamento ha smesso di muoversi lungo il percorso verso la testina."/>
+  <translation tag="The filament system didn&apos;t start the operation. Check the console." it="Il sistema di filamento non ha avviato l&apos;operazione. Controlla la console."/>
   <translation tag="The filament system is busy. Try again when it is idle." it="Il sistema di filamento è occupato. Riprova quando è libero."/>
+  <translation tag="The filament system is still busy, so the load was not sent" it="Il sistema di filamento è ancora occupato, quindi il caricamento non è stato inviato"/>
   <translation tag="The filament system needs attention" it="Il sistema filamento richiede attenzione"/>
   <translation tag="The filament system reported an error" it="Il sistema filamento ha segnalato un errore"/>
   <translation tag="The filament system went away" it="Il sistema di filamento non è più disponibile"/>
@@ -5839,6 +5846,7 @@
   <translation tag="This toolhead has no automatic feeder. Load the filament by hand." it="Questa testina non ha un alimentatore automatico. Carica il filamento a mano."/>
   <translation tag="This toolhead has no flow type to change" it="Questa testina non ha un tipo di flusso da cambiare"/>
   <translation tag="This toolhead has no such flow type" it="Questa testina non ha questo tipo di flusso"/>
+  <translation tag="This unit has no calibration" it="Questa unità non ha calibrazione"/>
   <translation tag="This update asks for new permissions:" it="Questo aggiornamento richiede nuovi permessi:"/>
   <translation tag="This update removes HelixScreen from the printer." it="Questo aggiornamento rimuove HelixScreen dalla stampante."/>
   <translation tag="This upgrades the printer&apos;s operating system packages." it="Questo aggiorna i pacchetti del sistema operativo della stampante."/>
@@ -6299,6 +6307,7 @@
   <translation tag="Waiting for the AFC configuration" it="In attesa della configurazione di AFC"/>
   <translation tag="Waiting for the chamber to heat" it="In attesa che la camera si riscaldi"/>
   <translation tag="Waiting for the filament system to report its state" it="In attesa dello stato del sistema filamento"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" it="In attesa della lunghezza del bowden dall&apos;hub"/>
   <translation tag="Waiting for the printer" it="In attesa della stampante"/>
   <translation tag="Waiting for the printer to finish" it="In attesa che la stampante finisca"/>
   <translation tag="Waiting for the printer to finish its command" it="In attesa che la stampante finisca il suo comando"/>

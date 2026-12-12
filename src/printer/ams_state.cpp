@@ -730,7 +730,7 @@ void AmsState::sync_system_subjects(const AmsSystemInfo& info) {
     int new_tool_changer = is_tool_changer(presented) ? 1 : 0;
     // Lanes count in the system's own numbering until the user picks one.
     SettingsManager::instance().set_lane_numbering_default(
-        ams_type_traits(presented).lanes_count_from_zero);
+        info.lanes_count_from_zero.value_or(ams_type_traits(presented).lanes_count_from_zero));
     lv_subject_set_int(&ams_is_tool_changer_, new_tool_changer);
     int new_filament_system = is_filament_system(presented) ? 1 : 0;
     lv_subject_set_int(&ams_is_filament_system_, new_filament_system);
@@ -1742,6 +1742,19 @@ void AmsState::on_backend_event(const std::string& event, const std::string& dat
         // so an optimistic action held over the backend's silence ends with it.
         queue_sync(true, -1, /*ends_operation=*/true);
         spdlog::warn("[AMS State] Backend error - {}", data);
+    } else if (event == AmsBackend::kEventOperationIgnored) {
+        spdlog::warn("[AMS State] Firmware answered without starting: {}", data);
+        helix::ui::queue_update("AmsState::operation_ignored", []() {
+            if (ams_state_detail::shutting_down()) {
+                return;
+            }
+            auto& ams = AmsState::instance();
+            ams.release_optimistic_action();
+            ams.sync_from_backend();
+            ams.bump_data_revision();
+            lv_subject_set_int(&ams.ams_operation_ignored_,
+                               lv_subject_get_int(&ams.ams_operation_ignored_) + 1);
+        });
     } else if (event == AmsBackend::kEventAttentionRequired) {
         queue_sync(true, -1);
         spdlog::warn("[AMS State] Attention required - {}", data);

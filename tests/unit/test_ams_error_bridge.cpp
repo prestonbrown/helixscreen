@@ -814,6 +814,52 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
+                 "AmsErrorBridge presents an answered fault again once a new operation ran",
+                 "[error-center][ams-bridge]") {
+    // Happy Hare's load failure reaches the dialog from the console, while the
+    // action goes Loading -> Idle without ever entering ERROR. The user answers
+    // it; ten minutes later the next load fails with the same words.
+    auto& ams = AmsState::instance();
+    ams.init_subjects(true);
+    ams.set_backend(std::make_unique<ErrorReportingBackend>(4));
+    park_action_idle(*this);
+
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    helix::AmsErrorBridge bridge(presenter);
+    bridge.start();
+
+    helix::ErrorEvent fault;
+    fault.source = helix::ErrorSource::HAPPY_HARE;
+    fault.severity = helix::ErrorSeverity::CRITICAL;
+    fault.detail = "Load sequence failed: filament from gate 0 did not reach the extruder";
+    fault.recovery_actions = {{"Recover", "MMU_RECOVER", "hh::recover", "primary"}};
+
+    presenter.present(fault);
+    REQUIRE(presenter.is_visible());
+    RecoveryModalPresenterTestAccess::tap(presenter, "MMU_RECOVER");
+    RecoveryModalPresenterTestAccess::user_dismiss(presenter);
+    process_lvgl(20);
+    REQUIRE_FALSE(presenter.is_visible());
+
+    // No operation in between: the same fault re-sent is the answered one.
+    presenter.present(fault);
+    REQUIRE_FALSE(presenter.is_visible());
+
+    for (auto action : {AmsAction::LOADING, AmsAction::IDLE}) {
+        ams.set_action(action);
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(10);
+    }
+
+    presenter.present(fault);
+    CHECK(presenter.is_visible());
+
+    presenter.dismiss();
+    process_lvgl(20);
+    ams.set_backend(nullptr);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
                  "AmsErrorBridge presents again when the same fault opens a NEW ERROR episode",
                  "[error-center][ams-bridge]") {
     // The suppression is scoped to one episode, not forever. A fault the user

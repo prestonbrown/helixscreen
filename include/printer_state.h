@@ -24,6 +24,7 @@
 #include "subject_managed_panel.h"
 
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <map>
 #include <memory>
@@ -716,10 +717,11 @@ class PrinterState {
 
     /// App-initiated macro/homing/calibration/filament-op activity tracker.
     ///
-    /// Consulted ONLY by the busy-queue toast decision in
+    /// Consulted by the busy-queue toast decision in
     /// IMoonrakerAPI::execute_gcode, which suppresses the "printer is busy"
     /// notification when the blocking op is one the user just started here
-    /// (prestonbrown/helixscreen#1206).
+    /// (prestonbrown/helixscreen#1206), and by other_client_busy_for(), so a
+    /// refusal during the user's own silent macro does not blame another client.
     ///
     /// Deliberately NOT read by is_blocking_operation_active() or
     /// is_external_blocking_operation_active(). Those predicates also gate
@@ -730,9 +732,9 @@ class PrinterState {
     }
 
     /// Every user command execute_gcode sends, discretionary fan/temp/LED
-    /// included. Consulted ONLY by the busy-queue toast, through
-    /// is_busy_episode_app_initiated(); the blocking-op predicates never read
-    /// it, so a light tap cannot let a jog through during an external op.
+    /// included. Consulted by the busy-queue toast and the refusal wording,
+    /// through is_busy_episode_app_initiated(); the blocking-op predicates never
+    /// read it, so a light tap cannot let a jog through during an external op.
     helix::BusyEpisodeOwner& app_command_episode() {
         return app_command_episode_;
     }
@@ -744,6 +746,16 @@ class PrinterState {
      * hold a settled busy episode up on an idle printer. Toast attribution only.
      */
     bool is_busy_episode_app_initiated();
+
+    /**
+     * @brief How long another client's command has held Klipper
+     *
+     * Set while the busy episode is neither a print starting, a manual probe,
+     * one this screen started, nor during a macro or filament op this screen
+     * has in flight; nullopt otherwise. Wording only: the gate is
+     * is_external_blocking_operation_active().
+     */
+    std::optional<std::chrono::seconds> other_client_busy_for();
 
     /**
      * @brief Get the configured (saved) z-offset in microns

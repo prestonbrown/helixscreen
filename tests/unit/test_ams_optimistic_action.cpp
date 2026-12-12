@@ -31,6 +31,7 @@
 #include "ams_types.h"
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
+#include "fault_surface_correlation.h"
 #include "filament_op_heater.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "moonraker_client_mock.h"
@@ -336,6 +337,7 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
                  "Happy Hare unload: the gap before mmu.action moves does not read as Idle",
                  "[ams][optimistic_action][happy_hare]") {
     auto& hh = build_hh();
+    api_.hold_acks = true; // Happy Hare answers MMU_UNLOAD only when it finishes
     hh.seat(1);
     AmsState::instance().sync_from_backend();
 
@@ -399,6 +401,7 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
                  "Happy Hare: an expired hold lets the backend's Idle through",
                  "[ams][optimistic_action][happy_hare]") {
     auto& hh = build_hh();
+    api_.hold_acks = true; // Happy Hare answers MMU_UNLOAD only when it finishes
     hh.seat(1);
     AmsState::instance().sync_from_backend();
 
@@ -600,6 +603,134 @@ TEST_CASE_METHOD(OptimisticSidebarFixture, "Happy Hare cold unload: heats first,
 
     set_nozzle(220, 220);
     CHECK(api_.sent == std::vector<std::string>{"MMU_UNLOAD"});
+}
+
+namespace {
+int ignored_ticks() {
+    return lv_subject_get_int(AmsState::instance().get_ams_operation_ignored_subject());
+}
+void settle_queue() {
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+}
+} // namespace
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "Happy Hare: a load answered without starting is reported, once",
+                 "[ams][happy_hare][backend_ignored]") {
+    auto& hh = build_hh();
+    api_.hold_acks = true;
+    const int before = ignored_ticks();
+
+    SECTION("the firmware ignores it: ok with the action still Idle") {
+        REQUIRE(hh.load_filament(1).success());
+        api_.ack_held();
+        settle_queue();
+        CHECK(ignored_ticks() == before + 1);
+    }
+    SECTION("an unhomed printer homes first, then the load runs") {
+        hh.homed = false;
+        REQUIRE(hh.load_filament(1).success());
+        REQUIRE(api_.sent.size() == 1);
+        CHECK(api_.sent[0] == "G28");
+        api_.ack_held(); // the G28 answers about 19 s later
+        settle_queue();
+        REQUIRE(api_.sent.size() == 2);
+        CHECK(api_.sent[1].find("MMU_LOAD") != std::string::npos);
+        hh.feed_mmu({{"action", "Loading"}});
+        hh.feed_mmu({{"action", "Idle"}});
+        api_.ack_held();
+        settle_queue();
+        CHECK(ignored_ticks() == before);
+        CHECK(api_.sent.size() == 2);
+    }
+}
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "Happy Hare: a preheat that ends during the firmware's own load waits for it",
+                 "[ams][optimistic_action][happy_hare][preheat][busy_dispatch]") {
+    // Happy Hare starts a load of its own while the sidebar preheats. Sending T0
+    // then is refused as busy; the load waits for Idle and is sent once.
+    auto& hh = build_hh();
+    std::vector<std::string> errors;
+    helix::ui::set_test_notification_error_hook(
+        [&errors](const std::string& msg) { errors.push_back(msg); });
+    std::vector<std::string> warnings;
+    helix::ui::set_test_notification_warning_hook(
+        [&warnings](const std::string& msg) { warnings.push_back(msg); });
+    auto settle = [&]() {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        AmsState::instance().sync_from_backend();
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+    set_nozzle(25, 0);
+    sidebar_->handle_load_with_preheat(1);
+    REQUIRE(heater_.get().pending());
+
+    hh.feed_mmu({{"action", "Loading"}});
+    settle();
+    set_nozzle(220, 220);
+    settle();
+    REQUIRE_FALSE(heater_.get().pending());
+    CHECK(api_.sent.empty());
+
+    SECTION("the firmware's load ends elsewhere: ours is sent once") {
+        hh.feed_mmu({{"action", "Idle"}});
+        settle();
+        REQUIRE(api_.sent.size() == 1);
+        CHECK(api_.sent[0].find("GATE=1") != std::string::npos);
+    }
+    SECTION("the firmware loaded the lane we wanted: nothing is sent") {
+        hh.seat(1);
+        hh.feed_mmu({{"action", "Idle"}});
+        settle();
+        CHECK(api_.sent.empty());
+    }
+    SECTION("the printer is switched during the wait: nothing reaches the new one") {
+        // Another printer's filament system: a new backend generation.
+        auto owned = std::make_unique<helix::HhOptimisticBackend>(&api_);
+        auto& other = *owned;
+        AmsState::instance().set_backend(std::move(owned));
+        AmsState::instance().sync_from_backend();
+        other.feed_mmu({{"action", "Idle"}});
+        settle();
+        CHECK(api_.sent.empty());
+    }
+    SECTION("the firmware never returns to Idle: the load is dropped, not sent") {
+        process_lvgl(helix::ui::AmsOperationSidebar::kBackendBusyWaitMs + 200);
+        settle();
+        CHECK(api_.sent.empty());
+        CHECK_FALSE(held());
+        hh.feed_mmu({{"action", "Idle"}});
+        settle();
+        CHECK(api_.sent.empty());
+    }
+    SECTION("the firmware's load failed with a console fault: nothing is sent") {
+        // Happy Hare's failure goes Loading -> Idle; its `!!` reached the user.
+        helix::fault_surface_correlation::record_surfaced(
+            "Load sequence failed: filament did not reach the extruder");
+        hh.feed_mmu({{"action", "Idle"}});
+        settle();
+        CHECK(api_.sent.empty());
+        CHECK_FALSE(held());
+        CHECK(warnings.size() == 1);
+    }
+    SECTION("a console fault processed just after the Idle status still stops it") {
+        hh.feed_mmu({{"action", "Idle"}});
+        // Three ticks behind the status frame, as a `!!` line read off the
+        // socket just after it is: one tick later than the Idle's own handler.
+        helix::ui::queue_update("test::late_fault", []() {
+            helix::ui::queue_update("test::late_fault_2", []() {
+                helix::ui::queue_update("test::late_fault_3", []() {
+                    helix::fault_surface_correlation::record_surfaced("Load sequence failed");
+                });
+            });
+        });
+        settle();
+        CHECK(api_.sent.empty());
+    }
+    CHECK(errors.empty());
+    helix::ui::set_test_notification_error_hook(nullptr);
+    helix::ui::set_test_notification_warning_hook(nullptr);
 }
 
 TEST_CASE_METHOD(OptimisticSidebarFixture,
