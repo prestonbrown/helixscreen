@@ -167,6 +167,9 @@ struct MacroRunRequest {
     /// A print, running or paused, holds the machine (job_holds_machine()).
     bool job_holds_machine = false;
     bool held_job_confirmed = false; ///< the held-job dialog was already accepted.
+    /// The macro controls the job itself (StandardMacros::is_print_control_macro()):
+    /// cancelling or pausing a print is what a held job needs, so it is not asked.
+    bool print_control = false;
     /// Candidate values for the macro's declared parameters, keyed by name.
     std::map<std::string, std::string> known_values;
     /// The macro's saved defaults (MacroParamDefaults record values), keyed by
@@ -191,11 +194,10 @@ struct MacroRunDecision {
 ///
 /// An unconfirmed dangerous macro outranks everything; next, a held job asks
 /// once whether to run anything at all, since any macro may move the toolhead
-/// over the part. A dialog already accepted (either one) is never followed by
-/// "Run X?". A click that will raise
-/// no param modal (prompt_for_params false, or the macro takes none) is a plain
-/// run, confirmed only when asked and never twice for a dangerous macro; a
-/// plain run carries the saved values overlaid by known_values (the caller's
+/// over the part, except a macro that controls the job itself. A dialog already accepted (either
+/// one) is never followed by "Run X?". A click that will raise no param modal (prompt_for_params
+/// false, or the macro takes none) is a plain run, confirmed only when asked and never twice for a
+/// dangerous macro; a plain run carries the saved values overlaid by known_values (the caller's
 /// computed value wins on a shared name), both filtered to the macro's declared
 /// names. A macro with declared parameters runs without a prompt only when
 /// known_values covers every one of them, else prompts with the names it did

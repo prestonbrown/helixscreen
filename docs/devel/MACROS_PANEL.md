@@ -111,7 +111,9 @@ Macros panel, the Favorite Macro and Toolhead widgets (`run_home_macro`, whose
 (`run_macro_button`: the Controls quick buttons and the Filament panel's Clean). Any macro may move the toolhead, and which ones do
 cannot be told from the name: a nozzle-clean macro run on a paused print crossed the
 bed at Z 5 through a 41 mm part (bundle 4DVFM577). It is one tap of friction, never a
-refusal. A dangerous macro keeps its own dialog instead, and an accepted dialog is
+refusal. A macro that controls the job itself skips it
+(`StandardMacros::is_print_control_macro`: CANCEL_PRINT, PAUSE, RESUME, and whatever the
+Cancel, Pause and Resume slots run on this printer). A dangerous macro keeps its own dialog instead, and an accepted dialog is
 never followed by the Safety setting's "Run X?". The Controls quick buttons are also
 greyed out during a print (`moves_machine`); the dialog backs them up for the
 remote-control server.

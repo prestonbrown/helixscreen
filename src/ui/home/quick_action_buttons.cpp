@@ -246,6 +246,7 @@ void run_macro_button(StandardMacroSlot slot, IMoonrakerAPI* api, const Lifetime
     run_req.saved_values = MacroParamDefaults::instance().get(info.get_macro()).values;
     run_req.job_holds_machine =
         job_holds_machine(get_printer_state().print_state().get_print_lifecycle());
+    run_req.print_control = StandardMacros::instance().is_print_control_macro(info.get_macro());
     const MacroRunDecision decision = decide_macro_run(cached, run_req);
 
     // The Controls buttons grey out during a print, but the Filament panel's Clean

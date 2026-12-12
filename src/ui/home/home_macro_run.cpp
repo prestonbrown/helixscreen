@@ -18,6 +18,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
+#include "standard_macros.h"
 #include "system/usage_actions.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -107,6 +108,7 @@ void run_home_macro_from(IMoonrakerAPI* api, const HomeMacroRun& run, bool held_
     req.job_holds_machine =
         job_holds_machine(get_printer_state().print_state().get_print_lifecycle());
     req.held_job_confirmed = held_job_confirmed;
+    req.print_control = StandardMacros::instance().is_print_control_macro(macro_name);
 
     const MacroRunDecision decision = decide_macro_run(cached, req);
     const MacroRunAction action = decision.action;
