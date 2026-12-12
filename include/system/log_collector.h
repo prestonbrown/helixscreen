@@ -111,6 +111,12 @@ std::string tail_previous_runs(int num_lines, DeadRun where = DeadRun::ThisBoot,
 /// anything else is refused.
 std::string tail_journal(int num_lines, const std::string& boot = "0");
 
+/// run_capture_tail() of @p timeout_prefix + @p cmd ("/usr/bin/timeout 5 ", or "" for
+/// none). A timed run that fails with no output is run again untimed: BusyBox's timeout
+/// before 1.30 refuses the `timeout SECS` form outright.
+std::string run_capture_tail_timed(const std::string& timeout_prefix, const std::string& cmd,
+                                   int max_lines, std::string_view source_tag);
+
 /// Run @p cmd through popen and return its stdout, keeping the last
 /// @p max_lines lines. Append "2>/dev/null" to @p cmd to silence stderr.
 /// @p exit_status, when given, receives pclose()'s status (-1 if popen failed).
