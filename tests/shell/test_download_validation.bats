@@ -1537,3 +1537,49 @@ CANDIDATE ${HTTP_BASE_URL}/releases/v1.1.0-rc.3/helixscreen-ad5m-v1.1.0-rc.3.tar
     [ "$tar_sha" = "tttt" ]
     [ "$tar_r2" = "https://cdn.example/releases/v9.9.9/helixscreen-pi-v9.9.9.tar.gz" ]
 }
+
+# GNU wget retries 20 times by default, so an unreachable host stalls every
+# wget fetch for minutes. BusyBox wget has no --tries and must not be given it.
+_wget_args_for() {
+    local flavor=$1 fn=$2 bin="$BATS_TEST_TMPDIR/wget_$1"
+    mkdir -p "$bin"
+    cat > "$bin/wget" << MOCK
+#!/bin/sh
+if [ "\$1" = "--version" ]; then
+    [ "$flavor" = gnu ] && echo "GNU Wget 1.21.4 built on linux-gnu."
+    [ "$flavor" = gnu ] && exit 0
+    echo "wget: unrecognized option '--version'" >&2
+    exit 1
+fi
+echo "\$*" >> "$bin/args"
+echo body
+MOCK
+    chmod +x "$bin/wget"
+    run env PATH="$bin:$PATH" /bin/bash -c "
+        unset _HELIX_RELEASE_SOURCED _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED _PY_BIN _PY_PROBED
+        source scripts/lib/installer/common.sh
+        source scripts/lib/installer/host_profile.sh
+        source scripts/lib/installer/release.sh
+        $fn
+    "
+    [ "$status" -eq 0 ]
+    cat "$bin/args"
+}
+
+@test "wget fetches ask GNU wget for one try" {
+    for fn in '_wget_fetch http://h/x' 'download_file_http http://h/x '"$BATS_TEST_TMPDIR"'/d' \
+        'download_file_any_tool http://h/x '"$BATS_TEST_TMPDIR"'/e 5'; do
+        run _wget_args_for gnu "$fn"
+        contains "--tries=1" "$output"
+        rm -rf "$BATS_TEST_TMPDIR/wget_gnu"
+    done
+}
+
+@test "wget fetches give BusyBox wget no --tries" {
+    for fn in '_wget_fetch http://h/x' 'download_file_http http://h/x '"$BATS_TEST_TMPDIR"'/d'; do
+        run _wget_args_for busybox "$fn"
+        contains "http://h/x" "$output"
+        lacks "--tries" "$output"
+        rm -rf "$BATS_TEST_TMPDIR/wget_busybox"
+    done
+}

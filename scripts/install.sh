@@ -21,7 +21,14 @@ trap 'rm -f "$tmp"; exit 130' INT TERM
 if command -v curl >/dev/null 2>&1; then
     curl -fsSL "$url" -o "$tmp"
 elif command -v wget >/dev/null 2>&1; then
-    wget -q -O "$tmp" "$url"
+    # GNU wget retries 20 times by default, which stalls an unreachable host for
+    # minutes; BusyBox wget has no --tries and rejects the flag.
+    tries=""
+    case "$(wget --version 2>/dev/null)" in
+        "GNU Wget"*) tries="--tries=1" ;;
+    esac
+    # shellcheck disable=SC2086  # $tries is one flag or nothing
+    wget -q $tries -O "$tmp" "$url"
 else
     echo "HelixScreen: curl or wget is needed to download the installer from $url" >&2
     exit 1
