@@ -160,9 +160,14 @@ class Linter:
         for text_prop, tag_prop, subject_prop in triples:
             literal = element.attributes.get(text_prop, "")
             subject = element.attributes.get(subject_prop, "")
+            # An element that itself carries bind_text gets no implied tag at all.
+            if subject_prop == "bind_text":
+                continue
+            explicit_tag = element.attributes.get(tag_prop)
             is_literal = bool(literal) and not literal.startswith(("$", "#", "@"))
-            tag_cleared = element.attributes.get(tag_prop) == ""
-            if is_literal and subject and not tag_cleared:
+            literal_tag = bool(explicit_tag) and not explicit_tag.startswith("$")
+            implied = is_literal and explicit_tag is None
+            if subject and (implied or literal_tag):
                 diagnostics.append(
                     Diagnostic(
                         file=element.source_file,

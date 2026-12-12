@@ -671,6 +671,40 @@ class TestLinterTextAfterBindText:
         assert refused('title="Timelapse" title_tag="" title_subject="s"') == []
         assert refused('title="Timelapse"') == []
         assert refused('title_subject="s"') == []
+        # A tag written out with a subject overwrites it just the same.
+        assert refused('title_tag="Timelapse" title_subject="s"') == ["title_tag"]
+
+    def test_a_forwarder_of_a_bound_component_is_checked_at_its_callers(
+        self, schema: Schema, tmp_path: Path
+    ) -> None:
+        from helix_xml_linter.crossref import ProjectRegistry
+
+        bound = tmp_path / "titled.xml"
+        bound.write_text(
+            '<component><api><prop name="title" type="string" default=""/>'
+            '<prop name="title_tag" type="string" default=""/>'
+            '<prop name="title_subject" type="string" default=""/></api>'
+            '<view extends="lv_obj"><lv_label text="$title" translation_tag="$title_tag" '
+            'bind_text="$title_subject"/></view></component>'
+        )
+        forwarder = tmp_path / "panel.xml"
+        forwarder.write_text(
+            '<component><api><prop name="heading" type="string" default=""/>'
+            '<prop name="heading_tag" type="string" default=""/>'
+            '<prop name="heading_subject" type="string" default=""/></api>'
+            '<view extends="lv_obj"><titled title="$heading" title_tag="$heading_tag" '
+            'title_subject="$heading_subject"/></view></component>'
+        )
+        caller = tmp_path / "screen.xml"
+        caller.write_text(
+            '<component><view extends="lv_obj"><panel heading="Timelapse" heading_subject="s"/>'
+            "</view></component>"
+        )
+        registry = ProjectRegistry.from_files([bound, forwarder, caller])
+        result = Linter(schema, LinterConfig(enable_xref=False), project_registry=registry).lint_file(caller)
+        assert [d.attribute for d in result.diagnostics if d.check == CheckType.TEXT_AFTER_BIND_TEXT] == [
+            "heading_tag"
+        ]
 
     def test_text_without_bind_text_is_clean(self, schema: Schema, tmp_path: Path) -> None:
         assert self._late(schema, tmp_path, 'text="0.000" long_mode="dots"') == []
