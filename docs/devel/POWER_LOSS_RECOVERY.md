@@ -162,6 +162,12 @@ action prompt. Its resume runs outside Moonraker, over Klipper's socket.
 | Availability | never: the firmware's prompt is the offer |
 | Resume, discard | the prompt's own buttons |
 
+The plugin applies the same marker itself (`firmware_prompts_recovery`, over
+configfile's `gcode_macro _zrestore` and `gcode_macro _zrestore_ok`), so an app
+without this row is covered too: availability reads `firmware_recovery` (the
+feature row says the firmware has its own recovery), no snapshot is saved, the
+offer is blocked by `firmware_recovery`, and prepare and commit refuse.
+
 The row exists to displace GENERIC. Both recoveries running after one power cut
 drive the same machine at once: the plugin declares Z and homes XY while the
 firmware's restore heats, homes and starts the file (bundle 4DVFM577). The
@@ -594,10 +600,13 @@ be placed in a command (`_check_renders`; refused as `unsafe_value`).
 
 **prepare**
 
-Both `prepare` and `commit` first require no G-code running: `idle_timeout`
-reads `Printing` while any client's command executes, a firmware's own restore
-included. A command that ends within `GCODE_IDLE_WAIT_S` (2 s, a jog or a
-temperature set) is waited out; a longer one refuses with `plr_busy`.
+Both `prepare` and `commit` first require an idle toolhead: `idle_timeout`
+reads `Printing` while moves, dwells or heater waits are queued and for 0.5 s
+after, and `Ready` between commands. A wait that ends within `GCODE_IDLE_WAIT_S`
+(2 s, a jog or a temperature set) is waited out; a longer one refuses with
+`plr_busy`. This is a backstop only: a firmware's restore scanning its file
+reads `Ready`, which is why a firmware that prompts its own recovery is
+refused outright (below).
 
 1. `bed_wait`, `chamber_wait`, `nozzle_in_place`: `M140`, the chamber's
    `SET_HEATER_TEMPERATURE` and `M104` go out together, the nozzle heated where it
