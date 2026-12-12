@@ -475,6 +475,13 @@ TEST_CASE("timezone_env: posix_local_to_utc places a wall-clock time by a POSIX 
         CHECK(at(syd, 2026, 1, 15, 12, 0, 0) == 1768478400 - 11 * 3600);
         CHECK(at(syd, 2026, 7, 15, 12, 0, 0) == 1784116800 - 10 * 3600);
     }
+    SECTION("a fifth-week rule falls back to the month's last weekday, at its own hour") {
+        // Summer time ends on the last Sunday of October (the 25th in 2026,
+        // the fifth Sunday would be the 32nd) at 03:00 summer time.
+        const char* berlin = "CET-1CEST,M3.5.0,M10.5.0/3";
+        CHECK(at(berlin, 2026, 10, 25, 2, 59, 59) == 1792889999);
+        CHECK(at(berlin, 2026, 10, 25, 3, 0, 0) == 1792893600);
+    }
     SECTION("a rule it cannot read places nothing") {
         CHECK_FALSE(at("garbage", 2026, 1, 15, 12, 0, 0).has_value());
         CHECK_FALSE(at("EST5EDT,J60,J300", 2026, 1, 15, 12, 0, 0).has_value());

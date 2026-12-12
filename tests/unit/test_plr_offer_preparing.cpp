@@ -1179,3 +1179,25 @@ TEST_CASE_METHOD(PluginPlrOfferFixture,
     CHECK(while_printing == 0);
     CHECK(after_idle == 1);
 }
+
+TEST_CASE_METHOD(PluginPlrOfferFixture,
+                 "Plugin PLR stays silent where the firmware raises its own recovery prompt",
+                 "[plr][generic][firmware_prompt]") {
+    // Discovery through the real set_hardware wire: Z-Mod's restore prompt and
+    // its Restore action. The plugin still has a snapshot to offer.
+    auto& ps = get_printer_state();
+    helix::PrinterDiscovery zmod;
+    zmod.parse_objects(json::array({"gcode_macro _ZRESTORE", "gcode_macro _ZRESTORE_OK"}));
+    ps.set_hardware(std::move(zmod));
+    settle();
+
+    PlrOfferController controller;
+    settle();
+    PlrOfferControllerTestAccess::plugin_status_arrived(controller,
+                                                        offering(helix::PlrPluginBackend::Generic));
+    settle();
+    CHECK_FALSE(PlrOfferControllerTestAccess::prompted(controller));
+
+    ps.set_hardware(helix::PrinterDiscovery{});
+    settle();
+}
