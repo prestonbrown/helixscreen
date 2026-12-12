@@ -72,6 +72,44 @@ bool is_ace_unit_type(const std::string& type) {
     return type.rfind("ACE", 0) == 0;
 }
 
+/// Why the bowden length cannot be set yet. Translated where it is shown.
+constexpr const char* kBowdenUnknownReason = TR_NOOP("Waiting for the hub's bowden length");
+
+/// What an AFC unit type differs in from AFC's defaults. A type with no row has none.
+struct AfcUnitTypeRow {
+    const char* type; ///< AFC.units' type token
+    /// UNIT_CALIBRATION and the lane, bowden and TD-1 calibrations only answer that the
+    /// unit has none.
+    bool refuses_calibration;
+    /// The unit prints its lanes 1 to N, as its lane names count them.
+    bool lanes_count_from_one;
+    /// Its lanes have no espooler motor, so AFC registers no AFC_RESET_MOTOR_TIME.
+    bool no_lane_motor_timer;
+};
+
+constexpr AfcUnitTypeRow kAfcUnitTypeRows[] = {
+    // Elegoo CANVAS (COSMOS's AFC_canvas.py): CALIBRATION_UNSUPPORTED; its lanes are
+    // CANVAS_1..4 under labels 1-4 on its front, each driven by a DC motor, not an espooler.
+    {"canvas", true, true, true},
+};
+
+const AfcUnitTypeRow* afc_unit_type_row(const std::string& type) {
+    for (const auto& row : kAfcUnitTypeRows) {
+        if (type == row.type) {
+            return &row;
+        }
+    }
+    return nullptr;
+}
+
+/// Whether every unit in @p units is a type whose row says @p field.
+bool every_unit_type(const std::vector<AfcUnitInfo>& units, bool AfcUnitTypeRow::*field) {
+    return !units.empty() && std::all_of(units.begin(), units.end(), [field](const AfcUnitInfo& u) {
+        const AfcUnitTypeRow* row = afc_unit_type_row(u.type);
+        return row && row->*field;
+    });
+}
+
 /// The section of AFC_Macro_Vars.cfg holding the tip-forming variables.
 constexpr const char* kMacroVarsSection = "gcode_macro AFC_MacroVars";
 
@@ -427,7 +465,7 @@ nlohmann::json AmsBackendAfc::required_status_objects(const std::vector<std::str
     static const json unit_fields = afc::unit_object_fields();
 
     json objects = json::object();
-    for (const auto& name : afc_objects) {
+    for (const auto& name : afc::distinct_status_objects(afc_objects)) {
         if (name == "AFC" || name == "afc") {
             objects[name] = state_fields;
         } else if (name.rfind("AFC_stepper ", 0) == 0 || name.rfind("AFC_lane ", 0) == 0) {
@@ -565,8 +603,9 @@ AmsSystemInfo AmsBackendAfc::get_system_info() const {
         float speed = 100.0f;
         if (afc_config_ && afc_config_->is_loaded())
             speed = afc_config_->parser().get_float("AFC", "long_moves_speed", speed);
-        if (speed > 0.0f && bowden_length_ > 0.0f)
-            info.bowden_move_ms = static_cast<int>(bowden_length_ / speed * 1000.0f);
+        const auto bowden = hub_bowden_length_unlocked(bowden_hub_unlocked(-1));
+        if (speed > 0.0f && bowden && *bowden > 0.0f)
+            info.bowden_move_ms = static_cast<int>(*bowden / speed * 1000.0f);
     }
     // Each unit with a toolhead sensor carries its reading, for the path to draw.
     const bool head_reads = toolhead_sensor_reads_locked();
@@ -3503,12 +3542,30 @@ void AmsBackendAfc::apply_hub(const std::string& hub_name, const afc::HubDelta& 
         refresh_tip_method_locked();
     }
 
-    // Store bowden length from hub — in multi-hub setups, all hubs share the same
-    // bowden tube to the toolhead so last-writer-wins is acceptable here
+    // Kept per hub: a CANVAS's 8 mm hub at the toolhead and a Box Turtle's long bowden can
+    // sit on one printer, and each slider must show and set its own hub's length.
     if (data.bowden_length) {
-        bowden_length_ = *data.bowden_length;
-        spdlog::trace("[AMS AFC] Hub bowden length: {}mm", bowden_length_);
+        hub_bowden_lengths_[hub_name] = *data.bowden_length;
+        spdlog::trace("[AMS AFC] Hub {} bowden length: {}mm", hub_name, *data.bowden_length);
     }
+}
+
+std::string AmsBackendAfc::bowden_hub_unlocked(int tool_index) const {
+    if (tool_index >= 0 && tool_index < static_cast<int>(extruders_.size())) {
+        const std::string& ext_name = extruders_[static_cast<size_t>(tool_index)].name;
+        for (const auto& unit : unit_infos_) {
+            if (!unit.hubs.empty() && std::find(unit.extruders.begin(), unit.extruders.end(),
+                                                ext_name) != unit.extruders.end()) {
+                return unit.hubs[0];
+            }
+        }
+    }
+    return hub_names_.empty() ? std::string() : hub_names_[0];
+}
+
+std::optional<float> AmsBackendAfc::hub_bowden_length_unlocked(const std::string& hub) const {
+    const auto it = hub_bowden_lengths_.find(hub);
+    return it == hub_bowden_lengths_.end() ? std::nullopt : std::optional<float>(it->second);
 }
 
 void AmsBackendAfc::apply_buffer(const std::string& buffer_name, const afc::BufferDelta& data) {
@@ -4037,6 +4094,11 @@ void AmsBackendAfc::rebuild_unit_map_from_klipper() {
 
             spdlog::debug("[AMS AFC] Reorganized {} units from unit-level objects",
                           unit_infos_.size());
+            if (every_unit_type(unit_infos_, &AfcUnitTypeRow::lanes_count_from_one)) {
+                system_info_.lanes_count_from_zero = false;
+            } else {
+                system_info_.lanes_count_from_zero.reset();
+            }
         }
     }
 }
@@ -7227,7 +7289,12 @@ std::vector<helix::printer::DeviceSection> AmsBackendAfc::get_device_sections() 
 namespace {
 
 /// A bowden length outside 100mm to the larger of 2000mm and 1.5x the current length.
-AmsError check_bowden_length(float length, float current) {
+AmsError check_bowden_length(float length, std::optional<float> known) {
+    if (!known) {
+        return AmsError(AmsResult::WRONG_STATE, "Bowden length not reported yet",
+                        lv_tr("Not available now"), lv_tr(kBowdenUnknownReason));
+    }
+    const float current = *known;
     const float max_len = std::max(2000.0f, current * 1.5f);
     if (length >= 100.0f && length <= max_len) {
         return AmsErrorHelper::success();
@@ -7320,8 +7387,10 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     // Overlay dynamic values onto default actions
     for (auto& a : actions) {
         if (a.id == "bowden_length") {
-            a.current_value = bowden_length_;
-            a.max_value = std::max(2000.0f, bowden_length_ * 1.5f);
+            if (const auto bowden = hub_bowden_length_unlocked(bowden_hub_unlocked(-1))) {
+                a.current_value = *bowden;
+                a.max_value = std::max(2000.0f, *bowden * 1.5f);
+            }
         }
         if (a.id == "unload_at_end") {
             a.current_value = SettingsManager::instance().get_unload_after_print();
@@ -7350,11 +7419,11 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     if (num_extruders_ > 1 && !extruders_.empty()) {
         erase_action_ids(actions, {"bowden_length"});
         for (int i = 0; i < static_cast<int>(extruders_.size()); ++i) {
-            DeviceAction a =
-                DeviceAction::slider("bowden_T" + std::to_string(i), "Bowden Length", "setup",
-                                     bowden_length_, // shared default until per-extruder tracking
-                                     100.0f, std::max(2000.0f, bowden_length_ * 1.5f), "mm",
-                                     "ruler", "Bowden tube length to this tool");
+            const auto bowden = hub_bowden_length_unlocked(bowden_hub_unlocked(i));
+            DeviceAction a = DeviceAction::slider("bowden_T" + std::to_string(i), "Bowden Length",
+                                                  "setup", bowden.value_or(100.0f), 100.0f,
+                                                  std::max(2000.0f, bowden.value_or(0.0f) * 1.5f),
+                                                  "mm", "ruler", "Bowden tube length to this tool");
             a.tool_index = i;
             a.extruder = klipper_extruder_name_unlocked(extruders_[static_cast<size_t>(i)].name);
             actions.push_back(std::move(a));
@@ -7427,7 +7496,12 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     bool loaded = configs_loaded_.load(std::memory_order_acquire);
     bool cfg_ready = loaded && afc_config_ && afc_config_->is_loaded();
     bool macro_ready = loaded && macro_vars_config_ && macro_vars_config_->is_loaded();
-    std::string not_loaded_reason = TR_NOOP("Loading configuration...");
+    using LoadState = AfcConfigManager::LoadState;
+    const auto state_of = [loaded](const std::unique_ptr<AfcConfigManager>& m) {
+        return loaded && m ? m->load_state() : LoadState::Pending;
+    };
+    const LoadState cfg_state = state_of(afc_config_);
+    const LoadState macro_state = state_of(macro_vars_config_);
 
     std::string hub_section;
     if (cfg_ready) {
@@ -7451,7 +7525,9 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
                                                                 : cfg_ready;
         a.enabled = ready;
         if (!ready) {
-            a.disable_reason = not_loaded_reason;
+            const LoadState state = row->source == ConfigSource::Macro ? macro_state : cfg_state;
+            a.disable_reason = state == LoadState::Failed ? TR_NOOP("Could not read the AFC config")
+                                                          : TR_NOOP("Loading configuration...");
             continue;
         }
         if (row->source == ConfigSource::Macro) {
@@ -7464,6 +7540,67 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
             a.current_value = std::any(parser.get_bool(section, row->key, row->fallback != 0.0f));
         } else {
             a.current_value = std::any(parser.get_float(section, row->key, row->fallback));
+        }
+    }
+
+    // A setting whose file the printer does not have, or whose [AFC_hub] section the file
+    // lacks, has nothing to edit (COSMOS keeps AFC's config read-only elsewhere, with no
+    // AFC/AFC.cfg), so it goes. A fetch that failed keeps it, disabled, saying so.
+    actions.erase(std::remove_if(actions.begin(), actions.end(),
+                                 [&](const DeviceAction& a) {
+                                     const auto* row = find_config_backed_action(a.id);
+                                     if (!row || a.enabled) {
+                                         return false;
+                                     }
+                                     if (row->source == ConfigSource::Macro) {
+                                         return macro_state == LoadState::Missing;
+                                     }
+                                     return cfg_state == LoadState::Missing ||
+                                            (row->source == ConfigSource::Hub && cfg_ready &&
+                                             !hub_ready);
+                                 }),
+                  actions.end());
+
+    // Until its hub states its bowden length a slider has none to edit, and a default shown
+    // in its place would be sent on the first touch.
+    for (auto& a : actions) {
+        const bool single = a.id == "bowden_length";
+        if (!single && a.id.rfind("bowden_T", 0) != 0) {
+            continue;
+        }
+        const int tool =
+            single ? -1 : helix::text_io::parse_leading<int>(a.id.substr(8)).value_or(-1);
+        if (!hub_bowden_length_unlocked(bowden_hub_unlocked(tool))) {
+            a.enabled = false;
+            a.disable_reason = kBowdenUnknownReason;
+        }
+    }
+
+    // A slider cannot show a value outside its range, and the first touch would send one
+    // inside it: a CANVAS's hub sits at the toolhead, 8 mm from the gears, under a bowden
+    // slider that starts at 100 mm. Such a row stays, disabled, saying why.
+    for (auto& a : actions) {
+        const auto* v = std::any_cast<float>(&a.current_value);
+        if (a.type == ActionType::SLIDER && a.enabled && v &&
+            (*v < a.min_value || *v > a.max_value)) {
+            a.enabled = false;
+            a.disable_reason = fmt::format(
+                fmt::runtime(lv_tr("Set to {} in the config, outside this control's range")),
+                fmt::format("{:g} {}", *v, a.unit));
+        }
+    }
+
+    if (every_unit_type(unit_infos_, &AfcUnitTypeRow::no_lane_motor_timer)) {
+        erase_action_ids(actions, {"reset_motor"});
+    }
+
+    // AFC answers a calibration request on these units with a prompt saying they have none.
+    if (every_unit_type(unit_infos_, &AfcUnitTypeRow::refuses_calibration)) {
+        for (auto& a : actions) {
+            if (a.id == "calibration_wizard") {
+                a.enabled = false;
+                a.disable_reason = TR_NOOP("This unit has no calibration");
+            }
         }
     }
 
@@ -7496,12 +7633,13 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
             return value_err;
         }
         std::lock_guard<std::mutex> lock(mutex_);
-        if (AmsError range_err = check_bowden_length(length, bowden_length_); !range_err) {
+        // AFC uses SET_BOWDEN_LENGTH HUB={hub_name} LENGTH={mm}, to the hub the slider shows.
+        const std::string hub_name = bowden_hub_unlocked(-1);
+        if (AmsError range_err = check_bowden_length(length, hub_bowden_length_unlocked(hub_name));
+            !range_err) {
             return range_err;
         }
-        // AFC uses SET_BOWDEN_LENGTH HUB={hub_name} LENGTH={mm}
-        if (!hub_names_.empty()) {
-            std::string hub_name = hub_names_[0];
+        if (!hub_name.empty()) {
             return execute_gcode("SET_BOWDEN_LENGTH HUB=" + hub_name +
                                  " LENGTH=" + std::to_string(static_cast<int>(length)));
         }
@@ -7514,27 +7652,18 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
             return value_err;
         }
         std::lock_guard<std::mutex> lock(mutex_);
-        if (AmsError range_err = check_bowden_length(length, bowden_length_); !range_err) {
-            return range_err;
-        }
         // Extract tool index from action_id (e.g., "bowden_T0" -> 0)
         const int tool_idx = helix::text_io::parse_leading<int>(action_id.substr(8)).value_or(-1);
         if (tool_idx >= 0 && tool_idx < static_cast<int>(extruders_.size())) {
-            // Find the hub for this extruder by matching unit membership
-            std::string hub_name;
-            const std::string& ext_name = extruders_[tool_idx].name;
-            for (const auto& unit : unit_infos_) {
-                auto it = std::find(unit.extruders.begin(), unit.extruders.end(), ext_name);
-                if (it != unit.extruders.end() && !unit.hubs.empty()) {
-                    hub_name = unit.hubs[0];
-                    break;
-                }
-            }
-            if (hub_name.empty() && !hub_names_.empty()) {
-                hub_name = hub_names_[0];
-            }
+            // The hub of this extruder's unit, whose length the slider showed.
+            const std::string hub_name = bowden_hub_unlocked(tool_idx);
             if (hub_name.empty()) {
                 return AmsErrorHelper::not_supported("No AFC hub found for extruder");
+            }
+            if (AmsError range_err =
+                    check_bowden_length(length, hub_bowden_length_unlocked(hub_name));
+                !range_err) {
+                return range_err;
             }
             return execute_gcode("SET_BOWDEN_LENGTH HUB=" + hub_name +
                                  " LENGTH=" + std::to_string(static_cast<int>(length)));

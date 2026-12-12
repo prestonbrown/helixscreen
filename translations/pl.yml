@@ -1453,10 +1453,12 @@ translations:
   Could not move the plate: Nie udało się przesunąć płyty
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'Nie udało się otworzyć strumienia akcelerometru Klippera. Sprawdź, czy Klipper działa, i spróbuj ponownie.'
   Could not open a browser for the update: Nie udało się otworzyć przeglądarki dla aktualizacji
+  Could not open the App Store: Nie udało się otworzyć App Store
   Could not parse tips database: Nie udało się przetworzyć bazy wskazówek
   Could not pick up head T{1}: Nie udało się pobrać głowicy T{1}
   Could not prepare a folder for the update log: Nie udało się przygotować folderu na log aktualizacji
   Could not reach Spoolman at: Nie udało się połączyć ze Spoolman pod
+  Could not read the AFC config: 'Nie udało się odczytać konfiguracji AFC'
   Could not read the current IPv4 settings.: Nie udało się odczytać bieżących ustawień IPv4.
   Could not read the free space on the printer: Nie udało się odczytać wolnego miejsca na drukarce
   'Could not read the printer''s limits: {}': 'Nie udało się odczytać limitów drukarki: {}'
@@ -5029,6 +5031,7 @@ translations:
   Set the screen brightness and when it rests. You can change these later in Settings.: Ustaw jasność ekranu i kiedy ma się wygaszać. Zmienisz to później w Ustawieniach.
   Set the slot's filament information, or load the slot by hand.: Ustaw informacje o filamencie slotu albo załaduj slot ręcznie.
   Set this to Spoolman's currency if you use both.: Jeśli używasz obu, ustaw tu walutę Spoolman.
+  Set to {} in the config, outside this control's range: 'Ustawiono {} w konfiguracji, poza zakresem tego suwaka'
   Set up: Skonfiguruj
   Set up your label printer in Settings: Skonfiguruj drukarkę etykiet w Ustawieniach
   Set what is really selected and loaded. Nothing moves.: Ustaw, co jest naprawdę wybrane i załadowane. Nic się nie poruszy.
@@ -6176,6 +6179,7 @@ translations:
   This tool probes each bed screw and tells you how much to adjust.: To narzędzie mierzy każdą śrubę stołu i podaje, o ile ją wyregulować.
   This toolhead has no flow type to change: "Ta głowica nie ma typu przepływu do zmiany"
   This toolhead has no such flow type: "Ta głowica nie ma takiego typu przepływu"
+  This unit has no calibration: 'Ta jednostka nie ma kalibracji'
   'This update asks for new permissions:': 'Ta aktualizacja wymaga nowych uprawnień:'
   This update removes HelixScreen from the printer.: Ta aktualizacja usuwa HelixScreen z drukarki.
   This upgrades the printer's operating system packages.: To aktualizuje pakiety systemu operacyjnego drukarki.
@@ -6643,6 +6647,7 @@ translations:
   Waiting for the AFC configuration: 'Oczekiwanie na konfigurację AFC'
   Waiting for the chamber to heat: Oczekiwanie na nagrzanie komory
   Waiting for the filament system to report its state: Oczekiwanie na stan systemu filamentu
+  Waiting for the hub's bowden length: 'Oczekiwanie na długość bowdena z huba'
   Waiting for the printer: Oczekiwanie na drukarkę
   Waiting for the printer to finish: Oczekiwanie, aż drukarka skończy
   Waiting for the printer to finish its command: Oczekiwanie, aż drukarka dokończy polecenie

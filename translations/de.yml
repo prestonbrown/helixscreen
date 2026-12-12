@@ -1448,10 +1448,12 @@ translations:
 
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'Der Beschleunigungssensor-Stream von Klipper konnte nicht geöffnet werden. Prüfen Sie, ob Klipper läuft, und versuchen Sie es erneut.'
   Could not open a browser for the update: Browser für das Update konnte nicht geöffnet werden
+  Could not open the App Store: Der App Store konnte nicht geöffnet werden
   Could not parse tips database: Tipps-Datenbank konnte nicht ausgelesen werden
   Could not pick up head T{1}: Kopf T{1} konnte nicht aufgenommen werden
   Could not prepare a folder for the update log: 'Der Ordner für das Update-Protokoll konnte nicht angelegt werden'
   Could not reach Spoolman at: 'Spoolman nicht erreichbar unter:'
+  Could not read the AFC config: 'AFC-Konfiguration konnte nicht gelesen werden'
   Could not read the current IPv4 settings.: 'Die aktuellen IPv4-Einstellungen konnten nicht gelesen werden.'
   Could not read the free space on the printer: 'Der freie Speicher des Druckers konnte nicht gelesen werden'
   "Could not read the printer's limits: {}": 'Die Grenzwerte des Druckers konnten nicht gelesen werden: {}'
@@ -4942,6 +4944,7 @@ translations:
   Set the screen brightness and when it rests. You can change these later in Settings.: 'Lege fest, wie hell der Bildschirm ist und wann er ruht. Du kannst alles später in den Einstellungen ändern.'
   Set the slot's filament information, or load the slot by hand.: Filamentinformationen des Slots setzen oder den Slot von Hand laden.
   Set this to Spoolman's currency if you use both.: "Stelle hier die Währung von Spoolman ein, wenn du beides verwendest."
+  Set to {} in the config, outside this control's range: 'In der Konfiguration auf {} gesetzt, außerhalb des Bereichs dieses Reglers'
   Set up: Einrichten
   Set up your label printer in Settings: Etikettendrucker in Einstellungen einrichten
   Set what is really selected and loaded. Nothing moves.: 'Festlegen, was wirklich ausgewählt und geladen ist. Nichts bewegt sich.'
@@ -6083,6 +6086,7 @@ translations:
   This tool probes each bed screw and tells you how much to adjust.: Dieses Werkzeug tastet jede Bettschraube ab und zeigt Ihnen, wie viel Sie einstellen müssen.
   This toolhead has no flow type to change: "Dieser Werkzeugkopf hat keinen Durchflusstyp zum Ändern"
   This toolhead has no such flow type: "Dieser Werkzeugkopf hat diesen Durchflusstyp nicht"
+  This unit has no calibration: 'Diese Einheit hat keine Kalibrierung'
   'This update asks for new permissions:': 'Dieses Update fragt nach neuen Berechtigungen:'
   This update removes HelixScreen from the printer.: 'Dieses Update entfernt HelixScreen vom Drucker.'
   This upgrades the printer's operating system packages.: 'Dies aktualisiert die Betriebssystempakete des Druckers.'
@@ -6538,6 +6542,7 @@ translations:
   Waiting for the AFC configuration: 'Warten auf die AFC-Konfiguration'
   Waiting for the chamber to heat: Warten auf das Aufheizen der Kammer
   Waiting for the filament system to report its state: Warte auf Statusmeldung des Filamentsystems
+  Waiting for the hub's bowden length: 'Warte auf die Bowden-Länge vom Hub'
   Waiting for the printer: Warten auf den Drucker
   Waiting for the printer to finish: "Warte, bis der Drucker fertig ist"
   Waiting for the printer to finish its command: "Warte, bis der Drucker seinen Befehl beendet hat"

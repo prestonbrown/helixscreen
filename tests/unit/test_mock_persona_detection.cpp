@@ -59,6 +59,7 @@ constexpr Expectation kExpected[] = {
     {"delta",              "",                          "",             false},
     {"snapmaker_u1",       "Snapmaker U1",              "snapmaker_u1", true},
     {"cc1",                "Elegoo Centauri Carbon",    "cc1",          true},
+    {"cc2",                "Elegoo Centauri Carbon 2",  "",             true},
     {"ad5x",               "FlashForge Adventurer 5X",  "ad5x",         true},
     {"k2",                 "Creality K2 Plus",          "k2",           true},
 };

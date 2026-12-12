@@ -30,6 +30,21 @@
 
 using namespace helix;
 
+TEST_CASE("A full filament palette still names a cache file the filesystem accepts",
+          "[assets][printer][cache][filament_image]") {
+    PrinterImageFilamentPalette palette{};
+    for (size_t i = 0; i < PrinterImageFilamentPalette::kMaxSlots; ++i) {
+        REQUIRE(palette.set(i, {0xabcdef, true, true}));
+    }
+    const std::string path = get_cached_printer_image_path(
+        "A:assets/images/printers/flashforge-adventurer-5x.png", 9999, 9999, palette);
+    const std::string name = path.substr(path.rfind('/') + 1);
+    REQUIRE(name.find("-filament-") != std::string::npos);
+    // NAME_MAX is 255 on every filesystem the cache lives on; a printer
+    // basename 32 bytes longer than this one must still fit.
+    CHECK(name.size() + 32 <= 255);
+}
+
 TEST_CASE("A broken filament mask still builds the plain exact-size cache",
           "[assets][printer][cache][filament_image]") {
     const auto tmp =
@@ -64,7 +79,7 @@ TEST_CASE("A broken filament mask still builds the plain exact-size cache",
     }
     helix::set_asset_root(tmp.string());
     PrinterImageFilamentPalette palette{};
-    palette[0] = {0xff0000, true, true};
+    palette.set(0, {0xff0000, true, true});
     const std::string source = "A:" + (printers / "testbot.png").string();
     REQUIRE_FALSE(helix::printer_image_filament_mask(source).empty());
     const auto plain = (tmp / "plain.bin").string();

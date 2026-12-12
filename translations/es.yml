@@ -1448,10 +1448,12 @@ translations:
 
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'No se pudo abrir el flujo del acelerómetro de Klipper. Compruebe que Klipper esté en marcha y reintente.'
   Could not open a browser for the update: No se pudo abrir un navegador para la actualización
+  Could not open the App Store: No se pudo abrir la App Store
   Could not parse tips database: No se pudo analizar la base de datos de consejos
   Could not pick up head T{1}: No se pudo recoger el cabezal T{1}
   Could not prepare a folder for the update log: 'No se pudo preparar una carpeta para el registro de la actualización'
   Could not reach Spoolman at: No se pudo conectar a Spoolman en
+  Could not read the AFC config: 'No se pudo leer la configuración de AFC'
   Could not read the current IPv4 settings.: 'No se pudo leer la configuración IPv4 actual.'
   Could not read the free space on the printer: 'No se pudo leer el espacio libre de la impresora'
   "Could not read the printer's limits: {}": 'No se pudieron leer los límites de la impresora: {}'
@@ -4942,6 +4944,7 @@ translations:
   Set the screen brightness and when it rests. You can change these later in Settings.: 'Elige el brillo de la pantalla y cuándo descansa. Puedes cambiarlo más tarde en Ajustes.'
   Set the slot's filament information, or load the slot by hand.: Configura la información de filamento de la ranura, o carga la ranura a mano.
   Set this to Spoolman's currency if you use both.: "Elige aquí la moneda de Spoolman si usas ambos."
+  Set to {} in the config, outside this control's range: 'Configurado a {} en la configuración, fuera del rango de este control'
   Set up: Configurar
   Set up your label printer in Settings: Configure su impresora de etiquetas en Ajustes
   Set what is really selected and loaded. Nothing moves.: 'Indica qué está realmente seleccionado y cargado. Nada se mueve.'
@@ -6083,6 +6086,7 @@ translations:
   This tool probes each bed screw and tells you how much to adjust.: Esta herramienta sondea cada tornillo de cama y le indica cuánto ajustar.
   This toolhead has no flow type to change: "Este cabezal no tiene un tipo de flujo que cambiar"
   This toolhead has no such flow type: "Este cabezal no tiene ese tipo de flujo"
+  This unit has no calibration: 'Esta unidad no tiene calibración'
   'This update asks for new permissions:': 'Esta actualización pide nuevos permisos:'
   This update removes HelixScreen from the printer.: 'Esta actualización elimina HelixScreen de la impresora.'
   This upgrades the printer's operating system packages.: 'Esto actualiza los paquetes del sistema operativo de la impresora.'
@@ -6538,6 +6542,7 @@ translations:
   Waiting for the AFC configuration: 'Esperando la configuración de AFC'
   Waiting for the chamber to heat: Esperando a que la cámara se caliente
   Waiting for the filament system to report its state: Esperando que el sistema de filamento informe su estado
+  Waiting for the hub's bowden length: 'Esperando la longitud del bowden del hub'
   Waiting for the printer: Esperando a la impresora
   Waiting for the printer to finish: "Esperando a que la impresora termine"
   Waiting for the printer to finish its command: "Esperando a que la impresora termine su comando"

@@ -211,6 +211,7 @@ The **Anycubic ACE Pro** filament system is integrated on the Kobra 2 Pro, Kobra
 |---|---|---|
 | **Creality Sonic Pad** | Its own 32-bit ARM build for the Sonic Pad's screen. Needs [SonicPad-Debian](https://github.com/Jpe230/SonicPad-Debian), the only firmware tested; stock Creality OpenWrt is untested | Supported |
 | **Elegoo Centauri Carbon** | Runs on the printer with [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware, and ships with a factory white-balance setting for the camera | Tested |
+| **Elegoo Centauri Carbon 2 / 2 Combo** | Recognized on [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/), with the Combo's [CANVAS](filament.md#elegoo-canvas) four-color unit. Running on the printer's own screen is untested; see [Installing on the Centauri Carbon 2](install-cc2.md) | Preliminary |
 | **Creality Hi** | Recognized automatically as a bed-slinger with optional CFS | Preliminary |
 
 ---
@@ -220,7 +221,7 @@ The **Anycubic ACE Pro** filament system is integrated on the Kobra 2 Pro, Kobra
 These filament systems are not tied to one printer model. HelixScreen detects them from Klipper on any machine:
 
 - **Happy Hare** (ERCF, Tradrack, 3MS, EMU and other MMUs)
-- **AFC-Klipper** (Box Turtle, OpenAMS, ViViD)
+- **AFC-Klipper** (Box Turtle, OpenAMS, ViViD, and the Elegoo CANVAS on COSMOS)
 - **OpenAMS** on its own (klipper_openams without AFC, with its UI API installed)
 - **klipper-toolchanger** (multi-toolhead machines)
 - **MedusaHC** (hotend changer, often on a Duender), detected from its controller and dock sensors, with or without klipper-toolchanger

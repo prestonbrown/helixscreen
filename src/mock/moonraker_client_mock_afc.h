@@ -14,8 +14,23 @@
 #include "mock/moonraker_client_mock_impl.h"
 
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
+
+namespace helix::mock {
+/// The toolhead an AFC rig names outright: its sensors, distances and speeds, and whether
+/// [AFC] cuts at the toolhead.
+struct AfcToolhead {
+    std::string tool_start;
+    std::string tool_end; ///< "" = no post-gear sensor
+    double tool_stn = 0.0;
+    double tool_stn_unload = 0.0;
+    double tool_load_speed = 0.0;
+    double tool_unload_speed = 0.0;
+    bool tool_cut = false;
+};
+} // namespace helix::mock
 
 // NAMESPACE_OK: a nested class of the global MoonrakerClientMock
 struct MoonrakerClientMock::Impl::AfcRig {
@@ -37,9 +52,17 @@ struct MoonrakerClientMock::Impl::AfcRig {
         bool has_buffer = false;         ///< a buffer named after the unit sits on its path
         double fault_distance_mm = -1.0; ///< the buffer's fault detection, off when negative
         double error_sensitivity = 0.0;
-        std::string buffer_state; ///< "" takes HELIX_MOCK_BUFFER_STATE
+        std::string buffer_state;      ///< "" takes HELIX_MOCK_BUFFER_STATE
+        double hub_bowden_mm = 1285.0; ///< its hub's afc_bowden_length
+        double dist_hub_mm = 194.57;   ///< each lane's dist_hub
+        /// The unit type's own lane class (`AFC_canvas_lane `), "" for none. A lane under
+        /// one is also published as its `AFC_lane` and `AFC_stepper` aliases.
+        std::string lane_class_prefix;
     };
     std::vector<AfcUnit> afc_units_;
+    using AfcToolhead = helix::mock::AfcToolhead;
+    /// Unset: the one-unit rigs' Box Turtle toolhead, or one toolboard per extruder.
+    std::optional<AfcToolhead> afc_toolhead_;
     /// A one-unit rig (afc, afc_ace, ...): its extruder has a tool_end sensor and its
     /// ACE reads RFID tags.
     bool afc_one_unit_ = true;

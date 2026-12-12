@@ -1449,10 +1449,12 @@ translations:
   Could not move the plate: Could not move the plate
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.
   Could not open a browser for the update: Could not open a browser for the update
+  Could not open the App Store: Could not open the App Store
   Could not parse tips database: Could not parse tips database
   Could not pick up head T{1}: Could not pick up head T{1}
   Could not prepare a folder for the update log: Could not prepare a folder for the update log
   Could not reach Spoolman at: Could not reach Spoolman at
+  Could not read the AFC config: Could not read the AFC config
   Could not read the current IPv4 settings.: Could not read the current IPv4 settings.
   Could not read the free space on the printer: Could not read the free space on the printer
   "Could not read the printer's limits: {}": "Could not read the printer's limits: {}"
@@ -4916,6 +4918,7 @@ translations:
   Set the screen brightness and when it rests. You can change these later in Settings.: Set the screen brightness and when it rests. You can change these later in Settings.
   Set the slot's filament information, or load the slot by hand.: Set the slot's filament information, or load the slot by hand.
   Set this to Spoolman's currency if you use both.: Set this to Spoolman's currency if you use both.
+  Set to {} in the config, outside this control's range: Set to {} in the config, outside this control's range
   Set up: Set up
   Set up your label printer in Settings: Set up your label printer in Settings
   Set what is really selected and loaded. Nothing moves.: Set what is really selected and loaded. Nothing moves.
@@ -6044,6 +6047,7 @@ translations:
   This tool probes each bed screw and tells you how much to adjust.: This tool probes each bed screw and tells you how much to adjust.
   This toolhead has no flow type to change: This toolhead has no flow type to change
   This toolhead has no such flow type: This toolhead has no such flow type
+  This unit has no calibration: This unit has no calibration
   'This update asks for new permissions:': 'This update asks for new permissions:'
   This update removes HelixScreen from the printer.: This update removes HelixScreen from the printer.
   This upgrades the printer's operating system packages.: This upgrades the printer's operating system packages.
@@ -6505,6 +6509,7 @@ translations:
   Waiting for the AFC configuration: Waiting for the AFC configuration
   Waiting for the chamber to heat: Waiting for the chamber to heat
   Waiting for the filament system to report its state: Waiting for the filament system to report its state
+  Waiting for the hub's bowden length: Waiting for the hub's bowden length
   Waiting for the printer: Waiting for the printer
   Waiting for the printer to finish: Waiting for the printer to finish
   Waiting for the printer to finish its command: Waiting for the printer to finish its command

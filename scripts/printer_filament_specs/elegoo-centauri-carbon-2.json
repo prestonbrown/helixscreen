@@ -1,0 +1,54 @@
+{
+  "source": "elegoo-centauri-carbon-2.png",
+  "tier_height": 300,
+  "provenance": {
+    "status": "unconfirmed",
+    "evidence": [
+      "Elegoo's own product render (this picture): the CANVAS feeder's ports are numbered 1-4 left to right, and each port's tube shows its spool's color: 1 pink, 2 teal, 3 grey, 4 purple"
+    ],
+    "note": "The rack's tubes are routed by the owner, so a real CC2 may differ from the render. Needs a photo of a real Combo with four distinct colors before the status changes."
+  },
+  "hardware_points": [[200, 400], [450, 300], [590, 450]],
+  "lanes": [
+    {
+      "label": 1,
+      "position": "top front",
+      "point": [380, 390],
+      "evidence": "manufacturer render",
+      "winding": {
+        "include": [{"rect": [335, 275, 510, 505]}],
+        "select": {"hue": [300, 355], "min_saturation": 0.15}
+      }
+    },
+    {
+      "label": 2,
+      "position": "bottom front",
+      "point": [380, 650],
+      "evidence": "manufacturer render",
+      "winding": {
+        "include": [{"rect": [335, 535, 510, 765]}],
+        "select": {"hue": [160, 200], "min_saturation": 0.15}
+      }
+    },
+    {
+      "label": 3,
+      "position": "bottom rear",
+      "point": [525, 660],
+      "evidence": "manufacturer render",
+      "winding": {
+        "include": [{"polygon": [[498, 585], [520, 565], [560, 556], [610, 556], [610, 752], [560, 748], [520, 738], [498, 728]]}],
+        "select": {"max_saturation": 0.12, "luminance": [55, 215]}
+      }
+    },
+    {
+      "label": 4,
+      "position": "top rear",
+      "point": [525, 400],
+      "evidence": "manufacturer render",
+      "winding": {
+        "include": [{"rect": [495, 298, 615, 510]}],
+        "select": {"hue": [235, 285], "min_saturation": 0.2}
+      }
+    }
+  ]
+}

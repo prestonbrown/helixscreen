@@ -123,6 +123,15 @@ inline constexpr PersonaHardware kElegooCc1Hardware = {
      "temperature_fan mainboard"},
     {"led case", "led hotend"}};
 
+/// Elegoo Centauri Carbon 2 on COSMOS, from its centauri-carbon-2 machine.cfg and the
+/// enclosed.cfg COSMOS includes on the enclosed model.
+inline constexpr PersonaHardware kElegooCc2Hardware = {
+    {"heater_bed", "extruder"},
+    {"heater_bed", "extruder", "temperature_sensor chamber"},
+    {"heater_fan extruder", "fan", "fan_generic aux_fan", "fan_generic case_fan",
+     "temperature_fan mainboard"},
+    {"led case"}};
+
 /// Fans and LEDs mirror assets/config/presets/ad5x.json hardware/inventory.
 inline constexpr PersonaHardware kFlashforgeAd5xHardware = {
     {"heater_bed", "extruder"},
@@ -206,6 +215,17 @@ struct PersonaDescriptor {
                 "",
                 false,
                 &kElegooCc1Hardware,
+                "load_cell_probe"};
+    case PrinterType::ELEGOO_CC2:
+        // The Combo: COSMOS with its CANVAS enabled, under COSMOS's image-default hostname.
+        return {"cosmos",
+                {256.5, 270.0, 258.0},
+                "corexy",
+                kHappyHareMmu | CARTOGRAPHER | kBme280Chamber | kHtu21dDryer | kEbbCanMcu |
+                    kWidthSensor | kRunoutSensor | kLedEffects,
+                "canvas",
+                false,
+                &kElegooCc2Hardware,
                 "load_cell_probe"};
     case PrinterType::FLASHFORGE_AD5X:
         return {"ad5x-mock",
@@ -304,7 +324,7 @@ struct PersonaEntry {
 /// Every HELIX_MOCK_PRINTER value. Row 0 is the default persona. One row per
 /// line: scripts/screenshot.sh extracts the ids with sed.
 // clang-format off
-inline constexpr std::array<PersonaEntry, 16> kPersonas = {{
+inline constexpr std::array<PersonaEntry, 17> kPersonas = {{
     {"voron_24", PrinterType::VORON_24, "Voron 2.4", ""},
     {"voron_trident", PrinterType::VORON_TRIDENT, "Voron Trident", ""},
     {"k1", PrinterType::CREALITY_K1, "Creality K1", "Creality K1C"},
@@ -319,6 +339,7 @@ inline constexpr std::array<PersonaEntry, 16> kPersonas = {{
     {"delta", PrinterType::DELTA, "Generic Delta", ""},
     {"snapmaker_u1", PrinterType::SNAPMAKER_U1, "Snapmaker U1", ""},
     {"cc1", PrinterType::ELEGOO_CC1, "Elegoo Centauri Carbon", ""},
+    {"cc2", PrinterType::ELEGOO_CC2, "Elegoo Centauri Carbon 2 Combo", ""},
     {"ad5x", PrinterType::FLASHFORGE_AD5X, "Flashforge AD5X (Z-Mod IFS)", ""},
     {"k2", PrinterType::CREALITY_K2_PLUS, "Creality K2 Plus", ""},
 }};
@@ -565,6 +586,8 @@ inline constexpr std::array<const char*, 12> kMockBackendKnobs = {
         {"torture", "AFC"},
         {"stealth", "AFC"},
         {"afc_direct", "AFC"},
+        {"canvas", "AFC"},
+        {"afc_canvas", "AFC"},
         {"snapmaker", "Snapmaker"},
         {"snapswap", "Snapmaker"},
         {"u1", "Snapmaker"},

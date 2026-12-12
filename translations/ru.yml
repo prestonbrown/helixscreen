@@ -1448,10 +1448,12 @@ translations:
 
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'Не удалось открыть поток акселерометра Klipper. Проверьте, что Klipper запущен, и повторите.'
   Could not open a browser for the update: Не удалось открыть браузер для обновления
+  Could not open the App Store: Не удалось открыть App Store
   Could not parse tips database: Не удалось разобрать базу данных советов
   Could not pick up head T{1}: Не удалось взять головку T{1}
   Could not prepare a folder for the update log: 'Не удалось подготовить папку для журнала обновления'
   Could not reach Spoolman at: Не удалось связаться со Spoolman по адресу
+  Could not read the AFC config: 'Не удалось прочитать конфигурацию AFC'
   Could not read the current IPv4 settings.: 'Не удалось прочитать текущие настройки IPv4.'
   Could not read the free space on the printer: 'Не удалось прочитать свободное место на принтере'
   "Could not read the printer's limits: {}": 'Не удалось прочитать пределы принтера: {}'
@@ -4942,6 +4944,7 @@ translations:
   Set the screen brightness and when it rests. You can change these later in Settings.: 'Настройте яркость экрана и когда он отдыхает. Всё это можно изменить позже в Настройках.'
   Set the slot's filament information, or load the slot by hand.: Задайте сведения о филаменте слота или загрузите слот вручную.
   Set this to Spoolman's currency if you use both.: "Если используете оба, выберите здесь валюту Spoolman."
+  Set to {} in the config, outside this control's range: 'В конфигурации задано {}, вне диапазона этого регулятора'
   Set up: Настроить
   Set up your label printer in Settings: Настройте принтер этикеток в Настройках
   Set what is really selected and loaded. Nothing moves.: 'Укажите, что на самом деле выбрано и загружено. Ничего не двигается.'
@@ -6083,6 +6086,7 @@ translations:
   This tool probes each bed screw and tells you how much to adjust.: Этот инструмент проверяет каждый винт стола и показывает, насколько его нужно отрегулировать.
   This toolhead has no flow type to change: "У этой головки нет типа потока для изменения"
   This toolhead has no such flow type: "У этой головки нет такого типа потока"
+  This unit has no calibration: 'У этого блока нет калибровки'
   'This update asks for new permissions:': 'Это обновление запрашивает новые разрешения:'
   This update removes HelixScreen from the printer.: 'Это обновление удаляет HelixScreen с принтера.'
   This upgrades the printer's operating system packages.: 'Будут обновлены пакеты операционной системы принтера.'
@@ -6538,6 +6542,7 @@ translations:
   Waiting for the AFC configuration: 'Ожидание конфигурации AFC'
   Waiting for the chamber to heat: Ожидание нагрева камеры
   Waiting for the filament system to report its state: Ожидание состояния системы филамента
+  Waiting for the hub's bowden length: 'Ожидание длины боудена от хаба'
   Waiting for the printer: Ожидание принтера
   Waiting for the printer to finish: "Ожидание завершения работы принтера"
   Waiting for the printer to finish its command: "Ожидание завершения команды принтера"

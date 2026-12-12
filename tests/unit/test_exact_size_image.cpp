@@ -67,7 +67,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
         // palettes set below.
         CHECK_FALSE(exact.show_cached(source));
         helix::PrinterImageFilamentPalette palette{};
-        palette[0] = {0x00ff00, true, true};
+        palette.set(0, {0x00ff00, true, true});
         helix::ui::ExactSizeImageTestAccess::palette(exact, palette);
         CHECK(refreshes == (owner_refresh ? 1 : 0));
         CHECK_FALSE(exact.show_cached(source));
@@ -76,7 +76,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
         CHECK(shown.back() == "A:already-generated.bin");
         helix::ui::ExactSizeImageTestAccess::palette(exact, palette);
         CHECK(refreshes == (owner_refresh ? 1 : 0));
-        palette[0].present = false;
+        palette.set(0, {0x00ff00, false, true});
         helix::ui::ExactSizeImageTestAccess::palette(exact, palette);
         exact.show_scaled(source);
         CHECK(shown.size() == 1);
@@ -104,7 +104,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a failed palette generation falls back to the
         // palettes set below.
         CHECK_FALSE(exact.show_cached(source));
         helix::PrinterImageFilamentPalette palette{};
-        palette[0] = {0x00ff00, false, true};
+        palette.set(0, {0x00ff00, false, true});
         helix::ui::ExactSizeImageTestAccess::palette(exact, palette);
         REQUIRE(shown.size() == 1);
 
@@ -134,9 +134,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "a palette that returns to the shown frame rel
         const std::string& source = kMaskedArt;
         exact.show_cached(source);
         helix::PrinterImageFilamentPalette p1{};
-        p1[0] = {0x00ff00, true, true};
+        p1.set(0, {0x00ff00, true, true});
         helix::PrinterImageFilamentPalette p2 = p1;
-        p2[0].color = 0xff0000;
+        p2.set(0, {0xff0000, true, true});
         helix::ui::ExactSizeImageTestAccess::palette(exact, p1);
         const std::string p1_frame = helix::get_cached_printer_image_path(source, 60, 60, p1);
         std::filesystem::create_directories(std::filesystem::path(p1_frame).parent_path());
@@ -168,7 +168,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a palette change holds nothing on art without
             [&](lv_obj_t*, const std::string& source) { shown.push_back(source); });
         helix::ui::ExactSizeImageTestAccess::display(exact, img, kUnmaskedArt);
         helix::PrinterImageFilamentPalette palette{};
-        palette[0] = {0x00ff00, true, true};
+        palette.set(0, {0x00ff00, true, true});
         helix::ui::ExactSizeImageTestAccess::palette(exact, palette);
         exact.show_scaled(kUnmaskedArt);
         CHECK(shown.back() == kUnmaskedArt);

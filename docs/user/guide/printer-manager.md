@@ -65,6 +65,15 @@ Tap a heater chip for its temperature graph or the fan chip for the fan controls
 
 On the most common printers the shipped pictures know where each part is, so each chip points at its part: beside the picture with a line to it on a wide tile, or on top of it on a small one. On other pictures, including your own photos, the chips sit along the edge of the picture until you tag its parts.
 
+### Spool Colors on the Printer Image
+
+On a few shipped pictures, the spools in the picture take the colors of the filament you have loaded:
+
+- **FlashForge AD5X**: the four IFS spools. Owners have checked which spool is which port.
+- **Elegoo Centauri Carbon 2 (Combo)**: the four spools on the side rack. The positions follow Elegoo's default tube routing (port 1 top front, 2 bottom front, 3 bottom rear, 4 top rear), which nobody has checked on a real printer yet. If your tubes run differently, the colors show on the wrong spools: please [open an issue](https://github.com/prestonbrown/helixscreen/issues) with a photo of your rack.
+
+An empty slot's spool shows no filament. A slot with no color or material set keeps the photo's own spool. Your own photos are never recolored.
+
 ### Tagging the Printer's Parts
 
 To place the chips on a picture that does not know its parts yet, or to correct a shipped picture you disagree with:

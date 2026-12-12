@@ -85,6 +85,10 @@ void set_external_updates_default_override(int override_value) {
     s_external_updates_default_override = override_value;
 }
 
+bool platform_update_channels_supported() {
+    return app_platform() != AppPlatform::Ios;
+}
+
 bool platform_screen_power_supported() {
     return !is_sandboxed_app_platform();
 }

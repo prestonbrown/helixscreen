@@ -24,6 +24,10 @@
 #include "system/android_update_source.h"
 
 #include <SDL.h>
+#elif defined(HELIX_PLATFORM_IOS)
+#include "system/app_store_update.h"
+
+#include <SDL.h>
 #elif defined(HELIX_PLATFORM_X86_DESKTOP)
 #include "system/release_page.h"
 
@@ -172,6 +176,20 @@ void UpdatesSettingsOverlay::show_update_download_modal(bool start_immediately) 
             if (url == helix::android::kPlayStoreMarketUrl) {
                 SDL_OpenURL(helix::android::kPlayStoreWebUrl);
             }
+        }
+        (void)start_immediately;
+        return;
+    }
+#elif defined(HELIX_PLATFORM_IOS)
+    // The iOS app never runs the tarball updater. Every install intent opens the App Store
+    // listing; SDL_OpenURL hands the URL to UIApplication.
+    {
+        const char* url = helix::ios::kAppStoreListingUrl;
+        spdlog::info("[UpdatesSettings] iOS app, opening {}", url);
+        if (SDL_OpenURL(url) != 0) {
+            spdlog::warn("[UpdatesSettings] Opening {} failed: {}", url, SDL_GetError());
+            ToastManager::instance().show(ToastSeverity::WARNING,
+                                          lv_tr("Could not open the App Store"), 4000);
         }
         (void)start_immediately;
         return;

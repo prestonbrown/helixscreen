@@ -127,3 +127,22 @@ What this means for HelixScreen on a CC1:
   script's own repo). From a worktree it also mounts the main tree so `lib/` symlinks resolve.
 - `-Wno-psabi` is on for the `yocto` target (top of `Makefile`), so ARM psABI-transition notes
   from the Cortex-A7 hard-float cross build do not trip `-Werror`.
+
+## Centauri Carbon 2 on COSMOS
+
+COSMOS 26.10.0 added the Centauri Carbon 2 (`meta-opencentauri/conf/machine/centauri-carbon-2.conf`,
+an Allwinner R528 like the CC1, `cortexa7thf-neon-vfpv4`). The installer's `update-cosmos`
+check sends it the `cc1` build; nothing has run on one yet, so the screen, its touch and the
+memory headroom are unverified (`docs/user/guide/install-cc2.md`).
+
+Detection (`assets/config/printer_database.json`, `elegoo_centauri_carbon_2`): the COSMOS macros
+ship on both models. The CC2's own `macros.cfg` defines `M6211` and `G180` and its `machine.cfg`
+`[canvas_filament_sensor]` (removed again by `canvas.cfg`); the CC1's `machine.cfg` defines
+`[led hotend]`, which excludes the CC2 entry. `gcode_button toolhead_front_cover_detection` is not
+a CC2 signal: the CC1's `canvas-toolhead.cfg` adds it too. The hostname names no model: the real
+CC1 capture reports COSMOS's image default, `cosmos`, so the hostname rows catch only a renamed
+machine. The load cell and CoreXY rows are corroborating there, so a generic CoreXY load-cell
+printer does not tie the CC1 and CC2 entries. The open-frame Centauri 2 runs the same image (`enclosed = False`), reports
+the same objects and identifies as this (enclosed) entry. Only `enclosed.cfg`'s objects
+(`servo case_servo`, `fan_generic aux_fan` / `case_fan`, `led case`, `temperature_sensor chamber`)
+separate the two, and on the open frame by their absence, which an `object_exclude` cannot test. The CANVAS itself: `FILAMENT_BACKEND_AFC.md` § "Elegoo CANVAS".

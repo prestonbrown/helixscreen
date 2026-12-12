@@ -1448,10 +1448,12 @@ translations:
 
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'Impossible d''ouvrir le flux de l''accéléromètre de Klipper. Vérifiez que Klipper fonctionne, puis réessayez.'
   Could not open a browser for the update: "Impossible d'ouvrir un navigateur pour la mise à jour"
+  Could not open the App Store: "Impossible d'ouvrir l'App Store"
   Could not parse tips database: Impossible d'analyser la base de données de conseils
   Could not pick up head T{1}: Impossible de prendre la tête T{1}
   Could not prepare a folder for the update log: 'Impossible de préparer un dossier pour le journal de mise à jour'
   Could not reach Spoolman at: Impossible de joindre Spoolman à
+  Could not read the AFC config: 'Impossible de lire la configuration AFC'
   Could not read the current IPv4 settings.: 'Impossible de lire les paramètres IPv4 actuels.'
   Could not read the free space on the printer: 'Impossible de lire l''espace libre de l''imprimante'
   "Could not read the printer's limits: {}": 'Impossible de lire les limites de l''imprimante : {}'
@@ -4942,6 +4944,7 @@ translations:
   Set the screen brightness and when it rests. You can change these later in Settings.: 'Choisissez la luminosité de l''écran et quand il se met en veille. Vous pourrez tout modifier plus tard dans Paramètres.'
   Set the slot's filament information, or load the slot by hand.: Renseignez les informations de filament du slot, ou chargez le slot à la main.
   Set this to Spoolman's currency if you use both.: "Choisissez ici la devise de Spoolman si vous utilisez les deux."
+  Set to {} in the config, outside this control's range: 'Réglé à {} dans la configuration, hors de la plage de ce réglage'
   Set up: Configurer
   Set up your label printer in Settings: Configurez votre imprimante d'étiquettes dans les Paramètres
   Set what is really selected and loaded. Nothing moves.: 'Indiquez ce qui est réellement sélectionné et chargé. Rien ne bouge.'
@@ -6083,6 +6086,7 @@ translations:
   This tool probes each bed screw and tells you how much to adjust.: Cet outil palpe chaque vis du plateau et vous indique combien ajuster.
   This toolhead has no flow type to change: "Cette tête d'outil n'a pas de type de débit à modifier"
   This toolhead has no such flow type: "Cette tête d'outil n'a pas ce type de débit"
+  This unit has no calibration: 'Cette unité n''a pas de calibration'
   'This update asks for new permissions:': 'Cette mise à jour demande de nouvelles autorisations :'
   This update removes HelixScreen from the printer.: 'Cette mise à jour supprime HelixScreen de l''imprimante.'
   This upgrades the printer's operating system packages.: 'Cette opération met à jour les paquets du système d''exploitation de l''imprimante.'
@@ -6538,6 +6542,7 @@ translations:
   Waiting for the AFC configuration: 'En attente de la configuration AFC'
   Waiting for the chamber to heat: Attente du chauffage de la chambre
   Waiting for the filament system to report its state: En attente de l'état du système de filament
+  Waiting for the hub's bowden length: 'En attente de la longueur de bowden du hub'
   Waiting for the printer: Attente de l'imprimante
   Waiting for the printer to finish: "En attente de la fin de l'imprimante"
   Waiting for the printer to finish its command: "En attente de la fin de la commande de l'imprimante"

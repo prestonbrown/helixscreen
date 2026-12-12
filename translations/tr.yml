@@ -1439,10 +1439,12 @@ translations:
   "Could not move the plate": "Tabla hareket ettirilemedi"
   "Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.": "Klipper ivmeölçer veri akışı açılamadı. Klipper'ın çalıştığını kontrol edip tekrar deneyin."
   "Could not open a browser for the update": "Güncelleme için tarayıcı açılamadı"
+  Could not open the App Store: App Store açılamadı
   "Could not parse tips database": "İpucu veritabanı okunamadı"
   "Could not pick up head T{1}": "T{1} kafası alınamadı"
   "Could not prepare a folder for the update log": "Güncelleme günlüğü için klasör hazırlanamadı"
   "Could not reach Spoolman at": "Spoolman adresine ulaşılamadı:"
+  Could not read the AFC config: 'AFC yapılandırması okunamadı'
   "Could not read the current IPv4 settings.": "Mevcut IPv4 ayarları okunamadı."
   "Could not read the free space on the printer": "Yazıcının boş alanı okunamadı"
   "Could not read the printer's limits: {}": "Yazıcının sınırları okunamadı: {}"
@@ -4876,6 +4878,7 @@ translations:
   "Set the screen brightness and when it rests. You can change these later in Settings.": "Parlaklık ve uyku süresini ayarlayın. Daha sonra değiştirilebilir."
   "Set the slot's filament information, or load the slot by hand.": "Yuvanın filament bilgilerini belirleyin veya yuvaya filamenti elle yükleyin."
   "Set this to Spoolman's currency if you use both.": "Her ikisini de kullanıyorsanız bu birimi Spoolman'ın para birimiyle eşleştirin."
+  Set to {} in the config, outside this control's range: 'Yapılandırmada {} olarak ayarlı, bu kontrolün aralığı dışında'
   "Set up": "Kur"
   "Set up your label printer in Settings": "Etiket yazıcınızı Ayarlar'dan kurun"
   "Set what is really selected and loaded. Nothing moves.": "Gerçekte seçili ve yüklü olanı belirtin. Herhangi bir hareket gerçekleşmez."
@@ -5981,6 +5984,7 @@ translations:
   "This tool probes each bed screw and tells you how much to adjust.": "Bu araç her tabla vidasını ölçer ve ne kadar ayarlamanız gerektiğini bildirir."
   "This toolhead has no flow type to change": "Bu baskı kafasında değiştirilebilecek akış türü yok"
   "This toolhead has no such flow type": "Bu baskı kafasında böyle bir akış türü yok"
+  This unit has no calibration: 'Bu ünitenin kalibrasyonu yok'
   "This update asks for new permissions:": "Bu güncelleme yeni izinler istiyor:"
   "This update removes HelixScreen from the printer.": "Bu güncelleme HelixScreen’i yazıcıdan kaldırır."
   "This upgrades the printer's operating system packages.": "Bu işlem yazıcının işletim sistemi paketlerini yükseltir."
@@ -6433,6 +6437,7 @@ translations:
   "Waiting for the AFC configuration": "AFC yapılandırması bekleniyor"
   "Waiting for the chamber to heat": "Kabinin ısınması bekleniyor"
   "Waiting for the filament system to report its state": "Filament sisteminin durum bildirmesi bekleniyor"
+  Waiting for the hub's bowden length: 'Hub''dan bowden uzunluğu bekleniyor'
   "Waiting for the printer": "Yazıcı bekleniyor"
   "Waiting for the printer to finish": "Yazıcının işlemi bitirmesi bekleniyor"
   "Waiting for the printer to finish its command": "Yazıcının komutu tamamlaması bekleniyor"

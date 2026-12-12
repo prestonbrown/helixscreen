@@ -2474,6 +2474,8 @@ Android and iOS apps do not build through this Makefile at all: their shared
 `target_compile_definitions` declares `HELIX_MAX_FONT_TIER=6` to match, and
 `HELIX_HAS_HIDPI_FONTS` keeps its default of 1 from `include/helix_features.h`.
 
+The iOS app's build, bundle layout and signing are in [IOS.md](IOS.md).
+
 ### Feature gates
 
 | Variable | Default | Purpose |

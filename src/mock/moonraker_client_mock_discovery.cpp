@@ -507,6 +507,34 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
             mock_objects.push_back(obj);
         }
         break;
+    case PrinterType::ELEGOO_CC2:
+        // COSMOS's shared macros, and the CC2's own from its macros.cfg (M6211, G180) and
+        // machine.cfg (the front-cover switch).
+        for (const char* obj : {"configfile",
+                                "print_stats",
+                                "virtual_sdcard",
+                                "pause_resume",
+                                "display_status",
+                                "screws_tilt_adjust",
+                                "gcode_macro _COSMOS_SETTINGS",
+                                "gcode_macro SAVE_CONFIG",
+                                "gcode_macro _KAMP_Settings",
+                                "gcode_macro LINE_PURGE",
+                                "gcode_macro ELEGOO_PURGE",
+                                "gcode_macro SMART_PARK",
+                                "gcode_macro PRINT_START",
+                                "gcode_macro PRINT_END",
+                                "gcode_macro CLEAN_NOZZLE",
+                                "gcode_macro MOVE_TO_TRAY",
+                                "gcode_macro KICK",
+                                "gcode_macro M6211",
+                                "gcode_macro G180",
+                                "gcode_macro CUT_FILAMENT",
+                                "gcode_macro CALIBRATE_Z_OFFSET",
+                                "gcode_button toolhead_front_cover_detection"}) {
+            mock_objects.push_back(obj);
+        }
+        break;
     case PrinterType::FLASHFORGE_AD5X:
         // The stock AD5X's public IFS macro, which names the machine. The IFS
         // itself is native Z-Mod's, published by the persona's default AMS mode
@@ -722,6 +750,14 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
     } else if (printer_type_ == PrinterType::ELEGOO_CC1) {
         // The chassis runout switch, named as in assets/config/presets/cc1.json.
         mock_objects.push_back("filament_switch_sensor filament_sensor");
+    } else if (printer_type_ == PrinterType::ELEGOO_CC2) {
+        // COSMOS's canvas.cfg removes the CC2's own runout sensors; without a CANVAS they
+        // read through canvas_filament_sensor.
+        if (!is_mock_afc_rig()) {
+            mock_objects.push_back("canvas_filament_sensor");
+            mock_objects.push_back("filament_switch_sensor filament_sensor");
+            mock_objects.push_back("filament_motion_sensor filament_motion");
+        }
     } else if (printer_type_ == PrinterType::FLASHFORGE_AD5X) {
         // The toolhead switch, named as in assets/config/presets/ad5x.json.
         mock_objects.push_back("filament_switch_sensor head_switch_sensor");

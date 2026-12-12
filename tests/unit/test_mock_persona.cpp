@@ -28,6 +28,7 @@ constexpr PrinterType kAllTypes[] = {
     PrinterType::CREALITY_K2_PLUS,
     PrinterType::SNAPMAKER_U1,
     PrinterType::FLASHFORGE_CREATOR5_AFC,
+    PrinterType::ELEGOO_CC2,
 };
 } // namespace
 

@@ -45,7 +45,8 @@ elsewhere. Scripts whose index line already says everything are not repeated her
 
 ## Asset Generation (`make regen-*`)
 
-- `trim_printer_images.py`: Crop printer images to their visible content, no aspect padding, and remap `regions.json` to match. `--check` (run by `quality-checks.sh`) fails on any transparent margin; `--dry-run`
+- `trim_printer_images.py`: Crop printer images to their visible content, no aspect padding, and remap `regions.json` to match. `--check` (run by `quality-checks.sh`) fails on any transparent margin; `--dry-run` A picture with a live-filament mask has its spec moved by the crop and its mask rebuilt; a mask with no spec, or a hand-made one, stops the run before any file is written.
+- `printer_filament_mask.py`: Builds a printer picture's live-filament mask (`assets/images/printer_filament/<image>.png`) from `scripts/printer_filament_specs/<image>.json`, which is also the mask's sidecar (lane positions, provenance); `--all` rebuilds every spec, `--preview PNG` writes the picture recolored with a test palette. Run it with the repo's `.venv` python (Pillow, numpy). `tests/python/test_printer_filament_mask.py` checks every mask against its sidecar and its spec. Format and the spec fields: `assets/images/printer_filament/README.md`.
 
 ## Icon Pipeline
 
