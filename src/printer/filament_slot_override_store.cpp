@@ -139,79 +139,89 @@ OrcaFilamentId orca_filament_id_for(const FilamentSlotOverride& o) {
 
 nlohmann::json to_lane_data_record(int slot_index, const FilamentSlotOverride& o,
                                    LaneKeyStyle style) {
-    nlohmann::json j;
-    j["lss_version"] = kLaneDataLssVersion;
-    j["writer"] = kLaneDataWriter;
+    helix::json_util::ObjectBuilder j;
+    j.add("lss_version", kLaneDataLssVersion);
+    j.add("writer", kLaneDataWriter);
     // A string: OrcaSlicer drops a numeric lane. 0-based whatever the key style.
-    j["lane"] = std::to_string(slot_index);
-    j["lane_name"] =
-        o.external_mirror ? std::string(kBypassLaneName) : format_lane_key(slot_index, style);
-    j["loaded"] = o.loaded.has_value() ? nlohmann::json(*o.loaded) : nlohmann::json(nullptr);
+    j.add("lane", std::to_string(slot_index));
+    j.add("lane_name",
+          o.external_mirror ? std::string(kBypassLaneName) : format_lane_key(slot_index, style));
+    if (o.loaded.has_value()) {
+        j.add("loaded", *o.loaded);
+    } else {
+        j.add("loaded", nullptr);
+    }
     // Pure black is a colour; color_set, not the value, says whether there is one.
     if (o.color_set) {
         char buf[16];
         std::snprintf(buf, sizeof(buf), "#%06X", o.color_rgb & 0x00FFFFFFu);
-        j["color"] = buf;
+        j.add("color", buf);
     } else {
-        j["color"] = nullptr;
+        j.add("color", nullptr);
     }
     // Lane spec `colors` and `color_mode`: the list only for two or more
     // colors, and the mode beside it. "solid" only where a write knew the
     // count: a firmware mirror names a color, never how many the spool has.
     const std::vector<std::string> colors = split_colors(o.multi_color_hexes);
     if (o.color_set && colors.size() >= 2) {
-        j["colors"] = colors;
-        j["color_mode"] = std::string(color_mode::to_spec(o.color_mode));
+        j.add_strings("colors", colors);
+        j.add("color_mode", std::string(color_mode::to_spec(o.color_mode)));
     } else {
-        j["colors"] = nullptr;
-        j["color_mode"] = o.color_set && o.colors_stated
-                              ? nlohmann::json(std::string(color_mode::kSolid))
-                              : nlohmann::json(nullptr);
+        j.add("colors", nullptr);
+        if (o.color_set && o.colors_stated) {
+            j.add("color_mode", std::string(color_mode::kSolid));
+        } else {
+            j.add("color_mode", nullptr);
+        }
     }
     // `color` stays #RRGGBB, the form every reader of the record takes, so
     // translucency rides a key of its own.
     if (o.color_set && o.translucent.has_value())
-        j["helix_translucent"] = *o.translucent;
+        j.add("helix_translucent", *o.translucent);
     // Two strings. OrcaSlicer matches `material` by exact equality against its
     // library and falls back to a PLA preset on a miss, so `material` carries
     // a matchable string and `filament_type` the precise one ("ASA-GF").
     const std::string match =
         o.material.empty() ? std::string{} : filament::orca_match_type(o.material);
-    j["material"] = text_or_null(match);
-    j["filament_type"] = text_or_null(o.material);
-    j["vendor_name"] = text_or_null(o.brand);
-    j["name"] = text_or_null(o.spool_name);
-    j["spool_id"] = positive_or_null(o.spoolman_id);
-    j["spoolman_filament_id"] = positive_or_null(o.spoolman_filament_id);
+    j.add("material", text_or_null(match));
+    j.add("filament_type", text_or_null(o.material));
+    j.add("vendor_name", text_or_null(o.brand));
+    j.add("name", text_or_null(o.spool_name));
+    j.add("spool_id", positive_or_null(o.spoolman_id));
+    j.add("spoolman_filament_id", positive_or_null(o.spoolman_filament_id));
     // Orca reads filament_id and never vendor_name, and on a null id it picks
     // the first visible preset of the type, of any brand and any bed
     // temperature (orca_filament_id_for() says which id).
     OrcaFilamentId orca = orca_filament_id_for(o);
-    j["filament_id"] = orca.id.empty() ? nlohmann::json(nullptr) : nlohmann::json(orca.id);
+    if (orca.id.empty()) {
+        j.add("filament_id", nullptr);
+    } else {
+        j.add("filament_id", orca.id);
+    }
     if (orca.source != nullptr)
-        j["helix_filament_id_source"] = orca.source;
+        j.add("helix_filament_id_source", orca.source);
     // Resolved at emit time, so a material change picks up fresh defaults.
     const ResolvedTemps temps = resolved_temps(o);
-    j["bed_temp"] = positive_or_null(temps.bed_temp);
-    j["nozzle_temp"] = positive_or_null(temps.nozzle_temp);
-    j["remaining_weight_g"] = weight_or_null(o.remaining_weight_g);
-    j["total_weight_g"] = weight_or_null(o.total_weight_g);
-    j["scan_time"] = nullptr;
+    j.add("bed_temp", positive_or_null(temps.bed_temp));
+    j.add("nozzle_temp", positive_or_null(temps.nozzle_temp));
+    j.add("remaining_weight_g", weight_or_null(o.remaining_weight_g));
+    j.add("total_weight_g", weight_or_null(o.total_weight_g));
+    j.add("scan_time", nullptr);
     // HelixScreen's own keys. Omitted when empty, so a lane without them
     // squats no names in the shared namespace.
     if (!o.color_name.empty())
-        j["helix_color_name"] = o.color_name;
+        j.add("helix_color_name", o.color_name);
     if (!o.catalog_id.empty())
-        j["helix_catalog_id"] = o.catalog_id;
+        j.add("helix_catalog_id", o.catalog_id);
     if (!o.product_name.empty())
-        j["helix_product_name"] = o.product_name;
+        j.add("helix_product_name", o.product_name);
     if (o.spoolman_vendor_id > 0)
-        j["helix_spoolman_vendor_id"] = o.spoolman_vendor_id;
+        j.add("helix_spoolman_vendor_id", o.spoolman_vendor_id);
     if (!o.fingerprint.empty())
-        j["helix_fingerprint"] = o.fingerprint;
+        j.add("helix_fingerprint", o.fingerprint);
     if (o.spool_link_adopted && o.spoolman_id > 0)
-        j["helix_spool_link"] = kSpoolLinkAdopted;
-    return j;
+        j.add("helix_spool_link", kSpoolLinkAdopted);
+    return j.build();
 }
 
 std::optional<std::pair<int, FilamentSlotOverride>> from_lane_data_record(const nlohmann::json& j) {
@@ -259,19 +269,19 @@ std::optional<std::pair<int, FilamentSlotOverride>> from_lane_data_record(const 
         colors && colors->is_array()) {
         std::string joined;
         size_t count = 0;
-        for (const auto& c : *colors) {
+        helix::json_util::for_each_element(*colors, [&](const nlohmann::json& c) {
             if (!c.is_string()) {
-                continue;
+                return;
             }
-            const ColorReading color = read_lane_color(c.get<std::string>());
+            const ColorReading color = read_lane_color(helix::json_util::as_string(c));
             if (color.kind != ColorReadingKind::Observed) {
-                continue;
+                return;
             }
             char buf[16];
             std::snprintf(buf, sizeof(buf), "#%06X", color.rgb & 0x00FFFFFFu);
             joined += (joined.empty() ? "" : ",") + std::string(buf);
             ++count;
-        }
+        });
         if (count >= 2) {
             o.multi_color_hexes = std::move(joined);
             o.color_mode = color_mode::normalize(helix::json_util::safe_string(j, "color_mode"));
@@ -361,29 +371,29 @@ parse_namespace_document(const nlohmann::json& namespace_doc, LaneKeyStyle key_s
     // is not, otherwise the incumbent stays, so the outcome does not depend on
     // iteration order.
     std::unordered_map<int, bool> canonical_seen;
-    for (auto it = namespace_doc.begin(); it != namespace_doc.end(); ++it) {
-        const std::string& key = it.key();
-        if (!it.value().is_object())
-            continue;
-        const auto parsed = from_lane_data_record(it.value());
-        if (!parsed) {
-            spdlog::debug("[FilamentSlotOverrideStore:{}] unreadable record under {}", log_tag,
-                          key);
-            continue;
-        }
-        const int idx = parsed->first;
-        const bool canonical = (key == format_lane_key(idx, key_style));
-        auto seen = canonical_seen.find(idx);
-        if (seen == canonical_seen.end() || (canonical && !seen->second)) {
-            if (seen != canonical_seen.end()) {
-                spdlog::warn("[FilamentSlotOverrideStore:{}] two records name slot {}; taking "
-                             "the one under {}",
-                             log_tag, idx, key);
+    helix::json_util::for_each_member(
+        namespace_doc, [&](const std::string& key, const nlohmann::json& value) {
+            if (!value.is_object())
+                return;
+            const auto parsed = from_lane_data_record(value);
+            if (!parsed) {
+                spdlog::debug("[FilamentSlotOverrideStore:{}] unreadable record under {}", log_tag,
+                              key);
+                return;
             }
-            records[idx] = LaneDataRecord{parsed->second, it.value()};
-            canonical_seen[idx] = canonical;
-        }
-    }
+            const int idx = parsed->first;
+            const bool canonical = (key == format_lane_key(idx, key_style));
+            auto seen = canonical_seen.find(idx);
+            if (seen == canonical_seen.end() || (canonical && !seen->second)) {
+                if (seen != canonical_seen.end()) {
+                    spdlog::warn("[FilamentSlotOverrideStore:{}] two records name slot {}; taking "
+                                 "the one under {}",
+                                 log_tag, idx, key);
+                }
+                records[idx] = LaneDataRecord{parsed->second, value};
+                canonical_seen[idx] = canonical;
+            }
+        });
     return records;
 }
 
