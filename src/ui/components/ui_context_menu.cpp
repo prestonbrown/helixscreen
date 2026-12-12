@@ -475,6 +475,21 @@ void ContextMenu::fit_card_to_screen(lv_obj_t* menu_card) {
         }
     }
 
+    // A long column of plugin rows scrolls by itself, so it never pushes the app's
+    // own actions off a short screen.
+    lv_obj_t* plugins = lv_obj_find_by_name(menu_card, kPluginColumnName);
+    if (plugins && !lv_obj_is_hidden(plugins) && lv_obj_get_height(menu_card) > available_h) {
+        const int32_t excess = lv_obj_get_height(menu_card) - available_h;
+        const int32_t row_h = lv_obj_get_height(lv_obj_get_child(plugins, 0));
+        const int32_t floor_h = row_h * kPluginColumnMinRows;
+        const int32_t capped = std::max(lv_obj_get_height(plugins) - excess, floor_h);
+        lv_obj_set_style_max_height(plugins, capped, LV_PART_MAIN);
+        lv_obj_set_scrollable(plugins, true);
+        lv_obj_set_scroll_dir(plugins, LV_DIR_VER);
+        lv_obj_update_layout(menu_card);
+        spdlog::debug("[ContextMenu] Plugin column capped at {}px, scrollable", capped);
+    }
+
     // Even side by side the card can outgrow a very short screen, so cap it and let
     // the remainder scroll rather than fall off the edge.
     if (lv_obj_get_height(menu_card) > available_h) {

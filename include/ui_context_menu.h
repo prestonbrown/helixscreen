@@ -406,6 +406,17 @@ class ContextMenu {
      */
     static constexpr const char* kColumnsName = "menu_columns";
 
+    /**
+     * @brief Name of the optional column of plugin rows inside a menu card
+     *
+     * When the card is taller than the screen allows, this column gives up the
+     * excess and scrolls on its own, so the app's own columns stay in view.
+     */
+    static constexpr const char* kPluginColumnName = "col_plugins";
+
+    /// Shortest a scrolling plugin column gets: its heading and two rows.
+    static constexpr int32_t kPluginColumnMinRows = 3;
+
     /** @brief Name of a column group's heading block (label + rule), if it has one */
     static constexpr const char* kColumnHeadingName = "col_heading";
 

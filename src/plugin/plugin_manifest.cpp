@@ -358,8 +358,9 @@ void parse_menu_items(const json& arr, Manifest& m, std::vector<std::string>& er
             d.menu = *kind;
             if (d.menu == MenuKind::Tile && m.widgets.empty())
                 local.push_back("'tile' items need a widget");
-            if (++per_menu[static_cast<size_t>(d.menu)] == kMaxMenuItemsPerMenu + 1)
-                local.push_back("at most " + std::to_string(kMaxMenuItemsPerMenu) + " items for " +
+            const int limit = max_menu_items_per_plugin(d.menu);
+            if (++per_menu[static_cast<size_t>(d.menu)] == limit + 1)
+                local.push_back("at most " + std::to_string(limit) + " items for " +
                                 menu_kind_name(d.menu));
         }
         if (!d.id.empty() && !seen.insert(d.id).second)

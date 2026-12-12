@@ -7,8 +7,10 @@
 
 #include "../test_fixtures.h"
 #include "../test_helpers/plugin_host_test_support.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "helix/ui/text_metrics.h"
 #include "plugin_host.h"
+#include "theme_manager.h"
 
 #include <filesystem>
 #include <fstream>
@@ -66,6 +68,49 @@ class RowsTestMenu : public helix::ui::ContextMenu {
                                           pm::resolve(pm::MenuKind::PrintFile, context), context);
     }
 };
+
+/// The slot menu's shape: a column group of the app's own rows beside col_plugins,
+/// filled with the filament slot's plugin rows.
+class SlotColumnsTestMenu : public helix::ui::ContextMenu {
+    HELIX_CONTEXT_MENU_KIND(SlotColumnsTestMenu)
+
+  public:
+    int added = -1;
+
+  protected:
+    const char* xml_component_name() const override {
+        return "slot_columns_test_menu";
+    }
+    CardWidth card_width() const override {
+        return {40, 400, 700};
+    }
+    void on_created(lv_obj_t* backdrop) override {
+        added = helix::ui::append_plugin_rows(
+            *this, lv_obj_find_by_name(backdrop, "col_plugins"),
+            pm::resolve(pm::MenuKind::FilamentSlot, pm::json::object()), pm::json::object(),
+            /*divider=*/false, helix::ui::PluginRowLayout::Column);
+    }
+};
+
+constexpr const char* kSlotColumnsXml =
+    R"(<component><view name="slot_columns_test_menu" extends="context_menu_backdrop">
+        <context_menu_card title="Slot">
+          <lv_obj name="menu_columns" width="content" height="content" style_pad_all="0"
+                  flex_flow="column" scrollable="false">
+            <lv_obj name="col_app" width="150" height="150" scrollable="false"/>
+            <lv_obj name="col_plugins" width="200" height="content" style_pad_all="0"
+                    flex_flow="column" scrollable="false" hidden="true"/>
+          </lv_obj>
+        </context_menu_card></view></component>)";
+
+std::string slot_items(int n) {
+    std::string out;
+    for (int i = 0; i < n; ++i)
+        out += std::string(i ? "," : "") + R"({"id":"s)" + std::to_string(i) +
+               R"(","menu":"filament_slot","label":"Action )" + std::to_string(i) +
+               R"(","handler":"go"})";
+    return out;
+}
 
 std::vector<lv_obj_t*> children_named(lv_obj_t* container, const char* inner) {
     std::vector<lv_obj_t*> out;
@@ -258,6 +303,55 @@ TEST_CASE_METHOD(XMLTestFixture, "plugin items menu widens to show a long label 
         // 800x480 has the room: the card fits the text on one line, not dotted or wrapped.
         CHECK(lv_obj_get_width(l) >= need);
     }
+    menu.hide();
+    process_lvgl(50);
+}
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "a long slot-menu plugin column scrolls inside a card that fits the screen",
+                 "[ui][context_menu][plugin]") {
+    REQUIRE(lv_xml_register_component_from_data("slot_columns_test_menu", kSlotColumnsXml) ==
+            LV_RESULT_OK);
+    TempDir tmp;
+    write_plugin(tmp.path, "a-plug", "Ay Plugin", slot_items(12), kLua);
+    write_plugin(tmp.path, "b-plug", "Bee", slot_items(4), kLua);
+    HostRig host(enabled_all({{"a-plug", {}}, {"b-plug", {}}}));
+    host.host->load_from(tmp.path.string());
+
+    SlotColumnsTestMenu menu;
+    REQUIRE(menu.show_near_widget(test_screen(), 0, test_screen()));
+    process_lvgl(50);
+    CHECK(menu.added == 16);
+    lv_obj_t* column = lv_obj_find_by_name(test_screen(), "col_plugins");
+    REQUIRE(column);
+    CHECK(children_named(column, "item_button").size() == 16);
+
+    lv_obj_t* card = lv_obj_find_by_name(test_screen(), "context_menu");
+    REQUIRE(card);
+    const int32_t margin = theme_manager_get_spacing("space_md");
+    CHECK(lv_obj_get_height(card) <= lv_obj_get_height(test_screen()) - 2 * margin);
+    CHECK(lv_obj_is_scrollable(column));
+    CHECK(lv_obj_get_scroll_bottom(column) > 0);
+    menu.hide();
+    process_lvgl(50);
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "a short slot-menu plugin column stays whole and unscrolled",
+                 "[ui][context_menu][plugin]") {
+    REQUIRE(lv_xml_register_component_from_data("slot_columns_test_menu", kSlotColumnsXml) ==
+            LV_RESULT_OK);
+    TempDir tmp;
+    write_plugin(tmp.path, "a-plug", "Ay Plugin", slot_items(3), kLua);
+    HostRig host(enabled_all({{"a-plug", {}}}));
+    host.host->load_from(tmp.path.string());
+
+    SlotColumnsTestMenu menu;
+    REQUIRE(menu.show_near_widget(test_screen(), 0, test_screen()));
+    process_lvgl(50);
+    lv_obj_t* column = lv_obj_find_by_name(test_screen(), "col_plugins");
+    REQUIRE(column);
+    CHECK_FALSE(lv_obj_is_scrollable(column));
+    CHECK(lv_obj_get_scroll_bottom(column) == 0);
     menu.hide();
     process_lvgl(50);
 }

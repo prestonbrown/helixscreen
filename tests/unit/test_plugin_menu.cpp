@@ -262,6 +262,25 @@ TEST_CASE_METHOD(LVGLTestFixture, "cap applies across plugins", "[plugin][menu]"
                                    "b-plug/i3"});
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "the slot menu lists every plugin row up to its cap",
+                 "[plugin][menu]") {
+    REQUIRE(pm::row_cap(pm::MenuKind::FilamentSlot) == 16);
+    TempDir tmp;
+    auto slot_item = [](int i) {
+        return R"({"id":"s)" + std::to_string(i) +
+               R"(","menu":"filament_slot","label":"L","handler":"go"})";
+    };
+    std::string six;
+    for (int i = 0; i < 6; ++i)
+        six += (i ? "," : "") + slot_item(i);
+    for (const char* id : {"a-plug", "b-plug", "c-plug"})
+        write_menu_plugin(tmp.path, id, id, six, kRunLua);
+    HostRig rig(enabled_all({{"a-plug", {}}, {"b-plug", {}}, {"c-plug", {}}}));
+    rig.host->load_from(tmp.path.string());
+    // 18 declared: more than a plugin's old four and the old total of five, cut at 16.
+    CHECK(pm::resolve(pm::MenuKind::FilamentSlot, json::object()).size() == 16);
+}
+
 TEST_CASE("menu calls without a host are empty", "[plugin][menu]") {
     REQUIRE(PluginHost::live() == nullptr);
     CHECK_FALSE(pm::any_declared(pm::MenuKind::Spool));
