@@ -7448,8 +7448,9 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     // The hub the bowden slider sets, in whichever file holds its section (AFC.cfg, or the
     // unit's own AFC_<unit>.cfg as AFC's installer writes it).
     const std::string hub_name = bowden_hub_unlocked(-1);
-    const bool hub_ready = loaded && hub_config_unlocked(hub_name).config != nullptr;
-    const bool hub_failed = loaded && !hub_ready && hub_config_fetch_failed();
+    const bool hub_found = loaded && hub_config_unlocked(hub_name).config != nullptr;
+    const bool hub_failed = loaded && hub_config_fetch_failed(hub_found);
+    const bool hub_ready = hub_found && !hub_failed;
 
     for (auto& a : actions) {
         const auto* row = find_config_backed_action(a.id);
@@ -7569,6 +7570,10 @@ AmsError AmsBackendAfc::write_config_setting(const std::string& action_id, const
             return AmsError(AmsResult::WRONG_STATE, "No hub section found in AFC config",
                             lv_tr("No hub configured"), lv_tr("Check AFC configuration"));
         }
+        if (hub_config_fetch_failed(true)) {
+            return AmsError(AmsResult::WRONG_STATE, "An AFC unit file did not load",
+                            lv_tr("Could not read the AFC config"), "");
+        }
         hub_name = hub_name_of_section(section);
         live_length = hub_bowden_length_unlocked(hub_name);
         break;
@@ -7602,12 +7607,16 @@ AmsError AmsBackendAfc::write_config_setting(const std::string& action_id, const
         }
         text = fmt::format("{:g}", val);
         unchanged = has_key && parser.get_float(section, row.key, val + 1.0f) == val;
+        if (live) {
+            // Unknown until the hub reports it: then the slider's own 100-2000 mm.
+            if (AmsError range_err = check_bowden_length(val, live_length.value_or(0.0f));
+                !range_err) {
+                return range_err;
+            }
+        }
         // The running length is the hub's own, which a SET_BOWDEN_LENGTH since startup moves
         // away from the file's.
         if (live && live_length) {
-            if (AmsError range_err = check_bowden_length(val, live_length); !range_err) {
-                return range_err;
-            }
             if (*live_length != val) {
                 if (AmsError err = execute_gcode(
                         fmt::format("SET_BOWDEN_LENGTH HUB={} LENGTH={}", hub_name, text));
@@ -7630,10 +7639,11 @@ AmsError AmsBackendAfc::write_config_setting(const std::string& action_id, const
                                             err);
                           }
                       });
-    // The control's own confirmation carries the note, so one toast says both.
-    return live ? AmsErrorHelper::success()
-                : AmsError(AmsResult::SUCCESS, "", "",
-                           lv_tr("Applies after the next Klipper restart"));
+    // The control's own confirmation carries the note, so one toast says both. A bowden length
+    // with no running length to set applies after a restart too.
+    return live && live_length ? AmsErrorHelper::success()
+                               : AmsError(AmsResult::SUCCESS, "", "",
+                                          lv_tr("Applies after the next Klipper restart"));
 }
 
 AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
@@ -7670,7 +7680,7 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         }
         if (!hub_name.empty()) {
             return execute_gcode("SET_BOWDEN_LENGTH HUB=" + hub_name +
-                                 " LENGTH=" + std::to_string(static_cast<int>(length)));
+                                 fmt::format(" LENGTH={:g}", length));
         }
         return AmsErrorHelper::not_supported("No AFC hubs configured");
     } else if (action_id.rfind("bowden_T", 0) == 0) {
@@ -7695,7 +7705,7 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
                 return range_err;
             }
             return execute_gcode("SET_BOWDEN_LENGTH HUB=" + hub_name +
-                                 " LENGTH=" + std::to_string(static_cast<int>(length)));
+                                 fmt::format(" LENGTH={:g}", length));
         }
         return AmsErrorHelper::not_supported("Invalid extruder index: " + std::to_string(tool_idx));
     } else if (action_id == "speed_fwd" || action_id == "speed_rev") {

@@ -1972,8 +1972,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// Whether any [AFC_hub] section of AFC.cfg or a unit file says `cut: True`.
     [[nodiscard]] bool any_config_hub_cuts() const;
 
-    /// Whether a fetch that could hold a hub section failed for a reason other than absence.
-    [[nodiscard]] bool hub_config_fetch_failed() const;
+    /// Whether a fetch that could set the hub failed for a reason other than absence: the AFC/
+    /// listing or any unit file (a later file overrides what was found), or AFC.cfg when no
+    /// loaded file has the hub (@p hub_found false).
+    [[nodiscard]] bool hub_config_fetch_failed(bool hub_found) const;
 
     /// Write config-backed setting @p action_id to the file that holds it: nothing when the
     /// file already has @p value, a toast when the write fails or waits for a restart.

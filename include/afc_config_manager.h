@@ -65,7 +65,8 @@ class AfcConfigManager {
                    Callback on_done);
 
     /// Load directly from a string (for testing or when content is already available).
-    /// Sets loaded state and stores content as the baseline for discard.
+    /// Sets loaded state and stores content as the baseline for discard; edits still queued
+    /// stay in the copy.
     void load_from_string(const std::string& content, const std::string& filename);
 
     /// Access the parsed config for reading/modifying values.
@@ -109,6 +110,8 @@ class AfcConfigManager {
     static void on_main(const std::optional<helix::LifetimeToken>& token, const char* tag,
                         std::function<void()> fn);
     void start_write();
+    /// The copy as the file last read plus every edit still queued.
+    void rebuild_copy();
     void write_into(const std::string& fresh);
     /// End the front write; @p file_now is the file as it now is, when known.
     void finish_write(bool ok, const std::string& err, const std::string* file_now);

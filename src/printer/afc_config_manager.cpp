@@ -79,11 +79,18 @@ void AfcConfigManager::load_attempt(const std::string& filename, Callback on_don
 void AfcConfigManager::load_from_string(const std::string& content, const std::string& filename) {
     original_content_ = content;
     loaded_filename_ = filename;
-    dirty_ = false;
     loaded_ = true;
     state_ = LoadState::Loaded;
+    rebuild_copy();
+}
+
+void AfcConfigManager::rebuild_copy() {
     parser_ = KlipperConfigParser();
-    parser_.parse(content);
+    parser_.parse(original_content_);
+    for (const auto& w : writes_) {
+        w.edit(parser_);
+    }
+    dirty_ = !writes_.empty();
 }
 
 KlipperConfigParser& AfcConfigManager::parser() {
@@ -197,17 +204,14 @@ void AfcConfigManager::finish_write(bool ok, const std::string& err, const std::
         loaded_ = true;
         state_ = LoadState::Loaded;
     }
-    parser_ = KlipperConfigParser();
-    parser_.parse(original_content_);
-    for (const auto& w : writes_) {
-        w.edit(parser_);
-    }
-    dirty_ = !writes_.empty();
-    if (done.on_done) {
-        done.on_done(ok, err);
-    }
+    rebuild_copy();
+    // The next write starts before the answer: an answer that queues an edit of its own
+    // then finds the queue busy instead of starting a second write beside this one.
     if (!writes_.empty()) {
         start_write();
+    }
+    if (done.on_done) {
+        done.on_done(ok, err);
     }
 }
 

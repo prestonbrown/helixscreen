@@ -156,10 +156,11 @@ bool AmsBackendAfc::any_config_hub_cuts() const {
     return std::any_of(cut.begin(), cut.end(), [](const auto& entry) { return entry.second; });
 }
 
-bool AmsBackendAfc::hub_config_fetch_failed() const {
+bool AmsBackendAfc::hub_config_fetch_failed(bool hub_found) const {
     using LoadState = AfcConfigManager::LoadState;
+    // A unit file that did not load may set the hub over what was found, AFC.cfg included.
     if (unit_listing_state_ == LoadState::Failed ||
-        (afc_config_ && afc_config_->load_state() == LoadState::Failed)) {
+        (!hub_found && afc_config_ && afc_config_->load_state() == LoadState::Failed)) {
         return true;
     }
     for (const auto& [path, config] : unit_configs_) {

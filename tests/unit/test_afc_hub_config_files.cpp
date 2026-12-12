@@ -573,3 +573,87 @@ TEST_CASE_METHOD(HubFilesFixture,
           std::vector<std::string>{"AFC/AFC_Turtle_1.cfg"});
     CHECK(file("AFC/AFC_Turtle_1.cfg").find("assisted_retract: True") != std::string::npos);
 }
+
+TEST_CASE_METHOD(HubFilesFixture, "An AFC write whose answer queues another writes each once",
+                 "[ams][afc][device_actions][config]") {
+    files = {{"AFC/AFC.cfg", kAfcCfg}, {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg}};
+    fetch({"Turtle_1"});
+    AfcConfigManager* unit = AfcTestAccess::unit_configs(*backend).at("AFC/AFC_Turtle_1.cfg").get();
+    const size_t before = downloads_of("AFC/AFC_Turtle_1.cfg");
+    bool second = false;
+    unit->write_key("AFC_hub Turtle_1", "cut_dist", "42", [&](bool, const std::string&) {
+        unit->write_key("AFC_hub Turtle_1", "assisted_retract", "True",
+                        [&](bool ok, const std::string&) { second = ok; });
+    });
+    process_lvgl(10);
+    process_lvgl(10);
+
+    CHECK(second);
+    CHECK(downloads_of("AFC/AFC_Turtle_1.cfg") - before == 2);
+    const std::string now = file("AFC/AFC_Turtle_1.cfg");
+    CHECK(now.find("cut_dist: 42") != std::string::npos);
+    CHECK(now.find("assisted_retract: True") != std::string::npos);
+}
+
+TEST_CASE_METHOD(HubFilesFixture, "A hub whose unit file failed to load is not read from AFC.cfg",
+                 "[ams][afc][device_actions][config]") {
+    // AFC_Turtle_1.cfg, which Klipper reads after AFC.cfg, may set the hub over it.
+    const std::string afc = std::string(kAfcCfg) + "\n[AFC_hub Turtle_1]\ncut_dist: 30\n";
+    files = {{"AFC/AFC.cfg", afc}, {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg}};
+    api->transfers_mock().set_config_file_error("AFC/AFC_Turtle_1.cfg",
+                                                MoonrakerError::timeout("download_file", 5000));
+    const auto actions = fetch({"Turtle_1"});
+
+    const auto* cut = find_action(actions, "hub_cut_dist");
+    REQUIRE(cut != nullptr);
+    CHECK_FALSE(cut->enabled);
+    CHECK(cut->disable_reason == "Could not read the AFC config");
+    CHECK_FALSE(backend->execute_device_action("hub_cut_dist", std::any(42.0f)).success());
+    process_lvgl(10);
+    CHECK(api->transfers_mock().config_uploads().empty());
+}
+
+TEST_CASE_METHOD(HubFilesFixture, "A hub's bowden length before the hub reports one",
+                 "[ams][afc][device_actions][config]") {
+    files = {{"AFC/AFC.cfg", kAfcCfg}, {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg}};
+    fetch({"Turtle_1"});
+
+    SECTION("is saved for the next restart, inside the slider's range") {
+        const AmsError answer = set("hub_bowden_length", std::any(1500.5f));
+        CHECK(backend->sent.empty());
+        CHECK(file("AFC/AFC_Turtle_1.cfg").find("afc_bowden_length: 1500.5") != std::string::npos);
+        CHECK(answer.suggestion == "Applies after the next Klipper restart");
+    }
+    SECTION("is refused outside it") {
+        CHECK_FALSE(backend->execute_device_action("hub_bowden_length", std::any(50.0f)).success());
+        CHECK_FALSE(
+            backend->execute_device_action("hub_bowden_length", std::any(2500.0f)).success());
+        process_lvgl(10);
+        CHECK(api->transfers_mock().config_uploads().empty());
+    }
+}
+
+TEST_CASE_METHOD(HubFilesFixture, "The bowden slider sends its length as the file writes it",
+                 "[ams][afc][device_actions][config]") {
+    files = {{"AFC/AFC.cfg", kAfcCfg}, {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg}};
+    fetch({"Turtle_1"});
+    AfcTestAccess::hub_bowden_lengths(*backend)["Turtle_1"] = 1725.0f;
+    set("bowden_length", std::any(1500.5f));
+
+    CHECK(backend->sent ==
+          std::vector<std::string>{"SET_BOWDEN_LENGTH HUB=Turtle_1 LENGTH=1500.5"});
+}
+
+TEST_CASE_METHOD(HubFilesFixture,
+                 "An AFC file reloaded mid-write keeps the queued edit in the copy",
+                 "[ams][afc][device_actions][config]") {
+    files = {{"AFC/AFC.cfg", kAfcCfg}, {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg}};
+    fetch({"Turtle_1"});
+    api->transfers_mock().mock_hold_config_uploads();
+    set("hub_cut_dist", std::any(42.0f));
+    AfcConfigManager* unit = AfcTestAccess::unit_configs(*backend).at("AFC/AFC_Turtle_1.cfg").get();
+    unit->load_from_string(kTurtle1Cfg, "AFC/AFC_Turtle_1.cfg");
+
+    CHECK(unit->parser().get_float("AFC_hub Turtle_1", "cut_dist", 0.0f) == 42.0f);
+    CHECK(unit->has_unsaved_changes());
+}
