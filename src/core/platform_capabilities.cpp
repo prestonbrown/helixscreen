@@ -95,23 +95,26 @@ int get_macos_cpu_cores() {
 
 // /proc/meminfo parsing
 
-uint64_t parse_meminfo_kb(const std::string& content, const std::string& key) {
+std::optional<uint64_t> find_meminfo_kb(const std::string& content, const std::string& key) {
     if (key.empty()) {
-        return 0;
+        return std::nullopt;
     }
     // Format: "MemTotal:        3884136 kB"
     const std::string prefix = key + ":";
     for (size_t pos = 0; pos < content.size();) {
         const size_t eol = std::min(content.find('\n', pos), content.size());
         if (content.compare(pos, prefix.size(), prefix) == 0) {
-            return helix::text_io::parse_leading<unsigned long long>(
-                       std::string_view(content).substr(pos + prefix.size(),
-                                                        eol - pos - prefix.size()))
-                .value_or(0);
+            const auto v = helix::text_io::parse_leading<unsigned long long>(
+                std::string_view(content).substr(pos + prefix.size(), eol - pos - prefix.size()));
+            return v ? std::optional<uint64_t>(*v) : std::nullopt;
         }
         pos = eol + 1;
     }
-    return 0;
+    return std::nullopt;
+}
+
+uint64_t parse_meminfo_kb(const std::string& content, const std::string& key) {
+    return find_meminfo_kb(content, key).value_or(0);
 }
 
 size_t parse_meminfo_total_mb(const std::string& content) {

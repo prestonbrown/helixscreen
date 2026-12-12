@@ -1409,6 +1409,28 @@ TEST_CASE_METHOD(DebugBundleTestFixture,
     REQUIRE(result.find("[REDACTED_MAC]") != std::string::npos);
 }
 
+TEST_CASE("DebugBundleCollector: the watchdog's OOM report leaves crash_txt for its own field",
+          "[debug-bundle][oom_kill]") {
+    std::string crash_txt = "signal:9\n"
+                            "name:SIGKILL\n"
+                            "timestamp:1797030013\n"
+                            "kill_cause:oom_kill_on_system\n"
+                            "kill_oom_report:[ 1530.1] kthreadd invoked oom-killer: order=0\n"
+                            "kill_oom_report:[ 1530.2] Out of memory: Killed process 1708\n";
+    const auto report = helix::DebugBundleCollector::take_kill_oom_report(crash_txt);
+    REQUIRE(report.size() == 2);
+    CHECK(report[0] == "[ 1530.1] kthreadd invoked oom-killer: order=0");
+    CHECK(report[1] == "[ 1530.2] Out of memory: Killed process 1708");
+    CHECK(crash_txt == "signal:9\nname:SIGKILL\ntimestamp:1797030013\n"
+                       "kill_cause:oom_kill_on_system\n");
+    CHECK(helix::DebugBundleCollector::crash_record_epoch(crash_txt) == 1797030013);
+
+    std::string plain = "signal:11\nname:SIGSEGV\n";
+    CHECK(helix::DebugBundleCollector::take_kill_oom_report(plain).empty());
+    CHECK(plain == "signal:11\nname:SIGSEGV\n");
+    CHECK(helix::DebugBundleCollector::crash_record_epoch(plain) == -1);
+}
+
 // ============================================================================
 // Update diagnostics [debug-bundle][update]
 //

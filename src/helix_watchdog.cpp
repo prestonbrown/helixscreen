@@ -59,10 +59,12 @@
 #include <fstream>
 #include <lvgl.h>
 #include <optional>
+#include <poll.h>
 #include <signal.h>
 #include <string>
 #include <sys/reboot.h>
 #include <sys/resource.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <vector>
@@ -75,6 +77,9 @@ static constexpr int kDefaultWidth = 800;
 static constexpr int kDefaultHeight = 480;
 static constexpr int kFrameDelayUs = 16000; // ~60 FPS
 static constexpr int kDefaultAutoRestartSec = 30;
+// How often the child's GPU memory is read while it runs. Its last reading stands for
+// the moment of a SIGKILL, so this bounds how stale that is.
+static constexpr int kGpuSampleIntervalMs = 5000;
 
 // Restart-loop detection: if the child exits non-zero (deliberate failure exit,
 // not a crash signal) too often within a short window, the watchdog gives up
@@ -480,6 +485,7 @@ static void read_oom_invocation(pid_t victim_pid, helix::crash_record::KillEvide
     }
     ev.oom_victim_logged = scanner.victim_killed() ? 1 : 0;
     ev.oom = scanner.result();
+    ev.oom_report = scanner.report_lines();
     if (ev.oom) {
         spdlog::warn("[Watchdog] Kernel OOM report: {} invoked the OOM killer (function {}, "
                      "order {}) and it killed PID {}",
@@ -560,6 +566,19 @@ static void settle_before_relaunch(const WatchdogArgs& args, const CrashInfo& cr
     }
     wait_out_oom_episode(crash.kill_evidence, crash.died_mono);
     cleanup_splash(splash);
+}
+
+/**
+ * @brief A pidfd for @p pid, polled to wait for it with a timeout; -1 where the kernel
+ * (before 5.3) or the libc headers have none, and the wait blocks instead.
+ */
+static int open_pidfd(pid_t pid) {
+#if defined(__linux__) && defined(SYS_pidfd_open)
+    return static_cast<int>(syscall(SYS_pidfd_open, pid, 0));
+#else
+    (void)pid;
+    return -1;
+#endif
 }
 
 /**
@@ -677,8 +696,45 @@ static CrashInfo run_child_process(const WatchdogArgs& args, pid_t splash_pid) {
     // wait4, not waitpid: the reaped child's rusage carries its peak RSS for free.
     int status;
     struct rusage usage {};
+    // While the child runs, its GPU memory is read every kGpuSampleIntervalMs: its
+    // fdinfo is gone by the time a SIGKILL is seen.
+    struct PidFd {
+        int fd;
+        ~PidFd() {
+            if (fd >= 0) {
+                close(fd);
+            }
+        }
+    } child_fd{open_pidfd(child_pid)};
     while (true) {
-        pid_t result = wait4(-1, &status, 0, &usage);
+        pid_t result;
+        if (child_fd.fd >= 0) {
+            struct pollfd pfd {
+                child_fd.fd, POLLIN, 0
+            };
+            const int ready = poll(&pfd, 1, kGpuSampleIntervalMs);
+            if (ready == 0) {
+                helix::crash_record::note_gpu_sample(
+                    crash.kill_evidence, helix::crash_record::read_gpu_memory(child_pid));
+                if (splash_pid > 0 && waitpid(splash_pid, nullptr, WNOHANG) == splash_pid) {
+                    spdlog::debug("[Watchdog] Splash process reaped (PID {})", splash_pid);
+                    splash_pid = 0;
+                }
+                continue;
+            }
+            if (ready < 0 && errno != EINTR) {
+                spdlog::debug("[Watchdog] poll on the child failed ({}); waiting without GPU "
+                              "samples",
+                              strerror(errno));
+                close(child_fd.fd);
+                child_fd.fd = -1;
+                continue;
+            }
+            // poll()'s EINTR goes to the same stop check as wait4()'s.
+            result = ready < 0 ? -1 : wait4(-1, &status, 0, &usage);
+        } else {
+            result = wait4(-1, &status, 0, &usage);
+        }
 
         if (result == child_pid) {
             // helix-screen exited

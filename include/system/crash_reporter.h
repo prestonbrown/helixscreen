@@ -213,6 +213,18 @@ class CrashReporter {
             long long peak_rss_kb = -1;
             long long mem_total_kb = -1;
             long long mem_available_kb = -1; ///< when the watchdog reaped the app
+            // At the reaping too: free memory, the CMA share of it an unmovable
+            // allocation cannot use, and shmem and anon use.
+            long long mem_free_kb = -1;
+            long long mem_cma_total_kb = -1;
+            long long mem_cma_free_kb = -1;
+            long long mem_shmem_kb = -1;
+            long long mem_anon_kb = -1;
+            /// The app's DRM drivers and the memory its GPU clients held, which RSS
+            /// leaves out: the last sample before the kill and the run's largest.
+            std::string gpu_drivers;
+            long long gpu_mem_kb = -1;
+            long long gpu_mem_peak_kb = -1;
 
             [[nodiscard]] bool is_oom() const {
                 return cause == "oom_kill_on_system" || cause == "oom_kill_in_cgroup";

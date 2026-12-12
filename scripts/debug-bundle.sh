@@ -371,7 +371,7 @@ klines = klog.get('lines') or []
 buddyinfo = sysinfo.get('buddyinfo') or ''
 pagetypeinfo = sysinfo.get('pagetypeinfo') or ''
 
-if not (reports or klines or buddyinfo or pagetypeinfo):
+if not (reports or klines or buddyinfo or pagetypeinfo or d.get('kill_oom_report')):
     sys.exit(0)
 
 
@@ -461,6 +461,99 @@ if src and src != '?':
 
 all_req_orders = set()
 
+def render_report(rep):
+    invoker = strip_stamp(rep[0]) if rep else ''
+    req = set()
+    for m in re.finditer(r'order=(\d+)', invoker):
+        o = int(m.group(1))
+        req.add(o)
+        all_req_orders.add(o)
+    print(f'  Invoker: {invoker}')
+
+    # Call trace frames + kernel modules mentioned. Covers arm64/x86/MIPS
+    # ("Call trace:"/"Call Trace:") and ARM32 ("Backtrace:" or bare
+    # "[<addr>] (func) from [<addr>] ..." lines after Hardware name).
+    trace = []
+    modules = []
+    in_trace = False
+    before_meminfo = True
+    for line in rep[1:]:
+        body = strip_stamp(line)
+        if body.startswith('Mem-Info:') or body.startswith('Tasks state'):
+            in_trace = False
+            before_meminfo = False
+            continue
+        if re.match(r'^(?:Call [Tt]race|Backtrace):', body):
+            in_trace = True
+            continue
+        is_arm32_frame = before_meminfo and re.match(r'^\[<[0-9a-fA-F]+>\]', body)
+        if in_trace or is_arm32_frame:
+            if not body:
+                in_trace = False
+                continue
+            trace.append(body)
+            for mm in re.findall(r'\[([A-Za-z0-9_.-]+)\]', body):
+                if mm not in modules:
+                    modules.append(mm)
+    if trace:
+        mod_note = f' (modules: {", ".join(modules)})' if modules else ''
+        print(f'  Call trace{mod_note}:')
+        for frame in trace[:20]:
+            print(f'    {frame}')
+    else:
+        print('  Call trace: (none found in report)')
+
+    zones = parse_meminfo_zones(rep)
+    if zones:
+        print('  Free lists at OOM:')
+        render_zones(zones, req)
+
+    # Task table: "[  pid  ]  uid  tgid  total_vm  rss ... name"
+    tasks = []
+    for line in rep:
+        body = strip_stamp(line)
+        m = re.match(r'^\[\s*(\d+)\]\s+(.+)$', body)
+        if not m:
+            continue
+        parts = m.group(2).split()
+        if len(parts) < 5 or not parts[3].isdigit():
+            continue
+        tasks.append((int(parts[3]), int(m.group(1)), parts[-1]))
+    if tasks:
+        tasks.sort(key=lambda t: t[0], reverse=True)
+        print('  Top processes by RSS:')
+        for rss_pages, pid, name in tasks[:8]:
+            rss_mb = rss_pages * 4.0 / 1024.0
+            print(f'    pid={pid:<6d}  {rss_mb:6.1f} MB ({rss_pages} pages)  {name}')
+
+    closers = []
+    for line in rep[1:]:
+        body = strip_stamp(line)
+        low = body.lower()
+        if (
+            body.startswith('[helix] ')
+            or 'oom-kill:' in low
+            or 'killed process' in low
+            or 'out of memory:' in low
+            or 'out of memory and no killable' in low
+            or 'skip killing the task' in low
+            or 'is already exiting' in low
+        ):
+            closers.append(body)
+    if closers:
+        print('  Outcome:')
+        for c in closers:
+            print(f'    {c}')
+
+
+saved = d.get('kill_oom_report') or []
+
+if saved:
+    print('OOM report saved by the watchdog at the kill (survives a reboot):')
+    print()
+    render_report(saved)
+    print()
+
 if reports:
     rm = klog.get('reports_matched', len(reports))
     rt = klog.get('reports_truncated', False)
@@ -468,88 +561,7 @@ if reports:
     for idx, rep in enumerate(reports, 1):
         print()
         print(f'  [Report {idx}/{len(reports)}]')
-        invoker = strip_stamp(rep[0]) if rep else ''
-        req = set()
-        for m in re.finditer(r'order=(\d+)', invoker):
-            o = int(m.group(1))
-            req.add(o)
-            all_req_orders.add(o)
-        print(f'  Invoker: {invoker}')
-
-        # Call trace frames + kernel modules mentioned. Covers arm64/x86/MIPS
-        # ("Call trace:"/"Call Trace:") and ARM32 ("Backtrace:" or bare
-        # "[<addr>] (func) from [<addr>] ..." lines after Hardware name).
-        trace = []
-        modules = []
-        in_trace = False
-        before_meminfo = True
-        for line in rep[1:]:
-            body = strip_stamp(line)
-            if body.startswith('Mem-Info:') or body.startswith('Tasks state'):
-                in_trace = False
-                before_meminfo = False
-                continue
-            if re.match(r'^(?:Call [Tt]race|Backtrace):', body):
-                in_trace = True
-                continue
-            is_arm32_frame = before_meminfo and re.match(r'^\[<[0-9a-fA-F]+>\]', body)
-            if in_trace or is_arm32_frame:
-                if not body:
-                    in_trace = False
-                    continue
-                trace.append(body)
-                for mm in re.findall(r'\[([A-Za-z0-9_.-]+)\]', body):
-                    if mm not in modules:
-                        modules.append(mm)
-        if trace:
-            mod_note = f' (modules: {", ".join(modules)})' if modules else ''
-            print(f'  Call trace{mod_note}:')
-            for frame in trace[:20]:
-                print(f'    {frame}')
-        else:
-            print('  Call trace: (none found in report)')
-
-        zones = parse_meminfo_zones(rep)
-        if zones:
-            print('  Free lists at OOM:')
-            render_zones(zones, req)
-
-        # Task table: "[  pid  ]  uid  tgid  total_vm  rss ... name"
-        tasks = []
-        for line in rep:
-            body = strip_stamp(line)
-            m = re.match(r'^\[\s*(\d+)\]\s+(.+)$', body)
-            if not m:
-                continue
-            parts = m.group(2).split()
-            if len(parts) < 5 or not parts[3].isdigit():
-                continue
-            tasks.append((int(parts[3]), int(m.group(1)), parts[-1]))
-        if tasks:
-            tasks.sort(key=lambda t: t[0], reverse=True)
-            print('  Top processes by RSS:')
-            for rss_pages, pid, name in tasks[:8]:
-                rss_mb = rss_pages * 4.0 / 1024.0
-                print(f'    pid={pid:<6d}  {rss_mb:6.1f} MB ({rss_pages} pages)  {name}')
-
-        closers = []
-        for line in rep[1:]:
-            body = strip_stamp(line)
-            low = body.lower()
-            if (
-                body.startswith('[helix] ')
-                or 'oom-kill:' in low
-                or 'killed process' in low
-                or 'out of memory:' in low
-                or 'out of memory and no killable' in low
-                or 'skip killing the task' in low
-                or 'is already exiting' in low
-            ):
-                closers.append(body)
-        if closers:
-            print('  Outcome:')
-            for c in closers:
-                print(f'    {c}')
+        render_report(rep)
 elif klines:
     print(f'Kernel kill/fault lines ({len(klines)}):')
     for line in klines[-15:]:

@@ -104,6 +104,17 @@ export interface CrashReport {
   kill_peak_rss_kb?: number;
   kill_mem_total_kb?: number;
   kill_mem_available_kb?: number;
+  /** /proc/meminfo at the reaping: free memory, its CMA share, shmem and anon use. */
+  kill_mem_free_kb?: number;
+  kill_mem_cma_total_kb?: number;
+  kill_mem_cma_free_kb?: number;
+  kill_mem_shmem_kb?: number;
+  kill_mem_anon_kb?: number;
+  /** The app's DRM drivers, space-separated ("v3d vc4"). */
+  kill_gpu_drivers?: string;
+  /** Memory the app's GPU clients held, which RSS leaves out: last sample and peak. */
+  kill_gpu_mem_kb?: number;
+  kill_gpu_mem_peak_kb?: number;
 
   // Share code of a debug bundle uploaded alongside this crash report.
   debug_bundle_share_code?: string;

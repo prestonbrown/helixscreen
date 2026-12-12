@@ -21,6 +21,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace helix::crash_record {
 
@@ -112,18 +113,67 @@ class OomReportScanner {
         return victim_killed_;
     }
 
+    /// The lines of the report result() came from, header to "Killed process", as the
+    /// kernel log printed them: Mem-Info, the free lists (CMA included) and the task
+    /// table. Past kOomReportMaxLines the middle is left out and a note says how much.
+    [[nodiscard]] const std::vector<std::string>& report_lines() const {
+        return result_lines_;
+    }
+
     /// Seconds past a report's opening line after which a line no longer belongs to it,
     /// so a header whose report never closed is not credited to a later kill.
     static constexpr double kMaxReportSpanS = 10.0;
 
   private:
+    void keep_line(std::string_view line);
+    std::vector<std::string> finish_lines();
+
     long victim_pid_;
     std::optional<OomInvocation> current_;
+    std::vector<std::string> current_lines_;
+    std::vector<std::string> current_tail_; ///< the newest lines past the cap
+    size_t current_omitted_ = 0;
+    std::vector<std::string> result_lines_;
     std::optional<double> current_stamp_s_;
     bool in_trace_ = false;
     std::optional<OomInvocation> result_;
     bool victim_killed_ = false;
 };
+
+/// Lines of one OOM report a kill record keeps. A printer's report runs 100-200 lines,
+/// most of them the task table, one per process.
+inline constexpr size_t kOomReportMaxLines = 400;
+/// Lines kept from the end of a report longer than kOomReportMaxLines: its closing
+/// `oom-kill:` and "Killed process" lines.
+inline constexpr size_t kOomReportTailLines = 3;
+/// Longest kernel log line a kill record keeps.
+inline constexpr size_t kOomReportMaxLineChars = 240;
+
+/// One DRM client (an open /dev/dri node) as /proc/<pid>/fdinfo/<fd> describes it.
+struct DrmClientMemory {
+    std::string driver;       ///< "v3d", "vc4", "panfrost", ...
+    long long client_id = -1; ///< one client may sit behind several fds
+    long long total_kb = -1;  ///< its buffers' memory; -1 when the driver prints none
+};
+
+/// The DRM client an fdinfo text describes; nullopt for an fd that is not a DRM node.
+/// Memory is the sum of drm-total-<region>, or of the older drm-memory-<region> when the
+/// driver prints no drm-total-; values are bytes unless they say KiB or MiB.
+std::optional<DrmClientMemory> parse_drm_fdinfo(std::string_view fdinfo);
+
+/// A process's GPU memory: what its DRM clients hold, which RSS does not count.
+struct GpuMemorySample {
+    std::string drivers;     ///< each driver once, space-separated, sorted; "" for none
+    long long total_kb = -1; ///< summed once per client; -1 when no client printed memory
+};
+
+/// @p clients folded into one sample, each client id counted once.
+GpuMemorySample sum_drm_clients(const std::vector<DrmClientMemory>& clients);
+
+/// Read @p pid's DRM clients from /proc/<pid>/fd and fdinfo. Empty on a process with
+/// none, or where /proc cannot be read. A /dev/dri node whose fdinfo has no drm-driver
+/// line (a kernel without DRM fdinfo stats) is named by its node ("card1").
+GpuMemorySample read_gpu_memory(long pid);
 
 /// Evidence about a SIGKILL death. Every field is optional: -1 or "" when unknown.
 struct KillEvidence {
@@ -137,7 +187,16 @@ struct KillEvidence {
     /// Whether the kernel log named the child as the OOM killer's victim: 1 yes, 0 the
     /// log was read and did not, -1 the log could not be read.
     int oom_victim_logged = -1;
+    /// The kernel's OOM report that killed the child (OomReportScanner::report_lines()).
+    std::vector<std::string> oom_report;
+    /// The child's GPU memory, sampled while it ran: a dead process's fdinfo is gone.
+    std::string gpu_drivers;
+    long long gpu_mem_kb = -1;      ///< the last sample before the death
+    long long gpu_mem_peak_kb = -1; ///< the largest sample of the run
 };
+
+/// Fold one GpuMemorySample of the running child into @p evidence.
+void note_gpu_sample(KillEvidence& evidence, const GpuMemorySample& sample);
 
 /// Whether the kernel's OOM killer, not a `kill -9` or a stop timeout, sent the SIGKILL:
 /// an OOM-kill counter moved during the run, and the kernel log, when readable, names
@@ -154,7 +213,10 @@ bool killed_by_system_oom(const KillEvidence& evidence);
 /// stop timeout look the same from outside. The kernel's own account of the kill
 /// (kill_oom_invoker, kill_oom_function, kill_oom_order) follows when it was read; its
 /// task and function names are cut to a plain charset, so they can never start a line.
-/// kill_oom_victim_logged records whether the kernel log named the child.
+/// kill_oom_victim_logged records whether the kernel log named the child. The meminfo
+/// lines that tell a full machine from free memory the failed allocation could not use
+/// (CMA) follow when /proc/meminfo has them, then the child's GPU memory, then the
+/// kernel's report, one kill_oom_report line each, so it outlives a reboot's kernel log.
 std::string format_kill_record(const KillEvidence& evidence, const char* version, long timestamp,
                                const char* writer);
 

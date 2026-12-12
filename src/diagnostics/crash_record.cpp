@@ -8,10 +8,16 @@
 #include "platform_capabilities.h"
 #include "system/kernel_log.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <fcntl.h>
+#include <set>
 #include <sys/stat.h>
 #include <unistd.h>
+
+#ifdef __linux__
+#include <dirent.h>
+#endif
 
 namespace helix::crash_record {
 
@@ -306,6 +312,22 @@ std::string record_token(std::string_view value, size_t max) {
     return std::string(helix::text_io::trim(out));
 }
 
+/// @p line as a kill record keeps it: printable ASCII only, so it can neither end its
+/// record line nor open another, cut to kOomReportMaxLineChars.
+std::string report_line(std::string_view line) {
+    std::string out;
+    out.reserve(std::min(line.size(), kOomReportMaxLineChars));
+    for (const char c : line) {
+        if (out.size() >= kOomReportMaxLineChars) {
+            break;
+        }
+        if (c >= ' ' && c <= '~') {
+            out += c;
+        }
+    }
+    return out;
+}
+
 /// The victim pid of an OOM killer's "Killed process <pid> (" line; -1 for any other.
 long killed_pid(std::string_view text) {
     constexpr std::string_view kKilled = "Killed process ";
@@ -320,11 +342,40 @@ long killed_pid(std::string_view text) {
 
 } // namespace
 
+void OomReportScanner::keep_line(std::string_view line) {
+    std::string kept = report_line(line);
+    if (current_lines_.size() < kOomReportMaxLines) {
+        current_lines_.push_back(std::move(kept));
+        return;
+    }
+    current_tail_.push_back(std::move(kept));
+    if (current_tail_.size() > kOomReportTailLines) {
+        current_tail_.erase(current_tail_.begin());
+        ++current_omitted_;
+    }
+}
+
+std::vector<std::string> OomReportScanner::finish_lines() {
+    std::vector<std::string> lines = std::move(current_lines_);
+    if (current_omitted_ > 0) {
+        lines.push_back("[helix] " + std::to_string(current_omitted_) +
+                        " lines of this OOM report not kept");
+    }
+    for (auto& l : current_tail_) {
+        lines.push_back(std::move(l));
+    }
+    current_lines_.clear();
+    current_tail_.clear();
+    current_omitted_ = 0;
+    return lines;
+}
+
 void OomReportScanner::feed(std::string_view line) {
     const std::string_view text = strip_kernel_stamp(line);
     const auto stamp = helix::kernel_log::stamp_seconds(line);
     if (current_ && current_stamp_s_ && stamp && *stamp - *current_stamp_s_ > kMaxReportSpanS) {
         current_.reset();
+        finish_lines();
         in_trace_ = false;
     }
     constexpr std::string_view kInvoked = " invoked oom-killer:";
@@ -341,6 +392,8 @@ void OomReportScanner::feed(std::string_view line) {
         current_ = std::move(inv);
         current_stamp_s_ = stamp;
         in_trace_ = false;
+        finish_lines();
+        keep_line(line);
         return;
     }
     if (const long pid = killed_pid(text); pid >= 0) {
@@ -348,15 +401,19 @@ void OomReportScanner::feed(std::string_view line) {
             victim_killed_ = true;
             if (current_) {
                 result_ = std::move(current_);
+                keep_line(line);
+                result_lines_ = finish_lines();
             }
         }
         current_.reset();
+        finish_lines();
         in_trace_ = false;
         return;
     }
     if (!current_) {
         return;
     }
+    keep_line(line);
     constexpr std::string_view kWorkqueue = "Workqueue: ";
     if (text.compare(0, kWorkqueue.size(), kWorkqueue) == 0) {
         // "Workqueue: <queue> <function>[ [module]][ (description)]": the second word.
@@ -382,6 +439,142 @@ void OomReportScanner::feed(std::string_view line) {
         } else if (!fn.empty() && current_->function.empty() && !is_allocator_frame(fn)) {
             current_->function = std::string(fn);
         }
+    }
+}
+
+namespace {
+
+/// "<N>[ KiB| MiB| GiB]" in kB; bytes when no unit follows. nullopt when not a number.
+std::optional<long long> drm_size_kb(std::string_view value) {
+    const auto n = helix::text_io::scan_number<long long>(value);
+    if (!n || *n < 0) {
+        return std::nullopt;
+    }
+    const std::string_view unit = helix::text_io::trim(value);
+    if (unit.empty()) {
+        return *n / 1024;
+    }
+    if (unit == "KiB") {
+        return *n;
+    }
+    if (unit == "MiB") {
+        return *n * 1024;
+    }
+    if (unit == "GiB") {
+        return *n * 1024 * 1024;
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+std::optional<DrmClientMemory> parse_drm_fdinfo(std::string_view fdinfo) {
+    DrmClientMemory client;
+    bool is_drm = false;
+    long long total = -1;
+    long long legacy = -1;
+    auto add = [](long long& sum, long long kb) { sum = (sum < 0 ? 0 : sum) + kb; };
+    for_each_line(fdinfo, [&](std::string_view line) {
+        const size_t colon = line.find(':');
+        if (colon == std::string_view::npos) {
+            return false;
+        }
+        const std::string_view key = line.substr(0, colon);
+        const std::string_view value = helix::text_io::trim(line.substr(colon + 1));
+        if (key == "drm-driver") {
+            is_drm = true;
+            client.driver = std::string(value);
+        } else if (key == "drm-client-id") {
+            client.client_id = helix::text_io::parse_leading<long long>(value).value_or(-1);
+        } else if (key.rfind("drm-total-", 0) == 0) {
+            if (const auto kb = drm_size_kb(value)) {
+                add(total, *kb);
+            }
+        } else if (key.rfind("drm-memory-", 0) == 0) {
+            if (const auto kb = drm_size_kb(value)) {
+                add(legacy, *kb);
+            }
+        }
+        return false;
+    });
+    if (!is_drm) {
+        return std::nullopt;
+    }
+    client.total_kb = total >= 0 ? total : legacy;
+    return client;
+}
+
+GpuMemorySample sum_drm_clients(const std::vector<DrmClientMemory>& clients) {
+    std::set<std::string> drivers;
+    std::set<std::pair<std::string, long long>> counted;
+    GpuMemorySample sample;
+    for (const auto& c : clients) {
+        if (!c.driver.empty()) {
+            drivers.insert(record_token(c.driver, kOomInvokerMaxChars));
+        }
+        if (c.client_id >= 0 && !counted.insert({c.driver, c.client_id}).second) {
+            continue;
+        }
+        if (c.total_kb >= 0) {
+            sample.total_kb = (sample.total_kb < 0 ? 0 : sample.total_kb) + c.total_kb;
+        }
+    }
+    for (const auto& d : drivers) {
+        if (d.empty()) {
+            continue;
+        }
+        if (!sample.drivers.empty()) {
+            sample.drivers += ' ';
+        }
+        sample.drivers += d;
+    }
+    return sample;
+}
+
+GpuMemorySample read_gpu_memory(long pid) {
+#ifdef __linux__
+    const std::string proc = "/proc/" + std::to_string(pid);
+    DIR* dir = ::opendir((proc + "/fd").c_str());
+    if (dir == nullptr) {
+        return {};
+    }
+    std::vector<DrmClientMemory> clients;
+    while (const dirent* entry = ::readdir(dir)) {
+        if (entry->d_name[0] < '0' || entry->d_name[0] > '9') {
+            continue;
+        }
+        char target[64];
+        const std::string link = proc + "/fd/" + entry->d_name;
+        const ssize_t n = ::readlink(link.c_str(), target, sizeof(target) - 1);
+        constexpr std::string_view kDri = "/dev/dri/";
+        if (n <= 0 || std::string_view(target, static_cast<size_t>(n)).rfind(kDri, 0) != 0) {
+            continue;
+        }
+        const auto text =
+            helix::text_io::read_file(proc + "/fdinfo/" + entry->d_name, 8192).value_or("");
+        if (auto client = parse_drm_fdinfo(text)) {
+            clients.push_back(std::move(*client));
+        } else {
+            // A driver that prints no fdinfo stats: the node's name says a GPU is open.
+            const std::string_view path(target, static_cast<size_t>(n));
+            clients.push_back({std::string(path.substr(kDri.size())), -1, -1});
+        }
+    }
+    ::closedir(dir);
+    return sum_drm_clients(clients);
+#else
+    (void)pid;
+    return {};
+#endif
+}
+
+void note_gpu_sample(KillEvidence& ev, const GpuMemorySample& sample) {
+    if (!sample.drivers.empty()) {
+        ev.gpu_drivers = sample.drivers;
+    }
+    if (sample.total_kb >= 0) {
+        ev.gpu_mem_kb = sample.total_kb;
+        ev.gpu_mem_peak_kb = std::max(ev.gpu_mem_peak_kb, sample.total_kb);
     }
 }
 
@@ -438,6 +631,19 @@ std::string format_kill_record(const KillEvidence& ev, const char* version, long
     if (available_kb > 0) {
         add_number(out, "kill_mem_available_kb", static_cast<long long>(available_kb));
     }
+    // MemAvailable counts free CMA, which an unmovable kernel allocation cannot use.
+    // These are present only on kernels that print them; 0 is a real reading.
+    static constexpr std::pair<const char*, const char*> kMeminfoKeys[] = {
+        {"MemFree", "kill_mem_free_kb"},
+        {"CmaTotal", "kill_mem_cma_total_kb"},
+        {"CmaFree", "kill_mem_cma_free_kb"},
+        {"Shmem", "kill_mem_shmem_kb"},
+        {"AnonPages", "kill_mem_anon_kb"}};
+    for (const auto& [meminfo_key, record_key] : kMeminfoKeys) {
+        if (const auto kb = helix::find_meminfo_kb(ev.meminfo, meminfo_key)) {
+            add_number(out, record_key, static_cast<long long>(*kb));
+        }
+    }
     const std::string psi_some = parse_psi_avg10(ev.pressure, "some");
     const std::string psi_full = parse_psi_avg10(ev.pressure, "full");
     if (!psi_some.empty()) {
@@ -448,6 +654,16 @@ std::string format_kill_record(const KillEvidence& ev, const char* version, long
     }
     if (ev.peak_rss_kb > 0) {
         add_number(out, "kill_peak_rss_kb", ev.peak_rss_kb);
+    }
+    if (const std::string drivers = record_token(ev.gpu_drivers, kOomFunctionMaxChars);
+        !drivers.empty()) {
+        add_line(out, "kill_gpu_drivers", drivers);
+    }
+    if (ev.gpu_mem_kb >= 0) {
+        add_number(out, "kill_gpu_mem_kb", ev.gpu_mem_kb);
+    }
+    if (ev.gpu_mem_peak_kb >= 0) {
+        add_number(out, "kill_gpu_mem_peak_kb", ev.gpu_mem_peak_kb);
     }
     if (ev.oom) {
         const std::string invoker = record_token(ev.oom->invoker, kOomInvokerMaxChars);
@@ -461,6 +677,10 @@ std::string format_kill_record(const KillEvidence& ev, const char* version, long
         if (ev.oom->order >= 0 && ev.oom->order <= kOomMaxOrder) {
             add_number(out, "kill_oom_order", ev.oom->order);
         }
+    }
+    const size_t report_cap = kOomReportMaxLines + kOomReportTailLines + 1;
+    for (size_t i = 0; i < ev.oom_report.size() && i < report_cap; ++i) {
+        add_line(out, "kill_oom_report", report_line(ev.oom_report[i]));
     }
     return out;
 }
