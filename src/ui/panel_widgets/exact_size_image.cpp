@@ -25,17 +25,20 @@ namespace {
 /// asker runs once it lands. Two surfaces asking for the same copy (two printer
 /// image copies the same size) share one generation. Main thread only.
 using GenerationDone = std::function<void(bool generated)>;
+// Never destroyed: an image owned by a static panel can unregister during exit, after a
+// destructible function-local static would already be gone.
 std::map<std::string, std::vector<GenerationDone>>& generations_running() {
-    static std::map<std::string, std::vector<GenerationDone>> running;
-    return running;
+    static auto* running = new std::map<std::string, std::vector<GenerationDone>>();
+    return *running;
 }
 size_t s_generations_started = 0;
 
 /// Every ExactSizeImage alive, so a prune can keep each one's shown file.
 /// Main thread only.
+/// Never destroyed, for the same reason as generations_running().
 std::vector<const ExactSizeImage*>& live_instances() {
-    static std::vector<const ExactSizeImage*> live;
-    return live;
+    static auto* live = new std::vector<const ExactSizeImage*>();
+    return *live;
 }
 
 /// The size the image takes at the next layout pass. A callout move declares a
