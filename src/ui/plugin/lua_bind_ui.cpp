@@ -233,6 +233,21 @@ int ui_toast(lua_State* L) {
     return 0;
 }
 
+// Opens a loaded plugin's settings the way Settings > Plugins does, queued like the
+// caller's own overlays. A plugin that manages other plugins links straight to them.
+int ui_open_settings(lua_State* L) {
+    forbid_in_check(L, "helix.ui.open_settings");
+    PluginUi* ui = context(L).ui;
+    if (!ui || !ui->open_settings)
+        return luaL_error(L, "helix.ui.open_settings is not available here");
+    if (context(L).unloading)
+        return luaL_error(L, "helix.ui.open_settings cannot open during on_unload");
+    size_t len = 0;
+    const char* id = luaL_checklstring(L, 1, &len);
+    lua_pushboolean(L, len <= kMaxString && ui->open_settings(std::string(id, len)));
+    return 1;
+}
+
 // Measured as canvas text draws it: the same base-token font and no letter spacing.
 int ui_text_width(lua_State* L) {
     size_t len = 0;
@@ -935,6 +950,7 @@ void install_ui_bindings(PluginContext& ctx) {
                                       {"text_width", &ui_text_width},
                                       {"edit_number", &ui_edit_number},
                                       {"edit_text", &ui_edit_text},
+                                      {"open_settings", &ui_open_settings},
                                       {nullptr, nullptr}};
     lua_getglobal(L, "helix");
     lua_newtable(L);

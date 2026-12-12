@@ -465,4 +465,31 @@ TEST_CASE_METHOD(SettingsFx,
     CHECK(screen->row_for("step") != nullptr);
 }
 
+TEST_CASE_METHOD(SettingsFx, "helix.ui.open_settings opens another plugin's settings once",
+                 "[plugin][plugin_settings]") {
+    HostRig rig(enabled_all({{"subscribe-demo", {}}, {"widget-demo", {}}}));
+    rig.host->load_from("tests/fixtures/plugins");
+    LuaRuntime* rt = rig.host->runtime("subscribe-demo");
+    REQUIRE(rt);
+    REQUIRE(rt->run_string(R"(first = helix.ui.open_settings("widget-demo")
+        again = helix.ui.open_settings("widget-demo")
+        none = helix.ui.open_settings("subscribe-demo")
+        unknown = helix.ui.open_settings("not-loaded"))",
+                           "t"));
+    drain();
+    auto bool_global = [rt](const char* name) {
+        lua_getglobal(rt->state(), name);
+        bool v = lua_toboolean(rt->state(), -1);
+        lua_pop(rt->state(), 1);
+        return v;
+    };
+    CHECK(bool_global("first"));
+    CHECK(bool_global("again"));
+    CHECK_FALSE(bool_global("none"));    // no settings and no settings_overlay
+    CHECK_FALSE(bool_global("unknown")); // not loaded
+    PluginSettingsOverlay* screen = rig.host->settings_screen("widget-demo");
+    REQUIRE(screen);
+    CHECK(screen->row_for("step") != nullptr);
+}
+
 #endif // HELIX_HAS_PLUGINS
