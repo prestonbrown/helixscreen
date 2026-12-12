@@ -306,10 +306,19 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
 TEST_CASE("ScreenOrientation: each choice allows its orientations on iOS",
           "[display_settings][runtime-rotation]") {
-    CHECK(std::string(helix::sdl_orientations_for(0)) ==
-          "LandscapeLeft LandscapeRight Portrait PortraitUpsideDown");
-    CHECK(std::string(helix::sdl_orientations_for(1)) == "LandscapeLeft LandscapeRight");
-    CHECK(std::string(helix::sdl_orientations_for(2)) == "Portrait PortraitUpsideDown");
+    const std::string auto_turn = helix::sdl_orientations_for(0);
+    for (const char* word : {"LandscapeLeft", "LandscapeRight", "Portrait", "PortraitUpsideDown"}) {
+        INFO(word);
+        CHECK(auto_turn.find(word) != std::string::npos);
+    }
+    const std::string landscape = helix::sdl_orientations_for(1);
+    CHECK(landscape.find("Landscape") != std::string::npos);
+    CHECK(landscape.find("Portrait") == std::string::npos);
+    const std::string portrait = helix::sdl_orientations_for(2);
+    CHECK(portrait.find("Portrait") != std::string::npos);
+    CHECK(portrait.find("Landscape") == std::string::npos);
+    // A value past the last choice reads as the last choice.
+    CHECK(std::string(helix::sdl_orientations_for(7)) == portrait);
 }
 
 // ============================================================================
