@@ -201,11 +201,9 @@ describe("an OOM kill's CMA and GPU evidence", () => {
     expect(k.gpuMemKb).toBeUndefined();
   });
 
-  it("counts the GPU memory RSS leaves out in the app's share", () => {
-    expect(appShareOfMemory(oomKill(PI_KILL)!)).toBeCloseTo((175008 + 98304) / 747836, 4);
-    expect(crashFingerprint(PI_KILL)).toBe("OOM-app/pi/1.2.0-alpha.6");
-    const noGpu = { ...PI_KILL, kill_gpu_mem_kb: undefined };
-    expect(crashFingerprint(noGpu)).toBe("OOM/pi/system");
+  it("shows the GPU memory but leaves it out of the app's share", () => {
+    expect(appShareOfMemory(oomKill(PI_KILL)!)).toBeCloseTo(175008 / 747836, 4);
+    expect(crashFingerprint(PI_KILL)).toBe("OOM/pi/system");
   });
 
   it("puts CMA, the memory left and the GPU in the summary table", () => {

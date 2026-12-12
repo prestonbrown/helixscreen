@@ -124,13 +124,13 @@ export function oomPlatform(report: CrashReport): string {
 export const APP_OOM_SHARE = 0.3;
 
 /**
- * The app's memory as a share of MemTotal: its peak RSS plus the GPU memory its
- * last sample before the kill held, which RSS leaves out. Undefined when the RSS
- * or the total is unknown.
+ * The app's peak RSS as a share of MemTotal; undefined when either is unknown.
+ * The GPU memory the record carries is shown, not counted: a scanout buffer shared
+ * between the display and render drivers can appear in both drivers' fdinfo.
  */
 export function appShareOfMemory(kill: OomKill): number | undefined {
   if (kill.peakRssKb === undefined || !kill.memTotalKb) return undefined;
-  return (kill.peakRssKb + (kill.gpuMemKb ?? 0)) / kill.memTotalKb;
+  return kill.peakRssKb / kill.memTotalKb;
 }
 
 /** Whether the app itself held enough memory to be the cause of its OOM kill. */

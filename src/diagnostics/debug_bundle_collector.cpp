@@ -31,6 +31,7 @@
 #include "printer_state.h"
 #include "printer_versions_state.h"
 #include "system/crash_history.h"
+#include "system/crash_record.h"
 #include "system/diag_upload_gate.h"
 #include "system/diagnostics.h"
 #include "system/helix_paths.h"
@@ -209,20 +210,26 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         // The raw crash record, while it still exists: the reporter rotates
         // crash.txt after reporting it on the next boot, so a bundle uploaded
         // before that still carries it.
-        auto crash_txt = collect_crash_txt(config_dir);
-        if (!crash_txt.empty()) {
+        const std::string raw_crash_txt = find_crash_txt(config_dir);
+        if (!raw_crash_txt.empty()) {
+            std::string crash_txt = sanitize_text_block(raw_crash_txt);
             if (auto report = take_kill_oom_report(crash_txt); !report.empty()) {
                 bundle["kill_oom_report"] = report;
             }
             bundle["crash_txt"] = crash_txt;
             // The dead run's own log: this process's ring starts after it, and on a
             // syslog or journal target the lines before the death survive only there.
-            const auto where = helix::logs::crash_predates_boot(
-                                   crash_record_epoch(crash_txt),
-                                   static_cast<long long>(std::time(nullptr)), read_uptime_s())
-                                   ? helix::logs::DeadRun::PreviousBoot
-                                   : helix::logs::DeadRun::ThisBoot;
-            auto previous = helix::logs::tail_previous_runs(kPreviousRunLogMaxLines, where);
+            // Its boot comes from the record's boot_id, read before sanitizing.
+            const auto now = static_cast<long long>(std::time(nullptr));
+            const double uptime = read_uptime_s();
+            const std::string record_boot = helix::crash_record::record_boot_id(raw_crash_txt);
+            const auto where = helix::logs::dead_run_boot(
+                record_boot,
+                helix::crash_record::record_boot_id(helix::crash_record::boot_id_line()),
+                crash_record_epoch(raw_crash_txt), now, uptime);
+            const long long boot_epoch = uptime >= 0 ? now - static_cast<long long>(uptime) : -1;
+            auto previous = helix::logs::tail_previous_runs(kPreviousRunLogMaxLines, where,
+                                                            record_boot, boot_epoch);
             if (!previous.empty()) {
                 bundle["previous_run_log"] = sanitize_text_block(previous);
             }
@@ -2936,10 +2943,8 @@ std::string DebugBundleCollector::collect_crash_report_txt(const std::string& co
     }
 }
 
-std::string DebugBundleCollector::collect_crash_txt(const std::string& config_dir) {
-    // The raw crash record: the key-and-value text crash_handler writes, not
-    // JSON. The config dir this install uses comes first, so an active
-    // crash.txt there wins over an older rotated one elsewhere.
+std::string DebugBundleCollector::find_crash_txt(const std::string& config_dir) {
+    // The raw crash record: the key-and-value text crash_handler writes, not JSON.
     std::vector<std::string> config_dirs = {config_dir, "config"};
 
     const char* home = std::getenv("HOME");
@@ -2955,36 +2960,49 @@ std::string DebugBundleCollector::collect_crash_txt(const std::string& config_di
         config_dirs.push_back(std::string(root) + "/config");
     }
 
-    // crash.txt first in every directory, then the rotated copies: the crash
-    // reporter rotates crash.txt to crash_1.txt after consuming it, so the raw
-    // file is usually only available as a rotated copy.
+    // The crash reporter rotates crash.txt to crash_1.txt after consuming it, so the
+    // raw file is usually only available as a rotated copy. The first config root
+    // holding any record decides, this install's own first; within it the newest record
+    // by its timestamp wins, so an old crash.txt never stands in for a newer rotated
+    // crash, and on a tie crash.txt comes first.
     static constexpr const char* suffixes[] = {"crash.txt", "crash_1.txt", "crash_2.txt",
                                                "crash_3.txt"};
-
+    std::string best;
     try {
-        for (const auto& suffix : suffixes) {
-            for (const auto& dir : config_dirs) {
+        for (const auto& dir : config_dirs) {
+            long long best_epoch = -2;
+            for (const auto& suffix : suffixes) {
                 std::string path = dir + "/" + suffix;
                 std::ifstream file(path);
                 if (!file.good()) {
                     continue;
                 }
-
                 std::ostringstream content;
                 content << file.rdbuf();
                 std::string result = content.str();
-
-                if (!result.empty()) {
+                if (result.empty()) {
+                    continue;
+                }
+                const long long epoch = crash_record_epoch(result);
+                if (epoch > best_epoch) {
                     spdlog::debug("[DebugBundle] Read {} from {}", suffix, path);
-                    return sanitize_text_block(result);
+                    best_epoch = epoch;
+                    best = std::move(result);
                 }
             }
+            if (!best.empty()) {
+                break;
+            }
         }
-        return {};
     } catch (const std::exception& e) {
         spdlog::debug("[DebugBundle] Failed to read crash.txt: {}", e.what());
-        return {};
     }
+    return best;
+}
+
+std::string DebugBundleCollector::collect_crash_txt(const std::string& config_dir) {
+    const std::string raw = find_crash_txt(config_dir);
+    return raw.empty() ? std::string{} : sanitize_text_block(raw);
 }
 
 std::vector<std::string> DebugBundleCollector::take_kill_oom_report(std::string& crash_txt) {

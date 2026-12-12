@@ -18,9 +18,12 @@
 #pragma once
 
 #include <csignal>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <sys/resource.h>
+#include <sys/types.h>
 #include <vector>
 
 namespace helix::crash_record {
@@ -47,7 +50,18 @@ bool write_external(const std::string& path, int sig, const char* version, long 
 
 /// Write @p record into @p path under write_external()'s rules: a record modified at or
 /// after @p process_started stays, an older one is replaced. Returns true when written.
+/// A record that does not fit (a full or size-limited filesystem) is written again
+/// without its kill_oom_report lines, so the kill's cause and numbers are never lost
+/// to the report riding with them.
 bool write_record_if_absent(const std::string& path, std::string_view record, long process_started);
+
+/// "boot_id:<uuid>\n" for the boot this process runs in (/proc/sys/kernel/random/boot_id),
+/// or "" where the kernel has none. Read on the first call, which must not come from a
+/// signal handler; later calls only return the cached line.
+const char* boot_id_line();
+
+/// The `boot_id:` value of a crash record's text; "" when it has none.
+std::string record_boot_id(std::string_view record);
 
 // Deaths by signal, as the supervisor sees them
 
@@ -157,8 +171,9 @@ struct DrmClientMemory {
 };
 
 /// The DRM client an fdinfo text describes; nullopt for an fd that is not a DRM node.
-/// Memory is the sum of drm-total-<region>, or of the older drm-memory-<region> when the
-/// driver prints no drm-total-; values are bytes unless they say KiB or MiB.
+/// Memory is the sum of drm-resident-<region>: buffers in memory now. A driver that
+/// prints none falls back to drm-total-<region>, then to the older drm-memory-<region>.
+/// Values are bytes unless they say KiB, MiB or GiB.
 std::optional<DrmClientMemory> parse_drm_fdinfo(std::string_view fdinfo);
 
 /// A process's GPU memory: what its DRM clients hold, which RSS does not count.
@@ -170,10 +185,47 @@ struct GpuMemorySample {
 /// @p clients folded into one sample, each client id counted once.
 GpuMemorySample sum_drm_clients(const std::vector<DrmClientMemory>& clients);
 
-/// Read @p pid's DRM clients from /proc/<pid>/fd and fdinfo. Empty on a process with
-/// none, or where /proc cannot be read. A /dev/dri node whose fdinfo has no drm-driver
-/// line (a kernel without DRM fdinfo stats) is named by its node ("card1").
-GpuMemorySample read_gpu_memory(long pid);
+/// A driver name as a kill record and the crash worker carry it: letters, digits, '_'
+/// and '-' only, at most kOomInvokerMaxChars.
+std::string driver_token(std::string_view driver);
+
+/// Read @p pid's DRM clients from <proc_root>/<pid>/fd and fdinfo. Empty on a process
+/// with none, or where /proc cannot be read. A /dev/dri node whose fdinfo has no
+/// drm-driver line (a kernel without DRM fdinfo stats) is named by its node ("card1").
+GpuMemorySample read_gpu_memory(long pid, const std::string& proc_root = "/proc");
+
+/// How wait_for_child() ended.
+enum class ChildWaitOutcome {
+    Exited,        ///< the child was reaped: status and usage hold its wait4() result
+    StopRequested, ///< stop_requested() turned true; the child still runs
+    Error,         ///< wait4() failed for good (ECHILD, ...): error holds its errno
+};
+
+struct ChildWaitResult {
+    ChildWaitOutcome outcome = ChildWaitOutcome::Error;
+    int status = 0;
+    struct rusage usage {};
+    int error = 0;
+};
+
+/// What wait_for_child() calls while it waits.
+struct ChildWaitHooks {
+    /// A pidfd for the child, or -1 (no pidfd_open: a kernel before 5.3), in which case
+    /// the wait blocks without samples. wait_for_child() closes it.
+    std::function<int(pid_t)> open_pidfd;
+    /// Called every sample_interval_ms while the child runs; false stops the sampling
+    /// (the child holds no GPU), and the wait then blocks.
+    std::function<bool()> sample;
+    /// Checked before every wait and after every sample: a stop signal's flag.
+    std::function<bool()> stop_requested;
+    int sample_interval_ms = 5000;
+};
+
+/// Wait for @p child to die, reaping @p splash_pid (set to 0 once reaped) on the way,
+/// and sampling the child while it runs. Signal handlers installed without SA_RESTART
+/// end a blocked wait early, so a stop request is seen at once; one that lands during a
+/// sample is seen right after it.
+ChildWaitResult wait_for_child(pid_t child, pid_t& splash_pid, const ChildWaitHooks& hooks);
 
 /// Evidence about a SIGKILL death. Every field is optional: -1 or "" when unknown.
 struct KillEvidence {

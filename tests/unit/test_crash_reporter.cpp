@@ -257,6 +257,13 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     CHECK(text.find("CMA free:  250000 kB of 262144 kB after the kill\n") != std::string::npos);
     CHECK(text.find("GPU:       v3d vc4, 98304 kB at the last sample, peak 131072 kB\n") !=
           std::string::npos);
+
+    // A driver that prints no memory: the drivers alone, no -1.
+    report.kill.gpu_mem_kb = -1;
+    report.kill.gpu_mem_peak_kb = -1;
+    const std::string bare = cr.report_to_text(report);
+    CHECK(bare.find("GPU:       v3d vc4\n") != std::string::npos);
+    CHECK(bare.find("-1") == std::string::npos);
 }
 
 TEST_CASE_METHOD(CrashReporterTestFixture,

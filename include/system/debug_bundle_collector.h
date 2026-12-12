@@ -387,9 +387,13 @@ class DebugBundleCollector {
     /// Read crash_report.txt from config_dir (persists after crash.txt consumed)
     static std::string collect_crash_report_txt(const std::string& config_dir);
 
-    /// Read the newest raw crash record: crash.txt in config_dir, then in the
-    /// other config roots, then the rotated crash_1.txt to crash_3.txt
+    /// The newest crash record (find_crash_txt()), sanitized
     static std::string collect_crash_txt(const std::string& config_dir);
+
+    /// collect_crash_txt()'s record before sanitizing: in the first config root holding
+    /// one (@p config_dir first), the newest of crash.txt and its rotated copies by its
+    /// `timestamp:`.
+    static std::string find_crash_txt(const std::string& config_dir);
 
     /// Take the watchdog's copy of the kernel OOM report (its `kill_oom_report:`
     /// lines) out of @p crash_txt and return it, one kernel log line each. The
