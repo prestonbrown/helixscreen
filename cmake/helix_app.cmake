@@ -8,9 +8,10 @@
 #   HELIX_APP_KIND  "shared" (Android loads libmain.so) or "bundle" (an iOS .app)
 # and optionally HELIX_SDL2_TARGET, the SDL2 target to link (default SDL2, the
 # shared library; an iOS app, which loads no bundled dylib, names SDL2-static),
-# and HELIX_APP_REPLACED_SOURCES, paths under src/ the platform builds its own
-# implementation of instead, and afterwards adds its platform define, HELIX_BINARY_VARIANT, its own libraries
-# and anything else only that platform builds.
+# and afterwards adds its platform define, HELIX_BINARY_VARIANT, its own libraries
+# and anything else only that platform builds. It may also set
+# HELIX_APP_REPLACED_SOURCES before include(): paths under src/ that the platform
+# replaces with its own implementation, left out of the shared source list.
 
 if(NOT PROJECT_ROOT OR NOT HELIX_APP_KIND MATCHES "^(shared|bundle)$")
     message(FATAL_ERROR "set PROJECT_ROOT and HELIX_APP_KIND (shared|bundle) before including helix_app.cmake")
