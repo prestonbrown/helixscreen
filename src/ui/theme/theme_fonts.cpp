@@ -224,6 +224,8 @@ void theme_manager_register_responsive_fonts(lv_display_t* display) {
     helix::ui::icon::invalidate_font_cache();
     ui_button_invalidate_icon_font_cache();
     ui_split_button_invalidate_icon_font_cache();
+    // The live recolor tells muted text by these tokens' faces.
+    helix::theme::detail::invalidate_muted_text_fonts();
 }
 
 // A base font token (font_body) carries no size suffix after the font_

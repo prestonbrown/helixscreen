@@ -38,6 +38,10 @@ inline constexpr const char* kSizeSuffixes[] = {"_micro", "_tiny",   "_small",  
                                                 "_large", "_xlarge", "_xxlarge"};
 inline constexpr int kSizeSuffixCount = sizeof(kSizeSuffixes) / sizeof(kSizeSuffixes[0]);
 
+/// Drop the live recolor's memo of the faces the muted text tokens name, so the
+/// next recolor reads them again; called whenever those tokens are re-pointed.
+void invalidate_muted_text_fonts();
+
 /// Tier number of a size suffix, or -1 when `suffix` is not on the ladder.
 int tier_for_suffix(const char* suffix);
 
