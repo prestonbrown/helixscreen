@@ -452,6 +452,9 @@ void TempGraphOverlay::cleanup() {
 
 void TempGraphOverlay::on_ui_destroyed() {
     chip_row_ = nullptr;
+    for (auto& s : series_) {
+        s.chip = nullptr;
+    }
     graph_container_ = nullptr;
     nozzle_strip_ = nullptr;
     bed_strip_ = nullptr;
@@ -489,9 +492,6 @@ bool TempGraphOverlay::embed_in(Mode mode, lv_obj_t* container) {
 }
 
 void TempGraphOverlay::before_show() {
-    // The pairing must survive a navbar panel switch.
-    helix::nav::register_overlay(overlay_root_, this, true);
-
     // Sync the declarative mode subject on every open: the caller may have chosen
     // a different mode than last time. XML bindings (strip visibility via
     // bind_flag_if_not_eq, graph_outer width via temp_graph_full_width
