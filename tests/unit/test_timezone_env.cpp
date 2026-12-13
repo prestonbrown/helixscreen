@@ -508,6 +508,14 @@ TEST_CASE("timezone_env: posix_local_to_utc places a wall-clock time by a POSIX 
         CHECK(at(rule, 2026, 3, 29, 1, 0, 29) == 1774746029);
         CHECK(at(rule, 2026, 3, 29, 2, 0, 30) == 1774746030);
     }
+    SECTION("a negative transition time is the previous day's clock") {
+        // Nuuk: summer time starts at -1:00 on the last Sunday of March, which
+        // is Saturday 23:00 (2026-03-28). 22:59:59 at UTC-2 and Sunday 00:00
+        // at UTC-1 are one second apart.
+        const char* nuuk = "<-02>2<-01>,M3.5.0/-1,M10.5.0/0";
+        CHECK(at(nuuk, 2026, 3, 28, 22, 59, 59) == 1774745999);
+        CHECK(at(nuuk, 2026, 3, 29, 0, 0, 0) == 1774746000);
+    }
     SECTION("summer time named without rules follows the US rules, as libc does") {
         CHECK(at("EST5EDT", 2026, 7, 15, 12, 0, 0) == 1784131200);
         CHECK(at("EST5EDT", 2026, 1, 15, 12, 0, 0) == 1768496400);
