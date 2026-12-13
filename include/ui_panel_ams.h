@@ -277,9 +277,6 @@ class AmsPanel : public PanelBase {
     lv_obj_t* slot_grid_ = nullptr; ///< Container for dynamically created slots
     helix::ui::WidgetRef lane_row_; ///< slot_grid_'s parent, the row the lanes scroll in
 
-    /// A settling pass for the bypass card's room is queued.
-    bool bypass_settle_pending_ = false;
-
     // === Filament Path Canvas ===
 
     helix::ui::WidgetRef path_canvas_; ///< Filament path visualization widget

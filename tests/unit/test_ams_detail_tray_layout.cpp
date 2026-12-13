@@ -24,7 +24,6 @@
 #include "../test_helpers/lvgl_assert_count.h"
 #include "../test_helpers/scoped_geometry.h"
 #include "../test_helpers/toolchanger_test_helper.h"
-#include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_tray_projection.h"
@@ -34,13 +33,11 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix/ui/text_metrics.h"
 #include "panel_widget_size.h"
-#include "settings_manager.h"
 #include "src/ui/filament/ui_ams_detail_env_pill.h"
 #include "src/ui/filament/ui_ams_detail_labels.h"
 #include "src/ui/filament/ui_ams_detail_tray.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
 #include "src/ui/filament/ui_filament_path_plan.h"
-#include "test_helpers/backend_harness.h"
 #include "theme_manager.h"
 
 #include <algorithm>
@@ -62,7 +59,6 @@ class AmsTrayPanelFixture : public helix::test::AmsTrayPanelHarness {
     // Each case lays its unit out from nothing: the label rows another case kept are not its.
     AmsTrayPanelFixture() {
         helix::ui::ams_tray::s_tray.label_rows = {};
-        helix::ui::ams_tray::s_tray.bypass_reserve = 0;
     }
     /// A tool changer has no housing, and flat spools stand in none, so build()
     /// finds no tray for either.
@@ -3064,64 +3060,6 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     // With room beside or below the unit (the 800x400 and 1024x500 hosts), it grows.
     if (size == 1 || size == 2)
         CHECK(card > helix::ui::bypass_spool_box_size());
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS unit art: the bypass spool stands clear of a drawn unit at every size",
-                 "[ams][tray][ui_integration][unit-art][bypass]") {
-    const auto dims = GENERATE(std::array<int32_t, 4>{800, 480, 800, 400},
-                               std::array<int32_t, 4>{480, 320, 480, 270},
-                               std::array<int32_t, 4>{480, 272, 480, 220});
-    host_sized(dims[0], dims[1], dims[2], dims[3]);
-    // An AD5X IFS: its drawing fills the column's width at the small sizes.
-    auto ifs = std::make_unique<helix::test::StartedBackend<helix::AmsBackendAd5xIfs>>();
-    ifs->fire_status(nlohmann::json{{"ifs",
-                                     {{"connected", true},
-                                      {"error", nullptr},
-                                      {"channel_count", 4},
-                                      {"state", 5},
-                                      {"activity", "ready"},
-                                      {"activity_channel", 0},
-                                      {"active_channel", 0},
-                                      {"loaded_channels", {1, 2, 3, 4}},
-                                      {"moving_channels", nlohmann::json::array()},
-                                      {"pending_insert_channels", nlohmann::json::array()},
-                                      {"params", nlohmann::json::object()}}}});
-    auto& settings = helix::SettingsManager::instance();
-    const bool forced = settings.get_ams_force_bypass_controls();
-    settings.set_ams_force_bypass_controls(true);
-    AmsState::instance().set_backend(std::move(ifs));
-    AmsState::instance().sync_from_backend();
-    build_panel(/*tool_changer=*/false);
-    // A layout asked for again runs off the update queue.
-    for (int i = 0; i < 4; ++i) {
-        process_lvgl(30);
-        helix::ui::UpdateQueue::instance().drain();
-        lv_obj_update_layout(test_screen());
-    }
-    settings.set_ams_force_bypass_controls(forced);
-    lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
-    REQUIRE(drawing != nullptr);
-    REQUIRE_FALSE(lv_obj_is_hidden(drawing));
-    auto& w = helix::AmsPanelTestAccess::bypass(*panel_);
-    REQUIRE(w.valid());
-    REQUIRE_FALSE(lv_obj_is_hidden(w.box));
-    lv_area_t b, art;
-    lv_obj_get_coords(w.box, &b);
-    lv_obj_get_coords(drawing, &art);
-    std::vector<int32_t> edge;
-    REQUIRE(helix::ui::unit_art_row_right_edges(drawing, edge));
-    // From its material label down, every row of the drawing ends left of the card.
-    const int32_t from = std::max(b.y1 - helix::ui::bypass_spool_label_room(), art.y1);
-    const int32_t to = std::min(b.y2, art.y1 + (int32_t)edge.size() - 1);
-    int32_t reach = INT32_MIN;
-    for (int32_t y = from; y <= to; ++y) {
-        const int32_t x = edge[static_cast<size_t>(y - art.y1)];
-        if (x >= 0)
-            reach = std::max(reach, art.x1 + x);
-    }
-    CAPTURE(dims[0], dims[1], b.x1, b.y1, b.x2, b.y2, reach);
-    CHECK(reach < b.x1);
 }
 
 TEST_CASE_METHOD(

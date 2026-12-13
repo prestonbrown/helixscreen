@@ -1359,23 +1359,7 @@ void AmsOverviewPanel::update_page_bypass_widgets_position() {
         return;
     }
     lv_obj_update_layout(path_container_);
-    if (!helix::ui::ams_detail_place_bypass_spool(detail_path_canvas_, page_bypass_widgets_) ||
-        bypass_settle_pending_)
-        return;
-    // Once this layout is done: the drawn unit makes room for the card, or takes it back, and
-    // the page is laid out again.
-    bypass_settle_pending_ = true;
-    object_lifetime_.defer("AmsOverviewPanel::settle_bypass_room", [this]() {
-        bypass_settle_pending_ = false;
-        if (!page_bypass_widgets_.valid() || !detail_path_canvas_ || !path_container_)
-            return;
-        lv_obj_update_layout(path_container_);
-        if (!helix::ui::ams_detail_place_bypass_spool(detail_path_canvas_, page_bypass_widgets_,
-                                                      /*settle=*/true))
-            return;
-        if (auto* backend = AmsState::instance().get_backend())
-            show_current_page(backend->get_system_info(), /*relayout=*/true);
-    });
+    helix::ui::ams_detail_place_bypass_spool(detail_path_canvas_, page_bypass_widgets_);
 }
 
 // Multi-unit Navigation

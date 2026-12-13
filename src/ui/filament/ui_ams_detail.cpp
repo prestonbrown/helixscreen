@@ -372,15 +372,6 @@ void stagger_spool_rows(helix::ui::WidgetRef slot_widgets[], int count, const Am
 }
 } // namespace
 
-namespace {
-/// The width a unit view's row of slots lays out in: @p slot_area's, less the column kept free
-/// for the bypass card.
-int32_t slot_row_width(lv_obj_t* slot_area, int unit_index) {
-    const int32_t width = lv_obj_get_content_width(slot_area);
-    return width - s_tray.bypass_reserve_for(unit_index, width);
-}
-} // namespace
-
 AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
                                             helix::ui::WidgetRef slot_widgets[], int max_slots,
                                             int unit_index, lv_event_cb_t click_cb,
@@ -425,7 +416,7 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
                     !drawn && shell && tray::unit_shell_face_art(*shell, count) != nullptr);
     lv_obj_t* slot_area = lv_obj_get_parent(w.slot_grid);
     lv_obj_update_layout(slot_area);
-    int32_t available_width = slot_row_width(slot_area, unit_index);
+    int32_t available_width = lv_obj_get_content_width(slot_area);
     result.layout = helix::ui::ams_detail_slot_layout(available_width, count);
 
     // ams_slot_view.xml wires these to each slot's press, release and lost press.
@@ -703,10 +694,7 @@ bool place_unit_view_art(lv_obj_t* container, const helix::ui::WidgetRef slot_wi
     // stands centered on the lanes instead, and the lane picker covers lanes that come out
     // narrower than a finger.
     const float drawn_share = geom->drawn[2] - geom->drawn[0];
-    // The slots leave a column free for the bypass card (bypass_reserve_for()): so does the
-    // drawing.
-    const int32_t content_w = lv_obj_get_content_width(container);
-    const float room = (float)(content_w - s_tray.bypass_reserve_for(unit_index, content_w));
+    const float room = (float)lv_obj_get_content_width(container);
     const bool capped = drawn_share > 0.0f && room > 0.0f && width * drawn_share > room;
     if (capped)
         width = room / drawn_share;
@@ -1483,7 +1471,7 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
         // Still set slot_width/overlap as fallback for get_slot_x() computed positions
         lv_obj_t* slot_area = lv_obj_get_parent(slot_grid);
         lv_obj_update_layout(slot_area);
-        int32_t available_width = slot_row_width(slot_area, unit_index);
+        int32_t available_width = lv_obj_get_content_width(slot_area);
         auto layout = helix::ui::ams_detail_slot_layout(available_width, slot_count);
         ui_filament_path_canvas_set_slot_width(canvas, layout.slot_width);
         ui_filament_path_canvas_set_slot_overlap(canvas, layout.overlap);

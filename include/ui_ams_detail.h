@@ -202,12 +202,7 @@ bool ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid);
 /// as large as the unit's spools, as far as the room right of the unit allows, and moved right
 /// to clear the unit; then the environment pill rises clear of it. A hidden spool gives the
 /// canvas back its default spot.
-/// A card with no clear spot needs the drawn unit to leave a column free at its right, and a
-/// spool leaving the path gives that column back. A layout passes through spots it leaves, so
-/// that is decided on a settling pass (@p settle), which the caller runs once its layout is done.
-/// @return without @p settle, true when a settling pass is wanted; with it, true when the unit
-/// view must be laid out again.
-bool ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidgets& w, bool settle = false);
+void ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidgets& w);
 
 /// The unit view's environment pill rises clear of the bypass spool overlay beside @p canvas,
 /// or back to its place when the overlay no longer reaches it. The owner of the overlay calls

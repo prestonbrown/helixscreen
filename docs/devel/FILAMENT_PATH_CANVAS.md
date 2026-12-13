@@ -759,10 +759,6 @@ under them. The buffer covers the canvas alone, so scrolling costs no memory: ea
 and moves the bypass spool and the endless-spool arrows with it.
 
 A drawn unit's row (a tray or the unit's own drawing) still fits its lanes to the width.
-Where the bypass card fits neither beside nor below the drawing, a settling pass after the
-layout asks the row for a column at its right, the card with a gap each side, for that unit at
-that width (`TrayState::bypass_reserve_for()`): the slots and the drawing lay out narrower
-and the card stands beside them (`src/ui/filament/ui_ams_detail_labels.cpp#ams_detail_place_bypass_spool`).
 
 ---
 

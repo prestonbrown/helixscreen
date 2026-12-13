@@ -962,17 +962,7 @@ void AmsPanel::sync_bypass_path() {
 void AmsPanel::update_bypass_spool_position() {
     if (!bypass_widgets_.valid() || !path_canvas_)
         return;
-    if (!helix::ui::ams_detail_place_bypass_spool(path_canvas_, bypass_widgets_) ||
-        bypass_settle_pending_)
-        return;
-    bypass_settle_pending_ = true;
-    object_lifetime_.defer("AmsPanel::settle_bypass_room", [this]() {
-        bypass_settle_pending_ = false;
-        if (!panel_ || !bypass_widgets_.valid() || !path_canvas_)
-            return;
-        relayout_if_capped(helix::ui::ams_detail_place_bypass_spool(path_canvas_, bypass_widgets_,
-                                                                    /*settle=*/true));
-    });
+    helix::ui::ams_detail_place_bypass_spool(path_canvas_, bypass_widgets_);
 }
 
 void AmsPanel::update_bypass_spool_from_state() {
