@@ -368,7 +368,8 @@ def ready_with(helix, settings=None, status=None, kinematics="corexy", variables
         return out
 
     apis.query_objects.side_effect = query
-    apis.get_object_list.return_value = ["print_stats", "virtual_sdcard", "toolhead"]
+    apis.get_object_list.return_value = ["print_stats", "virtual_sdcard", "toolhead"] + \
+        (["save_variables"] if variables is not None else [])
     apis.subscribe_objects.return_value = status or {}
     run(helix.plr.on_klippy_ready())
 
@@ -675,6 +676,28 @@ RESTORE_SWITCH_CASES = [("0", True), (0.5, True), (False, True), (None, True), (
 def test_the_restore_switch_reads_one_way(value, firmware_on):
     variables = {} if value == "unset" else {"save_restore": value}
     assert helix_plr.firmware_prompts_recovery(ZRESTORE_SECTIONS, variables) is firmware_on
+
+
+def test_a_restore_switch_changed_mid_session_is_followed(helix):
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    ready_with(helix, ZRESTORE_SECTIONS, variables={"save_restore": 1})
+    assert "save_variables" in helix.klippy_apis.subscribe_objects.call_args.args[0]
+    assert plr_entry(helix)["reason"] == "firmware_recovery"
+
+    # SAVE_ZMOD_DATA SAVE_RESTORE=0, no Klipper restart.
+    run(helix.plr.on_status_update({"save_variables": {"variables": {"save_restore": 0}}}))
+    assert helix.plr.firmware_prompt is False
+    assert plr_entry(helix)["available"] is True
+
+    run(helix.plr.on_status_update({"save_variables": {"variables": {"save_restore": 1}}}))
+    assert plr_entry(helix)["reason"] == "firmware_recovery"
+
+
+def test_save_variables_mean_nothing_without_the_restore_macros(helix):
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    ready_with(helix, variables={"save_restore": 1})
+    run(helix.plr.on_status_update({"save_variables": {"variables": {"save_restore": 1}}}))
+    assert helix.plr.firmware_prompt is False
 
 
 def test_the_restore_macros_are_matched_whatever_their_case(helix):

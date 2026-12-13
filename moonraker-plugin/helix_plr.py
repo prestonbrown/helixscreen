@@ -1040,8 +1040,10 @@ class HelixPlr:
         # its configfile is read.
         self.guard = GUARD_UNREAD  # type: Optional[str]
         # firmware_prompts_recovery() of the last configfile read; None until
-        # one succeeds, which blocks every resume.
+        # one succeeds, which blocks every resume. With the macros defined,
+        # save_variables updates keep it current (on_status_update).
         self.firmware_prompt = None  # type: Optional[bool]
+        self._prompt_macros = False
         self.gantry_settings = None  # type: Optional[Dict[str, Any]]
         self._writing = False
         self._macro_vars = {}  # type: Dict[str, Tuple[str, ...]]
@@ -1255,7 +1257,8 @@ class HelixPlr:
         # unknown blocks every resume. Klipper counts as ready for a resume
         # only once this is decided.
         if isinstance(settings, dict):
-            if not firmware_prompt_macros(settings):
+            self._prompt_macros = firmware_prompt_macros(settings)
+            if not self._prompt_macros:
                 self.firmware_prompt = False
             else:
                 try:
@@ -1267,8 +1270,12 @@ class HelixPlr:
                     logging.warning("HelixPrint: PLR could not read save_variables: %s", e)
         self.klippy_ready = True
         self._klippy_generation += 1
+        subscription = snapshot_objects(objects)
+        if self._prompt_macros and "save_variables" in (objects or ()):
+            # The firmware's restore switch, followed live (on_status_update).
+            subscription["save_variables"] = None
         try:
-            status = await apis.subscribe_objects(snapshot_objects(objects))
+            status = await apis.subscribe_objects(subscription)
         except Exception as e:
             logging.warning("HelixPrint: PLR could not subscribe: %s", e)
             return GUARD_UNREAD
@@ -1325,6 +1332,25 @@ class HelixPlr:
             if isinstance(fields, dict):
                 self.status.setdefault(name, {}).update(fields)
 
+    def _follow_restore_switch(self, status: Any) -> None:
+        """A save_variables update moves the firmware marker while the restore
+        macros are defined: SAVE_ZMOD_DATA SAVE_RESTORE needs no restart."""
+        if not self._prompt_macros or not isinstance(status, dict):
+            return
+        variables = _obj(status, "save_variables").get("variables")
+        if not isinstance(variables, dict):
+            return
+        prompt = restore_switch_on(variables)
+        if prompt == self.firmware_prompt:
+            return
+        self.firmware_prompt = prompt
+        # The saving switch's cached answer was decided under the old marker.
+        self._switch = (False, float("-inf"))
+        try:
+            self.helix.notify_features_changed()
+        except Exception as e:
+            logging.warning("HelixPrint: PLR could not announce the features: %s", e)
+
     async def _saving(self) -> bool:
         value, read_at = self._switch
         now = self.clock()
@@ -1342,6 +1368,7 @@ class HelixPlr:
 
     async def on_status_update(self, status: Dict[str, Any], *args: Any) -> None:
         self._merge(status)
+        self._follow_restore_switch(status)
         if self.job is None or self._writing or self.store_error is not None:
             return
         state = _obj(self.status, "print_stats").get("state", "")
