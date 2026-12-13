@@ -118,7 +118,7 @@ _run_abnormal_exit() {
     # main and uninstall modules — so the uninstall path's EXIT trap must run
     # cleanup_on_success too, or --uninstall silently leaks the scratch dir.
     local uninstall_sh="$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
-    run grep -E "^\s*trap .*_sweep_uninstalling_sentinel.* EXIT INT TERM" "$uninstall_sh"
+    run grep -E "^\s*trap .*_sweep_uninstalling_sentinel.* EXIT\$" "$uninstall_sh"
     [ "$status" -eq 0 ]
     echo "$output" | grep -q 'cleanup_on_success'
 }

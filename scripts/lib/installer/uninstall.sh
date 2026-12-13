@@ -776,10 +776,16 @@ uninstall() {
     # stop_service and rm -rf.  Swept at the end by clean_helix_state_dirs;
     # the trap covers the abort case so a stuck sentinel can't silently block
     # future update.service firings.
-    # Chained with the scratch-dir cleanup main.sh arms: a trap REPLACES the
-    # previous handler for a signal, and install.sh bundles both modules, so
-    # setting only the sweep here would disarm cleanup on the --uninstall path.
-    trap '_sweep_uninstalling_sentinel; type cleanup_on_success >/dev/null 2>&1 && cleanup_on_success' EXIT INT TERM
+    # Chained with the exit report and scratch-dir cleanup main.sh arms: a trap
+    # REPLACES the previous handler for a signal, and install.sh bundles both
+    # modules, so setting only the sweep here would disarm both on the
+    # --uninstall path. The status is read first because the sweep overwrites
+    # $?. INT/TERM exit with the shell's 128+N status so the EXIT trap runs
+    # and the script does not carry on after the signal.
+    # shellcheck disable=SC2154  # _uninstall_rc is assigned inside the trap string
+    trap '_uninstall_rc=$?; _sweep_uninstalling_sentinel; type installer_exit_report >/dev/null 2>&1 && installer_exit_report "$_uninstall_rc"; type cleanup_on_success >/dev/null 2>&1 && cleanup_on_success' EXIT
+    trap 'STEP_FAIL_REASON=interrupted; exit 130' INT
+    trap 'STEP_FAIL_REASON=interrupted; exit 143' TERM
     _drop_uninstalling_sentinel
 
     # Remove the [update_manager helixscreen] section FIRST, before any files
