@@ -1261,10 +1261,13 @@ class HelixPlr:
             if not self._prompt_macros:
                 self.firmware_prompt = False
             else:
+                token = self._ready_token
                 try:
                     found = await self._query({"save_variables": ["variables"]})
                     variables = _obj(found, "save_variables").get("variables")
-                    self.firmware_prompt = firmware_prompts_recovery(settings, variables)
+                    # A ready that started meanwhile has already written its own.
+                    if self._ready_token is token:
+                        self.firmware_prompt = firmware_prompts_recovery(settings, variables)
                 except Exception as e:
                     # Unread: keep the last answer, or stay unknown.
                     logging.warning("HelixPrint: PLR could not read save_variables: %s", e)
