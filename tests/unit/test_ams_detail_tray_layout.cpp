@@ -24,6 +24,7 @@
 #include "config.h"
 #include "filament_tube_stroker.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "settings_manager.h"
 #include "src/ui/ui_filament_path_internal.h"
 #include "src/ui/ui_filament_path_plan.h"
 #include "theme_manager.h"
@@ -971,4 +972,30 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     lv_obj_t* arrows = lv_obj_find_by_name(panel_obj_, "endless_arrows");
     REQUIRE(arrows != nullptr);
     CHECK_FALSE(lv_obj_has_flag(arrows, LV_OBJ_FLAG_HIDDEN));
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS panel: a bypass change lays the path out before the spool is placed",
+                 "[ams][tray][ui_integration][bypass]") {
+    // AFC's bypass is virtual: drawn while disengaged only with the setting on.
+    struct AlwaysShow {
+        bool was = helix::SettingsManager::instance().get_ams_always_show_bypass_spool();
+        AlwaysShow() {
+            helix::SettingsManager::instance().set_ams_always_show_bypass_spool(true);
+        }
+        ~AlwaysShow() {
+            helix::SettingsManager::instance().set_ams_always_show_bypass_spool(was);
+        }
+    } always_show;
+    build("passive", 4);
+    lv_obj_t* path = helix::AmsPanelTestAccess::path_canvas(*panel_);
+    REQUIRE(path != nullptr);
+    REQUIRE(ui_filament_path_canvas_get_bypass_merge_pos(path, nullptr, nullptr));
+    // The path still lays out no bypass, as it does when the panel's bypass observers run
+    // before anything else redraws it.
+    ui_filament_path_canvas_set_show_bypass(path, false);
+    REQUIRE_FALSE(ui_filament_path_canvas_get_bypass_merge_pos(path, nullptr, nullptr));
+    helix::AmsPanelTestAccess::bypass_changed(*panel_);
+    // The spool has a merge line to stand on.
+    CHECK(ui_filament_path_canvas_get_bypass_merge_pos(path, nullptr, nullptr));
 }

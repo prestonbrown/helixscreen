@@ -22,6 +22,10 @@ class AmsPanelTestAccess {
     static lv_obj_t* path_canvas(const AmsPanel& p) {
         return p.path_canvas_;
     }
+    /// What the panel runs when bypass support or its state changes.
+    static void bypass_changed(AmsPanel& p) {
+        p.sync_bypass_path();
+    }
     /// Re-read the endless-spool relation from the backend into the arrows widget.
     static void update_endless_arrows(AmsPanel& p) {
         p.update_endless_arrows_from_backend();

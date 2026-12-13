@@ -251,6 +251,9 @@ class AmsPanel : public PanelBase {
     void setup_bypass_spool();
     void update_bypass_spool_position();
     void update_bypass_spool_from_state();
+    /// Bypass support or its state changed: the path takes the new bypass layout, then the
+    /// spool is placed on it.
+    void sync_bypass_path();
     void setup_endless_arrows();
     void update_endless_arrows_from_backend();
 

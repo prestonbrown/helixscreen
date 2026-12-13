@@ -374,14 +374,14 @@ void AmsPanel::init_subjects() {
     // after the panel is built.
     supports_bypass_observer_ = observe<int>(
         AmsState::instance().get_supports_bypass_subject(), this,
-        [](AmsPanel* self, int /*supported*/) { self->update_bypass_spool_from_state(); },
+        [](AmsPanel* self, int /*supported*/) { self->sync_bypass_path(); },
         AmsState::instance().get_subjects_lifetime());
 
     // The ring marks the node the printer is actually feeding from. Engaging
     // bypass touches no slot, so nothing else on this panel refreshes for it.
     bypass_active_observer_ = observe<int>(
         AmsState::instance().get_bypass_active_subject(), this,
-        [](AmsPanel* self, int /*active*/) { self->update_bypass_spool_from_state(); },
+        [](AmsPanel* self, int /*active*/) { self->sync_bypass_path(); },
         AmsState::instance().get_subjects_lifetime());
 
     // Under bypass the slot stays -2 while the toolhead sensor fills or empties.
@@ -857,6 +857,15 @@ void AmsPanel::update_bypass_spool_position() {
     lv_obj_get_content_coords(parent, &parent_abs);
     helix::ui::bypass_spool_set_position(bypass_widgets_, abs_cx - parent_abs.x1,
                                          abs_cy - parent_abs.y1);
+}
+
+void AmsPanel::sync_bypass_path() {
+    if (!path_canvas_)
+        return;
+    // The path lays the bypass out (or drops it) first, so the spool is placed on the merge
+    // line the path now draws.
+    update_path_canvas_from_backend();
+    update_bypass_spool_from_state();
 }
 
 void AmsPanel::update_bypass_spool_from_state() {
