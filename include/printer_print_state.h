@@ -885,6 +885,16 @@ class PrinterPrintState {
         plr_saved_file_gates_offer_ = gates;
     }
 
+    /// Discovery found a firmware that raises its own recovery prompt at boot
+    /// (plr_firmware_prompts_recovery()). Set by PrinterState::set_hardware.
+    [[nodiscard]] bool plr_firmware_prompts_recovery() const {
+        return plr_firmware_prompts_recovery_;
+    }
+
+    void set_plr_firmware_prompts_recovery(bool prompts) {
+        plr_firmware_prompts_recovery_ = prompts;
+    }
+
     /// The active recovery probe's capability marker (plr_parse_power_loss_signal
     /// owns the key and the presence rule). 1 once a status payload has carried
     /// it; Moonraker's explicit null for a subscribed-but-unpopulated field does
@@ -931,6 +941,14 @@ class PrinterPrintState {
     /// Main-thread only for reads.
     lv_subject_t* get_plr_interrupted_flag_subject() {
         return &plr_interrupted_flag_;
+    }
+
+    /// Whether the firmware that prompts its own recovery saves its record
+    /// (plr_parse_firmware_restore_switch): 1, the default, or 0. Frames
+    /// without save_variables leave it; the offer controller resets it on
+    /// the disconnect edge.
+    lv_subject_t* get_plr_firmware_restore_saving_subject() {
+        return &plr_firmware_restore_saving_;
     }
 
     /// True when the interrupted flag arrived as a boolean true. See
@@ -1528,6 +1546,7 @@ class PrinterPrintState {
     std::string pl_recovery_file_;
     std::optional<std::string> plr_saved_file_;
     bool plr_saved_file_gates_offer_ = false;
+    bool plr_firmware_prompts_recovery_ = false;
 
     // Active recovery probe capability marker (plr_parse_power_loss_signal).
     // Integer: 1 once the key has been seen (presence, not value).
@@ -1538,6 +1557,7 @@ class PrinterPrintState {
     // value (1/0, booleans only; plr_backend owns the wire key).
     lv_subject_t plr_resume_macro_{};
     lv_subject_t plr_interrupted_flag_{};
+    lv_subject_t plr_firmware_restore_saving_{};
 
     // Slicer progress from display_status (M73 gcode command)
     // When active, preferred over virtual_sdcard file-position progress

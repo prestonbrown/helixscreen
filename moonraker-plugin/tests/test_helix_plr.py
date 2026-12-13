@@ -353,19 +353,23 @@ def test_unlisted_guard(settings, status, qidi, expected):
     assert unlisted_guard(settings, status, qidi) == expected
 
 
-def ready_with(helix, settings=None, status=None, kinematics="corexy"):
-    """Klippy ready on a printer whose configfile holds `settings` and whose
-    subscription answers `status`."""
+def ready_with(helix, settings=None, status=None, kinematics="corexy", variables=None):
+    """Klippy ready on a printer whose configfile holds `settings`, whose
+    save_variables hold `variables` and whose subscription answers `status`."""
     apis = helix.klippy_apis
     cfg = {"printer": {"kinematics": kinematics}}
     cfg.update(settings or {})
 
     async def query(objects):
-        return {"configfile": {"settings": cfg},
-                "toolhead": {"axis_minimum": [0, 0, 0, 0], "axis_maximum": [220, 220, 250, 0]}}
+        out = {"configfile": {"settings": cfg},
+               "toolhead": {"axis_minimum": [0, 0, 0, 0], "axis_maximum": [220, 220, 250, 0]}}
+        if "save_variables" in objects and variables is not None:
+            out["save_variables"] = {"variables": variables}
+        return out
 
     apis.query_objects.side_effect = query
-    apis.get_object_list.return_value = ["print_stats", "virtual_sdcard", "toolhead"]
+    apis.get_object_list.return_value = ["print_stats", "virtual_sdcard", "toolhead"] + \
+        (["save_variables"] if variables is not None else [])
     apis.subscribe_objects.return_value = status or {}
     run(helix.plr.on_klippy_ready())
 
@@ -598,6 +602,136 @@ def test_a_model_listed_at_tier_0_reports_its_reason(helix, reason):
     ready_with(helix)
     entry = plr_entry(helix)
     assert (entry["available"], entry["reason"]) == (False, reason)
+
+
+ZRESTORE_SECTIONS = {"gcode_macro _zrestore": {"gcode": "RESPOND"},
+                     "gcode_macro _zrestore_ok": {"gcode": "ZRESTORE"}}
+
+
+def test_a_firmware_that_prompts_its_own_recovery_displaces_plr(helix):
+    # Listed at tier 1, but Z-Mod raises its own restore prompt: one recovery,
+    # the firmware's, whatever HelixScreen version asks.
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    run(helix.database.insert_item("helix-screen", "plr_user", {"enabled": True}))
+    ready_with(helix, ZRESTORE_SECTIONS)
+    entry = plr_entry(helix)
+    assert (entry["available"], entry["reason"], entry["saving"]) == \
+        (False, "firmware_recovery", False)
+    assert helix.plr.backend(run(helix.plr.profile())) == ("none", 0)
+    assert run(helix.plr._saving()) is False
+
+
+@pytest.mark.parametrize("section", sorted(ZRESTORE_SECTIONS))
+def test_one_restore_macro_alone_is_a_users_own(helix, section):
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    ready_with(helix, {section: ZRESTORE_SECTIONS[section]})
+    assert plr_entry(helix)["available"] is True
+    assert helix.plr.backend(run(helix.plr.profile())) == ("generic", 1)
+
+
+@pytest.mark.parametrize("variables", [None, {}, {"save_restore": 1}])
+def test_the_firmware_restore_counts_while_it_saves_its_record(helix, variables):
+    # Z-Mod saves its record unless SAVE_ZMOD_DATA SAVE_RESTORE=0; unset reads 1.
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    ready_with(helix, ZRESTORE_SECTIONS, variables=variables)
+    assert plr_entry(helix)["reason"] == "firmware_recovery"
+
+
+def test_a_firmware_restore_switched_off_leaves_plr_to_act(helix):
+    # SAVE_RESTORE=0: Z-Mod keeps its macros but saves no record, so its
+    # prompt never comes and the plugin's recovery is the only one.
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    ready_with(helix, ZRESTORE_SECTIONS, variables={"save_restore": 0})
+    assert plr_entry(helix)["available"] is True
+    assert helix.plr.firmware_prompt is False
+    assert helix.plr.backend(run(helix.plr.profile())) == ("generic", 1)
+
+
+def test_an_unread_restore_switch_leaves_the_marker_unknown(helix):
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    apis = helix.klippy_apis
+    cfg = {"printer": {"kinematics": "corexy"}}
+    cfg.update(ZRESTORE_SECTIONS)
+
+    async def query(objects):
+        if "save_variables" in objects:
+            raise RuntimeError("save_variables query timed out")
+        return {"configfile": {"settings": cfg},
+                "toolhead": {"axis_minimum": [0, 0, 0, 0], "axis_maximum": [220, 220, 250, 0]}}
+
+    apis.query_objects.side_effect = query
+    apis.get_object_list.return_value = ["print_stats", "virtual_sdcard", "toolhead"]
+    apis.subscribe_objects.return_value = {}
+    run(helix.plr.on_klippy_ready())
+    assert helix.plr.firmware_prompt is None
+
+
+# One rule for the switch, shared with the app's plr_parse_firmware_restore_switch:
+# an int that is not a bool counts as its value; anything else counts as on.
+RESTORE_SWITCH_CASES = [("0", True), (0.5, True), (False, True), (None, True), (0, False),
+                        (1, True), ("unset", True)]
+
+
+@pytest.mark.parametrize("value, firmware_on", RESTORE_SWITCH_CASES)
+def test_the_restore_switch_reads_one_way(value, firmware_on):
+    variables = {} if value == "unset" else {"save_restore": value}
+    assert helix_plr.firmware_prompts_recovery(ZRESTORE_SECTIONS, variables) is firmware_on
+
+
+def test_a_restore_switch_changed_mid_session_is_followed(helix):
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    ready_with(helix, ZRESTORE_SECTIONS, variables={"save_restore": 1})
+    assert "save_variables" in helix.klippy_apis.subscribe_objects.call_args.args[0]
+    assert plr_entry(helix)["reason"] == "firmware_recovery"
+
+    # SAVE_ZMOD_DATA SAVE_RESTORE=0, no Klipper restart.
+    run(helix.plr.on_status_update({"save_variables": {"variables": {"save_restore": 0}}}))
+    assert helix.plr.firmware_prompt is False
+    assert plr_entry(helix)["available"] is True
+
+    run(helix.plr.on_status_update({"save_variables": {"variables": {"save_restore": 1}}}))
+    assert plr_entry(helix)["reason"] == "firmware_recovery"
+
+
+def test_save_variables_mean_nothing_without_the_restore_macros(helix):
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    ready_with(helix, variables={"save_restore": 1})
+    run(helix.plr.on_status_update({"save_variables": {"variables": {"save_restore": 1}}}))
+    assert helix.plr.firmware_prompt is False
+
+
+def test_a_superseded_ready_does_not_overwrite_the_marker(helix):
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    apis = helix.klippy_apis
+    cfg = {"printer": {"kinematics": "corexy"}}
+    cfg.update(ZRESTORE_SECTIONS)
+    reads = []
+
+    async def query(objects):
+        if "save_variables" in objects:
+            reads.append(len(reads))
+            if len(reads) == 1:
+                # Ready A waits here while ready B runs to the end.
+                await helix.plr.on_klippy_ready()
+                return {"save_variables": {"variables": {"save_restore": 1}}}
+            return {"save_variables": {"variables": {"save_restore": 0}}}
+        return {"configfile": {"settings": cfg},
+                "toolhead": {"axis_minimum": [0, 0, 0, 0], "axis_maximum": [220, 220, 250, 0]}}
+
+    apis.query_objects.side_effect = query
+    apis.get_object_list.return_value = ["print_stats", "virtual_sdcard", "toolhead",
+                                         "save_variables"]
+    apis.subscribe_objects.return_value = {}
+    run(helix.plr.on_klippy_ready())
+    assert len(reads) == 2
+    assert helix.plr.firmware_prompt is False
+
+
+def test_the_restore_macros_are_matched_whatever_their_case(helix):
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    ready_with(helix, {"gcode_macro _ZRestore": {"gcode": "RESPOND"},
+                       "GCODE_MACRO _ZRESTORE_OK": {"gcode": "ZRESTORE"}})
+    assert plr_entry(helix)["reason"] == "firmware_recovery"
 
 
 def test_a_vendor_listing_never_acts(helix):
@@ -1467,6 +1601,7 @@ def power_cut_in_layer_4(plr, helix, data):
     record["heaters"]["heater_generic chamber"] = {"target": 0.0, "temp": 25.0}
     plr.store.write(fit_record(record)[0])
     plr.klippy_ready = True
+    plr.firmware_prompt = False  # the configfile read found no restore prompt
     plr.policy.reset()
 
     printer = FakePrinter()
@@ -1498,6 +1633,7 @@ class FakePrinter:
         self.heats = True
         self.homed = ""
         self.state = "standby"
+        self.idle = []                    # idle_timeout states to answer, one per query
         self.fail_on = None
         self.nozzle_rate = None
         self.nozzle_target = 0.0
@@ -1546,6 +1682,8 @@ class FakePrinter:
         out = {}
         if "print_stats" in objects:
             out["print_stats"] = {"state": self.state}
+        if "idle_timeout" in objects:
+            out["idle_timeout"] = {"state": self.idle.pop(0) if self.idle else "Ready"}
         if "heater_bed" in objects:
             if self.bed_rate is not None and self.bed < self.bed_target:
                 self.bed = min(self.bed_target, self.bed + self.bed_rate)
@@ -1882,6 +2020,126 @@ def test_a_printing_printer_is_busy(plr, helix, resume):
     helix.klippy_apis.query_objects.side_effect = printing
     with pytest.raises(Exception, match="plr_busy"):
         run(plr.handle_prepare(Req(plan_id=plan_id)))
+
+
+def test_prepare_waits_out_gcode_another_client_is_running(plr, helix, resume):
+    # Another client's restore holds Klipper's G-code queue: nothing of the
+    # resume may move the machine beside it.
+    plan_id = run(plr.handle_plan(Req()))["plan_id"]
+    before = len(sent(helix))
+    plr.printer.idle = ["Printing"] * 100
+    with pytest.raises(Exception, match="plr_busy: the printer is busy running G-code"):
+        run(plr.handle_prepare(Req(plan_id=plan_id)))
+    assert sent(helix)[before:] == []
+
+
+def test_prepare_goes_ahead_once_a_short_command_finishes(plr, helix, resume):
+    # A jog or a temperature set finishing as the button is tapped is no reason
+    # to refuse.
+    plan_id = run(plr.handle_plan(Req()))["plan_id"]
+    plr.printer.idle = ["Printing", "Printing"]
+    assert run(plr.handle_prepare(Req(plan_id=plan_id)))["ok"]
+
+
+def test_commit_waits_out_gcode_another_client_is_running(plr, helix, resume):
+    plan_id = run(plr.handle_plan(Req()))["plan_id"]
+    run(plr.handle_prepare(Req(plan_id=plan_id)))
+    before = len(sent(helix))
+    plr.printer.idle = ["Printing"] * 100
+    with pytest.raises(Exception, match="plr_busy: the printer is busy running G-code"):
+        run(plr.handle_commit(Req(plan_id=plan_id, z_reference="trusted",
+                                  confirmations={"part_attached": True, "z_confirmed": True})))
+    assert sent(helix)[before:] == []
+    assert plr._sequence == "prepared"
+
+
+def test_status_withholds_the_offer_where_the_firmware_prompts_its_own(plr, resume):
+    assert run(plr.status_reply())["offer"]["available"] is True
+    plr.firmware_prompt = True
+    offer = run(plr.status_reply())["offer"]
+    assert offer["available"] is False
+    assert "firmware_recovery" in offer["blocked_by"]
+
+
+def test_prepare_and_commit_refuse_where_the_firmware_prompts_its_own(plr, helix, resume):
+    # An older app that never learnt the firmware row still asks.
+    plan_id = run(plr.handle_plan(Req()))["plan_id"]
+    plr.firmware_prompt = True
+    before = len(sent(helix))
+    with pytest.raises(Exception, match="firmware_recovery"):
+        run(plr.handle_prepare(Req(plan_id=plan_id)))
+    assert sent(helix)[before:] == []
+
+    plr.firmware_prompt = False
+    run(plr.handle_prepare(Req(plan_id=plan_id)))
+    plr.firmware_prompt = True
+    before = len(sent(helix))
+    with pytest.raises(Exception, match="firmware_recovery"):
+        run(plr.handle_commit(Req(plan_id=plan_id, z_reference="trusted",
+                                  confirmations={"part_attached": True, "z_confirmed": True})))
+    assert sent(helix)[before:] == []
+
+
+def ready_again(plr, helix, configfile_fails=False, during_read=None):
+    """A Klippy ready over the resume fixture's printer. `configfile_fails`
+    makes the configfile query raise; `during_read` runs while it is in flight."""
+    apis = helix.klippy_apis
+    printer = plr.printer
+    apis.get_object_list.return_value = ["print_stats", "virtual_sdcard", "toolhead"]
+    apis.subscribe_objects.return_value = {}
+
+    async def query(objects):
+        if "configfile" in objects:
+            if during_read is not None:
+                await during_read()
+            if configfile_fails:
+                raise RuntimeError("configfile query timed out")
+        return await printer.query(objects)
+
+    apis.query_objects.side_effect = query
+    run(plr.on_klippy_ready())
+    apis.query_objects.side_effect = printer.query
+
+
+def test_an_unread_configfile_blocks_the_resume_until_a_read_succeeds(plr, helix, resume):
+    # The first ready after a power-loss boot, with the configfile query
+    # failing: whether the firmware runs its own recovery is unknown.
+    plr.firmware_prompt = None
+    ready_again(plr, helix, configfile_fails=True)
+    offer = run(plr.status_reply())["offer"]
+    assert offer["available"] is False
+    assert "klipper_config_unread" in offer["blocked_by"]
+    with pytest.raises(Exception, match="plr_no_plan"):
+        run(plr.handle_plan(Req()))
+    before = len(sent(helix))
+    with pytest.raises(Exception, match="klipper_config_unread"):
+        run(plr._check_ready(gcode_idle=True))
+    assert sent(helix)[before:] == []
+
+    ready_again(plr, helix)
+    assert run(plr.status_reply())["offer"]["available"] is True
+
+
+def test_a_failed_read_keeps_what_the_last_read_found(plr, helix, resume):
+    plr.firmware_prompt = True
+    ready_again(plr, helix, configfile_fails=True)
+    assert plr.firmware_prompt is True
+    assert "firmware_recovery" in run(plr.status_reply())["offer"]["blocked_by"]
+
+
+def test_klipper_is_not_ready_for_a_resume_until_the_configfile_is_read(plr, helix, resume):
+    plr.firmware_prompt = None
+    plr.klippy_ready = False
+    refused = []
+
+    async def resume_meanwhile():
+        try:
+            await plr._check_ready(gcode_idle=True)
+        except Exception as e:
+            refused.append(str(e))
+
+    ready_again(plr, helix, during_read=resume_meanwhile)
+    assert len(refused) == 1
 
 
 def test_a_failed_start_unmarks_and_turns_heaters_off(plr, helix, resume, monkeypatch):
@@ -2597,6 +2855,7 @@ def test_commit_after_a_klipper_restart_needs_a_new_prepare(plr, helix, resume):
     run(plr.handle_prepare(Req(plan_id=plan_id)))
     plr.on_klippy_gone()
     plr.klippy_ready = True
+    plr.firmware_prompt = False  # the configfile read found no restore prompt
     with pytest.raises(Exception, match="plr_stale_plan"):
         commit(plr, plan_id)
     assert plr._sequence is None
@@ -3081,6 +3340,7 @@ def test_reprepare_after_a_failed_commit_and_a_restart_is_refused(plr, helix, re
     plr.printer.homed = ""                               # the heater fault shut Klipper down
     plr.on_klippy_gone()
     plr.klippy_ready = True
+    plr.firmware_prompt = False  # the configfile read found no restore prompt
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
     before = len(sent(helix))
     with pytest.raises(Exception, match="plr_stale_plan: position_unknown"):

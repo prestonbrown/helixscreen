@@ -239,6 +239,7 @@ translations:
   A print holds the printer.: "Принтер занят печатью."
   A print is already running.: Печать уже идёт.
   A print is in progress - restart still pending: 'Идёт печать - перезапуск ещё отложен'
+  A print is on the bed. {} may move the toolhead into it. Run it?: 'На столе находится печать. {} может переместить печатающую головку в неё. Выполнить?'
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: На этом шлюзе идёт печать. HelixScreen очистил свою копию; после окончания печати очистите его снова.
   A print is running. Apply the result after it ends.: Идёт печать. Примените результат после её завершения.
   A print started: 'Началась печать'
@@ -3636,6 +3637,7 @@ translations:
   Run Calibration Wizard: 'Запустить мастер калибровки'
   Run Dangerous Macro?: Запустить опасный макрос?
   Run Macro: Запустить макрос
+  Run Macro During Print?: 'Выполнить макрос во время печати?'
   Run Macro?: Запустить макрос?
   Run a Klipper macro when preheating this material: Запускать макрос Klipper при
     преднагреве этого материала

@@ -209,6 +209,7 @@
   <translation tag="A print holds the printer." pl="Drukarka jest zajęta drukiem."/>
   <translation tag="A print is already running." pl="Druk już trwa."/>
   <translation tag="A print is in progress - restart still pending" pl="Trwa druk - restart nadal oczekuje"/>
+  <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" pl="Na stole jest wydruk. {} może wjechać w niego głowicą. Uruchomić?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." pl="Na tym gate trwa druk. HelixScreen wyczyścił własną kopię; wyczyść ponownie po zakończeniu druku."/>
   <translation tag="A print is running. Apply the result after it ends." pl="Trwa druk. Zastosuj wynik po jego zakończeniu."/>
   <translation tag="A print started" pl="Rozpoczęto druk"/>
@@ -3364,6 +3365,7 @@
   <translation tag="Run Calibration Wizard" pl="Uruchom kreator kalibracji"/>
   <translation tag="Run Dangerous Macro?" pl="Uruchomić niebezpieczne makro?"/>
   <translation tag="Run Macro" pl="Uruchom makro"/>
+  <translation tag="Run Macro During Print?" pl="Uruchomić makro podczas druku?"/>
   <translation tag="Run Macro?" pl="Uruchomić makro?"/>
   <translation tag="Run a Klipper macro when preheating this material" pl="Uruchom makro Klippera przy podgrzewaniu tego materiału"/>
   <translation tag="Run a cold pull or replace the nozzle" pl="Wykonaj zimne wyciąganie lub wymień dyszę"/>

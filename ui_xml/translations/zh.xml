@@ -176,6 +176,7 @@
   <translation tag="A print holds the printer." zh="打印任务正在占用打印机。"/>
   <translation tag="A print is already running." zh="已有打印正在进行。"/>
   <translation tag="A print is in progress - restart still pending" zh="打印进行中 - 重启待执行"/>
+  <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" zh="热床上有打印件。{} 可能会将工具头移入打印件。要运行吗？"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." zh="此通道正在打印中。HelixScreen 已清除本地副本；打印结束后请再次清空。"/>
   <translation tag="A print is running. Apply the result after it ends." zh="正在打印。请在打印结束后应用结果。"/>
   <translation tag="A print started" zh="打印已开始"/>
@@ -3310,6 +3311,7 @@
   <translation tag="Run Calibration Wizard" zh="运行校准向导"/>
   <translation tag="Run Dangerous Macro?" zh="运行危险宏？"/>
   <translation tag="Run Macro" zh="运行宏"/>
+  <translation tag="Run Macro During Print?" zh="打印期间运行宏？"/>
   <translation tag="Run Macro?" zh="运行宏？"/>
   <translation tag="Run a Klipper macro when preheating this material" zh="预热此材料时运行 Klipper 宏"/>
   <translation tag="Run a cold pull or replace the nozzle" zh="请执行冷拉清理或更换喷嘴"/>

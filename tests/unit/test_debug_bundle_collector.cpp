@@ -21,6 +21,7 @@
 #include "test_helpers/scoped_env.h"
 #include "test_helpers/scoped_update_urls.h"
 #include "test_helpers/unique_temp_dir.h"
+#include "timezone_env.h"
 
 #include <spdlog/spdlog.h>
 
@@ -3127,20 +3128,6 @@ TEST_CASE("DebugBundleCollector: a klippy.log tail's newest wall-clock stamp is 
               .empty());
 }
 
-namespace {
-std::time_t local_time_of(int y, int mo, int d, int h, int mi, int s) {
-    std::tm tm{};
-    tm.tm_year = y - 1900;
-    tm.tm_mon = mo - 1;
-    tm.tm_mday = d;
-    tm.tm_hour = h;
-    tm.tm_min = mi;
-    tm.tm_sec = s;
-    tm.tm_isdst = -1;
-    return std::mktime(&tm);
-}
-} // namespace
-
 TEST_CASE("DebugBundleCollector: Klippy's latest connection comes from moonraker.log or the "
           "journal",
           "[debug-bundle]") {
@@ -3153,24 +3140,85 @@ TEST_CASE("DebugBundleCollector: Klippy's latest connection comes from moonraker
         "2026-11-14 14:07:00,193 [klippy_connection.py:_do_connect()] - Klippy Connection "
         "Established\n"
         "2026-11-14 14:08:00,000 [server.py:x()] - unrelated\n";
+    constexpr std::time_t kConnectedUtc = 1794665220; // 2026-11-14 14:07:00 UTC
     std::string from;
-    CHECK(DebugBundleCollector::last_klippy_connection(mr_log, {}, true, &from) ==
-          local_time_of(2026, 11, 14, 14, 7, 0));
+    CHECK(DebugBundleCollector::last_klippy_connection(mr_log, {}, "UTC0", &from) == kConnectedUtc);
     CHECK(from == "moonraker.log");
 
-    // A remote printer's local-time stamps cannot be placed on this clock.
-    CHECK(DebugBundleCollector::last_klippy_connection(mr_log, {}, false, &from) == 0);
+    // A remote printer's stamps are in a zone we do not know.
+    CHECK(DebugBundleCollector::last_klippy_connection(mr_log, {}, nullptr, &from) == 0);
     CHECK(from.empty());
 
     helix::JournalEntry ready;
     ready.kind = helix::journal_kind::kReady;
-    ready.time = static_cast<double>(local_time_of(2026, 11, 14, 15, 0, 0));
+    ready.time = static_cast<double>(kConnectedUtc + 3600);
     helix::JournalEntry shutdown;
     shutdown.kind = helix::journal_kind::kShutdown;
-    shutdown.time = static_cast<double>(local_time_of(2026, 11, 14, 16, 0, 0));
-    CHECK(DebugBundleCollector::last_klippy_connection(mr_log, {ready, shutdown}, true, &from) ==
-          local_time_of(2026, 11, 14, 15, 0, 0));
+    shutdown.time = static_cast<double>(kConnectedUtc + 7200);
+    CHECK(DebugBundleCollector::last_klippy_connection(mr_log, {ready, shutdown}, "UTC0", &from) ==
+          kConnectedUtc + 3600);
     CHECK(from == "event_journal");
+}
+
+namespace {
+std::string tzif_fixture_path(const char* name) {
+    std::string dir = __FILE__;
+    const auto pos = dir.rfind("/tests/unit/");
+    dir = pos != std::string::npos ? dir.substr(0, pos) + "/tests/fixtures/tzif/"
+                                   : "tests/fixtures/tzif/";
+    return dir + name;
+}
+} // namespace
+
+TEST_CASE("DebugBundleCollector: moonraker.log is read in the host's zone while the screen "
+          "shows the user's",
+          "[debug-bundle][log-zone]") {
+    // 4DVFM577: a UTC host (Moonraker, Klippy and the launcher all log UTC)
+    // whose screen shows New York time. Read in the screen's zone, Klippy's
+    // connection lands five hours late, after the bundle, and calls the
+    // running klippy.log stale.
+    using helix::DebugBundleCollector;
+    struct Restore {
+        ~Restore() {
+            ::tzset();
+            helix::timezone_env::reset_probe_state();
+        }
+    } restore;
+    helix::ScopedEnv tz("TZ", nullptr);
+    helix::timezone_env::reset_probe_state();
+    helix::timezone_env::apply("America/New_York"); // the zone the user picked
+
+    const std::string mr_log =
+        "2026-12-12 21:46:15,100 [klippy_connection.py:_do_connect()] - Klippy Connection "
+        "Established\n";
+    constexpr std::time_t kConnectedUtc = 1797111975; // 2026-12-12 21:46:15 UTC
+    constexpr std::time_t kBundleAt = kConnectedUtc + 263;
+    const std::string utc_host = tzif_fixture_path("utc.tzif");
+    const std::string ny_host = tzif_fixture_path("new_york.tzif");
+    std::string from;
+
+    const std::time_t connected = DebugBundleCollector::klippy_connected_for_bundle(
+        mr_log, {}, /*moonraker_same_host=*/true, kBundleAt, &from, utc_host.c_str());
+    CHECK(connected == kConnectedUtc);
+    CHECK(from == "moonraker.log");
+    const DebugBundleCollector::LogOrigin live{"moonraker", "", kConnectedUtc + 268};
+    CHECK(DebugBundleCollector::assess_klipper_log(live, "2026-12-12 21:46:15", connected,
+                                                   from)["stale"] == false);
+
+    // A host that really is in New York stamps the same wall time five hours on.
+    CHECK(DebugBundleCollector::klippy_connected_for_bundle(
+              mr_log, {}, true, kConnectedUtc + 6 * 3600, &from, ny_host.c_str()) ==
+          kConnectedUtc + 5 * 3600);
+
+    // A connection after the bundle's own time cannot have happened: it is
+    // discarded, never shown as a stale log.
+    CHECK(DebugBundleCollector::klippy_connected_for_bundle(mr_log, {}, true, kBundleAt, &from,
+                                                            ny_host.c_str()) == 0);
+    CHECK(from.empty());
+
+    // A remote Moonraker's zone is unknown.
+    CHECK(DebugBundleCollector::klippy_connected_for_bundle(mr_log, {}, false, kBundleAt, &from,
+                                                            utc_host.c_str()) == 0);
 }
 
 TEST_CASE("DebugBundleCollector: a klippy.log written before Klippy's connection is stale",

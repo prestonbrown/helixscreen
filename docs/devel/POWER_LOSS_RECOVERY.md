@@ -29,8 +29,8 @@ Tests: `tests/unit/test_plr_backend.cpp`, `test_plr_offer.cpp`, `test_plr_state.
 plugin cases in `test_plr_offer_preparing.cpp` (tag `[plr]`).
 
 Backend precedence in `plr_select_backend()`: SNAPMAKER first, then GENERIC for
-the plugin's QIDI `print_state` adapter, then QIDI, then CREALITY, then GENERIC
-for the plugin's own recovery. No firmware carries more than one marker set, so
+the plugin's QIDI `print_state` adapter, then QIDI, then CREALITY, then
+FIRMWARE_PROMPT, then GENERIC for the plugin's own recovery. No firmware carries more than one marker set, so
 among the three firmware backends the order only makes a hypothetical tie
 deterministic - and it puts both passive signals ahead of the probe-based one, so
 a marker chosen by mistake never costs a side-effectful probe. Both GENERIC rows
@@ -148,6 +148,41 @@ true**.
 `<base>` is `/usr/data` on K1-class and `/mnt/UDISK` on the OpenWrt-class K2.
 HelixScreen runs on the printer, so the read normally succeeds; it is
 best-effort and **read-only** — never write to that path.
+
+### Firmware prompt (Z-Mod) - the firmware's own offer
+
+Z-Mod keeps its own record, a klipper_data.json in its data folder on the printer, and checks it at boot. Its
+`_ZRESTORE` macro raises an "Interrupted print detected" action prompt with
+Restore (`_ZRESTORE_OK`), Delete data and Cancel, which HelixScreen shows as any
+action prompt. Its resume runs outside Moonraker, over Klipper's socket.
+
+| | |
+|---|---|
+| Capability | `_ZRESTORE` and `_ZRESTORE_OK` both defined (`plr_firmware_prompts_recovery`), and save_variables' `save_restore` not 0 (`plr_parse_firmware_restore_switch`; unset is on) |
+| Availability | never: the firmware's prompt is the offer |
+| Resume, discard | the prompt's own buttons |
+
+The plugin applies the same marker itself (`firmware_prompts_recovery`, over
+configfile's `gcode_macro _zrestore` and `gcode_macro _zrestore_ok`, and only
+while save_variables' `save_restore` is not 0), so an app without this row is
+covered too. `SAVE_ZMOD_DATA SAVE_RESTORE=0` stops Z-Mod's boot script saving
+its record (its start.sh runs console_log with --not-save), so its prompt
+never comes while both macros stay defined; the plugin then acts as on any
+listed printer. The plugin subscribes save_variables and follows the switch
+live, as the app does, so a change takes effect without a Klipper restart
+(Z-Mod itself applies it at its next boot). The switch reads one way on both
+sides: an integer counts as its value, anything else as on. With the marker on: availability reads `firmware_recovery` (the
+feature row says the firmware has its own recovery), no snapshot is saved, the
+offer is blocked by `firmware_recovery`, and prepare and commit refuse. Until
+a configfile read succeeds the marker is unknown, which blocks the offer
+(`klipper_config_unread`), the plan, prepare and commit; a failed later read
+keeps the last answer. Klipper counts as ready for a resume only after the read.
+
+The row exists to displace GENERIC. Both recoveries running after one power cut
+drive the same machine at once: the plugin declares Z and homes XY while the
+firmware's restore heats, homes and starts the file (bundle 4DVFM577). The
+macro pair is the marker because discovery sees macros, not the record file;
+`_ZRESTORE` alone could be a user's macro of that name.
 
 ### Generic (HelixPrint plugin) - asked
 
@@ -574,6 +609,14 @@ be placed in a command (`_check_renders`; refused as `unsafe_value`).
 `helix_print:plr_progress` names.
 
 **prepare**
+
+Both `prepare` and `commit` first require an idle toolhead: `idle_timeout`
+reads `Printing` while moves, dwells or heater waits are queued and for 0.5 s
+after, and `Ready` between commands. A wait that ends within `GCODE_IDLE_WAIT_S`
+(2 s, a jog or a temperature set) is waited out; a longer one refuses with
+`plr_busy`. This is a backstop only: a firmware's restore scanning its file
+reads `Ready`, which is why a firmware that prompts its own recovery is
+refused outright (below).
 
 1. `bed_wait`, `chamber_wait`, `nozzle_in_place`: `M140`, the chamber's
    `SET_HEATER_TEMPERATURE` and `M104` go out together, the nozzle heated where it

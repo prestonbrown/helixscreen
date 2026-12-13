@@ -309,6 +309,46 @@ FIRMWARE_RECOVERY_FIELDS = (("print_stats", "power_loss"), ("virtual_sdcard", "p
 FIRMWARE_RECOVERY_SECTIONS = ("gcode_macro detect_interruption",
                               "gcode_macro resume_interrupted")
 
+# configfile sections of a firmware that raises its own interrupted-print
+# prompt at boot and resumes from its own record (Z-Mod's restore prompt and
+# its Restore action). Both must be present: one alone is a user's own macro.
+FIRMWARE_PROMPT_SECTIONS = ("gcode_macro _zrestore", "gcode_macro _zrestore_ok")
+
+
+# The save_variables switch Z-Mod's recovery record follows
+# (SAVE_ZMOD_DATA SAVE_RESTORE=0|1, unset reading 1). At 0 its boot script
+# saves no record, so its prompt never comes although the macros stay.
+FIRMWARE_RESTORE_SWITCH = "save_restore"
+
+
+def firmware_prompt_macros(configfile_settings: Any) -> bool:
+    """Whether configfile defines the firmware's restore prompt and its
+    Restore action (FIRMWARE_PROMPT_SECTIONS, any case)."""
+    if not isinstance(configfile_settings, dict):
+        return False
+    names = {str(name).lower() for name in configfile_settings}
+    return all(section in names for section in FIRMWARE_PROMPT_SECTIONS)
+
+
+def restore_switch_on(save_variables: Any) -> bool:
+    """FIRMWARE_RESTORE_SWITCH as the firmware's record follows it. One rule,
+    shared with the app (plr_parse_firmware_restore_switch): an int that is
+    not a bool counts as its value; anything else, unset included, is on."""
+    value = save_variables.get(FIRMWARE_RESTORE_SWITCH) if isinstance(save_variables, dict) \
+        else None
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value != 0
+    return True
+
+
+def firmware_prompts_recovery(configfile_settings: Any, save_variables: Any = None) -> bool:
+    """Whether the firmware offers its own recovery: its prompt macros are
+    defined and its record is being saved (restore_switch_on). PLR then
+    never acts on this printer, listed or not: two recoveries would drive it
+    at once."""
+    return firmware_prompt_macros(configfile_settings) and restore_switch_on(save_variables)
+
+
 # The guard until unlisted_guard() runs over a configfile read on the current
 # Klippy connection: an unlisted printer is withheld until Klipper is read.
 GUARD_UNREAD = "klipper_config_unread"
@@ -820,6 +860,7 @@ class OfferInputs(NamedTuple):
     print_duration: Optional[float] = None
     resume_rows: bool = True  # QIDI backend: its print_state file_position row exists
     lift_room: bool = True  # MIN_LIFT_MM fits under the top of Z travel
+    firmware_prompt: Optional[bool] = False  # the firmware offers its own recovery; None: unread
 
 
 class OfferVerdict(NamedTuple):
@@ -850,6 +891,10 @@ def offer_verdict(i: OfferInputs) -> OfferVerdict:
         blocked.append("no_lift_room")
     if not i.klippy_ready:
         blocked.append("klippy_not_ready")
+    if i.firmware_prompt is None:
+        blocked.append(GUARD_UNREAD)
+    elif i.firmware_prompt:
+        blocked.append("firmware_recovery")
     return OfferVerdict(not blocked, blocked)
 
 
@@ -994,6 +1039,11 @@ class HelixPlr:
         # unlisted_guard() for this Klippy connection, GUARD_UNREAD until
         # its configfile is read.
         self.guard = GUARD_UNREAD  # type: Optional[str]
+        # firmware_prompts_recovery() of the last configfile read; None until
+        # one succeeds, which blocks every resume. With the macros defined,
+        # save_variables updates keep it current (on_status_update).
+        self.firmware_prompt = None  # type: Optional[bool]
+        self._prompt_macros = False
         self.gantry_settings = None  # type: Optional[Dict[str, Any]]
         self._writing = False
         self._macro_vars = {}  # type: Dict[str, Tuple[str, ...]]
@@ -1093,6 +1143,8 @@ class HelixPlr:
             return False, "no_virtual_sdcard"
         if self.store_error is not None:
             return False, "store_unwritable"
+        if self.firmware_prompt:
+            return False, "firmware_recovery"
         if self.listed_tier < 1:
             # No profile yet, or a model the app's database lists at tier 0.
             return False, self.listed_reason or "not_listed"
@@ -1193,8 +1245,6 @@ class HelixPlr:
             logging.warning("HelixPrint: PLR could not list Klipper objects: %s", e)
             return GUARD_UNREAD
         self.has_virtual_sdcard = "virtual_sdcard" in objects
-        self.klippy_ready = True
-        self._klippy_generation += 1
         self.gantry_settings = None
         # The guard is decided from this ready's own read: a superseded
         # ready's write to gantry_settings can land during these awaits.
@@ -1203,8 +1253,32 @@ class HelixPlr:
             settings = await self._refresh_homing()
         except Exception as e:
             logging.warning("HelixPrint: PLR could not read the homing config: %s", e)
+        # A failed read keeps what the last one found, and with none, the
+        # unknown blocks every resume. Klipper counts as ready for a resume
+        # only once this is decided.
+        if isinstance(settings, dict):
+            self._prompt_macros = firmware_prompt_macros(settings)
+            if not self._prompt_macros:
+                self.firmware_prompt = False
+            else:
+                token = self._ready_token
+                try:
+                    found = await self._query({"save_variables": ["variables"]})
+                    variables = _obj(found, "save_variables").get("variables")
+                    # A ready that started meanwhile has already written its own.
+                    if self._ready_token is token:
+                        self.firmware_prompt = firmware_prompts_recovery(settings, variables)
+                except Exception as e:
+                    # Unread: keep the last answer, or stay unknown.
+                    logging.warning("HelixPrint: PLR could not read save_variables: %s", e)
+        self.klippy_ready = True
+        self._klippy_generation += 1
+        subscription = snapshot_objects(objects)
+        if self._prompt_macros and "save_variables" in (objects or ()):
+            # The firmware's restore switch, followed live (on_status_update).
+            subscription["save_variables"] = None
         try:
-            status = await apis.subscribe_objects(snapshot_objects(objects))
+            status = await apis.subscribe_objects(subscription)
         except Exception as e:
             logging.warning("HelixPrint: PLR could not subscribe: %s", e)
             return GUARD_UNREAD
@@ -1261,6 +1335,25 @@ class HelixPlr:
             if isinstance(fields, dict):
                 self.status.setdefault(name, {}).update(fields)
 
+    def _follow_restore_switch(self, status: Any) -> None:
+        """A save_variables update moves the firmware marker while the restore
+        macros are defined: SAVE_ZMOD_DATA SAVE_RESTORE needs no restart."""
+        if not self._prompt_macros or not isinstance(status, dict):
+            return
+        variables = _obj(status, "save_variables").get("variables")
+        if not isinstance(variables, dict):
+            return
+        prompt = restore_switch_on(variables)
+        if prompt == self.firmware_prompt:
+            return
+        self.firmware_prompt = prompt
+        # The saving switch's cached answer was decided under the old marker.
+        self._switch = (False, float("-inf"))
+        try:
+            self.helix.notify_features_changed()
+        except Exception as e:
+            logging.warning("HelixPrint: PLR could not announce the features: %s", e)
+
     async def _saving(self) -> bool:
         value, read_at = self._switch
         now = self.clock()
@@ -1278,6 +1371,7 @@ class HelixPlr:
 
     async def on_status_update(self, status: Dict[str, Any], *args: Any) -> None:
         self._merge(status)
+        self._follow_restore_switch(status)
         if self.job is None or self._writing or self.store_error is not None:
             return
         state = _obj(self.status, "print_stats").get("state", "")
@@ -1790,6 +1884,8 @@ class HelixPlr:
         - generic needs safe XY homing (effective_tier); tier 3 is not in v1
           and acts at tier 2.
         """
+        if self.firmware_prompt:
+            return "none", 0
         tier = min(profile.tier, 2)
         if tier >= 2 and not profile.z_holds_unpowered:
             tier = 1
@@ -1833,6 +1929,7 @@ class HelixPlr:
             print_duration=snapshot.get("print_duration") if snapshot else None,
             resume_rows=rows,
             lift_room=self._lift_room(profile, snapshot),
+            firmware_prompt=self.firmware_prompt,
         )
         return offer_verdict(inputs), tier
 
@@ -2238,15 +2335,37 @@ class HelixPlr:
         except Exception as e:
             logging.warning("HelixPrint: PLR could not turn the heaters off: %s", e)
 
-    async def _check_ready(self) -> Tuple[str, Optional[float]]:
-        """Klipper ready and idle; returns (toolhead.homed_axes, toolhead Z)."""
+    async def _check_ready(self, gcode_idle: bool = False) -> Tuple[str, Optional[float]]:
+        """Klipper ready and idle; returns (toolhead.homed_axes, toolhead Z).
+
+        With `gcode_idle`, also an idle toolhead: idle_timeout reads
+        "Printing" while moves, dwells or heater waits are queued, and for
+        0.5 s after. A wait that ends within GCODE_IDLE_WAIT_S (a jog, a
+        temperature set) is waited out. A firmware that runs its own recovery
+        is refused outright (firmware_prompt)."""
         if not self.klippy_ready:
             raise self._error("plr_klippy_error", "Klipper is not ready", 503)
-        status = await self._query({"print_stats": ["state"],
-                                    "toolhead": ["homed_axes", "position"]})
-        state = _obj(status, "print_stats").get("state")
-        if state in ("printing", "paused"):
-            raise self._error("plr_busy", "printer is %s" % state, 409)
+        if self.firmware_prompt is None:
+            raise self._error("plr_klippy_error", "%s: whether the firmware runs its own "
+                              "recovery is not known yet" % GUARD_UNREAD, 503)
+        if self.firmware_prompt:
+            raise self._error("plr_no_plan", "firmware_recovery: the printer's firmware runs "
+                              "its own power-loss recovery", 409)
+        objects = {"print_stats": ["state"], "toolhead": ["homed_axes", "position"]}
+        if gcode_idle:
+            objects["idle_timeout"] = ["state"]
+        started = self.clock()
+        while True:
+            status = await self._query(objects)
+            state = _obj(status, "print_stats").get("state")
+            if state in ("printing", "paused"):
+                raise self._error("plr_busy", "printer is %s" % state, 409)
+            if not gcode_idle or _obj(status, "idle_timeout").get("state") != "Printing":
+                break
+            if self.clock() - started >= GCODE_IDLE_WAIT_S:
+                raise self._error("plr_busy", "the printer is busy running G-code; "
+                                  "let it finish, then resume", 409)
+            await self._sleep(READY_POLL_S)
         th = _obj(status, "toolhead")
         homed = th.get("homed_axes")
         position = _vec(th.get("position"), 3)
@@ -2277,7 +2396,7 @@ class HelixPlr:
         run = self._run
         try:
             try:
-                homed, z_now = await self._check_ready()
+                homed, z_now = await self._check_ready(gcode_idle=True)
                 profile = await self.profile()
                 motion = self._prepare_motion(plan, homed, z_now) \
                     if plan.backend == "generic" else None
@@ -2388,7 +2507,7 @@ class HelixPlr:
         run = self._run
         try:
             try:
-                homed, _ = await self._check_ready()
+                homed, _ = await self._check_ready(gcode_idle=True)
                 profile = await self.profile()
                 self._check_machine_unchanged(plan, homed)
             except Exception as e:
@@ -2588,6 +2707,10 @@ PLR_STATUS_EVENT = "helix_print:plr_status"
 # The app's default request timeout is 60 s.
 READY_WAIT_S = 45.0
 READY_POLL_S = 0.25
+
+# prepare and commit wait this long for another client's G-code to finish
+# before refusing.
+GCODE_IDLE_WAIT_S = 2.0
 
 # A plan whose scan takes longer replies {"pending": true} and announces itself.
 PLAN_SYNC_WAIT_S = 10.0

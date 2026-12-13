@@ -77,8 +77,8 @@ bool saved_file_cleared(const PlrCapabilitySignals& caps) {
            caps.saved_recovery_file->empty();
 }
 
-const std::array<PlrProvider, 5>& providers() {
-    static const std::array<PlrProvider, 5> kProviders = {{
+const std::array<PlrProvider, 6>& providers() {
+    static const std::array<PlrProvider, 6> kProviders = {{
         // Snapmaker U1 fork: virtual_sdcard.pl_env_valid is the firmware's own
         // validation of the snapshot against MCU flash on boot, so the flag IS
         // availability. filament_detect marks the firmware in discovery.
@@ -144,6 +144,19 @@ const std::array<PlrProvider, 5>& providers() {
          [](const PlrCapabilitySignals&, const PlrProbeSession& probe) {
              return probe.recovery_file;
          }},
+        // A firmware whose own boot prompt offers the recovery. That prompt is
+        // the offer, so this row offers nothing and only keeps the plugin's
+        // recovery below from driving the machine beside it.
+        {PlrBackendType::FIRMWARE_PROMPT, "firmware prompt",
+         [](const PrinterDiscovery& hw) {
+             return plr_firmware_prompts_recovery(hw) ? json{{"save_variables", nullptr}}
+                                                      : json::object();
+         },
+         [](const PlrCapabilitySignals& caps) {
+             return caps.firmware_prompts_recovery && caps.firmware_restore_saving;
+         },
+         [](const PlrCapabilitySignals&, const PlrProbeSession&) { return false; },
+         [](const PlrCapabilitySignals&, const PlrProbeSession&) { return std::string(); }},
         // The plugin's own snapshot and resume, last of all, so it never
         // displaces a firmware's own recovery.
         {PlrBackendType::GENERIC, "plugin", no_status_fields,
@@ -222,6 +235,8 @@ const char* plr_backend_name(PlrBackendType backend) {
         return "qidi";
     case PlrBackendType::GENERIC:
         return "plugin";
+    case PlrBackendType::FIRMWARE_PROMPT:
+        return "firmware prompt";
     case PlrBackendType::NONE:
         break;
     }
@@ -241,6 +256,29 @@ bool plr_resume_macro_present(const PrinterDiscovery& hw) {
 
 bool plr_saved_file_gates_offer(const PrinterDiscovery& hw) {
     return hw.has_macro(kQidiResumeGcode) && !hw.has_macro(kQidiDetectMacro);
+}
+
+bool plr_firmware_prompts_recovery(const PrinterDiscovery& hw) {
+    return hw.has_macro(kZmodRestorePromptMacro) && hw.has_macro(kZmodRestoreActionMacro);
+}
+
+int plr_parse_firmware_restore_switch(const nlohmann::json& status) {
+    const json* sv = helix::json_util::find_object(status, "save_variables");
+    if (sv == nullptr) {
+        return -1;
+    }
+    const json* vars = helix::json_util::find_object(*sv, "variables");
+    if (vars == nullptr) {
+        return -1;
+    }
+    // save_variables sends its whole map, so a missing entry is unset: on. One
+    // rule with the plugin's restore_switch_on: an integer counts as its value,
+    // anything else (a string, a float, a bool, null) counts as on.
+    const json* value = json_util::find_member(*vars, kZmodRestoreSwitchVariable);
+    if (value == nullptr || !value->is_number_integer()) {
+        return 1;
+    }
+    return value->get<long long>() != 0 ? 1 : 0;
 }
 
 nlohmann::json plr_required_status_fields(const PrinterDiscovery& hw) {
@@ -428,6 +466,8 @@ PlrRecoveryPlan plr_build_plan(PlrBackendType backend, const std::string& recove
         plan.discard_rpc_method = kPlrDiscardRpc;
         break;
 
+    case PlrBackendType::FIRMWARE_PROMPT:
+        // The firmware's own prompt carries Restore and Discard.
     case PlrBackendType::NONE:
         break;
     }

@@ -26,6 +26,10 @@ enum class PlrBackendType {
     CREALITY,  ///< Creality K/Ender/Hi fork — print_stats.power_loss (active probe).
     QIDI,      ///< Qidi Q2/Q1 Pro/Plus 4 stock macros, save_variables.was_interrupted (passive).
     GENERIC,   ///< HelixPrint plugin `plr` feature; its status `backend` says which flavor.
+    /// The firmware raises its own recovery prompt at boot (an action prompt
+    /// with its own Restore and Discard buttons). HelixScreen offers nothing
+    /// of its own: a second recovery would drive the machine at the same time.
+    FIRMWARE_PROMPT,
 };
 
 /// The recovery backend the HelixPrint plugin reports (server.helix.plr.status
@@ -79,6 +83,14 @@ struct PlrCapabilitySignals {
     /// its probe has not answered, or its `plr` feature is Ready and the status
     /// reply has not arrived. A firmware backend the plugin displaces waits for it.
     bool plugin_answer_pending = false;
+    /// The firmware raises its own recovery prompt at boot
+    /// (plr_firmware_prompts_recovery()). That prompt is the offer, so the
+    /// plugin's recovery must not run beside it.
+    bool firmware_prompts_recovery = false;
+    /// The firmware saves the record its prompt resumes from
+    /// (plr_parse_firmware_restore_switch; unset reads as on). Switched off,
+    /// the macros stay but no prompt ever comes.
+    bool firmware_restore_saving = true;
 };
 
 /// Pick the backend: the first provider-table row whose markers are present.
@@ -266,6 +278,15 @@ inline constexpr const char* kQidiDiscardGcode = "CLEAR_LAST_FILE";
 /// every Qidi firmware generation.
 inline constexpr const char* kQidiDetectMacro = "DETECT_INTERRUPTION";
 
+/// Z-Mod (FlashForge): the boot check finds klipper_data.json and calls this
+/// macro, which raises the "Interrupted print detected" action prompt; its
+/// Restore button sends the second one.
+inline constexpr const char* kZmodRestorePromptMacro = "_ZRESTORE";
+inline constexpr const char* kZmodRestoreActionMacro = "_ZRESTORE_OK";
+/// The save_variables entry Z-Mod's record follows; at 0 its boot script
+/// saves no klipper_data.json, so the prompt never comes.
+inline constexpr const char* kZmodRestoreSwitchVariable = "save_restore";
+
 /// Whether the connected printer runs a firmware whose resume command is one
 /// the PLR module knows (currently Qidi's stock RESUME_INTERRUPTED, recognised
 /// by DETECT_INTERRUPTION or a RESUME_INTERRUPTED macro - the macro is the
@@ -282,6 +303,20 @@ bool plr_resume_macro_present(const PrinterDiscovery& hw);
 /// clear only the name on discard. Firmware carrying the boot-time detection
 /// macro keeps its record elsewhere and answers false.
 bool plr_saved_file_gates_offer(const PrinterDiscovery& hw);
+
+/// Whether the firmware raises its own interrupted-print prompt at boot and
+/// resumes from its own record. Keyed on the prompt macro together with its
+/// Restore action: the pair is what the firmware's boot check calls, so a
+/// lone macro of either name is a user's own. Its record file and its resume
+/// program sit outside Klipper, where discovery cannot see them.
+bool plr_firmware_prompts_recovery(const PrinterDiscovery& hw);
+
+/// The firmware-prompt record switch from a status payload: 1 when the
+/// firmware saves its recovery record (the switch set, or unset: its
+/// default), 0 when switched off, -1 when this frame carries no
+/// save_variables. Z-Mod: save_variables' `save_restore`
+/// (SAVE_ZMOD_DATA SAVE_RESTORE=0|1).
+int plr_parse_firmware_restore_switch(const nlohmann::json& status);
 
 /// Status fields the PLR backends read on the discovered firmware, as a
 /// printer.objects.subscribe objects map (object -> field list, or null for

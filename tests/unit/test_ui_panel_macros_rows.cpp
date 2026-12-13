@@ -5,6 +5,7 @@
 // and what tapping that row does. Rows are found by walking the list, never by
 // pool or subject index, so these cases hold whatever builds the rows.
 
+#include "ui_modal.h"
 #include "ui_panel_macros.h"
 #include "ui_toast_manager.h"
 #include "ui_update_queue.h"
@@ -483,4 +484,36 @@ TEST_CASE_METHOD(MacrosRowsFixture, "A Macros edit toggle survives scrolling its
     settle();
     CHECK_FALSE(checked(row_named(macros[2])));
     CHECK(checked(row_named(macros[3])));
+}
+
+TEST_CASE_METHOD(MacrosRowsFixture,
+                 "A Macros row asks once before running while a print is paused, "
+                 "but never for a print-control macro",
+                 "[macros][macros_rows][held_job]") {
+    open({"CANCEL_PRINT", "CLEAN_NOZZLE"});
+    set_moonraker_api(&mock_api);
+    get_printer_state().update_from_status(
+        {{"print_stats", {{"state", "paused"}, {"filename", "part.gcode"}}}});
+    settle();
+
+    tap(row_named("CLEAN_NOZZLE"));
+    CHECK(toasts.empty());
+    lv_obj_t* dialog = ModalStack::instance().top_dialog();
+    REQUIRE(dialog != nullptr);
+    lv_obj_t* run = lv_obj_find_by_name(dialog, "btn_primary");
+    REQUIRE(run != nullptr);
+    lv_obj_send_event(run, LV_EVENT_CLICKED, nullptr);
+    settle();
+    REQUIRE(toasts.size() == 1);
+    CHECK(toasts[0] == shown("CLEAN_NOZZLE") + " sent");
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+
+    tap(row_named("CANCEL_PRINT"));
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    REQUIRE(toasts.size() == 2);
+    CHECK(toasts[1] == shown("CANCEL_PRINT") + " sent");
+
+    get_printer_state().update_from_status(
+        {{"print_stats", {{"state", "standby"}, {"filename", ""}}}});
+    settle();
 }
