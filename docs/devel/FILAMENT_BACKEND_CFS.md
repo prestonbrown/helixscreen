@@ -58,6 +58,14 @@ one top-level pair, which goes to the box `load_path.box_addr` names, else the l
 box. The per-box `fault` object is not read: no per-unit status or error surface exists
 to show its `title` and `message`.
 
+**Runout mid-print.** When a slot runs dry box.py keeps printing on the filament left in the
+tube and says so only as a console echo (`[BOX]: Box 1, slot 2 ran out. The print carries on
+with the filament left in the tube.`). While a print runs and is not paused, `classify_error`
+turns that line into the same warning toast the stock box's `filament_useup` edge raises,
+naming the slot from its box and 1-based slot number, kept in notification history. It
+claims nothing, so the line reaches the console as before
+(`src/printer/ams_backend_cfs.cpp#classify_error`).
+
 **Tool remap.** `BOX_PRINT_MAP MAP=<tool>:<slot>,...` sets the map for the next print
 only, so a revision 4 box declares `RemapStrategy::PrePrintSend` and
 `requires_preprint_send()`, and `build_preprint_gcode()` emits the line before the print

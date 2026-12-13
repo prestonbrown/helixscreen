@@ -15,6 +15,7 @@
 #include "../test_helpers/cfs_test_fixtures.h"
 #include "../test_helpers/force_bypass_controls_guard.h"
 #include "../test_helpers/mock_printer.h"
+#include "../test_helpers/notice_capture.h"
 #include "../test_helpers/toast_log.h"
 #include "../test_helpers/update_queue_test_access.h"
 #include "../ui_test_utils.h"
@@ -1439,4 +1440,68 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(rig.backend->get_slot_info(0).material == "RePETG");
     CHECK(rig.backend->get_slot_info(1).brand == "Polymaker");
     CHECK(rig.backend->get_slot_info(1).material == "PLA");
+}
+
+// box.py keeps printing when a slot runs dry and says so only on the console,
+// as an echo, which no error classifier reads. Wording from a K2 Plus bundle.
+TEST_CASE("CFS runout: box.py carrying on from the tube warns, naming the slot",
+          "[ams][cfs][runout_continue]") {
+    CfsRemapHelper backend;
+    helix::test::ToastLog toasts;
+    helix::ClassifyContext printing;
+    printing.is_printing = true;
+    const std::string line = "// [BOX]: Box 1, slot 2 ran out. The print carries on with the "
+                             "filament left in the tube.";
+
+    SECTION("mid-print: a warning toast naming the slot, and the line stays unclaimed") {
+        CHECK_FALSE(backend.classify_error(line, printing).has_value());
+        toasts.expect_one(ToastSeverity::WARNING,
+                          "The CFS ran out of filament in Slot 2. Printing continues on what is "
+                          "left in the tube.",
+                          10000);
+    }
+
+    SECTION("the warning stays in notification history after its toast") {
+        helix::test::ScopedNoticeCapture notices;
+        (void)backend.classify_error(line, printing);
+        REQUIRE(notices.all().size() == 1);
+        CHECK(notices.all()[0].keep_in_history);
+    }
+
+    SECTION("a slot in the second box is named by its place in the chain") {
+        (void)backend.classify_error("// [BOX]: Box 2, slot 1 ran out. The print carries on with "
+                                     "the filament left in the tube.",
+                                     printing);
+        toasts.expect_one(ToastSeverity::WARNING,
+                          "The CFS ran out of filament in Slot 5. Printing continues on what is "
+                          "left in the tube.",
+                          10000);
+    }
+
+    SECTION("a line that names no slot still warns") {
+        (void)backend.classify_error(
+            "// [BOX]: Ran out. The print carries on with the filament left in the tube.",
+            printing);
+        toasts.expect_one(
+            ToastSeverity::WARNING,
+            "The CFS ran out of filament. Printing continues on what is left in the tube.", 10000);
+    }
+
+    SECTION("outside a running print nothing is shown") {
+        (void)backend.classify_error(line, helix::ClassifyContext{});
+        helix::ClassifyContext paused = printing;
+        paused.is_paused = true;
+        (void)backend.classify_error(line, paused);
+        CHECK(toasts.shown.empty());
+    }
+
+    SECTION("the box's other progress lines show nothing") {
+        (void)backend.classify_error("// [BOX]: Priming 20.0mm (resume)", printing);
+        (void)backend.classify_error("// [BOX]: Box 1, slot 2 leftover filament did not run out "
+                                     "within 3 m; treating the loaded filament as the external "
+                                     "spool",
+                                     printing);
+        CHECK(toasts.shown.empty());
+    }
+    helix::ui::UpdateQueue::instance().drain_until_empty();
 }
