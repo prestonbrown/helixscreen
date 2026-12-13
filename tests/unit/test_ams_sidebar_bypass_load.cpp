@@ -11,11 +11,18 @@
 #include "ams_state.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "macro_param_cache.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
+#include "printer_discovery.h"
+#include "standard_macros.h"
 #include "test_helpers/ams_sidebar_xml.h"
+#include "test_helpers/scoped_moonraker_api.h"
 
 #include <memory>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using helix::AmsState;
 
@@ -30,6 +37,18 @@ struct BypassLoadSidebarFixture : public XMLTestFixture {
         AmsState::instance().set_backend(std::move(owned));
         AmsState::instance().init_subjects(true);
         AmsState::instance().sync_from_backend();
+
+        // A printer with a LOAD_FILAMENT macro, where the external spool's load goes.
+        get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
+        helix::PrinterDiscovery hardware;
+        hardware.parse_objects(nlohmann::json{"extruder", "gcode_macro LOAD_FILAMENT"});
+        StandardMacros::instance().reset();
+        StandardMacros::instance().init(hardware);
+        // A macro known to take no parameters runs without a prompt.
+        helix::MacroParamCache::instance().populate_from_configfile(
+            nlohmann::json{{"gcode_macro LOAD_FILAMENT", {{"gcode", "G1 E50 F300"}}}},
+            {"LOAD_FILAMENT"});
+        client_.clear_gcode_script_history();
 
         helix::test::register_ams_sidebar_xml();
         panel_ = lv_obj_create(test_screen());
@@ -46,6 +65,16 @@ struct BypassLoadSidebarFixture : public XMLTestFixture {
         }
         helix::ui::UpdateQueue::instance().drain();
         AmsState::instance().set_backend(nullptr);
+        StandardMacros::instance().reset();
+        helix::MacroParamCache::instance().clear();
+    }
+
+    /// Whether a LOAD_FILAMENT call went out.
+    bool sent_load_macro() const {
+        for (const auto& script : client_.gcode_script_history())
+            if (script.rfind("LOAD_FILAMENT", 0) == 0)
+                return true;
+        return false;
     }
 
     /// The head picker, wherever the modal stack put it.
@@ -65,6 +94,9 @@ struct BypassLoadSidebarFixture : public XMLTestFixture {
         process_lvgl(20);
     }
 
+    MoonrakerClientMock client_{MoonrakerClientMock::PrinterType::VORON_24};
+    MoonrakerAPI api_{client_, get_printer_state()};
+    ScopedMoonrakerApi scoped_api_{&api_};
     helix::AmsBackendMock* backend_ = nullptr;
     std::unique_ptr<helix::ui::AmsOperationSidebar> sidebar_;
     lv_obj_t* panel_ = nullptr;
@@ -82,7 +114,10 @@ TEST_CASE_METHOD(BypassLoadSidebarFixture, "Sidebar Load asks which lane unless 
     AmsState::instance().sync_from_backend();
     SECTION("bypass on: no picker, the bypass spool is the load") {
         tap_load();
+        helix::ui::UpdateQueue::instance().drain();
         CHECK(head_picker() == nullptr);
+        // The external spool's load ran: the printer's load macro went out.
+        CHECK(sent_load_macro());
     }
     SECTION("bypass off: the head picker opens") {
         REQUIRE(backend_->disable_bypass().success());
