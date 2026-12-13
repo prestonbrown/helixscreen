@@ -124,7 +124,15 @@ ClogReading detector_reading(const AmsState::ClogInputs& in, int source_override
         float headroom = in.encoder.headroom;
         float desired = in.encoder.desired_headroom;
         float min_headroom = in.encoder.min_headroom;
-        if (det_len > 0) {
+        if (!in.encoder.tracking && !in.encoder.triggered) {
+            // Enabled but not counting: a clog now would go unnoticed.
+            // Nothing is approaching a threshold, so no danger band either.
+            r.value = helix::ui::kClogMeterOffValue;
+            r.warning = 0;
+            r.danger_pct = 100;
+            r.peak_pct = 0;
+            copy_utf8(r.center, lv_tr("Disarmed"));
+        } else if (det_len > 0) {
             r.danger_pct = static_cast<int>((1.0f - desired / det_len) * 100);
             r.peak_pct = static_cast<int>((1.0f - min_headroom / det_len) * 100);
             snprintf(r.center, sizeof(r.center), "%.1fmm", headroom);

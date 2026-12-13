@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <mutex>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -33,6 +34,30 @@ namespace {
 // with BOX_PRINT_MAP, one slots[] entry per bay of each listed box, and the
 // external spool holder the firmware numbers past the last bay. Box 1 is always
 // on the bus: "none" in HELIX_MOCK_CFS_BOXES is the stock frame's alone.
+// load_path.clog_detection for HELIX_MOCK_CFS_CLOG: "off" is the idle frame a
+// K2 Plus published (enabled, not counting), "counting" has the extruder 20 mm
+// into its 80 mm threshold, "tripped" past it. Unset or any other value: none.
+std::optional<nlohmann::json> cfs_fork_clog_detection_json(const char* mode) {
+    if (mode == nullptr) {
+        return std::nullopt;
+    }
+    const std::string_view m(mode);
+    nlohmann::json clog = {
+        {"enabled", true},     {"baseline_ready", false},       {"encoder_reset_mm", 18.0},
+        {"event_count", 0},    {"extruder_threshold_mm", 80.0}, {"triggered", false},
+        {"state", "inactive"}, {"extruder_delta_mm", nullptr},  {"encoder_delta_mm", nullptr}};
+    if (m == "counting" || m == "tripped") {
+        clog["state"] = "active";
+        clog["baseline_ready"] = true;
+        clog["extruder_delta_mm"] = m == "tripped" ? 80.9 : 20.0;
+        clog["encoder_delta_mm"] = 0.0;
+        clog["triggered"] = m == "tripped";
+    } else if (m != "off") {
+        return std::nullopt;
+    }
+    return clog;
+}
+
 nlohmann::json cfs_fork_box_status_json(const char* boxes) {
     static constexpr const char* kColors[] = {"#0E8E4F", "#F2F2F2", "#C12E1F", "#0A2989"};
     static constexpr const char* kMaterials[] = {"PLA", "PLA", "PETG", "ABS"};
@@ -65,8 +90,13 @@ nlohmann::json cfs_fork_box_status_json(const char* boxes) {
                      {"loaded", false},
                      {"material", ""},
                      {"color", ""}});
-    return {{"api_version", 1},  {"api_revision", 4}, {"data_ready", true}, {"driver_ready", true},
-            {"loaded_slot", -1}, {"state", "IDLE"},   {"status", "OK"},     {"slots", slots}};
+    nlohmann::json box = {{"api_version", 1},     {"api_revision", 4}, {"data_ready", true},
+                          {"driver_ready", true}, {"loaded_slot", -1}, {"state", "IDLE"},
+                          {"status", "OK"},       {"slots", slots}};
+    if (auto clog = cfs_fork_clog_detection_json(std::getenv("HELIX_MOCK_CFS_CLOG"))) {
+        box["load_path"] = {{"clog_detection", *clog}};
+    }
+    return box;
 }
 
 } // namespace

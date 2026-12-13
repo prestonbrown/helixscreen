@@ -573,3 +573,43 @@ TEST_CASE_METHOD(LVGLTestFixture,
     ams.init_subjects(false);
     CHECK(lv_ll_get_len(&lifecycle->subs_ll) == wired);
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "clog meter: an encoder detector that is not counting is Off",
+                 "[ams][clog][sources]") {
+    get_printer_state().init_subjects(false);
+    auto& ams = AmsState::instance();
+    ams.init_subjects(false);
+    ResetMeter reset{ams};
+    auto status = [&ams] { return lv_subject_get_int(ams.get_clog_meter_status_subject()); };
+
+    AmsSystemInfo info;
+    info.encoder_info.enabled = true;
+    info.encoder_info.detection_length = 80.0f;
+    info.encoder_info.headroom = info.encoder_info.min_headroom = 60.0f;
+
+    SECTION("counting: the headroom left before the detector trips") {
+        AmsStateTestAccess::sync_clog_meter(ams, info);
+        CHECK(mode(ams) == static_cast<int>(ClogMeterMode::Encoder));
+        CHECK(lv_subject_get_int(ams.get_clog_meter_value_subject()) == 25);
+        CHECK(status() == static_cast<int>(ClogMeterStatus::Ok));
+        CHECK(text(ams.get_clog_meter_center_text_subject()) == "60.0mm");
+    }
+
+    SECTION("not counting: Off, and says so") {
+        info.encoder_info.tracking = false;
+        AmsStateTestAccess::sync_clog_meter(ams, info);
+        CHECK(mode(ams) == static_cast<int>(ClogMeterMode::Encoder));
+        CHECK(status() == static_cast<int>(ClogMeterStatus::Off));
+        CHECK(text(ams.get_clog_meter_center_text_subject()) == "Disarmed");
+        // No danger band: nothing is approaching the threshold.
+        CHECK(lv_subject_get_int(ams.clog_meter_subjects().danger_pct) == 100);
+    }
+
+    SECTION("tripped: a fault, whether or not it still counts") {
+        info.encoder_info.tracking = false;
+        info.encoder_info.triggered = true;
+        info.encoder_info.headroom = info.encoder_info.min_headroom = 0.0f;
+        AmsStateTestAccess::sync_clog_meter(ams, info);
+        CHECK(status() == static_cast<int>(ClogMeterStatus::Fault));
+    }
+}

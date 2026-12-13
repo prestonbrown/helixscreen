@@ -33,6 +33,10 @@ constexpr int kMotionMovingValue = 0;
 constexpr int kMotionJammedValue = 100;
 constexpr int kMotionDisarmedValue = -1;
 
+/// A one-ended gauge's reading while its detector is not counting: below the
+/// scale, so a linear renderer clamps it to empty and the status reads Off.
+constexpr int kClogMeterOffValue = -1;
+
 /// The kMotion*Value a filament motion sensor's reading lands on. Klipper reports
 /// `filament_detected` false whenever the encoder has not seen movement, but that
 /// is a jam only while a print runs: outside one there is nothing to move, and a
@@ -84,7 +88,8 @@ enum class ClogMeterStatus : int {
 /// has reached the danger threshold is a warning even though nothing has
 /// tripped yet, which is the whole point of showing a threshold at all.
 /// `value` is compared by magnitude so Flowguard's tangle side counts. A
-/// disarmed motion sensor is Off.
+/// one-ended reading below its scale (a disarmed motion sensor, an encoder
+/// detector that is not counting) is Off.
 ClogMeterStatus clog_meter_status(int mode, int value, int warning, int danger_pct);
 
 /// Severity of an AFC buffer's fault countdown, the decision the clog meter
