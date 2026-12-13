@@ -625,6 +625,13 @@ def test_one_restore_macro_alone_is_a_users_own(helix, section):
     assert helix.plr.backend(run(helix.plr.profile())) == ("generic", 1)
 
 
+def test_the_restore_macros_are_matched_whatever_their_case(helix):
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    ready_with(helix, {"gcode_macro _ZRestore": {"gcode": "RESPOND"},
+                       "GCODE_MACRO _ZRESTORE_OK": {"gcode": "ZRESTORE"}})
+    assert plr_entry(helix)["reason"] == "firmware_recovery"
+
+
 def test_a_vendor_listing_never_acts(helix):
     run(helix.database.insert_item("helix-screen", "plr_profile",
                                    {"tier": 0, "backend": "vendor", "listed": True,
@@ -1492,6 +1499,7 @@ def power_cut_in_layer_4(plr, helix, data):
     record["heaters"]["heater_generic chamber"] = {"target": 0.0, "temp": 25.0}
     plr.store.write(fit_record(record)[0])
     plr.klippy_ready = True
+    plr.firmware_prompt = False  # the configfile read found no restore prompt
     plr.policy.reset()
 
     printer = FakePrinter()
@@ -1968,6 +1976,68 @@ def test_prepare_and_commit_refuse_where_the_firmware_prompts_its_own(plr, helix
         run(plr.handle_commit(Req(plan_id=plan_id, z_reference="trusted",
                                   confirmations={"part_attached": True, "z_confirmed": True})))
     assert sent(helix)[before:] == []
+
+
+def ready_again(plr, helix, configfile_fails=False, during_read=None):
+    """A Klippy ready over the resume fixture's printer. `configfile_fails`
+    makes the configfile query raise; `during_read` runs while it is in flight."""
+    apis = helix.klippy_apis
+    printer = plr.printer
+    apis.get_object_list.return_value = ["print_stats", "virtual_sdcard", "toolhead"]
+    apis.subscribe_objects.return_value = {}
+
+    async def query(objects):
+        if "configfile" in objects:
+            if during_read is not None:
+                await during_read()
+            if configfile_fails:
+                raise RuntimeError("configfile query timed out")
+        return await printer.query(objects)
+
+    apis.query_objects.side_effect = query
+    run(plr.on_klippy_ready())
+    apis.query_objects.side_effect = printer.query
+
+
+def test_an_unread_configfile_blocks_the_resume_until_a_read_succeeds(plr, helix, resume):
+    # The first ready after a power-loss boot, with the configfile query
+    # failing: whether the firmware runs its own recovery is unknown.
+    plr.firmware_prompt = None
+    ready_again(plr, helix, configfile_fails=True)
+    offer = run(plr.status_reply())["offer"]
+    assert offer["available"] is False
+    assert "klipper_config_unread" in offer["blocked_by"]
+    with pytest.raises(Exception, match="plr_no_plan"):
+        run(plr.handle_plan(Req()))
+    before = len(sent(helix))
+    with pytest.raises(Exception, match="klipper_config_unread"):
+        run(plr._check_ready(gcode_idle=True))
+    assert sent(helix)[before:] == []
+
+    ready_again(plr, helix)
+    assert run(plr.status_reply())["offer"]["available"] is True
+
+
+def test_a_failed_read_keeps_what_the_last_read_found(plr, helix, resume):
+    plr.firmware_prompt = True
+    ready_again(plr, helix, configfile_fails=True)
+    assert plr.firmware_prompt is True
+    assert "firmware_recovery" in run(plr.status_reply())["offer"]["blocked_by"]
+
+
+def test_klipper_is_not_ready_for_a_resume_until_the_configfile_is_read(plr, helix, resume):
+    plr.firmware_prompt = None
+    plr.klippy_ready = False
+    refused = []
+
+    async def resume_meanwhile():
+        try:
+            await plr._check_ready(gcode_idle=True)
+        except Exception as e:
+            refused.append(str(e))
+
+    ready_again(plr, helix, during_read=resume_meanwhile)
+    assert len(refused) == 1
 
 
 def test_a_failed_start_unmarks_and_turns_heaters_off(plr, helix, resume, monkeypatch):
@@ -2683,6 +2753,7 @@ def test_commit_after_a_klipper_restart_needs_a_new_prepare(plr, helix, resume):
     run(plr.handle_prepare(Req(plan_id=plan_id)))
     plr.on_klippy_gone()
     plr.klippy_ready = True
+    plr.firmware_prompt = False  # the configfile read found no restore prompt
     with pytest.raises(Exception, match="plr_stale_plan"):
         commit(plr, plan_id)
     assert plr._sequence is None
@@ -3167,6 +3238,7 @@ def test_reprepare_after_a_failed_commit_and_a_restart_is_refused(plr, helix, re
     plr.printer.homed = ""                               # the heater fault shut Klipper down
     plr.on_klippy_gone()
     plr.klippy_ready = True
+    plr.firmware_prompt = False  # the configfile read found no restore prompt
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
     before = len(sent(helix))
     with pytest.raises(Exception, match="plr_stale_plan: position_unknown"):
