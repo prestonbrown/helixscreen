@@ -8,7 +8,8 @@
     Used by both ams_panel.xml and ams_overview_panel.xml.
     Callbacks (registered by AmsOperationSidebar::register_callbacks_static()):
     - ams_sidebar_bypass_toggled: Bypass toggle switch
-    - ams_sidebar_load_clicked: Load button (opens the head picker)
+    - ams_sidebar_load_clicked: Load buttons (btn_load opens the head picker; btn_load_bypass,
+      shown while bypass is engaged, loads the bypass spool)
     - ams_sidebar_mount_clicked / ams_sidebar_park_clicked: Mount and Park
     - ams_sidebar_unload_clicked: Unload buttons (btn_unload, btn_batch_unload)
     - ams_sidebar_reset_clicked: Reset button
