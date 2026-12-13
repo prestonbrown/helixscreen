@@ -127,6 +127,7 @@ class PlrOfferController {
 
     ObserverGuard snapshot_valid_observer_;
     ObserverGuard interrupted_flag_observer_;
+    ObserverGuard restore_saving_observer_;
     ObserverGuard probe_capable_observer_;
     ObserverGuard conn_observer_;
     ObserverGuard wizard_observer_;

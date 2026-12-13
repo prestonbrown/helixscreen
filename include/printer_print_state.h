@@ -976,6 +976,14 @@ class PrinterPrintState {
         return &plr_interrupted_flag_;
     }
 
+    /// Whether the firmware that prompts its own recovery saves its record
+    /// (plr_parse_firmware_restore_switch): 1, the default, or 0. Frames
+    /// without save_variables leave it; the offer controller resets it on
+    /// the disconnect edge.
+    lv_subject_t* get_plr_firmware_restore_saving_subject() {
+        return &plr_firmware_restore_saving_;
+    }
+
     /// True when the interrupted flag arrived as a boolean true. See
     /// get_plr_interrupted_flag_subject().
     [[nodiscard]] bool is_plr_interrupted_flag() const {
@@ -1624,6 +1632,7 @@ class PrinterPrintState {
     // value (1/0, booleans only; plr_backend owns the wire key).
     helix::Subject plr_resume_macro_{};
     helix::Subject plr_interrupted_flag_{};
+    helix::Subject plr_firmware_restore_saving_{};
 
     // Slicer progress from display_status (M73 gcode command)
     // When active, preferred over virtual_sdcard file-position progress

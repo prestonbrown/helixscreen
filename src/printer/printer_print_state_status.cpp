@@ -689,6 +689,11 @@ void PrinterPrintState::apply_plr_interrupted(const nlohmann::json& status) {
                       plr_flag);
         lv_subject_set_int(&plr_interrupted_flag_, plr_flag);
     }
+    const int restore_saving = helix::plr_parse_firmware_restore_switch(status);
+    if (restore_saving >= 0 &&
+        lv_subject_get_int(&plr_firmware_restore_saving_) != restore_saving) {
+        lv_subject_set_int(&plr_firmware_restore_saving_, restore_saving);
+    }
 }
 
 void PrinterPrintState::derive_layer_from_z() {

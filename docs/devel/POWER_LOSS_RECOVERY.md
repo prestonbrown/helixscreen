@@ -158,7 +158,7 @@ action prompt. Its resume runs outside Moonraker, over Klipper's socket.
 
 | | |
 |---|---|
-| Capability | `_ZRESTORE` and `_ZRESTORE_OK` both defined (`plr_firmware_prompts_recovery`) |
+| Capability | `_ZRESTORE` and `_ZRESTORE_OK` both defined (`plr_firmware_prompts_recovery`), and save_variables' `save_restore` not 0 (`plr_parse_firmware_restore_switch`; unset is on) |
 | Availability | never: the firmware's prompt is the offer |
 | Resume, discard | the prompt's own buttons |
 

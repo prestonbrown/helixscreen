@@ -144,6 +144,7 @@ void PrinterPrintState::init_subjects(bool register_xml) {
     // plr_backend). plr_backend owns which firmware carries them. Default 0.
     INIT_SUBJECT_INT(plr_resume_macro, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(plr_interrupted_flag, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(plr_firmware_restore_saving, 1, subjects_, register_xml);
 
     // Pre-populate per-extruder filament_used map. Freezing the map structure
     // here eliminates the BG-thread emplace vs UI-thread read rehash race

@@ -845,3 +845,50 @@ TEST_CASE("plr_select_backend: a firmware recovery with its own markers keeps it
     caps.snapshot_valid = true;
     CHECK(helix::plr_select_backend(caps) == PlrBackendType::SNAPMAKER);
 }
+
+TEST_CASE("plr_parse_firmware_restore_switch: save_restore, unset counting as on",
+          "[plr][backend][firmware_prompt]") {
+    CHECK(helix::plr_parse_firmware_restore_switch(json::object()) == -1);
+    CHECK(helix::plr_parse_firmware_restore_switch(json{{"print_stats", {{"state", "standby"}}}}) ==
+          -1);
+    CHECK(helix::plr_parse_firmware_restore_switch(
+              json{{"save_variables", {{"variables", json::object()}}}}) == 1);
+    CHECK(helix::plr_parse_firmware_restore_switch(
+              json{{"save_variables", {{"variables", {{"save_restore", 1}}}}}}) == 1);
+    CHECK(helix::plr_parse_firmware_restore_switch(
+              json{{"save_variables", {{"variables", {{"save_restore", 0}}}}}}) == 0);
+}
+
+TEST_CASE("plr_select_backend: the firmware prompt counts only while the firmware saves its "
+          "record",
+          "[plr][backend][firmware_prompt]") {
+    PlrCapabilitySignals caps;
+    caps.plr_feature = helix::PluginFeatureState::Ready;
+    caps.plugin_backend = helix::PlrPluginBackend::Generic;
+    caps.plugin_offer_available = true;
+    caps.firmware_prompts_recovery = true;
+
+    // Unset reads as on (the default), and 1 is on: the firmware's prompt is the offer.
+    CHECK(helix::plr_select_backend(caps) == PlrBackendType::FIRMWARE_PROMPT);
+    caps.firmware_restore_saving = true;
+    CHECK(helix::plr_select_backend(caps) == PlrBackendType::FIRMWARE_PROMPT);
+
+    // Switched off: the firmware saves no record and never prompts, so the
+    // plugin's recovery is the one offer.
+    caps.firmware_restore_saving = false;
+    CHECK(helix::plr_select_backend(caps) == PlrBackendType::GENERIC);
+    CHECK(helix::plr_offer_availability(caps, helix::PlrProbeSession{}).available);
+}
+
+TEST_CASE("plr_required_status_fields: the restore prompt's firmware subscribes its switch",
+          "[plr][backend][firmware_prompt]") {
+    helix::PrinterDiscovery zmod;
+    zmod.parse_objects(json::array({"gcode_macro _ZRESTORE", "gcode_macro _ZRESTORE_OK"}));
+    const json fields = helix::plr_required_status_fields(zmod);
+    REQUIRE(fields.contains("save_variables"));
+    CHECK(fields["save_variables"].is_null());
+
+    helix::PrinterDiscovery mainline;
+    mainline.parse_objects(json::array({"gcode_macro START_PRINT"}));
+    CHECK_FALSE(helix::plr_required_status_fields(mainline).contains("save_variables"));
+}
