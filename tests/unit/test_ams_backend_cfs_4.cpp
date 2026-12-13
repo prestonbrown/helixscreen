@@ -1539,6 +1539,12 @@ TEST_CASE("CFS runout: box.py's repeated carry-on lines warn once a runout",
         CHECK(notices.count(warning) == 2);
     }
 
+    SECTION("the load echo re-arms whatever its case") {
+        (void)backend.classify_error("// [BOX]: loading box 1, slot 2", printing);
+        (void)backend.classify_error(ran_out, printing);
+        CHECK(notices.count(warning) == 2);
+    }
+
     SECTION("loading a different slot leaves this one warned") {
         (void)backend.classify_error("// [BOX]: Loading Box 1, slot 1", printing);
         (void)backend.classify_error(ran_out, printing);
