@@ -1252,17 +1252,33 @@ int32_t bypass_room_top(lv_obj_t* canvas) {
 /// Where the bypass spool stands on @p canvas's merge line at @p merge_y, starting from its
 /// default centre @p home_x: beside the unit view's drawn unit, as large as the unit's spools
 /// where it can be, else wherever its card is larger, beside the unit or below it right of
-/// the hub.
+/// the hub. @p clears says whether the card stands clear of the drawn unit.
 helix::ui::BypassSpoolSpot bypass_spot_for_unit(lv_obj_t* canvas,
                                                 const helix::ui::BypassSpoolWidgets& w,
-                                                int32_t home_x, int32_t merge_y) {
+                                                int32_t home_x, int32_t merge_y, bool& clears) {
     const int32_t token = helix::ui::ams_slot_spool_size();
+    clears = true;
     lv_obj_t* art = s_tray.art_obj;
     lv_area_t drawn;
     if (!s_tray.art || !art || s_tray.spool_size <= 0 || view_column(art) != view_column(canvas) ||
         !helix::ui::unit_art_drawn_area(art, drawn))
         return {token, helix::ui::bypass_spool_box_size(token), home_x};
     const UnitOutline unit(art);
+    const int32_t sep = theme_manager_get_spacing("space_sm");
+    // A card standing on the merge line clears the unit where every row from its material
+    // label down ends left of it.
+    // Neither rule found the card room: it stands at home, token sized, wherever that is.
+    const auto fell_back = [&](const helix::ui::BypassSpoolSpot& s) {
+        return !s.side_entry && s.spool == token && s.cx == home_x;
+    };
+    const auto card_clears = [&](const helix::ui::BypassSpoolSpot& s) {
+        if (s.side_entry)
+            return true;
+        const int32_t bottom = helix::ui::bypass_spool_card_bottom_on(merge_y);
+        const int32_t right =
+            unit.right_in(bottom - s.box - helix::ui::bypass_spool_label_room(), bottom - 1);
+        return right == INT32_MIN || right + sep <= s.cx - s.box / 2;
+    };
     const int32_t lane = (int32_t)s_tray.spool_size;
     const int32_t gap = theme_manager_get_spacing("space_sm");
     lv_area_t c, p;
@@ -1290,8 +1306,10 @@ helix::ui::BypassSpoolSpot bypass_spot_for_unit(lv_obj_t* canvas,
         left = std::max(left, hub.x2);
     if (ui_filament_path_canvas_get_toolhead_box(canvas, &head))
         left = std::max(left, head.x2);
-    if (left == INT32_MIN)
+    if (left == INT32_MIN) {
+        clears = !fell_back(by) || card_clears(by);
         return by;
+    }
     helix::ui::BypassSpoolBelowRoom below;
     below.left = left + gap;
     below.right = right;
@@ -1303,13 +1321,33 @@ helix::ui::BypassSpoolSpot bypass_spot_for_unit(lv_obj_t* canvas,
         theme_manager_get_spacing("border_radius") + theme_manager_get_spacing("space_xs");
     const helix::ui::BypassSpoolSpot under = helix::ui::bypass_spool_spot_below(
         lane, token, below, [&](int32_t x) { return unit.bottom_right_of(x); });
-    return helix::ui::bypass_spool_better(by, under, lane);
+    const helix::ui::BypassSpoolSpot best = helix::ui::bypass_spool_better(by, under, lane);
+    clears = !fell_back(best) || card_clears(best);
+    return best;
+}
+
+/// Keep, or drop, the column the drawn unit leaves free at its right for the bypass card.
+/// True when that changes what the unit view lays out.
+bool set_bypass_reserve(int32_t reserve) {
+    // The drawing's own parent is the container it is laid out in; the tray's raw container
+    // pointer may name another view's, already deleted.
+    lv_obj_t* art = s_tray.art_obj;
+    lv_obj_t* container = art ? lv_obj_get_parent(art) : nullptr;
+    const int32_t width = container ? lv_obj_get_content_width(container) : 0;
+    const bool same = s_tray.bypass_reserve == reserve &&
+                      (reserve == 0 || (s_tray.bypass_reserve_unit == s_tray.unit_index &&
+                                        s_tray.bypass_reserve_width == width));
+    s_tray.bypass_reserve = reserve;
+    s_tray.bypass_reserve_unit = s_tray.unit_index;
+    s_tray.bypass_reserve_width = width;
+    return !same;
 }
 } // namespace
 
-void helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidgets& w) {
+bool helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidgets& w,
+                                              bool settle) {
     if (!canvas || !w.valid())
-        return;
+        return false;
     int32_t home_x = 0;
     int32_t merge_y = 0;
     // A hidden spool whose room the path keeps is placed all the same: the pill clears it.
@@ -1317,9 +1355,12 @@ void helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidge
         // Off the path, the spool leaves the canvas nothing to clear or route to.
         helix::ui::filament_path_set_bypass_spot(canvas, -1, 0, false);
         keep_env_pill_clear_of_bypass(canvas);
-        return;
+        if (!settle)
+            return s_tray.bypass_reserve != 0;
+        return set_bypass_reserve(0);
     }
-    const BypassSpoolSpot spot = bypass_spot_for_unit(canvas, w, home_x, merge_y);
+    bool clears = true;
+    const BypassSpoolSpot spot = bypass_spot_for_unit(canvas, w, home_x, merge_y, clears);
     bypass_spool_set_size(w, spot.spool);
     const bool home = !spot.side_entry && spot.cx == home_x && spot.spool == ams_slot_spool_size();
     lv_area_t parent_abs;
@@ -1350,6 +1391,18 @@ void helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidge
                                              home || !shown ? 0 : spot.spool,
                                              shown && spot.side_entry, rim_x);
     keep_env_pill_clear_of_bypass(canvas);
+    // A card with no clear spot asks the drawing for a column at its right, the card with a gap
+    // each side: on a settling pass, once the layout that moved it has finished.
+    if (clears)
+        return false;
+    const int32_t reserve = spot.box + 2 * theme_manager_get_spacing("space_sm");
+    if (!settle) {
+        lv_obj_t* art = s_tray.art_obj;
+        lv_obj_t* container = art ? lv_obj_get_parent(art) : nullptr;
+        const int32_t width = container ? lv_obj_get_content_width(container) : 0;
+        return s_tray.bypass_reserve_for(s_tray.unit_index, width) != reserve;
+    }
+    return set_bypass_reserve(reserve);
 }
 
 bool helix::ui::ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid) {

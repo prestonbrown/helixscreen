@@ -86,6 +86,17 @@ struct TrayState {
     // Leaders from the labels above the unit to their spools: label, knee, spool top.
     tray::PointF leader[kAmsDetailMaxSlots][3] = {};
     int leader_count = 0;
+    // The column a drawn unit leaves free at its right for the bypass spool's card, where the
+    // card fits neither beside nor below it at full width: px, for this unit at this
+    // container width only (0 = none).
+    int32_t bypass_reserve = 0;
+    int bypass_reserve_unit = -1;
+    int32_t bypass_reserve_width = 0;
+
+    /// The column kept free for the bypass card in @p unit's view, laid out @p width wide.
+    [[nodiscard]] int32_t bypass_reserve_for(int unit, int32_t width) const {
+        return unit == bypass_reserve_unit && width == bypass_reserve_width ? bypass_reserve : 0;
+    }
 };
 
 /// The one TrayState. It lives in zero-initialised storage, so the firmware keeps it
