@@ -359,9 +359,12 @@ TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: bypass reads on from the mom
 
 TEST_CASE_METHOD(DirectFeedRig, "AD5X bypass is offered where the firmware can switch it",
                  "[ams][ad5x_ifs][direct_feed]") {
-    SECTION("stock Z-Mod: direct feed, on or off") {
-        CHECK(backend().get_system_info().supports_bypass);
+    SECTION("stock Z-Mod: direct feed, on or off, once its settings are read") {
+        // Before the first save_variables frame a tap would only be refused.
+        CHECK_FALSE(backend().get_system_info().supports_bypass);
         firmware_settings(1, 0, 1);
+        CHECK(backend().get_system_info().supports_bypass);
+        firmware_settings(0, 2, 0);
         CHECK(backend().get_system_info().supports_bypass);
     }
     SECTION("a lessWaste/bambufy plugin: its external mode") {

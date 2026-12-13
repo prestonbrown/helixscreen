@@ -1734,7 +1734,9 @@ bool AmsBackendAd5xIfs::zmod_direct_feed_applies_locked() const {
 }
 
 bool AmsBackendAd5xIfs::firmware_switches_bypass_locked() const {
-    return zmod_direct_feed_applies_locked() || has_ifs_vars_;
+    // Direct feed is offered once a save_variables frame has been read: enable_bypass()
+    // refuses before it, as it must not save defaults over the user's own values.
+    return (zmod_direct_feed_applies_locked() && zmod_feed_.has_value()) || has_ifs_vars_;
 }
 
 bool AmsBackendAd5xIfs::firmware_bypass_locked() const {
