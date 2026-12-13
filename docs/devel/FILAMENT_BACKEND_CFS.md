@@ -67,6 +67,16 @@ The module stops counting for an external spool and for the tube's tail after a 
 out. A build without `enabled` reports its detector as on
 (`src/printer/ams_backend_cfs.cpp#flat_clog_detection`).
 
+**Runout mid-print.** When a slot runs dry box.py keeps printing on the filament left in the
+tube and says so only as a console echo (`[BOX]: Box 1, slot 2 ran out. The print carries on
+with the filament left in the tube.`). While a print runs and is not paused, `classify_error`
+turns that line into the same warning toast the stock box's `filament_useup` edge raises,
+naming the slot from its box and 1-based slot number, kept in notification history. box.py
+repeats the line while the tube runs down, so a slot warns once per runout: it re-arms when
+box.py echoes `Loading Box <n>, slot <m>` for it, and every slot re-arms when the job ends. It
+claims nothing, so the line reaches the console as before
+(`src/printer/ams_backend_cfs.cpp#classify_error`).
+
 **Tool remap.** `BOX_PRINT_MAP MAP=<tool>:<slot>,...` sets the map for the next print
 only, so a revision 4 box declares `RemapStrategy::PrePrintSend` and
 `requires_preprint_send()`, and `build_preprint_gcode()` emits the line before the print

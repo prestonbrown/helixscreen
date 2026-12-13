@@ -40,6 +40,7 @@ namespace helix::printer {
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -1583,6 +1584,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     // key8xx `!!` line. Cleared by the job-end BOX_ERROR_CLEAR. Atomic and
     // mutable: the const classify_error() sets it (see the note there).
     mutable std::atomic<bool> box_fault_reported_{false};
+    // Bays box.py has said run out while printing on from the tube, already
+    // warned about (-1: a line that named no bay). One warning per runout: a
+    // bay re-arms when box.py loads it again, every bay when the job ends.
+    // Main thread only, like classify_error() and the lifecycle observer.
+    mutable std::set<int> tube_runout_warned_;
     PrintState last_lifecycle_ = PrintState::Idle;
     ::ObserverGuard print_lifecycle_observer_;
     void watch_print_lifecycle();
