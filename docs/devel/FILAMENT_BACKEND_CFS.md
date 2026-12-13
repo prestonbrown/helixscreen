@@ -62,7 +62,9 @@ to show its `title` and `message`.
 tube and says so only as a console echo (`[BOX]: Box 1, slot 2 ran out. The print carries on
 with the filament left in the tube.`). While a print runs and is not paused, `classify_error`
 turns that line into the same warning toast the stock box's `filament_useup` edge raises,
-naming the slot from its box and 1-based slot number, kept in notification history. It
+naming the slot from its box and 1-based slot number, kept in notification history. box.py
+repeats the line while the tube runs down, so a slot warns once per runout: it re-arms when
+box.py echoes `Loading Box <n>, slot <m>` for it, and every slot re-arms when the job ends. It
 claims nothing, so the line reaches the console as before
 (`src/printer/ams_backend_cfs.cpp#classify_error`).
 

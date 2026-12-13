@@ -1505,3 +1505,53 @@ TEST_CASE("CFS runout: box.py carrying on from the tube warns, naming the slot",
     }
     helix::ui::UpdateQueue::instance().drain_until_empty();
 }
+
+// The bundle's job: box.py repeated the runout line five times in eight minutes
+// for one slot, the user reloaded the slot (box.py echoes "Loading Box 1, slot 2"),
+// and the slot ran out again. One warning per runout.
+TEST_CASE("CFS runout: box.py's repeated carry-on lines warn once a runout",
+          "[ams][cfs][runout_continue]") {
+    helix::test::StartedBackend<CfsLifecycleHelper> backend;
+    helix::test::set_wire_state(backend.state, helix::PrintJobState::PRINTING);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    helix::test::ScopedNoticeCapture notices;
+    helix::ClassifyContext printing;
+    printing.is_printing = true;
+    const std::string ran_out = "// [BOX]: Box 1, slot 2 ran out. The print carries on with the "
+                                "filament left in the tube.";
+    const std::string warning = "The CFS ran out of filament in Slot 2. Printing continues on "
+                                "what is left in the tube.";
+    for (int i = 0; i < 5; ++i) {
+        (void)backend.classify_error(ran_out, printing);
+    }
+    CHECK(notices.count(warning) == 1);
+
+    SECTION("another slot running out still warns") {
+        (void)backend.classify_error("// [BOX]: Box 1, slot 1 ran out. The print carries on with "
+                                     "the filament left in the tube.",
+                                     printing);
+        CHECK(notices.all().size() == 2);
+    }
+
+    SECTION("box.py loading the slot again re-arms it") {
+        (void)backend.classify_error("// [BOX]: Loading Box 1, slot 2", printing);
+        (void)backend.classify_error(ran_out, printing);
+        CHECK(notices.count(warning) == 2);
+    }
+
+    SECTION("loading a different slot leaves this one warned") {
+        (void)backend.classify_error("// [BOX]: Loading Box 1, slot 1", printing);
+        (void)backend.classify_error(ran_out, printing);
+        CHECK(notices.count(warning) == 1);
+    }
+
+    SECTION("the next job warns afresh") {
+        helix::test::set_wire_state(backend.state, helix::PrintJobState::COMPLETE);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        helix::test::set_wire_state(backend.state, helix::PrintJobState::PRINTING);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        (void)backend.classify_error(ran_out, printing);
+        CHECK(notices.count(warning) == 2);
+    }
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+}

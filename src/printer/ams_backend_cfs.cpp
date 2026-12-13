@@ -4126,6 +4126,9 @@ void AmsBackendCfs::watch_print_lifecycle() {
 void AmsBackendCfs::on_print_lifecycle_changed(PrintState now) {
     const PrintState prev = last_lifecycle_;
     last_lifecycle_ = now;
+    if (!job_holds_machine(now)) {
+        tube_runout_warned_.clear();
+    }
     if (!job_end_clears_box_error(prev, now, box_fault_reported_))
         return;
     const std::string clear = reset_gcode(macro_variant_);
@@ -4235,11 +4238,20 @@ AmsBackendCfs::classify_error(const std::string& raw_line,
     // box's runout is (handle_box_frame). A notice, not an ErrorEvent: the
     // router presents every event as an error. Nothing is claimed, so the line
     // still reaches every other reader.
+    const std::string_view text = helix::strip_respond_info_prefix(raw_line);
+    if (helix::text_io::contains_ignore_case(text, "Loading Box ")) {
+        if (const auto loaded = flat_box_slot_named(text)) {
+            tube_runout_warned_.erase(*loaded);
+        }
+    }
     if (ctx.is_printing && !ctx.is_paused) {
-        const std::string_view text = helix::strip_respond_info_prefix(raw_line);
         if (helix::text_io::contains_ignore_case(text, "ran out") &&
             helix::text_io::contains_ignore_case(text, "carries on")) {
             const auto bay = flat_box_slot_named(text);
+            // box.py repeats the line while the tube runs down: one warning a runout.
+            if (!tube_runout_warned_.insert(bay.value_or(-1)).second) {
+                return std::nullopt;
+            }
             const std::string label = bay ? helix::ui::lane_label(lane_noun(), *bay) : "";
             spdlog::info("{} box ran out on {} mid-job; printing from the tube", backend_log_tag(),
                          label.empty() ? "?" : label);
