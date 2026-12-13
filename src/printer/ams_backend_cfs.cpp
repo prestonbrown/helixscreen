@@ -568,7 +568,10 @@ static EncoderClogInfo flat_clog_detection(const nlohmann::json& path) {
     const auto fed = helix::json_util::read_field<double>(*det, "extruder_delta_mm");
     clog.detection_length = threshold && *threshold > 0 ? static_cast<float>(*threshold) : 0.0f;
     clog.tracking = fed.has_value() && helix::json_util::safe_string(*det, "state") != "inactive";
-    if (clog.tracking && clog.detection_length > 0) {
+    if (clog.triggered) {
+        // A trip spends the headroom, whether or not the detector still counts.
+        clog.headroom = 0.0f;
+    } else if (clog.tracking && clog.detection_length > 0) {
         clog.headroom = std::clamp(clog.detection_length - static_cast<float>(*fed), 0.0f,
                                    clog.detection_length);
     } else {
