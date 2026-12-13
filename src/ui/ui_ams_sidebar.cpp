@@ -206,6 +206,8 @@ HELIX_PSRAM_BSS lv_subject_t s_check_gates_disabled{};
 HELIX_PSRAM_BSS lv_subject_t s_load_hidden{};
 HELIX_PSRAM_BSS lv_subject_t s_unload_hidden{};
 HELIX_PSRAM_BSS lv_subject_t s_unload_picks{};
+// 1 while Load loads the bypass spool with no picker (load_takes_bypass_spool()).
+HELIX_PSRAM_BSS lv_subject_t s_load_direct{};
 HELIX_PSRAM_BSS lv_subject_t s_mount_hidden{};
 HELIX_PSRAM_BSS lv_subject_t s_mount_disabled{};
 HELIX_PSRAM_BSS lv_subject_t s_park_hidden{};
@@ -238,6 +240,7 @@ void reset_button_gating_subjects() {
     lv_subject_set_int(&s_load_hidden, 0);
     lv_subject_set_int(&s_unload_hidden, 0);
     lv_subject_set_int(&s_unload_picks, 0);
+    lv_subject_set_int(&s_load_direct, 0);
     // Mount and Park appear only where a backend says its heads dock.
     lv_subject_set_int(&s_mount_hidden, 1);
     lv_subject_set_int(&s_mount_disabled, 1);
@@ -259,9 +262,9 @@ void init_button_gating_subjects() {
     }
     for (lv_subject_t* subject :
          {&s_unload_disabled, &s_load_disabled, &s_reset_disabled, &s_check_gates_disabled,
-          &s_load_hidden, &s_unload_hidden, &s_unload_picks, &s_mount_hidden, &s_mount_disabled,
-          &s_park_hidden, &s_park_disabled, &s_action_reason_shown, &s_supports_reset,
-          &s_cancel_shown, &s_mounted_shown}) {
+          &s_load_hidden, &s_unload_hidden, &s_unload_picks, &s_load_direct, &s_mount_hidden,
+          &s_mount_disabled, &s_park_hidden, &s_park_disabled, &s_action_reason_shown,
+          &s_supports_reset, &s_cancel_shown, &s_mounted_shown}) {
         lv_subject_init_int(subject, 0);
     }
     lv_subject_init_string(&s_action_reason, s_action_reason_buf, nullptr,
@@ -276,6 +279,7 @@ void init_button_gating_subjects() {
     s_subjects.publish("ams_sidebar_load_hidden", &s_load_hidden);
     s_subjects.publish("ams_sidebar_unload_hidden", &s_unload_hidden);
     s_subjects.publish("ams_sidebar_unload_picks", &s_unload_picks);
+    s_subjects.publish("ams_sidebar_load_direct", &s_load_direct);
     s_subjects.publish("ams_sidebar_mount_hidden", &s_mount_hidden);
     s_subjects.publish("ams_sidebar_mount_disabled", &s_mount_disabled);
     s_subjects.publish("ams_sidebar_park_hidden", &s_park_hidden);
@@ -1543,7 +1547,7 @@ AmsOperationSidebar::OpInputs AmsOperationSidebar::read_op_inputs() const {
 
 namespace {
 /// Bypass is engaged, so the head is fed from the bypass spool and Load loads it, with no
-/// picker. handle_load() and Load's gating both ask this.
+/// picker. handle_load(), Load's gating and its label all ask this.
 bool load_takes_bypass_spool() {
     const AmsBackend* backend = AmsState::instance().get_backend();
     return backend && backend->is_bypass_active();
@@ -1595,6 +1599,7 @@ void AmsOperationSidebar::refresh_button_gating() {
     lv_subject_set_int(&s_unload_hidden, actions.unload.visible ? 0 : 1);
     lv_subject_set_int(&s_unload_disabled, actions.unload.enabled ? 0 : 1);
     lv_subject_set_int(&s_unload_picks, actions.unload_opens_picker ? 1 : 0);
+    lv_subject_set_int(&s_load_direct, load_takes_bypass_spool() ? 1 : 0);
     lv_subject_set_int(&s_mount_hidden, actions.mount.visible ? 0 : 1);
     lv_subject_set_int(&s_mount_disabled, actions.mount.enabled ? 0 : 1);
     lv_subject_set_int(&s_park_hidden, actions.park.visible ? 0 : 1);
