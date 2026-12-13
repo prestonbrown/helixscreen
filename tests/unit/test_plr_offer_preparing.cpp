@@ -1225,3 +1225,51 @@ TEST_CASE_METHOD(PluginPlrOfferFixture,
     ps.set_hardware(helix::PrinterDiscovery{});
     settle();
 }
+
+TEST_CASE_METHOD(
+    PluginPlrOfferFixture,
+    "Plugin PLR offers when the firmware's restore switch arrives off after its status",
+    "[plr][generic][firmware_prompt]") {
+    // The reconnect order: the plugin answers first, while the switch still
+    // reads its default (on, so the firmware's prompt is the offer); the first
+    // status frame then carries save_restore 0.
+    auto& ps = get_printer_state();
+    helix::PrinterDiscovery zmod;
+    zmod.parse_objects(json::array({"gcode_macro _ZRESTORE", "gcode_macro _ZRESTORE_OK"}));
+    ps.set_hardware(std::move(zmod));
+    settle();
+
+    PlrOfferController controller;
+    settle();
+    PlrOfferControllerTestAccess::plugin_status_arrived(controller,
+                                                        offering(helix::PlrPluginBackend::Generic));
+    settle();
+    REQUIRE_FALSE(was_offered(controller));
+
+    ps.update_from_status(json{{"save_variables", {{"variables", {{"save_restore", 0}}}}}});
+    settle();
+    CHECK(was_offered(controller));
+
+    ps.update_from_status(json{{"save_variables", {{"variables", json::object()}}}});
+    ps.set_hardware(helix::PrinterDiscovery{});
+    settle();
+}
+
+TEST_CASE_METHOD(PluginPlrOfferFixture,
+                 "A dropped connection resets the firmware's restore switch to its default",
+                 "[plr][generic][firmware_prompt]") {
+    auto& ps = get_printer_state();
+    lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
+                       static_cast<int>(ConnectionState::CONNECTED));
+    PlrOfferController controller;
+    settle();
+    ps.update_from_status(json{{"save_variables", {{"variables", {{"save_restore", 0}}}}}});
+    settle();
+    REQUIRE(lv_subject_get_int(ps.print_state().get_plr_firmware_restore_saving_subject()) == 0);
+
+    // The next session's printer may never send save_variables: it reads as on.
+    lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
+                       static_cast<int>(ConnectionState::DISCONNECTED));
+    settle();
+    CHECK(lv_subject_get_int(ps.print_state().get_plr_firmware_restore_saving_subject()) == 1);
+}
