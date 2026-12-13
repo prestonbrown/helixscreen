@@ -1280,7 +1280,7 @@ helix::ui::BypassSpoolSpot bypass_spot_for_unit(lv_obj_t* canvas,
         helix::ui::bypass_spool_spot(lane, token, beside, [&](int32_t top, int32_t bottom) {
             return unit.right_in(top, bottom);
         });
-    if (by.spool >= lane)
+    if (by.clear && by.spool >= lane)
         return by;
 
     // Below the unit, right of everything the trunk carries down from the hub.
@@ -1301,6 +1301,8 @@ helix::ui::BypassSpoolSpot bypass_spot_for_unit(lv_obj_t* canvas,
     // Clear of the card's rounded corner, with a little straight edge to spare.
     below.side_entry_clear =
         theme_manager_get_spacing("border_radius") + theme_manager_get_spacing("space_xs");
+    below.floor = c.y2;
+    below.labels_w = helix::ui::bypass_spool_labels_width(w);
     const helix::ui::BypassSpoolSpot under = helix::ui::bypass_spool_spot_below(
         lane, token, below, [&](int32_t x) { return unit.bottom_right_of(x); });
     return helix::ui::bypass_spool_better(by, under, lane);
@@ -1325,7 +1327,8 @@ void helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidge
     lv_area_t parent_abs;
     lv_obj_get_content_coords(lv_obj_get_parent(w.box), &parent_abs);
     if (spot.side_entry)
-        bypass_spool_set_card_position(w, spot.cx - parent_abs.x1, spot.top - parent_abs.y1);
+        bypass_spool_set_card_position(w, spot.cx - parent_abs.x1, spot.top - parent_abs.y1,
+                                       spot.labels_beside);
     else
         bypass_spool_set_position(w, spot.cx - parent_abs.x1, merge_y - parent_abs.y1);
     // Hidden, the spool keeps its room for the pill to clear but gives the path no spot to
