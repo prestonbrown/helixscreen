@@ -168,7 +168,8 @@ while save_variables' `save_restore` is not 0), so an app without this row is
 covered too. `SAVE_ZMOD_DATA SAVE_RESTORE=0` stops Z-Mod's boot script saving
 its record (its start.sh runs console_log with --not-save), so its prompt
 never comes while both macros stay defined; the plugin then acts as on any
-listed printer. With the marker on: availability reads `firmware_recovery` (the
+listed printer. The switch reads one way on both sides: an integer counts as
+its value, anything else as on. With the marker on: availability reads `firmware_recovery` (the
 feature row says the firmware has its own recovery), no snapshot is saved, the
 offer is blocked by `firmware_recovery`, and prepare and commit refuse. Until
 a configfile read succeeds the marker is unknown, which blocks the offer

@@ -859,6 +859,35 @@ TEST_CASE("plr_parse_firmware_restore_switch: save_restore, unset counting as on
               json{{"save_variables", {{"variables", {{"save_restore", 0}}}}}}) == 0);
 }
 
+TEST_CASE("plr_parse_firmware_restore_switch: one rule with the plugin's restore_switch_on",
+          "[plr][backend][firmware_prompt]") {
+    // The plugin's RESTORE_SWITCH_CASES table: an int that is not a bool counts
+    // as its value; anything else counts as on.
+    struct Case {
+        const char* name;
+        json value; // a discarded value stands for "unset"
+        int expected;
+    };
+    const Case cases[] = {
+        {"string \"0\"", "0", 1},
+        {"0.5", 0.5, 1},
+        {"false", false, 1},
+        {"null", nullptr, 1},
+        {"0", 0, 0},
+        {"1", 1, 1},
+        {"unset", json(json::value_t::discarded), 1},
+    };
+    for (const auto& c : cases) {
+        CAPTURE(c.name);
+        json vars = json::object();
+        if (!c.value.is_discarded()) {
+            vars["save_restore"] = c.value;
+        }
+        CHECK(helix::plr_parse_firmware_restore_switch(
+                  json{{"save_variables", {{"variables", vars}}}}) == c.expected);
+    }
+}
+
 TEST_CASE("plr_select_backend: the firmware prompt counts only while the firmware saves its "
           "record",
           "[plr][backend][firmware_prompt]") {

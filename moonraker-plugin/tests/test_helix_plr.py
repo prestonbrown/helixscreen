@@ -665,6 +665,18 @@ def test_an_unread_restore_switch_leaves_the_marker_unknown(helix):
     assert helix.plr.firmware_prompt is None
 
 
+# One rule for the switch, shared with the app's plr_parse_firmware_restore_switch:
+# an int that is not a bool counts as its value; anything else counts as on.
+RESTORE_SWITCH_CASES = [("0", True), (0.5, True), (False, True), (None, True), (0, False),
+                        (1, True), ("unset", True)]
+
+
+@pytest.mark.parametrize("value, firmware_on", RESTORE_SWITCH_CASES)
+def test_the_restore_switch_reads_one_way(value, firmware_on):
+    variables = {} if value == "unset" else {"save_restore": value}
+    assert helix_plr.firmware_prompts_recovery(ZRESTORE_SECTIONS, variables) is firmware_on
+
+
 def test_the_restore_macros_are_matched_whatever_their_case(helix):
     run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
     ready_with(helix, {"gcode_macro _ZRestore": {"gcode": "RESPOND"},
