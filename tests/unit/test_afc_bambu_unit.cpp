@@ -13,6 +13,8 @@
 #include "ams_backend_afc.h"
 #include "ams_dryer.h"
 #include "ams_load_head_choice.h"
+#include "ams_types.h"
+#include "ams_unit_shell.h"
 #include "core/update_queue.h"
 #include "json_utils.h"
 #include "test_helpers/afc_lane_feed.h"
@@ -182,6 +184,56 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC Bambu AMS: the dryer and climate reach th
     CHECK(idle.remaining_min == 0);
     CHECK_FALSE(idle.rotating);
     CHECK(afc.unit(0).environment.has_value());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "AFC Bambu AMS: the reported model reaches the unit",
+                 "[afc][afc_bambu][ams]") {
+    helix::test::RegisteredBackend<AfcBambuHelper> reg{eight_lanes()};
+    AfcBambuHelper& afc = *reg;
+    afc.feed(pro_and_ams({{"ams_model", "ams2"}}));
+    REQUIRE(afc.get_system_info().units.size() == 2);
+    CHECK(afc.unit(0).model == "ams2");
+    // A unit that has not sent one reports none.
+    CHECK(afc.unit(1).model.empty());
+    // A later frame with only the model changes it.
+    afc.feed({{"AFC_BambuAMS Bambu_AMS_2", {{"ams_model", "AMS1"}}}});
+    CHECK(afc.unit(1).model == "ams1");
+    // A frame without the model keeps it.
+    afc.feed({{"AFC_BambuAMS Bambu_AMS_1", {{"humidity", 40}}}});
+    CHECK(afc.unit(0).model == "ams2");
+}
+
+TEST_CASE("AFC Bambu AMS: the drawing is the reported model's", "[afc][afc_bambu][ams][unit-art]") {
+    struct Row {
+        const char* name;
+        const char* model;
+        int lanes;
+        const char* drawn;
+    };
+    const Row rows[] = {
+        {"BambuAMS Bambu_AMS_1", "ams2", 4, "ams_2_pro"},
+        {"BambuAMS Bambu_AMS_1", "ams1", 4, "ams"},
+        {"BambuAMS Bambu_AMS_1", "boxed", 4, "ams"},
+        {"BambuAMS Bambu_AMS_1", "lite", 4, "ams_lite"},
+        {"BambuAMS AMS_HT", "ht", 1, "ams_ht"},
+        // The instance name is the user's: a turtle or an OpenAMS in it names nothing.
+        {"BambuAMS Turtle_openams", "ams2", 4, "ams_2_pro"},
+        // With no model, the single-lane unit is the AMS HT and the rest the AMS.
+        {"BambuAMS Bambu_AMS_1", "", 4, "ams"},
+        {"BambuAMS AMS_HT", "", 1, "ams_ht"},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.name, row.model, row.lanes);
+        AmsSystemInfo info;
+        info.type = AmsType::AFC;
+        AmsUnit unit;
+        unit.name = row.name;
+        unit.model = row.model;
+        unit.slot_count = row.lanes;
+        info.units.push_back(unit);
+        const helix::ui::tray::UnitShell* shell = helix::ui::tray::unit_shell_for(info, 0);
+        CHECK(std::string(shell ? shell->id : "none") == row.drawn);
+    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "AFC Bambu AMS: drying commands name the unit",

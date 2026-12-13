@@ -57,7 +57,8 @@
     "dry_minutes",
     "dry_rotate",
     "temperature",
-    "humidity"
+    "humidity",
+    "ams_model"
   ],
   "AFC_buffer Turtle_1": [
     "state",

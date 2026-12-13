@@ -365,6 +365,9 @@ struct BambuUnitDelta {
     Clearable<int> dry_rotate;           ///< `dry_rotate`: 1 while the cycle turns the spools
     std::optional<float> temperature_c;  ///< `temperature`, the box's reading
     std::optional<float> humidity_pct;   ///< `humidity`
+    /// `ams_model`, the hardware: ams1, ams2 (AMS 2 Pro), ht, lite, or boxed
+    /// (an AMS whose generation is unknown).
+    std::optional<std::string> model;
 };
 
 /// One unit-level object (AFC_BoxTurtle, AFC_OpenAMS, AFC_vivid, AFC_ACE, ...).

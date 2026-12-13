@@ -786,9 +786,9 @@ std::optional<AceUnitDelta> parse_ace_unit(const nlohmann::json& data) {
     return ace;
 }
 
-constexpr const char* kBambuKeys[] = {"has_heater", "dry_max_temp",  "drying",
-                                      "dry_target", "dry_remaining", "dry_minutes",
-                                      "dry_rotate", "temperature",   "humidity"};
+constexpr const char* kBambuKeys[] = {"has_heater",    "dry_max_temp", "drying",     "dry_target",
+                                      "dry_remaining", "dry_minutes",  "dry_rotate", "temperature",
+                                      "humidity",      "ams_model"};
 
 /// A cycle's time as a whole number of minutes, read from @p unit units of a
 /// second each and rounded up; null clears it.
@@ -816,6 +816,7 @@ std::optional<BambuUnitDelta> parse_bambu_unit(const nlohmann::json& data) {
     bambu.dry_rotate = read_clearable<int>(data, "dry_rotate");
     bambu.temperature_c = ams::read_field<float>(data, "temperature");
     bambu.humidity_pct = ams::read_field<float>(data, "humidity");
+    bambu.model = ams::read_field<std::string>(data, "ams_model");
     return bambu;
 }
 

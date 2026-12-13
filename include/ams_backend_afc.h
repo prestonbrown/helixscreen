@@ -799,7 +799,8 @@ class AmsBackendAfc : public AmsEngineBackend,
     /// their units. Returns true when there was one. @pre mutex_ held.
     bool apply_oams_environment(const std::vector<afc::OamsEnvironmentReading>& readings);
 
-    /// Lay oams_env_ on the units it belongs to; reorganize_slots() rebuilds them. mutex_ held.
+    /// Lay oams_env_, and an ACE's or a Bambu AMS's climate and model, on their units;
+    /// reorganize_slots() rebuilds them. mutex_ held.
     void apply_unit_environment();
 
     /// True when AFC publishes a `Toolchanger` unit: its heads are mounted by
@@ -1222,6 +1223,7 @@ class AmsBackendAfc : public AmsEngineBackend,
         DryerInfo dryer;  ///< supported once it publishes a heater with a drying limit
         bool has_heater = false;
         std::optional<EnvironmentData> environment;
+        std::string model; ///< `ams_model`, which picks the unit's drawing; empty until sent
     };
     std::unordered_map<std::string, AfcBambuUnit> bambu_units_;
     /// Folds one Bambu AMS unit object's dryer and climate in. Caller holds mutex_.

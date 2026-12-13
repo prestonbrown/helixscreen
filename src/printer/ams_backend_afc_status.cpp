@@ -1338,6 +1338,9 @@ void AmsBackendAfc::apply_bambu_unit(const AfcUnitInfo& unit_info,
     if (data.dry_rotate) {
         dryer.rotating = data.dry_rotate->value_or(0) != 0;
     }
+    if (data.model) {
+        bambu.model = helix::text_io::to_lower(*data.model);
+    }
     if (!dryer.active) {
         dryer.target_temp_c = 0.0f;
         dryer.remaining_min = 0;
