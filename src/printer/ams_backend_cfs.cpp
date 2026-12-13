@@ -4191,14 +4191,15 @@ std::vector<helix::RecoveryAction> AmsBackendCfs::build_recovery_actions() const
     return actions;
 }
 
-/// The global bay a box.py line names as "Box <n>, slot <m>" (both 1-based),
-/// or nullopt when the line names none.
+/// The global bay a box.py line names as "Box <n>, slot <m>" (both 1-based,
+/// any case, like the matches that call it), or nullopt when the line names none.
 static std::optional<int> flat_box_slot_named(std::string_view line) {
-    const size_t at = line.find("Box ");
-    if (at == std::string_view::npos) {
+    const std::string lowered = helix::text_io::to_lower(line);
+    const size_t at = lowered.find("box ");
+    if (at == std::string::npos) {
         return std::nullopt;
     }
-    std::string_view rest = line.substr(at + 4);
+    std::string_view rest = std::string_view(lowered).substr(at + 4);
     const auto box = helix::text_io::scan_number<int>(rest);
     if (!box || rest.substr(0, 7) != ", slot ") {
         return std::nullopt;
