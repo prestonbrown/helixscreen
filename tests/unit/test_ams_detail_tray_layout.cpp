@@ -2608,6 +2608,10 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         for (int i = 0; b.sidebar_shown && i < UnitViewBoxes::kSidebarParts; ++i) {
             lv_obj_t* part = lv_obj_find_by_name(panel_obj_, kParts[i]);
             REQUIRE(part != nullptr);
+            // Bypass engaged, Load's direct twin stands in its place.
+            if (lv_obj_is_hidden(part) && std::strcmp(kParts[i], "btn_load") == 0)
+                part = lv_obj_find_by_name(panel_obj_, "btn_load_bypass");
+            REQUIRE(part != nullptr);
             lv_obj_get_coords(part, &b.sidebar[i]);
         }
         return b;

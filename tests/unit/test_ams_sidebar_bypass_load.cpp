@@ -97,10 +97,15 @@ struct BypassLoadSidebarFixture : public XMLTestFixture {
         AmsState::instance().sync_from_backend();
         process_lvgl(20);
         helix::ui::UpdateQueue::instance().drain();
-        lv_obj_t* load = lv_obj_find_by_name(panel_, "btn_load");
-        REQUIRE(load != nullptr);
-        REQUIRE_FALSE(lv_obj_is_hidden(load));
-        return load;
+        // Bypass engaged, Load opens no chooser, so it reads "Load" without the ellipsis.
+        const bool bypass = backend_->is_bypass_active();
+        lv_obj_t* picker_load = lv_obj_find_by_name(panel_, "btn_load");
+        lv_obj_t* direct_load = lv_obj_find_by_name(panel_, "btn_load_bypass");
+        REQUIRE(picker_load != nullptr);
+        REQUIRE(direct_load != nullptr);
+        CHECK(lv_obj_is_hidden(picker_load) == bypass);
+        CHECK(lv_obj_is_hidden(direct_load) == !bypass);
+        return bypass ? direct_load : picker_load;
     }
 
     /// A user's tap, which an enabled button only takes.
