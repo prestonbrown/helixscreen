@@ -3075,6 +3075,8 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     const auto dims = GENERATE(std::array<int32_t, 4>{800, 480, 800, 400},
                                std::array<int32_t, 4>{480, 320, 480, 270},
                                std::array<int32_t, 4>{480, 272, 480, 220});
+    // "Bypass" alone, or a material name over it: the labels' stack is 16 or 36 px.
+    const bool named = GENERATE(false, true);
     host_sized(dims[0], dims[1], dims[2], dims[3]);
     // An AD5X IFS: its drawing fills the column's width at the small sizes.
     auto ifs = std::make_unique<helix::test::StartedBackend<helix::AmsBackendAd5xIfs>>();
@@ -3102,6 +3104,18 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         helix::ui::UpdateQueue::instance().drain();
         lv_obj_update_layout(test_screen());
     }
+    if (named) {
+        helix::SlotInfo spool;
+        spool.material = "PETG";
+        spool.color_rgb = 0x2E7D32;
+        AmsState::instance().set_external_spool_info(spool);
+        helix::AmsPanelTestAccess::sync_bypass(*panel_);
+        for (int i = 0; i < 2; ++i) {
+            process_lvgl(30);
+            helix::ui::UpdateQueue::instance().drain();
+            lv_obj_update_layout(test_screen());
+        }
+    }
     settings.set_ams_force_bypass_controls(forced);
     lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
     REQUIRE(drawing != nullptr);
@@ -3109,22 +3123,40 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     auto& w = helix::AmsPanelTestAccess::bypass(*panel_);
     REQUIRE(w.valid());
     REQUIRE_FALSE(lv_obj_is_hidden(w.box));
-    lv_area_t b, art;
-    lv_obj_get_coords(w.box, &b);
+    lv_area_t art;
     lv_obj_get_coords(drawing, &art);
     std::vector<int32_t> edge;
     REQUIRE(helix::ui::unit_art_row_right_edges(drawing, edge));
-    // Every row of the drawing the card stands in ends left of it.
-    const int32_t from = std::max(b.y1, art.y1);
-    const int32_t to = std::min(b.y2, art.y1 + (int32_t)edge.size() - 1);
-    int32_t reach = INT32_MIN;
-    for (int32_t y = from; y <= to; ++y) {
-        const int32_t x = edge[static_cast<size_t>(y - art.y1)];
-        if (x >= 0)
-            reach = std::max(reach, art.x1 + x);
+    lv_obj_t* path = helix::AmsPanelTestAccess::path_canvas(*panel_);
+    int32_t merge_x = 0, merge_y = 0;
+    REQUIRE(ui_filament_path_canvas_get_bypass_merge_pos(path, &merge_x, &merge_y));
+    const int32_t tube = helix::ui::filament_path_tube_width(path);
+    lv_area_t box;
+    lv_obj_get_coords(w.box, &box);
+    // The card and each label it shows: every row of the drawing beside it ends left of it, and
+    // a label stands off the tube's row wherever the tube runs under or over it.
+    std::vector<lv_obj_t*> parts{w.box, w.bypass_label};
+    if (named) {
+        REQUIRE_FALSE(lv_obj_is_hidden(w.material_label));
+        parts.push_back(w.material_label);
     }
-    CAPTURE(dims[0], dims[1], b.x1, b.y1, b.x2, b.y2, reach);
-    CHECK(reach < b.x1);
+    for (lv_obj_t* part : parts) {
+        lv_area_t a;
+        lv_obj_get_coords(part, &a);
+        const int32_t from = std::max(a.y1, art.y1);
+        const int32_t to = std::min(a.y2, art.y1 + (int32_t)edge.size() - 1);
+        int32_t reach = INT32_MIN;
+        for (int32_t y = from; y <= to; ++y) {
+            const int32_t x = edge[static_cast<size_t>(y - art.y1)];
+            if (x >= 0)
+                reach = std::max(reach, art.x1 + x);
+        }
+        CAPTURE(dims[0], dims[1], named, a.x1, a.y1, a.x2, a.y2, reach, merge_y, box.x1);
+        CHECK(reach < a.x1);
+        if (part != w.box && a.x2 >= std::min(merge_x, box.x1) && a.x1 <= box.x1)
+            CHECK((a.y1 > merge_y + tube / 2 || a.y2 < merge_y - tube / 2));
+    }
+    AmsState::instance().clear_external_spool_info();
 }
 
 TEST_CASE_METHOD(

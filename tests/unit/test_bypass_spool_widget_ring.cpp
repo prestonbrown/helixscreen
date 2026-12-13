@@ -297,6 +297,24 @@ TEST_CASE("bypass spool below a drawn unit stands right of the hub, its tube int
         // Its labels at its left stay right of the hub.
         CHECK(spot.cx - spot.box / 2 - room.gap - room.labels_w >= room.left);
     }
+    SECTION("standing low, its labels beside it stay clear under the tube, a name or not") {
+        // The unit leaves room high up, so only the tube and the labels' height hold the card
+        // down: "Bypass" alone (16 px) or with a material name over it (36 px).
+        const int32_t labels_h = GENERATE(16, 36);
+        room.merge_y = 360;
+        room.side_entry_clear = 10;
+        room.floor = 410;
+        room.labels_w = 60;
+        room.labels_h = labels_h;
+        room.bottom = 330; // no card with its label under it fits: the low spot is the one left
+        const auto spot = bypass_spool_spot_below(200, kMin, room, [](int32_t) { return 280; });
+        REQUIRE(spot.labels_beside);
+        CAPTURE(labels_h, spot.top, spot.box);
+        CHECK(spot.top + spot.box - labels_h >=
+              room.merge_y + helix::ui::bypass_spool_tube_clear());
+        CHECK(spot.top + spot.box <= room.floor);
+        CHECK(spot.top <= room.merge_y - room.side_entry_clear);
+    }
     SECTION("a merge line it cannot stand across leaves no lower spot") {
         // The merge line runs just under a unit that spans the whole room.
         room.merge_y = 340;
