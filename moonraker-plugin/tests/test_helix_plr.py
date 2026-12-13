@@ -700,6 +700,33 @@ def test_save_variables_mean_nothing_without_the_restore_macros(helix):
     assert helix.plr.firmware_prompt is False
 
 
+def test_a_superseded_ready_does_not_overwrite_the_marker(helix):
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    apis = helix.klippy_apis
+    cfg = {"printer": {"kinematics": "corexy"}}
+    cfg.update(ZRESTORE_SECTIONS)
+    reads = []
+
+    async def query(objects):
+        if "save_variables" in objects:
+            reads.append(len(reads))
+            if len(reads) == 1:
+                # Ready A waits here while ready B runs to the end.
+                await helix.plr.on_klippy_ready()
+                return {"save_variables": {"variables": {"save_restore": 1}}}
+            return {"save_variables": {"variables": {"save_restore": 0}}}
+        return {"configfile": {"settings": cfg},
+                "toolhead": {"axis_minimum": [0, 0, 0, 0], "axis_maximum": [220, 220, 250, 0]}}
+
+    apis.query_objects.side_effect = query
+    apis.get_object_list.return_value = ["print_stats", "virtual_sdcard", "toolhead",
+                                         "save_variables"]
+    apis.subscribe_objects.return_value = {}
+    run(helix.plr.on_klippy_ready())
+    assert len(reads) == 2
+    assert helix.plr.firmware_prompt is False
+
+
 def test_the_restore_macros_are_matched_whatever_their_case(helix):
     run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
     ready_with(helix, {"gcode_macro _ZRestore": {"gcode": "RESPOND"},
