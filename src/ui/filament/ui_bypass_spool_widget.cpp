@@ -218,7 +218,8 @@ BypassSpoolSpot bypass_spool_spot_below(int32_t lane_spool, int32_t min_spool,
         const int32_t unit = unit_bottom(x1 - room.gap - room.labels_w);
         // The card and the labels beside it, bottom-aligned with it, stand under the unit.
         const int32_t lowest_top =
-            unit == INT32_MIN ? INT32_MIN / 2 : unit + room.gap + std::max(0, room.labels_h - box);
+            unit == INT32_MIN ? INT32_MIN / 2
+                              : unit + room.gap + std::max<int32_t>(0, room.labels_h - box);
         // The labels' top stands clear under the tube that enters the card's side.
         const int32_t labels_clear = room.merge_y + kTubeClear + room.labels_h - box;
         const int32_t lo =
