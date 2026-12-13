@@ -1736,8 +1736,11 @@ helix_rollback_marker_present() {
     [ -n "${HELIX_ROLLBACK_DIR:-}" ] && [ -f "$(helix_rollback_file armed)" ]
 }
 
+# The armed marker goes last: its absence tells the app the guard is over and
+# a new install may arm, so no trial file may outlive it, and nothing may
+# remove a marker that a new install writes once it is gone.
 helix_rollback_disarm() {
-    for _hrd_f in armed starts stops healthy request stopping busy phase handoff guard; do
+    for _hrd_f in starts stops healthy request stopping busy phase handoff guard armed; do
         rm -f "$(helix_rollback_file "$_hrd_f")" 2>/dev/null || true
     done
 }
