@@ -140,16 +140,9 @@ void show_external_spool_menu(lv_obj_t* parent_screen, lv_obj_t* anchor_widget,
             // The gate was decided when the menu opened; a print or an AMS op
             // can start while it sits there. execute_filament_purge() has no
             // guard of its own, so re-ask before extruding.
-            AmsBackend* backend = helix::AmsState::instance().get_backend();
-            AmsSystemInfo info;
-            if (backend) {
-                info = backend->get_system_info();
-            }
-            const OpButtonState state = build_external_spool_gating_state(
-                read_unload_target_loaded(backend, info, kExternalSpoolSlot),
-                backend && info.is_busy(), get_printer_state().print_state().get_print_lifecycle(),
-                backend && backend->filament_ops_self_home());
-            if (compute_op_button_gating(state).purge_disabled) {
+            if (read_external_spool_gating(helix::AmsState::instance().get_backend(),
+                                           get_printer_state().print_state().get_print_lifecycle())
+                    .purge_disabled) {
                 NOTIFY_WARNING(lv_tr("Wait for the current filament operation to finish"));
                 break;
             }

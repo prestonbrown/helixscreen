@@ -161,6 +161,12 @@ class AmsBackendMock : public AmsBackend,
         system_info_.supports_bypass = value;
     }
 
+    /// Test hook: the toolhead reads filament, or reads none (bypass engaged with nothing fed).
+    void set_filament_loaded_for_testing(bool loaded) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        system_info_.filament_loaded = loaded;
+    }
+
     /**
      * @brief Test hook: enable identity extruder->slot mapping so routing tests
      *        can exercise the per-extruder dispatch path. When true,
