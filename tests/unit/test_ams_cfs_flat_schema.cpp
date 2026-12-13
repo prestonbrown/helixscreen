@@ -1489,6 +1489,25 @@ TEST_CASE_METHOD(CfsGoldenFixture, "CFS flat: the box clog detector is the encod
         CHECK(clog.is_warning());
     }
 
+    SECTION("a tripped detector that stopped counting still reads as spent") {
+        json tripped = full;
+        auto& det = tripped["load_path"]["clog_detection"];
+        det["triggered"] = true; // state "inactive", extruder_delta_mm null
+        feed(box_frame(klipper_delta(full, tripped)));
+
+        const auto clog = backend.get_system_info().encoder_info;
+        CHECK_FALSE(clog.tracking);
+        CHECK(clog.headroom == 0.0f);
+        CHECK(clog.get_clog_pct() == 100);
+        CHECK(clog.is_warning());
+    }
+
+    SECTION("a box that speaks stock again has no detector") {
+        REQUIRE(backend.get_system_info().encoder_info.enabled);
+        feed(box_frame(make_stock_box_json()));
+        CHECK_FALSE(backend.get_system_info().clog_sources().encoder);
+    }
+
     SECTION("a build without the enabled flag still reports its detector") {
         json older = full;
         older["load_path"]["clog_detection"].erase("enabled");

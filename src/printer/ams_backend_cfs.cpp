@@ -568,7 +568,10 @@ static EncoderClogInfo flat_clog_detection(const nlohmann::json& path) {
     const auto fed = helix::json_util::read_field<double>(*det, "extruder_delta_mm");
     clog.detection_length = threshold && *threshold > 0 ? static_cast<float>(*threshold) : 0.0f;
     clog.tracking = fed.has_value() && helix::json_util::safe_string(*det, "state") != "inactive";
-    if (clog.tracking && clog.detection_length > 0) {
+    if (clog.triggered) {
+        // A trip spends the headroom, whether or not the detector still counts.
+        clog.headroom = 0.0f;
+    } else if (clog.tracking && clog.detection_length > 0) {
         clog.headroom = std::clamp(clog.detection_length - static_cast<float>(*fed), 0.0f,
                                    clog.detection_length);
     } else {
@@ -1592,10 +1595,9 @@ void AmsBackendCfs::apply_box_frame_locked(BoxFrame& f) {
     *f.insert_probes = collect_insert_probes_locked(f.bay_venders);
 
     converge_box_bypass_locked(f);
-    // A flat frame is parsed from the merged box, so its clog detector is whole.
-    if (f.is_flat) {
-        system_info_.encoder_info = f.new_info.encoder_info;
-    }
+    // Every frame parses the merged box, so its clog detector is whole. A stock
+    // box has none, which clears what a flat session left.
+    system_info_.encoder_info = f.new_info.encoder_info;
     const bool runout_field_present = apply_box_runout_locked(f);
     gate_insert_probes_locked(f);
     apply_box_active_slot_locked(f);

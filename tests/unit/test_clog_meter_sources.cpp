@@ -603,6 +603,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "clog meter: an encoder detector that is not c
         CHECK(text(ams.get_clog_meter_center_text_subject()) == "Disarmed");
         // No danger band: nothing is approaching the threshold.
         CHECK(lv_subject_get_int(ams.clog_meter_subjects().danger_pct) == 100);
+
+        // Nor once a widget sets its own threshold.
+        ams.publish_clog_meter(ams.clog_meter_subjects(), 0, 60);
+        CHECK(lv_subject_get_int(ams.clog_meter_subjects().danger_pct) == 100);
+        CHECK(status() == static_cast<int>(ClogMeterStatus::Off));
     }
 
     SECTION("tripped: a fault, whether or not it still counts") {
