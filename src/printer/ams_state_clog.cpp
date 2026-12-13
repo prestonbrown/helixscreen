@@ -224,7 +224,10 @@ ClogReading detector_reading(const AmsState::ClogInputs& in, int source_override
 /// moves where a gauge's danger zone starts; a state has no zone to move.
 ClogReading configured_reading(const AmsState::ClogInputs& in, int source, int danger_threshold) {
     ClogReading r = detector_reading(in, source);
-    if (danger_threshold > 0 && !helix::ui::clog_meter_is_state(r.mode)) {
+    // An Off reading approaches nothing, so it keeps its empty danger band.
+    const bool off = helix::ui::clog_meter_status(r.mode, r.value, r.warning, r.danger_pct) ==
+                     helix::ui::ClogMeterStatus::Off;
+    if (danger_threshold > 0 && !helix::ui::clog_meter_is_state(r.mode) && !off) {
         r.danger_pct = danger_threshold;
     }
     return r;
