@@ -153,6 +153,7 @@ void PrinterPrintState::init_subjects(bool register_xml) {
     // plr_backend). plr_backend owns which firmware carries them. Default 0.
     INIT_SUBJECT_INT(plr_resume_macro, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(plr_interrupted_flag, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(plr_firmware_restore_saving, 1, subjects_, register_xml);
 
     // Pre-populate per-extruder filament_used map. Freezing the map structure
     // here eliminates the BG-thread emplace vs UI-thread read rehash race
@@ -1078,6 +1079,11 @@ void PrinterPrintState::update_from_status(const nlohmann::json& status, bool wh
         spdlog::debug("[PrinterPrintState] PLR interrupted flag = {} (power-loss recovery)",
                       plr_flag);
         lv_subject_set_int(&plr_interrupted_flag_, plr_flag);
+    }
+    const int restore_saving = helix::plr_parse_firmware_restore_switch(status);
+    if (restore_saving >= 0 &&
+        lv_subject_get_int(&plr_firmware_restore_saving_) != restore_saving) {
+        lv_subject_set_int(&plr_firmware_restore_saving_, restore_saving);
     }
 
     // Z-height current-layer derivation (Mainsail/Fluidd parity) — tier 3.

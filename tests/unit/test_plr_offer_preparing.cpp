@@ -1201,3 +1201,27 @@ TEST_CASE_METHOD(PluginPlrOfferFixture,
     ps.set_hardware(helix::PrinterDiscovery{});
     settle();
 }
+
+TEST_CASE_METHOD(PluginPlrOfferFixture,
+                 "Plugin PLR offers where the firmware's own restore is switched off",
+                 "[plr][generic][firmware_prompt]") {
+    auto& ps = get_printer_state();
+    helix::PrinterDiscovery zmod;
+    zmod.parse_objects(json::array({"gcode_macro _ZRESTORE", "gcode_macro _ZRESTORE_OK"}));
+    ps.set_hardware(std::move(zmod));
+    const int restore = GENERATE(0, 1);
+    CAPTURE(restore);
+    ps.update_from_status(json{{"save_variables", {{"variables", {{"save_restore", restore}}}}}});
+    settle();
+
+    PlrOfferController controller;
+    settle();
+    PlrOfferControllerTestAccess::plugin_status_arrived(controller,
+                                                        offering(helix::PlrPluginBackend::Generic));
+    settle();
+    CHECK(PlrOfferControllerTestAccess::prompted(controller) == (restore == 0));
+
+    ps.update_from_status(json{{"save_variables", {{"variables", json::object()}}}});
+    ps.set_hardware(helix::PrinterDiscovery{});
+    settle();
+}

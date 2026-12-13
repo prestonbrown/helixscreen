@@ -147,8 +147,14 @@ const std::array<PlrProvider, 6>& providers() {
         // A firmware whose own boot prompt offers the recovery. That prompt is
         // the offer, so this row offers nothing and only keeps the plugin's
         // recovery below from driving the machine beside it.
-        {PlrBackendType::FIRMWARE_PROMPT, "firmware prompt", no_status_fields,
-         [](const PlrCapabilitySignals& caps) { return caps.firmware_prompts_recovery; },
+        {PlrBackendType::FIRMWARE_PROMPT, "firmware prompt",
+         [](const PrinterDiscovery& hw) {
+             return plr_firmware_prompts_recovery(hw) ? json{{"save_variables", nullptr}}
+                                                      : json::object();
+         },
+         [](const PlrCapabilitySignals& caps) {
+             return caps.firmware_prompts_recovery && caps.firmware_restore_saving;
+         },
          [](const PlrCapabilitySignals&, const PlrProbeSession&) { return false; },
          [](const PlrCapabilitySignals&, const PlrProbeSession&) { return std::string(); }},
         // The plugin's own snapshot and resume, last of all, so it never
@@ -254,6 +260,23 @@ bool plr_saved_file_gates_offer(const PrinterDiscovery& hw) {
 
 bool plr_firmware_prompts_recovery(const PrinterDiscovery& hw) {
     return hw.has_macro(kZmodRestorePromptMacro) && hw.has_macro(kZmodRestoreActionMacro);
+}
+
+int plr_parse_firmware_restore_switch(const nlohmann::json& status) {
+    const json* sv = helix::json_util::find_object(status, "save_variables");
+    if (sv == nullptr) {
+        return -1;
+    }
+    const json* vars = helix::json_util::find_object(*sv, "variables");
+    if (vars == nullptr) {
+        return -1;
+    }
+    // save_variables sends its whole map, so a missing entry is unset: on.
+    const json* value = json_util::find_member(*vars, kZmodRestoreSwitchVariable);
+    if (value == nullptr || !value->is_number()) {
+        return 1;
+    }
+    return value->get<double>() != 0.0 ? 1 : 0;
 }
 
 nlohmann::json plr_required_status_fields(const PrinterDiscovery& hw) {

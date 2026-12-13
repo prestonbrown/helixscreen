@@ -56,6 +56,13 @@ PlrOfferController::PlrOfferController() {
         [](PlrOfferController* self, int value) { self->on_plr_interrupted_flag_changed(value); },
         ps.get_subjects_lifetime());
 
+    // The firmware prompt's record switch decides between that prompt and the
+    // plugin's recovery, so a switch that arrives late re-evaluates.
+    restore_saving_observer_ = observe<int>(
+        ps.print_state().get_plr_firmware_restore_saving_subject(), this,
+        [](PlrOfferController* self, int /*saving*/) { self->evaluate_offer(); },
+        ps.get_subjects_lifetime());
+
     // plr_power_loss_signal is the PRIMARY trigger of the active probe. Unlike
     // a validated-snapshot flag this only says the FIRMWARE supports recovery —
     // whether a snapshot exists takes a separate, side-effectful probe.
@@ -128,6 +135,8 @@ PlrCapabilitySignals PlrOfferController::read_signals() const {
     caps.saved_file_gates_offer = ps.print_state().plr_saved_file_gates_offer();
     caps.saved_recovery_file = ps.print_state().plr_saved_file();
     caps.firmware_prompts_recovery = ps.print_state().plr_firmware_prompts_recovery();
+    caps.firmware_restore_saving =
+        lv_subject_get_int(ps.print_state().get_plr_firmware_restore_saving_subject()) != 0;
     caps.plr_feature =
         ps.plugin_status_state().plugin_feature(kPlrFeatureName, kPlrFeatureMinVersion);
     caps.plugin_answer_pending =
@@ -482,6 +491,7 @@ void PlrOfferController::on_connection_state_changed(int new_conn_state) {
         lv_subject_set_int(ps.print_state().get_plr_resume_macro_subject(), 0);
         lv_subject_set_int(ps.print_state().get_plr_interrupted_flag_subject(), 0);
         lv_subject_set_int(ps.print_state().get_plr_power_loss_signal_subject(), 0);
+        lv_subject_set_int(ps.print_state().get_plr_firmware_restore_saving_subject(), 1);
         ps.print_state().clear_pl_recovery_file();
     }
     last_conn_state_ = new_conn_state;

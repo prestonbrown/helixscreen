@@ -87,6 +87,10 @@ struct PlrCapabilitySignals {
     /// (plr_firmware_prompts_recovery()). That prompt is the offer, so the
     /// plugin's recovery must not run beside it.
     bool firmware_prompts_recovery = false;
+    /// The firmware saves the record its prompt resumes from
+    /// (plr_parse_firmware_restore_switch; unset reads as on). Switched off,
+    /// the macros stay but no prompt ever comes.
+    bool firmware_restore_saving = true;
 };
 
 /// Pick the backend: the first provider-table row whose markers are present.
@@ -279,6 +283,9 @@ inline constexpr const char* kQidiDetectMacro = "DETECT_INTERRUPTION";
 /// Restore button sends the second one.
 inline constexpr const char* kZmodRestorePromptMacro = "_ZRESTORE";
 inline constexpr const char* kZmodRestoreActionMacro = "_ZRESTORE_OK";
+/// The save_variables entry Z-Mod's record follows; at 0 its boot script
+/// saves no klipper_data.json, so the prompt never comes.
+inline constexpr const char* kZmodRestoreSwitchVariable = "save_restore";
 
 /// Whether the connected printer runs a firmware whose resume command is one
 /// the PLR module knows (currently Qidi's stock RESUME_INTERRUPTED, recognised
@@ -303,6 +310,13 @@ bool plr_saved_file_gates_offer(const PrinterDiscovery& hw);
 /// lone macro of either name is a user's own. Its record file and its resume
 /// program sit outside Klipper, where discovery cannot see them.
 bool plr_firmware_prompts_recovery(const PrinterDiscovery& hw);
+
+/// The firmware-prompt record switch from a status payload: 1 when the
+/// firmware saves its recovery record (the switch set, or unset: its
+/// default), 0 when switched off, -1 when this frame carries no
+/// save_variables. Z-Mod: save_variables' `save_restore`
+/// (SAVE_ZMOD_DATA SAVE_RESTORE=0|1).
+int plr_parse_firmware_restore_switch(const nlohmann::json& status);
 
 /// Status fields the PLR backends read on the discovered firmware, as a
 /// printer.objects.subscribe objects map (object -> field list, or null for
