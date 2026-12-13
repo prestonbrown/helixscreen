@@ -1675,6 +1675,10 @@ struct EncoderClogInfo {
     float detection_length = 0; // total detection distance (mm)
     float headroom = 0;         // current headroom (mm)
     float min_headroom = 0;     // minimum headroom reached (mm)
+    /// False while an enabled detector is not counting: it would not catch a clog.
+    bool tracking = true;
+    /// The detector itself reports that it has tripped.
+    bool triggered = false;
 
     /// Get clog percentage: 0=full headroom, 100=clogged
     [[nodiscard]] int get_clog_pct() const {
@@ -1687,7 +1691,7 @@ struct EncoderClogInfo {
 
     /// Warning: min_headroom has dipped below desired_headroom
     [[nodiscard]] bool is_warning() const {
-        return desired_headroom > 0 && min_headroom < desired_headroom;
+        return triggered || (desired_headroom > 0 && min_headroom < desired_headroom);
     }
 };
 

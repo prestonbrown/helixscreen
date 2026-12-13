@@ -58,6 +58,15 @@ one top-level pair, which goes to the box `load_path.box_addr` names, else the l
 box. The per-box `fault` object is not read: no per-unit status or error surface exists
 to show its `title` and `message`.
 
+**Clog detection.** `load_path.clog_detection` is the module's own detector: it pauses once
+the extruder has fed `extruder_threshold_mm` while the CFS encoder saw no refill. It feeds
+the clog meter's encoder reading (`AmsSystemInfo::encoder_info`): the headroom is the
+threshold less `extruder_delta_mm`, and `triggered` is the warning. A detector with state
+`inactive` or no extruder delta is not counting, which the meter shows as Off ("Disarmed").
+The module stops counting for an external spool and for the tube's tail after a slot runs
+out. A build without `enabled` reports its detector as on
+(`src/printer/ams_backend_cfs.cpp#flat_clog_detection`).
+
 **Tool remap.** `BOX_PRINT_MAP MAP=<tool>:<slot>,...` sets the map for the next print
 only, so a revision 4 box declares `RemapStrategy::PrePrintSend` and
 `requires_preprint_send()`, and `build_preprint_gcode()` emits the line before the print

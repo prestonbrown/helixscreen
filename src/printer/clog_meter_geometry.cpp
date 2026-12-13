@@ -55,7 +55,7 @@ ClogNote clog_meter_note(bool tripped, bool has_reason, bool tangle_active, bool
 }
 
 ClogMeterStatus clog_meter_status(int mode, int value, int warning, int danger_pct) {
-    if (static_cast<ClogMeterMode>(mode) == ClogMeterMode::Motion && value < 0) {
+    if (value < 0 && !clog_meter_is_symmetrical(mode)) {
         return ClogMeterStatus::Off;
     }
     if (warning != 0) {

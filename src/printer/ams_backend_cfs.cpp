@@ -550,6 +550,34 @@ static std::optional<SlotInfo> find_external_slot_reading(const nlohmann::json& 
     return std::nullopt;
 }
 
+/// The fork's clog detector (load_path.clog_detection): it pauses once the
+/// extruder has fed extruder_threshold_mm while the CFS encoder saw no refill.
+/// Headroom is what the extruder may still feed before that trip. The detector
+/// counts only while it has a baseline: state "inactive", or no extruder delta,
+/// means it is not watching (an external spool, the tube's tail after a runout).
+static EncoderClogInfo flat_clog_detection(const nlohmann::json& path) {
+    EncoderClogInfo clog;
+    const auto* det = helix::json_util::find_object(path, "clog_detection");
+    if (det == nullptr) {
+        return clog;
+    }
+    // Earlier module builds publish the detector without an `enabled` flag.
+    clog.enabled = helix::json_util::safe_bool(*det, "enabled", true);
+    clog.triggered = helix::json_util::safe_bool(*det, "triggered", false);
+    const auto threshold = helix::json_util::read_field<double>(*det, "extruder_threshold_mm");
+    const auto fed = helix::json_util::read_field<double>(*det, "extruder_delta_mm");
+    clog.detection_length = threshold && *threshold > 0 ? static_cast<float>(*threshold) : 0.0f;
+    clog.tracking = fed.has_value() && helix::json_util::safe_string(*det, "state") != "inactive";
+    if (clog.tracking && clog.detection_length > 0) {
+        clog.headroom = std::clamp(clog.detection_length - static_cast<float>(*fed), 0.0f,
+                                   clog.detection_length);
+    } else {
+        clog.headroom = clog.detection_length;
+    }
+    clog.min_headroom = clog.headroom;
+    return clog;
+}
+
 AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_json) {
     AmsSystemInfo info;
     info.type = AmsType::CFS;
@@ -632,6 +660,7 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
         const auto& path = *path_it;
 
         unit.has_encoder = helix::json_util::find_object(path, "encoder") != nullptr;
+        info.encoder_info = flat_clog_detection(path);
         unit.has_toolhead_sensor =
             helix::json_util::find_object(path, "printhead_sensor") != nullptr;
 
@@ -1563,6 +1592,10 @@ void AmsBackendCfs::apply_box_frame_locked(BoxFrame& f) {
     *f.insert_probes = collect_insert_probes_locked(f.bay_venders);
 
     converge_box_bypass_locked(f);
+    // A flat frame is parsed from the merged box, so its clog detector is whole.
+    if (f.is_flat) {
+        system_info_.encoder_info = f.new_info.encoder_info;
+    }
     const bool runout_field_present = apply_box_runout_locked(f);
     gate_insert_probes_locked(f);
     apply_box_active_slot_locked(f);
