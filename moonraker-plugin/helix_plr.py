@@ -315,13 +315,34 @@ FIRMWARE_RECOVERY_SECTIONS = ("gcode_macro detect_interruption",
 FIRMWARE_PROMPT_SECTIONS = ("gcode_macro _zrestore", "gcode_macro _zrestore_ok")
 
 
-def firmware_prompts_recovery(configfile_settings: Any) -> bool:
-    """Whether the firmware offers its own recovery. PLR then never acts on
-    this printer, listed or not: two recoveries would drive it at once."""
+# The save_variables switch Z-Mod's recovery record follows
+# (SAVE_ZMOD_DATA SAVE_RESTORE=0|1, unset reading 1). At 0 its boot script
+# saves no record, so its prompt never comes although the macros stay.
+FIRMWARE_RESTORE_SWITCH = "save_restore"
+
+
+def firmware_prompt_macros(configfile_settings: Any) -> bool:
+    """Whether configfile defines the firmware's restore prompt and its
+    Restore action (FIRMWARE_PROMPT_SECTIONS, any case)."""
     if not isinstance(configfile_settings, dict):
         return False
     names = {str(name).lower() for name in configfile_settings}
     return all(section in names for section in FIRMWARE_PROMPT_SECTIONS)
+
+
+def firmware_prompts_recovery(configfile_settings: Any, save_variables: Any = None) -> bool:
+    """Whether the firmware offers its own recovery: its prompt macros are
+    defined and its record is being saved (FIRMWARE_RESTORE_SWITCH not 0).
+    PLR then never acts on this printer, listed or not: two recoveries
+    would drive it at once."""
+    if not firmware_prompt_macros(configfile_settings):
+        return False
+    switch = save_variables.get(FIRMWARE_RESTORE_SWITCH, 1) \
+        if isinstance(save_variables, dict) else 1
+    try:
+        return int(switch) != 0
+    except (TypeError, ValueError):
+        return True
 
 
 # The guard until unlisted_guard() runs over a configfile read on the current
@@ -1230,7 +1251,16 @@ class HelixPlr:
         # unknown blocks every resume. Klipper counts as ready for a resume
         # only once this is decided.
         if isinstance(settings, dict):
-            self.firmware_prompt = firmware_prompts_recovery(settings)
+            if not firmware_prompt_macros(settings):
+                self.firmware_prompt = False
+            else:
+                try:
+                    found = await self._query({"save_variables": ["variables"]})
+                    variables = _obj(found, "save_variables").get("variables")
+                    self.firmware_prompt = firmware_prompts_recovery(settings, variables)
+                except Exception as e:
+                    # Unread: keep the last answer, or stay unknown.
+                    logging.warning("HelixPrint: PLR could not read save_variables: %s", e)
         self.klippy_ready = True
         self._klippy_generation += 1
         try:
