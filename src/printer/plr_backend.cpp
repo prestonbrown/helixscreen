@@ -271,12 +271,14 @@ int plr_parse_firmware_restore_switch(const nlohmann::json& status) {
     if (vars == nullptr) {
         return -1;
     }
-    // save_variables sends its whole map, so a missing entry is unset: on.
+    // save_variables sends its whole map, so a missing entry is unset: on. One
+    // rule with the plugin's restore_switch_on: an integer counts as its value,
+    // anything else (a string, a float, a bool, null) counts as on.
     const json* value = json_util::find_member(*vars, kZmodRestoreSwitchVariable);
-    if (value == nullptr || !value->is_number()) {
+    if (value == nullptr || !value->is_number_integer()) {
         return 1;
     }
-    return value->get<double>() != 0.0 ? 1 : 0;
+    return value->get<long long>() != 0 ? 1 : 0;
 }
 
 nlohmann::json plr_required_status_fields(const PrinterDiscovery& hw) {

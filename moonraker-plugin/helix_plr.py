@@ -330,19 +330,23 @@ def firmware_prompt_macros(configfile_settings: Any) -> bool:
     return all(section in names for section in FIRMWARE_PROMPT_SECTIONS)
 
 
+def restore_switch_on(save_variables: Any) -> bool:
+    """FIRMWARE_RESTORE_SWITCH as the firmware's record follows it. One rule,
+    shared with the app (plr_parse_firmware_restore_switch): an int that is
+    not a bool counts as its value; anything else, unset included, is on."""
+    value = save_variables.get(FIRMWARE_RESTORE_SWITCH) if isinstance(save_variables, dict) \
+        else None
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value != 0
+    return True
+
+
 def firmware_prompts_recovery(configfile_settings: Any, save_variables: Any = None) -> bool:
     """Whether the firmware offers its own recovery: its prompt macros are
-    defined and its record is being saved (FIRMWARE_RESTORE_SWITCH not 0).
-    PLR then never acts on this printer, listed or not: two recoveries
-    would drive it at once."""
-    if not firmware_prompt_macros(configfile_settings):
-        return False
-    switch = save_variables.get(FIRMWARE_RESTORE_SWITCH, 1) \
-        if isinstance(save_variables, dict) else 1
-    try:
-        return int(switch) != 0
-    except (TypeError, ValueError):
-        return True
+    defined and its record is being saved (restore_switch_on). PLR then
+    never acts on this printer, listed or not: two recoveries would drive it
+    at once."""
+    return firmware_prompt_macros(configfile_settings) and restore_switch_on(save_variables)
 
 
 # The guard until unlisted_guard() runs over a configfile read on the current
