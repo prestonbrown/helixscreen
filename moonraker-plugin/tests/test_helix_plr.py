@@ -353,16 +353,19 @@ def test_unlisted_guard(settings, status, qidi, expected):
     assert unlisted_guard(settings, status, qidi) == expected
 
 
-def ready_with(helix, settings=None, status=None, kinematics="corexy"):
-    """Klippy ready on a printer whose configfile holds `settings` and whose
-    subscription answers `status`."""
+def ready_with(helix, settings=None, status=None, kinematics="corexy", variables=None):
+    """Klippy ready on a printer whose configfile holds `settings`, whose
+    save_variables hold `variables` and whose subscription answers `status`."""
     apis = helix.klippy_apis
     cfg = {"printer": {"kinematics": kinematics}}
     cfg.update(settings or {})
 
     async def query(objects):
-        return {"configfile": {"settings": cfg},
-                "toolhead": {"axis_minimum": [0, 0, 0, 0], "axis_maximum": [220, 220, 250, 0]}}
+        out = {"configfile": {"settings": cfg},
+               "toolhead": {"axis_minimum": [0, 0, 0, 0], "axis_maximum": [220, 220, 250, 0]}}
+        if "save_variables" in objects and variables is not None:
+            out["save_variables"] = {"variables": variables}
+        return out
 
     apis.query_objects.side_effect = query
     apis.get_object_list.return_value = ["print_stats", "virtual_sdcard", "toolhead"]
@@ -623,6 +626,43 @@ def test_one_restore_macro_alone_is_a_users_own(helix, section):
     ready_with(helix, {section: ZRESTORE_SECTIONS[section]})
     assert plr_entry(helix)["available"] is True
     assert helix.plr.backend(run(helix.plr.profile())) == ("generic", 1)
+
+
+@pytest.mark.parametrize("variables", [None, {}, {"save_restore": 1}])
+def test_the_firmware_restore_counts_while_it_saves_its_record(helix, variables):
+    # Z-Mod saves its record unless SAVE_ZMOD_DATA SAVE_RESTORE=0; unset reads 1.
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    ready_with(helix, ZRESTORE_SECTIONS, variables=variables)
+    assert plr_entry(helix)["reason"] == "firmware_recovery"
+
+
+def test_a_firmware_restore_switched_off_leaves_plr_to_act(helix):
+    # SAVE_RESTORE=0: Z-Mod keeps its macros but saves no record, so its
+    # prompt never comes and the plugin's recovery is the only one.
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    ready_with(helix, ZRESTORE_SECTIONS, variables={"save_restore": 0})
+    assert plr_entry(helix)["available"] is True
+    assert helix.plr.firmware_prompt is False
+    assert helix.plr.backend(run(helix.plr.profile())) == ("generic", 1)
+
+
+def test_an_unread_restore_switch_leaves_the_marker_unknown(helix):
+    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+    apis = helix.klippy_apis
+    cfg = {"printer": {"kinematics": "corexy"}}
+    cfg.update(ZRESTORE_SECTIONS)
+
+    async def query(objects):
+        if "save_variables" in objects:
+            raise RuntimeError("save_variables query timed out")
+        return {"configfile": {"settings": cfg},
+                "toolhead": {"axis_minimum": [0, 0, 0, 0], "axis_maximum": [220, 220, 250, 0]}}
+
+    apis.query_objects.side_effect = query
+    apis.get_object_list.return_value = ["print_stats", "virtual_sdcard", "toolhead"]
+    apis.subscribe_objects.return_value = {}
+    run(helix.plr.on_klippy_ready())
+    assert helix.plr.firmware_prompt is None
 
 
 def test_the_restore_macros_are_matched_whatever_their_case(helix):
