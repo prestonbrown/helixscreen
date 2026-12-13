@@ -205,6 +205,15 @@ bool read_unload_target_loaded(AmsBackend* backend, const AmsSystemInfo& info, i
            backend->slot_filament_parked_in_toolhead(target_slot);
 }
 
+OpButtonGating read_external_spool_gating(AmsBackend* backend, PrintState lifecycle) {
+    AmsSystemInfo info;
+    if (backend)
+        info = backend->get_system_info();
+    return compute_op_button_gating(build_external_spool_gating_state(
+        read_unload_target_loaded(backend, info, kExternalSpoolSlot), backend && info.is_busy(),
+        lifecycle, backend && backend->filament_ops_self_home()));
+}
+
 FilamentOpPlan plan_live_unload(const BackendCaps& caps, int target_slot, bool target_is_loaded) {
     const auto& macro_info = StandardMacros::instance().get(StandardMacroSlot::UnloadFilament);
     return plan_unload(caps, target_slot, target_is_loaded, !macro_info.is_empty(),

@@ -176,6 +176,7 @@ struct BypassSpoolBelowRoom {
     int32_t side_entry_clear = 0; ///< The tube enters the card's side this far from its corners
     int32_t floor = INT32_MAX;    ///< The canvas's bottom: the card, labels beside it, no lower
     int32_t labels_w = 0;         ///< The labels' width, where they stand beside the card
+    int32_t labels_h = 0;         ///< Their stacked height there, bottom-aligned with the card
 };
 
 /// The bypass spool on the merge line right of the hub, below the unit: as large as the unit's
@@ -184,8 +185,8 @@ struct BypassSpoolBelowRoom {
 /// side. @p unit_bottom(x) is the lowest row the unit covers at or right of x (INT32_MIN where
 /// it covers none). The card stands at the room's right. Where none fits that way, a
 /// @p min_spool card stands lower, just under the unit and above @p room's floor, its labels at
-/// its left under the tube (labels_beside). With neither, the spot is @p min_spool and not
-/// side_entry.
+/// its left (labels_beside), their top clear under the tube and under the unit. With neither,
+/// the spot is @p min_spool and not side_entry.
 [[nodiscard]] BypassSpoolSpot
 bypass_spool_spot_below(int32_t lane_spool, int32_t min_spool, const BypassSpoolBelowRoom& room,
                         const std::function<int32_t(int32_t x)>& unit_bottom);
@@ -204,6 +205,12 @@ void bypass_spool_set_card_position(BypassSpoolWidgets& w, int32_t cx, int32_t t
 
 /// How far the labels reach left of a card whose labels stand beside it, the gap included.
 int32_t bypass_spool_labels_width(const BypassSpoolWidgets& w);
+
+/// How tall the labels stack beside the card: "Bypass", and the material name over it when shown.
+int32_t bypass_spool_labels_height(const BypassSpoolWidgets& w);
+
+/// The room kept between the bypass tube and a label under it.
+int32_t bypass_spool_tube_clear();
 
 /// The room the "Bypass" label takes under a card standing below the unit.
 int32_t bypass_spool_label_below_room(const BypassSpoolWidgets& w);

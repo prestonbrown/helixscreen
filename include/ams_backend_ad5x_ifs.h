@@ -1561,8 +1561,9 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     /// What the firmware's own state says bypass is.
     [[nodiscard]] bool firmware_bypass_locked() const;
     /// The firmware has a bypass mode enable_bypass() switches: stock Z-Mod's
-    /// direct feed or the plugin's `external`. False on the Forge-X module and
-    /// before either is seen, where bypass is a local flag only.
+    /// direct feed, once its settings frame is read, or the plugin's `external`.
+    /// False on the Forge-X module and before either is seen, where bypass is a
+    /// local flag only.
     [[nodiscard]] bool firmware_switches_bypass_locked() const;
     /// Settle bypass_pending_ against a frame just applied.
     void settle_bypass_pending_locked();

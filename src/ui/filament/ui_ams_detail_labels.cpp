@@ -1303,6 +1303,7 @@ helix::ui::BypassSpoolSpot bypass_spot_for_unit(lv_obj_t* canvas,
         theme_manager_get_spacing("border_radius") + theme_manager_get_spacing("space_xs");
     below.floor = c.y2;
     below.labels_w = helix::ui::bypass_spool_labels_width(w);
+    below.labels_h = helix::ui::bypass_spool_labels_height(w);
     const helix::ui::BypassSpoolSpot under = helix::ui::bypass_spool_spot_below(
         lane, token, below, [&](int32_t x) { return unit.bottom_right_of(x); });
     return helix::ui::bypass_spool_better(by, under, lane);
