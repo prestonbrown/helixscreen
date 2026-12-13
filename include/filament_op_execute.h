@@ -137,6 +137,11 @@ struct OpNozzle {
 [[nodiscard]] bool read_unload_target_loaded(AmsBackend* backend, const AmsSystemInfo& info,
                                              int target_slot);
 
+/// The bypass spool's Load, Unload and Purge gating off a live backend, the answer every
+/// surface offering them reads: build_external_spool_gating_state() over
+/// read_unload_target_loaded(kExternalSpoolSlot). @p lifecycle is the derived PrintState.
+[[nodiscard]] OpButtonGating read_external_spool_gating(AmsBackend* backend, PrintState lifecycle);
+
 /**
  * @brief Whether a Load here is the user's hand push, with nothing else to run it.
  *

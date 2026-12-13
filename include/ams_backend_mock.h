@@ -386,6 +386,12 @@ class AmsBackendMock : public AmsBackend {
      */
     void set_operation_delay(int delay_ms);
 
+    /// Test hook: the toolhead reads filament, or reads none (bypass engaged with nothing fed).
+    void set_filament_loaded_for_testing(bool loaded) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        system_info_.filament_loaded = loaded;
+    }
+
     /**
      * @brief Block until the current simulated operation has finished
      *

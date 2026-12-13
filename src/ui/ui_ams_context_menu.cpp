@@ -225,15 +225,8 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
         if (backend) {
             ext_sys = backend->get_system_info();
         }
-        const bool bypass_loaded =
-            helix::ui::read_unload_target_loaded(backend, ext_sys, helix::ui::kExternalSpoolSlot);
-
-        const helix::ui::OpButtonState ext_state = helix::ui::build_external_spool_gating_state(
-            bypass_loaded, backend && ext_sys.is_busy(),
-            get_printer_state().print_state().get_print_lifecycle(),
-            backend && backend->filament_ops_self_home());
-
-        const helix::ui::OpButtonGating ext_gating = helix::ui::compute_op_button_gating(ext_state);
+        const helix::ui::OpButtonGating ext_gating = helix::ui::read_external_spool_gating(
+            backend, get_printer_state().print_state().get_print_lifecycle());
         lv_subject_set_int(&slot_can_load_subject_, ext_gating.load_disabled ? 0 : 1);
         lv_subject_set_int(&slot_is_loaded_subject_, ext_gating.unload_disabled ? 0 : 1);
         // The lane menu retitles Unload per UnloadMode; bypass has only the one.
