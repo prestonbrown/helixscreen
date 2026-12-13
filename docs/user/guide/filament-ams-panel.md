@@ -108,7 +108,7 @@ On small portrait screens there is room for the steps only as a row of dots, so 
 | Button | Action |
 |--------|--------|
 | **Bypass** (toggle) | Feed filament directly to the extruder, bypassing the AMS. Shown when your hardware supports bypass, or when you turn on **Enable Bypass Controls** - see [When Bypass Doesn't Appear](#when-bypass-doesnt-appear). The toggle is guarded: it can't be changed while a job holds the machine (a "Bypass cannot be changed while printing" warning appears), if a lane's filament is loaded it is unloaded first before bypass engages, and where a hardware sensor owns the bypass the toggle only reports that the sensor is in control. |
-| **Load...** | Opens a picker naming each tool and the slot it loads from - the slot set as its **Assigned Tool**. Pick the tool and confirm. To load any other slot, tap that slot in the slot view and choose **Load** |
+| **Load...** | Opens a picker naming each tool and the slot it loads from - the slot set as its **Assigned Tool**. Pick the tool and confirm. To load any other slot, tap that slot in the slot view and choose **Load**. While bypass is on, it loads the bypass spool instead, with no picker |
 | **Unload** | Retract the currently loaded filament back to its slot. It also works when filament is stuck in the toolhead and no slot claims it, on systems that can tell. If your system needs to know which slot that filament came from and cannot tell, Unload first asks **Which lane is in the toolhead?** and lists the lanes that hold filament, even when there is only one. Pick the lane, tap **Clear extruder only** to cut and clear the extruder without pulling any lane back (the rest of that strand stays in its tube, near the toolhead), or tap **Cancel**. When no lane holds filament it asks **Clear the extruder?** instead. On the FlashForge AD5X, a lane whose load failed partway is remembered and unloaded without asking. On a printer with several toolheads it reads **Unload...** and opens the picker instead - see below |
 | **Pick up...** / **Park** | Tool changers. **Pick up...** picks a tool and puts it on the carriage; **Park** puts the mounted tool back in its dock. On a tool changer that cannot feed filament itself, these stand where Load and Unload would be |
 | **Reset** | Reset the AMS system state (useful after jams or errors). Hidden on systems that have nothing to reset |
@@ -134,7 +134,7 @@ Some filament systems do not report a bypass position. On those, the Bypass togg
 |--------|--------|------------------------|
 | Anycubic ACE Pro | The ACE protocol has no bypass position - unless your rig has the fifth-spool master switch (see below) | Offered |
 | Happy Hare | Only when `[mmu_machine] has_bypass` is `0` | Offered |
-| AD5X IFS | The printer never reports a bypass | Offered |
+| AD5X IFS on Forge-X | Forge-X has no bypass mode to switch (stock zMod and the lessWaste/bambufy plugins do, and show Bypass) | Offered |
 | Creality CFS on fork firmware | Only when the printer has no external slot | Offered |
 | Snapmaker U1 | Each toolhead has its own path, so there is nothing to bypass | Never offered |
 | Tool changers (generic Klipper) | Each tool has its own path | Never offered |

@@ -64,6 +64,7 @@
       "zmod_ifs",
       "zmod_color",
       "save_variables",
+      "gcode_macro SAVE_ZMOD_DATA",
       "filament_motion_sensor ifs_motion_sensor"
     ],
     "sensors": [

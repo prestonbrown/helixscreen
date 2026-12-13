@@ -1796,10 +1796,17 @@ bool AmsOperationSidebar::refuse_if_busy_or_printing(bool load) const {
 }
 
 void AmsOperationSidebar::handle_load() {
-    // The picker opens on every printer: it names the slot the load will feed
+    // Outside bypass the picker opens on every printer: it names the slot the load will feed
     // (each head's Assigned Tool slot), which on a one-head printer is the
     // whole question. A load of any other slot is a slot tap.
     if (refuse_if_busy_or_printing(/*load=*/true)) {
+        return;
+    }
+    // With bypass engaged the head is fed from the bypass spool: Load loads it, as the bypass
+    // spool's own Load does. A lane is still a slot tap away.
+    if (const AmsBackend* backend = AmsState::instance().get_backend();
+        backend && backend->is_bypass_active()) {
+        handle_load_with_preheat(kExternalSpoolSlot);
         return;
     }
     open_head_picker(HeadPickOp::Load);

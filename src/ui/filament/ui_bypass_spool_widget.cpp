@@ -173,7 +173,7 @@ int32_t bypass_spool_box_size(int32_t spool_size) {
 BypassSpoolSpot
 bypass_spool_spot(int32_t lane_spool, int32_t min_spool, const BypassSpoolRoom& room,
                   const std::function<int32_t(int32_t top, int32_t bottom)>& unit_right) {
-    for (int32_t spool = lane_spool; spool > min_spool; --spool) {
+    for (int32_t spool = std::max(lane_spool, min_spool); spool >= min_spool; --spool) {
         const int32_t box = bypass_spool_box_size(spool);
         const int32_t label_top = room.box_bottom - box - bypass_spool_label_room();
         if (label_top < room.top)
@@ -186,7 +186,9 @@ bypass_spool_spot(int32_t lane_spool, int32_t min_spool, const BypassSpoolRoom& 
             std::clamp(room.home_cx, clear_left + box / 2, room.right - (box - box / 2));
         return {spool, box, cx};
     }
-    return {min_spool, bypass_spool_box_size(min_spool), room.home_cx};
+    BypassSpoolSpot home{min_spool, bypass_spool_box_size(min_spool), room.home_cx};
+    home.clear = false;
+    return home;
 }
 
 BypassSpoolSpot bypass_spool_spot_below(int32_t lane_spool, int32_t min_spool,
@@ -208,11 +210,27 @@ BypassSpoolSpot bypass_spool_spot_below(int32_t lane_spool, int32_t min_spool,
         const int32_t top = std::clamp(room.merge_y - box / 2, lo, hi);
         return {spool, box, x1 + box / 2, top, true};
     }
-    return {min_spool, bypass_spool_box_size(min_spool), room.right, 0, false};
+    // Lower: the card just under the unit with nothing above it, across the merge line, its
+    // labels at its left, clear of the hub's column.
+    const int32_t box = bypass_spool_box_size(min_spool);
+    const int32_t x1 = room.right - box;
+    if (x1 - room.gap - room.labels_w >= room.left) {
+        const int32_t unit = unit_bottom(x1 - room.gap - room.labels_w);
+        const int32_t lowest_top = unit == INT32_MIN ? INT32_MIN / 2 : unit + room.gap;
+        const int32_t lo = std::max(lowest_top, room.merge_y - box + room.side_entry_clear);
+        const int32_t hi = std::min(room.floor - box, room.merge_y - room.side_entry_clear);
+        if (lo <= hi)
+            return {min_spool, box, x1 + box / 2, lo, true, true};
+    }
+    BypassSpoolSpot none{min_spool, bypass_spool_box_size(min_spool), room.right, 0, false};
+    none.clear = false;
+    return none;
 }
 
 BypassSpoolSpot bypass_spool_better(const BypassSpoolSpot& beside, const BypassSpoolSpot& below,
                                     int32_t lane_spool) {
+    if (beside.clear != below.clear)
+        return beside.clear ? beside : below;
     if (beside.spool >= lane_spool || !below.side_entry || below.spool <= beside.spool)
         return beside;
     return below;
@@ -452,8 +470,36 @@ void bypass_spool_set_position(BypassSpoolWidgets& w, int32_t cx, int32_t cy) {
     place_card(w, cx, box_top_on(cy, w.box_size), cy + kTubeClear);
 }
 
-void bypass_spool_set_card_position(BypassSpoolWidgets& w, int32_t cx, int32_t top) {
-    place_card(w, cx, top, top + w.box_size + kTubeClear);
+void bypass_spool_set_card_position(BypassSpoolWidgets& w, int32_t cx, int32_t top,
+                                    bool labels_beside) {
+    if (!labels_beside) {
+        place_card(w, cx, top, top + w.box_size + kTubeClear);
+        return;
+    }
+    if (!w.valid())
+        return;
+    // At the card's left, bottom-aligned with it, under the tube that enters its side near the
+    // top: the material name over "Bypass".
+    const int32_t x2 = cx - w.box_size / 2 - kLabelGap;
+    const int32_t bottom = top + w.box_size;
+    lv_obj_set_pos(w.box, cx - w.box_size / 2, top);
+    if (w.bypass_label)
+        lv_obj_set_pos(w.bypass_label, x2 - w.cached_bypass_label_w, bottom - kLabelHeight);
+    if (w.material_label) {
+        lv_obj_update_layout(w.material_label);
+        lv_obj_set_pos(w.material_label, x2 - lv_obj_get_width(w.material_label),
+                       bottom - 2 * kLabelHeight - kLabelGap);
+    }
+    place_leader(w);
+}
+
+int32_t bypass_spool_labels_width(const BypassSpoolWidgets& w) {
+    int32_t width = w.cached_bypass_label_w;
+    if (w.material_label && !lv_obj_is_hidden(w.material_label)) {
+        lv_obj_update_layout(w.material_label);
+        width = std::max(width, lv_obj_get_width(w.material_label));
+    }
+    return width + kLabelGap;
 }
 
 int32_t bypass_spool_label_below_room(const BypassSpoolWidgets& w) {

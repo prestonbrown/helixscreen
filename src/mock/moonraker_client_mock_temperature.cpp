@@ -779,6 +779,7 @@ void MoonrakerClientMock::Impl::temperature_simulation_loop() {
         if (is_mock_zmod_ifs()) {
             status_obj["zmod_ifs"] = ifs_jacker_zmod_ifs_json();
             status_obj["zmod_color"] = ifs_jacker_zmod_color_json();
+            status_obj["save_variables"] = zmod_settings_vars_json();
             status_obj["filament_motion_sensor ifs_motion_sensor"] = {
                 {"filament_detected", ifs_jacker_head_loaded_.load()}};
             status_obj["filament_switch_sensor head_switch_sensor"] = {

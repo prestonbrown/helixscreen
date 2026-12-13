@@ -393,14 +393,14 @@ void AmsPanel::init_subjects() {
     // after the panel is built.
     supports_bypass_observer_ = observe<int>(
         AmsState::instance().get_supports_bypass_subject(), this,
-        [](AmsPanel* self, int /*supported*/) { self->update_bypass_spool_from_state(); },
+        [](AmsPanel* self, int /*supported*/) { self->sync_bypass_path(); },
         AmsState::instance().get_subjects_lifetime());
 
     // The ring marks the node the printer is actually feeding from. Engaging
     // bypass touches no slot, so nothing else on this panel refreshes for it.
     bypass_active_observer_ = observe<int>(
         AmsState::instance().get_bypass_active_subject(), this,
-        [](AmsPanel* self, int /*active*/) { self->update_bypass_spool_from_state(); },
+        [](AmsPanel* self, int /*active*/) { self->sync_bypass_path(); },
         AmsState::instance().get_subjects_lifetime());
 
     // Under bypass the slot stays -2 while the toolhead sensor fills or empties.
@@ -418,12 +418,7 @@ void AmsPanel::init_subjects() {
     // Device Operations toggle changes nothing the backend publishes.
     always_show_bypass_observer_ = observe<int>(
         SettingsManager::instance().subject_ams_always_show_bypass_spool(), this,
-        [](AmsPanel* self, int /*shown*/) {
-            if (!self->path_canvas_)
-                return;
-            self->update_path_canvas_from_backend();
-            self->update_bypass_spool_from_state();
-        },
+        [](AmsPanel* self, int /*shown*/) { self->sync_bypass_path(); },
         SettingsManager::instance().get_subjects_lifetime());
 
     // ams_panel.xml hides the line for kinds Hidden and On (hide_when_healthy); the path stands
@@ -953,6 +948,15 @@ void AmsPanel::setup_bypass_spool() {
     lv_obj_add_event_cb(path_canvas_, on_path_canvas_size_changed, LV_EVENT_SIZE_CHANGED, this);
 
     update_bypass_spool_position();
+}
+
+void AmsPanel::sync_bypass_path() {
+    if (!path_canvas_)
+        return;
+    // The path lays the bypass out (or stops keeping its room) first, so the spool is placed
+    // on the merge line the path now draws.
+    update_path_canvas_from_backend();
+    update_bypass_spool_from_state();
 }
 
 void AmsPanel::update_bypass_spool_position() {

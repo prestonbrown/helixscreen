@@ -24,6 +24,7 @@
 #include "../test_helpers/lvgl_assert_count.h"
 #include "../test_helpers/scoped_geometry.h"
 #include "../test_helpers/toolchanger_test_helper.h"
+#include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_tray_projection.h"
@@ -33,11 +34,13 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix/ui/text_metrics.h"
 #include "panel_widget_size.h"
+#include "settings_manager.h"
 #include "src/ui/filament/ui_ams_detail_env_pill.h"
 #include "src/ui/filament/ui_ams_detail_labels.h"
 #include "src/ui/filament/ui_ams_detail_tray.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
 #include "src/ui/filament/ui_filament_path_plan.h"
+#include "test_helpers/backend_harness.h"
 #include "theme_manager.h"
 
 #include <algorithm>
@@ -3062,6 +3065,64 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         CHECK(card > helix::ui::bypass_spool_box_size());
 }
 
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS unit art: the bypass spool stands clear of a drawn unit at every size",
+                 "[ams][tray][ui_integration][unit-art][bypass]") {
+    const auto dims = GENERATE(std::array<int32_t, 4>{800, 480, 800, 400},
+                               std::array<int32_t, 4>{480, 320, 480, 270},
+                               std::array<int32_t, 4>{480, 272, 480, 220});
+    host_sized(dims[0], dims[1], dims[2], dims[3]);
+    // An AD5X IFS: its drawing fills the column's width at the small sizes.
+    auto ifs = std::make_unique<helix::test::StartedBackend<helix::AmsBackendAd5xIfs>>();
+    ifs->fire_status(nlohmann::json{{"ifs",
+                                     {{"connected", true},
+                                      {"error", nullptr},
+                                      {"channel_count", 4},
+                                      {"state", 5},
+                                      {"activity", "ready"},
+                                      {"activity_channel", 0},
+                                      {"active_channel", 0},
+                                      {"loaded_channels", {1, 2, 3, 4}},
+                                      {"moving_channels", nlohmann::json::array()},
+                                      {"pending_insert_channels", nlohmann::json::array()},
+                                      {"params", nlohmann::json::object()}}}});
+    auto& settings = helix::SettingsManager::instance();
+    const bool forced = settings.get_ams_force_bypass_controls();
+    settings.set_ams_force_bypass_controls(true);
+    AmsState::instance().set_backend(std::move(ifs));
+    AmsState::instance().sync_from_backend();
+    build_panel(/*tool_changer=*/false);
+    // What the panel defers runs off the update queue.
+    for (int i = 0; i < 4; ++i) {
+        process_lvgl(30);
+        helix::ui::UpdateQueue::instance().drain();
+        lv_obj_update_layout(test_screen());
+    }
+    settings.set_ams_force_bypass_controls(forced);
+    lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
+    REQUIRE(drawing != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(drawing));
+    auto& w = helix::AmsPanelTestAccess::bypass(*panel_);
+    REQUIRE(w.valid());
+    REQUIRE_FALSE(lv_obj_is_hidden(w.box));
+    lv_area_t b, art;
+    lv_obj_get_coords(w.box, &b);
+    lv_obj_get_coords(drawing, &art);
+    std::vector<int32_t> edge;
+    REQUIRE(helix::ui::unit_art_row_right_edges(drawing, edge));
+    // Every row of the drawing the card stands in ends left of it.
+    const int32_t from = std::max(b.y1, art.y1);
+    const int32_t to = std::min(b.y2, art.y1 + (int32_t)edge.size() - 1);
+    int32_t reach = INT32_MIN;
+    for (int32_t y = from; y <= to; ++y) {
+        const int32_t x = edge[static_cast<size_t>(y - art.y1)];
+        if (x >= 0)
+            reach = std::max(reach, art.x1 + x);
+    }
+    CAPTURE(dims[0], dims[1], b.x1, b.y1, b.x2, b.y2, reach);
+    CHECK(reach < b.x1);
+}
+
 TEST_CASE_METHOD(
     AmsTrayPanelFixture,
     "AMS unit art: a hidden bypass spool is placed all the same, for the pill to clear",
@@ -3134,6 +3195,54 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         CHECK(d->bypass_spool_size == spool);
         CHECK(d->bypass_side_entry == side);
     }
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS unit art: a bypass that appears with the panel open stands on its merge line",
+                 "[ams][tray][ui_integration][unit-art][bypass]") {
+    const int size = GENERATE(range(0, kHostSizes));
+    host_at(size);
+    unit_name_ = "ACE 1";
+    // The panel opens on a firmware that reports no bypass.
+    build_mock("passive", 4, /*ace=*/true, /*openams=*/false, /*buffer=*/false, -1);
+    auto* mock = static_cast<AmsBackendMock*>(AmsState::instance().get_backend());
+    mock->set_supports_bypass_for_testing(false);
+    AmsState::instance().sync_from_backend();
+    build_panel(/*tool_changer=*/false);
+    const auto settle = [&] {
+        AmsState::instance().sync_from_backend();
+        for (int i = 0; i < 3; ++i) {
+            process_lvgl(30);
+            lv_obj_update_layout(test_screen());
+        }
+    };
+    settle();
+    auto& w = helix::AmsPanelTestAccess::bypass(*panel_);
+    REQUIRE(w.valid());
+    REQUIRE(lv_obj_is_hidden(w.box));
+
+    // The firmware starts reporting one while the path still lays out no bypass, as it does
+    // when the panel's bypass observers run first.
+    mock->set_supports_bypass_for_testing(true);
+    AmsState::instance().sync_from_backend();
+    lv_obj_t* path = helix::AmsPanelTestAccess::path_canvas(*panel_);
+    ui_filament_path_canvas_set_show_bypass(path, false);
+    ui_filament_path_canvas_set_bypass_room(path, false);
+    helix::AmsPanelTestAccess::bypass_changed(*panel_);
+    REQUIRE_FALSE(lv_obj_is_hidden(w.box));
+    // The path draws the bypass and the spool has a merge line to stand on.
+    int32_t merge_x = 0, merge_y = 0;
+    REQUIRE(ui_filament_path_canvas_get_bypass_merge_pos(path, &merge_x, &merge_y));
+    lv_obj_update_layout(test_screen());
+    lv_area_t appeared;
+    lv_obj_get_coords(w.box, &appeared);
+    // Placed again from nothing, it stands where it appeared.
+    helix::AmsPanelTestAccess::place_bypass(*panel_);
+    lv_obj_update_layout(test_screen());
+    lv_area_t placed;
+    lv_obj_get_coords(w.box, &placed);
+    CAPTURE(size, appeared.x1, appeared.y1, placed.x1, placed.y1);
+    CHECK((placed.x1 == appeared.x1 && placed.y1 == appeared.y1 && placed.x2 == appeared.x2));
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,

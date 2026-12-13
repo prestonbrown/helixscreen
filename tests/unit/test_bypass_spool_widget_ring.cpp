@@ -206,12 +206,21 @@ TEST_CASE("bypass spool beside a drawn unit takes the unit's spool size as far a
         CHECK(room.box_bottom - spot.box - bypass_spool_label_room() >= room.top);
         CHECK(spot.spool > kMin);
     }
-    SECTION("when no card larger than the lane size fits, it keeps that size at its own spot") {
+    SECTION("when not even a lane-size card fits, it keeps that size at its own spot, not clear") {
         const auto unit = [](int32_t, int32_t) { return 590; };
         const auto spot = bypass_spool_spot(120, kMin, room, unit);
         CHECK(spot.spool == kMin);
         CHECK(spot.box == bypass_spool_box_size(kMin));
         CHECK(spot.cx == 400);
+        CHECK_FALSE(spot.clear);
+    }
+    SECTION("a lane-size card that fits right of the unit moves there, clear") {
+        // Room for a lane-size card and no larger.
+        const auto unit = [](int32_t, int32_t) { return 600 - 8 - bypass_spool_box_size(64); };
+        const auto spot = bypass_spool_spot(120, kMin, room, unit);
+        CHECK(spot.spool == kMin);
+        CHECK(spot.clear);
+        CHECK(spot.cx - spot.box / 2 >= 600 - 8 - bypass_spool_box_size(64) + room.gap);
     }
 }
 
@@ -262,9 +271,31 @@ TEST_CASE("bypass spool below a drawn unit stands right of the hub, its tube int
         CHECK(near.top <= room.merge_y - room.side_entry_clear);
         CHECK(near.top + near.box >= room.merge_y + room.side_entry_clear);
         // A rounder card needs its tube further from the corner than the room under the unit
-        // leaves: no lower spot.
+        // and its label leaves, and its labels find no room beside it: no lower spot.
         room.side_entry_clear = 30;
+        room.labels_w = room.right - room.left;
         CHECK_FALSE(bypass_spool_spot_below(200, kMin, room, low).side_entry);
+    }
+    SECTION("with no room for a card and its label, a lane-size card stands just under the unit") {
+        // Between the unit's foot and the merge line there is no room for a labelled card, as
+        // under a unit that fills a small screen; the floor leaves no label under it either.
+        room.merge_y = 360;
+        room.side_entry_clear = 10;
+        room.floor = 410;
+        room.labels_w = 60;
+        const auto low = [](int32_t) { return 330; };
+        const auto spot = bypass_spool_spot_below(200, kMin, room, low);
+        REQUIRE(spot.side_entry);
+        CHECK(spot.clear);
+        CHECK(spot.labels_beside);
+        CHECK(spot.spool == kMin);
+        // Under the unit with a gap, above the floor, across the merge line clear of its corners.
+        CHECK(spot.top >= 330 + room.gap);
+        CHECK(spot.top + spot.box <= room.floor);
+        CHECK(spot.top <= room.merge_y - room.side_entry_clear);
+        CHECK(spot.top + spot.box >= room.merge_y + room.side_entry_clear);
+        // Its labels at its left stay right of the hub.
+        CHECK(spot.cx - spot.box / 2 - room.gap - room.labels_w >= room.left);
     }
     SECTION("a merge line it cannot stand across leaves no lower spot") {
         // The merge line runs just under a unit that spans the whole room.
@@ -291,6 +322,15 @@ TEST_CASE("bypass spool takes the lower spot only when it is larger than the one
     SECTION("beside spot wins when it reaches the lane size") {
         const BypassSpoolSpot larger_below{117, 125, 460, 300, true};
         CHECK_FALSE(bypass_spool_better(beside_full, larger_below, 117).side_entry);
+    }
+    SECTION("a clear spot wins over one that is not, whatever its size") {
+        BypassSpoolSpot fallback = beside_small;
+        fallback.clear = false;
+        const BypassSpoolSpot low{67, 75, 460, 340, true, true};
+        CHECK(bypass_spool_better(fallback, low, 117).labels_beside);
+        BypassSpoolSpot no_room = below;
+        no_room.clear = false;
+        CHECK_FALSE(bypass_spool_better(beside_small, no_room, 117).side_entry);
     }
     SECTION("beside spot wins a tie and when the lower one is smaller") {
         const BypassSpoolSpot tie{67, 75, 460, 340, true};
