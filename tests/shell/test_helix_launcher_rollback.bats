@@ -532,3 +532,25 @@ exit 0"
     launch
     [ "$(cat "$BATS_TEST_TMPDIR/env")" = "dir=$BATS_TEST_TMPDIR/opt/.helixscreen/rollback-helixscreen" ]
 }
+
+@test "rollback: disarm removes every trial file before the armed marker" {
+    # The app arms the next update once the marker is gone, so a trial file
+    # still present then would be read as part of the new install's guard.
+    for f in starts stops healthy request stopping busy phase handoff guard armed; do
+        touch "$HELIX_ROLLBACK_DIR/update_rollback.$f"
+    done
+    awk '/^helix_rollback_file\(\)/,/^}/; /^helix_rollback_disarm\(\)/,/^}/' "$LAUNCHER" \
+        > "$BATS_TEST_TMPDIR/fn.sh"
+    run sh -c '
+        . "$1"
+        left=$2
+        rm() {
+            for _a in "$@"; do :; done
+            case "$_a" in */update_rollback.armed) ls "$HELIX_ROLLBACK_DIR" > "$left" ;; esac
+            command rm "$@"
+        }
+        helix_rollback_disarm' sh "$BATS_TEST_TMPDIR/fn.sh" "$BATS_TEST_TMPDIR/left"
+    [ "$status" -eq 0 ]
+    [ "$(cat "$BATS_TEST_TMPDIR/left")" = "update_rollback.armed" ]
+    [ -z "$(ls "$HELIX_ROLLBACK_DIR")" ]
+}
