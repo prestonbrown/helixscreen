@@ -175,7 +175,11 @@ AmsError AmsBackendAfc::plan_job_locked(const JobRequest& want, JobPlan& plan) c
     case JobKind::Load:
         return plan_load_locked(want.target, plan);
     case JobKind::Unload: {
-        if (!system_info_.filament_loaded) {
+        // filament_loaded speaks only for the mounted head: a named lane seated in another head
+        // unloads too.
+        const helix::printer::SlotEntry* entry = slots_.get(want.target);
+        const bool lane_seated = entry != nullptr && entry->info.status == SlotStatus::LOADED;
+        if (!system_info_.filament_loaded && !lane_seated) {
             return AmsErrorHelper::not_loaded();
         }
         // With LANE, AFC picks up that lane's tool first; without it, it unloads the active
