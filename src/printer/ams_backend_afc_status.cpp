@@ -1259,6 +1259,11 @@ void AmsBackendAfc::apply_ace_unit(const AfcUnitInfo& unit_info, const afc::AceU
         ace.has_dryer = true;
         ace.dryer.active = afc::ace_dryer_running(*data.dryer_status);
     }
+    if (data.dry_rotate) {
+        // AFC_ACE_DRY ROTATE=1 turns every spool free to spin, one heater for the box.
+        ace.dryer.supports_rotation = true;
+        ace.dryer.rotating = *data.dry_rotate;
+    }
     if (data.dryer_target_c) {
         ace.dryer.target_temp_c = *data.dryer_target_c;
     }

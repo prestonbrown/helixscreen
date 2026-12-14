@@ -169,6 +169,40 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: the dryer and climate reach the
     CHECK(afc.unit(0).environment.has_value());
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: an AFC that publishes ace_dry_rotate rotates",
+                 "[afc][afc_ace][ams]") {
+    helix::test::RegisteredBackend<AfcAceHelper> reg{eight_lanes()};
+    AfcAceHelper& afc = *reg;
+    DryingRequest request;
+    request.temp_c = 50.0f;
+    request.duration_min = 240;
+    request.unit = 0;
+    request.rotate = true;
+
+    SECTION("without the key there is no rotation and nothing is sent") {
+        afc.feed(ace_and_turtle({{"ace_dryer", "stop"}}));
+        CHECK_FALSE(helix::dryer_info(afc, 0).supports_rotation);
+        CHECK_FALSE(afc.as<IDryer>()->start_drying_request(request).success());
+        CHECK(afc.gcodes.empty());
+    }
+    SECTION("with it, a rotating start sends ROTATE=1 and takes no gate selection") {
+        afc.feed(ace_and_turtle({{"ace_dryer", "stop"}, {"ace_dry_rotate", false}}));
+        CHECK(helix::dryer_info(afc, 0).supports_rotation);
+        REQUIRE(afc.as<IDryer>()->start_drying_request(request).success());
+        CHECK(afc.gcodes ==
+              std::vector<std::string>{"AFC_ACE_DRY UNIT=Ace_1 TEMP=50 DURATION=240 ROTATE=1"});
+        afc.gcodes.clear();
+        request.gates = {0};
+        CHECK_FALSE(afc.as<IDryer>()->start_drying_request(request).success());
+        CHECK(afc.gcodes.empty());
+    }
+    SECTION("a rotating cycle says it rotates") {
+        afc.feed(ace_and_turtle(
+            {{"ace_dryer", "drying"}, {"ace_dryer_target", 50}, {"ace_dry_rotate", true}}));
+        CHECK(helix::dryer_info(afc, 0).rotating);
+    }
+}
+
 TEST_CASE_METHOD(LVGLTestFixture,
                  "AFC ACE unit: dryer commands name the unit, within the ACE Pro's range",
                  "[afc][afc_ace][ams][dryer_request]") {

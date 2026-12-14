@@ -49,6 +49,7 @@
     "ace_slots",
     "ace_status",
     "ace_action",
+    "ace_dry_rotate",
     "has_heater",
     "dry_max_temp",
     "drying",

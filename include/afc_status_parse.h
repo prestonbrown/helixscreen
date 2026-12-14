@@ -308,8 +308,11 @@ struct AceUnitDelta {
     std::optional<float> dryer_target_c;    ///< `ace_dryer_target`
     std::optional<int> dryer_remaining_min; ///< `ace_dryer_remain`
     std::optional<int> dryer_duration_min;  ///< `ace_dryer_duration`
-    std::optional<float> temperature_c;     ///< `ace_temp`, the box's ambient reading
-    std::optional<float> humidity_pct;      ///< `ace_humidity` (ACE 2 only)
+    /// `ace_dry_rotate`: the cycle turns the spools (AFC_ACE_DRY ROTATE=1). Its
+    /// key says the AFC in use can rotate an ACE's spools at all.
+    std::optional<bool> dry_rotate;
+    std::optional<float> temperature_c; ///< `ace_temp`, the box's ambient reading
+    std::optional<float> humidity_pct;  ///< `ace_humidity` (ACE 2 only)
     /// `ace_slots`, by ACE slot (0-based): each slot's tag, nullopt where the
     /// ACE has no tag read for it (no tag, a read in progress, no spool).
     std::optional<std::vector<std::optional<ams::TagReading>>> slot_tags;

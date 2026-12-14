@@ -743,9 +743,9 @@ parse_cfs_lane_tags(const nlohmann::json& data) {
     return out;
 }
 
-constexpr const char* kAceKeys[] = {"ace_dryer",          "ace_dryer_target", "ace_dryer_remain",
-                                    "ace_dryer_duration", "ace_temp",         "ace_humidity",
-                                    "ace_slots",          "ace_status",       "ace_action"};
+constexpr const char* kAceKeys[] = {
+    "ace_dryer",    "ace_dryer_target", "ace_dryer_remain", "ace_dryer_duration", "ace_temp",
+    "ace_humidity", "ace_slots",        "ace_status",       "ace_action",         "ace_dry_rotate"};
 
 std::optional<AceUnitDelta> parse_ace_unit(const nlohmann::json& data) {
     if (std::none_of(std::begin(kAceKeys), std::end(kAceKeys),
@@ -762,6 +762,7 @@ std::optional<AceUnitDelta> parse_ace_unit(const nlohmann::json& data) {
     if (const auto v = read_whole_number(data, "ace_dryer_duration")) {
         ace.dryer_duration_min = helix::ace::dryer_duration_minutes(*v);
     }
+    ace.dry_rotate = ams::read_field<bool>(data, "ace_dry_rotate");
     ace.temperature_c = ams::read_field<float>(data, "ace_temp");
     ace.humidity_pct = ams::read_field<float>(data, "ace_humidity");
     ace.status = ams::read_field<std::string>(data, "ace_status");

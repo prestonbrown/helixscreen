@@ -1205,7 +1205,7 @@ backend is an `IDryer`: `get_dryer_info(unit)` answers for the ACE units that ha
 
 | Action | Command |
 |--------|---------|
-| Start | `AFC_ACE_DRY UNIT=<name> TEMP=<°C> DURATION=<minutes>`. Refused while anything is under way (`src/printer/ams_backend_afc_jobs.cpp#dryer_start_gcode_locked`); a stop is not. `FAN` is left at AFC's default: the ACE Pro firmware ignores it and runs its fan at 7000 rpm. `ROTATE=1` is not offered |
+| Start | `AFC_ACE_DRY UNIT=<name> TEMP=<°C> DURATION=<minutes>`. Refused while anything is under way (`src/printer/ams_backend_afc_jobs.cpp#dryer_start_gcode_locked`); a stop is not. `FAN` is left at AFC's default: the ACE Pro firmware ignores it and runs its fan at 7000 rpm. `ROTATE=1` with the overlay's Rotate on, offered where the unit publishes `ace_dry_rotate` |
 | Stop | `AFC_ACE_DRY_STOP UNIT=<name>` |
 | Change temp or time | Stop, then start again with what is left (`src/ui/filament/ui_ams_environment_overlay.cpp#restart_cycle`) |
 
