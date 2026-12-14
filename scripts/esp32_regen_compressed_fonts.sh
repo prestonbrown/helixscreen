@@ -58,12 +58,14 @@ FONT_BOLD=assets/fonts/NotoSans-Bold.ttf
 FONT_MONO=assets/fonts/SourceCodePro-Regular.ttf
 FONT_CJK_SC=assets/fonts/NotoSansCJKsc-Regular.otf
 FONT_CJK_JP=assets/fonts/NotoSansCJKjp-Regular.otf
+FONT_CJK_KR=assets/fonts/NotoSansCJKkr-Regular.otf
 FONT_MDI=assets/fonts/materialdesignicons-webfont.ttf
 FONT_CUSTOM=assets/fonts/helix-custom-icons.ttf
 
 # CJK font download URLs (Google Noto CJK releases) - matches regen_text_fonts.sh
 CJK_SC_URL="https://github.com/notofonts/noto-cjk/raw/main/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf"
 CJK_JP_URL="https://github.com/notofonts/noto-cjk/raw/main/Sans/OTF/Japanese/NotoSansCJKjp-Regular.otf"
+CJK_KR_URL="https://github.com/notofonts/noto-cjk/raw/main/Sans/OTF/Korean/NotoSansCJKkr-Regular.otf"
 
 download_cjk_font() {
     local url="$1" dest="$2" name
@@ -95,8 +97,8 @@ fi
 # draws them, and the firmware does not build it.
 
 # Wizard welcome page CJK codepoints - always compiled into the .c fonts.
-# 欢迎！中文ようこそ！日本語
-WIZARD_CJK="0x3046,0x3053,0x305d,0x3088,0x4e2d,0x6587,0x65e5,0x672c,0x6b22,0x8a9e,0x8fce,0xff01"
+# 欢迎！中文ようこそ！日本語 한국어
+WIZARD_CJK="0x3046,0x3053,0x305d,0x3088,0x4e2d,0x6587,0x65e5,0x672c,0x6b22,0x8a9e,0x8fce,0xad6d,0xc5b4,0xd55c,0xff01"
 
 # Symbols Noto Sans lacks, taken from the CJK SC font: U+2605 black star.
 CJK_FALLBACK_SYMBOLS="0x2605"

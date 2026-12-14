@@ -51,7 +51,7 @@ UI_XML_OVERRIDES_DIR = REPO_ROOT / "firmware" / "helixscreen-esp32" / "ui_xml_ov
 # Languages that need a CJK font. The firmware builds HELIX_HAS_CJK=0 and ships
 # no CJK face, so their packs would render as empty boxes; --with-cjk is for a
 # build that ships the font.
-CJK_LOCALES = ("ja", "zh")
+CJK_LOCALES = ("ja", "zh", "ko")
 
 # Languages the firmware leaves out to fit the storage partition (partitions.csv),
 # on top of the CJK ones; none today. One left out goes at the tail of
@@ -359,7 +359,7 @@ def main() -> int:
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT,
                         help=f"staging output directory (default: {DEFAULT_OUT})")
     parser.add_argument("--with-cjk", action="store_true",
-                        help="also stage the ja/zh packs (only for a build that ships a CJK font)")
+                        help="also stage the ja/zh/ko packs (only for a build that ships a CJK font)")
     args = parser.parse_args()
 
     out_dir: Path = args.out
