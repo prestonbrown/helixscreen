@@ -5160,6 +5160,7 @@
   <translation tag="Scan Cal" ru="Кал. скана"/>
   <translation tag="Scan Label" ru="Сканировать этикетку"/>
   <translation tag="Scan QR Code" ru="Сканировать QR-код"/>
+  <translation tag="Scan RFID Tag" ru="Сканировать RFID-метку"/>
   <translation tag="Scan Spool QR Code" ru="Сканировать QR-код катушки"/>
   <translation tag="Scan Spool Tag" ru="Сканировать метку катушки"/>
   <translation tag="Scan and select a Bluetooth printer first" ru="Сначала найдите и выберите Bluetooth-принтер"/>
@@ -5756,6 +5757,7 @@
   <translation tag="TZ V6 2.0" ru="TZ V6 2.0"/>
   <translation tag="Tab" ru="Tab"/>
   <translation tag="Tag Parts" ru="Отметить узлы"/>
+  <translation tag="Tag scan failed" ru="Не удалось считать метку"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." ru="Снимите, когда остынет. Сторона с буквой F — передняя."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." ru="Снимите лист PEI с подогреваемого стола и нажмите «Далее». Головки измеряют по голому столу."/>
   <translation tag="Take the build plate off first" ru="Сначала снимите печатную пластину со стола"/>

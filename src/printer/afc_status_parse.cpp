@@ -849,6 +849,20 @@ SwitchDelta parse_switch(const nlohmann::json& data) {
     return d;
 }
 
+std::optional<std::map<std::string, bool>> parse_rfid_scan_lanes(const nlohmann::json& data) {
+    const auto* lanes = json_util::find_object(data, "lanes");
+    if (lanes == nullptr) {
+        return std::nullopt;
+    }
+    std::map<std::string, bool> out;
+    json_util::for_each_member(*lanes, [&](const std::string& name, const nlohmann::json& value) {
+        if (!name.empty()) {
+            out[name] = value.is_boolean() && value.get<bool>();
+        }
+    });
+    return out;
+}
+
 std::optional<AceAction> parse_ace_action(std::string_view action) {
     action = helix::text_io::trim(action);
     const size_t open = action.find('(');
@@ -1008,6 +1022,8 @@ StatusFrame parse_status_frame(const nlohmann::json& params) {
             f.buffers[*buf] = parse_buffer(value);
         } else if (auto sw = object_name(key, "AFC_BridgeBox_switch ")) {
             f.switches[*sw] = parse_switch(value);
+        } else if (key == "AFC_RFID_scan") {
+            f.rfid_scan_lanes = parse_rfid_scan_lanes(value);
         } else if (key.rfind("AFC_", 0) == 0 && key.find(' ') != std::string::npos) {
             f.units[key] = parse_unit_object(value);
         }

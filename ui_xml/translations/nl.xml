@@ -5088,6 +5088,7 @@
   <translation tag="Scan Cal" nl="Scan-kal."/>
   <translation tag="Scan Label" nl="Label scannen"/>
   <translation tag="Scan QR Code" nl="QR-code scannen"/>
+  <translation tag="Scan RFID Tag" nl="RFID-tag scannen"/>
   <translation tag="Scan Spool QR Code" nl="QR-code spoel scannen"/>
   <translation tag="Scan Spool Tag" nl="Spoeltag scannen"/>
   <translation tag="Scan and select a Bluetooth printer first" nl="Scan en kies eerst een Bluetooth-printer"/>
@@ -5684,6 +5685,7 @@
   <translation tag="TZ V6 2.0" nl="TZ V6 2.0"/>
   <translation tag="Tab" nl="Tab"/>
   <translation tag="Tag Parts" nl="Onderdelen markeren"/>
+  <translation tag="Tag scan failed" nl="Tag scannen mislukt"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." nl="Haal hem eraf als hij koel is. De kant met de letter F is de voorkant."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." nl="Haal de PEI-plaat van het verwarmde bed en tik op Volgende. De printkoppen meten het kale bed."/>
   <translation tag="Take the build plate off first" nl="Haal eerst de bouwplaat van het bed"/>

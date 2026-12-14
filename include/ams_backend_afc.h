@@ -22,6 +22,7 @@
 #include "ams_next_spool.h"
 #include "ams_one_lane_per_spool.h"
 #include "ams_path_sensors.h"
+#include "ams_rfid_scan.h"
 #include "ams_spool_retention.h"
 #include "ams_statistics_source.h"
 #include "ams_tip_forming.h"
@@ -152,6 +153,7 @@ class AmsBackendAfc : public AmsEngineBackend,
                       public helix::IAmsStatistics,
 #endif
                       public helix::ILoadHeadChoice,
+                      public helix::IRfidScan,
                       public helix::ITipForming,
                       public helix::ISkewSupport {
   public:
@@ -173,6 +175,9 @@ class AmsBackendAfc : public AmsEngineBackend,
         }
         if (tag == helix::type_tag<helix::ILoadHeadChoice>()) {
             return static_cast<helix::ILoadHeadChoice*>(this);
+        }
+        if (tag == helix::type_tag<helix::IRfidScan>()) {
+            return static_cast<helix::IRfidScan*>(this);
         }
         if (tag == helix::type_tag<helix::ILaneRecovery>()) {
             return static_cast<helix::ILaneRecovery*>(this);
@@ -255,6 +260,12 @@ class AmsBackendAfc : public AmsEngineBackend,
     /// The next load of @p slot moves its lane to @p head's extruder first
     /// (`AFC_BRIDGEBOX_SWITCH_ASSIGN ... UNLOAD=1`, in the same script).
     AmsError set_load_head(int slot, int head) override;
+
+    // IRfidScan: AFC_RFID_SCAN, for every lane `AFC_RFID_scan` lists.
+    /// nullopt for a lane AFC lists no reader for; else whether AFC says it reads now.
+    [[nodiscard]] std::optional<bool> rfid_scan_ready(int slot) const override;
+    /// `AFC_RFID_SCAN LANE=<lane>`; refused for a lane with no reader.
+    AmsError scan_rfid_tag(int slot) override;
 
     // ITipForming: [AFC_form_tip] (ams_backend_afc_tip_forming.cpp).
     [[nodiscard]] std::string tip_forming_unavailable_reason() const override;
@@ -1246,6 +1257,8 @@ class AmsBackendAfc : public AmsEngineBackend,
         std::map<std::string, std::string> lanes;   ///< lane -> AFC extruder it loads into
     };
     std::map<std::string, AfcSwitch> switches_;
+    /// `AFC_RFID_scan` lanes: lane -> AFC_RFID_SCAN can read it now.
+    std::map<std::string, bool> rfid_scan_lanes_;
     /// Lane -> the AFC extruder its next load moves it to, from set_load_head().
     std::unordered_map<std::string, std::string> load_extruders_;
     /// The AFC extruders @p lane_name's switch can route it to, the one it

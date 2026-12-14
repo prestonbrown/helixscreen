@@ -5088,6 +5088,7 @@
   <translation tag="Scan Cal"/>
   <translation tag="Scan Label"/>
   <translation tag="Scan QR Code"/>
+  <translation tag="Scan RFID Tag"/>
   <translation tag="Scan Spool QR Code"/>
   <translation tag="Scan Spool Tag"/>
   <translation tag="Scan and select a Bluetooth printer first"/>
@@ -5684,6 +5685,7 @@
   <translation tag="TZ V6 2.0"/>
   <translation tag="Tab"/>
   <translation tag="Tag Parts"/>
+  <translation tag="Tag scan failed"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed."/>
   <translation tag="Take the build plate off first"/>

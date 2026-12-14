@@ -5247,6 +5247,7 @@ translations:
   Scan Cal: 扫描校准
   Scan Label: 扫描标签
   Scan QR Code: 扫描 QR 码
+  Scan RFID Tag: 扫描 RFID 标签
   Scan Spool QR Code: 扫描料盘 QR 码
   Scan Spool Tag: '扫描料盘标签'
   Scan and select a Bluetooth printer first: 请先扫描并选择蓝牙打印机
@@ -5835,6 +5836,7 @@ translations:
   System detected: 检测到系统
   System is {}: '系统状态: {}'
   T0, T1, T2: 'T0, T1, T2'
+  Tag scan failed: 标签扫描失败
   TANGLE: 打结
   TD {:.1f}: 'TD {:.1f}'
   TD-1 filament color detection: TD-1 耗材颜色检测

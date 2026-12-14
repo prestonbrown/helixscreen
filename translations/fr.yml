@@ -5253,6 +5253,7 @@ translations:
   Scan Cal: Cal balayage
   Scan Label: Scanner l'étiquette
   Scan QR Code: Scanner le QR code
+  Scan RFID Tag: Scanner le tag RFID
   Scan Spool QR Code: Scanner le QR code de la bobine
   Scan Spool Tag: 'Scanner l''étiquette de bobine'
   Scan and select a Bluetooth printer first: Scannez et sélectionnez d'abord une imprimante Bluetooth
@@ -5840,6 +5841,7 @@ translations:
   System detected: Système détecté
   System is {}: 'Le système est : {}'
   T0, T1, T2: 'T0, T1, T2'
+  Tag scan failed: Échec du scan du tag
   TANGLE: NŒUD
   TD {:.1f}: 'TD {:.1f}'
   TD-1 filament color detection: Détection de couleur de filament TD-1

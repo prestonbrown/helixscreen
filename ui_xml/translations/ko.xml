@@ -5088,6 +5088,7 @@
   <translation tag="Scan Cal" ko="스캔 보정"/>
   <translation tag="Scan Label" ko="라벨 스캔"/>
   <translation tag="Scan QR Code" ko="QR 코드 스캔"/>
+  <translation tag="Scan RFID Tag" ko="RFID 태그 스캔"/>
   <translation tag="Scan Spool QR Code" ko="스풀 QR 코드 스캔"/>
   <translation tag="Scan Spool Tag" ko="스풀 태그 스캔"/>
   <translation tag="Scan and select a Bluetooth printer first" ko="먼저 Bluetooth 프린터를 스캔하고 선택하세요"/>
@@ -5684,6 +5685,7 @@
   <translation tag="TZ V6 2.0" ko="TZ V6 2.0"/>
   <translation tag="Tab" ko="탭"/>
   <translation tag="Tag Parts" ko="파트 태그 지정"/>
+  <translation tag="Tag scan failed" ko="태그 스캔 실패"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." ko="식으면 떼어내세요. 글자 F가 있는 쪽이 앞쪽입니다."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." ko="히팅 베드에서 PEI 시트를 제거한 후 다음을 누르세요. 툴헤드가 베드 표면을 직접 프로빙합니다."/>
   <translation tag="Take the build plate off first" ko="먼저 빌드 플레이트를 베드에서 제거하세요"/>

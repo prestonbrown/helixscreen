@@ -5088,6 +5088,7 @@
   <translation tag="Scan Cal" tr="Tarama Kalibrasyonu"/>
   <translation tag="Scan Label" tr="Etiketi tara"/>
   <translation tag="Scan QR Code" tr="QR Kodu Tara"/>
+  <translation tag="Scan RFID Tag" tr="RFID etiketini tara"/>
   <translation tag="Scan Spool QR Code" tr="Makara QR Kodunu Tara"/>
   <translation tag="Scan Spool Tag" tr="Makara etiketini tara"/>
   <translation tag="Scan and select a Bluetooth printer first" tr="Önce bir Bluetooth yazıcı tarayıp seçin"/>
@@ -5684,6 +5685,7 @@
   <translation tag="TZ V6 2.0" tr="TZ V6 2.0"/>
   <translation tag="Tab" tr="Sekme"/>
   <translation tag="Tag Parts" tr="Etiket parçaları"/>
+  <translation tag="Tag scan failed" tr="Etiket taraması başarısız"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." tr="Soğuyunca çıkarın. F harfli taraf öndür."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." tr="PEI plakayı ısıtmalı tabladan çıkarın, ardından İleri&apos;ye dokunun. Baskı kafaları çıplak tablada ölçüm yapacak."/>
   <translation tag="Take the build plate off first" tr="Önce baskı plakasını yataktan çıkarın"/>

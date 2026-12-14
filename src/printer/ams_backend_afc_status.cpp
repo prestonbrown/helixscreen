@@ -257,6 +257,10 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
             schedule_roster_refresh_locked("a unit brought in new lanes");
         }
 
+        if (frame.rfid_scan_lanes) {
+            rfid_scan_lanes_ = *frame.rfid_scan_lanes;
+        }
+
         for (const auto& [name, delta] : frame.switches) {
             AfcSwitch& sw = switches_[name];
             sw.answering = delta.answering.value_or(sw.answering);

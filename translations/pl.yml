@@ -1567,6 +1567,7 @@ translations:
   Print hours between rail cleaning and lubrication. Off hides this meter.: Godziny druku między czyszczeniem i smarowaniem prowadnic. Wył. ukrywa ten wskaźnik.
   Print hours this week and lifetime totals: Godziny druku w tym tygodniu i łącznie
   Setup, navigation and gestures: Konfiguracja, nawigacja i gesty
+  Tag scan failed: Skanowanie tagu nie powiodło się
   Tap a slot to load or unload it, pick a spool, or edit its details. Your edits stay in step with the printer and Spoolman.: Dotknij slotu, aby go załadować lub rozładować, wybrać szpulę albo edytować dane. Zmiany są zsynchronizowane z drukarką i Spoolman.
   Unload stopped: Rozładowanie zatrzymane
   Use {:.1f} mm: Użyj {:.1f} mm
@@ -5338,6 +5339,7 @@ translations:
   Scan Cal: Kal. skanu
   Scan Label: Skanuj etykietę
   Scan QR Code: Skanuj kod QR
+  Scan RFID Tag: Skanuj tag RFID
   Scan Spool QR Code: Skanuj kod QR szpuli
   Scan Spool Tag: 'Skanuj tag szpuli'
   Scan and select a Bluetooth printer first: Najpierw wyszukaj i wybierz drukarkę Bluetooth

@@ -7981,3 +7981,5 @@ translations:
   : ''
   This spool can load into either toolhead.: ''
   Rotate Spool(s): ''
+  Scan RFID Tag: ''
+  Tag scan failed: ''

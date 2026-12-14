@@ -417,6 +417,9 @@ nlohmann::json AmsBackendAfc::required_status_objects(const std::vector<std::str
             continue;
         } else if (name.rfind("AFC_BridgeBox_switch ", 0) == 0) {
             objects[name] = switch_fields;
+        } else if (name == "AFC_RFID_scan") {
+            // AFC_RFID_SCAN's lanes: every lane with a tag reader, and whether it reads now.
+            objects[name] = helix::json_util::string_array({"lanes"});
         } else {
             objects[name] = unit_fields;
         }
@@ -872,6 +875,32 @@ AmsError AmsBackendAfc::set_load_head(int slot, int head) {
         return AmsErrorHelper::success();
     }
     return AmsErrorHelper::invalid_parameter("head " + std::to_string(head));
+}
+
+std::optional<bool> AmsBackendAfc::rfid_scan_ready(int slot) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const std::string lane = slots_.name_of(slot);
+    const auto it = lane.empty() ? rfid_scan_lanes_.end() : rfid_scan_lanes_.find(lane);
+    if (it == rfid_scan_lanes_.end()) {
+        return std::nullopt;
+    }
+    return it->second;
+}
+
+AmsError AmsBackendAfc::scan_rfid_tag(int slot) {
+    std::string lane;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        lane = slots_.name_of(slot);
+        if (lane.empty() || rfid_scan_lanes_.count(lane) == 0) {
+            return AmsErrorHelper::not_supported("RFID scan");
+        }
+    }
+    if (!IMoonrakerAPI::is_safe_gcode_param(lane)) {
+        return AmsErrorHelper::invalid_parameter("lane name " + lane);
+    }
+    spdlog::info("[AMS AFC] Scanning the RFID tag of {}", lane);
+    return execute_gcode("AFC_RFID_SCAN LANE=" + lane);
 }
 
 std::optional<int> AmsBackendAfc::head_source_slot(int head, const AmsSystemInfo& info) const {

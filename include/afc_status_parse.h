@@ -452,6 +452,11 @@ struct SwitchDelta {
 
 [[nodiscard]] SwitchDelta parse_switch(const nlohmann::json& data);
 
+/// `AFC_RFID_scan`'s `lanes`: every lane with a tag reader, by lane name, true
+/// where AFC_RFID_SCAN can read it now. nullopt where the object says nothing.
+[[nodiscard]] std::optional<std::map<std::string, bool>>
+parse_rfid_scan_lanes(const nlohmann::json& data);
+
 /// The `toolchanger` object, as the AFC backend reads it.
 struct ToolchangerDelta {
     std::optional<int> tool_number; ///< Only an integer counts
@@ -467,12 +472,13 @@ struct StatusFrame {
     std::optional<StateDelta> afc_legacy; ///< `afc`, published by older AFC versions
     /// The first object-valued `AFC_stepper ` or `AFC_lane ` key, in frame order.
     std::optional<std::string> first_lane_key;
-    std::map<std::string, LaneStatusDelta> stepper_lanes; ///< `AFC_stepper <lane>`
-    std::map<std::string, LaneStatusDelta> lane_lanes;    ///< `AFC_lane <lane>` (OpenAMS)
-    std::map<std::string, HubDelta> hubs;                 ///< `AFC_hub <hub>`
-    std::map<std::string, ExtruderObjectDelta> extruders; ///< `AFC_extruder <extruder>`
-    std::map<std::string, BufferDelta> buffers;           ///< `AFC_buffer <buffer>`
-    std::map<std::string, SwitchDelta> switches;          ///< `AFC_BridgeBox_switch <name>`
+    std::map<std::string, LaneStatusDelta> stepper_lanes;       ///< `AFC_stepper <lane>`
+    std::map<std::string, LaneStatusDelta> lane_lanes;          ///< `AFC_lane <lane>` (OpenAMS)
+    std::map<std::string, HubDelta> hubs;                       ///< `AFC_hub <hub>`
+    std::map<std::string, ExtruderObjectDelta> extruders;       ///< `AFC_extruder <extruder>`
+    std::map<std::string, BufferDelta> buffers;                 ///< `AFC_buffer <buffer>`
+    std::map<std::string, SwitchDelta> switches;                ///< `AFC_BridgeBox_switch <name>`
+    std::optional<std::map<std::string, bool>> rfid_scan_lanes; ///< `AFC_RFID_scan` lanes
     /// Any other `AFC_<type> <name>` object, keyed by the whole status key
     /// (unit_klipper_key()).
     std::map<std::string, UnitObjectDelta> units;

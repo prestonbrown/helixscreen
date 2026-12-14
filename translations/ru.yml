@@ -5247,6 +5247,7 @@ translations:
   Scan Cal: Кал. скана
   Scan Label: Сканировать этикетку
   Scan QR Code: Сканировать QR-код
+  Scan RFID Tag: Сканировать RFID-метку
   Scan Spool QR Code: Сканировать QR-код катушки
   Scan Spool Tag: 'Сканировать метку катушки'
   Scan and select a Bluetooth printer first: Сначала найдите и выберите Bluetooth-принтер
@@ -5835,6 +5836,7 @@ translations:
   System detected: Обнаружена система
   System is {}: 'Состояние системы: {}'
   T0, T1, T2: 'T0, T1, T2'
+  Tag scan failed: Не удалось считать метку
   TANGLE: СПУТЫВАНИЕ
   TD {:.1f}: 'TD {:.1f}'
   TD-1 filament color detection: Определение цвета филамента TD-1

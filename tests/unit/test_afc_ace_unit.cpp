@@ -40,6 +40,9 @@ class AfcAceHelper : public AmsBackendAfc {
     }
 
     std::vector<std::string> gcodes;
+    AmsError execute_gcode(const std::string& gcode) override {
+        return execute_gcode(gcode, nullptr, nullptr, false);
+    }
     AmsError execute_gcode(const std::string& gcode, SharedCallback<void()>,
                            SharedCallback<void(const MoonrakerError&)>, bool) override {
         gcodes.push_back(gcode);
@@ -307,4 +310,41 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: the subscription carries the cl
     const auto zones = afc.get_environment_zones(-1);
     REQUIRE(zones.size() == 1);
     CHECK(zones[0].label == "Ace2 1");
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "AFC: AFC_RFID_scan lists the lanes Scan RFID Tag reads",
+                 "[afc][afc_rfid][ams]") {
+    helix::test::RegisteredBackend<AfcAceHelper> reg{eight_lanes()};
+    AfcAceHelper& afc = *reg;
+    auto* rfid = afc.as<IRfidScan>();
+    REQUIRE(rfid != nullptr);
+
+    SECTION("an AFC without the object offers no scan") {
+        afc.feed(ace_and_turtle({{"ace_dryer", "stop"}}));
+        CHECK_FALSE(rfid->rfid_scan_ready(1).has_value());
+        CHECK_FALSE(rfid->scan_rfid_tag(1).success());
+        CHECK(afc.gcodes.empty());
+    }
+    SECTION("a listed lane scans by name; a busy one says so; an unlisted one has none") {
+        nlohmann::json frame = ace_and_turtle({{"ace_dryer", "stop"}});
+        frame["AFC_RFID_scan"] = {{"lanes", {{"lane2", true}, {"lane6", false}}}};
+        afc.feed(frame);
+        CHECK(rfid->rfid_scan_ready(1) == std::optional<bool>{true});
+        CHECK(rfid->rfid_scan_ready(5) == std::optional<bool>{false});
+        CHECK_FALSE(rfid->rfid_scan_ready(0).has_value());
+        REQUIRE(rfid->scan_rfid_tag(1).success());
+        CHECK_FALSE(rfid->scan_rfid_tag(0).success());
+        CHECK(afc.gcodes == std::vector<std::string>{"AFC_RFID_SCAN LANE=lane2"});
+
+        // A later frame replaces the list: lane6 became ready, lane2 left.
+        afc.feed({{"AFC_RFID_scan", {{"lanes", {{"lane6", true}}}}}});
+        CHECK(rfid->rfid_scan_ready(5) == std::optional<bool>{true});
+        CHECK_FALSE(rfid->rfid_scan_ready(1).has_value());
+    }
+    SECTION("the subscription asks for its lanes") {
+        const auto objects = AmsBackendAfc::required_status_objects(
+            std::vector<std::string>{"AFC", "AFC_RFID_scan", "AFC_ACE Ace_1"});
+        REQUIRE(objects.contains("AFC_RFID_scan"));
+        CHECK(objects["AFC_RFID_scan"] == nlohmann::json::array({"lanes"}));
+    }
 }

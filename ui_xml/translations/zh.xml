@@ -5088,6 +5088,7 @@
   <translation tag="Scan Cal" zh="扫描校准"/>
   <translation tag="Scan Label" zh="扫描标签"/>
   <translation tag="Scan QR Code" zh="扫描 QR 码"/>
+  <translation tag="Scan RFID Tag" zh="扫描 RFID 标签"/>
   <translation tag="Scan Spool QR Code" zh="扫描料盘 QR 码"/>
   <translation tag="Scan Spool Tag" zh="扫描料盘标签"/>
   <translation tag="Scan and select a Bluetooth printer first" zh="请先扫描并选择蓝牙打印机"/>
@@ -5684,6 +5685,7 @@
   <translation tag="TZ V6 2.0" zh="TZ V6 2.0"/>
   <translation tag="Tab" zh="Tab"/>
   <translation tag="Tag Parts" zh="标记部件"/>
+  <translation tag="Tag scan failed" zh="标签扫描失败"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." zh="冷却后取下。带字母 F 的一侧为正面。"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." zh="从热床上取下 PEI 板，然后点击下一步。工具头将直接在热床表面探测。"/>
   <translation tag="Take the build plate off first" zh="先将打印板从热床上取下"/>

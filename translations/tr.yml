@@ -5182,6 +5182,7 @@ translations:
   "Scan Cal": "Tarama Kalibrasyonu"
   "Scan Label": "Etiketi tara"
   "Scan QR Code": "QR Kodu Tara"
+  Scan RFID Tag: 'RFID etiketini tara'
   "Scan Spool QR Code": "Makara QR Kodunu Tara"
   Scan Spool Tag: "Makara etiketini tara"
   "Scan and select a Bluetooth printer first": "Önce bir Bluetooth yazıcı tarayıp seçin"
@@ -5760,6 +5761,7 @@ translations:
   "System detected": "Sistem algılandı"
   "System is {}": "Sistem durumu: {}"
   "T0, T1, T2": "T0, T1, T2"
+  Tag scan failed: 'Etiket taraması başarısız'
   "TANGLE": "DOLAŞMA"
   TD {:.1f}: 'TD {:.1f}'
   "TD-1 filament color detection": "TD-1 filament color detection"
