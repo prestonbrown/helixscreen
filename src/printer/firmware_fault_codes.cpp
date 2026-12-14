@@ -93,7 +93,9 @@ std::optional<std::vector<std::string>> read_standing_snapmaker(const nlohmann::
     }
     std::vector<std::string> lines;
     for (const auto& active : snapmaker::read_active_exceptions(status)) {
-        lines.push_back(snapmaker::coded_line(active));
+        if (!snapmaker::is_afc_spool_notice(active.code)) {
+            lines.push_back(snapmaker::coded_line(active));
+        }
     }
     return lines;
 }
@@ -103,7 +105,8 @@ std::optional<std::vector<std::string>> read_standing_snapmaker(const nlohmann::
 /// entry reader and line formatter the status path uses.
 std::optional<FaultNotification> read_notification_snapmaker(const nlohmann::json& params0) {
     const auto fault = snapmaker::read_exception_entry(params0);
-    if (!fault) {
+    // AFC's spool-scan notice is for the stock screen; its action prompt shows here.
+    if (!fault || snapmaker::is_afc_spool_notice(fault->code)) {
         return std::nullopt;
     }
     return FaultNotification{snapmaker::coded_line(*fault), fault->message};
