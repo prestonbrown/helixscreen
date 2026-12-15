@@ -1157,6 +1157,36 @@ restarts() { cat "$BATS_TEST_TMPDIR/restarts" 2>/dev/null | wc -l | tr -d ' '; }
     grep -qx "snapshoturl: $K2_PROXY_SNAPSHOT_URL" "$TIMELAPSE_CONF"
 }
 
+@test "timelapse pin: a snapshoturl in an earlier file stops a pin in a later one" {
+    stage_timelapse_conf '[timelapse]\n'
+    printf '[timelapse]\nsnapshoturl: http://localhost:8080/?action=snapshot\n\n[include helixscreen.conf]\n' > "$TEST_MOONRAKER_CONF"
+    local before; before="$(cat "$TIMELAPSE_CONF")"
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+    [ "$(restarts)" = 0 ]
+}
+
+@test "timelapse pin: a camera the user chose is left to the plugin" {
+    stage_timelapse_conf '[timelapse]\ncamera: Nozzle Cam\n'
+    local before; before="$(cat "$TIMELAPSE_CONF")"
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+}
+
+@test "timelapse pin: [timelapse] in two files is pinned in one" {
+    stage_timelapse_conf '[timelapse]\n'
+    printf '[timelapse]\noutput_path: ~/timelapse/\n\n[include helixscreen.conf]\n' > "$TEST_MOONRAKER_CONF"
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(cat "$TEST_MOONRAKER_CONF" "$TIMELAPSE_CONF" | grep -c '^snapshoturl')" = 1 ]
+    [ "$(restarts)" = 1 ]
+}
+
 @test "timelapse pin: no [timelapse] section adds nothing" {
     stage_timelapse_conf '[update_manager helixscreen]\ntype: web\n'
     local before; before="$(cat "$TIMELAPSE_CONF")"
