@@ -1763,10 +1763,14 @@ class HelixPlr:
                     pass
 
     async def discard(self) -> None:
-        """Delete the snapshot, the job record and the mesh file. The layer
-        index stays: it describes the file, not the job."""
+        """Delete the snapshot, the job record, the mesh file and a .3mf's
+        scratch plate. The layer index stays: it describes the file, not the
+        job."""
         await self._stop_follower(None)
         self.job = None
+        gc_path = getattr(self.helix, "gc_path", None)
+        if gc_path is not None:
+            remove_plate_scratch(plate_scratch_path(gc_path))
         self.policy.reset()
         if self.store_error is None:
             try:
@@ -2813,6 +2817,19 @@ def printed_plate(names: List[str], requested: Optional[int]) -> int:
     if len(plates) == 1:
         return plates[0]
     raise ValueError("no plate %s among the archive's %s" % (requested, plates))
+
+
+def remove_plate_scratch(dest: Path) -> None:
+    """The scratch plate, its record and their temp files."""
+    record = Path(str(dest) + PLATE_SCRATCH_SOURCE_SUFFIX)
+    for path in (dest, record, dest.with_name(dest.name + ".tmp"),
+                 record.with_name(record.name + ".tmp")):
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            logging.warning("HelixPrint: PLR could not remove %s: %s", path, e)
 
 
 # The follower and the plan thread share one scratch plate and its temp file.
