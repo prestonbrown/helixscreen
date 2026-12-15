@@ -2468,8 +2468,8 @@ class MoonrakerClientMock::Impl {
     /// Apply one Z-Mod IFS gcode command token. @return true when the token
     /// was one of ours.
     bool apply_ifs_jacker_gcode(const std::string& cmd, const std::string& gcode);
-    /// The `save_variables` frame: Z-Mod's AUTOINSERT, SILENT and
-    /// USE_TRASH_ON_PRINT settings, as SAVE_ZMOD_DATA keeps them.
+    /// The `save_variables` frame: Z-Mod's AUTOINSERT, SILENT,
+    /// USE_TRASH_ON_PRINT and REMOVE_FILAMENT settings, as SAVE_ZMOD_DATA keeps them.
     [[nodiscard]] nlohmann::json zmod_settings_vars_json() const;
 
     // --- multiACE mock hardware: its state and commands live in MultiAceRig ---
@@ -2808,6 +2808,7 @@ class MoonrakerClientMock::Impl {
     std::atomic<int> zmod_autoinsert_{1};
     std::atomic<int> zmod_silent_{0};
     std::atomic<int> zmod_use_trash_on_print_{1};
+    std::atomic<int> zmod_remove_filament_{0};
     /// HELIX_MOCK_IFS_OFFLINE=1: zmod_ifs reports `available: false`, the IFS's
     /// serial link down, with its last port reading kept.
     bool ifs_jacker_offline_ = false;

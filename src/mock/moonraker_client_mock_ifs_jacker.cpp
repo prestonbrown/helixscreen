@@ -205,14 +205,16 @@ bool MoonrakerClientMock::Impl::apply_ifs_jacker_gcode(const std::string& cmd,
         for (const auto& [key, value] :
              {std::pair<const char*, std::atomic<int>*>{"AUTOINSERT", &zmod_autoinsert_},
               {"SILENT", &zmod_silent_},
-              {"USE_TRASH_ON_PRINT", &zmod_use_trash_on_print_}}) {
+              {"USE_TRASH_ON_PRINT", &zmod_use_trash_on_print_},
+              {"REMOVE_FILAMENT", &zmod_remove_filament_}}) {
             if (const auto v = int_param(gcode, key)) {
                 value->store(*v);
             }
         }
         spdlog::info("[MoonrakerClientMock] Z-Mod settings: AUTOINSERT={} SILENT={} "
-                     "USE_TRASH_ON_PRINT={}",
-                     zmod_autoinsert_.load(), zmod_silent_.load(), zmod_use_trash_on_print_.load());
+                     "USE_TRASH_ON_PRINT={} REMOVE_FILAMENT={}",
+                     zmod_autoinsert_.load(), zmod_silent_.load(), zmod_use_trash_on_print_.load(),
+                     zmod_remove_filament_.load());
         return true;
     }
     return cmd == "IFS_F24" || cmd == "IFS_F39" || cmd == "SET_EXTRUDER_SLOT";
@@ -222,5 +224,6 @@ json MoonrakerClientMock::Impl::zmod_settings_vars_json() const {
     return json{{"variables",
                  {{"autoinsert", zmod_autoinsert_.load()},
                   {"silent", zmod_silent_.load()},
-                  {"use_trash_on_print", zmod_use_trash_on_print_.load()}}}};
+                  {"use_trash_on_print", zmod_use_trash_on_print_.load()},
+                  {"remove_filament", zmod_remove_filament_.load()}}}};
 }
