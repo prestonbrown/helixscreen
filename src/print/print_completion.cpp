@@ -451,7 +451,12 @@ void cleanup_stale_helix_temp_files(IMoonrakerAPI* api) {
         [api](const PlrPluginStatus& status) {
             ResumeKeep keep;
             keep.file = status.snapshot ? status.snapshot->filename : std::string();
-            keep.all = status.resume_unaccounted;
+            keep.all = status.resume_unaccounted.value_or(false);
+            if (!status.snapshot && !status.resume_unaccounted) {
+                // A plugin too old to say whether a snapshot lost its job record:
+                // as with no answer at all, only week-old copies go.
+                keep.keep_within_s = kStagedKeepUnknownStatusS;
+            }
             sweep_staging_dirs(api, keep);
         },
         [api](const MoonrakerError& err) {

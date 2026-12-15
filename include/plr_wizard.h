@@ -134,8 +134,9 @@ struct PlrPluginStatus {
     PlrPluginBackend backend = PlrPluginBackend::None;
     std::optional<PlrSnapshotInfo> snapshot;
     /// A snapshot waits but the plugin lost its job record, so which file it
-    /// resumes from is unknown: every print copy must be kept.
-    bool resume_unaccounted = false;
+    /// resumes from is unknown: every print copy must be kept. nullopt from a
+    /// plugin too old to say, which is not the same as false.
+    std::optional<bool> resume_unaccounted;
     bool offer_available = false;
     std::vector<std::string> blocked_by;
 };
