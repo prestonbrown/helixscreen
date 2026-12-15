@@ -572,7 +572,7 @@ jobs:
   # red mark and never turns the Build verdict red.
   build-ios:
     name: Build (iOS simulator)
-    runs-on: macos-15
+    runs-on: macos-26
     needs: [changes, test-shell, test-telemetry-worker]
     if: ${{ success() && needs.changes.outputs.docs_only != 'true' }}
     # About 25 minutes cold; the ceiling is for a hung submodule fetch.
@@ -587,12 +587,12 @@ jobs:
     - name: Initialize submodules
       uses: ./.github/actions/init-submodules
 
-    # The macos-15 image carries several Xcodes and its default moves between
-    # images, so the one the iOS 16 deployment target and the SDK were
-    # verified with is named.
+    # The macos-26 image carries several Xcodes and its default moves between
+    # images, so one is named. App Store Connect takes only builds made with
+    # the iOS 26 SDK or later; release.yml builds the IPA with the same Xcode.
     - name: Select Xcode
       run: |
-        sudo xcode-select -s /Applications/Xcode_16.4.app
+        sudo xcode-select -s /Applications/Xcode_26.6.app
         xcodebuild -version
         xcrun --sdk iphonesimulator --show-sdk-path
 
@@ -609,9 +609,9 @@ jobs:
       uses: actions/cache/restore@v5
       with:
         path: ~/Library/Caches/ccache
-        key: ccache-ios-sim-macos-15-${{ github.sha }}
+        key: ccache-ios-sim-macos-26-${{ github.sha }}
         restore-keys: |
-          ccache-ios-sim-macos-15-
+          ccache-ios-sim-macos-26-
 
     - name: Configure ccache
       run: |
@@ -653,7 +653,7 @@ jobs:
       uses: actions/cache/save@v5
       with:
         path: ~/Library/Caches/ccache
-        key: ccache-ios-sim-macos-15-${{ github.sha }}
+        key: ccache-ios-sim-macos-26-${{ github.sha }}
 
   build-android:
     name: Build (Android)
