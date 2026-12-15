@@ -8605,6 +8605,7 @@
     },
     {
       "id": "duender",
+      "toolhead_style": "dragonburner",
       "name": "Duender",
       "manufacturer": "Irbis3D",
       "image": "duender.png",
