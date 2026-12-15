@@ -125,6 +125,9 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     /// The last set_auto_reconnect() value.
     bool auto_reconnect = true;
 
+    /// How many times force_reconnect() was called.
+    int force_reconnect_calls = 0;
+
     /// The last set_connection_timeout() value; 0 before any.
     uint32_t connection_timeout_ms = 0;
 
@@ -328,7 +331,9 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     bool remove_connected_observer(const std::string&) override {
         return false;
     }
-    void force_reconnect() override {}
+    void force_reconnect() override {
+        ++force_reconnect_calls;
+    }
     void register_event_handler(helix::MoonrakerEventCallback) override {}
     void suppress_disconnect_modal(uint32_t) override {}
     bool is_disconnect_modal_suppressed() const override {
