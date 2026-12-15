@@ -130,8 +130,8 @@ translations:
   1 print: 출력 1회
   1 profile: 프로필 1개
   1 step due · about {} min: 1단계 예정 · 약 {}분
-  1 step in {} min · review, then save once: {}분 내 1단계 · 확인 후 한 번에 저장
-  1 step in {} min · saved: {}분 내 1단계 · 저장됨
+  1 step in {} min · review, then save once: "{}분 내 1단계 · 확인 후 한 번에 저장"
+  1 step in {} min · saved: "{}분 내 1단계 · 저장됨"
   1 step never run · about {} min: 1단계 미실행 · 약 {}분
   1 step · about {} min: 1단계 · 약 {}분
   1 step · {} min: 1단계 · {}분
@@ -413,7 +413,7 @@ translations:
   'After a restart, the slot saved as loaded no longer exists: the Box was removed or the number of Boxes changed.': '재시작 후 로드된 상태로 저장된 슬롯이 더 이상 존재하지 않습니다: Box가 제거되었거나 Box 개수가 변경되었습니다.'
   After an error: 오류 발생 후
   'After backing off, the {1} endstop still reads as triggered: the switch is stuck, its signal is inverted, or the retract distance is too short.': '후퇴 후에도 {1} 엔드스톱이 여전히 트리거 상태로 감지됩니다: 스위치가 걸렸거나, 신호가 반전되었거나, 후퇴 거리가 너무 짧습니다.'
-  After connecting the {}, we recommend recalibrating input shaping to ensure print quality.: {} 연결 후 출력 품질 유지를 위해 입력 성형(Input Shaping)을 다시 보정하는 것이 좋습니다.
+  After connecting the {}, we recommend recalibrating input shaping to ensure print quality.: "{} 연결 후 출력 품질 유지를 위해 입력 성형(Input Shaping)을 다시 보정하는 것이 좋습니다."
   After parking, the head does not read as docked.: 파킹 후 헤드가 도크 장착 상태로 감지되지 않습니다.
   After running the commands, tap Check Again below.: 명령을 실행한 후 아래의 다시 확인을 탭하세요.
   'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.': '절단 및 리트랙션 후에도 툴헤드 센서에 필라멘트가 감지됩니다: 절단에 실패했거나, 끝부분이 기어에 걸렸거나, 센서가 오염되었습니다.'
@@ -445,7 +445,7 @@ translations:
   Allwinner: Allwinner
   Already connecting — wait a moment and try again: 이미 연결 중입니다 — 잠시 후 다시 시도하세요
   Already mounted: 이미 마운트됨
-  Also keep this mesh for {}. Its prints that do not mesh load it at the start.: {}용으로도 이 메시를 유지합니다. 메시 측정을 하지 않는 해당 재질 출력 시작 시 이 메시를 불러옵니다.
+  Also keep this mesh for {}. Its prints that do not mesh load it at the start.: '{}용으로도 이 메시를 유지합니다. 메시 측정을 하지 않는 해당 재질 출력 시작 시 이 메시를 불러옵니다.'
   Also measure part-fan cooling: 파트 팬 냉각 효과도 함께 측정
   'Also waiting to be saved: {}. Save and Discard include them.': '저장 대기 중인 항목: {}. 저장 및 취소 시 함께 처리됩니다.'
   Always Show Bypass Spool: 바이패스 스풀 항상 표시
@@ -474,7 +474,7 @@ translations:
   Analog Clock: 아날로그 시계
   Analyzing data...: 데이터 분석 중...
   Analyzing data... {}s: 데이터 분석 중... {}초
-  Analyzing the {} axis: {}축 분석 중
+  Analyzing the {} axis: '{}축 분석 중'
   Android logcat: Android logcat
   Animated light effects configured on the printer. Turn them on and off from the LED controls.: 프린터에 설정된 애니메이션 조명 효과입니다. LED 제어에서 켜고 끌 수 있습니다.
   Animations: 애니메이션
@@ -526,15 +526,15 @@ translations:
   Assign a role to enable sensor monitoring: 센서 모니터링을 활성화하려면 역할을 할당하세요
   Assign a slot first: 먼저 슬롯을 할당하세요
   Assigned Tool: 할당된 툴
-  Assigned {}: {} 할당됨
+  Assigned {}: '{} 할당됨'
   Assisted Retract: 보조 리트랙션
   Assisting: 보조 중
   At least {} lines in helixscreen.env were ignored: helixscreen.env에서 최소 {}줄이 무시되었습니다
   At startup the toolhead holds filament, but the Box could not tell which slot it came from.: 시작 시 툴헤드에 필라멘트가 감지되었지만 Box에서 어느 슬롯의 필라멘트인지 판별할 수 없습니다.
   At target: 목표 온도 도달
-  At {} the tower needs {}, over the {} limit of {}. It prints at {}.: {}에서 타워에 {}이(가) 필요하지만 {} 한계인 {}을(를) 초과합니다. {}(으)로 출력됩니다.
-  At {} the walls need {}, over the {} limit of {}. They print at {}.: {}에서 외벽에 {}이(가) 필요하지만 {} 한계인 {}을(를) 초과합니다. {}(으)로 출력됩니다.
-  At {}, about {} minutes.: {} 기준, 약 {}분 소요.
+  At {} the tower needs {}, over the {} limit of {}. It prints at {}.: '{}에서 타워에 {}이(가) 필요하지만 {} 한계인 {}을(를) 초과합니다. {}(으)로 출력됩니다.'
+  At {} the walls need {}, over the {} limit of {}. They print at {}.: '{}에서 외벽에 {}이(가) 필요하지만 {} 한계인 {}을(를) 초과합니다. {}(으)로 출력됩니다.'
+  At {}, about {} minutes.: '{} 기준, 약 {}분 소요.'
   Authentication failed: 인증 실패
   Auto: 자동
   Auto Bed Mesh: 자동 베드 메시
@@ -751,7 +751,7 @@ translations:
   Button corner roundness: 버튼 모서리 둥글기
   Button taps and navigation sounds: 버튼 터치 및 화면 이동 효과음
   Buzz Servo: 서보 테스트 작동
-  Buzzing the motor of {}: {} 모터 테스트 작동 중
+  Buzzing the motor of {}: '{} 모터 테스트 작동 중'
   Bypass: 바이패스
   Bypass Is Active: 바이패스 활성화됨
   Bypass Mode: 바이패스 모드
@@ -842,7 +842,7 @@ translations:
   Calibrating the extruder offset: 익스트루더 오프셋 보정 중
   Calibrating the motor: 모터 보정 중
   Calibrating the probe: 프로브 보정 중
-  Calibrating {} axis...: {}축 보정 중...
+  Calibrating {} axis...: '{}축 보정 중...'
   Calibrating...: 보정 중...
   Calibrating... (about 1 minute): 보정 중... (약 1분)
   Calibrating... (several minutes): 보정 중... (수 분 소요)
@@ -871,7 +871,7 @@ translations:
   Calibration may still be running — response timed out: 응답 시간이 초과되었지만 보정이 계속 실행 중일 수 있습니다
   Calibration move may still be running — printer connection was interrupted: 프린터 연결이 끊겼지만 보정 이동이 계속 실행 중일 수 있습니다
   Calibration request not valid: 유효하지 않은 보정 요청입니다
-  Calibration runs at {}, about {} min: {}에서 보정 실행, 약 {}분 소요
+  Calibration runs at {}, about {} min: '{}에서 보정 실행, 약 {}분 소요'
   Calibration saved: 보정이 저장되었습니다
   Calibration saved but cannot apply on SDL display: 보정이 저장되었으나 SDL 디스플레이에는 적용할 수 없습니다
   Calibration stopped: 보정 중지됨
@@ -968,7 +968,7 @@ translations:
   Change Tool While Paused: 일시정지 중 툴 교체
   Change heater control?: 히터 제어 방식을 변경할까요?
   Change it before starting the print.: 출력을 시작하기 전에 변경하세요.
-  Change nozzle size on {}?: {}의 노즐 크기를 변경할까요?
+  Change nozzle size on {}?: '{}의 노즐 크기를 변경할까요?'
   Change nozzle size?: 노즐 크기를 변경할까요?
   "Change printer settings through Moonraker, including uploading, rewriting and deleting files in the printer's config folder.": "Moonraker를 통해 프린터 설정 폴더의 파일 업로드, 수정 및 삭제를 포함한 프린터 설정을 변경합니다."
   Change the name or the linked spool in Spoolman.: Spoolman에서 이름 또는 연결된 스풀을 변경하세요.
@@ -980,7 +980,7 @@ translations:
   Check AFC configuration: AFC 설정을 확인하세요
   Check Again: 다시 확인
   Check Klipper console for details: 자세한 내용은 Klipper 콘솔을 확인하세요
-  Check back around {}. The screen shows if it needs you.: {}경에 다시 확인하세요. 사용자 조작이 필요하면 화면에 표시됩니다.
+  Check back around {}. The screen shows if it needs you.: '{}경에 다시 확인하세요. 사용자 조작이 필요하면 화면에 표시됩니다.'
   Check both belts for wear and frayed edges.: 양쪽 벨트의 마모 및 올 풀림 여부를 확인하세요.
   Check each fan spins freely.: 각 팬이 걸림 없이 회전하는지 확인하세요.
   Check every dock: 모든 도크 확인

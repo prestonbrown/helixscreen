@@ -62,6 +62,14 @@ write_manifest() {
     echo "$output" | grep -q "regen-text-fonts" || fail "did not say how to fix it: $output"
 }
 
+@test "extracts Hangul syllables from Korean translations" {
+    printf 'sample: 가힣\n' > "$FIXTURE/translations/ko.yml"
+    run python3 scripts/translations/cjk_charset.py --root "$FIXTURE"
+    [ "$status" -eq 0 ] || fail "expected extraction to succeed, got $status: $output"
+    echo "$output" | grep -q '^0xac00$' || fail "did not extract U+AC00: $output"
+    echo "$output" | grep -q '^0xd7a3$' || fail "did not extract U+D7A3: $output"
+}
+
 @test "red when the manifest is missing entirely" {
     run bash "$GATE" --root "$FIXTURE"
     [ "$status" -eq 1 ] || fail "missing manifest must fail, got $status: $output"

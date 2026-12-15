@@ -251,11 +251,11 @@ regen-text-fonts:
 # Only triggers if CJK source fonts are present (they're gitignored)
 CJK_FONT_SC := assets/fonts/NotoSansCJKsc-Regular.otf
 CJK_FONT_JP := assets/fonts/NotoSansCJKjp-Regular.otf
-CJK_TRANS_YAML := translations/zh.yml translations/ja.yml
+CJK_TRANS_YAML := translations/ko.yml translations/zh.yml translations/ja.yml
 TEXT_FONT_STAMP := .text-fonts.stamp
 
 # Check if any CJK translation YAML is newer than the text font stamp
-$(TEXT_FONT_STAMP): $(CJK_TRANS_YAML) scripts/regen_text_fonts.sh
+$(TEXT_FONT_STAMP): $(CJK_TRANS_YAML) scripts/regen_text_fonts.sh scripts/translations/cjk_charset.py
 	$(Q)if command -v lv_font_conv >/dev/null 2>&1; then \
 		echo "$(YELLOW)→ CJK translations changed - regenerating text fonts (will auto-download CJK fonts if needed)...$(RESET)"; \
 		./scripts/regen_text_fonts.sh && touch $@ && echo "$(GREEN)✓ Text fonts regenerated with CJK$(RESET)"; \
