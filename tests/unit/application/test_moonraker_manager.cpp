@@ -13,9 +13,13 @@
  * integration tests.
  */
 
+#include "../../fake_moonraker_client.h"
+#include "../../test_helpers/moonraker_manager_test_access.h"
+#include "moonraker_manager.h"
 #include "runtime_config.h"
 
 #include <fstream>
+#include <memory>
 #include <regex>
 #include <set>
 #include <sstream>
@@ -1148,4 +1152,29 @@ TEST_CASE_METHOD(ManagerCollectorArmingFixture,
     CHECK(lv_subject_get_int(ps.print_state().get_print_start_phase_subject()) ==
           static_cast<int>(PrintStartPhase::HOMING));
     collector->stop();
+}
+
+TEST_CASE("MoonrakerManager takes back a connection a connection test made its own",
+          "[application][moonraker_manager][reconnect]") {
+    MoonrakerManager manager;
+    auto fake = std::make_unique<helix::test::FakeMoonrakerClient>();
+    helix::test::FakeMoonrakerClient* client = fake.get();
+    helix::MoonrakerManagerTestAccess::install_client(manager, std::move(fake));
+    REQUIRE(manager.connect("ws://127.0.0.1:7125/websocket", "http://127.0.0.1:7125") == 0);
+
+    // The setup wizard's connection test, as WizardConnectionStep::connect_confirmed makes it.
+    bool test_callback_ran = false;
+    REQUIRE(client->connect(
+                "ws://127.0.0.1:7125/websocket",
+                [&test_callback_ran]() { test_callback_ran = true; }, []() {}) == 0);
+    client->set_auto_reconnect(false);
+
+    manager.reclaim_connection();
+    client->discover_calls = 0;
+
+    // notify_klippy_ready after a FIRMWARE_RESTART runs the stored on_connected (#2320).
+    REQUIRE(client->fire_connected());
+    CHECK(client->discover_calls == 1);
+    CHECK_FALSE(test_callback_ran);
+    CHECK(client->auto_reconnect);
 }

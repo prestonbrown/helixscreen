@@ -6,6 +6,7 @@
 #include "ui_observer_guard.h"
 
 #include "async_lifetime_guard.h"
+#include "helix_shared_callback.h"
 #include "json_fwd.h"
 #include "mock_http_file_server.h"
 #include "moonraker_events.h"
@@ -14,6 +15,7 @@
 #include <atomic>
 #include <memory>
 #include <queue>
+#include <utility>
 
 // Forward declarations
 namespace helix {
@@ -111,6 +113,16 @@ class MoonrakerManager {
      * @return 0 on success, non-zero on failure
      */
     int connect(const std::string& websocket_url, const std::string& http_base_url);
+
+    /**
+     * @brief Make the client's live connection this session's again
+     *
+     * A connection test (the setup wizard's) connects the client with its own
+     * callbacks and no auto-reconnect. Without this, the next Klipper restart
+     * runs the test's callback instead of discovery, and nothing re-subscribes
+     * (#2320). Keeps the connection as it is.
+     */
+    void reclaim_connection();
 
     /**
      * @brief Process queued notifications on main thread
@@ -419,6 +431,10 @@ class MoonrakerManager {
     void create_client(const RuntimeConfig& runtime_config);
     void configure_timeouts(helix::Config* config);
     void register_callbacks();
+
+    /// The callbacks connect() hands the client: discovery on every connect and
+    /// Klipper ready, and the loopback fallback on a refused connect.
+    std::pair<helix::SharedCallback<void()>, helix::SharedCallback<void()>> connection_callbacks();
 
     /// Build m_down_monitor: the real probe and restart script, or the
     /// HELIX_MOCK_MOONRAKER_DOWN simulation. None for any other mock printer.

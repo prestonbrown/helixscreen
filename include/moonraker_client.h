@@ -167,6 +167,9 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      */
     void set_auto_reconnect(bool enabled) override;
 
+    void set_connection_callbacks(helix::SharedCallback<void()> on_connected,
+                                  helix::SharedCallback<void()> on_disconnected) override;
+
     ConnectFailureKind last_connect_failure() const override {
         return last_connect_failure_.load(std::memory_order_relaxed);
     }
