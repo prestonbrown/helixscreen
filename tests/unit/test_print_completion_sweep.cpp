@@ -9,6 +9,7 @@
 #include "printer_state.h"
 
 #include <algorithm>
+#include <chrono>
 #include <map>
 #include <memory>
 #include <optional>
@@ -35,6 +36,8 @@ class StagingFileAPI : public MoonrakerFileAPI {
             FileInfo f;
             f.path = p;
             f.filename = p;
+            const auto when = modified.find(p);
+            f.modified = when == modified.end() ? 0.0 : when->second;
             files.push_back(f);
         }
         on_success(files);
@@ -51,6 +54,7 @@ class StagingFileAPI : public MoonrakerFileAPI {
     std::vector<std::string> tree = {".helix_temp/modified_1p_a.gcode",
                                      "helix_staging/modified_2p_b.gcode", "parts/d.gcode",
                                      "e.gcode"};
+    std::map<std::string, double> modified;
     std::vector<std::string> listed;
     std::vector<std::string> deleted;
 };
@@ -170,17 +174,22 @@ TEST_CASE("the startup sweep keeps every staged copy for a snapshot without a jo
     CHECK(api.staging->deleted.empty());
 }
 
-TEST_CASE("the startup sweep deletes nothing while the plugin's power-loss status is unknown",
+TEST_CASE("the startup sweep deletes only week-old copies while the power-loss status is unknown",
           "[print_completion][staging][plr]") {
     PlrStatusClient client(MoonrakerError::timeout(kPlrStatusRpc, 5000));
     PrinterState state;
     state.init_subjects(false);
     StagingAPI api(client, state);
+    const double now =
+        std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
+    // A copy from an hour ago may be the one a snapshot resumes from.
+    api.staging->modified[".helix_temp/modified_1p_a.gcode"] = now - 3600;
+    api.staging->modified["helix_staging/modified_2p_b.gcode"] = now - 8 * 24 * 3600;
 
     cleanup_stale_helix_temp_files(&api);
 
-    CHECK(api.staging->listed.empty());
-    CHECK(api.staging->deleted.empty());
+    CHECK(api.staging->deleted ==
+          std::vector<std::string>{"gcodes/helix_staging/modified_2p_b.gcode"});
 }
 
 TEST_CASE("the startup sweep runs in full without the HelixPrint plugin",
