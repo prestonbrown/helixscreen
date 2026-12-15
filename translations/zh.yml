@@ -1083,6 +1083,7 @@ translations:
   ? Check the switch with QUERY_ENDSTOPS (or QUERY_PROBE) and its wiring and pin. For sensorless homing, tune the driver's stall threshold.
   : 请用 QUERY_ENDSTOPS（或 QUERY_PROBE）检查开关及其接线和引脚。如果使用无传感器归位，请调整驱动的堵转阈值。
   Check the tension of the motion belts: "检查运动皮带的张力"
+  Check the tool on the head: "检查工具头上的工具"
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : '请检查此工具头的送料器是否卡料，然后重新装载。如电机仍不转动，请重启打印机。'
   Check your heater's rating (typically 40-60W for hotends): 检查加热器功率（热端通常为 40-60W）
@@ -2652,6 +2653,8 @@ translations:
   INDX dock positions are not calibrated: "INDX 停靠位置未校准"
   INDX gathers its logs and settings for Bondtech support: INDX收集日志和设置供Bondtech支持使用
   INDX macros not recognized: "无法识别 INDX 宏"
+  INDX stopped: "INDX 已停止"
+  INDX stopped without saying why. Check the console.: "INDX 已停止，但未说明原因。请查看控制台。"
   INDX writes its state to the console: INDX将其状态写入控制台
   INDX's own guided setup: INDX自带的引导式设置
   INPUTS: 输入
@@ -7147,6 +7150,7 @@ translations:
   '{} mm above last time': "比上次高 {} mm"
   '{} mm below last time': "比上次低 {} mm"
   '{} more taps to {} beta features': 再点击 {} 次以{}测试功能
+  '{} needs a check: INDX does not know whether it is seated on the head. Check it by hand.': "{} 需要检查：INDX 不知道它是否已安装到工具头上。请手动检查。"
   '{} needs the HelixPrint plugin. Printing original file.': '{} 需要 HelixPrint 插件。将打印原始文件。'
   '{} new': '{} 个新增'
   '{} new hardware available': '{} 个新硬件可用'

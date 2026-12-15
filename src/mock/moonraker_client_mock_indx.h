@@ -54,6 +54,15 @@ struct MoonrakerClientMock::Impl::IndxRig {
         /// Per tool: the X, Y, Z offset its calibration measured.
         std::vector<std::array<double, 3>> offsets;
         double global_z = -0.05; ///< save_variables global_z_offset
+        /// Per tool, the Suite's record (indx_api.tools): material, empty for
+        /// none, and color as six hex digits, empty for none. INDX_SET_MATERIAL writes it.
+        std::vector<std::pair<std::string, std::string>> tool_records;
+        /// A restart cut a tool change off: the tool on the head needs attention.
+        bool change_cut = false;
+        /// indx_api.stop, null for none.
+        nlohmann::json stop;
+        /// A pickup of this tool fails its seat check and stops INDX (Suite only); -1 none.
+        int stop_on_pickup = -1;
     };
     mutable std::mutex indx_mutex_;
     IndxMockState indx_;

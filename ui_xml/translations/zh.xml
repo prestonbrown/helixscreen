@@ -1031,6 +1031,7 @@
   <translation tag="Check the spool, the feeder and the feed tube to this head, then load the head again." zh="请检查此工具头的料盘、送料器和送料管，然后重新装载该工具头。"/>
   <translation tag="Check the switch with QUERY_ENDSTOPS (or QUERY_PROBE) and its wiring and pin. For sensorless homing, tune the driver&apos;s stall threshold." zh="请用 QUERY_ENDSTOPS（或 QUERY_PROBE）检查开关及其接线和引脚。如果使用无传感器归位，请调整驱动的堵转阈值。"/>
   <translation tag="Check the tension of the motion belts" zh="检查运动皮带的张力"/>
+  <translation tag="Check the tool on the head" zh="检查工具头上的工具"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." zh="请检查此工具头的送料器是否卡料，然后重新装载。如电机仍不转动，请重启打印机。"/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" zh="检查加热器功率（热端通常为 40-60W）"/>
   <translation tag="Checked {} · finds the speeds that leave fine vertical lines" zh="检查于 {} · 找出会留下细竖纹的速度"/>
@@ -2529,6 +2530,8 @@
   <translation tag="INDX dock positions are not calibrated" zh="INDX 停靠位置未校准"/>
   <translation tag="INDX gathers its logs and settings for Bondtech support" zh="INDX收集日志和设置供Bondtech支持使用"/>
   <translation tag="INDX macros not recognized" zh="无法识别 INDX 宏"/>
+  <translation tag="INDX stopped" zh="INDX 已停止"/>
+  <translation tag="INDX stopped without saying why. Check the console." zh="INDX 已停止，但未说明原因。请查看控制台。"/>
   <translation tag="INDX writes its state to the console" zh="INDX将其状态写入控制台"/>
   <translation tag="INDX&apos;s own guided setup" zh="INDX自带的引导式设置"/>
   <translation tag="INPUTS" zh="输入"/>
@@ -6905,6 +6908,7 @@
   <translation tag="{} mm above last time" zh="比上次高 {} mm"/>
   <translation tag="{} mm below last time" zh="比上次低 {} mm"/>
   <translation tag="{} more taps to {} beta features" zh="再点击 {} 次以{}测试功能"/>
+  <translation tag="{} needs a check: INDX does not know whether it is seated on the head. Check it by hand." zh="{} 需要检查：INDX 不知道它是否已安装到工具头上。请手动检查。"/>
   <translation tag="{} needs the HelixPrint plugin. Printing original file." zh="{} 需要 HelixPrint 插件。将打印原始文件。"/>
   <translation tag="{} new" zh="{} 个新增"/>
   <translation tag="{} new hardware available" zh="{} 个新硬件可用"/>

@@ -78,7 +78,11 @@
   "indx_api": [
     "api",
     "api_minor",
-    "screen"
+    "screen",
+    "tools",
+    "stop",
+    "last_pickup",
+    "last_park"
   ],
   "manual_probe": [
     "is_active",

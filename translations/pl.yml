@@ -1086,6 +1086,7 @@ translations:
   ? Check the switch with QUERY_ENDSTOPS (or QUERY_PROBE) and its wiring and pin. For sensorless homing, tune the driver's stall threshold.
   : Sprawdź przełącznik poleceniem QUERY_ENDSTOPS (lub QUERY_PROBE) oraz jego okablowanie i pin. Przy bazowaniu bez krańcówek dostrój próg utknięcia sterownika.
   Check the tension of the motion belts: Sprawdź napięcie pasków ruchu
+  Check the tool on the head: "Sprawdź narzędzie na głowicy"
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : Sprawdź podajnik tej głowicy pod kątem zablokowanego filamentu, potem załaduj głowicę ponownie. Jeśli silnik nadal się nie obraca, zrestartuj drukarkę.
   Check your heater's rating (typically 40-60W for hotends): Sprawdź moc grzałki (zwykle 40-60W dla hotendów)
@@ -2668,6 +2669,8 @@ translations:
   INDX dock positions are not calibrated: Pozycje doków INDX nie są skalibrowane
   INDX gathers its logs and settings for Bondtech support: INDX zbiera swoje logi i ustawienia dla wsparcia Bondtech
   INDX macros not recognized: Nie rozpoznano makr INDX
+  INDX stopped: "INDX zatrzymał się"
+  INDX stopped without saying why. Check the console.: "INDX zatrzymał się bez podania przyczyny. Sprawdź konsolę."
   INDX writes its state to the console: INDX zapisuje swój stan w konsoli
   INDX's own guided setup: Konfiguracja krok po kroku INDX
   INPUTS: WEJŚCIA
@@ -7254,6 +7257,7 @@ translations:
   '{} mm above last time': '{} mm wyżej niż ostatnio'
   '{} mm below last time': '{} mm niżej niż ostatnio'
   '{} more taps to {} beta features': Jeszcze {} dotknięcia, aby {} funkcje beta
+  '{} needs a check: INDX does not know whether it is seated on the head. Check it by hand.': "{} wymaga sprawdzenia: INDX nie wie, czy jest osadzone na głowicy. Sprawdź je ręcznie."
   '{} needs the HelixPrint plugin. Printing original file.': '{} wymaga wtyczki HelixPrint. Drukowanie oryginalnego pliku.'
   '{} new': 'Nowe: {}'
   '{} new hardware available': 'Nowy sprzęt dostępny: {}'

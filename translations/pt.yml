@@ -1083,6 +1083,7 @@ translations:
   ? Check the switch with QUERY_ENDSTOPS (or QUERY_PROBE) and its wiring and pin. For sensorless homing, tune the driver's stall threshold.
   : Verifique a chave com QUERY_ENDSTOPS (ou QUERY_PROBE) e a sua fiação e pino. Para homing sem sensor, ajuste o limiar de stall do driver.
   Check the tension of the motion belts: "Verificar a tensão das correias de movimento"
+  Check the tool on the head: "Verifique a ferramenta na cabeça"
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : 'Verifique se há filamento preso no alimentador deste cabeçote e carregue-o novamente. Reinicie a impressora se o motor ainda não girar.'
   Check your heater's rating (typically 40-60W for hotends): Verifique a potência do aquecedor (normalmente 40-60W para hotends)
@@ -2652,6 +2653,8 @@ translations:
   INDX dock positions are not calibrated: "As posições das docas do INDX não estão calibradas"
   INDX gathers its logs and settings for Bondtech support: O INDX reúne os seus registos e definições para o suporte da Bondtech
   INDX macros not recognized: "Macros do INDX não reconhecidas"
+  INDX stopped: "O INDX parou"
+  INDX stopped without saying why. Check the console.: "O INDX parou sem indicar o motivo. Verifique o console."
   INDX writes its state to the console: O INDX escreve o seu estado na consola
   INDX's own guided setup: A configuração guiada do INDX
   INPUTS: ENTRADAS
@@ -7147,6 +7150,7 @@ translations:
   '{} mm above last time': "{} mm acima da última vez"
   '{} mm below last time': "{} mm abaixo da última vez"
   '{} more taps to {} beta features': Mais {} toques para {} recursos beta
+  '{} needs a check: INDX does not know whether it is seated on the head. Check it by hand.': "{} precisa de verificação: o INDX não sabe se está encaixada na cabeça. Verifique à mão."
   '{} needs the HelixPrint plugin. Printing original file.': '{} precisa do plugin HelixPrint. Imprimindo o arquivo original.'
   '{} new': '{} novo(s)'
   '{} new hardware available': '{} novo hardware disponível'

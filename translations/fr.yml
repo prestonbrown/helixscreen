@@ -1083,6 +1083,7 @@ translations:
   ? Check the switch with QUERY_ENDSTOPS (or QUERY_PROBE) and its wiring and pin. For sensorless homing, tune the driver's stall threshold.
   : Vérifiez le contacteur avec QUERY_ENDSTOPS (ou QUERY_PROBE) ainsi que son câblage et sa broche. Pour une prise d'origine sans capteur, réglez le seuil de calage du pilote.
   Check the tension of the motion belts: "Vérifier la tension des courroies de mouvement"
+  Check the tool on the head: "Vérifiez l'outil sur la tête"
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : 'Vérifiez que l''alimentateur de cette tête n''est pas bourré de filament, puis rechargez la tête. Redémarrez l''imprimante si le moteur ne tourne toujours pas.'
   Check your heater's rating (typically 40-60W for hotends): Vérifiez la puissance de votre chauffage (généralement 40-60W pour les hotends)
@@ -2652,6 +2653,8 @@ translations:
   INDX dock positions are not calibrated: "Les positions des docks INDX ne sont pas calibrées"
   INDX gathers its logs and settings for Bondtech support: INDX rassemble ses journaux et réglages pour le support Bondtech
   INDX macros not recognized: "Macros INDX non reconnues"
+  INDX stopped: "INDX s'est arrêté"
+  INDX stopped without saying why. Check the console.: "INDX s'est arrêté sans en donner la raison. Consultez la console."
   INDX writes its state to the console: INDX écrit son état dans la console
   INDX's own guided setup: 'La configuration guidée d''INDX'
   INPUTS: ENTRÉES
@@ -7147,6 +7150,7 @@ translations:
   '{} mm above last time': "{} mm au-dessus de la dernière fois"
   '{} mm below last time': "{} mm sous la dernière fois"
   '{} more taps to {} beta features': '{} appuis supplémentaires pour {} les fonctionnalités bêta'
+  '{} needs a check: INDX does not know whether it is seated on the head. Check it by hand.': "{} doit être vérifié : INDX ne sait pas s'il est engagé sur la tête d'outil. Vérifiez à la main."
   '{} needs the HelixPrint plugin. Printing original file.': '{} nécessite le plugin HelixPrint. Impression du fichier original.'
   '{} new': '{} nouveau(x)'
   '{} new hardware available': '{} nouveau matériel disponible'
