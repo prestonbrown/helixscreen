@@ -375,6 +375,15 @@ void GcodeErrorRouter::present_recovery_modal(const ErrorEvent& e) {
     presenter_.present(e);
 }
 
+bool dialog_restates_shown_cause(const ErrorEvent& e, PresentAs how) {
+    // Only a dialog stands a dialog down, never a toast.
+    const bool modal_arm = how == PresentAs::MODAL || how == PresentAs::MODAL_WITH_RECOVER;
+    if (!modal_arm || e.command_refusal)
+        return false;
+    return fault_surface_correlation::modal_recently_surfaced_within(e.detail) ||
+           fault_surface_correlation::modal_recently_surfaced_within(e.raw_detail);
+}
+
 RecoverDispatch decide_recover_dispatch(const ErrorEvent& e) {
     if (e.recovery_actions.empty())
         return RecoverDispatch::PLAIN_TOAST;
@@ -702,12 +711,8 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
         spdlog::info("[GcodeError] Suppressing duplicate toast (already surfaced): {}", ev->detail);
         return;
     }
-    // A dialog that only wraps a cause another dialog just showed, such as
-    // "Filament change error: <cause>\nPausing print", would stack a second
-    // dialog for one fault. Only a dialog stands it down, never a toast.
     const bool modal_arm = how == PresentAs::MODAL || how == PresentAs::MODAL_WITH_RECOVER;
-    if (modal_arm && (fault_surface_correlation::modal_recently_surfaced_within(ev->detail) ||
-                      fault_surface_correlation::modal_recently_surfaced_within(ev->raw_detail))) {
+    if (dialog_restates_shown_cause(*ev, how)) {
         spdlog::info("[GcodeError] Suppressing duplicate dialog (already surfaced): {}",
                      ev->detail);
         return;

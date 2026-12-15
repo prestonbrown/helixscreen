@@ -44,6 +44,12 @@ enum class PresentAs { MODAL, TOAST, TOAST_WITH_RECOVER, MODAL_WITH_RECOVER, NON
 /// event carries one); WARNING -> toast (with a Recover action if present).
 PresentAs decide_presentation(const ErrorEvent& e);
 
+/// Whether a dialog for `e` would only restate a cause another dialog showed
+/// moments ago, such as "Filament change error: <cause>\nPausing print", and
+/// so should not open. A refusal answers the command just sent, so it always
+/// opens.
+bool dialog_restates_shown_cause(const ErrorEvent& e, PresentAs how);
+
 /// How a TOAST_WITH_RECOVER event's single action button should dispatch.
 enum class RecoverDispatch {
     ESCALATE_TO_MODAL, ///< A toast cannot render it faithfully; use the modal.
