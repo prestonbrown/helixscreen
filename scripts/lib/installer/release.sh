@@ -2912,7 +2912,7 @@ cleanup_old_install() {
         _coi_dir="${_coi_mount%/}/helixscreen-rollback"
         [ "$_coi_dir" = "${HELIX_OFFSITE_ROLLBACK_DIR:-}" ] && continue
         if install_tree_holds_settings "${_coi_dir}/helixscreen"; then
-            log_warn "Keeping ${_coi_dir}: an earlier install left there holds its own settings"
+            _warn_kept_settings_tree "Keeping" "${_coi_dir}/helixscreen"
             continue
         fi
         _remove_offsite_rollback_dir "$_coi_dir"
@@ -2931,8 +2931,19 @@ _set_aside_rollback_tree() {
     done
     mv "$1" "${_sart_base}.kept.${_sart_n}" 2>/dev/null ||
         $SUDO mv "$1" "${_sart_base}.kept.${_sart_n}" 2>/dev/null || return 1
-    log_warn "Moved an earlier install's tree to ${_sart_base}.kept.${_sart_n}: it holds its own settings"
+    _warn_kept_settings_tree "Moved aside to" "${_sart_base}.kept.${_sart_n}"
     return 0
+}
+
+# Say that install tree $2, which holds its own settings, was kept ($1 says
+# how), and how to get the settings back.
+_warn_kept_settings_tree() {
+    local _wkst_dest="printer_data/config/helixscreen"
+    if type klipper_config_dir >/dev/null 2>&1 && [ -n "$(klipper_config_dir)" ]; then
+        _wkst_dest="$(klipper_config_dir)/helixscreen"
+    fi
+    log_warn "$1 $2: an earlier install left its own settings there."
+    log_warn "  To restore them, copy $2/config/settings.json and helixscreen.env into ${_wkst_dest}/"
 }
 
 # True when $1 may be removed as an off-partition rollback dir.
