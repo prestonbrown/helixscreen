@@ -592,7 +592,12 @@ lv_theme_t* theme_init_lvgl(lv_display_t* display, const theme_palette_t* palett
 }
 
 void theme_set_base_font(lv_display_t* display, const lv_font_t* font) {
-    if (!font || !default_theme_backup || helix_theme.font_normal == font)
+    if (!font || !default_theme_backup)
+        return;
+    // The default theme also sizes its paddings and radii from the display it was
+    // built for, so a refresh against another display rebuilds it even when the
+    // font holds.
+    if (helix_theme.font_normal == font && default_theme_backup->disp == display)
         return;
     // The default theme's screen style carries the font every label without
     // its own inherits. Re-initialised with the colours and mode it already
