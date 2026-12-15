@@ -580,6 +580,49 @@ TEST_CASE_METHOD(HhHelper,
     REQUIRE_FALSE(helper.has_gcode_containing("MMU_UNLOAD"));
 }
 
+TEST_CASE_METHOD(HhFourGates, "Happy Hare loads the gate it is asked for, wherever the selector is",
+                 "[ams][happy_hare][load][2328]") {
+    // MMU_LOAD loads the selected gate and ignores GATE=, so a gate the selector
+    // is not on has to go through a tool mapped to it.
+    struct Row {
+        const char* name;
+        int selector_gate;
+        int current_tool;
+        std::vector<int> ttg_map;
+        int target;
+        const char* sent; // "" = refused, nothing sent
+    };
+    const Row rows[] = {
+        {"selector on the gate", 0, 0, {0, 1, 2, 3}, 0, "MMU_LOAD"},
+        {"selector on another gate", 3, 3, {0, 1, 2, 3}, 0, "T0"},
+        {"a remapped tool", 3, 3, {2, 1, 0, 3}, 0, "T2"},
+        {"the current tool among several", 3, 1, {0, 0, 2, 3}, 0, "T1"},
+        {"from bypass", -2, -2, {0, 1, 2, 3}, 1, "T1"},
+        {"no tool maps to it", 3, 3, {0, 0, 2, 3}, 1, ""},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        helper.captured_gcodes.clear();
+        helper.set_running(true);
+        helper.feed_mmu_status({{"gate", row.selector_gate},
+                                {"tool", row.current_tool},
+                                {"ttg_map", row.ttg_map},
+                                {"filament", "Unloaded"}});
+
+        const AmsError err = helper.load_filament(row.target);
+        helix::ui::UpdateQueue::instance().drain();
+        if (std::string(row.sent).empty()) {
+            CHECK_FALSE(err.success());
+            CHECK_FALSE(helper.can_load_lane(row.target).success());
+            CHECK(helper.captured_gcodes.empty());
+        } else {
+            CHECK(err.success());
+            CHECK(helper.can_load_lane(row.target).success());
+            CHECK(helper.captured_gcodes == std::vector<std::string>{row.sent});
+        }
+    }
+}
+
 TEST_CASE("Happy Hare eject_lane and clear_fault address one gate or refuse",
           "[ams][happy_hare][eject][recovery][slot_index]") {
     // MMU_RECOVER is bookkeeping, not a filament move, so clear_fault is a

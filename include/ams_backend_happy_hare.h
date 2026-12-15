@@ -166,6 +166,12 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// Load, unload and tool change: ensure_homed_then() with an error leg that
     /// emits kEventError, which ends an operation Happy Hare never reported.
     AmsError dispatch_filament_op(std::string cmd);
+    /// The command that loads @p gate: MMU_LOAD for the selected gate, else
+    /// T<n> for a tool mapped to it; nullopt when no tool maps to it. Caller
+    /// holds mutex_.
+    [[nodiscard]] std::optional<std::string> load_command_locked(int gate) const;
+    /// The refusal for a gate load_command_locked() has no command for.
+    [[nodiscard]] AmsError gate_feeds_no_tool(int gate) const;
     /// The reply to filament op @p op arrived: emit kEventOperationIgnored when
     /// the action never left IDLE in between. Happy Hare answers MMU_LOAD,
     /// MMU_UNLOAD and T<n> only when they finish, so an op it ran shows a busy
@@ -225,6 +231,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
      * that gate's status, and with LOADED=0 wipes the gate's spool info.
      */
     [[nodiscard]] static std::string build_recover_command(const RecoverStateRequest& request);
+    /// A gate the selector is not on loads through a tool mapped to it, so an
+    /// unmapped one is refused.
+    [[nodiscard]] AmsError can_load_lane(int slot_index) const override;
     AmsError eject_lane(int slot_index) override;
     [[nodiscard]] bool supports_lane_eject() const override {
         return true;

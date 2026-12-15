@@ -2834,6 +2834,7 @@ void AmsBackendHappyHare::reapply_overrides() {
 // execute_gcode() provided by AmsSubscriptionBackend
 
 AmsError AmsBackendHappyHare::do_load_filament(int slot_index) {
+    std::string cmd;
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
@@ -2846,13 +2847,55 @@ AmsError AmsBackendHappyHare::do_load_filament(int slot_index) {
         if (entry && entry->info.status == SlotStatus::EMPTY) {
             return AmsErrorHelper::slot_not_available(lane_noun(), slot_index);
         }
+        auto planned = load_command_locked(slot_index);
+        if (!planned) {
+            return gate_feeds_no_tool(slot_index);
+        }
+        cmd = std::move(*planned);
     }
 
-    // Send MMU_LOAD GATE={n} command (Happy Hare uses "gate" in its API)
-    const std::string cmd = fmt::format("MMU_LOAD GATE={}", slot_index);
-
-    spdlog::info("[AMS HappyHare] Loading from slot {}", slot_index);
+    spdlog::info("[AMS HappyHare] Loading from slot {}: {}", slot_index, cmd);
     return dispatch_filament_op(cmd);
+}
+
+std::optional<std::string> AmsBackendHappyHare::load_command_locked(int gate) const {
+    // MMU_LOAD loads the gate the selector is on and reads no GATE parameter.
+    // Any other gate loads through a tool change to a tool mapped to it, which
+    // selects that gate first: Happy Hare's own route from a gate to a load.
+    if (system_info_.current_slot == gate) {
+        return std::string("MMU_LOAD");
+    }
+    const auto& ttg = system_info_.tool_to_slot_map;
+    const int tool_count = static_cast<int>(ttg.size());
+    const int current_tool = system_info_.current_tool;
+    std::optional<int> tool;
+    if (current_tool >= 0 && current_tool < tool_count && ttg[current_tool] == gate) {
+        tool = current_tool;
+    }
+    for (int t = 0; !tool && t < tool_count; ++t) {
+        if (ttg[t] == gate) {
+            tool = t;
+        }
+    }
+    if (!tool) {
+        return std::nullopt;
+    }
+    // HEAD_LABEL_OK: Happy Hare's T<n> is its lane change, not a head choice
+    return fmt::format("T{}", *tool);
+}
+
+AmsError AmsBackendHappyHare::gate_feeds_no_tool(int gate) const {
+    return AmsError(AmsResult::WRONG_STATE,
+                    fmt::format("No tool maps to gate {} and the selector is elsewhere", gate),
+                    lv_tr("This slot feeds no tool"), "", gate);
+}
+
+AmsError AmsBackendHappyHare::can_load_lane(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (slot_index < 0 || load_command_locked(slot_index)) {
+        return AmsErrorHelper::success();
+    }
+    return gate_feeds_no_tool(slot_index);
 }
 
 AmsError AmsBackendHappyHare::do_unload_filament(int /*slot_index*/) {

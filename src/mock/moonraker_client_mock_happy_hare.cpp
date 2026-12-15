@@ -559,8 +559,8 @@ HappyHareReply HappyHareSim::command(const std::string& gcode) {
         if (int_param(gcode, "EXTRUDER_ONLY").value_or(0) != 0) {
             return move({{"Loading Ext", 7, gate_, tool_}, {"Idle", kPosLoaded, gate_, tool_}});
         }
-        const auto g = int_param(gcode, "GATE");
-        const int gate = g.value_or(gate_);
+        // Happy Hare's MMU_LOAD reads no GATE: it loads the selected gate.
+        const int gate = gate_;
         if (gate < 0 || gate >= num_gates) {
             return refuse("MMU_LOAD: no gate selected");
         }

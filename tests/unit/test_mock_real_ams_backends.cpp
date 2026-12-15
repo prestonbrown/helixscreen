@@ -247,22 +247,27 @@ TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: unload, load and T<n> step thr
                  "[ams][mock][happy_hare]") {
     REQUIRE(mock->gcode_script("MMU_UNLOAD") == 0);
     // A move refuses a second one until it ends.
-    CHECK(mock->gcode_script("MMU_LOAD GATE=1") != 0);
+    CHECK(mock->gcode_script("MMU_LOAD") != 0);
     process_lvgl(3000);
     CHECK(mmu()["filament"] == "Unloaded");
     CHECK(mmu()["filament_pos"] == 0);
     CHECK(actions().front() == "Forming Tip");
     CHECK(actions().back() == "Idle");
 
-    CHECK(mock->gcode_script("MMU_LOAD GATE=3") != 0); // gate 3 is empty
-    REQUIRE(mock->gcode_script("MMU_LOAD GATE=2") == 0);
+    REQUIRE(mock->gcode_script("MMU_SELECT GATE=3") == 0);
+    process_lvgl(3000);
+    CHECK(mock->gcode_script("MMU_LOAD") != 0); // gate 3 is empty
+    REQUIRE(mock->gcode_script("MMU_SELECT GATE=2") == 0);
+    process_lvgl(3000);
+    // MMU_LOAD loads the selected gate whatever GATE says, as Happy Hare does.
+    REQUIRE(mock->gcode_script("MMU_LOAD GATE=1") == 0);
     process_lvgl(3000);
     CHECK(mmu()["gate"] == 2);
     CHECK(mmu()["tool"] == 2);
     CHECK(mmu()["filament"] == "Loaded");
     const auto positions = frames.values("mmu", "filament_pos");
     CHECK(std::count(positions.begin(), positions.end(), json(5)) == 1);
-    CHECK(mock->gcode_script("MMU_LOAD GATE=1") != 0); // already loaded
+    CHECK(mock->gcode_script("MMU_LOAD") != 0); // already loaded
 
     // T1 unloads gate 2 and loads gate 1 through the tool map.
     REQUIRE(mock->gcode_script("MMU_TTG_MAP TOOL=1 GATE=0") == 0);

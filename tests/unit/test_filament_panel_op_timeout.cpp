@@ -104,7 +104,7 @@ class StubBackend : public helix::AmsBackendMock {
     /// What Happy Hare's backend does when the reply came with the action at Idle.
     void report_ignored() {
         if (events_) {
-            events_(kEventOperationIgnored, "MMU_LOAD GATE=0");
+            events_(kEventOperationIgnored, "MMU_LOAD");
         }
     }
     EventCallback events_;
