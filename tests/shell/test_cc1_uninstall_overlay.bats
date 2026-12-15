@@ -155,3 +155,34 @@ setup() {
     contains "WARN: Cannot read the /etc overlay layers" "$output"
     grep -q "old grumpyscreen from the first install" "$UPPER/init.d/grumpyscreen"
 }
+
+# Run the COSMOS block the way both removal doors run it: sourced by a shell
+# with errexit on, not inside bats `run`, which turns errexit off.
+# Args: $1.. = the shell command (bash, busybox sh, ...)
+_cosmos_restore_errexit() {
+    "$@" -ec '
+        log_info() { echo "INFO: $*"; }
+        log_warn() { echo "WARN: $*"; }
+        log_success() { echo "OK: $*"; }
+        . "$1/scripts/lib/installer/requirements.sh"
+        . "$1/scripts/lib/installer/uninstall.sh"
+        restored_ui=""
+        . "$2"
+        echo "BLOCK COMPLETED"
+    ' cosmos "$WORKTREE_ROOT" "$BATS_TEST_TMPDIR/cosmos_restore.sh" 2>&1
+}
+
+@test "cc1 overlay uninstall: an unreadable lower layer falls back under errexit in every shell" {
+    sed -i 's|lowerdir=/etc|lowerdir=/media/etc|' "$MOUNTS"
+    _wrap grumpyscreen "old grumpyscreen from the first install"
+
+    for sh in bash "busybox sh"; do
+        command -v "${sh%% *}" >/dev/null || continue
+        _wrap grumpyscreen "old grumpyscreen from the first install"
+        # shellcheck disable=SC2086  # the shell command splits on purpose
+        out=$(_cosmos_restore_errexit $sh) || { echo "$sh: $out"; false; }
+        contains "BLOCK COMPLETED" "$out"
+        contains "WARN: Cannot read the /etc overlay layers" "$out"
+        grep -q "old grumpyscreen from the first install" "$UPPER/init.d/grumpyscreen"
+    done
+}
