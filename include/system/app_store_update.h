@@ -5,11 +5,9 @@
 
 namespace helix::ios {
 
-/// A placeholder until the App Store Connect record exists (#2122): a working listing URL has
-/// the form https://apps.apple.com/app/id<NNN>, with the numeric app id App Store Connect
-/// assigns. The iOS app never runs the tarball updater; a store install updates through the
-/// App Store, so every install intent opens this page. A TestFlight build updates in the
-/// TestFlight app instead.
-inline constexpr const char* kAppStoreListingUrl = "https://apps.apple.com/app/helixscreen";
+/// The App Store listing. The iOS app never runs the tarball updater; a store install updates
+/// through the App Store, so every install intent opens this page. A TestFlight build updates in
+/// the TestFlight app instead.
+inline constexpr const char* kAppStoreListingUrl = "https://apps.apple.com/app/id6847574498";
 
 } // namespace helix::ios
