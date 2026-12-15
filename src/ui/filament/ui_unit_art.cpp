@@ -977,7 +977,13 @@ bool unit_art_drawing_available(const std::string& drawing_id) {
     return drawing_with_art(drawing_id) != nullptr;
 }
 
-void unit_art_set_drawing(lv_obj_t* art, const std::string& drawing_id) {
+int unit_art_drawing_bays(const std::string& drawing_id) {
+    const tray::UnitShell* shell = drawing_with_art(drawing_id);
+    return shell ? shell->art_lanes : 0;
+}
+
+void unit_art_set_drawing(lv_obj_t* art, const std::string& drawing_id,
+                          const std::vector<UnitArtLane>& lanes) {
     ArtData* data = art ? data_of(art) : nullptr;
     if (!data)
         return;
@@ -986,18 +992,36 @@ void unit_art_set_drawing(lv_obj_t* art, const std::string& drawing_id) {
         lv_obj_set_hidden(art, true);
         return;
     }
-    // Nothing reports what the device holds, so each bay shows a stand-in spool: a few
+    if (!lanes.empty()) {
+        show_shell(art, data, shell, lanes, {});
+        return;
+    }
+    // Nothing says what the device holds, so each bay shows a stand-in spool: a few
     // plausible colors at different fill levels, so the box reads as holding filament
     // rather than drying empty reels. Only the drawing shows them; no chip or text does.
     constexpr uint32_t kStandInColors[] = {0x2F6FD6, 0x3FA34D, 0xD9822B, 0x9B59B6};
     constexpr float kStandInFill[] = {0.9f, 0.5f, 0.7f, 0.35f};
-    std::vector<UnitArtLane> lanes(static_cast<size_t>(shell->art_lanes));
-    for (size_t i = 0; i < lanes.size(); ++i) {
-        lanes[i].filled = true;
-        lanes[i].color = kStandInColors[i % std::size(kStandInColors)];
-        lanes[i].fill = kStandInFill[i % std::size(kStandInFill)];
+    std::vector<UnitArtLane> stand_ins(static_cast<size_t>(shell->art_lanes));
+    for (size_t i = 0; i < stand_ins.size(); ++i) {
+        stand_ins[i].filled = true;
+        stand_ins[i].color = kStandInColors[i % std::size(kStandInColors)];
+        stand_ins[i].fill = kStandInFill[i % std::size(kStandInFill)];
     }
-    show_shell(art, data, shell, lanes, {});
+    show_shell(art, data, shell, stand_ins, {});
+}
+
+std::vector<UnitArtLane> dryer_drawn_lanes(const standalone_dryer::SpoolPositions& positions,
+                                           int bays,
+                                           const standalone_dryer::LaneReader& read_lane) {
+    if (bays <= 0 || !standalone_dryer::any_assigned(positions))
+        return {};
+    // Once any place is assigned, a stand-in beside it would read as a real spool too.
+    std::vector<UnitArtLane> lanes(static_cast<size_t>(bays));
+    for (size_t i = 0; i < lanes.size() && i < positions.size(); ++i) {
+        if (const auto spool = standalone_dryer::position_spool(positions[i], read_lane))
+            lanes[i] = unit_art_lane(*spool);
+    }
+    return lanes;
 }
 
 void unit_art_set_unit(lv_obj_t* art, const AmsSystemInfo& info, int unit_index, bool has_dryer,

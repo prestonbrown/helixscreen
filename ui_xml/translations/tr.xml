@@ -2884,6 +2884,7 @@
   <translation tag="Lines from other apps replace tips" tr="Diğer uygulamaların satırları ipuçlarının yerini alır"/>
   <translation tag="Link Spools from Tags" tr="Etiketlerden makara eşleştir"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" tr="Yuvayı, etiketinin gösterdiği Spoolman makarasına bağla"/>
+  <translation tag="Link to a {}" tr="{} ile bağla"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" tr="Paylaşılan ekranı yazıcının web kameraları arasında listele"/>
   <translation tag="Listen to all theme sounds" tr="Tüm tema seslerini dinle"/>
   <translation tag="Listening" tr="Dinleniyor"/>
@@ -4951,6 +4952,7 @@
   <translation tag="Spool saved" tr="Makara kaydedildi"/>
   <translation tag="Spool switching per tool and lane" tr="Baskı kafası ve kanala göre makara değiştirme"/>
   <translation tag="Spool wt (g)" tr="Makara ağırlığı (g)"/>
+  <translation tag="Spool {}" tr="Makara {}"/>
   <translation tag="Spoolman" tr="Spoolman"/>
   <translation tag="Spoolman Details" tr="Spoolman ayrıntıları"/>
   <translation tag="Spoolman Not Available" tr="Spoolman kullanılamıyor"/>
@@ -5363,6 +5365,7 @@
   <translation tag="The dryer did not take the command." tr="Kurutucu komutu kabul etmedi."/>
   <translation tag="The dryer is no longer reported by the printer." tr="Yazıcı artık kurutucuyu bildirmiyor."/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}" tr="Kurutucu yanıt vermiyor. ff-vds yapılandırın: {}"/>
+  <translation tag="The dryer&apos;s spools could not be saved" tr="Kurutucunun makaraları kaydedilemedi"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." tr="Ekrandan veya web arayüzünden acil durdurma komutu verildi ve yazıcı kapatıldı."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." tr="Tam durma noktası belirlenemedi. Baskı sonraki katmanın başından devam edecek; mevcut katmanın kalanı atlanacak."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" tr="Ekstrüder filamenti düzgün çekemiyor. Makarada dolaşma veya düğüm, PTFE tüpünde keskin kıvrılma olup olmadığını kontrol edin"/>

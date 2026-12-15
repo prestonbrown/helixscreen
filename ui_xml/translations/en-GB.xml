@@ -87,6 +87,7 @@
   <translation tag="Last print canceled" en-GB="Last print cancelled"/>
   <translation tag="Left side: the two edges of the slow middle, 5 mm either side of center." en-GB="Left side: the two edges of the slow middle, 5 mm either side of centre."/>
   <translation tag="Leveling Gantry..." en-GB="Levelling Gantry..."/>
+  <translation tag="Link to a {}" en-GB="Link to a {}"/>
   <translation tag="Load canceled: nozzle target dropped" en-GB="Load cancelled: nozzle target dropped"/>
   <translation tag="Load canceled: the active tool changed" en-GB="Load cancelled: the active tool changed"/>
   <translation tag="Local network access is off: allow HelixScreen&apos;s Nearby devices permission in Android settings." en-GB="Local network access is off: allow HelixScreen&apos;s Nearby devices permission in Android settings."/>
@@ -143,6 +144,7 @@
   <translation tag="Sliced colors" en-GB="Sliced colours"/>
   <translation tag="Slot colors, materials, and levels" en-GB="Slot colours, materials, and levels"/>
   <translation tag="Speeds to avoid" en-GB="Speeds to avoid"/>
+  <translation tag="Spool {}" en-GB="Spool {}"/>
   <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" en-GB="Spoolman already has &quot;{}&quot; from this brand in a close colour. Use it for lane {}, or add a new filament?"/>
   <translation tag="Spoolman needs a color for this filament." en-GB="Spoolman needs a colour for this filament."/>
   <translation tag="Still reading the printer&apos;s lane records" en-GB="Still reading the printer&apos;s lane records"/>
@@ -152,6 +154,7 @@
   <translation tag="That toolhead can no longer take over the print" en-GB="That toolhead can no longer take over the print"/>
   <translation tag="The colors this head was printed in" en-GB="The colours this head was printed in"/>
   <translation tag="The colors this unit was printed in" en-GB="The colours this unit was printed in"/>
+  <translation tag="The dryer&apos;s spools could not be saved" en-GB="The dryer&apos;s spools could not be saved"/>
   <translation tag="The print is canceled and you judge the strips printed so far." en-GB="The print is cancelled and you judge the strips printed so far."/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." en-GB="The print is cancelled and you pick the best band from what has printed so far."/>
   <translation tag="The printable size in millimeters (X × Y × Z), from the axis limits in the printer&apos;s Klipper config." en-GB="The printable size in millimetres (X × Y × Z), from the axis limits in the printer&apos;s Klipper config."/>

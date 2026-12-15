@@ -2932,6 +2932,7 @@
   <translation tag="Lines from other apps replace tips" pl="Linie z innych aplikacji zastępują wskazówki"/>
   <translation tag="Link Spools from Tags" pl="Powiąż szpule z tagów"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" pl="Powiąż slot ze szpulą Spoolman wskazaną przez jego tag"/>
+  <translation tag="Link to a {}" pl="Połącz z: {}"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" pl="Pokazuj udostępniony ekran wśród kamer tej drukarki"/>
   <translation tag="Listen to all theme sounds" pl="Odsłuchaj wszystkie dźwięki motywu"/>
   <translation tag="Listening" pl="Nasłuchiwanie"/>
@@ -5011,6 +5012,7 @@
   <translation tag="Spool saved" pl="Szpula zapisana"/>
   <translation tag="Spool switching per tool and lane" pl="Przełączanie szpul na narzędzie i tor"/>
   <translation tag="Spool wt (g)" pl="Waga szp. (g)"/>
+  <translation tag="Spool {}" pl="Szpula {}"/>
   <translation tag="Spoolman" pl="Spoolman"/>
   <translation tag="Spoolman Details" pl="Szczegóły Spoolman"/>
   <translation tag="Spoolman Not Available" pl="Spoolman niedostępny"/>
@@ -5429,6 +5431,7 @@
   <translation tag="The dryer did not take the command." pl="Suszarka nie przyjęła polecenia."/>
   <translation tag="The dryer is no longer reported by the printer." pl="Drukarka nie zgłasza już tej suszarki."/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}" pl="Suszarka nie odpowiada. Skonfiguruj ff-vds: {}"/>
+  <translation tag="The dryer&apos;s spools could not be saved" pl="Nie udało się zapisać szpul suszarki"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." pl="Naciśnięto zatrzymanie awaryjne na ekranie lub w interfejsie WWW i drukarka się wyłączyła."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." pl="Nie udało się ustalić dokładnego miejsca zatrzymania. Wydruk wznowi się od początku następnej warstwy, pomijając resztę bieżącej."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" pl="Ekstruder nie może go płynnie wciągać. Sprawdź, czy szpula nie jest splątana lub zasupłana, a rurka PTFE mocno zagięta"/>

@@ -2884,6 +2884,7 @@
   <translation tag="Lines from other apps replace tips" de="Zeilen aus anderen Apps ersetzen die Tipps"/>
   <translation tag="Link Spools from Tags" de="Spulen über Tags verknüpfen"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" de="Einen Slot mit der Spoolman-Spule verknüpfen, die sein Tag nennt"/>
+  <translation tag="Link to a {}" de="Mit {} verknüpfen"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" de="Den geteilten Bildschirm bei den Webcams dieses Druckers aufführen"/>
   <translation tag="Listen to all theme sounds" de="Alle Themensounds anhören"/>
   <translation tag="Listening" de="Hört zu"/>
@@ -4951,6 +4952,7 @@
   <translation tag="Spool saved" de="Spule gespeichert"/>
   <translation tag="Spool switching per tool and lane" de="Spulenwechsel pro Werkzeug und Spur"/>
   <translation tag="Spool wt (g)" de="Spulengewicht (g)"/>
+  <translation tag="Spool {}" de="Spule {}"/>
   <translation tag="Spoolman" de="Spoolman"/>
   <translation tag="Spoolman Details" de="Spoolman-Details"/>
   <translation tag="Spoolman Not Available" de="Spoolman nicht verfügbar"/>
@@ -5363,6 +5365,7 @@
   <translation tag="The dryer did not take the command." de="Der Trockner hat den Befehl nicht angenommen."/>
   <translation tag="The dryer is no longer reported by the printer." de="Der Trockner wird vom Drucker nicht mehr gemeldet."/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}" de="Der Trockner antwortet nicht. ff-vds einrichten: {}"/>
+  <translation tag="The dryer&apos;s spools could not be saved" de="Die Spulen des Trockners konnten nicht gespeichert werden"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." de="Der Notaus wurde auf einem Bildschirm oder in einer Weboberfläche gedrückt, und der Drucker wurde abgeschaltet."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." de="Die genaue Stoppstelle wurde nicht gefunden. Der Druck wird am Anfang der nächsten Schicht fortgesetzt und überspringt den Rest dieser Schicht."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" de="Der Extruder kann es nicht gleichmäßig fördern. Spule auf Verheddern oder Knoten prüfen und den PTFE-Schlauch auf starke Biegungen"/>

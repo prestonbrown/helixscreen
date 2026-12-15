@@ -2884,6 +2884,7 @@
   <translation tag="Lines from other apps replace tips" es="Las líneas de otras apps reemplazan los consejos"/>
   <translation tag="Link Spools from Tags" es="Vincular bobinas por etiqueta"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" es="Vincula una ranura a la bobina de Spoolman que indica su etiqueta"/>
+  <translation tag="Link to a {}" es="Vincular a {}"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" es="Incluir la pantalla compartida entre las cámaras web de esta impresora"/>
   <translation tag="Listen to all theme sounds" es="Escucha todos los sonidos del tema"/>
   <translation tag="Listening" es="Escuchando"/>
@@ -4951,6 +4952,7 @@
   <translation tag="Spool saved" es="Bobina guardada"/>
   <translation tag="Spool switching per tool and lane" es="Cambio de bobina por herramienta y carril"/>
   <translation tag="Spool wt (g)" es="Peso bobina (g)"/>
+  <translation tag="Spool {}" es="Bobina {}"/>
   <translation tag="Spoolman" es="Spoolman"/>
   <translation tag="Spoolman Details" es="Detalles de Spoolman"/>
   <translation tag="Spoolman Not Available" es="Spoolman no disponible"/>
@@ -5363,6 +5365,7 @@
   <translation tag="The dryer did not take the command." es="El secador no aceptó el comando."/>
   <translation tag="The dryer is no longer reported by the printer." es="La impresora ya no informa de este secador."/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}" es="El secador no responde. Configura ff-vds: {}"/>
+  <translation tag="The dryer&apos;s spools could not be saved" es="No se pudieron guardar las bobinas del secador"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." es="Se pulsó la parada de emergencia en una pantalla o en una interfaz web, y la impresora se apagó."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." es="No se encontró el punto exacto de parada. La impresión se reanuda al inicio de la siguiente capa y omite el resto de esta."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" es="El extrusor no puede tirar con suavidad. Revise la bobina por si hay enredos o nudos, y el tubo PTFE por si tiene una curva pronunciada"/>

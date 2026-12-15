@@ -9,6 +9,9 @@ translations:
   " · Tuned in {} rounds": " · {} turda ayarlandı"
   " · {} loosened about {}": " · {} yaklaşık {} gevşetildi"
   " · {} tightened about {}": " · {} yaklaşık {} sıkıldı"
+  'Link to a {}': '{} ile bağla'
+  'Spool {}': 'Makara {}'
+  'The dryer''s spools could not be saved': 'Kurutucunun makaraları kaydedilemedi'
   "\"%s\" failed to load": "\"%s\" yüklenemedi"
   "\"After\" is compensation as your printer applies it, with its factory settings.": "\"Sonra\", yazıcının fabrika ayarlarıyla uyguladığı düzeltmeyi gösterir."
   "%d additional fan": "%d ek fan"
