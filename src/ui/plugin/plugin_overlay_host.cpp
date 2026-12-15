@@ -27,12 +27,13 @@ int PluginOverlayHost::open(const std::string& plugin_id, const std::string& com
     // One live overlay per component: a re-fired open handler gets the overlay
     // it already opened rather than a buried twin with a second same-named
     // canvas. The showing overlay keeps the attributes and on_closed it was
-    // opened with. A record whose root left the nav stack is mid-close (its
-    // callback runs after the slide-out), so a re-open in that window builds a
-    // fresh overlay instead of the dying handle.
+    // opened with, and so does one whose queued push has not landed yet. A record
+    // whose root left the nav stack is mid-close (its callback runs after the
+    // slide-out), so a re-open in that window builds a fresh overlay instead of
+    // the dying handle.
     for (const auto& rec : records_) {
         if (rec.plugin_id == plugin_id && rec.component == component &&
-            helix::nav::is_in_stack(rec.root))
+            helix::nav::is_open(rec.root))
             return rec.handle;
     }
 

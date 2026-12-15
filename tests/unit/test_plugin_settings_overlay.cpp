@@ -4,6 +4,7 @@
 #if HELIX_HAS_PLUGINS
 
 #include "ui_nav_manager.h"
+#include "ui_presentation_gate.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/navigation_manager_test_access.h"
@@ -471,6 +472,8 @@ TEST_CASE_METHOD(SettingsFx, "helix.ui.open_settings opens another plugin's sett
     rig.host->load_from("tests/fixtures/plugins");
     LuaRuntime* rt = rig.host->runtime("subscribe-demo");
     REQUIRE(rt);
+    auto& nav = NavigationManager::instance();
+    const size_t stack_before = NavigationManagerTestAccess::panel_stack(nav).size();
     REQUIRE(rt->run_string(R"(first = helix.ui.open_settings("widget-demo")
         again = helix.ui.open_settings("widget-demo")
         none = helix.ui.open_settings("subscribe-demo")
@@ -490,6 +493,46 @@ TEST_CASE_METHOD(SettingsFx, "helix.ui.open_settings opens another plugin's sett
     PluginSettingsOverlay* screen = rig.host->settings_screen("widget-demo");
     REQUIRE(screen);
     CHECK(screen->row_for("step") != nullptr);
+    CHECK(NavigationManagerTestAccess::panel_stack(nav).size() == stack_before + 1);
+}
+
+TEST_CASE_METHOD(SettingsFx, "helix.ui.open_settings opens a settings_overlay component once",
+                 "[plugin][plugin_settings]") {
+    HostRig rig(enabled_all({{"subscribe-demo", {}}, {"custom-settings", {}}}));
+    rig.host->load_from("tests/fixtures/plugins");
+    LuaRuntime* rt = rig.host->runtime("subscribe-demo");
+    REQUIRE(rt);
+    // Both requests present before the first queued push lands.
+    REQUIRE(rt->run_string(R"(helix.ui.open_settings("custom-settings")
+        helix.ui.open_settings("custom-settings"))",
+                           "t"));
+    drain();
+    CHECK(rig.host->overlays().open_count("custom-settings") == 1);
+}
+
+TEST_CASE_METHOD(SettingsFx, "helix.ui.open_settings opens nothing when the target unloads first",
+                 "[plugin][plugin_settings]") {
+    HostRig rig(enabled_all({{"subscribe-demo", {}}, {"widget-demo", {}}}));
+    rig.host->load_from("tests/fixtures/plugins");
+    LuaRuntime* rt = rig.host->runtime("subscribe-demo");
+    REQUIRE(rt);
+    bool blocked = true;
+    rig.host->presenter().set_wake([] {});
+    rig.host->presenter().set_covers_source([&blocked] {
+        helix::ui::AppCovers c;
+        c.app_modal = blocked;
+        return c;
+    });
+    REQUIRE(rt->run_string(R"(queued = helix.ui.open_settings("widget-demo"))", "t"));
+    drain();
+    REQUIRE(rig.host->settings_screen("widget-demo") == nullptr); // held behind the app cover
+
+    rig.host->disable("widget-demo");
+    blocked = false;
+    rig.host->presenter().pump();
+    drain();
+    CHECK(rig.host->settings_screen("widget-demo") == nullptr);
+    CHECK_FALSE(NavigationManager::instance().has_open_overlays());
 }
 
 #endif // HELIX_HAS_PLUGINS
