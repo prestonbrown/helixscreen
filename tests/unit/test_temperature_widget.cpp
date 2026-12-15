@@ -11,25 +11,21 @@
 
 using namespace helix;
 
-// Minimal fixture: LVGL display + static PrinterState for subjects
+// Minimal fixture: LVGL display + a PrinterState that lives for one test, so its
+// registry entries leave with it.
 class TempWidgetFixture : public LVGLTestFixture {
   public:
     TempWidgetFixture() {
-        if (!s_state) {
-            s_state = new PrinterState();
-            s_state->init_subjects(/*register_xml=*/false);
-        }
+        state_.init_subjects(/*register_xml=*/false);
     }
 
     PrinterState& state() {
-        return *s_state;
+        return state_;
     }
 
-  protected:
-    static PrinterState* s_state;
+  private:
+    PrinterState state_;
 };
-
-PrinterState* TempWidgetFixture::s_state = nullptr;
 
 TEST_CASE_METHOD(TempWidgetFixture,
                  "HeaterTempWidget: per-heater configs are distinct and correctly wired",
