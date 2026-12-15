@@ -16,9 +16,8 @@ UiMultiselect::~UiMultiselect() {
 }
 
 UiMultiselect::UiMultiselect(UiMultiselect&& other) noexcept
-    : container_(other.container_), rows_(std::move(other.rows_)),
+    : container_(std::move(other.container_)), rows_(std::move(other.rows_)),
       on_change_(std::move(other.on_change_)), max_selected_(other.max_selected_) {
-    other.container_ = nullptr;
     // Update back-pointers
     for (auto& row : rows_) {
         row->owner = this;
@@ -28,11 +27,10 @@ UiMultiselect::UiMultiselect(UiMultiselect&& other) noexcept
 UiMultiselect& UiMultiselect::operator=(UiMultiselect&& other) noexcept {
     if (this != &other) {
         detach();
-        container_ = other.container_;
+        container_ = std::move(other.container_);
         rows_ = std::move(other.rows_);
         on_change_ = std::move(other.on_change_);
         max_selected_ = other.max_selected_;
-        other.container_ = nullptr;
         for (auto& row : rows_) {
             row->owner = this;
         }
@@ -41,21 +39,22 @@ UiMultiselect& UiMultiselect::operator=(UiMultiselect&& other) noexcept {
 }
 
 void UiMultiselect::attach(lv_obj_t* container) {
-    if (container_) {
-        detach();
+    detach();
+    if (!container_) { // moved from
+        container_ = std::make_unique<WidgetRef>();
     }
-    container_ = container;
+    container_->reset(container);
 }
 
 void UiMultiselect::detach() {
+    clear_rows();
     if (container_) {
-        clear_rows();
-        container_ = nullptr;
+        container_->reset();
     }
 }
 
 void UiMultiselect::set_items(const std::vector<MultiSelectItem>& items) {
-    if (!container_) {
+    if (!container()) {
         spdlog::warn("[UiMultiselect] set_items() called without attached container");
         return;
     }
@@ -94,7 +93,7 @@ std::unique_ptr<UiMultiselect::RowData> UiMultiselect::build_row(const MultiSele
     data->owner = this;
 
     // Row container: flex row, full width, content height
-    lv_obj_t* row = lv_obj_create(container_);
+    lv_obj_t* row = lv_obj_create(container());
     lv_obj_set_name(row, fmt::format("item_{}", data->key).c_str());
     lv_obj_set_width(row, lv_pct(100));
     lv_obj_set_height(row, LV_SIZE_CONTENT);
@@ -223,8 +222,8 @@ void UiMultiselect::clear_rows() {
     // Clear the vector first (frees RowData), then clean LVGL children
     rows_.clear();
     all_row_.reset();
-    if (container_) {
-        lv_obj_clean(container_);
+    if (lv_obj_t* container = this->container()) {
+        lv_obj_clean(container);
     }
 }
 
