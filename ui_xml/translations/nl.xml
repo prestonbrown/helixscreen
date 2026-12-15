@@ -242,6 +242,7 @@
   <translation tag="A print is already running" nl="Er loopt al een print"/>
   <translation tag="A print is already running." nl="Er loopt al een print."/>
   <translation tag="A print is in progress - restart still pending" nl="Er loopt een print - herstart nog in afwachting"/>
+  <translation tag="A print is on the bed. {} may move the toolhead into it. Run it?" nl="Er ligt een print op het bed. {} kan de printkop ertegenaan bewegen. Uitvoeren?"/>
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." nl="Er loopt een print op deze gate. HelixScreen heeft zijn eigen kopie gewist; wis hem opnieuw zodra de print klaar is."/>
   <translation tag="A print is running. Apply the result after it ends." nl="Er loopt een print. Pas het resultaat toe als die klaar is."/>
   <translation tag="A print started" nl="Er is een print gestart"/>
@@ -2956,6 +2957,7 @@
   <translation tag="Loading the lane" nl="Baan laden"/>
   <translation tag="Loading vendors..." nl="Fabrikanten laden..."/>
   <translation tag="Loading..." nl="Laden..."/>
+  <translation tag="Local network access is off: allow HelixScreen&apos;s Nearby devices permission in Android settings." nl="Toegang tot het lokale netwerk staat uit: geef HelixScreen de machtiging &quot;Apparaten in de buurt&quot; in de Android-instellingen."/>
   <translation tag="Locale" nl="Landinstelling"/>
   <translation tag="Locale: " nl="Landinstelling: "/>
   <translation tag="Locating Spoolman configuration..." nl="Spoolman-configuratie zoeken..."/>
@@ -4480,9 +4482,11 @@
   <translation tag="Run Again" nl="Opnieuw uitvoeren"/>
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." nl="Voer BLTOUCH_DEBUG COMMAND=reset uit en controleer of de pin vrij beweegt en de bedrading in orde is. Klonen hebben mogelijk pin_up_touch_mode_reports_triggered op False nodig."/>
   <translation tag="Run Calibration Wizard" nl="Kalibratiewizard starten"/>
+  <translation tag="Run Check Slot to see if this gate holds filament" nl="Voer Slot controleren uit om te zien of deze gate filament bevat"/>
   <translation tag="Run Dangerous Macro?" nl="Gevaarlijke macro uitvoeren?"/>
   <translation tag="Run INDX setup" nl="INDX-installatie starten"/>
   <translation tag="Run Macro" nl="Macro uitvoeren"/>
+  <translation tag="Run Macro During Print?" nl="Macro uitvoeren tijdens het printen?"/>
   <translation tag="Run Macro?" nl="Macro uitvoeren?"/>
   <translation tag="Run a Klipper macro when preheating this material" nl="Een Klipper-macro uitvoeren bij het voorverwarmen van dit materiaal"/>
   <translation tag="Run a bed mesh calibration and save it, or fix the profile name in the start G-code." nl="Voer een bed mesh-kalibratie uit en sla die op, of corrigeer de profielnaam in de start-G-code."/>

@@ -271,6 +271,7 @@ translations:
   A print is already running: Er loopt al een print
   A print is already running.: Er loopt al een print.
   A print is in progress - restart still pending: Er loopt een print - herstart nog in afwachting
+  A print is on the bed. {} may move the toolhead into it. Run it?: Er ligt een print op het bed. {} kan de printkop ertegenaan bewegen. Uitvoeren?
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: Er loopt een print op deze gate. HelixScreen heeft zijn eigen kopie gewist; wis hem opnieuw zodra de print klaar is.
   A print is running. Apply the result after it ends.: Er loopt een print. Pas het resultaat toe als die klaar is.
   A print started: Er is een print gestart
@@ -3135,6 +3136,7 @@ translations:
   Loading the lane: Baan laden
   Loading vendors...: Fabrikanten laden...
   Loading...: Laden...
+  "Local network access is off: allow HelixScreen's Nearby devices permission in Android settings.": 'Toegang tot het lokale netwerk staat uit: geef HelixScreen de machtiging "Apparaten in de buurt" in de Android-instellingen.'
   Locale: Landinstelling
   'Locale: ': 'Landinstelling: '
   Locating Spoolman configuration...: Spoolman-configuratie zoeken...
@@ -4725,9 +4727,11 @@ translations:
   ? Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False.
   : Voer BLTOUCH_DEBUG COMMAND=reset uit en controleer of de pin vrij beweegt en de bedrading in orde is. Klonen hebben mogelijk pin_up_touch_mode_reports_triggered op False nodig.
   Run Calibration Wizard: Kalibratiewizard starten
+  Run Check Slot to see if this gate holds filament: Voer Slot controleren uit om te zien of deze gate filament bevat
   Run Dangerous Macro?: Gevaarlijke macro uitvoeren?
   Run INDX setup: INDX-installatie starten
   Run Macro: Macro uitvoeren
+  Run Macro During Print?: Macro uitvoeren tijdens het printen?
   Run Macro?: Macro uitvoeren?
   Run a Klipper macro when preheating this material: Een Klipper-macro uitvoeren bij het voorverwarmen van dit materiaal
   Run a bed mesh calibration and save it, or fix the profile name in the start G-code.: Voer een bed mesh-kalibratie uit en sla die op, of corrigeer de profielnaam in de start-G-code.
