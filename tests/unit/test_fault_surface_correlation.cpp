@@ -92,3 +92,29 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a wrapper that adds a line after the cause 
     process_lvgl(250);
     CHECK(GcodeErrorRouterTestAccess::deferred_shown_count(router) == 2);
 }
+
+namespace {
+
+/// A dialog for Z-Mod's change error, which wraps the stalled-lane cause.
+helix::ErrorEvent stall_wrapper_event() {
+    helix::ErrorEvent e;
+    e.severity = helix::ErrorSeverity::CRITICAL;
+    e.detail = "Filament change error: Filament 2 stalled in IFS\nPausing print";
+    return e;
+}
+
+} // namespace
+
+TEST_CASE("a dialog restating a cause a dialog just showed stands down, a refusal does not",
+          "[gcode_error][fault_surface]") {
+    namespace fsc = helix::fault_surface_correlation;
+    fsc::clear_for_test();
+    fsc::record_surfaced("Filament 2 stalled in IFS", /*as_modal=*/true);
+
+    helix::ErrorEvent wrapper = stall_wrapper_event();
+    CHECK(helix::dialog_restates_shown_cause(wrapper, helix::PresentAs::MODAL));
+
+    wrapper.command_refusal = true;
+    CHECK_FALSE(helix::dialog_restates_shown_cause(wrapper, helix::PresentAs::MODAL));
+    fsc::clear_for_test();
+}
