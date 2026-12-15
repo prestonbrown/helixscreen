@@ -2902,11 +2902,18 @@ cleanup_old_install() {
     fi
 
     # Clean both the standard .old and any timestamped fallback backups.
+    # This run's own backup had its settings carried into the new install. One
+    # an earlier run left that still holds its own settings may be the only
+    # copy of them, so it stays.
     # An empty or root INSTALL_DIR would name ".old" in the working directory.
     case "${INSTALL_DIR:-}" in
         "" | /) log_warn "No install dir; not removing previous installation backups"; return 0 ;;
     esac
     for _backup in "${INSTALL_DIR}.old" "${INSTALL_DIR}.old."*; do
+        if [ "$_backup" != "${INSTALL_BACKUP:-}" ] && install_tree_holds_settings "$_backup"; then
+            _warn_kept_settings_tree "Keeping" "$_backup"
+            continue
+        fi
         if [ -d "$_backup" ]; then
             rm -rf "$_backup" 2>/dev/null || $SUDO rm -rf "$_backup" 2>/dev/null || true
             log_info "Cleaned up previous installation backup: $_backup"
