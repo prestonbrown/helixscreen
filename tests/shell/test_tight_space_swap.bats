@@ -382,6 +382,34 @@ esac
     [ -f "$stranded/helixscreen.env" ] || fail "deleted the only copy of the user's env file"
 }
 
+@test "cleanup_old_install: an earlier run's .old tree holding its own settings stays, this run's backup and link-only trees go" {
+    mkdir -p "$INSTALL_DIR/config"
+    echo '{"user": true}' > "$INSTALL_DIR/config/settings.json"
+    # This run's backup: its settings were carried into the new install.
+    export INSTALL_BACKUP="${INSTALL_DIR}.old.1800000000"
+    mkdir -p "$INSTALL_BACKUP/config"
+    echo '{"carried": true}' > "$INSTALL_BACKUP/config/settings.json"
+    # An earlier run's update died before its settings reached a new tree.
+    mkdir -p "${INSTALL_DIR}.old/config"
+    echo 'HELIX_KEY=only' > "${INSTALL_DIR}.old/config/helixscreen.env"
+    # An earlier run's tree whose settings live in printer_data.
+    mkdir -p "${INSTALL_DIR}.old.1700000000/config" "$BATS_TEST_TMPDIR/printer_data"
+    echo '{}' > "$BATS_TEST_TMPDIR/printer_data/settings.json"
+    ln -s "$BATS_TEST_TMPDIR/printer_data/settings.json" "${INSTALL_DIR}.old.1700000000/config/settings.json"
+    unset HELIX_OFFSITE_ROLLBACK_DIR
+
+    run cleanup_old_install
+
+    [ "$status" -eq 0 ]
+    [ -f "${INSTALL_DIR}.old/config/helixscreen.env" ] || fail "deleted the only copy of the user's env file"
+    [[ "$output" == *"Keeping ${INSTALL_DIR}.old:"* ]] || fail "kept it without saying where: $output"
+    [[ "$output" == *"copy ${INSTALL_DIR}.old/config/settings.json and helixscreen.env into "* ]] \
+        || fail "kept it without saying how to restore the settings: $output"
+    [ ! -e "$INSTALL_BACKUP" ] || fail "kept this run's own backup"
+    [ ! -e "${INSTALL_DIR}.old.1700000000" ] || fail "kept a tree holding only links"
+    [ -f "$BATS_TEST_TMPDIR/printer_data/settings.json" ]
+}
+
 # =============================================================================
 # Case 3: cleanup_old_install refuses a non-helixscreen-rollback path
 # =============================================================================
