@@ -7749,6 +7749,8 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
             config->write_key(section, row->key, text,
                               [key = std::string(row->key)](bool ok, const std::string& err) {
                                   if (!ok) {
+                                      NOTIFY_ERROR("{}: {}", lv_tr("Failed to save configuration"),
+                                                   err);
                                       spdlog::error("[AMS AFC] Failed to save {}: {}", key, err);
                                   }
                               });
@@ -7787,12 +7789,14 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         if (!value_err) {
             return value_err;
         }
-        afc_config_->write_key("AFC_poop", "purge_length", fmt::format("{:g}", val),
-                               [](bool ok, const std::string& err) {
-                                   if (!ok)
-                                       spdlog::error("[AMS AFC] Failed to save purge_length: {}",
-                                                     err);
-                               });
+        afc_config_->write_key(
+            "AFC_poop", "purge_length", fmt::format("{:g}", val),
+            [](bool ok, const std::string& err) {
+                if (!ok) {
+                    NOTIFY_ERROR("{}: {}", lv_tr("Failed to save configuration"), err);
+                    spdlog::error("[AMS AFC] Failed to save purge_length: {}", err);
+                }
+            });
         return AmsErrorHelper::success();
     }
 
