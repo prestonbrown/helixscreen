@@ -716,7 +716,7 @@ for an unlisted printer, the XY homing check's code (`delta_kinematics`,
 
 | Method (JSON-RPC / HTTP) | Params | Reply |
 |---|---|---|
-| `server.helix.plr.status` / `GET /server/helix/plr/status` | none | `{"saving", "storage": {storage_class, wear_tolerant, source, device}, "tier", "backend": "generic"\|"qidi_print_state"\|"none", "snapshot": {"job_id", "filename", "layer", "z", "saved_at", "age_s"} \| null, "offer": {"available", "blocked_by"}}` |
+| `server.helix.plr.status` / `GET /server/helix/plr/status` | none | `{"saving", "storage": {storage_class, wear_tolerant, source, device}, "tier", "backend": "generic"\|"qidi_print_state"\|"none", "snapshot": {"job_id", "filename", "layer", "z", "saved_at", "age_s"} \| null, "resume_unaccounted", "offer": {"available", "blocked_by"}}`. `resume_unaccounted`: a snapshot waits but its job record is gone, so no client may delete print copies |
 | `server.helix.plr.plan` / `POST .../plan` | none | `{"plan_id", "tier", "filename", "method": "measured"\|"layer_start", "resume_offset", "layer", "z_gcode", "z_physical", "retrace_estimate_mm", "bed": {"target", "current"}, "restores", "warnings", "requires"}`; a scan over 10 s replies `{"pending": true, "plan_id"}` and sends `plr_plan_ready` |
 | `server.helix.plr.prepare` / `POST .../prepare` | `{"plan_id", "skip_chamber_wait"}` | `{"ok": true}` once prepare is done |
 | `server.helix.plr.commit` / `POST .../commit` | `{"plan_id", "confirmations": {name: true}, "z_reference": "part_top"\|"trusted"}` | `{"ok": true, "job_started": true}` |

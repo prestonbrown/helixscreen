@@ -2008,6 +2008,9 @@ class HelixPlr:
             "tier": tier,
             "backend": backend,
             "snapshot": snap,
+            # A snapshot whose job record is gone: its file is unknown, so a
+            # client cleanup must keep every print copy (resume_unaccounted).
+            "resume_unaccounted": self.resume_unaccounted(),
             "offer": verdict.to_dict(),
         }
 

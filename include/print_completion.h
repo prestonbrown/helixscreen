@@ -181,11 +181,16 @@ CompletionStats build_completion_stats(int duration_secs, int estimated_secs, in
  */
 void cleanup_stale_helix_temp_files(IMoonrakerAPI* api);
 
+/// What the HelixPrint plugin's power-loss snapshot needs the sweep to keep.
+struct ResumeKeep {
+    std::string file; ///< The gcodes-relative file the snapshot resumes from.
+    bool all = false; ///< A snapshot waits whose file the plugin cannot name.
+};
+
 /// The staged copies in @p dir (gcodes-relative paths) the startup sweep deletes,
 /// from a Moonraker listing of the gcodes root. None while a HelixPrint plugin
-/// link is live; never @p resume_file, the file a power-loss snapshot resumes from.
+/// link is live or @p keep.all; never @p keep.file.
 std::vector<std::string> stale_staged_copies(const std::vector<FileInfo>& files,
-                                             const std::string& dir,
-                                             const std::string& resume_file);
+                                             const std::string& dir, const ResumeKeep& keep);
 
 } // namespace helix

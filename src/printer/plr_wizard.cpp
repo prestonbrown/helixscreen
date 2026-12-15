@@ -256,6 +256,7 @@ PlrPluginStatus plr_parse_plugin_status(const nlohmann::json& result) {
     status.saving = json_util::safe_bool(result, "saving", false);
     status.tier = json_util::safe_int(result, "tier", 0);
     status.backend = plr_parse_plugin_backend(json_util::safe_string(result, "backend", ""));
+    status.resume_unaccounted = json_util::safe_bool(result, "resume_unaccounted", false);
     const nlohmann::json* snap = json_util::find_member(result, "snapshot");
     if (snap != nullptr && snap->is_object()) {
         PlrSnapshotInfo info;
