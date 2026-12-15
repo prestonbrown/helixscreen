@@ -297,7 +297,27 @@ SERVICE_DEST_PROBE_KB=64
 # let a self-update continue; _migrate_init_script_lines then edits nothing.
 SERVICE_DEST_WRITE_FAILED=0
 
-# Echo the overlayfs upperdir backing `/`, if `/` is an overlay.
+# Echo one option (upperdir, lowerdir, ...) of the overlayfs mounted at a
+# mount point, or nothing when that mount point is not an overlay. With several
+# overlays stacked there, the last one listed is the visible one.
+# Args: $1 = option name, $2 = mounts file (default /proc/mounts),
+#       $3 = mount point (default /)
+_overlay_mount_option() {
+    awk -v opt="$1=" -v mp="${3:-/}" '$2 == mp && $3 == "overlay" {
+             found = 0
+             n = split($4, opts, ",")
+             for (i = 1; i <= n; i++)
+                 if (index(opts[i], opt) == 1) {
+                     val = substr(opts[i], length(opt) + 1)
+                     found = 1
+                     break
+                 }
+         }
+         END { if (found) print val }' "${2:-/proc/mounts}" 2>/dev/null
+}
+
+# Echo the overlayfs upperdir backing a mount point (default `/`), if it is an
+# overlay.
 #
 # On an overlay root the bytes live in the upperdir, so that is the only tree
 # worth pointing a user's `du` at: `du /` descends into every larger partition
@@ -305,17 +325,9 @@ SERVICE_DEST_WRITE_FAILED=0
 # number with no relationship to the full filesystem.
 # Reads /proc/mounts by default; the path is an argument so the parse can be
 # driven against a fixture instead of the running system.
-# shellcheck disable=SC2120  # the argument is a test seam; production passes none
+# shellcheck disable=SC2120  # the arguments are a test seam and a mount point
 _overlay_upperdir() {
-    awk '$2 == "/" && $3 == "overlay" {
-             n = split($4, opts, ",")
-             for (i = 1; i <= n; i++)
-                 if (opts[i] ~ /^upperdir=/) {
-                     sub(/^upperdir=/, "", opts[i])
-                     print opts[i]
-                     exit
-                 }
-         }' "${1:-/proc/mounts}" 2>/dev/null
+    _overlay_mount_option upperdir "${1:-/proc/mounts}" "${2:-/}"
 }
 
 # Check the filesystem that will receive the init script or systemd unit.
