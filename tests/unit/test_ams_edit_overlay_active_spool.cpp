@@ -20,6 +20,7 @@
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_spoolman.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "spoolman_manager.h"
@@ -60,6 +61,12 @@ class AmsEditOverlayTestAccess {
     }
     void call_handle_add_to_spoolman() {
         overlay_.handle_add_to_spoolman();
+    }
+    void call_handle_link_to_spoolman() {
+        overlay_.handle_link_to_spoolman();
+    }
+    void set_target(AmsEditOverlay::SpoolTarget target) {
+        overlay_.target_ = std::move(target);
     }
     void set_completion_callback(AmsEditOverlay::CompletionCallback cb) {
         overlay_.completion_callback_ = std::move(cb);
@@ -1078,4 +1085,50 @@ TEST_CASE_METHOD(LVGLTestFixture, "a label whose editor closed without a toast r
     hold->settle(true, "");
     REQUIRE(toasts.shown.size() == 1);
     CHECK_FALSE(toasts.shown[0].message.empty());
+}
+
+TEST_CASE_METHOD(OverlayCommitFixture,
+                 "Link to Spoolman on a dryer place keeps the linked spool in the editor",
+                 "[ams_edit_overlay][spoolman][dryer_spools]") {
+    get_printer_state().capabilities_state().set_spoolman_available(true);
+    UpdateQueue::instance().drain();
+    client.spoolman_mock().get_mock_spools().clear();
+    client.spoolman_mock().add_vendor(7, "Polymaker");
+    client.spoolman_mock().next_created_filament_id = 101;
+    client.spoolman_mock().next_created_spool_id = 500;
+    helix::test::ToastLog toasts;
+    // A filament system beside the dryer: its lanes are not where a dryer place saves.
+    install_backend(0);
+
+    SlotInfo place;
+    place.status = SlotStatus::AVAILABLE;
+    place.brand = "Polymaker";
+    place.material = "PLA";
+    place.color_rgb = 0xFF0000;
+    AmsEditOverlay::SpoolTarget target;
+    target.label = "Chamber A · Left";
+    target.read = [&place]() { return place; };
+    target.commit = [&place](const SlotInfo& spool) { place = spool; };
+
+    AmsEditOverlay overlay;
+    AmsEditOverlayTestAccess access(overlay);
+    access.init_subjects();
+    access.set_original_info(place);
+    access.set_working_info(place);
+    access.set_api(&api);
+    access.set_slot_index(AmsEditOverlay::kSpoolTargetSlot);
+    access.set_target(target);
+    access.set_completion_callback([&target](const AmsEditOverlay::EditResult& result) {
+        if (result.saved) {
+            target.commit(result.slot_info);
+        }
+    });
+    access.call_handle_link_to_spoolman();
+    UpdateQueue::instance().drain_until_empty();
+
+    CHECK(place.spoolman_id == 500);
+    REQUIRE_FALSE(toasts.shown.empty());
+    CHECK(toasts.shown.back().message.find("#500") != std::string::npos);
+    get_printer_state().capabilities_state().set_spoolman_available(false);
+    UpdateQueue::instance().drain();
 }
