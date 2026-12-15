@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <initializer_list>
 #include <memory>
 #include <unordered_map>
 
@@ -532,9 +533,13 @@ void paint_bound_color(lv_obj_t* obj, lv_color_t color) {
     lv_obj_invalidate(obj);
 }
 
+/// A color subject, or an int holding 0xRRGGBB as the AMS lane colors do.
 void color_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
-    paint_bound_color(static_cast<lv_obj_t*>(lv_observer_get_target(observer)),
-                      lv_subject_get_color(subject));
+    const lv_color_t color =
+        subject->type == LV_SUBJECT_TYPE_INT
+            ? lv_color_hex(static_cast<uint32_t>(lv_subject_get_int(subject)) & 0xFFFFFF)
+            : lv_subject_get_color(subject);
+    paint_bound_color(static_cast<lv_obj_t*>(lv_observer_get_target(observer)), color);
 }
 
 void color_hex_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
@@ -580,14 +585,29 @@ void* swatch_paint_xml_create(lv_xml_parser_state_t* state, const char** /*attrs
     return obj;
 }
 
-void bind_string_subject(lv_xml_parser_state_t* state, lv_obj_t* obj, const char* name,
-                         lv_observer_cb_t cb, const char* attr) {
+/// Observes @p name with @p cb when its type is one of @p reads. A subject of
+/// another type stays unbound: its getter would warn on every notify and paint
+/// a value the subject never held.
+void bind_subject(lv_xml_parser_state_t* state, lv_obj_t* obj, const char* name,
+                  lv_observer_cb_t cb, const char* attr,
+                  std::initializer_list<lv_subject_type_t> reads) {
     lv_subject_t* subject = lv_xml_get_subject(&state->scope, name);
     if (!subject) {
         spdlog::warn("[Swatch] {} subject '{}' does not exist", attr, name);
         return;
     }
+    if (std::find(reads.begin(), reads.end(), static_cast<lv_subject_type_t>(subject->type)) ==
+        reads.end()) {
+        spdlog::error("[Swatch] {} subject '{}' has type {}, which it cannot read; left unbound",
+                      attr, name, static_cast<int>(subject->type));
+        return;
+    }
     lv_subject_add_observer_obj(subject, cb, obj, nullptr);
+}
+
+void bind_string_subject(lv_xml_parser_state_t* state, lv_obj_t* obj, const char* name,
+                         lv_observer_cb_t cb, const char* attr) {
+    bind_subject(state, obj, name, cb, attr, {LV_SUBJECT_TYPE_STRING, LV_SUBJECT_TYPE_POINTER});
 }
 
 void swatch_paint_xml_apply(lv_xml_parser_state_t* state, const char** attrs) {
@@ -608,7 +628,8 @@ void swatch_paint_xml_apply(lv_xml_parser_state_t* state, const char** attrs) {
             p.style_color = true;
         } else if (std::strcmp(name, "bind_color") == 0) {
             p.style_color = true;
-            bind_string_subject(state, obj, value, color_observer_cb, "bind_color");
+            bind_subject(state, obj, value, color_observer_cb, "bind_color",
+                         {LV_SUBJECT_TYPE_COLOR, LV_SUBJECT_TYPE_INT});
         } else if (std::strcmp(name, "bind_color_hex") == 0) {
             p.style_color = true;
             bind_string_subject(state, obj, value, color_hex_observer_cb, "bind_color_hex");
@@ -633,12 +654,8 @@ void swatch_paint_xml_apply(lv_xml_parser_state_t* state, const char** attrs) {
         } else if (std::strcmp(name, "translucent") == 0) {
             p.translucent = std::strcmp(value, "on") == 0 || std::strcmp(value, "true") == 0;
         } else if (std::strcmp(name, "bind_translucent") == 0) {
-            lv_subject_t* subject = lv_xml_get_subject(&state->scope, value);
-            if (!subject) {
-                spdlog::warn("[Swatch] bind_translucent subject '{}' does not exist", value);
-            } else {
-                lv_subject_add_observer_obj(subject, translucent_observer_cb, obj, nullptr);
-            }
+            bind_subject(state, obj, value, translucent_observer_cb, "bind_translucent",
+                         {LV_SUBJECT_TYPE_INT});
         }
     }
 }
