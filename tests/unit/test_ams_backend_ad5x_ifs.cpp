@@ -1621,6 +1621,36 @@ TEST_CASE("AD5X IFS phase: RESPOND line sets target before any extruder frame",
     REQUIRE(Ad5xIfsTestAccess::action(backend) == AmsAction::CUTTING);
 }
 
+TEST_CASE("AD5X IFS phase: a load's own heat target reopens HEATING over a leftover one",
+          "[ams][ad5x_ifs][phase]") {
+    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(nullptr, nullptr);
+    AmsBackendAd5xIfs& backend = *backend_reg;
+    // Bundle 27557RA5: a nozzle left holding 121°C by Clean Nozzle. The op seeds that
+    // target, sits on it, then the macro announces 220°C and heats for a minute.
+    Ad5xIfsTestAccess::set_head_filament(backend, false);
+    Ad5xIfsTestAccess::handle_status(backend, make_extruder(121.0, 121.0));
+    Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/false);
+    Ad5xIfsTestAccess::handle_status(backend, make_extruder(121.0, 121.0));
+
+    SECTION("announced by the macro's RESPOND line") {
+        Ad5xIfsTestAccess::on_gcode_response_line(backend, "// Heating the nozzle to 220 degrees");
+        REQUIRE(Ad5xIfsTestAccess::action(backend) == AmsAction::HEATING);
+    }
+    SECTION("seen first in an extruder frame") {
+        Ad5xIfsTestAccess::handle_status(backend, make_extruder(150.0, 220.0));
+        REQUIRE(Ad5xIfsTestAccess::action(backend) == AmsAction::HEATING);
+    }
+
+    // The heat-up is past the 90s feed budget and still within its own.
+    Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(95));
+    REQUIRE(Ad5xIfsTestAccess::action(backend) == AmsAction::HEATING);
+
+    Ad5xIfsTestAccess::handle_status(backend, make_extruder(220.0, 220.0));
+    REQUIRE(Ad5xIfsTestAccess::action(backend) == AmsAction::LOADING);
+    Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(30));
+    REQUIRE(Ad5xIfsTestAccess::action(backend) == AmsAction::LOADING);
+}
+
 TEST_CASE("AD5X IFS phase: RESPOND direction disambiguation", "[ams][ad5x_ifs][phase]") {
     SECTION("\"Unloading filament\" marks an unload op") {
         AmsBackendAd5xIfs backend(nullptr, nullptr);

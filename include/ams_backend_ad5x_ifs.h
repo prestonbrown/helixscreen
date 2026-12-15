@@ -1282,6 +1282,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend {
 
     // Capture op-start state + set active. Caller must hold mutex_.
     void begin_phase_tracking_locked(bool is_unload);
+    void set_phase_heat_target_locked(int target_deci, int temp_deci);
     // Reset tracker (clears active). Caller must hold mutex_.
     void end_phase_tracking_locked();
     // Drive the phase machine on an extruder temp/target frame. Caller holds mutex_.

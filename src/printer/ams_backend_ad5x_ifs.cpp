@@ -4282,7 +4282,8 @@ bool AmsBackendAd5xIfs::on_gcode_response_line(const std::string& line) {
             if (helix::regex_search(line, m, heat_re)) {
                 int degrees = std::atoi(m[1].str().c_str());
                 if (degrees > 0) {
-                    phase_tracker_.target_deci = helix::ui::temperature::degrees_to_deci(degrees);
+                    set_phase_heat_target_locked(helix::ui::temperature::degrees_to_deci(degrees),
+                                                 last_extruder_temp_deci_);
                     spdlog::debug("{} Phase: RESPOND heat target {}°C", backend_log_tag(), degrees);
                     phase_changed = apply_phase_action_locked();
                 }
@@ -6481,6 +6482,19 @@ void AmsBackendAd5xIfs::end_phase_tracking_locked() {
     system_info_.operation_phase = -1;
 }
 
+void AmsBackendAd5xIfs::set_phase_heat_target_locked(int target_deci, int temp_deci) {
+    // An op seeds its target from whatever the nozzle was holding when it began. A
+    // higher target that arrives before any head transition is the macro's own heat-up,
+    // so a "reached" latched on the leftover target no longer counts and HEATING, with
+    // its own budget, resumes.
+    const bool head_moved = phase_tracker_.seen_head_drop || phase_tracker_.seen_head_rise;
+    if (target_deci > phase_tracker_.target_deci && !head_moved &&
+        temp_deci < target_deci - 5 /* 0.5°C in deci-degrees */) {
+        phase_tracker_.reached_target_once = false;
+    }
+    phase_tracker_.target_deci = target_deci;
+}
+
 void AmsBackendAd5xIfs::on_extruder_temp_locked(int temp_deci, int target_deci) {
     if (!phase_tracker_.active) {
         return;
@@ -6497,7 +6511,7 @@ void AmsBackendAd5xIfs::on_extruder_temp_locked(int temp_deci, int target_deci) 
     }
     // Track the live target if the firmware reports a positive one.
     if (target_deci > 0) {
-        phase_tracker_.target_deci = target_deci;
+        set_phase_heat_target_locked(target_deci, temp_deci);
     }
     // HEATING completes when current temp reaches within ~0.5°C of target.
     // (CFS uses 5°C/50 deci-degrees; IFS heats from cold so we use a tighter
