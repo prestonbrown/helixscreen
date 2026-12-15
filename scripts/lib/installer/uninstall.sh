@@ -437,7 +437,9 @@ _cc1_unwrap_sibling() {
 # non-executable /usr/bin/gui and /oem/.debug still set).
 #
 # Communicates results through HELIX_RESTORED_UI / HELIX_RESTORED_XORG rather
-# than a return value, because callers need both. HELIX_RESTORE_WARNED is
+# than a return value, because callers need both. HELIX_RESTORED_UI_STARTED is
+# 1 when the restore also started that UI, so no reboot is needed for it.
+# HELIX_RESTORE_WARNED is
 # non-empty when a restore this function attempted is incomplete, and holds
 # what the user has to do about it: a caller's closing summary prints it in
 # place of "no previous UI found", which would contradict the warning.
@@ -446,6 +448,7 @@ restore_previous_ui_platform() {
     local restored_ui=""
     local restored_xorg=""
     local restore_warned=""
+    local restored_ui_started=""
 
     if [ "$AD5M_FIRMWARE" = "klipper_mod" ] || [ -f "/etc/init.d/S80klipperscreen" ]; then
         # Klipper Mod - restore Xorg and KlipperScreen
@@ -495,7 +498,9 @@ restore_previous_ui_platform() {
         # carve-out's web-server down, so a missing boot symlink must leave
         # the session's UI restored, not just warned about. A failed start
         # leaves nothing serving port 80 until app next starts.
-        if ! $SUDO /etc/init.d/app start 2>/dev/null; then
+        if $SUDO /etc/init.d/app start 2>/dev/null; then
+            restored_ui_started=1
+        else
             # A reboot starts the stock UI only through a verified S link.
             start_fix="run: /etc/init.d/app start"
             if [ -n "$app_target" ]; then
@@ -578,7 +583,9 @@ restore_previous_ui_platform() {
         if [ -x /etc/init.d/grumpyscreen ]; then
             if ! grep -q "HELIXSCREEN_WRAPPER" /etc/init.d/grumpyscreen 2>/dev/null; then
                 log_info "Starting grumpyscreen"
-                $SUDO /etc/init.d/grumpyscreen start 2>/dev/null || true
+                if $SUDO /etc/init.d/grumpyscreen start 2>/dev/null; then
+                    restored_ui_started=1
+                fi
             fi
             restored_ui="grumpyscreen (COSMOS stock UI)"
         fi
@@ -592,6 +599,7 @@ restore_previous_ui_platform() {
     fi
 
     HELIX_RESTORED_UI="$restored_ui"
+    HELIX_RESTORED_UI_STARTED="$restored_ui_started"
     HELIX_RESTORED_XORG="$restored_xorg"
     HELIX_RESTORE_WARNED="$restore_warned"
 }
@@ -1153,7 +1161,11 @@ uninstall() {
         log_note "Re-enabled $restored_xorg"
     fi
     if [ -n "$restored_ui" ]; then
-        log_note "Re-enabled $restored_ui; reboot to start it"
+        if [ "${HELIX_RESTORED_UI_STARTED:-}" = 1 ]; then
+            log_note "Re-enabled and started $restored_ui"
+        else
+            log_note "Re-enabled $restored_ui; reboot to start it"
+        fi
     elif [ "$found_ui" = false ] && [ -z "$restore_warned" ]; then
         log_info "Note: No previous UI found to restore"
     fi

@@ -86,11 +86,12 @@ setup() {
     . "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
 
     cosmos_restore() {
-        local restored_ui="" restore_warned=""
+        local restored_ui="" restore_warned="" restored_ui_started=""
         # shellcheck disable=SC1091
         . "$BATS_TEST_TMPDIR/cosmos_restore.sh"
         echo "RESTORED_UI=$restored_ui"
         echo "WARNED=$restore_warned"
+        echo "STARTED=$restored_ui_started"
     }
 }
 
@@ -238,6 +239,17 @@ _sudo_pinned_wrapper() {
     contains "WARN:" "$output"
     contains "reboot" "$output"
     refute grep -q "grumpyscreen start" "$BATS_TEST_TMPDIR/sudo.log"
+    printf '%s\n' "$output" | grep -qx "STARTED="
     # The closing summary names what is still owed.
     refute_sh 'printf "%s\\n" "$output" | grep -qx "WARNED="'
+}
+
+@test "cc1 overlay uninstall: a grumpyscreen that starts is published as started" {
+    _wrap grumpyscreen "original grumpyscreen"
+
+    run cosmos_restore
+    [ "$status" -eq 0 ]
+
+    contains "INFO: Starting grumpyscreen" "$output"
+    printf '%s\n' "$output" | grep -qx "STARTED=1"
 }
