@@ -188,6 +188,49 @@ esac
     [ -d "$roomy" ]
 }
 
+@test "tight + roomy alternate: an earlier run's tree holding its own settings is moved aside, not deleted" {
+    setup_existing_install
+    create_test_tarball "ad5m"
+    local roomy="$BATS_TEST_TMPDIR/roomy"
+    # A tight update killed after its move left the only copy of these settings.
+    mkdir -p "$roomy/helixscreen-rollback/helixscreen/config" "$roomy/helixscreen-rollback.kept.1"
+    echo '{"only": "copy"}' > "$roomy/helixscreen-rollback/helixscreen/config/settings.json"
+    export HELIX_ROLLBACK_CANDIDATES="$roomy"
+    mock_df_du "$(dirname "$INSTALL_DIR")" "$roomy" 51200 1048576 200
+
+    extract_release "ad5m" > "$BATS_TEST_TMPDIR/out" 2>&1 || fail "update failed: $(cat "$BATS_TEST_TMPDIR/out")"
+
+    grep -q '"only": "copy"' "$roomy/helixscreen-rollback.kept.2/config/settings.json" \
+        || fail "the earlier tree's settings are gone: $(cat "$BATS_TEST_TMPDIR/out")"
+    grep -q "$roomy/helixscreen-rollback.kept.2" "$BATS_TEST_TMPDIR/out" \
+        || fail "moved it without saying where: $(cat "$BATS_TEST_TMPDIR/out")"
+    grep -q "old binary" "$roomy/helixscreen-rollback/helixscreen/bin/helix-screen" \
+        || fail "this run's rollback copy is not the old install"
+
+    cleanup_old_install
+
+    [ ! -e "$roomy/helixscreen-rollback" ]
+    [ -f "$roomy/helixscreen-rollback.kept.2/config/settings.json" ] \
+        || fail "the verified install's sweep deleted the tree it was moved aside to keep"
+}
+
+@test "tight + roomy alternate: an earlier run's tree holding only links is replaced" {
+    setup_existing_install
+    create_test_tarball "ad5m"
+    local roomy="$BATS_TEST_TMPDIR/roomy"
+    mkdir -p "$roomy/helixscreen-rollback/helixscreen/config" "$BATS_TEST_TMPDIR/printer_data"
+    echo '{}' > "$BATS_TEST_TMPDIR/printer_data/settings.json"
+    ln -s "$BATS_TEST_TMPDIR/printer_data/settings.json" \
+        "$roomy/helixscreen-rollback/helixscreen/config/settings.json"
+    export HELIX_ROLLBACK_CANDIDATES="$roomy"
+    mock_df_du "$(dirname "$INSTALL_DIR")" "$roomy" 51200 1048576 200
+
+    extract_release "ad5m" > "$BATS_TEST_TMPDIR/out" 2>&1 || fail "update failed: $(cat "$BATS_TEST_TMPDIR/out")"
+
+    [ -z "$(find "$roomy" -maxdepth 1 -name 'helixscreen-rollback.kept.*')" ] || fail "kept a tree holding only links"
+    grep -q "old binary" "$roomy/helixscreen-rollback/helixscreen/bin/helix-screen"
+}
+
 # =============================================================================
 # Case 2: tight + no roomy alternate -> fails early, install untouched
 # =============================================================================

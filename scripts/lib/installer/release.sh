@@ -2318,7 +2318,17 @@ extract_release() {
                 HELIX_OFFSITE_ROLLBACK_DIR="${roomy}/helixscreen-rollback"
                 INSTALL_BACKUP="${HELIX_OFFSITE_ROLLBACK_DIR}/helixscreen"
                 if [ -e "$INSTALL_BACKUP" ]; then
-                    rm -rf "$INSTALL_BACKUP" 2>/dev/null || $SUDO rm -rf "$INSTALL_BACKUP" 2>/dev/null || true
+                    # An earlier update that died after its move left this tree.
+                    # If it still holds its own settings they may be the only copy.
+                    if install_tree_holds_settings "$INSTALL_BACKUP"; then
+                        if ! _set_aside_rollback_tree "$INSTALL_BACKUP"; then
+                            log_error "Could not move ${INSTALL_BACKUP} aside; it holds its own settings, so it was left in place"
+                            rm -rf "$extract_dir"
+                            exit 1
+                        fi
+                    else
+                        rm -rf "$INSTALL_BACKUP" 2>/dev/null || $SUDO rm -rf "$INSTALL_BACKUP" 2>/dev/null || true
+                    fi
                 fi
                 if ! $(file_sudo "$roomy") mkdir -p "$HELIX_OFFSITE_ROLLBACK_DIR" 2>/dev/null; then
                     log_error "Failed to create off-partition rollback dir at ${HELIX_OFFSITE_ROLLBACK_DIR}"
@@ -2907,6 +2917,22 @@ cleanup_old_install() {
         fi
         _remove_offsite_rollback_dir "$_coi_dir"
     done
+}
+
+# Move off-partition rollback tree $1 (<mount>/helixscreen-rollback/helixscreen)
+# to the first free <mount>/helixscreen-rollback.kept.<n>, beside the rollback
+# dir rather than in it, so no sweep of helixscreen-rollback ever reaches it.
+# Says where it went. Returns non-zero if it could not be moved.
+_set_aside_rollback_tree() {
+    local _sart_base _sart_n=1
+    _sart_base="$(dirname "$1")"
+    while [ -e "${_sart_base}.kept.${_sart_n}" ]; do
+        _sart_n=$((_sart_n + 1))
+    done
+    mv "$1" "${_sart_base}.kept.${_sart_n}" 2>/dev/null ||
+        $SUDO mv "$1" "${_sart_base}.kept.${_sart_n}" 2>/dev/null || return 1
+    log_warn "Moved an earlier install's tree to ${_sart_base}.kept.${_sart_n}: it holds its own settings"
+    return 0
 }
 
 # Remove off-partition rollback dir $1 if it exists.
