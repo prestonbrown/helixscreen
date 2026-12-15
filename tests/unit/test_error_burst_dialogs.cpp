@@ -12,9 +12,11 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "fault_modal_registry.h"
+#include "fault_surface_correlation.h"
 #include "gcode_error_router.h"
 #include "moonraker_api.h"
 #include "moonraker_client.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "recovery_modal_presenter.h"
 
@@ -166,4 +168,60 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a fault whose text keeps changing cannot st
     // The newest stay; the oldest were retired.
     CHECK(count_labels(screen, "cause eps") == 1);
     CHECK(count_labels(screen, "cause alpha") == 0);
+}
+
+namespace {
+
+/// Z-Mod's two lines for one stalled lane: the cause, then the change error
+/// that wraps it and pauses the job.
+constexpr const char* kStallCause = "!! Filament 2 stalled in IFS";
+constexpr const char* kStallWrapper =
+    "!! Filament change error: Filament 2 stalled in IFS\nPausing print";
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "a stalled lane and the change error wrapping it show one dialog",
+                 "[error-center][dup_dialogs][fault_surface][ui_integration]") {
+    SECTION("firmware without a wording table") {}
+    SECTION("Z-Mod, whose wording table rewords the cause") {
+        // Only the firmware's raw text of the cause can then match the wrapper.
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(nlohmann::json::array({"zmod_ifs", "zmod_color", "extruder"}));
+        get_printer_state().set_hardware(hw);
+    }
+    get_printer_state().update_from_status(
+        nlohmann::json{{"print_stats", {{"state", "printing"}}}});
+    helix::ui::UpdateQueue::instance().drain();
+    ToastGuard toasts;
+    helix::ui::RecoveryModalPresenter presenter(api());
+    helix::GcodeErrorRouter router(api(), client(), presenter);
+
+    for (const char* line : {kStallCause, kStallWrapper}) {
+        GcodeErrorRouterTestAccess::process_line(router, line);
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(200);
+    }
+    CHECK(count_labels(lv_screen_active(), "stalled in IFS") == 1);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "a change error whose cause no dialog showed still opens its dialog",
+                 "[error-center][dup_dialogs][fault_surface][ui_integration]") {
+    get_printer_state().update_from_status(
+        nlohmann::json{{"print_stats", {{"state", "printing"}}}});
+    helix::ui::UpdateQueue::instance().drain();
+    ToastGuard toasts;
+    helix::ui::RecoveryModalPresenter presenter(api());
+    helix::GcodeErrorRouter router(api(), client(), presenter);
+
+    SECTION("nothing surfaced the cause") {}
+    SECTION("only a toast surfaced the cause") {
+        helix::fault_surface_correlation::record_surfaced("Filament 2 stalled in IFS",
+                                                          /*as_modal=*/false);
+    }
+    GcodeErrorRouterTestAccess::process_line(router, kStallWrapper);
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(200);
+    CHECK(count_labels(lv_screen_active(), "stalled in IFS") == 1);
 }

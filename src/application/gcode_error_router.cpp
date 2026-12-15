@@ -375,6 +375,15 @@ void GcodeErrorRouter::present_recovery_modal(const ErrorEvent& e) {
     presenter_.present(e);
 }
 
+bool dialog_restates_shown_cause(const ErrorEvent& e, PresentAs how) {
+    // Only a dialog stands a dialog down, never a toast. A dialog with recovery
+    // actions always opens: the cause's dialog may not have offered them.
+    if (how != PresentAs::MODAL || e.command_refusal)
+        return false;
+    return fault_surface_correlation::modal_recently_surfaced_within(e.detail) ||
+           fault_surface_correlation::modal_recently_surfaced_within(e.raw_detail);
+}
+
 RecoverDispatch decide_recover_dispatch(const ErrorEvent& e) {
     if (e.recovery_actions.empty())
         return RecoverDispatch::PLAIN_TOAST;
@@ -702,6 +711,12 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
         spdlog::info("[GcodeError] Suppressing duplicate toast (already surfaced): {}", ev->detail);
         return;
     }
+    const bool modal_arm = how == PresentAs::MODAL || how == PresentAs::MODAL_WITH_RECOVER;
+    if (dialog_restates_shown_cause(*ev, how)) {
+        spdlog::info("[GcodeError] Suppressing duplicate dialog (already surfaced): {}",
+                     ev->detail);
+        return;
+    }
 
     // Not recorded as surfaced: every head's runout shares one detail text,
     // and another head's runout must still reach the screen.
@@ -754,9 +769,12 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
     // notification for the fault just shown. Both spellings are recorded: the
     // bridge holds the backend's operation_detail, which matches Klipper's raw
     // wording, while the wording table may have reworded `detail`.
-    fault_surface_correlation::record_surfaced(ev->detail);
+    // A held presentation has not reached the screen yet, so it does not count
+    // as a dialog that can stand down a later one.
+    const bool shown_as_modal = modal_arm && !coded_twin_may_follow;
+    fault_surface_correlation::record_surfaced(ev->detail, shown_as_modal);
     if (ev->raw_detail != ev->detail) {
-        fault_surface_correlation::record_surfaced(ev->raw_detail);
+        fault_surface_correlation::record_surfaced(ev->raw_detail, shown_as_modal);
     }
 }
 
