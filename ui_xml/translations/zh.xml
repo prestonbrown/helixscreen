@@ -525,6 +525,7 @@
   <translation tag="Bypass filament is at the toolhead. Unload it before turning off bypass." zh="旁通耗材仍在工具头中。关闭旁通前请先卸载。"/>
   <translation tag="Bypass filament is loaded" zh="旁通耗材已装载"/>
   <translation tag="Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?" zh="旁路已启用，但此打印使用 AMS 槽位。当旁路耗材仍在工具头中时，打印机可能拒绝装载槽位。请在打印前取出耗材并关闭旁路。仍要开始打印吗？"/>
+  <translation tag="Bypass is still changing" zh="旁通仍在切换中"/>
   <translation tag="Bypass mode is not currently active" zh="旁通模式当前未启用"/>
   <translation tag="Bypass mode is on" zh="旁通模式已开启"/>
   <translation tag="Bypass off macro" zh="关闭旁路宏"/>
@@ -2106,6 +2107,7 @@
   <translation tag="Load filament to the toolhead, then tap Resume." zh="请将耗材装载到工具头，然后点按恢复。"/>
   <translation tag="Load into which tool?" zh="装入哪个工具？"/>
   <translation tag="Load it in the filament panel, then tap Resume." zh="请在耗材面板中装载，然后点按恢复。"/>
+  <translation tag="Load not sent: the printer reported an error while it waited" zh="未发送进料：等待期间打印机报告了错误"/>
   <translation tag="Load or unload filament." zh="装载或卸载耗材。"/>
   <translation tag="Load stopped" zh="装载已停止"/>
   <translation tag="Load the required filaments or start anyway?" zh="加载所需耗材还是直接开始？"/>
@@ -3911,6 +3913,8 @@
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" zh="挤出机无法顺畅拉动。请检查料盘是否缠绕或打结，以及 PTFE 管是否严重弯折"/>
   <translation tag="The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again." zh="耗材未到达喷嘴。CFS 未报告错误，但工具头传感器仍未检测到耗材。请检查料盘是否放置到位、路径是否畅通，然后重试。"/>
   <translation tag="The filament may not have fully retracted — try again or manually pull" zh="耗材可能未完全回抽。请重试或手动抽出"/>
+  <translation tag="The filament system didn&apos;t start the operation. Check the console." zh="耗材系统未开始该操作。请查看控制台。"/>
+  <translation tag="The filament system is still busy, so the load was not sent" zh="耗材系统仍在忙碌，因此未发送进料"/>
   <translation tag="The filament system needs attention" zh="耗材系统需要处理"/>
   <translation tag="The filament system reported an error" zh="耗材系统报告错误"/>
   <translation tag="The filament went into the toolhead past its feeder. Load it by hand." zh="耗材绕过送料器直接进入了工具头。请手动装入。"/>
@@ -4456,6 +4460,7 @@
   <translation tag="Waiting for chamber {}°C" zh="等待腔体 {}°C"/>
   <translation tag="Waiting for the chamber to heat" zh="正在等待腔室加热"/>
   <translation tag="Waiting for the filament system to report its state" zh="正在等待耗材系统报告状态"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" zh="正在等待集线器的波顿管长度"/>
   <translation tag="Waiting for the printer" zh="正在等待打印机"/>
   <translation tag="Waiting for the printer&apos;s status; try again once it is connected" zh="正在等待打印机状态；连接后请重试"/>
   <translation tag="Waiting to read the printer&apos;s configuration from Klipper." zh="正在等待从 Klipper 读取打印机配置。"/>

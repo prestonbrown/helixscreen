@@ -56,6 +56,9 @@ class AfcTestAccess {
     template <class B> static auto& afc_config(B& b) {
         return b.afc_config_;
     }
+    template <class B> static void load_afc_configs(B& b) {
+        b.load_afc_configs();
+    }
     template <class B> static void update_tip_method_from_config(B& b) {
         b.update_tip_method_from_config();
     }
@@ -193,9 +196,6 @@ class AfcTestAccess {
     }
     template <class B> static auto& buffer_names(B& b) {
         return b.buffer_names_;
-    }
-    template <class B> static auto& bowden_length(B& b) {
-        return b.bowden_length_;
     }
     template <class B> static auto& unit_infos(B& b) {
         return b.unit_infos_;

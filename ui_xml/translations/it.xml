@@ -525,6 +525,7 @@
   <translation tag="Bypass filament is at the toolhead. Unload it before turning off bypass." it="Il filamento del bypass è nella testina. Scaricalo prima di disattivare il bypass."/>
   <translation tag="Bypass filament is loaded" it="Il filamento del bypass è caricato"/>
   <translation tag="Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?" it="Il bypass è attivo, ma questa stampa usa gli slot AMS. La stampante potrebbe rifiutare il caricamento di uno slot mentre il filamento del bypass è nella testina. Rimuovi il filamento e disattiva il bypass prima di stampare. Avviare comunque?"/>
+  <translation tag="Bypass is still changing" it="Il bypass sta ancora cambiando"/>
   <translation tag="Bypass mode is not currently active" it="La modalità bypass non è attiva"/>
   <translation tag="Bypass mode is on" it="La modalità bypass è attiva"/>
   <translation tag="Bypass off macro" it="Macro di disattivazione bypass"/>
@@ -2106,6 +2107,7 @@
   <translation tag="Load filament to the toolhead, then tap Resume." it="Carica il filamento fino alla testina, poi tocca Riprendi."/>
   <translation tag="Load into which tool?" it="In quale strumento caricare?"/>
   <translation tag="Load it in the filament panel, then tap Resume." it="Caricalo nel pannello filamento, poi tocca Riprendi."/>
+  <translation tag="Load not sent: the printer reported an error while it waited" it="Caricamento non inviato: la stampante ha segnalato un errore durante l&apos;attesa"/>
   <translation tag="Load or unload filament." it="Carica o scarica il filamento."/>
   <translation tag="Load stopped" it="Caricamento interrotto"/>
   <translation tag="Load the required filaments or start anyway?" it="Caricare i filamenti richiesti o avviare comunque?"/>
@@ -3911,6 +3913,8 @@
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" it="L&apos;estrusore non riesce a tirare in modo uniforme. Controllare la bobina per aggrovigliamenti o nodi e il tubo PTFE per curve troppo strette"/>
   <translation tag="The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again." it="Il filamento non ha raggiunto l&apos;ugello. Il CFS non ha segnalato errori, ma il sensore della testina ancora non rileva filamento. Verifica che la bobina sia ben inserita e che il percorso sia libero, poi riprova."/>
   <translation tag="The filament may not have fully retracted — try again or manually pull" it="Il filamento potrebbe non essersi ritratto completamente. Riprovare o estrarlo a mano"/>
+  <translation tag="The filament system didn&apos;t start the operation. Check the console." it="Il sistema di filamento non ha avviato l&apos;operazione. Controlla la console."/>
+  <translation tag="The filament system is still busy, so the load was not sent" it="Il sistema di filamento è ancora occupato, quindi il caricamento non è stato inviato"/>
   <translation tag="The filament system needs attention" it="Il sistema filamento richiede attenzione"/>
   <translation tag="The filament system reported an error" it="Il sistema filamento ha segnalato un errore"/>
   <translation tag="The filament went into the toolhead past its feeder. Load it by hand." it="Il filamento è entrato nella testina senza passare dal suo alimentatore. Caricalo a mano."/>
@@ -4456,6 +4460,7 @@
   <translation tag="Waiting for chamber {}°C" it="In attesa della camera {}°C"/>
   <translation tag="Waiting for the chamber to heat" it="In attesa che la camera si riscaldi"/>
   <translation tag="Waiting for the filament system to report its state" it="In attesa dello stato del sistema filamento"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" it="In attesa della lunghezza del bowden dall&apos;hub"/>
   <translation tag="Waiting for the printer" it="In attesa della stampante"/>
   <translation tag="Waiting for the printer&apos;s status; try again once it is connected" it="In attesa dello stato della stampante; riprova quando è connessa"/>
   <translation tag="Waiting to read the printer&apos;s configuration from Klipper." it="In attesa di leggere la configurazione della stampante da Klipper."/>

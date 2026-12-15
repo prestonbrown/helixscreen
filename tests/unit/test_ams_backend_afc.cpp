@@ -597,9 +597,6 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
     bool get_led_state() const {
         return AfcTestAccess::afc_led_state(*this);
     }
-    float get_bowden_length() const {
-        return AfcTestAccess::bowden_length(*this);
-    }
 
     // Feed AFC_hub update
     void feed_afc_hub(const std::string& hub_name, const nlohmann::json& data) {
@@ -2918,6 +2915,61 @@ TEST_CASE("AFC bowden slider max accommodates real bowden length",
             break;
         }
     }
+}
+
+namespace {
+const helix::printer::DeviceAction*
+find_action(const std::vector<helix::printer::DeviceAction>& actions, const std::string& id) {
+    for (const auto& a : actions) {
+        if (a.id == id) {
+            return &a;
+        }
+    }
+    return nullptr;
+}
+} // namespace
+
+TEST_CASE("AFC: no bowden length is sent before a hub states one", "[ams][afc][hub]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_discovered_lanes({"lane1", "lane2", "lane3", "lane4"}, {"Turtle_1"});
+
+    auto actions = helper.get_device_actions();
+    const auto* bowden = find_action(actions, "bowden_length");
+    REQUIRE(bowden != nullptr);
+    CHECK_FALSE(bowden->enabled);
+    CHECK_FALSE(bowden->disable_reason.empty());
+    CHECK_FALSE(helper.execute_device_action("bowden_length", std::any(450.0f)));
+    CHECK_FALSE(helper.has_gcode_starting_with("SET_BOWDEN_LENGTH"));
+
+    // Once the hub states it, the slider sets it.
+    helper.feed_afc_hub("Turtle_1", {{"state", false}, {"afc_bowden_length", 1285.0}});
+    actions = helper.get_device_actions();
+    bowden = find_action(actions, "bowden_length");
+    REQUIRE(bowden != nullptr);
+    REQUIRE(bowden->enabled);
+    CHECK(helper.execute_device_action("bowden_length", std::any(1300.0f)));
+    CHECK(helper.has_gcode("SET_BOWDEN_LENGTH HUB=Turtle_1 LENGTH=1300"));
+}
+
+TEST_CASE("AFC: the bowden slider shows and sets its own hub's length", "[ams][afc][hub]") {
+    // Two hubs with different lengths, the second reported last.
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_discovered_lanes({"lane1", "lane2", "lane3", "lane4"}, {"Turtle_1", "Turtle_2"});
+    helper.feed_afc_hub("Turtle_1", {{"state", false}, {"afc_bowden_length", 1600.0}});
+    helper.feed_afc_hub("Turtle_2", {{"state", false}, {"afc_bowden_length", 600.0}});
+
+    const auto actions = helper.get_device_actions();
+    const auto* bowden = find_action(actions, "bowden_length");
+    REQUIRE(bowden != nullptr);
+    const auto* shown = std::any_cast<float>(&bowden->current_value);
+    REQUIRE(shown != nullptr);
+    CHECK(*shown == Catch::Approx(1600.0f));
+
+    // The range is the slider's own hub's: 2200 mm fits 1.5x 1600, not 2000 for 600.
+    CHECK(helper.execute_device_action("bowden_length", std::any(2200.0f)));
+    CHECK(helper.has_gcode("SET_BOWDEN_LENGTH HUB=Turtle_1 LENGTH=2200"));
 }
 
 // ============================================================================

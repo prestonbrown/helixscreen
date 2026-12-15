@@ -167,6 +167,7 @@ void SensorManager::forget_printer() {
         std::lock_guard<std::recursive_mutex> lock(mutex_);
         had_entries = !entries_.empty();
         entries_.clear();
+        unlisted_.clear();
         on_entries_changed();
         on_printer_forgotten();
     }
@@ -188,15 +189,39 @@ void SensorManager::reconcile(std::vector<SensorEntry> discovered) {
     publish();
 }
 
+namespace {
+/// The klipper_name of one saved entry; empty when the entry is not an object
+/// or the name is missing or not a string.
+std::string saved_klipper_name(const nlohmann::json& item) {
+    if (!item.is_object()) {
+        return {};
+    }
+    const auto name = item.find("klipper_name");
+    if (name == item.end() || !name->is_string()) {
+        return {};
+    }
+    return json_util::as_string(*name);
+}
+} // namespace
+
 void SensorManager::replace_entries_locked(std::vector<SensorEntry> found) {
+    std::vector<nlohmann::json> returned;
     for (auto& entry : found) {
         if (const SensorEntry* known = find_locked(entry.klipper_name)) {
             entry.role = known->role;
             entry.enabled = known->enabled;
             entry.role_user_set = known->role_user_set;
+        } else if (auto kept = take_unlisted_locked(entry.klipper_name)) {
+            returned.push_back(std::move(*kept));
         }
     }
     entries_ = std::move(found);
+    // A sensor that came back takes the settings it was saved with.
+    for (const auto& item : returned) {
+        if (SensorEntry* entry = find_locked(saved_klipper_name(item))) {
+            apply_saved_item_locked(*entry, item);
+        }
+    }
     on_entries_changed();
 }
 
@@ -311,30 +336,17 @@ nlohmann::json SensorManager::settings_json_locked() const {
         write_entry_extra(entry, out);
         sensors.push_back(std::move(out));
     }
+    for (const auto& item : unlisted_) {
+        sensors.push_back(item);
+    }
     nlohmann::json out;
     out["sensors"] = std::move(sensors);
     write_extra_settings(out);
     return out;
 }
 
-namespace {
-/// The klipper_name of one saved entry; empty when the entry is not an object
-/// or the name is missing or not a string.
-std::string saved_klipper_name(const nlohmann::json& item) {
-    if (!item.is_object()) {
-        return {};
-    }
-    const auto name = item.find("klipper_name");
-    if (name == item.end() || !name->is_string()) {
-        return {};
-    }
-    return json_util::as_string(*name);
-}
-} // namespace
-
 void SensorManager::apply_settings_locked(const nlohmann::json& saved) {
-    // Lenient: a wrong-typed field is skipped and the rest still applies. A role
-    // that is present reads as none unless it names a role.
+    unlisted_.clear();
     if (const auto sensors = saved.find("sensors"); sensors != saved.end() && sensors->is_array()) {
         for (const auto& item : *sensors) {
             const std::string klipper_name = saved_klipper_name(item);
@@ -343,22 +355,65 @@ void SensorManager::apply_settings_locked(const nlohmann::json& saved) {
             }
             SensorEntry* entry = find_locked(klipper_name);
             if (entry == nullptr) {
+                keep_unlisted_locked(item);
                 continue;
             }
-            if (const auto role = item.find("role"); role != item.end()) {
-                entry->role =
-                    role->is_string() ? role_from_config_name(json_util::as_string(*role)) : 0;
-            }
-            if (const auto enabled = item.find("enabled");
-                enabled != item.end() && enabled->is_boolean()) {
-                entry->enabled = json_util::as_bool(*enabled, entry->enabled);
-            }
-            entry->role_user_set =
-                json_util::read_field<bool>(item, wizard::kSensorRoleUserSet).value_or(false);
-            read_entry_extra(*entry, item);
+            apply_saved_item_locked(*entry, item);
         }
     }
     read_extra_settings(saved);
+}
+
+void SensorManager::apply_saved_item_locked(SensorEntry& entry, const nlohmann::json& item) {
+    // Lenient: a wrong-typed field is skipped and the rest still applies. A role
+    // that is present reads as none unless it names a role.
+    if (const auto role = item.find("role"); role != item.end()) {
+        entry.role = role->is_string() ? role_from_config_name(json_util::as_string(*role)) : 0;
+    }
+    if (const auto enabled = item.find("enabled"); enabled != item.end() && enabled->is_boolean()) {
+        entry.enabled = json_util::as_bool(*enabled, entry.enabled);
+    }
+    entry.role_user_set =
+        json_util::read_field<bool>(item, wizard::kSensorRoleUserSet).value_or(false);
+    read_entry_extra(entry, item);
+}
+
+namespace {
+/// The role a saved object names, as written; empty when it names none.
+std::string saved_role(const nlohmann::json& item) {
+    const auto role = item.find("role");
+    return role != item.end() && role->is_string() ? json_util::as_string(*role) : std::string();
+}
+} // namespace
+
+void SensorManager::keep_unlisted_locked(const nlohmann::json& item) {
+    const std::string role = saved_role(item);
+    if (role_from_config_name(role) == 0) {
+        return;
+    }
+    spdlog::info("[{}] {} holds role {} but is not listed; keeping it", options_.name,
+                 saved_klipper_name(item), role);
+    unlisted_.push_back(item);
+}
+
+void SensorManager::drop_unlisted_holders_locked(uint8_t role) {
+    unlisted_.erase(std::remove_if(unlisted_.begin(), unlisted_.end(),
+                                   [&](const nlohmann::json& item) {
+                                       return role_from_config_name(saved_role(item)) == role;
+                                   }),
+                    unlisted_.end());
+}
+
+std::optional<nlohmann::json> SensorManager::take_unlisted_locked(std::string_view klipper_name) {
+    const auto it = std::find_if(unlisted_.begin(), unlisted_.end(), [&](const auto& item) {
+        return saved_klipper_name(item) == klipper_name;
+    });
+    if (it == unlisted_.end()) {
+        return std::nullopt;
+    }
+    nlohmann::json out = std::move(*it);
+    unlisted_.erase(it);
+    return out;
 }
 
 std::string SensorManager::settings_path(Config& config) const {
@@ -488,6 +543,7 @@ void SensorManager::set_role(std::string_view klipper_name, uint8_t role) {
                     other.role_user_set = true;
                 }
             }
+            drop_unlisted_holders_locked(role);
         }
         entry->role = role;
         entry->role_user_set = true;

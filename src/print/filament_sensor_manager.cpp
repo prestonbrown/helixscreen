@@ -268,6 +268,10 @@ void FilamentSensorManager::set_role(std::string_view klipper_name, uint8_t role
         const auto assigned =
             std::find_if(sensors.begin(), sensors.end(),
                          [&](const SensorEntry& s) { return s.klipper_name == klipper_name; });
+        // An unknown name takes nothing from the sensors that hold the role.
+        if (assigned == sensors.end()) {
+            return;
+        }
 
         // A role has one holder, except RUNOUT, which has one per lane: assigning it
         // clears it from any other sensor watching the same lane, and from every
@@ -288,6 +292,9 @@ void FilamentSensorManager::set_role(std::string_view klipper_name, uint8_t role
                     sensor.role_user_set = true;
                 }
             }
+            // A sensor that is not listed has no lane to tell apart: the new holder
+            // replaces it.
+            drop_unlisted_holders_locked(role_value);
         }
 
         if (assigned != sensors.end()) {

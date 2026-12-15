@@ -16,6 +16,8 @@
 #include <chrono>
 #include <cstdint>
 #include <deque>
+#include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -972,6 +974,12 @@ class AmsBackendAfc : public AmsSubscriptionBackend {
      */
     [[nodiscard]] std::string klipper_extruder_name_unlocked(const std::string& section_name) const;
 
+    /// The hub a bowden slider addresses: tool @p tool_index's unit's hub, or for -1 (the
+    /// single slider) the first hub. Empty when there is none. mutex_ held.
+    [[nodiscard]] std::string bowden_hub_unlocked(int tool_index) const;
+    /// What @p hub last stated as its afc_bowden_length; nullopt before it has. mutex_ held.
+    [[nodiscard]] std::optional<float> hub_bowden_length_unlocked(const std::string& hub) const;
+
     /**
      * @brief AFC_extruder SECTION name for a tool index, or "" if unknown.
      *
@@ -1555,7 +1563,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend {
     std::string last_message_type_;      ///< Type of last system message ("error", "warning", etc.)
     std::vector<std::string> hub_names_; ///< Discovered hub names
     std::vector<std::string> buffer_names_; ///< Discovered buffer names
-    float bowden_length_{450.0f};           ///< Bowden tube length from hub (default 450mm)
+    /// Each hub's afc_bowden_length, from its own status; a hub absent has not stated one.
+    std::map<std::string, float> hub_bowden_lengths_;
 
     /// T-commands AFC has actually registered with Klipper (AFC.maps, v1.2.0+).
     /// Kept as a cross-check against the mapping we derive from each lane's
@@ -1704,12 +1713,27 @@ class AmsBackendAfc : public AmsSubscriptionBackend {
     // helix::Config file managers (lazy-loaded on first device action access)
     std::unique_ptr<AfcConfigManager> afc_config_;        ///< AFC/AFC.cfg
     std::unique_ptr<AfcConfigManager> macro_vars_config_; ///< AFC/AFC_Macro_Vars.cfg
-    std::atomic<bool> configs_loading_{false};            ///< Currently loading config files
+    /// The other AFC/*.cfg files, by path. AFC's installer writes a unit's
+    /// [AFC_hub <name>] section into the unit's own file (AFC/AFC_Turtle_1.cfg).
+    std::map<std::string, std::unique_ptr<AfcConfigManager>> unit_configs_;
+    std::atomic<bool> configs_loading_{false}; ///< Currently loading config files
     std::atomic<bool> configs_loaded_{
         false}; ///< helix::Config files have been loaded (acquire/release barrier)
 
     /// Load AFC config files from printer
     void load_afc_configs();
+    /// List AFC/ and load every unit file in it into unit_configs_; @p done runs on the
+    /// main thread once all have answered, or at once when the listing fails.
+    void load_afc_unit_configs(std::function<void()> done);
+
+    /// A loaded config file holding a hub's [AFC_hub] section, and that section.
+    struct HubConfig {
+        AfcConfigManager* config = nullptr;
+        std::string section;
+    };
+    /// The section of the hub the bowden slider sets (bowden_hub_unlocked(-1)), from
+    /// AFC.cfg or a unit file; any hub section when no hub is known. mutex_ held.
+    [[nodiscard]] HubConfig hub_config_unlocked() const;
 
     /// Detect tip method (cut vs tip-form) from loaded AFC config.
     /// Temporary: will be replaced by direct Moonraker status query when AFC

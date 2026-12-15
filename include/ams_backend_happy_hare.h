@@ -790,6 +790,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend {
     AmsAction filament_op_action_ = AmsAction::IDLE;
     /// printer.mmu.action as reported, before any in-flight hold.
     AmsAction firmware_action_ = AmsAction::IDLE;
+    /// Whether the reported action has left IDLE since the latest filament op was
+    /// sent. Happy Hare answers MMU_LOAD, MMU_UNLOAD and T<n> only when they
+    /// finish, so an op it ran shows a busy action before its reply; any pre-op
+    /// G28 comes and goes before the reply. Guarded by mutex_.
+    bool filament_op_left_idle_ = false;
     std::time_t dry_end_epoch_ = 0; ///< HelixScreen-initiated drying end (epoch s), 0 = none
     /// Humidity target of the cycle HelixScreen started, carried across a restart
     std::optional<float> dry_humidity_target_;

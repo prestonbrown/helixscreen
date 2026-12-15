@@ -543,6 +543,7 @@ translations:
   Bypass filament is loaded: 'バイパスのフィラメントが装填されています'
   ? Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?
   : バイパスが有効ですが、この印刷はAMSスロットを使用します。バイパスのフィラメントがツールヘッドにある間は、プリンターがスロットの装填を拒否する場合があります。印刷前にフィラメントを取り除き、バイパスをオフにしてください。それでも印刷を開始しますか？
+  Bypass is still changing: 'バイパスはまだ切り替え中です'
   Bypass mode is not currently active: 'バイパスモードは現在アクティブではありません'
   Bypass mode is on: 'バイパスモードがオンです'
   Bypass off macro: 'バイパスオフのマクロ'
@@ -2202,6 +2203,7 @@ translations:
   Load into which tool?: 'どのツールにロードしますか？'
   Push filament into the toolhead by hand, then tap Resume.: "フィラメントを手でツールヘッドに押し込んでから、再開をタップしてください。"
   Load it in the filament panel, then tap Resume.: 'フィラメントパネルでロードしてから、再開をタップしてください。'
+  'Load not sent: the printer reported an error while it waited': 'ロードは送信されませんでした: 待機中にプリンターがエラーを報告しました'
   Load or unload filament.: フィラメントを装填または排出します。
   Load Profile: 'プロファイルを読み込む'
   Load the required filaments or start anyway?: 必要なフィラメントを装填しますか？それともこのまま開始しますか？
@@ -4055,6 +4057,8 @@ translations:
   ? The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again.
   : フィラメントがノズルに到達しませんでした。CFSはエラーを報告していませんが、ツールヘッドセンサーはまだフィラメントを検出していません。スプールが正しく取り付けられ、フィラメント経路が塞がれていないことを確認して、再試行してください。
   The filament may not have fully retracted — try again or manually pull: フィラメントが完全に戻っていない可能性があります。再試行するか手で引き抜いてください
+  The filament system didn't start the operation. Check the console.: フィラメントシステムが操作を開始しませんでした。コンソールを確認してください。
+  The filament system is still busy, so the load was not sent: フィラメントシステムがまだ処理中のため、ロードは送信されませんでした
   The filament system needs attention: 'フィラメントシステムの対応が必要です'
   The filament system reported an error: フィラメントシステムがエラーを報告しました
   The gap didn't close (moved {:.1f} Hz). Try a bigger turn.: "差が縮まりませんでした({:.1f} Hz移動)。もっと大きく回してください。"
@@ -4633,6 +4637,7 @@ translations:
   Waiting for chamber {}°C: 'チャンバー待機中 {}°C'
   Waiting for the chamber to heat: チャンバーの加熱を待っています
   Waiting for the filament system to report its state: フィラメントシステムの状態報告を待機中
+  Waiting for the hub's bowden length: ハブのボーデン長を待っています
   Waiting for the printer: プリンターを待っています
   Waiting for the printer's status; try again once it is connected: 'プリンターの状態を待っています。接続後にもう一度お試しください'
   Waiting to read the printer's configuration from Klipper.: "Klipperからプリンターの設定を読み込むのを待っています。"

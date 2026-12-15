@@ -564,6 +564,7 @@
   <translation tag="Bypass filament is at the toolhead. Unload it before turning off bypass." ru="Филамент обхода находится в печатающей головке. Выгрузите его перед выключением обхода."/>
   <translation tag="Bypass filament is loaded" ru="Филамент обхода загружен"/>
   <translation tag="Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?" ru="Активен байпас, но эта печать использует слоты AMS. Принтер может отказаться загружать слот, пока филамент байпаса находится в печатающей головке. Извлеките филамент и выключите байпас перед печатью. Всё равно начать?"/>
+  <translation tag="Bypass is still changing" ru="Байпас ещё переключается"/>
   <translation tag="Bypass mode is not currently active" ru="Режим обхода сейчас не активен"/>
   <translation tag="Bypass mode is on" ru="Режим обхода включён"/>
   <translation tag="Bypass off macro" ru="Макрос выключения обхода"/>
@@ -2151,6 +2152,7 @@
   <translation tag="Load filament to the toolhead, then tap Resume." ru="Загрузите филамент в печатающую головку, затем нажмите «Продолжить»."/>
   <translation tag="Load into which tool?" ru="В какой инструмент загрузить?"/>
   <translation tag="Load it in the filament panel, then tap Resume." ru="Загрузите его на панели филамента, затем нажмите «Продолжить»."/>
+  <translation tag="Load not sent: the printer reported an error while it waited" ru="Загрузка не отправлена: принтер сообщил об ошибке во время ожидания"/>
   <translation tag="Load or unload filament." ru="Загружайте или выгружайте филамент."/>
   <translation tag="Load stopped" ru="Загрузка остановлена"/>
   <translation tag="Load the required filaments or start anyway?" ru="Загрузить нужные филаменты или начать без них?"/>
@@ -3974,6 +3976,8 @@
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" ru="Экструдер не может тянуть равномерно. Проверьте катушку на запутывание или узел, а трубку PTFE на резкий изгиб"/>
   <translation tag="The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again." ru="Филамент не дошёл до сопла. CFS не сообщила об ошибке, но датчик печатающей головки по-прежнему не видит филамент. Проверьте, что катушка установлена правильно и путь свободен, затем повторите попытку."/>
   <translation tag="The filament may not have fully retracted — try again or manually pull" ru="Возможно, филамент втянут не полностью. Повторите или вытяните вручную"/>
+  <translation tag="The filament system didn&apos;t start the operation. Check the console." ru="Система подачи филамента не начала операцию. Проверьте консоль."/>
+  <translation tag="The filament system is still busy, so the load was not sent" ru="Система подачи филамента всё ещё занята, поэтому загрузка не отправлена"/>
   <translation tag="The filament system needs attention" ru="Системе подачи филамента требуется внимание"/>
   <translation tag="The filament system reported an error" ru="Система филамента сообщила об ошибке"/>
   <translation tag="The filament went into the toolhead past its feeder. Load it by hand." ru="Филамент вставлен в печатающую головку в обход фидера. Загрузите его вручную."/>
@@ -4519,6 +4523,7 @@
   <translation tag="Waiting for chamber {}°C" ru="Ожидание камеры {}°C"/>
   <translation tag="Waiting for the chamber to heat" ru="Ожидание нагрева камеры"/>
   <translation tag="Waiting for the filament system to report its state" ru="Ожидание состояния системы филамента"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" ru="Ожидание длины боудена от хаба"/>
   <translation tag="Waiting for the printer" ru="Ожидание принтера"/>
   <translation tag="Waiting for the printer&apos;s status; try again once it is connected" ru="Ожидание состояния принтера; повторите попытку после подключения"/>
   <translation tag="Waiting to read the printer&apos;s configuration from Klipper." ru="Ожидание чтения конфигурации принтера из Klipper."/>

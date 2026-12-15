@@ -525,6 +525,7 @@
   <translation tag="Bypass filament is at the toolhead. Unload it before turning off bypass." ja="バイパスのフィラメントがツールヘッドにあります。バイパスをオフにする前に取り出してください。"/>
   <translation tag="Bypass filament is loaded" ja="バイパスのフィラメントが装填されています"/>
   <translation tag="Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?" ja="バイパスが有効ですが、この印刷はAMSスロットを使用します。バイパスのフィラメントがツールヘッドにある間は、プリンターがスロットの装填を拒否する場合があります。印刷前にフィラメントを取り除き、バイパスをオフにしてください。それでも印刷を開始しますか？"/>
+  <translation tag="Bypass is still changing" ja="バイパスはまだ切り替え中です"/>
   <translation tag="Bypass mode is not currently active" ja="バイパスモードは現在アクティブではありません"/>
   <translation tag="Bypass mode is on" ja="バイパスモードがオンです"/>
   <translation tag="Bypass off macro" ja="バイパスオフのマクロ"/>
@@ -2106,6 +2107,7 @@
   <translation tag="Load filament to the toolhead, then tap Resume." ja="ツールヘッドまでフィラメントをロードしてから、再開をタップしてください。"/>
   <translation tag="Load into which tool?" ja="どのツールにロードしますか？"/>
   <translation tag="Load it in the filament panel, then tap Resume." ja="フィラメントパネルでロードしてから、再開をタップしてください。"/>
+  <translation tag="Load not sent: the printer reported an error while it waited" ja="ロードは送信されませんでした: 待機中にプリンターがエラーを報告しました"/>
   <translation tag="Load or unload filament." ja="フィラメントを装填または排出します。"/>
   <translation tag="Load stopped" ja="ロードを停止しました"/>
   <translation tag="Load the required filaments or start anyway?" ja="必要なフィラメントを装填しますか？それともこのまま開始しますか？"/>
@@ -3911,6 +3913,8 @@
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" ja="エクストルーダーがスムーズに引き込めません。スプールの絡まりや結び目、PTFE チューブの急な曲がりを確認してください"/>
   <translation tag="The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again." ja="フィラメントがノズルに到達しませんでした。CFSはエラーを報告していませんが、ツールヘッドセンサーはまだフィラメントを検出していません。スプールが正しく取り付けられ、フィラメント経路が塞がれていないことを確認して、再試行してください。"/>
   <translation tag="The filament may not have fully retracted — try again or manually pull" ja="フィラメントが完全に戻っていない可能性があります。再試行するか手で引き抜いてください"/>
+  <translation tag="The filament system didn&apos;t start the operation. Check the console." ja="フィラメントシステムが操作を開始しませんでした。コンソールを確認してください。"/>
+  <translation tag="The filament system is still busy, so the load was not sent" ja="フィラメントシステムがまだ処理中のため、ロードは送信されませんでした"/>
   <translation tag="The filament system needs attention" ja="フィラメントシステムの対応が必要です"/>
   <translation tag="The filament system reported an error" ja="フィラメントシステムがエラーを報告しました"/>
   <translation tag="The filament went into the toolhead past its feeder. Load it by hand." ja="フィラメントがフィーダーを通らずにツールヘッドに入りました。手動で装填してください。"/>
@@ -4456,6 +4460,7 @@
   <translation tag="Waiting for chamber {}°C" ja="チャンバー待機中 {}°C"/>
   <translation tag="Waiting for the chamber to heat" ja="チャンバーの加熱を待っています"/>
   <translation tag="Waiting for the filament system to report its state" ja="フィラメントシステムの状態報告を待機中"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" ja="ハブのボーデン長を待っています"/>
   <translation tag="Waiting for the printer" ja="プリンターを待っています"/>
   <translation tag="Waiting for the printer&apos;s status; try again once it is connected" ja="プリンターの状態を待っています。接続後にもう一度お試しください"/>
   <translation tag="Waiting to read the printer&apos;s configuration from Klipper." ja="Klipperからプリンターの設定を読み込むのを待っています。"/>

@@ -561,6 +561,7 @@
   <translation tag="Bypass filament is at the toolhead. Unload it before turning off bypass." pl="Filament obejścia jest w głowicy. Rozładuj go przed wyłączeniem obejścia."/>
   <translation tag="Bypass filament is loaded" pl="Filament obejścia jest załadowany"/>
   <translation tag="Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?" pl="Obejście jest aktywne, ale ten wydruk używa slotów AMS. Drukarka może odmówić załadowania slotu, gdy w głowicy jest filament obejścia. Wyjmij filament i wyłącz obejście przed drukiem. Uruchomić mimo to?"/>
+  <translation tag="Bypass is still changing" pl="Bypass nadal się przełącza"/>
   <translation tag="Bypass mode is not currently active" pl="Tryb obejścia nie jest teraz aktywny"/>
   <translation tag="Bypass mode is on" pl="Tryb obejścia jest włączony"/>
   <translation tag="Bypass off macro" pl="Makro wyłączenia obejścia"/>
@@ -2148,6 +2149,7 @@
   <translation tag="Load filament to the toolhead, then tap Resume." pl="Załaduj filament do głowicy, potem dotknij Wznów."/>
   <translation tag="Load into which tool?" pl="Do którego narzędzia załadować?"/>
   <translation tag="Load it in the filament panel, then tap Resume." pl="Załaduj go w panelu filamentu, potem dotknij Wznów."/>
+  <translation tag="Load not sent: the printer reported an error while it waited" pl="Ładowanie nie zostało wysłane: drukarka zgłosiła błąd podczas oczekiwania"/>
   <translation tag="Load or unload filament." pl="Załaduj lub rozładuj filament."/>
   <translation tag="Load stopped" pl="Ładowanie zatrzymane"/>
   <translation tag="Load the required filaments or start anyway?" pl="Załadować wymagane filamenty czy uruchomić mimo to?"/>
@@ -3971,6 +3973,8 @@
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" pl="Ekstruder nie może go płynnie wciągać. Sprawdź, czy szpula nie jest splątana lub zasupłana, a rurka PTFE mocno zagięta"/>
   <translation tag="The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again." pl="Filament nie dotarł do dyszy. CFS nie zgłosił błędu, ale czujnik głowicy nadal nie widzi filamentu. Sprawdź, czy szpula jest osadzona i ścieżka drożna, potem spróbuj ponownie."/>
   <translation tag="The filament may not have fully retracted — try again or manually pull" pl="Filament mógł nie zostać w pełni cofnięty — spróbuj ponownie lub wyciągnij ręcznie"/>
+  <translation tag="The filament system didn&apos;t start the operation. Check the console." pl="System filamentu nie rozpoczął operacji. Sprawdź konsolę."/>
+  <translation tag="The filament system is still busy, so the load was not sent" pl="System filamentu jest nadal zajęty, więc ładowanie nie zostało wysłane"/>
   <translation tag="The filament system needs attention" pl="System filamentu wymaga uwagi"/>
   <translation tag="The filament system reported an error" pl="System filamentu zgłosił błąd"/>
   <translation tag="The filament went into the toolhead past its feeder. Load it by hand." pl="Filament wszedł do głowicy z pominięciem podajnika. Załaduj go ręcznie."/>
@@ -4516,6 +4520,7 @@
   <translation tag="Waiting for chamber {}°C" pl="Oczekiwanie na komorę {}°C"/>
   <translation tag="Waiting for the chamber to heat" pl="Oczekiwanie na nagrzanie komory"/>
   <translation tag="Waiting for the filament system to report its state" pl="Oczekiwanie na stan systemu filamentu"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" pl="Oczekiwanie na długość bowdena z huba"/>
   <translation tag="Waiting for the printer" pl="Oczekiwanie na drukarkę"/>
   <translation tag="Waiting for the printer&apos;s status; try again once it is connected" pl="Oczekiwanie na stan drukarki; spróbuj ponownie po połączeniu"/>
   <translation tag="Waiting to read the printer&apos;s configuration from Klipper." pl="Oczekiwanie na odczyt konfiguracji drukarki z Klippera."/>

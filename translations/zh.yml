@@ -542,6 +542,7 @@ translations:
   Bypass filament is loaded: '旁通耗材已装载'
   ? Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?
   : 旁路已启用，但此打印使用 AMS 槽位。当旁路耗材仍在工具头中时，打印机可能拒绝装载槽位。请在打印前取出耗材并关闭旁路。仍要开始打印吗？
+  Bypass is still changing: '旁通仍在切换中'
   Bypass mode is not currently active: '旁通模式当前未启用'
   Bypass mode is on: '旁通模式已开启'
   Bypass off macro: '关闭旁路宏'
@@ -2196,6 +2197,7 @@ translations:
   Load into which tool?: '装入哪个工具？'
   Push filament into the toolhead by hand, then tap Resume.: "请用手将耗材推入工具头，然后点按恢复。"
   Load it in the filament panel, then tap Resume.: '请在耗材面板中装载，然后点按恢复。'
+  'Load not sent: the printer reported an error while it waited': '未发送进料：等待期间打印机报告了错误'
   Load or unload filament.: 装载或卸载耗材。
   Load Profile: '加载配置'
   Load the required filaments or start anyway?: 加载所需耗材还是直接开始？
@@ -4046,6 +4048,8 @@ translations:
   ? The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again.
   : 耗材未到达喷嘴。CFS 未报告错误，但工具头传感器仍未检测到耗材。请检查料盘是否放置到位、路径是否畅通，然后重试。
   The filament may not have fully retracted — try again or manually pull: 耗材可能未完全回抽。请重试或手动抽出
+  The filament system didn't start the operation. Check the console.: 耗材系统未开始该操作。请查看控制台。
+  The filament system is still busy, so the load was not sent: 耗材系统仍在忙碌，因此未发送进料
   The filament system needs attention: '耗材系统需要处理'
   The filament system reported an error: 耗材系统报告错误
   The gap didn't close (moved {:.1f} Hz). Try a bigger turn.: "差距没有缩小(移动了 {:.1f} Hz)。请转得更多一些。"
@@ -4624,6 +4628,7 @@ translations:
   Waiting for chamber {}°C: '等待腔体 {}°C'
   Waiting for the chamber to heat: 正在等待腔室加热
   Waiting for the filament system to report its state: 正在等待耗材系统报告状态
+  Waiting for the hub's bowden length: 正在等待集线器的波顿管长度
   Waiting for the printer: 正在等待打印机
   Waiting for the printer's status; try again once it is connected: '正在等待打印机状态；连接后请重试'
   Waiting to read the printer's configuration from Klipper.: "正在等待从 Klipper 读取打印机配置。"

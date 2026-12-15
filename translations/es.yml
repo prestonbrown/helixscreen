@@ -571,6 +571,7 @@ translations:
   Bypass filament is loaded: 'Hay filamento de bypass cargado'
   ? Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?
   : El bypass está activo, pero esta impresión usa ranuras AMS. La impresora puede negarse a cargar una ranura mientras haya filamento de bypass en el cabezal. Retire el filamento y desactive el bypass antes de imprimir. ¿Iniciar de todos modos?
+  Bypass is still changing: 'El bypass todavía está cambiando'
   Bypass mode is not currently active: 'El modo bypass no está activo actualmente'
   Bypass mode is on: 'El modo bypass está activo'
   Bypass off macro: 'Macro de bypass desactivado'
@@ -2319,6 +2320,7 @@ translations:
   Load into which tool?: '¿En qué herramienta cargar?'
   Push filament into the toolhead by hand, then tap Resume.: "Introduzca el filamento a mano en el cabezal y luego toque Reanudar."
   Load it in the filament panel, then tap Resume.: 'Cárguelo en el panel de filamento y luego toque Reanudar.'
+  'Load not sent: the printer reported an error while it waited': 'Carga no enviada: la impresora informó un error mientras esperaba'
   Load or unload filament.: Carga o descarga filamento.
   Load Profile: 'Cargar perfil'
   Load the required filaments or start anyway?: ¿Cargar los filamentos requeridos
@@ -4263,6 +4265,8 @@ translations:
   ? The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again.
   : El filamento no llegó a la boquilla. El CFS no informó ningún error, pero el sensor del cabezal sigue sin detectar filamento. Compruebe que la bobina esté bien colocada y que el recorrido esté despejado, y vuelva a intentarlo.
   The filament may not have fully retracted — try again or manually pull: Puede que el filamento no se haya retraído por completo. Reintente o tire a mano
+  The filament system didn't start the operation. Check the console.: El sistema de filamento no inició la operación. Revisa la consola.
+  The filament system is still busy, so the load was not sent: El sistema de filamento sigue ocupado, así que no se envió la carga
   The filament system needs attention: 'El sistema de filamento requiere atención'
   The filament system reported an error: El sistema de filamento informó un error
   The gap didn't close (moved {:.1f} Hz). Try a bigger turn.: "La diferencia no se cerró (se movió {:.1f} Hz). Prueba un giro mayor."
@@ -4879,6 +4883,7 @@ translations:
   Waiting for chamber {}°C: 'Esperando la cámara {}°C'
   Waiting for the chamber to heat: Esperando a que la cámara se caliente
   Waiting for the filament system to report its state: Esperando que el sistema de filamento informe su estado
+  Waiting for the hub's bowden length: Esperando la longitud del bowden del hub
   Waiting for the printer: Esperando a la impresora
   Waiting for the printer's status; try again once it is connected: 'Esperando el estado de la impresora; inténtelo de nuevo cuando esté conectada'
   Waiting to read the printer's configuration from Klipper.: "Esperando para leer la configuración de la impresora desde Klipper."

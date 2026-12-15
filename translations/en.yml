@@ -562,6 +562,7 @@ translations:
   Bypass filament is loaded: Bypass filament is loaded
   ? Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?
   : Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?
+  Bypass is still changing: Bypass is still changing
   Bypass mode is not currently active: Bypass mode is not currently active
   Bypass mode is on: Bypass mode is on
   Bypass off macro: Bypass off macro
@@ -2265,6 +2266,7 @@ translations:
   Load into which tool?: Load into which tool?
   Push filament into the toolhead by hand, then tap Resume.: Push filament into the toolhead by hand, then tap Resume.
   Load it in the filament panel, then tap Resume.: Load it in the filament panel, then tap Resume.
+  'Load not sent: the printer reported an error while it waited': 'Load not sent: the printer reported an error while it waited'
   Load or unload filament.: Load or unload filament.
   Load Profile: Load Profile
   Load the required filaments or start anyway?: Load the required filaments or start
@@ -4176,6 +4178,8 @@ translations:
   ? The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again.
   : The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again.
   The filament may not have fully retracted — try again or manually pull: The filament may not have fully retracted — try again or manually pull
+  The filament system didn't start the operation. Check the console.: The filament system didn't start the operation. Check the console.
+  The filament system is still busy, so the load was not sent: The filament system is still busy, so the load was not sent
   The filament system needs attention: The filament system needs attention
   The filament system reported an error: The filament system reported an error
   The gap didn't close (moved {:.1f} Hz). Try a bigger turn.: The gap didn't close (moved {:.1f} Hz). Try a bigger turn.
@@ -4785,6 +4789,7 @@ translations:
   Waiting for chamber {}°C: Waiting for chamber {}°C
   Waiting for the chamber to heat: Waiting for the chamber to heat
   Waiting for the filament system to report its state: Waiting for the filament system to report its state
+  Waiting for the hub's bowden length: Waiting for the hub's bowden length
   Waiting for the printer: Waiting for the printer
   Waiting for the printer's status; try again once it is connected: Waiting for the printer's status; try again once it is connected
   Waiting to read the printer's configuration from Klipper.: "Waiting to read the printer's configuration from Klipper."
