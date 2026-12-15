@@ -661,8 +661,11 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
     // otherwise sit disabled on "Resuming..." until the backstop. The buttons
     // decide whether this error ended the action. Deliberately BEFORE the
     // RPC-dedup return below: that suppression is about avoiding a duplicate
-    // *toast*, not about whether the command failed.
-    ui::PrintControlButtons::instance().notify_printer_error(ev->detail);
+    // *toast*, not about whether the command failed. A notice reports no
+    // failure, so it leaves a pending action alone.
+    if (!ev->notice) {
+        ui::PrintControlButtons::instance().notify_printer_error(ev->detail);
+    }
 
     // Cross-source dedup: when an RPC caller triggered the gcode that
     // emitted this error, the caller's error_cb already surfaced a
