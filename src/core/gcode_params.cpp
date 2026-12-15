@@ -3,6 +3,8 @@
 
 #include "core/gcode_params.h"
 
+#include <cctype>
+
 namespace helix::gcode {
 
 namespace {
@@ -38,6 +40,35 @@ std::optional<std::string> gcode_param_value(std::string_view line, std::string_
     const size_t end = line.find_first_of(" \t", start);
     return std::string(
         line.substr(start, end == std::string_view::npos ? std::string_view::npos : end - start));
+}
+
+bool is_traditional_gcode(std::string_view command) {
+    const size_t end = command.find_first_of(" \t");
+    const std::string_view cmd = command.substr(0, end);
+    if (cmd.size() < 2 || !std::isalpha(static_cast<unsigned char>(cmd[0])) ||
+        !std::isdigit(static_cast<unsigned char>(cmd[1]))) {
+        return false;
+    }
+    bool seen_dot = false;
+    for (size_t i = 2; i < cmd.size(); ++i) {
+        const char c = cmd[i];
+        if (c == '.' && !seen_dot) {
+            seen_dot = true;
+        } else if (!std::isdigit(static_cast<unsigned char>(c))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::string gcode_param_arg(std::string_view command, std::string_view key,
+                            std::string_view value) {
+    std::string arg(key);
+    if (!is_traditional_gcode(command)) {
+        arg += '=';
+    }
+    arg += value;
+    return arg;
 }
 
 } // namespace helix::gcode

@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "core/gcode_params.h"
+#include "macro_executor.h"
 
 #include "../catch_amalgamated.hpp"
 
 using helix::gcode::gcode_param_value;
+using helix::gcode::is_traditional_gcode;
 
 TEST_CASE("gcode_param_value reads KEY=value as Klipper does", "[gcode_params]") {
     CHECK(gcode_param_value("SET_FAN_SPEED FAN=nevermore SPEED=0.5", "SPEED") == "0.5");
@@ -22,4 +24,29 @@ TEST_CASE("gcode_param_value matches a whole key, never the tail of a longer one
     CHECK(gcode_param_value(line, "OFFSET") == "0.1");
     CHECK(gcode_param_value(line, "TIME_OFFSET") == "0.002");
     CHECK_FALSE(gcode_param_value("SET_PRESSURE_ADVANCE TIME_OFFSET=0.002", "OFFSET"));
+}
+
+TEST_CASE("is_traditional_gcode matches Klipper: a letter, then a number", "[gcode_params]") {
+    CHECK(is_traditional_gcode("M604"));
+    CHECK(is_traditional_gcode("G28"));
+    CHECK(is_traditional_gcode("T0"));
+    CHECK(is_traditional_gcode("m603"));
+    CHECK(is_traditional_gcode("M604 S250"));
+    CHECK_FALSE(is_traditional_gcode("LOAD_FILAMENT"));
+    CHECK_FALSE(is_traditional_gcode("M"));
+    CHECK_FALSE(is_traditional_gcode("M60A"));
+    CHECK_FALSE(is_traditional_gcode("T0_LOAD"));
+    CHECK_FALSE(is_traditional_gcode("_M604"));
+    CHECK_FALSE(is_traditional_gcode(""));
+}
+
+TEST_CASE("A traditional macro gets letter-value params, an extended one KEY=VALUE",
+          "[gcode_params][macro]") {
+    helix::MacroParamResult r;
+    r.params = {{"S", "250"}};
+    // Klipper reads "M604 S=250" as S="=250", which the QIDI macro turns into 0 (#2318).
+    CHECK(helix::build_macro_gcode("M604", r) == "M604 S250");
+    CHECK(helix::build_macro_gcode("M603", r) == "M603 S250");
+    r.params = {{"EXTRUDER_TEMP", "250"}};
+    CHECK(helix::build_macro_gcode("LOAD_FILAMENT", r) == "LOAD_FILAMENT EXTRUDER_TEMP=250");
 }

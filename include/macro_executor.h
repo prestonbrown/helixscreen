@@ -26,7 +26,8 @@ class PrinterDiscovery;
 
 /// Build a G-code string from a macro name and parameter result.
 /// Generates SET_GCODE_VARIABLE commands for variable overrides,
-/// then the macro call with inline KEY=VALUE params.
+/// then the macro call with inline params: KEY=VALUE, or KEYVALUE when the
+/// macro is a traditional command such as M604.
 [[nodiscard]] std::string build_macro_gcode(const std::string& macro_name,
                                             const MacroParamResult& result);
 
