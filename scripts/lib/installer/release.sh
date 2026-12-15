@@ -2935,18 +2935,28 @@ _set_aside_rollback_tree() {
     return 0
 }
 
-# Remove off-partition rollback dir $1 if it exists.
+# True when $1 may be removed as an off-partition rollback dir.
 # CRITICAL SAFETY GUARD: an unguarded rm -rf once wiped a K2's /mnt/UDISK mount
-# root. Only a path whose final component is exactly "helixscreen-rollback" is
-# ever removed, never a bare mount root, and never one directly under / however
-# it is spelled (/, //): its parent must name something besides slashes.
+# root. Its final component must be exactly "helixscreen-rollback", so a bare
+# mount root never qualifies. Its parent must name something besides slashes,
+# so one directly under / is refused (/, //), and a path with a "." or ".."
+# component is refused outright, since /./ and /../ spell / too.
+_is_rollback_dir_path() {
+    case "$1" in
+        . | .. | ./* | ../* | */. | */.. | */./* | */../*) return 1 ;;
+        *[!/]*/helixscreen-rollback) return 0 ;;
+    esac
+    return 1
+}
+
+# Remove off-partition rollback dir $1 if it exists, through _is_rollback_dir_path.
 _remove_offsite_rollback_dir() {
     [ -d "$1" ] || return 0
-    case "$1" in
-        *[!/]*/helixscreen-rollback)
-            rm -rf "$1" 2>/dev/null || $SUDO rm -rf "$1" 2>/dev/null || true
-            log_info "Cleaned up off-partition rollback backup: $1" ;;
-        *) log_warn "Refusing to remove unexpected rollback path: $1" ;;
-    esac
+    if _is_rollback_dir_path "$1"; then
+        rm -rf "$1" 2>/dev/null || $SUDO rm -rf "$1" 2>/dev/null || true
+        log_info "Cleaned up off-partition rollback backup: $1"
+    else
+        log_warn "Refusing to remove unexpected rollback path: $1"
+    fi
     return 0
 }
