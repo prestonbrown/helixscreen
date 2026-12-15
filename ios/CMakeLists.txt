@@ -140,3 +140,23 @@ add_custom_command(TARGET main POST_BUILD
     COMMENT "Copying ui_xml/ and assets/ into the app bundle"
     VERBATIM
 )
+
+# The app icon: actool compiles the asset catalog into Assets.car plus the AppIcon PNGs
+# that Info.plist.in's CFBundleIcons names. App Store Connect rejects an upload without them.
+if(CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
+    set(_actool_platform iphonesimulator)
+else()
+    set(_actool_platform iphoneos)
+endif()
+add_custom_command(TARGET main POST_BUILD
+    COMMAND xcrun actool "${CMAKE_CURRENT_SOURCE_DIR}/Assets.xcassets"
+        --compile "${_bundle_dir}"
+        --platform ${_actool_platform}
+        --minimum-deployment-target ${CMAKE_OSX_DEPLOYMENT_TARGET}
+        --target-device iphone --target-device ipad
+        --app-icon AppIcon
+        --output-partial-info-plist "${CMAKE_CURRENT_BINARY_DIR}/actool-partial-Info.plist"
+        --output-format human-readable-text --notices --warnings --errors
+    COMMENT "Compiling the app icon"
+    VERBATIM
+)

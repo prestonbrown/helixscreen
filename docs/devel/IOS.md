@@ -47,7 +47,7 @@ elsewhere (`include/system/ios_storage.h#ios_storage_layout`):
 |-------|------|
 | `HelixScreen.app/ui_xml/` | The XML UI, read in place. Translation files no locale loads are left out |
 | `HelixScreen.app/assets/` | Images, sounds and data, read in place. `assets/fonts/*.c` and the paths `RELEASE_ASSETS_EXCLUDE` in `mk/cross.mk` names are left out |
-| `Application Support/HelixScreen/config/` | The live config: `settings.json` and the user layer. Seeded on first launch and kept across app updates |
+| `Application Support/HelixScreen/HelixScreen/config/` | The live config (SDL's pref path: organization, then app name): `settings.json` and the user layer. Seeded on first launch and kept across app updates |
 | App container (`$HOME`) | Cache and state, through their ordinary `$HOME` fallbacks |
 
 `ios_configure_storage` (`src/platform/ios_storage.cpp`) points `HELIX_DATA_DIR` at the bundle and
