@@ -2610,6 +2610,67 @@ def test_scan_follows_the_file_klipper_reads(plr, helix, resume):
     assert point.offset == resume.index(b"G1 X55 Y10", layer4) + shift
 
 
+def printed_archive(directory, plates):
+    """A .gcode.3mf holding Metadata/plate_<N>.gcode for each (N, bytes)."""
+    import zipfile
+    archive = directory / "part.gcode.3mf"
+    with zipfile.ZipFile(str(archive), "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("3D/3dmodel.model", "<model/>")
+        for number, data in plates:
+            zf.writestr("Metadata/plate_%d.gcode" % number, data)
+    return archive
+
+
+@pytest.mark.parametrize("plate_index, plates", [
+    (2, [(1, b"other"), (2, None)]),
+    # A web client asks for plate 1 of a file sliced for plate 3 alone.
+    (1, [(3, None)]),
+])
+def test_scan_reads_the_plate_of_a_printed_3mf(plr, helix, resume, plate_index, plates):
+    """QIDI prints a .3mf as it is: file_path names the archive and
+    file_position counts bytes of the plate inside it (#2322)."""
+    record = plr.store.load()
+    archive = printed_archive(helix.gc_path.parent,
+                              [(n, resume if d is None else d) for n, d in plates])
+    s = printing_status(100, layer=4)
+    s["virtual_sdcard"]["file_path"] = str(archive)
+    s["virtual_sdcard"]["plate_index"] = plate_index
+    tick(plr, 0.1, **s)
+    path, index, ident = plr.print_target()
+    assert ".helix_index/.external/part.gcode.3mf" in index
+    assert ident["file_size"] == archive.stat().st_size
+    scan, point = plr._plan_submit(
+        helix_plr._scan_and_locate, path, record["file_position"], index, ident, record,
+        0.5, plr.print_archive()).result()
+    layer4 = resume.index(b"SET_PRINT_STATS_INFO CURRENT_LAYER=4")
+    assert point is not None and point.offset == resume.index(b"G1 X55 Y10", layer4)
+    assert path.read_bytes() == resume
+    assert str(path) in plr.protected_paths()
+
+
+def test_follower_indexes_the_plate_of_a_printed_3mf(plr, helix, monkeypatch):
+    monkeypatch.setattr(helix_plr, "FOLLOW_MIN_BYTES", 1000)
+    data = layered_gcode()
+    archive = printed_archive(helix.gc_path.parent, [(1, data)])
+    plr._follow_executor = SyncExecutor()
+    added(plr)
+    s = printing_from(archive, 2000)
+    s["virtual_sdcard"]["plate_index"] = 1
+    tick(plr, **s)
+    s = printing_from(archive, 6000, layer=3)
+    s["virtual_sdcard"]["plate_index"] = 1
+    tick(plr, 0.1, **s)
+    assert plr.follower.path.read_bytes() == data
+    # The layer the plate's own bytes reach at that position, not the zip's.
+    plain = helix.gc_path.parent / "plain.gcode"
+    plain.write_bytes(data)
+    expected = helix_plr.LayerFollower(plain, str(helix.gc_path.parent / "plain.idx"),
+                                       helix_plr.file_identity(plain))
+    expected.step(6000)
+    assert plr.follower.state is not None and expected.state.layer > 1
+    assert plr.follower.state.layer == expected.state.layer
+
+
 # --------------------------------------------------------------------------
 # Sequence safety: single flight, abort, a machine that changed since prepare
 # --------------------------------------------------------------------------
