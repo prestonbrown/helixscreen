@@ -509,6 +509,15 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         CHECK(helix::ui::swatch_paint_colors(sw).size() == 2);
         lv_obj_delete(sw);
     }
+    SECTION("bind_finish on an int") {
+        const char* attrs[] = {"finish", "silk", "bind_finish", "test_swatch_count", "width", "40",
+                               "height", "40",   nullptr};
+        auto* sw = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "swatch_paint", attrs));
+        REQUIRE(sw != nullptr);
+        lv_subject_set_int(&count_subject, 2);
+        CHECK(helix::ui::swatch_paint_finish(sw) == helix::ui::SwatchFinish::Silk);
+        lv_obj_delete(sw);
+    }
     SECTION("bind_colors on a pointer") {
         static char csv[] = "#FF0000";
         static lv_subject_t pointer_subject;
