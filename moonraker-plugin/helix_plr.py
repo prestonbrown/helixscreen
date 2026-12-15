@@ -2886,11 +2886,14 @@ def _ensure_plate_locked(archive: Path, requested: Optional[int], dest: Path,
     dest.parent.mkdir(parents=True, exist_ok=True)
     # The record names what dest holds only once dest is in place: gone while
     # dest is replaced, written whole after, so a power cut between the two
-    # leaves no record and the next call extracts again.
-    try:
-        record.unlink()
-    except FileNotFoundError:
-        pass
+    # leaves no record and the next call extracts again. The plate it named
+    # goes too, so it neither counts against the space check nor outlives a
+    # failed extraction.
+    for stale in (record, dest):
+        try:
+            stale.unlink()
+        except FileNotFoundError:
+            pass
     tmp = dest.with_name(dest.name + ".tmp")
     with zipfile.ZipFile(str(archive)) as zf:
         try:
