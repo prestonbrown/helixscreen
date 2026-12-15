@@ -56,6 +56,10 @@ setup() {
     . "$WORKTREE_ROOT/scripts/lib/installer/competing_uis.sh"  # record_disabled_service
     . "$WORKTREE_ROOT/scripts/lib/installer/camera.sh"
 
+    # The Moonraker config the module reads is the test's own, never the host's.
+    running_moonraker_conf() { printf '%s' "${TEST_MOONRAKER_CONF:-$BATS_TEST_TMPDIR/no-moonraker.conf}"; }
+    running_moonraker_root() { :; }
+
     # Stub killall (not present / would hit host processes).
     killall() { :; }
     export -f killall
@@ -1104,6 +1108,125 @@ EOF
     run uninstall_camera_k2 "k2"
     [ "$status" -eq 0 ]
     [ "$(cat "$conf")" = "$before" ]
+}
+
+# ---------------------------------------------------------------------------
+# Timelapse snapshot pin
+# ---------------------------------------------------------------------------
+
+# A moonraker.conf including helixscreen.conf, where the timelapse wizard puts
+# [timelapse]. @1 is the body of helixscreen.conf.
+stage_timelapse_conf() {
+    local dir="$BATS_TEST_TMPDIR/mrconf"
+    mkdir -p "$dir"
+    printf '[server]\nhost: 0.0.0.0\n\n[include helixscreen.conf]\n' > "$dir/moonraker.conf"
+    printf '%b' "$1" > "$dir/helixscreen.conf"
+    export TEST_MOONRAKER_CONF="$dir/moonraker.conf"
+    TIMELAPSE_CONF="$dir/helixscreen.conf"
+    restart_moonraker() { echo restart >> "$BATS_TEST_TMPDIR/restarts"; }
+}
+
+restarts() { cat "$BATS_TEST_TMPDIR/restarts" 2>/dev/null | wc -l | tr -d ' '; }
+
+@test "timelapse pin: an included [timelapse] gets the on-printer snapshot URL" {
+    stage_timelapse_conf '# Timelapse - added by HelixScreen\n[timelapse]\n\n[update_manager timelapse]\ntype: git_repo\n'
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    run awk '/^\[timelapse\]/ { s = 1; next } /^\[/ { s = 0 } s && /^snapshoturl/' "$TIMELAPSE_CONF"
+    [ "$output" = "snapshoturl: http://127.0.0.1:4408/webcam/?action=snapshot" ]
+    [ "$(restarts)" = 1 ]
+}
+
+@test "timelapse pin: a snapshoturl the user set stays, and Moonraker is not restarted" {
+    stage_timelapse_conf '[timelapse]\nsnapshoturl: http://localhost:8080/?action=snapshot\n'
+    local before; before="$(cat "$TIMELAPSE_CONF")"
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+    [ "$(restarts)" = 0 ]
+}
+
+@test "timelapse pin: a snapshoturl in another section does not count as the user's" {
+    stage_timelapse_conf '[webcam cam]\nsnapshoturl: http://x/\n\n[timelapse]\n'
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    grep -qx "snapshoturl: $K2_PROXY_SNAPSHOT_URL" "$TIMELAPSE_CONF"
+}
+
+@test "timelapse pin: no [timelapse] section adds nothing" {
+    stage_timelapse_conf '[update_manager helixscreen]\ntype: web\n'
+    local before; before="$(cat "$TIMELAPSE_CONF")"
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+    [ "$(restarts)" = 0 ]
+}
+
+@test "timelapse pin: a second run adds no second line" {
+    stage_timelapse_conf '[timelapse]\n'
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(grep -c '^snapshoturl' "$TIMELAPSE_CONF")" = 1 ]
+    [ "$(restarts)" = 1 ]
+}
+
+@test "timelapse unpin: leaves the file as it was before the pin" {
+    stage_timelapse_conf '# Timelapse - added by HelixScreen\n[timelapse]\n\n[update_manager timelapse]\ntype: git_repo\n'
+    local before; before="$(cat "$TIMELAPSE_CONF")"
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+    [ "$(cat "$TIMELAPSE_CONF")" != "$before" ]
+
+    _unpin_timelapse_snapshot_url
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+    [ "$(restarts)" = 2 ]
+}
+
+@test "uninstall: takes the timelapse pin back out" {
+    stage_timelapse_conf '[timelapse]\n'
+    local before; before="$(cat "$TIMELAPSE_CONF")"
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    run uninstall_camera_k2 "k2"
+    [ "$status" -eq 0 ]
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+}
+
+@test "install: the relative webcam URL pins timelapse to the proxy on the printer" {
+    skip_if_no_python
+    start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
+    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
+    _k2_webcam_proxy_serves() { return 0; }
+    stage_timelapse_conf '[timelapse]\n'
+
+    run install_camera_k2 "k2"
+    [ "$status" -eq 0 ]
+
+    grep -qx "snapshoturl: $K2_PROXY_SNAPSHOT_URL" "$TIMELAPSE_CONF"
+}
+
+@test "install: an absolute webcam URL leaves timelapse alone" {
+    skip_if_no_python
+    start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
+    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
+    _k2_webcam_proxy_serves() { return 1; }
+    mock_command_script "ip" 'case "$*" in
+        "route get 1.1.1.1") echo "1.1.1.1 dev eth0 src 192.168.1.74";;
+        *) exit 0;;
+    esac'
+    stage_timelapse_conf '[timelapse]\n'
+
+    run install_camera_k2 "k2"
+    [ "$status" -eq 0 ]
+
+    refute grep -q '^snapshoturl' "$TIMELAPSE_CONF"
 }
 
 # ---------------------------------------------------------------------------

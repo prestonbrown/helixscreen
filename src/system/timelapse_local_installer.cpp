@@ -5,10 +5,14 @@
 
 #include "app_globals.h"
 #include "helix_fs.h"
+#include "moonraker_config_manager.h"
 #include "runtime_config.h"
 #include "timelapse_host_mock.h"
 
 #include <cstdlib>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace helix {
 
@@ -32,6 +36,39 @@ TimelapseMacroSetup decide_timelapse_macro_setup(const TimelapseMacroFacts& fact
     return facts.helix_macros_loaded && facts.macro_file_known
                ? TimelapseMacroSetup::IncludeFromHelixMacros
                : TimelapseMacroSetup::ShowIncludeLine;
+}
+
+std::string timelapse_snapshot_pin(const std::string& snapshot_url,
+                                   const std::function<bool(const std::string&)>& serves_image) {
+    if (snapshot_url.empty() || snapshot_url.front() != '/') {
+        return {};
+    }
+    if (serves_image("http://localhost" + snapshot_url)) {
+        return {};
+    }
+    for (const int port : kTimelapseFrontendPorts) {
+        std::string candidate = "http://127.0.0.1:" + std::to_string(port) + snapshot_url;
+        if (serves_image(candidate)) {
+            return candidate;
+        }
+    }
+    return {};
+}
+
+std::string add_timelapse_sections(const std::string& helix_conf, const std::string& snapshot_pin) {
+    std::vector<std::pair<std::string, std::string>> timelapse_options;
+    if (!snapshot_pin.empty()) {
+        timelapse_options.emplace_back("snapshoturl", snapshot_pin);
+    }
+    std::string conf = MoonrakerConfigManager::add_section(
+        helix_conf, "timelapse", timelapse_options, "Timelapse - added by HelixScreen");
+    return MoonrakerConfigManager::add_section(
+        conf, "update_manager " + std::string(kTimelapseUpdateManagerName),
+        {{"type", "git_repo"},
+         {"primary_branch", "main"},
+         {"path", std::string("~/") + kTimelapseRepoDirName},
+         {"origin", kTimelapseRepoUrl},
+         {"managed_services", "klipper moonraker"}});
 }
 
 std::string timelapse_macro_repo_on_host(bool moonraker_local) {

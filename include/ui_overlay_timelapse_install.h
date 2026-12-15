@@ -137,8 +137,13 @@ class TimelapseInstallOverlay : public OverlayBase {
     void download_helix_config(const std::string& moonraker_content, bool moonraker_found);
     /// Main thread: add the [include helixscreen.conf] line to moonraker.conf.
     void upload_moonraker_include(const std::string& moonraker_content);
+    /// Main thread: find the snapshot URL [timelapse] must pin
+    /// (helix::timelapse_snapshot_pin), then write the sections.
+    void resolve_snapshot_pin(const std::string& helix_content,
+                              const std::string& moonraker_content);
     void write_timelapse_config(const std::string& helix_content,
-                                const std::string& moonraker_content);
+                                const std::string& moonraker_content,
+                                const std::string& snapshot_pin);
 
     helix::IMoonrakerAPI* api_;
     lv_obj_t* step_progress_ = nullptr;

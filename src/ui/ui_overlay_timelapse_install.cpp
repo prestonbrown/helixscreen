@@ -17,10 +17,12 @@
 #include "helix_fs.h"
 #include "helix_plugin_installer.h"
 #include "helix_thread.h"
+#include "http_executor.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
 #include "lvgl/src/others/translation/lv_translation.h"
 #include "moonraker_config_manager.h"
+#include "moonraker_discovery_sequence.h"
 #include "moonraker_types.h"
 #include "printer_state.h"
 #include "static_panel_registry.h"
@@ -619,7 +621,7 @@ void TimelapseInstallOverlay::download_helix_config(const std::string& moonraker
                     step_restart_moonraker();
                     return;
                 }
-                write_timelapse_config(helix_content, moonraker_content);
+                resolve_snapshot_pin(helix_content, moonraker_content);
             }),
         lifetime_.bg_cb("TimelapseInstallOverlay::helix_conf_err", [this, gen, moonraker_content,
                                                                     moonraker_found](
@@ -628,7 +630,7 @@ void TimelapseInstallOverlay::download_helix_config(const std::string& moonraker
                 return;
             if (err.type == MoonrakerErrorType::FILE_NOT_FOUND) {
                 spdlog::info("[{}] helixscreen.conf not found, creating new", get_name());
-                write_timelapse_config("", moonraker_content);
+                resolve_snapshot_pin("", moonraker_content);
                 return;
             }
             spdlog::error("[{}] Failed to download helixscreen.conf: {}", get_name(), err.message);
@@ -641,19 +643,53 @@ void TimelapseInstallOverlay::download_helix_config(const std::string& moonraker
         }));
 }
 
-void TimelapseInstallOverlay::write_timelapse_config(const std::string& helix_content,
-                                                     const std::string& moonraker_content) {
+void TimelapseInstallOverlay::resolve_snapshot_pin(const std::string& helix_content,
+                                                   const std::string& moonraker_content) {
     const unsigned gen = run_generation_;
-    // Add [timelapse] and [update_manager timelapse] sections to helixscreen.conf
-    std::string new_helix = helix::MoonrakerConfigManager::add_section(
-        helix_content, "timelapse", {}, "Timelapse - added by HelixScreen");
-    new_helix = helix::MoonrakerConfigManager::add_section(
-        new_helix, "update_manager timelapse",
-        {{"type", "git_repo"},
-         {"primary_branch", "main"},
-         {"path", "~/moonraker-timelapse"},
-         {"origin", "https://github.com/mainsail-crew/moonraker-timelapse.git"},
-         {"managed_services", "klipper moonraker"}});
+    // The probes ask this host what the plugin will fetch on Moonraker's: only
+    // the same host answers that.
+    if (!api_ || get_printer_state().moonraker_locality() != helix::MoonrakerLocality::Local) {
+        write_timelapse_config(helix_content, moonraker_content, "");
+        return;
+    }
+    api_->timelapse().get_webcam_list(
+        [this, gen, helix_content, moonraker_content,
+         token = lifetime_.token()](const std::vector<WebcamInfo>& webcams) {
+            // The plugin records from the first webcam unless told otherwise.
+            std::string snapshot = webcams.empty() ? "" : webcams.front().snapshot_url;
+            helix::http::HttpExecutor::fast().submit([this, gen, helix_content, moonraker_content,
+                                                      token, snapshot]() {
+                std::string pin =
+                    helix::timelapse_snapshot_pin(snapshot, [](const std::string& url) {
+                        return helix::probe_image_reachable(url);
+                    });
+                token.defer("TimelapseInstallOverlay::snapshot_pin",
+                            [this, gen, helix_content, moonraker_content, pin]() {
+                                if (!is_current(gen, Step::CONFIGURE_MOONRAKER))
+                                    return;
+                                if (!pin.empty()) {
+                                    spdlog::info("[{}] Pinning the timelapse snapshot URL to {}",
+                                                 get_name(), pin);
+                                }
+                                write_timelapse_config(helix_content, moonraker_content, pin);
+                            });
+            });
+        },
+        lifetime_.bg_cb("TimelapseInstallOverlay::snapshot_pin_err",
+                        [this, gen, helix_content, moonraker_content](const MoonrakerError& err) {
+                            if (!is_current(gen, Step::CONFIGURE_MOONRAKER))
+                                return;
+                            spdlog::warn("[{}] Webcam list unavailable, no snapshot pin: {}",
+                                         get_name(), err.message);
+                            write_timelapse_config(helix_content, moonraker_content, "");
+                        }));
+}
+
+void TimelapseInstallOverlay::write_timelapse_config(const std::string& helix_content,
+                                                     const std::string& moonraker_content,
+                                                     const std::string& snapshot_pin) {
+    const unsigned gen = run_generation_;
+    std::string new_helix = helix::add_timelapse_sections(helix_content, snapshot_pin);
 
     // Upload helixscreen.conf
     api_->transfers().upload_file(

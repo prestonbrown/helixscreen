@@ -21,6 +21,7 @@
 #include "system/process_runner.h"
 
 #include <atomic>
+#include <functional>
 #include <string>
 
 namespace helix {
@@ -32,6 +33,31 @@ inline constexpr const char* kTimelapseRepoUrl =
 inline constexpr const char* kTimelapseRepoDirName = "moonraker-timelapse";
 /// The name of the [update_manager timelapse] section that tracks the checkout.
 inline constexpr const char* kTimelapseUpdateManagerName = "timelapse";
+
+/// The web frontend ports a reverse proxy serves a relative webcam path on when
+/// port 80 does not: Fluidd's and Mainsail's on Creality K1 and K2 firmware.
+inline constexpr int kTimelapseFrontendPorts[] = {4408, 4409};
+
+/**
+ * @brief The snapshot URL the [timelapse] section must pin, or empty when none is needed
+ *
+ * moonraker-timelapse fetches its frames on the Moonraker host with wget, and
+ * turns a relative snapshot_url into http://localhost<path>, port 80. Browsers
+ * resolve the same path against the frontend's own origin, so a webcam whose
+ * frontend is not on port 80 shows in Fluidd while every timelapse frame fails.
+ *
+ * @param snapshot_url  the snapshot_url of the webcam the plugin records from
+ * @param serves_image  whether a URL answers with an image, asked on the Moonraker host
+ * @return empty for an absolute or empty URL, or a relative one port 80 serves;
+ *         else the first kTimelapseFrontendPorts URL that serves it, or empty
+ *         when none does
+ */
+std::string timelapse_snapshot_pin(const std::string& snapshot_url,
+                                   const std::function<bool(const std::string&)>& serves_image);
+
+/// @p helix_conf with the [timelapse] and [update_manager timelapse] sections
+/// added, [timelapse] pinning `snapshoturl` to @p snapshot_pin when it is not empty.
+std::string add_timelapse_sections(const std::string& helix_conf, const std::string& snapshot_pin);
 
 /// What the wizard tells a user to run when ffmpeg is missing.
 inline constexpr const char* kFfmpegInstallCommand = "sudo apt-get install -y ffmpeg";
