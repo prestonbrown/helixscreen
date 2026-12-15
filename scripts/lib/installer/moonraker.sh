@@ -181,6 +181,18 @@ moonraker_asset_name_support_in() {
     echo "undetermined"
 }
 
+# Copy conf $1 aside as <conf>.bak.helixscreen before an edit. The copy is
+# deleted once the install is verified (cleanup_install_copies) and Moonraker
+# has restarted on the edit. Clears MOONRAKER_RESTART_RC: no restart before
+# this edit can vouch for it.
+copy_conf_before_edit() {
+    # shellcheck disable=SC2034  # consumed by cleanup_install_copies and image.sh
+    MOONRAKER_RESTART_RC=""
+    $(file_sudo "$1") cp "$1" "$1.bak.helixscreen" 2>/dev/null &&
+        note_install_copy "$1.bak.helixscreen"
+    return 0
+}
+
 # Find moonraker.conf
 # Returns: path to moonraker.conf or empty string
 #
@@ -547,13 +559,12 @@ old_moonraker_may_arm() {
 #     platform's zip is the release's assets[0] (old_moonraker_may_arm).
 # Args: $1 = platform, $2 = moonraker_asset_name_support's answer
 payload_updater_blocker() {
-    local platform="$1" support="$2" settings
-    settings="${INSTALL_DIR}/config/settings.json"
+    local platform="$1" support="$2"
     if host_path_is_mod_owned "$INSTALL_DIR"; then
         echo "${INSTALL_DIR} is inside the mod's tree, which only the mod's OTA may replace"
         return 0
     fi
-    if [ -e "$settings" ] && [ ! -L "$settings" ]; then
+    if install_tree_holds_settings "$INSTALL_DIR"; then
         echo "its settings live inside ${INSTALL_DIR}, which a Moonraker update replaces"
         return 0
     fi
@@ -607,8 +618,7 @@ add_update_manager_section() {
 
     fs=$(file_sudo "$conf")
 
-    # Create backup
-    $fs cp "$conf" "${conf}.bak.helixscreen" 2>/dev/null || true
+    copy_conf_before_edit "$conf"
 
     # Append configuration
     if [ "$form" = off ]; then
@@ -780,7 +790,7 @@ disable_system_updates_on_buildroot() {
 
     local fs
     fs=$(file_sudo "$conf")
-    $fs cp "$conf" "${conf}.bak.helixscreen" 2>/dev/null || true
+    copy_conf_before_edit "$conf"
 
     if has_bare_update_manager_section "$conf"; then
         # Merge: insert the key on the line right after the bare section header.
@@ -861,7 +871,7 @@ sync_update_manager_path() {
     log_info "Repointing update_manager path: ${current} -> ${want}"
     local fs
     fs=$(file_sudo "$conf")
-    $fs cp "$conf" "${conf}.bak.helixscreen" 2>/dev/null || true
+    copy_conf_before_edit "$conf"
 
     $fs awk -v want="$want" '
         /^\[update_manager helixscreen\]/ { in_section=1 }
@@ -900,7 +910,7 @@ sync_update_manager_channel() {
     log_info "Updating update_manager channel: ${current} -> ${want}"
     local fs
     fs=$(file_sudo "$conf")
-    $fs cp "$conf" "${conf}.bak.helixscreen" 2>/dev/null || true
+    copy_conf_before_edit "$conf"
 
     $fs awk -v want="$want" '
         /^\[update_manager helixscreen\]/ { in_section=1 }
@@ -929,7 +939,7 @@ cleanup_unsupported_options() {
     log_info "Removing unsupported options from [update_manager helixscreen]"
     local fs
     fs=$(file_sudo "$conf")
-    $fs cp "$conf" "${conf}.bak.helixscreen" 2>/dev/null || true
+    copy_conf_before_edit "$conf"
 
     # Remove matching key: lines within the helixscreen section.
     # persistent_files also has indented continuation lines (4-space indent).
@@ -1245,7 +1255,8 @@ open_plugin_to_moonraker() {
 # running or a print holding the restart off included. Always returns 0: a
 # restart that did not happen must never abort an install. The verdict, a
 # HELIX_RESTART_* code, is left in MOONRAKER_RESTART_RC for a caller that has to
-# know the new config is loaded (image.sh's first-boot moonraker step).
+# know the new config is loaded (image.sh's first-boot moonraker step,
+# cleanup_install_copies).
 restart_moonraker() {
     log_info "Restarting Moonraker to apply configuration..."
     # shellcheck disable=SC2034  # consumed by image.sh (_image_first_boot_step)

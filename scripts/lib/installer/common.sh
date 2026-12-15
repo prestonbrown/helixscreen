@@ -42,6 +42,21 @@ HELIX_STATE_DIRS="/mnt/UDISK/helixscreen-state /mnt/UDISK/helixscreen /data/.hel
 # shellcheck disable=SC2034  # consumed by release.sh and uninstall.sh
 HELIX_ROLLBACK_CANDIDATES_DEFAULT="/mnt/UDISK /usr/data /mnt/data /data /user-resource /oem /userdata /var/tmp"
 
+# True when install tree $1 holds the user's settings itself: its
+# config/settings.json or config/helixscreen.env is a real file. Once
+# setup_config_symlink has run both are links into printer_data, and the tree
+# holds nothing a user would miss. It moves each file on its own, so one can be
+# a link while the other is still the only copy.
+install_tree_holds_settings() {
+    local _iths_file
+    for _iths_file in settings.json helixscreen.env; do
+        if [ -e "$1/config/$_iths_file" ] && [ ! -L "$1/config/$_iths_file" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 # Remove a state root that is now empty.
 #
 # The sweep above takes cache/ and logs/ but leaves the directory that held
@@ -1236,6 +1251,17 @@ retire_legacy_config_backups() {
             log_info "Removed superseded config backup: ${tier}/helixconfig.json.backup"
         fi
     done
+}
+
+# The copies of printer files this run took before editing them, one path a
+# line. Nothing reads them back: cleanup_install_copies deletes them once the
+# install is verified.
+INSTALL_COPIES=""
+
+# Record copy $1 for cleanup_install_copies.
+note_install_copy() {
+    INSTALL_COPIES="${INSTALL_COPIES}${1}
+"
 }
 
 # The directories Config::init searches for a rolling settings backup, one per

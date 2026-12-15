@@ -1895,14 +1895,9 @@ _restore_install_backup() {
        $SUDO mv "$INSTALL_BACKUP" "${INSTALL_DIR}"; then
         log_warn "Rollback complete. Previous installation restored."
         # Off-partition rollback: the cross-fs mv leaves an empty
-        # helixscreen-rollback/ dir behind. Remove it, but ONLY when its final
-        # component is exactly helixscreen-rollback (never a bare mount root —
-        # see the K2 /mnt/UDISK wipe incident).
+        # helixscreen-rollback/ dir behind.
         if [ -n "${HELIX_OFFSITE_ROLLBACK_DIR:-}" ]; then
-            case "$HELIX_OFFSITE_ROLLBACK_DIR" in
-                */helixscreen-rollback)
-                    rm -rf "$HELIX_OFFSITE_ROLLBACK_DIR" 2>/dev/null || $SUDO rm -rf "$HELIX_OFFSITE_ROLLBACK_DIR" 2>/dev/null || true ;;
-            esac
+            _remove_offsite_rollback_dir "$HELIX_OFFSITE_ROLLBACK_DIR"
         fi
         return 0
     fi
@@ -2440,7 +2435,17 @@ extract_release() {
                 HELIX_OFFSITE_ROLLBACK_DIR="${roomy}/helixscreen-rollback"
                 INSTALL_BACKUP="${HELIX_OFFSITE_ROLLBACK_DIR}/helixscreen"
                 if [ -e "$INSTALL_BACKUP" ]; then
-                    rm -rf "$INSTALL_BACKUP" 2>/dev/null || $SUDO rm -rf "$INSTALL_BACKUP" 2>/dev/null || true
+                    # An earlier update that died after its move left this tree.
+                    # If it still holds its own settings they may be the only copy.
+                    if install_tree_holds_settings "$INSTALL_BACKUP"; then
+                        if ! _set_aside_rollback_tree "$INSTALL_BACKUP"; then
+                            log_error "Could not move ${INSTALL_BACKUP} aside; it holds its own settings, so it was left in place"
+                            rm -rf "$extract_dir"
+                            exit 1
+                        fi
+                    else
+                        rm -rf "$INSTALL_BACKUP" 2>/dev/null || $SUDO rm -rf "$INSTALL_BACKUP" 2>/dev/null || true
+                    fi
                 fi
                 if ! $(file_sudo "$roomy") mkdir -p "$HELIX_OFFSITE_ROLLBACK_DIR" 2>/dev/null; then
                     log_error "Failed to create off-partition rollback dir at ${HELIX_OFFSITE_ROLLBACK_DIR}"
@@ -3024,7 +3029,11 @@ cleanup_old_install() {
         esac
     fi
 
-    # Clean both the standard .old and any timestamped fallback backups
+    # Clean both the standard .old and any timestamped fallback backups.
+    # An empty or root INSTALL_DIR would name ".old" in the working directory.
+    case "${INSTALL_DIR:-}" in
+        "" | /) log_warn "No install dir; not removing previous installation backups"; return 0 ;;
+    esac
     for _backup in "${INSTALL_DIR}.old" "${INSTALL_DIR}.old."*; do
         [ "$_backup" = "$_kept_previous" ] && continue
         if [ -d "$_backup" ]; then
@@ -3033,16 +3042,75 @@ cleanup_old_install() {
         fi
     done
 
-    # Clean the off-partition rollback backup (option B; tight-space upgrades).
-    # CRITICAL SAFETY GUARD: a past incident wiped a K2's /mnt/UDISK mount root
-    # via an unguarded rm -rf. Only ever remove a path whose final component is
-    # exactly "helixscreen-rollback" — never a bare mount root.
-    if [ -n "${HELIX_OFFSITE_ROLLBACK_DIR:-}" ] && [ -d "$HELIX_OFFSITE_ROLLBACK_DIR" ]; then
-        case "$HELIX_OFFSITE_ROLLBACK_DIR" in
-            */helixscreen-rollback)
-                rm -rf "$HELIX_OFFSITE_ROLLBACK_DIR" 2>/dev/null || $SUDO rm -rf "$HELIX_OFFSITE_ROLLBACK_DIR" 2>/dev/null || true
-                log_info "Cleaned up off-partition rollback backup: $HELIX_OFFSITE_ROLLBACK_DIR" ;;
-            *) log_warn "Refusing to remove unexpected rollback path: $HELIX_OFFSITE_ROLLBACK_DIR" ;;
-        esac
+    # The off-partition rollback backup (option B; tight-space upgrades): this
+    # run's, and any an earlier run that stopped after its swap left on a
+    # candidate mount, which this run may not have used. An earlier run's tree
+    # that still holds its own settings may be the only copy of them (its
+    # update died before the new tree moved in), so it stays.
+    if [ -n "${HELIX_OFFSITE_ROLLBACK_DIR:-}" ]; then
+        _remove_offsite_rollback_dir "$HELIX_OFFSITE_ROLLBACK_DIR"
     fi
+    local _coi_mount _coi_dir
+    for _coi_mount in ${HELIX_ROLLBACK_CANDIDATES:-$HELIX_ROLLBACK_CANDIDATES_DEFAULT}; do
+        _coi_dir="${_coi_mount%/}/helixscreen-rollback"
+        [ "$_coi_dir" = "${HELIX_OFFSITE_ROLLBACK_DIR:-}" ] && continue
+        if install_tree_holds_settings "${_coi_dir}/helixscreen"; then
+            _warn_kept_settings_tree "Keeping" "${_coi_dir}/helixscreen"
+            continue
+        fi
+        _remove_offsite_rollback_dir "$_coi_dir"
+    done
+}
+
+# Move off-partition rollback tree $1 (<mount>/helixscreen-rollback/helixscreen)
+# to the first free <mount>/helixscreen-rollback.kept.<n>, beside the rollback
+# dir rather than in it, so no sweep of helixscreen-rollback ever reaches it.
+# Says where it went. Returns non-zero if it could not be moved.
+_set_aside_rollback_tree() {
+    local _sart_base _sart_n=1
+    _sart_base="$(dirname "$1")"
+    while [ -e "${_sart_base}.kept.${_sart_n}" ]; do
+        _sart_n=$((_sart_n + 1))
+    done
+    mv "$1" "${_sart_base}.kept.${_sart_n}" 2>/dev/null ||
+        $SUDO mv "$1" "${_sart_base}.kept.${_sart_n}" 2>/dev/null || return 1
+    _warn_kept_settings_tree "Moved aside to" "${_sart_base}.kept.${_sart_n}"
+    return 0
+}
+
+# Say that install tree $2, which holds its own settings, was kept ($1 says
+# how), and how to get the settings back.
+_warn_kept_settings_tree() {
+    local _wkst_dest="printer_data/config/helixscreen"
+    if type klipper_config_dir >/dev/null 2>&1 && [ -n "$(klipper_config_dir)" ]; then
+        _wkst_dest="$(klipper_config_dir)/helixscreen"
+    fi
+    log_warn "$1 $2: an earlier install left its own settings there."
+    log_warn "  To restore them, copy $2/config/settings.json and helixscreen.env into ${_wkst_dest}/"
+}
+
+# True when $1 may be removed as an off-partition rollback dir.
+# CRITICAL SAFETY GUARD: an unguarded rm -rf once wiped a K2's /mnt/UDISK mount
+# root. Its final component must be exactly "helixscreen-rollback", so a bare
+# mount root never qualifies. Its parent must name something besides slashes,
+# so one directly under / is refused (/, //), and a path with a "." or ".."
+# component is refused outright, since /./ and /../ spell / too.
+_is_rollback_dir_path() {
+    case "$1" in
+        . | .. | ./* | ../* | */. | */.. | */./* | */../*) return 1 ;;
+        *[!/]*/helixscreen-rollback) return 0 ;;
+    esac
+    return 1
+}
+
+# Remove off-partition rollback dir $1 if it exists, through _is_rollback_dir_path.
+_remove_offsite_rollback_dir() {
+    [ -d "$1" ] || return 0
+    if _is_rollback_dir_path "$1"; then
+        rm -rf "$1" 2>/dev/null || $SUDO rm -rf "$1" 2>/dev/null || true
+        log_info "Cleaned up off-partition rollback backup: $1"
+    else
+        log_warn "Refusing to remove unexpected rollback path: $1"
+    fi
+    return 0
 }

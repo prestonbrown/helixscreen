@@ -53,7 +53,12 @@ echo "systemctl $*" >> /var/log/e2e-systemctl.log
 unit=""
 for a in "$@"; do case "$a" in -*) ;; *) unit="$a" ;; esac; done
 case "$1" in
-    start|restart) touch "/run/e2e-active-$unit" ;;
+    start|restart)
+        if [ -e "/run/e2e-fail-start-$unit" ]; then
+            echo "Job for $unit.service failed because the control process exited with error code." >&2
+            exit 1
+        fi
+        touch "/run/e2e-active-$unit" ;;
     stop) rm -f "/run/e2e-active-$unit" ;;
     is-active) [ -e "/run/e2e-active-$unit" ] || exit 3 ;;
     is-enabled) [ -e "/run/e2e-enabled-$unit" ] || exit 1 ;;
@@ -275,6 +280,9 @@ snap_resolve() {
     # Moonraker's updater points at the same root.
     grep -qx "\[update_manager helixscreen\]" "$s/root/printer_data/config/moonraker.conf"
     grep -qx "path: $INST" "$s/root/printer_data/config/moonraker.conf"
+    # Moonraker never restarted on that edit here, so the copy taken before it stays.
+    [ -f "$s/root/printer_data/config/moonraker.conf.bak.helixscreen" ] \
+        || fail "deleted the moonraker.conf copy before Moonraker restarted on the edit"
 
     # Config lives in printer_data, and the payload's config links to it.
     [ -f "$s$USER_CFG/helixscreen.env" ] || fail "no helixscreen.env in printer_data"
@@ -313,6 +321,13 @@ snap_resolve() {
     contains "systemctl start helixscreen" "$calls"
     grep -qx "ExecStart=$INST/bin/helix-launcher.sh" "$s$UNIT"
     grep -qx "path: $INST" "$s/root/printer_data/config/moonraker.conf"
+
+    # A verified update keeps no copy of the tree it replaced.
+    [ -z "$(find "$s$(dirname "$INST")" -maxdepth 1 -name "$(basename "$INST").old*" | head -1)" ] \
+        || fail "the previous install was kept after a verified update"
+    # Moonraker restarted on neither run's edit, so the install's copy stays.
+    [ -f "$s/root/printer_data/config/moonraker.conf.bak.helixscreen" ] \
+        || fail "deleted the moonraker.conf copy with no restart on the edit"
 }
 
 @test "install.sh e2e: a self-update keeps the running service and the local unit" {
@@ -533,6 +548,15 @@ $output"
     grep -q "FAIL Starting HelixScreen" "$(snap 1-install-fail-enable)/root/printer_data/logs/helixscreen-install.log" \
         || fail "the kept log has no FAIL marker"
     matches_golden fail-enable 1
+}
+
+@test "install.sh e2e: an update whose service never starts keeps the moonraker.conf copy" {
+    run_scenario_status install update-fail-start
+    contains "=== STEP 2: update-fail-start exit=1" "$output"
+    local s
+    s=$(snap 2-update-fail-start)
+    [ -f "$s/root/printer_data/config/moonraker.conf.bak.helixscreen" ] \
+        || fail "deleted the moonraker.conf copy of an install that never started"
 }
 
 # The tree and the changing systemctl calls step <n>-<name> left, compared

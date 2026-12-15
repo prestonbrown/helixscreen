@@ -1885,6 +1885,51 @@ remove_config_symlink() {
     return 0
 }
 
+# Delete the copies of printer files the install took while editing them:
+# this run's (INSTALL_COPIES) and those an earlier run left in the same
+# places. Only the names the installer gives them are deleted:
+#   <conf>.bak.helixscreen   moonraker.sh, before each moonraker.conf edit
+#   <cfg>.pre-helix          fix_ad5m_klipper_config, before the screw_thread fix
+# The copies uninstall restores from have other names and stay (init-script
+# .helix-bak, U1 .stock launchers, Forge-X logged-real, the webcam ledger).
+# A moonraker.conf copy goes only when this run restarted Moonraker after its
+# last edit and the restart came back done (MOONRAKER_RESTART_RC is 0;
+# copy_conf_before_edit clears it, restart_moonraker sets it). A run with no
+# restart keeps every copy, an earlier run's included: until Moonraker has
+# loaded the edit, the copy is what the user restores from if it rejects it.
+# Call once the install is verified (INSTALL_COMPLETE).
+cleanup_install_copies() {
+    local _cic_cfg="" _cic_copy
+    _cic_cfg="$(klipper_config_dir)"
+    {
+        printf '%s' "$INSTALL_COPIES"
+        if [ -n "$_cic_cfg" ]; then
+            echo "${_cic_cfg}/moonraker.conf.bak.helixscreen"
+        fi
+        if [ -n "${KLIPPER_HOME:-}" ]; then
+            echo "${KLIPPER_HOME}/printer_data/config/printer.cfg.pre-helix"
+            echo "${KLIPPER_HOME}/printer_data/config/printer.base.cfg.pre-helix"
+        fi
+        if [ -n "${HOST_MOONRAKER_USER_CONF:-}" ]; then
+            echo "${HOST_MOONRAKER_USER_CONF}.bak.helixscreen"
+        fi
+    } | awk '!seen[$0]++' | while IFS= read -r _cic_copy; do
+        [ -f "$_cic_copy" ] || continue
+        case "$_cic_copy" in
+            *.bak.helixscreen)
+                if [ "${MOONRAKER_RESTART_RC:-}" != 0 ]; then
+                    log_info "Moonraker has not restarted on the edited config; keeping its copy: $_cic_copy"
+                    continue
+                fi
+                ;;
+        esac
+        if rm -f "$_cic_copy" 2>/dev/null || $SUDO rm -f "$_cic_copy" 2>/dev/null; then
+            log_info "Removed the install's copy: $_cic_copy"
+        fi
+    done
+    return 0
+}
+
 # Fix known Klipper config issues on AD5M KlipperMod printers.
 # The AD5M ships with screw_thread: CW-M4 but the correct value is CCW-M4.
 # This causes SCREWS_TILT_CALCULATE to output inverted CW/CCW directions,
@@ -1925,12 +1970,14 @@ fix_ad5m_klipper_config() {
     log_info "Found incorrect screw_thread in: $target_file"
     log_info "  CW-M4 → CCW-M4 (AD5M bed screws need reverse direction)"
 
-    # Backup before modifying
+    # Backup before modifying; deleted once the install is verified
+    # (cleanup_install_copies).
     local backup_file="${target_file}.pre-helix"
     if [ ! -f "$backup_file" ]; then
         $SUDO cp "$target_file" "$backup_file"
         log_info "  Backup: $backup_file"
     fi
+    note_install_copy "$backup_file"
 
     # Fix: replace exactly "CW-M4" with "CCW-M4" on screw_thread lines only.
     # Anchored on line start (^) and end ($) to prevent matching CCW-M4.
