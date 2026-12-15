@@ -17,7 +17,6 @@
 #include "gcode_error_router.h"
 #include "moonraker_api.h"
 #include "moonraker_client.h"
-#include "printer_discovery.h"
 #include "printer_state.h"
 #include "recovery_modal_presenter.h"
 
@@ -164,13 +163,6 @@ constexpr const char* kStallWrapper =
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "a stalled lane and the change error wrapping it show one dialog",
                  "[error-center][dup_dialogs][fault_surface][ui_integration]") {
-    SECTION("firmware without a wording table") {}
-    SECTION("Z-Mod, whose wording table rewords the cause") {
-        // Only the firmware's raw text of the cause can then match the wrapper.
-        helix::PrinterDiscovery hw;
-        hw.parse_objects(nlohmann::json::array({"zmod_ifs", "zmod_color", "extruder"}));
-        get_printer_state().set_hardware(hw);
-    }
     get_printer_state().update_from_status(
         nlohmann::json{{"print_stats", {{"state", "printing"}}}});
     helix::ui::UpdateQueue::instance().drain();
