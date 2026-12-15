@@ -14,6 +14,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/filament_panel_test_access.h"
 #include "../test_helpers/modal_answer.h"
+#include "../test_helpers/scoped_env.h"
 #include "../test_helpers/scoped_shared_resource.h"
 #include "../test_helpers/zero_lane_numbering.h"
 #include "ams_backend_mock.h"
@@ -52,6 +53,9 @@ namespace {
 /// real FilamentPanel built over the real filament_panel.xml.
 struct TargetToolHarness {
     LVGLUITestFixture& fx;
+    // No filament system: the default persona's Happy Hare would take T<n> as
+    // its own lane change.
+    helix::ScopedEnv no_ams{"HELIX_MOCK_AMS", "none"};
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
     helix::PrinterState state;
     MoonrakerAPI api{client, state};
