@@ -2738,6 +2738,21 @@ def test_follower_stops_trying_a_plate_it_cannot_extract(plr, helix, monkeypatch
     assert len(calls) == 1 and plr.follower is None
 
 
+@pytest.mark.parametrize("status", ["completed", "cancelled"])
+def test_a_finished_3mf_job_removes_its_scratch_plate(plr, helix, monkeypatch, status):
+    monkeypatch.setattr(helix_plr, "FOLLOW_MIN_BYTES", 1000)
+    archive = printed_archive(helix.gc_path.parent, [(1, layered_gcode())])
+    plr._follow_executor = SyncExecutor()
+    added(plr)
+    tick(plr, **printing_from(archive, 2000))
+    tick(plr, 0.1, **printing_from(archive, 6000, layer=3))
+    scratch = helix_plr.plate_scratch_path(helix.gc_path)
+    assert scratch.exists()
+    finished(plr, status)
+    assert not scratch.exists()
+    assert not Path(str(scratch) + helix_plr.PLATE_SCRATCH_SOURCE_SUFFIX).exists()
+
+
 def test_follower_indexes_the_plate_of_a_printed_3mf(plr, helix, monkeypatch):
     monkeypatch.setattr(helix_plr, "FOLLOW_MIN_BYTES", 1000)
     data = layered_gcode()
