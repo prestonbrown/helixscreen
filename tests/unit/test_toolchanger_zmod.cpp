@@ -11,6 +11,7 @@
 #include "filament_op_execute.h"
 #include "filament_op_slot_resolver.h"
 #include "lane_source_store.h"
+#include "print_lifecycle_state.h"
 #include "printer_discovery.h"
 #include "standard_macros.h"
 #include "test_helpers/registered_backend.h"
@@ -754,6 +755,14 @@ TEST_CASE("Each head's feed command names its lane in the AFC that publishes it"
               (builtin ? "CHANGE_TOOL LANE=lane" + std::to_string(head + 1)
                        : "CHANGE_TOOL LANE=E" + std::to_string(head)));
     }
+}
+
+TEST_CASE("A C5 feed leaves the carriage alone, so a paused print may still load",
+          "[toolchanger][zmod][feed]") {
+    ToolChangerHelper tc(4);
+    wire_zmod_with(tc, zmod_c5_afclite_discovery());
+    REQUIRE(tc.traits().load_feeds_filament);
+    CHECK_FALSE(helix::print_blocks_filament_op(PrintState::Paused, tc.filament_ops_self_home()));
 }
 
 TEST_CASE("Without the afclite shim there is no feed", "[toolchanger][zmod][feed]") {

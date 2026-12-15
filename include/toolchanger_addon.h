@@ -196,6 +196,8 @@ struct ToolFeed {
     /// The gcode that unloads head n, same indexing. Empty entries (or an empty
     /// vector) mean the firmware has no unload for that head.
     std::vector<std::string> head_unload_gcode;
+    /// Feeding or unloading a docked head mounts it first, so each is a tool change.
+    bool mounts_head = false;
 
     /// The unload command for @p head, or empty when there is none.
     [[nodiscard]] const std::string& unload_for(int head) const {

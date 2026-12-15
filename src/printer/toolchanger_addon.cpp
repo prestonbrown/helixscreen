@@ -141,6 +141,9 @@ struct Provider {
     /// mounting a docked head, heating, retracting and putting the carriage
     /// back. Returns empty when this printer does not offer it for @p head.
     std::string (*unload_gcode)(const PrinterDiscovery& hw, int head);
+    /// feed_gcode and unload_gcode mount a docked head themselves: each one is a
+    /// tool change, which a paused print must not get.
+    bool feed_mounts_head;
 };
 
 // --- MedusaHC ---------------------------------------------------------------
@@ -394,25 +397,26 @@ const std::vector<Provider>& providers() {
          "T", medusa_unselect_gcode, /*owns_swap=*/true, nullptr, nullptr,
          /*feeds_through_mount=*/true, kMedusaResumeMinNozzleC, medusa_clean_gcode,
          kMedusaResumeCommand, /*toolchanger_is_a_view=*/false, ToolheadStyle::MEDUSAHC,
-         /*unload_gcode=*/nullptr},
+         /*unload_gcode=*/nullptr, /*feed_mounts_head=*/false},
         {kZmodC5ProviderName, zmod_c5_detect, zmod_c5_status_objects, nullptr, nullptr,
          "_T_IN T=", zmod_c5_unselect_gcode, /*owns_swap=*/true, zmod_c5_material_write,
          zmod_c5_feed_gcode, /*feeds_through_mount=*/false, /*resume_min_nozzle_c=*/0, nullptr,
          /*resume_command=*/nullptr, /*toolchanger_is_a_view=*/false, ToolheadStyle::AUTO,
-         /*unload_gcode=*/nullptr},
+         /*unload_gcode=*/nullptr, /*feed_mounts_head=*/false},
         {"Reforge", reforge_detect, /*status_objects=*/nullptr, nullptr, nullptr,
          // HEAD_LABEL_OK: the add-on's own select command for a toolchanger whose tools are its
          // heads
          "SELECT_TOOL T=", reforge_unselect_gcode, /*owns_swap=*/true, nullptr, nullptr,
          /*feeds_through_mount=*/false, /*resume_min_nozzle_c=*/0, nullptr,
          /*resume_command=*/nullptr, /*toolchanger_is_a_view=*/true, ToolheadStyle::AUTO,
-         /*unload_gcode=*/nullptr},
+         /*unload_gcode=*/nullptr, /*feed_mounts_head=*/false},
         // Its own T<n> / PARK_CURRENT_TOOL swap the heads. The firmware
         // publishes no [toolchanger]; one a config shim adds is only a view.
         {kZrProviderName, zr_detect, zr_status_objects, nullptr, nullptr, "T", zr_unselect_gcode,
          /*owns_swap=*/true, nullptr, zr_feed_gcode, /*feeds_through_mount=*/false,
          /*resume_min_nozzle_c=*/0, zr_clean_gcode, /*resume_command=*/nullptr,
-         /*toolchanger_is_a_view=*/true, ToolheadStyle::AUTO, zr_unload_gcode},
+         /*toolchanger_is_a_view=*/true, ToolheadStyle::AUTO, zr_unload_gcode,
+         /*feed_mounts_head=*/true},
     };
     return table;
 }
@@ -1063,6 +1067,7 @@ ToolFeed resolve_tool_feed(const PrinterDiscovery& hw) {
     }
     ToolFeed feed;
     feed.provider_name = p->name;
+    feed.mounts_head = p->feed_mounts_head;
     // Z-Mod feeds per AFC lane; a changer whose firmware feeds each head
     // directly (WonderMaker ZR) publishes no lanes, so its heads are its tools.
     const auto& lanes = hw.afc_lane_names();

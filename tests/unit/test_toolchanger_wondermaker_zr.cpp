@@ -12,6 +12,7 @@
 
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend.h"
+#include "print_lifecycle_state.h"
 #include "printer_discovery.h"
 #include "tool_offsets.h"
 #include "toolchanger_addon.h"
@@ -217,6 +218,22 @@ TEST_CASE("A ZR head with filament is an unload target the firmware runs",
     // A docked head: the firmware's unload mounts it itself.
     REQUIRE(tc.unload_filament(1).success());
     CHECK(tc.sent().back() == "UNLOAD_FILAMENT T=1");
+}
+
+TEST_CASE("A paused print refuses the ZR's mounting load and unload",
+          "[toolchanger][wondermaker_zr][feed]") {
+    // Each one mounts a docked head: a tool change in the middle of the job.
+    ToolChangerHelper mounting(4);
+    wire_zr(mounting, zr_discovery(/*mounting_load=*/true));
+    CHECK(helix::print_blocks_filament_op(PrintState::Paused, mounting.filament_ops_self_home()));
+    CHECK_FALSE(
+        helix::print_blocks_filament_op(PrintState::Idle, mounting.filament_ops_self_home()));
+
+    // Stock macros offer no load or unload, so a pause keeps the usual rule.
+    ToolChangerHelper stock(4);
+    wire_zr(stock, zr_discovery(/*mounting_load=*/false));
+    CHECK_FALSE(
+        helix::print_blocks_filament_op(PrintState::Paused, stock.filament_ops_self_home()));
 }
 
 namespace to_ = helix::tool_offsets;

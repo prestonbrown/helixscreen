@@ -178,7 +178,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
         return t;
     }();
     /// A feed and an unload command, both owning their heat (WonderMaker ZR):
-    /// the UI preheats neither way, and the firmware mounts a docked head.
+    /// the UI preheats neither way.
     static constexpr BackendTraits kTraitsWithFeedAndUnload = [] {
         BackendTraits t = kTraitsWithFeed;
         t.supports_auto_heat_on_unload = true;
@@ -189,6 +189,11 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
                                                                         : kTraitsWithFeed)
                           : mounts_to_feed_  ? kTraitsMountFeed
                                              : kTraits;
+        // A firmware feed that mounts a docked head changes tools, which a paused
+        // print cannot absorb: refused while paused, as on MedusaHC.
+        if (tool_feed_.present && tool_feed_.mounts_head) {
+            t.filament_ops_self_home = true;
+        }
         t.tool_number_style = tool_number_style_;
         t.toolhead_style_hint = head_style_;
         return t;
