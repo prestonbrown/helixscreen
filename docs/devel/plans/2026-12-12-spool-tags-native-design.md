@@ -33,7 +33,7 @@ comes after, worked out between him and Preston.
 | 2 | A stable `lane` field (producer lane name) in `choices.slots` and `info.slots` | The who-assigns rule matches by lane name, never by label |
 | 3 | RPC endpoints `rescan`, `prompt`, `create_spool`, `write`, `write_cancel` | No `NFC_*` gcode from HelixScreen at all, so no gcode built from tag or user text |
 | 4 | lanetag-helixscreen checks `helix.printer.native("lanetag_klipper")` before taking the lease; when true it drops its picker, lease renewal and slot-menu items, and keeps Station Wi-Fi, the scale and the PA card | Never two pickers on a HelixScreen with the native integration |
-| 5 | The lease holder is the lane writer under `lane_data: auto`; the timed rewrites in `lane_data.py` go | One writer per lane record, no race against our re-read |
+| 5 | The `helixscreen-native` lease holder is the lane writer under `lane_data: auto` (a `helixscreen` lease from the plugin leaves lanetag writing `lane_data`); the timed rewrites in `lane_data.py` go | One writer per lane record, no race against our re-read |
 | 6 | Registry: a Moonraker DB namespace written from the Klipper side, no Moonraker component (Zmod chroot, Kiln, U1 and T1 are four different install stories) | HelixScreen reads the namespace and edits through lanetag endpoints |
 | Dave's ask | The native integration leases as `helixscreen-native`, not `helixscreen`: his plugin keeps leasing as `helixscreen`, and lanetag must keep writing `lane_data` for it | Lease client id below; we agree |
 
@@ -53,10 +53,10 @@ own apply on spool activation steps aside (decision P8).
 
 | Where | What |
 |---|---|
-| lanetag-klipper lanetag-klipper `klipper_plugin.py` (`LaneTagKlipper`) | Klipper extra. Status object `lanetag_klipper`; `NFC_*` gcode; webhooks endpoints `lanetag_klipper/{scan,assign,cancel,info,screen}`; platform rows (`platforms/`: generic Klipper incl. AFC, Zmod IFS, Snapmaker U1, FLSUN T1, Kiln) decide what a "slot" is and how a spool is assigned |
-| lanetag-klipper lanetag-klipper `lane_tags.py` (`LaneTags`) | `lane_tags lanetag_klipper`, the reader part of our Lane Status Surface spec (SPEC.md section 2.4) |
+| lanetag-klipper `klipper_plugin.py` (`LaneTagKlipper`) | Klipper extra. Status object `lanetag_klipper`; `NFC_*` gcode; webhooks endpoints `lanetag_klipper/{scan,assign,cancel,info,screen}`; platform rows (`platforms/`: generic Klipper incl. AFC, Zmod IFS, Snapmaker U1, FLSUN T1, Kiln) decide what a "slot" is and how a spool is assigned |
+| lanetag-klipper `lane_tags.py` (`LaneTags`) | `lane_tags lanetag_klipper`, the reader part of our Lane Status Surface spec (SPEC.md section 2.4) |
 | lanetag-klipper `python/lanetag/tag_writer.py` | OpenSpool (NTAG, one JSON NDEF record), OpenPrintTag (ISO 15693, with used weight in aux). Refuses vendor and locked tags |
-| lanetag-klipper lanetag-klipper `spoolman.py` (`Spoolman`) | Lookup by Spoolman tag table (0.27+), `card_uids` extra field, `nfc_id`; `bind_uid`, `create_spool` |
+| lanetag-klipper `spoolman.py` (`Spoolman`) | Lookup by Spoolman tag table (0.27+), `card_uids` extra field, `nfc_id`; `bind_uid`, `create_spool` |
 | HelixScreen `include/lane_tags.h#Board` | Already subscribes every `lane_tags <name>` object and parses `readers`, `lanes`, `pending` (`src/printer/ams_backend.cpp` adds the objects). Nothing shows `pending` yet |
 | HelixScreen `include/spool_tag_pairings.h#ISpoolTagPairings`, `include/tag_spool_pairing.h#SpoolTagPairingTracker` | UID to Spoolman spool pairing for per-lane readers; skipped for shared readers |
 | HelixScreen `include/ams_tag_reading.h#TagReading` | Per-slot tag fields, provenance badges in the lane editor, `reset_to_tag()` |
@@ -199,7 +199,7 @@ only through lanetag's endpoints, so lanetag is its one writer.
 | Lives in lanetag-klipper | Stays in HelixScreen |
 |---|---|
 | Spool records without Spoolman (fields below) | Which spool is in which lane: the lane record (`lane_data` via `FilamentSlotOverrideStore`), referencing the spool as `{"tracker": "lanetag", "id": "<id>"}` (SPEC.md section 6 `spool` ref) |
-| Deduction, Klipper-side so it runs with the screen off: the active lane plus filament used on the platforms he models | Display, editing through the existing Spoolman views (renamed tracker-neutral, Decision below) |
+| Deduction, Klipper-side so it runs with the screen off: the active lane plus filament used on the platforms he models | Display, editing through the existing Spoolman views (renamed tracker-neutral, decision P2 below) |
 | UID lookup for its own scans (registry first when Spoolman is absent) | The feed-signal record, as an input for platforms lanetag does not model (below) |
 | Export to Spoolman | |
 
@@ -257,7 +257,7 @@ HelixPrint plugin when the lanetag registry is active (open question P6).
 
 Home (decision P10): the Lane Status Surface spec, as a tracker-neutral "local spool record"
 section beside section 6's spool ref, with the export-to-Spoolman mapping next to it. The
-spec draft (`prestonbrown/lane-status-spec` branch `draft/local-spool-record`, SPEC.md 6.1)
+spec draft (lane-status-spec PR #12, SPEC.md section 6.1)
 supersedes the table below where they differ: the record keeps Spoolman's spool object nesting
 and names (`filament.*`, `filament.vendor.*`, `color_hex` without `#`, ISO 8601 dates), `id`
 is a string, remaining weight is derived and not stored, and export bookkeeping such as a
@@ -349,7 +349,7 @@ registry schema; then he builds the registry.
 | Phase | Ships | Needs from Dave | Target |
 |---|---|---|---|
 | 0. Contract | Contract section and vectors in the spec repo | Items 1-5 in a lanetag release with `contract: "1.0"`; the plugin's native check | Before our phase 1 lands |
-| 1. Read | Provider row, status parse, lease as `helixscreen-native`, picker, who-assigns rule, consumed call, slot-menu "Scan tag for this slot", reader row, toast, mock mode, PA step-aside under lanetag's override (P8) | Contract 1.0 (plus the override status field) | 1.2 |
+| 1. Read | Provider row, status parse, lease as `helixscreen-native`, picker, who-assigns rule, consumed call, slot-menu "Scan tag for this slot", reader row, toast, mock mode, PA step-aside under lanetag's override (P8) | Contract 1.0; the step-aside needs `pa_override` (a 1.x minor; missing reads as off) | 1.2 |
 | 2. Remember | Registry spools in the renamed spool views, lanes linked by tracker ref, remaining weight shown, export button | Registry schema (joint), registry + deduction + endpoints | 1.2 if Dave's lands by the 1.2 cut |
 | 3. Write | "Write tag" in slot menu and lane editor, progress from `write` | `write` RPC (agreed) | 1.2 if it fits |
 | 4. Later | Box readers (CFS, ACE, U1) feed UIDs to the registry; multi-record format; per-lane LaneTag readers via `tags.lanes` | Format work | after 1.2 |
@@ -396,25 +396,28 @@ HelixScreen adds no listener; it calls Moonraker as an authenticated client. Not
 
 ## Open questions
 
-**For Preston** (P1, P2, P3, P5, P7 and P8 are decided; see Decisions below)
+**For Preston** (P1, P2, P3, P5, P7, P8 and P10 are decided; see Decisions below)
 - **P4.** Should HelixScreen refuse to draw its picker when the `lanetag` plugin is enabled at a
   version without the native check, or rely on Dave's release timing?
 - **P6.** Feed-signal record v2 for lanetag (lane names, tracker refs, lane-system signals,
   written without HelixPrint), or point Dave at `lane_status.current_lane` and the native
   objects his platforms read? (Draft: ask Dave which platforms he needs it for first.)
-- **P9.** The registry field list above is a first cut for the joint schema talk: anything to
-  add or drop before it goes to Dave?
+- **P9.** The local spool record in lane-status-spec PR #12 (SPEC.md section 6.1, which
+  supersedes the field table above) is a first cut for the joint schema talk: anything to add
+  or drop before it goes to Dave?
 
 **For Dave** (asks 1-6 of the first draft are agreed; see the table at the top)
 1. The consumed call's name and params: `{"lane", "uid"}` plus the linked spool ref?
 2. Both leases live (`helixscreen` from an old plugin, `helixscreen-native`): native takes the
    writer role and suppresses the plugin's picker, or does the plugin just keep its own?
 3. Contract versioning as proposed (REFERENCE.md section, `contract` field, shared vectors)?
-4. Registry: the field list and export mapping above as the starting point; cap and pruning;
+4. Registry: the local spool record and export mapping in lane-status-spec PR #12 (SPEC.md
+   section 6.1) as the starting point; cap and pruning;
    namespace and key layout (one key per spool plus a meta key with `next_id` and revision).
 5. Which platforms need the feed-signal record as a deduction input?
-6. A status field saying the PA override is on (say `pa_override: bool` in `lanetag_klipper`,
-   contract 1.x), so HelixScreen knows when to step aside (decision P8).
+6. A status field saying the PA override is on (`pa_override: bool` in `lanetag_klipper`), so
+   HelixScreen knows when to step aside (decision P8). It can arrive in any 1.x minor: a
+   missing `pa_override` reads as the override off.
 
 ## Decisions
 
@@ -433,11 +436,12 @@ HelixScreen adds no listener; it calls Moonraker as an authenticated client. Not
 - **P8, pressure advance:** lanetag owns PA when its override is on. HelixScreen then skips its
   own apply on spool activation (`pa::should_auto_apply_on_activation` answers no) and shows
   the extruder's PA read-only, with lanetag named as the source. With the override off,
-  HelixScreen's PA works as today. Needs the status field in Dave question 6.
+  HelixScreen's PA works as today. Needs the status field in Dave question 6; a contract 1.x
+  without `pa_override` reads as the override off, so the 1.0 floor holds.
 - **P10, where the registry schema lives:** the field list is a tracker-neutral "local spool
   record" section in the Lane Status Surface spec, beside section 6's spool ref, with the
   export-to-Spoolman mapping beside it. Storage layout, endpoints, the lease and the `contract`
   field go in lanetag's REFERENCE.md section.
 
 **Preston, 2026-12-12**
-Registry spools may appear in the spool panel, but only once that panel is renamed to something tracker-neutral ("Filament Tracking" or "Filament Management"); it is not Spoolman-only any more. Phase 2 includes the rename (title, nav entry, settings label, docs, every locale).
+- **P2, spool panel:** registry spools may appear in the spool panel, but only once that panel is renamed to something tracker-neutral ("Filament Tracking" or "Filament Management"); it is not Spoolman-only any more. Phase 2 includes the rename (title, nav entry, settings label, docs, every locale).
