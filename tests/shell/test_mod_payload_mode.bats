@@ -324,6 +324,19 @@ moonraker_reads() {
     [[ "$output" == *"settings live inside"* ]] || fail "the skip does not say why: $output"
 }
 
+@test "payload install: an env file inside the root keeps the updater off" {
+    updatable_payload
+    moonraker_reads supported
+    rm -f "$INSTALL_DIR/config/helixscreen.env"
+    printf 'HELIX_KEY=only\n' > "$INSTALL_DIR/config/helixscreen.env"
+    [ -L "$INSTALL_DIR/config/settings.json" ] || fail "fixture: settings.json is not a link"
+
+    run configure_moonraker_updates "ad5m"
+
+    refute_grep 'update_manager helixscreen' "$HOST_MOONRAKER_USER_CONF"
+    [[ "$output" == *"settings live inside"* ]] || fail "the skip does not say why: $output"
+}
+
 @test "payload install: a root the mod's Moonraker cannot reach keeps the updater off" {
     updatable_payload
     moonraker_reads supported
