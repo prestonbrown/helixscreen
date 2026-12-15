@@ -170,8 +170,12 @@ TEST_CASE_METHOD(BypassLoadSidebarFixture,
     }
     backend_->set_filament_loaded_for_testing(false);
 
-    SECTION("a gate selected: Load loads it with no picker") {
+    SECTION("a gate selected: Load names it and loads it with no picker") {
         REQUIRE(backend_->select_slot(2).success());
+        load_button();
+        lv_subject_t* label = lv_xml_get_subject(nullptr, "ams_sidebar_load_direct_text");
+        REQUIRE(label != nullptr);
+        CHECK(std::string(lv_subject_get_string(label)).find('2') != std::string::npos);
         tap_load();
         helix::ui::UpdateQueue::instance().drain();
         CHECK(head_picker() == nullptr);

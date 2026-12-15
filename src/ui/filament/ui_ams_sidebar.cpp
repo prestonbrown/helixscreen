@@ -22,6 +22,7 @@
 #include "active_material_provider.h"
 #include "ams_backend.h"
 #include "ams_gate_selector.h"
+#include "ams_lane_nouns.h"
 #include "ams_narration_matcher.h"
 #include "ams_state.h"
 #include "ams_step_model.h"
@@ -34,6 +35,7 @@
 #include "core/observer_factory.h"
 #include "core/static_subject_registry.h"
 #include "core/subject.h"
+#include "display_numbering.h"
 #include "fault_surface_correlation.h"
 #include "filament_database.h"
 #include "filament_op_dispatch.h"
@@ -375,6 +377,9 @@ HELIX_PSRAM_BSS helix::Subject s_unload_hidden{};
 HELIX_PSRAM_BSS helix::Subject s_unload_picks{};
 // 1 while Load loads a slot with no picker (direct_load_slot()).
 HELIX_PSRAM_BSS helix::Subject s_load_direct{};
+/// The direct Load's label: "Load", or "Load Gate 2" when it loads a selected gate.
+HELIX_PSRAM_BSS helix::Subject s_load_direct_text{};
+HELIX_PSRAM_BSS char s_load_direct_text_buf[64];
 HELIX_PSRAM_BSS helix::Subject s_mount_hidden{};
 HELIX_PSRAM_BSS helix::Subject s_mount_disabled{};
 HELIX_PSRAM_BSS helix::Subject s_park_hidden{};
@@ -427,6 +432,7 @@ void reset_button_gating_subjects() {
     lv_subject_set_int(&s_stepper_shown, 0);
     lv_subject_set_int(&s_mounted_shown, 0);
     lv_subject_set_string(&s_mounted_text, "");
+    lv_subject_set_string(&s_load_direct_text, lv_tr("Load"));
 }
 
 void init_button_gating_subjects() {
@@ -448,6 +454,8 @@ void init_button_gating_subjects() {
     }
     s_action_reason.init_string(s_action_reason_buf, nullptr, sizeof(s_action_reason_buf), "");
     s_mounted_text.init_string(s_mounted_text_buf, nullptr, sizeof(s_mounted_text_buf), "");
+    s_load_direct_text.init_string(s_load_direct_text_buf, nullptr, sizeof(s_load_direct_text_buf),
+                                   "");
     reset_button_gating_subjects();
     s_subjects.publish("ams_sidebar_unload_disabled", &s_unload_disabled);
     s_subjects.publish("ams_sidebar_load_disabled", &s_load_disabled);
@@ -457,6 +465,7 @@ void init_button_gating_subjects() {
     s_subjects.publish("ams_sidebar_unload_hidden", &s_unload_hidden);
     s_subjects.publish("ams_sidebar_unload_picks", &s_unload_picks);
     s_subjects.publish("ams_sidebar_load_direct", &s_load_direct);
+    s_subjects.publish("ams_sidebar_load_direct_text", &s_load_direct_text);
     s_subjects.publish("ams_sidebar_mount_hidden", &s_mount_hidden);
     s_subjects.publish("ams_sidebar_mount_disabled", &s_mount_disabled);
     s_subjects.publish("ams_sidebar_park_hidden", &s_park_hidden);
@@ -1752,7 +1761,16 @@ void AmsOperationSidebar::refresh_button_gating() {
     lv_subject_set_int(&s_unload_hidden, actions.unload.visible ? 0 : 1);
     lv_subject_set_int(&s_unload_disabled, actions.unload.enabled ? 0 : 1);
     lv_subject_set_int(&s_unload_picks, actions.unload_opens_picker ? 1 : 0);
-    lv_subject_set_int(&s_load_direct, direct_load_slot() ? 1 : 0);
+    const std::optional<int> direct = direct_load_slot();
+    lv_subject_set_int(&s_load_direct, direct ? 1 : 0);
+    const AmsBackend* direct_backend = AmsState::instance().get_backend();
+    const std::string direct_text =
+        direct && *direct >= 0 && direct_backend
+            ? fmt::format(fmt::runtime(lv_tr("Load {}")),
+                          helix::ui::active_tool_lane_label(
+                              helix::lane_noun_for(*direct_backend, *direct), *direct))
+            : std::string(lv_tr("Load"));
+    lv_subject_set_string(&s_load_direct_text, direct_text.c_str());
     lv_subject_set_int(&s_mount_hidden, actions.mount.visible ? 0 : 1);
     lv_subject_set_int(&s_mount_disabled, actions.mount.enabled ? 0 : 1);
     lv_subject_set_int(&s_park_hidden, actions.park.visible ? 0 : 1);

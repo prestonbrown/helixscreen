@@ -312,8 +312,9 @@ compute_machine_op_gating(bool print_blocks_op, bool reset_moves_filament, bool 
  *
  * - The bypass spool while bypass is engaged.
  * - On a one-head machine whose selector the user moves (supports_gate_select()), the
- *   selected gate while nothing is loaded and the gate is not empty: selecting a gate is
- *   how that user says what Load loads. plan_load() sends it as a plain Load.
+ *   selected gate while nothing is loaded and the firmware reads filament there: selecting
+ *   a gate is how that user says what Load loads. plan_load() sends it as a plain Load.
+ *   A gate of unknown status opens the picker.
  *
  * nullopt opens the picker.
  */
@@ -328,7 +329,8 @@ compute_machine_op_gating(bool print_blocks_op, bool reset_moves_filament, bool 
         return std::nullopt;
     }
     const SlotInfo* slot = sys.get_slot_global(sys.current_slot);
-    if (!slot || slot->status == SlotStatus::EMPTY) {
+    if (!slot ||
+        (slot->status != SlotStatus::AVAILABLE && slot->status != SlotStatus::FROM_BUFFER)) {
         return std::nullopt;
     }
     return sys.current_slot;

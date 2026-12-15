@@ -663,5 +663,10 @@ TEST_CASE("Load with no picker: the bypass spool, or a selected gate with nothin
     CHECK_FALSE(resolve_direct_load_slot(sys_with(-1, false, avail), false, true, false));
     CHECK_FALSE(
         resolve_direct_load_slot(sys_with(2, false, SlotStatus::EMPTY), false, true, false));
+    // A gate nobody has checked: the picker, not a one-tap heat and load.
+    CHECK_FALSE(
+        resolve_direct_load_slot(sys_with(2, false, SlotStatus::UNKNOWN), false, true, false));
+    CHECK(resolve_direct_load_slot(sys_with(2, false, SlotStatus::FROM_BUFFER), false, true,
+                                   false) == 2);
     CHECK_FALSE(resolve_direct_load_slot(sys_with(2, false, avail), false, true, true));
 }
