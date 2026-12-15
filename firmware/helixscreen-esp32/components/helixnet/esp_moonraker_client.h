@@ -64,6 +64,10 @@ class EspMoonrakerClient final : public IMoonrakerClient {
         return url_;
     }
     void set_auto_reconnect(bool enabled) override;
+    /// Replaces what connect() stored, as connect() does: written on the
+    /// caller's thread, read by the websocket task's next event.
+    void set_connection_callbacks(helix::SharedCallback<void()> on_connected,
+                                  helix::SharedCallback<void()> on_disconnected) override;
 
     /// Receives every drop of an established connection that will be
     /// reconnected, on the websocket task, with how long the connection had
