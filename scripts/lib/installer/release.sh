@@ -11,24 +11,19 @@
 [ -n "${_HELIX_RELEASE_SOURCED:-}" ] && return 0
 _HELIX_RELEASE_SOURCED=1
 
-# Run wget with arguments @..., once. GNU wget retries a failed request up to
-# 20 times by default, which stalls an unreachable host for minutes, so it is
-# told --tries=1; a BusyBox wget never retries, and one built without long
-# options refuses the flag, so it is not. Whether wget is GNU's is probed once.
-_GNU_WGET=""
-helix_wget() {
-    if [ -z "$_GNU_WGET" ]; then
-        _GNU_WGET=no
-        case "$(wget --version 2>/dev/null)" in
-            "GNU Wget"*) _GNU_WGET=yes ;;
-        esac
-    fi
-    if [ "$_GNU_WGET" = yes ]; then
-        wget --tries=1 "$@"
-    else
-        wget "$@"
-    fi
-}
+# helix_wget (wget once, in English). The bundled installer carries it as a module of
+# its own; sourced on its own, this file brings it along.
+if [ -z "${_HELIX_BUNDLED_INSTALLER:-}" ]; then
+    # shellcheck disable=SC3028  # BASH_SOURCE under bash (the tests); LIB_DIR under ash
+    _helix_release_sh="${BASH_SOURCE:-${LIB_DIR:-scripts/lib/installer}/release.sh}"
+    # No dirname: a caller may source this with a PATH that has nothing but the shell.
+    case "$_helix_release_sh" in
+        */*) _helix_release_sh="${_helix_release_sh%/*}" ;;
+        *) _helix_release_sh="." ;;
+    esac
+    # shellcheck source=scripts/lib/installer/helix_print_conf.sh
+    . "$_helix_release_sh/helix_print_conf.sh"
+fi
 
 # R2 CDN configuration (overridable via environment)
 : "${R2_BASE_URL:=https://releases.helixscreen.org}"
