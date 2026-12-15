@@ -94,15 +94,17 @@ class PlrStatusClient : public MoonrakerClientMock {
         if (!snapshot_file.empty()) {
             snapshot = {{"job_id", "job1"}, {"filename", snapshot_file}, {"layer", 12}};
         }
-        success_cb(json{{"result",
-                         {{"saving", true},
-                          {"snapshot", snapshot},
-                          {"resume_unaccounted", resume_unaccounted}}}});
+        json result = {{"saving", true}, {"snapshot", snapshot}};
+        if (resume_unaccounted) {
+            result["resume_unaccounted"] = *resume_unaccounted;
+        }
+        success_cb(json{{"result", result}});
         return 0;
     }
 
     std::string snapshot_file;
-    bool resume_unaccounted = false;
+    /// nullopt: an older plugin that does not send the field.
+    std::optional<bool> resume_unaccounted = false;
 
   private:
     std::optional<MoonrakerError> refusal_;
@@ -206,6 +208,24 @@ TEST_CASE("the startup sweep keeps everything when the printer's clock is unset"
     cleanup_stale_helix_temp_files(&api);
 
     CHECK(api.staging->deleted.empty());
+}
+
+TEST_CASE("the startup sweep treats an older plugin's silence on lost job records as unknown",
+          "[print_completion][staging][plr]") {
+    PlrStatusClient client;
+    client.resume_unaccounted = std::nullopt;
+    PrinterState state;
+    state.init_subjects(false);
+    StagingAPI api(client, state);
+    const double printer_now = 1625000000.0;
+    api.staging->modified["e.gcode"] = printer_now;
+    api.staging->modified[".helix_temp/modified_1p_a.gcode"] = printer_now - 3600;
+    api.staging->modified["helix_staging/modified_2p_b.gcode"] = printer_now - 8 * 24 * 3600;
+
+    cleanup_stale_helix_temp_files(&api);
+
+    CHECK(api.staging->deleted ==
+          std::vector<std::string>{"gcodes/helix_staging/modified_2p_b.gcode"});
 }
 
 TEST_CASE("the startup sweep runs in full without the HelixPrint plugin",
