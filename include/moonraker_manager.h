@@ -133,7 +133,7 @@ class MoonrakerManager {
      * @brief Make the client's live connection this session's again
      *
      * A connection test (the setup wizard's) connects the client with its own
-     * callbacks and no auto-reconnect. Without this, the next Klipper restart
+     * callbacks, a short dial timeout and no auto-reconnect. Without this, the next Klipper restart
      * runs the test's callback instead of discovery, and nothing re-subscribes
      * (#2320). Keeps the connection as it is.
      */
@@ -545,6 +545,9 @@ class MoonrakerManager {
 #endif
 
     // Destruction flag for async callback safety [L012]
+    /// moonraker_connection_timeout_ms as configure_timeouts() read it.
+    uint32_t m_connection_timeout_ms = kDefaultConnectionTimeoutMs;
+    static constexpr uint32_t kDefaultConnectionTimeoutMs = 10000;
     std::shared_ptr<std::atomic<bool>> m_alive = std::make_shared<std::atomic<bool>>(true);
 
     // Generation guard for callbacks that must run on the main thread. Used by

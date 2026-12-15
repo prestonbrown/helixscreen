@@ -193,6 +193,9 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     /// The last set_auto_reconnect() value.
     bool auto_reconnect = true;
 
+    /// The last set_connection_timeout() value; 0 before any.
+    uint32_t connection_timeout_ms = 0;
+
     /// Deliver @p msg to every handler registered for @p method. As on the real
     /// client, register_notify_update() subscribers also get notify_status_update
     /// and notify_filelist_changed.
@@ -433,7 +436,9 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     }
     void set_state_change_callback(
         std::function<void(helix::ConnectionState, helix::ConnectionState)>) override {}
-    void set_connection_timeout(uint32_t) override {}
+    void set_connection_timeout(uint32_t timeout_ms) override {
+        connection_timeout_ms = timeout_ms;
+    }
     void set_default_request_timeout(uint32_t) override {}
     void configure_timeouts(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) override {}
     void process_timeouts() override {}
