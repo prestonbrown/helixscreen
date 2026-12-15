@@ -22,7 +22,10 @@ std::optional<std::string> gcode_param_value(std::string_view line, std::string_
 bool is_traditional_gcode(std::string_view command);
 
 /// One parameter of @p command written the way Klipper parses it for that
-/// command: KEYVALUE for a traditional command, KEY=VALUE otherwise.
-std::string gcode_param_arg(std::string_view command, std::string_view key, std::string_view value);
+/// command: KEYVALUE for a traditional command, KEY=VALUE otherwise. nullopt
+/// when a traditional command cannot carry @p value: Klipper splits its
+/// parameters at letters and spaces, so only a number survives (S250, X-1.5).
+std::optional<std::string> gcode_param_arg(std::string_view command, std::string_view key,
+                                           std::string_view value);
 
 } // namespace helix::gcode

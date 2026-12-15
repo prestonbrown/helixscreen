@@ -50,3 +50,14 @@ TEST_CASE("A traditional macro gets letter-value params, an extended one KEY=VAL
     r.params = {{"EXTRUDER_TEMP", "250"}};
     CHECK(helix::build_macro_gcode("LOAD_FILAMENT", r) == "LOAD_FILAMENT EXTRUDER_TEMP=250");
 }
+
+TEST_CASE("A traditional macro drops a param Klipper would split, and keeps the numbers",
+          "[gcode_params][macro]") {
+    helix::MacroParamResult r;
+    // Klipper would read MATERIALPLA as one key, and "1 2" as two params.
+    r.params = {{"MATERIAL", "PLA"}, {"MSG", "1 2"}, {"S", "250"}, {"X", "-1.5"}, {"E", ".4"}};
+    CHECK(helix::build_macro_gcode("M600", r) == "M600 E.4 S250 X-1.5");
+    // An extended command still carries any value.
+    r.params = {{"MATERIAL", "PLA"}};
+    CHECK(helix::build_macro_gcode("LOAD_FILAMENT", r) == "LOAD_FILAMENT MATERIAL=PLA");
+}

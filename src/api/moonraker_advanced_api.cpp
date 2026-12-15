@@ -3212,8 +3212,12 @@ void MoonrakerAdvancedAPI::execute_macro(const std::string& name,
         // Safe to include - quote if it has spaces
         if (value.find(' ') != std::string::npos && !helix::gcode::is_traditional_gcode(name)) {
             gcode += " " + key + "=\"" + value + "\"";
+        } else if (const auto arg = helix::gcode::gcode_param_arg(name, key, value)) {
+            gcode += " " + *arg;
         } else {
-            gcode += " " + helix::gcode::gcode_param_arg(name, key, value);
+            spdlog::warn("[Moonraker API] Skipping {}={} for {}: a traditional command takes "
+                         "only a number",
+                         key, value, name);
         }
     }
 

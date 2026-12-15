@@ -61,11 +61,18 @@ bool is_traditional_gcode(std::string_view command) {
     return true;
 }
 
-std::string gcode_param_arg(std::string_view command, std::string_view key,
-                            std::string_view value) {
+std::optional<std::string> gcode_param_arg(std::string_view command, std::string_view key,
+                                           std::string_view value) {
     std::string arg(key);
     if (!is_traditional_gcode(command)) {
         arg += '=';
+    } else {
+        const bool numeric_start =
+            !value.empty() && (std::isdigit(static_cast<unsigned char>(value[0])) ||
+                               value[0] == '-' || value[0] == '+' || value[0] == '.');
+        if (!numeric_start || value.find_first_of(" \t") != std::string_view::npos) {
+            return std::nullopt;
+        }
     }
     arg += value;
     return arg;
