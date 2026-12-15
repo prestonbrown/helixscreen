@@ -1242,6 +1242,25 @@ restarts() { cat "$BATS_TEST_TMPDIR/restarts" 2>/dev/null | wc -l | tr -d ' '; }
     grep -qx "snapshoturl: $K2_PROXY_SNAPSHOT_URL" "$TIMELAPSE_CONF"
 }
 
+@test "install: a proxy that stopped serving takes an earlier pin back out" {
+    skip_if_no_python
+    start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
+    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
+    mock_command_script "ip" 'case "$*" in
+        "route get 1.1.1.1") echo "1.1.1.1 dev eth0 src 192.168.1.74";;
+        *) exit 0;;
+    esac'
+    stage_timelapse_conf '[timelapse]\n'
+    local before; before="$(cat "$TIMELAPSE_CONF")"
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+    _k2_webcam_proxy_serves() { return 1; }
+
+    run install_camera_k2 "k2"
+    [ "$status" -eq 0 ]
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+}
+
 @test "install: an absolute webcam URL leaves timelapse alone" {
     skip_if_no_python
     start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
