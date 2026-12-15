@@ -108,6 +108,8 @@ EOF
 # A wget on PATH that records its arguments and, for --version, answers as
 # GNU wget ("gnu") or fails as BusyBox wget does.
 _bootstrap_wget_args() {
+    # sandbox-gap-reviewed: the replaced PATH holds only a mock wget and links
+    # to sh, cp, rm and cat, so nothing here can reach the host.
     local flavor="$1" bin="$BATS_TEST_TMPDIR/wget-$1"
     mkdir -p "$bin"
     cat > "$bin/wget" <<EOF
