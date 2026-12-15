@@ -39,6 +39,10 @@ TEST_CASE("A traditional macro drops a param Klipper would split, and keeps the 
     // Klipper would read MATERIALPLA as one key, and "1 2" as two params.
     r.params = {{"MATERIAL", "PLA"}, {"MSG", "1 2"}, {"S", "250"}, {"X", "-1.5"}, {"E", ".4"}};
     CHECK(helix::build_macro_gcode("M600", r) == "M600 E.4 S250 X-1.5");
+    // A number with a letter in it splits too: S5X100 is S=5 and X=100.
+    r.params = {{"S", "5X100"}, {"T", "1E5"},   {"U", "220C"},
+                {"V", "-"},     {"W", "1.2.3"}, {"Z", "+3"}};
+    CHECK(helix::build_macro_gcode("M600", r) == "M600 Z+3");
     // An extended command still carries any value.
     r.params = {{"MATERIAL", "PLA"}};
     CHECK(helix::build_macro_gcode("LOAD_FILAMENT", r) == "LOAD_FILAMENT MATERIAL=PLA");
