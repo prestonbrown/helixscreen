@@ -1091,6 +1091,24 @@ jobs:
         retention-days: 7
         if-no-files-found: error
 
+    # Apple's upload checks without the upload: the SDK floor, required
+    # Info.plist keys, the signature. A release's TestFlight upload runs the
+    # same checks itself, so only a dry run needs this step.
+    - name: Validate the IPA with App Store Connect
+      if: ${{ needs.plan.outputs.mode == 'dryrun' }}
+      env:
+        ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+        ASC_ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$HOME/.appstoreconnect/private_keys"
+        printf '%s' "$ASC_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+        trap 'rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"' EXIT
+        xcrun altool --validate-app --type ios \
+          --file release-ios/*.ipa \
+          --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER"
+
   # Gated on `release` and `publish-release` for the reason publish-android is: a
   # build number App Store Connect has seen can never be reused, so a version
   # whose GitHub release failed to materialize must not reach it. Stable only,
