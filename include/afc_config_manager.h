@@ -39,9 +39,10 @@ class AfcConfigManager {
 
     /// Set @p key in @p section, and write it into the file the copy was loaded from: the
     /// file is fetched again, only that key changes in it, and that is written back, so edits
-    /// made elsewhere since the load stay. A file that no longer has the section is left
-    /// alone and the write refused. Writes run one at a time, in order. The copy shows the
-    /// new value from the call; a failed write puts the key back to the file as last read.
+    /// made elsewhere since the load stay. A file that no longer has the section, or the key
+    /// the copy had, is left alone and the write refused. Writes run one at a time, in order. The
+    /// copy shows the new value from the call; a failed write puts the key back to the file as last
+    /// read.
     void write_key(const std::string& section, const std::string& key, const std::string& value,
                    Callback on_done);
 
@@ -81,6 +82,7 @@ class AfcConfigManager {
         std::string section;
         std::string key;
         std::string value;
+        bool had_key; ///< the copy held @p key when the write was asked for
         Callback on_done;
     };
     std::deque<PendingWrite> writes_; ///< front() is in flight

@@ -5,6 +5,8 @@
 // copies templates/AFC_Turtle_1.cfg to AFC/AFC_<unit>.cfg, so a standard Box Turtle has no
 // hub section in AFC.cfg at all.
 
+#include "ui_test_utils.h"
+
 #include "../lvgl_test_fixture.h"
 #include "afc_config_manager.h"
 #include "ams_backend_afc.h"
@@ -266,4 +268,123 @@ TEST_CASE_METHOD(HubFilesFixture, "An AFC.cfg that lost the section is not writt
     // The control goes back to what the file last held.
     const auto actions = backend->get_device_actions();
     CHECK(float_value(find_action(actions, "purge_length")) == 70.0f);
+}
+
+TEST_CASE_METHOD(HubFilesFixture, "A failed AFC config write says so",
+                 "[ams][afc][device_actions][config]") {
+    files = {{"AFC/AFC.cfg", kAfcCfg}, {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg}};
+    fetch({"Turtle_1"});
+    std::vector<std::string> errors;
+    helix::ui::set_test_notification_error_hook(
+        [&errors](const std::string& msg) { errors.push_back(msg); });
+
+    SECTION("a hub setting") {
+        api->transfers_mock().set_config_file_error("AFC/AFC_Turtle_1.cfg",
+                                                    MoonrakerError::timeout("download_file", 5000));
+        set("hub_cut_dist", std::any(42.0f));
+        CHECK(file("AFC/AFC_Turtle_1.cfg") == kTurtle1Cfg);
+    }
+    SECTION("purge length") {
+        api->transfers_mock().set_config_file_error("AFC/AFC.cfg",
+                                                    MoonrakerError::timeout("download_file", 5000));
+        set("purge_length", std::any(95.0f));
+        CHECK(file("AFC/AFC.cfg") == kAfcCfg);
+    }
+    CHECK(errors.size() == 1);
+    helix::ui::set_test_notification_error_hook(nullptr);
+}
+
+TEST_CASE_METHOD(HubFilesFixture,
+                 "A hub key set in AFC.cfg and the unit file is read and written in the unit file",
+                 "[ams][afc][device_actions][config]") {
+    // Klipper reads AFC.cfg first and the unit file after it: the unit file's value wins.
+    const std::string afc =
+        std::string(kAfcCfg) + "\n[AFC_hub Turtle_1]\nafc_bowden_length: 900\nmove_speed: 10\n";
+    files = {{"AFC/AFC.cfg", afc}, {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg}};
+    const auto actions = fetch({"Turtle_1"});
+
+    CHECK(float_value(find_action(actions, "hub_bowden_length")) == 1725.0f);
+    set("hub_bowden_length", std::any(1800.0f));
+    CHECK(changed_lines(kTurtle1Cfg, file("AFC/AFC_Turtle_1.cfg")).size() == 1);
+    CHECK(file("AFC/AFC.cfg") == afc);
+}
+
+TEST_CASE_METHOD(HubFilesFixture,
+                 "A hub key only AFC.cfg sets is written there, though the unit file holds the hub",
+                 "[ams][afc][device_actions][config]") {
+    std::string unit = kTurtle1Cfg;
+    const std::string line =
+        "cut_dist: 50                # How much filament to cut off (in mm).\n";
+    REQUIRE(unit.find(line) != std::string::npos);
+    unit.erase(unit.find(line), line.size());
+    const std::string afc = std::string(kAfcCfg) + "\n[AFC_hub Turtle_1]\ncut_dist: 30\n";
+    files = {{"AFC/AFC.cfg", afc}, {"AFC/AFC_Turtle_1.cfg", unit}};
+    const auto actions = fetch({"Turtle_1"});
+
+    CHECK(float_value(find_action(actions, "hub_cut_dist")) == 30.0f);
+    set("hub_cut_dist", std::any(35.0f));
+    const auto changed = changed_lines(afc, file("AFC/AFC.cfg"));
+    REQUIRE(changed.size() == 1);
+    CHECK(changed[0] == "cut_dist: 35");
+    CHECK(file("AFC/AFC_Turtle_1.cfg") == unit);
+}
+
+TEST_CASE_METHOD(HubFilesFixture, "A write queued from a write's answer is fetched once",
+                 "[ams][afc][afc_config]") {
+    files = {{"AFC/AFC.cfg", kAfcCfg}};
+    api->set_config_files(files);
+    helix::AsyncLifetimeGuard guard;
+    AfcConfigManager mgr(api.get(), guard.token());
+    mgr.load_from_string(kAfcCfg, "AFC/AFC.cfg");
+
+    mgr.write_key("AFC_poop", "purge_length", "80", [&mgr](bool ok, const std::string&) {
+        REQUIRE(ok);
+        mgr.write_key("AFC", "long_moves_speed", "200", nullptr);
+    });
+    process_lvgl(50);
+
+    const auto& downloads = api->transfers_mock().config_downloads();
+    CHECK(std::count(downloads.begin(), downloads.end(), "AFC/AFC.cfg") == 2);
+    CHECK(file("AFC/AFC.cfg").find("purge_length: 80") != std::string::npos);
+    CHECK(file("AFC/AFC.cfg").find("long_moves_speed: 200") != std::string::npos);
+    CHECK_FALSE(mgr.has_unsaved_changes());
+}
+
+TEST_CASE_METHOD(HubFilesFixture, "An AFC config value set to what it already is is not written",
+                 "[ams][afc][device_actions][config]") {
+    files = {{"AFC/AFC.cfg", kAfcCfg}, {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg}};
+    fetch({"Turtle_1"});
+    const auto& downloads = api->transfers_mock().config_downloads();
+    const size_t before = downloads.size();
+
+    set("hub_cut_dist", std::any(50.0f));
+    set("hub_cut_enabled", std::any(false));
+    set("purge_length", std::any(70.0f));
+    CHECK(downloads.size() == before);
+
+    set("purge_length", std::any(71.0f));
+    CHECK(downloads.size() == before + 1);
+}
+
+TEST_CASE_METHOD(HubFilesFixture,
+                 "An AFC config key removed from the file since connect is not "
+                 "added back",
+                 "[ams][afc][device_actions][config]") {
+    files = {{"AFC/AFC.cfg", kAfcCfg}};
+    fetch({});
+    std::vector<std::string> errors;
+    helix::ui::set_test_notification_error_hook(
+        [&errors](const std::string& msg) { errors.push_back(msg); });
+
+    const std::string without_key = "[AFC]\nlong_moves_speed: 150\n\n[AFC_poop]\nverbose: 1\n";
+    files["AFC/AFC.cfg"] = without_key;
+    api->set_config_files(files);
+
+    set("purge_length", std::any(95.0f));
+
+    CHECK(file("AFC/AFC.cfg") == without_key);
+    CHECK(errors.size() == 1);
+    const auto actions = backend->get_device_actions();
+    CHECK(float_value(find_action(actions, "purge_length")) == 70.0f);
+    helix::ui::set_test_notification_error_hook(nullptr);
 }

@@ -7092,28 +7092,43 @@ void AmsBackendAfc::load_afc_unit_configs(std::function<void()> done) {
         });
 }
 
-AmsBackendAfc::HubConfig AmsBackendAfc::hub_config_unlocked() const {
-    const std::string hub = bowden_hub_unlocked(-1);
-    const auto holds = [&hub](const std::unique_ptr<AfcConfigManager>& config) -> std::string {
-        if (!config || !config->is_loaded()) {
-            return {};
-        }
-        for (auto& section : config->parser().get_sections_matching("AFC_hub")) {
-            if (hub.empty() || section == "AFC_hub " + hub) {
-                return section;
-            }
-        }
-        return {};
-    };
-    if (auto section = holds(afc_config_); !section.empty()) {
-        return {afc_config_.get(), std::move(section)};
+AmsBackendAfc::HubConfig AmsBackendAfc::hub_config_unlocked(const std::string& key) const {
+    std::vector<AfcConfigManager*> files;
+    if (afc_config_ && afc_config_->is_loaded()) {
+        files.push_back(afc_config_.get());
     }
     for (const auto& [path, config] : unit_configs_) {
-        if (auto section = holds(config); !section.empty()) {
-            return {config.get(), std::move(section)};
+        if (config && config->is_loaded()) {
+            files.push_back(config.get());
         }
     }
-    return {};
+    // [include AFC/*.cfg] reads the glob sorted: AFC.cfg, then AFC_<unit>.cfg.
+    std::sort(files.begin(), files.end(), [](const auto* a, const auto* b) {
+        return a->loaded_filename() < b->loaded_filename();
+    });
+    const std::string hub = bowden_hub_unlocked(-1);
+    std::string wanted = hub.empty() ? std::string() : "AFC_hub " + hub;
+    HubConfig holder;
+    HubConfig with_key;
+    for (AfcConfigManager* config : files) {
+        const auto& parser = config->parser();
+        for (const auto& section : parser.get_sections_matching("AFC_hub")) {
+            if (wanted.empty()) {
+                wanted = section;
+            }
+            if (section != wanted) {
+                continue;
+            }
+            holder = {config, section};
+            if (!key.empty()) {
+                const auto keys = parser.get_keys(section);
+                if (std::find(keys.begin(), keys.end(), key) != keys.end()) {
+                    with_key = {config, section};
+                }
+            }
+        }
+    }
+    return with_key.config ? with_key : holder;
 }
 
 float AmsBackendAfc::get_macro_var_float(const std::string& key, float default_val) const {
@@ -7216,6 +7231,32 @@ AmsError check_bowden_length(float length, std::optional<float> known) {
                     fmt::format("Bowden length must be 100-{:.0f}mm", max_len),
                     lv_tr("Invalid value"),
                     fmt::format(lv_tr("Enter a length between 100 and {:.0f}mm"), max_len));
+}
+
+/// Write @p text ("True"/"False" when @p is_bool, else a number) to @p key in @p section,
+/// unless the copy already holds that value. A failed write says why.
+void write_config_value(AfcConfigManager& config, const std::string& section,
+                        const std::string& key, const std::string& text, bool is_bool) {
+    const auto& parser = config.parser();
+    const auto keys = parser.get_keys(section);
+    if (std::find(keys.begin(), keys.end(), key) != keys.end()) {
+        bool unchanged = false;
+        if (is_bool) {
+            const bool want = text == "True";
+            unchanged = parser.get_bool(section, key, !want) == want;
+        } else if (const auto want = helix::text_io::parse_leading<float>(text)) {
+            unchanged = parser.get_float(section, key, *want + 1.0f) == *want;
+        }
+        if (unchanged) {
+            return;
+        }
+    }
+    config.write_key(section, key, text, [key](bool ok, const std::string& err) {
+        if (!ok) {
+            NOTIFY_ERROR("{}: {}", lv_tr("Failed to save configuration"), err);
+            spdlog::error("[AMS AFC] Failed to save {}: {}", key, err);
+        }
+    });
 }
 
 void erase_action_ids(std::vector<helix::printer::DeviceAction>& actions,
@@ -7438,8 +7479,9 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
             continue;
         }
         const bool hub_row = row->source == ConfigSource::Hub;
-        const auto& parser = hub_row ? hub_config.config->parser() : afc_config_->parser();
-        const std::string section = hub_row ? hub_config.section : row->section;
+        const HubConfig hub_key = hub_row ? hub_config_unlocked(row->key) : HubConfig{};
+        const auto& parser = hub_row ? hub_key.config->parser() : afc_config_->parser();
+        const std::string section = hub_row ? hub_key.section : row->section;
         if (row->is_bool) {
             a.current_value = std::any(parser.get_bool(section, row->key, row->fallback != 0.0f));
         } else {
@@ -7722,7 +7764,7 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
             HubConfig hub_config;
             {
                 std::lock_guard<std::mutex> lock(mutex_);
-                hub_config = hub_config_unlocked();
+                hub_config = hub_config_unlocked(row->key);
             }
             if (!hub_config.config) {
                 return AmsError(AmsResult::WRONG_STATE, "No hub section found in AFC config",
@@ -7746,12 +7788,7 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
             text = fmt::format("{:g}", val);
         }
         if (hub) {
-            config->write_key(section, row->key, text,
-                              [key = std::string(row->key)](bool ok, const std::string& err) {
-                                  if (!ok) {
-                                      spdlog::error("[AMS AFC] Failed to save {}: {}", key, err);
-                                  }
-                              });
+            write_config_value(*config, section, row->key, text, row->is_bool);
             return AmsErrorHelper::success();
         }
         config->parser().set(section, row->key, text);
@@ -7787,12 +7824,8 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         if (!value_err) {
             return value_err;
         }
-        afc_config_->write_key("AFC_poop", "purge_length", fmt::format("{:g}", val),
-                               [](bool ok, const std::string& err) {
-                                   if (!ok)
-                                       spdlog::error("[AMS AFC] Failed to save purge_length: {}",
-                                                     err);
-                               });
+        write_config_value(*afc_config_, "AFC_poop", "purge_length", fmt::format("{:g}", val),
+                           false);
         return AmsErrorHelper::success();
     }
 
