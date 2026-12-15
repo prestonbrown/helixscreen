@@ -136,6 +136,11 @@ class BeltPanelFixture : public XMLTestFixture {
         roomy.total_kb = 4 * 1024 * 1024;
         roomy.available_kb = 3 * 1024 * 1024;
         panel_->set_memory_for_test(roomy);
+        // The panel keeps each path's last curve, and the chart's axis follows it,
+        // so one case's narrow sweep would set the next case's axis.
+        for (auto& run : panel_->runs_) {
+            run = {};
+        }
         // Every case streams from a source the test drives, never klippy's socket.
         panel_->preview_.set_source_factory(helix::calibration::test::manual_factory(log_));
 
