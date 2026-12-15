@@ -1,5 +1,5 @@
 diff --git a/src/drivers/sdl/lv_sdl_window.c b/src/drivers/sdl/lv_sdl_window.c
-index 76d2497ef..2187caeae 100644
+index 76d2497ef..0a7292432 100644
 --- a/src/drivers/sdl/lv_sdl_window.c
 +++ b/src/drivers/sdl/lv_sdl_window.c
 @@ -20,6 +20,16 @@
@@ -348,7 +348,7 @@ index 76d2497ef..2187caeae 100644
  static lv_result_t window_create(lv_display_t * disp)
  {
      LV_ASSERT(disp != NULL);
-@@ -297,24 +547,134 @@ static lv_result_t window_create(lv_display_t * disp)
+@@ -297,24 +547,142 @@ static lv_result_t window_create(lv_display_t * disp)
  #if LV_SDL_FULLSCREEN
      flag |= SDL_WINDOW_FULLSCREEN;
  #endif
@@ -454,6 +454,14 @@ index 76d2497ef..2187caeae 100644
          return LV_RESULT_INVALID;
      }
 +
++    /* Only Wayland's client-side decorations eat into the requested size. Under any
++     * other driver there is nothing to compensate, and an unlatched guard would snap
++     * the user's first drag below the requested size back to it. */
++    {
++        const char * video_driver = SDL_GetCurrentVideoDriver();
++        if(video_driver == NULL || SDL_strcmp(video_driver, "wayland") != 0) csd_settled = true;
++    }
++
      if(lv_sdl_backend_ops.init_display(disp) != LV_RESULT_OK) {
          LV_LOG_ERROR("Failed to initialize SDL backend");
          SDL_DestroyWindow(dsc->window);
@@ -485,7 +493,7 @@ index 76d2497ef..2187caeae 100644
      return LV_RESULT_OK;
  }
  
-@@ -339,19 +699,24 @@ static void res_chg_event_cb(lv_event_t * e)
+@@ -339,19 +707,24 @@ static void res_chg_event_cb(lv_event_t * e)
  
  static void release_disp_cb(lv_event_t * e)
  {
