@@ -4,6 +4,7 @@
 #include "../lvgl_test_fixture.h"
 #include "core/subject.h"
 #include "lvgl/lvgl.h"
+#include "subject_managed_panel.h"
 #include "system/subject_registry.h"
 
 #include "../catch_amalgamated.hpp"
@@ -14,13 +15,18 @@
 // default is lost and the widget renders blank. The wizard's Moonraker host/port
 // fields did exactly that: the localhost default was resolved correctly, then
 // discarded, which also suppressed the localhost auto-probe that keys off it.
+//
+// Each published subject lives on the stack, so a SubjectManager declared after it
+// withdraws its name and debug-registry entry before the storage goes away.
 TEST_CASE_METHOD(LVGLTestFixture, "string subject keeps a pre-seeded buffer",
                  "[subjects][registry]") {
     helix::Subject subject;
     char buffer[32];
 
     snprintf(buffer, sizeof(buffer), "127.0.0.1");
+    SubjectManager manager;
     UI_SUBJECT_INIT_AND_REGISTER_STRING(subject, buffer, buffer, "seed_self_ref");
+    manager.register_subject(&subject, "seed_self_ref");
 
     CHECK(std::string(buffer) == "127.0.0.1");
     CHECK(std::string(lv_subject_get_string(&subject)) == "127.0.0.1");
@@ -34,7 +40,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "string subject adopts a distinct initial valu
     char buffer[32];
 
     snprintf(buffer, sizeof(buffer), "stale");
+    SubjectManager manager;
     UI_SUBJECT_INIT_AND_REGISTER_STRING(subject, buffer, "fresh", "seed_distinct");
+    manager.register_subject(&subject, "seed_distinct");
 
     CHECK(std::string(buffer) == "fresh");
     CHECK(std::string(lv_subject_get_string(&subject)) == "fresh");
@@ -45,10 +53,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "sized string subject keeps a pre-seeded buffe
                  "[subjects][registry]") {
     helix::Subject subject;
     std::array<char, 32> buffer{};
+    SubjectManager manager;
 
     snprintf(buffer.data(), buffer.size(), "7125");
     UI_SUBJECT_INIT_AND_REGISTER_STRING_N(subject, buffer.data(), buffer.size(), buffer.data(),
                                           "seed_self_ref_n");
+    manager.register_subject(&subject, "seed_self_ref_n");
 
     CHECK(std::string(buffer.data()) == "7125");
     CHECK(std::string(lv_subject_get_string(&subject)) == "7125");
