@@ -43,6 +43,11 @@ std::string timelapse_snapshot_pin(const std::string& snapshot_url,
     if (snapshot_url.empty() || snapshot_url.front() != '/') {
         return {};
     }
+    // Moonraker's config reader ends a value at whitespace before a comment
+    // character, so such a URL would be pinned cut short.
+    if (snapshot_url.find_first_of(" \t\r\n#;") != std::string::npos) {
+        return {};
+    }
     if (serves_image("http://localhost" + snapshot_url)) {
         return {};
     }

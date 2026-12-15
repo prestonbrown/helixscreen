@@ -241,6 +241,13 @@ TEST_CASE("timelapse_snapshot_pin", "[timelapse][config_manager]") {
     SECTION("nothing serving it leaves the URL alone") {
         CHECK(helix::timelapse_snapshot_pin(rel, host.probe()).empty());
     }
+    SECTION("a URL a config value cannot carry whole is never pinned") {
+        for (const std::string bad : {"/webcam/?action=snapshot#x", "/webcam/?a=1;b=2",
+                                      "/web cam/?action=snapshot", "/webcam/\t?action=snapshot"}) {
+            host.serving = {"http://127.0.0.1:4408" + bad};
+            CHECK(helix::timelapse_snapshot_pin(bad, host.probe()).empty());
+        }
+    }
     SECTION("an absolute or empty URL is never probed") {
         CHECK(helix::timelapse_snapshot_pin("http://cam.local/snap", host.probe()).empty());
         CHECK(helix::timelapse_snapshot_pin("", host.probe()).empty());

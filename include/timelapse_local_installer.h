@@ -48,7 +48,8 @@ inline constexpr int kTimelapseFrontendPorts[] = {4408, 4409};
  *
  * @param snapshot_url  the snapshot_url of the webcam the plugin records from
  * @param serves_image  whether a URL answers with an image, asked on the Moonraker host
- * @return empty for an absolute or empty URL, or a relative one port 80 serves;
+ * @return empty for an absolute or empty URL, one holding whitespace, `#` or `;`
+ *         (which a config value cannot carry whole), or a relative one port 80 serves;
  *         else the first kTimelapseFrontendPorts URL that serves it, or empty
  *         when none does
  */
