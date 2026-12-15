@@ -298,6 +298,24 @@ esac
     [ -f "$BATS_TEST_TMPDIR/printer_data/settings.json" ]
 }
 
+@test "cleanup_old_install: an earlier run's tree whose env file never moved to printer_data stays" {
+    mkdir -p "$INSTALL_DIR/config"
+    echo '{"user": true}' > "$INSTALL_DIR/config/settings.json"
+    # setup_config_symlink moved settings.json, then could not copy the env file.
+    local stranded="$BATS_TEST_TMPDIR/stranded/helixscreen-rollback/helixscreen/config"
+    mkdir -p "$stranded" "$BATS_TEST_TMPDIR/printer_data"
+    echo '{}' > "$BATS_TEST_TMPDIR/printer_data/settings.json"
+    ln -s "$BATS_TEST_TMPDIR/printer_data/settings.json" "$stranded/settings.json"
+    echo 'HELIX_KEY=only' > "$stranded/helixscreen.env"
+    export HELIX_ROLLBACK_CANDIDATES="$BATS_TEST_TMPDIR/stranded"
+    unset HELIX_OFFSITE_ROLLBACK_DIR
+
+    run cleanup_old_install
+
+    [ "$status" -eq 0 ]
+    [ -f "$stranded/helixscreen.env" ] || fail "deleted the only copy of the user's env file"
+}
+
 # =============================================================================
 # Case 3: cleanup_old_install refuses a non-helixscreen-rollback path
 # =============================================================================

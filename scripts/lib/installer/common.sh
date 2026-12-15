@@ -43,10 +43,18 @@ HELIX_STATE_DIRS="/mnt/UDISK/helixscreen-state /mnt/UDISK/helixscreen /data/.hel
 HELIX_ROLLBACK_CANDIDATES_DEFAULT="/mnt/UDISK /usr/data /mnt/data /data /user-resource /oem /userdata /var/tmp"
 
 # True when install tree $1 holds the user's settings itself: its
-# config/settings.json is a real file. Once setup_config_symlink has run it is a
-# link into printer_data, and the tree holds nothing a user would miss.
+# config/settings.json or config/helixscreen.env is a real file. Once
+# setup_config_symlink has run both are links into printer_data, and the tree
+# holds nothing a user would miss. It moves each file on its own, so one can be
+# a link while the other is still the only copy.
 install_tree_holds_settings() {
-    [ -e "$1/config/settings.json" ] && [ ! -L "$1/config/settings.json" ]
+    local _iths_file
+    for _iths_file in settings.json helixscreen.env; do
+        if [ -e "$1/config/$_iths_file" ] && [ ! -L "$1/config/$_iths_file" ]; then
+            return 0
+        fi
+    done
+    return 1
 }
 
 # Remove a state root that is now empty.
