@@ -689,7 +689,9 @@ std::string CrashReporter::oom_scope_summary(const CrashReport& report) {
     } else if (k.oom_constraint != "CONSTRAINT_MEMCG") {
         out = k.oom_constraint;
     } else {
-        out = k.oom_memcg.empty() ? "a memory cgroup" : "memory cgroup " + k.oom_memcg;
+        // A code span: GitHub neither links nor mentions inside one, and the path
+        // charset has no backtick to close it.
+        out = k.oom_memcg.empty() ? "a memory cgroup" : "memory cgroup `" + k.oom_memcg + "`";
         if (k.oom_memcg_limit_kb >= 0) {
             out += ", limit " + std::to_string(k.oom_memcg_limit_kb) + " kB";
         }

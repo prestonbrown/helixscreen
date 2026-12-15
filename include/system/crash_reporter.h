@@ -280,7 +280,7 @@ class CrashReporter {
     static std::string oom_kill_summary(const CrashReport& report);
 
     /**
-     * @brief What the OOM killer was bounded by: "memory cgroup <path>, limit N kB",
+     * @brief What the OOM killer was bounded by: "memory cgroup `<path>`, limit N kB",
      *        "the whole machine", or another kernel constraint as recorded, then
      *        "; the app's cgroup peaked at N kB" when its memory.peak was read
      *
