@@ -266,6 +266,7 @@ void MoonrakerManager::reclaim_connection() {
     }
     auto [on_connected, on_disconnected] = connection_callbacks();
     m_client->set_connection_callbacks(std::move(on_connected), std::move(on_disconnected));
+    m_client->set_connection_timeout(m_connection_timeout_ms);
     m_client->set_auto_reconnect(true);
 }
 
@@ -607,8 +608,9 @@ void MoonrakerManager::configure_timeouts(Config* config) {
         return;
     }
 
-    uint32_t connection_timeout = static_cast<uint32_t>(
-        config->get<int>(config->df() + "moonraker_connection_timeout_ms", 10000));
+    uint32_t connection_timeout = static_cast<uint32_t>(config->get<int>(
+        config->df() + "moonraker_connection_timeout_ms", kDefaultConnectionTimeoutMs));
+    m_connection_timeout_ms = connection_timeout;
     uint32_t request_timeout =
         static_cast<uint32_t>(config->get<int>(config->df() + "moonraker_request_timeout_ms",
                                                MoonrakerRequestTracker::kDefaultRequestTimeoutMs));

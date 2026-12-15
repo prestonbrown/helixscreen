@@ -1168,6 +1168,7 @@ TEST_CASE("MoonrakerManager takes back a connection a connection test made its o
                 "ws://127.0.0.1:7125/websocket",
                 [&test_callback_ran]() { test_callback_ran = true; }, []() {}) == 0);
     client->set_auto_reconnect(false);
+    client->set_connection_timeout(3000);
 
     manager.reclaim_connection();
     client->discover_calls = 0;
@@ -1177,4 +1178,6 @@ TEST_CASE("MoonrakerManager takes back a connection a connection test made its o
     CHECK(client->discover_calls == 1);
     CHECK_FALSE(test_callback_ran);
     CHECK(client->auto_reconnect);
+    // The session's dial timeout, not the connection test's 3 s.
+    CHECK(client->connection_timeout_ms == 10000);
 }
