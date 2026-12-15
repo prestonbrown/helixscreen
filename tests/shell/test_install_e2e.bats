@@ -267,6 +267,9 @@ snap_resolve() {
     # Moonraker's updater points at the same root.
     grep -qx "\[update_manager helixscreen\]" "$s/root/printer_data/config/moonraker.conf"
     grep -qx "path: $INST" "$s/root/printer_data/config/moonraker.conf"
+    # The copy taken before that edit is gone once the install is verified.
+    [ ! -e "$s/root/printer_data/config/moonraker.conf.bak.helixscreen" ] \
+        || fail "the installer left its moonraker.conf copy behind"
 
     # Config lives in printer_data, and the payload's config links to it.
     [ -f "$s$USER_CFG/helixscreen.env" ] || fail "no helixscreen.env in printer_data"
@@ -305,6 +308,12 @@ snap_resolve() {
     contains "systemctl start helixscreen" "$calls"
     grep -qx "ExecStart=$INST/bin/helix-launcher.sh" "$s$UNIT"
     grep -qx "path: $INST" "$s/root/printer_data/config/moonraker.conf"
+
+    # A verified update keeps no copy of the tree it replaced.
+    [ -z "$(find "$s$(dirname "$INST")" -maxdepth 1 -name "$(basename "$INST").old*" | head -1)" ] \
+        || fail "the previous install was kept after a verified update"
+    [ ! -e "$s/root/printer_data/config/moonraker.conf.bak.helixscreen" ] \
+        || fail "the installer left its moonraker.conf copy behind"
 }
 
 @test "install.sh e2e: a self-update keeps the running service and the local unit" {

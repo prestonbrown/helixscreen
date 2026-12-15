@@ -30,6 +30,8 @@ setup() {
     export INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
     export SUDO=""
     export BACKUP_CONFIG=""
+    # cleanup_old_install sweeps every rollback mount; keep it off the host.
+    export HELIX_ROLLBACK_CANDIDATES="$BATS_TEST_TMPDIR/no-rollback-mount"
 
     mkdir -p "$TMP_DIR"
 

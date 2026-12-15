@@ -34,6 +34,8 @@ setup() {
     export INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
     export SUDO=""
     export BACKUP_CONFIG=""
+    # cleanup_old_install sweeps every rollback mount; keep it off the host.
+    export HELIX_ROLLBACK_CANDIDATES="$BATS_TEST_TMPDIR/no-rollback-mount"
 
     mkdir -p "$TMP_DIR"
 
@@ -250,6 +252,22 @@ esac
     [ ! -d "$samedev/helixscreen-rollback" ]
     # Error mentions space.
     [[ "$output" == *"space"* || "$output" == *"Not enough space"* ]]
+}
+
+@test "cleanup_old_install: an off-partition copy an earlier run left is removed, the mount's other files stay" {
+    mkdir -p "$INSTALL_DIR/config"
+    echo '{"user": true}' > "$INSTALL_DIR/config/settings.json"
+    local roomy="$BATS_TEST_TMPDIR/roomy"
+    mkdir -p "$roomy/helixscreen-rollback/helixscreen/bin" "$roomy/helixscreen-rollback.keep"
+    echo user > "$roomy/user-file"
+    export HELIX_ROLLBACK_CANDIDATES="$roomy $BATS_TEST_TMPDIR/does-not-exist"
+    unset HELIX_OFFSITE_ROLLBACK_DIR
+
+    cleanup_old_install
+
+    [ ! -e "$roomy/helixscreen-rollback" ] || fail "stale off-partition copy kept"
+    [ -f "$roomy/user-file" ]
+    [ -d "$roomy/helixscreen-rollback.keep" ]
 }
 
 # =============================================================================

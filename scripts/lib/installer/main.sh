@@ -1366,6 +1366,7 @@ apply_install() {
     INSTALL_COMPLETE=1
 
     cleanup_old_install
+    cleanup_install_copies
     cleanup_migrated_install
     cleanup_superseded_payload
     cleanup_stale_cache_dirs
