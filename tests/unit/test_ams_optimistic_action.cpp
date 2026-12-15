@@ -73,7 +73,7 @@ class HhOptimisticBackend : public AmsBackendHappyHare {
         AmsUnit unit;
         unit.name = "Happy Hare MMU";
         unit.slot_count = 4;
-        for (int i = 0; i < 8; ++i) {
+        for (int i = 0; i < 4; ++i) {
             if (auto* entry = HappyHareTestAccess::slots(*this).get_mut(i)) {
                 entry->info.status = SlotStatus::AVAILABLE;
             }
@@ -123,7 +123,7 @@ class AfcOptimisticBackend : public AmsBackendAfc {
     AfcOptimisticBackend() : AmsBackendAfc(nullptr, nullptr) {
         std::vector<std::string> lanes{"lane1", "lane2", "lane3", "lane4"};
         AfcTestAccess::initialize_slots(*this, lanes);
-        for (int i = 0; i < 8; ++i) {
+        for (int i = 0; i < 4; ++i) {
             if (auto* entry = AfcTestAccess::slots(*this).get_mut(i)) {
                 entry->info.status = SlotStatus::AVAILABLE;
             }
@@ -1126,7 +1126,7 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         api_.fail = {"T1"};
         (void)hh.load_filament(1);
         // The refusal reaches the backend on the main thread, a deferral or two deep.
-        for (int i = 0; i < 8; ++i) {
+        for (int i = 0; i < 4; ++i) {
             helix::ui::UpdateQueue::instance().drain();
         }
         REQUIRE(api_.sent == std::vector<std::string>{"T1"});
