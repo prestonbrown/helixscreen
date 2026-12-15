@@ -92,11 +92,15 @@ class PlrStatusClient : public helix::testing::MockClientSubclass {
         if (!snapshot_file.empty()) {
             snapshot = {{"job_id", "job1"}, {"filename", snapshot_file}, {"layer", 12}};
         }
-        success_cb(json{{"result", {{"saving", true}, {"snapshot", snapshot}}}});
+        success_cb(json{{"result",
+                         {{"saving", true},
+                          {"snapshot", snapshot},
+                          {"resume_unaccounted", resume_unaccounted}}}});
         return 0;
     }
 
     std::string snapshot_file;
+    bool resume_unaccounted = false;
 
   private:
     std::optional<MoonrakerError> refusal_;
@@ -152,6 +156,19 @@ TEST_CASE("the startup sweep keeps the staged copy a power-loss snapshot resumes
 
     CHECK(api.staging->deleted ==
           std::vector<std::string>{"gcodes/helix_staging/modified_2p_b.gcode"});
+}
+
+TEST_CASE("the startup sweep keeps every staged copy for a snapshot without a job record",
+          "[print_completion][staging][plr]") {
+    helix::testing::ShutdownFirst<PlrStatusClient> client;
+    client.resume_unaccounted = true;
+    PrinterState state;
+    state.init_subjects(false);
+    StagingAPI api(client, state);
+
+    cleanup_stale_helix_temp_files(&api);
+
+    CHECK(api.staging->deleted.empty());
 }
 
 TEST_CASE("the startup sweep deletes nothing while the plugin's power-loss status is unknown",

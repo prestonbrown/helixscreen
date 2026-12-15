@@ -1724,6 +1724,13 @@ def test_status_offers_the_interrupted_job(plr, resume):
     assert reply["storage"]["storage_class"] in ("emmc", "sd", "ssd", "nand", "unknown")
 
 
+def test_status_says_when_a_snapshot_has_no_job_record(plr, resume):
+    assert run(plr.handle_status(Req()))["resume_unaccounted"] is False
+    plr.job = None
+    reply = run(plr.handle_status(Req()))
+    assert reply["snapshot"] is None and reply["resume_unaccounted"] is True
+
+
 def test_status_blocks_a_job_that_finished_normally(plr, helix, resume):
     helix.history.jobs.clear()
     helix.history.add_job("0000B2", status="completed")
