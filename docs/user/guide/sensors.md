@@ -24,7 +24,7 @@ Each row has a **Role** dropdown:
 |------|----------------|
 | **None** | Not assigned, so not monitored |
 | **Runout** | The sensor that watches for filament running out during a print |
-| **Toolhead** | A sensor at the toolhead. On the Filament panel, Load warns if it already sees filament, and Unload warns if it sees none |
+| **Toolhead** | A sensor at the toolhead. On the Filament panel, Load warns if it already sees filament, and Unload warns if it sees none. A guided load starts feeding when it sees the filament you push in (the **Runout** sensor does this when no sensor has this role) |
 | **Entry** | A sensor where filament enters the printer. You can point the Home panel's Filament Sensor tile at it |
 
 The **Enabled** switch on a row appears once the sensor has a role other than **None**. Only one sensor holds each role, so giving a role to a second sensor takes it from the first. The exception is **Runout**, which can be held once per lane or toolhead on printers where each has its own sensor, such as the Snapmaker U1.

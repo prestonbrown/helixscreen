@@ -116,7 +116,7 @@ If your filament system already handles this (AFC does), turn off **Settings > P
 QIDI's own load macro, `M604`, is only the first step of a wizard that QIDI's stock screen walks you through. HelixScreen runs the whole wizard, so a load from the Filament panel finishes on the screen instead of stopping with a hot nozzle and filament that nothing has gripped:
 
 1. Tap **Load**. The printer heats the nozzle and parks over the waste chute.
-2. A **Load Filament** dialog asks you to push the filament into the extruder until it stops. It is gripped as soon as the filament sensor sees it, or tap **Extrude** to feed it yourself.
+2. A **Load Filament** dialog asks you to push the filament into the extruder until it stops. It is gripped as soon as the **Toolhead** sensor sees it (the **Runout** sensor when there is no Toolhead one), or tap **Extrude** to feed it yourself.
 3. Once it has fed, the dialog asks **Is new filament coming out of the nozzle?** Tap **Extrude more** to push more through, or **Done** when the new color runs clean.
 
 However the dialog ends, with **Done** or **Cancel**, HelixScreen cools the nozzle and turns the filament sensor back on, which the stock macro leaves off. An unload with QIDI's `M603` turns the sensor back on afterward too. On firmware older than 01.01.02.x, which has no push-in step, the dialog opens straight on the question.
