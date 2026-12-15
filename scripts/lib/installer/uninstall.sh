@@ -182,6 +182,13 @@ reenable_disabled_services() {
                 enable_unit_or_warn "$target"
                 HELIX_REENABLED_UNITS="${HELIX_REENABLED_UNITS} ${target}"
                 ;;
+            systemd-enabled)
+                # A unit the install enabled because the displaced UI used to
+                # start it. Only the boot link goes: a running Klipper stays up.
+                log_info "Disabling $target again (the restored screen UI starts it)"
+                $SUDO systemctl disable "$target" 2>/dev/null \
+                    || log_warn "Could not disable $target. Run: sudo systemctl disable $target"
+                ;;
             sysv-chmod)
                 if [ -f "$target" ]; then
                     log_info "Re-enabling init script: $target"

@@ -461,3 +461,96 @@ exit 0
 
     grep -q "enable KlipperScreen" "$SYSTEMCTL_LOG"
 }
+
+# --- klipper.service: a vendor that lets its screen client start Klipper ---
+
+# makerbase-client running and enabled, klipper.service in the given state.
+# Args: $1 = klipper is-active exit (0 running), $2 = klipper is-enabled word,
+#       $3 = exit status of `enable klipper.service` (default 0),
+#       $4 = makerbase-client state: "present" (default) or "absent"
+mock_vendor_client_and_klipper() {
+    local client_active=0 client_word=enabled
+    [ "${4:-present}" = "absent" ] && { client_active=3; client_word=not-found; }
+    mock_command_script "systemctl" "
+echo \"\$@\" >> '$SYSTEMCTL_LOG'
+for last; do :; done
+case \"\$1 \$last\" in
+    'is-active makerbase-client') exit $client_active ;;
+    'is-active klipper.service') exit $1 ;;
+    is-active*) exit 3 ;;
+    'is-enabled makerbase-client') echo $client_word ;;
+    'is-enabled klipper.service') echo $2 ;;
+    is-enabled*) echo not-found; exit 4 ;;
+    'enable klipper.service') exit ${3:-0} ;;
+    show*) echo \"\$last.service\" ;;
+esac
+exit 0
+"
+}
+
+@test "klipper at boot: running from a disabled unit, it is enabled and recorded" {
+    mock_vendor_client_and_klipper 0 disabled
+
+    run stop_competing_uis
+    [ "$status" -eq 0 ]
+
+    grep -qx "disable makerbase-client.service" "$SYSTEMCTL_LOG"
+    grep -qx "enable klipper.service" "$SYSTEMCTL_LOG"
+    grep -qxF "systemd-enabled:klipper.service" "$DISABLED_SERVICES_FILE"
+}
+
+@test "klipper at boot: an enabled unit is neither touched nor recorded" {
+    mock_vendor_client_and_klipper 0 enabled
+
+    run stop_competing_uis
+    [ "$status" -eq 0 ]
+
+    grep -qx "disable makerbase-client.service" "$SYSTEMCTL_LOG"
+    refute_grep "^enable klipper" "$SYSTEMCTL_LOG"
+    refute_grep "klipper" "$DISABLED_SERVICES_FILE"
+}
+
+@test "klipper at boot: a disabled unit that is not running stays disabled" {
+    mock_vendor_client_and_klipper 3 disabled
+
+    run stop_competing_uis
+    [ "$status" -eq 0 ]
+
+    refute_grep "^enable klipper" "$SYSTEMCTL_LOG"
+    refute_grep "klipper" "$DISABLED_SERVICES_FILE"
+}
+
+@test "klipper at boot: no unit taken down, so a disabled klipper.service stays as it is" {
+    mock_vendor_client_and_klipper 0 disabled 0 absent
+
+    run stop_competing_uis
+    [ "$status" -eq 0 ]
+
+    refute_grep "^enable klipper" "$SYSTEMCTL_LOG"
+    [ ! -e "$DISABLED_SERVICES_FILE" ]
+}
+
+@test "klipper at boot: a failed enable names the command and records nothing" {
+    mock_vendor_client_and_klipper 0 disabled 1
+
+    run stop_competing_uis
+    [ "$status" -eq 0 ]
+
+    contains "sudo systemctl enable klipper.service" "$output"
+    refute_grep "klipper" "$DISABLED_SERVICES_FILE"
+}
+
+@test "klipper at boot: uninstall disables it again and does not stop it" {
+    mock_vendor_client_and_klipper 0 disabled
+    run stop_competing_uis
+    [ "$status" -eq 0 ]
+
+    : > "$SYSTEMCTL_LOG"
+    run reenable_disabled_services
+    [ "$status" -eq 0 ]
+
+    grep -qx "enable makerbase-client.service" "$SYSTEMCTL_LOG"
+    grep -qx "disable klipper.service" "$SYSTEMCTL_LOG"
+    refute_grep "^stop klipper" "$SYSTEMCTL_LOG"
+    refute_grep "^enable klipper" "$SYSTEMCTL_LOG"
+}
