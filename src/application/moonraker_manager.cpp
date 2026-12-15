@@ -272,9 +272,25 @@ int MoonrakerManager::connect(const std::string& websocket_url, const std::strin
         m_api->set_http_base_url(effective_http_base);
     }
 
-    // Connect client - on_connected triggers printer discovery which subscribes to status updates
-    // CRITICAL: Without discover_printer(), we never call printer.objects.subscribe,
-    // so we never receive notify_status_update messages (print_stats, temperatures, etc.)
+    auto [on_connected, on_disconnected] = connection_callbacks();
+    return m_client->connect(websocket_url.c_str(), std::move(on_connected),
+                             std::move(on_disconnected));
+}
+
+void MoonrakerManager::reclaim_connection() {
+    if (!m_initialized || !m_client) {
+        return;
+    }
+    auto [on_connected, on_disconnected] = connection_callbacks();
+    m_client->set_connection_callbacks(std::move(on_connected), std::move(on_disconnected));
+    m_client->set_auto_reconnect(true);
+}
+
+std::pair<helix::SharedCallback<void()>, helix::SharedCallback<void()>>
+MoonrakerManager::connection_callbacks() {
+    // on_connected triggers printer discovery, which subscribes to status updates.
+    // Without discover_printer() there is no printer.objects.subscribe, so no
+    // notify_status_update arrives (print_stats, temperatures, ...).
     IMoonrakerClient* client = m_client.get();
     MoonrakerAPI* api = m_api.get();
     // Raw pointers remain valid because shutdown() destroys client first,
@@ -282,40 +298,38 @@ int MoonrakerManager::connect(const std::string& websocket_url, const std::strin
     // The alive flag provides early-out for callbacks queued during shutdown (#435, #628).
     auto alive = m_alive;
     auto tok = lifetime_.token();
-    return m_client->connect(
-        websocket_url.c_str(),
-        [client, api, alive]() {
+    helix::SharedCallback<void()> on_connected = [client, api, alive]() {
+        if (!alive->load())
+            return;
+        // Connection established - start printer discovery
+        // This queries printer capabilities and subscribes to status updates
+        spdlog::info("[MoonrakerManager] Connected, starting printer discovery...");
+        client->discover_printer([api, alive]() {
             if (!alive->load())
                 return;
-            // Connection established - start printer discovery
-            // This queries printer capabilities and subscribes to status updates
-            spdlog::info("[MoonrakerManager] Connected, starting printer discovery...");
-            client->discover_printer([api, alive]() {
-                if (!alive->load())
-                    return;
-                spdlog::info("[MoonrakerManager] Printer discovery complete");
+            spdlog::info("[MoonrakerManager] Printer discovery complete");
 
-                // Clean up any stale .helix_temp files from previous sessions
-                // (These are temp files created when modifying G-code for prints)
-                helix::cleanup_stale_helix_temp_files(api);
+            // Clean up any stale .helix_temp files from previous sessions
+            // (These are temp files created when modifying G-code for prints)
+            helix::cleanup_stale_helix_temp_files(api);
 
-                // Safety limits + build volume now fetched in
-                // PrinterSession::setup_discovery_callbacks() on_discovery_complete,
-                // so all discovery paths (startup + post-wizard) share one call.
-            });
-        },
-        [client, alive, tok]() {
-            if (!alive->load())
-                return;
-            // Disconnected - state changes are handled via notification queue.
-            // A refused connect to this machine's Moonraker over loopback may mean it
-            // listens only on the LAN address; the main thread checks and falls back.
-            if (client->last_connect_failure() == helix::ConnectFailureKind::Refused) {
-                tok.defer("MoonrakerManager::loopback_refused", [] {
-                    helix::leave_loopback_if_refused(helix::LoopbackRefusal::Connect);
-                });
-            }
+            // Safety limits + build volume now fetched in
+            // PrinterSession::setup_discovery_callbacks() on_discovery_complete,
+            // so all discovery paths (startup + post-wizard) share one call.
         });
+    };
+    helix::SharedCallback<void()> on_disconnected = [client, alive, tok]() {
+        if (!alive->load())
+            return;
+        // Disconnected - state changes are handled via notification queue.
+        // A refused connect to this machine's Moonraker over loopback may mean it
+        // listens only on the LAN address; the main thread checks and falls back.
+        if (client->last_connect_failure() == helix::ConnectFailureKind::Refused) {
+            tok.defer("MoonrakerManager::loopback_refused",
+                      [] { helix::leave_loopback_if_refused(helix::LoopbackRefusal::Connect); });
+        }
+    };
+    return {std::move(on_connected), std::move(on_disconnected)};
 }
 
 void MoonrakerManager::process_notifications() {

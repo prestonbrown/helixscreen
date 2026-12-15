@@ -108,6 +108,14 @@ class IMoonrakerClient {
     /// re-installs its own reconnect settings, regardless of this flag.
     virtual void set_auto_reconnect(bool enabled) = 0;
 
+    /// @brief Replace the callbacks the last connect() stored, keeping the connection
+    ///
+    /// They are what a reconnect and every notify_klippy_ready run. A connection
+    /// test hands connect() its own, so the session's owner puts its back with
+    /// this once the test is over.
+    virtual void set_connection_callbacks(helix::SharedCallback<void()> on_connected,
+                                          helix::SharedCallback<void()> on_disconnected) = 0;
+
     /// @brief Why the last connect() attempt failed before it ever opened
     ///
     /// Valid once on_disconnected has fired for an attempt that never connected;

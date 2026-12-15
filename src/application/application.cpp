@@ -818,6 +818,11 @@ int Application::run(int argc, char** argv) {
                 m_session.clear_wizard_previous_printer_id();
             }
             m_wizard_active = false;
+            // The connection step tested the printer with its own connect callbacks
+            // and no auto-reconnect; the session takes the connection back (#2320).
+            if (auto& manager = m_session.moonraker()) {
+                manager->reclaim_connection();
+            }
             // The home panel's carousel + default layout were deferred so the
             // build could see ams_slot_count from Moonraker discovery. Finalize
             // now that the wizard (and thus the initial connect) is done.

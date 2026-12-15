@@ -187,6 +187,12 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     /// How many times disconnect() was called.
     int disconnect_calls = 0;
 
+    /// How many times discover_printer() was called.
+    int discover_calls = 0;
+
+    /// The last set_auto_reconnect() value.
+    bool auto_reconnect = true;
+
     /// Deliver @p msg to every handler registered for @p method. As on the real
     /// client, register_notify_update() subscribers also get notify_status_update
     /// and notify_filelist_changed.
@@ -353,7 +359,14 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     const std::string& get_last_url() const override {
         return last_url_;
     }
-    void set_auto_reconnect(bool) override {}
+    void set_auto_reconnect(bool enabled) override {
+        auto_reconnect = enabled;
+    }
+    void set_connection_callbacks(helix::SharedCallback<void()> on_connected,
+                                  helix::SharedCallback<void()> on_disconnected) override {
+        on_connected_ = std::move(on_connected);
+        on_disconnected_ = std::move(on_disconnected);
+    }
     int gcode_script(const std::string& script) override {
         gcode_scripts.push_back(script);
         return 0;
@@ -373,7 +386,9 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     void get_temperature_store(std::function<void(const TemperatureStore&)>,
                                helix::SharedCallback<void(const MoonrakerError&)>) override {}
     void discover_printer(helix::SharedCallback<void()>,
-                          helix::SharedCallback<void(const std::string&)>) override {}
+                          helix::SharedCallback<void(const std::string&)>) override {
+        ++discover_calls;
+    }
     helix::PrinterDiscovery hardware() const override {
         return {};
     }

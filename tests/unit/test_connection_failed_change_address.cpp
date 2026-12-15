@@ -66,6 +66,8 @@ class ReconnectCountingClient : public helix::IMoonrakerClient {
         return empty_;
     }
     void set_auto_reconnect(bool) override {}
+    void set_connection_callbacks(helix::SharedCallback<void()>,
+                                  helix::SharedCallback<void()>) override {}
     int send_jsonrpc(const std::string&) override {
         return 0;
     }
