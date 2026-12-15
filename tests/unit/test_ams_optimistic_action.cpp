@@ -1047,3 +1047,28 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         CHECK(hh.get_system_info().action == AmsAction::IDLE);
     }
 }
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "AFC: a Load on another lane while one is seated shows a swap's steps",
+                 "[ams][optimistic_action][afc][swap]") {
+    // AFC's load swaps the seated lane itself (CHANGE_TOOL LANE=), so the plan is
+    // a Load, and AFC's own frames name the run a LOAD_SWAP.
+    auto& afc = build<helix::AfcOptimisticBackend>();
+    SECTION("a lane is seated: a swap") {
+        afc.seat(1);
+        AmsState::instance().sync_from_backend();
+        hot_nozzle();
+        sidebar_->handle_load_with_preheat(2);
+        REQUIRE_FALSE(afc.sent.empty());
+        CHECK(AmsState::instance().get_active_step_operation() ==
+              helix::StepOperationType::LOAD_SWAP);
+    }
+    SECTION("nothing is seated: a fresh load") {
+        AmsState::instance().sync_from_backend();
+        hot_nozzle();
+        sidebar_->handle_load_with_preheat(2);
+        REQUIRE_FALSE(afc.sent.empty());
+        CHECK(AmsState::instance().get_active_step_operation() ==
+              helix::StepOperationType::LOAD_FRESH);
+    }
+}
