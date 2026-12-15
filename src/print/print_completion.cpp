@@ -583,19 +583,23 @@ std::vector<std::string> stale_staged_copies(const std::vector<FileInfo>& files,
     if (live_link) {
         return {};
     }
+    const std::string prefix = dir + "/";
     double cutoff = 0.0;
     if (keep.keep_within_s > 0.0) {
-        // The printer stamped these files; its newest one is its "now".
+        // The printer stamped its staged copies; the newest one is its "now".
+        // Files elsewhere can carry any mtime (an rsync or Samba copy keeps
+        // its source's), so they never set it.
         double newest = 0.0;
         for (const auto& file : files) {
-            newest = std::max(newest, file.modified);
+            if (!file.is_dir && file.path.rfind(prefix, 0) == 0) {
+                newest = std::max(newest, file.modified);
+            }
         }
         cutoff = newest - keep.keep_within_s;
         if (!(cutoff >= kPlausibleCutoffS)) {
             return {};
         }
     }
-    const std::string prefix = dir + "/";
     std::vector<std::string> stale;
     for (const auto& file : files) {
         if (file.is_dir || file.path.rfind(prefix, 0) != 0) {
