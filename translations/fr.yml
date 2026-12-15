@@ -73,9 +73,12 @@ translations:
   : "L'imprimante prend l'origine de X et Y si nécessaire, puis pousse la tête contre le coupeur pour trouver sa position. Déchargez d'abord le filament."
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "L'imprimante prend l'origine de X et Y, place la tête au centre du plateau et règle chaque courroie avec son tendeur. Les moteurs sont relâchés à la fin : prenez l'origine avant de déplacer l'imprimante."
+  'Link to a {}': 'Lier à {}'
   'PRESETS: {}': 'PRÉRÉGLAGES : {}'
   'Printing label on {}...': 'Impression de l''étiquette sur {}...'
   'Save LED macros from a browser?': 'Enregistrer des macros LED depuis un navigateur ?'
+  'Spool {}': 'Bobine {}'
+  'The dryer''s spools could not be saved': 'Les bobines du séchoir n''ont pas pu être enregistrées'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: L'imprimante n'a pas encore indiqué comment prendre cette tête. Réessayez lorsque son système de filament aura fini de se connecter.
   'This address is not one the printer can use. Enter an IP address or a host name.': 'L''imprimante ne peut pas utiliser cette adresse. Saisissez une adresse IP ou un nom d''hôte.'
   "X belt": "Courroie X"

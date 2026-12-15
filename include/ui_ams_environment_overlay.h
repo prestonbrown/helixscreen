@@ -16,6 +16,7 @@
 #pragma once
 
 #include "ui_dryer_halo.h"
+#include "ui_dryer_spool_menu.h"
 
 #include "ams_environment_zone.h"
 #include "core/observer_guard.h"
@@ -228,6 +229,8 @@ class AmsEnvironmentOverlay : public OverlayBase {
     /// Fits the shown drawing again after its frame changed size.
     void refit_art();
     void refit_art_now();
+    /// A tap on the drawing: a standalone dryer opens its spool places.
+    void handle_art_clicked();
     /// Offer a chip per heated gate on the acting unit when its dryer takes a gate
     /// selection, and the rotate chip when it can turn spools; none otherwise.
     void publish_dry_gates();
@@ -277,6 +280,10 @@ class AmsEnvironmentOverlay : public OverlayBase {
     ObserverGuard dryer_temp_observer_;
     /// The standalone-dryer registry's version subject: any change a surface shows.
     ObserverGuard registry_observer_;
+    /// The filament system's lanes, while a standalone dryer shows places that follow one.
+    ObserverGuard lanes_observer_;
+    /// What the user said each of the shown standalone dryer's spool places holds.
+    DryerSpoolPlaces spool_places_;
 
     /// Widget pointers (found after create)
     lv_obj_t* temp_input_ = nullptr;

@@ -93,6 +93,18 @@ class AmsEditOverlay : public OverlayBase {
 
     using CompletionCallback = std::function<void(const EditResult& result)>;
 
+    /// The slot index of a spool no lane holds, such as a dryer place (show_for_target()).
+    static constexpr int kSpoolTargetSlot = -3;
+
+    /// A spool the editor edits that no lane holds: the name the editor gives it, what it
+    /// holds now, and where a save, or its Undo, goes. The editor offers no Clear for it,
+    /// and choosing a spool another lane holds leaves that lane as it is.
+    struct SpoolTarget {
+        std::string label;
+        std::function<SlotInfo()> read;
+        std::function<void(const SlotInfo&)> commit;
+    };
+
     // View states for the ams_edit_view subject
     static constexpr int kViewEditor = 0;
     // The page shown, the ams_edit_page subject.
@@ -177,6 +189,15 @@ class AmsEditOverlay : public OverlayBase {
                        IMoonrakerAPI* api, CompletionCallback on_complete,
                        bool open_on_picker = false);
 
+    /// Open the editor on @p target (see SpoolTarget); a save commits through it.
+    bool show_for_target(lv_obj_t* parent, SpoolTarget target, IMoonrakerAPI* api,
+                         bool open_on_picker = false);
+
+    /// The open target's name, or empty when the editor edits a lane.
+    [[nodiscard]] const std::string& target_label() const {
+        return target_.label;
+    }
+
     // === Pure selection decisions (exposed for tests) ===
 
     /// Split a slot's material/brand/product into the selection. Unknown
@@ -227,6 +248,12 @@ class AmsEditOverlay : public OverlayBase {
   private:
     // === State ===
     int slot_index_ = -1;
+    /// The spool show_for_target() opened; empty while the editor edits a lane.
+    SpoolTarget target_;
+    /// Whether choosing a spool another lane holds moves it here, clearing that lane.
+    [[nodiscard]] bool takes_spools_from_lanes() const {
+        return slot_index_ != kSpoolTargetSlot;
+    }
     SlotInfo original_info_; ///< Original info for dirty comparison
     SlotInfo working_info_;  ///< Working copy being edited
 

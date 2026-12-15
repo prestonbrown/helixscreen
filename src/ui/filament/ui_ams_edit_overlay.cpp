@@ -122,6 +122,9 @@ std::string editor_lane_label(int slot_index) {
     if (slot_index == -2) {
         return lv_tr("External Filament");
     }
+    if (slot_index == AmsEditOverlay::kSpoolTargetSlot) {
+        return get_ams_edit_overlay().target_label();
+    }
     const AmsBackend* backend = AmsState::instance().get_backend();
     return helix::ui::active_tool_lane_label(backend ? helix::lane_noun_for(*backend, slot_index)
                                                      : helix::ui::active_lane_noun(),
@@ -278,6 +281,23 @@ std::string AmsEditOverlay::selected_type(const SpoolEditSelection& sel,
 // Public API
 // ============================================================================
 
+bool AmsEditOverlay::show_for_target(lv_obj_t* parent, SpoolTarget target, IMoonrakerAPI* api,
+                                     bool open_on_picker) {
+    SlotInfo initial = target.read ? target.read() : SlotInfo{};
+    initial.slot_index = kSpoolTargetSlot;
+    initial.global_index = kSpoolTargetSlot;
+    auto commit = target.commit;
+    target_ = std::move(target);
+    return show_for_slot(
+        parent, kSpoolTargetSlot, initial, api,
+        [commit](const EditResult& result) {
+            if (result.saved && commit) {
+                commit(result.slot_info);
+            }
+        },
+        open_on_picker);
+}
+
 bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotInfo& initial_info,
                                    IMoonrakerAPI* api, CompletionCallback on_complete,
                                    bool open_on_picker) {
@@ -299,6 +319,9 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
     release_new_spool_label();
 #endif
     slot_index_ = slot_index;
+    if (slot_index != kSpoolTargetSlot) {
+        target_ = {};
+    }
     api_ = api;
     completion_callback_ = std::move(on_complete);
     completion_fired_ = false;
@@ -1742,8 +1765,9 @@ void AmsEditOverlay::render_spool_list(const std::string& filter) {
         const int held_by =
             spool.id > 0 && in_use.count(spool.id) > 0 ? lane_holding_spool(spool.id) : -1;
         const bool is_current = current_id > 0 && spool.id == current_id;
-        // A spool the print is drawing from stays where it is.
-        const bool pinned = held_by >= 0 && lane_feeds_print(held_by);
+        // A spool the print is drawing from stays where it is. A target that takes no
+        // spool from its lane leaves it there anyway.
+        const bool pinned = held_by >= 0 && takes_spools_from_lanes() && lane_feeds_print(held_by);
         const char* attrs[] = {"hide_close",   close ? "false" : "true",
                                "use_disabled", pinned ? "true" : "false",
                                "is_current",   is_current ? "true" : "false",
@@ -1835,7 +1859,9 @@ void AmsEditOverlay::handle_row_use(size_t row) {
     const SpoolInfo spool = cached_spools_[index];
     // A spool another lane holds moves: that lane is cleared first, and only
     // a clear that took lets the spool link here, so it never sits in two.
-    if (const int from = spool.id > 0 ? lane_holding_spool(spool.id) : -1; from >= 0) {
+    if (const int from =
+            spool.id > 0 && takes_spools_from_lanes() ? lane_holding_spool(spool.id) : -1;
+        from >= 0) {
         spdlog::info("[AmsEditOverlay] Moving spool {} from slot {} to slot {}", spool.id, from,
                      slot_index_);
         if (!clear_slot_spool(from)) {
@@ -2044,13 +2070,14 @@ void AmsEditOverlay::show_assigned_toast(const SlotInfo& before, const SlotInfo&
 
     // Everything the toast says is captured here: a new spool's toast waits for
     // its label print, and by then this editor may show another slot.
-    auto present = [slot, before, after, undoable, message, base_detail, offer_label,
-                    label](const std::string& label_note) {
+    auto present = [slot, before, after, undoable, message, base_detail, offer_label, label,
+                    target = target_](const std::string& label_note) {
         struct Payload {
             int slot_index = -1;
             SlotInfo before;
             SlotInfo after;
-            SpoolInfo label; ///< the spool Print Label prints
+            SpoolInfo label;    ///< the spool Print Label prints
+            SpoolTarget target; ///< where a target's Undo goes
             /// AmsState::backend_generation() when the save closed: a backend
             /// change since means the slot index may name another printer's lane.
             uint64_t backend_generation = 0;
@@ -2061,7 +2088,8 @@ void AmsEditOverlay::show_assigned_toast(const SlotInfo& before, const SlotInfo&
         // toast stack can show.
         static std::deque<std::unique_ptr<Payload>> s_payloads;
         constexpr size_t kKeptPayloads = 8;
-        s_payloads.push_back(std::make_unique<Payload>(Payload{slot, before, after, label}));
+        s_payloads.push_back(
+            std::make_unique<Payload>(Payload{slot, before, after, label, target}));
         while (s_payloads.size() > kKeptPayloads) {
             s_payloads.pop_front();
         }
@@ -2108,7 +2136,8 @@ void AmsEditOverlay::show_assigned_toast(const SlotInfo& before, const SlotInfo&
                 if (undo->slot_index == -1) {
                     return;
                 }
-                if (undo->slot_index != -2 &&
+                const bool target = undo->slot_index == kSpoolTargetSlot;
+                if (undo->slot_index != -2 && !target &&
                     (!backend ||
                      AmsState::instance().backend_generation() != undo->backend_generation)) {
                     ToastManager::instance().show(
@@ -2119,7 +2148,8 @@ void AmsEditOverlay::show_assigned_toast(const SlotInfo& before, const SlotInfo&
                 // Undo puts back what was there only while the lane still holds
                 // what this save put in: anything that changed it since wins.
                 const SlotInfo now =
-                    undo->slot_index == -2
+                    target ? (undo->target.read ? undo->target.read() : SlotInfo{})
+                    : undo->slot_index == -2
                         ? AmsState::instance().get_external_spool_info().value_or(SlotInfo{})
                         : backend->get_slot_info(undo->slot_index);
                 if (!spool_assign::undo_still_applies(now, undo->after)) {
@@ -2132,6 +2162,12 @@ void AmsEditOverlay::show_assigned_toast(const SlotInfo& before, const SlotInfo&
                 if (undo->slot_index == -2) {
                     // The external spool has a commit of its own.
                     AmsState::instance().commit_external_spool_edit(undo->before);
+                    return;
+                }
+                if (target) {
+                    if (undo->target.commit) {
+                        undo->target.commit(undo->before);
+                    }
                     return;
                 }
                 const AmsError err = AmsState::instance().commit_slot_edit(
@@ -2577,8 +2613,9 @@ void AmsEditOverlay::update_ui() {
     // A slot whose link another program owns has no Clear here; the slot menu
     // greys its own with the reason.
     const AmsBackend* clear_backend = AmsState::instance().get_backend();
-    const bool clear_refused = slot_index_ >= 0 && clear_backend &&
-                               !clear_backend->clear_spool_refusal(slot_index_).empty();
+    const bool clear_refused = slot_index_ == kSpoolTargetSlot ||
+                               (slot_index_ >= 0 && clear_backend &&
+                                !clear_backend->clear_spool_refusal(slot_index_).empty());
     lv_subject_set_int(
         &clear_visible_subject_,
         AmsContextMenu::should_show_clear_spool(original_info_) && !clear_refused ? 1 : 0);
@@ -4258,6 +4295,8 @@ void AmsEditOverlay::finish_awaited_save(const SaveCapture& cap, helix::ams::Pen
         SlotInfo settled = working_info_;
         if (cap.slot_index == -2) {
             settled = AmsState::instance().get_external_spool_info().value_or(working_info_);
+        } else if (cap.slot_index == kSpoolTargetSlot) {
+            settled = target_.read ? target_.read() : working_info_;
         } else if (AmsBackend* backend = AmsState::instance().get_backend()) {
             settled = backend->get_slot_info(cap.slot_index);
         }

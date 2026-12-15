@@ -422,6 +422,9 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/ams_current_tool.xml",
     "ui_xml/ams_edit_overlay.xml",
     "ui_xml/ams_environment_overlay.xml",
+    // What a dryer's spool places hold: a label the user keeps, nothing sent to the printer.
+    "ui_xml/components/dryer_spool_row.xml",
+    "ui_xml/dryer_spool_place_menu.xml",
     "ui_xml/ams_loading_error_modal.xml",
     "ui_xml/ams_overview_panel.xml",
     "ui_xml/ams_panel.xml",

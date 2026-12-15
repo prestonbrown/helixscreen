@@ -254,6 +254,8 @@ void AmsEnvironmentOverlay::register_callbacks() {
          }},
         {"on_ams_env_art_frame_resized",
          [](lv_event_t*) { get_ams_environment_overlay().refit_art(); }},
+        {"on_ams_env_art_clicked",
+         [](lv_event_t*) { get_ams_environment_overlay().handle_art_clicked(); }},
         {"on_env_dry_rotate_clicked",
          [](lv_event_t*) { get_ams_environment_overlay().toggle_dry_rotate(); }},
         {"on_all_zones_clicked",
@@ -723,6 +725,17 @@ void AmsEnvironmentOverlay::on_activate() {
         registry.version_subject(), this,
         [refresh_if_visible](AmsEnvironmentOverlay* self, int) { refresh_if_visible(self); },
         registry.subjects_lifetime());
+    // A dryer place that follows a lane shows what the lane holds now.
+    if (!filament_system && ams.are_subjects_initialized()) {
+        lanes_observer_ = observe<int>(
+            ams.get_slots_version_subject(), this,
+            [](AmsEnvironmentOverlay* self, int) {
+                if (self->is_visible() &&
+                    helix::standalone_dryer::any_assigned(self->spool_places_.positions()))
+                    self->refit_art_now();
+            },
+            ams.get_subjects_lifetime());
+    }
 
     // Pull current state immediately on activation.
     refresh();
@@ -736,6 +749,8 @@ void AmsEnvironmentOverlay::on_deactivating(DeactivateReason) {
     dryer_active_observer_.reset();
     dryer_temp_observer_.reset();
     registry_observer_.reset();
+    lanes_observer_.reset();
+    spool_places_.close();
     dryer_halo_.update(DryerHalo::Phase::Off, false);
 
     spdlog::debug("[{}] Deactivated", get_name());
@@ -1398,8 +1413,36 @@ void AmsEnvironmentOverlay::show_art(const helix::printer::EnvironmentZone& zone
                                          helix::ui::unit_reports_climate(zone.unit_index),
                                          helix::ui::UnitArtScope::Device);
     } else {
-        helix::ui::unit_art_set_drawing(unit_art, zone.drawing);
+        const int bays = helix::ui::unit_art_drawing_bays(zone.drawing);
+        spool_places_.open(zone.device_id, bays, [this]() { refit_art_now(); });
+        helix::ui::unit_art_set_drawing(unit_art, zone.drawing, spool_places_.drawn_lanes());
     }
+}
+
+void AmsEnvironmentOverlay::handle_art_clicked() {
+    if (selected_zone_ >= zones_.size() || overlay_root_ == nullptr)
+        return;
+    const helix::printer::EnvironmentZone& zone = zones_[selected_zone_];
+    if (zone.host == helix::printer::ZoneHostKind::FilamentSystem)
+        return;
+    lv_obj_t* art = lv_obj_find_by_name(overlay_root_, "unit_art_picture");
+    if (!art)
+        return;
+    // A tap with no pointer behind it (a remote click) lands on no spool.
+    lv_point_t point{-1, -1};
+    if (lv_indev_t* indev = lv_indev_active())
+        lv_indev_get_point(indev, &point);
+    // The zone's place among its dryer's zones, in the order the dryer names them.
+    int zone_index = 0;
+    int zone_count = 0;
+    for (size_t i = 0; i < zones_.size(); ++i) {
+        if (zones_[i].device_id != zone.device_id)
+            continue;
+        if (i == selected_zone_)
+            zone_index = zone_count;
+        ++zone_count;
+    }
+    spool_places_.handle_tap(art, point, zone_index, zone_count, zone.label);
 }
 
 void AmsEnvironmentOverlay::refit_art() {
