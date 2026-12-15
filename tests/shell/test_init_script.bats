@@ -259,3 +259,38 @@ _init_path() { # inherited PATH
     p=$(_init_path "/mnt/UDISK/bin:/usr/bin")
     [ "${p%%:/mnt/UDISK/bin*}" = "/usr/sbin:/usr/bin:/sbin:/bin" ]
 }
+
+# =============================================================================
+# Service placement (prestonbrown/helixscreen#2326)
+# =============================================================================
+
+# A placement made by platform_place_service is inherited like a cgroup only if
+# it happens in the init script's own shell before anything forks. The hook
+# exports a marker as its stand-in; the pre-start hook and the launcher record
+# whether they inherited it.
+@test "init start places the service before pre-start and the launcher fork" {
+    local S="$BATS_TEST_TMPDIR/place" T="$BATS_TEST_TMPDIR/place/inst"
+    local rec="$S/record"
+    mkdir -p "$T/bin" "$T/config" "$T/platform" "$S/run"
+    printf '#!/bin/sh\ncase "$1" in --*) exit 0 ;; esac\necho "launcher placed=${PLACED:-no}" >> "%s"\nexec sleep 3\n' "$rec" > "$T/bin/helix-launcher.sh"
+    printf '#!/bin/sh\nexec sleep 30\n' > "$T/bin/helix-screen"
+    chmod +x "$T/bin/helix-launcher.sh" "$T/bin/helix-screen"
+    cat > "$T/platform/hooks.sh" <<HOOKS
+platform_place_service() { echo place >> "$rec"; export PLACED=yes; }
+platform_pre_start() { echo "pre_start placed=\${PLACED:-no}" >> "$rec"; }
+HOOKS
+    sed -e "s|DAEMON_DIR=\"/opt/helixscreen\"|DAEMON_DIR=\"$T\"|" \
+        -e "s|/var/run|$S/run|g" -e "s|/var/log|$S/log|g" \
+        -e 's|/usr/sbin:/usr/bin:/sbin:/bin:||' \
+        "$INIT_SCRIPT" > "$T/config/helixscreen.init"
+    mock_command_script "pidof" 'exit 1'
+    HOME="$S/home" TMPDIR="$S/tmp" run sh "$T/config/helixscreen.init" start
+    local _
+    for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q '^launcher' "$rec" 2>/dev/null && break; sleep 0.2; done
+    _kill_started "$S/run/helixscreen.pid"
+
+    [ "$status" -eq 0 ] || fail "start failed: $output"
+    [ "$(cat "$rec")" = "place
+pre_start placed=yes
+launcher placed=yes" ] || fail "order: $(cat "$rec")"
+}
