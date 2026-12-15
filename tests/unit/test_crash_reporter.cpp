@@ -238,9 +238,15 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     CHECK(j.value("kill_oom_memcg", "") == "/ext/firmware-config");
     CHECK(j.value("kill_oom_memcg_limit_kb", -1LL) == 65536);
 
-    const std::string scope = "memory cgroup /ext/firmware-config, limit 65536 kB";
+    const std::string scope = "memory cgroup `/ext/firmware-config`, limit 65536 kB";
     CHECK(cr.oom_scope_summary(report) == scope);
     CHECK(cr.report_to_text(report).find("OOM scope: " + scope) != std::string::npos);
+
+    // A path GitHub would turn into a mention or a link stays inside the code span.
+    for (const std::string path : {"/@x", "/www.evil.example"}) {
+        report.kill.oom_memcg = path;
+        CHECK(cr.oom_scope_summary(report).rfind("memory cgroup `" + path + "`", 0) == 0);
+    }
 
     report.kill.oom_constraint = "CONSTRAINT_NONE";
     CHECK(cr.oom_scope_summary(report) == "the whole machine");

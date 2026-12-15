@@ -332,7 +332,7 @@ dedup search, so a duplicate report pays for the symbol fetch and parse as well.
 The worker creates issues with:
 - **Title**: `Crash: SIGSEGV in v0.9.16`; for an OOM kill,
   `Killed by the kernel OOM killer (invoked by kworker/0:1 in usbnet_deferred_kevent, order 3) on snapmaker-u1`,
-  with **Cause**, **OOM scope** (`memory cgroup /ext/firmware-config, limit 65536 kB` or `the whole
+  with **Cause**, **OOM scope** (``memory cgroup `/ext/firmware-config`, limit 65536 kB`` or `the whole
   machine`, then the app's cgroup peak when it was read, `oomScopeSummary`), **Peak RSS** (against MemTotal) and **Available after the kill**
   rows in the summary table. Each `kill_*` field is checked against the shape the watchdog writes and dropped
   when it does not fit (`oomKill`).
