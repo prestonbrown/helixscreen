@@ -115,6 +115,13 @@ std::int64_t mock_file_size() {
     return stat(path.c_str(), &st) == 0 ? static_cast<std::int64_t>(st.st_size) : 0;
 }
 
+/// Moonraker's answer for a method no loaded component registered: the
+/// plugin is not installed.
+MoonrakerError plr_method_not_found(const std::string& method) {
+    return MoonrakerError::from_json_rpc({{"code", -32601}, {"message", "Method not found"}},
+                                         method);
+}
+
 } // namespace
 
 json MoonrakerClientMock::mock_plr_feature_entry() {
@@ -180,7 +187,7 @@ void MoonrakerClientMock::mock_plr_request(
     }
 
     if (!cfg.active) {
-        fail(MoonrakerError::unknown("Method not found", method));
+        fail(plr_method_not_found(method));
         return;
     }
     const bool snapshot = !plr_snapshot_cleared_;
@@ -358,7 +365,7 @@ void MoonrakerClientMock::mock_plr_request(
         return;
     }
 
-    fail(MoonrakerError::unknown("Method not found", method));
+    fail(plr_method_not_found(method));
 }
 
 namespace mock_internal {

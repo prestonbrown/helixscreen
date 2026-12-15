@@ -5,10 +5,12 @@
 #include "ui_observer_guard.h"
 
 #include "completion_alert_mode.h"
+#include "moonraker_types.h"
 #include "print_job_ref.h"
 #include "print_lifecycle_state.h"
 
 #include <string>
+#include <vector>
 
 // Forward declarations
 
@@ -171,11 +173,19 @@ CompletionStats build_completion_stats(int duration_secs, int estimated_secs, in
  * These are temp files created when modifying G-code for prints.
  * While the HelixPrint plugin's link directory holds a live link, nothing is
  * deleted: the link may be the running print, and Moonraker does not say
- * which copy it points at.
+ * which copy it points at. The copy the plugin's power-loss snapshot resumes
+ * from is kept, and nothing is deleted while the plugin's answer is unknown.
  * Should be called after Moonraker connection is established.
  *
  * @param api IMoonrakerAPI instance to use for file operations
  */
 void cleanup_stale_helix_temp_files(IMoonrakerAPI* api);
+
+/// The staged copies in @p dir (gcodes-relative paths) the startup sweep deletes,
+/// from a Moonraker listing of the gcodes root. None while a HelixPrint plugin
+/// link is live; never @p resume_file, the file a power-loss snapshot resumes from.
+std::vector<std::string> stale_staged_copies(const std::vector<FileInfo>& files,
+                                             const std::string& dir,
+                                             const std::string& resume_file);
 
 } // namespace helix

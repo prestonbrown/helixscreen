@@ -4,12 +4,14 @@
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_file_api.h"
+#include "plr_backend.h"
 #include "print_completion.h"
 #include "printer_state.h"
 
 #include <algorithm>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -63,6 +65,42 @@ class StagingAPI : public MoonrakerAPIMock {
     StagingFileAPI* staging = nullptr;
 };
 
+/// Answers server.helix.plr.status as the HelixPrint plugin does, holding a
+/// power-loss snapshot of @p snapshot_file; any other reply is the mock's.
+class PlrStatusClient : public MoonrakerClientMock {
+  public:
+    explicit PlrStatusClient(std::optional<MoonrakerError> refusal = std::nullopt)
+        : MoonrakerClientMock(MoonrakerClientMock::PrinterType::VORON_24),
+          refusal_(std::move(refusal)) {}
+
+    helix::RequestId send_jsonrpc(
+        const std::string& method, const json& params,
+        helix::SharedCallback<void(const json&)> success_cb,
+        helix::SharedCallback<void(const MoonrakerError&)> error_cb, uint32_t timeout_ms = 0,
+        bool silent = false,
+        std::optional<helix::rpc_error_policy::CallerIntent> intent = std::nullopt) override {
+        if (method != kPlrStatusRpc) {
+            return MoonrakerClientMock::send_jsonrpc(method, params, success_cb, error_cb,
+                                                     timeout_ms, silent, intent);
+        }
+        if (refusal_) {
+            error_cb(*refusal_);
+            return 0;
+        }
+        json snapshot = nullptr;
+        if (!snapshot_file.empty()) {
+            snapshot = {{"job_id", "job1"}, {"filename", snapshot_file}, {"layer", 12}};
+        }
+        success_cb(json{{"result", {{"saving", true}, {"snapshot", snapshot}}}});
+        return 0;
+    }
+
+    std::string snapshot_file;
+
+  private:
+    std::optional<MoonrakerError> refusal_;
+};
+
 } // namespace
 
 TEST_CASE("the startup sweep empties every staging directory and nothing else",
@@ -98,4 +136,45 @@ TEST_CASE("the startup sweep keeps every staged copy while a plugin print link i
     cleanup_stale_helix_temp_files(&api);
 
     CHECK(api.staging->deleted.empty());
+}
+
+TEST_CASE("the startup sweep keeps the staged copy a power-loss snapshot resumes from",
+          "[print_completion][staging][plr]") {
+    PlrStatusClient client;
+    // An archive plate printed straight from its staged copy (#2321).
+    client.snapshot_file = ".helix_temp/modified_1p_a.gcode";
+    PrinterState state;
+    state.init_subjects(false);
+    StagingAPI api(client, state);
+
+    cleanup_stale_helix_temp_files(&api);
+
+    CHECK(api.staging->deleted ==
+          std::vector<std::string>{"gcodes/helix_staging/modified_2p_b.gcode"});
+}
+
+TEST_CASE("the startup sweep deletes nothing while the plugin's power-loss status is unknown",
+          "[print_completion][staging][plr]") {
+    PlrStatusClient client(MoonrakerError::timeout(kPlrStatusRpc, 5000));
+    PrinterState state;
+    state.init_subjects(false);
+    StagingAPI api(client, state);
+
+    cleanup_stale_helix_temp_files(&api);
+
+    CHECK(api.staging->listed.empty());
+    CHECK(api.staging->deleted.empty());
+}
+
+TEST_CASE("the startup sweep runs in full without the HelixPrint plugin",
+          "[print_completion][staging][plr]") {
+    PlrStatusClient client(MoonrakerError::from_json_rpc(
+        {{"code", -32601}, {"message", "Method not found"}}, kPlrStatusRpc));
+    PrinterState state;
+    state.init_subjects(false);
+    StagingAPI api(client, state);
+
+    cleanup_stale_helix_temp_files(&api);
+
+    CHECK(api.staging->deleted.size() == 2);
 }
