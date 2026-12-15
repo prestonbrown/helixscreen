@@ -652,7 +652,8 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
                 ev->notice ? " notice" : "", ev->detail);
     // Support threads need the firmware's exact line, which worded text replaces.
     if (!ev->raw_detail.empty() && ev->raw_detail != ev->detail) {
-        spdlog::error("[GcodeError] firmware said: {}", ev->raw_detail);
+        spdlog::log(ev->notice ? spdlog::level::info : spdlog::level::err,
+                    "[GcodeError] firmware said: {}", ev->raw_detail);
     }
 
     // Release an optimistic Pause/Resume spinner. A RESUME macro can refuse by
