@@ -3503,7 +3503,8 @@ void AmsEditOverlay::close_editor(bool saved) {
 // ============================================================================
 
 bool AmsEditOverlay::handle_clear_spool() {
-    if (save_in_flight_) {
+    // A target is no lane: its owner clears it, never the backend.
+    if (save_in_flight_ || slot_index_ == kSpoolTargetSlot) {
         return false;
     }
     // The lane menus' Clear, so a slot clears the same way from either place. It

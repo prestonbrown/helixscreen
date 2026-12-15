@@ -65,6 +65,9 @@ class AmsEditOverlayTestAccess {
     void call_handle_link_to_spoolman() {
         overlay_.handle_link_to_spoolman();
     }
+    bool call_handle_clear_spool() {
+        return overlay_.handle_clear_spool();
+    }
     void set_target(AmsEditOverlay::SpoolTarget target) {
         overlay_.target_ = std::move(target);
     }
@@ -1131,4 +1134,27 @@ TEST_CASE_METHOD(OverlayCommitFixture,
     CHECK(toasts.shown.back().message.find("#500") != std::string::npos);
     get_printer_state().capabilities_state().set_spoolman_available(false);
     UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(OverlayCommitFixture, "Clear never reaches the backend from a dryer place",
+                 "[ams_edit_overlay][dryer_spools]") {
+    install_backend(0);
+    helix::test::ToastLog toasts;
+    SlotInfo place;
+    place.status = SlotStatus::AVAILABLE;
+    place.material = "PLA";
+    place.color_rgb = 0xFF0000;
+
+    AmsEditOverlay overlay;
+    AmsEditOverlayTestAccess access(overlay);
+    access.init_subjects();
+    access.set_original_info(place);
+    access.set_working_info(place);
+    access.set_slot_index(AmsEditOverlay::kSpoolTargetSlot);
+    CHECK_FALSE(access.call_handle_clear_spool());
+    UpdateQueue::instance().drain();
+    CHECK(toasts.shown.empty());
+    // No lane edit was attempted under the target's slot number.
+    CHECK_FALSE(
+        AmsState::instance().take_slot_edit_result(AmsEditOverlay::kSpoolTargetSlot).has_value());
 }
