@@ -8216,6 +8216,7 @@
     },
     {
       "id": "zerog_mercury_one",
+      "toolhead_style": "eva",
       "name": "Zero G Mercury One.1",
       "manufacturer": "Zero G",
       "image": "zerog-hydra-255.png",
@@ -8241,6 +8242,7 @@
     },
     {
       "id": "zerog_mercury_one_plus",
+      "toolhead_style": "eva",
       "name": "Zero G Mercury One.1 Plus",
       "manufacturer": "Zero G",
       "image": "zerog-hydra-370.png",
@@ -8266,6 +8268,7 @@
     },
     {
       "id": "zerog_mercury_one_hydra",
+      "toolhead_style": "eva",
       "name": "Zero G Mercury One.1 Hydra",
       "aliases": [
         "ZeroG Mercury Hydra 255"
@@ -8308,6 +8311,7 @@
     },
     {
       "id": "zerog_mercury_one_plus_hydra",
+      "toolhead_style": "eva",
       "name": "Zero G Mercury One.1 Plus Hydra",
       "manufacturer": "Zero G",
       "image": "zerog-hydra-370.png",
@@ -8347,6 +8351,7 @@
     },
     {
       "id": "zerog_nebula_255",
+      "toolhead_style": "eva",
       "name": "Zero G Mercury One.1 Nebula",
       "aliases": [
         "Zero G Nebula 255"
@@ -8397,6 +8402,7 @@
     },
     {
       "id": "zerog_nebula_370",
+      "toolhead_style": "eva",
       "name": "Zero G Mercury One.1 Plus Nebula",
       "aliases": [
         "Zero G Nebula 370"

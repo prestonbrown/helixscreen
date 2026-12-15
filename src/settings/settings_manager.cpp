@@ -504,7 +504,7 @@ std::string SettingsManager::get_toolhead_style_options() {
            "\nBambu Lab\nEnder 3\nXOL\nSnapmaker U1"
            "\nFlashForge AD5\nFlashForge Creator 5\nElegoo Centauri\nArtillery M1"
            "\nQidi\nSovol SV08\nMedusaHC\nSovol Zero"
-           "\nAnycubic Kobra S1";
+           "\nAnycubic Kobra S1\nEVA";
 }
 
 void SettingsManager::on_language_changed() {

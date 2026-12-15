@@ -170,6 +170,7 @@ The toolhead picture on the Motion screen, the filament system screens and the Z
 | **AntHead** | AntHead |
 | **JabberWocky** | JabberWocky |
 | **Stealthburner**, **Mini Stealthburner**, **Dragonburner** | The Voron toolheads of those names |
+| **EVA** | The EVA 2.4 printed toolhead with its standard front shroud and a BMG extruder |
 | **MedusaHC** | The MedusaHC hotend changer's printhead: a Dragon Burner cowl with the docked tool in front and the feeder on top |
 | **Creality K1**, **Creality K2**, **Bambu Lab**, **Ender 3**, **XOL**, **Snapmaker U1**, **FlashForge AD5**, **FlashForge Creator 5**, **Elegoo Centauri**, **Artillery M1**, **Qidi**, **Sovol SV08**, **Sovol Zero**, **Anycubic Kobra S1** | That printer's or toolhead's own head |
 

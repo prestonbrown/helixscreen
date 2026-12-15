@@ -163,9 +163,10 @@ A printed (DIY) head can be drawn in the colors its owner printed it in (#2127),
 | XOL | The black box, neck, frame and ducts | The yellow fan frame and lever | None |
 | Jabberwocky | The orange fan box and cable plate | The grey core | The blue tab, idler arm and fan ring |
 | AntHead | The purple legs, fan frame, cap and extruder body | The grey lever arm and hex knob | The grey fan panel |
+| EVA | The green shroud and duct arms | None | None |
 | MedusaHC | The navy cowl and ducts | The light grey tool plate, fin, filament block, idler arm and foot bar | The darker grey feeder plates, lever and motor plate |
 
-Their masks add 108 KB over the eight heads (from 10 KB for the XOL to 17 KB for the A4T).
+Their masks add 114 KB over the nine heads (from 6 KB for the EVA to 17 KB for the A4T).
 
 ## Adding a unit
 

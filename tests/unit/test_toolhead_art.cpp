@@ -295,9 +295,7 @@ const std::set<std::string> kNoArtYet = {
     "anycubic_kobra_3", "anycubic_kobra_3_v2", "anycubic_kobra_3_max", "anycubic_kobra_x",
     "anycubic_i3_mega", "anycubic_kobra", "anycubic_vyper",
     "anycubic_kobra_s1_max", "anet_et5_pro", "artillery_sidewinder_x2", "artillery_genius_pro",
-    "geralkom_x400_ht", "geralkom_x500_ht", "infimech_tx", "lemontron", "zerog_mercury_one",
-    "zerog_mercury_one_plus", "zerog_mercury_one_hydra", "zerog_mercury_one_plus_hydra",
-    "zerog_nebula_255", "zerog_nebula_370", "vzbot", "ducr10"};
+    "geralkom_x400_ht", "geralkom_x500_ht", "infimech_tx", "lemontron", "vzbot", "ducr10"};
 
 // Aftermarket heads no stock printer ships with: drawn for the manual pick only.
 const std::set<std::string> kAftermarketHeads = {
