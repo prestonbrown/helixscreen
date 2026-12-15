@@ -24,6 +24,9 @@ TEST_CASE("only_wraps finds a cause behind its context", "[gcode_error][fault_su
 
     CHECK(only_wraps(cause, cause));
     CHECK(only_wraps("Filament change error: " + cause, cause));
+    // Z-Mod's wrapper when the failed change pauses the job (bundle Q5K7LQFE).
+    CHECK(only_wraps("Filament change error: " + cause + "\nPausing print", cause));
+    CHECK(only_wraps(cause + "\nPausing print", cause));
 }
 
 TEST_CASE("only_wraps leaves a text that says more than the cause",
