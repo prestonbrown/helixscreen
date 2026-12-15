@@ -21,7 +21,7 @@ bool is_exact_million(uint64_t n) {
 PluralCategory plural_category(std::string_view lang, uint64_t n) {
     const std::string_view code = locale_base_language(lang);
 
-    if (code == "ja" || code == "zh") {
+    if (code == "ja" || code == "zh" || code == "ko") {
         return PluralCategory::Other;
     }
     if (code == "ru") {

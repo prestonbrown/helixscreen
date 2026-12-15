@@ -31,7 +31,7 @@ static std::string s_current_lang = "en";
 static const std::unordered_map<std::string, const char*> k_locale_map = {
     {"en", "en_US.UTF-8"}, {"de", "de_DE.UTF-8"}, {"fr", "fr_FR.UTF-8"}, {"es", "es_ES.UTF-8"},
     {"ru", "ru_RU.UTF-8"}, {"pt", "pt_BR.UTF-8"}, {"it", "it_IT.UTF-8"}, {"zh", "zh_CN.UTF-8"},
-    {"ja", "ja_JP.UTF-8"}, {"pl", "pl_PL.UTF-8"}, {"tr", "tr_TR.UTF-8"},
+    {"ja", "ja_JP.UTF-8"}, {"ko", "ko_KR.UTF-8"}, {"pl", "pl_PL.UTF-8"}, {"tr", "tr_TR.UTF-8"},
 };
 
 // Fallback translation tables

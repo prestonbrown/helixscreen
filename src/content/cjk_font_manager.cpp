@@ -49,7 +49,7 @@ CjkFontManager& CjkFontManager::instance() {
 
 bool CjkFontManager::needs_cjk(const std::string& lang) {
     const std::string_view base = locale_base_language(lang);
-    return base == "zh" || base == "ja";
+    return base == "zh" || base == "ja" || base == "ko";
 }
 
 void CjkFontManager::on_language_changed(const std::string& lang) {

@@ -12,7 +12,7 @@ namespace helix::system {
 
 /// Attaches runtime-loaded CJK glyphs to the compiled text faces as LVGL font
 /// fallbacks. Two independent reasons load them:
-///  - a zh/ja UI language: every face gets its translation bin;
+///  - a zh/ja/ko UI language: every face gets its translation bin;
 ///  - a CJK print filename on screen, in any language: the faces at the
 ///    filename labels' pixel sizes get a filename bin (common hanzi and kana)
 ///    chained behind a translation bin of the same size.
