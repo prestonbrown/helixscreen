@@ -273,8 +273,8 @@ EditedPrintFailure classify_print_edited_failure(const MoonrakerError& error) {
     const auto starts_with = [&error](std::string_view prefix) {
         return error.message.compare(0, prefix.size(), prefix) == 0;
     };
-    if ((error.code == -32601 && starts_with("Method not found")) ||
-        (error.code == 400 && starts_with("Invalid edit list")) || error.code == 503) {
+    if (error.is_method_not_found() || (error.code == 400 && starts_with("Invalid edit list")) ||
+        error.code == 503) {
         return EditedPrintFailure::Unsupported;
     }
     return EditedPrintFailure::Refused;

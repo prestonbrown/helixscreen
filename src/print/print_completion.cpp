@@ -12,6 +12,7 @@
 #include "moonraker_api.h"
 #include "moonraker_manager.h"
 #include "notice.h"
+#include "plr_plugin_rpc.h"
 #include "print_completion_alert.h"
 #include "printer_print_state.h"
 #include "printer_profile_state.h"
@@ -340,50 +341,58 @@ bool is_plugin_link_path(const std::string& path) {
 
 } // namespace
 
-void cleanup_stale_helix_temp_files(IMoonrakerAPI* api) {
-    if (!api) {
-        spdlog::warn("[PrintComplete] Cannot cleanup stale temp files - API not available");
-        return;
+std::vector<std::string> stale_staged_copies(const std::vector<FileInfo>& files,
+                                             const std::string& dir,
+                                             const std::string& resume_file) {
+    // A plugin link is a print the plugin still tracks, perhaps the one running
+    // now: Moonraker's in-use check names the link, not the copy behind it, and
+    // a copy deleted under its link leaves a dangling link that fails every
+    // later SDCARD_PRINT_FILE (#2298). Moonraker lists only links whose target
+    // exists, and gives no target, so any live link keeps every copy; the
+    // plugin removes its own once the print ends.
+    const bool live_link = std::any_of(files.begin(), files.end(), [](const FileInfo& f) {
+        return !f.is_dir && is_plugin_link_path(f.path);
+    });
+    if (live_link) {
+        return {};
     }
+    const std::string prefix = dir + "/";
+    std::vector<std::string> stale;
+    for (const auto& file : files) {
+        if (file.is_dir || file.path.rfind(prefix, 0) != 0) {
+            continue;
+        }
+        // A job started straight from its staged copy (an archive plate) resumes
+        // from that copy after a power loss (#2321).
+        if (file.path == resume_file) {
+            continue;
+        }
+        stale.push_back(file.path);
+    }
+    return stale;
+}
 
+namespace {
+
+void sweep_staging_dirs(IMoonrakerAPI* api, const std::string& resume_file) {
     // Every staging directory: a printer's copies sit in the visible one when
     // its Klipper cannot print from a dot-directory, and either may hold
     // leftovers from before that was known.
     for (const std::string& dir : helix::gcode::staging_dirs()) {
         // Moonraker returns ALL files in root, not just the path requested, so
-        // the listing is filtered by path prefix here.
+        // stale_staged_copies() filters the listing by path prefix.
         api->files().list_files(
             "gcodes", dir, false,
-            [api, dir](const std::vector<FileInfo>& files) {
-                const std::string prefix = dir + "/";
-
-                // A plugin link is a print the plugin still tracks, perhaps the
-                // one running now: Moonraker's in-use check names the link, not
-                // the copy behind it, and a copy deleted under its link leaves
-                // a dangling link that fails every later SDCARD_PRINT_FILE
-                // (#2298). Moonraker lists only links whose target exists, and
-                // gives no target, so any live link keeps every copy; the
-                // plugin removes its own once the print ends.
-                const auto live_link =
-                    std::find_if(files.begin(), files.end(), [](const FileInfo& f) {
-                        return !f.is_dir && is_plugin_link_path(f.path);
-                    });
-                if (live_link != files.end()) {
-                    spdlog::info("[PrintComplete] Keeping staged copies in {}: plugin print "
-                                 "link {} is live",
-                                 dir, live_link->path);
-                    return;
+            [api, dir, resume_file](const std::vector<FileInfo>& files) {
+                const std::vector<std::string> stale = stale_staged_copies(files, dir, resume_file);
+                if (!resume_file.empty() && resume_file.rfind(dir + "/", 0) == 0) {
+                    spdlog::info("[PrintComplete] Keeping {}: a power-loss snapshot resumes "
+                                 "from it",
+                                 resume_file);
                 }
-
-                int cleanup_count = 0;
-                for (const auto& file : files) {
-                    if (file.is_dir || file.path.rfind(prefix, 0) != 0) {
-                        continue;
-                    }
-                    cleanup_count++;
-
+                for (const std::string& path : stale) {
                     // Moonraker's delete_file requires full path including root
-                    std::string filepath = "gcodes/" + file.path;
+                    std::string filepath = "gcodes/" + path;
                     api->files().delete_file(
                         filepath,
                         [filepath]() {
@@ -395,9 +404,9 @@ void cleanup_stale_helix_temp_files(IMoonrakerAPI* api) {
                         });
                 }
 
-                if (cleanup_count > 0) {
+                if (!stale.empty()) {
                     spdlog::info("[PrintComplete] Cleaning up {} stale temp files from {}",
-                                 cleanup_count, dir);
+                                 stale.size(), dir);
                 } else {
                     spdlog::debug("[PrintComplete] No stale temp files to clean up in {}", dir);
                 }
@@ -407,6 +416,31 @@ void cleanup_stale_helix_temp_files(IMoonrakerAPI* api) {
                 spdlog::debug("[PrintComplete] No {} directory to clean: {}", dir, err.message);
             });
     }
+}
+
+} // namespace
+
+void cleanup_stale_helix_temp_files(IMoonrakerAPI* api) {
+    if (!api) {
+        spdlog::warn("[PrintComplete] Cannot cleanup stale temp files - API not available");
+        return;
+    }
+    // The HelixPrint plugin's power-loss snapshot names the file its resume
+    // reads, which may be a staged copy. Without the plugin there is no such
+    // snapshot; any other failure to ask leaves the copies for the next sweep.
+    plr_rpc::request_status(
+        *api,
+        [api](const PlrPluginStatus& status) {
+            sweep_staging_dirs(api, status.snapshot ? status.snapshot->filename : std::string());
+        },
+        [api](const MoonrakerError& err) {
+            if (err.is_method_not_found()) {
+                sweep_staging_dirs(api, std::string());
+                return;
+            }
+            spdlog::info("[PrintComplete] Keeping staged copies: power-loss status unknown ({})",
+                         err.message);
+        });
 }
 
 } // namespace helix
