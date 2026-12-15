@@ -25,7 +25,6 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
-#include <chrono>
 #include <lvgl.h>
 
 using helix::gcode::get_job_display_name;
@@ -359,6 +358,18 @@ std::vector<std::string> stale_staged_copies(const std::vector<FileInfo>& files,
     if (live_link) {
         return {};
     }
+    double cutoff = 0.0;
+    if (keep.keep_within_s > 0.0) {
+        // The printer stamped these files; its newest one is its "now".
+        double newest = 0.0;
+        for (const auto& file : files) {
+            newest = std::max(newest, file.modified);
+        }
+        cutoff = newest - keep.keep_within_s;
+        if (!(cutoff >= kPlausibleCutoffS)) {
+            return {};
+        }
+    }
     const std::string prefix = dir + "/";
     std::vector<std::string> stale;
     for (const auto& file : files) {
@@ -367,8 +378,7 @@ std::vector<std::string> stale_staged_copies(const std::vector<FileInfo>& files,
         }
         // A job started straight from its staged copy (an archive plate) resumes
         // from that copy after a power loss (#2321).
-        if (file.path == keep.file ||
-            (keep.modified_since > 0.0 && file.modified >= keep.modified_since)) {
+        if (file.path == keep.file || (cutoff > 0.0 && file.modified >= cutoff)) {
             continue;
         }
         stale.push_back(file.path);
@@ -455,10 +465,7 @@ void cleanup_stale_helix_temp_files(IMoonrakerAPI* api) {
                          "copies older than {} days",
                          err.message, static_cast<int>(kStagedKeepUnknownStatusS / 86400));
             ResumeKeep keep;
-            keep.modified_since =
-                std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch())
-                    .count() -
-                kStagedKeepUnknownStatusS;
+            keep.keep_within_s = kStagedKeepUnknownStatusS;
             sweep_staging_dirs(api, keep);
         });
 }
