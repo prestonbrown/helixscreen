@@ -9,7 +9,6 @@
 #include "printer_state.h"
 
 #include <algorithm>
-#include <chrono>
 #include <map>
 #include <memory>
 #include <optional>
@@ -180,16 +179,33 @@ TEST_CASE("the startup sweep deletes only week-old copies while the power-loss s
     PrinterState state;
     state.init_subjects(false);
     StagingAPI api(client, state);
-    const double now =
-        std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
+    // The printer's clock reads mid-2021, years behind the screen's: the age
+    // is measured against the printer's newest file, never the screen's clock.
+    const double printer_now = 1625000000.0;
+    api.staging->modified["e.gcode"] = printer_now;
     // A copy from an hour ago may be the one a snapshot resumes from.
-    api.staging->modified[".helix_temp/modified_1p_a.gcode"] = now - 3600;
-    api.staging->modified["helix_staging/modified_2p_b.gcode"] = now - 8 * 24 * 3600;
+    api.staging->modified[".helix_temp/modified_1p_a.gcode"] = printer_now - 3600;
+    api.staging->modified["helix_staging/modified_2p_b.gcode"] = printer_now - 8 * 24 * 3600;
 
     cleanup_stale_helix_temp_files(&api);
 
     CHECK(api.staging->deleted ==
           std::vector<std::string>{"gcodes/helix_staging/modified_2p_b.gcode"});
+}
+
+TEST_CASE("the startup sweep keeps everything when the printer's clock is unset",
+          "[print_completion][staging][plr]") {
+    PlrStatusClient client(MoonrakerError::timeout(kPlrStatusRpc, 5000));
+    PrinterState state;
+    state.init_subjects(false);
+    StagingAPI api(client, state);
+    // A board without an RTC that booted before NTP stamps files near 1970.
+    api.staging->modified["e.gcode"] = 9 * 24 * 3600;
+    api.staging->modified["helix_staging/modified_2p_b.gcode"] = 1000;
+
+    cleanup_stale_helix_temp_files(&api);
+
+    CHECK(api.staging->deleted.empty());
 }
 
 TEST_CASE("the startup sweep runs in full without the HelixPrint plugin",
