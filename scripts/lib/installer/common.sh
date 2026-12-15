@@ -348,7 +348,7 @@ helix_pd_helix_dir() {
 # rather than probed with an empty prefix.
 # Args: $1 = ledger file name, $2 = "wide" to include the backup forms
 _ledger_candidates() {
-    local _name="$1" _pd_config="" _newest_old _rollback_mount _kept_tree
+    local _name="$1" _pd_config="" _timestamped_old _rollback_mount _kept_tree
     if type klipper_config_dir >/dev/null 2>&1; then
         _pd_config="$(klipper_config_dir)"
     fi
@@ -359,8 +359,9 @@ _ledger_candidates() {
     fi
     [ "${2:-}" = "wide" ] || return 0
     echo "${INSTALL_DIR}.old/config/${_name}"
-    _newest_old="$(_newest_timestamped_install_backup)"
-    [ -n "$_newest_old" ] && echo "${_newest_old}/config/${_name}"
+    _timestamped_install_backups_newest_first | while IFS= read -r _timestamped_old; do
+        echo "${_timestamped_old}/config/${_name}"
+    done
     for _rollback_mount in ${HELIX_ROLLBACK_CANDIDATES:-$HELIX_ROLLBACK_CANDIDATES_DEFAULT}; do
         echo "${_rollback_mount}/helixscreen-rollback/helixscreen/config/${_name}"
         _kept_rollback_trees "$_rollback_mount" | while IFS= read -r _kept_tree; do

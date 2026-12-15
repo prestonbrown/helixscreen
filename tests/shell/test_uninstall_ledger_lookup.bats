@@ -127,6 +127,19 @@ _trigger_error_handler() {
     [ ! -x "$old_script" ]
 }
 
+@test "reenable_disabled_services: finds the ledger in an older timestamped install backup a newer one lacks" {
+    local ui_script="$BATS_TEST_TMPDIR/S99start_app"
+    touch "$ui_script"
+    chmod -x "$ui_script"
+    mkdir -p "${INSTALL_DIR}.old.1700000000/config" "${INSTALL_DIR}.old.1800000000/config"
+    echo "sysv-chmod:$ui_script" > "${INSTALL_DIR}.old.1700000000/config/.disabled_services"
+
+    reenable_disabled_services
+
+    [ "$HELIX_DISABLED_RECORD_FOUND" = "1" ]
+    [ -x "$ui_script" ]
+}
+
 @test "reenable_disabled_services: finds the ledger under an offsite rollback mount" {
     local ui_script="$BATS_TEST_TMPDIR/S99start_app"
     touch "$ui_script"

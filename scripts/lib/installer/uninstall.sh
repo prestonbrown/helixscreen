@@ -76,18 +76,18 @@ _sweep_uninstalling_sentinel() {
     done
 }
 
-# The newest ${INSTALL_DIR}.old.<timestamp> directory, or nothing if none
-# exist. backup_install_dir_for_update() falls back to this name (over the
+# Every ${INSTALL_DIR}.old.<timestamp> directory, newest first, or nothing if
+# none exist. backup_install_dir_for_update() falls back to this name (over the
 # plain ${INSTALL_DIR}.old) only when a stale .old is root-owned and cannot
-# be removed under NoNewPrivileges; the timestamp itself is not recorded
-# anywhere else, so the newest one is the best guess. date +%s produces a
+# be removed under NoNewPrivileges, and cleanup_old_install keeps one that
+# still holds its own settings, so several can exist. date +%s produces a
 # fixed-width decimal count for as long as this code will run, so sorting the
 # names lexicographically sorts them chronologically too.
-_newest_timestamped_install_backup() {
+_timestamped_install_backups_newest_first() {
     local _cand
     for _cand in "${INSTALL_DIR}".old.*; do
         [ -d "$_cand" ] && printf '%s\n' "$_cand"
-    done | sort | tail -1
+    done | sort -r
 }
 
 # Every place a copy of the disabled-services ledger can end up, in the order
@@ -105,9 +105,9 @@ _newest_timestamped_install_backup() {
 #      an interruption between that move and the move back strands it here.
 #   4. Every shape release.sh's extract_release can leave $INSTALL_BACKUP
 #      pointing at, checked in the same order that code tries them:
-#      ${INSTALL_DIR}.old (the plain roomy-partition case), the newest
-#      ${INSTALL_DIR}.old.<timestamp> (the NoNewPrivileges fallback used when
-#      a stale .old is root-owned), and, under every mount in
+#      ${INSTALL_DIR}.old (the plain roomy-partition case), every
+#      ${INSTALL_DIR}.old.<timestamp>, newest first (the NoNewPrivileges
+#      fallback used when a stale .old is root-owned), and, under every mount in
 #      HELIX_ROLLBACK_CANDIDATES, its helixscreen-rollback/helixscreen
 #      subtree (the off-partition case used when the install filesystem is
 #      too tight to hold the old and new tree at once). This module has no
