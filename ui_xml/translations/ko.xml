@@ -1180,16 +1180,16 @@
   <translation tag="Compare belts" ko="Compare belts"/>
   <translation tag="Compare your belt paths" ko="Compare your belt paths"/>
   <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." ko="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen."/>
-  <translation tag="Complete" ko="Complete"/>
-  <translation tag="Complete!" ko="Complete!"/>
-  <translation tag="Completed" ko="Completed"/>
-  <translation tag="Completed in %d probe" ko="Completed in %d probe"/>
-  <translation tag="Completed in %d probes" ko="Completed in %d probes"/>
-  <translation tag="Completed just now" ko="Completed just now"/>
-  <translation tag="Completed prints will appear here" ko="Completed prints will appear here"/>
-  <translation tag="Completed {}d ago" ko="Completed {}d ago"/>
-  <translation tag="Completed {}h ago" ko="Completed {}h ago"/>
-  <translation tag="Completed {}m ago" ko="Completed {}m ago"/>
+  <translation tag="Complete" ko="완료"/>
+  <translation tag="Complete!" ko="완료!"/>
+  <translation tag="Completed" ko="완료됨"/>
+  <translation tag="Completed in %d probe" ko="프로브 %d회로 완료됨"/>
+  <translation tag="Completed in %d probes" ko="프로브 %d회로 완료됨"/>
+  <translation tag="Completed just now" ko="방금 완료됨"/>
+  <translation tag="Completed prints will appear here" ko="완료된 출력물이 여기에 표시됩니다"/>
+  <translation tag="Completed {}d ago" ko="{}일 전 완료됨"/>
+  <translation tag="Completed {}h ago" ko="{}시간 전 완료됨"/>
+  <translation tag="Completed {}m ago" ko="{}분 전 완료됨"/>
   <translation tag="Completed: {}" ko="완료됨: {}"/>
   <translation tag="Compressed" ko="Compressed"/>
   <translation tag="Compressed: filament arrives faster than it is used" ko="Compressed: filament arrives faster than it is used"/>
@@ -1994,11 +1994,11 @@
   <translation tag="Feed filament past the sensor by hand, then press Resume — or cancel the print to use Load/Unload" ko="Feed filament past the sensor by hand, then press Resume — or cancel the print to use Load/Unload"/>
   <translation tag="Feed the cleaning filament" ko="Feed the cleaning filament"/>
   <translation tag="Feed the filament back" ko="Feed the filament back"/>
-  <translation tag="Feeder" ko="Feeder"/>
+  <translation tag="Feeder" ko="피더"/>
   <translation tag="Feeders" ko="Feeders"/>
   <translation tag="Feeding filament to nozzle" ko="Feeding filament to nozzle"/>
   <translation tag="Feeding the head by hand did not finish." ko="Feeding the head by hand did not finish."/>
-  <translation tag="Filament" ko="Filament"/>
+  <translation tag="Filament" ko="필라멘트"/>
   <translation tag="Filament Buffer" ko="Filament Buffer"/>
   <translation tag="Filament Control" ko="Filament Control"/>
   <translation tag="Filament Detected" ko="Filament Detected"/>
@@ -3544,7 +3544,7 @@
   <translation tag="Noz max" ko="Noz max"/>
   <translation tag="Noz min" ko="Noz min"/>
   <translation tag="Noz rec" ko="Noz rec"/>
-  <translation tag="Nozzle" ko="Nozzle"/>
+  <translation tag="Nozzle" ko="노즐"/>
   <translation tag="Nozzle / Bed" ko="Nozzle / Bed"/>
   <translation tag="Nozzle Clean" ko="Nozzle Clean"/>
   <translation tag="Nozzle Max" ko="Nozzle Max"/>
@@ -3835,19 +3835,19 @@
   <translation tag="Plugin not responding after restart.&#10;It may need more time to load." ko="Plugin not responding after restart.&#10;It may need more time to load."/>
   <translation tag="Plugin removed. A config file needs attention - check the HelixScreen log for details." ko="Plugin removed. A config file needs attention - check the HelixScreen log for details."/>
   <translation tag="Plugin uninstalled successfully." ko="Plugin uninstalled successfully."/>
-  <translation tag="Plugin: %s" ko="Plugin: %s"/>
-  <translation tag="Plugins" ko="Plugins"/>
+  <translation tag="Plugin: %s" ko="플러그인: %s"/>
+  <translation tag="Plugins" ko="플러그인"/>
   <translation tag="Point camera at QR code on spool" ko="Point camera at QR code on spool"/>
   <translation tag="Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)" ko="Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)"/>
   <translation tag="Polymaker" ko="Polymaker"/>
   <translation tag="Poor Accuracy" ko="Poor Accuracy"/>
   <translation tag="Poor match" ko="Poor match"/>
-  <translation tag="Port" ko="Port"/>
+  <translation tag="Port" ko="포트"/>
   <translation tag="Portrait" ko="Portrait"/>
-  <translation tag="Position" ko="Position"/>
+  <translation tag="Position" ko="위치"/>
   <translation tag="Position unknown" ko="Position unknown"/>
   <translation tag="Post-Sensor Clear" ko="Post-Sensor Clear"/>
-  <translation tag="Power" ko="Power"/>
+  <translation tag="Power" ko="전원"/>
   <translation tag="Power Devices" ko="Power Devices"/>
   <translation tag="Power cycle" ko="Power cycle"/>
   <translation tag="Power devices Moonraker can switch. Turn them on and off on the Power screen." ko="Power devices Moonraker can switch. Turn them on and off on the Power screen."/>
@@ -3929,72 +3929,72 @@
   <translation tag="Primary" ko="Primary"/>
   <translation tag="Priming nozzle..." ko="Priming nozzle..."/>
   <translation tag="Priming..." ko="Priming..."/>
-  <translation tag="Print" ko="Print"/>
-  <translation tag="Print Again" ko="Print Again"/>
-  <translation tag="Print Anyway" ko="Print Anyway"/>
-  <translation tag="Print Behavior" ko="Print Behavior"/>
-  <translation tag="Print Canceled" ko="Print Canceled"/>
-  <translation tag="Print Complete!" ko="Print Complete!"/>
-  <translation tag="Print Completion Alert" ko="Print Completion Alert"/>
-  <translation tag="Print Controls" ko="Print Controls"/>
-  <translation tag="Print Cost" ko="Print Cost"/>
-  <translation tag="Print Details" ko="Print Details"/>
-  <translation tag="Print Did Not Resume" ko="Print Did Not Resume"/>
-  <translation tag="Print Failed" ko="Print Failed"/>
-  <translation tag="Print File" ko="Print File"/>
-  <translation tag="Print Files" ko="Print Files"/>
-  <translation tag="Print Head" ko="Print Head"/>
-  <translation tag="Print History" ko="Print History"/>
-  <translation tag="Print Hours" ko="Print Hours"/>
-  <translation tag="Print Label" ko="Print Label"/>
-  <translation tag="Print Library" ko="Print Library"/>
-  <translation tag="Print Outcome" ko="Print Outcome"/>
-  <translation tag="Print Paused" ko="Print Paused"/>
-  <translation tag="Print Speed" ko="Print Speed"/>
-  <translation tag="Print Start" ko="Print Start"/>
-  <translation tag="Print Stats" ko="Print Stats"/>
-  <translation tag="Print Status" ko="Print Status"/>
-  <translation tag="Print Test Tower" ko="Print Test Tower"/>
-  <translation tag="Print Time" ko="Print Time"/>
-  <translation tag="Print Tower" ko="Print Tower"/>
-  <translation tag="Print Tuning" ko="Print Tuning"/>
-  <translation tag="Print Was Terminated" ko="Print Was Terminated"/>
-  <translation tag="Print a test tower and tune K by eye" ko="Print a test tower and tune K by eye"/>
-  <translation tag="Print a test tower instead" ko="Print a test tower instead"/>
-  <translation tag="Print canceled" ko="Print canceled"/>
-  <translation tag="Print complete" ko="Print complete"/>
-  <translation tag="Print completed" ko="Print completed"/>
-  <translation tag="Print copies" ko="Print copies"/>
-  <translation tag="Print details" ko="Print details"/>
-  <translation tag="Print did not start" ko="Print did not start"/>
+  <translation tag="Print" ko="출력"/>
+  <translation tag="Print Again" ko="다시 출력"/>
+  <translation tag="Print Anyway" ko="무시하고 출력"/>
+  <translation tag="Print Behavior" ko="출력 동작"/>
+  <translation tag="Print Canceled" ko="출력 취소됨"/>
+  <translation tag="Print Complete!" ko="출력 완료!"/>
+  <translation tag="Print Completion Alert" ko="출력 완료 알림"/>
+  <translation tag="Print Controls" ko="출력 제어"/>
+  <translation tag="Print Cost" ko="출력 비용"/>
+  <translation tag="Print Details" ko="출력 세부 정보"/>
+  <translation tag="Print Did Not Resume" ko="출력이 재개되지 않음"/>
+  <translation tag="Print Failed" ko="출력 실패"/>
+  <translation tag="Print File" ko="출력 파일"/>
+  <translation tag="Print Files" ko="출력 파일 목록"/>
+  <translation tag="Print Head" ko="프린트 헤드"/>
+  <translation tag="Print History" ko="출력 기록"/>
+  <translation tag="Print Hours" ko="출력 시간"/>
+  <translation tag="Print Label" ko="라벨 출력"/>
+  <translation tag="Print Library" ko="출력 라이브러리"/>
+  <translation tag="Print Outcome" ko="출력 결과"/>
+  <translation tag="Print Paused" ko="출력 일시 정지됨"/>
+  <translation tag="Print Speed" ko="출력 속도"/>
+  <translation tag="Print Start" ko="출력 시작"/>
+  <translation tag="Print Stats" ko="출력 통계"/>
+  <translation tag="Print Status" ko="출력 상태"/>
+  <translation tag="Print Test Tower" ko="테스트 타워 출력"/>
+  <translation tag="Print Time" ko="출력 시간"/>
+  <translation tag="Print Tower" ko="테스트 타워"/>
+  <translation tag="Print Tuning" ko="출력 튜닝"/>
+  <translation tag="Print Was Terminated" ko="출력이 강제 종료됨"/>
+  <translation tag="Print a test tower and tune K by eye" ko="테스트 타워를 출력하여 육안으로 K 값 조정"/>
+  <translation tag="Print a test tower instead" ko="대신 테스트 타워 출력"/>
+  <translation tag="Print canceled" ko="출력 취소됨"/>
+  <translation tag="Print complete" ko="출력 완료"/>
+  <translation tag="Print completed" ko="출력 완료됨"/>
+  <translation tag="Print copies" ko="출력 매수"/>
+  <translation tag="Print details" ko="출력 세부 정보"/>
+  <translation tag="Print did not start" ko="출력이 시작되지 않음"/>
   <translation tag="Print didn&apos;t start — printer may be busy or offline (B3 polls={}, status=0x{:02X}, error=0x{:02X})" ko="Print didn&apos;t start — printer may be busy or offline (B3 polls={}, status=0x{:02X}, error=0x{:02X})"/>
   <translation tag="Print ending..." ko="Print ending..."/>
-  <translation tag="Print error" ko="Print error"/>
-  <translation tag="Print failed" ko="Print failed"/>
-  <translation tag="Print file could not be opened" ko="Print file could not be opened"/>
-  <translation tag="Print file could not be read" ko="Print file could not be read"/>
-  <translation tag="Print history will show the rewritten name" ko="Print history will show the rewritten name"/>
+  <translation tag="Print error" ko="출력 에러"/>
+  <translation tag="Print failed" ko="출력 실패"/>
+  <translation tag="Print file could not be opened" ko="출력 파일을 열 수 없습니다"/>
+  <translation tag="Print file could not be read" ko="출력 파일을 읽을 수 없습니다"/>
+  <translation tag="Print history will show the rewritten name" ko="출력 기록에 재작성된 이름이 표시됩니다"/>
   <translation tag="Print hours between filter changes. Off hides this meter." ko="Print hours between filter changes. Off hides this meter."/>
   <translation tag="Print hours between nozzle changes. Off hides this meter." ko="Print hours between nozzle changes. Off hides this meter."/>
   <translation tag="Print hours between rail cleaning and lubrication. Off hides this meter." ko="Print hours between rail cleaning and lubrication. Off hides this meter."/>
   <translation tag="Print hours this week and lifetime totals" ko="Print hours this week and lifetime totals"/>
-  <translation tag="Print issue detected" ko="Print issue detected"/>
-  <translation tag="Print jobs waiting to run" ko="Print jobs waiting to run"/>
-  <translation tag="Print paused" ko="Print paused"/>
-  <translation tag="Print photos" ko="Print photos"/>
+  <translation tag="Print issue detected" ko="출력 문제 감지됨"/>
+  <translation tag="Print jobs waiting to run" ko="출력 작업 대기 중"/>
+  <translation tag="Print paused" ko="출력 일시 정지됨"/>
+  <translation tag="Print photos" ko="출력 사진"/>
   <translation tag="Print preparation failed: {}" ko="Print preparation failed: {}"/>
-  <translation tag="Print resumed" ko="Print resumed"/>
+  <translation tag="Print resumed" ko="출력 재개됨"/>
   <translation tag="Print server rejected the job — check printer status" ko="Print server rejected the job — check printer status"/>
-  <translation tag="Print settings not accepted" ko="Print settings not accepted"/>
-  <translation tag="Print setup failed" ko="Print setup failed"/>
+  <translation tag="Print settings not accepted" ko="출력 설정이 수락되지 않음"/>
+  <translation tag="Print setup failed" ko="출력 설정 실패"/>
   <translation tag="Print setup failed: internal error" ko="Print setup failed: internal error"/>
-  <translation tag="Print status" ko="Print status"/>
+  <translation tag="Print status" ko="출력 상태"/>
   <translation tag="Print the first-layer test?" ko="Print the first-layer test?"/>
   <translation tag="Print the test tower?" ko="Print the test tower?"/>
   <translation tag="Print timed out waiting for completion" ko="Print timed out waiting for completion"/>
   <translation tag="Printed %d time" ko="Printed %d time"/>
   <translation tag="Printed %d times" ko="Printed %d times"/>
-  <translation tag="Printer" ko="Printer"/>
+  <translation tag="Printer" ko="프린터"/>
   <translation tag="Printer Error" ko="Printer Error"/>
   <translation tag="Printer Events" ko="Printer Events"/>
   <translation tag="Printer Firmware Disconnected" ko="Printer Firmware Disconnected"/>
@@ -4323,7 +4323,7 @@
   <translation tag="Replenishing filament..." ko="Replenishing filament..."/>
   <translation tag="Report INDX status" ko="Report INDX status"/>
   <translation tag="Report saved to crash_report.txt" ko="Report saved to crash_report.txt"/>
-  <translation tag="Reprint" ko="Reprint"/>
+  <translation tag="Reprint" ko="재출력"/>
   <translation tag="Reprint Last" ko="Reprint Last"/>
   <translation tag="Request Failed" ko="Request Failed"/>
   <translation tag="Request timed out. The printer may be busy." ko="Request timed out. The printer may be busy."/>
