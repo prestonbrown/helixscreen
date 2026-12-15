@@ -1731,9 +1731,11 @@ class AmsBackendAfc : public AmsSubscriptionBackend {
         AfcConfigManager* config = nullptr;
         std::string section;
     };
-    /// The section of the hub the bowden slider sets (bowden_hub_unlocked(-1)), from
-    /// AFC.cfg or a unit file; any hub section when no hub is known. mutex_ held.
-    [[nodiscard]] HubConfig hub_config_unlocked() const;
+    /// The section of the hub the bowden slider sets (bowden_hub_unlocked(-1)); any hub
+    /// section when no hub is known. Klipper reads AFC.cfg and the unit files in sorted
+    /// order and the last value wins, so this is the last file whose section sets @p key,
+    /// else the last that holds the section. mutex_ held.
+    [[nodiscard]] HubConfig hub_config_unlocked(const std::string& key = {}) const;
 
     /// Detect tip method (cut vs tip-form) from loaded AFC config.
     /// Temporary: will be replaced by direct Moonraker status query when AFC

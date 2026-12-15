@@ -7092,28 +7092,43 @@ void AmsBackendAfc::load_afc_unit_configs(std::function<void()> done) {
         });
 }
 
-AmsBackendAfc::HubConfig AmsBackendAfc::hub_config_unlocked() const {
-    const std::string hub = bowden_hub_unlocked(-1);
-    const auto holds = [&hub](const std::unique_ptr<AfcConfigManager>& config) -> std::string {
-        if (!config || !config->is_loaded()) {
-            return {};
-        }
-        for (auto& section : config->parser().get_sections_matching("AFC_hub")) {
-            if (hub.empty() || section == "AFC_hub " + hub) {
-                return section;
-            }
-        }
-        return {};
-    };
-    if (auto section = holds(afc_config_); !section.empty()) {
-        return {afc_config_.get(), std::move(section)};
+AmsBackendAfc::HubConfig AmsBackendAfc::hub_config_unlocked(const std::string& key) const {
+    std::vector<AfcConfigManager*> files;
+    if (afc_config_ && afc_config_->is_loaded()) {
+        files.push_back(afc_config_.get());
     }
     for (const auto& [path, config] : unit_configs_) {
-        if (auto section = holds(config); !section.empty()) {
-            return {config.get(), std::move(section)};
+        if (config && config->is_loaded()) {
+            files.push_back(config.get());
         }
     }
-    return {};
+    // [include AFC/*.cfg] reads the glob sorted: AFC.cfg, then AFC_<unit>.cfg.
+    std::sort(files.begin(), files.end(), [](const auto* a, const auto* b) {
+        return a->loaded_filename() < b->loaded_filename();
+    });
+    const std::string hub = bowden_hub_unlocked(-1);
+    std::string wanted = hub.empty() ? std::string() : "AFC_hub " + hub;
+    HubConfig holder;
+    HubConfig with_key;
+    for (AfcConfigManager* config : files) {
+        const auto& parser = config->parser();
+        for (const auto& section : parser.get_sections_matching("AFC_hub")) {
+            if (wanted.empty()) {
+                wanted = section;
+            }
+            if (section != wanted) {
+                continue;
+            }
+            holder = {config, section};
+            if (!key.empty()) {
+                const auto keys = parser.get_keys(section);
+                if (std::find(keys.begin(), keys.end(), key) != keys.end()) {
+                    with_key = {config, section};
+                }
+            }
+        }
+    }
+    return with_key.config ? with_key : holder;
 }
 
 float AmsBackendAfc::get_macro_var_float(const std::string& key, float default_val) const {
@@ -7438,8 +7453,9 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
             continue;
         }
         const bool hub_row = row->source == ConfigSource::Hub;
-        const auto& parser = hub_row ? hub_config.config->parser() : afc_config_->parser();
-        const std::string section = hub_row ? hub_config.section : row->section;
+        const HubConfig hub_key = hub_row ? hub_config_unlocked(row->key) : HubConfig{};
+        const auto& parser = hub_row ? hub_key.config->parser() : afc_config_->parser();
+        const std::string section = hub_row ? hub_key.section : row->section;
         if (row->is_bool) {
             a.current_value = std::any(parser.get_bool(section, row->key, row->fallback != 0.0f));
         } else {
@@ -7722,7 +7738,7 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
             HubConfig hub_config;
             {
                 std::lock_guard<std::mutex> lock(mutex_);
-                hub_config = hub_config_unlocked();
+                hub_config = hub_config_unlocked(row->key);
             }
             if (!hub_config.config) {
                 return AmsError(AmsResult::WRONG_STATE, "No hub section found in AFC config",

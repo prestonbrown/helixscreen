@@ -293,3 +293,18 @@ TEST_CASE_METHOD(HubFilesFixture, "A failed AFC config write says so",
     CHECK(errors.size() == 1);
     helix::ui::set_test_notification_error_hook(nullptr);
 }
+
+TEST_CASE_METHOD(HubFilesFixture,
+                 "A hub key set in AFC.cfg and the unit file is read and written in the unit file",
+                 "[ams][afc][device_actions][config]") {
+    // Klipper reads AFC.cfg first and the unit file after it: the unit file's value wins.
+    const std::string afc =
+        std::string(kAfcCfg) + "\n[AFC_hub Turtle_1]\nafc_bowden_length: 900\nmove_speed: 10\n";
+    files = {{"AFC/AFC.cfg", afc}, {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg}};
+    const auto actions = fetch({"Turtle_1"});
+
+    CHECK(float_value(find_action(actions, "hub_bowden_length")) == 1725.0f);
+    set("hub_bowden_length", std::any(1800.0f));
+    CHECK(changed_lines(kTurtle1Cfg, file("AFC/AFC_Turtle_1.cfg")).size() == 1);
+    CHECK(file("AFC/AFC.cfg") == afc);
+}
