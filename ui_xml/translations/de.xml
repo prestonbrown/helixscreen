@@ -4482,6 +4482,7 @@
   <translation tag="Run Again" de="Erneut ausführen"/>
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." de="BLTOUCH_DEBUG COMMAND=reset ausführen und prüfen, ob sich der Stift frei bewegt und die Verkabelung in Ordnung ist. Klone benötigen eventuell pin_up_touch_mode_reports_triggered auf False."/>
   <translation tag="Run Calibration Wizard" de="Kalibrierungsassistent starten"/>
+  <translation tag="Run Check Slot to see if this gate holds filament" de="Slot prüfen ausführen, um zu sehen, ob dieses Gate Filament hat"/>
   <translation tag="Run Dangerous Macro?" de="Gefährliches Makro ausführen?"/>
   <translation tag="Run INDX setup" de="INDX-Einrichtung starten"/>
   <translation tag="Run Macro" de="Makro ausführen"/>

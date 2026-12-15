@@ -4542,6 +4542,7 @@
   <translation tag="Run Again" ru="Запустить снова"/>
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." ru="Выполните BLTOUCH_DEBUG COMMAND=reset и убедитесь, что щуп двигается свободно, а проводка исправна. Клонам может потребоваться pin_up_touch_mode_reports_triggered со значением False."/>
   <translation tag="Run Calibration Wizard" ru="Запустить мастер калибровки"/>
+  <translation tag="Run Check Slot to see if this gate holds filament" ru="Нажмите «Проверить слот», чтобы узнать, есть ли в этом шлюзе филамент"/>
   <translation tag="Run Dangerous Macro?" ru="Запустить опасный макрос?"/>
   <translation tag="Run INDX setup" ru="Запустить настройку INDX"/>
   <translation tag="Run Macro" ru="Запустить макрос"/>

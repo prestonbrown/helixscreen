@@ -2954,8 +2954,9 @@ AmsError AmsBackendHappyHare::dispatch_filament_op(std::string cmd) {
         op = ++filament_op_seq_;
         filament_op_left_idle_ = false;
         filament_op_in_flight_ = true;
-        filament_op_action_ =
-            cmd.rfind("MMU_UNLOAD", 0) == 0 ? AmsAction::UNLOADING : AmsAction::LOADING;
+        filament_op_action_ = cmd.rfind("MMU_UNLOAD", 0) == 0 || cmd.rfind("MMU_EJECT", 0) == 0
+                                  ? AmsAction::UNLOADING
+                                  : AmsAction::LOADING;
     }
     // Happy Hare publishes nothing for a command it refuses (paused, disabled,
     // bypass selected, gate mismatch) or for a pre-op G28 that fails, so the
@@ -3186,7 +3187,15 @@ AmsError AmsBackendHappyHare::mark_gate_available(int slot_index) {
     return execute_gcode(mark_available_command(slot_index));
 }
 
+std::string AmsBackendHappyHare::eject_unavailable_reason(int slot_index) const {
+    if (get_slot_info(slot_index).status != SlotStatus::UNKNOWN) {
+        return {};
+    }
+    return lv_tr("Run Check Slot to see if this gate holds filament");
+}
+
 AmsError AmsBackendHappyHare::eject_lane(int slot_index) {
+    bool unloads_first = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
@@ -3199,12 +3208,19 @@ AmsError AmsBackendHappyHare::eject_lane(int slot_index) {
         if (!slot_err) {
             return slot_err;
         }
+        unloads_first = system_info_.filament_loaded && system_info_.current_slot == slot_index;
     }
 
     // MMU_EJECT fully ejects filament from the gate so the spool can be removed.
-    // If filament is loaded it acts like MMU_UNLOAD first, then ejects from gate.
-    spdlog::info("[AMS HappyHare] Ejecting gate {}", slot_index);
-    return execute_gcode("MMU_EJECT GATE=" + std::to_string(slot_index));
+    // On the loaded gate it runs MMU_UNLOAD first, which parks the toolhead, so
+    // that eject homes first and runs as a filament op.
+    spdlog::info("[AMS HappyHare] Ejecting gate {}{}", slot_index,
+                 unloads_first ? " (unloading first)" : "");
+    std::string cmd = "MMU_EJECT GATE=" + std::to_string(slot_index);
+    if (unloads_first) {
+        return dispatch_filament_op(std::move(cmd));
+    }
+    return execute_gcode(cmd);
 }
 
 AmsError AmsBackendHappyHare::select_gate(int slot_index) {

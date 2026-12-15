@@ -4482,6 +4482,7 @@
   <translation tag="Run Again" ja="再実行"/>
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." ja="BLTOUCH_DEBUG COMMAND=reset を実行し、ピンがスムーズに動くこと、配線に問題がないことを確認してください。互換品では pin_up_touch_mode_reports_triggered を False に設定する必要がある場合があります。"/>
   <translation tag="Run Calibration Wizard" ja="キャリブレーションウィザードを実行"/>
+  <translation tag="Run Check Slot to see if this gate holds filament" ja="スロットを確認で、このゲートにフィラメントがあるか確認"/>
   <translation tag="Run Dangerous Macro?" ja="危険なマクロを実行しますか？"/>
   <translation tag="Run INDX setup" ja="INDXセットアップを実行"/>
   <translation tag="Run Macro" ja="マクロを実行"/>

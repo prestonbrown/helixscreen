@@ -80,6 +80,7 @@ HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_bypass_shown_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_bypass_text_subject_;
 HELIX_PSRAM_BSS char AmsContextMenu::slot_bypass_text_buf_[64];
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_gate_check_subject_;
+HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_eject_shown_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_clear_shown_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_spoolman_shown_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_scan_qr_shown_subject_;
@@ -121,6 +122,7 @@ void AmsContextMenu::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(slot_bypass_text_subject_, slot_bypass_text_buf_, "",
                                   "ams_slot_bypass_text", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_gate_check_subject_, 0, "ams_slot_gate_check", s_subjects);
+        UI_MANAGED_SUBJECT_INT(slot_eject_shown_subject_, 0, "ams_slot_eject_shown", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_clear_shown_subject_, 0, "ams_slot_clear_shown", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_spoolman_shown_subject_, 0, "ams_slot_spoolman_shown",
                                s_subjects);
@@ -259,6 +261,7 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
     lv_subject_set_int(&slot_purge_shown_subject_, 0);
     lv_subject_set_int(&slot_bypass_shown_subject_, 0);
     lv_subject_set_int(&slot_gate_check_subject_, 0);
+    lv_subject_set_int(&slot_eject_shown_subject_, 0);
     lv_subject_set_int(&slot_clear_shown_subject_, 0);
     publish_spoolman_rows();
 
@@ -376,6 +379,10 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
         ops.unload_mode == UnloadMode::Unload && !acts.unload.reason.empty();
     const bool unload_enabled = ops.unload_enabled && !unload_withdrawn;
     lv_subject_set_int(&slot_is_loaded_subject_, unload_enabled ? 1 : 0);
+    // Ejecting the loaded lane runs the same heated unload first, so it is
+    // enabled exactly when Unload is.
+    lv_subject_set_int(&slot_eject_shown_subject_,
+                       ops.eject_beside_unload ? (unload_enabled ? 2 : 1) : 0);
 
     lv_obj_t* btn_unload = helix::ui::find_required(menu_obj, "btn_unload", "AmsContextMenu");
     if (btn_unload) {
@@ -593,6 +600,12 @@ void AmsContextMenu::handle_unload() {
     }
 }
 
+void AmsContextMenu::handle_eject() {
+    spdlog::info("[AmsContextMenu] Eject of the loaded lane requested for slot {}",
+                 get_item_index());
+    dispatch_ams_action(MenuAction::EJECT);
+}
+
 void AmsContextMenu::handle_purge() {
     spdlog::info("[AmsContextMenu] Purge requested");
     dispatch_ams_action(MenuAction::PURGE);
@@ -724,6 +737,8 @@ AmsContextMenu::decide_slot_ops(const AmsBackend* backend, int slot_index, bool 
     d.unload_enabled =
         decide_unload_enabled(system_busy, d.unload_mode, print_blocks_op,
                               backend && backend->cold_lane_ops_refused_during_print());
+    d.eject_beside_unload = d.unload_mode == UnloadMode::Unload && backend &&
+                            backend->supports_lane_eject() && backend->ejects_loaded_lane();
 
     // Filament at the toolhead that no lane claims: the lane this menu names
     // may not be the seated one, so its Unload is a guess and a cold Eject of
@@ -804,6 +819,7 @@ void AmsContextMenu::register_callbacks() {
         {"ams_context_load_cb", on_load_cb},
         {"ams_context_unload_cb", on_unload_cb},
         {"ams_context_gate_check_cb", on_gate_check_cb},
+        {"ams_context_eject_cb", on_eject_cb},
         {"ams_context_preload_cb", on_preload_cb},
         {"ams_context_mount_cb", on_mount_cb},
         {"ams_context_park_cb", on_park_cb},
@@ -842,6 +858,12 @@ void AmsContextMenu::on_unload_cb(lv_event_t* /*e*/) {
     auto* self = get_active_instance();
     if (self) {
         self->handle_unload();
+    }
+}
+
+void AmsContextMenu::on_eject_cb(lv_event_t* /*e*/) {
+    if (auto* self = get_active_instance()) {
+        self->handle_eject();
     }
 }
 

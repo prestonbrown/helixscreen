@@ -58,6 +58,15 @@
             <bind_state_if_eq subject="ams_slot_is_loaded" state="disabled" ref_value="0"/>
             <event_cb trigger="clicked" callback="ams_context_unload_cb"/>
           </ui_button>
+          <!-- Eject beside Unload on the loaded lane, where the backend's eject
+               unloads first (Happy Hare's MMU_EJECT). -->
+          <ui_button name="btn_eject_loaded"
+                     height="#button_height_sm" icon="eject" text="Eject" variant="ghost" clickable="true"
+                     style_flex_main_place="start">
+            <bind_flag_if_eq subject="ams_slot_eject_shown" flag="hidden" ref_value="0"/>
+            <bind_state_if_eq subject="ams_slot_eject_shown" state="disabled" ref_value="1"/>
+            <event_cb trigger="clicked" callback="ams_context_eject_cb"/>
+          </ui_button>
           <!-- Why this head's Load (and Unload, when the reason is the same) is
                unavailable. Text and visibility come from decide_slot_actions(). -->
           <text_small name="load_blocked_hint"

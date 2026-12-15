@@ -1066,3 +1066,31 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
     let_watchdog_run();
     CHECK_FALSE(held());
 }
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "Happy Hare: ejecting the loaded gate homes first and runs as one operation",
+                 "[ams][optimistic_action][happy_hare][2330]") {
+    auto& hh = build_hh();
+    api_.hold_acks = true;
+    hh.seat(1);
+    hh.homed = false;
+
+    SECTION("the loaded gate") {
+        REQUIRE(hh.eject_lane(1).success());
+        REQUIRE(api_.sent == std::vector<std::string>{"G28"});
+        api_.ack_held();
+        settle_queue();
+        REQUIRE(api_.sent == std::vector<std::string>{"G28", "MMU_EJECT GATE=1"});
+        // HH goes Idle between its unload and its eject; the answer ends it.
+        hh.feed_mmu({{"action", "Unloading"}});
+        hh.feed_mmu({{"action", "Idle"}});
+        CHECK(hh.get_system_info().action == AmsAction::UNLOADING);
+        api_.ack_held();
+        settle_queue();
+        CHECK(hh.get_system_info().action == AmsAction::IDLE);
+    }
+    SECTION("another gate moves no toolhead") {
+        REQUIRE(hh.eject_lane(2).success());
+        CHECK(api_.sent == std::vector<std::string>{"MMU_EJECT GATE=2"});
+    }
+}
