@@ -309,6 +309,26 @@ TEST_CASE_METHOD(HubFilesFixture,
     CHECK(file("AFC/AFC.cfg") == afc);
 }
 
+TEST_CASE_METHOD(HubFilesFixture,
+                 "A hub key only AFC.cfg sets is written there, though the unit file holds the hub",
+                 "[ams][afc][device_actions][config]") {
+    std::string unit = kTurtle1Cfg;
+    const std::string line =
+        "cut_dist: 50                # How much filament to cut off (in mm).\n";
+    REQUIRE(unit.find(line) != std::string::npos);
+    unit.erase(unit.find(line), line.size());
+    const std::string afc = std::string(kAfcCfg) + "\n[AFC_hub Turtle_1]\ncut_dist: 30\n";
+    files = {{"AFC/AFC.cfg", afc}, {"AFC/AFC_Turtle_1.cfg", unit}};
+    const auto actions = fetch({"Turtle_1"});
+
+    CHECK(float_value(find_action(actions, "hub_cut_dist")) == 30.0f);
+    set("hub_cut_dist", std::any(35.0f));
+    const auto changed = changed_lines(afc, file("AFC/AFC.cfg"));
+    REQUIRE(changed.size() == 1);
+    CHECK(changed[0] == "cut_dist: 35");
+    CHECK(file("AFC/AFC_Turtle_1.cfg") == unit);
+}
+
 TEST_CASE_METHOD(HubFilesFixture, "A write queued from a write's answer is fetched once",
                  "[ams][afc][afc_config]") {
     files = {{"AFC/AFC.cfg", kAfcCfg}};
