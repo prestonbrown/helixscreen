@@ -1,0 +1,157 @@
+#!/usr/bin/env bats
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The COSMOS uninstall against a fake /etc overlay. COSMOS mounts /etc as an
+# overlay: the image's squashfs /etc below, /data/overlay-etc/upper above. The
+# fake keeps both layers as plain directories and runs the uninstall's COSMOS
+# block with /etc/init.d pointed at the upper layer, which is where every write
+# through /etc lands for a name the lower layer lacks. What the system sees
+# for a name is the upper layer's file when there is one, else the lower's.
+
+WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+
+WRAPPER='#!/bin/sh
+# HELIXSCREEN_WRAPPER (do not remove this marker — used for idempotency)
+exec /etc/init.d/helixscreen "$@"'
+
+# The file the system sees at /etc/init.d/$1, or nothing.
+_visible() {
+    if [ -e "$UPPER/init.d/$1" ]; then
+        cat "$UPPER/init.d/$1"
+    elif [ -e "$LOWER/init.d/$1" ]; then
+        cat "$LOWER/init.d/$1"
+    fi
+}
+
+# Installed state: the wrapper in the upper layer, the backup beside it.
+_wrap() {
+    printf '%s\n' "$WRAPPER" > "$UPPER/init.d/$1"
+    chmod +x "$UPPER/init.d/$1"
+    if [ -n "${2:-}" ]; then
+        printf '#!/bin/sh\n# %s\n' "$2" > "$UPPER/init.d/$1.helix-bak"
+        chmod +x "$UPPER/init.d/$1.helix-bak"
+    fi
+}
+
+# The image's own script in the lower layer.
+_image_ships() {
+    printf '#!/bin/sh\n# %s\nexport CONFIG_FILE=/etc/%s.cfg\n' "$2" "$1" > "$LOWER/init.d/$1"
+    chmod +x "$LOWER/init.d/$1"
+}
+
+_mounts_cosmos() {
+    printf '/dev/root / squashfs ro,relatime 0 0\n' > "$MOUNTS"
+    printf '%s /etc overlay rw,relatime,lowerdir=/etc,upperdir=%s,workdir=%s/work,index=off 0 0\n' \
+        "$UPPER" "$UPPER" "$OVL" >> "$MOUNTS"
+}
+
+setup() {
+    load helpers
+    install_gnu_sed_shim
+
+    log_info() { echo "INFO: $*"; }
+    log_warn() { echo "WARN: $*"; }
+    log_success() { echo "OK: $*"; }
+    export -f log_info log_warn log_success
+
+    OVL="$BATS_TEST_TMPDIR/overlay-etc"
+    UPPER="$OVL/upper"
+    LOWER="$OVL/lower"
+    MOUNTS="$BATS_TEST_TMPDIR/mounts"
+    DROP_CACHES="$BATS_TEST_TMPDIR/drop_caches"
+    MOCK_BIN="$BATS_TEST_TMPDIR/usr/bin"
+    mkdir -p "$UPPER/init.d" "$UPPER/klipper/config" "$LOWER/init.d" "$MOCK_BIN"
+    touch "$MOCK_BIN/update-cosmos"
+    chmod +x "$MOCK_BIN/update-cosmos"
+    _mounts_cosmos
+
+    awk '
+        /^    # COSMOS \(Centauri Carbon\)/ { capture=1 }
+        capture { print }
+        capture && /^    fi$/ && ++blocks==1 { exit }
+    ' "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh" > "$BATS_TEST_TMPDIR/cosmos_restore.sh"
+    sed -i \
+        -e "s|/etc/init.d|$UPPER/init.d|g" \
+        -e "s|/etc/klipper|$UPPER/klipper|g" \
+        -e "s|/usr/bin/update-cosmos|$MOCK_BIN/update-cosmos|g" \
+        -e "s|/proc/mounts|$MOUNTS|g" \
+        -e "s|/proc/sys/vm/drop_caches|$DROP_CACHES|g" \
+        "$BATS_TEST_TMPDIR/cosmos_restore.sh"
+    ! grep -qE '(^|[^A-Za-z0-9_.-])/etc/init\.d' "$BATS_TEST_TMPDIR/cosmos_restore.sh"
+    ! grep -qE '(^|[^A-Za-z0-9_.-])/proc/' "$BATS_TEST_TMPDIR/cosmos_restore.sh"
+
+    # shellcheck disable=SC1091
+    . "$WORKTREE_ROOT/scripts/lib/installer/requirements.sh"
+    # shellcheck disable=SC1091
+    . "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
+
+    cosmos_restore() {
+        local restored_ui=""
+        # shellcheck disable=SC1091
+        . "$BATS_TEST_TMPDIR/cosmos_restore.sh"
+    }
+}
+
+@test "cc1 overlay uninstall: the image's newer script shows through, not the stale backup" {
+    _image_ships grumpyscreen "image grumpyscreen, current"
+    _wrap grumpyscreen "old grumpyscreen from the first install"
+    lower_before=$(cksum "$LOWER/init.d/grumpyscreen")
+
+    run cosmos_restore
+    [ "$status" -eq 0 ]
+
+    _visible grumpyscreen | grep -q "image grumpyscreen, current"
+    [ ! -e "$UPPER/init.d/grumpyscreen" ]
+    [ ! -e "$UPPER/init.d/grumpyscreen.helix-bak" ]
+    [ "$(cksum "$LOWER/init.d/grumpyscreen")" = "$lower_before" ]
+    [ "$(cat "$DROP_CACHES")" = "2" ]
+}
+
+@test "cc1 overlay uninstall: a sibling the image lacks gets its backup back" {
+    _image_ships grumpyscreen "image grumpyscreen, current"
+    _wrap guppyscreen "original guppyscreen"
+
+    run cosmos_restore
+    [ "$status" -eq 0 ]
+
+    _visible guppyscreen | grep -q "original guppyscreen"
+    [ ! -e "$UPPER/init.d/guppyscreen.helix-bak" ]
+    [ ! -e "$LOWER/init.d/guppyscreen" ]
+}
+
+@test "cc1 overlay uninstall: a wrapper with no image script and no backup is removed" {
+    _image_ships grumpyscreen "image grumpyscreen, current"
+    _wrap atomscreen
+
+    run cosmos_restore
+    [ "$status" -eq 0 ]
+
+    [ -z "$(_visible atomscreen)" ]
+    [ ! -e "$UPPER/init.d/atomscreen" ]
+}
+
+@test "cc1 overlay uninstall: with the overlay unknown, restores backups and warns" {
+    printf '/dev/root / squashfs ro,relatime 0 0\n' > "$MOUNTS"
+    _image_ships grumpyscreen "image grumpyscreen, current"
+    _wrap grumpyscreen "old grumpyscreen from the first install"
+
+    run cosmos_restore
+    [ "$status" -eq 0 ]
+
+    contains "WARN: Cannot read the /etc overlay layers" "$output"
+    grep -q "old grumpyscreen from the first install" "$UPPER/init.d/grumpyscreen"
+    [ ! -e "$UPPER/init.d/grumpyscreen.helix-bak" ]
+    [ ! -e "$DROP_CACHES" ]
+}
+
+@test "cc1 overlay uninstall: an overlay whose lower layer is not the root's /etc counts as unknown" {
+    sed -i 's|lowerdir=/etc|lowerdir=/media/etc|' "$MOUNTS"
+    _image_ships grumpyscreen "image grumpyscreen, current"
+    _wrap grumpyscreen "old grumpyscreen from the first install"
+
+    run cosmos_restore
+    [ "$status" -eq 0 ]
+
+    contains "WARN: Cannot read the /etc overlay layers" "$output"
+    grep -q "old grumpyscreen from the first install" "$UPPER/init.d/grumpyscreen"
+}
