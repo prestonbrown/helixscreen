@@ -1803,14 +1803,9 @@ _restore_install_backup() {
        $SUDO mv "$INSTALL_BACKUP" "${INSTALL_DIR}"; then
         log_warn "Rollback complete. Previous installation restored."
         # Off-partition rollback: the cross-fs mv leaves an empty
-        # helixscreen-rollback/ dir behind. Remove it, but ONLY when its final
-        # component is exactly helixscreen-rollback (never a bare mount root —
-        # see the K2 /mnt/UDISK wipe incident).
+        # helixscreen-rollback/ dir behind.
         if [ -n "${HELIX_OFFSITE_ROLLBACK_DIR:-}" ]; then
-            case "$HELIX_OFFSITE_ROLLBACK_DIR" in
-                */helixscreen-rollback)
-                    rm -rf "$HELIX_OFFSITE_ROLLBACK_DIR" 2>/dev/null || $SUDO rm -rf "$HELIX_OFFSITE_ROLLBACK_DIR" 2>/dev/null || true ;;
-            esac
+            _remove_offsite_rollback_dir "$HELIX_OFFSITE_ROLLBACK_DIR"
         fi
         return 0
     fi
