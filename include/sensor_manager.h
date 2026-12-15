@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -208,6 +209,9 @@ class SensorManager {
     [[nodiscard]] std::vector<SensorEntry>& entries_locked();
     [[nodiscard]] const std::vector<SensorEntry>& entries_locked() const;
     [[nodiscard]] const Options& options() const;
+    /// Mutex held: saved holders of @p role that discovery does not list give it up, so
+    /// none comes back as a second holder.
+    void drop_unlisted_holders_locked(uint8_t role);
 
     /// Mutex held: erase every key of @p by_name (a reading map keyed by
     /// klipper_name) that no entry has, so a vanished sensor's reading cannot
@@ -240,10 +244,20 @@ class SensorManager {
     [[nodiscard]] const TypeSpec* type_spec(uint8_t id) const;
     [[nodiscard]] nlohmann::json settings_json_locked() const;
     void apply_settings_locked(const nlohmann::json& saved);
+    /// Mutex held: apply one saved sensor object to @p entry.
+    void apply_saved_item_locked(SensorEntry& entry, const nlohmann::json& item);
+    /// Mutex held: the saved object of a sensor discovery does not list, kept when it holds a
+    /// role, so a sensor absent at one boot (a CAN toolhead late to answer) keeps its role.
+    void keep_unlisted_locked(const nlohmann::json& item);
+    /// Mutex held: the kept object named @p klipper_name, removed; nullopt when none is kept.
+    std::optional<nlohmann::json> take_unlisted_locked(std::string_view klipper_name);
 
     Options options_;
     mutable std::recursive_mutex mutex_;
     std::vector<SensorEntry> entries_;
+    /// Saved objects of role holders discovery does not list, written back as saved until
+    /// the sensor returns or its exclusive role moves to another sensor.
+    std::vector<nlohmann::json> unlisted_;
     SubjectManager subjects_;
     lv_subject_t count_{};
     lv_subject_t revision_{};

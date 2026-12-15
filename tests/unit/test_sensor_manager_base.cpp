@@ -398,6 +398,45 @@ TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: an unknown saved role rea
     CHECK(SensorManagerTestAccess::settings_json(mgr)["sensors"][0]["role"] == "none");
 }
 
+TEST_CASE_METHOD(SensorManagerFixture,
+                 "SensorManager: a saved role on a sensor discovery does not list is kept",
+                 "[sensor_manager_base][sensor_roles]") {
+    // The chamber sensor is absent at this boot (a CAN board late to answer).
+    config_slot("test_sensors") =
+        json{{"sensors",
+              json::array({json{{"klipper_name", "temperature_sensor chamber"},
+                                {"role", "chamber"},
+                                {"enabled", false}},
+                           json{{"klipper_name", "temperature_sensor gone"}, {"role", "none"}}})}};
+    discover({"extruder", "temperature_sensor board"});
+    mgr.load_settings();
+    REQUIRE(mgr.sensor_count() == 1);
+
+    SECTION("a save writes it back as saved") {
+        const json out = SensorManagerTestAccess::settings_json(mgr);
+        REQUIRE(out["sensors"].size() == 2);
+        CHECK(out["sensors"][1]["klipper_name"] == "temperature_sensor chamber");
+        CHECK(out["sensors"][1]["role"] == "chamber");
+    }
+    SECTION("the sensor returning takes its role back") {
+        discover({"extruder", "temperature_sensor board", "temperature_sensor chamber"});
+        CHECK(role_of_name("temperature_sensor chamber") == kChamber);
+        SensorEntry chamber;
+        REQUIRE(mgr.find("temperature_sensor chamber", chamber));
+        CHECK_FALSE(chamber.enabled);
+        CHECK(SensorManagerTestAccess::settings_json(mgr)["sensors"].size() == 2);
+    }
+    SECTION("its exclusive role moved to a listed sensor drops it") {
+        mgr.set_role("temperature_sensor board", kChamber);
+        const json out = SensorManagerTestAccess::settings_json(mgr);
+        REQUIRE(out["sensors"].size() == 1);
+        CHECK(out["sensors"][0]["klipper_name"] == "temperature_sensor board");
+
+        discover({"extruder", "temperature_sensor board", "temperature_sensor chamber"});
+        CHECK(role_of_name("temperature_sensor chamber") == 0);
+    }
+}
+
 // ============================================================================
 // Settings rows
 // ============================================================================
