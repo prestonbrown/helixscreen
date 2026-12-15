@@ -1196,6 +1196,18 @@ restarts() { cat "$BATS_TEST_TMPDIR/restarts" 2>/dev/null | wc -l | tr -d ' '; }
     [ "$(restarts)" = 1 ]
 }
 
+@test "timelapse pin: a URL a config value cannot carry whole is refused" {
+    stage_timelapse_conf '[timelapse]\n'
+    local before url; before="$(cat "$TIMELAPSE_CONF")"
+
+    for url in 'http://127.0.0.1:4408/snap #x' 'http://127.0.0.1:4408/snap;x' 'http://127.0.0.1:4408/snap#x'; do
+        _pin_timelapse_snapshot_url "$url"
+    done
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+    [ "$(restarts)" = 0 ]
+}
+
 @test "timelapse pin: no [timelapse] section adds nothing" {
     stage_timelapse_conf '[update_manager helixscreen]\ntype: web\n'
     local before; before="$(cat "$TIMELAPSE_CONF")"

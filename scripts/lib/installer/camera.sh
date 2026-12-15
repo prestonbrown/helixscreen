@@ -690,11 +690,19 @@ _timelapse_section_chooses_camera() {
 # Moonraker merges [timelapse] across the files it loads, the later file
 # winning per option, so every file is checked first: a snapshoturl or camera
 # in any of them is the user's and nothing is pinned. Otherwise the pin goes
-# into the first file holding [timelapse] that is not a firmware mod's. No
+# into the first file holding [timelapse] that is not a firmware mod's. A URL
+# holding whitespace, '#' or ';' is refused, as a config value cannot carry it
+# whole. No
 # [timelapse] section means the plugin is not installed: nothing is added, and
 # its setup wizard pins the URL itself.
 _pin_timelapse_snapshot_url() {
     local url="$1" file tmp files target=""
+    # A config value ends at whitespace before a comment character.
+    case "$url" in
+        "" | *[[:space:]\#\;]*)
+            log_warn "Not pinning timelapse to a snapshot URL Moonraker's config cannot hold: $url"
+            return 0 ;;
+    esac
     files="$(_moonraker_loaded_files_matching '^\[timelapse\][[:space:]]*$')"
     while IFS= read -r file; do
         [ -n "$file" ] || continue
