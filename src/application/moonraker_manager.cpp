@@ -285,6 +285,13 @@ void MoonrakerManager::reclaim_connection() {
     m_client->set_connection_callbacks(std::move(on_connected), std::move(on_disconnected));
     m_client->set_connection_timeout(m_connection_timeout_ms);
     m_client->set_auto_reconnect(true);
+    // Auto-reconnect arms on the next close; a test connection that already
+    // closed would otherwise never be dialed again.
+    const ConnectionState state = m_client->get_connection_state();
+    if (state == ConnectionState::DISCONNECTED || state == ConnectionState::FAILED) {
+        spdlog::info("[MoonrakerManager] Reclaimed connection is down; reconnecting");
+        m_client->force_reconnect();
+    }
 }
 
 std::pair<helix::SharedCallback<void()>, helix::SharedCallback<void()>>

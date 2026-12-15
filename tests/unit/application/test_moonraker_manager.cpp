@@ -1162,3 +1162,19 @@ TEST_CASE("MoonrakerManager takes back a connection a connection test made its o
     // The session's dial timeout, not the connection test's 3 s.
     CHECK(client->connection_timeout_ms == 10000);
 }
+
+TEST_CASE("MoonrakerManager redials a test connection that closed before it took it back",
+          "[application][moonraker_manager][reconnect]") {
+    MoonrakerManager manager;
+    auto fake = std::make_unique<helix::test::FakeMoonrakerClient>();
+    helix::test::FakeMoonrakerClient* client = fake.get();
+    helix::MoonrakerManagerTestAccess::install_client(manager, std::move(fake));
+    REQUIRE(manager.connect("ws://127.0.0.1:7125/websocket", "http://127.0.0.1:7125") == 0);
+    const auto state = GENERATE(helix::ConnectionState::DISCONNECTED,
+                                helix::ConnectionState::FAILED, helix::ConnectionState::CONNECTED);
+    client->connection_state = state;
+
+    manager.reclaim_connection();
+
+    CHECK(client->force_reconnect_calls == (state == helix::ConnectionState::CONNECTED ? 0 : 1));
+}
