@@ -23,18 +23,25 @@ int read_setting(const nlohmann::json& obj, const char* key, int max, int fallba
     return v >= 0 && v <= max ? v : fallback;
 }
 
+constexpr const char* kRemoveFilamentKey = "remove_filament";
+
 Settings read_fields(const nlohmann::json& obj) {
     const Settings defaults;
     Settings s;
     s.autoinsert = read_setting(obj, "autoinsert", 1, defaults.autoinsert);
     s.silent = read_setting(obj, "silent", 2, defaults.silent);
     s.use_trash_on_print = read_setting(obj, "use_trash_on_print", 2, defaults.use_trash_on_print);
+    s.remove_filament = read_setting(obj, kRemoveFilamentKey, 1, *defaults.remove_filament);
     return s;
 }
 
 std::string save_call(const Settings& s) {
-    return fmt::format("{} AUTOINSERT={} SILENT={} USE_TRASH_ON_PRINT={}", kSaveMacro, s.autoinsert,
-                       s.silent, s.use_trash_on_print);
+    std::string call = fmt::format("{} AUTOINSERT={} SILENT={} USE_TRASH_ON_PRINT={}", kSaveMacro,
+                                   s.autoinsert, s.silent, s.use_trash_on_print);
+    if (s.remove_filament) {
+        call += fmt::format(" REMOVE_FILAMENT={}", *s.remove_filament);
+    }
+    return call;
 }
 
 } // namespace
@@ -44,7 +51,7 @@ Settings read_settings(const nlohmann::json& variables) {
 }
 
 std::string enable_gcode() {
-    return save_call(Settings{0, kSilentWithoutIfs, 0});
+    return save_call(Settings{0, kSilentWithoutIfs, 0, 0});
 }
 
 std::string restore_gcode(const std::optional<Settings>& saved) {
@@ -64,7 +71,11 @@ std::optional<Settings> ConfigSavedSettingsStore::load() const {
     if (!record.is_object()) {
         return std::nullopt;
     }
-    return read_fields(record);
+    Settings saved = read_fields(record);
+    if (!record.contains(kRemoveFilamentKey)) {
+        saved.remove_filament.reset();
+    }
+    return saved;
 }
 
 void ConfigSavedSettingsStore::save(const Settings& s) {
@@ -73,10 +84,13 @@ void ConfigSavedSettingsStore::save(const Settings& s) {
         spdlog::warn("[ZmodDirectFeed] no config to keep the user's settings in");
         return;
     }
-    config->set<nlohmann::json>(config->df() + kRecordKey,
-                                nlohmann::json{{"autoinsert", s.autoinsert},
-                                               {"silent", s.silent},
-                                               {"use_trash_on_print", s.use_trash_on_print}});
+    nlohmann::json record{{"autoinsert", s.autoinsert},
+                          {"silent", s.silent},
+                          {"use_trash_on_print", s.use_trash_on_print}};
+    if (s.remove_filament) {
+        record[kRemoveFilamentKey] = *s.remove_filament;
+    }
+    config->set<nlohmann::json>(config->df() + kRecordKey, record);
     config->save();
 }
 
