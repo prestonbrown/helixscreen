@@ -6,11 +6,13 @@
 <component>
   <api>
     <prop name="text" type="string" default=""/>
+    <!-- Implied from a literal text, so the label follows a language switch. -->
+    <prop name="text_tag" type="string" default=""/>
     <prop name="icon" type="string" default=""/>
     <prop name="variant" type="string" default="primary"/>
   </api>
   <view extends="ui_button"
-        height="100%" text="$text" icon="$icon" variant="$variant" style_pad_ver="0" style_pad_hor="#space_md"
-        style_radius="0" style_border_width="1" style_border_side="left" style_border_color="#text_muted"
-        style_border_opa="60"/>
+        height="100%" text="$text" translation_tag="$text_tag" icon="$icon" variant="$variant" style_pad_ver="0"
+        style_pad_hor="#space_md" style_radius="0" style_border_width="1" style_border_side="left"
+        style_border_color="#text_muted" style_border_opa="60"/>
 </component>

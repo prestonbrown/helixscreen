@@ -17,6 +17,7 @@
 #endif
 
 #include "config.h"
+#include "system/child_process.h"
 #include "system/device_identity.h"
 #include "system/helix_cache_dir_internal.h"
 #include "system/helix_paths.h"
@@ -445,7 +446,7 @@ void migrate_legacy_state_roots() {
         if (value == nullptr || std::string_view(value).rfind(kLegacyPrefix, 0) != 0)
             continue;
         const std::string repaired = std::string(kCurrentRoot) + (value + kLegacyPrefix.size() - 1);
-        setenv(var, repaired.c_str(), 1);
+        helix::set_process_env(var, repaired.c_str());
         spdlog::info("[CacheDir] Repointed {} to the renamed state root: {}", var, repaired);
     }
 }

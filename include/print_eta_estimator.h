@@ -24,9 +24,20 @@ struct PrintEtaInputs {
     /// whole percent is known. Moonraker's fractions move every frame; a whole
     /// percent stands still for minutes on a long print.
     double progress_fraction = -1.0;
-    /// Seconds actually spent printing. Deliberately NOT total_duration, which
-    /// counts preheat and pauses and so inflates every extrapolation from it.
+    /// virtual_sdcard's byte position, 0.0-1.0, or negative when unknown. One
+    /// scale for the whole job, where progress_fraction may switch between the
+    /// byte position and the slicer's M73 time percent as M73 lapses and resumes.
+    double file_fraction = -1.0;
+    /// Klipper's print_duration: seconds since the job's first extrusion, pauses
+    /// left out. Deliberately NOT total_duration, which also counts preheat. A
+    /// PRINT_START that extrudes and then keeps preparing (lane loads, a prime
+    /// blob before meshing) still has that preparation on this clock.
     int print_duration_s = 0;
+    /// print_duration when the job's preparation ended, or 0 when no end was
+    /// seen (a reconnect mid-print). The rate leaves these seconds out.
+    int prep_clock_s = 0;
+    /// file_fraction when the preparation ended, or negative when unknown.
+    double prep_file_fraction = -1.0;
     /// The slicer's estimate for the whole job, from metadata or the header.
     int slicer_estimate_s = 0;
     /// Predicted pre-print time still to run, while the job is still preparing.
@@ -63,6 +74,14 @@ class PrintEtaEstimator {
     /// Print time over which a disagreement between the published number and
     /// the fresh extrapolation is mostly resolved (1 - 1/e of it).
     static constexpr double kSmoothingSeconds = 60.0;
+    /// Progress past the end of preparation needed before its seconds are taken
+    /// out of the rate. A thinner span divides seconds by a sliver of a percent.
+    static constexpr double kMinPrintedSpanPct = 1.0;
+
+    /// Seconds left at the print rate observed so far, for the work left at
+    /// @p fraction. The preparation on the clock comes out when enough bytes
+    /// lie past it.
+    [[nodiscard]] static double seconds_left_at_rate(const PrintEtaInputs& in, double fraction);
 
     /// Counts the published number down by the print time since the last
     /// sample, then corrects it toward raw_remaining when progress has moved.

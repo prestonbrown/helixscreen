@@ -101,6 +101,7 @@ class PrinterPrintState {
         slicer_progress_active_ = false;
         file_progress_fraction_ = -1.0;
         eta_estimator_.reset();
+        eta_prep_end_ = {};
         sdcard_active_ = false;
         // print_stats.exception parses under Moonraker delta semantics: an absent
         // key leaves these unchanged, so a latched exception outlives every frame
@@ -1566,6 +1567,15 @@ class PrinterPrintState {
     // virtual_sdcard.progress at full resolution (0.0-1.0), -1 until one arrives
     // for this print. Feeds the ETA, which a whole percent makes jump.
     double file_progress_fraction_ = -1.0;
+
+    // print_duration and the file's byte position where this job's preparation
+    // handed over to printing, fed to eta_estimator_. Unset until that edge is
+    // seen in this job, so a reconnect mid-print takes nothing out of the rate.
+    struct EtaPrepEnd {
+        int clock_s = 0;
+        double file_fraction = -1.0;
+    };
+    EtaPrepEnd eta_prep_end_;
 
     // Display message from Klipper (M117 gcode / display_status.message)
     lv_subject_t display_message_{};         // String subject for UI binding

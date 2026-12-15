@@ -11,6 +11,20 @@
 [ -n "${_HELIX_RELEASE_SOURCED:-}" ] && return 0
 _HELIX_RELEASE_SOURCED=1
 
+# helix_wget (wget once, in English). The bundled installer carries it as a module of
+# its own; sourced on its own, this file brings it along.
+if [ -z "${_HELIX_BUNDLED_INSTALLER:-}" ]; then
+    # shellcheck disable=SC3028  # BASH_SOURCE under bash (the tests); LIB_DIR under ash
+    _helix_release_sh="${BASH_SOURCE:-${LIB_DIR:-scripts/lib/installer}/release.sh}"
+    # No dirname: a caller may source this with a PATH that has nothing but the shell.
+    case "$_helix_release_sh" in
+        */*) _helix_release_sh="${_helix_release_sh%/*}" ;;
+        *) _helix_release_sh="." ;;
+    esac
+    # shellcheck source=scripts/lib/installer/helix_print_conf.sh
+    . "$_helix_release_sh/helix_print_conf.sh"
+fi
+
 # R2 CDN configuration (overridable via environment)
 : "${R2_BASE_URL:=https://releases.helixscreen.org}"
 # Whether R2_CHANNEL arrived from the environment (as opposed to the default
@@ -185,8 +199,8 @@ PYEOF
 # rejected flag never looks like an unreachable host. Prints nothing on failure.
 _wget_fetch() {
     local url=$1 out=""
-    out=$(wget -qO- --timeout=10 -U "$_INSTALLER_UA" "$url" 2>/dev/null) || out=""
-    [ -n "$out" ] || out=$(wget -qO- --timeout=10 "$url" 2>/dev/null) || out=""
+    out=$(helix_wget -qO- --timeout=10 -U "$_INSTALLER_UA" "$url" 2>/dev/null) || out=""
+    [ -n "$out" ] || out=$(helix_wget -qO- --timeout=10 "$url" 2>/dev/null) || out=""
     printf '%s' "$out"
 }
 
@@ -239,10 +253,10 @@ download_file_http() {
     local url=$1 dest=$2 max_secs=${3:-300}
     if command -v wget >/dev/null 2>&1; then
         if [ -t 2 ]; then
-            wget --timeout="$max_secs" -O "$dest" "$url" && \
+            helix_wget --timeout="$max_secs" -O "$dest" "$url" && \
                 [ -f "$dest" ] && [ -s "$dest" ]
         else
-            wget -q --timeout="$max_secs" -O "$dest" "$url" && \
+            helix_wget -q --timeout="$max_secs" -O "$dest" "$url" && \
                 [ -f "$dest" ] && [ -s "$dest" ]
         fi
     elif _has_real_curl; then
@@ -296,10 +310,10 @@ download_file() {
     elif command -v wget >/dev/null 2>&1; then
         # wget has no built-in speed floor; rely on max_secs being short for CDN calls.
         if [ -t 2 ]; then
-            wget --timeout="$max_secs" -O "$dest" "$url" && \
+            helix_wget --timeout="$max_secs" -O "$dest" "$url" && \
                 [ -f "$dest" ] && [ -s "$dest" ]
         else
-            wget -q --timeout="$max_secs" -O "$dest" "$url" && \
+            helix_wget -q --timeout="$max_secs" -O "$dest" "$url" && \
                 [ -f "$dest" ] && [ -s "$dest" ]
         fi
     elif _has_python; then
@@ -815,7 +829,7 @@ check_https_capability() {
             return 0
         fi
         # Try a test fetch - BusyBox wget fails immediately on https URLs
-        if wget -q --timeout=5 -O /dev/null "https://github.com" 2>/dev/null; then
+        if helix_wget -q --timeout=5 -O /dev/null "https://github.com" 2>/dev/null; then
             return 0
         fi
     fi
@@ -1079,7 +1093,7 @@ _url_probe() {
             *) echo unknown ;;
         esac
     elif command -v wget >/dev/null 2>&1 && wget --help 2>&1 | grep -q -- '--spider'; then
-        if err=$(wget --spider -O /dev/null -T 10 "$1" 2>&1); then
+        if err=$(helix_wget --spider -O /dev/null -T 10 "$1" 2>&1); then
             echo found
         else
             case "$err" in

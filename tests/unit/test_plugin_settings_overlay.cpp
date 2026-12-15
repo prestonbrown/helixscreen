@@ -465,4 +465,15 @@ TEST_CASE_METHOD(SettingsFx,
     CHECK(screen->row_for("step") != nullptr);
 }
 
+TEST_CASE_METHOD(SettingsFx, "open_settings opens a settings_overlay component once",
+                 "[plugin][plugin_settings]") {
+    HostRig rig(enabled_all({{"custom-settings", {}}}));
+    rig.host->load_from("tests/fixtures/plugins");
+    // Both requests present before the first queued push lands.
+    REQUIRE(rig.host->open_settings("custom-settings"));
+    REQUIRE(rig.host->open_settings("custom-settings"));
+    drain();
+    CHECK(rig.host->overlays().open_count("custom-settings") == 1);
+}
+
 #endif // HELIX_HAS_PLUGINS

@@ -49,7 +49,7 @@ class UpdateCheckerTestAccess {
 
     /// Runs the download worker's body on this thread.
     static void run_download(UpdateChecker& c) {
-        c.do_download();
+        c.do_download(helix::ChildEnvironment::snapshot());
     }
 
     /// Undo seed_available_update(). The checker is a process singleton, so a
@@ -168,15 +168,18 @@ class UpdateCheckerTestAccess {
 
     /// Run the install step on @p tarball_path. Outside test mode this runs
     /// the tarball's install.sh against the host, so a caller sets
-    /// RuntimeConfig::test_mode first.
-    static void do_install(UpdateChecker& c, const std::string& tarball_path) {
-        c.do_install(tarball_path);
+    /// RuntimeConfig::test_mode first. @p env stands for the environment the
+    /// main thread snapshotted when the download started.
+    static void
+    do_install(UpdateChecker& c, const std::string& tarball_path,
+               const helix::ChildEnvironment& env = helix::ChildEnvironment::snapshot()) {
+        c.do_install(tarball_path, env);
     }
 
     /// Drive the worker-thread half of the post-install sequence directly.
     static void finish_install_and_restart(UpdateChecker& c, const std::string& install_root,
-                                           const std::string& version) {
-        c.finish_install_and_restart(install_root, version);
+                                           const std::string& version, bool supervised = true) {
+        c.finish_install_and_restart(install_root, version, supervised);
     }
 
     /// Land a check result the way the worker does; its subject writes are

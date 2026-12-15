@@ -104,3 +104,42 @@ EOF
     run cat "$URL_LOG"
     [ "$output" = "https://example.invalid/i.sh" ]
 }
+
+# A wget on PATH that records its arguments and, for --version, answers as
+# GNU wget ("gnu") or fails as BusyBox wget does.
+_bootstrap_wget_args() {
+    local flavor="$1" bin="$BATS_TEST_TMPDIR/wget-$1"
+    mkdir -p "$bin"
+    cat > "$bin/wget" <<EOF
+#!/bin/sh
+if [ "\$1" = "--version" ]; then
+    [ "$flavor" = gnu ] && { echo "GNU Wget 1.21.4 built on linux-gnu."; exit 0; }
+    exit 1
+fi
+echo "\$*" >> "$bin/args"
+out=''
+while [ \$# -gt 0 ]; do
+    case "\$1" in
+        -O) out="\$2"; shift 2 ;;
+        *) shift ;;
+    esac
+done
+cp "$FAKE_INSTALLER" "\$out"
+EOF
+    chmod +x "$bin/wget"
+    for tool in sh cp rm cat; do ln -s "$(command -v "$tool")" "$bin/$tool"; done
+    run env PATH="$bin" sh "$BOOTSTRAP"
+    [ "$status" -eq 0 ] || return 1
+    cat "$bin/args"
+}
+
+@test "bootstrap asks GNU wget for one try" {
+    run _bootstrap_wget_args gnu
+    contains "--tries=1" "$output"
+}
+
+@test "bootstrap gives BusyBox wget no --tries" {
+    run _bootstrap_wget_args busybox
+    contains "-O" "$output"
+    lacks "--tries" "$output"
+}

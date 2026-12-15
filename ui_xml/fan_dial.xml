@@ -8,6 +8,7 @@
        component-scope conflicts with responsive suffix resolution) -->
   <api>
     <prop name="fan_name" type="string" default="Fan"/>
+    <prop name="fan_name_tag" type="string" default=""/>
     <prop name="fan_id" type="string" default="fan"/>
     <prop name="initial_value" type="number" default="0"/>
   </api>
@@ -18,14 +19,14 @@
         scrollable="false">
     <!-- Fan name label at top (hidden via C++ when label_bottom=true) — non-clickable for event bubble -->
     <text_small name="name_label"
-                width="100%" text="$fan_name" long_mode="clip" style_text_align="center" clickable="false"
-                event_bubble="true"/>
+                width="100%" text="$fan_name" translation_tag="$fan_name_tag" long_mode="clip" style_text_align="center"
+                clickable="false" event_bubble="true"/>
     <!-- Arc dial core - shared component with arc + icon + speed label -->
     <fan_arc_core initial_value="$initial_value"/>
     <!-- Fan name label at bottom (hidden by default, shown via C++ when label_bottom=true) -->
     <text_tiny name="name_label_bottom"
-               width="100%" text="$fan_name" long_mode="clip" style_text_align="center" hidden="true"
-               style_margin_top="-4" style_pad_all="0" clickable="false" event_bubble="true"/>
+               width="100%" text="$fan_name" translation_tag="$fan_name_tag" long_mode="clip" style_text_align="center"
+               hidden="true" style_margin_top="-4" style_pad_all="0" clickable="false" event_bubble="true"/>
     <!-- Off/On switch row at bottom. Height is content-sized so the
          switch's intrinsic height (which varies by screen breakpoint) doesn't
          clip against the card. Column-flex pad_gap is zeroed on the parent

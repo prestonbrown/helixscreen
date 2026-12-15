@@ -40,12 +40,6 @@
 #include <mach-o/dyld.h>
 #endif
 
-#if !defined(ESP_PLATFORM)
-extern "C" {
-extern char** environ; // the libc environment, which install.sh inherits
-}
-#endif
-
 namespace hfs = helix::fs;
 
 namespace helix {
@@ -189,14 +183,9 @@ static WaitResult run_sh(const std::vector<std::string>& sh_args, int timeout_se
     fcntl(fds[0], F_SETFL, fcntl(fds[0], F_GETFL) | O_NONBLOCK);
 
     // Built before the fork: the child of a threaded process may not allocate.
-    constexpr std::string_view kJobStateVar = "HELIX_JOB_STATE=";
-    std::vector<char*> envp;
-    for (char** e = environ; e != nullptr && *e != nullptr; ++e) {
-        if (std::string_view(*e).substr(0, kJobStateVar.size()) != kJobStateVar) {
-            envp.push_back(*e);
-        }
-    }
-    envp.push_back(nullptr);
+    auto env = ChildEnvironment::snapshot();
+    env.unset("HELIX_JOB_STATE");
+    char* const* envp = env.envp();
     std::vector<const char*> argv = {"sh"};
     for (const auto& arg : sh_args) {
         argv.push_back(arg.c_str());
@@ -244,7 +233,7 @@ static WaitResult run_sh(const std::vector<std::string>& sh_args, int timeout_se
         for (int fd = STDERR_FILENO + 1; fd < last_fd; ++fd) {
             close(fd);
         }
-        execve("/bin/sh", const_cast<char* const*>(argv.data()), envp.data());
+        execve("/bin/sh", const_cast<char* const*>(argv.data()), envp);
         _exit(127);
     }
 

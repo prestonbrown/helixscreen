@@ -61,7 +61,8 @@ std::string own_keys_file(const std::string& lang);
 
 /**
  * Registers @p lang from the packs in @p dir (ending in '/'): its value table
- * with its own key table when it has one, else with the shared `_keys.hxtr`.
+ * with its own key table when it has one that pairs, else with the shared
+ * `_keys.hxtr`.
  * Same contract as register_pack().
  */
 bool register_language(const std::string& lang, const std::string& dir);

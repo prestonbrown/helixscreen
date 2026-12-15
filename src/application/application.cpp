@@ -190,6 +190,7 @@
 #include "printer_detector.h"
 #include "safety_settings_manager.h"
 #include "settings_manager.h"
+#include "system/child_process.h"
 #include "system/config_trust.h"
 #include "system/crash_handler.h"
 #include "system/crash_history.h"
@@ -1371,14 +1372,14 @@ bool Application::init_display() {
     if (m_args.display_num >= 0) {
         char display_str[32];
         snprintf(display_str, sizeof(display_str), "%d", m_args.display_num);
-        setenv("HELIX_SDL_DISPLAY", display_str, 1);
+        helix::set_process_env("HELIX_SDL_DISPLAY", display_str);
     }
     if (m_args.x_pos >= 0 && m_args.y_pos >= 0) {
         char x_str[32], y_str[32];
         snprintf(x_str, sizeof(x_str), "%d", m_args.x_pos);
         snprintf(y_str, sizeof(y_str), "%d", m_args.y_pos);
-        setenv("HELIX_SDL_XPOS", x_str, 1);
-        setenv("HELIX_SDL_YPOS", y_str, 1);
+        helix::set_process_env("HELIX_SDL_XPOS", x_str);
+        helix::set_process_env("HELIX_SDL_YPOS", y_str);
     }
 #endif
 

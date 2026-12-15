@@ -13,6 +13,8 @@
   <api>
     <prop name="icon" type="string" default="wrench"/>
     <prop name="label" type="string" default=""/>
+    <!-- Implied from a literal label, so the caption follows a language switch. -->
+    <prop name="label_tag" type="string" default=""/>
     <prop name="callback" type="string" default=""/>
     <prop name="button_name" type="string" default="calib_tile_button"/>
     <prop name="icon_name" type="string" default="calib_tile_icon"/>
@@ -22,7 +24,7 @@
   <view extends="lv_obj" flex_grow="0" style_pad_all="0" scrollable="false">
     <home_action_tile width="100%"
                       height="100%" icon="$icon" icon_variant="text" icon_size="#calib_icon_size" label="$label"
-                      callback="$callback" button_name="$button_name" icon_name="$icon_name"
+                      label_tag="$label_tag" callback="$callback" button_name="$button_name" icon_name="$icon_name"
                       label_hidden_cond="calib_grid_labels eq 0" moves_machine="$moves_machine"
                       disabled_cond="$disabled_cond"/>
   </view>
