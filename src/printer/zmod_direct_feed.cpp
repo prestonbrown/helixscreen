@@ -58,8 +58,13 @@ std::string enable_gcode() {
 }
 
 std::string restore_gcode(const std::optional<Settings>& saved) {
-    if (!saved || feeds_direct(*saved)) {
+    if (!saved) {
         return fmt::format("{} SILENT=0", kSaveMacro);
+    }
+    if (feeds_direct(*saved)) {
+        return saved->remove_filament ? fmt::format("{} SILENT=0 REMOVE_FILAMENT={}", kSaveMacro,
+                                                    *saved->remove_filament)
+                                      : fmt::format("{} SILENT=0", kSaveMacro);
     }
     return save_call(*saved);
 }

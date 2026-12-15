@@ -646,7 +646,8 @@ Direct feed is `AUTOINSERT=0 SILENT=2 USE_TRASH_ON_PRINT=0 REMOVE_FILAMENT=0`;
   Controls". On the Forge-X module it reports it only while bypass reads active.
 - Enable saves the user's four values in the printer's config section
   (`ams/zmod_direct_feed_saved`) before one `SAVE_ZMOD_DATA` call writes 0/2/0/0. Values
-  already at `SILENT=2` are not saved, and enable refuses until a `save_variables` frame
+  already at `SILENT=2` are not saved, except `REMOVE_FILAMENT` when the record lacks it
+  (disable then sends `SILENT=0` with it), and enable refuses until a `save_variables` frame
   has arrived. A frame out of direct feed with no write pending drops the record: the user
   left direct feed in zMod's menu, so its values are stale.
 - Disable writes the saved values back and drops the record once the call succeeds. With

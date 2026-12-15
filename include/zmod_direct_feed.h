@@ -58,7 +58,9 @@ constexpr const char* kSaveMacro = "SAVE_ZMOD_DATA";
 [[nodiscard]] std::string enable_gcode();
 
 /// One SAVE_ZMOD_DATA call switching it off: the saved values when there are
-/// some, else SILENT=0 alone, the only one of them that decides direct feed.
+/// some, else SILENT=0 alone, the only one of them that decides direct feed. A
+/// record taken while already feeding direct restores SILENT=0 and its
+/// REMOVE_FILAMENT.
 [[nodiscard]] std::string restore_gcode(const std::optional<Settings>& saved);
 
 /// The values a user had before direct feed went on, kept across restarts.
