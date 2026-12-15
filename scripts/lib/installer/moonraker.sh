@@ -544,13 +544,12 @@ old_moonraker_may_arm() {
 #     platform's zip is the release's assets[0] (old_moonraker_may_arm).
 # Args: $1 = platform, $2 = moonraker_asset_name_support's answer
 payload_updater_blocker() {
-    local platform="$1" support="$2" settings
-    settings="${INSTALL_DIR}/config/settings.json"
+    local platform="$1" support="$2"
     if host_path_is_mod_owned "$INSTALL_DIR"; then
         echo "${INSTALL_DIR} is inside the mod's tree, which only the mod's OTA may replace"
         return 0
     fi
-    if [ -e "$settings" ] && [ ! -L "$settings" ]; then
+    if install_tree_holds_settings "$INSTALL_DIR"; then
         echo "its settings live inside ${INSTALL_DIR}, which a Moonraker update replaces"
         return 0
     fi

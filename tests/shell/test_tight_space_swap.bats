@@ -270,6 +270,34 @@ esac
     [ -d "$roomy/helixscreen-rollback.keep" ]
 }
 
+@test "cleanup_old_install: an earlier run's off-partition tree holding its own settings stays, one holding links goes" {
+    mkdir -p "$INSTALL_DIR/config"
+    echo '{"user": true}' > "$INSTALL_DIR/config/settings.json"
+    # An update killed after moving the old tree off-partition: the settings
+    # never moved to printer_data, so this is the only copy.
+    local stranded="$BATS_TEST_TMPDIR/stranded/helixscreen-rollback/helixscreen/config"
+    mkdir -p "$stranded"
+    echo '{"only": "copy"}' > "$stranded/settings.json"
+    echo 'HELIX_KEY=only' > "$stranded/helixscreen.env"
+    # One whose settings live in printer_data holds only links to them.
+    local linked="$BATS_TEST_TMPDIR/linked/helixscreen-rollback/helixscreen/config"
+    mkdir -p "$linked" "$BATS_TEST_TMPDIR/printer_data"
+    echo '{}' > "$BATS_TEST_TMPDIR/printer_data/settings.json"
+    ln -s "$BATS_TEST_TMPDIR/printer_data/settings.json" "$linked/settings.json"
+    export HELIX_ROLLBACK_CANDIDATES="$BATS_TEST_TMPDIR/stranded $BATS_TEST_TMPDIR/linked"
+    unset HELIX_OFFSITE_ROLLBACK_DIR
+
+    run cleanup_old_install
+
+    [ "$status" -eq 0 ]
+    [ -f "$stranded/settings.json" ] || fail "deleted the only copy of the user's settings"
+    [ -f "$stranded/helixscreen.env" ]
+    [[ "$output" == *"Keeping $BATS_TEST_TMPDIR/stranded/helixscreen-rollback"* ]] \
+        || fail "kept it without saying where: $output"
+    [ ! -e "$BATS_TEST_TMPDIR/linked/helixscreen-rollback" ] || fail "kept a tree holding only links"
+    [ -f "$BATS_TEST_TMPDIR/printer_data/settings.json" ]
+}
+
 # =============================================================================
 # Case 3: cleanup_old_install refuses a non-helixscreen-rollback path
 # =============================================================================

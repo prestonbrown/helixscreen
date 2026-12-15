@@ -2896,15 +2896,23 @@ cleanup_old_install() {
 
     # The off-partition rollback backup (option B; tight-space upgrades): this
     # run's, and any an earlier run that stopped after its swap left on a
-    # candidate mount, which this run may not have used.
+    # candidate mount, which this run may not have used. An earlier run's tree
+    # that still holds its own settings may be the only copy of them (its
+    # update died before the new tree moved in), so it stays.
     if [ -n "${HELIX_OFFSITE_ROLLBACK_DIR:-}" ]; then
         _remove_offsite_rollback_dir "$HELIX_OFFSITE_ROLLBACK_DIR"
     fi
-    local _coi_mount
+    local _coi_mount _coi_dir
     for _coi_mount in ${HELIX_ROLLBACK_CANDIDATES:-$HELIX_ROLLBACK_CANDIDATES_DEFAULT}; do
         _coi_mount="${_coi_mount%/}"
         [ -n "$_coi_mount" ] || continue
-        _remove_offsite_rollback_dir "${_coi_mount}/helixscreen-rollback"
+        _coi_dir="${_coi_mount}/helixscreen-rollback"
+        [ "$_coi_dir" = "${HELIX_OFFSITE_ROLLBACK_DIR:-}" ] && continue
+        if install_tree_holds_settings "${_coi_dir}/helixscreen"; then
+            log_warn "Keeping ${_coi_dir}: an earlier install left there holds its own settings"
+            continue
+        fi
+        _remove_offsite_rollback_dir "$_coi_dir"
     done
 }
 
