@@ -390,7 +390,8 @@ _cc1_retire_backup() {
 #     back; with no backup, delete the wrapper (no lower file, so no whiteout).
 #   - Layout unknown (either layer dir empty): put the backup back, as before.
 # A live file that is not our wrapper only loses a now-redundant backup.
-# Sets CC1_ETC_UPPER_CHANGED=1 after writing to the upper layer directly.
+# Sets CC1_ETC_UPPER_CHANGED=1 after writing to the upper layer directly, and
+# adds the name to CC1_ETC_UNWRAPPED.
 # Args: $1 = sibling name, $2 = init.d dir as the system sees it,
 #       $3 = upper layer's init.d dir, $4 = lower layer's init.d dir
 _cc1_unwrap_sibling() {
@@ -408,6 +409,7 @@ _cc1_unwrap_sibling() {
             && $SUDO rm -f "$upper/$name"; then
             log_info "Removed the /etc/init.d/${name} wrapper; the image's own script is back"
             CC1_ETC_UPPER_CHANGED=1
+            CC1_ETC_UNWRAPPED="${CC1_ETC_UNWRAPPED:+$CC1_ETC_UNWRAPPED }$name"
             _cc1_retire_backup "$name" "$backup" "$lower/$name"
             return 0
         fi
@@ -534,6 +536,7 @@ restore_previous_ui_platform() {
             _cc1_upper=""
         fi
         CC1_ETC_UPPER_CHANGED=0
+        CC1_ETC_UNWRAPPED=""
         for _sib in grumpyscreen guppyscreen atomscreen; do
             _cc1_unwrap_sibling "$_sib" /etc/init.d \
                 "${_cc1_upper:+$_cc1_upper/init.d}" "${_cc1_lower:+$_cc1_lower/init.d}"
@@ -544,9 +547,21 @@ restore_previous_ui_platform() {
         if [ "$CC1_ETC_UPPER_CHANGED" = 1 ]; then
             sync || true
             $SUDO sh -c 'echo 2 > /proc/sys/vm/drop_caches' 2>/dev/null \
-                || log_warn "Could not refresh /etc; the image's UI init scripts take effect after a reboot"
+                || true
         fi
-        unset _sib _cc1_upper _cc1_lower
+        # A dentry still in use survives the drop, and /etc keeps showing the
+        # wrapper until a reboot.
+        _cc1_stale=""
+        for _sib in $CC1_ETC_UNWRAPPED; do
+            if grep -q "HELIXSCREEN_WRAPPER" "/etc/init.d/${_sib}" 2>/dev/null; then
+                _cc1_stale="${_cc1_stale:+$_cc1_stale }${_sib}"
+            fi
+        done
+        if [ -n "$_cc1_stale" ]; then
+            log_warn "/etc/init.d still shows the HelixScreen wrapper for: ${_cc1_stale}; reboot to bring back the image's scripts"
+            restore_warned="${restore_warned:+$restore_warned; }reboot to start the COSMOS stock screen (/etc/init.d still shows the HelixScreen wrapper for: ${_cc1_stale})"
+        fi
+        unset _sib _cc1_upper _cc1_lower _cc1_stale
         # Revert screen_ui ONLY if it holds the legacy invalid 'helixscreen'
         # value (written by pre-3-sibling installs). We no longer write that —
         # we point screen_ui at a real sibling — and after this uninstall all
@@ -559,9 +574,12 @@ restore_previous_ui_platform() {
             $SUDO sed -i "s|^screen_ui[[:space:]]*=.*|screen_ui = grumpyscreen|" \
                 /etc/klipper/config/cosmos.conf 2>/dev/null || true
         fi
+        # The wrapper would exec the helixscreen init script, which is gone.
         if [ -x /etc/init.d/grumpyscreen ]; then
-            log_info "Starting grumpyscreen"
-            $SUDO /etc/init.d/grumpyscreen start 2>/dev/null || true
+            if ! grep -q "HELIXSCREEN_WRAPPER" /etc/init.d/grumpyscreen 2>/dev/null; then
+                log_info "Starting grumpyscreen"
+                $SUDO /etc/init.d/grumpyscreen start 2>/dev/null || true
+            fi
             restored_ui="grumpyscreen (COSMOS stock UI)"
         fi
     fi

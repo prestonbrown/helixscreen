@@ -86,9 +86,11 @@ setup() {
     . "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
 
     cosmos_restore() {
-        local restored_ui=""
+        local restored_ui="" restore_warned=""
         # shellcheck disable=SC1091
         . "$BATS_TEST_TMPDIR/cosmos_restore.sh"
+        echo "RESTORED_UI=$restored_ui"
+        echo "WARNED=$restore_warned"
     }
 }
 
@@ -212,4 +214,30 @@ _cosmos_restore_errexit() {
     _visible grumpyscreen | grep -q "image grumpyscreen, current"
     [ ! -e "$UPPER/init.d/grumpyscreen.helix-bak" ]
     [ ! -e "$UPPER/init.d/grumpyscreen.helix-orig" ]
+}
+
+# A $SUDO that logs each command and reports the upper wrapper's removal as
+# done without doing it: what /etc shows when an overlay dentry stays pinned.
+_sudo_pinned_wrapper() {
+    echo "$*" >> "$BATS_TEST_TMPDIR/sudo.log"
+    if [ "$1" = rm ] && [ "$3" = "$UPPER/init.d/grumpyscreen" ]; then
+        return 0
+    fi
+    "$@"
+}
+
+@test "cc1 overlay uninstall: a wrapper still visible after the cache drop is not started and asks for a reboot" {
+    _image_ships grumpyscreen "image grumpyscreen, current"
+    _wrap grumpyscreen "image grumpyscreen, current"
+    SUDO=_sudo_pinned_wrapper
+
+    run cosmos_restore
+    [ "$status" -eq 0 ]
+
+    [ "$(cat "$DROP_CACHES")" = "2" ]
+    contains "WARN:" "$output"
+    contains "reboot" "$output"
+    refute grep -q "grumpyscreen start" "$BATS_TEST_TMPDIR/sudo.log"
+    # The closing summary names what is still owed.
+    refute_sh 'printf "%s\\n" "$output" | grep -qx "WARNED="'
 }
