@@ -129,14 +129,24 @@ class TestClassifier:
         assert pause_cause([], [(now - 1, "PAUSE_AT_LAYER LAYER=3")], now) == "unknown"
 
     def test_runout_trips_only_on_present_to_absent_while_enabled(self):
-        sensors = {}
         name = "filament_switch_sensor runout"
+        sensors = {name: {"detected": True, "enabled": True}}
         assert runout_trips(sensors, {name: {"filament_detected": True, "enabled": True}}) == []
         assert runout_trips(sensors, {name: {"filament_detected": False}}) == [name]
         assert runout_trips(sensors, {name: {"filament_detected": False}}) == []
         runout_trips(sensors, {name: {"filament_detected": True, "enabled": False}})
         assert runout_trips(sensors, {name: {"filament_detected": False}}) == []
         assert runout_trips(sensors, {"toolhead": {"filament_detected": False}}) == []
+
+    def test_runout_trips_ignore_sensors_outside_the_watch_set(self):
+        # Moonraker hands every component the status of every object any of
+        # them subscribed, so a filament system's switches arrive here too.
+        watched = "filament_switch_sensor runout"
+        sensors = {watched: {"detected": True, "enabled": True}}
+        tension = "filament_switch_sensor filament_tension"
+        assert runout_trips(sensors, {tension: {"filament_detected": True}}) == []
+        assert runout_trips(sensors, {tension: {"filament_detected": False}}) == []
+        assert tension not in sensors
 
     def test_runout_sensors_are_the_config_defined_ones_that_pause(self):
         objects = [
@@ -362,6 +372,9 @@ class TestRecording:
                                         {"filament_detected": True}})
         await journal.on_history_changed(_added())
         await journal.on_status_update(update)
+        tension = "filament_switch_sensor filament_tension"
+        await journal.on_status_update({tension: {"filament_detected": True}})
+        await journal.on_status_update({tension: {"filament_detected": False}})
 
         assert _kinds(journal) == ["klippy_ready", "runout"]
         assert journal.store.entries[1]["detail"] == "encoder"

@@ -170,14 +170,16 @@ def is_firmware_restart(script: str) -> bool:
 def runout_trips(
     sensors: Dict[str, Dict[str, bool]], status: Dict[str, Any]
 ) -> List[str]:
-    """Update `sensors` ({object: {"detected", "enabled"}}) from one status
-    update and return the objects whose filament went from present to absent
-    while the sensor was enabled."""
+    """Update `sensors` ({object: {"detected", "enabled"}}, the watch set)
+    from one status update and return the watched objects whose filament went
+    from present to absent while the sensor was enabled. Moonraker hands every
+    component the status of every object any component subscribed, so a
+    sensor outside the watch set is ignored."""
     tripped: List[str] = []
     for name, fields in status.items():
-        if not name.startswith(RUNOUT_SENSOR_PREFIXES) or not isinstance(fields, dict):
+        state = sensors.get(name)
+        if state is None or not isinstance(fields, dict):
             continue
-        state = sensors.setdefault(name, {"detected": True, "enabled": True})
         if "enabled" in fields:
             state["enabled"] = bool(fields["enabled"])
         if "filament_detected" in fields:
@@ -499,7 +501,7 @@ class HelixJournal:
             return
         settings = ((status or {}).get("configfile") or {}).get("settings")
         names = runout_sensors(list(objects or []), settings)
-        self.sensors = {}
+        self.sensors = {n: {"detected": True, "enabled": True} for n in names}
         if not names:
             return
         try:
