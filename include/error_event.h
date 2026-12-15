@@ -82,6 +82,10 @@ struct ErrorEvent {
     std::string code; ///< Klipper error code if any ("key840"), else ""
     std::vector<RecoveryAction> recovery_actions;
     bool sticky = false;
+    /// The line is a notice the firmware sent through its error channel: it
+    /// reports something done for the user and stops nothing. Set only by a
+    /// classifier that knows the wording. Draws as a warning toast, not a fault.
+    bool notice = false;
     /// The firmware refused a command the user just sent, and this event says
     /// why. The router presents it even when the command's RPC caller recorded
     /// the same rejection, and that caller hands its own report to the router

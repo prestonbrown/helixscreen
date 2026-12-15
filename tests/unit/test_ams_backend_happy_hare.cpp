@@ -9,6 +9,7 @@
 #include "../fake_moonraker_client.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/filament_accounting_cases.h"
+#include "../test_helpers/gcode_error_router_test_access.h"
 #include "../test_helpers/mock_printer.h"
 #include "../ui_test_utils.h"
 #include "action_prompt_manager.h"
@@ -18,7 +19,9 @@
 #include "buffer_reading.h"
 #include "config.h"
 #include "error_classify.h"
+#include "fault_surface_correlation.h"
 #include "filament_mapper.h"
+#include "gcode_error_router.h"
 #include "hh_defaults.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
@@ -29,6 +32,7 @@
 #include "preflight_validator.h"
 #include "printer_state.h"
 #include "recovery_modal_presenter.h"
+#include "rpc_error_correlation.h"
 #include "spoolman_types.h"
 #include "test_helpers/backend_user_edit.h"
 #include "test_helpers/config_test_access.h"
@@ -8233,6 +8237,43 @@ TEST_CASE_METHOD(HhTwoUnitsDrying, "Happy Hare end line on two drying units asks
            sends[0].find("GATES=4,5,6,7") != std::string::npos));
     helper.feed_console(unit_report("4,5,6,7"));
     CHECK(helper.get_dryer_info(1).remaining_min == 60);
+}
+
+// A Happy Hare notice the router shows, and the error toasts among them: the
+// notice draws as a warning, while any other `!!` line stays a "Klipper Error".
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Happy Hare's notices toast as warnings, other !! lines as errors",
+                 "[ams][happy_hare][gcode_error]") {
+    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> hh_reg;
+    hh_reg->initialize_test_gates(4);
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
+    std::vector<helix::ui::NotificationEvent> seen;
+    helix::ui::set_test_notification_event_hook(
+        [&seen](const helix::ui::NotificationEvent& e) { seen.push_back(e); });
+
+    const auto show = [&](const std::string& line) {
+        seen.clear();
+        helix::fault_surface_correlation::clear_for_test();
+        helix::rpc_error_correlation::clear_for_test();
+        GcodeErrorRouterTestAccess::process_line(router, line);
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(400);
+        helix::ui::UpdateQueue::instance().drain();
+    };
+
+    show("!! Alert: Automatically heating extruder to gatemap temp (230C)");
+    REQUIRE(seen.size() == 1);
+    CHECK(seen[0].severity == ToastSeverity::WARNING);
+    CHECK(seen[0].message.find("Automatically heating extruder") != std::string::npos);
+
+    // A macro's own `!! Warning:` is no Happy Hare notice.
+    show("!! Warning: probe offset out of range");
+    REQUIRE(seen.size() == 1);
+    CHECK(seen[0].severity == ToastSeverity::ERROR);
+    CHECK(seen[0].title == "Klipper Error");
+
+    helix::ui::set_test_notification_event_hook(nullptr);
 }
 
 TEST_CASE(

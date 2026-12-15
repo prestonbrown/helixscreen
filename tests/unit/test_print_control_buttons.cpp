@@ -4,12 +4,17 @@
 #include "ui_update_queue.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/gcode_error_router_test_access.h"
 #include "../test_helpers/print_control_buttons_test_access.h"
 #include "../test_helpers/printer_state_test_access.h"
+#include "../test_helpers/registered_backend.h"
 #include "../test_helpers/update_queue_test_access.h"
+#include "ams_backend_happy_hare.h"
 #include "app_globals.h"
+#include "gcode_error_router.h"
 #include "print_control_buttons.h"
 #include "printer_state.h"
+#include "recovery_modal_presenter.h"
 #include "system_settings_manager.h"
 
 #include <lvgl.h>
@@ -137,6 +142,32 @@ TEST_CASE_METHOD(ControlButtonsFixture, "pending action set then cleared on stat
     set_print_state(helix::PrintJobState::PAUSED); // real state arrives -> observer clears pending
     REQUIRE(read_int("print_pending_action") == static_cast<int>(PendingAction::None));
     REQUIRE(read_str("print_control_primary_label") == "Resume");
+}
+
+// Happy Hare sends its notices as `!!` lines ("Alert: Automatically heating
+// ..."), often while its own RESUME reheats. Only a real error counts against
+// the pending resume.
+TEST_CASE_METHOD(ControlButtonsFixture, "a Happy Hare notice is no error against a pending resume",
+                 "[print_control][happy_hare][gcode_error][slow]") {
+    using helix::ui::PendingAction;
+
+    helix::test::RegisteredBackend<helix::AmsBackendHappyHare> hh_reg(nullptr, nullptr);
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
+
+    set_print_state(helix::PrintJobState::PAUSED);
+    helix::ui::PrintControlButtonsTestAccess::set_pending(PendingAction::Resuming);
+
+    GcodeErrorRouterTestAccess::process_line(
+        router, "!! Alert: Automatically heating extruder to gatemap temp (230C)");
+    CHECK_FALSE(helix::ui::PrintControlButtonsTestAccess::resume_error_seen());
+
+    GcodeErrorRouterTestAccess::process_line(router, "!! Warning: probe offset out of range");
+    CHECK(helix::ui::PrintControlButtonsTestAccess::resume_error_seen());
+
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(400);
+    helix::ui::UpdateQueue::instance().drain();
 }
 
 // A RESUME macro can refuse by printing `!!` and returning normally — the

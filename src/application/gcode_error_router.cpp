@@ -528,6 +528,13 @@ void GcodeErrorRouter::show_deferred(const ErrorEvent& e, PresentAs how,
             return; // nothing was shown; do not count it
         break;
     case PresentAs::TOAST:
+        if (e.notice) {
+            if (e.title.empty())
+                ui_notification_warning(short_form.c_str());
+            else
+                ui_notification_warning(e.title.c_str(), short_form.c_str());
+            break;
+        }
         ui_notification_error(lv_tr("Klipper Error"), short_form.c_str(), /*modal=*/false);
         break;
     case PresentAs::NONE:
@@ -605,8 +612,10 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
         ev->severity = ErrorSeverity::WARNING;
     }
 
-    spdlog::error("[GcodeError] sev={} src={} code={}: {}", static_cast<int>(ev->severity),
-                  static_cast<int>(ev->source), ev->code.empty() ? "-" : ev->code, ev->detail);
+    spdlog::log(ev->notice ? spdlog::level::info : spdlog::level::err,
+                "[GcodeError] sev={} src={} code={}{}: {}", static_cast<int>(ev->severity),
+                static_cast<int>(ev->source), ev->code.empty() ? "-" : ev->code,
+                ev->notice ? " notice" : "", ev->detail);
 
     // Release an optimistic Pause/Resume spinner. A RESUME macro can refuse by
     // printing `!!` and returning normally, so the gcode.script RPC still
@@ -614,8 +623,11 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
     // otherwise sit disabled on "Resuming..." until the backstop. The buttons
     // decide whether this error ended the action. Deliberately BEFORE the
     // RPC-dedup return below: that suppression is about avoiding a duplicate
-    // *toast*, not about whether the command failed.
-    ui::PrintControlButtons::instance().notify_printer_error(ev->detail);
+    // *toast*, not about whether the command failed. A notice reports no
+    // failure, so it leaves a pending action alone.
+    if (!ev->notice) {
+        ui::PrintControlButtons::instance().notify_printer_error(ev->detail);
+    }
 
     // Cross-source dedup: when an RPC caller triggered the gcode that
     // emitted this error, the caller's error_cb already surfaced a
