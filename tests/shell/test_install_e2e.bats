@@ -317,8 +317,9 @@ snap_resolve() {
     # A verified update keeps no copy of the tree it replaced.
     [ -z "$(find "$s$(dirname "$INST")" -maxdepth 1 -name "$(basename "$INST").old*" | head -1)" ] \
         || fail "the previous install was kept after a verified update"
-    [ ! -e "$s/root/printer_data/config/moonraker.conf.bak.helixscreen" ] \
-        || fail "the installer left its moonraker.conf copy behind"
+    # Moonraker restarted on neither run's edit, so the install's copy stays.
+    [ -f "$s/root/printer_data/config/moonraker.conf.bak.helixscreen" ] \
+        || fail "deleted the moonraker.conf copy with no restart on the edit"
 }
 
 @test "install.sh e2e: a self-update keeps the running service and the local unit" {
