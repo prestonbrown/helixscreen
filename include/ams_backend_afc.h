@@ -16,6 +16,7 @@
 #include <chrono>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -1712,12 +1713,27 @@ class AmsBackendAfc : public AmsSubscriptionBackend {
     // helix::Config file managers (lazy-loaded on first device action access)
     std::unique_ptr<AfcConfigManager> afc_config_;        ///< AFC/AFC.cfg
     std::unique_ptr<AfcConfigManager> macro_vars_config_; ///< AFC/AFC_Macro_Vars.cfg
-    std::atomic<bool> configs_loading_{false};            ///< Currently loading config files
+    /// The other AFC/*.cfg files, by path. AFC's installer writes a unit's
+    /// [AFC_hub <name>] section into the unit's own file (AFC/AFC_Turtle_1.cfg).
+    std::map<std::string, std::unique_ptr<AfcConfigManager>> unit_configs_;
+    std::atomic<bool> configs_loading_{false}; ///< Currently loading config files
     std::atomic<bool> configs_loaded_{
         false}; ///< helix::Config files have been loaded (acquire/release barrier)
 
     /// Load AFC config files from printer
     void load_afc_configs();
+    /// List AFC/ and load every unit file in it into unit_configs_; @p done runs on the
+    /// main thread once all have answered, or at once when the listing fails.
+    void load_afc_unit_configs(std::function<void()> done);
+
+    /// A loaded config file holding a hub's [AFC_hub] section, and that section.
+    struct HubConfig {
+        AfcConfigManager* config = nullptr;
+        std::string section;
+    };
+    /// The section of the hub the bowden slider sets (bowden_hub_unlocked(-1)), from
+    /// AFC.cfg or a unit file; any hub section when no hub is known. mutex_ held.
+    [[nodiscard]] HubConfig hub_config_unlocked() const;
 
     /// Detect tip method (cut vs tip-form) from loaded AFC config.
     /// Temporary: will be replaced by direct Moonraker status query when AFC

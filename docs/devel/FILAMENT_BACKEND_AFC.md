@@ -764,7 +764,11 @@ See `path_segment_from_afc_sensors()` in `ams_types.h`.
 
 #### Hub Bowden Length
 
-The bowden tube length from hub to toolhead is read from `AFC_hub.afc_bowden_length` and exposed as a slider in the device actions UI. Adjustable via `SET_BOWDEN_LENGTH LENGTH={mm}` G-code. The generic calibration-section `bowden_length` slider is advertised only when a hub has been discovered (`AFC.hubs` non-empty or an `AFC_hub` object seen): `SET_BOWDEN_LENGTH` is HUB-keyed, so a hub-less topology (PARALLEL / direct_load) has nothing it can address.
+The bowden tube length from hub to toolhead is read from `AFC_hub.afc_bowden_length` and exposed as a slider in the device actions UI. Adjustable via `SET_BOWDEN_LENGTH LENGTH={mm}` G-code. The generic calibration-section `bowden_length` slider is advertised only when a hub has been discovered (`AFC.hubs` non-empty or an `AFC_hub` object seen): `SET_BOWDEN_LENGTH` is HUB-keyed, so a hub-less topology (PARALLEL / direct_load) has nothing it can address. Each hub's length is kept per hub, and a slider stays disabled until its hub's status states one.
+
+#### Config-file settings
+
+The hub settings (cut, cut_dist, afc_bowden_length, assisted_retract) read the `[AFC_hub <name>]` section of the hub the bowden slider sets, from `AFC/AFC.cfg` or, as AFC's installer lays out a Box Turtle, from the unit's own `AFC/AFC_<unit>.cfg` (every `AFC/*.cfg` is listed and loaded). An edit, and `purge_length` in `[AFC_poop]`, is written at once by `AfcConfigManager::write_key()`: it fetches the file again, changes only that key and uploads it, so edits made on the printer since connect stay. A file that lost the section is not written.
 
 #### Per-Lane Stepper Fields
 

@@ -6988,8 +6988,8 @@ void AmsBackendAfc::load_afc_configs() {
         macro_vars_config_ = std::make_unique<AfcConfigManager>(api_, lifetime_.token());
     }
 
-    // Track completion of both loads
-    auto loads_remaining = std::make_shared<std::atomic<int>>(2);
+    // Track completion of AFC.cfg, the macro vars and the unit files
+    auto loads_remaining = std::make_shared<std::atomic<int>>(3);
 
     // Callbacks from download_file run on the libhv background thread.
     // configs_loaded_ is std::atomic<bool> — the store (release) after both loads complete
@@ -7033,6 +7033,87 @@ void AmsBackendAfc::load_afc_configs() {
             }
             check_done();
         });
+
+    load_afc_unit_configs(check_done);
+}
+
+namespace {
+constexpr const char* kAfcConfigDir = "AFC";
+
+/// A file in AFC/ that load_afc_configs() does not already read as AFC.cfg or the macro vars.
+bool is_unit_config_file(const FileInfo& f) {
+    const std::string& name = f.filename;
+    constexpr std::string_view kExt = ".cfg";
+    return !f.is_dir && name.size() > kExt.size() &&
+           name.compare(name.size() - kExt.size(), kExt.size(), kExt) == 0 && name != "AFC.cfg" &&
+           name != "AFC_Macro_Vars.cfg";
+}
+} // namespace
+
+void AmsBackendAfc::load_afc_unit_configs(std::function<void()> done) {
+    auto token = lifetime_.token();
+    api_->files().get_directory(
+        "config", kAfcConfigDir,
+        // Runs on the HTTP thread: the managers are built and loaded on the main thread.
+        [this, token, done](const std::vector<FileInfo>& files) {
+            std::vector<std::string> paths;
+            for (const auto& f : files) {
+                if (is_unit_config_file(f)) {
+                    paths.push_back(std::string(kAfcConfigDir) + "/" + f.filename);
+                }
+            }
+            token.defer("AmsBackendAfc::unit_configs_listed", [this, done, paths]() {
+                spdlog::debug("[AMS AFC] {} unit config files in {}/", paths.size(), kAfcConfigDir);
+                if (paths.empty()) {
+                    done();
+                    return;
+                }
+                auto remaining = std::make_shared<size_t>(paths.size());
+                for (const auto& path : paths) {
+                    auto& config = unit_configs_[path];
+                    config = std::make_unique<AfcConfigManager>(api_, lifetime_.token());
+                    // AfcConfigManager delivers on the main thread, so the count needs no atomic.
+                    config->load(path, [remaining, done, path](bool ok, const std::string& err) {
+                        if (!ok) {
+                            spdlog::warn("[AMS AFC] Failed to load {}: {}", path, err);
+                        }
+                        if (--*remaining == 0) {
+                            done();
+                        }
+                    });
+                }
+            });
+        },
+        [token, done](const MoonrakerError& err) {
+            token.defer("AmsBackendAfc::unit_configs_list_failed", [done, msg = err.message]() {
+                spdlog::warn("[AMS AFC] Listing {}/ failed: {}", kAfcConfigDir, msg);
+                done();
+            });
+        });
+}
+
+AmsBackendAfc::HubConfig AmsBackendAfc::hub_config_unlocked() const {
+    const std::string hub = bowden_hub_unlocked(-1);
+    const auto holds = [&hub](const std::unique_ptr<AfcConfigManager>& config) -> std::string {
+        if (!config || !config->is_loaded()) {
+            return {};
+        }
+        for (auto& section : config->parser().get_sections_matching("AFC_hub")) {
+            if (hub.empty() || section == "AFC_hub " + hub) {
+                return section;
+            }
+        }
+        return {};
+    };
+    if (auto section = holds(afc_config_); !section.empty()) {
+        return {afc_config_.get(), std::move(section)};
+    }
+    for (const auto& [path, config] : unit_configs_) {
+        if (auto section = holds(config); !section.empty()) {
+            return {config.get(), std::move(section)};
+        }
+    }
+    return {};
 }
 
 float AmsBackendAfc::get_macro_var_float(const std::string& key, float default_val) const {
@@ -7331,15 +7412,9 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     bool macro_ready = loaded && macro_vars_config_ && macro_vars_config_->is_loaded();
     std::string not_loaded_reason = TR_NOOP("Loading configuration...");
 
-    // Find first AFC_hub section from config (for hub actions)
-    std::string hub_section;
-    if (cfg_ready) {
-        auto hubs = afc_config_->parser().get_sections_matching("AFC_hub");
-        if (!hubs.empty()) {
-            hub_section = hubs[0];
-        }
-    }
-    bool hub_ready = cfg_ready && !hub_section.empty();
+    // The hub the bowden slider sets, from AFC.cfg or its unit file (for hub actions)
+    const HubConfig hub_config = loaded ? hub_config_unlocked() : HubConfig{};
+    bool hub_ready = hub_config.config != nullptr;
 
     // Config save state
     bool has_changes = (afc_config_ && afc_config_->has_unsaved_changes()) ||
@@ -7362,8 +7437,9 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
             a.current_value = std::any(get_macro_var_float(row->key, row->fallback));
             continue;
         }
-        const auto& parser = afc_config_->parser();
-        const std::string section = row->source == ConfigSource::Hub ? hub_section : row->section;
+        const bool hub_row = row->source == ConfigSource::Hub;
+        const auto& parser = hub_row ? hub_config.config->parser() : afc_config_->parser();
+        const std::string section = hub_row ? hub_config.section : row->section;
         if (row->is_bool) {
             a.current_value = std::any(parser.get_bool(section, row->key, row->fallback != 0.0f));
         } else {
@@ -7630,7 +7706,8 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
     }
 
     // ---- Config-backed hub and tip-forming macro var actions ----
-    // Each marks its file dirty; the user saves the changes together.
+    // A hub setting is written at once to the file that holds the hub; a macro var
+    // marks its file dirty.
     if (const auto* row = find_config_backed_action(action_id);
         row != nullptr && row->source != ConfigSource::Afc) {
         const bool hub = row->source == ConfigSource::Hub;
@@ -7642,12 +7719,17 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         }
         std::string section = kMacroVarsSection;
         if (hub) {
-            auto hubs = config->parser().get_sections_matching("AFC_hub");
-            if (hubs.empty()) {
+            HubConfig hub_config;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                hub_config = hub_config_unlocked();
+            }
+            if (!hub_config.config) {
                 return AmsError(AmsResult::WRONG_STATE, "No hub section found in AFC config",
                                 lv_tr("No hub configured"), lv_tr("Check AFC configuration"));
             }
-            section = std::move(hubs[0]);
+            config = hub_config.config;
+            section = std::move(hub_config.section);
         }
         std::string text;
         if (row->is_bool) {
@@ -7662,6 +7744,15 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
                 return value_err;
             }
             text = fmt::format("{:g}", val);
+        }
+        if (hub) {
+            config->write_key(section, row->key, text,
+                              [key = std::string(row->key)](bool ok, const std::string& err) {
+                                  if (!ok) {
+                                      spdlog::error("[AMS AFC] Failed to save {}: {}", key, err);
+                                  }
+                              });
+            return AmsErrorHelper::success();
         }
         config->parser().set(section, row->key, text);
         config->mark_dirty();
@@ -7696,12 +7787,12 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         if (!value_err) {
             return value_err;
         }
-        afc_config_->parser().set("AFC_poop", "purge_length", fmt::format("{:g}", val));
-        afc_config_->mark_dirty();
-        afc_config_->save("AFC/AFC.cfg", [](bool ok, const std::string& err) {
-            if (!ok)
-                spdlog::error("[AMS AFC] Failed to save purge_length: {}", err);
-        });
+        afc_config_->write_key("AFC_poop", "purge_length", fmt::format("{:g}", val),
+                               [](bool ok, const std::string& err) {
+                                   if (!ok)
+                                       spdlog::error("[AMS AFC] Failed to save purge_length: {}",
+                                                     err);
+                               });
         return AmsErrorHelper::success();
     }
 

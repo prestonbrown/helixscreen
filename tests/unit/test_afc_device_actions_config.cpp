@@ -361,30 +361,19 @@ TEST_CASE("Purge actions read from AFC config", "[ams][afc][device_actions][conf
 // Execute Hub Toggle Tests
 // =============================================================================
 
-TEST_CASE("Execute hub toggle modifies config", "[ams][afc][device_actions][config]") {
+TEST_CASE("Execute hub toggle without a connection keeps the file's value",
+          "[ams][afc][device_actions][config]") {
+    // The write fetches the file first; with no API it is refused and the copy goes back.
     AmsBackendAfc backend(nullptr, nullptr);
     AmsBackendAfcConfigHelper::load_test_configs(backend);
 
-    SECTION("toggle hub_cut_enabled to false") {
-        auto result = backend.execute_device_action("hub_cut_enabled", std::any(false));
-        CHECK(result.success());
+    auto result = backend.execute_device_action("hub_cut_enabled", std::any(false));
+    CHECK(result.success());
 
-        // Verify config was modified
-        auto* cfg = AmsBackendAfcConfigHelper::get_afc_config(backend);
-        REQUIRE(cfg != nullptr);
-        CHECK(cfg->parser().get_bool("AFC_hub Turtle_1", "cut", true) == false);
-        CHECK(cfg->has_unsaved_changes());
-    }
-
-    SECTION("toggle assisted_retract to true") {
-        auto result = backend.execute_device_action("assisted_retract", std::any(true));
-        CHECK(result.success());
-
-        auto* cfg = AmsBackendAfcConfigHelper::get_afc_config(backend);
-        REQUIRE(cfg != nullptr);
-        CHECK(cfg->parser().get_bool("AFC_hub Turtle_1", "assisted_retract", false) == true);
-        CHECK(cfg->has_unsaved_changes());
-    }
+    auto* cfg = AmsBackendAfcConfigHelper::get_afc_config(backend);
+    REQUIRE(cfg != nullptr);
+    CHECK(cfg->parser().get_bool("AFC_hub Turtle_1", "cut", false) == true);
+    CHECK_FALSE(cfg->has_unsaved_changes());
 }
 
 // =============================================================================
@@ -408,13 +397,13 @@ TEST_CASE("Execute macro var slider modifies config", "[ams][afc][device_actions
         CHECK(cfg->has_unsaved_changes());
     }
 
-    SECTION("change purge_length edits afc_config_ AFC_poop section") {
+    SECTION("change purge_length without a connection keeps the file's value") {
         auto result = backend.execute_device_action("purge_length", std::any(150.0f));
         CHECK(result.success());
 
         auto* cfg = AmsBackendAfcConfigHelper::get_afc_config(backend);
         REQUIRE(cfg != nullptr);
-        CHECK(cfg->parser().get_float("AFC_poop", "purge_length", 0.0f) == Catch::Approx(150.0f));
+        CHECK(cfg->parser().get_float("AFC_poop", "purge_length", 0.0f) == Catch::Approx(100.0f));
     }
 
     SECTION("purge_enabled sends G-code (always succeeds without config)") {

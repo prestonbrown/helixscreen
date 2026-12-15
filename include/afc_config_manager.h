@@ -4,6 +4,7 @@
 #include "async_lifetime_guard.h"
 #include "klipper_config_parser.h"
 
+#include <deque>
 #include <functional>
 #include <optional>
 #include <string>
@@ -21,9 +22,8 @@ class IMoonrakerAPI;
  * Usage:
  *   AfcConfigManager mgr(&api);
  *   mgr.load("AFC/AFC.cfg", [](bool ok, const std::string& err) { ... });
- *   mgr.parser().set("AFC_hub Turtle_1", "afc_bowden_length", "500");
- *   mgr.mark_dirty();
- *   mgr.save("AFC/AFC.cfg", [](bool ok, const std::string& err) { ... });
+ *   mgr.write_key("AFC_hub Turtle_1", "afc_bowden_length", "500",
+ *                 [](bool ok, const std::string& err) { ... });
  */
 class AfcConfigManager {
   public:
@@ -37,8 +37,13 @@ class AfcConfigManager {
     /// filename is relative to config root, e.g., "AFC/AFC.cfg"
     void load(const std::string& filename, Callback on_done);
 
-    /// Save current state back to the printer via Moonraker.
-    void save(const std::string& filename, Callback on_done);
+    /// Set @p key in @p section, and write it into the file the copy was loaded from: the
+    /// file is fetched again, only that key changes in it, and that is written back, so edits
+    /// made elsewhere since the load stay. A file that no longer has the section is left
+    /// alone and the write refused. Writes run one at a time, in order. The copy shows the
+    /// new value from the call; a failed write puts the key back to the file as last read.
+    void write_key(const std::string& section, const std::string& key, const std::string& value,
+                   Callback on_done);
 
     /// Load directly from a string (for testing or when content is already available).
     /// Sets loaded state and stores content as the baseline for discard.
@@ -71,4 +76,20 @@ class AfcConfigManager {
     std::string loaded_filename_;
     bool dirty_{false};
     bool loaded_{false};
+
+    struct PendingWrite {
+        std::string section;
+        std::string key;
+        std::string value;
+        Callback on_done;
+    };
+    std::deque<PendingWrite> writes_; ///< front() is in flight
+
+    /// Run @p fn on the main thread: deferred through the owner's @p token, or now without one.
+    static void on_main(const std::optional<helix::LifetimeToken>& token, const char* tag,
+                        std::function<void()> fn);
+    void start_write();
+    void write_into(const std::string& fresh);
+    /// End the front write; @p written is the file as uploaded, when the write landed.
+    void finish_write(bool ok, const std::string& err, const std::string* written);
 };
