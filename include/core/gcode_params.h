@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cctype>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -33,12 +34,21 @@ inline bool is_traditional_gcode(std::string_view command) {
 }
 
 /// One parameter of @p command written the way Klipper parses it for that
-/// command: KEYVALUE for a traditional command, KEY=VALUE otherwise.
-inline std::string gcode_param_arg(std::string_view command, std::string_view key,
-                                   std::string_view value) {
+/// command: KEYVALUE for a traditional command, KEY=VALUE otherwise. nullopt
+/// when a traditional command cannot carry @p value: Klipper splits its
+/// parameters at letters and spaces, so only a number survives (S250, X-1.5).
+inline std::optional<std::string> gcode_param_arg(std::string_view command, std::string_view key,
+                                                  std::string_view value) {
     std::string arg(key);
     if (!is_traditional_gcode(command)) {
         arg += '=';
+    } else {
+        const bool numeric_start =
+            !value.empty() && (std::isdigit(static_cast<unsigned char>(value[0])) ||
+                               value[0] == '-' || value[0] == '+' || value[0] == '.');
+        if (!numeric_start || value.find_first_of(" \t") != std::string_view::npos) {
+            return std::nullopt;
+        }
     }
     arg += value;
     return arg;
