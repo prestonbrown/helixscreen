@@ -1726,6 +1726,7 @@ AmsBackendHappyHare::classify_error(const std::string& raw_line,
         helix::ErrorEvent ev;
         ev.source = helix::ErrorSource::HAPPY_HARE;
         ev.severity = helix::ErrorSeverity::WARNING;
+        ev.notice = true;
         ev.raw_detail = notice;
         ev.detail = std::string(helix::text_io::trim(notice.substr(notice.find(':') + 1)));
         return ev;

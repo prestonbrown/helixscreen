@@ -528,6 +528,13 @@ void GcodeErrorRouter::show_deferred(const ErrorEvent& e, PresentAs how,
             return; // nothing was shown; do not count it
         break;
     case PresentAs::TOAST:
+        if (e.notice) {
+            if (e.title.empty())
+                ui_notification_warning(short_form.c_str());
+            else
+                ui_notification_warning(e.title.c_str(), short_form.c_str());
+            break;
+        }
         ui_notification_error(lv_tr("Klipper Error"), short_form.c_str(), /*modal=*/false);
         break;
     case PresentAs::NONE:
@@ -605,8 +612,10 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
         ev->severity = ErrorSeverity::WARNING;
     }
 
-    spdlog::error("[GcodeError] sev={} src={} code={}: {}", static_cast<int>(ev->severity),
-                  static_cast<int>(ev->source), ev->code.empty() ? "-" : ev->code, ev->detail);
+    spdlog::log(ev->notice ? spdlog::level::info : spdlog::level::err,
+                "[GcodeError] sev={} src={} code={}{}: {}", static_cast<int>(ev->severity),
+                static_cast<int>(ev->source), ev->code.empty() ? "-" : ev->code,
+                ev->notice ? " notice" : "", ev->detail);
 
     // Release an optimistic Pause/Resume spinner. A RESUME macro can refuse by
     // printing `!!` and returning normally, so the gcode.script RPC still
