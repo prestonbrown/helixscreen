@@ -361,6 +361,27 @@ TEST_CASE("plan_load: a backend whose load swaps lanes itself gets Load, not cha
     CHECK(plan.ams_arg == 1); // the SLOT, not slot 1's mapped tool
 }
 
+TEST_CASE("load_is_swap: a backend's own swap shows a swap's steps", "[filament][dispatch][swap]") {
+    using helix::ui::load_is_swap;
+    BackendCaps swaps = fresh_ams();
+    swaps.needs_unload_before_load = true;
+    swaps.load_swaps_seated_lane = true;
+    AmsSystemInfo seated = make_sys(4, /*current_slot=*/0, /*mapped_tools=*/{0, 1, 2, 3});
+    seated.filament_loaded = true;
+    AmsSystemInfo empty_head = seated;
+    empty_head.filament_loaded = false;
+
+    const auto load = plan_load(seated, swaps, 1, true, false);
+    REQUIRE(load.ams_call == AmsCall::Load);
+    CHECK(load_is_swap(load, seated, swaps, 1));
+    CHECK_FALSE(load_is_swap(load, empty_head, swaps, 1));
+    CHECK_FALSE(load_is_swap(load, seated, swaps, 0)); // the seated lane itself
+
+    BackendCaps by_tool = swaps;
+    by_tool.load_swaps_seated_lane = false;
+    CHECK(load_is_swap(plan_load(seated, by_tool, 1, true, false), seated, by_tool, 1));
+}
+
 TEST_CASE("plan_load: a seated machine with no tool mapping loads the slot anyway",
           "[filament][dispatch][swap]") {
     // There is no tool number to change to, so the swap arm cannot fire.
@@ -368,8 +389,8 @@ TEST_CASE("plan_load: a seated machine with no tool mapping loads the slot anywa
     // show a swap on the stepper, and never load. One command goes to the
     // backend and the firmware decides: ACE's change_tool() IS
     // load_filament(), QIDI's load_filament() retracts the seated slot itself,
-    // and AFC's is `CHANGE_TOOL LANE={n}`. Happy Hare's `MMU_LOAD GATE={n}` will
-    // refuse, which is what allows_implicit_chaining()==false asks for (#1229).
+    // and AFC's is `CHANGE_TOOL LANE={n}`. Happy Hare refuses an unmapped gate
+    // the selector is not on in can_load_lane(), before this plan.
     AmsSystemInfo sys = make_sys(4, /*current_slot=*/0, /*mapped_tools=*/{0, -1, -1, -1});
     BackendCaps seated = fresh_ams();
     seated.needs_unload_before_load = true;

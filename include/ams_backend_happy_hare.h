@@ -193,6 +193,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
         t.supports_gate_check = true;
         // MMU_EJECT on the selected gate runs an unload first.
         t.ejects_loaded_lane = true;
+        // load_filament() sends T<n> for a gate the selector is not on, which
+        // unloads the seated gate first.
+        t.load_swaps_seated_lane = true;
         // reset() sends bare MMU_HOME. With no FORCE_UNLOAD parameter Happy Hare
         // takes its automatic-unload branch whenever filament_pos is not UNLOADED,
         // so the filament comes out of the toolhead before the selector homes.

@@ -1100,3 +1100,42 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         state().update_from_status(nlohmann::json{{"print_stats", {{"state", "standby"}}}});
     }
 }
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "Happy Hare: Load on a gate's menu loads that gate, through the planner",
+                 "[ams][optimistic_action][happy_hare][2328]") {
+    // The menu's Load reaches the sidebar's handle_load_with_preheat(), then
+    // plan_load(), then the backend. HH's MMU_LOAD loads only the selected gate.
+    struct Row {
+        const char* name;
+        int selector_gate;
+        int current_tool;
+        std::vector<int> ttg_map;
+        int target;
+        const char* sent;
+    };
+    const Row rows[] = {
+        {"#2328: selector on gate 3, load gate 0", 3, 3, {0, 1, 2, 3}, 0, "T0"},
+        {"the selected gate", 0, 0, {0, 1, 2, 3}, 0, "MMU_LOAD"},
+        {"two tools on the gate: the current one", 3, 1, {0, 0, 2, 3}, 0, "T1"},
+        {"two tools on the gate: else the lowest", 3, 3, {0, 0, 2, 3}, 0, "T0"},
+        {"no gate selected", -1, -1, {0, 1, 2, 3}, 2, "T2"},
+    };
+    for (const auto& row : rows) {
+        DYNAMIC_SECTION(row.name) {
+            auto& hh = build_hh();
+            hh.feed_mmu({{"gate", row.selector_gate},
+                         {"tool", row.current_tool},
+                         {"ttg_map", row.ttg_map},
+                         {"filament", "Unloaded"},
+                         {"filament_pos", 0},
+                         {"action", "Idle"}});
+            AmsState::instance().sync_from_backend();
+            helix::ui::UpdateQueue::instance().drain();
+            hot_nozzle();
+            sidebar_->handle_load_with_preheat(row.target);
+            helix::ui::UpdateQueue::instance().drain();
+            CHECK(api_.sent == std::vector<std::string>{row.sent});
+        }
+    }
+}
