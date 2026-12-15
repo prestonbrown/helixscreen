@@ -9,7 +9,7 @@
     Callbacks (registered by AmsOperationSidebar::register_callbacks_static()):
     - ams_sidebar_bypass_toggled: Bypass toggle switch
     - ams_sidebar_load_clicked: Load buttons (btn_load opens the head picker; btn_load_bypass,
-      shown while bypass is engaged, loads the bypass spool)
+      shown while bypass is engaged or a gate is selected, loads that with no picker)
     - ams_sidebar_mount_clicked / ams_sidebar_park_clicked: Mount and Park
     - ams_sidebar_unload_clicked: Unload buttons (btn_unload, btn_batch_unload)
     - ams_sidebar_reset_clicked: Reset button
@@ -191,8 +191,9 @@
       </lv_obj>
       <!-- Load opens the head picker on every printer: each row names the
            slot the load feeds (the head's Assigned Tool slot). While bypass is
-           engaged it loads the bypass spool with no picker, so btn_load_bypass
-           stands in its place, labelled without the ellipsis. Visibility,
+           engaged, or a selector sits on a gate with nothing loaded, it loads
+           that with no picker, so btn_load_bypass stands in its place, labelled
+           without the ellipsis. Visibility,
            disabled state and the reason line under the grid come from
            AmsOperationSidebar::refresh_button_gating(). -->
       <ui_button name="btn_load"

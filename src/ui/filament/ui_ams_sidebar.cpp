@@ -373,7 +373,7 @@ HELIX_PSRAM_BSS helix::Subject s_check_gates_disabled{};
 HELIX_PSRAM_BSS helix::Subject s_load_hidden{};
 HELIX_PSRAM_BSS helix::Subject s_unload_hidden{};
 HELIX_PSRAM_BSS helix::Subject s_unload_picks{};
-// 1 while Load loads the bypass spool with no picker (load_takes_bypass_spool()).
+// 1 while Load loads a slot with no picker (direct_load_slot()).
 HELIX_PSRAM_BSS helix::Subject s_load_direct{};
 HELIX_PSRAM_BSS helix::Subject s_mount_hidden{};
 HELIX_PSRAM_BSS helix::Subject s_mount_disabled{};
@@ -1684,11 +1684,17 @@ AmsOperationSidebar::OpInputs AmsOperationSidebar::read_op_inputs() const {
 }
 
 namespace {
-/// Bypass is engaged, so the head is fed from the bypass spool and Load loads it, with no
-/// picker. handle_load(), Load's gating and its label all ask this.
-bool load_takes_bypass_spool() {
+/// The slot Load loads with no picker (resolve_direct_load_slot()). handle_load(), Load's
+/// gating and its label all ask this.
+std::optional<int> direct_load_slot() {
     const AmsBackend* backend = AmsState::instance().get_backend();
-    return backend && backend->is_bypass_active();
+    if (!backend) {
+        return std::nullopt;
+    }
+    const auto info = AmsState::instance().system_info();
+    return helix::ui::resolve_direct_load_slot(
+        info ? *info : AmsSystemInfo{}, backend->is_bypass_active(),
+        backend->supports_gate_select(), ToolState::instance().has_multiple_toolheads());
 }
 } // namespace
 
@@ -1698,12 +1704,21 @@ helix::ui::FilamentActionSet AmsOperationSidebar::read_filament_actions() const 
     AmsBackend* backend = AmsState::instance().get_backend();
     helix::ui::FilamentActionSet actions = helix::ui::decide_filament_actions(
         helix::ui::read_filament_head_view(backend, printer_state_, info.get()));
-    // With bypass engaged Load loads the bypass spool (handle_load()), so it answers to the
-    // bypass spool's own gating, as the spool's menu does, not the assigned lane's.
-    if (actions.load.visible && load_takes_bypass_spool()) {
+    // A Load with no picker answers to the gating of the slot it loads, as that slot's menu
+    // does, not the assigned lane's: the bypass spool's own, or the selected gate's.
+    const std::optional<int> direct = actions.load.visible ? direct_load_slot() : std::nullopt;
+    if (direct && *direct == kExternalSpoolSlot) {
         actions.load.enabled = !helix::ui::read_external_spool_gating(
                                     backend, printer_state_.print_state().get_print_lifecycle())
                                     .load_disabled;
+        actions.load.reason.clear();
+    } else if (direct) {
+        helix::ui::OpButtonState lane = helix::ui::op_blocked_state(
+            info && info->is_busy(), printer_state_.print_state().get_print_lifecycle(),
+            backend->filament_ops_self_home());
+        lane.slot_has_filament = true;
+        lane.print_blocks_load = helix::ui::print_blocks_load_now(backend, printer_state_);
+        actions.load.enabled = !helix::ui::compute_op_button_gating(lane).load_disabled;
         actions.load.reason.clear();
     }
     return actions;
@@ -1737,7 +1752,7 @@ void AmsOperationSidebar::refresh_button_gating() {
     lv_subject_set_int(&s_unload_hidden, actions.unload.visible ? 0 : 1);
     lv_subject_set_int(&s_unload_disabled, actions.unload.enabled ? 0 : 1);
     lv_subject_set_int(&s_unload_picks, actions.unload_opens_picker ? 1 : 0);
-    lv_subject_set_int(&s_load_direct, load_takes_bypass_spool() ? 1 : 0);
+    lv_subject_set_int(&s_load_direct, direct_load_slot() ? 1 : 0);
     lv_subject_set_int(&s_mount_hidden, actions.mount.visible ? 0 : 1);
     lv_subject_set_int(&s_mount_disabled, actions.mount.enabled ? 0 : 1);
     lv_subject_set_int(&s_park_hidden, actions.park.visible ? 0 : 1);
@@ -1820,18 +1835,17 @@ bool AmsOperationSidebar::refuse_if_busy_or_printing(bool load) const {
 }
 
 void AmsOperationSidebar::handle_load() {
-    // Outside bypass the picker opens on every printer: it names the slot the load will feed
-    // (each head's Assigned Tool slot), which on a one-head printer is the
-    // whole question. A load of any other slot is a slot tap.
     if (refuse_if_busy_or_printing(/*load=*/true)) {
         return;
     }
-    // With bypass engaged the head is fed from the bypass spool: Load loads it, as the bypass
-    // spool's own Load does. A lane is still a slot tap away.
-    if (load_takes_bypass_spool()) {
-        handle_load_with_preheat(kExternalSpoolSlot);
+    // With bypass engaged Load loads the bypass spool, as its own Load does; with a gate
+    // selected and nothing loaded it loads that gate. Any other lane is still a slot tap away.
+    if (const std::optional<int> direct = direct_load_slot()) {
+        handle_load_with_preheat(*direct);
         return;
     }
+    // Otherwise the picker opens on every printer: it names the slot the load will feed
+    // (each head's Assigned Tool slot), which on a one-head printer is the whole question.
     open_head_picker(HeadPickOp::Load);
 }
 

@@ -307,6 +307,33 @@ compute_machine_op_gating(bool print_blocks_op, bool reset_moves_filament, bool 
     return s;
 }
 
+/**
+ * @brief The slot the sidebar's Load loads with no picker, when the machine already names one.
+ *
+ * - The bypass spool while bypass is engaged.
+ * - On a one-head machine whose selector the user moves (supports_gate_select()), the
+ *   selected gate while nothing is loaded and the gate is not empty: selecting a gate is
+ *   how that user says what Load loads. plan_load() sends it as a plain Load.
+ *
+ * nullopt opens the picker.
+ */
+[[nodiscard]] inline std::optional<int> resolve_direct_load_slot(const AmsSystemInfo& sys,
+                                                                 bool bypass_active,
+                                                                 bool selects_gates,
+                                                                 bool several_heads) {
+    if (bypass_active) {
+        return kExternalSpoolSlot;
+    }
+    if (!selects_gates || several_heads || sys.filament_loaded || sys.current_slot < 0) {
+        return std::nullopt;
+    }
+    const SlotInfo* slot = sys.get_slot_global(sys.current_slot);
+    if (!slot || slot->status == SlotStatus::EMPTY) {
+        return std::nullopt;
+    }
+    return sys.current_slot;
+}
+
 [[nodiscard]] inline OpButtonState build_unload_gating_state(bool filament_loaded, bool system_busy,
                                                              PrintState lifecycle,
                                                              bool backend_self_homes) {

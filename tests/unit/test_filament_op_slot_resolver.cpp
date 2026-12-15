@@ -629,3 +629,39 @@ TEST_CASE("build_external_spool_gating_state: the bypass spool's fixed answers",
     CHECK(bypass(true, /*busy=*/true, false, false, false).load_disabled);
     CHECK(bypass(true, /*busy=*/true, false, false, false).purge_disabled);
 }
+
+TEST_CASE("Load with no picker: the bypass spool, or a selected gate with nothing loaded",
+          "[filament][op_slot][direct_load]") {
+    using helix::SlotStatus;
+    using helix::ui::resolve_direct_load_slot;
+    auto sys_with = [](int current_slot, bool loaded, SlotStatus selected_status) {
+        AmsSystemInfo sys;
+        helix::AmsUnit unit;
+        unit.slot_count = 4;
+        for (int i = 0; i < 4; ++i) {
+            helix::SlotInfo slot;
+            slot.slot_index = i;
+            slot.global_index = i;
+            slot.status = i == current_slot ? selected_status : SlotStatus::AVAILABLE;
+            unit.slots.push_back(slot);
+        }
+        sys.units.push_back(unit);
+        sys.total_slots = 4;
+        sys.current_slot = current_slot;
+        sys.filament_loaded = loaded;
+        return sys;
+    };
+    const auto avail = SlotStatus::AVAILABLE;
+
+    CHECK(resolve_direct_load_slot(sys_with(-2, false, avail), true, true, false) ==
+          helix::ui::kExternalSpoolSlot);
+    CHECK(resolve_direct_load_slot(sys_with(2, false, avail), false, true, false) == 2);
+    // No selector the user moves: the picker names the assigned lane.
+    CHECK_FALSE(resolve_direct_load_slot(sys_with(2, false, avail), false, false, false));
+    // Something loaded, no gate selected, an empty gate, several heads: the picker.
+    CHECK_FALSE(resolve_direct_load_slot(sys_with(2, true, avail), false, true, false));
+    CHECK_FALSE(resolve_direct_load_slot(sys_with(-1, false, avail), false, true, false));
+    CHECK_FALSE(
+        resolve_direct_load_slot(sys_with(2, false, SlotStatus::EMPTY), false, true, false));
+    CHECK_FALSE(resolve_direct_load_slot(sys_with(2, false, avail), false, true, true));
+}

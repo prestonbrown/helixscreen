@@ -97,15 +97,14 @@ struct BypassLoadSidebarFixture : public XMLTestFixture {
         AmsState::instance().sync_from_backend();
         process_lvgl(20);
         helix::ui::UpdateQueue::instance().drain();
-        // Bypass engaged, Load opens no chooser, so it reads "Load" without the ellipsis.
-        const bool bypass = backend_->is_bypass_active();
+        // A Load that opens no chooser reads "Load" without the ellipsis.
         lv_obj_t* picker_load = lv_obj_find_by_name(panel_, "btn_load");
         lv_obj_t* direct_load = lv_obj_find_by_name(panel_, "btn_load_bypass");
         REQUIRE(picker_load != nullptr);
         REQUIRE(direct_load != nullptr);
-        CHECK(lv_obj_is_hidden(picker_load) == bypass);
-        CHECK(lv_obj_is_hidden(direct_load) == !bypass);
-        return bypass ? direct_load : picker_load;
+        const bool direct = !lv_obj_is_hidden(direct_load);
+        CHECK(lv_obj_is_hidden(picker_load) == direct);
+        return direct ? direct_load : picker_load;
     }
 
     /// A user's tap, which an enabled button only takes.
@@ -156,6 +155,33 @@ TEST_CASE_METHOD(BypassLoadSidebarFixture, "Sidebar Load asks which lane unless 
     SECTION("bypass off: the head picker opens") {
         REQUIRE(backend_->disable_bypass().success());
         REQUIRE_FALSE(backend_->is_bypass_active());
+        tap_load();
+        CHECK(head_picker() != nullptr);
+    }
+}
+
+TEST_CASE_METHOD(BypassLoadSidebarFixture,
+                 "Sidebar Load loads the selected gate on a selector system with nothing loaded",
+                 "[ams][sidebar][direct_load]") {
+    // The mock stands in for Happy Hare, whose user selects a gate to say what Load loads.
+    REQUIRE(backend_->supports_gate_select());
+    if (backend_->unload_active_filament().success()) {
+        backend_->wait_for_operation_thread();
+    }
+    backend_->set_filament_loaded_for_testing(false);
+
+    SECTION("a gate selected: Load loads it with no picker") {
+        REQUIRE(backend_->select_slot(2).success());
+        tap_load();
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(head_picker() == nullptr);
+        backend_->wait_for_operation_thread();
+        const auto info = backend_->get_system_info();
+        CHECK(info.current_slot == 2);
+        CHECK(info.filament_loaded);
+    }
+    SECTION("no gate selected: the head picker opens") {
+        REQUIRE(backend_->get_system_info().current_slot < 0);
         tap_load();
         CHECK(head_picker() != nullptr);
     }
