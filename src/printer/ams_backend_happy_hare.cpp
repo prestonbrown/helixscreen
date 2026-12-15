@@ -676,18 +676,23 @@ void AmsBackendHappyHare::apply_mmu_selector_locked(const happy_hare::MmuCoreDel
     // printer.mmu.action: a known word leaves the detail empty so AmsState shows it translated.
     if (core.action) {
         bool recognized = true;
-        system_info_.action = ams_action_from_string(*core.action, &recognized);
-        if (system_info_.action != AmsAction::IDLE) {
+        firmware_action_ = ams_action_from_string(*core.action, &recognized);
+        if (firmware_action_ != AmsAction::IDLE) {
             filament_op_left_idle_ = true;
         }
+        if (filament_op_in_flight_ && ams_action_is_filament_operation(firmware_action_)) {
+            filament_op_action_ = firmware_action_;
+        }
+        system_info_.action = published_for_locked(firmware_action_);
         action_word_ = *core.action;
         system_info_.operation_detail = recognized ? std::string() : *core.action;
-        spdlog::trace("[AMS HappyHare] Action: {} ({})", ams_action_to_string(system_info_.action),
-                      *core.action);
+        spdlog::trace("[AMS HappyHare] Action: {} ({}), published {}",
+                      ams_action_to_string(firmware_action_), *core.action,
+                      ams_action_to_string(system_info_.action));
 
         // Drive the toolchange step bar from the action transition (HH has no
-        // // narration). Deferred to main thread inside the helper.
-        sync_narration_step();
+        // narration). Deferred to main thread inside the helper.
+        sync_narration_step(firmware_action_);
     }
 }
 
@@ -1920,10 +1925,33 @@ AmsBackendHappyHare::toolchange_phase_template(StepOperationType op) const {
     return {};
 }
 
-void AmsBackendHappyHare::sync_narration_step() {
-    // Caller holds mutex_. Map the current action to a phase id.
+AmsAction AmsBackendHappyHare::published_for_locked(AmsAction reported) const {
+    if (!filament_op_in_flight_) {
+        return reported;
+    }
+    switch (reported) {
+    case AmsAction::IDLE:
+    case AmsAction::SELECTING:
+    case AmsAction::RESETTING:
+    case AmsAction::CHECKING:
+        return filament_op_action_;
+    default:
+        return reported;
+    }
+}
+
+void AmsBackendHappyHare::end_filament_op_locked(uint64_t op) {
+    if (op != filament_op_seq_ || !filament_op_in_flight_) {
+        return;
+    }
+    filament_op_in_flight_ = false;
+    system_info_.action = firmware_action_;
+}
+
+void AmsBackendHappyHare::sync_narration_step(AmsAction action) {
+    // Caller holds mutex_. Map the reported action to a phase id.
     const char* phase_id = nullptr;
-    switch (system_info_.action) {
+    switch (action) {
     case AmsAction::HEATING:
         phase_id = "heat";
         break;
@@ -1954,7 +1982,15 @@ void AmsBackendHappyHare::sync_narration_step() {
     // Resolved on the main thread, against the operation the step bar holds then.
     auto tok = lifetime_.token();
     tok.defer("AmsBackendHappyHare::sync_narration_step", [id = std::string(phase_id)]() {
-        AmsState::instance().apply_narration_phase_id(id);
+        auto& ams = AmsState::instance();
+        // Heat is the bar's first step, and Happy Hare heats again inside its
+        // extruder load: a Heating past that step is the same operation, not a
+        // restart, so the bar stays where it is.
+        if (id == AmsBackend::kHeatPhaseId &&
+            lv_subject_get_int(ams.get_toolchange_step_subject()) > 0) {
+            return;
+        }
+        ams.apply_narration_phase_id(id);
     });
 }
 
@@ -2917,6 +2953,9 @@ AmsError AmsBackendHappyHare::dispatch_filament_op(std::string cmd) {
         std::lock_guard<std::mutex> lock(mutex_);
         op = ++filament_op_seq_;
         filament_op_left_idle_ = false;
+        filament_op_in_flight_ = true;
+        filament_op_action_ =
+            cmd.rfind("MMU_UNLOAD", 0) == 0 ? AmsAction::UNLOADING : AmsAction::LOADING;
     }
     // Happy Hare publishes nothing for a command it refuses (paused, disabled,
     // bypass selected, gate mismatch) or for a pre-op G28 that fails, so the
@@ -2924,8 +2963,12 @@ AmsError AmsBackendHappyHare::dispatch_filament_op(std::string cmd) {
     // answers ok with the action still at Idle, which only the reply shows.
     return ensure_homed_then(
         cmd, [this, op, cmd]() { on_filament_op_answered(op, cmd); },
-        [this](const MoonrakerError& err) {
+        [this, op](const MoonrakerError& err) {
             spdlog::error("[AMS HappyHare] Filament operation failed: {}", err.message);
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                end_filament_op_locked(op);
+            }
             emit_event(kEventError, err.message);
         },
         IMoonrakerAPI::kAmsOperationTimeoutMs, /*skip_homing=*/false, /*silent=*/true,
@@ -2939,12 +2982,14 @@ void AmsBackendHappyHare::on_filament_op_answered(uint64_t op, const std::string
     {
         std::lock_guard<std::mutex> lock(mutex_);
         ignored = op == filament_op_seq_ && !filament_op_left_idle_ &&
-                  system_info_.action == AmsAction::IDLE;
+                  firmware_action_ == AmsAction::IDLE;
+        end_filament_op_locked(op);
     }
     if (ignored) {
         spdlog::warn("[AMS HappyHare] '{}' answered ok but never started", cmd);
         emit_event(kEventOperationIgnored, cmd);
     }
+    emit_event(EVENT_STATE_CHANGED);
 }
 
 AmsError AmsBackendHappyHare::do_select_slot(int slot_index) {

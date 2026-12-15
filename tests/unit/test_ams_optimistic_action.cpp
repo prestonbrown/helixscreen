@@ -47,6 +47,7 @@
 #include "test_helpers/scoped_shared_resource.h"
 #include "test_helpers/snapmaker_test_access.h"
 
+#include <algorithm>
 #include <chrono>
 #include <memory>
 #include <string>
@@ -353,13 +354,46 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
     let_watchdog_run();
     CHECK(shown_action() == AmsAction::HEATING);
 
-    // HH's first real signal drives from here on, including its Idle at the end.
+    // HH's first real signal drives from here on, through its Idle and answer at the end.
     hh.feed_mmu({{"action", "Unloading"}});
     let_watchdog_run();
     CHECK(shown_action() == AmsAction::UNLOADING);
     CHECK(AmsState::instance().is_filament_operation_active());
 
     hh.feed_mmu({{"action", "Idle"}});
+    api_.ack_held();
+    let_watchdog_run();
+    CHECK(shown_action() == AmsAction::IDLE);
+}
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "Happy Hare load: the step list runs forward once through HH's Idle gaps",
+                 "[ams][optimistic_action][happy_hare][2329]") {
+    // Happy Hare's frames for a load from another gate: it selects, goes Idle,
+    // loads, heats again inside its extruder load, purges, and answers at the end.
+    auto& hh = build_hh();
+    api_.hold_acks = true;
+    hot_nozzle();
+    sidebar_->handle_load_with_preheat(1);
+    REQUIRE(api_.sent == std::vector<std::string>{"T1"});
+
+    lv_subject_t* shown = lv_xml_get_subject(nullptr, "ams_sidebar_stepper_shown");
+    REQUIRE(shown != nullptr);
+    lv_subject_t* step = AmsState::instance().get_toolchange_step_subject();
+    int furthest = lv_subject_get_int(step);
+    for (const char* frame : {"Selecting", "Idle", "Loading", "Loading Ext", "Heating",
+                              "Loading Ext", "Purging", "Idle"}) {
+        INFO(frame);
+        hh.feed_mmu({{"action", frame}});
+        let_watchdog_run();
+        CHECK(shown_action() != AmsAction::IDLE);
+        CHECK(lv_subject_get_int(shown) == 1);
+        CHECK(lv_subject_get_int(step) >= furthest);
+        furthest = std::max(furthest, lv_subject_get_int(step));
+    }
+    CHECK(furthest > 0);
+
+    api_.ack_held();
     let_watchdog_run();
     CHECK(shown_action() == AmsAction::IDLE);
 }

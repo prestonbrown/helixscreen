@@ -591,7 +591,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     // Synthesize a toolchange step index from the current AmsAction and push it
     // to AmsState's step subject (deferred to the main thread). Happy Hare emits
     // no // narration, so the backend drives the bar itself. Caller holds mutex_.
-    void sync_narration_step();
+    void sync_narration_step(AmsAction action);
+    /// The action to publish for Happy Hare's @p reported one. Caller holds mutex_.
+    [[nodiscard]] AmsAction published_for_locked(AmsAction reported) const;
+    /// End in-flight op @p op: publish Happy Hare's own action again. Caller holds mutex_.
+    void end_filament_op_locked(uint64_t op);
 
     /// What one printer.mmu frame accumulates while it is applied: what must
     /// happen once mutex_ is released.
@@ -828,6 +832,16 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// since it was sent. Guarded by mutex_.
     uint64_t filament_op_seq_ = 0;
     bool filament_op_left_idle_ = false;
+    /// Our filament op is sent and not yet answered. Happy Hare answers only
+    /// when the command finishes, and goes Idle between its phases (a select,
+    /// then the load), so until the answer a non-filament action publishes
+    /// filament_op_action_ instead. Guarded by mutex_.
+    bool filament_op_in_flight_ = false;
+    /// The filament action an in-flight op publishes through Happy Hare's gaps:
+    /// its kind at dispatch, then the latest filament action it reported.
+    AmsAction filament_op_action_ = AmsAction::IDLE;
+    /// printer.mmu.action as reported, before any in-flight hold.
+    AmsAction firmware_action_ = AmsAction::IDLE;
     /// Each gate's LaneMotion from the action word; caller holds mutex_.
     void refresh_lane_motion_locked();
     std::time_t dry_end_epoch_ = 0; ///< HelixScreen-initiated drying end (epoch s), 0 = none
