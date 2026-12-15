@@ -89,23 +89,21 @@ _sweep_uninstalling_sentinel() {
 #   3. $(klipper_config_dir)/.disabled_services.clean-keep   the carry
 #      clean_old_installation stages before wiping printer_data/config/helixscreen;
 #      an interruption between that move and the move back strands it here.
-#   4. Every shape release.sh's extract_release can leave $INSTALL_BACKUP
-#      pointing at, checked in the same order that code tries them:
+#   4. $INSTALL_BACKUP/config/.disabled_services, when release.sh set
+#      INSTALL_BACKUP: this run's own backup, the newest of the forms below.
+#   5. Every shape release.sh's extract_release can leave $INSTALL_BACKUP
+#      pointing at, derived from their fixed naming, since a run that is not
+#      an install (or died before the swap) has no INSTALL_BACKUP:
 #      ${INSTALL_DIR}.old (the plain roomy-partition case), every
-#      ${INSTALL_DIR}.old.<timestamp>, newest first (the NoNewPrivileges
-#      fallback used when a stale .old is root-owned), and, under every mount in
+#      ${INSTALL_DIR}.old.<seconds>, newest first (the name a backup takes
+#      when .old is taken), and, under every mount in
 #      HELIX_ROLLBACK_CANDIDATES, its helixscreen-rollback/helixscreen
 #      subtree (the off-partition case used when the install filesystem is
-#      too tight to hold the old and new tree at once). This module has no
-#      access to release.sh's $INSTALL_BACKUP itself - it is local to that
-#      file, and this run may not even be an install - so these are the same
-#      three shapes derived from their fixed naming, not a read of that
-#      variable. A run where HELIX_ROLLBACK_CANDIDATES was overridden at
-#      install time to a mount outside this default list is the one form
-#      this cannot find.
-#   5. Under each of those mounts, the trees cleanup_old_install moved aside
-#      to helixscreen-rollback.kept.<n> because they held their own settings,
-#      newest first, each right after that mount's rollback subtree.
+#      too tight to hold the old and new tree at once), followed by that
+#      mount's helixscreen-rollback.kept.<n> trees, newest first (trees
+#      cleanup_old_install moved aside because they held their own settings).
+#      A run where HELIX_ROLLBACK_CANDIDATES was overridden at install time
+#      to a mount outside this default list is the one form this cannot find.
 #
 # A location this run cannot resolve (no Klipper config dir known) is omitted
 # rather than probed with an empty prefix.
