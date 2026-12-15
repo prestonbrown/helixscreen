@@ -525,6 +525,8 @@
   <translation tag="Auto Belt Tension" nl="Automatische riemspanning"/>
   <translation tag="Auto Cal" nl="Auto-kal."/>
   <translation tag="Auto Fans" nl="Auto-ventilatoren"/>
+  <translation tag="Auto adds no clearance: the laps stay inside the travel and over the bed." nl="Auto voegt geen afstand toe: de rondes blijven binnen het bereik en boven het bed."/>
+  <translation tag="Auto keeps {:.0f} mm clear of this AWD printer&apos;s front motors." nl="Auto houdt {:.0f} mm afstand van de voorste motoren van deze AWD-printer."/>
   <translation tag="Auto loading" nl="Automatisch laden"/>
   <translation tag="Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand." nl="Automatisch laden staat uit voor deze printkop. Zet het aan onder Printgedrag, of laad het filament met de hand."/>
   <translation tag="Auto loading is off; turn it on under Print Behavior" nl="Automatisch laden staat uit; zet het aan onder Printgedrag"/>
@@ -2208,6 +2210,7 @@
   <translation tag="Front Left" nl="Linksvoor"/>
   <translation tag="Front Right" nl="Rechtsvoor"/>
   <translation tag="Front best height" nl="Beste hoogte voorkant"/>
+  <translation tag="Front clearance" nl="Afstand voorkant"/>
   <translation tag="Front transitions" nl="Overgangen voorkant"/>
   <translation tag="Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle." nl="Voorkant, belicht van ver links of rechts: de pauze links en de trage plek rechts. Heel subtiel."/>
   <translation tag="Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle." nl="Voorkant, belicht van ver links of rechts: het trage midden, de pauze, de trage plek. Heel subtiel."/>
@@ -2792,6 +2795,7 @@
   <translation tag="Lanes" nl="Banen"/>
   <translation tag="Language" nl="Taal"/>
   <translation tag="Language &amp; Time" nl="Taal &amp; tijd"/>
+  <translation tag="Lap the bed before measuring, so a tensioner turn spreads along the belt" nl="Rondes over het bed vóór het meten, zodat een draai aan de spanner zich over de riem verdeelt"/>
   <translation tag="Last 12 months" nl="Laatste 12 maanden"/>
   <translation tag="Last 24 hours" nl="Laatste 24 uur"/>
   <translation tag="Last 30 days" nl="Laatste 30 dagen"/>
@@ -2884,6 +2888,7 @@
   <translation tag="Lines from other apps replace tips" nl="Regels van andere apps vervangen tips"/>
   <translation tag="Link Spools from Tags" nl="Spoelen koppelen via tags"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" nl="Koppel een slot aan de Spoolman-spoel die de tag noemt"/>
+  <translation tag="Link to a {}" nl="Koppelen aan een {}"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" nl="Het gedeelde scherm tonen bij de webcams van deze printer"/>
   <translation tag="Listen to all theme sounds" nl="Alle themageluiden beluisteren"/>
   <translation tag="Listening" nl="Luisteren"/>
@@ -4500,6 +4505,7 @@
   <translation tag="Run it again" nl="Opnieuw uitvoeren"/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor." nl="Voer dit uit als de printer erom vraagt, of om een motorprobleem op te sporen."/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts." nl="Voer dit uit als de printer erom vraagt, of om een motorprobleem op te sporen. Een halverwege gestopte run laat de firmware wachten tot Klipper herstart."/>
+  <translation tag="Run settling laps" nl="Inloop-rondes uitvoeren"/>
   <translation tag="Run stopped" nl="Run gestopt"/>
   <translation tag="Run test sequence on all lanes" nl="Testreeks op alle banen uitvoeren"/>
   <translation tag="Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform." nl="Voer de HelixScreen-installer uit met --update in een terminal op deze printer. Scan voor het commando voor jouw platform."/>
@@ -4795,6 +4801,7 @@
   <translation tag="Settings Snapshot" nl="Momentopname instellingen"/>
   <translation tag="Settings reset to defaults. Restarting..." nl="Instellingen teruggezet naar standaard. Herstarten..."/>
   <translation tag="Settling belts" nl="Riemen zetten"/>
+  <translation tag="Settling laps" nl="Inloop-rondes"/>
   <translation tag="Settling the belts" nl="Riemen laten zetten"/>
   <translation tag="Setup" nl="Instellen"/>
   <translation tag="Setup Timelapse" nl="Timelapse instellen"/>
@@ -4952,6 +4959,7 @@
   <translation tag="Spool saved" nl="Spoel opgeslagen"/>
   <translation tag="Spool switching per tool and lane" nl="Spoelwissel per tool en baan"/>
   <translation tag="Spool wt (g)" nl="Spoelgew. (g)"/>
+  <translation tag="Spool {}" nl="Spoel {}"/>
   <translation tag="Spoolman" nl="Spoolman"/>
   <translation tag="Spoolman Details" nl="Spoolman-details"/>
   <translation tag="Spoolman Not Available" nl="Spoolman niet beschikbaar"/>
@@ -5364,6 +5372,7 @@
   <translation tag="The dryer did not take the command." nl="De droger nam het commando niet aan."/>
   <translation tag="The dryer is no longer reported by the printer." nl="De droger wordt niet meer door de printer gemeld."/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}" nl="De droger reageert niet. Stel ff-vds in: {}"/>
+  <translation tag="The dryer&apos;s spools could not be saved" nl="De spoelen van de droger konden niet worden opgeslagen"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." nl="De noodstop is ingedrukt op een scherm of in een webinterface, en de printer is uitgeschakeld."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." nl="Het exacte stoppunt kon niet worden gevonden. De print hervat aan het begin van de volgende laag en slaat de rest van deze laag over."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" nl="De extruder kan het niet soepel trekken. Controleer de spoel op een knoop of verwarring, en de PTFE-slang op een scherpe bocht"/>
@@ -6056,6 +6065,7 @@
   <translation tag="Turn off bypass mode to load from a lane" nl="Zet de bypassmodus uit om vanuit een baan te laden"/>
   <translation tag="Turn off detection" nl="Detectie uitzetten"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." nl="Zet flowkalibratie uit voor deze print, of gebruik een grotere nozzle."/>
+  <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." nl="Zet uit als de printkop niet veilig over het bed kan. Laat de riemen dan eerst zelf inlopen, bijvoorbeeld met motors-sync."/>
   <translation tag="Turn on the lights your light buttons control" nl="Zet de lampen aan die je lichtknoppen bedienen"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." nl="Zet de kamerverlichting uit als het scherm slaapt en weer aan bij ontwaken. Alleen bij inactieve printer."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" nl="Zet de extruderverwarming uit na laden of ontladen"/>

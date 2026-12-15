@@ -564,6 +564,8 @@ translations:
   Auto Bed Mesh: Automatische bed mesh
   Auto Cal: Auto-kal.
   Auto Fans: Auto-ventilatoren
+  'Auto adds no clearance: the laps stay inside the travel and over the bed.': 'Auto voegt geen afstand toe: de rondes blijven binnen het bereik en boven het bed.'
+  Auto keeps {:.0f} mm clear of this AWD printer's front motors.: Auto houdt {:.0f} mm afstand van de voorste motoren van deze AWD-printer.
   Auto loading: Automatisch laden
   Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand.: Automatisch laden staat uit voor deze printkop. Zet het aan onder Printgedrag, of laad het filament met de hand.
   Auto loading is off; turn it on under Print Behavior: Automatisch laden staat uit; zet het aan onder Printgedrag
@@ -2329,6 +2331,7 @@ translations:
   Front Left: Linksvoor
   Front Right: Rechtsvoor
   Front best height: Beste hoogte voorkant
+  Front clearance: Afstand voorkant
   Front transitions: Overgangen voorkant
   'Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle.': 'Voorkant, belicht van ver links of rechts: de pauze links en de trage plek rechts. Heel subtiel.'
   'Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle.': 'Voorkant, belicht van ver links of rechts: het trage midden, de pauze, de trage plek. Heel subtiel.'
@@ -2939,6 +2942,7 @@ translations:
   Lanes: Banen
   Language: Taal
   Language & Time: Taal & tijd
+  Lap the bed before measuring, so a tensioner turn spreads along the belt: Rondes over het bed vóór het meten, zodat een draai aan de spanner zich over de riem verdeelt
   Last 12 months: Laatste 12 maanden
   Last 24 hours: Laatste 24 uur
   Last 30 days: Laatste 30 dagen
@@ -3071,6 +3075,7 @@ translations:
   Lines from other apps replace tips: Regels van andere apps vervangen tips
   Link Spools from Tags: Spoelen koppelen via tags
   Link a slot to the Spoolman spool its tag names: Koppel een slot aan de Spoolman-spoel die de tag noemt
+  Link to a {}: Koppelen aan een {}
   List the shared screen with this printer's webcams: Het gedeelde scherm tonen bij de webcams van deze printer
   Listen to all theme sounds: Alle themageluiden beluisteren
   Listening: Luisteren
@@ -4746,6 +4751,7 @@ translations:
   Run it when the printer asks for it, or to troubleshoot a motor.: Voer dit uit als de printer erom vraagt, of om een motorprobleem op te sporen.
   ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
   : Voer dit uit als de printer erom vraagt, of om een motorprobleem op te sporen. Een halverwege gestopte run laat de firmware wachten tot Klipper herstart.
+  Run settling laps: Inloop-rondes uitvoeren
   Run stopped: Run gestopt
   Run test sequence on all lanes: Testreeks op alle banen uitvoeren
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: Voer de HelixScreen-installer uit met --update in een terminal op deze printer. Scan voor het commando voor jouw platform.
@@ -5048,6 +5054,7 @@ translations:
   Settings Snapshot: Momentopname instellingen
   Settings reset to defaults. Restarting...: Instellingen teruggezet naar standaard. Herstarten...
   Settling belts: Riemen zetten
+  Settling laps: Inloop-rondes
   Settling the belts: Riemen laten zetten
   Setup: Instellen
   Setup Timelapse: Timelapse instellen
@@ -5206,6 +5213,7 @@ translations:
   Spool saved: Spoel opgeslagen
   Spool switching per tool and lane: Spoelwissel per tool en baan
   Spool wt (g): Spoelgew. (g)
+  Spool {}: Spoel {}
   Spoolman: Spoolman
   Spoolman Details: Spoolman-details
   Spoolman Not Available: Spoolman niet beschikbaar
@@ -5639,6 +5647,7 @@ translations:
   The dryer did not take the command.: De droger nam het commando niet aan.
   The dryer is no longer reported by the printer.: De droger wordt niet meer door de printer gemeld.
   'The dryer is not answering. Set up ff-vds: {}': 'De droger reageert niet. Stel ff-vds in: {}'
+  The dryer's spools could not be saved: De spoelen van de droger konden niet worden opgeslagen
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: De noodstop is ingedrukt op een scherm of in een webinterface, en de printer is uitgeschakeld.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : Het exacte stoppunt kon niet worden gevonden. De print hervat aan het begin van de volgende laag en slaat de rest van deze laag over.
@@ -6413,6 +6422,7 @@ translations:
   Turn off bypass mode to load from a lane: Zet de bypassmodus uit om vanuit een baan te laden
   Turn off detection: Detectie uitzetten
   Turn off flow calibration for this print, or use a larger nozzle.: Zet flowkalibratie uit voor deze print, of gebruik een grotere nozzle.
+  Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: Zet uit als de printkop niet veilig over het bed kan. Laat de riemen dan eerst zelf inlopen, bijvoorbeeld met motors-sync.
   Turn on the lights your light buttons control: Zet de lampen aan die je lichtknoppen bedienen
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: Zet de kamerverlichting uit als het scherm slaapt en weer aan bij ontwaken. Alleen bij inactieve printer.
   Turn the extruder heater off after a load or unload finishes: Zet de extruderverwarming uit na laden of ontladen
