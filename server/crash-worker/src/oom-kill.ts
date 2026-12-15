@@ -130,7 +130,7 @@ export function oomKillSummary(kill: OomKill): string {
 }
 
 /**
- * What bounded the OOM: "memory cgroup <path>, limit N kB", "the whole machine",
+ * What bounded the OOM: "memory cgroup `<path>`, limit N kB", "the whole machine",
  * or another kernel constraint, then "; the app's cgroup peaked at N kB" when its
  * memory.peak was read; undefined when the kernel's report was not read.
  * CrashReporter::oom_scope_summary() on the device words it the same way.
@@ -143,7 +143,9 @@ export function oomScopeSummary(kill: OomKill): string | undefined {
   } else if (kill.constraint !== "CONSTRAINT_MEMCG") {
     out = kill.constraint;
   } else {
-    out = kill.memcg ? `memory cgroup ${kill.memcg}` : "a memory cgroup";
+    // A code span: GitHub neither links nor mentions inside one, and MEMCG_SHAPE
+    // has no backtick to close it.
+    out = kill.memcg ? `memory cgroup \`${kill.memcg}\`` : "a memory cgroup";
     if (kill.memcgLimitKb !== undefined) out += `, limit ${kill.memcgLimitKb} kB`;
   }
   if (kill.cgroupMemPeakKb !== undefined) {

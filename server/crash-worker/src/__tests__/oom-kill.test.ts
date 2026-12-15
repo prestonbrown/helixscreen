@@ -155,14 +155,20 @@ describe("filing an OOM kill", () => {
       kill_oom_memcg_limit_kb: 65536,
     };
     expect(formatIssueBody(report, "OOM/snapmaker-u1", null)).toContain(
-      "| **OOM scope** | memory cgroup /ext/firmware-config, limit 65536 kB |"
+      "| **OOM scope** | memory cgroup `/ext/firmware-config`, limit 65536 kB |"
     );
     expect(
       formatIssueBody({ ...report, kill_cgroup_mem_peak_kb: 65532 }, "OOM/snapmaker-u1", null)
     ).toContain(
-      "| **OOM scope** | memory cgroup /ext/firmware-config, limit 65536 kB; the app's cgroup peaked at 65532 kB |"
+      "| **OOM scope** | memory cgroup `/ext/firmware-config`, limit 65536 kB; the app's cgroup peaked at 65532 kB |"
     );
     expect(oomKill({ ...report, kill_cgroup_mem_peak_kb: -3 })?.cgroupMemPeakKb).toBeUndefined();
+    // A path GitHub would turn into a mention or a link stays inside the code span.
+    for (const path of ["/@x", "/www.evil.example"]) {
+      expect(formatIssueBody({ ...report, kill_oom_memcg: path }, "x", null)).toContain(
+        `| **OOM scope** | memory cgroup \`${path}\`, limit 65536 kB |`
+      );
+    }
     expect(
       formatIssueBody({ ...U1_KILL, kill_oom_constraint: "CONSTRAINT_NONE" }, "x", null)
     ).toContain("| **OOM scope** | the whole machine |");
