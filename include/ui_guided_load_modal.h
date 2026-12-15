@@ -66,7 +66,7 @@ class GuidedLoadModal : public Modal {
     void handle_extrude();
     void handle_done();
     void handle_cancel();
-    void on_runout_value(int value);
+    void on_arrival_value(int value);
     void publish();
     static bool open(std::unique_ptr<GuidedLoadSession> session);
 
@@ -76,8 +76,8 @@ class GuidedLoadModal : public Modal {
     lv_subject_t heat_text_subject_{};
     char heat_text_buf_[48] = {};
     bool subjects_initialized_ = false;
-    ObserverGuard runout_observer_;
-    int last_runout_ = -1;
+    ObserverGuard arrival_observer_;
+    int last_arrival_ = -1;
 
     static GuidedLoadModal* active_instance_;
 };
