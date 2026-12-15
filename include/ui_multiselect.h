@@ -21,6 +21,8 @@
  *   multiselect.set_on_change([](const std::string& key, bool selected) { ... });
  */
 
+#include "ui_widget_ref.h"
+
 #include "helix/xml/indexed_subject_pool.h"
 #include "lvgl/lvgl.h"
 
@@ -69,6 +71,10 @@ class UiMultiselect {
     /**
      * @brief Attach to an LVGL container object
      * @param container The lv_obj that will hold the rows
+     *
+     * The container may be deleted first (its modal's tree torn down before the
+     * modal instance is freed): the widget then reads as detached and never
+     * touches it again.
      */
     void attach(lv_obj_t* container);
 
@@ -134,9 +140,9 @@ class UiMultiselect {
         select_all_label_ = std::move(label);
     }
 
-    /// Whether the widget is attached to a container
+    /// Whether the widget is attached to a container that is still alive
     bool is_attached() const {
-        return container_ != nullptr;
+        return container_.get() != nullptr;
     }
 
     /// Number of items
@@ -155,7 +161,7 @@ class UiMultiselect {
         UiMultiselect* owner = nullptr; // Back-pointer for static callback
     };
 
-    lv_obj_t* container_ = nullptr;
+    WeakWidget container_; ///< Reads nullptr once LVGL deletes the container
     std::vector<std::unique_ptr<RowData>> rows_;
     MultiSelectCallback on_change_;
     size_t max_selected_ = 0;

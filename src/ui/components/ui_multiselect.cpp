@@ -18,10 +18,10 @@ UiMultiselect::~UiMultiselect() {
 }
 
 UiMultiselect::UiMultiselect(UiMultiselect&& other) noexcept
-    : container_(other.container_), rows_(std::move(other.rows_)),
+    : container_(std::move(other.container_)), rows_(std::move(other.rows_)),
       on_change_(std::move(other.on_change_)), max_selected_(other.max_selected_),
       checked_pool_(std::move(other.checked_pool_)), next_slot_(other.next_slot_) {
-    other.container_ = nullptr;
+    other.container_.reset();
     for (auto& row : rows_) {
         row->owner = this;
     }
@@ -30,13 +30,13 @@ UiMultiselect::UiMultiselect(UiMultiselect&& other) noexcept
 UiMultiselect& UiMultiselect::operator=(UiMultiselect&& other) noexcept {
     if (this != &other) {
         detach();
-        container_ = other.container_;
+        container_ = std::move(other.container_);
         rows_ = std::move(other.rows_);
         on_change_ = std::move(other.on_change_);
         max_selected_ = other.max_selected_;
         checked_pool_ = std::move(other.checked_pool_);
         next_slot_ = other.next_slot_;
-        other.container_ = nullptr;
+        other.container_.reset();
         for (auto& row : rows_) {
             row->owner = this;
         }
@@ -45,17 +45,13 @@ UiMultiselect& UiMultiselect::operator=(UiMultiselect&& other) noexcept {
 }
 
 void UiMultiselect::attach(lv_obj_t* container) {
-    if (container_) {
-        detach();
-    }
+    detach();
     container_ = container;
 }
 
 void UiMultiselect::detach() {
-    if (container_) {
-        clear_rows();
-        container_ = nullptr;
-    }
+    clear_rows();
+    container_.reset();
 }
 
 void UiMultiselect::set_items(const std::vector<MultiSelectItem>& items) {
@@ -197,8 +193,8 @@ void UiMultiselect::clear_rows() {
     rows_.clear();
     all_row_.reset();
     next_slot_ = 0;
-    if (container_) {
-        lv_obj_clean(container_);
+    if (lv_obj_t* container = container_.get()) {
+        lv_obj_clean(container);
     }
 }
 

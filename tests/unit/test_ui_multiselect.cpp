@@ -42,6 +42,24 @@ TEST_CASE_METHOD(MultiSelectTestFixture, "UiMultiselect: attach and detach", "[m
     REQUIRE_FALSE(ms.is_attached());
 }
 
+TEST_CASE_METHOD(MultiSelectTestFixture,
+                 "UiMultiselect: a container deleted first leaves it detached, its rows dropped",
+                 "[multiselect]") {
+    // A modal's tree can die before the modal instance that owns the multiselect.
+    UiMultiselect ms;
+    lv_obj_t* container = lv_obj_create(test_screen());
+    ms.attach(container);
+    ms.set_items({{"a", "Alpha"}, {"b", "Beta"}});
+    REQUIRE(ms.is_attached());
+
+    lv_obj_delete(container);
+    CHECK_FALSE(ms.is_attached());
+
+    // Detaching (as its destructor does) must not reach into the freed container.
+    ms.detach();
+    CHECK(ms.item_count() == 0);
+}
+
 // Item Management
 
 TEST_CASE_METHOD(MultiSelectTestFixture, "UiMultiselect: set items", "[multiselect]") {
