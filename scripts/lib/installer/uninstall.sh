@@ -339,9 +339,9 @@ _cc1_etc_lower_open() {
             echo "$view/etc"
             return 0
         fi
-        $SUDO umount "$view" 2>/dev/null
+        $SUDO umount "$view" 2>/dev/null || true
     fi
-    rmdir "$view" 2>/dev/null
+    rmdir "$view" 2>/dev/null || true
     return 1
 }
 
@@ -353,7 +353,7 @@ _cc1_etc_lower_close() {
         /tmp/helix-cosmos-root.*/etc)
             view="${1%/etc}"
             if $SUDO umount "$view" 2>/dev/null; then
-                rmdir "$view" 2>/dev/null
+                rmdir "$view" 2>/dev/null || true
             else
                 log_warn "Could not unmount $view (a read-only view of /); a reboot clears it"
             fi
@@ -377,7 +377,7 @@ _cc1_unwrap_sibling() {
     local backup="$target.helix-bak"
 
     if ! grep -q "HELIXSCREEN_WRAPPER" "$target" 2>/dev/null; then
-        [ -f "$backup" ] && $SUDO rm -f "$backup" 2>/dev/null
+        if [ -f "$backup" ]; then $SUDO rm -f "$backup" 2>/dev/null || true; fi
         return 0
     fi
 
@@ -386,7 +386,7 @@ _cc1_unwrap_sibling() {
             && $SUDO rm -f "$upper/$name"; then
             log_info "Removed the /etc/init.d/${name} wrapper; the image's own script is back"
             CC1_ETC_UPPER_CHANGED=1
-            $SUDO rm -f "$backup" 2>/dev/null
+            $SUDO rm -f "$backup" 2>/dev/null || true
             return 0
         fi
         log_warn "Could not remove the /etc/init.d/${name} wrapper from ${upper}; restoring the backup instead"
@@ -500,9 +500,13 @@ restore_previous_ui_platform() {
     # in case the upstream config-manager allowlist fix lands — we want to be a
     # clean citizen on uninstall regardless.
     if [ -z "$restored_ui" ] && [ -x "/usr/bin/update-cosmos" ]; then
-        _cc1_upper=$(_overlay_upperdir /proc/mounts /etc)
+        # Both removal doors run this under errexit: every failure here must
+        # end in the fallback below, never in an abort.
+        _cc1_upper=$(_overlay_upperdir /proc/mounts /etc) || _cc1_upper=""
         _cc1_lower=""
-        [ -n "$_cc1_upper" ] && _cc1_lower=$(_cc1_etc_lower_open "$_cc1_upper" /proc/mounts)
+        if [ -n "$_cc1_upper" ]; then
+            _cc1_lower=$(_cc1_etc_lower_open "$_cc1_upper" /proc/mounts) || _cc1_lower=""
+        fi
         if [ -z "$_cc1_lower" ]; then
             log_warn "Cannot read the /etc overlay layers; restoring the sibling UI init scripts from their backups"
             _cc1_upper=""
@@ -516,7 +520,7 @@ restore_previous_ui_platform() {
         # The overlay caches the deleted upper files until its dentries go;
         # drop them so the start below runs the image's script, not the wrapper.
         if [ "$CC1_ETC_UPPER_CHANGED" = 1 ]; then
-            sync
+            sync || true
             $SUDO sh -c 'echo 2 > /proc/sys/vm/drop_caches' 2>/dev/null \
                 || log_warn "Could not refresh /etc; the image's UI init scripts take effect after a reboot"
         fi
