@@ -140,6 +140,22 @@ _trigger_error_handler() {
     [ -x "$ui_script" ]
 }
 
+@test "reenable_disabled_services: a timestamp from an unset clock counts as older, not by its digits" {
+    local old_script="$BATS_TEST_TMPDIR/S_old"
+    local new_script="$BATS_TEST_TMPDIR/S_new"
+    touch "$old_script" "$new_script"
+    chmod -x "$old_script" "$new_script"
+    # A board with no RTC installs with a 1970 clock: a five-digit count.
+    mkdir -p "${INSTALL_DIR}.old.99999/config" "${INSTALL_DIR}.old.1700000000/config"
+    echo "sysv-chmod:$old_script" > "${INSTALL_DIR}.old.99999/config/.disabled_services"
+    echo "sysv-chmod:$new_script" > "${INSTALL_DIR}.old.1700000000/config/.disabled_services"
+
+    reenable_disabled_services
+
+    [ -x "$new_script" ]
+    [ ! -x "$old_script" ]
+}
+
 @test "reenable_disabled_services: finds the ledger under an offsite rollback mount" {
     local ui_script="$BATS_TEST_TMPDIR/S99start_app"
     touch "$ui_script"
