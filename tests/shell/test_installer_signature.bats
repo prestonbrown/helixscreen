@@ -108,6 +108,19 @@ serve_file() {
     grep -q "DOWNLOAD http http://dl.test/verify/pi/$PIN/helix-verify" "$CALLS"
 }
 
+@test "a head with no -c still reads a served signature, as on the CC1's BusyBox (#2312)" {
+    head() {
+        case "$1" in -c*)
+            echo "head: invalid option -- 'c'" >&2
+            return 1
+            ;;
+        esac
+        command head "$@"
+    }
+    _fetch_channel_manifest stable 2>/dev/null
+    [ "$_R2_MANIFEST_SIGNATURE" = verified ]
+}
+
 @test "a verified manifest's plain-HTTP hashes are no longer called integrity-only" {
     _try_download_candidate() { : > "$2"; return 0; }
     run download_release v1.0.0 pi

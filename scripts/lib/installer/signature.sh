@@ -82,6 +82,17 @@ _signature_required() {
 # A minisign signature is four short lines; anything past this is not one.
 _HELIX_MINISIG_MAX_BYTES=1024
 
+# Whether file @1 starts the way a minisign signature does. Reads the first line with the
+# shell itself: the BusyBox on Elegoo's COSMOS image has a head with no -c (#2312).
+_minisig_shaped() {
+    local first=""
+    IFS= read -r first < "$1" 2>/dev/null || [ -n "$first" ] || return 1
+    case "$first" in
+        "untrusted comment: "*) return 0 ;;
+    esac
+    return 1
+}
+
 # Fetch channel @1's manifest.json.minisig over transport @2 into @3, and set the verdict when
 # there is none to judge. Returns 0 with a minisign-shaped file of at most 1 KiB in @3.
 #  - Over HTTPS and not fetched: the plain-HTTP mirror is tried. The signature authenticates
@@ -98,7 +109,7 @@ _fetch_minisig() {
     if ! { download_file_any_tool "${base}/${ch}/manifest.json.minisig" "$sf" ||
         { [ "$transport" = "https" ] &&
             download_file_any_tool "${HTTP_BASE_URL}/${ch}/manifest.json.minisig" "$sf"; }; } ||
-        [ ! -s "$sf" ] || [ "$(head -c 19 "$sf" 2>/dev/null)" != "untrusted comment: " ]; then
+        [ ! -s "$sf" ] || ! _minisig_shaped "$sf"; then
         rm -f "$sf"
         _R2_MANIFEST_SIGNATURE="missing"
         _R2_MANIFEST_SIGNATURE_REASON="could not fetch the ${ch} channel's manifest.json.minisig (not served, or the request failed)"
