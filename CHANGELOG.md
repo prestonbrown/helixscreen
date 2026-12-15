@@ -5,6 +5,70 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.4] - 2026-12-15
+
+HelixScreen 1.1.4 is a fix release for the stable line. It makes AFC settings save to the right file without overwriting your edits, fixes Happy Hare loads and ejects, and brings bypass to the AD5X on Z-Mod. It also hardens the installer and in-app updater, and fixes a set of stalls and leaks that left the screen awake or slowly ate memory.
+
+### Added
+
+- **AD5X bypass on stock Z-Mod and the plugins** (#2331) - the bypass switch drives Z-Mod's direct feed, saves and restores your AUTOINSERT, SILENT, USE_TRASH_ON_PRINT and REMOVE_FILAMENT settings, and is drawn as a direct feed into the head. Sidebar Load loads the bypass spool while bypass is on.
+- **Speed steps down to 10%** (#2302) - the Tune screen's speed steps reach 10%, and a speed or flow step never moves against the button you pressed.
+- **Shut down or reboot the printer from Android** - the Android app offers both.
+
+### Fixed
+
+**Filament systems**
+
+- **AFC settings save to the right file** - config writes re-read the file first, so an edit made elsewhere is no longer overwritten, and each setting goes to the file Klipper actually uses. On a standard Box Turtle, hub settings are read from and saved to AFC_Turtle_1.cfg. A value already set is not rewritten, a removed key is not added back, and a failed write says so.
+- **Each AFC hub has its own bowden length** - on a two-hub setup the slider no longer writes one hub's length into the other, and no length is sent before the hub reports one.
+- **Happy Hare loads and ejects** (#2328, #2329, #2330) - Load on a gate loads that gate, the loaded gate offers Eject beside Unload, Eject really ejects it (a print refuses it), and the load steps run forward once. The idle-gap hold ends on an error or a stop.
+- **A load Happy Hare ignores fails right away** - the button no longer spins for two minutes, and the nozzle heater stops waiting.
+- **A load after preheat waits for Happy Hare** - it waits for the filament system's own operation, gives up after a minute, and is dropped with a message after a fault or a printer switch. A repeat load failure shows its recovery dialog again.
+- **The bypass toggle sends one command per change** - a double tap no longer sends it twice, and a stuck unload before bypass expires instead of enabling bypass later.
+- **Happy Hare alerts are warnings** - an Alert notice shows as a brief warning and no longer counts as an error against a pending resume.
+- **Sensor roles are kept** - a runout role saved on a sensor that discovery does not list is no longer dropped.
+- **AD5X: a load's own heat target** reopens the heating stage over a leftover one.
+- **A filament change error opens one dialog, not two** - an error that only restates a cause already shown no longer opens a second dialog.
+- **Guided load** (#2319) - it grips on the Toolhead sensor when one reads.
+- **Toolchangers** - a macro load or unload mounts the selected tool first, and a tap during a pickup still being sent withdraws its step instead of changing tool again.
+- **Filament runout guidance** - it shows when the filament system's own fault never comes, and only the filament system's own dialog holds it back.
+- **A lane that reads empty for a moment keeps its spool record** (#2275).
+
+**Updates and installer**
+
+- **The in-app updater cannot hang on a busy system** (#2299) - update helpers start with a prepared environment instead of changing it after the process has threads.
+- **The installer keeps your settings** - an earlier install's backup that holds settings is kept, with a warning that says how to restore it, and a moonraker.conf copy is kept until Moonraker has restarted on the edit. The installer deletes its own copies once the install is verified.
+- **Elegoo CC1 uninstall** - it reads the visible /etc overlay, keeps a differing backup, never overwrites an earlier kept init script, and asks for a reboot only when the stock screen did not start. `--uninstall` prints its result line again.
+- **Installer downloads stop after one try on GNU wget** instead of stalling for minutes on a dead host.
+- **Timelapse snapshot URL** - a relative webcam URL is pinned to the full address, a URL with whitespace, `#` or `;` is never pinned, and the K2 uninstaller removes the wizard's pin.
+
+**Power loss recovery and macros**
+
+- **One recovery on Z-Mod** - the plugin steps aside where the firmware prompts its own recovery, follows Z-Mod's restore switch, and waits out another client's G-code. An unread printer config blocks the resume instead of allowing it.
+- **Power loss copies are kept and swept correctly** (#2321, #2322) - the startup sweep keeps the copy a snapshot resumes from, sweeps week-old copies by the printer's clock, and a scratch plate from a .3mf is saved safely, skipped when the disk is full, and removed with its snapshot.
+- **Macros ask before running over a print** - every place that runs a macro confirms first while a print is on the bed, except the print-control macros.
+- **Traditional macro commands send valid values** (#2318) - parameters go as `S250`, not `S=250`.
+
+**Printer support**
+
+- **Creator 5 versus Creator 5 Pro** (#1881) - detection waits for the printer's system information, so a Z-Mod Creator 5 is no longer taken for the Pro.
+- **Z offset** - per-head offsets hide only the firmware-managed calibration, so probe and endstop toolchangers keep manual calibration. A Z jog never ends below Z 0 (#2292).
+- **Crash reports for out-of-memory kills** (#2314, #2326) - they keep the kernel's report, CMA and GPU memory, and the app's peak memory. On the Snapmaker U1, HelixScreen always starts in the root cgroup.
+
+**Display and UI**
+
+- **The screen sleeps when a print is out of sight** (#2215) - a print the screen cannot see, or Klipper not being ready, no longer holds the screen awake, and a lapsed hold stays lapsed.
+- **Dropped connections no longer corrupt downloads** (#2215, #2283) - a cut-off response is an error, a retry starts the file over, and a short thumbnail is a lost connection, not an unsupported image. A connect or Wi-Fi request waits without stalling.
+- **Print time left** (#2310) - preparation after the first extrusion is left out of the estimate.
+- **Labels follow a language switch** (#2299) - calibration tile captions, the "/ Off" after temperatures, and the sensor and fan counts no longer stay in the old language. Bound labels no longer blank their value, and a leftover language table falls back to the shared one.
+- **A light theme with black text** keeps its own colors.
+- **Screen saver notice** (#2303) - it names the button and its first saver, and a saver that is too slow is listed with a retry.
+- **Power buttons** - K-Touch shows power controls for the printer only.
+- **Print selection** - a file shown in an open detail view reads its own tools, and every show retires the previous scan.
+- **Crashes and leaks** (#2299) - resizing the temperature graph, closing a multi-select list, and switching printers no longer touch freed memory or leak the setup wizard's rows.
+- **Plugins** - Open settings opens one overlay, and the runout journal counts only the sensors it watches.
+- **Debug bundles and time zones** - moonraker.log times are read in the printer's time zone, and a POSIX time zone rule keeps the seconds of its transition times.
+
 ## [1.1.3] - 2026-12-09
 
 HelixScreen 1.1.3 is a fix release for the stable line. It fixes "Tool #n is not assigned" after remapping tools on a klipper-toolchanger printer, and a leftover print link that could stop every later print from starting. It brings the 3D G-code preview back to Mali boards that use the panfrost driver, trims memory on boards that slowly grow, and ports a set of fixes for pressure advance, AFC, the K2 and Spoolman. It also adds a 2 second hold to the lock screen E-Stop.
@@ -10964,6 +11028,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.1.4]: https://github.com/prestonbrown/helixscreen/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/prestonbrown/helixscreen/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/prestonbrown/helixscreen/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/prestonbrown/helixscreen/compare/v1.1.0...v1.1.1
