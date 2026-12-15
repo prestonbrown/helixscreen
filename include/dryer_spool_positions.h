@@ -46,6 +46,11 @@ using LaneReader = std::function<std::optional<SlotInfo>(int lane)>;
 [[nodiscard]] std::optional<SlotInfo> position_spool(const SpoolPosition& position,
                                                      const LaneReader& read_lane);
 
+/// Dryer @p dryer_id's database key: one key segment whatever the id holds. Moonraker
+/// reads "." as a path into the value, so every byte outside [A-Za-z0-9-] becomes "_XX"
+/// (its hex code); "_" is escaped too, so two ids never share a key.
+[[nodiscard]] std::string positions_key(const std::string& dryer_id);
+
 /// The first place of zone @p zone_index, and how many it has, in a dryer whose
 /// @p zone_count zones share @p places places evenly. {0, 0} when they cannot.
 struct ZonePlaces {

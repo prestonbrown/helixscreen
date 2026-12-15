@@ -93,7 +93,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     bool saved_ok = false;
     save_positions(api, "ff_vds", saved, [&](bool ok) { saved_ok = ok; });
     REQUIRE(saved_ok);
-    REQUIRE(api.stored.count(std::string(kSpoolPositionsNamespace) + "/ff_vds") == 1);
+    REQUIRE(api.stored.size() == 1);
 
     std::optional<SpoolPositions> read;
     load_positions(api, "ff_vds", 4, [&](SpoolPositions p) { read = std::move(p); });
@@ -116,6 +116,33 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(other.has_value());
     REQUIRE(other->size() == 2);
     CHECK_FALSE(any_assigned(*other));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a dryer id with path characters is one database key of its own",
+                 "[dryer_spools][persistence]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    PrinterState state;
+    state.init_subjects(false);
+    DatabaseAPI api(client, state);
+
+    // Moonraker reads "." in a key as a path into the value; "/" is no key character either.
+    const std::string ids[] = {"native/ff_vds", "native.ff_vds", "native_ff_vds"};
+    for (int i = 0; i < 3; ++i) {
+        save_positions(api, ids[i], {linked(i)}, nullptr);
+    }
+    REQUIRE(api.stored.size() == 3);
+    const std::string prefix = std::string(kSpoolPositionsNamespace) + "/";
+    for (const auto& [key, value] : api.stored) {
+        const std::string segment = key.substr(prefix.size());
+        CHECK(segment.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+                                        "0123456789_-") == std::string::npos);
+    }
+    for (int i = 0; i < 3; ++i) {
+        std::optional<SpoolPositions> read;
+        load_positions(api, ids[i], 1, [&](SpoolPositions p) { read = std::move(p); });
+        REQUIRE(read.has_value());
+        CHECK((*read)[0].lane == i);
+    }
 }
 
 TEST_CASE("a damaged or foreign dryer record reads as unassigned places", "[dryer_spools]") {

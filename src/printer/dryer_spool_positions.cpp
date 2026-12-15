@@ -61,6 +61,24 @@ std::optional<SlotInfo> position_spool(const SpoolPosition& position, const Lane
     return std::nullopt;
 }
 
+std::string positions_key(const std::string& dryer_id) {
+    constexpr char kHex[] = "0123456789ABCDEF";
+    std::string key;
+    key.reserve(dryer_id.size());
+    for (const char ch : dryer_id) {
+        const auto c = static_cast<unsigned char>(ch);
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+            c == '-') {
+            key += ch;
+        } else {
+            key += '_';
+            key += kHex[c >> 4];
+            key += kHex[c & 0xF];
+        }
+    }
+    return key;
+}
+
 ZonePlaces zone_places(int zone_index, int zone_count, int places) {
     if (zone_count <= 0 || places <= 0 || places % zone_count != 0 || zone_index < 0 ||
         zone_index >= zone_count) {
@@ -108,7 +126,7 @@ SpoolPositions positions_from_json(const nlohmann::json& value, int count) {
 void load_positions(IMoonrakerAPI& api, const std::string& dryer_id, int count,
                     std::function<void(SpoolPositions)> on_loaded) {
     api.database_get_item(
-        kSpoolPositionsNamespace, dryer_id,
+        kSpoolPositionsNamespace, positions_key(dryer_id),
         [count, on_loaded](const nlohmann::json& value) {
             if (on_loaded) {
                 on_loaded(positions_from_json(value, count));
@@ -130,7 +148,7 @@ void load_positions(IMoonrakerAPI& api, const std::string& dryer_id, int count,
 void save_positions(IMoonrakerAPI& api, const std::string& dryer_id,
                     const SpoolPositions& positions, std::function<void(bool ok)> done) {
     api.database_post_item(
-        kSpoolPositionsNamespace, dryer_id, positions_to_json(positions),
+        kSpoolPositionsNamespace, positions_key(dryer_id), positions_to_json(positions),
         [done]() {
             if (done) {
                 done(true);
