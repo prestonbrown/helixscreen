@@ -18,6 +18,12 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[wizard][teardown]") {
     ScopedRuntimeConfig runtime_config;
     get_runtime_config()->test_mode = true;
+    // A step an earlier case left alive already holds its cache containers;
+    // the teardown hands them over, so this visit builds the step afresh.
+    for (lv_obj_t* orphan : StaticPanelRegistry::instance().destroy_all()) {
+        lv_obj_delete(orphan);
+    }
+    helix::ui::UpdateQueue::instance().drain();
     ui_wizard_init_subjects();
 
     lv_obj_t* sys_layer = lv_layer_sys();
