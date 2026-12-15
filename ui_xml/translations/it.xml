@@ -2888,6 +2888,7 @@
   <translation tag="Lines from other apps replace tips" it="Le righe di altre app sostituiscono i suggerimenti"/>
   <translation tag="Link Spools from Tags" it="Collega bobine dai tag"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" it="Collega uno slot alla bobina Spoolman indicata dal suo tag"/>
+  <translation tag="Link to a {}" it="Collega a {}"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" it="Elenca lo schermo condiviso tra le webcam di questa stampante"/>
   <translation tag="Listen to all theme sounds" it="Ascolta tutti i suoni del tema"/>
   <translation tag="Listening" it="In ascolto"/>
@@ -4958,6 +4959,7 @@
   <translation tag="Spool saved" it="Bobina salvata"/>
   <translation tag="Spool switching per tool and lane" it="Cambio bobina per strumento e corsia"/>
   <translation tag="Spool wt (g)" it="Peso bobina (g)"/>
+  <translation tag="Spool {}" it="Bobina {}"/>
   <translation tag="Spoolman" it="Spoolman"/>
   <translation tag="Spoolman Details" it="Dettagli Spoolman"/>
   <translation tag="Spoolman Not Available" it="Spoolman non disponibile"/>
@@ -5370,6 +5372,7 @@
   <translation tag="The dryer did not take the command." it="L&apos;essiccatore non ha accettato il comando."/>
   <translation tag="The dryer is no longer reported by the printer." it="L&apos;essiccatore non è più segnalato dalla stampante."/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}" it="L&apos;essiccatore non risponde. Configura ff-vds: {}"/>
+  <translation tag="The dryer&apos;s spools could not be saved" it="Impossibile salvare le bobine dell&apos;essiccatore"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." it="L&apos;arresto di emergenza è stato premuto su uno schermo o in un&apos;interfaccia web, e la stampante si è spenta."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." it="Il punto di arresto esatto non è stato trovato. La stampa riprende dall&apos;inizio dello strato successivo e salta il resto di questo."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" it="L&apos;estrusore non riesce a tirare in modo uniforme. Controllare la bobina per aggrovigliamenti o nodi e il tubo PTFE per curve troppo strette"/>

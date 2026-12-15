@@ -2894,6 +2894,7 @@
   <translation tag="Lines from other apps replace tips" fr="Les lignes d&apos;autres applis remplacent les astuces"/>
   <translation tag="Link Spools from Tags" fr="Lier les bobines par étiquette"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" fr="Lier un slot à la bobine Spoolman indiquée par son étiquette"/>
+  <translation tag="Link to a {}" fr="Lier à {}"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" fr="Lister l&apos;écran partagé parmi les webcams de cette imprimante"/>
   <translation tag="Listen to all theme sounds" fr="Écouter tous les sons du thème"/>
   <translation tag="Listening" fr="À l&apos;écoute"/>
@@ -4964,6 +4965,7 @@
   <translation tag="Spool saved" fr="Bobine enregistrée"/>
   <translation tag="Spool switching per tool and lane" fr="Changement de bobine par outil et voie"/>
   <translation tag="Spool wt (g)" fr="Poids bobine (g)"/>
+  <translation tag="Spool {}" fr="Bobine {}"/>
   <translation tag="Spoolman" fr="Spoolman"/>
   <translation tag="Spoolman Details" fr="Détails Spoolman"/>
   <translation tag="Spoolman Not Available" fr="Spoolman indisponible"/>
@@ -5376,6 +5378,7 @@
   <translation tag="The dryer did not take the command." fr="Le sécheur n&apos;a pas pris la commande en compte."/>
   <translation tag="The dryer is no longer reported by the printer." fr="Le sécheur n&apos;est plus signalé par l&apos;imprimante."/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}" fr="Le sécheur ne répond pas. Configurez ff-vds : {}"/>
+  <translation tag="The dryer&apos;s spools could not be saved" fr="Les bobines du séchoir n&apos;ont pas pu être enregistrées"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." fr="L&apos;arrêt d&apos;urgence a été activé sur un écran ou dans une interface web, et l&apos;imprimante s&apos;est arrêtée."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." fr="Le point d&apos;arrêt exact est introuvable. L&apos;impression reprend au début de la couche suivante et saute le reste de celle-ci."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" fr="L&apos;extrudeur n&apos;arrive pas à tirer régulièrement. Vérifiez la bobine (emmêlement ou nœud) et le tube PTFE (coude prononcé)"/>

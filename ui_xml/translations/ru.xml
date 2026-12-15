@@ -2936,6 +2936,7 @@
   <translation tag="Lines from other apps replace tips" ru="Строки из других приложений заменяют советы"/>
   <translation tag="Link Spools from Tags" ru="Привязывать катушки по меткам"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" ru="Привязывать слот к катушке Spoolman, указанной в его метке"/>
+  <translation tag="Link to a {}" ru="Связать с: {}"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" ru="Показывать общий экран среди веб-камер этого принтера"/>
   <translation tag="Listen to all theme sounds" ru="Прослушать все звуки темы"/>
   <translation tag="Listening" ru="Слушаю"/>
@@ -5018,6 +5019,7 @@
   <translation tag="Spool saved" ru="Катушка сохранена"/>
   <translation tag="Spool switching per tool and lane" ru="Переключение катушек по инструменту и каналу"/>
   <translation tag="Spool wt (g)" ru="Вес катушки (г)"/>
+  <translation tag="Spool {}" ru="Катушка {}"/>
   <translation tag="Spoolman" ru="Spoolman"/>
   <translation tag="Spoolman Details" ru="Сведения Spoolman"/>
   <translation tag="Spoolman Not Available" ru="Spoolman недоступен"/>
@@ -5436,6 +5438,7 @@
   <translation tag="The dryer did not take the command." ru="Сушилка не приняла команду."/>
   <translation tag="The dryer is no longer reported by the printer." ru="Принтер больше не сообщает об этой сушилке."/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}" ru="Сушилка не отвечает. Настройте ff-vds: {}"/>
+  <translation tag="The dryer&apos;s spools could not be saved" ru="Не удалось сохранить катушки сушилки"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." ru="Аварийная остановка нажата на экране или в веб-интерфейсе, и принтер выключился."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." ru="Точное место остановки не найдено. Печать продолжится с начала следующего слоя, остаток этого слоя будет пропущен."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" ru="Экструдер не может тянуть равномерно. Проверьте катушку на запутывание или узел, а трубку PTFE на резкий изгиб"/>

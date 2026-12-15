@@ -2888,6 +2888,7 @@
   <translation tag="Lines from other apps replace tips" zh="其他应用的文字替换提示"/>
   <translation tag="Link Spools from Tags" zh="通过标签关联料盘"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" zh="将槽位关联到其标签指定的 Spoolman 料盘"/>
+  <translation tag="Link to a {}" zh="关联到{}"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" zh="在此打印机的摄像头列表中显示共享屏幕"/>
   <translation tag="Listen to all theme sounds" zh="试听所有主题声音"/>
   <translation tag="Listening" zh="正在聆听"/>
@@ -4958,6 +4959,7 @@
   <translation tag="Spool saved" zh="料盘已保存"/>
   <translation tag="Spool switching per tool and lane" zh="按工具和耗材通道切换料盘"/>
   <translation tag="Spool wt (g)" zh="料盘重量 (g)"/>
+  <translation tag="Spool {}" zh="料盘 {}"/>
   <translation tag="Spoolman" zh="Spoolman"/>
   <translation tag="Spoolman Details" zh="Spoolman 详情"/>
   <translation tag="Spoolman Not Available" zh="Spoolman 不可用"/>
@@ -5370,6 +5372,7 @@
   <translation tag="The dryer did not take the command." zh="干燥器未接受该命令。"/>
   <translation tag="The dryer is no longer reported by the printer." zh="打印机不再报告此干燥器。"/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}" zh="干燥器无响应。请设置 ff-vds：{}"/>
+  <translation tag="The dryer&apos;s spools could not be saved" zh="无法保存烘干机的料盘"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." zh="在屏幕或网页界面中按下了紧急停止，打印机已关机。"/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." zh="未找到确切的停止点。打印将从下一层开头恢复，并跳过本层剩余部分。"/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" zh="挤出机无法顺畅拉动。请检查料盘是否缠绕或打结，以及 PTFE 管是否严重弯折"/>

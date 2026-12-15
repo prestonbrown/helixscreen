@@ -2888,6 +2888,7 @@
   <translation tag="Lines from other apps replace tips" ja="他のアプリからの一言をヒントの代わりに表示"/>
   <translation tag="Link Spools from Tags" ja="タグからスプールをリンク"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" ja="タグが示す Spoolman スプールにスロットをリンク"/>
+  <translation tag="Link to a {}" ja="{}にリンク"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" ja="共有画面をこのプリンターのウェブカメラ一覧に表示"/>
   <translation tag="Listen to all theme sounds" ja="すべてのテーマサウンドを試聴"/>
   <translation tag="Listening" ja="聴取中"/>
@@ -4958,6 +4959,7 @@
   <translation tag="Spool saved" ja="スプールを保存しました"/>
   <translation tag="Spool switching per tool and lane" ja="ツールとレーンごとのスプール切り替え"/>
   <translation tag="Spool wt (g)" ja="スプール重量 (g)"/>
+  <translation tag="Spool {}" ja="スプール {}"/>
   <translation tag="Spoolman" ja="Spoolman"/>
   <translation tag="Spoolman Details" ja="Spoolmanの詳細"/>
   <translation tag="Spoolman Not Available" ja="Spoolman は利用できません"/>
@@ -5370,6 +5372,7 @@
   <translation tag="The dryer did not take the command." ja="ドライヤーがコマンドを受け付けませんでした。"/>
   <translation tag="The dryer is no longer reported by the printer." ja="このドライヤーはプリンターから報告されなくなりました。"/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}" ja="ドライヤーが応答しません。ff-vds を設定してください: {}"/>
+  <translation tag="The dryer&apos;s spools could not be saved" ja="ドライヤーのスプールを保存できませんでした"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." ja="画面またはウェブインターフェースで緊急停止が押され、プリンターが停止しました。"/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." ja="正確な停止位置が見つかりませんでした。次のレイヤーの最初から再開し、このレイヤーの残りはスキップします。"/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" ja="エクストルーダーがスムーズに引き込めません。スプールの絡まりや結び目、PTFE チューブの急な曲がりを確認してください"/>
