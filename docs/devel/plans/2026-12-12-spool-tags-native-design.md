@@ -40,15 +40,14 @@ comes after, worked out between him and Preston.
 He also asked for the HelixScreen contract (status object, choices, endpoints, lease) written
 into the Lane Status Surface spec, versioned (see [Contract versioning](#contract-versioning)),
 and asked whether Preston would back lanetag-klipper in PAXX as a third RFID option beside
-OpenRFID. **That is Preston's call and is not answered here.**
+OpenRFID: yes (decision P7).
 
 Pressure advance without Spoolman (lanetag-klipper 0.14, unreleased, not hardware-tested):
 namespace `lanetag_pa`, keyed by OrcaSlicer filament preset (read from the print file) plus
 nozzle, with recording, PA override, "measure only missing", `NFC_PA_CALIBRATE`, and OrcaSync
 both ways with migration to and from Spoolman. The key is built to move to a registry filament
-id later. HelixScreen does not consume it (non-goal), but see the PA open question: HelixScreen
-also applies PA on spool activation (`pa::should_auto_apply_on_activation`) from its own
-`helix-screen` / `pressure_advance` key.
+id later. HelixScreen does not read `lanetag_pa`; when lanetag's override is on, HelixScreen's
+own apply on spool activation steps aside (decision P8).
 
 ## What exists
 
@@ -129,7 +128,7 @@ Floor: **the first lanetag-klipper release with contract 1.0** (Dave's items 1-5
 missing field or a major other than 1 leaves the provider row off, so 0.13.x and older
 installs (`ff_nfc`, `zmod_nfc`, `kiln_nfc`) stay with Dave's plugin, which keeps working there.
 0.13 has no consumed call, no `lane` field and no RPCs; supporting it would need a gcode path
-and label matching that contract 1.0 makes unnecessary (open question P5).
+and label matching that contract 1.0 makes unnecessary (decision P5).
 
 | Interface | Fields / call | Use |
 |---|---|---|
@@ -172,9 +171,9 @@ answers, so the plugin stands down exactly when the native rows appear.
 
 **Native wins.** When the provider row is active, HelixScreen holds the lease and draws the
 picker. The plugin learns this through a capability-neutral form of the existing
-`helix.dryer.native(object)` rule: `helix.printer.native("lanetag_klipper")` returns true, and
-the manifest's `hidden_when_native` works for any object, not only dryer objects. With that
-true, the plugin stops renewing the lease, stops drawing its picker, and hides "Send last tag
+`helix.dryer.native(object)` rule, which stays as an alias: `helix.printer.native("lanetag_klipper")`
+returns true, and the manifest's `hidden_when_native` works for any object, not only dryer
+objects (decision P3). With that true, the plugin stops renewing the lease, stops drawing its picker, and hides "Send last tag
 here", "Scan a spool for this slot" and "Write tag"; its tile, page, Station Wi-Fi, scale and
 pressure-advance card stay (Dave's item 4).
 
@@ -344,7 +343,7 @@ registry schema; then he builds the registry.
 | Phase | Ships | Needs from Dave | Target |
 |---|---|---|---|
 | 0. Contract | Contract section and vectors in the spec repo | Items 1-5 in a lanetag release with `contract: "1.0"`; the plugin's native check | Before our phase 1 lands |
-| 1. Read | Provider row, status parse, lease as `helixscreen-native`, picker, who-assigns rule, consumed call, slot-menu "Scan tag for this slot", reader row, toast, mock mode | Contract 1.0 | 1.2 |
+| 1. Read | Provider row, status parse, lease as `helixscreen-native`, picker, who-assigns rule, consumed call, slot-menu "Scan tag for this slot", reader row, toast, mock mode, PA step-aside under lanetag's override (P8) | Contract 1.0 (plus the override status field) | 1.2 |
 | 2. Remember | Registry spools in the renamed spool views, lanes linked by tracker ref, remaining weight shown, export button | Registry schema (joint), registry + deduction + endpoints | 1.2 if Dave's lands by the 1.2 cut |
 | 3. Write | "Write tag" in slot menu and lane editor, progress from `write` | `write` RPC (agreed) | 1.2 if it fits |
 | 4. Later | Box readers (CFS, ACE, U1) feed UIDs to the registry; multi-record format; per-lane LaneTag readers via `tags.lanes` | Format work | after 1.2 |
@@ -391,25 +390,14 @@ HelixScreen adds no listener; it calls Moonraker as an authenticated client. Not
 
 ## Open questions
 
-**For Preston**
-1. Picker unprompted on a pending scan, or toast first? (Draft: unprompted on the lease holder.)
-2. ~~Phase 2 UI~~: decided, the renamed spool panel (Decision below). `SlotInfo` grows a
-   tracker ref beside `spoolman_id`.
-3. Generalizing `helix.dryer.native` to `helix.printer.native` and `hidden_when_native` to any
-   object: OK as a plugin API change in 1.2?
-4. Should HelixScreen refuse to draw its picker when the `lanetag` plugin is enabled at a
-   version without the native check, or rely on Dave's release timing?
-5. Floor at contract 1.0, leaving 0.13.x to the plugin (draft: yes)?
-6. Feed-signal record v2 for lanetag (lane names, tracker refs, lane-system signals, written
-   without HelixPrint), or point Dave at `lane_status.current_lane` and the native objects his
-   platforms read? (Draft: ask Dave which platforms he needs it for first.)
-7. **PAXX:** Dave asks whether Preston would back lanetag-klipper in PAXX as a third RFID
-   option beside OpenRFID. Preston's call; the reply draft leaves it open.
-8. Two PA appliers: HelixScreen applies PA on spool activation from `helix-screen` /
-   `pressure_advance`; lanetag 0.14 has PA override from `lanetag_pa`. One applier per printer,
-   and which?
-9. The registry field list above is a first cut for the joint schema talk: anything to add or
-   drop before it goes to Dave?
+**For Preston** (P1, P2, P3, P5, P7 and P8 are decided; see Decisions below)
+- **P4.** Should HelixScreen refuse to draw its picker when the `lanetag` plugin is enabled at a
+  version without the native check, or rely on Dave's release timing?
+- **P6.** Feed-signal record v2 for lanetag (lane names, tracker refs, lane-system signals,
+  written without HelixPrint), or point Dave at `lane_status.current_lane` and the native
+  objects his platforms read? (Draft: ask Dave which platforms he needs it for first.)
+- **P9.** The registry field list above is a first cut for the joint schema talk: anything to
+  add or drop before it goes to Dave?
 
 **For Dave** (asks 1-6 of the first draft are agreed; see the table at the top)
 1. The consumed call's name and params: `{"lane", "uid"}` plus the linked spool ref?
@@ -419,6 +407,27 @@ HelixScreen adds no listener; it calls Moonraker as an authenticated client. Not
 4. Registry: the field list and export mapping above as the starting point; cap and pruning;
    namespace and key layout (one key per spool plus a meta key with `next_id` and revision).
 5. Which platforms need the feed-signal record as a deduction input?
+6. A status field saying the PA override is on (say `pa_override: bool` in `lanetag_klipper`,
+   contract 1.x), so HelixScreen knows when to step aside (decision P8).
 
-## Decision (Preston, 2026-12-12)
+## Decisions
+
+**Preston, 2026-12-15**
+- **P1, picker:** on a pending scan the picker opens by itself on the screen holding the
+  lease; other screens show the toast.
+- **P3, plugin API:** `helix.dryer.native` generalizes to `helix.printer.native(object)` in
+  1.2, and `hidden_when_native` works for any object. `helix.dryer.native` stays as an alias.
+- **P5, floor:** contract 1.0. lanetag-klipper 0.13.x stays on Dave's plugin; no gcode path,
+  no label matching.
+- **P7, PAXX:** Preston backs lanetag-klipper in PAXX as a third RFID option beside OpenRFID.
+  The reply names the packaging (an overlay like `64-app-openrfid`, the module link made at
+  image build so it survives firmware updates and Reset Extended, an update story) and PAXX
+  testing's move of SpoolLink to Spoolman's native tags (#867, #992), which lanetag's UID
+  binding should follow.
+- **P8, pressure advance:** lanetag owns PA when its override is on. HelixScreen then skips its
+  own apply on spool activation (`pa::should_auto_apply_on_activation` answers no) and shows
+  the extruder's PA read-only, with lanetag named as the source. With the override off,
+  HelixScreen's PA works as today. Needs the status field in Dave question 6.
+
+**Preston, 2026-12-12**
 Registry spools may appear in the spool panel, but only once that panel is renamed to something tracker-neutral ("Filament Tracking" or "Filament Management"); it is not Spoolman-only any more. Phase 2 includes the rename (title, nav entry, settings label, docs, every locale).
