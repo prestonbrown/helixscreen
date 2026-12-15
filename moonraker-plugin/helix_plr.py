@@ -2820,6 +2820,13 @@ def ensure_plate(archive: Path, requested: Optional[int], dest: Path) -> None:
     except (OSError, ValueError):
         pass
     dest.parent.mkdir(parents=True, exist_ok=True)
+    # The record names what dest holds only once dest is in place: gone while
+    # dest is replaced, written whole after, so a power cut between the two
+    # leaves no record and the next call extracts again.
+    try:
+        record.unlink()
+    except FileNotFoundError:
+        pass
     tmp = dest.with_name(dest.name + ".tmp")
     with zipfile.ZipFile(str(archive)) as zf:
         plate = printed_plate(zf.namelist(), requested)
@@ -2828,7 +2835,9 @@ def ensure_plate(archive: Path, requested: Optional[int], dest: Path) -> None:
         except helix_3mf.ConversionError as e:
             raise OSError(str(e))
     os.replace(str(tmp), str(dest))
-    record.write_text(json.dumps(source))
+    record_tmp = record.with_name(record.name + ".tmp")
+    record_tmp.write_text(json.dumps(source))
+    os.replace(str(record_tmp), str(record))
 
 
 class _Run:

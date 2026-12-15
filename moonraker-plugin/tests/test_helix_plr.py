@@ -2648,6 +2648,32 @@ def test_scan_reads_the_plate_of_a_printed_3mf(plr, helix, resume, plate_index, 
     assert str(path) in plr.protected_paths()
 
 
+def test_a_plate_replaced_without_its_record_is_extracted_again(helix, monkeypatch, tmp_path):
+    """Power lost after archive B's plate replaced A's but before B's record
+    was written: the next call for A must not trust what dest holds."""
+    first = tmp_path / "a"
+    second = tmp_path / "b"
+    first.mkdir()
+    second.mkdir()
+    archive_a = printed_archive(first, [(1, b"plate A\n")])
+    archive_b = printed_archive(second, [(1, b"plate B\n")])
+    dest = tmp_path / "scratch" / "printing.gcode"
+    helix_plr.ensure_plate(archive_a, 1, dest)
+    real_replace = os.replace
+
+    def cut_before_record(src, dst):
+        if str(dst).endswith(helix_plr.PLATE_SCRATCH_SOURCE_SUFFIX):
+            raise OSError("power lost")
+        real_replace(src, dst)
+
+    monkeypatch.setattr(helix_plr.os, "replace", cut_before_record)
+    with pytest.raises(OSError):
+        helix_plr.ensure_plate(archive_b, 1, dest)
+    monkeypatch.setattr(helix_plr.os, "replace", real_replace)
+    helix_plr.ensure_plate(archive_a, 1, dest)
+    assert dest.read_bytes() == b"plate A\n"
+
+
 def test_follower_indexes_the_plate_of_a_printed_3mf(plr, helix, monkeypatch):
     monkeypatch.setattr(helix_plr, "FOLLOW_MIN_BYTES", 1000)
     data = layered_gcode()
