@@ -361,9 +361,31 @@ _cc1_etc_lower_close() {
     esac
 }
 
+# Retire a sibling's .helix-bak once the image's own script shows through.
+# A backup identical to the image's script is redundant and goes. Any other
+# backup may hold the user's own edit (it was copied from the upper layer at
+# install), so it is kept as <name>.helix-orig, not executable, so no rc glob
+# runs it.
+# Args: $1 = sibling name, $2 = backup path, $3 = the image's script
+_cc1_retire_backup() {
+    local name="$1" backup="$2" image="$3" kept
+    [ -f "$backup" ] || return 0
+    if cmp -s "$backup" "$image" 2>/dev/null; then
+        $SUDO rm -f "$backup" 2>/dev/null || true
+        return 0
+    fi
+    kept="${backup%.helix-bak}.helix-orig"
+    if $SUDO mv "$backup" "$kept" 2>/dev/null; then
+        $SUDO chmod -x "$kept" 2>/dev/null || true
+        log_info "Your previous /etc/init.d/${name} is kept at ${kept} (the image ships its own)"
+    else
+        log_warn "Could not move ${backup} aside; it is left in place"
+    fi
+}
+
 # Take one sibling init script back from our wrapper.
 #   - The image ships the script: delete the wrapper from the upper layer so
-#     the image's current script shows through, and drop the backup.
+#     the image's current script shows through, and retire the backup.
 #   - The image has no such script: the backup is the only original, so put it
 #     back; with no backup, delete the wrapper (no lower file, so no whiteout).
 #   - Layout unknown (either layer dir empty): put the backup back, as before.
@@ -386,7 +408,7 @@ _cc1_unwrap_sibling() {
             && $SUDO rm -f "$upper/$name"; then
             log_info "Removed the /etc/init.d/${name} wrapper; the image's own script is back"
             CC1_ETC_UPPER_CHANGED=1
-            $SUDO rm -f "$backup" 2>/dev/null || true
+            _cc1_retire_backup "$name" "$backup" "$lower/$name"
             return 0
         fi
         log_warn "Could not remove the /etc/init.d/${name} wrapper from ${upper}; restoring the backup instead"
