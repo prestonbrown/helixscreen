@@ -34,6 +34,9 @@ namespace helix::theme::detail {
 // Static theme instance - persists for lifetime of app
 static lv_theme_t helix_theme;
 static lv_theme_t* default_theme_backup = nullptr;
+/// The display the default theme was last initialised against: its paddings and
+/// radii are sized from it.
+static lv_display_t* default_theme_display = nullptr;
 
 // Additional styles not in StyleRole enum (widget-specific parts)
 static lv_style_t dropdown_indicator_style;
@@ -578,6 +581,7 @@ lv_theme_t* theme_init_lvgl(lv_display_t* display, const theme_palette_t* palett
     // Create LVGL default theme as base (we'll layer on top)
     default_theme_backup =
         lv_theme_default_init(display, palette->primary, palette->secondary, is_dark, base_font);
+    default_theme_display = display;
 
     lv_theme_set_apply_cb(&helix_theme, helix_theme_apply);
     helix_theme.font_small = base_font;
@@ -592,20 +596,25 @@ lv_theme_t* theme_init_lvgl(lv_display_t* display, const theme_palette_t* palett
 }
 
 void theme_set_base_font(lv_display_t* display, const lv_font_t* font) {
-    if (!font || !default_theme_backup)
+    // Read the live default theme: the cached pointer does not survive lv_deinit().
+    lv_theme_t* base = lv_theme_default_get();
+    if (!font || !default_theme_backup || !base)
         return;
     // The default theme also sizes its paddings and radii from the display it was
     // built for, so a refresh against another display rebuilds it even when the
     // font holds.
-    if (helix_theme.font_normal == font && default_theme_backup->disp == display)
+    if (helix_theme.font_normal == font && default_theme_display == display)
         return;
     // The default theme's screen style carries the font every label without
     // its own inherits. Re-initialised with the colours and mode it already
     // holds, only the font moves; a light/dark switch does not re-init it.
     constexpr uint32_t kDefaultThemeDarkFlag = 1; // lv_theme_default.c MODE_DARK
-    default_theme_backup = lv_theme_default_init(
-        display, default_theme_backup->color_primary, default_theme_backup->color_secondary,
-        (default_theme_backup->flags & kDefaultThemeDarkFlag) != 0, font);
+    default_theme_backup =
+        lv_theme_default_init(display, base->color_primary, base->color_secondary,
+                              (base->flags & kDefaultThemeDarkFlag) != 0, font);
+    // LVGL keeps its old display when nothing it sizes by changed, but the theme
+    // then fits this display as built, so the next refresh here is a no-op.
+    default_theme_display = display;
     helix_theme.font_small = font;
     helix_theme.font_normal = font;
     helix_theme.font_large = font;
