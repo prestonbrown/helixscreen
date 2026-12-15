@@ -2674,6 +2674,41 @@ def test_a_plate_replaced_without_its_record_is_extracted_again(helix, monkeypat
     assert dest.read_bytes() == b"plate A\n"
 
 
+def test_the_follower_and_the_plan_never_extract_the_plate_at_once(monkeypatch, tmp_path):
+    import threading
+    archive = printed_archive(tmp_path, [(1, b"plate\n")])
+    dest = tmp_path / "scratch" / "printing.gcode"
+    lock = threading.Lock()
+    both_in = threading.Event()
+    active = [0]
+    most = [0]
+    real_extract = helix_plr.helix_3mf.extract_plate
+
+    def slow_extract(zf, plate, tmp):
+        with lock:
+            active[0] += 1
+            most[0] = max(most[0], active[0])
+            if active[0] == 2:
+                both_in.set()
+        both_in.wait(0.2)
+        try:
+            return real_extract(zf, plate, tmp)
+        finally:
+            with lock:
+                active[0] -= 1
+
+    monkeypatch.setattr(helix_plr.helix_3mf, "extract_plate", slow_extract)
+    # Two requests for different plates, so neither finds the other's result.
+    threads = [threading.Thread(target=helix_plr.ensure_plate, args=(archive, n, dest))
+               for n in (1, None)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert most[0] == 1
+    assert dest.read_bytes() == b"plate\n"
+
+
 def test_follower_indexes_the_plate_of_a_printed_3mf(plr, helix, monkeypatch):
     monkeypatch.setattr(helix_plr, "FOLLOW_MIN_BYTES", 1000)
     data = layered_gcode()
