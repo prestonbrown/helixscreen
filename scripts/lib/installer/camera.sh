@@ -673,11 +673,12 @@ _moonraker_loaded_files_matching() {
 }
 
 # True when a [timelapse] section in file @1 sets snapshoturl or camera: the
-# user's own choice of what the plugin records.
+# user's own choice of what the plugin records. Moonraker reads option names in
+# any case, and a second spelling of one is an error that stops it starting.
 _timelapse_section_chooses_camera() {
     awk 'BEGIN { r = 1 }
          /^\[/ { s = ($0 ~ /^\[timelapse\][ \t\r]*$/) }
-         s && /^[ \t]*(snapshoturl|camera)[ \t]*[:=]/ { r = 0 }
+         s && tolower($0) ~ /^[ \t]*(snapshoturl|camera)[ \t]*[:=]/ { r = 0 }
          END { exit r }' "$1"
 }
 

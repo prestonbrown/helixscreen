@@ -1168,6 +1168,15 @@ restarts() { cat "$BATS_TEST_TMPDIR/restarts" 2>/dev/null | wc -l | tr -d ' '; }
     [ "$(restarts)" = 0 ]
 }
 
+@test "timelapse pin: the user's snapshoturl counts in any case" {
+    stage_timelapse_conf '[timelapse]\nSnapshotURL: http://localhost:8080/?action=snapshot\n'
+    local before; before="$(cat "$TIMELAPSE_CONF")"
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+}
+
 @test "timelapse pin: a camera the user chose is left to the plugin" {
     stage_timelapse_conf '[timelapse]\ncamera: Nozzle Cam\n'
     local before; before="$(cat "$TIMELAPSE_CONF")"
