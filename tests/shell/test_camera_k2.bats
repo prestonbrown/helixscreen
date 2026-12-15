@@ -1238,6 +1238,17 @@ restarts() { cat "$BATS_TEST_TMPDIR/restarts" 2>/dev/null | wc -l | tr -d ' '; }
     [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
 }
 
+@test "uninstall: takes out a pin the setup wizard wrote" {
+    # helixscreen.conf as the wizard writes it with a pin (add_timelapse_sections).
+    stage_timelapse_conf '# Timelapse - added by HelixScreen\n[timelapse]\n# helixscreen: on-printer snapshot for timelapse\nsnapshoturl: http://127.0.0.1:4408/webcam/?action=snapshot\n\n[update_manager timelapse]\ntype: git_repo\n'
+
+    run uninstall_camera_k2 "k2"
+    [ "$status" -eq 0 ]
+
+    refute grep -q 'snapshoturl' "$TIMELAPSE_CONF"
+    grep -qx '\[timelapse\]' "$TIMELAPSE_CONF"
+}
+
 @test "install: the relative webcam URL pins timelapse to the proxy on the printer" {
     skip_if_no_python
     start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'

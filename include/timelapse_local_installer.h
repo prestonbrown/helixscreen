@@ -55,8 +55,15 @@ inline constexpr int kTimelapseFrontendPorts[] = {4408, 4409};
 std::string timelapse_snapshot_pin(const std::string& snapshot_url,
                                    const std::function<bool(const std::string&)>& serves_image);
 
+/// The comment line above a `snapshoturl` HelixScreen pinned in [timelapse]. The
+/// K2 uninstaller (TIMELAPSE_PIN_MARKER in scripts/lib/installer/camera.sh)
+/// removes this line and the one after it, so the two must stay the same text.
+inline constexpr const char* kTimelapsePinMarker =
+    "# helixscreen: on-printer snapshot for timelapse";
+
 /// @p helix_conf with the [timelapse] and [update_manager timelapse] sections
-/// added, [timelapse] pinning `snapshoturl` to @p snapshot_pin when it is not empty.
+/// added, [timelapse] pinning `snapshoturl` to @p snapshot_pin, under
+/// kTimelapsePinMarker, when it is not empty. An existing [timelapse] is left as it is.
 std::string add_timelapse_sections(const std::string& helix_conf, const std::string& snapshot_pin);
 
 /// What the wizard tells a user to run when ffmpeg is missing.

@@ -49,8 +49,10 @@ K2CAM_DISABLE_PREFIX="#helix-k2cam-disabled# "
 # webcam URL reaches from a browser.
 K2_PROXY_SNAPSHOT_URL="http://127.0.0.1:4408/webcam/?action=snapshot"
 
-# The comment line above a snapshoturl this installer pinned in [timelapse].
-# Uninstall removes it and the line after it.
+# The comment line above a snapshoturl HelixScreen pinned in [timelapse], by
+# this installer or by the app's timelapse setup (kTimelapsePinMarker in
+# include/timelapse_local_installer.h, the same text). Uninstall removes it and
+# the line after it.
 TIMELAPSE_PIN_MARKER="# helixscreen: on-printer snapshot for timelapse"
 
 # --- nginx /webcam/ proxy-block tuning --------------------------------------

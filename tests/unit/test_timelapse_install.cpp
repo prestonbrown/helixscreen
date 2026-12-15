@@ -198,7 +198,9 @@ TEST_CASE("add_timelapse_sections pins snapshoturl inside [timelapse]",
     const auto result = helix::add_timelapse_sections("", pin);
 
     const auto section = result.find("[timelapse]");
-    const auto key = result.find("snapshoturl: " + pin);
+    // The uninstaller removes the marker and the line after it.
+    const auto key =
+        result.find("# helixscreen: on-printer snapshot for timelapse\nsnapshoturl: " + pin);
     const auto next = result.find("[update_manager timelapse]");
     REQUIRE(section != std::string::npos);
     REQUIRE(key != std::string::npos);
