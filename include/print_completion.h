@@ -136,11 +136,18 @@ void cleanup_stale_helix_temp_files(IMoonrakerAPI* api);
 struct ResumeKeep {
     std::string file; ///< The gcodes-relative file the snapshot resumes from.
     bool all = false; ///< A snapshot waits whose file the plugin cannot name.
+    /// Copies modified at or after this (Unix seconds) are kept; 0 keeps none by age.
+    double modified_since = 0.0;
 };
+
+/// How far back the sweep keeps staged copies while the plugin's power-loss
+/// status cannot be read: a resume from an older copy is not worth a full disk.
+inline constexpr double kStagedKeepUnknownStatusS = 7.0 * 24 * 3600;
 
 /// The staged copies in @p dir (gcodes-relative paths) the startup sweep deletes,
 /// from a Moonraker listing of the gcodes root. None while a HelixPrint plugin
-/// link is live or @p keep.all; never @p keep.file.
+/// link is live or @p keep.all; never @p keep.file, nor one modified at or after
+/// @p keep.modified_since.
 std::vector<std::string> stale_staged_copies(const std::vector<FileInfo>& files,
                                              const std::string& dir, const ResumeKeep& keep);
 

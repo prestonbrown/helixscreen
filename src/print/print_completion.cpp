@@ -25,6 +25,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <chrono>
 #include <lvgl.h>
 
 using helix::gcode::get_job_display_name;
@@ -366,7 +367,8 @@ std::vector<std::string> stale_staged_copies(const std::vector<FileInfo>& files,
         }
         // A job started straight from its staged copy (an archive plate) resumes
         // from that copy after a power loss (#2321).
-        if (file.path == keep.file) {
+        if (file.path == keep.file ||
+            (keep.modified_since > 0.0 && file.modified >= keep.modified_since)) {
             continue;
         }
         stale.push_back(file.path);
@@ -433,7 +435,7 @@ void cleanup_stale_helix_temp_files(IMoonrakerAPI* api) {
     }
     // The HelixPrint plugin's power-loss snapshot names the file its resume
     // reads, which may be a staged copy. Without the plugin there is no such
-    // snapshot; any other failure to ask leaves the copies for the next sweep.
+    // snapshot.
     plr_rpc::request_status(
         *api,
         [api](const PlrPluginStatus& status) {
@@ -447,8 +449,17 @@ void cleanup_stale_helix_temp_files(IMoonrakerAPI* api) {
                 sweep_staging_dirs(api, ResumeKeep{});
                 return;
             }
-            spdlog::info("[PrintComplete] Keeping staged copies: power-loss status unknown ({})",
-                         err.message);
+            // The plugin is there but did not answer: a snapshot may resume from
+            // any recent copy, so only old ones go, and the next sweep asks again.
+            spdlog::warn("[PrintComplete] Power-loss status unknown ({}); sweeping only staged "
+                         "copies older than {} days",
+                         err.message, static_cast<int>(kStagedKeepUnknownStatusS / 86400));
+            ResumeKeep keep;
+            keep.modified_since =
+                std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch())
+                    .count() -
+                kStagedKeepUnknownStatusS;
+            sweep_staging_dirs(api, keep);
         });
 }
 
