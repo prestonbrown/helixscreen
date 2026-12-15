@@ -109,4 +109,13 @@ void show_label_that_fits(lv_obj_t* full, lv_obj_t* fallback, int32_t reserved) 
     lv_obj_set_hidden(fallback, fits);
 }
 
+const char* text_that_fits(lv_obj_t* label, const char* full, const char* fallback) {
+    if (!label || !full) {
+        return fallback;
+    }
+    const int32_t wide = text_width(full, lv_obj_get_style_text_font(label, LV_PART_MAIN),
+                                    lv_obj_get_style_text_letter_space(label, LV_PART_MAIN));
+    return fits_beside(lv_obj_get_content_width(label), 0, wide) ? full : fallback;
+}
+
 } // namespace helix::ui

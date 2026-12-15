@@ -4,6 +4,7 @@
 // spool, as the bypass spool's own Load does, instead of asking which lane.
 
 #include "ui_ams_sidebar.h"
+#include "ui_button.h"
 
 #include "../test_fixtures.h"
 #include "../test_helpers/widget_in_tree.h"
@@ -12,6 +13,7 @@
 #include "core/update_queue.h"
 #include "filament_op_execute.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "helix/ui/text_metrics.h"
 #include "macro_param_cache.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
@@ -176,6 +178,25 @@ TEST_CASE_METHOD(BypassLoadSidebarFixture,
         lv_subject_t* label = lv_xml_get_subject(nullptr, "ams_sidebar_load_direct_text");
         REQUIRE(label != nullptr);
         CHECK(std::string(lv_subject_get_string(label)).find('2') != std::string::npos);
+        // Whole, never cut with dots: in a column as narrow as 480x320's the short
+        // form takes over, and it still names the gate.
+        auto shown = [&](int32_t column_w) {
+            lv_obj_set_size(panel_, column_w, 400);
+            lv_obj_update_layout(panel_);
+            process_lvgl(20);
+            for (const char* name : {"btn_load_bypass", "btn_check_gates"}) {
+                INFO(name << " in a " << column_w << " px column");
+                lv_obj_t* text = ui_button_get_label(lv_obj_find_by_name(panel_, name));
+                REQUIRE(text != nullptr);
+                CHECK(helix::ui::label_width(text) <= lv_obj_get_content_width(text));
+            }
+            return std::string(lv_subject_get_string(label));
+        };
+        const std::string wide = shown(400);
+        const std::string narrow = shown(140);
+        CHECK(wide.find('2') != std::string::npos);
+        CHECK(narrow.find('2') != std::string::npos);
+        CHECK(narrow.size() < wide.size());
         tap_load();
         helix::ui::UpdateQueue::instance().drain();
         CHECK(head_picker() == nullptr);

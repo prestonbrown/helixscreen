@@ -43,6 +43,7 @@
 #include "filament_op_heater.h"
 #include "filament_op_router.h"
 #include "filament_op_slot_resolver.h"
+#include "helix/ui/text_metrics.h"
 #include "helix_psram_attr.h"
 #include "lvgl.h"
 #include "moonraker_api.h"
@@ -377,9 +378,13 @@ HELIX_PSRAM_BSS helix::Subject s_unload_hidden{};
 HELIX_PSRAM_BSS helix::Subject s_unload_picks{};
 // 1 while Load loads a slot with no picker (direct_load_slot()).
 HELIX_PSRAM_BSS helix::Subject s_load_direct{};
-/// The direct Load's label: "Load", or "Load Gate 2" when it loads a selected gate.
+/// The direct Load's label: "Load", or "Load Gate 2" ("Gate 2" where that does not fit)
+/// when it loads a selected gate.
 HELIX_PSRAM_BSS helix::Subject s_load_direct_text{};
 HELIX_PSRAM_BSS char s_load_direct_text_buf[64];
+/// Check Slots' label, "Slots" where the whole one does not fit.
+HELIX_PSRAM_BSS helix::Subject s_check_gates_text{};
+HELIX_PSRAM_BSS char s_check_gates_text_buf[64];
 HELIX_PSRAM_BSS helix::Subject s_mount_hidden{};
 HELIX_PSRAM_BSS helix::Subject s_mount_disabled{};
 HELIX_PSRAM_BSS helix::Subject s_park_hidden{};
@@ -433,6 +438,7 @@ void reset_button_gating_subjects() {
     lv_subject_set_int(&s_mounted_shown, 0);
     lv_subject_set_string(&s_mounted_text, "");
     lv_subject_set_string(&s_load_direct_text, lv_tr("Load"));
+    lv_subject_set_string(&s_check_gates_text, lv_tr("Check Slots"));
 }
 
 void init_button_gating_subjects() {
@@ -456,6 +462,8 @@ void init_button_gating_subjects() {
     s_mounted_text.init_string(s_mounted_text_buf, nullptr, sizeof(s_mounted_text_buf), "");
     s_load_direct_text.init_string(s_load_direct_text_buf, nullptr, sizeof(s_load_direct_text_buf),
                                    "");
+    s_check_gates_text.init_string(s_check_gates_text_buf, nullptr, sizeof(s_check_gates_text_buf),
+                                   "");
     reset_button_gating_subjects();
     s_subjects.publish("ams_sidebar_unload_disabled", &s_unload_disabled);
     s_subjects.publish("ams_sidebar_load_disabled", &s_load_disabled);
@@ -466,6 +474,7 @@ void init_button_gating_subjects() {
     s_subjects.publish("ams_sidebar_unload_picks", &s_unload_picks);
     s_subjects.publish("ams_sidebar_load_direct", &s_load_direct);
     s_subjects.publish("ams_sidebar_load_direct_text", &s_load_direct_text);
+    s_subjects.publish("ams_sidebar_check_gates_text", &s_check_gates_text);
     s_subjects.publish("ams_sidebar_mount_hidden", &s_mount_hidden);
     s_subjects.publish("ams_sidebar_mount_disabled", &s_mount_disabled);
     s_subjects.publish("ams_sidebar_park_hidden", &s_park_hidden);
@@ -566,6 +575,12 @@ void AmsOperationSidebar::register_callbacks_static() {
          [](lv_event_t* e) {
              if (auto* self = from_event(e)) {
                  self->handle_loaded_card_tap();
+             }
+         }},
+        {"ams_sidebar_action_resized",
+         [](lv_event_t* e) {
+             if (auto* self = from_event(e)) {
+                 self->fit_action_labels();
              }
          }},
         {"ams_sidebar_load_clicked",
@@ -1024,6 +1039,29 @@ void AmsOperationSidebar::update_check_gates_visibility() {
     }
     AmsBackend* backend = AmsState::instance().get_backend();
     lv_subject_set_int(&s_check_gates_shown, backend && backend->supports_gate_check() ? 1 : 0);
+}
+
+// Action Labels
+
+void AmsOperationSidebar::fit_action_labels() {
+    if (!s_gating_subjects_initialized || !sidebar_root_ || s_gating_owner != this) {
+        return;
+    }
+    // DECLARATIVE_OK: measured layout; which form shows depends on drawn text width.
+    auto label_of = [this](const char* name) {
+        lv_obj_t* btn = lv_obj_find_by_name(sidebar_root_, name);
+        return btn ? ui_button_get_label(btn) : nullptr;
+    };
+    const char* load = helix::ui::text_that_fits(
+        label_of("btn_load_bypass"), load_direct_full_.c_str(), load_direct_short_.c_str());
+    if (strcmp(lv_subject_get_string(&s_load_direct_text), load) != 0) {
+        lv_subject_set_string(&s_load_direct_text, load);
+    }
+    const char* check = helix::ui::text_that_fits(label_of("btn_check_gates"), lv_tr("Check Slots"),
+                                                  lv_tr("Slots"));
+    if (strcmp(lv_subject_get_string(&s_check_gates_text), check) != 0) {
+        lv_subject_set_string(&s_check_gates_text, check);
+    }
 }
 
 // Reset Button Label
@@ -1764,13 +1802,15 @@ void AmsOperationSidebar::refresh_button_gating() {
     const std::optional<int> direct = direct_load_slot();
     lv_subject_set_int(&s_load_direct, direct ? 1 : 0);
     const AmsBackend* direct_backend = AmsState::instance().get_backend();
-    const std::string direct_text =
-        direct && *direct >= 0 && direct_backend
-            ? fmt::format(fmt::runtime(lv_tr("Load {}")),
-                          helix::ui::active_tool_lane_label(
-                              helix::lane_noun_for(*direct_backend, *direct), *direct))
-            : std::string(lv_tr("Load"));
-    lv_subject_set_string(&s_load_direct_text, direct_text.c_str());
+    if (direct && *direct >= 0 && direct_backend) {
+        load_direct_short_ = helix::ui::active_tool_lane_label(
+            helix::lane_noun_for(*direct_backend, *direct), *direct);
+        load_direct_full_ = fmt::format(fmt::runtime(lv_tr("Load {}")), load_direct_short_);
+    } else {
+        load_direct_full_ = lv_tr("Load");
+        load_direct_short_ = load_direct_full_;
+    }
+    fit_action_labels();
     lv_subject_set_int(&s_mount_hidden, actions.mount.visible ? 0 : 1);
     lv_subject_set_int(&s_mount_disabled, actions.mount.enabled ? 0 : 1);
     lv_subject_set_int(&s_park_hidden, actions.park.visible ? 0 : 1);

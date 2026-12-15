@@ -80,4 +80,14 @@ void fit_dropdown_to_text(lv_obj_t* dropdown);
  */
 void show_label_that_fits(lv_obj_t* full, lv_obj_t* fallback, int32_t reserved = 0);
 
+/**
+ * @brief @p full when it fits @p label's box in the label's own font, else @p fallback.
+ *
+ * For a bounded label with one line ("Load Gate 0" or "Gate 0") where an
+ * ellipsis would cut the part that matters. A label not laid out yet has no
+ * room, so it gets @p fallback until its size is known; call it again when the
+ * label resizes or the text changes.
+ */
+[[nodiscard]] const char* text_that_fits(lv_obj_t* label, const char* full, const char* fallback);
+
 } // namespace helix::ui

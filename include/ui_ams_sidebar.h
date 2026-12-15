@@ -404,6 +404,12 @@ class AmsOperationSidebar {
     // and Unload come from decide_filament_actions() (filament_action_set.h); Reset and Check slots
     // come from compute_machine_op_gating().
     void refresh_button_gating();
+    /// Each action label whole if it fits its button, else its short form that keeps
+    /// what matters ("Gate 0", "Slots"). Runs on every text change and resize.
+    void fit_action_labels();
+    /// The direct Load's full and short labels, set by refresh_button_gating().
+    std::string load_direct_full_;
+    std::string load_direct_short_;
 
     // What the Load and Unload cells offer, decided by decide_filament_actions()
     // over the live backend: the one answer refresh_button_gating() publishes
