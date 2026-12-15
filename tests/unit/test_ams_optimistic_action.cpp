@@ -1022,3 +1022,28 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         }
     }
 }
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "Happy Hare: the Idle-gap hold ends on an error and on a stop",
+                 "[ams][optimistic_action][happy_hare][2329]") {
+    auto& hh = build_hh();
+    SECTION("the command fails: HH's Idle reads Idle") {
+        api_.fail = {"T1"};
+        (void)hh.load_filament(1);
+        // The refusal reaches the backend on the main thread, a deferral or two deep.
+        for (int i = 0; i < 4; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+        }
+        REQUIRE(api_.sent == std::vector<std::string>{"T1"});
+        hh.feed_mmu({{"action", "Idle"}});
+        CHECK(hh.get_system_info().action == AmsAction::IDLE);
+    }
+    SECTION("the backend stops with no answer: the hold goes with it") {
+        api_.hold_acks = true;
+        REQUIRE(hh.load_filament(1).success());
+        hh.feed_mmu({{"action", "Idle"}});
+        REQUIRE(hh.get_system_info().action == AmsAction::LOADING);
+        hh.stop();
+        CHECK(hh.get_system_info().action == AmsAction::IDLE);
+    }
+}

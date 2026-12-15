@@ -541,6 +541,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend {
     [[nodiscard]] AmsAction published_for_locked(AmsAction reported) const;
     /// End in-flight op @p op: publish Happy Hare's own action again. Caller holds mutex_.
     void end_filament_op_locked(uint64_t op);
+    /// Drop any in-flight hold: an answer that never comes (a dropped connection)
+    /// must not leave the backend reading busy. Caller holds mutex_.
+    void release_filament_op_hold_locked();
 
     /// What one printer.mmu frame accumulates while it is applied: what must
     /// happen once mutex_ is released.
@@ -781,7 +784,7 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend {
     /// when the command finishes, and goes Idle between its phases (a select,
     /// then the load), so until the answer a non-filament action publishes
     /// filament_op_action_ instead. Guarded by mutex_.
-    bool filament_op_in_flight_ = false;
+    bool hh_op_unanswered_ = false;
     /// The filament action an in-flight op publishes through Happy Hare's gaps:
     /// its kind at dispatch, then the latest filament action it reported.
     AmsAction filament_op_action_ = AmsAction::IDLE;
