@@ -525,6 +525,8 @@
   <translation tag="Auto Belt Tension" pt="Tensionamento automático das correias"/>
   <translation tag="Auto Cal" pt="Auto Cal"/>
   <translation tag="Auto Fans" pt="Ventiladores automáticos"/>
+  <translation tag="Auto adds no clearance: the laps stay inside the travel and over the bed." pt="Automático não acrescenta folga: as voltas ficam dentro do curso e sobre a mesa."/>
+  <translation tag="Auto keeps {:.0f} mm clear of this AWD printer&apos;s front motors." pt="Automático mantém {:.0f} mm de distância dos motores dianteiros desta impressora AWD."/>
   <translation tag="Auto loading" pt="Carregamento automático"/>
   <translation tag="Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand." pt="O carregamento automático está desligado para este cabeçote. Ligue-o em Comportamento de Impressão ou carregue o filamento manualmente."/>
   <translation tag="Auto loading is off; turn it on under Print Behavior" pt="Carregamento automático desligado; ligue-o em Comportamento de Impressão"/>
@@ -2208,6 +2210,7 @@
   <translation tag="Front Left" pt="Frente esquerda"/>
   <translation tag="Front Right" pt="Frente direita"/>
   <translation tag="Front best height" pt="Melhor altura na frente"/>
+  <translation tag="Front clearance" pt="Folga frontal"/>
   <translation tag="Front transitions" pt="Transições da frente"/>
   <translation tag="Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle." pt="Frente, iluminada do extremo esquerdo ou direito: a pausa à esquerda e o ponto lento à direita. Muito sutil."/>
   <translation tag="Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle." pt="Frente, iluminada de bem à esquerda ou à direita: o meio lento, a pausa, o ponto lento. Muito sutil."/>
@@ -2792,6 +2795,7 @@
   <translation tag="Lanes" pt="Lanes"/>
   <translation tag="Language" pt="Idioma"/>
   <translation tag="Language &amp; Time" pt="Idioma e hora"/>
+  <translation tag="Lap the bed before measuring, so a tensioner turn spreads along the belt" pt="Dar voltas sobre a mesa antes de medir, para que o giro de um tensor se espalhe pela correia"/>
   <translation tag="Last 12 months" pt="Últimos 12 meses"/>
   <translation tag="Last 24 hours" pt="Últimas 24 horas"/>
   <translation tag="Last 30 days" pt="Últimos 30 dias"/>
@@ -4500,6 +4504,7 @@
   <translation tag="Run it again" pt="Executar novamente"/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor." pt="Execute quando a impressora pedir ou para diagnosticar um motor."/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts." pt="Execute quando a impressora pedir ou para diagnosticar um motor. Uma execução parada no meio deixa o firmware esperando até o Klipper reiniciar."/>
+  <translation tag="Run settling laps" pt="Dar voltas de assentamento"/>
   <translation tag="Run stopped" pt="Execução interrompida"/>
   <translation tag="Run test sequence on all lanes" pt="Executar a sequência de teste em todas as lanes"/>
   <translation tag="Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform." pt="Execute o instalador do HelixScreen com --update em um terminal nesta impressora. Escaneie para ver o comando da sua plataforma."/>
@@ -4795,6 +4800,7 @@
   <translation tag="Settings Snapshot" pt="Captura de Configurações"/>
   <translation tag="Settings reset to defaults. Restarting..." pt="Configurações restauradas para os padrões. Reiniciando..."/>
   <translation tag="Settling belts" pt="Assentando correias"/>
+  <translation tag="Settling laps" pt="Voltas de assentamento"/>
   <translation tag="Settling the belts" pt="Assentando as correias"/>
   <translation tag="Setup" pt="Configuração"/>
   <translation tag="Setup Timelapse" pt="Configurar Timelapse"/>
@@ -6056,6 +6062,7 @@
   <translation tag="Turn off bypass mode to load from a lane" pt="Desligue o modo bypass para carregar de uma lane"/>
   <translation tag="Turn off detection" pt="Desligar detecção"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." pt="Desligue a calibração de fluxo nesta impressão, ou use um bico maior."/>
+  <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." pt="Desligue se o cabeçote não puder percorrer a mesa com segurança. Assente as correias você mesmo antes, por exemplo com motors-sync."/>
   <translation tag="Turn on the lights your light buttons control" pt="Liga as luzes que os botões de luz controlam"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." pt="Apaga a luz da câmara quando a tela suspende e acende ao despertar. Só com a impressora ociosa."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" pt="Desliga o aquecedor do extrusor ao concluir um carregamento ou descarregamento"/>
