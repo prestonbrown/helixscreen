@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# cleanup_install_copies (common.sh): once an install is verified, the copies
+# cleanup_install_copies (platform.sh): once an install is verified, the copies
 # it took of printer files before editing them are deleted, and only those.
 # Nothing reads them back; the copies uninstall restores from have other names.
 
