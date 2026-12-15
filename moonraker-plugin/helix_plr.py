@@ -766,6 +766,10 @@ FOLLOW_MIN_BYTES = 64 * 1024
 FOLLOW_INTERVAL_S = 10.0
 
 
+class FollowerStopped(Exception):
+    """A follower step gave up because the follower is being stopped."""
+
+
 class LayerFollower:
     """Builds the printing file's layer index (helix_gcode_reader's sidecar)
     up to file_position while the print runs, so a resume scan starts at a
@@ -779,6 +783,9 @@ class LayerFollower:
         self.path = path
         # The .3mf and plate path is extracted from before the first step reads it.
         self.archive = archive
+        # Set by HelixPlr._stop_follower from the event loop: an extraction
+        # under way gives up at its next chunk rather than finishing the copy.
+        self.stopping = False
         self.index_path = index_path
         self.identity = identity
         self.limiter = limiter
@@ -802,6 +809,11 @@ class LayerFollower:
         if self.limiter is None:
             self.limiter = helix_gcode_reader.DutyCycleLimiter()
 
+    def _pace_extraction(self, copied: int) -> None:
+        if self.stopping:
+            raise FollowerStopped("the follower was stopped")
+        self.limiter.pace(copied)
+
     def _on_layer(self, layer: int, offset: int, state: Any) -> None:
         if offset > self._written:
             self._writer.append(layer, offset, state)
@@ -813,7 +825,7 @@ class LayerFollower:
         if self.complete or file_position <= self.offset:
             return
         if self.archive is not None:
-            ensure_plate(self.archive[0], self.archive[1], self.path, self.limiter.pace)
+            ensure_plate(self.archive[0], self.archive[1], self.path, self._pace_extraction)
             self.archive = None
         with open(str(self.path), "rb") as f:
             result = helix_gcode_reader.scan_to_offset(
@@ -1597,6 +1609,7 @@ class HelixPlr:
         self.follower = None
         if follower is None:
             return
+        follower.stopping = True
         import asyncio
         if self._follow_future is not None:
             try:
@@ -2909,6 +2922,9 @@ def _ensure_plate_locked(archive: Path, requested: Optional[int], dest: Path,
         try:
             helix_3mf.extract_plate(zf, plate, tmp, throttle)
         except helix_3mf.ConversionError as e:
+            # A stop is no fault of the archive: it must not mark it unavailable.
+            if isinstance(e.__context__, FollowerStopped):
+                raise e.__context__
             raise PlateUnavailable(str(e))
     # Durable before the record names it: a rename that replaces nothing is
     # not flushed with the data, and a record over a truncated plate would

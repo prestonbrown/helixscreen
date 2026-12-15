@@ -2705,6 +2705,38 @@ def test_a_failed_extraction_leaves_no_previous_plate_behind(tmp_path):
     assert not dest.exists()
 
 
+def test_a_stopped_follower_abandons_its_plate_extraction(plr, helix, monkeypatch, tmp_path):
+    """Stopping the follower (a cancel, the next job) interrupts a long copy:
+    _stop_follower flags it, and the copy gives up at its next chunk."""
+    monkeypatch.setattr(helix_plr, "FOLLOW_MIN_BYTES", 1000)
+    monkeypatch.setattr(helix_plr.helix_3mf, "CHUNK_SIZE", 64)
+    archive = printed_archive(helix.gc_path.parent, [(1, layered_gcode())])
+    added(plr)
+    plr._follow_executor = SyncExecutor()
+    tick(plr, **printing_from(archive, 2000))
+    follower = plr.follower
+    run(plr._stop_follower(None))
+    assert follower.stopping
+
+    dest = tmp_path / "scratch" / "printing.gcode"
+    stopped = helix_plr.LayerFollower(dest, str(tmp_path / "idx"), {},
+                                      archive=(archive.resolve(), 1))
+    chunks = []
+    real_extract = helix_plr.helix_3mf.extract_plate
+
+    def stop_mid_copy(zf, plate, out, throttle=None):
+        def pace(copied):
+            chunks.append(copied)
+            stopped.stopping = True
+            throttle(copied)
+        return real_extract(zf, plate, out, pace)
+
+    monkeypatch.setattr(helix_plr.helix_3mf, "extract_plate", stop_mid_copy)
+    with pytest.raises(helix_plr.FollowerStopped):
+        stopped.step(6000)
+    assert len(chunks) == 1 and not dest.exists()
+
+
 def test_the_follower_and_the_plan_never_extract_the_plate_at_once(monkeypatch, tmp_path):
     import threading
     archive = printed_archive(tmp_path, [(1, b"plate\n")])
