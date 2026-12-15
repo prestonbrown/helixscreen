@@ -135,6 +135,8 @@ class PluginHost : public PluginHostApi {
     /// names one, else the generated screen. False when the plugin is not loaded, or
     /// has neither settings nor an overlay.
     bool open_settings(const std::string& id);
+    /// True when `id` is loaded and open_settings has something to show for it.
+    bool has_settings(const std::string& id) const;
     /// set_plugin_setting for the loaded plugin `id`: the same rule the Lua side
     /// writes through. False when it is not loaded or the value does not fit.
     bool set_setting(const std::string& id, const std::string& key, const json& value);

@@ -448,6 +448,7 @@ Subjects are the plugin's whole output: XML binds to them, Lua sets them.
 | `helix.ui.dialog(component[, attrs])` | handle | opens one of the plugin's own components as a dialog: a centred card over a dimmed backdrop, dismissed like any app dialog. Build it from `ui_dialog`, `modal_header` and `modal_button_row` (§7) so it looks like one. `attrs` as for `overlay`; at most one dialog shown or waiting per plugin; not during `on_unload` |
 | `helix.ui.edit_number(opts)` | | opens the app's numeric keypad for one value (Editors, below) |
 | `helix.ui.edit_text(opts)` | | opens a text dialog with the app's keyboard for one line of text (Editors, below) |
+| `helix.ui.open_settings(id)` | boolean | opens the settings of the loaded plugin `id` (this plugin's own or another's) as Settings > Plugins does: its `settings_overlay` component, else the generated screen. Queued like `overlay`; a screen already open for `id` is not opened twice. `false` when `id` is not loaded or has neither settings nor a `settings_overlay`; not during `on_unload` |
 
 A handle from `overlay` or `dialog` has `close()` and `is_open()` (both also callable as
 `h:close()`). `close()` closes a shown surface or withdraws one still waiting.

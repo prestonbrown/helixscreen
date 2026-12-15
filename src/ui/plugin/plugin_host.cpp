@@ -486,6 +486,21 @@ bool PluginHost::load(PluginInfo& info) {
                                     std::function<void()> cancelled) {
         surfaces_.queue_confirm(id, std::move(present), std::move(cancelled));
     };
+    // Waits behind app dialogs like the plugin's own overlays. The target is looked
+    // up again when it presents: it may have unloaded meanwhile, and a screen already
+    // showing for it is not pushed a second time.
+    l.ui.open_settings = [this, id](const std::string& target) {
+        if (!has_settings(target))
+            return false;
+        presenter_.request(id, SurfaceKind::Overlay,
+                           [this, target] {
+                               if (settings_screen(target))
+                                   return true;
+                               return open_settings(target);
+                           },
+                           {});
+        return true;
+    };
     l.ctx->ui = &l.ui;
     register_plugin_translations(root);
     for (Installer install :
@@ -924,6 +939,14 @@ bool PluginHost::open_settings(const std::string& id) {
         }
     });
     return true;
+}
+
+bool PluginHost::has_settings(const std::string& id) const {
+    auto it = loaded_.find(id);
+    if (it == loaded_.end())
+        return false;
+    const Manifest& m = it->second.ctx->manifest;
+    return !m.settings_overlay.empty() || !m.settings.empty();
 }
 
 EnablePlan PluginHost::enable_plan(const std::string& id) const {

@@ -49,6 +49,10 @@ struct PluginUi {
     /// when it could not), `cancelled` runs when it is withdrawn without showing.
     std::function<void(std::function<bool()> present, std::function<void()> cancelled)>
         queue_confirm;
+    /// Queues the settings of the loaded plugin `target` (its own or another's), as
+    /// the app's plugin list opens them. False when `target` is not loaded or has
+    /// nothing to show.
+    std::function<bool(const std::string& target)> open_settings;
 };
 
 /// Plugin overlays on the navigation stack. Main thread.
