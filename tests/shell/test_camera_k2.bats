@@ -1207,6 +1207,36 @@ restarts() { cat "$BATS_TEST_TMPDIR/restarts" 2>/dev/null | wc -l | tr -d ' '; }
     [ "$(restarts)" = 0 ]
 }
 
+@test "timelapse pin: a firmware mod's file is never written, the user's file is" {
+    stage_timelapse_conf '[timelapse]\n'
+    local mod="$BATS_TEST_TMPDIR/mod"
+    mkdir -p "$mod"
+    printf '[timelapse]\noutput_path: ~/timelapse/\n\n[include %s]\n' "$TIMELAPSE_CONF" > "$mod/moonraker.conf"
+    export TEST_MOONRAKER_CONF="$mod/moonraker.conf"
+    HOST_MOD_ROOT="$mod"
+    local mod_before; mod_before="$(cat "$mod/moonraker.conf")"
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(cat "$mod/moonraker.conf")" = "$mod_before" ]
+    grep -qx "snapshoturl: $K2_PROXY_SNAPSHOT_URL" "$TIMELAPSE_CONF"
+}
+
+@test "timelapse pin: [timelapse] only in a firmware mod's file is left alone" {
+    stage_timelapse_conf '[server]\n'
+    local mod="$BATS_TEST_TMPDIR/mod"
+    mkdir -p "$mod"
+    printf '[timelapse]\n' > "$mod/moonraker.conf"
+    export TEST_MOONRAKER_CONF="$mod/moonraker.conf"
+    HOST_MOD_ROOT="$mod"
+
+    run _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(cat "$mod/moonraker.conf")" = "[timelapse]" ]
+    [ "$(restarts)" = 0 ]
+    [[ "$output" == *"firmware mod owns"* ]]
+}
+
 @test "timelapse pin: no [timelapse] section adds nothing" {
     stage_timelapse_conf '[update_manager helixscreen]\ntype: web\n'
     local before; before="$(cat "$TIMELAPSE_CONF")"
