@@ -4482,6 +4482,7 @@
   <translation tag="Run Again" zh="再次运行"/>
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." zh="请运行 BLTOUCH_DEBUG COMMAND=reset，并检查探针销移动顺畅、接线良好。仿制品可能需要将 pin_up_touch_mode_reports_triggered 设为 False。"/>
   <translation tag="Run Calibration Wizard" zh="运行校准向导"/>
+  <translation tag="Run Check Slot to see if this gate holds filament" zh="运行检查槽位，查看此通道是否有耗材"/>
   <translation tag="Run Dangerous Macro?" zh="运行危险宏？"/>
   <translation tag="Run INDX setup" zh="运行INDX设置"/>
   <translation tag="Run Macro" zh="运行宏"/>

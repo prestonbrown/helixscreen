@@ -4632,6 +4632,7 @@ translations:
   ? Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False.
   : BLTOUCH_DEBUG COMMAND=reset を実行し、ピンがスムーズに動くこと、配線に問題がないことを確認してください。互換品では pin_up_touch_mode_reports_triggered を False に設定する必要がある場合があります。
   Run Calibration Wizard: 'キャリブレーションウィザードを実行'
+  Run Check Slot to see if this gate holds filament: "スロットを確認で、このゲートにフィラメントがあるか確認"
   Run Dangerous Macro?: 危険なマクロを実行しますか？
   Run INDX setup: INDXセットアップを実行
   Run Macro: マクロを実行

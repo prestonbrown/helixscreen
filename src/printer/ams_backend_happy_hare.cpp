@@ -217,6 +217,10 @@ AmsBackendHappyHare::~AmsBackendHappyHare() {
 // Lifecycle Management
 
 void AmsBackendHappyHare::on_started() {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        release_filament_op_hold_locked();
+    }
     // Private namespace: Happy Hare's own plugin writes lane_data, so
     // HelixScreen keeps only what the gate map cannot hold in its own.
     open_lane_record_store("happyhare", kOverrideNamespace);
@@ -249,6 +253,7 @@ void AmsBackendHappyHare::on_started() {
 }
 
 void AmsBackendHappyHare::on_stopping() {
+    release_filament_op_hold_locked();
     if (client_) {
         client_->unregister_method_callback("notify_gcode_response", kDryReportHandler);
     }
@@ -676,18 +681,23 @@ void AmsBackendHappyHare::apply_mmu_selector_locked(const happy_hare::MmuCoreDel
     // printer.mmu.action: a known word leaves the detail empty so AmsState shows it translated.
     if (core.action) {
         bool recognized = true;
-        system_info_.action = ams_action_from_string(*core.action, &recognized);
-        if (system_info_.action != AmsAction::IDLE) {
+        firmware_action_ = ams_action_from_string(*core.action, &recognized);
+        if (firmware_action_ != AmsAction::IDLE) {
             filament_op_left_idle_ = true;
         }
+        if (hh_op_unanswered_ && ams_action_is_filament_operation(firmware_action_)) {
+            filament_op_action_ = firmware_action_;
+        }
+        system_info_.action = published_for_locked(firmware_action_);
         action_word_ = *core.action;
         system_info_.operation_detail = recognized ? std::string() : *core.action;
-        spdlog::trace("[AMS HappyHare] Action: {} ({})", ams_action_to_string(system_info_.action),
-                      *core.action);
+        spdlog::trace("[AMS HappyHare] Action: {} ({}), published {}",
+                      ams_action_to_string(firmware_action_), *core.action,
+                      ams_action_to_string(system_info_.action));
 
         // Drive the toolchange step bar from the action transition (HH has no
-        // // narration). Deferred to main thread inside the helper.
-        sync_narration_step();
+        // narration). Deferred to main thread inside the helper.
+        sync_narration_step(firmware_action_);
     }
 }
 
@@ -1920,10 +1930,39 @@ AmsBackendHappyHare::toolchange_phase_template(StepOperationType op) const {
     return {};
 }
 
-void AmsBackendHappyHare::sync_narration_step() {
-    // Caller holds mutex_. Map the current action to a phase id.
+AmsAction AmsBackendHappyHare::published_for_locked(AmsAction reported) const {
+    if (!hh_op_unanswered_) {
+        return reported;
+    }
+    switch (reported) {
+    case AmsAction::IDLE:
+    case AmsAction::SELECTING:
+    case AmsAction::RESETTING:
+    case AmsAction::CHECKING:
+        return filament_op_action_;
+    default:
+        return reported;
+    }
+}
+
+void AmsBackendHappyHare::end_filament_op_locked(uint64_t op) {
+    if (op == filament_op_seq_) {
+        release_filament_op_hold_locked();
+    }
+}
+
+void AmsBackendHappyHare::release_filament_op_hold_locked() {
+    if (!hh_op_unanswered_) {
+        return;
+    }
+    hh_op_unanswered_ = false;
+    system_info_.action = firmware_action_;
+}
+
+void AmsBackendHappyHare::sync_narration_step(AmsAction action) {
+    // Caller holds mutex_. Map the reported action to a phase id.
     const char* phase_id = nullptr;
-    switch (system_info_.action) {
+    switch (action) {
     case AmsAction::HEATING:
         phase_id = "heat";
         break;
@@ -1954,7 +1993,15 @@ void AmsBackendHappyHare::sync_narration_step() {
     // Resolved on the main thread, against the operation the step bar holds then.
     auto tok = lifetime_.token();
     tok.defer("AmsBackendHappyHare::sync_narration_step", [id = std::string(phase_id)]() {
-        AmsState::instance().apply_narration_phase_id(id);
+        auto& ams = AmsState::instance();
+        // Heat is the bar's first step, and Happy Hare heats again inside its
+        // extruder load: a Heating past that step is the same operation, not a
+        // restart, so the bar stays where it is.
+        if (id == AmsBackend::kHeatPhaseId &&
+            lv_subject_get_int(ams.get_toolchange_step_subject()) > 0) {
+            return;
+        }
+        ams.apply_narration_phase_id(id);
     });
 }
 
@@ -2834,6 +2881,7 @@ void AmsBackendHappyHare::reapply_overrides() {
 // execute_gcode() provided by AmsSubscriptionBackend
 
 AmsError AmsBackendHappyHare::do_load_filament(int slot_index) {
+    std::string cmd;
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
@@ -2846,13 +2894,55 @@ AmsError AmsBackendHappyHare::do_load_filament(int slot_index) {
         if (entry && entry->info.status == SlotStatus::EMPTY) {
             return AmsErrorHelper::slot_not_available(lane_noun(), slot_index);
         }
+        auto planned = load_command_locked(slot_index);
+        if (!planned) {
+            return gate_feeds_no_tool(slot_index);
+        }
+        cmd = std::move(*planned);
     }
 
-    // Send MMU_LOAD GATE={n} command (Happy Hare uses "gate" in its API)
-    const std::string cmd = fmt::format("MMU_LOAD GATE={}", slot_index);
-
-    spdlog::info("[AMS HappyHare] Loading from slot {}", slot_index);
+    spdlog::info("[AMS HappyHare] Loading from slot {}: {}", slot_index, cmd);
     return dispatch_filament_op(cmd);
+}
+
+std::optional<std::string> AmsBackendHappyHare::load_command_locked(int gate) const {
+    // MMU_LOAD loads the gate the selector is on and reads no GATE parameter.
+    // Any other gate loads through a tool change to a tool mapped to it, which
+    // selects that gate first: Happy Hare's own route from a gate to a load.
+    if (system_info_.current_slot == gate) {
+        return std::string("MMU_LOAD");
+    }
+    const auto& ttg = system_info_.tool_to_slot_map;
+    const int tool_count = static_cast<int>(ttg.size());
+    const int current_tool = system_info_.current_tool;
+    std::optional<int> tool;
+    if (current_tool >= 0 && current_tool < tool_count && ttg[current_tool] == gate) {
+        tool = current_tool;
+    }
+    for (int t = 0; !tool && t < tool_count; ++t) {
+        if (ttg[t] == gate) {
+            tool = t;
+        }
+    }
+    if (!tool) {
+        return std::nullopt;
+    }
+    // HEAD_LABEL_OK: Happy Hare's T<n> is its lane change, not a head choice
+    return fmt::format("T{}", *tool);
+}
+
+AmsError AmsBackendHappyHare::gate_feeds_no_tool(int gate) const {
+    return AmsError(AmsResult::WRONG_STATE,
+                    fmt::format("No tool maps to gate {} and the selector is elsewhere", gate),
+                    lv_tr("This slot feeds no tool"), "", gate);
+}
+
+AmsError AmsBackendHappyHare::can_load_lane(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (slot_index < 0 || load_command_locked(slot_index)) {
+        return AmsErrorHelper::success();
+    }
+    return gate_feeds_no_tool(slot_index);
 }
 
 AmsError AmsBackendHappyHare::do_unload_filament(int /*slot_index*/) {
@@ -2874,6 +2964,10 @@ AmsError AmsBackendHappyHare::dispatch_filament_op(std::string cmd) {
         std::lock_guard<std::mutex> lock(mutex_);
         op = ++filament_op_seq_;
         filament_op_left_idle_ = false;
+        hh_op_unanswered_ = true;
+        filament_op_action_ = cmd.rfind("MMU_UNLOAD", 0) == 0 || cmd.rfind("MMU_EJECT", 0) == 0
+                                  ? AmsAction::UNLOADING
+                                  : AmsAction::LOADING;
     }
     // Happy Hare publishes nothing for a command it refuses (paused, disabled,
     // bypass selected, gate mismatch) or for a pre-op G28 that fails, so the
@@ -2881,8 +2975,12 @@ AmsError AmsBackendHappyHare::dispatch_filament_op(std::string cmd) {
     // answers ok with the action still at Idle, which only the reply shows.
     return ensure_homed_then(
         cmd, [this, op, cmd]() { on_filament_op_answered(op, cmd); },
-        [this](const MoonrakerError& err) {
+        [this, op](const MoonrakerError& err) {
             spdlog::error("[AMS HappyHare] Filament operation failed: {}", err.message);
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                end_filament_op_locked(op);
+            }
             emit_event(kEventError, err.message);
         },
         IMoonrakerAPI::kAmsOperationTimeoutMs, /*skip_homing=*/false, /*silent=*/true,
@@ -2896,12 +2994,14 @@ void AmsBackendHappyHare::on_filament_op_answered(uint64_t op, const std::string
     {
         std::lock_guard<std::mutex> lock(mutex_);
         ignored = op == filament_op_seq_ && !filament_op_left_idle_ &&
-                  system_info_.action == AmsAction::IDLE;
+                  firmware_action_ == AmsAction::IDLE;
+        end_filament_op_locked(op);
     }
     if (ignored) {
         spdlog::warn("[AMS HappyHare] '{}' answered ok but never started", cmd);
         emit_event(kEventOperationIgnored, cmd);
     }
+    emit_event(EVENT_STATE_CHANGED);
 }
 
 AmsError AmsBackendHappyHare::do_select_slot(int slot_index) {
@@ -3098,11 +3198,22 @@ AmsError AmsBackendHappyHare::mark_gate_available(int slot_index) {
     return execute_gcode(mark_available_command(slot_index));
 }
 
+std::string AmsBackendHappyHare::eject_unavailable_reason(int slot_index) const {
+    if (get_slot_info(slot_index).status != SlotStatus::UNKNOWN) {
+        return {};
+    }
+    return lv_tr("Run Check Slot to see if this gate holds filament");
+}
+
 AmsError AmsBackendHappyHare::eject_lane(int slot_index) {
+    bool unloads_first = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        AmsError precondition = check_preconditions();
+        unloads_first = system_info_.filament_loaded && system_info_.current_slot == slot_index;
+        // Ejecting the loaded gate unloads the toolhead first, so a print
+        // refuses it as it refuses Unload.
+        AmsError precondition = check_preconditions(/*requires_toolhead_motion=*/unloads_first);
         if (!precondition) {
             return precondition;
         }
@@ -3114,9 +3225,17 @@ AmsError AmsBackendHappyHare::eject_lane(int slot_index) {
     }
 
     // MMU_EJECT fully ejects filament from the gate so the spool can be removed.
-    // If filament is loaded it acts like MMU_UNLOAD first, then ejects from gate.
-    spdlog::info("[AMS HappyHare] Ejecting gate {}", slot_index);
-    return execute_gcode("MMU_EJECT GATE=" + std::to_string(slot_index));
+    // On the loaded gate it runs MMU_UNLOAD first, which parks the toolhead, so
+    // that eject homes first and runs as a filament op. Happy Hare decides
+    // whether to eject from the position it read before that unload, so without
+    // FORCE=1 the loaded gate is only unloaded.
+    spdlog::info("[AMS HappyHare] Ejecting gate {}{}", slot_index,
+                 unloads_first ? " (unloading first)" : "");
+    std::string cmd = "MMU_EJECT GATE=" + std::to_string(slot_index);
+    if (unloads_first) {
+        return dispatch_filament_op(cmd + " FORCE=1");
+    }
+    return execute_gcode(cmd);
 }
 
 AmsError AmsBackendHappyHare::select_gate(int slot_index) {

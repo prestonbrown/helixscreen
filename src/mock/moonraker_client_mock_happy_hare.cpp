@@ -22,6 +22,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "hv/json.hpp"
@@ -522,15 +523,19 @@ HappyHareReply HappyHareSim::heater(const std::string& gcode) {
     return printed("Not in drying cycle and heater is off");
 }
 
+bool HappyHareSim::is_move_command(const std::string& gcode) {
+    const std::string cmd = gcode.substr(0, gcode.find_first_of(" \t\r\n"));
+    return cmd == "MMU_LOAD" || cmd == "MMU_UNLOAD" || cmd == "MMU_EJECT" || cmd == "MMU_SELECT" ||
+           cmd == "MMU_SELECT_BYPASS" || cmd == "MMU_HOME" || cmd == "MMU_CHANGE_TOOL" ||
+           (cmd.size() >= 2 && cmd[0] == 'T' &&
+            cmd.find_first_not_of("0123456789", 1) == std::string::npos);
+}
+
 HappyHareReply HappyHareSim::command(const std::string& gcode) {
     const std::string cmd = gcode.substr(0, gcode.find_first_of(" \t\r\n"));
     const int num_gates = static_cast<int>(gates_.size());
     const auto valid_gate = [&](std::optional<int> g) { return g && *g >= 0 && *g < num_gates; };
-    const bool moves = cmd == "MMU_LOAD" || cmd == "MMU_UNLOAD" || cmd == "MMU_EJECT" ||
-                       cmd == "MMU_SELECT" || cmd == "MMU_SELECT_BYPASS" || cmd == "MMU_HOME" ||
-                       cmd == "MMU_CHANGE_TOOL" ||
-                       (cmd.size() >= 2 && cmd[0] == 'T' &&
-                        cmd.find_first_not_of("0123456789", 1) == std::string::npos);
+    const bool moves = is_move_command(gcode);
     if (moves && busy_) {
         return refuse("MMU is busy");
     }
@@ -559,8 +564,8 @@ HappyHareReply HappyHareSim::command(const std::string& gcode) {
         if (int_param(gcode, "EXTRUDER_ONLY").value_or(0) != 0) {
             return move({{"Loading Ext", 7, gate_, tool_}, {"Idle", kPosLoaded, gate_, tool_}});
         }
-        const auto g = int_param(gcode, "GATE");
-        const int gate = g.value_or(gate_);
+        // Happy Hare's MMU_LOAD reads no GATE: it loads the selected gate.
+        const int gate = gate_;
         if (gate < 0 || gate >= num_gates) {
             return refuse("MMU_LOAD: no gate selected");
         }
@@ -591,6 +596,11 @@ HappyHareReply HappyHareSim::command(const std::string& gcode) {
         std::vector<HappyHareStep> steps;
         if (loaded() && gate == gate_) {
             append_unload(steps);
+            // Happy Hare reads "unloaded" before its unload: the loaded gate is
+            // ejected only with FORCE=1, else MMU_EJECT stops at the unload.
+            if (int_param(gcode, "FORCE").value_or(0) == 0) {
+                return move(std::move(steps));
+            }
         } else {
             steps.push_back({"Selecting", kPosUnloaded, gate, tool_for_gate(gate)});
         }
@@ -832,10 +842,31 @@ MoonrakerClientMock::Impl::gcode_happy_hare(const std::string& gcode) {
     for (const auto& step : reply.steps) {
         steps.emplace_back([apply, step] { apply(step, false); });
     }
-    play_console_steps(std::move(steps), kStepMs, [apply, final_step] {
+    auto wait = std::make_shared<HappyHareMoveWait>();
+    {
+        std::lock_guard<std::mutex> lock(hh_mutex_);
+        hh_started_move_ = wait;
+    }
+    play_console_steps(std::move(steps), kStepMs, [apply, final_step, wait] {
         apply(final_step, true);
         spdlog::info("[MoonrakerClientMock] Happy Hare: gate {} tool {} filament_pos {}",
                      final_step.gate, final_step.tool, final_step.filament_pos);
+        wait->ended = true;
+        if (auto on_end = std::exchange(wait->on_end, nullptr)) {
+            on_end();
+        }
     });
     return 0;
+}
+
+void MoonrakerClientMock::Impl::forget_happy_hare_move() {
+    std::lock_guard<std::mutex> lock(hh_mutex_);
+    hh_started_move_.reset();
+}
+
+std::shared_ptr<MoonrakerClientMock::Impl::HappyHareMoveWait>
+MoonrakerClientMock::Impl::playing_happy_hare_move() {
+    std::lock_guard<std::mutex> lock(hh_mutex_);
+    auto move = std::exchange(hh_started_move_, nullptr);
+    return move && !move->ended ? move : nullptr;
 }

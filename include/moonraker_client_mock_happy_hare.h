@@ -87,6 +87,9 @@ class HappyHareSim {
     /// Handle one G-code line. A move comes back as steps to play; anything else has
     /// already changed the state.
     HappyHareReply command(const std::string& gcode);
+    /// Whether @p gcode is a command that moves the selector or filament, which
+    /// Happy Hare answers only when the move ends.
+    [[nodiscard]] static bool is_move_command(const std::string& gcode);
     /// Apply one step of a move. The last step of a move clears busy().
     void apply(const HappyHareStep& step, bool last);
     /// A move is playing: Happy Hare refuses another until it ends.

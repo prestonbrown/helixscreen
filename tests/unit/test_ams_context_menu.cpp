@@ -7,6 +7,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
+#include "../test_helpers/happy_hare_test_fixtures.h"
 #include "core/update_queue.h"
 #include "helix/ui/text_metrics.h"
 #include "test_helpers/backend_harness.h"
@@ -456,6 +457,41 @@ TEST_CASE("Snapmaker lane menu offers Unload and Load for filament parked in the
         CHECK(d.unload_enabled);
         CHECK_FALSE(d.can_load);
     }
+}
+
+TEST_CASE("Happy Hare's loaded gate offers Eject beside Unload", "[ams][context_menu][2330]") {
+    // MMU_EJECT on the selected gate unloads it first, so the loaded gate can be
+    // ejected from the screen; every other gate keeps its single button.
+    using UnloadMode = AmsContextMenuTestAccess::UnloadMode;
+    helix::test::RegisteredBackend<helix::AmsBackendHappyHareTestHelper> reg;
+    auto& hh = *reg;
+    hh.initialize_test_gates(4);
+    hh.set_running(true);
+    hh.feed_mmu_status({{"gate", 1},
+                        {"tool", 1},
+                        {"filament", "Loaded"},
+                        {"filament_pos", 10},
+                        {"action", "Idle"},
+                        {"gate_status", {1, 2, 1, 0}}});
+
+    const auto loaded = ops_for(hh, 1);
+    CHECK(loaded.unload_mode == UnloadMode::Unload);
+    CHECK(loaded.unload_enabled);
+    CHECK(loaded.eject_beside_unload);
+
+    const auto idle_gate = ops_for(hh, 2);
+    CHECK(idle_gate.unload_mode == UnloadMode::Eject);
+    CHECK_FALSE(idle_gate.eject_beside_unload);
+
+    const auto empty_gate = ops_for(hh, 3);
+    CHECK_FALSE(empty_gate.eject_beside_unload);
+
+    // A gate Happy Hare has not checked says why it offers no Eject.
+    CHECK(hh.eject_unavailable_reason(3).empty());
+    hh.feed_mmu_status({{"gate_status", {1, 2, 1, -1}}});
+    CHECK(ops_for(hh, 3).unload_mode == UnloadMode::Unavailable);
+    CHECK_FALSE(hh.eject_unavailable_reason(3).empty());
+    CHECK(hh.eject_unavailable_reason(2).empty());
 }
 
 TEST_CASE("Lane menus withdraw Unload while the toolhead is unaccounted",

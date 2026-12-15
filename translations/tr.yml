@@ -4569,6 +4569,7 @@ translations:
   ? "Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False."
   : "BLTOUCH_DEBUG COMMAND=reset komutunu çalıştırın; pimin serbestçe hareket ettiğini ve kabloların sağlam olduğunu kontrol edin. Klonlarda pin_up_touch_mode_reports_triggered ayarının False yapılması gerekebilir."
   "Run Calibration Wizard": "Kalibrasyon Sihirbazını Çalıştır"
+  Run Check Slot to see if this gate holds filament: "Bu geçitte filament olup olmadığını görmek için Yuvayı Kontrol Et'i çalıştırın"
   "Run Dangerous Macro?": "Tehlikeli Makro Çalıştırılsın mı?"
   "Run INDX setup": "INDX kurulumunu başlat"
   "Run Macro": "Makroyu çalıştır"

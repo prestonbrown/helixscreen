@@ -22,6 +22,7 @@
 #include "active_material_provider.h"
 #include "ams_backend.h"
 #include "ams_gate_selector.h"
+#include "ams_lane_nouns.h"
 #include "ams_narration_matcher.h"
 #include "ams_state.h"
 #include "ams_step_model.h"
@@ -34,6 +35,7 @@
 #include "core/observer_factory.h"
 #include "core/static_subject_registry.h"
 #include "core/subject.h"
+#include "display_numbering.h"
 #include "fault_surface_correlation.h"
 #include "filament_database.h"
 #include "filament_op_dispatch.h"
@@ -41,6 +43,7 @@
 #include "filament_op_heater.h"
 #include "filament_op_router.h"
 #include "filament_op_slot_resolver.h"
+#include "helix/ui/text_metrics.h"
 #include "helix_psram_attr.h"
 #include "lvgl.h"
 #include "moonraker_api.h"
@@ -373,8 +376,15 @@ HELIX_PSRAM_BSS helix::Subject s_check_gates_disabled{};
 HELIX_PSRAM_BSS helix::Subject s_load_hidden{};
 HELIX_PSRAM_BSS helix::Subject s_unload_hidden{};
 HELIX_PSRAM_BSS helix::Subject s_unload_picks{};
-// 1 while Load loads the bypass spool with no picker (load_takes_bypass_spool()).
+// 1 while Load loads a slot with no picker (direct_load_slot()).
 HELIX_PSRAM_BSS helix::Subject s_load_direct{};
+/// The direct Load's label: "Load", or "Load Gate 2" ("Gate 2" where that does not fit)
+/// when it loads a selected gate.
+HELIX_PSRAM_BSS helix::Subject s_load_direct_text{};
+HELIX_PSRAM_BSS char s_load_direct_text_buf[64];
+/// Check Slots' label, "Slots" where the whole one does not fit.
+HELIX_PSRAM_BSS helix::Subject s_check_gates_text{};
+HELIX_PSRAM_BSS char s_check_gates_text_buf[64];
 HELIX_PSRAM_BSS helix::Subject s_mount_hidden{};
 HELIX_PSRAM_BSS helix::Subject s_mount_disabled{};
 HELIX_PSRAM_BSS helix::Subject s_park_hidden{};
@@ -427,6 +437,8 @@ void reset_button_gating_subjects() {
     lv_subject_set_int(&s_stepper_shown, 0);
     lv_subject_set_int(&s_mounted_shown, 0);
     lv_subject_set_string(&s_mounted_text, "");
+    lv_subject_set_string(&s_load_direct_text, lv_tr("Load"));
+    lv_subject_set_string(&s_check_gates_text, lv_tr("Check Slots"));
 }
 
 void init_button_gating_subjects() {
@@ -448,6 +460,10 @@ void init_button_gating_subjects() {
     }
     s_action_reason.init_string(s_action_reason_buf, nullptr, sizeof(s_action_reason_buf), "");
     s_mounted_text.init_string(s_mounted_text_buf, nullptr, sizeof(s_mounted_text_buf), "");
+    s_load_direct_text.init_string(s_load_direct_text_buf, nullptr, sizeof(s_load_direct_text_buf),
+                                   "");
+    s_check_gates_text.init_string(s_check_gates_text_buf, nullptr, sizeof(s_check_gates_text_buf),
+                                   "");
     reset_button_gating_subjects();
     s_subjects.publish("ams_sidebar_unload_disabled", &s_unload_disabled);
     s_subjects.publish("ams_sidebar_load_disabled", &s_load_disabled);
@@ -457,6 +473,8 @@ void init_button_gating_subjects() {
     s_subjects.publish("ams_sidebar_unload_hidden", &s_unload_hidden);
     s_subjects.publish("ams_sidebar_unload_picks", &s_unload_picks);
     s_subjects.publish("ams_sidebar_load_direct", &s_load_direct);
+    s_subjects.publish("ams_sidebar_load_direct_text", &s_load_direct_text);
+    s_subjects.publish("ams_sidebar_check_gates_text", &s_check_gates_text);
     s_subjects.publish("ams_sidebar_mount_hidden", &s_mount_hidden);
     s_subjects.publish("ams_sidebar_mount_disabled", &s_mount_disabled);
     s_subjects.publish("ams_sidebar_park_hidden", &s_park_hidden);
@@ -557,6 +575,12 @@ void AmsOperationSidebar::register_callbacks_static() {
          [](lv_event_t* e) {
              if (auto* self = from_event(e)) {
                  self->handle_loaded_card_tap();
+             }
+         }},
+        {"ams_sidebar_action_resized",
+         [](lv_event_t* e) {
+             if (auto* self = from_event(e)) {
+                 self->fit_action_labels();
              }
          }},
         {"ams_sidebar_load_clicked",
@@ -1015,6 +1039,29 @@ void AmsOperationSidebar::update_check_gates_visibility() {
     }
     AmsBackend* backend = AmsState::instance().get_backend();
     lv_subject_set_int(&s_check_gates_shown, backend && backend->supports_gate_check() ? 1 : 0);
+}
+
+// Action Labels
+
+void AmsOperationSidebar::fit_action_labels() {
+    if (!s_gating_subjects_initialized || !sidebar_root_ || s_gating_owner != this) {
+        return;
+    }
+    // DECLARATIVE_OK: measured layout; which form shows depends on drawn text width.
+    auto label_of = [this](const char* name) {
+        lv_obj_t* btn = lv_obj_find_by_name(sidebar_root_, name);
+        return btn ? ui_button_get_label(btn) : nullptr;
+    };
+    const char* load = helix::ui::text_that_fits(
+        label_of("btn_load_bypass"), load_direct_full_.c_str(), load_direct_short_.c_str());
+    if (strcmp(lv_subject_get_string(&s_load_direct_text), load) != 0) {
+        lv_subject_set_string(&s_load_direct_text, load);
+    }
+    const char* check = helix::ui::text_that_fits(label_of("btn_check_gates"), lv_tr("Check Slots"),
+                                                  lv_tr("Slots"));
+    if (strcmp(lv_subject_get_string(&s_check_gates_text), check) != 0) {
+        lv_subject_set_string(&s_check_gates_text, check);
+    }
 }
 
 // Reset Button Label
@@ -1684,11 +1731,17 @@ AmsOperationSidebar::OpInputs AmsOperationSidebar::read_op_inputs() const {
 }
 
 namespace {
-/// Bypass is engaged, so the head is fed from the bypass spool and Load loads it, with no
-/// picker. handle_load(), Load's gating and its label all ask this.
-bool load_takes_bypass_spool() {
+/// The slot Load loads with no picker (resolve_direct_load_slot()). handle_load(), Load's
+/// gating and its label all ask this.
+std::optional<int> direct_load_slot() {
     const AmsBackend* backend = AmsState::instance().get_backend();
-    return backend && backend->is_bypass_active();
+    if (!backend) {
+        return std::nullopt;
+    }
+    const auto info = AmsState::instance().system_info();
+    return helix::ui::resolve_direct_load_slot(
+        info ? *info : AmsSystemInfo{}, backend->is_bypass_active(),
+        backend->supports_gate_select(), ToolState::instance().has_multiple_toolheads());
 }
 } // namespace
 
@@ -1698,12 +1751,21 @@ helix::ui::FilamentActionSet AmsOperationSidebar::read_filament_actions() const 
     AmsBackend* backend = AmsState::instance().get_backend();
     helix::ui::FilamentActionSet actions = helix::ui::decide_filament_actions(
         helix::ui::read_filament_head_view(backend, printer_state_, info.get()));
-    // With bypass engaged Load loads the bypass spool (handle_load()), so it answers to the
-    // bypass spool's own gating, as the spool's menu does, not the assigned lane's.
-    if (actions.load.visible && load_takes_bypass_spool()) {
+    // A Load with no picker answers to the gating of the slot it loads, as that slot's menu
+    // does, not the assigned lane's: the bypass spool's own, or the selected gate's.
+    const std::optional<int> direct = actions.load.visible ? direct_load_slot() : std::nullopt;
+    if (direct && *direct == kExternalSpoolSlot) {
         actions.load.enabled = !helix::ui::read_external_spool_gating(
                                     backend, printer_state_.print_state().get_print_lifecycle())
                                     .load_disabled;
+        actions.load.reason.clear();
+    } else if (direct) {
+        helix::ui::OpButtonState lane = helix::ui::op_blocked_state(
+            info && info->is_busy(), printer_state_.print_state().get_print_lifecycle(),
+            backend->filament_ops_self_home());
+        lane.slot_has_filament = true;
+        lane.print_blocks_load = helix::ui::print_blocks_load_now(backend, printer_state_);
+        actions.load.enabled = !helix::ui::compute_op_button_gating(lane).load_disabled;
         actions.load.reason.clear();
     }
     return actions;
@@ -1737,7 +1799,18 @@ void AmsOperationSidebar::refresh_button_gating() {
     lv_subject_set_int(&s_unload_hidden, actions.unload.visible ? 0 : 1);
     lv_subject_set_int(&s_unload_disabled, actions.unload.enabled ? 0 : 1);
     lv_subject_set_int(&s_unload_picks, actions.unload_opens_picker ? 1 : 0);
-    lv_subject_set_int(&s_load_direct, load_takes_bypass_spool() ? 1 : 0);
+    const std::optional<int> direct = direct_load_slot();
+    lv_subject_set_int(&s_load_direct, direct ? 1 : 0);
+    const AmsBackend* direct_backend = AmsState::instance().get_backend();
+    if (direct && *direct >= 0 && direct_backend) {
+        load_direct_short_ = helix::ui::active_tool_lane_label(
+            helix::lane_noun_for(*direct_backend, *direct), *direct);
+        load_direct_full_ = fmt::format(fmt::runtime(lv_tr("Load {}")), load_direct_short_);
+    } else {
+        load_direct_full_ = lv_tr("Load");
+        load_direct_short_ = load_direct_full_;
+    }
+    fit_action_labels();
     lv_subject_set_int(&s_mount_hidden, actions.mount.visible ? 0 : 1);
     lv_subject_set_int(&s_mount_disabled, actions.mount.enabled ? 0 : 1);
     lv_subject_set_int(&s_park_hidden, actions.park.visible ? 0 : 1);
@@ -1820,18 +1893,17 @@ bool AmsOperationSidebar::refuse_if_busy_or_printing(bool load) const {
 }
 
 void AmsOperationSidebar::handle_load() {
-    // Outside bypass the picker opens on every printer: it names the slot the load will feed
-    // (each head's Assigned Tool slot), which on a one-head printer is the
-    // whole question. A load of any other slot is a slot tap.
     if (refuse_if_busy_or_printing(/*load=*/true)) {
         return;
     }
-    // With bypass engaged the head is fed from the bypass spool: Load loads it, as the bypass
-    // spool's own Load does. A lane is still a slot tap away.
-    if (load_takes_bypass_spool()) {
-        handle_load_with_preheat(kExternalSpoolSlot);
+    // With bypass engaged Load loads the bypass spool, as its own Load does; with a gate
+    // selected and nothing loaded it loads that gate. Any other lane is still a slot tap away.
+    if (const std::optional<int> direct = direct_load_slot()) {
+        handle_load_with_preheat(*direct);
         return;
     }
+    // Otherwise the picker opens on every printer: it names the slot the load will feed
+    // (each head's Assigned Tool slot), which on a one-head printer is the whole question.
     open_head_picker(HeadPickOp::Load);
 }
 
@@ -2186,8 +2258,9 @@ void AmsOperationSidebar::handle_load_with_preheat(int slot_index) {
         return;
     }
     helix::usage::count(helix::usage::Action::FilamentLoadUi);
-    start_operation(plan.ams_call == helix::ui::AmsCall::Load ? StepOperationType::LOAD_FRESH
-                                                              : StepOperationType::LOAD_SWAP,
+    start_operation(helix::ui::load_is_swap(plan, info, caps, slot_index)
+                        ? StepOperationType::LOAD_SWAP
+                        : StepOperationType::LOAD_FRESH,
                     slot_index);
 
     // The backend's load homes inside its own ensure_homed_then() once the

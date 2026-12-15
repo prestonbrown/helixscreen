@@ -168,8 +168,9 @@ struct BackendCaps {
         // and backend agree (#968).
         //
         // Exempt: a backend whose load_filament() clears the seated lane itself
-        // (AFC's `CHANGE_TOOL LANE={n}`) gets the Load. Its change_tool() may only
-        // mount a head and move no filament.
+        // gets the Load: AFC's `CHANGE_TOOL LANE={n}` (its change_tool() may only
+        // mount a head and move no filament), and Happy Hare, whose load picks
+        // the tool mapped to the gate the way its own MMU_CHANGE_TOOL GATE= does.
         //
         // An unmapped target slot has no tool number to change to, so it falls
         // through to the plain load below rather than synthesising an unload.
@@ -185,11 +186,8 @@ struct BackendCaps {
         //     toolchange verb (unload + load).
         //   - CFS cannot reach it — its slots are mapped 1:1 to tools, so
         //     mapped_tool is never < 0.
-        // Happy Hare is the one backend whose load_filament() is a plain
-        // `MMU_LOAD GATE={n}`, and it is also the one the UI is forbidden to help:
-        // allows_implicit_chaining() is false there precisely so the screen sends
-        // one command per user action and lets the firmware refuse (#1229). An
-        // unasked-for eject is the harm that rule exists to prevent.
+        //   - Happy Hare cannot reach it: it swaps the seated lane itself, and
+        //     refuses an unmapped gate the selector is not on up front.
         if (caps.needs_unload_before_load && !caps.load_swaps_seated_lane &&
             sys.current_slot != target_slot) {
             const SlotInfo* slot_info = sys.get_slot_global(target_slot);
@@ -205,6 +203,18 @@ struct BackendCaps {
         return {FilamentTier::Macro, FilamentRefusal::None, AmsCall::None, target_slot};
     }
     return {FilamentTier::RawGcode, FilamentRefusal::None, AmsCall::None, target_slot};
+}
+
+/// Whether this load replaces a lane seated at the toolhead: a tool change, or a
+/// Load on a backend whose load clears the seated lane itself. The step bar
+/// shows a swap's steps for it.
+[[nodiscard]] inline bool load_is_swap(const FilamentOpPlan& plan, const AmsSystemInfo& sys,
+                                       const BackendCaps& caps, int target_slot) {
+    if (plan.ams_call == AmsCall::ChangeTool) {
+        return true;
+    }
+    return plan.ams_call == AmsCall::Load && caps.load_swaps_seated_lane && sys.filament_loaded &&
+           sys.current_slot != target_slot;
 }
 
 /// Whether a plan runs on whichever head is mounted. The macro and raw-gcode

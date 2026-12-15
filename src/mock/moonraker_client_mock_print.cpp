@@ -62,12 +62,23 @@ void register_print_handlers(std::unordered_map<std::string, MethodHandler>& reg
 
         // A MedusaHC swap blocks its script until the docks confirm it, so a
         // run that starts one stops there and is answered when the swap ends.
+        self->impl().forget_happy_hare_move();
         MoonrakerClientMock::Impl::GcodeScriptRun run =
             self->impl().run_gcode_script_lines(script, 0);
         if (run.result == 0 && run.resume_at != std::string::npos) {
             self->impl().hold_medusa_reply(script, run.resume_at,
                                            self->impl().current_send_intent(),
                                            std::move(success_cb), std::move(error_cb));
+            return true;
+        }
+        // Happy Hare answers a move (MMU_LOAD, T<n>, MMU_EJECT...) when it ends;
+        // a refusal a test forces answers at once, as Klipper's does.
+        if (auto move = self->impl().playing_happy_hare_move();
+            move && !self->impl().forced_gcode_error_pending(script)) {
+            move->on_end = [self, script, run, intent = self->impl().current_send_intent(),
+                            success_cb, error_cb] {
+                self->impl().answer_gcode_script(script, run, intent, success_cb, error_cb);
+            };
             return true;
         }
         self->impl().answer_gcode_script(script, run, self->impl().current_send_intent(),

@@ -145,6 +145,9 @@ class RecordingBackend : public helix::AmsBackendMock {
     [[nodiscard]] helix::BackendTraits traits() const override {
         helix::BackendTraits t = helix::AmsBackendMock::traits();
         t.filament_ops_self_home = self_homes_;
+        // A seated swap goes through change_tool() here, the planner's swap arm
+        // these cases drive; the mock's Happy Hare persona swaps inside its load.
+        t.load_swaps_seated_lane = false;
         return t;
     }
 

@@ -4632,6 +4632,7 @@ translations:
   ? Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False.
   : BLTOUCH_DEBUG COMMAND=reset ausführen und prüfen, ob sich der Stift frei bewegt und die Verkabelung in Ordnung ist. Klone benötigen eventuell pin_up_touch_mode_reports_triggered auf False.
   Run Calibration Wizard: 'Kalibrierungsassistent starten'
+  Run Check Slot to see if this gate holds filament: "Slot prüfen ausführen, um zu sehen, ob dieses Gate Filament hat"
   Run Dangerous Macro?: Gefährliches Makro ausführen?
   Run INDX setup: INDX-Einrichtung starten
   Run Macro: Makro ausführen

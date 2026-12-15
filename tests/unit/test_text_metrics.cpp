@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <climits>
 #include <cmath>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 
@@ -68,6 +69,32 @@ TEST_CASE_METHOD(LVGLTestFixture, "show_label_that_fits falls back when the full
     helix::ui::show_label_that_fits(full, fallback);
     CHECK(lv_obj_is_hidden(full));
     CHECK_FALSE(lv_obj_is_hidden(fallback));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "text_that_fits keeps the short form when the full one overflows",
+                 "[text_metrics]") {
+    lv_obj_t* label = lv_label_create(test_screen());
+    lv_obj_set_style_pad_all(label, 0, LV_PART_MAIN);
+    lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_DOTS);
+    const char* full = "Load Gate 0";
+    const char* fallback = "Gate 0";
+    const int32_t needed =
+        helix::ui::text_width(full, lv_obj_get_style_text_font(label, LV_PART_MAIN));
+
+    // Exactly the room the text needs: the full form.
+    lv_obj_set_width(label, needed);
+    lv_obj_update_layout(label);
+    CHECK(std::string(helix::ui::text_that_fits(label, full, fallback)) == full);
+
+    // One pixel short: the short form, which keeps the number.
+    lv_obj_set_width(label, needed - 1);
+    lv_obj_update_layout(label);
+    CHECK(std::string(helix::ui::text_that_fits(label, full, fallback)) == fallback);
+
+    // Not laid out yet: no room, so the short form until a resize says otherwise.
+    lv_obj_t* fresh = lv_label_create(test_screen());
+    lv_obj_set_width(fresh, 0);
+    CHECK(std::string(helix::ui::text_that_fits(fresh, full, fallback)) == fallback);
 }
 
 LV_FONT_DECLARE(noto_sans_light_16);

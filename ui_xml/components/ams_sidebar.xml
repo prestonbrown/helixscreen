@@ -9,7 +9,7 @@
     Callbacks (registered by AmsOperationSidebar::register_callbacks_static()):
     - ams_sidebar_bypass_toggled: Bypass toggle switch
     - ams_sidebar_load_clicked: Load buttons (btn_load opens the head picker; btn_load_bypass,
-      shown while bypass is engaged, loads the bypass spool)
+      shown while bypass is engaged or a gate is selected, loads that with no picker)
     - ams_sidebar_mount_clicked / ams_sidebar_park_clicked: Mount and Park
     - ams_sidebar_unload_clicked: Unload buttons (btn_unload, btn_batch_unload)
     - ams_sidebar_reset_clicked: Reset button
@@ -191,8 +191,9 @@
       </lv_obj>
       <!-- Load opens the head picker on every printer: each row names the
            slot the load feeds (the head's Assigned Tool slot). While bypass is
-           engaged it loads the bypass spool with no picker, so btn_load_bypass
-           stands in its place, labelled without the ellipsis. Visibility,
+           engaged, or a selector sits on a gate with nothing loaded, it loads
+           that with no picker, so btn_load_bypass stands in its place, labelled
+           without the ellipsis. Visibility,
            disabled state and the reason line under the grid come from
            AmsOperationSidebar::refresh_button_gating(). -->
       <ui_button name="btn_load"
@@ -207,8 +208,9 @@
         <event_cb trigger="clicked" callback="ams_sidebar_load_clicked"/>
       </ui_button>
       <ui_button name="btn_load_bypass"
-                 variant="secondary" icon="arrow_down" text="Load" stacked_subject="ams_actions_stacked"
-                 stacked_if_eq="1" long_mode="dots" icon_hidden_subject="ams_actions_text_only" icon_hidden_if_eq="1">
+                 variant="secondary" icon="arrow_down" bind_text="ams_sidebar_load_direct_text"
+                 stacked_subject="ams_actions_stacked" stacked_if_eq="1" long_mode="dots"
+                 icon_hidden_subject="ams_actions_text_only" icon_hidden_if_eq="1">
         <style name="styles.action_cell"/>
         <bind_style_if name="styles.action_cell_text" cond="ams_actions_text_only eq 1"/>
         <bind_style_if name="styles.action_cell_stacked" cond="ams_actions_stacked eq 1"/>
@@ -216,6 +218,7 @@
         <bind_flag_if cond="ams_sidebar_load_hidden eq 1 or ams_sidebar_load_direct eq 0" flag="hidden"/>
         <bind_state_if_eq subject="ams_sidebar_load_disabled" state="disabled" ref_value="1"/>
         <event_cb trigger="clicked" callback="ams_sidebar_load_clicked"/>
+        <event_cb trigger="size_changed" callback="ams_sidebar_action_resized"/>
       </ui_button>
       <!-- Unload: with one head, btn_unload empties it in one tap. With several,
            btn_batch_unload opens the head picker, labelled with an ellipsis
@@ -293,8 +296,9 @@
            and unloads/reloads each lane to test its sensor - so a job owning the
            machine disables it via ams_sidebar_check_gates_disabled. -->
       <ui_button name="btn_check_gates"
-                 variant="secondary" icon="refresh" text="Check Slots" stacked_subject="ams_actions_stacked"
-                 stacked_if_eq="1" long_mode="dots" icon_hidden_subject="ams_actions_text_only" icon_hidden_if_eq="1">
+                 variant="secondary" icon="refresh" bind_text="ams_sidebar_check_gates_text"
+                 stacked_subject="ams_actions_stacked" stacked_if_eq="1" long_mode="dots"
+                 icon_hidden_subject="ams_actions_text_only" icon_hidden_if_eq="1">
         <style name="styles.action_cell"/>
         <bind_style_if name="styles.action_cell_text" cond="ams_actions_text_only eq 1"/>
         <bind_style_if name="styles.action_cell_stacked" cond="ams_actions_stacked eq 1"/>
@@ -302,6 +306,7 @@
         <bind_state_if_eq subject="ams_sidebar_check_gates_disabled" state="disabled" ref_value="1"/>
         <bind_flag_if_eq subject="ams_sidebar_check_gates_shown" flag="hidden" ref_value="0"/>
         <event_cb trigger="clicked" callback="ams_sidebar_check_gates_clicked"/>
+        <event_cb trigger="size_changed" callback="ams_sidebar_action_resized"/>
       </ui_button>
     </lv_obj>
     <!-- Why a filament action is unavailable (a manual unload, no assigned slot). Its line is

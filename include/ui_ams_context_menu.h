@@ -259,6 +259,8 @@ class AmsContextMenu : public ContextMenu {
     static char slot_bypass_text_buf_[64];
     // Check Slot (AmsBackend::supports_gate_check()): 0 hidden, 1 disabled, 2 enabled.
     static helix::Subject slot_gate_check_subject_;
+    // Eject beside Unload on the loaded lane: 0 hidden, 1 disabled, 2 enabled.
+    static helix::Subject slot_eject_shown_subject_;
     // 1 = the slot carries an assignment, so Clear Spool is offered.
     static helix::Subject slot_clear_shown_subject_;
     // Spoolman rows, 1 = shown. Snapshotted per show so the card is measured
@@ -295,6 +297,7 @@ class AmsContextMenu : public ContextMenu {
     // === Event Handlers ===
     void handle_load();
     void handle_unload();
+    void handle_eject();
     void handle_gate_check();
     void handle_preload();
     void handle_mount();
@@ -330,6 +333,8 @@ class AmsContextMenu : public ContextMenu {
         std::optional<bool> presence;    ///< slot_presence(), tri-state
         UnloadMode unload_mode = UnloadMode::Unavailable;
         bool unload_enabled = false;
+        /// The loaded lane also offers Eject (AmsBackend::ejects_loaded_lane()).
+        bool eject_beside_unload = false;
         bool can_load = false;
     };
 
@@ -439,6 +444,7 @@ class AmsContextMenu : public ContextMenu {
     static AmsContextMenu* get_active_instance();
     static void on_load_cb(lv_event_t* e);
     static void on_unload_cb(lv_event_t* e);
+    static void on_eject_cb(lv_event_t* e);
     static void on_gate_check_cb(lv_event_t* e);
     static void on_preload_cb(lv_event_t* e);
     static void on_mount_cb(lv_event_t* e);

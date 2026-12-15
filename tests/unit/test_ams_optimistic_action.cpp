@@ -47,6 +47,7 @@
 #include "test_helpers/scoped_shared_resource.h"
 #include "test_helpers/snapmaker_test_access.h"
 
+#include <algorithm>
 #include <chrono>
 #include <memory>
 #include <string>
@@ -86,6 +87,9 @@ class HhOptimisticBackend : public AmsBackendHappyHare {
         }
         system_info_.units.push_back(unit);
         system_info_.total_slots = 4;
+        // Happy Hare always publishes ttg_map; a gate the selector is not on
+        // loads through the tool mapped to it.
+        system_info_.tool_to_slot_map = {0, 1, 2, 3};
         running_ = true;
     }
 
@@ -350,13 +354,46 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
     let_watchdog_run();
     CHECK(shown_action() == AmsAction::HEATING);
 
-    // HH's first real signal drives from here on, including its Idle at the end.
+    // HH's first real signal drives from here on, through its Idle and answer at the end.
     hh.feed_mmu({{"action", "Unloading"}});
     let_watchdog_run();
     CHECK(shown_action() == AmsAction::UNLOADING);
     CHECK(AmsState::instance().is_filament_operation_active());
 
     hh.feed_mmu({{"action", "Idle"}});
+    api_.ack_held();
+    let_watchdog_run();
+    CHECK(shown_action() == AmsAction::IDLE);
+}
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "Happy Hare load: the step list runs forward once through HH's Idle gaps",
+                 "[ams][optimistic_action][happy_hare][2329]") {
+    // Happy Hare's frames for a load from another gate: it selects, goes Idle,
+    // loads, heats again inside its extruder load, purges, and answers at the end.
+    auto& hh = build_hh();
+    api_.hold_acks = true;
+    hot_nozzle();
+    sidebar_->handle_load_with_preheat(1);
+    REQUIRE(api_.sent == std::vector<std::string>{"T1"});
+
+    lv_subject_t* shown = lv_xml_get_subject(nullptr, "ams_sidebar_stepper_shown");
+    REQUIRE(shown != nullptr);
+    lv_subject_t* step = AmsState::instance().get_toolchange_step_subject();
+    int furthest = lv_subject_get_int(step);
+    for (const char* frame : {"Selecting", "Idle", "Loading", "Loading Ext", "Heating",
+                              "Loading Ext", "Purging", "Idle"}) {
+        INFO(frame);
+        hh.feed_mmu({{"action", frame}});
+        let_watchdog_run();
+        CHECK(shown_action() != AmsAction::IDLE);
+        CHECK(lv_subject_get_int(shown) == 1);
+        CHECK(lv_subject_get_int(step) >= furthest);
+        furthest = std::max(furthest, lv_subject_get_int(step));
+    }
+    CHECK(furthest > 0);
+
+    api_.ack_held();
     let_watchdog_run();
     CHECK(shown_action() == AmsAction::IDLE);
 }
@@ -568,7 +605,7 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
     set_nozzle(220, 220);
     CHECK_FALSE(heater_.get().pending());
     REQUIRE(api_.sent.size() == 1);
-    CHECK(api_.sent[0].find("MMU_LOAD") != std::string::npos);
+    CHECK(api_.sent[0] == "T1"); // the selector is on no gate
 }
 
 TEST_CASE_METHOD(OptimisticSidebarFixture,
@@ -635,7 +672,7 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         api_.ack_held(); // the G28 answers about 19 s later
         settle_queue();
         REQUIRE(api_.sent.size() == 2);
-        CHECK(api_.sent[1].find("MMU_LOAD") != std::string::npos);
+        CHECK(api_.sent[1] == "T1");
         hh.feed_mmu({{"action", "Loading"}});
         hh.feed_mmu({{"action", "Idle"}});
         api_.ack_held();
@@ -677,7 +714,7 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         hh.feed_mmu({{"action", "Idle"}});
         settle();
         REQUIRE(api_.sent.size() == 1);
-        CHECK(api_.sent[0].find("GATE=1") != std::string::npos);
+        CHECK(api_.sent[0] == "T1");
     }
     SECTION("the firmware loaded the lane we wanted: nothing is sent") {
         hh.seat(1);
@@ -746,7 +783,7 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
 
     set_nozzle(220, 220);
     REQUIRE(api_.sent.size() == 1);
-    CHECK(api_.sent[0].find("MMU_LOAD") != std::string::npos);
+    CHECK(api_.sent[0] == "T1");
 }
 
 TEST_CASE_METHOD(OptimisticSidebarFixture,
@@ -766,7 +803,7 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
 
     set_nozzle(220, 220);
     REQUIRE(api_.sent.size() == 1);
-    CHECK(api_.sent[0].find("GATE=2") != std::string::npos);
+    CHECK(api_.sent[0] == "T2");
 }
 
 TEST_CASE_METHOD(OptimisticSidebarFixture,
@@ -1028,4 +1065,124 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
     helix::AmsStateTestAccess::age_optimistic_action(AmsState::instance(), std::chrono::minutes(2));
     let_watchdog_run();
     CHECK_FALSE(held());
+}
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "Happy Hare: ejecting the loaded gate homes first and runs as one operation",
+                 "[ams][optimistic_action][happy_hare][2330]") {
+    auto& hh = build_hh();
+    api_.hold_acks = true;
+    hh.seat(1);
+    hh.homed = false;
+
+    SECTION("the loaded gate") {
+        REQUIRE(hh.eject_lane(1).success());
+        REQUIRE(api_.sent == std::vector<std::string>{"G28"});
+        api_.ack_held();
+        settle_queue();
+        REQUIRE(api_.sent == std::vector<std::string>{"G28", "MMU_EJECT GATE=1 FORCE=1"});
+        // HH goes Idle between its unload and its eject; the answer ends it.
+        hh.feed_mmu({{"action", "Unloading"}});
+        hh.feed_mmu({{"action", "Idle"}});
+        CHECK(hh.get_system_info().action == AmsAction::UNLOADING);
+        api_.ack_held();
+        settle_queue();
+        CHECK(hh.get_system_info().action == AmsAction::IDLE);
+    }
+    SECTION("another gate moves no toolhead") {
+        REQUIRE(hh.eject_lane(2).success());
+        CHECK(api_.sent == std::vector<std::string>{"MMU_EJECT GATE=2"});
+    }
+    SECTION("a print refuses the loaded gate's eject, as it refuses Unload") {
+        state().update_from_status(nlohmann::json{{"print_stats", {{"state", "printing"}}}});
+        CHECK_FALSE(hh.eject_lane(1).success());
+        CHECK(api_.sent.empty());
+        state().update_from_status(nlohmann::json{{"print_stats", {{"state", "standby"}}}});
+    }
+}
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "Happy Hare: Load on a gate's menu loads that gate, through the planner",
+                 "[ams][optimistic_action][happy_hare][2328]") {
+    // The menu's Load reaches the sidebar's handle_load_with_preheat(), then
+    // plan_load(), then the backend. HH's MMU_LOAD loads only the selected gate.
+    struct Row {
+        const char* name;
+        int selector_gate;
+        int current_tool;
+        std::vector<int> ttg_map;
+        int target;
+        const char* sent;
+    };
+    const Row rows[] = {
+        {"#2328: selector on gate 3, load gate 0", 3, 3, {0, 1, 2, 3}, 0, "T0"},
+        {"the selected gate", 0, 0, {0, 1, 2, 3}, 0, "MMU_LOAD"},
+        {"two tools on the gate: the current one", 3, 1, {0, 0, 2, 3}, 0, "T1"},
+        {"two tools on the gate: else the lowest", 3, 3, {0, 0, 2, 3}, 0, "T0"},
+        {"no gate selected", -1, -1, {0, 1, 2, 3}, 2, "T2"},
+    };
+    for (const auto& row : rows) {
+        DYNAMIC_SECTION(row.name) {
+            auto& hh = build_hh();
+            hh.feed_mmu({{"gate", row.selector_gate},
+                         {"tool", row.current_tool},
+                         {"ttg_map", row.ttg_map},
+                         {"filament", "Unloaded"},
+                         {"filament_pos", 0},
+                         {"action", "Idle"}});
+            AmsState::instance().sync_from_backend();
+            helix::ui::UpdateQueue::instance().drain();
+            hot_nozzle();
+            sidebar_->handle_load_with_preheat(row.target);
+            helix::ui::UpdateQueue::instance().drain();
+            CHECK(api_.sent == std::vector<std::string>{row.sent});
+        }
+    }
+}
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "Happy Hare: the Idle-gap hold ends on an error and on a stop",
+                 "[ams][optimistic_action][happy_hare][2329]") {
+    auto& hh = build_hh();
+    SECTION("the command fails: HH's Idle reads Idle") {
+        api_.fail = {"T1"};
+        (void)hh.load_filament(1);
+        settle_queue(); // the refusal reaches the backend on the main thread
+        REQUIRE(api_.sent == std::vector<std::string>{"T1"});
+        hh.feed_mmu({{"action", "Idle"}});
+        CHECK(hh.get_system_info().action == AmsAction::IDLE);
+    }
+    SECTION("the backend stops with no answer: the hold goes with it") {
+        api_.hold_acks = true;
+        REQUIRE(hh.load_filament(1).success());
+        hh.feed_mmu({{"action", "Idle"}});
+        REQUIRE(hh.get_system_info().action == AmsAction::LOADING);
+        hh.stop();
+        CHECK(hh.get_system_info().action == AmsAction::IDLE);
+    }
+}
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "AFC: a Load on another lane while one is seated shows a swap's steps",
+                 "[ams][optimistic_action][afc][swap]") {
+    // AFC's load swaps the seated lane itself (CHANGE_TOOL LANE=), so the plan is
+    // a Load, and AFC's own frames name the run a LOAD_SWAP.
+    auto& afc = build<helix::AfcOptimisticBackend>();
+    SECTION("a lane is seated: a swap") {
+        afc.seat(1);
+        AmsState::instance().sync_from_backend();
+        hot_nozzle();
+        sidebar_->handle_load_with_preheat(2);
+        REQUIRE_FALSE(afc.sent.empty());
+        CHECK(AmsState::instance().get_active_step_operation() ==
+              helix::StepOperationType::LOAD_SWAP);
+    }
+    SECTION("nothing is seated: a fresh load") {
+        AmsState::instance().sync_from_backend();
+        hot_nozzle();
+        sidebar_->handle_load_with_preheat(2);
+        REQUIRE_FALSE(afc.sent.empty());
+        CHECK(AmsState::instance().get_active_step_operation() ==
+              helix::StepOperationType::LOAD_FRESH);
+    }
 }
