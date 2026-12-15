@@ -53,7 +53,12 @@ echo "systemctl $*" >> /var/log/e2e-systemctl.log
 unit=""
 for a in "$@"; do case "$a" in -*) ;; *) unit="$a" ;; esac; done
 case "$1" in
-    start|restart) touch "/run/e2e-active-$unit" ;;
+    start|restart)
+        if [ -e "/run/e2e-fail-start-$unit" ]; then
+            echo "Job for $unit.service failed because the control process exited with error code." >&2
+            exit 1
+        fi
+        touch "/run/e2e-active-$unit" ;;
     stop) rm -f "/run/e2e-active-$unit" ;;
     is-active) [ -e "/run/e2e-active-$unit" ] || exit 3 ;;
     is-enabled) [ -e "/run/e2e-enabled-$unit" ] || exit 1 ;;
@@ -542,6 +547,15 @@ $output"
     grep -q "FAIL Starting HelixScreen" "$(snap 1-install-fail-enable)/root/printer_data/logs/helixscreen-install.log" \
         || fail "the kept log has no FAIL marker"
     matches_golden fail-enable 1
+}
+
+@test "install.sh e2e: an update whose service never starts keeps the moonraker.conf copy" {
+    run_scenario_status install update-fail-start
+    contains "=== STEP 2: update-fail-start exit=1" "$output"
+    local s
+    s=$(snap 2-update-fail-start)
+    [ -f "$s/root/printer_data/config/moonraker.conf.bak.helixscreen" ] \
+        || fail "deleted the moonraker.conf copy of an install that never started"
 }
 
 # The tree and the changing systemctl calls step <n>-<name> left, compared
