@@ -579,3 +579,26 @@ print("\n".join(bad)); sys.exit(1 if bad else 0)
 PY
     [ "$status" -eq 0 ] || fail "$output"
 }
+
+@test "only a release published to stable replaces the root install.sh (#2312)" {
+    # The upload step's root install.sh block, run with s3cp recording its destination.
+    local block
+    block=$(python3 - "$YML" <<'PY'
+import sys, yaml
+steps = yaml.safe_load(open(sys.argv[1]))["jobs"]["upload-r2"]["steps"]
+run = next(s["run"] for s in steps if s.get("name") == "Upload artifacts and manifests to R2")
+start = run.index("# 3. Upload install.sh")
+end = run.index("esac", start) + len("esac")
+print(run[start:end])
+PY
+    )
+    [ -n "$block" ] || fail "no root install.sh block in the upload step"
+    for channels in "dev" "beta dev" "stable" "stable beta"; do
+        run bash -c 's3cp() { echo "PUT $2"; }; R2_BUCKET=b R2_PREFIX=; UPLOAD_CHANNELS="$1"; '"$block" _ "$channels"
+        [ "$status" -eq 0 ] || fail "$channels: $output"
+        case "$channels" in
+            *stable*) contains "PUT s3://b/install.sh" "$output" || fail "$channels: root not replaced" ;;
+            *) lacks "PUT s3://b/install.sh" "$output" || fail "$channels: root replaced" ;;
+        esac
+    done
+}

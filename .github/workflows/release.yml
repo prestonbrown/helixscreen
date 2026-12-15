@@ -2291,9 +2291,17 @@ jobs:
 
         # 3. Upload install.sh AFTER the manifest — it is not manifest-referenced,
         #    so a transient failure here must never gate release visibility.
-        echo "Uploading install.sh..."
-        s3cp installer/install.sh "s3://${R2_BUCKET}/${R2_PREFIX}install.sh" \
-          --content-type "text/x-shellscript"
+        #    The root copy is what the one-line install fetches on every channel, so only
+        #    a release published to stable replaces it; a beta or dev release keeps just
+        #    its versioned copy above (#2312).
+        case " $UPLOAD_CHANNELS " in
+          *" stable "*)
+            echo "Uploading install.sh..."
+            s3cp installer/install.sh "s3://${R2_BUCKET}/${R2_PREFIX}install.sh" \
+              --content-type "text/x-shellscript"
+            ;;
+          *) echo "Root install.sh left as is: this release is not published to stable (channels: ${UPLOAD_CHANNELS})." ;;
+        esac
 
         # 5. The HelixPrint plugin tarball beside the release's other artifacts,
         #    and the remote installer the app's plugin command fetches. Also after
