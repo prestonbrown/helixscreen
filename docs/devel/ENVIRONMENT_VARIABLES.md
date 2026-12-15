@@ -536,6 +536,8 @@ Drop the SDL window's title bar and borders. Decorations are kept by default so 
 HELIX_SDL_BORDERLESS=1 ./build/bin/helix-screen --test
 ```
 
+The desktop window is resizable either way, down to 272x272, the short side of the smallest layout. A drag reaches the layout through the same `SDL_WINDOWEVENT_RESIZED` handler, once the startup compensation has settled.
+
 **Android is unaffected:** that build path forces `SDL_WINDOW_FULLSCREEN_DESKTOP` and never consults this variable.
 
 ### `HELIX_REQUIRE_POINTER`

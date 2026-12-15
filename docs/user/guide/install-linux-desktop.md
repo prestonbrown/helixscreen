@@ -90,14 +90,16 @@ To skip typing the address, or to point a second window at another printer, give
 
 ### Window size
 
-The window opens at 800x480, the size of a typical printer touchscreen. Pick another size with `-s`, either a size name or exact pixels:
+The window opens at 800x480, the size of a typical printer touchscreen. Resize it like any other window, by dragging an edge or corner or by maximizing it, and the layout adapts to the new size the same way it does on a printer's screen. Make it taller than it is wide and the portrait layout takes over. The window can't be made smaller than 272x272. While a dialog or the on-screen keyboard is open, the layout waits until it closes.
+
+To open the window at another size, use `-s`, either a size name or exact pixels:
 
 ```bash
 ~/.local/share/helixscreen/bin/helix-screen -s 1024x600
 ~/.local/share/helixscreen/bin/helix-screen -s large
 ```
 
-Size names are `micro`, `tiny`, `small`, `medium`, `large` and `xlarge`. The layout adapts to the size you choose, the same way it does on a printer's screen.
+Size names are `micro`, `tiny`, `small`, `medium`, `large` and `xlarge`.
 
 ### Keyboard and mouse
 
