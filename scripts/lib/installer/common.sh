@@ -1238,6 +1238,17 @@ retire_legacy_config_backups() {
     done
 }
 
+# The copies of printer files this run took before editing them, one path a
+# line. Nothing reads them back: cleanup_install_copies deletes them once the
+# install is verified.
+INSTALL_COPIES=""
+
+# Record copy $1 for cleanup_install_copies.
+note_install_copy() {
+    INSTALL_COPIES="${INSTALL_COPIES}${1}
+"
+}
+
 # The directories Config::init searches for a rolling settings backup, one per
 # line: the StateDirectory, then each HOME/.helixscreen the service may run with
 # (config_backup_primary/fallback, include/app_constants.h). A desktop install

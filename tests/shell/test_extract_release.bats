@@ -25,6 +25,8 @@ setup() {
     export INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
     export SUDO=""
     export BACKUP_CONFIG=""
+    # cleanup_old_install sweeps every rollback mount; keep it off the host.
+    export HELIX_ROLLBACK_CANDIDATES="$BATS_TEST_TMPDIR/no-rollback-mount"
 
     mkdir -p "$TMP_DIR"
 }
@@ -305,6 +307,15 @@ setup_existing_install() {
     echo "old" > "${INSTALL_DIR}.old/bin/helix-screen"
     cleanup_old_install
     [ ! -d "${INSTALL_DIR}.old" ]
+}
+
+@test "cleanup_old_install: an empty INSTALL_DIR removes nothing from the working directory" {
+    mkdir -p "$BATS_TEST_TMPDIR/cwd/.old"
+    cd "$BATS_TEST_TMPDIR/cwd"
+    INSTALL_DIR=""
+    run cleanup_old_install
+    [ "$status" -eq 0 ]
+    [ -d "$BATS_TEST_TMPDIR/cwd/.old" ] || fail "removed ./.old"
 }
 
 @test "cleanup_old_install: keeps .old when config missing after upgrade" {

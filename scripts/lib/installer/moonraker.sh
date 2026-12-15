@@ -181,6 +181,14 @@ moonraker_asset_name_support_in() {
     echo "undetermined"
 }
 
+# Copy conf $1 aside as <conf>.bak.helixscreen before an edit. The copy is
+# deleted once the install is verified (cleanup_install_copies).
+copy_conf_before_edit() {
+    $(file_sudo "$1") cp "$1" "$1.bak.helixscreen" 2>/dev/null &&
+        note_install_copy "$1.bak.helixscreen"
+    return 0
+}
+
 # Find moonraker.conf
 # Returns: path to moonraker.conf or empty string
 #
@@ -607,8 +615,7 @@ add_update_manager_section() {
 
     fs=$(file_sudo "$conf")
 
-    # Create backup
-    $fs cp "$conf" "${conf}.bak.helixscreen" 2>/dev/null || true
+    copy_conf_before_edit "$conf"
 
     # Append configuration
     if [ "$form" = off ]; then
@@ -780,7 +787,7 @@ disable_system_updates_on_buildroot() {
 
     local fs
     fs=$(file_sudo "$conf")
-    $fs cp "$conf" "${conf}.bak.helixscreen" 2>/dev/null || true
+    copy_conf_before_edit "$conf"
 
     if has_bare_update_manager_section "$conf"; then
         # Merge: insert the key on the line right after the bare section header.
@@ -861,7 +868,7 @@ sync_update_manager_path() {
     log_info "Repointing update_manager path: ${current} -> ${want}"
     local fs
     fs=$(file_sudo "$conf")
-    $fs cp "$conf" "${conf}.bak.helixscreen" 2>/dev/null || true
+    copy_conf_before_edit "$conf"
 
     $fs awk -v want="$want" '
         /^\[update_manager helixscreen\]/ { in_section=1 }
@@ -900,7 +907,7 @@ sync_update_manager_channel() {
     log_info "Updating update_manager channel: ${current} -> ${want}"
     local fs
     fs=$(file_sudo "$conf")
-    $fs cp "$conf" "${conf}.bak.helixscreen" 2>/dev/null || true
+    copy_conf_before_edit "$conf"
 
     $fs awk -v want="$want" '
         /^\[update_manager helixscreen\]/ { in_section=1 }
@@ -929,7 +936,7 @@ cleanup_unsupported_options() {
     log_info "Removing unsupported options from [update_manager helixscreen]"
     local fs
     fs=$(file_sudo "$conf")
-    $fs cp "$conf" "${conf}.bak.helixscreen" 2>/dev/null || true
+    copy_conf_before_edit "$conf"
 
     # Remove matching key: lines within the helixscreen section.
     # persistent_files also has indented continuation lines (4-space indent).
