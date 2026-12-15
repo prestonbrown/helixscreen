@@ -205,6 +205,34 @@ _trigger_error_handler() {
     [ ! -x "$old_script" ]
 }
 
+@test "reenable_disabled_services: this run's backup wins over an earlier run's" {
+    local old_script="$BATS_TEST_TMPDIR/S_old"
+    local new_script="$BATS_TEST_TMPDIR/S_new"
+    touch "$old_script" "$new_script"
+    chmod -x "$old_script" "$new_script"
+    local roomy="$BATS_TEST_TMPDIR/mnt/UDISK"
+    mkdir -p "${INSTALL_DIR}.old/config" "$roomy/helixscreen-rollback/helixscreen/config"
+    echo "sysv-chmod:$old_script" > "${INSTALL_DIR}.old/config/.disabled_services"
+    echo "sysv-chmod:$new_script" > "$roomy/helixscreen-rollback/helixscreen/config/.disabled_services"
+    HELIX_ROLLBACK_CANDIDATES="$roomy"
+    INSTALL_BACKUP="$roomy/helixscreen-rollback/helixscreen"
+
+    reenable_disabled_services
+
+    [ -x "$new_script" ]
+    [ ! -x "$old_script" ]
+}
+
+@test "_disabled_services_ledger_candidates: this run's backup is listed once" {
+    INSTALL_BACKUP="${INSTALL_DIR}.old"
+
+    run _disabled_services_ledger_candidates
+
+    [ "$status" -eq 0 ]
+    [ "$(printf '%s\n' "$output" | grep -cxF "${INSTALL_DIR}.old/config/.disabled_services")" -eq 1 ] \
+        || fail "listed other than once: $output"
+}
+
 # --- Precedence: a live ledger must win over a stranded one ---
 
 @test "reenable_disabled_services: the live per-install ledger wins over a stranded clean-keep carry" {

@@ -362,7 +362,7 @@ helix_pd_helix_dir() {
 # rather than probed with an empty prefix.
 # Args: $1 = ledger file name, $2 = "wide" to include the backup forms
 _ledger_candidates() {
-    local _name="$1" _pd_config="" _timestamped_old _rollback_mount _kept_tree
+    local _name="$1" _pd_config="" _timestamped_old _rollback_mount _kept_tree _backup_form _backup_ledger=""
     if type klipper_config_dir >/dev/null 2>&1; then
         _pd_config="$(klipper_config_dir)"
     fi
@@ -372,20 +372,31 @@ _ledger_candidates() {
         [ "$_name" = ".disabled_services" ] && echo "${_pd_config}/${_name}.clean-keep"
     fi
     [ "${2:-}" = "wide" ] || return 0
-    echo "${INSTALL_DIR}.old/config/${_name}"
-    # backup_install_dir_for_update names a backup .old.<seconds> when .old is
-    # taken, and both it and cleanup_old_install keep one holding settings.
-    _numbered_dirs_newest_first "${INSTALL_DIR}.old." | while IFS= read -r _timestamped_old; do
-        echo "${_timestamped_old}/config/${_name}"
-    done
-    for _rollback_mount in ${HELIX_ROLLBACK_CANDIDATES:-$HELIX_ROLLBACK_CANDIDATES_DEFAULT}; do
-        echo "${_rollback_mount}/helixscreen-rollback/helixscreen/config/${_name}"
-        # The trees cleanup_old_install moved aside because they held their
-        # own settings: <mount>/helixscreen-rollback.kept.<n> is the tree itself.
-        _numbered_dirs_newest_first "${_rollback_mount%/}/helixscreen-rollback.kept." |
-            while IFS= read -r _kept_tree; do
-                echo "${_kept_tree}/config/${_name}"
-            done
+    # This run's backup (release.sh's INSTALL_BACKUP, set only during an
+    # install) is the newest of the backup forms, so it is read first and not
+    # again in its place below.
+    if [ -n "${INSTALL_BACKUP:-}" ]; then
+        _backup_ledger="${INSTALL_BACKUP}/config/${_name}"
+        echo "$_backup_ledger"
+    fi
+    {
+        echo "${INSTALL_DIR}.old/config/${_name}"
+        # backup_install_dir_for_update names a backup .old.<seconds> when .old is
+        # taken, and both it and cleanup_old_install keep one holding settings.
+        _numbered_dirs_newest_first "${INSTALL_DIR}.old." | while IFS= read -r _timestamped_old; do
+            echo "${_timestamped_old}/config/${_name}"
+        done
+        for _rollback_mount in ${HELIX_ROLLBACK_CANDIDATES:-$HELIX_ROLLBACK_CANDIDATES_DEFAULT}; do
+            echo "${_rollback_mount}/helixscreen-rollback/helixscreen/config/${_name}"
+            # The trees cleanup_old_install moved aside because they held their
+            # own settings: <mount>/helixscreen-rollback.kept.<n> is the tree itself.
+            _numbered_dirs_newest_first "${_rollback_mount%/}/helixscreen-rollback.kept." |
+                while IFS= read -r _kept_tree; do
+                    echo "${_kept_tree}/config/${_name}"
+                done
+        done
+    } | while IFS= read -r _backup_form; do
+        [ "$_backup_form" = "$_backup_ledger" ] || echo "$_backup_form"
     done
     return 0
 }
