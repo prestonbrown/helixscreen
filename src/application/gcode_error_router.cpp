@@ -528,12 +528,7 @@ void GcodeErrorRouter::show_deferred(const ErrorEvent& e, PresentAs how,
             return; // nothing was shown; do not count it
         break;
     case PresentAs::TOAST:
-        // A WARNING is a notice the user may ignore, so it draws as a warning
-        // toast; anything else is an error toast.
-        if (e.severity == ErrorSeverity::WARNING)
-            ui_notification_warning(short_form.c_str());
-        else
-            ui_notification_error(lv_tr("Klipper Error"), short_form.c_str(), /*modal=*/false);
+        ui_notification_error(lv_tr("Klipper Error"), short_form.c_str(), /*modal=*/false);
         break;
     case PresentAs::NONE:
         return;

@@ -30,12 +30,6 @@ struct GcodeErrorRouterTestAccess {
         r.on_notify_fault(method, msg);
     }
 
-    /// Presents an event the way a held toast does when its hold expires.
-    static void show_deferred(helix::GcodeErrorRouter& r, const helix::ErrorEvent& e,
-                              helix::PresentAs how, const std::string& short_form) {
-        r.show_deferred(e, how, short_form);
-    }
-
     /// Held presentations that actually fired, and which fault's spelling
     /// showed last (a coded event names its code, a prose event its text).
     static size_t deferred_shown_count(const helix::GcodeErrorRouter& r) {
