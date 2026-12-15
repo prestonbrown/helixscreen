@@ -79,7 +79,8 @@ void record_surfaced(const std::string& detail, bool as_modal = false);
 [[nodiscard]] bool modal_recently_surfaced_within(const std::string& detail);
 
 /// Whether `text` is `cause`, or `cause` behind a "<context>: " prefix,
-/// optionally followed by a "\nPausing print" line.
+/// optionally followed by a "Pausing print" line. Trailing whitespace and
+/// line endings are ignored.
 [[nodiscard]] bool only_wraps(const std::string& text, const std::string& cause);
 
 /// How many faults have been surfaced since startup. A caller that waits notes
