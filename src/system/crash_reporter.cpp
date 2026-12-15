@@ -269,6 +269,9 @@ CrashReporter::CrashReport CrashReporter::collect_report() {
     copy_field("kill_oom_invoker", report.kill.oom_invoker);
     copy_field("kill_oom_function", report.kill.oom_function);
     copy_field("kill_oom_order", report.kill.oom_order);
+    copy_field("kill_oom_constraint", report.kill.oom_constraint);
+    copy_field("kill_oom_memcg", report.kill.oom_memcg);
+    copy_field("kill_oom_memcg_limit_kb", report.kill.oom_memcg_limit_kb);
     copy_field("kill_peak_rss_kb", report.kill.peak_rss_kb);
     copy_field("kill_mem_total_kb", report.kill.mem_total_kb);
     copy_field("kill_mem_available_kb", report.kill.mem_available_kb);
@@ -453,6 +456,15 @@ nlohmann::json CrashReporter::report_to_json(const CrashReport& report) {
         }
         if (k.oom_order >= 0) {
             j["kill_oom_order"] = k.oom_order;
+        }
+        if (!k.oom_constraint.empty()) {
+            j["kill_oom_constraint"] = k.oom_constraint;
+        }
+        if (!k.oom_memcg.empty()) {
+            j["kill_oom_memcg"] = k.oom_memcg;
+        }
+        if (k.oom_memcg_limit_kb >= 0) {
+            j["kill_oom_memcg_limit_kb"] = k.oom_memcg_limit_kb;
         }
         if (k.peak_rss_kb >= 0) {
             j["kill_peak_rss_kb"] = k.peak_rss_kb;
@@ -662,6 +674,24 @@ std::string CrashReporter::oom_kill_summary(const CrashReport& report) {
     return out;
 }
 
+std::string CrashReporter::oom_scope_summary(const CrashReport& report) {
+    const auto& k = report.kill;
+    if (!k.is_oom() || k.oom_constraint.empty()) {
+        return {};
+    }
+    if (k.oom_constraint == "CONSTRAINT_NONE") {
+        return "the whole machine";
+    }
+    if (k.oom_constraint != "CONSTRAINT_MEMCG") {
+        return k.oom_constraint;
+    }
+    std::string out = k.oom_memcg.empty() ? "a memory cgroup" : "memory cgroup " + k.oom_memcg;
+    if (k.oom_memcg_limit_kb >= 0) {
+        out += ", limit " + std::to_string(k.oom_memcg_limit_kb) + " kB";
+    }
+    return out;
+}
+
 std::string CrashReporter::report_to_text(const CrashReport& report) {
     std::ostringstream ss;
 
@@ -677,6 +707,9 @@ std::string CrashReporter::report_to_text(const CrashReport& report) {
     }
     if (const std::string oom = oom_kill_summary(report); !oom.empty()) {
         ss << "Cause:     " << oom << "\n";
+        if (const std::string scope = oom_scope_summary(report); !scope.empty()) {
+            ss << "OOM scope: " << scope << "\n";
+        }
         if (report.kill.peak_rss_kb >= 0) {
             ss << "Peak RSS:  " << report.kill.peak_rss_kb << " kB";
             if (report.kill.mem_total_kb > 0) {
@@ -860,6 +893,9 @@ std::string CrashReporter::generate_github_url(const CrashReport& report) {
     }
     if (!oom.empty()) {
         body << "- **Cause:** " << oom << "\n";
+        if (const std::string scope = oom_scope_summary(report); !scope.empty()) {
+            body << "- **OOM scope:** " << scope << "\n";
+        }
     }
     if (!report.exception_what.empty()) {
         body << "- **Exception:** " << report.exception_what << "\n";

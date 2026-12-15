@@ -90,6 +90,9 @@ DeathRecord classify_death(const DeathFacts& facts);
 struct OomCounters {
     long long system = -1; ///< /proc/vmstat oom_kill: every OOM kill on the machine
     long long cgroup = -1; ///< oom_kill in this process's cgroup v2 memory.events
+    /// oom in the same memory.events: times this cgroup or one below it hit its memory
+    /// limit. oom_kill counts every kill of a member, a machine-wide OOM's too.
+    long long cgroup_limit = -1;
 };
 
 /// Longest task name and function name a kill record carries; the kernel's own limits
@@ -105,7 +108,15 @@ struct OomInvocation {
     std::string function; ///< a kworker's work function, else the first call-trace frame past
                           ///< the allocator ("usbnet_deferred_kevent"); "" when no trace
     int order = -1;       ///< the order of the allocation that failed; -1 when unknown
+    /// What bounded the OOM: "CONSTRAINT_MEMCG" for a memory cgroup's limit,
+    /// "CONSTRAINT_NONE" for the whole machine; "" when the report did not say.
+    std::string constraint;
+    std::string memcg; ///< the memory cgroup whose limit was hit ("/ext/firmware-config")
+    long long memcg_limit_kb = -1; ///< that cgroup's limit, from the report's "memory:" line
 };
+
+/// Longest memory cgroup path a kill record carries.
+inline constexpr size_t kOomMemcgMaxChars = 128;
 
 /// Finds, in a kernel log fed one line at a time, the OOM report that ended by killing
 /// one process. Holds one report's header at a time, so a whole kernel ring streams
@@ -255,16 +266,31 @@ void note_gpu_sample(KillEvidence& evidence, const GpuMemorySample& sample);
 /// the child as the victim (a counter also moves for a kill of any other process).
 bool killed_by_oom(const KillEvidence& evidence);
 
-/// killed_by_oom(), by the machine-wide OOM killer rather than the app's memory cgroup:
-/// the case where other processes are being killed too.
+/// Which OOM killer took the app.
+enum class OomScope {
+    None,   ///< not the OOM killer (killed_by_oom() is false)
+    Cgroup, ///< a memory cgroup's limit: the rest of the machine has memory
+    System, ///< the whole machine (or a cpuset or memory policy) ran out
+};
+
+/// The scope of an OOM kill. The kernel report's constraint decides when it was read
+/// (the "Memory cgroup out of memory" kill line counts as CONSTRAINT_MEMCG). Without
+/// it, the cgroup's limit-hit counter: a kill counter cannot tell, since a machine-wide
+/// OOM's kill of a cgroup member moves the member's oom_kill too.
+OomScope oom_scope(const KillEvidence& evidence);
+
+/// oom_scope() is System: the case where other processes are being killed too, so a
+/// relaunch waits out the episode.
 bool killed_by_system_oom(const KillEvidence& evidence);
 
 /// The record text for a SIGKILL death: signal 9, named SIGKILL, with each piece of
 /// evidence that is present as a number. kill_cause names the OOM killer only when an
-/// OOM-kill counter moved during the run, and is "unknown" otherwise: a `kill -9` and a
-/// stop timeout look the same from outside. The kernel's own account of the kill
-/// (kill_oom_invoker, kill_oom_function, kill_oom_order) follows when it was read; its
-/// task and function names are cut to a plain charset, so they can never start a line.
+/// OOM-kill counter moved during the run, oom_kill_in_cgroup or oom_kill_on_system by
+/// oom_scope(), and is "unknown" otherwise: a `kill -9` and a stop timeout look the same
+/// from outside. The kernel's own account of the kill (kill_oom_invoker,
+/// kill_oom_function, kill_oom_order, kill_oom_constraint, kill_oom_memcg,
+/// kill_oom_memcg_limit_kb) follows when it was read; its task, function and cgroup
+/// names are cut to a plain charset, so they can never start a line.
 /// kill_oom_victim_logged records whether the kernel log named the child. The meminfo
 /// lines that tell a full machine from free memory the failed allocation could not use
 /// (CMA) follow when /proc/meminfo has them, then the child's GPU memory, then the
@@ -284,7 +310,10 @@ std::string parse_psi_avg10(std::string_view pressure, std::string_view kind);
 /// ("/sys/fs/cgroup/system.slice/helixscreen.service"); "" when it has no v2 entry.
 std::string cgroup_v2_dir(std::string_view proc_cgroup);
 
-/// Read both OOM-kill counters for the calling process. A few small /proc and
+/// The cgroup counters of OomCounters from a cgroup v2 memory.events text.
+void read_memory_events(std::string_view memory_events, OomCounters& counters);
+
+/// Read the OOM counters for the calling process. A few small /proc and
 /// /sys reads, bounded.
 OomCounters read_oom_counters();
 

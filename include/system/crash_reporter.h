@@ -203,10 +203,13 @@ class CrashReporter {
         /// What the watchdog recorded about a SIGKILL: who sent it, and the kernel's
         /// own account when the OOM killer did. Empty for any other death.
         struct KillInfo {
-            std::string cause;        ///< "oom_kill_on_system", "oom_kill_in_cgroup" or "unknown"
-            std::string oom_invoker;  ///< the task whose allocation invoked the OOM killer
-            std::string oom_function; ///< the work function or first frame past the allocator
-            int oom_order = -1;       ///< order of the failed allocation; -1 unknown
+            std::string cause;          ///< "oom_kill_on_system", "oom_kill_in_cgroup" or "unknown"
+            std::string oom_invoker;    ///< the task whose allocation invoked the OOM killer
+            std::string oom_function;   ///< the work function or first frame past the allocator
+            int oom_order = -1;         ///< order of the failed allocation; -1 unknown
+            std::string oom_constraint; ///< "CONSTRAINT_MEMCG", "CONSTRAINT_NONE", ...
+            std::string oom_memcg;      ///< the memory cgroup whose limit was hit
+            long long oom_memcg_limit_kb = -1;
             long long peak_rss_kb = -1;
             long long mem_total_kb = -1;
             long long mem_available_kb = -1; ///< when the watchdog reaped the app
@@ -274,6 +277,15 @@ class CrashReporter {
      * same way (server/crash-worker/src/index.ts#oomKillSummary).
      */
     static std::string oom_kill_summary(const CrashReport& report);
+
+    /**
+     * @brief What the OOM killer was bounded by: "memory cgroup <path>, limit N kB",
+     *        "the whole machine", or another kernel constraint as recorded
+     *
+     * "" when the kernel's report was not read. The crash worker writes the same row
+     * (oomScopeSummary in server/crash-worker on main).
+     */
+    static std::string oom_scope_summary(const CrashReport& report);
 
     /**
      * @brief Generate a pre-filled GitHub issue URL (for QR code)
