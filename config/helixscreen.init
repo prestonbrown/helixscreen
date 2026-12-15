@@ -190,6 +190,7 @@ fi
 unset _no_splash
 
 # Platform hook defaults (no-ops). Platform-specific hook files override these.
+platform_place_service() { :; }
 platform_stop_competing_uis() { :; }
 platform_enable_backlight() { :; }
 platform_wait_for_services() { :; }
@@ -232,6 +233,11 @@ start() {
     fi
 
     echo "Starting $DESC..."
+
+    # Put this shell where the platform wants the service to run (a cgroup)
+    # before anything below forks: every helper, the splash, the launcher and
+    # the app inherit the placement from here.
+    platform_place_service
 
     # Platform-specific pre-start (e.g., flag files for firmware
     # coordination). Runs for its SIDE EFFECTS only, in a subshell: the
