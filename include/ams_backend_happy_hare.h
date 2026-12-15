@@ -139,6 +139,12 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend {
     /// Load, unload and tool change: ensure_homed_then() with an error leg that
     /// emits kEventError, which ends an operation Happy Hare never reported.
     AmsError dispatch_filament_op(std::string cmd);
+    /// The command that loads @p gate: MMU_LOAD for the selected gate, else
+    /// T<n> for a tool mapped to it; nullopt when no tool maps to it. Caller
+    /// holds mutex_.
+    [[nodiscard]] std::optional<std::string> load_command_locked(int gate) const;
+    /// The refusal for a gate load_command_locked() has no command for.
+    [[nodiscard]] AmsError gate_feeds_no_tool(int gate) const;
 
   public:
     // Recovery
@@ -153,6 +159,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend {
         t.supports_lane_preload = true;
         t.supports_gate_select = true;
         t.supports_gate_check = true;
+        // MMU_EJECT on the selected gate runs an unload first.
+        t.ejects_loaded_lane = true;
+        // load_filament() sends T<n> for a gate the selector is not on, which
+        // unloads the seated gate first.
+        t.load_swaps_seated_lane = true;
         // reset() sends bare MMU_HOME. With no FORCE_UNLOAD parameter Happy Hare
         // takes its automatic-unload branch whenever filament_pos is not UNLOADED,
         // so the filament comes out of the toolhead before the selector homes.
@@ -189,10 +200,16 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend {
      * that gate's status, and with LOADED=0 wipes the gate's spool info.
      */
     [[nodiscard]] static std::string build_recover_command(const RecoverStateRequest& request);
+    /// A gate the selector is not on loads through a tool mapped to it, so an
+    /// unmapped one is refused.
+    [[nodiscard]] AmsError can_load_lane(int slot_index) const override;
     AmsError eject_lane(int slot_index) override;
     [[nodiscard]] bool supports_lane_eject() const override {
         return true;
     }
+    /// A gate whose status Happy Hare has not checked offers no Eject until
+    /// Check Slot finds out what it holds.
+    [[nodiscard]] std::string eject_unavailable_reason(int slot_index) const override;
     /**
      * @brief Park a gate's filament ready for a later load (MMU_PRELOAD GATE=n).
      */
@@ -519,7 +536,14 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend {
     // Synthesize a toolchange step index from the current AmsAction and push it
     // to AmsState's step subject (deferred to the main thread). Happy Hare emits
     // no // narration, so the backend drives the bar itself. Caller holds mutex_.
-    void sync_narration_step();
+    void sync_narration_step(AmsAction action);
+    /// The action to publish for Happy Hare's @p reported one. Caller holds mutex_.
+    [[nodiscard]] AmsAction published_for_locked(AmsAction reported) const;
+    /// End in-flight op @p op: publish Happy Hare's own action again. Caller holds mutex_.
+    void end_filament_op_locked(uint64_t op);
+    /// Drop any in-flight hold: an answer that never comes (a dropped connection)
+    /// must not leave the backend reading busy. Caller holds mutex_.
+    void release_filament_op_hold_locked();
 
     /// What one printer.mmu frame accumulates while it is applied: what must
     /// happen once mutex_ is released.
@@ -754,6 +778,18 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend {
 
     // Dryer state (v4 - KMS/EMU hardware)
     DryerInfo dryer_info_;
+    /// The latest filament op dispatched. Guarded by mutex_.
+    uint64_t filament_op_seq_ = 0;
+    /// Our filament op is sent and not yet answered. Happy Hare answers only
+    /// when the command finishes, and goes Idle between its phases (a select,
+    /// then the load), so until the answer a non-filament action publishes
+    /// filament_op_action_ instead. Guarded by mutex_.
+    bool hh_op_unanswered_ = false;
+    /// The filament action an in-flight op publishes through Happy Hare's gaps:
+    /// its kind at dispatch, then the latest filament action it reported.
+    AmsAction filament_op_action_ = AmsAction::IDLE;
+    /// printer.mmu.action as reported, before any in-flight hold.
+    AmsAction firmware_action_ = AmsAction::IDLE;
     std::time_t dry_end_epoch_ = 0; ///< HelixScreen-initiated drying end (epoch s), 0 = none
     /// Humidity target of the cycle HelixScreen started, carried across a restart
     std::optional<float> dry_humidity_target_;

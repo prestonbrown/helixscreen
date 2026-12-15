@@ -215,6 +215,8 @@ class AmsContextMenu : public ContextMenu {
     // Clear error for a fault that outlived its dialog
     // (AmsBackend::has_clearable_fault()): 0 hidden, 1 disabled, 2 enabled.
     static lv_subject_t slot_clear_error_subject_;
+    // Eject beside Unload on the loaded lane: 0 hidden, 1 disabled, 2 enabled.
+    static lv_subject_t slot_eject_shown_subject_;
     static bool subjects_initialized_;
 
     // === Backend the menu's actions are gated on ===
@@ -243,6 +245,7 @@ class AmsContextMenu : public ContextMenu {
     // === Event Handlers ===
     void handle_load();
     void handle_unload();
+    void handle_eject();
     void handle_gate_check();
     void handle_preload();
     void handle_mount();
@@ -277,6 +280,8 @@ class AmsContextMenu : public ContextMenu {
         std::optional<bool> presence;    ///< slot_presence(), tri-state
         UnloadMode unload_mode = UnloadMode::Unavailable;
         bool unload_enabled = false;
+        /// The loaded lane also offers Eject (AmsBackend::ejects_loaded_lane()).
+        bool eject_beside_unload = false;
         bool can_load = false;
     };
 
@@ -386,6 +391,7 @@ class AmsContextMenu : public ContextMenu {
     static AmsContextMenu* get_active_instance();
     static void on_load_cb(lv_event_t* e);
     static void on_unload_cb(lv_event_t* e);
+    static void on_eject_cb(lv_event_t* e);
     static void on_gate_check_cb(lv_event_t* e);
     static void on_preload_cb(lv_event_t* e);
     static void on_mount_cb(lv_event_t* e);

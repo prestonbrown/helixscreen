@@ -18,6 +18,7 @@
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_cfs.h"
+#include "ams_backend_happy_hare.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_backend_toolchanger.h"
@@ -29,6 +30,7 @@
 #include "filament_variants.h"
 #include "plugin_menu.h"
 #include "printer_discovery.h"
+#include "test_helpers/happy_hare_test_access.h"
 #include "theme_manager.h"
 #include "toolchanger_addon.h"
 
@@ -492,6 +494,64 @@ TEST_CASE("Snapmaker lane menu offers Unload and Load for filament parked in the
         CHECK(d.unload_enabled);
         CHECK_FALSE(d.can_load);
     }
+}
+
+namespace {
+/// Happy Hare with four gates, running, fed through its real status parser.
+class HhMenuBackend : public helix::AmsBackendHappyHare {
+  public:
+    HhMenuBackend() : AmsBackendHappyHare(nullptr, nullptr) {
+        helix::HappyHareTestAccess::slots(*this).initialize("MMU", {"0", "1", "2", "3"});
+        helix::AmsUnit unit;
+        unit.name = "Happy Hare MMU";
+        unit.slot_count = 4;
+        for (int i = 0; i < 4; ++i) {
+            helix::SlotInfo slot;
+            slot.slot_index = i;
+            slot.global_index = i;
+            unit.slots.push_back(slot);
+        }
+        system_info_.units.push_back(unit);
+        system_info_.total_slots = 4;
+        running_ = true;
+    }
+    void feed_mmu_status(const nlohmann::json& mmu) {
+        handle_status_update(
+            nlohmann::json{{"params", nlohmann::json::array({{{"mmu", mmu}}, 0.0})}});
+    }
+};
+} // namespace
+
+TEST_CASE("Happy Hare's loaded gate offers Eject beside Unload", "[ams][context_menu][2330]") {
+    // MMU_EJECT on the selected gate unloads it first, so the loaded gate can be
+    // ejected from the screen; every other gate keeps its single button.
+    using UnloadMode = AmsContextMenuTestAccess::UnloadMode;
+    HhMenuBackend hh;
+    hh.feed_mmu_status({{"gate", 1},
+                        {"tool", 1},
+                        {"filament", "Loaded"},
+                        {"filament_pos", 10},
+                        {"action", "Idle"},
+                        {"gate_status", {1, 2, 1, 0}}});
+
+    const auto loaded = ops_for(hh, 1);
+    CHECK(loaded.unload_mode == UnloadMode::Unload);
+    CHECK(loaded.unload_enabled);
+    CHECK(loaded.eject_beside_unload);
+
+    const auto idle_gate = ops_for(hh, 2);
+    CHECK(idle_gate.unload_mode == UnloadMode::Eject);
+    CHECK_FALSE(idle_gate.eject_beside_unload);
+
+    const auto empty_gate = ops_for(hh, 3);
+    CHECK_FALSE(empty_gate.eject_beside_unload);
+
+    // A gate Happy Hare has not checked says why it offers no Eject.
+    CHECK(hh.eject_unavailable_reason(3).empty());
+    hh.feed_mmu_status({{"gate_status", {1, 2, 1, -1}}});
+    CHECK(ops_for(hh, 3).unload_mode == UnloadMode::Unavailable);
+    CHECK_FALSE(hh.eject_unavailable_reason(3).empty());
+    CHECK(hh.eject_unavailable_reason(2).empty());
 }
 
 TEST_CASE("Lane menus withdraw Unload while the toolhead is unaccounted",

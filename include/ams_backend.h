@@ -89,6 +89,7 @@ struct BackendTraits {
     bool supports_recover_with_state = false;
     bool supports_lane_preload = false;
     bool supports_force_eject = false;
+    bool ejects_loaded_lane = false;
     bool cold_lane_ops_refused_during_print = false;
     bool can_clear_unaccounted_toolhead = false;
     bool supports_gate_select = false;
@@ -2063,6 +2064,16 @@ class AmsBackend {
      */
     [[nodiscard]] bool supports_force_eject() const {
         return traits().supports_force_eject;
+    }
+
+    /**
+     * @brief Whether eject_lane() on the loaded lane unloads it first, then ejects
+     *
+     * The loaded lane's menu then offers Eject beside Unload, so pulling the
+     * spool out does not need the printer's own console.
+     */
+    [[nodiscard]] bool ejects_loaded_lane() const {
+        return traits().ejects_loaded_lane;
     }
 
     /**

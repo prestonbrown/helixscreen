@@ -2025,8 +2025,9 @@ void AmsOperationSidebar::handle_load_with_preheat(int slot_index) {
         heater && heater->refuse_while_heating(FilamentHeatOp::Load, this, "[AmsSidebar]")) {
         return;
     }
-    start_operation(plan.ams_call == helix::ui::AmsCall::Load ? StepOperationType::LOAD_FRESH
-                                                              : StepOperationType::LOAD_SWAP,
+    start_operation(helix::ui::load_is_swap(plan, info, caps, slot_index)
+                        ? StepOperationType::LOAD_SWAP
+                        : StepOperationType::LOAD_FRESH,
                     slot_index);
 
     // The backend's load homes inside its own ensure_homed_then() once the
