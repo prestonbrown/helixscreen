@@ -30,6 +30,7 @@
 #include "ams_state.h"
 #include "ams_step_operation.h"
 #include "ams_types.h"
+#include "fault_surface_correlation.h"
 #include "filament_op_heater.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lib/lvgl/src/misc/lv_timer_private.h"
@@ -664,10 +665,16 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
     std::vector<std::string> errors;
     helix::ui::set_test_notification_error_hook(
         [&errors](const std::string& msg) { errors.push_back(msg); });
+    // A drained callback can queue another; a few passes run the chain out.
+    auto drain_all = []() {
+        for (int i = 0; i < 4; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+        }
+    };
     auto settle = [&]() {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
+        drain_all();
         AmsState::instance().sync_from_backend();
-        helix::ui::UpdateQueue::instance().drain_until_empty();
+        drain_all();
     };
     set_nozzle(25, 0);
     sidebar_->handle_load_with_preheat(1);
@@ -691,6 +698,15 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         hh.feed_mmu({{"action", "Idle"}});
         settle();
         CHECK(api_.sent.empty());
+    }
+    SECTION("the firmware's load failed with a console fault: nothing is sent") {
+        // Happy Hare's failure goes Loading -> Idle; its `!!` reached the user.
+        helix::fault_surface_correlation::record_surfaced(
+            "Load sequence failed: filament did not reach the extruder");
+        hh.feed_mmu({{"action", "Idle"}});
+        settle();
+        CHECK(api_.sent.empty());
+        CHECK_FALSE(held());
     }
     CHECK(errors.empty());
     helix::ui::set_test_notification_error_hook(nullptr);

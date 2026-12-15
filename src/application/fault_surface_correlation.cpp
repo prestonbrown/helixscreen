@@ -48,6 +48,14 @@ void prune_locked() {
 
 } // namespace
 
+namespace {
+/// Every record_surfaced() ever made; never reset, so a waiter's snapshot holds.
+uint64_t& surfaced_total() {
+    static uint64_t total = 0;
+    return total;
+}
+} // namespace
+
 void record_surfaced(const std::string& detail) {
     if (detail.empty())
         return;
@@ -57,6 +65,12 @@ void record_surfaced(const std::string& detail) {
         entries().pop_front();
     }
     entries().push_back(Entry{detail, Clock::now()});
+    ++surfaced_total();
+}
+
+uint64_t surfaced_count() {
+    std::lock_guard<std::mutex> lock(mu());
+    return surfaced_total();
 }
 
 bool was_recently_surfaced(const std::string& detail) {

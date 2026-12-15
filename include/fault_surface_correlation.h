@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 /**
@@ -70,6 +71,10 @@ void record_surfaced(const std::string& detail);
 
 /// Whether `text` is `cause`, or `cause` behind a "<context>: " prefix.
 [[nodiscard]] bool only_wraps(const std::string& text, const std::string& cause);
+
+/// How many faults have been surfaced since startup. A caller that waits notes
+/// it and compares later: a change means a fault reached the user meanwhile.
+[[nodiscard]] uint64_t surfaced_count();
 
 /// Drop all records — for tests. Called from HelixTestFixture::reset_all().
 void clear_for_test();
