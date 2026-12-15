@@ -4785,6 +4785,7 @@ translations:
   Waiting for chamber {}°C: Waiting for chamber {}°C
   Waiting for the chamber to heat: Waiting for the chamber to heat
   Waiting for the filament system to report its state: Waiting for the filament system to report its state
+  Waiting for the hub's bowden length: Waiting for the hub's bowden length
   Waiting for the printer: Waiting for the printer
   Waiting for the printer's status; try again once it is connected: Waiting for the printer's status; try again once it is connected
   Waiting to read the printer's configuration from Klipper.: "Waiting to read the printer's configuration from Klipper."

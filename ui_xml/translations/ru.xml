@@ -4519,6 +4519,7 @@
   <translation tag="Waiting for chamber {}°C" ru="Ожидание камеры {}°C"/>
   <translation tag="Waiting for the chamber to heat" ru="Ожидание нагрева камеры"/>
   <translation tag="Waiting for the filament system to report its state" ru="Ожидание состояния системы филамента"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" ru="Ожидание длины боудена от хаба"/>
   <translation tag="Waiting for the printer" ru="Ожидание принтера"/>
   <translation tag="Waiting for the printer&apos;s status; try again once it is connected" ru="Ожидание состояния принтера; повторите попытку после подключения"/>
   <translation tag="Waiting to read the printer&apos;s configuration from Klipper." ru="Ожидание чтения конфигурации принтера из Klipper."/>

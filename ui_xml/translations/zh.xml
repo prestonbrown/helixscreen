@@ -4456,6 +4456,7 @@
   <translation tag="Waiting for chamber {}°C" zh="等待腔体 {}°C"/>
   <translation tag="Waiting for the chamber to heat" zh="正在等待腔室加热"/>
   <translation tag="Waiting for the filament system to report its state" zh="正在等待耗材系统报告状态"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" zh="正在等待集线器的波顿管长度"/>
   <translation tag="Waiting for the printer" zh="正在等待打印机"/>
   <translation tag="Waiting for the printer&apos;s status; try again once it is connected" zh="正在等待打印机状态；连接后请重试"/>
   <translation tag="Waiting to read the printer&apos;s configuration from Klipper." zh="正在等待从 Klipper 读取打印机配置。"/>

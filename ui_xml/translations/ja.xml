@@ -4456,6 +4456,7 @@
   <translation tag="Waiting for chamber {}°C" ja="チャンバー待機中 {}°C"/>
   <translation tag="Waiting for the chamber to heat" ja="チャンバーの加熱を待っています"/>
   <translation tag="Waiting for the filament system to report its state" ja="フィラメントシステムの状態報告を待機中"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" ja="ハブのボーデン長を待っています"/>
   <translation tag="Waiting for the printer" ja="プリンターを待っています"/>
   <translation tag="Waiting for the printer&apos;s status; try again once it is connected" ja="プリンターの状態を待っています。接続後にもう一度お試しください"/>
   <translation tag="Waiting to read the printer&apos;s configuration from Klipper." ja="Klipperからプリンターの設定を読み込むのを待っています。"/>

@@ -4883,6 +4883,7 @@ translations:
   Waiting for chamber {}°C: 'Aguardando a câmara {}°C'
   Waiting for the chamber to heat: Aguardando a câmara aquecer
   Waiting for the filament system to report its state: Aguardando o sistema de filamento informar seu estado
+  Waiting for the hub's bowden length: Aguardando o comprimento do bowden do hub
   Waiting for the printer: Aguardando a impressora
   Waiting for the printer's status; try again once it is connected: 'Aguardando o status da impressora; tente novamente quando ela estiver conectada'
   Waiting to read the printer's configuration from Klipper.: "Aguardando a leitura da configuração da impressora no Klipper."

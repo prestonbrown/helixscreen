@@ -4456,6 +4456,7 @@
   <translation tag="Waiting for chamber {}°C" es="Esperando la cámara {}°C"/>
   <translation tag="Waiting for the chamber to heat" es="Esperando a que la cámara se caliente"/>
   <translation tag="Waiting for the filament system to report its state" es="Esperando que el sistema de filamento informe su estado"/>
+  <translation tag="Waiting for the hub&apos;s bowden length" es="Esperando la longitud del bowden del hub"/>
   <translation tag="Waiting for the printer" es="Esperando a la impresora"/>
   <translation tag="Waiting for the printer&apos;s status; try again once it is connected" es="Esperando el estado de la impresora; inténtelo de nuevo cuando esté conectada"/>
   <translation tag="Waiting to read the printer&apos;s configuration from Klipper." es="Esperando para leer la configuración de la impresora desde Klipper."/>

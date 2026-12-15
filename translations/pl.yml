@@ -4737,6 +4737,7 @@ translations:
   Waiting for chamber {}°C: Oczekiwanie na komorę {}°C
   Waiting for the chamber to heat: Oczekiwanie na nagrzanie komory
   Waiting for the filament system to report its state: Oczekiwanie na stan systemu filamentu
+  Waiting for the hub's bowden length: Oczekiwanie na długość bowdena z huba
   Waiting for the printer: Oczekiwanie na drukarkę
   Waiting for the printer's status; try again once it is connected: Oczekiwanie na stan drukarki; spróbuj ponownie po połączeniu
   Waiting to read the printer's configuration from Klipper.: Oczekiwanie na odczyt konfiguracji drukarki z Klippera.

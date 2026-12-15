@@ -4923,6 +4923,7 @@ translations:
   Waiting for chamber {}°C: 'Attente de la chambre {}°C'
   Waiting for the chamber to heat: Attente du chauffage de la chambre
   Waiting for the filament system to report its state: En attente de l'état du système de filament
+  Waiting for the hub's bowden length: En attente de la longueur de bowden du hub
   Waiting for the printer: Attente de l'imprimante
   Waiting for the printer's status; try again once it is connected: 'En attente de l''état de l''imprimante ; réessayez une fois qu''elle est connectée'
   Waiting to read the printer's configuration from Klipper.: "En attente de la lecture de la configuration de l'imprimante depuis Klipper."
