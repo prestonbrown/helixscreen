@@ -7,12 +7,12 @@
 //
 // MoonrakerClient's header surface uses only the base class name, the
 // onopen/onmessage/onclose callback members, hv::EventLoopPtr as a ctor
-// parameter type, hv::TimerID, and setReconnect(). Skeletal declarations are
-// enough to PARSE the header. Declared-but-undefined is intentional: no ESP32
-// TU links against these — the real transport is helixnet's EspMoonrakerClient.
-// If a linker error ever demands one of these symbols, that means an ESP32 code
-// path is wrongly constructing the libhv client; fix the call site, don't
-// define the symbol here.
+// parameter type, hv::TimerID, setReconnect() and setConnectTimeout().
+// Skeletal declarations are enough to PARSE the header. Declared-but-undefined
+// is intentional: no ESP32 TU links against these — the real transport is
+// helixnet's EspMoonrakerClient. If a linker error ever demands one of these symbols, that means an
+// ESP32 code path is wrongly constructing the libhv client; fix the call site, don't define the
+// symbol here.
 #pragma once
 #include "Event.h"
 
@@ -33,6 +33,7 @@ class WebSocketClient {
     virtual ~WebSocketClient();
 
     void setReconnect(reconn_setting_t* setting);
+    void setConnectTimeout(int ms);
 
     std::function<void()> onopen;
     std::function<void()> onclose;

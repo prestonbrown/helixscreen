@@ -544,6 +544,7 @@ namespace hv {
 WebSocketClient::WebSocketClient(EventLoopPtr) {}
 WebSocketClient::~WebSocketClient() = default;
 void WebSocketClient::setReconnect(reconn_setting_t*) {}
+void WebSocketClient::setConnectTimeout(int) {}
 
 } // namespace hv
 
