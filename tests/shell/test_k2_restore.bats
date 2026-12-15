@@ -400,6 +400,23 @@ assert_kill_precedes_start() {
     contains "/etc/init.d/app enable" "$closing"
 }
 
+@test "k2 restore: install.sh --uninstall asks for a reboot only when the stock UI did not start" {
+    run in_bundle "$INSTALL_BUNDLE" "$MODULE_UNINSTALL_BODY"
+    [ "$status" -eq 0 ] || fail "exited $status: $output"
+    assert_sandboxed_run
+    event_line "rc app start" >/dev/null
+    contains "Re-enabled and started Creality stock UI" "$output"
+    lacks "reboot to start it" "$output"
+
+    reset_host
+    export RC_START_RC=1
+    run in_bundle "$INSTALL_BUNDLE" "$MODULE_UNINSTALL_BODY"
+    [ "$status" -eq 0 ] || fail "exited $status: $output"
+    assert_sandboxed_run
+    contains "reboot to start it" "$output"
+    lacks "Re-enabled and started" "$output"
+}
+
 # The caller's "restore incomplete" summary names both manual fixes, and the
 # run offers a reboot nowhere.
 assert_both_fixes_without_reboot() {
