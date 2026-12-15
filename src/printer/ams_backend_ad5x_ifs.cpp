@@ -3506,9 +3506,17 @@ AmsError AmsBackendAd5xIfs::enable_bypass() {
         // Saved before the write, so a write that lands and an app that dies
         // before the next frame still leave the user's values to restore.
         // Settings already feeding direct are not the user's: a second enable
-        // keeps the first one's record.
+        // keeps the first one's record. REMOVE_FILAMENT is the exception, as
+        // no direct-feed mode set before this one changed it.
         if (!zmod_direct_feed::feeds_direct(current)) {
             direct_feed_store_->save(current);
+        } else {
+            auto record = direct_feed_store_->load();
+            if (!record || !record->remove_filament) {
+                zmod_direct_feed::Settings kept = record.value_or(current);
+                kept.remove_filament = current.remove_filament;
+                direct_feed_store_->save(kept);
+            }
         }
         return send_bypass_write(zmod_direct_feed::enable_gcode(), true);
     }

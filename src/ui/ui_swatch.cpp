@@ -601,7 +601,7 @@ void bind_subject(lv_xml_parser_state_t* state, lv_obj_t* obj, const char* name,
 
 void bind_string_subject(lv_xml_parser_state_t* state, lv_obj_t* obj, const char* name,
                          lv_observer_cb_t cb, const char* attr) {
-    bind_subject(state, obj, name, cb, attr, {LV_SUBJECT_TYPE_STRING, LV_SUBJECT_TYPE_POINTER});
+    bind_subject(state, obj, name, cb, attr, {LV_SUBJECT_TYPE_STRING});
 }
 
 void swatch_paint_xml_apply(lv_xml_parser_state_t* state, const char** attrs) {

@@ -628,7 +628,7 @@ lines to the console; its `I=` parameter opens a dialog instead, so it is never 
 | `SILENT` (`silent`) | 0 | 0 colour dialog at print start; 1 no dialog, IFS on; **2 no dialog, IFS off** (`_IFS_OFF`: `SDCARD_ENABLE_FFM ENABLE=0`, motion sensor off, so the file's `T<n>` lines change nothing) | `_ZSDCARD_PRINT_FILE` (screen off) and `_PRINT_FILE` (native screen) → `SET_ZCOLOR SILENT=` |
 | `AUTOINSERT` (`autoinsert`) | 1 | 1 a spool pushed into a port is fed toward the head (`IFS_AUTOINSERT`); 0 nothing | `_IFS_AUTOINSERT`, on the IFS board's insert event |
 | `USE_TRASH_ON_PRINT` (`use_trash_on_print`) | 1 | 0 no chute purge; 1 purge into the chute; 2 travel to the chute, the slicer purges | the colour-change macros, which an IFS-off print never runs |
-| `REMOVE_FILAMENT` (`remove_filament`) | 0 | 0 nothing; 1 unload the head through the IFS at print end (`IFS_REMOVE_CURRENT_PRUTOK`); in direct feed that marks a finished print failed (#2331) | `END_PRINT` |
+| `REMOVE_FILAMENT` (`remove_filament`) | 0 | 0 nothing; 1 unload the head through the IFS at print end (`IFS_REMOVE_CURRENT_PRUTOK`); in direct feed that marks a finished print failed (#2331). `END_PRINT` unloads on any non-zero integer, so HelixScreen reads one as 1 | `END_PRINT` |
 
 Direct feed is `AUTOINSERT=0 SILENT=2 USE_TRASH_ON_PRINT=0 REMOVE_FILAMENT=0`;
 `SILENT=2` is the one that decides it. On stock zMod (`SAVE_ZMOD_DATA` defined, no `_IFS_VARS`, no
@@ -646,7 +646,8 @@ Direct feed is `AUTOINSERT=0 SILENT=2 USE_TRASH_ON_PRINT=0 REMOVE_FILAMENT=0`;
   Controls". On the Forge-X module it reports it only while bypass reads active.
 - Enable saves the user's four values in the printer's config section
   (`ams/zmod_direct_feed_saved`) before one `SAVE_ZMOD_DATA` call writes 0/2/0/0. Values
-  already at `SILENT=2` are not saved, and enable refuses until a `save_variables` frame
+  already at `SILENT=2` are not saved, except `REMOVE_FILAMENT` when the record lacks it
+  (disable then sends `SILENT=0` with it), and enable refuses until a `save_variables` frame
   has arrived. A frame out of direct feed with no write pending drops the record: the user
   left direct feed in zMod's menu, so its values are stale.
 - Disable writes the saved values back and drops the record once the call succeeds. With
