@@ -163,13 +163,31 @@ TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: enable saves the user's sett
     }
 }
 
-TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: settings already feeding direct are not saved",
+TEST_CASE_METHOD(DirectFeedRig,
+                 "Z-Mod direct feed: an enable already feeding direct keeps only REMOVE_FILAMENT",
                  "[ams][ad5x_ifs][direct_feed]") {
-    firmware_settings(0, 2, 0);
+    firmware_settings(0, 2, 0, 1);
 
-    REQUIRE(backend.enable_bypass().success());
-    CHECK_FALSE(store->record.has_value());
-    CHECK(scripts() == std::vector<std::string>{kEnable});
+    SECTION("no record: disable puts SILENT and REMOVE_FILAMENT back") {
+        REQUIRE(backend.enable_bypass().success());
+        CHECK(scripts() == std::vector<std::string>{kEnable});
+        REQUIRE(store->record == Settings{0, 2, 0, 1});
+        answer_last_script();
+        firmware_settings(0, 2, 0, 0);
+        REQUIRE(backend.disable_bypass().success());
+        CHECK(scripts().back() == "SAVE_ZMOD_DATA SILENT=0 REMOVE_FILAMENT=1");
+    }
+    SECTION("a record saved without it gains it, the rest kept") {
+        store->record = Settings{1, 1, 2, std::nullopt};
+        REQUIRE(backend.enable_bypass().success());
+        CHECK(store->record == Settings{1, 1, 2, 1});
+    }
+    SECTION("a record that has it is left alone") {
+        store->record = Settings{1, 1, 2, 0};
+        REQUIRE(backend.enable_bypass().success());
+        CHECK(store->record == Settings{1, 1, 2, 0});
+        CHECK(store->saves == 0);
+    }
 }
 
 TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: disable restores, clearing only on success",
@@ -248,12 +266,23 @@ TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: absent or out-of-range keys 
         variables(json::object());
     }
     SECTION("values GET_ZMOD_DATA would not accept") {
-        variables(
-            {{"autoinsert", 7}, {"silent", 3}, {"use_trash_on_print", -1}, {"remove_filament", 2}});
+        variables({{"autoinsert", 7},
+                   {"silent", 3},
+                   {"use_trash_on_print", -1},
+                   {"remove_filament", "on"}});
         CHECK_FALSE(backend.is_bypass_active());
     }
     REQUIRE(backend.enable_bypass().success());
     CHECK(store->record == Settings{1, 0, 1, 0});
+}
+
+TEST_CASE_METHOD(DirectFeedRig,
+                 "Z-Mod direct feed: any REMOVE_FILAMENT END_PRINT acts on is kept as 1",
+                 "[ams][ad5x_ifs][direct_feed]") {
+    variables(
+        {{"autoinsert", 1}, {"silent", 0}, {"use_trash_on_print", 1}, {"remove_filament", 2}});
+    REQUIRE(backend.enable_bypass().success());
+    CHECK(store->record == Settings{1, 0, 1, 1});
 }
 
 TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: enable waits for the printer's settings",
@@ -397,7 +426,10 @@ TEST_CASE("Z-Mod direct feed: a record without REMOVE_FILAMENT restores the rest
 
 TEST_CASE("Z-Mod direct feed: a restore never writes SILENT=2 back",
           "[ams][ad5x_ifs][direct_feed]") {
-    CHECK(helix::zmod_direct_feed::restore_gcode(Settings{0, 2, 0}) == "SAVE_ZMOD_DATA SILENT=0");
+    CHECK(helix::zmod_direct_feed::restore_gcode(Settings{0, 2, 0, std::nullopt}) ==
+          "SAVE_ZMOD_DATA SILENT=0");
+    CHECK(helix::zmod_direct_feed::restore_gcode(Settings{1, 2, 1, 1}) ==
+          "SAVE_ZMOD_DATA SILENT=0 REMOVE_FILAMENT=1");
 }
 
 TEST_CASE("Z-Mod direct feed: the saved settings live in the printer's own config",

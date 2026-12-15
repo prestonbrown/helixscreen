@@ -31,7 +31,10 @@ Settings read_fields(const nlohmann::json& obj) {
     s.autoinsert = read_setting(obj, "autoinsert", 1, defaults.autoinsert);
     s.silent = read_setting(obj, "silent", 2, defaults.silent);
     s.use_trash_on_print = read_setting(obj, "use_trash_on_print", 2, defaults.use_trash_on_print);
-    s.remove_filament = read_setting(obj, kRemoveFilamentKey, 1, *defaults.remove_filament);
+    // END_PRINT unloads on any non-zero integer, unlike GET_ZMOD_DATA's 0..1
+    // range, and a SAVE_ZMOD_DATA can keep only 0 or 1: that is the value kept.
+    const auto remove = json_util::read_integer_field(obj, kRemoveFilamentKey);
+    s.remove_filament = remove ? (*remove != 0 ? 1 : 0) : *defaults.remove_filament;
     return s;
 }
 
@@ -55,8 +58,13 @@ std::string enable_gcode() {
 }
 
 std::string restore_gcode(const std::optional<Settings>& saved) {
-    if (!saved || feeds_direct(*saved)) {
+    if (!saved) {
         return fmt::format("{} SILENT=0", kSaveMacro);
+    }
+    if (feeds_direct(*saved)) {
+        return saved->remove_filament ? fmt::format("{} SILENT=0 REMOVE_FILAMENT={}", kSaveMacro,
+                                                    *saved->remove_filament)
+                                      : fmt::format("{} SILENT=0", kSaveMacro);
     }
     return save_call(*saved);
 }

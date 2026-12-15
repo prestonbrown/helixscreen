@@ -601,6 +601,43 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         CHECK(helix::ui::swatch_paint_colors(sw).size() == 2);
         lv_obj_delete(sw);
     }
+    SECTION("bind_colors on a pointer") {
+        static char csv[] = "#FF0000";
+        static helix::Subject pointer_subject;
+        pointer_subject.init_pointer(csv);
+        lv_xml_register_subject(nullptr, "test_swatch_pointer", &pointer_subject);
+        const char* attrs[] = {"colors",      "#FF0000,#00FF00",
+                               "bind_colors", "test_swatch_pointer",
+                               "width",       "40",
+                               "height",      "40",
+                               nullptr};
+        auto* sw = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "swatch_paint", attrs));
+        REQUIRE(sw != nullptr);
+        lv_subject_set_pointer(&pointer_subject, csv);
+        CHECK(helix::ui::swatch_paint_colors(sw).size() == 2);
+        lv_obj_delete(sw);
+        lv_xml_unregister_subject(nullptr, "test_swatch_pointer");
+        pointer_subject.reset();
+    }
+    SECTION("bind_finish on an int") {
+        const char* attrs[] = {"finish", "silk", "bind_finish", "test_swatch_count", "width", "40",
+                               "height", "40",   nullptr};
+        auto* sw = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "swatch_paint", attrs));
+        REQUIRE(sw != nullptr);
+        lv_subject_set_int(&count_subject, 2);
+        CHECK(helix::ui::swatch_paint_finish(sw) == helix::ui::SwatchFinish::Silk);
+        lv_obj_delete(sw);
+    }
+    SECTION("bind_color_hex on an int") {
+        const char* attrs[] = {"color", "#0000FF", "bind_color_hex", "test_swatch_count",
+                               "width", "40",      "height",         "40",
+                               nullptr};
+        auto* sw = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "swatch_paint", attrs));
+        REQUIRE(sw != nullptr);
+        lv_subject_set_int(&count_subject, 2);
+        CHECK((lv_color_to_u32(helix::ui::swatch_color_of(sw)) & 0xFFFFFF) == 0x0000FF);
+        lv_obj_delete(sw);
+    }
     SECTION("bind_translucent on a string") {
         const char* attrs[] = {"translucent",      "on",    "bind_translucent",
                                "test_swatch_text", "width", "40",
