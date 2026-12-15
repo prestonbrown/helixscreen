@@ -182,8 +182,12 @@ moonraker_asset_name_support_in() {
 }
 
 # Copy conf $1 aside as <conf>.bak.helixscreen before an edit. The copy is
-# deleted once the install is verified (cleanup_install_copies).
+# deleted once the install is verified (cleanup_install_copies) and Moonraker
+# has restarted on the edit. Clears MOONRAKER_RESTART_RC: no restart before
+# this edit can vouch for it.
 copy_conf_before_edit() {
+    # shellcheck disable=SC2034  # consumed by cleanup_install_copies and image.sh
+    MOONRAKER_RESTART_RC=""
     $(file_sudo "$1") cp "$1" "$1.bak.helixscreen" 2>/dev/null &&
         note_install_copy "$1.bak.helixscreen"
     return 0
@@ -1251,7 +1255,8 @@ open_plugin_to_moonraker() {
 # running or a print holding the restart off included. Always returns 0: a
 # restart that did not happen must never abort an install. The verdict, a
 # HELIX_RESTART_* code, is left in MOONRAKER_RESTART_RC for a caller that has to
-# know the new config is loaded (image.sh's first-boot moonraker step).
+# know the new config is loaded (image.sh's first-boot moonraker step,
+# cleanup_install_copies).
 restart_moonraker() {
     log_info "Restarting Moonraker to apply configuration..."
     # shellcheck disable=SC2034  # consumed by image.sh (_image_first_boot_step)
