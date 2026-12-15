@@ -2822,6 +2822,14 @@ def printed_plate(names: List[str], requested: Optional[int]) -> int:
     raise ValueError("no plate %s among the archive's %s" % (requested, plates))
 
 
+def _fsync_file(path: Path) -> None:
+    fd = os.open(str(path), os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def remove_plate_scratch(dest: Path) -> None:
     """The scratch plate, its record and their temp files."""
     record = Path(str(dest) + PLATE_SCRATCH_SOURCE_SUFFIX)
@@ -2869,7 +2877,9 @@ def _ensure_plate_locked(archive: Path, requested: Optional[int], dest: Path,
               **file_identity(archive)}
     record = Path(str(dest) + PLATE_SCRATCH_SOURCE_SUFFIX)
     try:
-        if dest.exists() and json.loads(record.read_text()) == source:
+        held = json.loads(record.read_text())
+        if isinstance(held, dict) and held.pop("plate_size", None) == dest.stat().st_size \
+                and held == source:
             return
     except (OSError, ValueError):
         pass
@@ -2897,10 +2907,18 @@ def _ensure_plate_locked(archive: Path, requested: Optional[int], dest: Path,
             helix_3mf.extract_plate(zf, plate, tmp, throttle)
         except helix_3mf.ConversionError as e:
             raise PlateUnavailable(str(e))
+    # Durable before the record names it: a rename that replaces nothing is
+    # not flushed with the data, and a record over a truncated plate would
+    # pass the check above but for the size it carries.
+    _fsync_file(tmp)
     os.replace(str(tmp), str(dest))
     record_tmp = record.with_name(record.name + ".tmp")
-    record_tmp.write_text(json.dumps(source))
+    with open(str(record_tmp), "w") as f:
+        f.write(json.dumps(dict(source, plate_size=size)))
+        f.flush()
+        os.fsync(f.fileno())
     os.replace(str(record_tmp), str(record))
+    helix_gcode_reader.fsync_dir(dest.parent)
 
 
 class _Run:

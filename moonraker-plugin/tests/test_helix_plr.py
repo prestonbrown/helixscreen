@@ -2681,6 +2681,17 @@ def test_a_plate_replaced_without_its_record_is_extracted_again(helix, monkeypat
     assert dest.read_bytes() == b"plate A\n"
 
 
+def test_a_truncated_plate_under_a_complete_record_is_extracted_again(tmp_path):
+    """A power cut can leave the record written and the plate short of its
+    data: the size the record carries catches it."""
+    archive = printed_archive(tmp_path, [(1, b"G1 X1\n" * 100)])
+    dest = tmp_path / "scratch" / "printing.gcode"
+    helix_plr.ensure_plate(archive, 1, dest)
+    dest.write_bytes(b"G1 X1\n" * 3)
+    helix_plr.ensure_plate(archive, 1, dest)
+    assert dest.read_bytes() == b"G1 X1\n" * 100
+
+
 def test_the_follower_and_the_plan_never_extract_the_plate_at_once(monkeypatch, tmp_path):
     import threading
     archive = printed_archive(tmp_path, [(1, b"plate\n")])
