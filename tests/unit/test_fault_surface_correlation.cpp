@@ -28,6 +28,11 @@ TEST_CASE("only_wraps finds a cause behind its context", "[gcode_error][fault_su
     // Z-Mod's wrapper when the failed change pauses the job (bundle Q5K7LQFE).
     CHECK(only_wraps("Filament change error: " + cause + "\nPausing print", cause));
     CHECK(only_wraps(cause + "\nPausing print", cause));
+    // Line endings and trailing whitespace around the outcome line do not matter.
+    CHECK(only_wraps("Filament change error: " + cause + "\r\nPausing print\r\n", cause));
+    CHECK(only_wraps("Filament change error: " + cause + "\nPausing print \n", cause));
+    // The outcome must be a line of its own.
+    CHECK_FALSE(only_wraps(cause + " Pausing print", cause));
 }
 
 TEST_CASE("only_wraps leaves a text that says more than the cause",
@@ -130,5 +135,20 @@ TEST_CASE("a dialog carrying recovery actions opens even when it restates a show
     const helix::PresentAs how = helix::decide_presentation(wrapper);
     REQUIRE(how == helix::PresentAs::MODAL_WITH_RECOVER);
     CHECK_FALSE(helix::dialog_restates_shown_cause(wrapper, how));
+    fsc::clear_for_test();
+}
+
+TEST_CASE("an identical repeat of a shown cause is left to the dialog layer",
+          "[gcode_error][fault_surface]") {
+    namespace fsc = helix::fault_surface_correlation;
+    fsc::clear_for_test();
+    fsc::record_surfaced("Filament 2 stalled in IFS", /*as_modal=*/true);
+
+    // The same fault raised again may follow a dismissed dialog; only the
+    // dialog layer knows whether the first one is still open.
+    helix::ErrorEvent repeat;
+    repeat.severity = helix::ErrorSeverity::CRITICAL;
+    repeat.detail = "Filament 2 stalled in IFS";
+    CHECK_FALSE(helix::dialog_restates_shown_cause(repeat, helix::PresentAs::MODAL));
     fsc::clear_for_test();
 }
