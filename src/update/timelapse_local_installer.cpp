@@ -56,12 +56,17 @@ std::string timelapse_snapshot_pin(const std::string& snapshot_url,
 }
 
 std::string add_timelapse_sections(const std::string& helix_conf, const std::string& snapshot_pin) {
-    std::vector<std::pair<std::string, std::string>> timelapse_options;
-    if (!snapshot_pin.empty()) {
-        timelapse_options.emplace_back("snapshoturl", snapshot_pin);
+    const bool had_section = MoonrakerConfigManager::has_section(helix_conf, "timelapse");
+    std::string conf = MoonrakerConfigManager::add_section(helix_conf, "timelapse", {},
+                                                           "Timelapse - added by HelixScreen");
+    if (!had_section && !snapshot_pin.empty()) {
+        const std::string header = "[timelapse]\n";
+        const auto at = conf.rfind(header);
+        if (at != std::string::npos) {
+            conf.insert(at + header.size(),
+                        std::string(kTimelapsePinMarker) + "\nsnapshoturl: " + snapshot_pin + "\n");
+        }
     }
-    std::string conf = MoonrakerConfigManager::add_section(
-        helix_conf, "timelapse", timelapse_options, "Timelapse - added by HelixScreen");
     return MoonrakerConfigManager::add_section(
         conf, "update_manager " + std::string(kTimelapseUpdateManagerName),
         {{"type", "git_repo"},
