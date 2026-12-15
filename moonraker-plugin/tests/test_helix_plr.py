@@ -2692,6 +2692,19 @@ def test_a_truncated_plate_under_a_complete_record_is_extracted_again(tmp_path):
     assert dest.read_bytes() == b"G1 X1\n" * 100
 
 
+def test_a_failed_extraction_leaves_no_previous_plate_behind(tmp_path):
+    first = tmp_path / "a"
+    second = tmp_path / "b"
+    first.mkdir()
+    second.mkdir()
+    dest = tmp_path / "scratch" / "printing.gcode"
+    helix_plr.ensure_plate(printed_archive(first, [(1, b"plate A\n")]), 1, dest)
+    # Plate 3 of an archive with plates 1 and 2: nothing to extract.
+    with pytest.raises(helix_plr.PlateUnavailable):
+        helix_plr.ensure_plate(printed_archive(second, [(1, b"x"), (2, b"y")]), 3, dest)
+    assert not dest.exists()
+
+
 def test_the_follower_and_the_plan_never_extract_the_plate_at_once(monkeypatch, tmp_path):
     import threading
     archive = printed_archive(tmp_path, [(1, b"plate\n")])
