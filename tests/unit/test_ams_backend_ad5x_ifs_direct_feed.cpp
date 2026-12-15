@@ -293,12 +293,23 @@ TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: absent or out-of-range keys 
         variables(json::object());
     }
     SECTION("values GET_ZMOD_DATA would not accept") {
-        variables(
-            {{"autoinsert", 7}, {"silent", 3}, {"use_trash_on_print", -1}, {"remove_filament", 2}});
+        variables({{"autoinsert", 7},
+                   {"silent", 3},
+                   {"use_trash_on_print", -1},
+                   {"remove_filament", "on"}});
         CHECK_FALSE(backend().is_bypass_active());
     }
     REQUIRE(backend().enable_bypass().success());
     CHECK(store->record == Settings{1, 0, 1, 0});
+}
+
+TEST_CASE_METHOD(DirectFeedRig,
+                 "Z-Mod direct feed: any REMOVE_FILAMENT END_PRINT acts on is kept as 1",
+                 "[ams][ad5x_ifs][direct_feed]") {
+    variables(
+        {{"autoinsert", 1}, {"silent", 0}, {"use_trash_on_print", 1}, {"remove_filament", 2}});
+    REQUIRE(backend().enable_bypass().success());
+    CHECK(store->record == Settings{1, 0, 1, 1});
 }
 
 TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: enable waits for the printer's settings",
