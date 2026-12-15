@@ -319,7 +319,7 @@ undo_seeded_settings() {
 
 # Echo a read-only view of the /etc overlay's lower layer, or nothing when the
 # layout is not the COSMOS one (an overlay on /etc whose lowerdir is the root
-# filesystem's /etc). Uses the exposed lower bind when the image provides one,
+# filesystem's /etc). Uses the exposed lower bind when the image mounts one,
 # otherwise binds the root filesystem, read-only, onto a fresh /tmp directory:
 # a non-recursive bind of / shows the /etc the overlay covers.
 # Args: $1 = the overlay's upperdir, $2 = mounts file (default /proc/mounts)
@@ -328,7 +328,9 @@ _cc1_etc_lower_open() {
     lowerdir=$(_overlay_mount_option lowerdir "${2:-/proc/mounts}" /etc)
     [ "$lowerdir" = "/etc" ] || return 1
     base="${upper%/upper}"
-    if [ "$base" != "$upper" ] && [ -d "$base/lower/init.d" ]; then
+    if [ "$base" != "$upper" ] && [ -d "$base/lower/init.d" ] \
+        && awk -v mp="$base/lower" '$2 == mp { found = 1 } END { exit !found }' \
+            "${2:-/proc/mounts}" 2>/dev/null; then
         echo "$base/lower"
         return 0
     fi
@@ -536,10 +538,11 @@ restore_previous_ui_platform() {
         if [ -n "$_cc1_upper" ]; then
             _cc1_lower=$(_cc1_etc_lower_open "$_cc1_upper" /proc/mounts) || _cc1_lower=""
         fi
-        if [ -z "$_cc1_lower" ]; then
+        # Where /etc is no overlay, the backups are the originals.
+        if [ -n "$_cc1_upper" ] && [ -z "$_cc1_lower" ]; then
             log_warn "Cannot read the /etc overlay layers; restoring the sibling UI init scripts from their backups"
-            _cc1_upper=""
         fi
+        [ -n "$_cc1_lower" ] || _cc1_upper=""
         CC1_ETC_UPPER_CHANGED=0
         CC1_ETC_UNWRAPPED=""
         for _sib in grumpyscreen guppyscreen atomscreen; do

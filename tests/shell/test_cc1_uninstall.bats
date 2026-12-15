@@ -80,11 +80,16 @@ SH_EOF
         -e "s|/etc/init.d|$MOCK_ROOT/etc/init.d|g" \
         -e "s|/etc/klipper|$MOCK_ROOT/etc/klipper|g" \
         -e "s|/usr/bin/update-cosmos|$MOCK_ROOT/usr/bin/update-cosmos|g" \
+        -e "s|/proc/mounts|$MOCK_ROOT/proc-mounts|g" \
+        -e "s|/proc/sys/vm/drop_caches|$MOCK_ROOT/drop_caches|g" \
         "$BATS_TEST_TMPDIR/cosmos_restore.sh"
+    # A root with no overlay on /etc: the backups are the originals.
+    printf '/dev/root / squashfs ro,relatime 0 0\n' > "$MOCK_ROOT/proc-mounts"
 
     # Safety net: extracted block must operate entirely under MOCK_ROOT.
     ! grep -qE '(^|[^A-Za-z0-9_.-])/etc/init\.d' "$BATS_TEST_TMPDIR/cosmos_restore.sh"
     ! grep -qE '(^|[^A-Za-z0-9_.-])/etc/klipper' "$BATS_TEST_TMPDIR/cosmos_restore.sh"
+    ! grep -qE '(^|[^A-Za-z0-9_.-])/proc/' "$BATS_TEST_TMPDIR/cosmos_restore.sh"
 
     # The block calls helpers defined elsewhere in these modules.
     # shellcheck disable=SC1091
