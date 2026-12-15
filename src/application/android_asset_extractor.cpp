@@ -2,6 +2,7 @@
 #include "android_asset_extractor.h"
 
 #include "app_constants.h"
+#include "system/child_process.h"
 
 #include <spdlog/spdlog.h>
 
@@ -379,7 +380,7 @@ void android_extract_assets_if_needed() {
     AAssetManager* mgr = get_asset_manager();
     if (!mgr) {
         spdlog::error("[AndroidAssets] Could not get AAssetManager, app will lack UI resources");
-        setenv("HELIX_DATA_DIR", target_dir.c_str(), 1);
+        helix::set_process_env("HELIX_DATA_DIR", target_dir.c_str());
         return;
     }
 
@@ -410,7 +411,7 @@ void android_extract_assets_if_needed() {
 
     if (asset_extraction_can_skip(apk_stamp, disk_stamp)) {
         spdlog::info("[AndroidAssets] Build stamp matches ({}), skipping extraction", disk_stamp);
-        setenv("HELIX_DATA_DIR", target_dir.c_str(), 1);
+        helix::set_process_env("HELIX_DATA_DIR", target_dir.c_str());
         return;
     }
     spdlog::info("[AndroidAssets] Build stamp differs: apk='{}' disk='{}' - re-extracting",
@@ -452,7 +453,7 @@ void android_extract_assets_if_needed() {
     if (manifest.empty()) {
         spdlog::error("[AndroidAssets] No manifest — aborting extraction. App will lack "
                       "UI resources (printer database, themes, presets, etc.).");
-        setenv("HELIX_DATA_DIR", target_dir.c_str(), 1);
+        helix::set_process_env("HELIX_DATA_DIR", target_dir.c_str());
         return;
     }
 
@@ -501,7 +502,7 @@ void android_extract_assets_if_needed() {
     }
 
     // Set HELIX_DATA_DIR so ensure_project_root_cwd() chdir's here
-    setenv("HELIX_DATA_DIR", target_dir.c_str(), 1);
+    helix::set_process_env("HELIX_DATA_DIR", target_dir.c_str());
     spdlog::info("[AndroidAssets] Set HELIX_DATA_DIR={}", target_dir);
 }
 

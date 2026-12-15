@@ -4,6 +4,7 @@
 #include "timezone_env.h"
 
 #include "spdlog/spdlog.h"
+#include "system/child_process.h"
 
 #include <algorithm>
 #include <cctype>
@@ -141,7 +142,7 @@ const char* configure_tzdir(const char* system_probe, const char* bundled_subdir
         return active_tzdir_.c_str();
     }
 
-    ::setenv("TZDIR", bundled.c_str(), 1);
+    set_process_env("TZDIR", bundled.c_str());
     active_tzdir_ = std::move(bundled);
     spdlog::info("[timezone_env] System zoneinfo missing; using bundled TZDIR={}", active_tzdir_);
     return active_tzdir_.c_str();
@@ -437,12 +438,12 @@ std::optional<std::string> host_posix_tz(const char* path) {
 void apply_system() {
     record_startup_tz();
 #ifdef ESP_PLATFORM
-    ::setenv("TZ", "UTC0", 1);
+    set_process_env("TZ", "UTC0");
 #else
     if (startup_tz_set_) {
-        ::setenv("TZ", startup_tz_.c_str(), 1);
+        set_process_env("TZ", startup_tz_.c_str());
     } else {
-        ::unsetenv("TZ");
+        set_process_env("TZ", nullptr);
     }
 #endif
     ::tzset();
@@ -453,7 +454,7 @@ void apply(const char* iana_id, const char* posix_tz) {
 #ifdef ESP_PLATFORM
     // newlib reads no zoneinfo: an IANA name parses as UTC.
     if (posix_tz) {
-        ::setenv("TZ", posix_tz, 1);
+        set_process_env("TZ", posix_tz);
         ::tzset();
         return;
     }
@@ -464,7 +465,7 @@ void apply(const char* iana_id, const char* posix_tz) {
     // from the bundled tree is named by its absolute path. glibc reads that the same way.
     const std::string tzdir = configure_tzdir();
     const std::string tz = tzdir.empty() ? std::string(iana_id) : tzdir + "/" + iana_id;
-    ::setenv("TZ", tz.c_str(), 1);
+    set_process_env("TZ", tz.c_str());
     ::tzset();
 }
 
@@ -474,8 +475,8 @@ void reset_probe_state() {
     startup_tz_recorded_ = false;
     startup_tz_set_ = false;
     startup_tz_.clear();
-    ::unsetenv("TZDIR");
-    ::unsetenv("TZ");
+    set_process_env("TZDIR", nullptr);
+    set_process_env("TZ", nullptr);
     ::tzset();
 }
 

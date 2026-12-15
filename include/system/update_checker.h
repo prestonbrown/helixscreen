@@ -23,6 +23,7 @@
 #include "json_fwd.h"
 #include "lvgl.h"
 #include "subject_managed_panel.h"
+#include "system/child_process.h"
 
 #include <atomic>
 #include <chrono>
@@ -314,11 +315,17 @@ class UpdateChecker {
                                       // platforms a 46 GiB rootfs wraps size_t)
         uint64_t threshold_bytes = 0; // threshold required
     };
+    /// @param env The environment the download was planned with (TMPDIR, TMP,
+    ///        TEMP and HOME name candidates): never read from the live process.
     /// @param diag Optional diagnostic out-param (for error reporting)
     /// @param threshold_bytes Required free bytes; 0 → use a 120 MB default
     ///        for callers without a known download size.
-    std::string get_download_path(DownloadPathDiag* diag = nullptr,
+    std::string get_download_path(const helix::ChildEnvironment& env,
+                                  DownloadPathDiag* diag = nullptr,
                                   uint64_t threshold_bytes = 0) const;
+    /// Every directory get_download_path() weighs, in order. Public and static
+    /// so it can be unit-tested directly.
+    static std::vector<std::string> download_dir_candidates(const helix::ChildEnvironment& env);
 
     /// Compute the disk-space threshold for an in-app download.
     /// Returns 1.2x download_bytes + a small buffer when known, else a fixed
@@ -595,7 +602,8 @@ class UpdateChecker {
      * Exposed as public static for unit testing.
      */
     static std::string extract_installer_from_tarball(const std::string& tarball_path,
-                                                      const std::string& extract_dir);
+                                                      const std::string& extract_dir,
+                                                      const helix::ChildEnvironment& env);
 
     /**
      * @brief The self-restart sentinel's directory for @p install_root
@@ -743,7 +751,8 @@ class UpdateChecker {
      *
      * Public and static so it can be unit-tested directly.
      */
-    static ZipIntegrity verify_zip_integrity(const std::string& zip_path);
+    static ZipIntegrity verify_zip_integrity(const std::string& zip_path,
+                                             const helix::ChildEnvironment& env);
 
     /** @brief Which tool this system can use to read a .zip. */
     enum class ZipTool {
@@ -761,7 +770,7 @@ class UpdateChecker {
      * update on that firmware fail before it even downloaded, with an
      * apt-get hint that does not apply there.
      */
-    static ZipTool available_zip_tool();
+    static ZipTool available_zip_tool(const helix::ChildEnvironment& env);
 
     /**
      * @brief Extract a single member from a .zip archive.
@@ -776,7 +785,25 @@ class UpdateChecker {
      * @return 0 on success, non-zero on failure.
      */
     static int extract_zip_member(const std::string& zip_path, const std::string& extract_dir,
-                                  const std::string& member);
+                                  const std::string& member, const helix::ChildEnvironment& env);
+
+    /**
+     * @brief Run a program with no shell, starting from @p env
+     *
+     * Stdout goes to /dev/null, and so does stderr unless it is captured.
+     * A bare program name is looked up on @p env's PATH (a default one when it
+     * has none), never in the working directory; one not found there is not
+     * run at all.
+     *
+     * Public and static so it can be unit-tested directly.
+     *
+     * @param args Argument list; args[0] is the program (a path, or a name on PATH)
+     * @param capture_stderr Pipe the child's stderr and log it when the command fails
+     * @return The child's exit code, 127 when the program could not be run, or
+     *         -1 when fork() or waitpid() failed or the child died on a signal
+     */
+    static int safe_exec(const std::vector<std::string>& args, const helix::ChildEnvironment& env,
+                         bool capture_stderr = false);
 
   private:
     // Test-only seam (tests/test_helpers/update_checker_test_access.h). Seeds
@@ -972,8 +999,11 @@ class UpdateChecker {
     char download_text_buf_[256]{};
 
     // Download internals
-    void do_download();
-    void do_install(const std::string& tarball_path);
+    /// @p env is the app's environment as the main thread saw it when the
+    /// download started: every child the download and install run starts from
+    /// it, and nothing on the worker reads the live environment.
+    void do_download(const helix::ChildEnvironment& env);
+    void do_install(const std::string& tarball_path, const helix::ChildEnvironment& env);
 
     /**
      * @brief Publish the terminal frames, then hand the restart to the LVGL thread.
@@ -988,7 +1018,9 @@ class UpdateChecker {
      * Split out of do_install() so the ordering is unit-testable — do_install()
      * itself runs install.sh and cannot be.
      */
-    void finish_install_and_restart(const std::string& install_root, const std::string& version);
+    /// @p supervised: a supervisor (systemd or the watchdog) restarts the app.
+    void finish_install_and_restart(const std::string& install_root, const std::string& version,
+                                    bool supervised);
 
     /**
      * @brief Restart into the newly installed binary. Does not return.
@@ -996,14 +1028,15 @@ class UpdateChecker {
      * Once-only: the marshalled LVGL-thread call and the worker's backstop both
      * reach it, and only the first may fork/exec.
      */
-    void perform_update_restart(const std::string& install_root);
+    void perform_update_restart(const std::string& install_root, bool supervised);
 
     /// Bounded wait for the download worker, then join or detach.
     /// @see the implementation for why detaching is the only option available.
     void reap_download_thread(std::chrono::milliseconds wait);
 
     /** @brief Validate downloaded tarball contains binary for correct architecture */
-    bool validate_elf_architecture(const std::string& tarball_path);
+    bool validate_elf_architecture(const std::string& tarball_path,
+                                   const helix::ChildEnvironment& env);
 
     /// Cancel the auto-check timer without logging. Split out of stop_auto_check()
     /// so the destructor can share it — spdlog may already be gone by then.
