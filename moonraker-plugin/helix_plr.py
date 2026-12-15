@@ -19,6 +19,7 @@ import logging
 import os
 import shutil
 import struct
+import threading
 import time
 import zlib
 from pathlib import Path
@@ -2807,9 +2808,18 @@ def printed_plate(names: List[str], requested: Optional[int]) -> int:
     raise ValueError("no plate %s among the archive's %s" % (requested, plates))
 
 
+# The follower and the plan thread share one scratch plate and its temp file.
+_PLATE_LOCK = threading.Lock()
+
+
 def ensure_plate(archive: Path, requested: Optional[int], dest: Path) -> None:
     """Extract the plate @p archive printed (printed_plate) to @p dest,
     unless @p dest already holds it for this version of the archive."""
+    with _PLATE_LOCK:
+        _ensure_plate_locked(archive, requested, dest)
+
+
+def _ensure_plate_locked(archive: Path, requested: Optional[int], dest: Path) -> None:
     import zipfile
     source = {"archive": str(archive), "requested": requested,
               **file_identity(archive)}
