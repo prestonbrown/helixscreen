@@ -231,6 +231,9 @@ class AmsEnvironmentOverlay : public OverlayBase {
     void refit_art_now();
     /// A tap on the drawing: a standalone dryer opens its spool places.
     void handle_art_clicked();
+    /// Watch the filament system's lanes while the shown zone is a standalone dryer, whose
+    /// places can follow them; stop otherwise.
+    void follow_lanes_for_shown_zone();
     /// Offer a chip per heated gate on the acting unit when its dryer takes a gate
     /// selection, and the rotate chip when it can turn spools; none otherwise.
     void publish_dry_gates();

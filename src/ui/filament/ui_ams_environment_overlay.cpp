@@ -515,6 +515,26 @@ void AmsEnvironmentOverlay::select_zone(size_t index) {
     // Only the values change. The widget tree stays exactly as it was built.
     rebuild_tabs();
     publish_selected_zone();
+    if (is_visible()) {
+        follow_lanes_for_shown_zone();
+    }
+}
+
+void AmsEnvironmentOverlay::follow_lanes_for_shown_zone() {
+    lanes_observer_.reset();
+    // A dryer place that follows a lane shows what the lane holds now.
+    auto& ams = AmsState::instance();
+    if (shown_zone_is_filament_system() || !ams.are_subjects_initialized()) {
+        return;
+    }
+    lanes_observer_ = helix::ui::observe<int>(
+        ams.get_slots_version_subject(), this,
+        [](AmsEnvironmentOverlay* self, int) {
+            if (self->is_visible() &&
+                helix::standalone_dryer::any_assigned(self->spool_places_.positions()))
+                self->refit_art_now();
+        },
+        ams.get_subjects_lifetime());
 }
 
 size_t AmsEnvironmentOverlay::zone_count() const {
@@ -725,17 +745,7 @@ void AmsEnvironmentOverlay::on_activate() {
         registry.version_subject(), this,
         [refresh_if_visible](AmsEnvironmentOverlay* self, int) { refresh_if_visible(self); },
         registry.subjects_lifetime());
-    // A dryer place that follows a lane shows what the lane holds now.
-    if (!filament_system && ams.are_subjects_initialized()) {
-        lanes_observer_ = observe<int>(
-            ams.get_slots_version_subject(), this,
-            [](AmsEnvironmentOverlay* self, int) {
-                if (self->is_visible() &&
-                    helix::standalone_dryer::any_assigned(self->spool_places_.positions()))
-                    self->refit_art_now();
-            },
-            ams.get_subjects_lifetime());
-    }
+    follow_lanes_for_shown_zone();
 
     // Pull current state immediately on activation.
     refresh();
