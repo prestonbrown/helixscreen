@@ -2,6 +2,7 @@
 // HelixScreen telemetry ingestion worker — stores batched events in R2.
 
 import { mapEventToDataPoints } from "./analytics";
+import { fillEnvelopeFromBatch } from "./envelope";
 import { applyErrorCap, purgeOldTallies, r2TallyStore } from "./flood_cap";
 import {
   executeQuery,
@@ -416,7 +417,11 @@ export default {
       }
 
       // One device cannot add more than its daily share of error events to the dashboards' copy.
-      const capped = await applyErrorCap(body as EventRecord[], utcDay(now), r2TallyStore(env.TELEMETRY_BUCKET));
+      const capped = await applyErrorCap(
+        fillEnvelopeFromBatch(body as EventRecord[]),
+        utcDay(now),
+        r2TallyStore(env.TELEMETRY_BUCKET),
+      );
       if (capped.dropped > 0) {
         console.log(`${now.toISOString()} ingest: dropped ${capped.dropped} error events over the per-device daily cap`);
       }

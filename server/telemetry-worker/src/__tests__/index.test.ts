@@ -737,6 +737,19 @@ describe("Analytics Engine dual-write", () => {
     expect(raw).toHaveLength(ERROR_EVENTS_PER_DEVICE_PER_DAY / 20 + 1);
   });
 
+  it("stores a pre-envelope error with the version and platform of its upload, R2 keeping it bare", async () => {
+    const device = "d".repeat(64);
+    const error = validEvent({ event: "error_encountered", schema_version: 2, device_id: device, category: "ui", code: "subject_type_mismatch" });
+    const snapshot = validEvent({ event: "memory_snapshot", schema_version: 2, device_id: device, app_version: "0.99.118", app_platform: "creator5" });
+    const res = await worker.fetch(ingestRequest([error, snapshot]), env);
+    expect(res.status).toBe(200);
+    const errorPoint = env.TELEMETRY_ANALYTICS._points.find((p) => p.indexes?.[0] === "error_encountered");
+    // blob2 is app_version, blob3 app_platform.
+    expect(errorPoint?.blobs?.slice(1, 3)).toEqual(["0.99.118", "creator5"]);
+    const raw = Array.from(env.TELEMETRY_BUCKET._storage.values()).find((o) => o.key.startsWith("events/"));
+    expect(JSON.parse(raw?.body ?? "[]")[0]).not.toHaveProperty("app_version");
+  });
+
   it("ingests a field it has no column for: R2 keeps it, Analytics Engine omits it", async () => {
     const snapshot = validEvent({
       event: "memory_snapshot",
