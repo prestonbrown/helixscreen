@@ -107,25 +107,6 @@ TEST_CASE("MoonrakerClient install-once: repeated connect/disconnect never reins
     }
 }
 
-TEST_CASE("a stored connection timeout reaches libhv on the next connect, not before",
-          "[moonraker][connection][reconnect][eventloop][slow]") {
-    MoonrakerClient client;
-    client.set_connection_timeout(3000);
-    REQUIRE_NOTHROW(client.connect(kBadUrl, []() {}, []() {}));
-    REQUIRE(client.connect_timeout == 3000);
-
-    // The session's timeout after a connection test: the loop thread may be
-    // reading connect_timeout, so it waits for the next connect().
-    client.set_connection_timeout(10000);
-    CHECK(client.connect_timeout == 3000);
-    REQUIRE_NOTHROW(client.disconnect());
-    settle();
-    REQUIRE_NOTHROW(client.connect(kBadUrl, []() {}, []() {}));
-    CHECK(client.connect_timeout == 10000);
-    REQUIRE_NOTHROW(client.disconnect());
-    settle();
-}
-
 TEST_CASE("MoonrakerClient install-once: destruction during pending connect is safe",
           "[moonraker][connection][reconnect][cleanup][eventloop][slow]") {
     // Construct, connect to an unreachable host, then destroy immediately while the

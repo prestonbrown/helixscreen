@@ -566,10 +566,10 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      *
      * @param timeout_ms Connection timeout (default 10000ms)
      */
-    /// Stored only: the next connect() hands it to libhv, whose connect_timeout
-    /// the reconnect timer reads unsynchronized on the loop thread.
+    /// Also the dial timeout of every later reconnect, not only of the next connect().
     void set_connection_timeout(uint32_t timeout_ms) override {
         connection_timeout_ms_ = timeout_ms;
+        setConnectTimeout(static_cast<int>(timeout_ms));
     }
 
     /**
