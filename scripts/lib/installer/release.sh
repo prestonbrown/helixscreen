@@ -2904,9 +2904,7 @@ cleanup_old_install() {
     fi
     local _coi_mount _coi_dir
     for _coi_mount in ${HELIX_ROLLBACK_CANDIDATES:-$HELIX_ROLLBACK_CANDIDATES_DEFAULT}; do
-        _coi_mount="${_coi_mount%/}"
-        [ -n "$_coi_mount" ] || continue
-        _coi_dir="${_coi_mount}/helixscreen-rollback"
+        _coi_dir="${_coi_mount%/}/helixscreen-rollback"
         [ "$_coi_dir" = "${HELIX_OFFSITE_ROLLBACK_DIR:-}" ] && continue
         if install_tree_holds_settings "${_coi_dir}/helixscreen"; then
             log_warn "Keeping ${_coi_dir}: an earlier install left there holds its own settings"
@@ -2918,12 +2916,13 @@ cleanup_old_install() {
 
 # Remove off-partition rollback dir $1 if it exists.
 # CRITICAL SAFETY GUARD: an unguarded rm -rf once wiped a K2's /mnt/UDISK mount
-# root. Only a path whose final component is exactly "helixscreen-rollback",
-# under a non-empty parent, is ever removed; never a bare mount root.
+# root. Only a path whose final component is exactly "helixscreen-rollback" is
+# ever removed, never a bare mount root, and never one directly under / however
+# it is spelled (/, //): its parent must name something besides slashes.
 _remove_offsite_rollback_dir() {
     [ -d "$1" ] || return 0
     case "$1" in
-        ?*/helixscreen-rollback)
+        *[!/]*/helixscreen-rollback)
             rm -rf "$1" 2>/dev/null || $SUDO rm -rf "$1" 2>/dev/null || true
             log_info "Cleaned up off-partition rollback backup: $1" ;;
         *) log_warn "Refusing to remove unexpected rollback path: $1" ;;

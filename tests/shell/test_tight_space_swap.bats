@@ -366,3 +366,56 @@ esac
     [[ "$output" == *"(~500MB)"* ]] || fail "unexpected output: $output"
     [ -f "$INSTALL_DIR/bin/helix-screen" ]
 }
+
+# =============================================================================
+# A root mount, however it is spelled, never names a rollback dir to remove.
+# Runs in a fake root (user + mount namespace, chroot), so the /helixscreen-rollback
+# it plants is never the host's.
+# =============================================================================
+
+@test "cleanup_old_install: a rollback dir directly under / is never removed, however / is spelled" {
+    command -v unshare >/dev/null 2>&1 || skip "unshare not available"
+    local chroot_bin
+    chroot_bin=$(PATH="$PATH:/usr/sbin:/sbin" command -v chroot) || skip "chroot not available"
+    unshare --user --map-root-user --mount true 2>/dev/null \
+        || skip "user+mount namespaces not permitted"
+    local root="$BATS_TEST_TMPDIR/fakeroot" d
+    mkdir -p "$root/usr" "$root/dev" "$root/wt" "$root/opt" "$root/helixscreen-rollback/helixscreen/bin"
+    touch "$root/dev/null"
+    for d in bin sbin lib lib32 lib64 libx32; do
+        if [ -L "/$d" ]; then
+            ln -s "$(readlink "/$d")" "$root/$d"
+        elif [ -d "/$d" ]; then
+            mkdir -p "$root/$d"
+        fi
+    done
+
+    run unshare --user --map-root-user --mount bash -c '
+        root=$1 wt=$2 chroot_bin=$3
+        # A private mount namespace: step out of the suite sandbox for these mounts.
+        unset -f mount 2>/dev/null || true
+        [ -z "${HELIX_TEST_SANDBOX_BIN:-}" ] || PATH="${PATH//$HELIX_TEST_SANDBOX_BIN:/}"
+        for d in usr bin sbin lib lib32 lib64 libx32; do
+            if [ -d "$root/$d" ] && [ ! -L "$root/$d" ]; then
+                mount --rbind "/$d" "$root/$d" || exit 90
+            fi
+        done
+        mount --bind /dev/null "$root/dev/null" || exit 90
+        mount --bind "$wt" "$root/wt" || exit 90
+        exec "$chroot_bin" "$root" /bin/bash -c "
+            . /wt/scripts/lib/installer/common.sh
+            . /wt/scripts/lib/installer/host_profile.sh
+            _has_no_new_privs() { return 1; }
+            . /wt/scripts/lib/installer/release.sh
+            log_info() { echo \"INFO: \$*\"; }
+            log_warn() { echo \"WARN: \$*\"; }
+            INSTALL_DIR=/opt/helixscreen SUDO= _have_restore_candidate=false
+            HELIX_ROLLBACK_CANDIDATES=\"/ //\" HELIX_OFFSITE_ROLLBACK_DIR=/helixscreen-rollback
+            cleanup_old_install
+        "
+    ' _ "$root" "$PWD" "$chroot_bin"
+
+    [ "$status" -ne 90 ] || fail "could not build the fake root: $output"
+    [ "$status" -eq 0 ] || fail "cleanup_old_install failed: $output"
+    [ -d "$root/helixscreen-rollback/helixscreen/bin" ] || fail "removed /helixscreen-rollback: $output"
+}
