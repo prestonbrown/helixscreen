@@ -184,17 +184,41 @@ TEST_CASE("the startup sweep deletes only week-old copies while the power-loss s
     state.init_subjects(false);
     StagingAPI api(client, state);
     // The printer's clock reads mid-2021, years behind the screen's: the age
-    // is measured against the printer's newest file, never the screen's clock.
+    // is measured against the printer's newest staged copy, never the screen's clock.
     const double printer_now = 1625000000.0;
-    api.staging->modified["e.gcode"] = printer_now;
+    api.staging->tree.push_back(".helix_temp/modified_3p_c.gcode");
+    api.staging->modified[".helix_temp/modified_3p_c.gcode"] = printer_now;
     // A copy from an hour ago may be the one a snapshot resumes from.
     api.staging->modified[".helix_temp/modified_1p_a.gcode"] = printer_now - 3600;
-    api.staging->modified["helix_staging/modified_2p_b.gcode"] = printer_now - 8 * 24 * 3600;
+    api.staging->modified["helix_staging/modified_2p_b.gcode"] = printer_now;
+    api.staging->tree.push_back("helix_staging/modified_4p_d.gcode");
+    api.staging->modified["helix_staging/modified_4p_d.gcode"] = printer_now - 8 * 24 * 3600;
 
     cleanup_stale_helix_temp_files(&api);
 
     CHECK(api.staging->deleted ==
-          std::vector<std::string>{"gcodes/helix_staging/modified_2p_b.gcode"});
+          std::vector<std::string>{"gcodes/helix_staging/modified_4p_d.gcode"});
+}
+
+TEST_CASE("a future-dated file outside the staging dirs never moves the sweep's clock",
+          "[print_completion][staging][plr]") {
+    helix::testing::ShutdownFirst<PlrStatusClient> client(
+        MoonrakerError::timeout(kPlrStatusRpc, 5000));
+    PrinterState state;
+    state.init_subjects(false);
+    StagingAPI api(client, state);
+    const double printer_now = 1625000000.0;
+    // A copy that kept its source's mtime, a year ahead of the printer.
+    api.staging->modified["e.gcode"] = printer_now + 365 * 24 * 3600;
+    api.staging->tree.push_back(".helix_temp/modified_3p_c.gcode");
+    api.staging->modified[".helix_temp/modified_1p_a.gcode"] = printer_now - 3600;
+    api.staging->modified[".helix_temp/modified_3p_c.gcode"] = printer_now - 8 * 24 * 3600;
+    api.staging->modified["helix_staging/modified_2p_b.gcode"] = printer_now;
+
+    cleanup_stale_helix_temp_files(&api);
+
+    CHECK(api.staging->deleted ==
+          std::vector<std::string>{"gcodes/.helix_temp/modified_3p_c.gcode"});
 }
 
 TEST_CASE("the startup sweep keeps everything when the printer's clock is unset",
@@ -221,14 +245,15 @@ TEST_CASE("the startup sweep treats an older plugin's silence on lost job record
     state.init_subjects(false);
     StagingAPI api(client, state);
     const double printer_now = 1625000000.0;
-    api.staging->modified["e.gcode"] = printer_now;
     api.staging->modified[".helix_temp/modified_1p_a.gcode"] = printer_now - 3600;
-    api.staging->modified["helix_staging/modified_2p_b.gcode"] = printer_now - 8 * 24 * 3600;
+    api.staging->modified["helix_staging/modified_2p_b.gcode"] = printer_now;
+    api.staging->tree.push_back("helix_staging/modified_4p_d.gcode");
+    api.staging->modified["helix_staging/modified_4p_d.gcode"] = printer_now - 8 * 24 * 3600;
 
     cleanup_stale_helix_temp_files(&api);
 
     CHECK(api.staging->deleted ==
-          std::vector<std::string>{"gcodes/helix_staging/modified_2p_b.gcode"});
+          std::vector<std::string>{"gcodes/helix_staging/modified_4p_d.gcode"});
 }
 
 TEST_CASE("the startup sweep runs in full without the HelixPrint plugin",
