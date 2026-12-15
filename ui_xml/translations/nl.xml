@@ -1078,13 +1078,13 @@
   <translation tag="Chute position: X {:.1f}, Y {:.1f}" nl="Goot-positie: X {:.1f}, Y {:.1f}"/>
   <translation tag="Clean" nl="Schoonmaken"/>
   <translation tag="Clean Brush" nl="Borstel schoonmaken"/>
-  <translation tag="Clean Nozzle" nl="Nozzle schoonmaken"/>
+  <translation tag="Clean Nozzle" nl="Nozzle reinigen"/>
   <translation tag="Clean Up Storage" nl="Opslag opruimen"/>
   <translation tag="Clean a clogged nozzle, step by step" nl="Een verstopte nozzle stap voor stap schoonmaken"/>
   <translation tag="Clean and lubricate the X and Y rails or rods" nl="Maak de X- en Y-rails of -stangen schoon en smeer ze"/>
   <translation tag="Clean and lubricate the Z screws and guides" nl="Maak de Z-spindels en geleiders schoon en smeer ze"/>
   <translation tag="Clean dust from the mainboard and power supply fans" nl="Verwijder stof van de ventilatoren van mainboard en voeding"/>
-  <translation tag="Clean nozzle" nl="Nozzle schoonmaken"/>
+  <translation tag="Clean nozzle" nl="Nozzle reinigen"/>
   <translation tag="Clean taper" nl="Nette punt"/>
   <translation tag="Clean the docks and the pogo pins, then reset the maintenance counter." nl="Maak de docks en de pogopinnen schoon en zet daarna de onderhoudsteller terug."/>
   <translation tag="Clean the nozzle and the calibration target, check the belts, then rerun the calibration." nl="Maak de nozzle en het kalibratiedoel schoon, controleer de riemen en voer de kalibratie opnieuw uit."/>
@@ -3654,7 +3654,7 @@
   <translation tag="Operation" nl="Bewerking"/>
   <translation tag="Operation already in progress" nl="Bewerking al bezig"/>
   <translation tag="Operation timed out" nl="Time-out bij bewerking"/>
-  <translation tag="Operations" nl="Bewerkingen"/>
+  <translation tag="Operations" nl="Acties"/>
   <translation tag="Optimize Your Printing" nl="Optimaliseer je prints"/>
   <translation tag="Optimizes temperature control for stable, consistent heating." nl="Optimaliseert de temperatuurregeling voor stabiel, gelijkmatig verwarmen."/>
   <translation tag="Optional" nl="Optioneel"/>

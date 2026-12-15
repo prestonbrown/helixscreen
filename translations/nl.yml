@@ -1131,13 +1131,13 @@ translations:
   'Chute position: X {:.1f}, Y {:.1f}': 'Goot-positie: X {:.1f}, Y {:.1f}'
   Clean: Schoonmaken
   Clean Brush: Borstel schoonmaken
-  Clean Nozzle: Nozzle schoonmaken
+  Clean Nozzle: Nozzle reinigen
   Clean Up Storage: Opslag opruimen
   Clean a clogged nozzle, step by step: Een verstopte nozzle stap voor stap schoonmaken
   Clean and lubricate the X and Y rails or rods: Maak de X- en Y-rails of -stangen schoon en smeer ze
   Clean and lubricate the Z screws and guides: Maak de Z-spindels en geleiders schoon en smeer ze
   Clean dust from the mainboard and power supply fans: Verwijder stof van de ventilatoren van mainboard en voeding
-  Clean nozzle: Nozzle schoonmaken
+  Clean nozzle: Nozzle reinigen
   Clean taper: Nette punt
   Clean the docks and the pogo pins, then reset the maintenance counter.: Maak de docks en de pogopinnen schoon en zet daarna de onderhoudsteller terug.
   Clean the nozzle and the calibration target, check the belts, then rerun the calibration.: Maak de nozzle en het kalibratiedoel schoon, controleer de riemen en voer de kalibratie opnieuw uit.
@@ -3885,7 +3885,7 @@ translations:
   Operation: Bewerking
   Operation already in progress: Bewerking al bezig
   Operation timed out: Time-out bij bewerking
-  Operations: Bewerkingen
+  Operations: Acties
   Optimize Your Printing: Optimaliseer je prints
   Optimizes temperature control for stable, consistent heating.: Optimaliseert de temperatuurregeling voor stabiel, gelijkmatig verwarmen.
   Optional: Optioneel
