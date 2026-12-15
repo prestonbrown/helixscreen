@@ -141,11 +141,13 @@ void AfcConfigManager::finish_write(bool ok, const std::string& err, const std::
         }
     }
     dirty_ = !writes_.empty();
-    if (w.on_done) {
-        w.on_done(ok, err);
-    }
+    // The next write starts before this one's answer: a callback that queues a write must
+    // find it queued behind a running one, not start it a second time.
     if (!writes_.empty()) {
         start_write();
+    }
+    if (w.on_done) {
+        w.on_done(ok, err);
     }
 }
 

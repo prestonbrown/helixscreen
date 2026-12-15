@@ -308,3 +308,24 @@ TEST_CASE_METHOD(HubFilesFixture,
     CHECK(changed_lines(kTurtle1Cfg, file("AFC/AFC_Turtle_1.cfg")).size() == 1);
     CHECK(file("AFC/AFC.cfg") == afc);
 }
+
+TEST_CASE_METHOD(HubFilesFixture, "A write queued from a write's answer is fetched once",
+                 "[ams][afc][afc_config]") {
+    files = {{"AFC/AFC.cfg", kAfcCfg}};
+    api->set_config_files(files);
+    helix::AsyncLifetimeGuard guard;
+    AfcConfigManager mgr(api.get(), guard.token());
+    mgr.load_from_string(kAfcCfg, "AFC/AFC.cfg");
+
+    mgr.write_key("AFC_poop", "purge_length", "80", [&mgr](bool ok, const std::string&) {
+        REQUIRE(ok);
+        mgr.write_key("AFC", "long_moves_speed", "200", nullptr);
+    });
+    process_lvgl(50);
+
+    const auto& downloads = api->transfers_mock().config_downloads();
+    CHECK(std::count(downloads.begin(), downloads.end(), "AFC/AFC.cfg") == 2);
+    CHECK(file("AFC/AFC.cfg").find("purge_length: 80") != std::string::npos);
+    CHECK(file("AFC/AFC.cfg").find("long_moves_speed: 200") != std::string::npos);
+    CHECK_FALSE(mgr.has_unsaved_changes());
+}
