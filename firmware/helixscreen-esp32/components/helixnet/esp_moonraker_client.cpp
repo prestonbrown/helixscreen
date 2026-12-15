@@ -1881,6 +1881,12 @@ bool EspMoonrakerClient::remove_connected_observer(const std::string& handler_na
     return connected_observers_.erase(handler_name) > 0;
 }
 
+void EspMoonrakerClient::set_connection_callbacks(helix::SharedCallback<void()> on_connected,
+                                                  helix::SharedCallback<void()> on_disconnected) {
+    on_connected_ = std::move(on_connected);
+    on_disconnected_ = std::move(on_disconnected);
+}
+
 void EspMoonrakerClient::set_auto_reconnect(bool enabled) {
     auto_reconnect_.store(enabled);
     if (enabled) {
