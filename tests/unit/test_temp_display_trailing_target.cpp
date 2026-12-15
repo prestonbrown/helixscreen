@@ -66,7 +66,7 @@ TEST_CASE_METHOD(XMLTestFixture, "trailing_target reads the reading, then the ta
         UpdateQueue::instance().drain();
         const std::string off = lv_tr("Off");
         REQUIRE(off != "Off");
-        CHECK(shown_text(display) == "27.7°C /" + off);
+        CHECK(shown_text(display) == "27.7°C / " + off);
     }
 
     SECTION("target set: the target follows its subject in whole degrees") {
