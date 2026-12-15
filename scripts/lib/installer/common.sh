@@ -373,28 +373,34 @@ _ledger_candidates() {
     fi
     [ "${2:-}" = "wide" ] || return 0
     echo "${INSTALL_DIR}.old/config/${_name}"
-    _timestamped_install_backups_newest_first | while IFS= read -r _timestamped_old; do
+    # backup_install_dir_for_update names a backup .old.<seconds> when .old is
+    # taken, and both it and cleanup_old_install keep one holding settings.
+    _numbered_dirs_newest_first "${INSTALL_DIR}.old." | while IFS= read -r _timestamped_old; do
         echo "${_timestamped_old}/config/${_name}"
     done
     for _rollback_mount in ${HELIX_ROLLBACK_CANDIDATES:-$HELIX_ROLLBACK_CANDIDATES_DEFAULT}; do
         echo "${_rollback_mount}/helixscreen-rollback/helixscreen/config/${_name}"
-        _kept_rollback_trees "$_rollback_mount" | while IFS= read -r _kept_tree; do
-            echo "${_kept_tree}/config/${_name}"
-        done
+        # The trees cleanup_old_install moved aside because they held their
+        # own settings: <mount>/helixscreen-rollback.kept.<n> is the tree itself.
+        _numbered_dirs_newest_first "${_rollback_mount%/}/helixscreen-rollback.kept." |
+            while IFS= read -r _kept_tree; do
+                echo "${_kept_tree}/config/${_name}"
+            done
     done
     return 0
 }
 
-# The install trees a cleanup moved aside under mount $1 because they held
-# their own settings (<mount>/helixscreen-rollback.kept.<n>, the tree itself),
-# newest first: a higher <n> was set aside later.
-_kept_rollback_trees() {
-    local _krt_tree _krt_n
-    for _krt_tree in "${1%/}"/helixscreen-rollback.kept.*; do
-        [ -d "$_krt_tree" ] || continue
-        _krt_n="${_krt_tree##*.kept.}"
-        case "$_krt_n" in "" | *[!0-9]*) continue ;; esac
-        printf '%s %s\n' "$_krt_n" "$_krt_tree"
+# Every directory named $1<n>, <n> all digits, highest <n> first. Both
+# numbered forms count up with age: a seconds timestamp (a board with no RTC
+# installs with a 1970 clock, so its count has fewer digits) and a kept.<n>
+# serial. A name whose suffix is not a number is no tree this installer made.
+_numbered_dirs_newest_first() {
+    local _ndnf_dir _ndnf_n
+    for _ndnf_dir in "$1"*; do
+        [ -d "$_ndnf_dir" ] || continue
+        _ndnf_n="${_ndnf_dir#"$1"}"
+        case "$_ndnf_n" in "" | *[!0-9]*) continue ;; esac
+        printf '%s %s\n' "$_ndnf_n" "$_ndnf_dir"
     done | sort -rn | cut -d' ' -f2-
 }
 

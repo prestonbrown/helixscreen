@@ -76,20 +76,6 @@ _sweep_uninstalling_sentinel() {
     done
 }
 
-# Every ${INSTALL_DIR}.old.<timestamp> directory, newest first, or nothing if
-# none exist. backup_install_dir_for_update() falls back to this name (over the
-# plain ${INSTALL_DIR}.old) only when a stale .old is root-owned and cannot
-# be removed under NoNewPrivileges, and cleanup_old_install keeps one that
-# still holds its own settings, so several can exist. date +%s produces a
-# fixed-width decimal count for as long as this code will run, so sorting the
-# names lexicographically sorts them chronologically too.
-_timestamped_install_backups_newest_first() {
-    local _cand
-    for _cand in "${INSTALL_DIR}".old.*; do
-        [ -d "$_cand" ] && printf '%s\n' "$_cand"
-    done | sort -r
-}
-
 # Every place a copy of the disabled-services ledger can end up, in the order
 # they are trusted. An interrupted install or --clean can strand the only
 # copy outside ${INSTALL_DIR}/config (prestonbrown/helixscreen#1618):
