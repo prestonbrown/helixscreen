@@ -366,17 +366,22 @@ _cc1_etc_lower_close() {
 # Retire a sibling's .helix-bak once the image's own script shows through.
 # A backup identical to the image's script is redundant and goes. Any other
 # backup may hold the user's own edit (it was copied from the upper layer at
-# install), so it is kept as <name>.helix-orig, not executable, so no rc glob
-# runs it.
+# install), so it is kept as <name>.helix-orig, or .helix-orig.N when that name
+# already holds an earlier one, not executable, so no rc glob runs it.
 # Args: $1 = sibling name, $2 = backup path, $3 = the image's script
 _cc1_retire_backup() {
-    local name="$1" backup="$2" image="$3" kept
+    local name="$1" backup="$2" image="$3" kept n
     [ -f "$backup" ] || return 0
     if cmp -s "$backup" "$image" 2>/dev/null; then
         $SUDO rm -f "$backup" 2>/dev/null || true
         return 0
     fi
     kept="${backup%.helix-bak}.helix-orig"
+    n=0
+    while [ -e "$kept" ]; do
+        n=$((n + 1))
+        kept="${backup%.helix-bak}.helix-orig.$n"
+    done
     if $SUDO mv "$backup" "$kept" 2>/dev/null; then
         $SUDO chmod -x "$kept" 2>/dev/null || true
         log_info "Your previous /etc/init.d/${name} is kept at ${kept} (the image ships its own)"
