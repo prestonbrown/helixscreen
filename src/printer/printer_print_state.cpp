@@ -433,6 +433,7 @@ void PrinterPrintState::reset_for_new_print() {
     // DON'T clear estimated_print_time_ - it belongs to the file, not the session
     // Reset the estimator so it seeds from the first real measurement
     eta_estimator_.reset();
+    eta_prep_end_ = {};
     refresh_layer_pause();
     spdlog::trace("[PrinterPrintState] Reset print progress for new print (slicer_est={}s)",
                   estimated_print_time_);
@@ -614,6 +615,7 @@ void PrinterPrintState::update_from_status(const nlohmann::json& status, bool wh
                     slicer_progress_ = 0.0;
                     slicer_progress_active_ = false;
                     file_progress_fraction_ = -1.0;
+                    eta_prep_end_ = {};
                     // This frame's own message is already applied above.
                     if (msg_it == stats.end()) {
                         lv_subject_copy_string(&print_message_, "");
@@ -832,7 +834,10 @@ void PrinterPrintState::update_from_status(const nlohmann::json& status, bool wh
             eta_in.progress_pct = progress;
             eta_in.progress_fraction =
                 slicer_progress_active_ ? slicer_progress_ : file_progress_fraction_;
+            eta_in.file_fraction = file_progress_fraction_;
             eta_in.print_duration_s = print_time;
+            eta_in.prep_clock_s = eta_prep_end_.clock_s;
+            eta_in.prep_file_fraction = eta_prep_end_.file_fraction;
             eta_in.slicer_estimate_s = estimated_print_time_;
             eta_in.preprint_remaining_s = lv_subject_get_int(&preprint_remaining_);
 
@@ -966,6 +971,12 @@ void PrinterPrintState::update_from_status(const nlohmann::json& status, bool wh
             // Not while paused, for the reason display_status is not read then.
             if (get_print_lifecycle() != PrintState::Paused) {
                 file_progress_fraction_ = sdcard["progress"].get<double>();
+                // The byte position stands still through PRINT_START, so Moonraker
+                // may not have resent it since this print's reset. Then the first
+                // position after preparation ends is where printing began.
+                if (eta_prep_end_.clock_s > 0 && eta_prep_end_.file_fraction < 0.0) {
+                    eta_prep_end_.file_fraction = file_progress_fraction_;
+                }
             }
 
             // Update print_progress_ subject (skipped when slicer is active
@@ -1815,6 +1826,17 @@ void PrinterPrintState::publish_lifecycle_state() {
     const int holds = job_holds_machine(static_cast<PrintState>(derived)) ? 1 : 0;
     lv_subject_set_int(&job_holds_machine_, holds);
     publish_machine_motion_blocked();
+
+    // print_duration starts at the first extrusion, so a PRINT_START that
+    // extrudes and then keeps preparing has put time on it that the rate must
+    // leave out.
+    if (current == static_cast<int>(PrintState::Preparing) &&
+        derived == static_cast<int>(PrintState::Printing)) {
+        eta_prep_end_.clock_s = lv_subject_get_int(&print_duration_);
+        eta_prep_end_.file_fraction = file_progress_fraction_;
+        spdlog::debug("[PrinterPrintState] Preparation ended at print_duration={}s, file {:.4f}",
+                      eta_prep_end_.clock_s, eta_prep_end_.file_fraction);
+    }
 
     if (current != derived) {
         // Previous first, so an observer of the current value already sees a
