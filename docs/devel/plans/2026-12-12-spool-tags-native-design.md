@@ -255,6 +255,12 @@ HelixPrint plugin when the lanetag registry is active (open question P6).
 
 ### First-cut field list
 
+Home (decision P10): the Lane Status Surface spec, as a tracker-neutral "local spool record"
+section beside section 6's spool ref, with the export-to-Spoolman mapping next to it. Moving
+it there changes two things in the table below: colors follow the spec's `#RRGGBB` (SPEC.md
+section 2.2) and are converted on export, and `spoolman_id` becomes a neutral
+`exported: {tracker, id}` so a record can name whichever tracker it went to.
+
 Spoolman's spool, filament and vendor fields, flattened into one record per spool, plus the
 extras below. One record per spool keeps writes per spool and the table light; export rebuilds
 vendors and filaments by de-duplicating. Units: grams, millimetres, degrees C, g/cm3, Unix
@@ -304,12 +310,15 @@ with `spool_id` set, and the registry steps aside.
 
 Dave asked for the contract in the Lane Status Surface spec, versioned. Proposal:
 
-- **Where.** The generic parts stay where they are: SPEC.md section 2.4 (`tags`) and section 6
-  (`spool` ref, with `lanetag` added to the tracker vocabulary in REFERENCE.md Part C). The
-  lanetag-specific screen interface (object `lanetag_klipper`, `choices`, `last`, `write`,
-  the lease and its two client ids, the endpoints, `registry_revision`) goes in REFERENCE.md as
-  a producer interface section, since SPEC.md section 7 requires vendor keys to be prefixed
-  and these are one producer's names. If a second tag source ever shows the same prompt, the
+- **Where (decision P10).** SPEC.md: section 2.4 (`tags`), section 6 (`spool` ref, with
+  `lanetag` added to the tracker vocabulary in REFERENCE.md Part C), and a new tracker-neutral
+  "local spool record" section beside section 6 holding the registry field list and the
+  export-to-Spoolman mapping. REFERENCE.md, as a lanetag producer interface section: the
+  storage layout (namespace, keys, meta), the endpoints (including the registry ones), object
+  `lanetag_klipper` (`choices`, `last`, `write`, `registry_revision`, `pa_override`), the
+  lease and its two client ids, and the `contract` field. That part goes in REFERENCE.md
+  because SPEC.md section 7 requires vendor keys to be prefixed and these are one producer's
+  names. If a second tag source ever shows the same prompt, the
   section moves into SPEC.md under neutral names.
 - **Version field.** `lanetag_klipper.contract`, a `major.minor` string present from the first
   status (SPEC.md section 2.2), echoed in `info.contract`. Minor adds optional keys or
@@ -428,6 +437,10 @@ HelixScreen adds no listener; it calls Moonraker as an authenticated client. Not
   own apply on spool activation (`pa::should_auto_apply_on_activation` answers no) and shows
   the extruder's PA read-only, with lanetag named as the source. With the override off,
   HelixScreen's PA works as today. Needs the status field in Dave question 6.
+- **P10, where the registry schema lives:** the field list is a tracker-neutral "local spool
+  record" section in the Lane Status Surface spec, beside section 6's spool ref, with the
+  export-to-Spoolman mapping beside it. Storage layout, endpoints, the lease and the `contract`
+  field go in lanetag's REFERENCE.md section.
 
 **Preston, 2026-12-12**
 Registry spools may appear in the spool panel, but only once that panel is renamed to something tracker-neutral ("Filament Tracking" or "Filament Management"); it is not Spoolman-only any more. Phase 2 includes the rename (title, nav entry, settings label, docs, every locale).
