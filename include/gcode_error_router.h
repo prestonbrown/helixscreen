@@ -47,7 +47,7 @@ PresentAs decide_presentation(const ErrorEvent& e);
 /// Whether a dialog for `e` would only restate a cause another dialog showed
 /// moments ago, such as "Filament change error: <cause>\nPausing print", and
 /// so should not open. A refusal answers the command just sent, so it always
-/// opens.
+/// opens, and so does a dialog carrying recovery actions.
 bool dialog_restates_shown_cause(const ErrorEvent& e, PresentAs how);
 
 /// How a TOAST_WITH_RECOVER event's single action button should dispatch.

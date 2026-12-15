@@ -376,9 +376,9 @@ void GcodeErrorRouter::present_recovery_modal(const ErrorEvent& e) {
 }
 
 bool dialog_restates_shown_cause(const ErrorEvent& e, PresentAs how) {
-    // Only a dialog stands a dialog down, never a toast.
-    const bool modal_arm = how == PresentAs::MODAL || how == PresentAs::MODAL_WITH_RECOVER;
-    if (!modal_arm || e.command_refusal)
+    // Only a dialog stands a dialog down, never a toast. A dialog with recovery
+    // actions always opens: the cause's dialog may not have offered them.
+    if (how != PresentAs::MODAL || e.command_refusal)
         return false;
     return fault_surface_correlation::modal_recently_surfaced_within(e.detail) ||
            fault_surface_correlation::modal_recently_surfaced_within(e.raw_detail);

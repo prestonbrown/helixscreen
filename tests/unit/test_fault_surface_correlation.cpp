@@ -117,3 +117,17 @@ TEST_CASE("a dialog restating a cause a dialog just showed stands down, a refusa
     CHECK_FALSE(helix::dialog_restates_shown_cause(wrapper, helix::PresentAs::MODAL));
     fsc::clear_for_test();
 }
+
+TEST_CASE("a dialog carrying recovery actions opens even when it restates a shown cause",
+          "[gcode_error][fault_surface]") {
+    namespace fsc = helix::fault_surface_correlation;
+    fsc::clear_for_test();
+    fsc::record_surfaced("Filament 2 stalled in IFS", /*as_modal=*/true);
+
+    helix::ErrorEvent wrapper = stall_wrapper_event();
+    wrapper.recovery_actions.push_back({"Retry", "IFS_RETRY", "t"});
+    const helix::PresentAs how = helix::decide_presentation(wrapper);
+    REQUIRE(how == helix::PresentAs::MODAL_WITH_RECOVER);
+    CHECK_FALSE(helix::dialog_restates_shown_cause(wrapper, how));
+    fsc::clear_for_test();
+}
