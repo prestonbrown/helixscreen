@@ -498,7 +498,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     constexpr int kWidthPx = 120;
     constexpr int kHeightPx = 76;
     auto& settings = SystemSettingsManager::instance();
-    for (const char* lang : {"en", "de", "es", "fr", "it", "ja", "pl", "pt", "ru", "zh"}) {
+    for (const char* lang : {"en", "de", "es", "fr", "it", "ja", "nl", "pl", "pt", "ru", "zh"}) {
         settings.set_language(lang);
         helix::ui::UpdateQueue::instance().drain_until_empty();
 

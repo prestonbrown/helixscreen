@@ -199,7 +199,7 @@ over every locale file with every template unit set, gives each file back byte f
 
 ### How our Weblate component is set up
 
-The project has two components: `helixscreen` (the 11 locale files) and `glossary` (a local
+The project has two components: `helixscreen` (the 12 locale files) and `glossary` (a local
 TBX component, no repository). `translations/weblate/component.json` records two things for
 the `helixscreen` component, in the field names of Weblate's component REST API:
 

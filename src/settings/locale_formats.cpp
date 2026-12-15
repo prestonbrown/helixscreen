@@ -31,7 +31,7 @@ static std::string s_current_lang = "en";
 static const std::unordered_map<std::string, const char*> k_locale_map = {
     {"en", "en_US.UTF-8"}, {"de", "de_DE.UTF-8"}, {"fr", "fr_FR.UTF-8"}, {"es", "es_ES.UTF-8"},
     {"ru", "ru_RU.UTF-8"}, {"pt", "pt_BR.UTF-8"}, {"it", "it_IT.UTF-8"}, {"zh", "zh_CN.UTF-8"},
-    {"ja", "ja_JP.UTF-8"}, {"pl", "pl_PL.UTF-8"}, {"tr", "tr_TR.UTF-8"},
+    {"ja", "ja_JP.UTF-8"}, {"pl", "pl_PL.UTF-8"}, {"tr", "tr_TR.UTF-8"}, {"nl", "nl_NL.UTF-8"},
 };
 
 // Fallback translation tables
@@ -47,6 +47,7 @@ static const std::unordered_map<std::string, std::array<const char*, 7>> k_day_a
     {"it", {{"dom.", "lun.", "mar.", "mer.", "gio.", "ven.", "sab."}}},
     {"pl", {{"niedz.", "pon.", "wt.", u8"śr.", "czw.", u8"pt.", "sob."}}},
     {"tr", {{"Paz", "Pzt", "Sal", u8"Çar", "Per", "Cum", "Cmt"}}},
+    {"nl", {{"zo", "ma", "di", "wo", "do", "vr", "za"}}},
     {"zh", {{u8"日", u8"一", u8"二", u8"三", u8"四", u8"五", u8"六"}}},
     {"ja", {{u8"日", u8"月", u8"火", u8"水", u8"木", u8"金", u8"土"}}},
 };
@@ -76,6 +77,7 @@ static const std::unordered_map<std::string, std::array<const char*, 12>> k_mont
      {{"sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", u8"wrz", u8"paź", "lis", "gru"}}},
     {"tr",
      {{"Oca", u8"Şub", "Mar", "Nis", "May", "Haz", "Tem", u8"Ağu", "Eyl", "Eki", u8"Kas", "Ara"}}},
+    {"nl", {{"jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"}}},
     {"zh",
      {{u8"1月", u8"2月", u8"3月", u8"4月", u8"5月", u8"6月", u8"7月", u8"8月", u8"9月", u8"10月",
        u8"11月", u8"12月"}}},
@@ -111,6 +113,9 @@ static const std::unordered_map<std::string, std::array<const char*, 12>> k_mont
     {"tr",
      {{u8"Ocak", u8"Şubat", u8"Mart", u8"Nisan", u8"Mayıs", u8"Haziran", u8"Temmuz", u8"Ağustos",
        u8"Eylül", u8"Ekim", u8"Kasım", u8"Aralık"}}},
+    {"nl",
+     {{"januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september",
+       "oktober", "november", "december"}}},
     {"ru",
      {{u8"января", u8"февраля", u8"марта", u8"апреля", u8"мая", u8"июня", u8"июля", u8"августа",
        u8"сентября", u8"октября", u8"ноября", u8"декабря"}}},
@@ -134,6 +139,7 @@ static const std::unordered_map<std::string, std::array<const char*, 7>> k_day_f
      {{u8"niedziela", u8"poniedziałek", u8"wtorek", u8"środa", u8"czwartek", u8"piątek",
        u8"sobota"}}},
     {"tr", {{"Pazar", "Pazartesi", u8"Salı", u8"Çarşamba", u8"Perşembe", "Cuma", "Cumartesi"}}},
+    {"nl", {{"zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"}}},
     {"zh", {{u8"星期日", u8"星期一", u8"星期二", u8"星期三", u8"星期四", u8"星期五", u8"星期六"}}},
     {"ja", {{u8"日曜日", u8"月曜日", u8"火曜日", u8"水曜日", u8"木曜日", u8"金曜日", u8"土曜日"}}},
 };

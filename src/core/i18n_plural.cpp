@@ -59,7 +59,7 @@ PluralCategory plural_category(std::string_view lang, uint64_t n) {
         }
         return is_exact_million(n) ? PluralCategory::Many : PluralCategory::Other;
     }
-    // en, de, tr, and the fallback for a language with no rule here.
+    // en, de, nl, tr, and the fallback for a language with no rule here.
     return n == 1 ? PluralCategory::One : PluralCategory::Other;
 }
 

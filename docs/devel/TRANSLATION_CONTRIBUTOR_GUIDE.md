@@ -23,6 +23,7 @@ For the *implementation* of the translation system - how strings get from YAML t
 | `pt` | `translations/pt.yml` | Portuguese |
 | `ru` | `translations/ru.yml` | Russian |
 | `tr` | `translations/tr.yml` | Turkish |
+| `nl` | `translations/nl.yml` | Dutch |
 | `zh` | `translations/zh.yml` | Chinese (Simplified) |
 
 All files have identical keys (every key in `en.yml`, about 4,900 strings) and differ only in their translated values. If English adds a new string, `make translation-sync` propagates the key to every other language file with an empty value, which marks it as needing a translation. In a regional variant such as `en-GB.yml` an empty value means something else: the string inherits its base language's text.
@@ -93,6 +94,7 @@ Two kinds of string stay outside Weblate and are edited on GitHub instead:
    | Portuguese | [translations/pt.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/pt.yml) |
    | Russian | [translations/ru.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/ru.yml) |
    | Turkish | [translations/tr.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/tr.yml) |
+   | Dutch | [translations/nl.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/nl.yml) |
    | Chinese | [translations/zh.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/zh.yml) |
 
 2. **Click the pencil icon** ✏️ at the top-right of the file view. You'll need a GitHub account (free, takes two minutes). If you've never edited this repo before, GitHub will quietly fork it for you and drop you into an in-browser editor - there's nothing to set up.
