@@ -672,41 +672,53 @@ _moonraker_loaded_files_matching() {
     helix_conf_files_matching "$conf" "$(running_moonraker_root)" "$1"
 }
 
+# True when a [timelapse] section in file @1 sets snapshoturl or camera: the
+# user's own choice of what the plugin records.
+_timelapse_section_chooses_camera() {
+    awk 'BEGIN { r = 1 }
+         /^\[/ { s = ($0 ~ /^\[timelapse\][ \t\r]*$/) }
+         s && /^[ \t]*(snapshoturl|camera)[ \t]*[:=]/ { r = 0 }
+         END { exit r }' "$1"
+}
+
 # moonraker-timelapse fetches frames on the printer and turns a relative
 # snapshot_url into http://localhost<path>, port 80, where a K2 serves no
-# camera. Pin [timelapse] snapshoturl to @1 in every file Moonraker loads that
-# holds a [timelapse] section without one, then restart Moonraker. A
-# snapshoturl already there is the user's and stays. No [timelapse] section
-# means the plugin is not installed: nothing is added, and its setup wizard
-# pins the URL itself.
+# camera. Pin [timelapse] snapshoturl to @1, then restart Moonraker.
+# Moonraker merges [timelapse] across the files it loads, the later file
+# winning per option, so every file is checked first: a snapshoturl or camera
+# in any of them is the user's and nothing is pinned. Otherwise the pin goes
+# into the first file holding [timelapse] that is not a firmware mod's. No
+# [timelapse] section means the plugin is not installed: nothing is added, and
+# its setup wizard pins the URL itself.
 _pin_timelapse_snapshot_url() {
-    local url="$1" file tmp files changed=false
+    local url="$1" file tmp files target=""
     files="$(_moonraker_loaded_files_matching '^\[timelapse\][[:space:]]*$')"
     while IFS= read -r file; do
         [ -n "$file" ] || continue
-        conf_left_to_mod "$file" "[timelapse]" && continue
-        if awk 'BEGIN { r = 1 }
-                /^\[/ { s = ($0 ~ /^\[timelapse\][ \t\r]*$/) }
-                s && /^[ \t]*snapshoturl[ \t]*[:=]/ { r = 0 }
-                END { exit r }' "$file"; then
-            continue
+        _timelapse_section_chooses_camera "$file" && return 0
+        if [ -z "$target" ] && ! host_path_is_mod_owned "$file"; then
+            target="$file"
         fi
-        tmp="$(mktemp)"
-        awk -v mark="$TIMELAPSE_PIN_MARKER" -v url="$url" '
-            { print }
-            !done && /^\[timelapse\][ \t\r]*$/ { print mark; print "snapshoturl: " url; done = 1 }
-        ' "$file" > "$tmp"
-        if [ -s "$tmp" ] && $(file_sudo "$file") cp "$tmp" "$file" 2>/dev/null; then
-            log_info "Pointed timelapse at the camera on the printer ($url) in $file"
-            changed=true
-        else
-            log_warn "Could not set the timelapse snapshot URL in $file"
-        fi
-        rm -f "$tmp"
     done <<PIN_FILES
 $files
 PIN_FILES
-    [ "$changed" = true ] && restart_moonraker
+    if [ -z "$target" ]; then
+        [ -n "$files" ] && log_warn "[timelapse] is only in files the firmware mod owns - leaving its snapshot URL alone"
+        return 0
+    fi
+    tmp="$(mktemp)"
+    awk -v mark="$TIMELAPSE_PIN_MARKER" -v url="$url" '
+        { print }
+        !done && /^\[timelapse\][ \t\r]*$/ { print mark; print "snapshoturl: " url; done = 1 }
+    ' "$target" > "$tmp"
+    if [ -s "$tmp" ] && $(file_sudo "$target") cp "$tmp" "$target" 2>/dev/null; then
+        log_info "Pointed timelapse at the camera on the printer ($url) in $target"
+        rm -f "$tmp"
+        restart_moonraker
+    else
+        log_warn "Could not set the timelapse snapshot URL in $target"
+        rm -f "$tmp"
+    fi
     return 0
 }
 
