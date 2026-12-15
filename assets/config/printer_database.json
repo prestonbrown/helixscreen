@@ -4473,6 +4473,7 @@
     },
     {
       "id": "qidi_x_max_3",
+      "toolhead_style": "qidi_x3",
       "enclosed": true,
       "name": "Qidi X-Max 3",
       "manufacturer": "Qidi",
@@ -4688,6 +4689,7 @@
     },
     {
       "id": "qidi_x_plus_3",
+      "toolhead_style": "qidi_x3",
       "enclosed": true,
       "name": "Qidi X-Plus 3",
       "manufacturer": "Qidi",
@@ -4881,6 +4883,7 @@
     },
     {
       "id": "qidi_x_smart_3",
+      "toolhead_style": "qidi_x3",
       "enclosed": true,
       "name": "Qidi X-Smart 3",
       "manufacturer": "Qidi",
