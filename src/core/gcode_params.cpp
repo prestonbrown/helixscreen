@@ -42,6 +42,32 @@ std::optional<std::string> gcode_param_value(std::string_view line, std::string_
         line.substr(start, end == std::string_view::npos ? std::string_view::npos : end - start));
 }
 
+namespace {
+
+/// An optional sign, then digits with at most one decimal point, and at least
+/// one digit: what Klipper keeps whole as a traditional parameter's value.
+bool is_plain_number(std::string_view value) {
+    size_t i = 0;
+    if (i < value.size() && (value[i] == '-' || value[i] == '+')) {
+        ++i;
+    }
+    bool digit = false;
+    bool dot = false;
+    for (; i < value.size(); ++i) {
+        const char c = value[i];
+        if (std::isdigit(static_cast<unsigned char>(c))) {
+            digit = true;
+        } else if (c == '.' && !dot) {
+            dot = true;
+        } else {
+            return false;
+        }
+    }
+    return digit;
+}
+
+} // namespace
+
 bool is_traditional_gcode(std::string_view command) {
     const size_t end = command.find_first_of(" \t");
     const std::string_view cmd = command.substr(0, end);
@@ -67,10 +93,7 @@ std::optional<std::string> gcode_param_arg(std::string_view command, std::string
     if (!is_traditional_gcode(command)) {
         arg += '=';
     } else {
-        const bool numeric_start =
-            !value.empty() && (std::isdigit(static_cast<unsigned char>(value[0])) ||
-                               value[0] == '-' || value[0] == '+' || value[0] == '.');
-        if (!numeric_start || value.find_first_of(" \t") != std::string_view::npos) {
+        if (!is_plain_number(value)) {
             return std::nullopt;
         }
     }

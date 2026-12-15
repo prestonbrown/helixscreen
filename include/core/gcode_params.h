@@ -24,7 +24,8 @@ bool is_traditional_gcode(std::string_view command);
 /// One parameter of @p command written the way Klipper parses it for that
 /// command: KEYVALUE for a traditional command, KEY=VALUE otherwise. nullopt
 /// when a traditional command cannot carry @p value: Klipper splits its
-/// parameters at letters and spaces, so only a number survives (S250, X-1.5).
+/// parameters at letters and spaces, so only a plain number survives (S250,
+/// X-1.5); 5X100, 1E5 and 220C would each become more than one parameter.
 std::optional<std::string> gcode_param_arg(std::string_view command, std::string_view key,
                                            std::string_view value);
 
