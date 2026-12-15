@@ -86,6 +86,12 @@ SH_EOF
     ! grep -qE '(^|[^A-Za-z0-9_.-])/etc/init\.d' "$BATS_TEST_TMPDIR/cosmos_restore.sh"
     ! grep -qE '(^|[^A-Za-z0-9_.-])/etc/klipper' "$BATS_TEST_TMPDIR/cosmos_restore.sh"
 
+    # The block calls helpers defined elsewhere in these modules.
+    # shellcheck disable=SC1091
+    . "$WORKTREE_ROOT/scripts/lib/installer/requirements.sh"
+    # shellcheck disable=SC1091
+    . "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
+
     cosmos_restore() {
         local restored_ui=""
         # shellcheck disable=SC1091

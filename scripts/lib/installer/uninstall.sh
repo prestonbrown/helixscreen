@@ -307,6 +307,102 @@ undo_seeded_settings() {
     remove_state_file "$state_file"
 }
 
+# COSMOS (Centauri Carbon) keeps /etc as an overlay: the image's read-only
+# squashfs /etc is the lower layer and /data/overlay-etc/upper the writable one.
+# The installer swaps each gui-switcher sibling init script for a wrapper and
+# keeps the original once as <name>.helix-bak. A COSMOS update that ships a newer
+# script changes only the lower layer, so the backup can be older than the
+# image's script, and putting it back into the upper layer hides the newer one
+# (an old grumpyscreen script starts the new binary without the CONFIG_FILE it
+# needs). These helpers remove the wrapper from the upper layer instead, so the
+# image's own script shows through.
+
+# Echo a read-only view of the /etc overlay's lower layer, or nothing when the
+# layout is not the COSMOS one (an overlay on /etc whose lowerdir is the root
+# filesystem's /etc). Uses the exposed lower bind when the image provides one,
+# otherwise binds the root filesystem, read-only, onto a fresh /tmp directory:
+# a non-recursive bind of / shows the /etc the overlay covers.
+# Args: $1 = the overlay's upperdir, $2 = mounts file (default /proc/mounts)
+_cc1_etc_lower_open() {
+    local upper="$1" lowerdir base view
+    lowerdir=$(_overlay_mount_option lowerdir "${2:-/proc/mounts}" /etc)
+    [ "$lowerdir" = "/etc" ] || return 1
+    base="${upper%/upper}"
+    if [ "$base" != "$upper" ] && [ -d "$base/lower/init.d" ]; then
+        echo "$base/lower"
+        return 0
+    fi
+    view=$(mktemp -d /tmp/helix-cosmos-root.XXXXXX 2>/dev/null) || return 1
+    if $SUDO mount -o bind,ro / "$view" 2>/dev/null; then
+        $SUDO mount -o remount,bind,ro "$view" 2>/dev/null || true
+        if [ -d "$view/etc/init.d" ]; then
+            echo "$view/etc"
+            return 0
+        fi
+        $SUDO umount "$view" 2>/dev/null
+    fi
+    rmdir "$view" 2>/dev/null
+    return 1
+}
+
+# Undo _cc1_etc_lower_open. Only ever unmounts and rmdirs a view it made: the
+# view is a bind of /, so nothing here may recurse into it.
+_cc1_etc_lower_close() {
+    local view
+    case "$1" in
+        /tmp/helix-cosmos-root.*/etc)
+            view="${1%/etc}"
+            if $SUDO umount "$view" 2>/dev/null; then
+                rmdir "$view" 2>/dev/null
+            else
+                log_warn "Could not unmount $view (a read-only view of /); a reboot clears it"
+            fi
+            ;;
+    esac
+}
+
+# Take one sibling init script back from our wrapper.
+#   - The image ships the script: delete the wrapper from the upper layer so
+#     the image's current script shows through, and drop the backup.
+#   - The image has no such script: the backup is the only original, so put it
+#     back; with no backup, delete the wrapper (no lower file, so no whiteout).
+#   - Layout unknown (either layer dir empty): put the backup back, as before.
+# A live file that is not our wrapper only loses a now-redundant backup.
+# Sets CC1_ETC_UPPER_CHANGED=1 after writing to the upper layer directly.
+# Args: $1 = sibling name, $2 = init.d dir as the system sees it,
+#       $3 = upper layer's init.d dir, $4 = lower layer's init.d dir
+_cc1_unwrap_sibling() {
+    local name="$1" initd="$2" upper="$3" lower="$4"
+    local target="$initd/$name"
+    local backup="$target.helix-bak"
+
+    if ! grep -q "HELIXSCREEN_WRAPPER" "$target" 2>/dev/null; then
+        [ -f "$backup" ] && $SUDO rm -f "$backup" 2>/dev/null
+        return 0
+    fi
+
+    if [ -n "$upper" ] && [ -n "$lower" ] && [ -e "$lower/$name" ]; then
+        if grep -q "HELIXSCREEN_WRAPPER" "$upper/$name" 2>/dev/null \
+            && $SUDO rm -f "$upper/$name"; then
+            log_info "Removed the /etc/init.d/${name} wrapper; the image's own script is back"
+            CC1_ETC_UPPER_CHANGED=1
+            $SUDO rm -f "$backup" 2>/dev/null
+            return 0
+        fi
+        log_warn "Could not remove the /etc/init.d/${name} wrapper from ${upper}; restoring the backup instead"
+    fi
+
+    if [ -f "$backup" ]; then
+        log_info "Restoring original /etc/init.d/${name}"
+        $SUDO mv "$backup" "$target" \
+            || log_warn "Could not restore /etc/init.d/${name} — gui-switcher may not launch a UI on next boot"
+    elif [ -n "$upper" ] && [ -n "$lower" ] && [ ! -e "$lower/$name" ]; then
+        log_info "Removing the /etc/init.d/${name} wrapper (the image has no ${name})"
+        $SUDO rm -f "$target" \
+            || log_warn "Could not remove the /etc/init.d/${name} wrapper"
+    fi
+}
+
 # Restore whatever screen UI HelixScreen displaced at install time, for the
 # platform passed in $1. Split out of uninstall() so BOTH removal doors reach
 # it: `install.sh --uninstall` calls uninstall(), while bundle-uninstaller.sh
@@ -397,33 +493,34 @@ restore_previous_ui_platform() {
         uninstall_forgex
     fi
 
-    # COSMOS (Centauri Carbon): restore the sibling gui-switcher UIs from the
-    # backups the installer made when it substituted in helixscreen-wrapper init
-    # scripts (see competing_uis.sh stop_cc1_competing_uis). We wrap ALL THREE
-    # siblings (grumpyscreen/guppyscreen/atomscreen), so restore each one — but
-    # ONLY when the live file is actually our wrapper (carries the
-    # HELIXSCREEN_WRAPPER marker) AND a .helix-bak backup exists. This guards
-    # against clobbering a stock file that was restored by a COSMOS upgrade, and
-    # against restoring a wrapper-over-wrapper. Also revert cosmos.conf in case
-    # the upstream config-manager allowlist fix lands — we want to be a clean
-    # citizen on uninstall regardless.
+    # COSMOS (Centauri Carbon): take back each sibling gui-switcher init script
+    # (grumpyscreen/guppyscreen/atomscreen) the installer swapped for a wrapper
+    # (competing_uis.sh stop_cc1_competing_uis); _cc1_unwrap_sibling decides
+    # between the image's own script and the .helix-bak. Also revert cosmos.conf
+    # in case the upstream config-manager allowlist fix lands — we want to be a
+    # clean citizen on uninstall regardless.
     if [ -z "$restored_ui" ] && [ -x "/usr/bin/update-cosmos" ]; then
+        _cc1_upper=$(_overlay_upperdir /proc/mounts /etc)
+        _cc1_lower=""
+        [ -n "$_cc1_upper" ] && _cc1_lower=$(_cc1_etc_lower_open "$_cc1_upper" /proc/mounts)
+        if [ -z "$_cc1_lower" ]; then
+            log_warn "Cannot read the /etc overlay layers; restoring the sibling UI init scripts from their backups"
+            _cc1_upper=""
+        fi
+        CC1_ETC_UPPER_CHANGED=0
         for _sib in grumpyscreen guppyscreen atomscreen; do
-            _target="/etc/init.d/${_sib}"
-            _backup="/etc/init.d/${_sib}.helix-bak"
-            if [ -f "$_backup" ] && \
-               grep -q "HELIXSCREEN_WRAPPER" "$_target" 2>/dev/null; then
-                log_info "Restoring original /etc/init.d/${_sib}"
-                $SUDO mv "$_backup" "$_target" \
-                    || log_warn "Could not restore /etc/init.d/${_sib} — gui-switcher may not launch a UI on next boot"
-            elif [ -f "$_backup" ]; then
-                # Backup exists but the live file is no longer our wrapper (e.g. a
-                # COSMOS upgrade already restored the stock file). Drop the now-
-                # redundant backup so it doesn't masquerade as a future original.
-                $SUDO rm -f "$_backup" 2>/dev/null || true
-            fi
+            _cc1_unwrap_sibling "$_sib" /etc/init.d \
+                "${_cc1_upper:+$_cc1_upper/init.d}" "${_cc1_lower:+$_cc1_lower/init.d}"
         done
-        unset _sib _target _backup
+        _cc1_etc_lower_close "$_cc1_lower"
+        # The overlay caches the deleted upper files until its dentries go;
+        # drop them so the start below runs the image's script, not the wrapper.
+        if [ "$CC1_ETC_UPPER_CHANGED" = 1 ]; then
+            sync
+            $SUDO sh -c 'echo 2 > /proc/sys/vm/drop_caches' 2>/dev/null \
+                || log_warn "Could not refresh /etc; the image's UI init scripts take effect after a reboot"
+        fi
+        unset _sib _cc1_upper _cc1_lower
         # Revert screen_ui ONLY if it holds the legacy invalid 'helixscreen'
         # value (written by pre-3-sibling installs). We no longer write that —
         # we point screen_ui at a real sibling — and after this uninstall all
