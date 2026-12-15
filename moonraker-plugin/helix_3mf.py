@@ -129,20 +129,26 @@ def read_plate_md5(zf: zipfile.ZipFile, plate: int) -> Optional[str]:
     return None
 
 
-def extract_plate(zf: zipfile.ZipFile, plate: int, dest: Path) -> str:
+def extract_plate(zf: zipfile.ZipFile, plate: int, dest: Path,
+                  throttle: Optional[Callable[[int], None]] = None) -> str:
     """Stream one plate's G-code to @p dest and return its md5.
 
     zipfile checks the entry's CRC as the last bytes are read; the slicer's md5,
     when the archive carries one, is checked on top. On any failure @p dest is
-    removed and ConversionError raised.
+    removed and ConversionError raised. @p throttle, when given, is called with
+    the bytes copied so far after each chunk (a DutyCycleLimiter's pace).
     """
     digest = hashlib.md5()
     try:
         expected = read_plate_md5(zf, plate)
         with zf.open(plate_entry(plate)) as src, open(dest, "wb") as out:
+            copied = 0
             for chunk in iter(lambda: src.read(CHUNK_SIZE), b""):
                 digest.update(chunk)
                 out.write(chunk)
+                copied += len(chunk)
+                if throttle is not None:
+                    throttle(copied)
     except Exception as e:
         # zipfile raises RuntimeError for an encrypted entry,
         # NotImplementedError for a compression method it lacks and KeyError
