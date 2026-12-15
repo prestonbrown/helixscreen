@@ -71,6 +71,11 @@ struct PrintControlButtonsTestAccess {
     static PendingAction pending() {
         return PrintControlButtons::instance().pending_action_;
     }
+
+    /// A Klipper error arrived while the pending RESUME still runs.
+    static bool resume_error_seen() {
+        return PrintControlButtons::instance().resume_error_seen_;
+    }
 };
 
 } // namespace helix::ui
