@@ -7,6 +7,7 @@
 #include "ui_event_safety.h"
 #include "ui_row_text.h"
 #include "ui_spool_canvas.h"
+#include "ui_widget_ref.h"
 
 #include "ams_backend.h"
 #include "ams_lane_state.h"
@@ -282,11 +283,17 @@ void DryerSpoolPlaces::handle_tap(lv_obj_t* art, lv_point_t point, int zone_inde
         rows.push_back({dryer_place_name(i, zone.count), place_detail(p),
                         standalone_dryer::position_spool(p, read_filament_lane)});
     }
-    menu_.show_list(lv_screen_active(), art, zone_label, std::move(rows),
-                    [this, art, zone, zone_label](int row) {
-                        open_place(art, zone.first + row,
-                                   zone_label + " · " + dryer_place_name(row, zone.count));
-                    });
+    // The pick runs queued, after the menu closes: the drawing may be gone by then.
+    menu_.show_list(
+        lv_screen_active(), art, zone_label, std::move(rows),
+        [this, tok = lifetime_.token(), weak_art = WeakWidget(art), zone, zone_label](int row) {
+            lv_obj_t* anchor = weak_art.get();
+            if (tok.expired() || !anchor) {
+                return;
+            }
+            open_place(anchor, zone.first + row,
+                       zone_label + " · " + dryer_place_name(row, zone.count));
+        });
 }
 
 std::string DryerSpoolPlaces::place_detail(const standalone_dryer::SpoolPosition& p) const {
@@ -323,7 +330,11 @@ void DryerSpoolPlaces::open_place(lv_obj_t* anchor, int place, const std::string
             fmt::format(fmt::runtime(lv_tr("Link to a {}")), noun_text(backend->lane_noun()));
     }
     menu_.show_place(lv_screen_active(), anchor, place_label, offer,
-                     [this, anchor, place, place_label](DryerSpoolMenu::PlaceAction action) {
+                     [this, tok = lifetime_.token(), weak_anchor = WeakWidget(anchor), place,
+                      place_label](DryerSpoolMenu::PlaceAction action) {
+                         if (tok.expired()) {
+                             return;
+                         }
                          switch (action) {
                          case DryerSpoolMenu::PlaceAction::Choose:
                              open_editor(place, place_label, true);
@@ -332,7 +343,9 @@ void DryerSpoolPlaces::open_place(lv_obj_t* anchor, int place, const std::string
                              open_editor(place, place_label, false);
                              break;
                          case DryerSpoolMenu::PlaceAction::Link:
-                             open_link_list(anchor, place, place_label);
+                             if (lv_obj_t* anchor = weak_anchor.get()) {
+                                 open_link_list(anchor, place, place_label);
+                             }
                              break;
                          case DryerSpoolMenu::PlaceAction::Clear:
                              set_place(place, {});
@@ -360,7 +373,10 @@ void DryerSpoolPlaces::open_link_list(lv_obj_t* anchor, int place, const std::st
         lanes.push_back(lane);
     }
     menu_.show_list(lv_screen_active(), anchor, place_label, std::move(rows),
-                    [this, place, lanes](int row) {
+                    [this, tok = lifetime_.token(), place, lanes](int row) {
+                        if (tok.expired()) {
+                            return;
+                        }
                         standalone_dryer::SpoolPosition p;
                         p.kind = standalone_dryer::SpoolPosition::Kind::Lane;
                         p.lane = lanes[static_cast<size_t>(row)];
