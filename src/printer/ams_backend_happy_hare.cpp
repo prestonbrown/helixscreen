@@ -3199,7 +3199,10 @@ AmsError AmsBackendHappyHare::eject_lane(int slot_index) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        AmsError precondition = check_preconditions();
+        unloads_first = system_info_.filament_loaded && system_info_.current_slot == slot_index;
+        // Ejecting the loaded gate unloads the toolhead first, so a print
+        // refuses it as it refuses Unload.
+        AmsError precondition = check_preconditions(/*requires_toolhead_motion=*/unloads_first);
         if (!precondition) {
             return precondition;
         }
@@ -3208,7 +3211,6 @@ AmsError AmsBackendHappyHare::eject_lane(int slot_index) {
         if (!slot_err) {
             return slot_err;
         }
-        unloads_first = system_info_.filament_loaded && system_info_.current_slot == slot_index;
     }
 
     // MMU_EJECT fully ejects filament from the gate so the spool can be removed.

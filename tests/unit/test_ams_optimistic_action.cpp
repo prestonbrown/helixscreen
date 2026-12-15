@@ -1093,4 +1093,10 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         REQUIRE(hh.eject_lane(2).success());
         CHECK(api_.sent == std::vector<std::string>{"MMU_EJECT GATE=2"});
     }
+    SECTION("a print refuses the loaded gate's eject, as it refuses Unload") {
+        state().update_from_status(nlohmann::json{{"print_stats", {{"state", "printing"}}}});
+        CHECK_FALSE(hh.eject_lane(1).success());
+        CHECK(api_.sent.empty());
+        state().update_from_status(nlohmann::json{{"print_stats", {{"state", "standby"}}}});
+    }
 }
