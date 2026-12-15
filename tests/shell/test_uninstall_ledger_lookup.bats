@@ -233,6 +233,22 @@ _trigger_error_handler() {
         || fail "listed other than once: $output"
 }
 
+@test "reenable_disabled_services: a directory whose kept suffix is not a number is not read" {
+    local foreign_script="$BATS_TEST_TMPDIR/S_foreign"
+    touch "$foreign_script"
+    chmod -x "$foreign_script"
+    local roomy="$BATS_TEST_TMPDIR/mnt/UDISK"
+    # Named by someone else, not by cleanup_old_install's numbered set-aside.
+    mkdir -p "$roomy/helixscreen-rollback.kept.old/config"
+    echo "sysv-chmod:$foreign_script" > "$roomy/helixscreen-rollback.kept.old/config/.disabled_services"
+    HELIX_ROLLBACK_CANDIDATES="$roomy"
+
+    reenable_disabled_services
+
+    [ "$HELIX_DISABLED_RECORD_FOUND" = "0" ]
+    [ ! -x "$foreign_script" ]
+}
+
 # --- Precedence: a live ledger must win over a stranded one ---
 
 @test "reenable_disabled_services: the live per-install ledger wins over a stranded clean-keep carry" {
