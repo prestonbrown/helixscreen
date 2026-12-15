@@ -5,6 +5,45 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0-alpha.12] - 2026-12-15
+
+### Added
+
+- **Dutch** - Dutch is offered in Settings and in the first-run wizard, with shorter labels where the 480x272 screen needs them.
+- **Belt tension settling laps are safe on AWD printers** (#2327) - the laps that settle the belts before a measurement stay inside the axis limits and the bed mesh area, keep clear of the front on AWD printers, and a switch skips them.
+- **Standalone dryers show which spool sits in each place** (#2315) - a dryer's spool places name their spool, follow the lanes linked to them when you reach the dryer by switching tabs, and Undo and Clear on a place now put back or empty exactly what was there.
+- **WonderMaker ZR Ultra S** - the printer database has an entry, a preset and a print start profile for it, and its tool offsets are read. A paused print refuses a head mount or unmount, and a probe on the first head refuses the Z offset calibration with any other head.
+- **Printer pictures for the Sovol Zero, SV08 Max and Anycubic Kobra S1** (#1873) - the toolhead is drawn from measured photos of the real printers.
+- **CFS clog detection** - the CFS box module's clog detector drives the clog meter, and a box module that carries on from the tube after a runout warns about it. The tube-runout warning shows once per runout.
+- **Android asks for local network access** (#1968) - the permission is requested where Android enforces it, and a refusal is named in the connection hint instead of looking like an unreachable printer.
+- **Resizable desktop window** - the SDL window can be resized and the layout follows.
+- **Plugins can do more** (#1861) - a plugin can add up to 12 items to the filament slot menu, show any color in the app's swatch, and open another plugin's settings screen.
+
+### Fixed
+
+- **The one-line installer's signature check works on the Elegoo CC1** (#2312) - the first line of the signature is read without a `head` option the CC1 does not have.
+- **Only stable releases update the one-line installer** (#2312) - a beta or alpha no longer replaces the installer that everyone downloads.
+- **AD5X: a load no longer times out during heat-up** - a load's own heat target now reopens the heating stage over a leftover one, so the IFS load waits for the nozzle instead of timing out.
+- **One dialog per IFS stall** - a filament change error that only restates a cause already on screen no longer opens a second dialog, and a refused command or a dialog with recovery actions still opens when its text matches an earlier message. The "Pausing print" outcome is recognized whatever line endings or trailing space the message has.
+- **The installer cleans up after itself without losing settings** - it deletes its own copies once the install is verified. An earlier install's backup that holds settings is kept, with a warning that says how to restore them, instead of being swept. Backups are ordered by their number, so a backup stamped with a 1970 clock counts as older. Uninstall searches every earlier backup for the list of services it disabled. A moonraker.conf copy is kept until Moonraker has restarted on the edit, and `--uninstall` prints its result line again.
+- **Elegoo CC1 uninstall** - it reads the visible /etc overlay, keeps a backup of a script that differs from the image's, never overwrites an earlier kept init script, lets the image's own UI scripts show through, and asks for a reboot only when the stock screen did not start.
+- **Timelapse snapshot URL on the printer** - a webcam with a relative URL is pinned to the full address, the pin is skipped for a URL holding whitespace, `#` or `;`, and the K2 uninstaller removes the pin the wizard made.
+- **Power loss recovery** - on Z-Mod there is one recovery, not two, and the plugin's resume waits out another client's G-code. The restore switch reads the same in the app and the plugin and counts only while Z-Mod saves its record, an unread printer config blocks the resume instead of allowing it, and the plugin steps aside where the firmware prompts its own recovery.
+- **Power loss recovery keeps what it needs** (#2321, #2322) - the startup sweep keeps the staged copy a snapshot resumes from, sweeps week-old copies, reads the printer's clock, and no longer treats a missing field from an older plugin as an error. A scratch plate extracted from a .3mf is written and saved safely, is skipped when the disk has no room, and goes with its snapshot.
+- **Happy Hare** (#2328, #2329, #2330) - Load on a gate loads that gate, the loaded gate offers Eject beside Unload and Eject really ejects it (a print refuses it), the load step list runs forward once, and the idle-gap hold ends on an error or a stop. An Alert notice shows as a warning and no longer counts as an error against a pending resume.
+- **Sidebar Load** - on a selector system, Load loads the selected gate, named in the button, and only a gate that has filament. While bypass is on, Load loads the bypass spool and reads "Load".
+- **AD5X bypass** (#2331) - bypass is offered on stock Z-Mod once its settings are read, and also on the plugins. It saves and clears your REMOVE_FILAMENT setting, and an enable that is already in direct feed keeps it.
+- **Macros ask before running over a print** - every place that runs a macro confirms first while a print is on the bed, except the print-control macros.
+- **Traditional macro commands send valid values** (#2318) - parameters go as `S250`, not `S=250`, and a parameter the command cannot carry is skipped.
+- **Guided load** (#2319) - it grips on the Toolhead sensor when one reads.
+- **Wizard connection** (#2320) - the app takes its connection back when the wizard finishes, and a reclaimed connection that already closed is dialed again with the configured timeout.
+- **CFS** - the runout messages name their slot in any letter case, a tripped clog detector reads as spent once it stops counting, and a box that speaks stock again drops the clog detector it never had.
+- **Debug bundles** - moonraker.log times are read in the printer's time zone, not the screen's.
+- **Time zones** - a POSIX time zone rule keeps the seconds of its transition times, and its defaults and range checks match the US rules.
+- **Out-of-memory crash records** (#2326) - they name the right scope and carry the app's peak memory. On the Snapmaker U1, HelixScreen always starts in the root cgroup.
+- **Crashes** - resizing the temperature graph, or closing a screen that holds a multi-select list, no longer touches memory that is already freed (#2299).
+- **Plugins** - Open settings opens a settings screen once even before it has appeared, and the runout journal counts only the sensors it watches.
+
 ## [1.2.0-alpha.11] - 2026-12-12
 
 The eleventh alpha of the 1.2 line, published to the dev channel only. It follows alpha.10 with Camera tiles that can be placed more than once, a bypass switch that finally drives Z-Mod's direct feed on the AD5X, a set of filament-system fixes found in a Happy Hare debug bundle, AFC settings that save to the right file, live spool colors on more printer pictures, and a translation pass over the Controls screen. Alphas are development builds: expect rough edges, and stay on the stable or beta channel for a printer you depend on.
@@ -11558,6 +11597,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.2.0-alpha.12]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.11...v1.2.0-alpha.12
 [1.2.0-alpha.11]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.10...v1.2.0-alpha.11
 [1.2.0-alpha.10]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.9...v1.2.0-alpha.10
 [1.2.0-alpha.9]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.8...v1.2.0-alpha.9
