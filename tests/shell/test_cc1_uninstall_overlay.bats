@@ -39,10 +39,23 @@ _image_ships() {
     chmod +x "$LOWER/init.d/$1"
 }
 
+# The /etc overlay line as COSMOS mounts it.
+# Args: $1 = lowerdir (default /etc)
+_etc_overlay_line() {
+    printf '%s /etc overlay rw,relatime,lowerdir=%s,upperdir=%s,workdir=%s/work,index=off 0 0\n' \
+        "$UPPER" "${1:-/etc}" "$UPPER" "$OVL"
+}
+
+# The image's /etc exposed at $OVL/lower is a mount of its own.
 _mounts_cosmos() {
     printf '/dev/root / squashfs ro,relatime 0 0\n' > "$MOUNTS"
-    printf '%s /etc overlay rw,relatime,lowerdir=/etc,upperdir=%s,workdir=%s/work,index=off 0 0\n' \
-        "$UPPER" "$UPPER" "$OVL" >> "$MOUNTS"
+    printf '/dev/root %s squashfs ro,relatime 0 0\n' "$LOWER" >> "$MOUNTS"
+    _etc_overlay_line >> "$MOUNTS"
+}
+
+# The fallback bind of / is refused, as it is for a non-root run.
+_no_root_bind() {
+    mount() { return 1; }
 }
 
 setup() {
@@ -133,7 +146,7 @@ setup() {
     [ ! -e "$UPPER/init.d/atomscreen" ]
 }
 
-@test "cc1 overlay uninstall: with the overlay unknown, restores backups and warns" {
+@test "cc1 overlay uninstall: with /etc not an overlay, restores backups without a warning" {
     printf '/dev/root / squashfs ro,relatime 0 0\n' > "$MOUNTS"
     _image_ships grumpyscreen "image grumpyscreen, current"
     _wrap grumpyscreen "old grumpyscreen from the first install"
@@ -141,7 +154,7 @@ setup() {
     run cosmos_restore
     [ "$status" -eq 0 ]
 
-    contains "WARN: Cannot read the /etc overlay layers" "$output"
+    lacks "WARN:" "$output"
     grep -q "old grumpyscreen from the first install" "$UPPER/init.d/grumpyscreen"
     [ ! -e "$UPPER/init.d/grumpyscreen.helix-bak" ]
     [ ! -e "$DROP_CACHES" ]
@@ -252,4 +265,30 @@ _sudo_pinned_wrapper() {
 
     contains "INFO: Starting grumpyscreen" "$output"
     printf '%s\n' "$output" | grep -qx "STARTED=1"
+}
+
+@test "cc1 overlay uninstall: a lower dir that is not a mount point is not trusted" {
+    _no_root_bind
+    grep -v " $LOWER " "$MOUNTS" > "$MOUNTS.new" && mv "$MOUNTS.new" "$MOUNTS"
+    _image_ships grumpyscreen "a leftover copy, not the image"
+    _wrap grumpyscreen "old grumpyscreen from the first install"
+
+    run cosmos_restore
+    [ "$status" -eq 0 ]
+
+    contains "WARN: Cannot read the /etc overlay layers" "$output"
+    grep -q "old grumpyscreen from the first install" "$UPPER/init.d/grumpyscreen"
+}
+
+@test "cc1 overlay uninstall: the last /etc overlay in the mount table is the one that counts" {
+    _image_ships grumpyscreen "image grumpyscreen, current"
+    _wrap grumpyscreen "image grumpyscreen, current"
+    { _etc_overlay_line /media/etc; cat "$MOUNTS"; } > "$MOUNTS.new" && mv "$MOUNTS.new" "$MOUNTS"
+
+    run cosmos_restore
+    [ "$status" -eq 0 ]
+
+    lacks "WARN:" "$output"
+    _visible grumpyscreen | grep -q "image grumpyscreen, current"
+    [ ! -e "$UPPER/init.d/grumpyscreen" ]
 }
