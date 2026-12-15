@@ -57,6 +57,20 @@ install_tree_holds_settings() {
     return 1
 }
 
+# True when install tree $1 holds a settings file of its own (as
+# install_tree_holds_settings) that live install tree $2 lacks or holds with
+# different contents. On a host whose settings are never linked into
+# printer_data every tree holds real files; a tree whose files match the live
+# ones holds nothing the live install does not.
+install_tree_holds_settings_beyond() {
+    local _ithsb_file
+    for _ithsb_file in settings.json helixscreen.env; do
+        [ -e "$1/config/$_ithsb_file" ] && [ ! -L "$1/config/$_ithsb_file" ] || continue
+        cmp -s "$1/config/$_ithsb_file" "$2/config/$_ithsb_file" 2>/dev/null || return 0
+    done
+    return 1
+}
+
 # Remove a state root that is now empty.
 #
 # The sweep above takes cache/ and logs/ but leaves the directory that held

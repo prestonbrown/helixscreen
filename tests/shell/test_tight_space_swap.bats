@@ -410,6 +410,79 @@ esac
     [ -f "$BATS_TEST_TMPDIR/printer_data/settings.json" ]
 }
 
+@test "update backup: a stale .old holding settings the live install lacks is moved aside, not removed" {
+    mkdir -p "$INSTALL_DIR/config" "$INSTALL_DIR/bin" "${INSTALL_DIR}.old/config"
+    echo '{"live": true}' > "$INSTALL_DIR/config/settings.json"
+    echo new > "$INSTALL_DIR/bin/helix-screen"
+    # An earlier update died before these settings reached a new tree.
+    echo '{"only": "copy"}' > "${INSTALL_DIR}.old/config/settings.json"
+
+    run backup_install_dir_for_update
+
+    [ "$status" -eq 0 ]
+    [ -f "${INSTALL_DIR}.old/bin/helix-screen" ] || fail "this run's backup did not take the .old name"
+    local kept
+    kept="$(grep -l '"only": "copy"' "${INSTALL_DIR}".old.*/config/settings.json)" \
+        || fail "deleted the only copy of the user's settings"
+    [[ "$output" == *"${kept%/config/settings.json}"* ]] || fail "kept it without saying where: $output"
+}
+
+@test "update backup: a stale .old whose settings match the live install's is removed" {
+    mkdir -p "$INSTALL_DIR/config" "$INSTALL_DIR/bin" "${INSTALL_DIR}.old/config"
+    echo '{"same": true}' > "$INSTALL_DIR/config/settings.json"
+    echo 'HELIX_KEY=same' > "$INSTALL_DIR/config/helixscreen.env"
+    echo new > "$INSTALL_DIR/bin/helix-screen"
+    echo '{"same": true}' > "${INSTALL_DIR}.old/config/settings.json"
+    echo 'HELIX_KEY=same' > "${INSTALL_DIR}.old/config/helixscreen.env"
+
+    backup_install_dir_for_update
+
+    [ "$INSTALL_BACKUP" = "${INSTALL_DIR}.old" ] || fail "INSTALL_BACKUP='$INSTALL_BACKUP'"
+    [ -f "${INSTALL_DIR}.old/bin/helix-screen" ]
+    [ -z "$(find "$BATS_TEST_TMPDIR/opt" -maxdepth 1 -name 'helixscreen.old.*')" ] \
+        || fail "kept a tree whose settings the live install already has"
+}
+
+@test "update backup: a stale .old holding its own settings that cannot be moved stays, the backup takes a timestamped name" {
+    mkdir -p "$INSTALL_DIR/config" "$INSTALL_DIR/bin" "${INSTALL_DIR}.old/config"
+    echo '{"live": true}' > "$INSTALL_DIR/config/settings.json"
+    echo new > "$INSTALL_DIR/bin/helix-screen"
+    echo '{"only": "copy"}' > "${INSTALL_DIR}.old/config/settings.json"
+    mv() {
+        case "$1" in "${INSTALL_DIR}.old") return 1 ;; esac
+        command mv "$@"
+    }
+
+    backup_install_dir_for_update
+
+    unset -f mv
+    grep -q '"only": "copy"' "${INSTALL_DIR}.old/config/settings.json" \
+        || fail "deleted the only copy of the user's settings"
+    case "$INSTALL_BACKUP" in
+        "${INSTALL_DIR}".old.[0-9]*) ;;
+        *) fail "INSTALL_BACKUP='$INSTALL_BACKUP'" ;;
+    esac
+    [ -f "$INSTALL_BACKUP/bin/helix-screen" ]
+}
+
+@test "update backup: a stale .old that cannot be removed leaves the backup on a timestamped name" {
+    mkdir -p "$INSTALL_DIR/bin" "${INSTALL_DIR}.old"
+    echo new > "$INSTALL_DIR/bin/helix-screen"
+    echo stale > "${INSTALL_DIR}.old/stale-marker"
+    # A root-owned .old under NoNewPrivileges: no rm can take it.
+    rm() { return 1; }
+
+    backup_install_dir_for_update
+
+    unset -f rm
+    case "$INSTALL_BACKUP" in
+        "${INSTALL_DIR}".old.[0-9]*) ;;
+        *) fail "INSTALL_BACKUP='$INSTALL_BACKUP'" ;;
+    esac
+    [ -f "$INSTALL_BACKUP/bin/helix-screen" ]
+    [ -f "${INSTALL_DIR}.old/stale-marker" ]
+}
+
 # =============================================================================
 # Case 3: cleanup_old_install refuses a non-helixscreen-rollback path
 # =============================================================================
