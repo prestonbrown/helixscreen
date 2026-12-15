@@ -256,15 +256,12 @@ HelixPrint plugin when the lanetag registry is active (open question P6).
 ### First-cut field list
 
 Home (decision P10): the Lane Status Surface spec, as a tracker-neutral "local spool record"
-section beside section 6's spool ref, with the export-to-Spoolman mapping next to it. Moving
-it there changes two things in the table below: colors follow the spec's `#RRGGBB` (SPEC.md
-section 2.2) and are converted on export, and `spoolman_id` becomes a neutral
-`exported: {tracker, id}` so a record can name whichever tracker it went to.
-
-Spoolman's spool, filament and vendor fields, flattened into one record per spool, plus the
-extras below. One record per spool keeps writes per spool and the table light; export rebuilds
-vendors and filaments by de-duplicating. Units: grams, millimetres, degrees C, g/cm3, Unix
-seconds. Colors `RRGGBB` without `#`, as Spoolman stores them.
+section beside section 6's spool ref, with the export-to-Spoolman mapping next to it. The
+spec draft (`prestonbrown/lane-status-spec` branch `draft/local-spool-record`, SPEC.md 6.1)
+supersedes the table below where they differ: the record keeps Spoolman's spool object nesting
+and names (`filament.*`, `filament.vendor.*`, `color_hex` without `#`, ISO 8601 dates), `id`
+is a string, remaining weight is derived and not stored, and export bookkeeping such as a
+Spoolman id is a vendor-prefixed tracker key, not a spec field.
 
 | Field | Type | Spoolman source | Notes |
 |---|---|---|---|
