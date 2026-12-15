@@ -575,6 +575,13 @@ When the results show the paths differ, **Tune Belts** (**Fine-tune** if they al
 
 Before every sweep that can follow a belt adjustment, the toolhead runs three quick laps around the bed. A turned tensioner first changes only the stretch of belt next to it; the laps spread the change around the whole belt so the reading reflects it. On a printer with several toolheads the laps stay in the middle of the bed, clear of the parked tools.
 
+The laps stay inside the printer's travel and over the area your bed mesh probes. The cog at the top of the Belt Tension screen opens **Settling laps**:
+
+- **Run settling laps**: turn off if the toolhead cannot lap your bed safely. Settle the belts another way first, for example with motors-sync.
+- **Front clearance**: how far the laps keep from the front of the travel. **Auto** keeps 50 mm clear on an all-wheel-drive printer (one with `[stepper_x1]` or `[stepper_y1]`), whose front motors sit by the front frame, and adds nothing otherwise.
+
+Both choices are saved for each printer.
+
 **If your belts already match.** Tune Belts tells you so ("Belts already match", with how close they are) and asks nothing of you. **Good Enough** goes back to your results; **Calibrate Anyway** carries on to the calibration turn below if you want to tune further.
 
 **The calibration turn.** Your printer may show several peaks, and the tallest one is not always the belt: it can be a frame resonance that tension hardly moves. So HelixScreen first asks you to tighten the looser belt one full turn ("Tighten B one full turn"; on printers it does not recognize, "Tighten B noticeably"), then tap **Measure**. It sweeps both paths in full and looks for the peaks that moved with your turn; those are the ones it tunes.

@@ -121,6 +121,8 @@ class BeltPanelFixture : public XMLTestFixture {
         // Names are per printer; every case starts from "not set".
         helix::SettingsManager::instance().init_subjects();
         helix::SettingsManager::instance().set_belt_layout(0);
+        helix::SettingsManager::instance().set_belt_settle_laps(true);
+        helix::SettingsManager::instance().set_belt_front_clearance(0);
 
         panel_ = &get_global_belt_tension_panel();
         ui_panel_belt_tension_register_callbacks();
@@ -162,6 +164,8 @@ class BeltPanelFixture : public XMLTestFixture {
         panel_->preview_.set_source_factory(nullptr);
         panel_->deinit_subjects();
         helix::SettingsManager::instance().set_belt_layout(0);
+        helix::SettingsManager::instance().set_belt_settle_laps(true);
+        helix::SettingsManager::instance().set_belt_front_clearance(0);
         MoonrakerClientMock::remove_belt_csvs();
     }
 
@@ -322,6 +326,9 @@ class BeltPanelFixture : public XMLTestFixture {
         panel_->set_sweep_config(cfg);
     }
     /// The live tuning session; null outside TUNING.
+    float panel_settle_seconds() const {
+        return panel_->settle_seconds();
+    }
     const helix::calibration::BeltTuneSession* panel_session() {
         return panel_->tune_ ? &*panel_->tune_ : nullptr;
     }
@@ -3619,6 +3626,186 @@ TEST_CASE("a tool changer's laps keep to the central half", "[belt][panel][settl
         fmt::format("G1 X{:.1f} Y{:.1f} F18000", axis_max.x / 4.0, axis_max.y / 4.0);
     const auto history = std::vector<std::string>(fx.mock().gcode_script_history());
     CHECK(std::find(history.begin(), history.end(), first_corner) != history.end());
+}
+
+namespace {
+
+/// Swaps the global discovery for the case and restores it after.
+struct ScopedDiscovery {
+    helix::PrinterDiscovery saved = get_printer_state().get_discovery();
+    explicit ScopedDiscovery(const helix::PrinterDiscovery& hw) {
+        get_printer_state().set_hardware(hw);
+        UpdateQueue::instance().drain();
+    }
+    ~ScopedDiscovery() {
+        get_printer_state().set_hardware(saved);
+        UpdateQueue::instance().drain();
+    }
+};
+
+helix::PrinterDiscovery awd_discovery() {
+    helix::PrinterDiscovery hw = get_printer_state().get_discovery();
+    hw.parse_stepper_geometry(nlohmann::json{{"stepper_x", {{"rotation_distance", 40}}},
+                                             {"stepper_x1", {{"rotation_distance", 40}}},
+                                             {"stepper_y", {{"rotation_distance", 40}}},
+                                             {"stepper_y1", {{"rotation_distance", 40}}}});
+    return hw;
+}
+
+/// The Y of every lap corner the settle scripts sent (each "G1 X.. Y.." but the
+/// return to the probe point that closes a script).
+std::vector<float> settle_corner_ys(BeltPanelFixture& fx) {
+    std::vector<float> out;
+    std::vector<float> script;
+    bool in_script = false;
+    for (const auto& g : fx.mock().gcode_script_history()) {
+        if (g == "SAVE_GCODE_STATE NAME=helix_belt_settle") {
+            in_script = true;
+            script.clear();
+        } else if (in_script && g.rfind("RESTORE_GCODE_STATE", 0) == 0) {
+            in_script = false;
+            if (!script.empty()) {
+                script.pop_back();
+            }
+            out.insert(out.end(), script.begin(), script.end());
+        } else if (in_script) {
+            float x = 0.0f;
+            float y = 0.0f;
+            if (std::sscanf(g.c_str(), "G1 X%f Y%f", &x, &y) == 2) {
+                script.push_back(y);
+            }
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("an AWD printer's laps keep clear of its front motors", "[belt][panel][settle][awd]") {
+    BeltPanelFixture fx;
+    ScopedDiscovery awd(awd_discovery());
+    REQUIRE(fx.wait_gate_open());
+
+    SECTION("Auto keeps the AWD default") {
+        fx.mock().clear_gcode_script_history();
+        fx.panel().handle_start_clicked();
+        REQUIRE(fx.pump_until_state(kResults));
+        const auto ys = settle_corner_ys(fx);
+        REQUIRE(ys.size() == 1 + 4 * helix::calibration::belt_settle::kLaps);
+        CHECK(*std::min_element(ys.begin(), ys.end()) ==
+              Catch::Approx(helix::calibration::belt_settle::kAwdFrontClearanceMm));
+    }
+    SECTION("a chosen clearance replaces it") {
+        helix::SettingsManager::instance().set_belt_front_clearance(100);
+        fx.mock().clear_gcode_script_history();
+        fx.panel().handle_start_clicked();
+        REQUIRE(fx.pump_until_state(kResults));
+        const auto ys = settle_corner_ys(fx);
+        REQUIRE_FALSE(ys.empty());
+        CHECK(*std::min_element(ys.begin(), ys.end()) == Catch::Approx(100.0f));
+    }
+}
+
+TEST_CASE("the laps stay over the printer's probed plate", "[belt][panel][settle]") {
+    BeltPanelFixture fx;
+    const auto axis_max =
+        helix::mock::descriptor(MoonrakerClientMock::PrinterType::VORON_24).axis_max;
+    helix::PrinterDiscovery hw = get_printer_state().get_discovery();
+    BuildVolume volume = hw.build_volume();
+    volume.plate_x_min = 60.0f;
+    volume.plate_x_max = static_cast<float>(axis_max.x) - 60.0f;
+    volume.plate_y_min = 70.0f;
+    volume.plate_y_max = static_cast<float>(axis_max.y) - 60.0f;
+    hw.set_build_volume(volume);
+    ScopedDiscovery plate(hw);
+    REQUIRE(fx.wait_gate_open());
+    fx.mock().clear_gcode_script_history();
+    fx.panel().handle_start_clicked();
+    REQUIRE(fx.pump_until_state(kResults));
+    const std::string first_corner = fmt::format("G1 X60.0 Y70.0 F18000");
+    const auto history = std::vector<std::string>(fx.mock().gcode_script_history());
+    CHECK(std::find(history.begin(), history.end(), first_corner) != history.end());
+}
+
+TEST_CASE("with settling laps off, Start sweeps A then B and moves nothing else",
+          "[belt][panel][settle]") {
+    BeltPanelFixture fx;
+    helix::SettingsManager::instance().set_belt_settle_laps(false);
+    REQUIRE(fx.wait_gate_open());
+    fx.mock().clear_gcode_script_history();
+    fx.panel().handle_start_clicked();
+    REQUIRE(fx.pump_until_state(kResults));
+    CHECK(run_steps(fx) == std::vector<std::string>{"full", "full"});
+    CHECK(settle_laps_sent(fx).empty());
+}
+
+TEST_CASE("with settling laps off, Pluck listens without lapping", "[belt][panel][settle]") {
+    BeltPanelFixture fx;
+    helix::SettingsManager::instance().set_belt_settle_laps(false);
+    REQUIRE(fx.wait_gate_open());
+    fx.mock().clear_gcode_script_history();
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.pump_until([&] { return fx.panel().pluck().listening(); }, 10000));
+    CHECK(settle_laps_sent(fx).empty());
+}
+
+TEST_CASE("turning the laps off shortens the Sweep estimate", "[belt][panel][settle]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    REQUIRE(fx.pump_until([&] { return !fx.text("bt_intro_minutes").empty(); }, 5000));
+    const float with_laps = fx.panel_settle_seconds();
+    REQUIRE(with_laps > 0.0f);
+    helix::SettingsManager::instance().set_belt_settle_laps(false);
+    UpdateQueue::instance().drain();
+    CHECK(fx.panel_settle_seconds() == 0.0f);
+}
+
+TEST_CASE("the settling options save the switch and the clearance", "[belt][panel][settle]") {
+    BeltPanelFixture fx;
+    ScopedDiscovery awd(awd_discovery());
+    REQUIRE(fx.register_component("belt_settle_modal"));
+    REQUIRE(fx.wait_gate_open());
+    lv_obj_t* cog = named(fx, "btn_belt_settle_options");
+    REQUIRE_FALSE(lv_hidden(cog));
+    lv_obj_send_event(cog, LV_EVENT_CLICKED, nullptr);
+    UpdateQueue::instance().drain();
+    lv_obj_t* screen = lv_screen_active();
+
+    CHECK(fx.text("bt_settle_auto_note").find("AWD") != std::string::npos);
+    lv_obj_t* clearance_100 = lv_obj_find_by_name(screen, "btn_clearance_100");
+    REQUIRE(clearance_100 != nullptr);
+    lv_obj_send_event(clearance_100, LV_EVENT_CLICKED, nullptr);
+    UpdateQueue::instance().drain();
+    CHECK(helix::SettingsManager::instance().get_belt_front_clearance() == 100);
+
+    lv_obj_t* row = lv_obj_find_by_name(screen, "row_settle_laps");
+    REQUIRE(row != nullptr);
+    lv_obj_t* toggle = lv_obj_find_by_name(row, "toggle");
+    REQUIRE(toggle != nullptr);
+    lv_obj_remove_state(toggle, LV_STATE_CHECKED);
+    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+    UpdateQueue::instance().drain();
+    CHECK_FALSE(helix::SettingsManager::instance().get_belt_settle_laps());
+    // Off hides the clearance: it has no laps to apply to.
+    lv_obj_update_layout(screen);
+    CHECK(lv_hidden(lv_obj_find_by_name(screen, "bt_settle_clearance")));
+
+    // Leaving the panel closes the dialog.
+    fx.panel().on_deactivate(DeactivateReason::NavigateAway);
+    fx.pump_ms(1000);
+    CHECK(lv_obj_find_by_name(screen, "btn_clearance_100") == nullptr);
+}
+
+TEST_CASE("without second motors, Auto adds no clearance", "[belt][panel][settle]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.register_component("belt_settle_modal"));
+    REQUIRE(fx.wait_gate_open());
+    fx.panel().handle_settle_options_clicked();
+    UpdateQueue::instance().drain();
+    CHECK(fx.text("bt_settle_auto_note").find("AWD") == std::string::npos);
+    CHECK_FALSE(fx.text("bt_settle_auto_note").empty());
+    fx.panel().on_deactivate(DeactivateReason::NavigateAway);
+    fx.pump_ms(1000);
 }
 
 // Notes, similarity history, ghost scale, labels

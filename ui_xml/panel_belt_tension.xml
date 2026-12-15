@@ -112,6 +112,9 @@
         <header_action name="btn_belt_names" text="Which belt is which?" callback="belt_tension_names_cb">
           <bind_flag_if_not_eq subject="belt_tension_state" flag="hidden" ref_value="0"/>
         </header_action>
+        <header_action name="btn_belt_settle_options" icon="cog" callback="belt_tension_settle_options_cb">
+          <bind_flag_if_not_eq subject="belt_tension_state" flag="hidden" ref_value="0"/>
+        </header_action>
       </header_bar-actions>
     </header_bar>
     <lv_obj name="overlay_content" width="100%" flex_grow="1" style_pad_gap="#space_sm" scrollable="false">

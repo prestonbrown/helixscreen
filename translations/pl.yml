@@ -564,6 +564,8 @@ translations:
   Auto Bed Mesh: Automatyczna siatka stołu
   Auto Cal: Auto kal.
   Auto Fans: Auto wentylatory
+  'Auto adds no clearance: the laps stay inside the travel and over the bed.': 'Auto nie dodaje odstępu: okrążenia mieszczą się w zakresie ruchu i nad stołem.'
+  Auto keeps {:.0f} mm clear of this AWD printer's front motors.: 'Auto trzyma {:.0f} mm od przednich silników tej drukarki AWD.'
   Auto loading: Automatyczne ładowanie
   Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand.: Automatyczne ładowanie jest wyłączone dla tej głowicy. Włącz je w Zachowanie druku albo załaduj filament ręcznie.
   Auto loading is off; turn it on under Print Behavior: Automatyczne ładowanie wyłączone; włącz je w Zachowanie druku
@@ -2330,6 +2332,7 @@ translations:
   Front Left: Przód lewy
   Front Right: Przód prawy
   Front best height: Najlepsza wysokość z przodu
+  Front clearance: 'Odstęp z przodu'
   Front transitions: Przejścia z przodu
   'Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle.': 'Z przodu, oświetlone z lewej lub prawej strony: pauza po lewej i wolne miejsce po prawej. Bardzo subtelne.'
   'Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle.': 'Z przodu, oświetlone z lewej lub prawej strony: wolny środek, pauza, wolne miejsce. Bardzo subtelne.'
@@ -2940,6 +2943,7 @@ translations:
   Lanes: Tory
   Language: Język
   Language & Time: Język i czas
+  Lap the bed before measuring, so a tensioner turn spreads along the belt: 'Przed pomiarem objedź stół, aby obrót napinacza rozszedł się po pasku'
   Last 12 months: Ostatnie 12 miesięcy
   Last 24 hours: Ostatnie 24 godziny
   Last 30 days: Ostatnie 30 dni
@@ -4738,6 +4742,7 @@ translations:
   Run it when the printer asks for it, or to troubleshoot a motor.: "Uruchom, gdy drukarka o to poprosi, lub aby zdiagnozować silnik."
   ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
   : "Uruchom, gdy drukarka o to poprosi, lub aby zdiagnozować silnik. Przebieg zatrzymany w połowie zostawia firmware w oczekiwaniu do restartu Klippera."
+  Run settling laps: 'Wykonaj okrążenia układające'
   Run stopped: Przebieg zatrzymany
   Run test sequence on all lanes: Uruchom sekwencję testową na wszystkich torach
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: Uruchom instalator HelixScreen z --update z terminala tej drukarki. Zeskanuj, aby zobaczyć polecenie dla twojej platformy.
@@ -5040,6 +5045,7 @@ translations:
   Settings Snapshot: Migawka ustawień
   Settings reset to defaults. Restarting...: Przywrócono ustawienia domyślne. Restart...
   Settling belts: Układanie się pasów
+  Settling laps: 'Okrążenia układające'
   Settling the belts: 'Układanie pasków'
   Setup: Konfiguracja
   Setup Timelapse: Konfiguruj timelapse
@@ -6401,6 +6407,7 @@ translations:
   Turn off bypass mode to load from a lane: Wyłącz tryb obejścia, aby ładować z toru
   Turn off detection: Wyłącz wykrywanie
   Turn off flow calibration for this print, or use a larger nozzle.: Wyłącz kalibrację przepływu dla tego wydruku albo użyj większej dyszy.
+  Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'Wyłącz, jeśli głowica nie może bezpiecznie objechać stołu. Najpierw ułóż paski samodzielnie, na przykład przez motors-sync.'
   Turn on the lights your light buttons control: Włącz oświetlenie sterowane przyciskami światła
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Gasi światło komory po uśpieniu ekranu i zapala je po wybudzeniu. Tylko przy bezczynnej drukarce.'
   Turn the extruder heater off after a load or unload finishes: Wyłączaj grzałkę ekstrudera po zakończeniu ładowania lub rozładowania

@@ -564,6 +564,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 status_obj["configfile"]["settings"].merge_patch(get_mock_gcode_macro_config());
                 const json skip_sections = self->impl().skip_wrapper_sections();
                 status_obj["configfile"]["settings"].merge_patch(skip_sections);
+                status_obj["configfile"]["settings"].merge_patch(
+                    self->impl().awd_stepper_sections());
                 status_obj["configfile"]["config"].merge_patch(skip_sections);
                 status_obj["configfile"]["config"].merge_patch(chamber_sections);
                 for (const auto& [name, settings] : self->impl().extra_config_settings().items()) {
@@ -1383,6 +1385,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 status_obj["configfile"]["settings"].merge_patch(get_mock_gcode_macro_config());
                 const json skip_sections = self->impl().skip_wrapper_sections();
                 status_obj["configfile"]["settings"].merge_patch(skip_sections);
+                status_obj["configfile"]["settings"].merge_patch(
+                    self->impl().awd_stepper_sections());
                 status_obj["configfile"]["config"].merge_patch(skip_sections);
                 status_obj["configfile"]["config"].merge_patch(chamber_sections);
                 for (const auto& [name, settings] : self->impl().extra_config_settings().items()) {

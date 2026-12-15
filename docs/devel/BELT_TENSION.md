@@ -88,6 +88,7 @@ Z belts are deliberately unsupported; see the header comment on
 | `src/ui/calibration/ui_belt_path_sketch.cpp` | The START-screen sketch widget drawing the two diagonals, labelled with the path names |
 | `src/ui/calibration/ui_belt_path_names.cpp`, `include/ui_belt_path_names.h` | `belt_path_name`: every visible path name, from the saved layout |
 | `src/ui/calibration/ui_belt_names_modal.cpp`, `ui_xml/belt_names_modal.xml` | "Which belt is which?": Identify and the layout choice |
+| `src/ui/calibration/ui_belt_settle_modal.cpp`, `ui_xml/belt_settle_modal.xml` | The header cog's "Settling laps" options: run them or not, and the front clearance |
 | `src/calibration/belt_tune_session.cpp`, `include/belt_tune_session.h` | `BeltTuneSession`: the tuning loop's pure logic (zone candidates, already-matched entry, calibration, baseline pair and repeatability, centroid tracking, outcomes, advice, power hint) and the `belt_tune` thresholds |
 | `src/calibration/belt_settle.cpp`, `include/belt_settle.h` | `plan_belt_settle`: the settling laps' plan and script |
 | `src/ui/calibration/ui_belt_gap_gauge.cpp`, `include/ui_belt_gap_gauge.h` | The `<belt_gap_gauge>` widget and its pure helpers `belt_gap_gauge_x` / `belt_gap_severity` |
@@ -379,13 +380,22 @@ rectangles, back to the probe point's X/Y, `M400`, `RESTORE_GCODE_STATE`.
 |------|-------|
 | Inset from `axis_minimum` / `axis_maximum` | max(`kInsetMinMm` 20 mm, `kInsetSpanFraction` 7% of the span) |
 | Inset with several toolheads | `kMultiToolInsetSpanFraction`: the laps keep to the central half of each axis, because parked tools and their docks sit inside the travel. `BeltSettleInputs::tool_count` comes from `ToolState::has_multiple_toolheads()` |
+| Probed plate | The laps also stay inside `[bed_mesh]` `mesh_min` / `mesh_max` (`BuildVolume::plate_*`, `BeltSettleInputs::plate`) when the config declares one. The plate only shrinks the rectangle, never widens it |
+| Front clearance | The laps keep `front_clearance_mm` behind `axis_minimum` Y, from `belt_front_clearance_mm(setting, awd)`: the per-printer `settings_belt_front_clearance` when set (25, 50 or 100 mm in the dialog), else `kAwdFrontClearanceMm` (50) on an all-wheel-drive printer, else none. AWD is `[stepper_x1]` or `[stepper_y1]` in the config (`PrinterDiscovery::has_awd_steppers`): its front motors sit by the front frame, inside the travel (#2327) |
 | Speed | min(`kSpeedMaxMmS` 300, 0.6 x `max_velocity`); acceleration untouched |
 | Timeout | max(60 s, 4 x the planned duration) |
+
+**Skipping them.** The per-printer `settings_belt_settle_laps` (the header cog's "Run settling
+laps" switch) turns the laps off for every sweep and pluck: `begin_run` goes straight to the
+sweep, `pluck_settle_then` straight to listening, and `settle_seconds` counts nothing. It is for
+a printer whose toolhead cannot lap the bed safely; its owner settles the belts another way,
+such as motors-sync.
 
 `src/calibration/belt_tension_calibrator.cpp#settle` plans before it homes, so a refusal sends nothing, then homes
 (`ensure_homed_then`) and runs the script. A refusal lands on ERROR with its reason
 (`settle_refusal_message` in the panel): no axis limits yet, no `probe_points` (no safe
-height), no `max_velocity` yet, or a lap side under `kMinSideMm`. A print in progress never
+height), no `max_velocity` yet, or a lap side under `kMinSideMm` (a front clearance can cause
+it). A print in progress never
 gets this far: the Start gate refuses it. The panel re-reads `[resonance_tester]` for its
 probe point before every settle (`src/ui/calibration/ui_panel_belt_tension.cpp#start_settle`), the run title reads
 "Settling belts" while they run, and every duration estimate counts them (`settle_seconds`).

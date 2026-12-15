@@ -561,6 +561,8 @@ translations:
   Auto Bed Mesh: Malha da Mesa Automática
   Auto Cal: Auto Cal
   Auto Fans: Ventiladores automáticos
+  'Auto adds no clearance: the laps stay inside the travel and over the bed.': 'Automático não acrescenta folga: as voltas ficam dentro do curso e sobre a mesa.'
+  Auto keeps {:.0f} mm clear of this AWD printer's front motors.: 'Automático mantém {:.0f} mm de distância dos motores dianteiros desta impressora AWD.'
   Auto loading: "Carregamento automático"
   Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand.: "O carregamento automático está desligado para este cabeçote. Ligue-o em Comportamento de Impressão ou carregue o filamento manualmente."
   Auto loading is off; turn it on under Print Behavior: "Carregamento automático desligado; ligue-o em Comportamento de Impressão"
@@ -2320,6 +2322,7 @@ translations:
   Front Left: 'Frente esquerda'
   Front Right: 'Frente direita'
   Front best height: "Melhor altura na frente"
+  Front clearance: 'Folga frontal'
   Front transitions: Transições da frente
   'Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle.': 'Frente, iluminada do extremo esquerdo ou direito: a pausa à esquerda e o ponto lento à direita. Muito sutil.'
   'Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle.': "Frente, iluminada de bem à esquerda ou à direita: o meio lento, a pausa, o ponto lento. Muito sutil."
@@ -2923,6 +2926,7 @@ translations:
   Language: Idioma
   Language & Time: Idioma e hora
   # Source: history_dashboard_panel.xml:114
+  Lap the bed before measuring, so a tensioner turn spreads along the belt: 'Dar voltas sobre a mesa antes de medir, para que o giro de um tensor se espalhe pela correia'
   Last 12 months: 'Últimos 12 meses'
   Last 24 hours: 'Últimas 24 horas'
   Last 30 days: 'Últimos 30 dias'
@@ -4651,6 +4655,7 @@ translations:
   Run it when the printer asks for it, or to troubleshoot a motor.: "Execute quando a impressora pedir ou para diagnosticar um motor."
   ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
   : "Execute quando a impressora pedir ou para diagnosticar um motor. Uma execução parada no meio deixa o firmware esperando até o Klipper reiniciar."
+  Run settling laps: 'Dar voltas de assentamento'
   Run stopped: 'Execução interrompida'
   Run test sequence on all lanes: 'Executar a sequência de teste em todas as lanes'
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: Execute o instalador do HelixScreen com --update em um terminal nesta impressora. Escaneie para ver o comando da sua plataforma.
@@ -4953,6 +4958,7 @@ translations:
   Settings Snapshot: Captura de Configurações
   Settings reset to defaults. Restarting...: Configurações restauradas para os padrões. Reiniciando...
   Settling belts: 'Assentando correias'
+  Settling laps: 'Voltas de assentamento'
   Settling the belts: 'Assentando as correias'
   Setup: 'Configuração'
   Setup Timelapse: Configurar Timelapse
@@ -6302,6 +6308,7 @@ translations:
   Turn off bypass mode to load from a lane: 'Desligue o modo bypass para carregar de uma lane'
   Turn off detection: Desligar detecção
   Turn off flow calibration for this print, or use a larger nozzle.: 'Desligue a calibração de fluxo nesta impressão, ou use um bico maior.'
+  Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'Desligue se o cabeçote não puder percorrer a mesa com segurança. Assente as correias você mesmo antes, por exemplo com motors-sync.'
   Turn on the lights your light buttons control: Liga as luzes que os botões de luz controlam
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Apaga a luz da câmara quando a tela suspende e acende ao despertar. Só com a impressora ociosa.'
   Turn the extruder heater off after a load or unload finishes: Desliga o aquecedor do extrusor ao concluir um carregamento ou descarregamento

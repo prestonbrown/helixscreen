@@ -323,6 +323,7 @@ src/ui/calibration/belt_pluck_gate.cpp  # only the Belt Tension panel uses it; n
 src/ui/calibration/ui_pluck_animation.cpp  # only the Belt Tension panel draws it; not in the v1 Core+AMS cut
 src/ui/calibration/ui_belt_retest_menu.cpp  # only the Belt Tension panel raises it; not in the v1 Core+AMS cut
 src/ui/calibration/ui_belt_names_modal.cpp  # only the Belt Tension panel raises it; not in the v1 Core+AMS cut
+src/ui/calibration/ui_belt_settle_modal.cpp  # only the Belt Tension panel raises it; not in the v1 Core+AMS cut
 src/ui/calibration/ui_belt_path_names.cpp  # only the Belt Tension screens name paths; not in the v1 Core+AMS cut
 src/ui/calibration/ui_panel_belt_tension.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_panel_calibration_pid.cpp  # not in the v1 Core+AMS cut

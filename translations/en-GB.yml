@@ -568,6 +568,8 @@ translations:
   Auto Bed Mesh: ''
   Auto Cal: ''
   Auto Fans: ''
+  'Auto adds no clearance: the laps stay inside the travel and over the bed.': ''
+  Auto keeps {:.0f} mm clear of this AWD printer's front motors.: ''
   Auto loading: ''
   Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand.: Auto loading is off for this toolhead. Turn it on under Print Behaviour, or load the filament by hand.
   Auto loading is off; turn it on under Print Behavior: Auto loading is off; turn it on under Print Behaviour
@@ -2313,6 +2315,7 @@ translations:
   Front Left: ''
   Front Right: ''
   Front best height: ''
+  Front clearance: ''
   Front transitions: ''
   'Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle.': ''
   'Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle.': ''
@@ -2912,6 +2915,7 @@ translations:
   Language: ''
   Language & Time: ''
   # Source: history_dashboard_panel.xml:114
+  Lap the bed before measuring, so a tensioner turn spreads along the belt: ''
   Last 12 months: ''
   Last 24 hours: ''
   Last 30 days: ''
@@ -4628,6 +4632,7 @@ translations:
   Run it when the printer asks for it, or to troubleshoot a motor.: ''
   ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
   : ''
+  Run settling laps: ''
   Run stopped: ''
   Run test sequence on all lanes: ''
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: ''
@@ -4930,6 +4935,7 @@ translations:
   Settings Snapshot: ''
   Settings reset to defaults. Restarting...: ''
   Settling belts: ''
+  Settling laps: ''
   Settling the belts: ''
   Setup: ''
   Setup Timelapse: ''
@@ -6266,6 +6272,7 @@ translations:
   Turn off bypass mode to load from a lane: ''
   Turn off detection: ''
   Turn off flow calibration for this print, or use a larger nozzle.: ''
+  Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: ''
   Turn on the lights your light buttons control: ''
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: ''
   Turn the extruder heater off after a load or unload finishes: ''

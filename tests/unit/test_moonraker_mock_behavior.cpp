@@ -69,6 +69,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/scoped_runtime_config.h"
+#include "json_utils.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api.h"
 #include "printer_discovery.h"
@@ -3698,23 +3699,47 @@ TEST_CASE("MoonrakerClientMock: print-start steps show the macro chatter a print
     CHECK(std::string(Mock::print_start_display_message(9)) == "Purging nozzle");
 }
 
+namespace {
+/// The section names configfile.settings reports, as discovery reads them.
+json configfile_settings(TestableMoonrakerMock& mock) {
+    json settings;
+    mock.send_jsonrpc(
+        "printer.objects.query", {{"objects", {{"configfile", {"settings"}}}}},
+        [&settings](json response) {
+            if (const json* s = helix::json_util::find_path(response, "result", "status",
+                                                            "configfile", "settings")) {
+                settings = *s;
+            }
+        },
+        nullptr);
+    return settings;
+}
+} // namespace
+
 TEST_CASE("MoonrakerClientMock: HELIX_MOCK_OBJECTS adds motors-sync to a persona",
-          "[mock][motor_sync]") {
-    SECTION("without it the printer has no motors_sync object") {
+          "[mock][motor_sync][awd]") {
+    SECTION("without it the printer has no motors_sync object and two belt motors") {
         helix::ScopedEnv env("HELIX_MOCK_OBJECTS", nullptr);
         helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
             MoonrakerClientMock::PrinterType::VORON_24);
         mock.connect("ws://mock/websocket", []() {}, []() {});
         CHECK_FALSE(mock.impl().has_motors_sync());
+        const json settings = configfile_settings(mock);
+        REQUIRE(settings.contains("stepper_x"));
+        CHECK_FALSE(settings.contains("stepper_x1"));
+        CHECK_FALSE(settings.contains("stepper_y1"));
         mock.disconnect();
     }
 
-    SECTION("with it the printer reports motors_sync") {
+    SECTION("with it the printer reports motors_sync and all-wheel drive's four") {
         helix::ScopedEnv env("HELIX_MOCK_OBJECTS", "motors_sync");
         helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
             MoonrakerClientMock::PrinterType::VORON_24);
         mock.connect("ws://mock/websocket", []() {}, []() {});
         CHECK(mock.impl().has_motors_sync());
+        const json settings = configfile_settings(mock);
+        CHECK(settings.contains("stepper_x1"));
+        CHECK(settings.contains("stepper_y1"));
         mock.disconnect();
     }
 }

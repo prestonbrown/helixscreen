@@ -561,6 +561,8 @@ translations:
   Auto Bed Mesh: Automatisches Bettnetz
   Auto Cal: Auto-Kal.
   Auto Fans: Automatische Lüfter
+  'Auto adds no clearance: the laps stay inside the travel and over the bed.': 'Automatisch hält keinen zusätzlichen Abstand: Die Runden bleiben im Verfahrweg und über dem Bett.'
+  Auto keeps {:.0f} mm clear of this AWD printer's front motors.: 'Automatisch hält {:.0f} mm Abstand zu den vorderen Motoren dieses AWD-Druckers.'
   Auto loading: "Automatisches Laden"
   Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand.: "Automatisches Laden ist für diesen Werkzeugkopf aus. Schalten Sie es unter Druckverhalten ein oder laden Sie das Filament von Hand."
   Auto loading is off; turn it on under Print Behavior: "Automatisches Laden ist aus; unter Druckverhalten einschalten"
@@ -2320,6 +2322,7 @@ translations:
   Front Left: 'Vorne links'
   Front Right: 'Vorne rechts'
   Front best height: "Beste Höhe vorne"
+  Front clearance: 'Abstand vorne'
   Front transitions: Front-Übergänge
   'Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle.': 'Front, von ganz links oder rechts beleuchtet: die Pause links und die langsame Stelle rechts. Sehr subtil.'
   'Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle.': "Vorne, von weit links oder rechts beleuchtet: die langsame Mitte, die Pause, die langsame Stelle. Sehr dezent."
@@ -2923,6 +2926,7 @@ translations:
   Language: Sprache
   Language & Time: Sprache & Zeit
   # Source: history_dashboard_panel.xml:114
+  Lap the bed before measuring, so a tensioner turn spreads along the belt: 'Vor dem Messen Runden über das Bett fahren, damit sich eine Spannerdrehung über den Riemen verteilt'
   Last 12 months: 'Letzte 12 Monate'
   Last 24 hours: 'Letzte 24 Stunden'
   Last 30 days: 'Letzte 30 Tage'
@@ -4651,6 +4655,7 @@ translations:
   Run it when the printer asks for it, or to troubleshoot a motor.: "Führen Sie dies aus, wenn der Drucker danach fragt, oder zur Fehlersuche an einem Motor."
   ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
   : "Führen Sie dies aus, wenn der Drucker danach fragt, oder zur Fehlersuche an einem Motor. Ein auf halbem Weg gestoppter Lauf lässt die Firmware warten, bis Klipper neu startet."
+  Run settling laps: 'Einlaufrunden fahren'
   Run stopped: 'Durchlauf gestoppt'
   Run test sequence on all lanes: 'Testsequenz auf allen Spuren ausführen'
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: HelixScreen-Installer mit --update in einem Terminal auf diesem Drucker ausführen. Für den passenden Befehl den Code scannen.
@@ -4953,6 +4958,7 @@ translations:
   Settings Snapshot: Einstellungen-Momentaufnahme
   Settings reset to defaults. Restarting...: Einstellungen auf Standardwerte zurückgesetzt. Neustart...
   Settling belts: 'Riemen setzen sich'
+  Settling laps: 'Einlaufrunden'
   Settling the belts: 'Riemen werden eingelaufen'
   Setup: 'Einrichtung'
   Setup Timelapse: Zeitraffer einrichten
@@ -6302,6 +6308,7 @@ translations:
   Turn off bypass mode to load from a lane: 'Bypass-Modus ausschalten, um aus einer Spur zu laden'
   Turn off detection: Erkennung ausschalten
   Turn off flow calibration for this print, or use a larger nozzle.: 'Flusskalibrierung für diesen Druck ausschalten oder eine größere Düse verwenden.'
+  Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'Ausschalten, wenn der Werkzeugkopf das Bett nicht sicher umrunden kann. Riemen vorher selbst setzen lassen, zum Beispiel mit motors-sync.'
   Turn on the lights your light buttons control: Schaltet die Lichter ein, die Ihre Lichttasten steuern
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Kammerlicht ausschalten, wenn der Bildschirm schläft, und beim Aufwachen wieder einschalten. Nur bei untätigem Drucker.'
   Turn the extruder heater off after a load or unload finishes: Extruder-Heizung nach Laden oder Entladen ausschalten

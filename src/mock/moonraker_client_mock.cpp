@@ -701,6 +701,14 @@ bool MoonrakerClientMock::Impl::has_motors_sync() const {
     return std::find(objects.begin(), objects.end(), "motors_sync") != objects.end();
 }
 
+json MoonrakerClientMock::Impl::awd_stepper_sections() const {
+    if (!awd_steppers_.load()) {
+        return json::object();
+    }
+    const json motor = {{"rotation_distance", 40.0}, {"full_steps_per_rotation", 200}};
+    return {{"stepper_x1", motor}, {"stepper_y1", motor}};
+}
+
 bool MoonrakerClientMock::Impl::has_chamber_sensor() const {
     // The simulation thread calls this every iteration while discover_printer()
     // is still reassigning discovery_.sensors() on the calling thread — the same

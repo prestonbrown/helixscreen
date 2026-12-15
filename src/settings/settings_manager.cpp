@@ -7,6 +7,7 @@
 #include "ams_state.h"
 #include "app_globals.h"
 #include "audio_settings_manager.h"
+#include "belt_settle.h"
 #include "belt_tension_types.h"
 #include "config.h"
 #include "core/static_subject_registry.h"
@@ -183,6 +184,14 @@ static constexpr settings::PersistedSetting SETTINGS[] = {
     // 4=A lower. Per-printer: belt routing is the machine's.
     {"settings_belt_layout", "belt_tension/layout", Scope::PerPrinter, false, 0, 0,
      helix::calibration::kBeltLayoutCount - 1, "belt_layout"},
+    // Belt Tension's settling laps before a sweep or a pluck. Off for a printer
+    // whose toolhead cannot lap the bed safely; motors-sync users settle there.
+    {"settings_belt_settle_laps", "belt_tension/settle_laps", Scope::PerPrinter, true, 1, 0, 1,
+     "belt_settle_laps"},
+    // mm the laps keep behind the front of the travel; 0 = Auto (an AWD
+    // printer's default, none otherwise). See belt_front_clearance_mm().
+    {"settings_belt_front_clearance", "belt_tension/front_clearance", Scope::PerPrinter, false, 0,
+     0, helix::calibration::belt_settle::kFrontClearanceMaxMm, "belt_front_clearance"},
     // Temperature graph: stepper driver, MCU and host series are opt-in (#2080).
     {"temp_graph_show_mcu", "temp_graph/show_mcu", Scope::PerPrinter, true, 0, 0, 1,
      "temp_graph_show_mcu"},

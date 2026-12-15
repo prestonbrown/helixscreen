@@ -20,6 +20,13 @@ float inset_for(float span, int tool_count) {
 
 } // namespace
 
+float belt_front_clearance_mm(int setting_mm, bool awd) {
+    if (setting_mm > 0) {
+        return static_cast<float>(std::min(setting_mm, belt_settle::kFrontClearanceMaxMm));
+    }
+    return awd ? belt_settle::kAwdFrontClearanceMm : 0.0f;
+}
+
 BeltSettlePlan plan_belt_settle(const BeltSettleInputs& in) {
     namespace bs = belt_settle;
     BeltSettlePlan plan;
@@ -39,11 +46,19 @@ BeltSettlePlan plan_belt_settle(const BeltSettleInputs& in) {
 
     const float inset_x = inset_for(in.x_max - in.x_min, in.tool_count);
     const float inset_y = inset_for(in.y_max - in.y_min, in.tool_count);
-    // Machine-space rectangle corners.
-    const float x0 = in.x_min + inset_x;
-    const float x1 = in.x_max - inset_x;
-    const float y0 = in.y_min + inset_y;
-    const float y1 = in.y_max - inset_y;
+    // Machine-space rectangle corners: inside the travel, over the probed
+    // plate, and clear of whatever sits along the front.
+    float x0 = in.x_min + inset_x;
+    float x1 = in.x_max - inset_x;
+    float y0 = in.y_min + inset_y;
+    float y1 = in.y_max - inset_y;
+    if (in.plate && in.plate->x_max > in.plate->x_min && in.plate->y_max > in.plate->y_min) {
+        x0 = std::max(x0, in.plate->x_min);
+        x1 = std::min(x1, in.plate->x_max);
+        y0 = std::max(y0, in.plate->y_min);
+        y1 = std::min(y1, in.plate->y_max);
+    }
+    y0 = std::max(y0, in.y_min + std::max(0.0f, in.front_clearance_mm));
     const float side_x = x1 - x0;
     const float side_y = y1 - y0;
     if (side_x < bs::kMinSideMm || side_y < bs::kMinSideMm) {
@@ -91,6 +106,7 @@ BeltSettlePlan plan_belt_settle(const BeltSettleInputs& in) {
     plan.speed_mm_s = speed;
     plan.inset_x_mm = inset_x;
     plan.inset_y_mm = inset_y;
+    plan.lap_area = {x0, x1, y0, y1};
     plan.seconds = (static_cast<float>(laps) * lap_mm + return_mm) / speed;
     const double timeout = std::ceil(static_cast<double>(bs::kTimeoutFactor) *
                                      static_cast<double>(plan.seconds) * 1000.0);

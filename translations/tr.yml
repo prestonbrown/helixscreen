@@ -562,6 +562,8 @@ translations:
   "Auto Bed Mesh": "Otomatik Tabla Yüzey Haritası"
   "Auto Cal": "Otomatik Kalibrasyon"
   "Auto Fans": "Otomatik Fanlar"
+  'Auto adds no clearance: the laps stay inside the travel and over the bed.': 'Otomatik ek boşluk bırakmaz: turlar hareket alanının içinde ve tablanın üzerinde kalır.'
+  Auto keeps {:.0f} mm clear of this AWD printer's front motors.: 'Otomatik, bu AWD yazıcının ön motorlarından {:.0f} mm uzak durur.'
   "Auto loading": "Otomatik yükleme"
   "Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand.": "Bu baskı kafasında otomatik yükleme kapalı. Baskı Davranışı bölümünden açın veya filamenti elle yükleyin."
   "Auto loading is off; turn it on under Print Behavior": "Otomatik yükleme kapalı; Baskı Davranışı bölümünden açın"
@@ -2290,6 +2292,7 @@ translations:
   "Front Left": "Ön Sol"
   "Front Right": "Ön Sağ"
   "Front best height": "Ön yüzde en iyi yükseklik"
+  Front clearance: 'Ön boşluk'
   "Front transitions": "Ön yüzde geçişler"
   "Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle.": "Önden, en soldan veya sağdan yandan ışık verin: soldaki duraklama ve sağdaki yavaş noktayı inceleyin. Fark çok küçük olabilir."
   "Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle.": "Önden, en soldan veya sağdan yandan ışık verin: ortadaki yavaş bölümü, duraklamayı ve yavaş noktayı inceleyin. Fark çok küçük olabilir."
@@ -2883,6 +2886,7 @@ translations:
   "Lanes": "Kanallar"
   "Language": "Dil"
   "Language & Time": "Dil ve Saat"
+  Lap the bed before measuring, so a tensioner turn spreads along the belt: 'Ölçmeden önce tabla üzerinde tur at, böylece bir gergi ayarı kayış boyunca yayılır'
   "Last 12 months": "Son 12 ay"
   "Last 24 hours": "Son 24 saat"
   "Last 30 days": "Son 30 gün"
@@ -4587,6 +4591,7 @@ translations:
   "Run it when the printer asks for it, or to troubleshoot a motor.": "Yazıcı istediğinde veya motor sorunlarını gidermek için çalıştırın."
   ? "Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts."
   : "Yazıcı istediğinde veya motor sorunlarını gidermek için çalıştırın. Yarıda durdurulan işlem, Klipper yeniden başlayana kadar donanım yazılımını bekleme durumunda bırakır."
+  Run settling laps: 'Oturtma turları at'
   "Run stopped": "İşlem durduruldu"
   "Run test sequence on all lanes": "Tüm kanallarda test dizisini çalıştır"
   "Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.": "Bu yazıcının terminalinde HelixScreen yükleyicisini --update seçeneğiyle çalıştırın. Platformunuza uygun komut için kodu tarayın."
@@ -4887,6 +4892,7 @@ translations:
   "Settings Snapshot": "Ayar Anlık Görüntüsü"
   "Settings reset to defaults. Restarting...": "Ayarlar varsayılana döndürüldü. Yeniden başlatılıyor..."
   "Settling belts": "Kayışlar dengeleniyor"
+  Settling laps: 'Oturtma turları'
   "Settling the belts": "Kayışlar dengeleniyor"
   "Setup": "Kurulum"
   "Setup Timelapse": "Hızlandırılmış çekimi kur"
@@ -6191,6 +6197,7 @@ translations:
   "Turn off bypass mode to load from a lane": "Kanaldan yükleme yapmak için baypas modunu kapatın"
   "Turn off detection": "Algılamayı kapat"
   "Turn off flow calibration for this print, or use a larger nozzle.": "Bu baskı için akış kalibrasyonunu kapatın veya daha büyük bir nozul kullanın."
+  Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'Kafa tablayı güvenle dolaşamıyorsa kapatın. Kayışları önce kendiniz oturtun, örneğin motors-sync ile.'
   "Turn on the lights your light buttons control": "Işık düğmelerinin kontrol ettiği ışıkları açın"
   "Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.": "Ekran uykuya geçince kabin ışığını kapat, uyanınca yeniden aç. Yalnızca boştaki yazıcıda çalışır."
   "Turn the extruder heater off after a load or unload finishes": "Filament yükleme veya boşaltma bitince ekstrüder ısıtıcısını kapat"
