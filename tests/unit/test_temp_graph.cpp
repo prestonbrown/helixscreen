@@ -7,6 +7,7 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/process_async_timers.h"
+#include "../test_helpers/scoped_lvgl_print_cb.h"
 #include "../ui_test_utils.h"
 #include "lvgl/lvgl.h"
 #include "lvgl/lvgl_private.h"
@@ -1571,21 +1572,21 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_refr_now(nullptr);
     REQUIRE(graph->gradient_cache_buf != nullptr);
 
-    const lv_log_print_g_cb_t previous_cb = LV_GLOBAL_DEFAULT()->custom_log_print_cb;
     g_invalid_image_src_logs = 0;
-    lv_log_register_print_cb(&count_invalid_image_src);
-    for (int32_t w : {380, 360, 340, 320, 300}) {
-        CAPTURE(w);
-        const int32_t old_w = graph->gradient_cache_w;
-        const lv_draw_buf_t* old_buf = graph->gradient_cache_buf;
-        lv_obj_set_size(chart, w, w / 2);
-        ui_temp_graph_update_series(graph, s, 150.0f);
-        lv_refr_now(nullptr);
-        REQUIRE(graph->gradient_cache_w != old_w);
-        CHECK(graph->gradient_cache_buf != old_buf);
-        CHECK(lv_image_get_src(graph->gradient_canvas) == graph->gradient_cache_buf);
+    {
+        helix::test::ScopedLvglPrintCb counting(&count_invalid_image_src);
+        for (int32_t w : {380, 360, 340, 320, 300}) {
+            CAPTURE(w);
+            const int32_t old_w = graph->gradient_cache_w;
+            const lv_draw_buf_t* old_buf = graph->gradient_cache_buf;
+            lv_obj_set_size(chart, w, w / 2);
+            ui_temp_graph_update_series(graph, s, 150.0f);
+            lv_refr_now(nullptr);
+            REQUIRE(graph->gradient_cache_w != old_w);
+            CHECK(graph->gradient_cache_buf != old_buf);
+            CHECK(lv_image_get_src(graph->gradient_canvas) == graph->gradient_cache_buf);
+        }
     }
-    lv_log_register_print_cb(previous_cb);
 
     CHECK(g_invalid_image_src_logs == 0);
     ui_temp_graph_destroy(graph);
