@@ -144,6 +144,38 @@ _trigger_error_handler() {
     [ -x "$ui_script" ]
 }
 
+@test "reenable_disabled_services: finds the ledger in a tree a cleanup moved aside on a rollback mount" {
+    local ui_script="$BATS_TEST_TMPDIR/S99start_app"
+    touch "$ui_script"
+    chmod -x "$ui_script"
+    local roomy="$BATS_TEST_TMPDIR/mnt/UDISK"
+    mkdir -p "$roomy/helixscreen-rollback.kept.1/config"
+    echo "sysv-chmod:$ui_script" > "$roomy/helixscreen-rollback.kept.1/config/.disabled_services"
+    HELIX_ROLLBACK_CANDIDATES="$roomy"
+
+    reenable_disabled_services
+
+    [ "$HELIX_DISABLED_RECORD_FOUND" = "1" ]
+    [ -x "$ui_script" ]
+}
+
+@test "reenable_disabled_services: the tree moved aside last wins over earlier ones" {
+    local old_script="$BATS_TEST_TMPDIR/S_old"
+    local new_script="$BATS_TEST_TMPDIR/S_new"
+    touch "$old_script" "$new_script"
+    chmod -x "$old_script" "$new_script"
+    local roomy="$BATS_TEST_TMPDIR/mnt/UDISK"
+    mkdir -p "$roomy/helixscreen-rollback.kept.9/config" "$roomy/helixscreen-rollback.kept.10/config"
+    echo "sysv-chmod:$old_script" > "$roomy/helixscreen-rollback.kept.9/config/.disabled_services"
+    echo "sysv-chmod:$new_script" > "$roomy/helixscreen-rollback.kept.10/config/.disabled_services"
+    HELIX_ROLLBACK_CANDIDATES="$roomy"
+
+    reenable_disabled_services
+
+    [ -x "$new_script" ]
+    [ ! -x "$old_script" ]
+}
+
 # --- Precedence: a live ledger must win over a stranded one ---
 
 @test "reenable_disabled_services: the live per-install ledger wins over a stranded clean-keep carry" {
