@@ -205,30 +205,32 @@ TEST_CASE("DHCP keeper start failure is reported and owns nothing", "[wifi_dhcp]
 TEST_CASE("argv_serves_iface recognizes the DHCP clients serving an interface", "[wifi_dhcp]") {
     using helix::wifi::detail::argv_serves_iface;
     const std::vector<std::string> ifaces{"lo", "eth0", "wlan0"};
-    const auto [argv, serves] = GENERATE_REF(table<std::vector<std::string>, bool>({
-        {{"udhcpc", "-i", "wlan0", "-b"}, true},
-        {{"/sbin/udhcpc", "-iwlan0"}, true},
-        {{"udhcpc", "--interface=wlan0"}, true},
-        {{"udhcpc", "-i", "eth0", "-p", "/var/run/udhcpc.pid"}, false},
-        {{"udhcpc", "-b"}, false}, // no interface named: BusyBox serves eth0 by default
-        {{"udhcpc", "-fqi", "wlan0"}, true},
-        {{"udhcpc", "-bqiwlan0"}, true},
-        {{"udhcpc", "-fqi", "eth0", "-s", "wlan0"}, false}, // a value, not the interface
-        {{"udhcpc", "-p", "wlan0", "-i", "eth0"}, false},
-        {{"udhcpc", "--interface", "wlan0"}, true},
-        {{"/bin/busybox", "udhcpc", "-i", "wlan0"}, true},
-        {{"busybox", "udhcpc", "-i", "eth0"}, false},
-        {{"dhclient", "-pf", "wlan0", "eth0"}, false},
-        {{"dhclient", "-v", "-pf", "/run/d.pid", "wlan0"}, true},
-        {{"dhclient", "wlan0"}, true},
-        {{"dhclient", "eth0"}, false},
-        {{"dhcpcd", "-q", "-b"}, true}, // manages every interface
-        {{"dhcpcd", "-q", "eth0"}, false},
-        {{"dhcpcd", "wlan0"}, true},
-        {{"/lib/systemd/systemd-networkd"}, true},
-        {{"wpa_supplicant", "-i", "wlan0"}, false},
-        {{"sh", "-c", "udhcpc -i wlan0"}, false},
-        {{}, false},
+    using Argv = std::vector<std::string>;
+    // Each row names Argv: gcc 15 finds a bare braced list ambiguous for the tuple.
+    const auto [argv, serves] = GENERATE_REF(table<Argv, bool>({
+        {Argv{"udhcpc", "-i", "wlan0", "-b"}, true},
+        {Argv{"/sbin/udhcpc", "-iwlan0"}, true},
+        {Argv{"udhcpc", "--interface=wlan0"}, true},
+        {Argv{"udhcpc", "-i", "eth0", "-p", "/var/run/udhcpc.pid"}, false},
+        {Argv{"udhcpc", "-b"}, false}, // no interface named: BusyBox serves eth0 by default
+        {Argv{"udhcpc", "-fqi", "wlan0"}, true},
+        {Argv{"udhcpc", "-bqiwlan0"}, true},
+        {Argv{"udhcpc", "-fqi", "eth0", "-s", "wlan0"}, false}, // a value, not the interface
+        {Argv{"udhcpc", "-p", "wlan0", "-i", "eth0"}, false},
+        {Argv{"udhcpc", "--interface", "wlan0"}, true},
+        {Argv{"/bin/busybox", "udhcpc", "-i", "wlan0"}, true},
+        {Argv{"busybox", "udhcpc", "-i", "eth0"}, false},
+        {Argv{"dhclient", "-pf", "wlan0", "eth0"}, false},
+        {Argv{"dhclient", "-v", "-pf", "/run/d.pid", "wlan0"}, true},
+        {Argv{"dhclient", "wlan0"}, true},
+        {Argv{"dhclient", "eth0"}, false},
+        {Argv{"dhcpcd", "-q", "-b"}, true}, // manages every interface
+        {Argv{"dhcpcd", "-q", "eth0"}, false},
+        {Argv{"dhcpcd", "wlan0"}, true},
+        {Argv{"/lib/systemd/systemd-networkd"}, true},
+        {Argv{"wpa_supplicant", "-i", "wlan0"}, false},
+        {Argv{"sh", "-c", "udhcpc -i wlan0"}, false},
+        {Argv{}, false},
     }));
     CAPTURE(argv);
     CHECK(argv_serves_iface(argv, "wlan0", ifaces) == serves);
