@@ -117,6 +117,9 @@ _newest_timestamped_install_backup() {
 #      variable. A run where HELIX_ROLLBACK_CANDIDATES was overridden at
 #      install time to a mount outside this default list is the one form
 #      this cannot find.
+#   5. Under each of those mounts, the trees cleanup_old_install moved aside
+#      to helixscreen-rollback.kept.<n> because they held their own settings,
+#      newest first, each right after that mount's rollback subtree.
 #
 # A location this run cannot resolve (no Klipper config dir known) is omitted
 # rather than probed with an empty prefix.
