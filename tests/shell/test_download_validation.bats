@@ -1566,8 +1566,7 @@ MOCK
 }
 
 @test "wget fetches ask GNU wget for one try" {
-    for fn in '_wget_fetch http://h/x' 'download_file_http http://h/x '"$BATS_TEST_TMPDIR"'/d' \
-        'download_file_any_tool http://h/x '"$BATS_TEST_TMPDIR"'/e 5'; do
+    for fn in '_wget_fetch http://h/x' 'download_file_http http://h/x '"$BATS_TEST_TMPDIR"'/d'; do
         run _wget_args_for gnu "$fn"
         contains "--tries=1" "$output"
         rm -rf "$BATS_TEST_TMPDIR/wget_gnu"

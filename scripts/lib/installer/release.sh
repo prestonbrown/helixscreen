@@ -11,6 +11,25 @@
 [ -n "${_HELIX_RELEASE_SOURCED:-}" ] && return 0
 _HELIX_RELEASE_SOURCED=1
 
+# Run wget with arguments @..., once. GNU wget retries a failed request up to
+# 20 times by default, which stalls an unreachable host for minutes, so it is
+# told --tries=1; a BusyBox wget never retries, and one built without long
+# options refuses the flag, so it is not. Whether wget is GNU's is probed once.
+_GNU_WGET=""
+helix_wget() {
+    if [ -z "$_GNU_WGET" ]; then
+        _GNU_WGET=no
+        case "$(wget --version 2>/dev/null)" in
+            "GNU Wget"*) _GNU_WGET=yes ;;
+        esac
+    fi
+    if [ "$_GNU_WGET" = yes ]; then
+        wget --tries=1 "$@"
+    else
+        wget "$@"
+    fi
+}
+
 # R2 CDN configuration (overridable via environment)
 : "${R2_BASE_URL:=https://releases.helixscreen.org}"
 # Whether R2_CHANNEL arrived from the environment (as opposed to the default
