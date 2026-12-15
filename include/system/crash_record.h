@@ -256,6 +256,9 @@ struct KillEvidence {
     std::string gpu_drivers;
     long long gpu_mem_kb = -1;      ///< the last sample before the death
     long long gpu_mem_peak_kb = -1; ///< the largest sample of the run
+    /// memory.peak of the app's cgroup v2 group (the app, the watchdog and what they
+    /// started) when the death was seen; -1 in the root cgroup or before Linux 5.19.
+    long long cgroup_mem_peak_kb = -1;
 };
 
 /// Fold one GpuMemorySample of the running child into @p evidence.
@@ -312,6 +315,12 @@ std::string cgroup_v2_dir(std::string_view proc_cgroup);
 
 /// The cgroup counters of OomCounters from a cgroup v2 memory.events text.
 void read_memory_events(std::string_view memory_events, OomCounters& counters);
+
+/// A cgroup v2 memory.peak text (bytes) in kB; -1 when it is not a number.
+long long parse_memory_peak_kb(std::string_view memory_peak);
+
+/// memory.peak of the calling process's cgroup v2 group in kB; -1 where there is none.
+long long read_cgroup_memory_peak_kb();
 
 /// Read the OOM counters for the calling process. A few small /proc and
 /// /sys reads, bounded.

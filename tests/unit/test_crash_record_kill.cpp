@@ -195,6 +195,12 @@ TEST_CASE("Kill record: the /proc and cgroup readers", "[crash][kill_record]") {
         CHECK(c.cgroup == 3);
         CHECK(c.cgroup_limit == 2);
     }
+    SECTION("memory.peak: bytes to kB, or nothing") {
+        CHECK(cr::parse_memory_peak_kb("67104768\n") == 65532);
+        CHECK(cr::parse_memory_peak_kb("max\n") == -1);
+        CHECK(cr::parse_memory_peak_kb("12x\n") == -1);
+        CHECK(cr::parse_memory_peak_kb("") == -1);
+    }
     SECTION("pressure avg10 is a plain decimal or nothing") {
         CHECK(cr::parse_psi_avg10(kPressure, "some") == "41.27");
         CHECK(cr::parse_psi_avg10(kPressure, "full") == "30.02");
@@ -531,6 +537,7 @@ TEST_CASE("Kill record: the cgroup the OOM was bounded by reaches the record and
     ev.at_start = {3, 0, 0};
     ev.at_death = {4, 1, 1};
     ev.oom = scan_kernel_log(memcg_oom_report(4075), 4075);
+    ev.cgroup_mem_peak_kb = 65532;
     REQUIRE(ev.oom);
     const std::string r = cr::format_kill_record(ev, "1.2.3", 1707350400, "watchdog");
     REQUIRE(cr::write_record_if_absent(dir.path(), r, 0));
@@ -541,6 +548,7 @@ TEST_CASE("Kill record: the cgroup the OOM was bounded by reaches the record and
     CHECK(result.value("kill_oom_constraint", "") == "CONSTRAINT_MEMCG");
     CHECK(result.value("kill_oom_memcg", "") == "/ext/firmware-config");
     CHECK(result.value("kill_oom_memcg_limit_kb", -1LL) == 65536);
+    CHECK(result.value("kill_cgroup_mem_peak_kb", -1LL) == 65532);
 }
 
 TEST_CASE("Kill record: a cgroup path outside the record's charset is left out",
