@@ -22,6 +22,8 @@ export interface OomKill {
   /** The memory cgroup whose limit was hit, and that limit. */
   memcg?: string;
   memcgLimitKb?: number;
+  /** memory.peak of the app's own cgroup when the watchdog reaped it. */
+  cgroupMemPeakKb?: number;
   peakRssKb?: number;
   memTotalKb?: number;
   memAvailableKb?: number;
@@ -86,6 +88,7 @@ export function oomKill(report: CrashReport): OomKill | null {
     ["constraint", shaped(report.kill_oom_constraint, CONSTRAINT_SHAPE)],
     ["memcg", memcgPath(report.kill_oom_memcg)],
     ["memcgLimitKb", boundedInt(report.kill_oom_memcg_limit_kb, MAX_KB)],
+    ["cgroupMemPeakKb", boundedInt(report.kill_cgroup_mem_peak_kb, MAX_KB)],
     ["peakRssKb", boundedInt(report.kill_peak_rss_kb, MAX_KB)],
     ["memTotalKb", boundedInt(report.kill_mem_total_kb, MAX_KB)],
     ["memAvailableKb", boundedInt(report.kill_mem_available_kb, MAX_KB)],
@@ -128,15 +131,24 @@ export function oomKillSummary(kill: OomKill): string {
 
 /**
  * What bounded the OOM: "memory cgroup <path>, limit N kB", "the whole machine",
- * or another kernel constraint; undefined when the kernel's report was not read.
+ * or another kernel constraint, then "; the app's cgroup peaked at N kB" when its
+ * memory.peak was read; undefined when the kernel's report was not read.
  * CrashReporter::oom_scope_summary() on the device words it the same way.
  */
 export function oomScopeSummary(kill: OomKill): string | undefined {
   if (!kill.constraint) return undefined;
-  if (kill.constraint === "CONSTRAINT_NONE") return "the whole machine";
-  if (kill.constraint !== "CONSTRAINT_MEMCG") return kill.constraint;
-  let out = kill.memcg ? `memory cgroup ${kill.memcg}` : "a memory cgroup";
-  if (kill.memcgLimitKb !== undefined) out += `, limit ${kill.memcgLimitKb} kB`;
+  let out: string;
+  if (kill.constraint === "CONSTRAINT_NONE") {
+    out = "the whole machine";
+  } else if (kill.constraint !== "CONSTRAINT_MEMCG") {
+    out = kill.constraint;
+  } else {
+    out = kill.memcg ? `memory cgroup ${kill.memcg}` : "a memory cgroup";
+    if (kill.memcgLimitKb !== undefined) out += `, limit ${kill.memcgLimitKb} kB`;
+  }
+  if (kill.cgroupMemPeakKb !== undefined) {
+    out += `; the app's cgroup peaked at ${kill.cgroupMemPeakKb} kB`;
+  }
   return out;
 }
 

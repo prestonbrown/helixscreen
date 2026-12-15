@@ -244,6 +244,9 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
 
     report.kill.oom_constraint = "CONSTRAINT_NONE";
     CHECK(cr.oom_scope_summary(report) == "the whole machine");
+    report.kill.cgroup_mem_peak_kb = 65532;
+    CHECK(cr.oom_scope_summary(report) == "the whole machine; the app's cgroup peaked at 65532 kB");
+    CHECK(cr.report_to_json(report).value("kill_cgroup_mem_peak_kb", -1LL) == 65532);
     report.kill.oom_constraint.clear();
     CHECK(cr.oom_scope_summary(report).empty());
 }

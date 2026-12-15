@@ -106,6 +106,8 @@ export interface CrashReport {
   /** The memory cgroup whose limit was hit, and its limit. */
   kill_oom_memcg?: string;
   kill_oom_memcg_limit_kb?: number;
+  /** memory.peak of the app's own cgroup when the watchdog reaped it. */
+  kill_cgroup_mem_peak_kb?: number;
   kill_peak_rss_kb?: number;
   kill_mem_total_kb?: number;
   kill_mem_available_kb?: number;

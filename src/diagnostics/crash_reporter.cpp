@@ -261,6 +261,7 @@ CrashReporter::CrashReport CrashReporter::collect_report() {
     copy_field("kill_oom_constraint", report.kill.oom_constraint);
     copy_field("kill_oom_memcg", report.kill.oom_memcg);
     copy_field("kill_oom_memcg_limit_kb", report.kill.oom_memcg_limit_kb);
+    copy_field("kill_cgroup_mem_peak_kb", report.kill.cgroup_mem_peak_kb);
     copy_field("kill_peak_rss_kb", report.kill.peak_rss_kb);
     copy_field("kill_mem_total_kb", report.kill.mem_total_kb);
     copy_field("kill_mem_available_kb", report.kill.mem_available_kb);
@@ -437,6 +438,9 @@ nlohmann::json CrashReporter::report_to_json(const CrashReport& report) {
         }
         if (k.oom_memcg_limit_kb >= 0) {
             j["kill_oom_memcg_limit_kb"] = k.oom_memcg_limit_kb;
+        }
+        if (k.cgroup_mem_peak_kb >= 0) {
+            j["kill_cgroup_mem_peak_kb"] = k.cgroup_mem_peak_kb;
         }
         if (k.peak_rss_kb >= 0) {
             j["kill_peak_rss_kb"] = k.peak_rss_kb;
@@ -646,15 +650,19 @@ std::string CrashReporter::oom_scope_summary(const CrashReport& report) {
     if (!k.is_oom() || k.oom_constraint.empty()) {
         return {};
     }
+    std::string out;
     if (k.oom_constraint == "CONSTRAINT_NONE") {
-        return "the whole machine";
+        out = "the whole machine";
+    } else if (k.oom_constraint != "CONSTRAINT_MEMCG") {
+        out = k.oom_constraint;
+    } else {
+        out = k.oom_memcg.empty() ? "a memory cgroup" : "memory cgroup " + k.oom_memcg;
+        if (k.oom_memcg_limit_kb >= 0) {
+            out += ", limit " + std::to_string(k.oom_memcg_limit_kb) + " kB";
+        }
     }
-    if (k.oom_constraint != "CONSTRAINT_MEMCG") {
-        return k.oom_constraint;
-    }
-    std::string out = k.oom_memcg.empty() ? "a memory cgroup" : "memory cgroup " + k.oom_memcg;
-    if (k.oom_memcg_limit_kb >= 0) {
-        out += ", limit " + std::to_string(k.oom_memcg_limit_kb) + " kB";
+    if (k.cgroup_mem_peak_kb >= 0) {
+        out += "; the app's cgroup peaked at " + std::to_string(k.cgroup_mem_peak_kb) + " kB";
     }
     return out;
 }

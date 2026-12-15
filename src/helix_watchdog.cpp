@@ -763,6 +763,7 @@ static CrashInfo run_child_process(const WatchdogArgs& args, pid_t splash_pid) {
             ev.meminfo = helix::text_io::read_file("/proc/meminfo", 8192).value_or("");
             ev.pressure = helix::text_io::read_file("/proc/pressure/memory", 512).value_or("");
             ev.at_death = helix::crash_record::read_oom_counters();
+            ev.cgroup_mem_peak_kb = helix::crash_record::read_cgroup_memory_peak_kb();
             if (helix::crash_record::killed_by_oom(ev)) {
                 read_oom_invocation(child_pid, ev);
             }

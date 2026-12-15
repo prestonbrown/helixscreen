@@ -213,6 +213,7 @@ class CrashReporter {
             std::string oom_constraint; ///< "CONSTRAINT_MEMCG", "CONSTRAINT_NONE", ...
             std::string oom_memcg;      ///< the memory cgroup whose limit was hit
             long long oom_memcg_limit_kb = -1;
+            long long cgroup_mem_peak_kb = -1; ///< memory.peak of the app's own cgroup
             long long peak_rss_kb = -1;
             long long mem_total_kb = -1;
             long long mem_available_kb = -1; ///< when the watchdog reaped the app
@@ -283,7 +284,8 @@ class CrashReporter {
 
     /**
      * @brief What the OOM killer was bounded by: "memory cgroup <path>, limit N kB",
-     *        "the whole machine", or another kernel constraint as recorded
+     *        "the whole machine", or another kernel constraint as recorded, then
+     *        "; the app's cgroup peaked at N kB" when its memory.peak was read
      *
      * "" when the kernel's report was not read. The crash worker writes the same row
      * (server/crash-worker/src/oom-kill.ts#oomScopeSummary).

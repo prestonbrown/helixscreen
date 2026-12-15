@@ -2009,7 +2009,8 @@ nlohmann::json crash_handler::read_crash_file(const std::string& crash_file_path
                        key == "kill_mem_free_kb" || key == "kill_mem_cma_total_kb" ||
                        key == "kill_mem_cma_free_kb" || key == "kill_mem_shmem_kb" ||
                        key == "kill_mem_anon_kb" || key == "kill_gpu_mem_kb" ||
-                       key == "kill_gpu_mem_peak_kb" || key == "kill_oom_memcg_limit_kb") {
+                       key == "kill_gpu_mem_peak_kb" || key == "kill_oom_memcg_limit_kb" ||
+                       key == "kill_cgroup_mem_peak_kb") {
                 // The watchdog's numbers about a SIGKILL; a value that is not one is dropped.
                 if (const auto n = helix::text_io::parse_leading<long long>(value); n && *n >= 0) {
                     result[key] = *n;

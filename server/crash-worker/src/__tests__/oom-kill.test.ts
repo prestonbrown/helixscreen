@@ -158,6 +158,12 @@ describe("filing an OOM kill", () => {
       "| **OOM scope** | memory cgroup /ext/firmware-config, limit 65536 kB |"
     );
     expect(
+      formatIssueBody({ ...report, kill_cgroup_mem_peak_kb: 65532 }, "OOM/snapmaker-u1", null)
+    ).toContain(
+      "| **OOM scope** | memory cgroup /ext/firmware-config, limit 65536 kB; the app's cgroup peaked at 65532 kB |"
+    );
+    expect(oomKill({ ...report, kill_cgroup_mem_peak_kb: -3 })?.cgroupMemPeakKb).toBeUndefined();
+    expect(
       formatIssueBody({ ...U1_KILL, kill_oom_constraint: "CONSTRAINT_NONE" }, "x", null)
     ).toContain("| **OOM scope** | the whole machine |");
     expect(formatIssueBody(U1_KILL, "x", null)).not.toContain("**OOM scope**");

@@ -288,6 +288,22 @@ void read_memory_events(std::string_view memory_events, OomCounters& counters) {
     counters.cgroup_limit = parse_counter(memory_events, "oom");
 }
 
+long long parse_memory_peak_kb(std::string_view memory_peak) {
+    const auto bytes = helix::text_io::scan_number<long long>(memory_peak);
+    return (bytes && *bytes >= 0 && helix::text_io::trim(memory_peak).empty()) ? *bytes / 1024 : -1;
+}
+
+long long read_cgroup_memory_peak_kb() {
+    namespace tio = helix::text_io;
+    const auto self = tio::read_file("/proc/self/cgroup", 4096);
+    const std::string dir = self ? cgroup_v2_dir(*self) : std::string{};
+    if (dir.empty()) {
+        return -1;
+    }
+    const auto peak = tio::read_file(dir + "/memory.peak", 64);
+    return peak ? parse_memory_peak_kb(*peak) : -1;
+}
+
 OomCounters read_oom_counters() {
     namespace tio = helix::text_io;
     OomCounters c;
@@ -921,6 +937,9 @@ std::string format_kill_record(const KillEvidence& ev, const char* version, long
     }
     if (ev.gpu_mem_peak_kb >= 0) {
         add_number(out, "kill_gpu_mem_peak_kb", ev.gpu_mem_peak_kb);
+    }
+    if (ev.cgroup_mem_peak_kb >= 0) {
+        add_number(out, "kill_cgroup_mem_peak_kb", ev.cgroup_mem_peak_kb);
     }
     if (ev.oom) {
         const std::string invoker = record_token(ev.oom->invoker, kOomInvokerMaxChars);
