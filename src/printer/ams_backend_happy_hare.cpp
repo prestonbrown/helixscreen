@@ -3213,12 +3213,14 @@ AmsError AmsBackendHappyHare::eject_lane(int slot_index) {
 
     // MMU_EJECT fully ejects filament from the gate so the spool can be removed.
     // On the loaded gate it runs MMU_UNLOAD first, which parks the toolhead, so
-    // that eject homes first and runs as a filament op.
+    // that eject homes first and runs as a filament op. Happy Hare decides
+    // whether to eject from the position it read before that unload, so without
+    // FORCE=1 the loaded gate is only unloaded.
     spdlog::info("[AMS HappyHare] Ejecting gate {}{}", slot_index,
                  unloads_first ? " (unloading first)" : "");
     std::string cmd = "MMU_EJECT GATE=" + std::to_string(slot_index);
     if (unloads_first) {
-        return dispatch_filament_op(std::move(cmd));
+        return dispatch_filament_op(cmd + " FORCE=1");
     }
     return execute_gcode(cmd);
 }

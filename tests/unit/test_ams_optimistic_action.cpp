@@ -1080,7 +1080,7 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         REQUIRE(api_.sent == std::vector<std::string>{"G28"});
         api_.ack_held();
         settle_queue();
-        REQUIRE(api_.sent == std::vector<std::string>{"G28", "MMU_EJECT GATE=1"});
+        REQUIRE(api_.sent == std::vector<std::string>{"G28", "MMU_EJECT GATE=1 FORCE=1"});
         // HH goes Idle between its unload and its eject; the answer ends it.
         hh.feed_mmu({{"action", "Unloading"}});
         hh.feed_mmu({{"action", "Idle"}});

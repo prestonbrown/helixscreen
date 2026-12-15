@@ -308,9 +308,18 @@ TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: gate map, eject, select and en
     CHECK(mmu()["endless_spool_enabled"] == false);
     CHECK(mock->gcode_script("MMU_ENDLESS_SPOOL GROUPS=1,2") != 0);
 
-    // Selecting needs an empty toolhead; eject unloads and leaves the gate empty.
+    // Selecting needs an empty toolhead. MMU_EJECT on the loaded gate only
+    // unloads it, as Happy Hare does; FORCE=1 unloads it and ejects.
     CHECK(mock->gcode_script("MMU_SELECT GATE=2") != 0);
+    REQUIRE(mmu()["gate"] == 0);
     REQUIRE(mock->gcode_script("MMU_EJECT GATE=0") == 0);
+    process_lvgl(3000);
+    CHECK(mmu()["filament"] == "Unloaded");
+    CHECK(mmu()["gate_status"][0] != 0);
+    REQUIRE(mock->gcode_script("MMU_LOAD") == 0);
+    process_lvgl(3000);
+    REQUIRE(mmu()["filament"] == "Loaded");
+    REQUIRE(mock->gcode_script("MMU_EJECT GATE=0 FORCE=1") == 0);
     process_lvgl(3000);
     CHECK(mmu()["gate_status"][0] == 0);
     CHECK(mmu()["filament"] == "Unloaded");

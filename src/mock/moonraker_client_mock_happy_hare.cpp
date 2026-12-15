@@ -591,6 +591,11 @@ HappyHareReply HappyHareSim::command(const std::string& gcode) {
         std::vector<HappyHareStep> steps;
         if (loaded() && gate == gate_) {
             append_unload(steps);
+            // Happy Hare reads "unloaded" before its unload: the loaded gate is
+            // ejected only with FORCE=1, else MMU_EJECT stops at the unload.
+            if (int_param(gcode, "FORCE").value_or(0) == 0) {
+                return move(std::move(steps));
+            }
         } else {
             steps.push_back({"Selecting", kPosUnloaded, gate, tool_for_gate(gate)});
         }
