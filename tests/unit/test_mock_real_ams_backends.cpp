@@ -243,6 +243,28 @@ TEST_CASE("Happy Hare mock: HELIX_MOCK_HH_DRYING runs a cycle nobody reported",
     CHECK(report->humidity_target == 15.0f);
 }
 
+TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: a move's rpc answers when the move ends",
+                 "[ams][mock][happy_hare]") {
+    // Klipper answers MMU_UNLOAD, MMU_LOAD and T<n> only when they finish; a
+    // command that moves nothing answers at once.
+    int answers = 0;
+    auto answered = [&answers](const json&) { ++answers; };
+    mock->send_jsonrpc("printer.gcode.script", json{{"script", "MMU_UNLOAD"}}, answered);
+    CHECK(answers == 0);
+    process_lvgl(3000);
+    CHECK(mmu()["filament"] == "Unloaded");
+    CHECK(answers == 1);
+
+    mock->send_jsonrpc("printer.gcode.script", json{{"script", "T2"}}, answered);
+    CHECK(answers == 1);
+    process_lvgl(3000);
+    CHECK(mmu()["filament"] == "Loaded");
+    CHECK(answers == 2);
+
+    mock->send_jsonrpc("printer.gcode.script", json{{"script", "MMU_CHECK_GATE"}}, answered);
+    CHECK(answers == 3);
+}
+
 TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: unload, load and T<n> step through the path",
                  "[ams][mock][happy_hare]") {
     REQUIRE(mock->gcode_script("MMU_UNLOAD") == 0);

@@ -873,6 +873,16 @@ class MoonrakerClientMock::Impl {
                                 helix::SharedCallback<void(const nlohmann::json&)> success_cb,
                                 helix::SharedCallback<void(const MoonrakerError&)> error_cb);
 
+    /// A Happy Hare move a script started: Klipper answers the script when it ends.
+    struct HappyHareMoveWait {
+        bool ended = false;
+        helix::SharedCallback<void()> on_end;
+    };
+    /// Forget the move the last script started; a script run calls this first.
+    void forget_happy_hare_move();
+    /// The move the script just run started, still playing, or nullptr.
+    [[nodiscard]] std::shared_ptr<HappyHareMoveWait> playing_happy_hare_move();
+
     /// A printer.gcode.script run line by line, as Klipper runs it.
     struct GcodeScriptRun {
         int result = 0;
@@ -1629,10 +1639,7 @@ class MoonrakerClientMock::Impl {
     std::optional<MoonrakerError> take_forced_gcode_error(const std::string& script,
                                                           bool* after_send = nullptr) {
         std::lock_guard<std::mutex> lock(forced_gcode_error_mutex_);
-        if (!forced_gcode_error_.has_value())
-            return std::nullopt;
-        if (!forced_gcode_error_->script_substr.empty() &&
-            script.find(forced_gcode_error_->script_substr) == std::string::npos)
+        if (!forced_gcode_error_matches_locked(script))
             return std::nullopt;
         MoonrakerError err;
         err.type = forced_gcode_error_->type;
@@ -1642,6 +1649,16 @@ class MoonrakerClientMock::Impl {
             *after_send = forced_gcode_error_->after_send;
         forced_gcode_error_.reset();
         return err;
+    }
+    /// A forced gcode error waits for @p script: it answers with that refusal at once.
+    [[nodiscard]] bool forced_gcode_error_pending(const std::string& script) {
+        std::lock_guard<std::mutex> lock(forced_gcode_error_mutex_);
+        return forced_gcode_error_matches_locked(script);
+    }
+    [[nodiscard]] bool forced_gcode_error_matches_locked(const std::string& script) const {
+        return forced_gcode_error_.has_value() &&
+               (forced_gcode_error_->script_substr.empty() ||
+                script.find(forced_gcode_error_->script_substr) != std::string::npos);
     }
     void force_next_gcode_dropped_response(const std::string& script_substr = "") {
         std::lock_guard<std::mutex> lock(forced_gcode_error_mutex_);
@@ -2209,6 +2226,8 @@ class MoonrakerClientMock::Impl {
     bool mmu_enabled_{true};                            ///< MMU available (default true)
     std::unique_ptr<helix::mock::HappyHareSim> hh_sim_; ///< Happy Hare's state, behind hh_mutex_
     mutable std::mutex hh_mutex_;
+    /// The move the script being run started. Behind hh_mutex_.
+    std::shared_ptr<HappyHareMoveWait> hh_started_move_;
     void init_happy_hare(int gates);       ///< @p gates is HELIX_AMS_GATES
     bool happy_hare_drives() const;        ///< The sim answers G-code: production Happy Hare runs
     std::atomic<int> toolchanger_tool_{0}; ///< toolchanger.tool_number (plain toolchanger mode)
