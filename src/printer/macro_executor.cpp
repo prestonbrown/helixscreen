@@ -9,6 +9,7 @@
 
 #include "app_globals.h"
 #include "async_lifetime_guard.h"
+#include "core/gcode_params.h"
 #include "device_display_name.h"
 #include "filament_database.h"
 #include "i_moonraker_api.h"
@@ -122,7 +123,14 @@ std::string build_macro_gcode(const std::string& macro_name, const MacroParamRes
 
     gcode += macro_name;
     for (const auto& [key, value] : result.params) {
-        gcode += " " + key + "=" + value;
+        const auto arg = helix::gcode::gcode_param_arg(macro_name, key, value);
+        if (!arg) {
+            spdlog::warn("[MacroExecutor] Skipping {}={} for {}: a traditional command takes "
+                         "only a number",
+                         key, value, macro_name);
+            continue;
+        }
+        gcode += " " + *arg;
     }
 
     return gcode;

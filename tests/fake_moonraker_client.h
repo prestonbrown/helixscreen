@@ -119,6 +119,18 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     /// How many times disconnect() was called.
     int disconnect_calls = 0;
 
+    /// How many times discover_printer() was called.
+    int discover_calls = 0;
+
+    /// The last set_auto_reconnect() value.
+    bool auto_reconnect = true;
+
+    /// How many times force_reconnect() was called.
+    int force_reconnect_calls = 0;
+
+    /// The last set_connection_timeout() value; 0 before any.
+    uint32_t connection_timeout_ms = 0;
+
     /// Deliver @p msg to every handler registered for @p method.
     /// @return false when nothing is subscribed — which is itself the
     ///         assertion for "the consumer never registered".
@@ -266,7 +278,14 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     const std::string& get_last_url() const override {
         return last_url_;
     }
-    void set_auto_reconnect(bool) override {}
+    void set_auto_reconnect(bool enabled) override {
+        auto_reconnect = enabled;
+    }
+    void set_connection_callbacks(helix::SharedCallback<void()> on_connected,
+                                  helix::SharedCallback<void()> on_disconnected) override {
+        on_connected_ = std::move(on_connected);
+        on_disconnected_ = std::move(on_disconnected);
+    }
     int gcode_script(const std::string&) override {
         return 0;
     }
@@ -279,7 +298,9 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     void get_temperature_store(std::function<void(const TemperatureStore&)>,
                                helix::SharedCallback<void(const MoonrakerError&)>) override {}
     void discover_printer(helix::SharedCallback<void()>,
-                          helix::SharedCallback<void(const std::string&)>) override {}
+                          helix::SharedCallback<void(const std::string&)>) override {
+        ++discover_calls;
+    }
     helix::PrinterDiscovery hardware() const override {
         return {};
     }
@@ -310,7 +331,9 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     bool remove_connected_observer(const std::string&) override {
         return false;
     }
-    void force_reconnect() override {}
+    void force_reconnect() override {
+        ++force_reconnect_calls;
+    }
     void register_event_handler(helix::MoonrakerEventCallback) override {}
     void suppress_disconnect_modal(uint32_t) override {}
     bool is_disconnect_modal_suppressed() const override {
@@ -321,7 +344,9 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     }
     void set_state_change_callback(
         std::function<void(helix::ConnectionState, helix::ConnectionState)>) override {}
-    void set_connection_timeout(uint32_t) override {}
+    void set_connection_timeout(uint32_t timeout_ms) override {
+        connection_timeout_ms = timeout_ms;
+    }
     void set_default_request_timeout(uint32_t) override {}
     void configure_timeouts(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) override {}
     void process_timeouts() override {}

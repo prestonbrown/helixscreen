@@ -561,6 +561,13 @@ void MoonrakerClient::set_auto_reconnect(bool enabled) {
     }
 }
 
+void MoonrakerClient::set_connection_callbacks(helix::SharedCallback<void()> on_connected,
+                                               helix::SharedCallback<void()> on_disconnected) {
+    std::lock_guard<std::mutex> lock(reconnect_mutex_);
+    last_on_connected_ = std::move(on_connected);
+    last_on_disconnected_ = std::move(on_disconnected);
+}
+
 void MoonrakerClient::install_ws_callbacks() {
     // Each trampoline captures ONLY [this, dg] — a weak_ptr to destruction_guard_, which
     // is reset only in the destructor. CRITICAL ordering: dg.lock() is checked FIRST,

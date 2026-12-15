@@ -25,7 +25,7 @@ GuidedLoadModal::GuidedLoadModal(std::unique_ptr<GuidedLoadSession> session)
     : session_(std::move(session)) {}
 
 GuidedLoadModal::~GuidedLoadModal() {
-    runout_observer_.reset();
+    arrival_observer_.reset();
     // A session still live here was closed by nobody's choice: it ends with its
     // cleanup and the heater off.
     session_.reset();
@@ -140,20 +140,21 @@ void GuidedLoadModal::register_callbacks() {
 
 void GuidedLoadModal::on_show() {
     auto& sensors = FilamentSensorManager::instance();
-    lv_subject_t* runout = sensors.get_runout_detected_subject();
-    if (!runout) {
-        return;
-    }
+    lv_subject_t* toolhead = sensors.get_toolhead_detected_subject();
+    lv_subject_t* arrival =
+        push_arrival_sensor(lv_subject_get_int(toolhead)) == PushArrivalSensor::Toolhead
+            ? toolhead
+            : sensors.get_runout_detected_subject();
     // The first notification is the value at attach; only a later empty-to-detected
     // edge means the user pushed filament in.
-    last_runout_ = lv_subject_get_int(runout);
-    runout_observer_ = observe<int>(
-        runout, this, [](GuidedLoadModal* self, int value) { self->on_runout_value(value); },
+    last_arrival_ = lv_subject_get_int(arrival);
+    arrival_observer_ = observe<int>(
+        arrival, this, [](GuidedLoadModal* self, int value) { self->on_arrival_value(value); },
         sensors.subjects_lifetime());
 }
 
 void GuidedLoadModal::on_hide() {
-    runout_observer_.reset();
+    arrival_observer_.reset();
     if (active_instance_ == this) {
         active_instance_ = nullptr;
     }
@@ -171,9 +172,9 @@ void GuidedLoadModal::on_escape() {
     handle_cancel();
 }
 
-void GuidedLoadModal::on_runout_value(int value) {
-    const bool edge = last_runout_ == 0 && value == 1;
-    last_runout_ = value;
+void GuidedLoadModal::on_arrival_value(int value) {
+    const bool edge = last_arrival_ == 0 && value == 1;
+    last_arrival_ = value;
     if (edge && session_) {
         spdlog::info("[{}] Filament detected at the extruder; feeding", get_name());
         session_->filament_detected();

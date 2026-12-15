@@ -137,6 +137,15 @@ struct MoonrakerError {
     }
 
     /**
+     * @brief Did Moonraker answer that the method itself is not registered?
+     *
+     * A plugin's method is missing when the plugin is not installed.
+     */
+    bool is_method_not_found() const {
+        return code == -32601 && message.rfind("Method not found", 0) == 0;
+    }
+
+    /**
      * @brief Get string representation of error type
      * @return Error type as string (e.g., "TIMEOUT", "CONNECTION_LOST")
      */

@@ -19,6 +19,7 @@ import logging
 import os
 import shutil
 import struct
+import threading
 import time
 import zlib
 from pathlib import Path
@@ -33,6 +34,11 @@ try:
     import helix_plr_qidi
 except ImportError:  # the QIDI adapter is optional; generic PLR runs without it
     helix_plr_qidi = None
+
+try:
+    import helix_3mf
+except ImportError:  # without it a printed .3mf has no plate to scan
+    helix_3mf = None
 
 # ============================================================================
 # Storage safety
@@ -760,6 +766,10 @@ FOLLOW_MIN_BYTES = 64 * 1024
 FOLLOW_INTERVAL_S = 10.0
 
 
+class FollowerStopped(Exception):
+    """A follower step gave up because the follower is being stopped."""
+
+
 class LayerFollower:
     """Builds the printing file's layer index (helix_gcode_reader's sidecar)
     up to file_position while the print runs, so a resume scan starts at a
@@ -768,8 +778,14 @@ class LayerFollower:
     """
 
     def __init__(self, path: Path, index_path: str, identity: Dict[str, Any],
-                 limiter: Optional[Any] = None) -> None:
+                 limiter: Optional[Any] = None,
+                 archive: Optional[Tuple[Path, Optional[int]]] = None) -> None:
         self.path = path
+        # The .3mf and plate path is extracted from before the first step reads it.
+        self.archive = archive
+        # Set by HelixPlr._stop_follower from the event loop: an extraction
+        # under way gives up at its next chunk rather than finishing the copy.
+        self.stopping = False
         self.index_path = index_path
         self.identity = identity
         self.limiter = limiter
@@ -793,6 +809,11 @@ class LayerFollower:
         if self.limiter is None:
             self.limiter = helix_gcode_reader.DutyCycleLimiter()
 
+    def _pace_extraction(self, copied: int) -> None:
+        if self.stopping:
+            raise FollowerStopped("the follower was stopped")
+        self.limiter.pace(copied)
+
     def _on_layer(self, layer: int, offset: int, state: Any) -> None:
         if offset > self._written:
             self._writer.append(layer, offset, state)
@@ -803,6 +824,9 @@ class LayerFollower:
             self._load()
         if self.complete or file_position <= self.offset:
             return
+        if self.archive is not None:
+            ensure_plate(self.archive[0], self.archive[1], self.path, self._pace_extraction)
+            self.archive = None
         with open(str(self.path), "rb") as f:
             result = helix_gcode_reader.scan_to_offset(
                 f, file_position, self.offset, self.state,
@@ -1414,7 +1438,8 @@ class HelixPlr:
         A job's first frames can still carry the previous job's path while the
         firmware prepares the new file, so a later path replaces it."""
         job = self.job
-        path = _obj(self.status, "virtual_sdcard").get("file_path")
+        vsd = _obj(self.status, "virtual_sdcard")
+        path = vsd.get("file_path")
         if job is None or not isinstance(path, str) or not path or job.get("print_path") == path:
             return
         try:
@@ -1423,13 +1448,19 @@ class HelixPlr:
             return
         job["print_path"] = path
         job["print_identity"] = identity
+        # A .3mf printed as it is: file_position counts bytes of the plate
+        # QIDI's virtual_sdcard asked for, not of the archive.
+        job["print_plate"] = _plate_number(vsd.get("plate_index"))
         await self._ns_put(JOB_KEY, job)
         if self.follower is not None and self.follower.path != Path(path).resolve():
             await self._stop_follower(None)
 
     def print_target(self) -> Optional[Tuple[Path, Optional[str], Dict[str, Any]]]:
         """(file to scan, its layer index, the identity that index is for):
-        the file Klipper read when known, else the job's file under gcodes."""
+        the file Klipper read when known, else the job's file under gcodes.
+        For a .3mf Klipper read, the file to scan is its plate extracted to
+        plate_scratch_path (print_archive says from where), and the index
+        and identity are the archive's."""
         gc_path = getattr(self.helix, "gc_path", None)
         job = self.job
         if gc_path is None or job is None:
@@ -1438,6 +1469,8 @@ class HelixPlr:
         if printed and job.get("print_identity") and Path(printed).exists():
             path = Path(printed).resolve()
             identity = job["print_identity"]
+            if self.print_archive() is not None:
+                return (plate_scratch_path(gc_path), _index_path(gc_path, path), identity)
         elif job.get("file_hash"):
             relpath = _resolve_link(gc_path, job.get("filename", ""))
             if relpath is None:
@@ -1446,11 +1479,16 @@ class HelixPlr:
             identity = job
         else:
             return None
-        try:
-            rel = str(path.relative_to(gc_path.resolve()))
-        except ValueError:
-            rel = str(Path(EXTERNAL_INDEX_DIR) / path.name)
-        return path, helix_gcode_reader.layer_index_path(gc_path, rel), identity
+        return path, _index_path(gc_path, path), identity
+
+    def print_archive(self) -> Optional[Tuple[Path, Optional[int]]]:
+        """(archive, plate) when Klipper read a .3mf, which print_target's
+        file must be extracted from before a scan reads it; else None."""
+        job = self.job
+        printed = (job or {}).get("print_path")
+        if helix_3mf is None or not isinstance(printed, str) or not helix_3mf.is_3mf(printed):
+            return None
+        return Path(printed).resolve(), job.get("print_plate")
 
     # -- layer checkpoints ---------------------------------------------------
 
@@ -1477,6 +1515,8 @@ class HelixPlr:
             printed = job.get("print_path")
             if isinstance(printed, str) and printed:
                 paths.append(printed)
+            if gc_path is not None and self.print_archive() is not None:
+                paths.append(str(plate_scratch_path(gc_path)))
             name = job.get("filename")
             if gc_path is not None and isinstance(name, str) and name:
                 paths.append(os.path.join(str(gc_path), name))
@@ -1508,11 +1548,14 @@ class HelixPlr:
         future.add_done_callback(self._follow_done)
 
     def _make_follower(self) -> Optional[LayerFollower]:
+        job = self.job or {}
+        if job.get("plate_unavailable") and job.get("plate_unavailable") == job.get("print_path"):
+            return None
         target = self.print_target()
         if target is None:
             return None
         path, index_path, identity = target
-        return LayerFollower(path, index_path, identity)
+        return LayerFollower(path, index_path, identity, archive=self.print_archive())
 
     def _executor(self) -> Any:
         if self._follow_executor is None:
@@ -1534,10 +1577,14 @@ class HelixPlr:
             self._follow_future = None
             if not future.cancelled() and future.exception() is not None:
                 # Its file is gone or unreadable: drop it, and build the next one
-                # from the current target after a pause, not on every frame.
-                logging.warning("HelixPrint: PLR layer follower failed: %s", future.exception())
+                # from the current target after a pause, not on every frame. A
+                # plate that can never be extracted is not tried again this job.
+                error = future.exception()
+                logging.warning("HelixPrint: PLR layer follower failed: %s", error)
                 self.follower = None
                 self._follow_retry_at = now + FOLLOW_INTERVAL_S
+                if isinstance(error, PlateUnavailable) and self.job is not None:
+                    self.job["plate_unavailable"] = self.job.get("print_path")
         if now < self._follow_retry_at:
             return
         if self.follower is None:
@@ -1562,6 +1609,7 @@ class HelixPlr:
         self.follower = None
         if follower is None:
             return
+        follower.stopping = True
         import asyncio
         if self._follow_future is not None:
             try:
@@ -1728,10 +1776,14 @@ class HelixPlr:
                     pass
 
     async def discard(self) -> None:
-        """Delete the snapshot, the job record and the mesh file. The layer
-        index stays: it describes the file, not the job."""
+        """Delete the snapshot, the job record, the mesh file and a .3mf's
+        scratch plate. The layer index stays: it describes the file, not the
+        job."""
         await self._stop_follower(None)
         self.job = None
+        gc_path = getattr(self.helix, "gc_path", None)
+        if gc_path is not None:
+            remove_plate_scratch(plate_scratch_path(gc_path))
         self.policy.reset()
         if self.store_error is None:
             try:
@@ -1969,6 +2021,9 @@ class HelixPlr:
             "tier": tier,
             "backend": backend,
             "snapshot": snap,
+            # A snapshot whose job record is gone: its file is unknown, so a
+            # client cleanup must keep every print copy (resume_unaccounted).
+            "resume_unaccounted": self.resume_unaccounted(),
             "offer": verdict.to_dict(),
         }
 
@@ -2018,7 +2073,7 @@ class HelixPlr:
         import asyncio
         future = self._plan_submit(
             _scan_and_locate, path, snapshot["file_position"], index_path,
-            identity, snapshot, profile.resume_skip_fraction)
+            identity, snapshot, profile.resume_skip_fraction, self.print_archive())
         self._pending = future
         self._pending_id = plan_id
         try:
@@ -2738,6 +2793,152 @@ RESUME_LINK = "helix_plr_resume.gcode"
 # copy), under <gcodes>/.helix_index/.
 EXTERNAL_INDEX_DIR = ".external"
 
+# The plate of a .3mf Klipper printed as it is, extracted for the follower and
+# the resume scan, and the record of which archive and plate it holds. One at
+# a time: there is one print, and a power-loss snapshot of it.
+PLATE_SCRATCH = os.path.join(helix_gcode_reader.LAYER_INDEX_DIR, ".plate", "printing.gcode")
+PLATE_SCRATCH_SOURCE_SUFFIX = ".source.json"
+
+
+def _index_path(gc_path: Path, path: Path) -> str:
+    """The layer index of @p path: beside its place under gcodes, or under
+    EXTERNAL_INDEX_DIR for a file outside the gcodes root."""
+    try:
+        rel = str(path.relative_to(gc_path.resolve()))
+    except ValueError:
+        rel = str(Path(EXTERNAL_INDEX_DIR) / path.name)
+    return helix_gcode_reader.layer_index_path(gc_path, rel)
+
+
+def _plate_number(value: Any) -> Optional[int]:
+    """virtual_sdcard.plate_index (QIDI reports it as a number or a string)."""
+    try:
+        plate = int(value)
+    except (TypeError, ValueError):
+        return None
+    return plate if plate > 0 else None
+
+
+def plate_scratch_path(gc_path: Path) -> Path:
+    return Path(gc_path) / PLATE_SCRATCH
+
+
+def printed_plate(names: List[str], requested: Optional[int]) -> int:
+    """The plate a .3mf with entries @p names printed: @p requested when the
+    archive has it, else its only sliced plate (a web client asks for plate 1
+    of a file sliced for another). Raises ValueError when neither holds."""
+    plates = helix_3mf.sliced_plates(names)
+    if requested is not None and requested in plates:
+        return requested
+    if len(plates) == 1:
+        return plates[0]
+    raise ValueError("no plate %s among the archive's %s" % (requested, plates))
+
+
+def _fsync_file(path: Path) -> None:
+    fd = os.open(str(path), os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def remove_plate_scratch(dest: Path) -> None:
+    """The scratch plate, its record and their temp files."""
+    record = Path(str(dest) + PLATE_SCRATCH_SOURCE_SUFFIX)
+    for path in (dest, record, dest.with_name(dest.name + ".tmp"),
+                 record.with_name(record.name + ".tmp")):
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            logging.warning("HelixPrint: PLR could not remove %s: %s", path, e)
+
+
+# The follower and the plan thread share one scratch plate and its temp file.
+_PLATE_LOCK = threading.Lock()
+
+
+class PlateUnavailable(OSError):
+    """The printed plate cannot be extracted from this archive: it is not in
+    it, it is damaged, or the disk has no room for it. Retrying the same
+    archive cannot help."""
+
+
+def ensure_plate(archive: Path, requested: Optional[int], dest: Path,
+                 throttle: Optional[Callable[[int], None]] = None) -> None:
+    """Extract the plate @p archive printed (printed_plate) to @p dest,
+    unless @p dest already holds it for this version of the archive.
+    Raises PlateUnavailable when it never can."""
+    with _PLATE_LOCK:
+        _ensure_plate_locked(archive, requested, dest, throttle)
+
+
+def _plate_space_refusal(free: int, size: int) -> Optional[str]:
+    try:
+        import helix_storage
+    except ImportError:
+        return None if free >= 2 * size else "not enough free space"
+    return helix_storage.free_space_refusal(free, size)
+
+
+def _ensure_plate_locked(archive: Path, requested: Optional[int], dest: Path,
+                         throttle: Optional[Callable[[int], None]]) -> None:
+    import zipfile
+    source = {"archive": str(archive), "requested": requested,
+              **file_identity(archive)}
+    record = Path(str(dest) + PLATE_SCRATCH_SOURCE_SUFFIX)
+    try:
+        held = json.loads(record.read_text())
+        if isinstance(held, dict) and held.pop("plate_size", None) == dest.stat().st_size \
+                and held == source:
+            return
+    except (OSError, ValueError):
+        pass
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    # The record names what dest holds only once dest is in place: gone while
+    # dest is replaced, written whole after, so a power cut between the two
+    # leaves no record and the next call extracts again. The plate it named
+    # goes too, so it neither counts against the space check nor outlives a
+    # failed extraction.
+    for stale in (record, dest):
+        try:
+            stale.unlink()
+        except FileNotFoundError:
+            pass
+    tmp = dest.with_name(dest.name + ".tmp")
+    with zipfile.ZipFile(str(archive)) as zf:
+        try:
+            plate = printed_plate(zf.namelist(), requested)
+        except ValueError as e:
+            raise PlateUnavailable(str(e))
+        # The declared size bounds an honest archive; a lying one ends in
+        # ENOSPC, which extract_plate reports as a ConversionError.
+        size = zf.getinfo(helix_3mf.plate_entry(plate)).file_size
+        refusal = _plate_space_refusal(shutil.disk_usage(str(dest.parent)).free, size)
+        if refusal:
+            raise PlateUnavailable("plate %d (%d bytes): %s" % (plate, size, refusal))
+        try:
+            helix_3mf.extract_plate(zf, plate, tmp, throttle)
+        except helix_3mf.ConversionError as e:
+            # A stop is no fault of the archive: it must not mark it unavailable.
+            if isinstance(e.__context__, FollowerStopped):
+                raise e.__context__
+            raise PlateUnavailable(str(e))
+    # Durable before the record names it: a rename that replaces nothing is
+    # not flushed with the data, and a record over a truncated plate would
+    # pass the check above but for the size it carries.
+    _fsync_file(tmp)
+    os.replace(str(tmp), str(dest))
+    record_tmp = record.with_name(record.name + ".tmp")
+    with open(str(record_tmp), "w") as f:
+        f.write(json.dumps(dict(source, plate_size=size)))
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(str(record_tmp), str(record))
+    helix_gcode_reader.fsync_dir(dest.parent)
+
 
 class _Run:
     """One prepare or commit: its abort flag, and whether it has exited.
@@ -2793,8 +2994,12 @@ def _resume_layer(state: Any, snapshot_layer: Optional[int]) -> Optional[int]:
 
 def _scan_and_locate(path: Path, file_position: int, index_path: Optional[str],
                      identity: Optional[Dict[str, Any]], snapshot: Dict[str, Any],
-                     skip_fraction: float) -> Tuple[Any, Any]:
-    """The resume scan, on the plan thread."""
+                     skip_fraction: float,
+                     archive: Optional[Tuple[Path, Optional[int]]] = None) -> Tuple[Any, Any]:
+    """The resume scan, on the plan thread. @p archive: the .3mf and plate
+    @p path is extracted from first (HelixPlr.print_archive)."""
+    if archive is not None:
+        ensure_plate(archive[0], archive[1], path)
     with open(str(path), "rb") as f:
         scan = helix_plr_scan.scan_for_resume(f, file_position, index_path, identity)
         point = helix_plr_scan.resume_point(f, scan, snapshot, skip_fraction, SAVE_INTERVAL_S)
