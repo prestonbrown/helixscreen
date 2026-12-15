@@ -2178,8 +2178,8 @@ void AmsEditOverlay::show_assigned_toast(const SlotInfo& before, const SlotInfo&
                     return;
                 }
                 if (target) {
-                    if (undo->target.commit) {
-                        undo->target.commit(undo->before);
+                    if (undo->target.undo) {
+                        undo->target.undo();
                     }
                     return;
                 }

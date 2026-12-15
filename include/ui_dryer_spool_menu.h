@@ -5,6 +5,7 @@
 // dryer reports it: a place follows a filament-system lane, holds a spool the user
 // picked, or stays unassigned (dryer_spool_positions.h).
 
+#include "ui_ams_edit_overlay.h"
 #include "ui_context_menu.h"
 #include "ui_unit_art.h"
 
@@ -94,6 +95,15 @@ class DryerSpoolPlaces {
     void handle_tap(lv_obj_t* art, lv_point_t point, int zone_index, int zone_count,
                     const std::string& zone_label);
 
+    /// The spool editor's target for place @p place, named @p place_label: it reads and
+    /// sets the place, and its Undo puts back what the place held before, a lane link
+    /// included.
+    [[nodiscard]] AmsEditOverlay::SpoolTarget editor_target(int place,
+                                                            const std::string& place_label);
+
+    /// Set what place @p place holds, redraw, and save the dryer's places.
+    void set_place(int place, standalone_dryer::SpoolPosition position);
+
     /// The places as last read or set (tests).
     [[nodiscard]] const standalone_dryer::SpoolPositions& positions() const {
         return positions_;
@@ -103,7 +113,6 @@ class DryerSpoolPlaces {
     void open_place(lv_obj_t* anchor, int place, const std::string& place_label);
     void open_link_list(lv_obj_t* anchor, int place, const std::string& place_label);
     void open_editor(int place, const std::string& place_label, bool open_on_picker);
-    void set_place(int place, standalone_dryer::SpoolPosition position);
     [[nodiscard]] std::string place_detail(const standalone_dryer::SpoolPosition& p) const;
 
     std::string dryer_id_;

@@ -97,12 +97,15 @@ class AmsEditOverlay : public OverlayBase {
     static constexpr int kSpoolTargetSlot = -3;
 
     /// A spool the editor edits that no lane holds: the name the editor gives it, what it
-    /// holds now, and where a save, or its Undo, goes. The editor offers no Clear for it,
-    /// and choosing a spool another lane holds leaves that lane as it is.
+    /// holds now, where a save goes, and what Undo puts back. The editor offers no Clear
+    /// for it, and choosing a spool another lane holds leaves that lane as it is.
     struct SpoolTarget {
         std::string label;
         std::function<SlotInfo()> read;
         std::function<void(const SlotInfo&)> commit;
+        /// Puts the target back as it was before the last commit, which may have held
+        /// something a SlotInfo cannot say (a link to a lane).
+        std::function<void()> undo;
     };
 
     // View states for the ams_edit_view subject

@@ -369,6 +369,12 @@ void DryerSpoolPlaces::open_link_list(lv_obj_t* anchor, int place, const std::st
 }
 
 void DryerSpoolPlaces::open_editor(int place, const std::string& place_label, bool open_on_picker) {
+    get_ams_edit_overlay().show_for_target(lv_screen_active(), editor_target(place, place_label),
+                                           get_moonraker_api(), open_on_picker);
+}
+
+AmsEditOverlay::SpoolTarget DryerSpoolPlaces::editor_target(int place,
+                                                            const std::string& place_label) {
     AmsEditOverlay::SpoolTarget target;
     target.label = place_label;
     auto tok = lifetime_.token();
@@ -381,10 +387,13 @@ void DryerSpoolPlaces::open_editor(int place, const std::string& place_label, bo
                                                 read_filament_lane)
             .value_or(SlotInfo{});
     };
-    target.commit = [this, tok, place, dryer](const SlotInfo& spool) {
-        if (tok.expired() || dryer != dryer_id_) {
+    // What the last commit replaced, whole: Undo restores a lane link as a link.
+    auto replaced = std::make_shared<std::optional<standalone_dryer::SpoolPosition>>();
+    target.commit = [this, tok, place, dryer, replaced](const SlotInfo& spool) {
+        if (tok.expired() || dryer != dryer_id_ || place >= static_cast<int>(positions_.size())) {
             return;
         }
+        *replaced = positions_[static_cast<size_t>(place)];
         standalone_dryer::SpoolPosition p;
         if (spool.spoolman_id > 0 || !spool.material.empty()) {
             p.kind = standalone_dryer::SpoolPosition::Kind::Spool;
@@ -392,8 +401,14 @@ void DryerSpoolPlaces::open_editor(int place, const std::string& place_label, bo
         }
         set_place(place, p);
     };
-    get_ams_edit_overlay().show_for_target(lv_screen_active(), std::move(target),
-                                           get_moonraker_api(), open_on_picker);
+    target.undo = [this, tok, place, dryer, replaced]() {
+        if (tok.expired() || dryer != dryer_id_ || !replaced->has_value()) {
+            return;
+        }
+        set_place(place, **replaced);
+        replaced->reset();
+    };
+    return target;
 }
 
 void DryerSpoolPlaces::set_place(int place, standalone_dryer::SpoolPosition position) {
