@@ -556,19 +556,9 @@ void GcodeErrorRouter::show_deferred(const ErrorEvent& e, PresentAs how,
             return; // nothing was shown; do not count it
         break;
     case PresentAs::TOAST:
-        // A WARNING is a notice the user may ignore, so it draws as a warning
-        // toast; the toast's own colour already says "warning", so it takes a
-        // title only when a classifier named the fault. Anything else is an
-        // error toast, which leads with the classifier's name when it has one.
-        if (e.severity == ErrorSeverity::WARNING) {
-            if (e.title.empty())
-                ui_notification_warning(short_form.c_str());
-            else
-                ui_notification_warning(e.title.c_str(), short_form.c_str());
-        } else {
-            ui_notification_error(e.title.empty() ? lv_tr("Klipper Error") : e.title.c_str(),
-                                  short_form.c_str(), /*modal=*/false);
-        }
+        // A classifier that named the fault leads with that name.
+        ui_notification_error(e.title.empty() ? lv_tr("Klipper Error") : e.title.c_str(),
+                              short_form.c_str(), /*modal=*/false);
         break;
     case PresentAs::NONE:
         return;
