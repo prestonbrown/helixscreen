@@ -127,6 +127,35 @@ _trigger_error_handler() {
     [ ! -x "$old_script" ]
 }
 
+@test "reenable_disabled_services: finds the ledger in an older timestamped install backup a newer one lacks" {
+    local ui_script="$BATS_TEST_TMPDIR/S99start_app"
+    touch "$ui_script"
+    chmod -x "$ui_script"
+    mkdir -p "${INSTALL_DIR}.old.1700000000/config" "${INSTALL_DIR}.old.1800000000/config"
+    echo "sysv-chmod:$ui_script" > "${INSTALL_DIR}.old.1700000000/config/.disabled_services"
+
+    reenable_disabled_services
+
+    [ "$HELIX_DISABLED_RECORD_FOUND" = "1" ]
+    [ -x "$ui_script" ]
+}
+
+@test "reenable_disabled_services: a timestamp from an unset clock counts as older, not by its digits" {
+    local old_script="$BATS_TEST_TMPDIR/S_old"
+    local new_script="$BATS_TEST_TMPDIR/S_new"
+    touch "$old_script" "$new_script"
+    chmod -x "$old_script" "$new_script"
+    # A board with no RTC installs with a 1970 clock: a five-digit count.
+    mkdir -p "${INSTALL_DIR}.old.99999/config" "${INSTALL_DIR}.old.1700000000/config"
+    echo "sysv-chmod:$old_script" > "${INSTALL_DIR}.old.99999/config/.disabled_services"
+    echo "sysv-chmod:$new_script" > "${INSTALL_DIR}.old.1700000000/config/.disabled_services"
+
+    reenable_disabled_services
+
+    [ -x "$new_script" ]
+    [ ! -x "$old_script" ]
+}
+
 @test "reenable_disabled_services: finds the ledger under an offsite rollback mount" {
     local ui_script="$BATS_TEST_TMPDIR/S99start_app"
     touch "$ui_script"
@@ -142,6 +171,82 @@ _trigger_error_handler() {
 
     [ "$HELIX_DISABLED_RECORD_FOUND" = "1" ]
     [ -x "$ui_script" ]
+}
+
+@test "reenable_disabled_services: finds the ledger in a tree a cleanup moved aside on a rollback mount" {
+    local ui_script="$BATS_TEST_TMPDIR/S99start_app"
+    touch "$ui_script"
+    chmod -x "$ui_script"
+    local roomy="$BATS_TEST_TMPDIR/mnt/UDISK"
+    mkdir -p "$roomy/helixscreen-rollback.kept.1/config"
+    echo "sysv-chmod:$ui_script" > "$roomy/helixscreen-rollback.kept.1/config/.disabled_services"
+    HELIX_ROLLBACK_CANDIDATES="$roomy"
+
+    reenable_disabled_services
+
+    [ "$HELIX_DISABLED_RECORD_FOUND" = "1" ]
+    [ -x "$ui_script" ]
+}
+
+@test "reenable_disabled_services: the tree moved aside last wins over earlier ones" {
+    local old_script="$BATS_TEST_TMPDIR/S_old"
+    local new_script="$BATS_TEST_TMPDIR/S_new"
+    touch "$old_script" "$new_script"
+    chmod -x "$old_script" "$new_script"
+    local roomy="$BATS_TEST_TMPDIR/mnt/UDISK"
+    mkdir -p "$roomy/helixscreen-rollback.kept.9/config" "$roomy/helixscreen-rollback.kept.10/config"
+    echo "sysv-chmod:$old_script" > "$roomy/helixscreen-rollback.kept.9/config/.disabled_services"
+    echo "sysv-chmod:$new_script" > "$roomy/helixscreen-rollback.kept.10/config/.disabled_services"
+    HELIX_ROLLBACK_CANDIDATES="$roomy"
+
+    reenable_disabled_services
+
+    [ -x "$new_script" ]
+    [ ! -x "$old_script" ]
+}
+
+@test "reenable_disabled_services: this run's backup wins over an earlier run's" {
+    local old_script="$BATS_TEST_TMPDIR/S_old"
+    local new_script="$BATS_TEST_TMPDIR/S_new"
+    touch "$old_script" "$new_script"
+    chmod -x "$old_script" "$new_script"
+    local roomy="$BATS_TEST_TMPDIR/mnt/UDISK"
+    mkdir -p "${INSTALL_DIR}.old/config" "$roomy/helixscreen-rollback/helixscreen/config"
+    echo "sysv-chmod:$old_script" > "${INSTALL_DIR}.old/config/.disabled_services"
+    echo "sysv-chmod:$new_script" > "$roomy/helixscreen-rollback/helixscreen/config/.disabled_services"
+    HELIX_ROLLBACK_CANDIDATES="$roomy"
+    INSTALL_BACKUP="$roomy/helixscreen-rollback/helixscreen"
+
+    reenable_disabled_services
+
+    [ -x "$new_script" ]
+    [ ! -x "$old_script" ]
+}
+
+@test "_disabled_services_ledger_candidates: this run's backup is listed once" {
+    INSTALL_BACKUP="${INSTALL_DIR}.old"
+
+    run _disabled_services_ledger_candidates
+
+    [ "$status" -eq 0 ]
+    [ "$(printf '%s\n' "$output" | grep -cxF "${INSTALL_DIR}.old/config/.disabled_services")" -eq 1 ] \
+        || fail "listed other than once: $output"
+}
+
+@test "reenable_disabled_services: a directory whose kept suffix is not a number is not read" {
+    local foreign_script="$BATS_TEST_TMPDIR/S_foreign"
+    touch "$foreign_script"
+    chmod -x "$foreign_script"
+    local roomy="$BATS_TEST_TMPDIR/mnt/UDISK"
+    # Named by someone else, not by cleanup_old_install's numbered set-aside.
+    mkdir -p "$roomy/helixscreen-rollback.kept.old/config"
+    echo "sysv-chmod:$foreign_script" > "$roomy/helixscreen-rollback.kept.old/config/.disabled_services"
+    HELIX_ROLLBACK_CANDIDATES="$roomy"
+
+    reenable_disabled_services
+
+    [ "$HELIX_DISABLED_RECORD_FOUND" = "0" ]
+    [ ! -x "$foreign_script" ]
 }
 
 # --- Precedence: a live ledger must win over a stranded one ---

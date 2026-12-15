@@ -1871,6 +1871,16 @@ detect_rollback_dir() {
     return 1
 }
 
+# A ${INSTALL_DIR}.old.<seconds> name nothing holds yet.
+_free_timestamped_install_backup_name() {
+    local _ftibn_n
+    _ftibn_n="$(date +%s)"
+    while [ -e "${INSTALL_DIR}.old.${_ftibn_n}" ]; do
+        _ftibn_n=$((_ftibn_n + 1))
+    done
+    echo "${INSTALL_DIR}.old.${_ftibn_n}"
+}
+
 # Roomy-partition half of the update swap: pick the backup name, clear a stale
 # one, and mv the old install aside so the new tree can take its place.
 # One caller — extract_release()'s same-filesystem swap branch. The mod-owned
@@ -1881,14 +1891,28 @@ detect_rollback_dir() {
 backup_install_dir_for_update() {
     host_refuse_mod_owned "update backup" "$INSTALL_DIR"
 
-    # Prefer INSTALL_DIR.old; if it exists and can't be removed (e.g. root-owned
-    # under NoNewPrivileges), fall back to a timestamped name so the swap succeeds.
+    # Prefer INSTALL_DIR.old. A stale one holding settings the live install
+    # lacks may be the only copy of them, so it moves to a timestamped name.
+    # One that can't be removed (e.g. root-owned under NoNewPrivileges) stays,
+    # and this run's backup takes a timestamped name so the swap succeeds.
     INSTALL_BACKUP="${INSTALL_DIR}.old"
+    if [ -d "$INSTALL_BACKUP" ] && install_tree_holds_settings_beyond "$INSTALL_BACKUP" "$INSTALL_DIR"; then
+        local _bidu_aside
+        _bidu_aside="$(_free_timestamped_install_backup_name)"
+        if mv "$INSTALL_BACKUP" "$_bidu_aside" 2>/dev/null || $SUDO mv "$INSTALL_BACKUP" "$_bidu_aside" 2>/dev/null; then
+            _warn_kept_settings_tree "Moved aside to" "$_bidu_aside"
+        fi
+    fi
     if [ -d "$INSTALL_BACKUP" ]; then
-        log_info "Removing stale backup from previous install..."
-        if ! rm -rf "$INSTALL_BACKUP" 2>/dev/null && ! $SUDO rm -rf "$INSTALL_BACKUP" 2>/dev/null; then
-            INSTALL_BACKUP="${INSTALL_DIR}.old.$(date +%s)"
-            log_warn "Could not remove stale .old dir (root-owned?); using $INSTALL_BACKUP instead"
+        if install_tree_holds_settings_beyond "$INSTALL_BACKUP" "$INSTALL_DIR"; then
+            INSTALL_BACKUP="$(_free_timestamped_install_backup_name)"
+            log_warn "Could not move aside ${INSTALL_DIR}.old, which holds its own settings; using $INSTALL_BACKUP instead"
+        else
+            log_info "Removing stale backup from previous install..."
+            if ! rm -rf "$INSTALL_BACKUP" 2>/dev/null && ! $SUDO rm -rf "$INSTALL_BACKUP" 2>/dev/null; then
+                INSTALL_BACKUP="$(_free_timestamped_install_backup_name)"
+                log_warn "Could not remove stale .old dir (root-owned?); using $INSTALL_BACKUP instead"
+            fi
         fi
     fi
 
@@ -2902,11 +2926,18 @@ cleanup_old_install() {
     fi
 
     # Clean both the standard .old and any timestamped fallback backups.
+    # This run's own backup had its settings carried into the new install. One
+    # an earlier run left that still holds its own settings may be the only
+    # copy of them, so it stays.
     # An empty or root INSTALL_DIR would name ".old" in the working directory.
     case "${INSTALL_DIR:-}" in
         "" | /) log_warn "No install dir; not removing previous installation backups"; return 0 ;;
     esac
     for _backup in "${INSTALL_DIR}.old" "${INSTALL_DIR}.old."*; do
+        if [ "$_backup" != "${INSTALL_BACKUP:-}" ] && install_tree_holds_settings "$_backup"; then
+            _warn_kept_settings_tree "Keeping" "$_backup"
+            continue
+        fi
         if [ -d "$_backup" ]; then
             rm -rf "$_backup" 2>/dev/null || $SUDO rm -rf "$_backup" 2>/dev/null || true
             log_info "Cleaned up previous installation backup: $_backup"
