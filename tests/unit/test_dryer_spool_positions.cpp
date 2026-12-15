@@ -276,3 +276,19 @@ TEST_CASE_METHOD(LVGLTestFixture,
     p = strip_middle();
     CHECK(helix::ui::dryer_spool_at(art, p, 0, 2, kTarget) == -1);
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "Undo of a spool chosen for a lane-linked place links it again",
+                 "[dryer_spools][link]") {
+    helix::ui::DryerSpoolPlaces places;
+    places.open("ff_vds", 4, nullptr);
+    places.set_place(0, linked(1));
+
+    helix::ui::AmsEditOverlay::SpoolTarget target = places.editor_target(0, "Chamber A · Left");
+    target.commit(spool(0xD02020, "PETG"));
+    REQUIRE(places.positions()[0].kind == Kind::Spool);
+
+    // Not a copy of what the lane held when the spool was chosen: the link itself.
+    target.undo();
+    CHECK(places.positions()[0].kind == Kind::Lane);
+    CHECK(places.positions()[0].lane == 1);
+}

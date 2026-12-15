@@ -10,6 +10,7 @@
 #include "ui_zone_presentation.h"
 
 #include "../test_fixtures.h"
+#include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/happy_hare_zone_rig.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
@@ -39,6 +40,9 @@ struct AmsEnvironmentOverlayTestAccess {
     }
     static size_t zones_size(const AmsEnvironmentOverlay& o) {
         return o.zones_.size();
+    }
+    static DryerSpoolPlaces& spool_places(AmsEnvironmentOverlay& o) {
+        return o.spool_places_;
     }
 };
 } // namespace helix::ui
@@ -1308,4 +1312,56 @@ TEST_CASE_METHOD(XMLTestFixture, "A standalone zone shows its dryer's drawing, a
     CHECK(helix::ui::unit_art_row_right_edges(art, rows));
 
     reset_overlay_singleton();
+}
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "A dryer opened by switching tabs follows the lanes its places link to",
+                 "[ams][zones][overlay][dryer_spools]") {
+    reset_overlay_singleton();
+    AmsState::instance().deinit_subjects();
+    auto backend = std::make_unique<AmsBackendMock>(6);
+    backend->set_unit_layout({4, 2});
+    backend->set_environment_mode("capped");
+    REQUIRE(backend->start().success());
+    auto* raw = backend.get();
+    AmsState::instance().set_backend(std::move(backend));
+    AmsState::instance().init_subjects(true);
+    AmsState::instance().sync_from_backend();
+
+    EnvironmentZone dryer;
+    dryer.id = "a";
+    dryer.label = "Chamber A";
+    dryer.host = ZoneHostKind::Standalone;
+    dryer.device_id = "ff_vds";
+    dryer.drawing = "ff_vds";
+    std::vector<EnvironmentZone> zones = {raw->get_environment_zones(-1).front(), dryer};
+
+    auto& overlay = get_ams_environment_overlay();
+    // Opened on the filament system's zone, then switched to the dryer.
+    overlay.show_zone(lv_screen_active(), zones, 0, true);
+    helix::ui::UpdateQueue::instance().drain();
+    overlay.select_zone(1);
+    helix::ui::UpdateQueue::instance().drain();
+
+    standalone_dryer::SpoolPosition link;
+    link.kind = standalone_dryer::SpoolPosition::Kind::Lane;
+    link.lane = 1;
+    AmsEnvironmentOverlayTestAccess::spool_places(overlay).set_place(0, link);
+    helix::ui::UpdateQueue::instance().drain();
+
+    // The user swaps lane 1's spool: the place drawn beside it follows.
+    SlotInfo lane = raw->get_slot_info(1);
+    lane.color_rgb = 0x12C0A0;
+    helix::test::apply_edit(*raw, 1, lane);
+    AmsState::instance().sync_from_backend();
+    helix::ui::UpdateQueue::instance().drain();
+
+    lv_obj_t* art = lv_obj_find_by_name(overlay.get_root(), "unit_art_picture");
+    REQUIRE(art != nullptr);
+    lv_obj_t* place = unit_art_lane_color_obj(art, 0);
+    REQUIRE(place != nullptr);
+    CHECK(lv_color_eq(lv_obj_get_style_image_recolor(place, LV_PART_MAIN), lv_color_hex(0x12C0A0)));
+
+    reset_overlay_singleton();
+    AmsState::instance().set_backend(nullptr);
 }

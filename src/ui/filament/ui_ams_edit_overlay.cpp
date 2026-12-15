@@ -33,6 +33,7 @@
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
+#include "external_spool_slot.h"
 #include "filament_color_mode.h"
 #include "filament_database.h"
 #include "filament_display_name.h"
@@ -129,6 +130,22 @@ std::string editor_lane_label(int slot_index) {
     return helix::ui::active_tool_lane_label(backend ? helix::lane_noun_for(*backend, slot_index)
                                                      : helix::ui::active_lane_noun(),
                                              slot_index);
+}
+
+/// What @p slot holds now, read where its saves go: the external spool's store, the
+/// target's own read, or the backend's lane. @p fallback when there is nothing to read.
+SlotInfo read_back_slot(int slot, const AmsEditOverlay::SpoolTarget& target,
+                        const SlotInfo& fallback) {
+    if (slot == kExternalSpoolSlot) {
+        return AmsState::instance().get_external_spool_info().value_or(fallback);
+    }
+    if (slot == AmsEditOverlay::kSpoolTargetSlot) {
+        return target.read ? target.read() : fallback;
+    }
+    if (const AmsBackend* backend = AmsState::instance().get_backend()) {
+        return backend->get_slot_info(slot);
+    }
+    return fallback;
 }
 
 /// The Clear Lane confirmation. Its buttons are XML callbacks
@@ -2147,11 +2164,7 @@ void AmsEditOverlay::show_assigned_toast(const SlotInfo& before, const SlotInfo&
                 }
                 // Undo puts back what was there only while the lane still holds
                 // what this save put in: anything that changed it since wins.
-                const SlotInfo now =
-                    target ? (undo->target.read ? undo->target.read() : SlotInfo{})
-                    : undo->slot_index == -2
-                        ? AmsState::instance().get_external_spool_info().value_or(SlotInfo{})
-                        : backend->get_slot_info(undo->slot_index);
+                const SlotInfo now = read_back_slot(undo->slot_index, undo->target, SlotInfo{});
                 if (!spool_assign::undo_still_applies(now, undo->after)) {
                     ToastManager::instance().show(
                         ToastSeverity::WARNING,
@@ -2165,8 +2178,8 @@ void AmsEditOverlay::show_assigned_toast(const SlotInfo& before, const SlotInfo&
                     return;
                 }
                 if (target) {
-                    if (undo->target.commit) {
-                        undo->target.commit(undo->before);
+                    if (undo->target.undo) {
+                        undo->target.undo();
                     }
                     return;
                 }
@@ -3490,7 +3503,8 @@ void AmsEditOverlay::close_editor(bool saved) {
 // ============================================================================
 
 bool AmsEditOverlay::handle_clear_spool() {
-    if (save_in_flight_) {
+    // A target is no lane: its owner clears it, never the backend.
+    if (save_in_flight_ || slot_index_ == kSpoolTargetSlot) {
         return false;
     }
     // The lane menus' Clear, so a slot clears the same way from either place. It
@@ -4259,10 +4273,7 @@ void AmsEditOverlay::finish_awaited_save(const SaveCapture& cap, helix::ams::Pen
     if (outcome == helix::ams::PendingOutcome::Echoed && cap.keep_editor) {
         remember_saved_colors(cap);
         set_save_state(kSaveIdle);
-        SlotInfo settled = working_info_;
-        if (AmsBackend* backend = AmsState::instance().get_backend()) {
-            settled = backend->get_slot_info(cap.slot_index);
-        }
+        const SlotInfo settled = read_back_slot(cap.slot_index, target_, working_info_);
         original_info_ = settled;
         working_info_ = settled;
         sel_ = selection_from_slot(working_info_);
@@ -4292,14 +4303,7 @@ void AmsEditOverlay::finish_awaited_save(const SaveCapture& cap, helix::ams::Pen
         }
         // What the lane settled on, which a backend may have normalized from
         // the form: Undo checks the lane against this.
-        SlotInfo settled = working_info_;
-        if (cap.slot_index == -2) {
-            settled = AmsState::instance().get_external_spool_info().value_or(working_info_);
-        } else if (cap.slot_index == kSpoolTargetSlot) {
-            settled = target_.read ? target_.read() : working_info_;
-        } else if (AmsBackend* backend = AmsState::instance().get_backend()) {
-            settled = backend->get_slot_info(cap.slot_index);
-        }
+        const SlotInfo settled = read_back_slot(cap.slot_index, target_, working_info_);
         // Undo reverts the lane: a save that changed nothing on it (notes,
         // price, location, lot) or rewrote a Spoolman record has nothing it
         // can put back.
@@ -4315,9 +4319,7 @@ void AmsEditOverlay::finish_awaited_save(const SaveCapture& cap, helix::ams::Pen
 #endif
     // The lane shows what Moonraker holds again; the form keeps the user's
     // values, so Save is live for a retry and Back asks before discarding.
-    if (AmsBackend* backend = AmsState::instance().get_backend()) {
-        original_info_ = backend->get_slot_info(cap.slot_index);
-    }
+    original_info_ = read_back_slot(cap.slot_index, target_, original_info_);
     restore_form_after_note_action();
     set_save_state(kSaveFailed, not_saved_message(outcome, reason));
     update_sync_button_state();
