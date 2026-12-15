@@ -219,6 +219,36 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
 }
 
 TEST_CASE_METHOD(CrashReporterTestFixture,
+                 "CrashReporter: an OOM kill says which memory cgroup's limit bounded it",
+                 "[crash_reporter][oom_kill]") {
+    namespace cr_rec = helix::crash_record;
+    cr_rec::KillEvidence ev;
+    ev.at_start = {3, 0, 0};
+    ev.at_death = {4, 1, 1};
+    ev.oom = cr_rec::OomInvocation{"python3",          "try_charge_memcg",     0,
+                                   "CONSTRAINT_MEMCG", "/ext/firmware-config", 65536};
+    REQUIRE(cr_rec::write_record_if_absent(
+        (temp_dir_ / "crash.txt").string(),
+        cr_rec::format_kill_record(ev, "1.2.3", 1707350400, "watchdog"), 0));
+
+    auto report = cr.collect_report();
+    CHECK(report.kill.cause == "oom_kill_in_cgroup");
+    const auto j = cr.report_to_json(report);
+    CHECK(j.value("kill_oom_constraint", "") == "CONSTRAINT_MEMCG");
+    CHECK(j.value("kill_oom_memcg", "") == "/ext/firmware-config");
+    CHECK(j.value("kill_oom_memcg_limit_kb", -1LL) == 65536);
+
+    const std::string scope = "memory cgroup /ext/firmware-config, limit 65536 kB";
+    CHECK(cr.oom_scope_summary(report) == scope);
+    CHECK(cr.report_to_text(report).find("OOM scope: " + scope) != std::string::npos);
+
+    report.kill.oom_constraint = "CONSTRAINT_NONE";
+    CHECK(cr.oom_scope_summary(report) == "the whole machine");
+    report.kill.oom_constraint.clear();
+    CHECK(cr.oom_scope_summary(report).empty());
+}
+
+TEST_CASE_METHOD(CrashReporterTestFixture,
                  "CrashReporter: an OOM kill carries the CMA and GPU memory the watchdog read",
                  "[crash_reporter][oom_kill]") {
     namespace cr_rec = helix::crash_record;

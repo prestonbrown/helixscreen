@@ -101,6 +101,11 @@ export interface CrashReport {
   /** A kworker's work function, else the first call-trace frame past the allocator. */
   kill_oom_function?: string;
   kill_oom_order?: number;
+  /** The kernel report's constraint: "CONSTRAINT_MEMCG", "CONSTRAINT_NONE", ... */
+  kill_oom_constraint?: string;
+  /** The memory cgroup whose limit was hit, and its limit. */
+  kill_oom_memcg?: string;
+  kill_oom_memcg_limit_kb?: number;
   kill_peak_rss_kb?: number;
   kill_mem_total_kb?: number;
   kill_mem_available_kb?: number;

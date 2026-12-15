@@ -146,6 +146,39 @@ describe("filing an OOM kill", () => {
     expect(md).toContain("| **Available after the kill** | 127100 kB |");
   });
 
+  it("names the memory cgroup whose limit bounded the kill", () => {
+    const report: CrashReport = {
+      ...U1_KILL,
+      kill_cause: "oom_kill_in_cgroup",
+      kill_oom_constraint: "CONSTRAINT_MEMCG",
+      kill_oom_memcg: "/ext/firmware-config",
+      kill_oom_memcg_limit_kb: 65536,
+    };
+    expect(formatIssueBody(report, "OOM/snapmaker-u1", null)).toContain(
+      "| **OOM scope** | memory cgroup /ext/firmware-config, limit 65536 kB |"
+    );
+    expect(
+      formatIssueBody({ ...U1_KILL, kill_oom_constraint: "CONSTRAINT_NONE" }, "x", null)
+    ).toContain("| **OOM scope** | the whole machine |");
+    expect(formatIssueBody(U1_KILL, "x", null)).not.toContain("**OOM scope**");
+  });
+
+  it("drops a constraint or cgroup that is not the shape the device writes", () => {
+    const k = oomKill({
+      ...U1_KILL,
+      kill_oom_constraint: "x | [link](http://evil)",
+      kill_oom_memcg: "//evil.example/x",
+      kill_oom_memcg_limit_kb: -1,
+    });
+    expect(k?.constraint).toBeUndefined();
+    expect(k?.memcg).toBeUndefined();
+    expect(k?.memcgLimitKb).toBeUndefined();
+    expect(oomKill({ ...U1_KILL, kill_oom_memcg: "/a b" })?.memcg).toBeUndefined();
+    expect(oomKill({ ...U1_KILL, kill_oom_memcg: "/user.slice/user@1000.service" })?.memcg).toBe(
+      "/user.slice/user@1000.service"
+    );
+  });
+
   it("leaves a crash's summary table without OOM rows", () => {
     const md = formatIssueBody(
       { signal: 11, signal_name: "SIGSEGV", app_version: "1.2.0" },

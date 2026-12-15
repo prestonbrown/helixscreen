@@ -29,7 +29,7 @@ import {
   addDuplicateComment,
   isKnownRelease,
 } from "./github-app";
-import { appShareOfMemory, isAppOom, oomKill, oomKillSummary, oomPlatform } from "./oom-kill";
+import { appShareOfMemory, isAppOom, oomKill, oomKillSummary, oomPlatform, oomScopeSummary } from "./oom-kill";
 import { resolveBacktrace, symbolMapName } from "./symbol-resolver";
 import type { CrashReport, ResolvedBacktrace } from "./symbol-resolver";
 
@@ -612,6 +612,8 @@ export function formatIssueBody(r: CrashReport, fingerprint: string, resolved: R
   const kill = oomKill(r);
   if (kill) {
     md += `| **Cause** | ${oomKillSummary(kill)} |\n`;
+    const scope = oomScopeSummary(kill);
+    if (scope) md += `| **OOM scope** | ${scope} |\n`;
     if (kill.peakRssKb !== undefined && kill.memTotalKb) {
       const share = ((100 * kill.peakRssKb) / kill.memTotalKb).toFixed(1);
       md += `| **Peak RSS** | ${kill.peakRssKb} kB of ${kill.memTotalKb} kB (${share}%) |\n`;
