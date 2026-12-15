@@ -691,7 +691,7 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         api_.ack_held(); // the G28 answers about 19 s later
         settle_queue();
         REQUIRE(api_.sent.size() == 2);
-        CHECK(api_.sent[1].find("MMU_LOAD") != std::string::npos);
+        CHECK(api_.sent[1] == "T1"); // gate 1 is not selected: a tool change loads it
         hh.feed_mmu({{"action", "Loading"}});
         hh.feed_mmu({{"action", "Idle"}});
         api_.ack_held();
@@ -739,7 +739,7 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         hh.feed_mmu({{"action", "Idle"}});
         settle();
         REQUIRE(api_.sent.size() == 1);
-        CHECK(api_.sent[0].find("GATE=1") != std::string::npos);
+        CHECK(api_.sent[0] == "T1"); // gate 1 is not selected: a tool change loads it
     }
     SECTION("the firmware loaded the lane we wanted: nothing is sent") {
         hh.seat(1);

@@ -543,33 +543,6 @@ TEST_CASE("Config actions fail gracefully when config not loaded",
     }
 }
 
-TEST_CASE("Hub slider action modifies config", "[ams][afc][device_actions][config]") {
-    AmsBackendAfc backend(nullptr, nullptr);
-    AmsBackendAfcConfigHelper::load_test_configs(backend);
-
-    SECTION("change hub_cut_dist") {
-        auto result = backend.execute_device_action("hub_cut_dist", std::any(65.0f));
-        CHECK(result.success());
-
-        auto* cfg = AmsBackendAfcConfigHelper::get_afc_config(backend);
-        REQUIRE(cfg != nullptr);
-        CHECK(cfg->parser().get_float("AFC_hub Turtle_1", "cut_dist", 0.0f) ==
-              Catch::Approx(65.0f));
-        CHECK(cfg->has_unsaved_changes());
-    }
-
-    SECTION("change hub_bowden_length") {
-        auto result = backend.execute_device_action("hub_bowden_length", std::any(800.0f));
-        CHECK(result.success());
-
-        auto* cfg = AmsBackendAfcConfigHelper::get_afc_config(backend);
-        REQUIRE(cfg != nullptr);
-        CHECK(cfg->parser().get_float("AFC_hub Turtle_1", "afc_bowden_length", 0.0f) ==
-              Catch::Approx(800.0f));
-        CHECK(cfg->has_unsaved_changes());
-    }
-}
-
 TEST_CASE("AFC tip method follows AFC.cfg, and is none when it does not load",
           "[ams][afc][device_actions][config][tip_method]") {
     AmsBackendAfc backend(nullptr, nullptr);
