@@ -5,10 +5,14 @@
 
 #include "app_globals.h"
 #include "helix_fs.h"
+#include "moonraker_config_manager.h"
 #include "runtime_config.h"
 #include "timelapse_host_mock.h"
 
 #include <cstdlib>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace helix {
 
@@ -32,6 +36,49 @@ TimelapseMacroSetup decide_timelapse_macro_setup(const TimelapseMacroFacts& fact
     return facts.helix_macros_loaded && facts.macro_file_known
                ? TimelapseMacroSetup::IncludeFromHelixMacros
                : TimelapseMacroSetup::ShowIncludeLine;
+}
+
+std::string timelapse_snapshot_pin(const std::string& snapshot_url,
+                                   const std::function<bool(const std::string&)>& serves_image) {
+    if (snapshot_url.empty() || snapshot_url.front() != '/') {
+        return {};
+    }
+    // Moonraker's config reader ends a value at whitespace before a comment
+    // character, so such a URL would be pinned cut short.
+    if (snapshot_url.find_first_of(" \t\r\n#;") != std::string::npos) {
+        return {};
+    }
+    if (serves_image("http://localhost" + snapshot_url)) {
+        return {};
+    }
+    for (const int port : kTimelapseFrontendPorts) {
+        std::string candidate = "http://127.0.0.1:" + std::to_string(port) + snapshot_url;
+        if (serves_image(candidate)) {
+            return candidate;
+        }
+    }
+    return {};
+}
+
+std::string add_timelapse_sections(const std::string& helix_conf, const std::string& snapshot_pin) {
+    const bool had_section = MoonrakerConfigManager::has_section(helix_conf, "timelapse");
+    std::string conf = MoonrakerConfigManager::add_section(helix_conf, "timelapse", {},
+                                                           "Timelapse - added by HelixScreen");
+    if (!had_section && !snapshot_pin.empty()) {
+        const std::string header = "[timelapse]\n";
+        const auto at = conf.rfind(header);
+        if (at != std::string::npos) {
+            conf.insert(at + header.size(),
+                        std::string(kTimelapsePinMarker) + "\nsnapshoturl: " + snapshot_pin + "\n");
+        }
+    }
+    return MoonrakerConfigManager::add_section(
+        conf, "update_manager " + std::string(kTimelapseUpdateManagerName),
+        {{"type", "git_repo"},
+         {"primary_branch", "main"},
+         {"path", std::string("~/") + kTimelapseRepoDirName},
+         {"origin", kTimelapseRepoUrl},
+         {"managed_services", "klipper moonraker"}});
 }
 
 std::string timelapse_macro_repo_on_host(bool moonraker_local) {
