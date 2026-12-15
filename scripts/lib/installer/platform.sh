@@ -1874,6 +1874,9 @@ remove_config_symlink() {
 #   <cfg>.pre-helix          fix_ad5m_klipper_config, before the screw_thread fix
 # The copies uninstall restores from have other names and stay (init-script
 # .helix-bak, U1 .stock launchers, Forge-X logged-real, the webcam ledger).
+# A moonraker.conf copy stays while Moonraker has not confirmed a restart on
+# the edited conf (MOONRAKER_RESTART_RC, restart_moonraker): until it has, the
+# copy is what the user restores from if Moonraker rejects the edit.
 # Call once the install is verified (INSTALL_COMPLETE).
 cleanup_install_copies() {
     local _cic_cfg="" _cic_copy
@@ -1890,8 +1893,16 @@ cleanup_install_copies() {
         if [ -n "${HOST_MOONRAKER_USER_CONF:-}" ]; then
             echo "${HOST_MOONRAKER_USER_CONF}.bak.helixscreen"
         fi
-    } | while IFS= read -r _cic_copy; do
+    } | awk '!seen[$0]++' | while IFS= read -r _cic_copy; do
         [ -f "$_cic_copy" ] || continue
+        case "$_cic_copy" in
+            *.bak.helixscreen)
+                if [ "${MOONRAKER_RESTART_RC:-0}" != 0 ]; then
+                    log_info "Moonraker has not restarted on the edited config; keeping its copy: $_cic_copy"
+                    continue
+                fi
+                ;;
+        esac
         if rm -f "$_cic_copy" 2>/dev/null || $SUDO rm -f "$_cic_copy" 2>/dev/null; then
             log_info "Removed the install's copy: $_cic_copy"
         fi

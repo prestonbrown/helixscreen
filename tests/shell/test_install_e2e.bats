@@ -267,9 +267,9 @@ snap_resolve() {
     # Moonraker's updater points at the same root.
     grep -qx "\[update_manager helixscreen\]" "$s/root/printer_data/config/moonraker.conf"
     grep -qx "path: $INST" "$s/root/printer_data/config/moonraker.conf"
-    # The copy taken before that edit is gone once the install is verified.
-    [ ! -e "$s/root/printer_data/config/moonraker.conf.bak.helixscreen" ] \
-        || fail "the installer left its moonraker.conf copy behind"
+    # Moonraker never restarted on that edit here, so the copy taken before it stays.
+    [ -f "$s/root/printer_data/config/moonraker.conf.bak.helixscreen" ] \
+        || fail "deleted the moonraker.conf copy before Moonraker restarted on the edit"
 
     # Config lives in printer_data, and the payload's config links to it.
     [ -f "$s$USER_CFG/helixscreen.env" ] || fail "no helixscreen.env in printer_data"
