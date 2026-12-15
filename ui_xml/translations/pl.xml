@@ -3973,6 +3973,7 @@
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" pl="Ekstruder nie może go płynnie wciągać. Sprawdź, czy szpula nie jest splątana lub zasupłana, a rurka PTFE mocno zagięta"/>
   <translation tag="The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again." pl="Filament nie dotarł do dyszy. CFS nie zgłosił błędu, ale czujnik głowicy nadal nie widzi filamentu. Sprawdź, czy szpula jest osadzona i ścieżka drożna, potem spróbuj ponownie."/>
   <translation tag="The filament may not have fully retracted — try again or manually pull" pl="Filament mógł nie zostać w pełni cofnięty — spróbuj ponownie lub wyciągnij ręcznie"/>
+  <translation tag="The filament system didn&apos;t start the operation. Check the console." pl="System filamentu nie rozpoczął operacji. Sprawdź konsolę."/>
   <translation tag="The filament system is still busy, so the load was not sent" pl="System filamentu jest nadal zajęty, więc ładowanie nie zostało wysłane"/>
   <translation tag="The filament system needs attention" pl="System filamentu wymaga uwagi"/>
   <translation tag="The filament system reported an error" pl="System filamentu zgłosił błąd"/>

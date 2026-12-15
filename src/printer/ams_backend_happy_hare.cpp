@@ -614,6 +614,9 @@ void AmsBackendHappyHare::apply_mmu_selector_locked(const happy_hare::MmuCoreDel
     // "Heating", "Checking", etc.
     if (core.action) {
         firmware_action_ = ams_action_from_string(*core.action);
+        if (firmware_action_ != AmsAction::IDLE) {
+            filament_op_left_idle_ = true;
+        }
         if (hh_op_unanswered_ && ams_action_is_filament_operation(firmware_action_)) {
             filament_op_action_ = firmware_action_;
         }
@@ -2819,21 +2822,30 @@ AmsError AmsBackendHappyHare::dispatch_filament_op(std::string cmd) {
         std::lock_guard<std::mutex> lock(mutex_);
         op = ++filament_op_seq_;
         hh_op_unanswered_ = true;
+        filament_op_left_idle_ = false;
         filament_op_action_ = cmd.rfind("MMU_UNLOAD", 0) == 0 || cmd.rfind("MMU_EJECT", 0) == 0
                                   ? AmsAction::UNLOADING
                                   : AmsAction::LOADING;
     }
     // Happy Hare publishes nothing for a command it refuses (paused, disabled,
     // bypass selected, gate mismatch) or for a pre-op G28 that fails, so the
-    // gcode error is the only end such an operation gets.
+    // gcode error is the only end such an operation gets. A command it ignores
+    // answers ok with the action still at Idle, which only the reply shows.
     return ensure_homed_then(
-        std::move(cmd),
-        [this, op]() {
+        cmd,
+        [this, op, cmd]() {
+            bool ignored = false;
             {
                 std::lock_guard<std::mutex> lock(mutex_);
+                ignored = op == filament_op_seq_ && !filament_op_left_idle_ &&
+                          firmware_action_ == AmsAction::IDLE;
                 end_filament_op_locked(op);
             }
             emit_event(EVENT_STATE_CHANGED);
+            if (ignored) {
+                spdlog::warn("[AMS HappyHare] '{}' answered ok but never started", cmd);
+                emit_event(kEventOperationIgnored, cmd);
+            }
         },
         [this, op](const MoonrakerError& err) {
             spdlog::error("[AMS HappyHare] Filament operation failed: {}", err.message);
