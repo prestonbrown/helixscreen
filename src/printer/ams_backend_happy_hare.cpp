@@ -217,6 +217,10 @@ AmsBackendHappyHare::~AmsBackendHappyHare() {
 // Lifecycle Management
 
 void AmsBackendHappyHare::on_started() {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        release_filament_op_hold_locked();
+    }
     // Private namespace: Happy Hare's own plugin writes lane_data, so
     // HelixScreen keeps only what the gate map cannot hold in its own.
     open_lane_record_store("happyhare", kOverrideNamespace);
@@ -249,6 +253,7 @@ void AmsBackendHappyHare::on_started() {
 }
 
 void AmsBackendHappyHare::on_stopping() {
+    release_filament_op_hold_locked();
     if (client_) {
         client_->unregister_method_callback("notify_gcode_response", kDryReportHandler);
     }
@@ -680,7 +685,7 @@ void AmsBackendHappyHare::apply_mmu_selector_locked(const happy_hare::MmuCoreDel
         if (firmware_action_ != AmsAction::IDLE) {
             filament_op_left_idle_ = true;
         }
-        if (filament_op_in_flight_ && ams_action_is_filament_operation(firmware_action_)) {
+        if (hh_op_unanswered_ && ams_action_is_filament_operation(firmware_action_)) {
             filament_op_action_ = firmware_action_;
         }
         system_info_.action = published_for_locked(firmware_action_);
@@ -1926,7 +1931,7 @@ AmsBackendHappyHare::toolchange_phase_template(StepOperationType op) const {
 }
 
 AmsAction AmsBackendHappyHare::published_for_locked(AmsAction reported) const {
-    if (!filament_op_in_flight_) {
+    if (!hh_op_unanswered_) {
         return reported;
     }
     switch (reported) {
@@ -1941,10 +1946,16 @@ AmsAction AmsBackendHappyHare::published_for_locked(AmsAction reported) const {
 }
 
 void AmsBackendHappyHare::end_filament_op_locked(uint64_t op) {
-    if (op != filament_op_seq_ || !filament_op_in_flight_) {
+    if (op == filament_op_seq_) {
+        release_filament_op_hold_locked();
+    }
+}
+
+void AmsBackendHappyHare::release_filament_op_hold_locked() {
+    if (!hh_op_unanswered_) {
         return;
     }
-    filament_op_in_flight_ = false;
+    hh_op_unanswered_ = false;
     system_info_.action = firmware_action_;
 }
 
@@ -2953,7 +2964,7 @@ AmsError AmsBackendHappyHare::dispatch_filament_op(std::string cmd) {
         std::lock_guard<std::mutex> lock(mutex_);
         op = ++filament_op_seq_;
         filament_op_left_idle_ = false;
-        filament_op_in_flight_ = true;
+        hh_op_unanswered_ = true;
         filament_op_action_ = cmd.rfind("MMU_UNLOAD", 0) == 0 || cmd.rfind("MMU_EJECT", 0) == 0
                                   ? AmsAction::UNLOADING
                                   : AmsAction::LOADING;
