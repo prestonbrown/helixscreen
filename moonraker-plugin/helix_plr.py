@@ -813,7 +813,7 @@ class LayerFollower:
         if self.complete or file_position <= self.offset:
             return
         if self.archive is not None:
-            ensure_plate(self.archive[0], self.archive[1], self.path)
+            ensure_plate(self.archive[0], self.archive[1], self.path, self.limiter.pace)
             self.archive = None
         with open(str(self.path), "rb") as f:
             result = helix_gcode_reader.scan_to_offset(
@@ -1536,6 +1536,9 @@ class HelixPlr:
         future.add_done_callback(self._follow_done)
 
     def _make_follower(self) -> Optional[LayerFollower]:
+        job = self.job or {}
+        if job.get("plate_unavailable") and job.get("plate_unavailable") == job.get("print_path"):
+            return None
         target = self.print_target()
         if target is None:
             return None
@@ -1562,10 +1565,14 @@ class HelixPlr:
             self._follow_future = None
             if not future.cancelled() and future.exception() is not None:
                 # Its file is gone or unreadable: drop it, and build the next one
-                # from the current target after a pause, not on every frame.
-                logging.warning("HelixPrint: PLR layer follower failed: %s", future.exception())
+                # from the current target after a pause, not on every frame. A
+                # plate that can never be extracted is not tried again this job.
+                error = future.exception()
+                logging.warning("HelixPrint: PLR layer follower failed: %s", error)
                 self.follower = None
                 self._follow_retry_at = now + FOLLOW_INTERVAL_S
+                if isinstance(error, PlateUnavailable) and self.job is not None:
+                    self.job["plate_unavailable"] = self.job.get("print_path")
         if now < self._follow_retry_at:
             return
         if self.follower is None:
@@ -2812,14 +2819,31 @@ def printed_plate(names: List[str], requested: Optional[int]) -> int:
 _PLATE_LOCK = threading.Lock()
 
 
-def ensure_plate(archive: Path, requested: Optional[int], dest: Path) -> None:
+class PlateUnavailable(OSError):
+    """The printed plate cannot be extracted from this archive: it is not in
+    it, it is damaged, or the disk has no room for it. Retrying the same
+    archive cannot help."""
+
+
+def ensure_plate(archive: Path, requested: Optional[int], dest: Path,
+                 throttle: Optional[Callable[[int], None]] = None) -> None:
     """Extract the plate @p archive printed (printed_plate) to @p dest,
-    unless @p dest already holds it for this version of the archive."""
+    unless @p dest already holds it for this version of the archive.
+    Raises PlateUnavailable when it never can."""
     with _PLATE_LOCK:
-        _ensure_plate_locked(archive, requested, dest)
+        _ensure_plate_locked(archive, requested, dest, throttle)
 
 
-def _ensure_plate_locked(archive: Path, requested: Optional[int], dest: Path) -> None:
+def _plate_space_refusal(free: int, size: int) -> Optional[str]:
+    try:
+        import helix_storage
+    except ImportError:
+        return None if free >= 2 * size else "not enough free space"
+    return helix_storage.free_space_refusal(free, size)
+
+
+def _ensure_plate_locked(archive: Path, requested: Optional[int], dest: Path,
+                         throttle: Optional[Callable[[int], None]]) -> None:
     import zipfile
     source = {"archive": str(archive), "requested": requested,
               **file_identity(archive)}
@@ -2839,11 +2863,20 @@ def _ensure_plate_locked(archive: Path, requested: Optional[int], dest: Path) ->
         pass
     tmp = dest.with_name(dest.name + ".tmp")
     with zipfile.ZipFile(str(archive)) as zf:
-        plate = printed_plate(zf.namelist(), requested)
         try:
-            helix_3mf.extract_plate(zf, plate, tmp)
+            plate = printed_plate(zf.namelist(), requested)
+        except ValueError as e:
+            raise PlateUnavailable(str(e))
+        # The declared size bounds an honest archive; a lying one ends in
+        # ENOSPC, which extract_plate reports as a ConversionError.
+        size = zf.getinfo(helix_3mf.plate_entry(plate)).file_size
+        refusal = _plate_space_refusal(shutil.disk_usage(str(dest.parent)).free, size)
+        if refusal:
+            raise PlateUnavailable("plate %d (%d bytes): %s" % (plate, size, refusal))
+        try:
+            helix_3mf.extract_plate(zf, plate, tmp, throttle)
         except helix_3mf.ConversionError as e:
-            raise OSError(str(e))
+            raise PlateUnavailable(str(e))
     os.replace(str(tmp), str(dest))
     record_tmp = record.with_name(record.name + ".tmp")
     record_tmp.write_text(json.dumps(source))
