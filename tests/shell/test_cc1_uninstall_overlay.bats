@@ -186,3 +186,30 @@ _cosmos_restore_errexit() {
         grep -q "old grumpyscreen from the first install" "$UPPER/init.d/grumpyscreen"
     done
 }
+
+@test "cc1 overlay uninstall: a backup that differs from the image's script is kept aside, not deleted" {
+    _image_ships grumpyscreen "image grumpyscreen, current"
+    _wrap grumpyscreen "the user's own grumpyscreen edit"
+
+    run cosmos_restore
+    [ "$status" -eq 0 ]
+
+    _visible grumpyscreen | grep -q "image grumpyscreen, current"
+    grep -q "the user's own grumpyscreen edit" "$UPPER/init.d/grumpyscreen.helix-orig"
+    [ ! -x "$UPPER/init.d/grumpyscreen.helix-orig" ]
+    [ ! -e "$UPPER/init.d/grumpyscreen.helix-bak" ]
+    contains "grumpyscreen.helix-orig" "$output"
+}
+
+@test "cc1 overlay uninstall: a backup identical to the image's script is dropped" {
+    _image_ships grumpyscreen "image grumpyscreen, current"
+    _wrap grumpyscreen
+    cp -p "$LOWER/init.d/grumpyscreen" "$UPPER/init.d/grumpyscreen.helix-bak"
+
+    run cosmos_restore
+    [ "$status" -eq 0 ]
+
+    _visible grumpyscreen | grep -q "image grumpyscreen, current"
+    [ ! -e "$UPPER/init.d/grumpyscreen.helix-bak" ]
+    [ ! -e "$UPPER/init.d/grumpyscreen.helix-orig" ]
+}
