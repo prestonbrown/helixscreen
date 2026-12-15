@@ -217,6 +217,20 @@ _cosmos_restore_errexit() {
     contains "grumpyscreen.helix-orig" "$output"
 }
 
+@test "cc1 overlay uninstall: a second kept backup never overwrites the first" {
+    _image_ships grumpyscreen "image grumpyscreen, current"
+    _wrap grumpyscreen "a later stock grumpyscreen"
+    printf 'the user'"'"'s own grumpyscreen edit\n' > "$UPPER/init.d/grumpyscreen.helix-orig"
+
+    run cosmos_restore
+    [ "$status" -eq 0 ]
+
+    grep -q "the user's own grumpyscreen edit" "$UPPER/init.d/grumpyscreen.helix-orig"
+    grep -q "a later stock grumpyscreen" "$UPPER/init.d/grumpyscreen.helix-orig.1"
+    [ ! -x "$UPPER/init.d/grumpyscreen.helix-orig.1" ]
+    contains "grumpyscreen.helix-orig.1" "$output"
+}
+
 @test "cc1 overlay uninstall: a backup identical to the image's script is dropped" {
     _image_ships grumpyscreen "image grumpyscreen, current"
     _wrap grumpyscreen
