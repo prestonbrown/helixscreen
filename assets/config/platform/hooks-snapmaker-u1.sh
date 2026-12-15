@@ -323,6 +323,39 @@ ensure_root_ssh() {
     return 0
 }
 
+# ── Service placement: run in the root cgroup, whoever starts us ─────────────
+#
+# The U1 caps services with cgroup v2 memory limits: the stock firmware puts
+# Moonraker, nginx and the camera daemons in `apps`, and PAXX gives each of its
+# own services an `ext/<name>` cgroup with a small memory.max (firmware-config
+# 64M, fb-http 48M). A process inherits its parent's cgroup, so a HelixScreen
+# restarted from one of those services lands under that service's cap: PAXX's
+# Remote Screen toggle runs `S99fb-http restart` from firmware-config, and the
+# app, its watchdog and fb-http then share 64M with firmware-config itself, and
+# the cgroup's OOM killer takes the app (prestonbrown/helixscreen#2326).
+# Boot starts the app from rcS in the root cgroup; every start goes back there.
+HELIX_CGROUP_ROOT="${HELIX_CGROUP_ROOT:-/sys/fs/cgroup}"
+
+platform_place_service() {
+    _ps_cg=$(sed -n 's/^0:://p' "${HELIX_PROC_ROOT:-/proc}/$$/cgroup" 2>/dev/null)
+    if [ -z "$_ps_cg" ] || [ "$_ps_cg" = / ] || [ ! -e "$HELIX_CGROUP_ROOT/cgroup.procs" ]; then
+        unset _ps_cg
+        return 0
+    fi
+    _ps_max=$(cat "$HELIX_CGROUP_ROOT$_ps_cg/memory.max" 2>/dev/null)
+    if echo "$$" > "$HELIX_CGROUP_ROOT/cgroup.procs" 2>/dev/null; then
+        _ps_msg="Left cgroup $_ps_cg (memory.max ${_ps_max:-unknown}) for the root cgroup"
+    else
+        _ps_msg="Could not leave cgroup $_ps_cg (memory.max ${_ps_max:-unknown}); starting under its limit"
+    fi
+    echo "$_ps_msg"
+    if [ -n "${LOGFILE:-}" ]; then
+        echo "[$(date '+%Y-%m-%d %H:%M:%S')] [helix-init] $_ps_msg" >> "$LOGFILE" 2>/dev/null
+    fi
+    unset _ps_cg _ps_max _ps_msg
+    return 0
+}
+
 # ── Remote screen: serve the live UI to Mainsail/Fluidd ──────────────────────
 #
 # PAXX Extended Firmware ships a remote-screen tool, /usr/local/bin/fb-http.py,
