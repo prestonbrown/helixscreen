@@ -329,3 +329,42 @@ TEST_CASE_METHOD(HubFilesFixture, "A write queued from a write's answer is fetch
     CHECK(file("AFC/AFC.cfg").find("long_moves_speed: 200") != std::string::npos);
     CHECK_FALSE(mgr.has_unsaved_changes());
 }
+
+TEST_CASE_METHOD(HubFilesFixture, "An AFC config value set to what it already is is not written",
+                 "[ams][afc][device_actions][config]") {
+    files = {{"AFC/AFC.cfg", kAfcCfg}, {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg}};
+    fetch({"Turtle_1"});
+    const auto& downloads = api->transfers_mock().config_downloads();
+    const size_t before = downloads.size();
+
+    set("hub_cut_dist", std::any(50.0f));
+    set("hub_cut_enabled", std::any(false));
+    set("purge_length", std::any(70.0f));
+    CHECK(downloads.size() == before);
+
+    set("purge_length", std::any(71.0f));
+    CHECK(downloads.size() == before + 1);
+}
+
+TEST_CASE_METHOD(HubFilesFixture,
+                 "An AFC config key removed from the file since connect is not "
+                 "added back",
+                 "[ams][afc][device_actions][config]") {
+    files = {{"AFC/AFC.cfg", kAfcCfg}};
+    fetch({});
+    std::vector<std::string> errors;
+    helix::ui::set_test_notification_error_hook(
+        [&errors](const std::string& msg) { errors.push_back(msg); });
+
+    const std::string without_key = "[AFC]\nlong_moves_speed: 150\n\n[AFC_poop]\nverbose: 1\n";
+    files["AFC/AFC.cfg"] = without_key;
+    api->set_config_files(files);
+
+    set("purge_length", std::any(95.0f));
+
+    CHECK(file("AFC/AFC.cfg") == without_key);
+    CHECK(errors.size() == 1);
+    const auto actions = backend->get_device_actions();
+    CHECK(float_value(find_action(actions, "purge_length")) == 70.0f);
+    helix::ui::set_test_notification_error_hook(nullptr);
+}

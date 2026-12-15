@@ -7,6 +7,8 @@
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
+
 AfcConfigManager::AfcConfigManager(helix::IMoonrakerAPI* api) : api_(api) {}
 
 AfcConfigManager::AfcConfigManager(helix::IMoonrakerAPI* api, helix::LifetimeToken token)
@@ -59,9 +61,11 @@ void AfcConfigManager::load(const std::string& filename, Callback on_done) {
 
 void AfcConfigManager::write_key(const std::string& section, const std::string& key,
                                  const std::string& value, Callback on_done) {
+    const auto keys = parser_.get_keys(section);
+    const bool had_key = std::find(keys.begin(), keys.end(), key) != keys.end();
     parser_.set(section, key, value);
     dirty_ = true;
-    writes_.push_back({section, key, value, std::move(on_done)});
+    writes_.push_back({section, key, value, had_key, std::move(on_done)});
     if (writes_.size() == 1) {
         start_write();
     }
@@ -99,11 +103,19 @@ void AfcConfigManager::write_into(const std::string& fresh) {
     const PendingWrite& w = writes_.front();
     KlipperConfigParser file;
     file.parse(fresh);
+    std::string refusal;
     if (!file.has_section(w.section)) {
-        spdlog::warn("[AfcConfigManager] Not writing {}: {} no longer has [{}]", w.key,
-                     loaded_filename_, w.section);
-        finish_write(false, fmt::format("{} no longer has [{}]", loaded_filename_, w.section),
-                     nullptr);
+        refusal = fmt::format("{} no longer has [{}]", loaded_filename_, w.section);
+    } else if (w.had_key) {
+        const auto keys = file.get_keys(w.section);
+        if (std::find(keys.begin(), keys.end(), w.key) == keys.end()) {
+            refusal =
+                fmt::format("{} no longer has {} in [{}]", loaded_filename_, w.key, w.section);
+        }
+    }
+    if (!refusal.empty()) {
+        spdlog::warn("[AfcConfigManager] Not writing {}: {}", w.key, refusal);
+        finish_write(false, refusal, nullptr);
         return;
     }
     file.set(w.section, w.key, w.value);

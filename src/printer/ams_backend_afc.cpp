@@ -7233,6 +7233,32 @@ AmsError check_bowden_length(float length, std::optional<float> known) {
                     fmt::format(lv_tr("Enter a length between 100 and {:.0f}mm"), max_len));
 }
 
+/// Write @p text ("True"/"False" when @p is_bool, else a number) to @p key in @p section,
+/// unless the copy already holds that value. A failed write says why.
+void write_config_value(AfcConfigManager& config, const std::string& section,
+                        const std::string& key, const std::string& text, bool is_bool) {
+    const auto& parser = config.parser();
+    const auto keys = parser.get_keys(section);
+    if (std::find(keys.begin(), keys.end(), key) != keys.end()) {
+        bool unchanged = false;
+        if (is_bool) {
+            const bool want = text == "True";
+            unchanged = parser.get_bool(section, key, !want) == want;
+        } else if (const auto want = helix::text_io::parse_leading<float>(text)) {
+            unchanged = parser.get_float(section, key, *want + 1.0f) == *want;
+        }
+        if (unchanged) {
+            return;
+        }
+    }
+    config.write_key(section, key, text, [key](bool ok, const std::string& err) {
+        if (!ok) {
+            NOTIFY_ERROR("{}: {}", lv_tr("Failed to save configuration"), err);
+            spdlog::error("[AMS AFC] Failed to save {}: {}", key, err);
+        }
+    });
+}
+
 void erase_action_ids(std::vector<helix::printer::DeviceAction>& actions,
                       std::initializer_list<std::string_view> ids) {
     actions.erase(std::remove_if(actions.begin(), actions.end(),
@@ -7762,14 +7788,7 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
             text = fmt::format("{:g}", val);
         }
         if (hub) {
-            config->write_key(section, row->key, text,
-                              [key = std::string(row->key)](bool ok, const std::string& err) {
-                                  if (!ok) {
-                                      NOTIFY_ERROR("{}: {}", lv_tr("Failed to save configuration"),
-                                                   err);
-                                      spdlog::error("[AMS AFC] Failed to save {}: {}", key, err);
-                                  }
-                              });
+            write_config_value(*config, section, row->key, text, row->is_bool);
             return AmsErrorHelper::success();
         }
         config->parser().set(section, row->key, text);
@@ -7805,14 +7824,8 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         if (!value_err) {
             return value_err;
         }
-        afc_config_->write_key(
-            "AFC_poop", "purge_length", fmt::format("{:g}", val),
-            [](bool ok, const std::string& err) {
-                if (!ok) {
-                    NOTIFY_ERROR("{}: {}", lv_tr("Failed to save configuration"), err);
-                    spdlog::error("[AMS AFC] Failed to save purge_length: {}", err);
-                }
-            });
+        write_config_value(*afc_config_, "AFC_poop", "purge_length", fmt::format("{:g}", val),
+                           false);
         return AmsErrorHelper::success();
     }
 
