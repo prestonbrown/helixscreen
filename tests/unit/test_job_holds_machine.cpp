@@ -442,6 +442,7 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/bed_mesh_rename_modal.xml",
     "ui_xml/bed_mesh_save_config_modal.xml",
     "ui_xml/belt_names_modal.xml",
+    "ui_xml/belt_settle_modal.xml",
     "ui_xml/belt_retest_menu.xml",
     "ui_xml/components/cal_intro_chip.xml",
     "ui_xml/components/calibration_intro.xml",

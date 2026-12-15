@@ -561,6 +561,8 @@ translations:
   Auto Bed Mesh: 自動ベッドメッシュ
   Auto Cal: 自動キャリブレーション
   Auto Fans: 自動ファン
+  'Auto adds no clearance: the laps stay inside the travel and over the bed.': '自動では余白を追加しません。周回は可動範囲内かつベッドの上に収まります。'
+  Auto keeps {:.0f} mm clear of this AWD printer's front motors.: '自動では、このAWDプリンターの前側モーターから{:.0f} mm離します。'
   Auto loading: "自動ロード"
   Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand.: "このツールヘッドの自動ロードはオフです。印刷時の動作でオンにするか、フィラメントを手動でロードしてください。"
   Auto loading is off; turn it on under Print Behavior: "自動ロードがオフです。印刷時の動作でオンにしてください"
@@ -2320,6 +2322,7 @@ translations:
   Front Left: '左手前'
   Front Right: '右手前'
   Front best height: "手前の最適な高さ"
+  Front clearance: '前側の余白'
   Front transitions: 手前の切り替わり
   'Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle.': '手前、左端または右端から照明: 左の停止と右の低速部分。非常に微妙です。'
   'Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle.': "手前、左右の端から照らして: 遅い中央部、一時停止、遅い箇所。とてもわずかです。"
@@ -2923,6 +2926,7 @@ translations:
   Language: 言語
   Language & Time: 言語と時刻
   # Source: history_dashboard_panel.xml:114
+  Lap the bed before measuring, so a tensioner turn spreads along the belt: '測定前にベッド上を周回し、テンショナーの調整をベルト全体になじませます'
   Last 12 months: '過去12か月'
   Last 24 hours: '過去24時間'
   Last 30 days: '過去30日間'
@@ -4650,6 +4654,7 @@ translations:
   Run it when the printer asks for it, or to troubleshoot a motor.: "プリンターに求められたとき、またはモーターの不具合を調べるときに実行してください。"
   ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
   : "プリンターに求められたとき、またはモーターの不具合を調べるときに実行してください。途中で停止すると、Klipperが再起動するまでファームウェアは待機したままになります。"
+  Run settling laps: 'なじませ周回を行う'
   Run stopped: '実行を停止しました'
   Run test sequence on all lanes: '全レーンでテストシーケンスを実行'
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: このプリンターのターミナルで HelixScreen インストーラーを --update 付きで実行してください。プラットフォーム別のコマンドはスキャンして確認できます。
@@ -4952,6 +4957,7 @@ translations:
   Settings Snapshot: 設定スナップショット
   Settings reset to defaults. Restarting...: 設定をデフォルトにリセットしました。再起動中...
   Settling belts: 'ベルトをなじませ中'
+  Settling laps: 'なじませ周回'
   Settling the belts: 'ベルトをなじませています'
   Setup: 'セットアップ'
   Setup Timelapse: タイムラプスを設定
@@ -6301,6 +6307,7 @@ translations:
   Turn off bypass mode to load from a lane: 'レーンから装填するにはバイパスモードをオフにしてください'
   Turn off detection: 検出をオフにする
   Turn off flow calibration for this print, or use a larger nozzle.: 'この印刷のフローキャリブレーションをオフにするか、より大きいノズルを使ってください。'
+  Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'ツールヘッドが安全にベッドを周回できない場合はオフにします。先にmotors-syncなどで自分でベルトをなじませてください。'
   Turn on the lights your light buttons control: ライトボタンが操作するライトを点灯します
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: '画面がスリープするとチャンバーライトを消し、復帰時に再び点灯します。プリンターがアイドル時のみ。'
   Turn the extruder heater off after a load or unload finishes: 装填または排出の完了後にエクストルーダーヒーターをオフにします

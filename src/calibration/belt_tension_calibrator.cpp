@@ -210,8 +210,11 @@ void BeltTensionCalibrator::settle(const BeltSettleInputs& inputs, std::function
 
     state_.store(State::HOMING);
     motion_begin(); // ends with the laps' answer, or the homing's when nothing follows it
-    spdlog::info("[BeltTension] Settling belts: {} laps at {:.0f} mm/s, about {:.0f} s",
-                 std::max(1, inputs.laps), plan.speed_mm_s, plan.seconds);
+    spdlog::info("[BeltTension] Settling belts: {} laps at {:.0f} mm/s, about {:.0f} s, over "
+                 "X[{:.1f},{:.1f}] Y[{:.1f},{:.1f}] (front clearance {:.0f} mm, plate {})",
+                 std::max(1, inputs.laps), plan.speed_mm_s, plan.seconds, plan.lap_area.x_min,
+                 plan.lap_area.x_max, plan.lap_area.y_min, plan.lap_area.y_max,
+                 inputs.front_clearance_mm, inputs.plate ? "known" : "unknown");
 
     ensure_homed_then(
         api_, lifetime_,

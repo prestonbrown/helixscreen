@@ -561,6 +561,8 @@ translations:
   Auto Bed Mesh: Авто сетка стола
   Auto Cal: Авто кал.
   Auto Fans: Автоматические вентиляторы
+  'Auto adds no clearance: the laps stay inside the travel and over the bed.': 'Авто не добавляет отступ: круги остаются в пределах хода и над столом.'
+  Auto keeps {:.0f} mm clear of this AWD printer's front motors.: 'Авто держит {:.0f} мм от передних моторов этого AWD-принтера.'
   Auto loading: "Автозагрузка"
   Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand.: "Автозагрузка для этой печатающей головки выключена. Включите её в разделе «Поведение при печати» или загрузите филамент вручную."
   Auto loading is off; turn it on under Print Behavior: "Автозагрузка выключена; включите её в разделе «Поведение при печати»"
@@ -2320,6 +2322,7 @@ translations:
   Front Left: 'Спереди слева'
   Front Right: 'Спереди справа'
   Front best height: "Лучшая высота спереди"
+  Front clearance: 'Отступ спереди'
   Front transitions: Переходы спереди
   'Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle.': 'Спереди, свет с крайней левой или правой стороны: пауза слева и медленный участок справа. Очень слабо заметно.'
   'Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle.': "Спереди, свет сильно слева или справа: медленная середина, пауза, медленное место. Едва заметно."
@@ -2923,6 +2926,7 @@ translations:
   Language: Язык
   Language & Time: Язык и время
   # Source: history_dashboard_panel.xml:114
+  Lap the bed before measuring, so a tensioner turn spreads along the belt: 'Перед измерением пройти круги над столом, чтобы поворот натяжителя распределился по ремню'
   Last 12 months: 'Последние 12 месяцев'
   Last 24 hours: 'Последние 24 часа'
   Last 30 days: 'Последние 30 дней'
@@ -4650,6 +4654,7 @@ translations:
   Run it when the printer asks for it, or to troubleshoot a motor.: "Запускайте, когда принтер этого просит, или для диагностики мотора."
   ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
   : "Запускайте, когда принтер этого просит, или для диагностики мотора. Остановленный на полпути запуск оставляет прошивку в ожидании до перезапуска Klipper."
+  Run settling laps: 'Выполнять круги приработки'
   Run stopped: 'Запуск остановлен'
   Run test sequence on all lanes: 'Запустить тестовую последовательность на всех каналах'
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: Запустите установщик HelixScreen с ключом --update в терминале на этом принтере. Отсканируйте код, чтобы получить команду для вашей платформы.
@@ -4952,6 +4957,7 @@ translations:
   Settings Snapshot: Снимок настроек
   Settings reset to defaults. Restarting...: Настройки сброшены к значениям по умолчанию. Перезапуск...
   Settling belts: 'Приработка ремней'
+  Settling laps: 'Круги приработки'
   Settling the belts: 'Обкатка ремней'
   Setup: 'Настройка'
   Setup Timelapse: Настроить таймлапс
@@ -6301,6 +6307,7 @@ translations:
   Turn off bypass mode to load from a lane: 'Выключите режим обхода, чтобы загрузить из канала'
   Turn off detection: Отключить обнаружение
   Turn off flow calibration for this print, or use a larger nozzle.: 'Выключите калибровку потока для этой печати или используйте сопло побольше.'
+  Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'Отключите, если печатающая головка не может безопасно обойти стол. Сначала приработайте ремни сами, например с помощью motors-sync.'
   Turn on the lights your light buttons control: Включает свет, которым управляют кнопки света
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Выключает свет камеры, когда экран засыпает, и включает при пробуждении. Только при простое принтера.'
   Turn the extruder heater off after a load or unload finishes: Выключать нагреватель экструдера после загрузки или выгрузки

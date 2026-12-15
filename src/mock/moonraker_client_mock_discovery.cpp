@@ -1019,6 +1019,12 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
                                 {"position_max", axis_max.y},
                                 {"rotation_distance", 40.0},
                                 {"full_steps_per_rotation", 200}};
+    // motors-sync runs on all-wheel-drive printers: the second X and Y motors
+    // come with it, as [stepper_x1] / [stepper_y1].
+    const bool awd =
+        std::find(all_objects.begin(), all_objects.end(), "motors_sync") != all_objects.end();
+    awd_steppers_.store(awd);
+    mock_config.merge_patch(awd_stepper_sections());
     mock_config["stepper_z"] = {{"position_min", axis_min.z},
                                 {"position_max", axis_max.z},
                                 {"position_endstop", stepper_z_position_endstop()}};
@@ -1038,6 +1044,9 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
         hw.parse_probe_xy_offset(mock_config);
         hw.parse_z_position_endstop(mock_config);
         hw.parse_calibration_in_config(mock_config);
+        if (awd) {
+            hw.parse_stepper_geometry(mock_config);
+        }
         macros_snapshot = hw.macros();
     });
 

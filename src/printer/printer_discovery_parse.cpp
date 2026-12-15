@@ -1194,6 +1194,7 @@ void PrinterDiscovery::clear() {
     filament_diameter_mm_ = filament::kDefaultDiameterMm;
     stepper_x_geometry_.reset();
     stepper_y_geometry_.reset();
+    has_awd_steppers_ = false;
     fit_machine_.reset();
     leveling_probe_points_.clear();
     probe_xy_offset_.reset();
@@ -1358,6 +1359,9 @@ void PrinterDiscovery::parse_stepper_geometry(const nlohmann::json& settings) {
     };
     stepper_x_geometry_ = read("stepper_x");
     stepper_y_geometry_ = read("stepper_y");
+    // All-wheel drive: a second motor on a belt path, two of the four by the front frame.
+    has_awd_steppers_ = helix::json_util::find_object(settings, "stepper_x1") != nullptr ||
+                        helix::json_util::find_object(settings, "stepper_y1") != nullptr;
 }
 
 void PrinterDiscovery::parse_leveling_probe_points(const nlohmann::json& settings) {

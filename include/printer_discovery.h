@@ -753,7 +753,8 @@ class PrinterDiscovery {
      * full_steps_per_rotation, the geometry behind a motor's ripple frequencies
      *
      * Replaces both: a section without a numeric rotation_distance leaves that
-     * motor unknown.
+     * motor unknown. Also records whether a second X or Y motor is configured
+     * (has_awd_steppers()).
      *
      * @param settings JSON object from a configfile.settings response
      */
@@ -794,6 +795,12 @@ class PrinterDiscovery {
     motor_geometry(calibration::ripple::MotorId m) const {
         return m == calibration::ripple::MotorId::StepperX ? stepper_x_geometry_
                                                            : stepper_y_geometry_;
+    }
+
+    /// True when the config drives a belt path with two motors ([stepper_x1]
+    /// or [stepper_y1]): all-wheel drive, with motors by the front frame.
+    [[nodiscard]] bool has_awd_steppers() const {
+        return has_awd_steppers_;
     }
 
     /// Read the limits the file-fits-printer check compares a file with.
@@ -1335,7 +1342,8 @@ class PrinterDiscovery {
     std::optional<helix::pa::PaTestConfig> pa_test_config_;     ///< [pa_test] knobs
     std::optional<calibration::ripple::MotorGeometry> stepper_x_geometry_;
     std::optional<calibration::ripple::MotorGeometry> stepper_y_geometry_;
-    std::optional<FitMachine> fit_machine_;                 ///< configfile limits for the fit check
+    bool has_awd_steppers_ = false;         ///< [stepper_x1] or [stepper_y1] configured
+    std::optional<FitMachine> fit_machine_; ///< configfile limits for the fit check
     std::vector<LevelingProbePoint> leveling_probe_points_; ///< [quad_gantry_level]/[z_tilt] points
     std::optional<ProbeXYOffset> probe_xy_offset_;          ///< Z probe x_offset/y_offset
     calibration::ConfigResults calibration_in_config_;      ///< From configfile.settings

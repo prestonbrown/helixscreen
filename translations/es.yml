@@ -561,6 +561,8 @@ translations:
   Auto Bed Mesh: Malla de Cama Automática
   Auto Cal: Auto Cal
   Auto Fans: Ventiladores automáticos
+  'Auto adds no clearance: the laps stay inside the travel and over the bed.': 'Automático no añade margen: las vueltas quedan dentro del recorrido y sobre la cama.'
+  Auto keeps {:.0f} mm clear of this AWD printer's front motors.: 'Automático deja {:.0f} mm libres frente a los motores delanteros de esta impresora AWD.'
   Auto loading: "Carga automática"
   Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand.: "La carga automática está desactivada para este cabezal. Actívela en Comportamiento de impresión o cargue el filamento a mano."
   Auto loading is off; turn it on under Print Behavior: "La carga automática está desactivada; actívela en Comportamiento de impresión"
@@ -2320,6 +2322,7 @@ translations:
   Front Left: 'Delante izquierda'
   Front Right: 'Delante derecha'
   Front best height: "Mejor altura delante"
+  Front clearance: 'Margen frontal'
   Front transitions: Transiciones del frente
   'Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle.': 'Frente, iluminado desde el extremo izquierdo o derecho: la pausa a la izquierda y el punto lento a la derecha. Muy sutil.'
   'Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle.': "Delante, iluminado desde muy a la izquierda o a la derecha: el centro lento, la pausa, el punto lento. Muy sutil."
@@ -2923,6 +2926,7 @@ translations:
   Language: Idioma
   Language & Time: Idioma y hora
   # Source: history_dashboard_panel.xml:114
+  Lap the bed before measuring, so a tensioner turn spreads along the belt: 'Dar vueltas sobre la cama antes de medir, para que el giro de un tensor se reparta por la correa'
   Last 12 months: 'Últimos 12 meses'
   Last 24 hours: 'Últimas 24 horas'
   Last 30 days: 'Últimos 30 días'
@@ -4650,6 +4654,7 @@ translations:
   Run it when the printer asks for it, or to troubleshoot a motor.: "Ejecútalo cuando la impresora lo pida o para diagnosticar un motor."
   ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
   : "Ejecútalo cuando la impresora lo pida o para diagnosticar un motor. Una ejecución detenida a medias deja el firmware esperando hasta que Klipper se reinicie."
+  Run settling laps: 'Dar vueltas de asentamiento'
   Run stopped: 'Ejecución detenida'
   Run test sequence on all lanes: 'Ejecutar la secuencia de prueba en todos los carriles'
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: Ejecuta el instalador de HelixScreen con --update desde un terminal en esta impresora. Escanea para ver el comando de tu plataforma.
@@ -4952,6 +4957,7 @@ translations:
   Settings Snapshot: Instantánea de ajustes
   Settings reset to defaults. Restarting...: Ajustes restablecidos a valores predeterminados. Reiniciando...
   Settling belts: 'Asentando correas'
+  Settling laps: 'Vueltas de asentamiento'
   Settling the belts: 'Asentando las correas'
   Setup: 'Configuración inicial'
   Setup Timelapse: Configurar Timelapse
@@ -6301,6 +6307,7 @@ translations:
   Turn off bypass mode to load from a lane: 'Desactiva el modo bypass para cargar desde un carril'
   Turn off detection: Desactivar detección
   Turn off flow calibration for this print, or use a larger nozzle.: 'Desactiva la calibración de flujo para esta impresión, o usa una boquilla más grande.'
+  Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'Desactívalo si el cabezal no puede recorrer la cama con seguridad. Asienta antes las correas por tu cuenta, por ejemplo con motors-sync.'
   Turn on the lights your light buttons control: Enciende las luces que controlan tus botones de luz
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Apaga la luz de la cámara cuando la pantalla se suspende y la enciende al despertar. Solo con la impresora inactiva.'
   Turn the extruder heater off after a load or unload finishes: Apagar el calentador del extrusor al terminar una carga o descarga

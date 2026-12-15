@@ -564,6 +564,8 @@
   <translation tag="Auto Belt Tension" ru="Автонатяжение ремней"/>
   <translation tag="Auto Cal" ru="Авто кал."/>
   <translation tag="Auto Fans" ru="Автоматические вентиляторы"/>
+  <translation tag="Auto adds no clearance: the laps stay inside the travel and over the bed." ru="Авто не добавляет отступ: круги остаются в пределах хода и над столом."/>
+  <translation tag="Auto keeps {:.0f} mm clear of this AWD printer&apos;s front motors." ru="Авто держит {:.0f} мм от передних моторов этого AWD-принтера."/>
   <translation tag="Auto loading" ru="Автозагрузка"/>
   <translation tag="Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand." ru="Автозагрузка для этой печатающей головки выключена. Включите её в разделе «Поведение при печати» или загрузите филамент вручную."/>
   <translation tag="Auto loading is off; turn it on under Print Behavior" ru="Автозагрузка выключена; включите её в разделе «Поведение при печати»"/>
@@ -2256,6 +2258,7 @@
   <translation tag="Front Left" ru="Спереди слева"/>
   <translation tag="Front Right" ru="Спереди справа"/>
   <translation tag="Front best height" ru="Лучшая высота спереди"/>
+  <translation tag="Front clearance" ru="Отступ спереди"/>
   <translation tag="Front transitions" ru="Переходы спереди"/>
   <translation tag="Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle." ru="Спереди, свет с крайней левой или правой стороны: пауза слева и медленный участок справа. Очень слабо заметно."/>
   <translation tag="Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle." ru="Спереди, свет сильно слева или справа: медленная середина, пауза, медленное место. Едва заметно."/>
@@ -2840,6 +2843,7 @@
   <translation tag="Lanes" ru="Каналы"/>
   <translation tag="Language" ru="Язык"/>
   <translation tag="Language &amp; Time" ru="Язык и время"/>
+  <translation tag="Lap the bed before measuring, so a tensioner turn spreads along the belt" ru="Перед измерением пройти круги над столом, чтобы поворот натяжителя распределился по ремню"/>
   <translation tag="Last 12 months" ru="Последние 12 месяцев"/>
   <translation tag="Last 24 hours" ru="Последние 24 часа"/>
   <translation tag="Last 30 days" ru="Последние 30 дней"/>
@@ -4559,6 +4563,7 @@
   <translation tag="Run it again" ru="Запустить снова"/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor." ru="Запускайте, когда принтер этого просит, или для диагностики мотора."/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts." ru="Запускайте, когда принтер этого просит, или для диагностики мотора. Остановленный на полпути запуск оставляет прошивку в ожидании до перезапуска Klipper."/>
+  <translation tag="Run settling laps" ru="Выполнять круги приработки"/>
   <translation tag="Run stopped" ru="Запуск остановлен"/>
   <translation tag="Run test sequence on all lanes" ru="Запустить тестовую последовательность на всех каналах"/>
   <translation tag="Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform." ru="Запустите установщик HelixScreen с ключом --update в терминале на этом принтере. Отсканируйте код, чтобы получить команду для вашей платформы."/>
@@ -4854,6 +4859,7 @@
   <translation tag="Settings Snapshot" ru="Снимок настроек"/>
   <translation tag="Settings reset to defaults. Restarting..." ru="Настройки сброшены к значениям по умолчанию. Перезапуск..."/>
   <translation tag="Settling belts" ru="Приработка ремней"/>
+  <translation tag="Settling laps" ru="Круги приработки"/>
   <translation tag="Settling the belts" ru="Обкатка ремней"/>
   <translation tag="Setup" ru="Настройка"/>
   <translation tag="Setup Timelapse" ru="Настроить таймлапс"/>
@@ -6121,6 +6127,7 @@
   <translation tag="Turn off bypass mode to load from a lane" ru="Выключите режим обхода, чтобы загрузить из канала"/>
   <translation tag="Turn off detection" ru="Отключить обнаружение"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." ru="Выключите калибровку потока для этой печати или используйте сопло побольше."/>
+  <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." ru="Отключите, если печатающая головка не может безопасно обойти стол. Сначала приработайте ремни сами, например с помощью motors-sync."/>
   <translation tag="Turn on the lights your light buttons control" ru="Включает свет, которым управляют кнопки света"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." ru="Выключает свет камеры, когда экран засыпает, и включает при пробуждении. Только при простое принтера."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ru="Выключать нагреватель экструдера после загрузки или выгрузки"/>

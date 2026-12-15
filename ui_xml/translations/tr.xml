@@ -525,6 +525,8 @@
   <translation tag="Auto Belt Tension" tr="Otomatik Kayış Gerginliği"/>
   <translation tag="Auto Cal" tr="Otomatik Kalibrasyon"/>
   <translation tag="Auto Fans" tr="Otomatik Fanlar"/>
+  <translation tag="Auto adds no clearance: the laps stay inside the travel and over the bed." tr="Otomatik ek boşluk bırakmaz: turlar hareket alanının içinde ve tablanın üzerinde kalır."/>
+  <translation tag="Auto keeps {:.0f} mm clear of this AWD printer&apos;s front motors." tr="Otomatik, bu AWD yazıcının ön motorlarından {:.0f} mm uzak durur."/>
   <translation tag="Auto loading" tr="Otomatik yükleme"/>
   <translation tag="Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand." tr="Bu baskı kafasında otomatik yükleme kapalı. Baskı Davranışı bölümünden açın veya filamenti elle yükleyin."/>
   <translation tag="Auto loading is off; turn it on under Print Behavior" tr="Otomatik yükleme kapalı; Baskı Davranışı bölümünden açın"/>
@@ -2208,6 +2210,7 @@
   <translation tag="Front Left" tr="Ön Sol"/>
   <translation tag="Front Right" tr="Ön Sağ"/>
   <translation tag="Front best height" tr="Ön yüzde en iyi yükseklik"/>
+  <translation tag="Front clearance" tr="Ön boşluk"/>
   <translation tag="Front transitions" tr="Ön yüzde geçişler"/>
   <translation tag="Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle." tr="Önden, en soldan veya sağdan yandan ışık verin: soldaki duraklama ve sağdaki yavaş noktayı inceleyin. Fark çok küçük olabilir."/>
   <translation tag="Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle." tr="Önden, en soldan veya sağdan yandan ışık verin: ortadaki yavaş bölümü, duraklamayı ve yavaş noktayı inceleyin. Fark çok küçük olabilir."/>
@@ -2792,6 +2795,7 @@
   <translation tag="Lanes" tr="Kanallar"/>
   <translation tag="Language" tr="Dil"/>
   <translation tag="Language &amp; Time" tr="Dil ve Saat"/>
+  <translation tag="Lap the bed before measuring, so a tensioner turn spreads along the belt" tr="Ölçmeden önce tabla üzerinde tur at, böylece bir gergi ayarı kayış boyunca yayılır"/>
   <translation tag="Last 12 months" tr="Son 12 ay"/>
   <translation tag="Last 24 hours" tr="Son 24 saat"/>
   <translation tag="Last 30 days" tr="Son 30 gün"/>
@@ -4499,6 +4503,7 @@
   <translation tag="Run it again" tr="Tekrar çalıştır"/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor." tr="Yazıcı istediğinde veya motor sorunlarını gidermek için çalıştırın."/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts." tr="Yazıcı istediğinde veya motor sorunlarını gidermek için çalıştırın. Yarıda durdurulan işlem, Klipper yeniden başlayana kadar donanım yazılımını bekleme durumunda bırakır."/>
+  <translation tag="Run settling laps" tr="Oturtma turları at"/>
   <translation tag="Run stopped" tr="İşlem durduruldu"/>
   <translation tag="Run test sequence on all lanes" tr="Tüm kanallarda test dizisini çalıştır"/>
   <translation tag="Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform." tr="Bu yazıcının terminalinde HelixScreen yükleyicisini --update seçeneğiyle çalıştırın. Platformunuza uygun komut için kodu tarayın."/>
@@ -4794,6 +4799,7 @@
   <translation tag="Settings Snapshot" tr="Ayar Anlık Görüntüsü"/>
   <translation tag="Settings reset to defaults. Restarting..." tr="Ayarlar varsayılana döndürüldü. Yeniden başlatılıyor..."/>
   <translation tag="Settling belts" tr="Kayışlar dengeleniyor"/>
+  <translation tag="Settling laps" tr="Oturtma turları"/>
   <translation tag="Settling the belts" tr="Kayışlar dengeleniyor"/>
   <translation tag="Setup" tr="Kurulum"/>
   <translation tag="Setup Timelapse" tr="Hızlandırılmış çekimi kur"/>
@@ -6055,6 +6061,7 @@
   <translation tag="Turn off bypass mode to load from a lane" tr="Kanaldan yükleme yapmak için baypas modunu kapatın"/>
   <translation tag="Turn off detection" tr="Algılamayı kapat"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." tr="Bu baskı için akış kalibrasyonunu kapatın veya daha büyük bir nozul kullanın."/>
+  <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." tr="Kafa tablayı güvenle dolaşamıyorsa kapatın. Kayışları önce kendiniz oturtun, örneğin motors-sync ile."/>
   <translation tag="Turn on the lights your light buttons control" tr="Işık düğmelerinin kontrol ettiği ışıkları açın"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." tr="Ekran uykuya geçince kabin ışığını kapat, uyanınca yeniden aç. Yalnızca boştaki yazıcıda çalışır."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" tr="Filament yükleme veya boşaltma bitince ekstrüder ısıtıcısını kapat"/>

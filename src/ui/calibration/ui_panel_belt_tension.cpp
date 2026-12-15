@@ -16,6 +16,7 @@
 #include "bed_plate_context.h"
 #include "belt_pluck_gate.h"
 #include "belt_stream_client.h"
+#include "build_volume.h"
 #include "calibration_history_store.h"
 #include "calibration_intro_text.h"
 #include "config.h"
@@ -30,6 +31,7 @@
 #include "memory_utils.h"
 #include "observe_language.h"
 #include "printer_detector.h"
+#include "printer_discovery.h"
 #include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_profile_state.h"
@@ -158,6 +160,8 @@ BeltTensionPanel::~BeltTensionPanel() {
     klippy_observer_.reset();
     max_velocity_observer_.reset();
     belt_layout_observer_.reset();
+    settle_laps_observer_.reset();
+    front_clearance_observer_.reset();
     language_observer_.reset();
     gate_observers_wired_ = false;
 
@@ -218,6 +222,10 @@ void ui_panel_belt_tension_register_callbacks() {
          }},
         {"belt_tension_names_cb",
          [](lv_event_t* /*e*/) { get_global_belt_tension_panel().handle_names_clicked(); }},
+        {"belt_tension_settle_options_cb",
+         [](lv_event_t* /*e*/) {
+             get_global_belt_tension_panel().handle_settle_options_clicked();
+         }},
         {"belt_tension_pluck_cb",
          [](lv_event_t* /*e*/) { get_global_belt_tension_panel().handle_pluck_clicked(); }},
         {"belt_tension_pluck_remeasure_cb",
@@ -292,6 +300,7 @@ void ui_panel_belt_tension_register_callbacks() {
     });
     helix::ui::BeltRetestMenu::register_callbacks();
     helix::ui::BeltNamesModal::register_callbacks();
+    helix::ui::BeltSettleModal::register_callbacks();
 
     // Initialize subjects BEFORE XML creation
     auto& panel = get_global_belt_tension_panel();
@@ -325,6 +334,8 @@ void BeltTensionPanel::init_subjects() {
                               subjects_);
     UI_MANAGED_SUBJECT_STRING(intro_caption_subject_, intro_caption_buf_, "", "bt_intro_caption",
                               subjects_);
+    UI_MANAGED_SUBJECT_STRING(settle_auto_note_subject_, settle_auto_note_buf_, "",
+                              "bt_settle_auto_note", subjects_);
 
     // Running state
     UI_MANAGED_SUBJECT_STRING(run_title_subject_, run_title_buf_, "", "bt_run_title", subjects_);
@@ -437,6 +448,8 @@ void BeltTensionPanel::deinit_subjects() {
     klippy_observer_.reset();
     max_velocity_observer_.reset();
     belt_layout_observer_.reset();
+    settle_laps_observer_.reset();
+    front_clearance_observer_.reset();
     language_observer_.reset();
     gate_observers_wired_ = false;
 
@@ -580,6 +593,14 @@ void BeltTensionPanel::on_activate() {
             settings.subject_belt_layout(), this,
             [](BeltTensionPanel* self, int) { self->refresh_names(); },
             settings.get_subjects_lifetime());
+        settle_laps_observer_ = helix::ui::observe<int>(
+            settings.subject_belt_settle_laps(), this,
+            [](BeltTensionPanel* self, int) { self->refresh_hw_sweep(); },
+            settings.get_subjects_lifetime());
+        front_clearance_observer_ = helix::ui::observe<int>(
+            settings.subject_belt_front_clearance(), this,
+            [](BeltTensionPanel* self, int) { self->refresh_hw_sweep(); },
+            settings.get_subjects_lifetime());
     }
     language_observer_ = helix::ui::observe_language_change(
         this, [](BeltTensionPanel* self) { self->refresh_names(); });
@@ -623,6 +644,7 @@ void BeltTensionPanel::on_deactivating(DeactivateReason reason) {
     hide_low_ram_dialog();
     // Left up, Identify would buzz a motor with no belt UI on screen.
     hide_names_dialog();
+    hide_settle_options();
 
     // An idle screen is not a walk-away. A sweep means nobody is touching the
     // screen, so the screensaver lands mid-measurement; the run has to survive
@@ -633,6 +655,8 @@ void BeltTensionPanel::on_deactivating(DeactivateReason reason) {
     theme_observer_.reset();
     ultrawide_observer_.reset();
     belt_layout_observer_.reset();
+    settle_laps_observer_.reset();
+    front_clearance_observer_.reset();
     language_observer_.reset();
 
     // A rebuild frees the whole widget tree without firing on_ui_destroyed(),
@@ -676,9 +700,12 @@ void BeltTensionPanel::cleanup() {
     theme_observer_.reset();
     ultrawide_observer_.reset();
     belt_layout_observer_.reset();
+    settle_laps_observer_.reset();
+    front_clearance_observer_.reset();
     language_observer_.reset();
     gate_observers_wired_ = false;
     hide_names_dialog();
+    hide_settle_options();
 
     destroy_chart();
     pluck_->stop();
@@ -1009,6 +1036,35 @@ void BeltTensionPanel::hide_names_dialog() {
     }
 }
 
+void BeltTensionPanel::handle_settle_options_clicked() {
+    if (settle_modal_.is_visible()) {
+        return;
+    }
+    refresh_settle_auto_note();
+    settle_modal_.show(lv_screen_active());
+}
+
+void BeltTensionPanel::hide_settle_options() {
+    if (settle_modal_.is_visible()) {
+        settle_modal_.hide();
+    }
+}
+
+void BeltTensionPanel::refresh_settle_auto_note() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    const bool awd = get_printer_state().get_discovery().has_awd_steppers();
+    const std::string note =
+        awd ? fmt::format(fmt::runtime(lv_tr("Auto keeps {:.0f} mm clear of this AWD printer's "
+                                             "front motors.")),
+                          helix::calibration::belt_settle::kAwdFrontClearanceMm)
+            : std::string(lv_tr("Auto adds no clearance: the laps stay inside the travel and "
+                                "over the bed."));
+    snprintf(settle_auto_note_buf_, sizeof(settle_auto_note_buf_), "%s", note.c_str());
+    lv_subject_set_string(&settle_auto_note_subject_, settle_auto_note_buf_);
+}
+
 void BeltTensionPanel::set_identify_status(int state, const std::string& text) {
     if (!subjects_initialized_) {
         return;
@@ -1216,7 +1272,7 @@ void BeltTensionPanel::begin_run(const std::vector<helix::calibration::BeltPath>
     refresh_notes();
     push_chart_data();
     start_elapsed_timer();
-    if (settle_first) {
+    if (settle_first && settle_laps_enabled()) {
         start_settle();
     } else {
         settling_ = false;
@@ -1301,6 +1357,10 @@ void BeltTensionPanel::settle_after_query(
 }
 
 void BeltTensionPanel::pluck_settle_then(std::function<void()> then) {
+    if (!settle_laps_enabled()) {
+        then();
+        return;
+    }
     const uint32_t generation = ++pluck_settle_generation_;
     pluck_settling_ = true;
     pluck_->set_preparing(true);
@@ -1386,10 +1446,25 @@ helix::calibration::BeltSettleInputs BeltTensionPanel::settle_inputs() const {
         static_cast<float>(lv_subject_get_int(motion.get_max_velocity_subject()));
     const auto& tools = ToolState::instance();
     in.tool_count = tools.has_multiple_toolheads() ? tools.tool_count() : 1;
+    const auto& discovery = ps.get_discovery();
+    const BuildVolume& volume = discovery.build_volume();
+    if (volume.plate_x_max > volume.plate_x_min && volume.plate_y_max > volume.plate_y_min) {
+        in.plate = helix::calibration::BeltSettleArea{volume.plate_x_min, volume.plate_x_max,
+                                                      volume.plate_y_min, volume.plate_y_max};
+    }
+    in.front_clearance_mm = helix::calibration::belt_front_clearance_mm(
+        SettingsManager::instance().get_belt_front_clearance(), discovery.has_awd_steppers());
     return in;
 }
 
+bool BeltTensionPanel::settle_laps_enabled() {
+    return SettingsManager::instance().get_belt_settle_laps();
+}
+
 float BeltTensionPanel::settle_seconds() const {
+    if (!settle_laps_enabled()) {
+        return 0.0f;
+    }
     const auto plan = helix::calibration::plan_belt_settle(settle_inputs());
     return plan.refusal == helix::calibration::BeltSettleRefusal::NONE ? plan.seconds : 0.0f;
 }

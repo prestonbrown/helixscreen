@@ -708,6 +708,11 @@ class MoonrakerClientMock::Impl {
     /// printer; HELIX_MOCK_OBJECTS="motors_sync" adds it to any persona). Its
     /// simulated print start then runs a motor sync after homing.
     [[nodiscard]] bool has_motors_sync() const;
+    /// [stepper_x1] / [stepper_y1] as configfile.settings reports them on an
+    /// all-wheel-drive printer, else an empty object. A persona with
+    /// motors-sync is AWD; populate_capabilities() decides, so a request
+    /// handler reads it without the discovery lock.
+    [[nodiscard]] json awd_stepper_sections() const;
     void set_config_bed_mesh_probe_count(int first, int second) {
         config_bed_mesh_probe_count_ = std::make_pair(first, second);
     }
@@ -1770,6 +1775,7 @@ class MoonrakerClientMock::Impl {
     /// ConnectionState is DISCONNECTED and must not gate sends by itself).
     std::atomic<bool> sim_link_down_{false}; ///< also read by the restart thread
     std::atomic<bool> update_manager_busy_{false};
+    std::atomic<bool> awd_steppers_{false};   ///< see awd_stepper_sections()
     mutable std::mutex update_manager_mutex_; ///< guards the entries and the job
     std::map<std::string, MockUpdateEntry> update_manager_entries_;
     struct MockUpdateJob {

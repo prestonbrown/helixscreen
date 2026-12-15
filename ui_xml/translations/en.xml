@@ -525,6 +525,8 @@
   <translation tag="Auto Belt Tension" en="Auto Belt Tension"/>
   <translation tag="Auto Cal" en="Auto Cal"/>
   <translation tag="Auto Fans" en="Auto Fans"/>
+  <translation tag="Auto adds no clearance: the laps stay inside the travel and over the bed." en="Auto adds no clearance: the laps stay inside the travel and over the bed."/>
+  <translation tag="Auto keeps {:.0f} mm clear of this AWD printer&apos;s front motors." en="Auto keeps {:.0f} mm clear of this AWD printer&apos;s front motors."/>
   <translation tag="Auto loading" en="Auto loading"/>
   <translation tag="Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand." en="Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand."/>
   <translation tag="Auto loading is off; turn it on under Print Behavior" en="Auto loading is off; turn it on under Print Behavior"/>
@@ -2208,6 +2210,7 @@
   <translation tag="Front Left" en="Front Left"/>
   <translation tag="Front Right" en="Front Right"/>
   <translation tag="Front best height" en="Front best height"/>
+  <translation tag="Front clearance" en="Front clearance"/>
   <translation tag="Front transitions" en="Front transitions"/>
   <translation tag="Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle." en="Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle."/>
   <translation tag="Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle." en="Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle."/>
@@ -2792,6 +2795,7 @@
   <translation tag="Lanes" en="Lanes"/>
   <translation tag="Language" en="Language"/>
   <translation tag="Language &amp; Time" en="Language &amp; Time"/>
+  <translation tag="Lap the bed before measuring, so a tensioner turn spreads along the belt" en="Lap the bed before measuring, so a tensioner turn spreads along the belt"/>
   <translation tag="Last 12 months" en="Last 12 months"/>
   <translation tag="Last 24 hours" en="Last 24 hours"/>
   <translation tag="Last 30 days" en="Last 30 days"/>
@@ -4499,6 +4503,7 @@
   <translation tag="Run it again" en="Run it again"/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor." en="Run it when the printer asks for it, or to troubleshoot a motor."/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts." en="Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts."/>
+  <translation tag="Run settling laps" en="Run settling laps"/>
   <translation tag="Run stopped" en="Run stopped"/>
   <translation tag="Run test sequence on all lanes" en="Run test sequence on all lanes"/>
   <translation tag="Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform." en="Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform."/>
@@ -4794,6 +4799,7 @@
   <translation tag="Settings Snapshot" en="Settings Snapshot"/>
   <translation tag="Settings reset to defaults. Restarting..." en="Settings reset to defaults. Restarting..."/>
   <translation tag="Settling belts" en="Settling belts"/>
+  <translation tag="Settling laps" en="Settling laps"/>
   <translation tag="Settling the belts" en="Settling the belts"/>
   <translation tag="Setup" en="Setup"/>
   <translation tag="Setup Timelapse" en="Setup Timelapse"/>
@@ -6055,6 +6061,7 @@
   <translation tag="Turn off bypass mode to load from a lane" en="Turn off bypass mode to load from a lane"/>
   <translation tag="Turn off detection" en="Turn off detection"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." en="Turn off flow calibration for this print, or use a larger nozzle."/>
+  <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." en="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync."/>
   <translation tag="Turn on the lights your light buttons control" en="Turn on the lights your light buttons control"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." en="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" en="Turn the extruder heater off after a load or unload finishes"/>

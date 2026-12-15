@@ -525,6 +525,8 @@
   <translation tag="Auto Belt Tension" zh="自动皮带张紧"/>
   <translation tag="Auto Cal" zh="自动校准"/>
   <translation tag="Auto Fans" zh="自动风扇"/>
+  <translation tag="Auto adds no clearance: the laps stay inside the travel and over the bed." zh="自动不额外留出间距：绕圈保持在行程范围内并位于热床上方。"/>
+  <translation tag="Auto keeps {:.0f} mm clear of this AWD printer&apos;s front motors." zh="自动会与这台 AWD 打印机的前部电机保持 {:.0f} mm 距离。"/>
   <translation tag="Auto loading" zh="自动装料"/>
   <translation tag="Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand." zh="此工具头的自动装料已关闭。请在“打印行为”中开启，或手动装入耗材。"/>
   <translation tag="Auto loading is off; turn it on under Print Behavior" zh="自动装料已关闭；请在“打印行为”中开启"/>
@@ -2208,6 +2210,7 @@
   <translation tag="Front Left" zh="左前"/>
   <translation tag="Front Right" zh="右前"/>
   <translation tag="Front best height" zh="前面最佳高度"/>
+  <translation tag="Front clearance" zh="前部间距"/>
   <translation tag="Front transitions" zh="前侧过渡"/>
   <translation tag="Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle." zh="前侧，从最左或最右打光：左边的停顿和右边的慢速点。非常细微。"/>
   <translation tag="Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle." zh="前面，从最左侧或最右侧打光：慢速中段、暂停、慢速点。非常细微。"/>
@@ -2792,6 +2795,7 @@
   <translation tag="Lanes" zh="耗材通道"/>
   <translation tag="Language" zh="语言"/>
   <translation tag="Language &amp; Time" zh="语言与时间"/>
+  <translation tag="Lap the bed before measuring, so a tensioner turn spreads along the belt" zh="测量前沿热床绕圈，让张紧器的调整沿皮带分布开"/>
   <translation tag="Last 12 months" zh="最近 12 个月"/>
   <translation tag="Last 24 hours" zh="最近 24 小时"/>
   <translation tag="Last 30 days" zh="最近 30 天"/>
@@ -4499,6 +4503,7 @@
   <translation tag="Run it again" zh="再次运行"/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor." zh="在打印机提示时运行，或用于排查电机问题。"/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts." zh="在打印机提示时运行，或用于排查电机问题。中途停止会让固件一直等待，直到 Klipper 重启。"/>
+  <translation tag="Run settling laps" zh="运行磨合绕圈"/>
   <translation tag="Run stopped" zh="运行已停止"/>
   <translation tag="Run test sequence on all lanes" zh="在所有耗材通道运行测试流程"/>
   <translation tag="Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform." zh="在本打印机的终端中运行 HelixScreen 安装程序并加上 --update。扫码获取适用于你的平台的命令。"/>
@@ -4794,6 +4799,7 @@
   <translation tag="Settings Snapshot" zh="设置快照"/>
   <translation tag="Settings reset to defaults. Restarting..." zh="设置已重置为默认值。正在重启..."/>
   <translation tag="Settling belts" zh="正在稳定皮带"/>
+  <translation tag="Settling laps" zh="磨合绕圈"/>
   <translation tag="Settling the belts" zh="正在磨合皮带"/>
   <translation tag="Setup" zh="设置向导"/>
   <translation tag="Setup Timelapse" zh="设置延时摄影"/>
@@ -6055,6 +6061,7 @@
   <translation tag="Turn off bypass mode to load from a lane" zh="请关闭旁通模式后再从耗材通道装载"/>
   <translation tag="Turn off detection" zh="关闭检测"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." zh="请为本次打印关闭流量校准，或使用更大的喷嘴。"/>
+  <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." zh="如果工具头无法安全地绕热床移动，请关闭。请先自行磨合皮带，例如使用 motors-sync。"/>
   <translation tag="Turn on the lights your light buttons control" zh="开启灯光按钮所控制的灯光"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." zh="屏幕休眠时关闭腔室灯，唤醒时重新打开。仅限打印机空闲时。"/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" zh="加载或卸载完成后关闭挤出机加热器"/>

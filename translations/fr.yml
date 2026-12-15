@@ -561,6 +561,8 @@ translations:
   Auto Bed Mesh: Maillage auto du plateau
   Auto Cal: Cal auto
   Auto Fans: Ventilateurs automatiques
+  'Auto adds no clearance: the laps stay inside the travel and over the bed.': 'Auto n''ajoute aucune marge : les tours restent dans la course et au-dessus du plateau.'
+  Auto keeps {:.0f} mm clear of this AWD printer's front motors.: 'Auto garde {:.0f} mm de marge devant les moteurs avant de cette imprimante AWD.'
   Auto loading: "Chargement automatique"
   Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand.: "Le chargement automatique est désactivé pour cette tête d'outil. Activez-le dans Comportement d'impression, ou chargez le filament à la main."
   Auto loading is off; turn it on under Print Behavior: "Chargement automatique désactivé ; activez-le dans Comportement d'impression"
@@ -2320,6 +2322,7 @@ translations:
   Front Left: 'Avant gauche'
   Front Right: 'Avant droit'
   Front best height: "Meilleure hauteur à l'avant"
+  Front clearance: 'Marge avant'
   Front transitions: Transitions de l'avant
   'Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle.': "Avant, éclairé depuis l'extrême gauche ou droite : la pause à gauche et le point lent à droite. Très subtil."
   'Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle.': "Avant, éclairé depuis l'extrême gauche ou droite : le milieu lent, la pause, le point lent. Très subtil."
@@ -2923,6 +2926,7 @@ translations:
   Language: Langue
   Language & Time: Langue et heure
   # Source: history_dashboard_panel.xml:114
+  Lap the bed before measuring, so a tensioner turn spreads along the belt: 'Faire des tours du plateau avant la mesure, pour qu''un tour de tendeur se répartisse le long de la courroie'
   Last 12 months: '12 derniers mois'
   Last 24 hours: '24 dernières heures'
   Last 30 days: '30 derniers jours'
@@ -4650,6 +4654,7 @@ translations:
   Run it when the printer asks for it, or to troubleshoot a motor.: "Lancez-la quand l'imprimante la demande, ou pour diagnostiquer un moteur."
   ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
   : "Lancez-la quand l'imprimante la demande, ou pour diagnostiquer un moteur. Un passage arrêté à mi-chemin laisse le firmware en attente jusqu'au redémarrage de Klipper."
+  Run settling laps: 'Faire des tours de mise en place'
   Run stopped: 'Exécution arrêtée'
   Run test sequence on all lanes: 'Exécuter la séquence de test sur toutes les voies'
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: Lancez l'installateur HelixScreen avec --update depuis un terminal sur cette imprimante. Scannez pour obtenir la commande adaptée à votre plateforme.
@@ -4952,6 +4957,7 @@ translations:
   Settings Snapshot: Instantané des paramètres
   Settings reset to defaults. Restarting...: Paramètres réinitialisés par défaut. Redémarrage...
   Settling belts: 'Mise en place des courroies'
+  Settling laps: 'Tours de mise en place'
   Settling the belts: 'Mise en place des courroies'
   Setup: 'Configuration'
   Setup Timelapse: Configurer le timelapse
@@ -6301,6 +6307,7 @@ translations:
   Turn off bypass mode to load from a lane: 'Désactivez le mode bypass pour charger depuis une voie'
   Turn off detection: Désactiver la détection
   Turn off flow calibration for this print, or use a larger nozzle.: 'Désactivez la calibration du débit pour cette impression, ou utilisez une buse plus grande.'
+  Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'Désactivez si la tête d''outil ne peut pas faire le tour du plateau sans risque. Mettez d''abord les courroies en place vous-même, par exemple avec motors-sync.'
   Turn on the lights your light buttons control: Allume les lumières que vos boutons lumière contrôlent
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Éteint l''éclairage de la chambre quand l''écran se met en veille et le rallume au réveil. Imprimante inactive seulement.'
   Turn the extruder heater off after a load or unload finishes: Éteindre le chauffage de l'extrudeur après un chargement ou un déchargement

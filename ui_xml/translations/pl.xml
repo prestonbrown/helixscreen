@@ -564,6 +564,8 @@
   <translation tag="Auto Belt Tension" pl="Automatyczne napięcie pasków"/>
   <translation tag="Auto Cal" pl="Auto kal."/>
   <translation tag="Auto Fans" pl="Auto wentylatory"/>
+  <translation tag="Auto adds no clearance: the laps stay inside the travel and over the bed." pl="Auto nie dodaje odstępu: okrążenia mieszczą się w zakresie ruchu i nad stołem."/>
+  <translation tag="Auto keeps {:.0f} mm clear of this AWD printer&apos;s front motors." pl="Auto trzyma {:.0f} mm od przednich silników tej drukarki AWD."/>
   <translation tag="Auto loading" pl="Automatyczne ładowanie"/>
   <translation tag="Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand." pl="Automatyczne ładowanie jest wyłączone dla tej głowicy. Włącz je w Zachowanie druku albo załaduj filament ręcznie."/>
   <translation tag="Auto loading is off; turn it on under Print Behavior" pl="Automatyczne ładowanie wyłączone; włącz je w Zachowanie druku"/>
@@ -2256,6 +2258,7 @@
   <translation tag="Front Left" pl="Przód lewy"/>
   <translation tag="Front Right" pl="Przód prawy"/>
   <translation tag="Front best height" pl="Najlepsza wysokość z przodu"/>
+  <translation tag="Front clearance" pl="Odstęp z przodu"/>
   <translation tag="Front transitions" pl="Przejścia z przodu"/>
   <translation tag="Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle." pl="Z przodu, oświetlone z lewej lub prawej strony: pauza po lewej i wolne miejsce po prawej. Bardzo subtelne."/>
   <translation tag="Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle." pl="Z przodu, oświetlone z lewej lub prawej strony: wolny środek, pauza, wolne miejsce. Bardzo subtelne."/>
@@ -2840,6 +2843,7 @@
   <translation tag="Lanes" pl="Tory"/>
   <translation tag="Language" pl="Język"/>
   <translation tag="Language &amp; Time" pl="Język i czas"/>
+  <translation tag="Lap the bed before measuring, so a tensioner turn spreads along the belt" pl="Przed pomiarem objedź stół, aby obrót napinacza rozszedł się po pasku"/>
   <translation tag="Last 12 months" pl="Ostatnie 12 miesięcy"/>
   <translation tag="Last 24 hours" pl="Ostatnie 24 godziny"/>
   <translation tag="Last 30 days" pl="Ostatnie 30 dni"/>
@@ -4559,6 +4563,7 @@
   <translation tag="Run it again" pl="Uruchom ponownie"/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor." pl="Uruchom, gdy drukarka o to poprosi, lub aby zdiagnozować silnik."/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts." pl="Uruchom, gdy drukarka o to poprosi, lub aby zdiagnozować silnik. Przebieg zatrzymany w połowie zostawia firmware w oczekiwaniu do restartu Klippera."/>
+  <translation tag="Run settling laps" pl="Wykonaj okrążenia układające"/>
   <translation tag="Run stopped" pl="Przebieg zatrzymany"/>
   <translation tag="Run test sequence on all lanes" pl="Uruchom sekwencję testową na wszystkich torach"/>
   <translation tag="Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform." pl="Uruchom instalator HelixScreen z --update z terminala tej drukarki. Zeskanuj, aby zobaczyć polecenie dla twojej platformy."/>
@@ -4854,6 +4859,7 @@
   <translation tag="Settings Snapshot" pl="Migawka ustawień"/>
   <translation tag="Settings reset to defaults. Restarting..." pl="Przywrócono ustawienia domyślne. Restart..."/>
   <translation tag="Settling belts" pl="Układanie się pasów"/>
+  <translation tag="Settling laps" pl="Okrążenia układające"/>
   <translation tag="Settling the belts" pl="Układanie pasków"/>
   <translation tag="Setup" pl="Konfiguracja"/>
   <translation tag="Setup Timelapse" pl="Konfiguruj timelapse"/>
@@ -6121,6 +6127,7 @@
   <translation tag="Turn off bypass mode to load from a lane" pl="Wyłącz tryb obejścia, aby ładować z toru"/>
   <translation tag="Turn off detection" pl="Wyłącz wykrywanie"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." pl="Wyłącz kalibrację przepływu dla tego wydruku albo użyj większej dyszy."/>
+  <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." pl="Wyłącz, jeśli głowica nie może bezpiecznie objechać stołu. Najpierw ułóż paski samodzielnie, na przykład przez motors-sync."/>
   <translation tag="Turn on the lights your light buttons control" pl="Włącz oświetlenie sterowane przyciskami światła"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." pl="Gasi światło komory po uśpieniu ekranu i zapala je po wybudzeniu. Tylko przy bezczynnej drukarce."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" pl="Wyłączaj grzałkę ekstrudera po zakończeniu ładowania lub rozładowania"/>

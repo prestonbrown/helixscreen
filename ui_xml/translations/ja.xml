@@ -525,6 +525,8 @@
   <translation tag="Auto Belt Tension" ja="ベルト自動張り調整"/>
   <translation tag="Auto Cal" ja="自動キャリブレーション"/>
   <translation tag="Auto Fans" ja="自動ファン"/>
+  <translation tag="Auto adds no clearance: the laps stay inside the travel and over the bed." ja="自動では余白を追加しません。周回は可動範囲内かつベッドの上に収まります。"/>
+  <translation tag="Auto keeps {:.0f} mm clear of this AWD printer&apos;s front motors." ja="自動では、このAWDプリンターの前側モーターから{:.0f} mm離します。"/>
   <translation tag="Auto loading" ja="自動ロード"/>
   <translation tag="Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand." ja="このツールヘッドの自動ロードはオフです。印刷時の動作でオンにするか、フィラメントを手動でロードしてください。"/>
   <translation tag="Auto loading is off; turn it on under Print Behavior" ja="自動ロードがオフです。印刷時の動作でオンにしてください"/>
@@ -2208,6 +2210,7 @@
   <translation tag="Front Left" ja="左手前"/>
   <translation tag="Front Right" ja="右手前"/>
   <translation tag="Front best height" ja="手前の最適な高さ"/>
+  <translation tag="Front clearance" ja="前側の余白"/>
   <translation tag="Front transitions" ja="手前の切り替わり"/>
   <translation tag="Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle." ja="手前、左端または右端から照明: 左の停止と右の低速部分。非常に微妙です。"/>
   <translation tag="Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle." ja="手前、左右の端から照らして: 遅い中央部、一時停止、遅い箇所。とてもわずかです。"/>
@@ -2792,6 +2795,7 @@
   <translation tag="Lanes" ja="レーン"/>
   <translation tag="Language" ja="言語"/>
   <translation tag="Language &amp; Time" ja="言語と時刻"/>
+  <translation tag="Lap the bed before measuring, so a tensioner turn spreads along the belt" ja="測定前にベッド上を周回し、テンショナーの調整をベルト全体になじませます"/>
   <translation tag="Last 12 months" ja="過去12か月"/>
   <translation tag="Last 24 hours" ja="過去24時間"/>
   <translation tag="Last 30 days" ja="過去30日間"/>
@@ -4499,6 +4503,7 @@
   <translation tag="Run it again" ja="もう一度実行"/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor." ja="プリンターに求められたとき、またはモーターの不具合を調べるときに実行してください。"/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts." ja="プリンターに求められたとき、またはモーターの不具合を調べるときに実行してください。途中で停止すると、Klipperが再起動するまでファームウェアは待機したままになります。"/>
+  <translation tag="Run settling laps" ja="なじませ周回を行う"/>
   <translation tag="Run stopped" ja="実行を停止しました"/>
   <translation tag="Run test sequence on all lanes" ja="全レーンでテストシーケンスを実行"/>
   <translation tag="Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform." ja="このプリンターのターミナルで HelixScreen インストーラーを --update 付きで実行してください。プラットフォーム別のコマンドはスキャンして確認できます。"/>
@@ -4794,6 +4799,7 @@
   <translation tag="Settings Snapshot" ja="設定スナップショット"/>
   <translation tag="Settings reset to defaults. Restarting..." ja="設定をデフォルトにリセットしました。再起動中..."/>
   <translation tag="Settling belts" ja="ベルトをなじませ中"/>
+  <translation tag="Settling laps" ja="なじませ周回"/>
   <translation tag="Settling the belts" ja="ベルトをなじませています"/>
   <translation tag="Setup" ja="セットアップ"/>
   <translation tag="Setup Timelapse" ja="タイムラプスを設定"/>
@@ -6055,6 +6061,7 @@
   <translation tag="Turn off bypass mode to load from a lane" ja="レーンから装填するにはバイパスモードをオフにしてください"/>
   <translation tag="Turn off detection" ja="検出をオフにする"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." ja="この印刷のフローキャリブレーションをオフにするか、より大きいノズルを使ってください。"/>
+  <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." ja="ツールヘッドが安全にベッドを周回できない場合はオフにします。先にmotors-syncなどで自分でベルトをなじませてください。"/>
   <translation tag="Turn on the lights your light buttons control" ja="ライトボタンが操作するライトを点灯します"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." ja="画面がスリープするとチャンバーライトを消し、復帰時に再び点灯します。プリンターがアイドル時のみ。"/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ja="装填または排出の完了後にエクストルーダーヒーターをオフにします"/>

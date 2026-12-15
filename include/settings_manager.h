@@ -1125,6 +1125,29 @@ class SettingsManager {
         return settings_.subject(Key::BeltLayout);
     }
 
+    /// Whether Belt Tension runs its settling laps before a sweep or a pluck.
+    bool get_belt_settle_laps() const {
+        return settings_.get_bool(Key::BeltSettleLaps);
+    }
+    void set_belt_settle_laps(bool enabled) {
+        settings_.set(Key::BeltSettleLaps, enabled ? 1 : 0);
+    }
+    lv_subject_t* subject_belt_settle_laps() {
+        return settings_.subject(Key::BeltSettleLaps);
+    }
+
+    /// mm the settling laps keep behind the front of the travel; 0 = Auto.
+    /// Resolve it with helix::calibration::belt_front_clearance_mm().
+    int get_belt_front_clearance() const {
+        return settings_.get(Key::BeltFrontClearance);
+    }
+    void set_belt_front_clearance(int mm) {
+        settings_.set(Key::BeltFrontClearance, mm);
+    }
+    lv_subject_t* subject_belt_front_clearance() {
+        return settings_.subject(Key::BeltFrontClearance);
+    }
+
     // =========================================================================
     // TEMPERATURE GRAPH
     // =========================================================================
@@ -1266,6 +1289,8 @@ class SettingsManager {
         DetectionPolicyU1,
         ZOffsetSaveMode,
         BeltLayout,
+        BeltSettleLaps,
+        BeltFrontClearance,
         TempGraphShowMcu,
         TempGraphShowHost,
         TempGraphShowDrivers,

@@ -5,6 +5,7 @@
 
 #include "ui_belt_names_modal.h"
 #include "ui_belt_retest_menu.h"
+#include "ui_belt_settle_modal.h"
 #include "ui_calibration_holds.h"
 #include "ui_widget_ref.h"
 
@@ -189,6 +190,8 @@ class BeltTensionPanel : public OverlayBase {
     // Which belt is which
     /// Open the "Which belt is which?" dialog.
     void handle_names_clicked();
+    /// Open the settling-laps options (skip them, front clearance).
+    void handle_settle_options_clicked();
     /// Start: Pluck belts. Opens the pluck mode on the stream the gate checked.
     void handle_pluck_clicked();
     /// The pluck mode's Cancel and Done: stop listening, back to START.
@@ -283,8 +286,11 @@ class BeltTensionPanel : public OverlayBase {
     /// The laps' inputs from the printer's limits, homing origin, max velocity
     /// and homed axes, with the probe point from sweep_cfg_.
     [[nodiscard]] helix::calibration::BeltSettleInputs settle_inputs() const;
-    /// Seconds the laps take on this printer; 0 when they cannot be planned.
+    /// Seconds the laps take on this printer; 0 when they cannot be planned
+    /// or the user turned them off.
     [[nodiscard]] float settle_seconds() const;
+    /// Whether the laps run before a sweep or a pluck (the per-printer setting).
+    [[nodiscard]] static bool settle_laps_enabled();
     void on_sweep_progress(int percent, float freq_hz);
     void on_sweep_complete(helix::calibration::BeltPath path,
                            helix::calibration::BeltResponse response);
@@ -357,6 +363,9 @@ class BeltTensionPanel : public OverlayBase {
     void refresh_peak_lines(const helix::calibration::BeltComparison& cmp);
     void set_identify_status(int state, const std::string& text);
     void hide_names_dialog();
+    void hide_settle_options();
+    /// bt_settle_auto_note: what Auto clearance means on this printer.
+    void refresh_settle_auto_note();
     /// RESULTS keeps the notes' ages current on this timer.
     void start_note_age_timer();
     /// bt_run_title for the path sweeping now; the laps keep their own.
@@ -462,6 +471,8 @@ class BeltTensionPanel : public OverlayBase {
     /// The intro's caption: when the belts were last compared.
     helix::Subject intro_caption_subject_{};
     char intro_caption_buf_[96] = {};
+    helix::Subject settle_auto_note_subject_{};
+    char settle_auto_note_buf_[160] = {};
 
     helix::Subject run_title_subject_{};
     char run_title_buf_[96] = {};
@@ -560,6 +571,9 @@ class BeltTensionPanel : public OverlayBase {
     ObserverGuard theme_observer_;
     ObserverGuard ultrawide_observer_;
     ObserverGuard belt_layout_observer_;
+    /// The estimates count the laps, so both settings refresh them.
+    ObserverGuard settle_laps_observer_;
+    ObserverGuard front_clearance_observer_;
     ObserverGuard language_observer_;
     bool gate_observers_wired_ = false;
 
@@ -626,6 +640,7 @@ class BeltTensionPanel : public OverlayBase {
     helix::ui::BeltRetestMenu retest_menu_;
     /// "Which belt is which?", reshown on each open.
     helix::ui::BeltNamesModal names_modal_;
+    helix::ui::BeltSettleModal settle_modal_;
     /// Close the Re-test menu and drop its callback, so nothing it dispatches
     /// later can start a sweep.
     void hide_retest_menu();

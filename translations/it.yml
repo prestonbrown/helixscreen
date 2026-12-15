@@ -561,6 +561,8 @@ translations:
   Auto Bed Mesh: Mesh piano automatica
   Auto Cal: Cal. auto
   Auto Fans: Ventilatori automatici
+  'Auto adds no clearance: the laps stay inside the travel and over the bed.': 'Auto non aggiunge margine: i giri restano entro la corsa e sopra il piano.'
+  Auto keeps {:.0f} mm clear of this AWD printer's front motors.: 'Auto tiene {:.0f} mm di distanza dai motori anteriori di questa stampante AWD.'
   Auto loading: "Caricamento automatico"
   Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand.: "Il caricamento automatico è disattivato per questa testina. Attivalo in Comportamento di stampa o carica il filamento a mano."
   Auto loading is off; turn it on under Print Behavior: "Caricamento automatico disattivato; attivalo in Comportamento di stampa"
@@ -2320,6 +2322,7 @@ translations:
   Front Left: 'Davanti sinistra'
   Front Right: 'Davanti destra'
   Front best height: "Altezza migliore davanti"
+  Front clearance: 'Margine anteriore'
   Front transitions: Transizioni del fronte
   'Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle.': 'Fronte, illuminato da sinistra o destra estrema: la pausa a sinistra e il punto lento a destra. Molto sottile.'
   'Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle.': "Davanti, illuminato da molto a sinistra o a destra: il centro lento, la pausa, il punto lento. Molto sottile."
@@ -2923,6 +2926,7 @@ translations:
   Language: Lingua
   Language & Time: Lingua e ora
   # Source: history_dashboard_panel.xml:114
+  Lap the bed before measuring, so a tensioner turn spreads along the belt: 'Fai dei giri sul piano prima di misurare, così un giro del tenditore si distribuisce lungo la cinghia'
   Last 12 months: 'Ultimi 12 mesi'
   Last 24 hours: 'Ultime 24 ore'
   Last 30 days: 'Ultimi 30 giorni'
@@ -4650,6 +4654,7 @@ translations:
   Run it when the printer asks for it, or to troubleshoot a motor.: "Eseguila quando la stampante lo richiede o per diagnosticare un motore."
   ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
   : "Eseguila quando la stampante lo richiede o per diagnosticare un motore. Un'esecuzione interrotta a metà lascia il firmware in attesa finché Klipper non si riavvia."
+  Run settling laps: 'Esegui giri di assestamento'
   Run stopped: 'Esecuzione fermata'
   Run test sequence on all lanes: 'Esegui la sequenza di test su tutte le corsie'
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: Esegui l'installer di HelixScreen con --update da un terminale su questa stampante. Scansiona per il comando della tua piattaforma.
@@ -4952,6 +4957,7 @@ translations:
   Settings Snapshot: Istantanea delle impostazioni
   Settings reset to defaults. Restarting...: Impostazioni ripristinate ai valori predefiniti. Riavvio...
   Settling belts: 'Assestamento cinghie'
+  Settling laps: 'Giri di assestamento'
   Settling the belts: 'Assestamento delle cinghie'
   Setup: 'Configurazione'
   Setup Timelapse: Configura timelapse
@@ -6301,6 +6307,7 @@ translations:
   Turn off bypass mode to load from a lane: 'Disattiva la modalità bypass per caricare da una corsia'
   Turn off detection: Disattiva rilevamento
   Turn off flow calibration for this print, or use a larger nozzle.: 'Disattiva la calibrazione del flusso per questa stampa, oppure usa un ugello più grande.'
+  Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'Disattiva se la testina non può girare intorno al piano in sicurezza. Assesta prima le cinghie da solo, per esempio con motors-sync.'
   Turn on the lights your light buttons control: Accende le luci controllate dai pulsanti luce
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Spegne la luce della camera quando lo schermo va in standby e la riaccende al risveglio. Solo con stampante inattiva.'
   Turn the extruder heater off after a load or unload finishes: Spegni il riscaldatore dell'estrusore al termine di un caricamento o scaricamento
