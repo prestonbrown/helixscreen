@@ -128,25 +128,40 @@ TEST_CASE_METHOD(helix::ThermistorConfigFixture,
 TEST_CASE_METHOD(helix::ThermistorConfigFixture,
                  "ThermistorWidget: config field omitted from JSON when empty",
                  "[thermistor][panel_widget]") {
-    setup_empty_config();
+    // One tile saved with an empty config object, one with a real one.
+    setup_with_widgets(json::array({
+        {{"id", "thermistor:1"},
+         {"enabled", true},
+         {"config", json::object()},
+         {"col", 0},
+         {"row", 0}},
+        {{"id", "thermistor:2"},
+         {"enabled", true},
+         {"config", {{"sensor", "temperature_sensor chamber"}}},
+         {"col", 1},
+         {"row", 0}},
+    }));
     PanelWidgetConfig wc("home", config);
     wc.load();
     wc.save();
 
-    // "No config key anywhere" stopped being the invariant once the shipped
-    // default layout began attaching one to an anchor — print_status ships as
-    // Detailed in both orientations. What must still hold is the thing this
-    // test is named for: an EMPTY config is omitted rather than serialised as
-    // an empty object.
-    auto& root = get_data()["printers"]["default"]["panel_widgets"]["home"];
-    auto& saved = root["pages"][0]["widgets"];
-    for (const auto& item : saved) {
-        CAPTURE(item["id"].get<std::string>());
-        if (item.contains("config")) {
-            REQUIRE(item["config"].is_object());
-            REQUIRE_FALSE(item["config"].empty());
+    const json& saved =
+        get_data()["printers"]["default"]["panel_widgets"]["home"]["pages"][0]["widgets"];
+    auto find = [&saved](const std::string& id) -> const json* {
+        for (const auto& item : saved) {
+            if (item.contains("id") && item["id"] == id) {
+                return &item;
+            }
         }
-    }
+        return nullptr;
+    };
+    const json* empty_tile = find("thermistor:1");
+    const json* sensor_tile = find("thermistor:2");
+    REQUIRE(empty_tile != nullptr);
+    REQUIRE(sensor_tile != nullptr);
+    CHECK_FALSE(empty_tile->contains("config"));
+    REQUIRE(sensor_tile->contains("config"));
+    CHECK((*sensor_tile)["config"] == json{{"sensor", "temperature_sensor chamber"}});
 }
 
 TEST_CASE_METHOD(helix::ThermistorConfigFixture,
