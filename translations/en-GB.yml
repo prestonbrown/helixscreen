@@ -3330,6 +3330,7 @@ translations:
   Motors disabled: ''
   Motors stay on while a print is active: ''
   Motors were asked to step too fast: ''
+  Mount {} first. This printer's probe reads only with that tool.: ''
   'Mounted: {}': ''
   Move: ''
   Move before homing: ''

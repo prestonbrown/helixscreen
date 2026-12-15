@@ -246,6 +246,7 @@ TEST_CASE("tool offsets: the ZR's are read-only, from t<n>_offset",
     CHECK_FALSE(to_::supports_per_tool_offsets(hw));
     CHECK(to_::set_tool_offset_gcode(hw, Axis::Z, 1, 50).empty());
     CHECK(to_::probe_reference_tool(hw) == std::optional<int>(0));
+    CHECK(to_::probe_needs_reference_mounted(hw));
 
     const json frame = {{"save_variables",
                          {{"variables",

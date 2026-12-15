@@ -3299,6 +3299,7 @@ translations:
   "Motors disabled": "Motorlar devre dışı bırakıldı"
   "Motors stay on while a print is active": "Baskı sırasında motorlar açık kalır"
   "Motors were asked to step too fast": "Motorların adım hızı sınırı aşıldı"
+  Mount {} first. This printer's probe reads only with that tool.: "Önce {} takın. Bu yazıcının probu yalnızca o baskı kafasıyla ölçüm yapar."
   "Mounted: {}": "Bağlı: {}"
   "Move": "Hareket Ettir"
   "Move before homing": "Referanslama öncesi hareket"

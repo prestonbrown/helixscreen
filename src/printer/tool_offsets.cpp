@@ -54,6 +54,9 @@ struct Provider {
     /// on this axis for SAVE_CONFIG, or empty when nothing can move the axis
     /// without staging it. nullptr on every model that needs none.
     std::string (*stage_gcode)(Axis axis, int tool_index) = nullptr;
+    /// The probe reads only with probe_reference_tool mounted, so a calibration
+    /// with any other tool, or none, is refused rather than asked about.
+    bool probe_needs_reference_mounted = false;
 };
 
 namespace {
@@ -410,7 +413,7 @@ const std::vector<Provider>& providers() {
         // other heads' offsets are measured against it.
         {"WonderMaker ZR save_variables", &helix::toolchanger_addon::wondermaker_zr_present,
          &supports_axis_all, &status_objects_none, &read_wondermaker_zr, nullptr, nullptr, nullptr,
-         false, nullptr, 0},
+         false, nullptr, 0, /*stage_gcode=*/nullptr, /*probe_needs_reference_mounted=*/true},
         {"TOOL_OFFSET macro", &detect_tool_offset_macro, &supports_axis_all,
          &status_objects_tool_offset_macro, &read_tool_offset_macro, nullptr,
          &set_tool_offset_macro, &save_tool_offset_macro, false, &activate_tool_offset_macro, -1},
@@ -559,6 +562,11 @@ std::optional<int> probe_reference_tool(const PrinterDiscovery& hw) {
         return std::nullopt;
     }
     return p->probe_reference_tool;
+}
+
+bool probe_needs_reference_mounted(const PrinterDiscovery& hw) {
+    const Provider* p = match(hw);
+    return p && p->probe_reference_tool >= 0 && p->probe_needs_reference_mounted;
 }
 
 std::string provider_name(const PrinterDiscovery& hw) {

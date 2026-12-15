@@ -3213,6 +3213,7 @@
   <translation tag="Motors disabled" nl="Motoren uitgeschakeld"/>
   <translation tag="Motors stay on while a print is active" nl="Motoren blijven aan zolang er een print loopt"/>
   <translation tag="Motors were asked to step too fast" nl="Motoren moesten te snel stappen"/>
+  <translation tag="Mount {} first. This printer&apos;s probe reads only with that tool." nl="Monteer eerst {}. De probe van deze printer meet alleen met die tool."/>
   <translation tag="Mounted: {}" nl="Gekoppeld: {}"/>
   <translation tag="Move" nl="Bewegen"/>
   <translation tag="Move before homing" nl="Bewegen vóór homen"/>

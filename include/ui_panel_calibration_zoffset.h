@@ -247,8 +247,9 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     void begin_probe_sequence(); ///< Start homing/probing (called after warming or directly)
     void adjust_z(float delta);
     void send_accept();
-    /// The mounted-tool question will ask before this start (one shared probe, another tool
-    /// mounted).
+    /// The mounted tool decides this start before the bed question: the mounted-tool
+    /// question asks (one shared probe, another tool mounted), or the start is refused
+    /// (the probe reads only with its own tool).
     [[nodiscard]] bool mounted_tool_question_due() const;
     void send_abort();
     void send_bed_off();

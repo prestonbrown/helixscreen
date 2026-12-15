@@ -573,10 +573,27 @@ void ZOffsetCalibrationPanel::start_calibration() {
     ensure_bed_clear_then(lifetime_.token(), [this]() { start_once_bed_clear(); });
 }
 
+/// Whether a start may go ahead with the tool now on the carriage.
+static zoffset_cal::ToolGate mounted_tool_gate(ZOffsetCalibrationStrategy strategy) {
+    const auto& hw = get_printer_state().get_discovery();
+    // Compared as heads: the reference is a printer tool, and where tools are
+    // lanes the mounted lane stands for the head it sits in.
+    return zoffset_cal::mounted_reference_gate(strategy, tool_offsets::probe_reference_tool(hw),
+                                               ToolState::instance(),
+                                               tool_offsets::probe_needs_reference_mounted(hw));
+}
+
+/// Shown when the probe reads only with @p reference_tool mounted, and it is not.
+static std::string reference_tool_refusal(int reference_tool) {
+    const std::string reference = helix::ui::active_head_name_label(
+        ToolState::instance().head_identity_for_offset_tool(reference_tool));
+    return fmt::format(fmt::runtime(lv_tr("Mount {} first. This printer's probe reads only with "
+                                          "that tool.")),
+                       reference);
+}
+
 bool ZOffsetCalibrationPanel::mounted_tool_question_due() const {
-    const auto reference = tool_offsets::probe_reference_tool(get_printer_state().get_discovery());
-    return zoffset_cal::mounted_reference_gate(run_strategy(), reference, ToolState::instance()) ==
-           zoffset_cal::ToolGate::ConfirmFirst;
+    return mounted_tool_gate(run_strategy()) != zoffset_cal::ToolGate::Proceed;
 }
 
 void ZOffsetCalibrationPanel::open_for_run(IMoonrakerAPI* api, int step_index, int step_count,
@@ -695,19 +712,21 @@ void ZOffsetCalibrationPanel::start_once_bed_clear() {
         return; // the mounted-tool question is already on screen
     }
 
-    // A tool changer's probe offset can belong to one tool. Asking rather than
-    // mounting it keeps a calibration entry from starting a tool change.
-    PrinterState& ps = get_printer_state();
-    // Compared as heads: the reference is a printer tool, and where tools are
-    // lanes the mounted lane stands for the head it sits in.
-    const auto reference = tool_offsets::probe_reference_tool(ps.get_discovery());
-    const auto& tools = ToolState::instance();
-    if (zoffset_cal::mounted_reference_gate(run_strategy(), reference, tools) ==
-        zoffset_cal::ToolGate::ConfirmFirst) {
-        confirm_tool_then_start(*reference, tools.active_tool_index());
+    // A tool changer's probe offset can belong to one tool. Asking or refusing
+    // rather than mounting it keeps a calibration entry from starting a tool change.
+    const auto gate = mounted_tool_gate(run_strategy());
+    if (gate == zoffset_cal::ToolGate::Proceed) {
+        begin_calibration();
         return;
     }
-    begin_calibration();
+    const auto reference = tool_offsets::probe_reference_tool(get_printer_state().get_discovery());
+    if (gate == zoffset_cal::ToolGate::Refuse) {
+        spdlog::warn("[ZOffsetCal] Refusing to start: the probe reads only with tool {} mounted",
+                     *reference);
+        on_calibration_result(false, reference_tool_refusal(*reference));
+        return;
+    }
+    confirm_tool_then_start(*reference, ToolState::instance().active_tool_index());
 }
 
 void ZOffsetCalibrationPanel::confirm_tool_then_start(int reference_tool, int active_tool) {

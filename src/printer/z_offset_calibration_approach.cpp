@@ -14,17 +14,20 @@
 namespace helix::zoffset_cal {
 
 ToolGate reference_tool_gate(ZOffsetCalibrationStrategy strategy, std::optional<int> reference_tool,
-                             int active_tool) {
-    if (strategy == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED || !reference_tool) {
+                             int active_tool, bool reference_required) {
+    if (strategy == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED || !reference_tool ||
+        active_tool == *reference_tool) {
         return ToolGate::Proceed;
     }
-    return active_tool == *reference_tool ? ToolGate::Proceed : ToolGate::ConfirmFirst;
+    return reference_required ? ToolGate::Refuse : ToolGate::ConfirmFirst;
 }
 
 ToolGate mounted_reference_gate(ZOffsetCalibrationStrategy strategy,
-                                std::optional<int> reference_tool, const ToolState& tools) {
+                                std::optional<int> reference_tool, const ToolState& tools,
+                                bool reference_required) {
     return reference_tool_gate(strategy, reference_tool,
-                               tools.offset_tool_for(tools.active_tool_index()));
+                               tools.offset_tool_for(tools.active_tool_index()),
+                               reference_required);
 }
 
 bool is_scanning_probe(sensors::ProbeSensorType probe_type) {

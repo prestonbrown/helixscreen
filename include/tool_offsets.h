@@ -172,6 +172,11 @@ bool persist_requires_save_config(const PrinterDiscovery& hw);
 /// folds that tool's offset into the machine's Z and shifts every tool by it.
 std::optional<int> probe_reference_tool(const PrinterDiscovery& hw);
 
+/// Whether the probe reads only with probe_reference_tool() mounted (its probe
+/// sits on that tool's head), so a calibration with any other tool cannot be
+/// right. False where a remapped tool or a probe per tool might still be.
+bool probe_needs_reference_mounted(const PrinterDiscovery& hw);
+
 /// Human-readable name of the matched offset model, for logging. Empty when
 /// none.
 std::string provider_name(const PrinterDiscovery& hw);

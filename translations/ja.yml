@@ -3348,6 +3348,7 @@ translations:
   Motors disabled: モーターを無効化しました
   Motors stay on while a print is active: 印刷中はモーターを停止できません
   Motors were asked to step too fast: モーターのステップ指令が速すぎます
+  Mount {} first. This printer's probe reads only with that tool.: "先に {} を装着してください。このプリンターのプローブはそのツールでのみ測定できます。"
   'Mounted: {}': '装着中: {}'
   Move: 移動
   Move before homing: 'ホーミング前の移動'

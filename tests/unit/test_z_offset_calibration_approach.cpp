@@ -239,3 +239,12 @@ TEST_CASE("Z-offset tool gate: asks unless the probe's reference tool is mounted
     // A firmware-managed printer runs no calibrate command of ours.
     CHECK(reference_tool_gate(S::FIRMWARE_MANAGED, 0, 2) == ToolGate::Proceed);
 }
+
+TEST_CASE("Z-offset tool gate: a probe on the reference tool's head refuses other tools",
+          "[zoffset_cal][reference_tool]") {
+    using S = ZOffsetCalibrationStrategy;
+    CHECK(reference_tool_gate(S::PROBE_CALIBRATE, 0, 0, true) == ToolGate::Proceed);
+    CHECK(reference_tool_gate(S::PROBE_CALIBRATE, 0, 1, true) == ToolGate::Refuse);
+    CHECK(reference_tool_gate(S::PROBE_CALIBRATE, 0, -1, true) == ToolGate::Refuse);
+    CHECK(reference_tool_gate(S::FIRMWARE_MANAGED, 0, 1, true) == ToolGate::Proceed);
+}

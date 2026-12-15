@@ -3348,6 +3348,7 @@ translations:
   Motors disabled: Моторы отключены
   Motors stay on while a print is active: Моторы остаются включены во время печати
   Motors were asked to step too fast: Моторам задана слишком высокая частота шагов
+  Mount {} first. This printer's probe reads only with that tool.: "Сначала установите {}. Датчик этого принтера измеряет только с этим инструментом."
   'Mounted: {}': 'Установлен: {}'
   Move: Двигать
   Move before homing: 'Перемещение до парковки'

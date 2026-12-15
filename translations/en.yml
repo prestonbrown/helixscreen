@@ -3327,6 +3327,7 @@ translations:
   Motors disabled: Motors disabled
   Motors stay on while a print is active: Motors stay on while a print is active
   Motors were asked to step too fast: Motors were asked to step too fast
+  Mount {} first. This printer's probe reads only with that tool.: Mount {} first. This printer's probe reads only with that tool.
   'Mounted: {}': 'Mounted: {}'
   Move: Move
   Move before homing: Move before homing

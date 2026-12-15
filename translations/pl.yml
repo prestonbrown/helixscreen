@@ -3419,6 +3419,7 @@ translations:
   Motors disabled: Silniki wyłączone
   Motors stay on while a print is active: Silniki pozostają włączone w trakcie druku
   Motors were asked to step too fast: Silniki dostały polecenie zbyt szybkich kroków
+  Mount {} first. This printer's probe reads only with that tool.: "Najpierw zamontuj {}. Sonda tej drukarki mierzy tylko z tym narzędziem."
   'Mounted: {}': 'Zamontowane: {}'
   Move: Ruch
   Move before homing: Ruch przed bazowaniem

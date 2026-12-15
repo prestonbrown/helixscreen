@@ -67,6 +67,7 @@ CalibrationCommand calibration_command(ZOffsetCalibrationStrategy strategy,
 enum class ToolGate {
     Proceed,
     ConfirmFirst, ///< The reference tool is not known to be mounted: ask before starting
+    Refuse,       ///< The probe reads only with the reference tool, and it is not mounted
 };
 
 /**
@@ -76,21 +77,24 @@ enum class ToolGate {
  * probe_reference_tool()), a calibrate command run with another tool mounted
  * measures the wrong nozzle on a rig with one shared probe. A rig with a probe
  * per tool, or a tool number remapped by ASSIGN_TOOL, calibrates correctly with
- * any tool, so the answer is a question for the user, never a refusal. An
- * unknown mounted tool (-1) asks too. FIRMWARE_MANAGED runs no calibrate command
- * of ours and always proceeds.
+ * any tool, so the answer is a question for the user. An unknown mounted tool
+ * (-1) asks too. Only where the probe sits on the reference tool's own head is
+ * it a refusal. FIRMWARE_MANAGED runs no calibrate command of ours and always
+ * proceeds.
  *
- * @param reference_tool the tool number the probe offset belongs to, or nullopt
- * @param active_tool    the mounted tool number, -1 when none or unknown
+ * @param reference_tool    the tool number the probe offset belongs to, or nullopt
+ * @param active_tool       the mounted tool number, -1 when none or unknown
+ * @param reference_required tool_offsets::probe_needs_reference_mounted()
  */
 ToolGate reference_tool_gate(ZOffsetCalibrationStrategy strategy, std::optional<int> reference_tool,
-                             int active_tool);
+                             int active_tool, bool reference_required = false);
 
 /// reference_tool_gate() for the tool mounted in @p tools, compared as heads:
 /// the reference is a printer tool, and where tools are lanes the mounted lane
 /// stands for its head's printer tool (ToolState::offset_tool_for()).
 ToolGate mounted_reference_gate(ZOffsetCalibrationStrategy strategy,
-                                std::optional<int> reference_tool, const ToolState& tools);
+                                std::optional<int> reference_tool, const ToolState& tools,
+                                bool reference_required = false);
 
 /// Approach height: Klipper's minimum clearance for starting a calibration.
 inline constexpr double kApproachZMm = 5.0;

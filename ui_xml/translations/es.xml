@@ -3213,6 +3213,7 @@
   <translation tag="Motors disabled" es="Motores desactivados"/>
   <translation tag="Motors stay on while a print is active" es="Los motores siguen activos durante una impresión"/>
   <translation tag="Motors were asked to step too fast" es="Se pidió a los motores pasos demasiado rápidos"/>
+  <translation tag="Mount {} first. This printer&apos;s probe reads only with that tool." es="Monta {} primero. La sonda de esta impresora solo mide con esa herramienta."/>
   <translation tag="Mounted: {}" es="Montada: {}"/>
   <translation tag="Move" es="Mover"/>
   <translation tag="Move before homing" es="Movimiento antes de referenciar"/>

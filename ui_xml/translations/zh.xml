@@ -3213,6 +3213,7 @@
   <translation tag="Motors disabled" zh="电机已禁用"/>
   <translation tag="Motors stay on while a print is active" zh="打印期间电机保持开启"/>
   <translation tag="Motors were asked to step too fast" zh="电机步进速度要求过快"/>
+  <translation tag="Mount {} first. This printer&apos;s probe reads only with that tool." zh="请先安装 {}。这台打印机的探针只能配合该工具测量。"/>
   <translation tag="Mounted: {}" zh="已装上: {}"/>
   <translation tag="Move" zh="移动"/>
   <translation tag="Move before homing" zh="归位前移动"/>

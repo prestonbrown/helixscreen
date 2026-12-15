@@ -3427,6 +3427,7 @@ translations:
   Motors disabled: Motoren uitgeschakeld
   Motors stay on while a print is active: Motoren blijven aan zolang er een print loopt
   Motors were asked to step too fast: Motoren moesten te snel stappen
+  Mount {} first. This printer's probe reads only with that tool.: "Monteer eerst {}. De probe van deze printer meet alleen met die tool."
   'Mounted: {}': 'Gekoppeld: {}'
   Move: Bewegen
   Move before homing: Bewegen vóór homen

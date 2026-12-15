@@ -691,6 +691,8 @@ TEST_CASE("tool offsets: only klipper-toolchanger's probe offset belongs to T0",
           "[tool_offsets][reference_tool]") {
     // Every move adds the mounted tool's own gcode offsets, measured against T0.
     CHECK(to_::probe_reference_tool(toolchanger_printer()) == std::optional<int>(0));
+    // A shared probe may still read right with a remapped or per-tool probe: asked, not refused.
+    CHECK_FALSE(to_::probe_needs_reference_mounted(toolchanger_printer()));
     CHECK_FALSE(to_::probe_reference_tool(plain_printer()).has_value());
     CHECK_FALSE(to_::probe_reference_tool(tool_offset_macro_printer()).has_value());
     CHECK_FALSE(to_::probe_reference_tool(stock_medusahc_printer()).has_value());

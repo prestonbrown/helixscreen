@@ -3261,6 +3261,7 @@
   <translation tag="Motors disabled" ru="Моторы отключены"/>
   <translation tag="Motors stay on while a print is active" ru="Моторы остаются включены во время печати"/>
   <translation tag="Motors were asked to step too fast" ru="Моторам задана слишком высокая частота шагов"/>
+  <translation tag="Mount {} first. This printer&apos;s probe reads only with that tool." ru="Сначала установите {}. Датчик этого принтера измеряет только с этим инструментом."/>
   <translation tag="Mounted: {}" ru="Установлен: {}"/>
   <translation tag="Move" ru="Двигать"/>
   <translation tag="Move before homing" ru="Перемещение до парковки"/>

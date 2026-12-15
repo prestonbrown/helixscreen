@@ -1152,6 +1152,54 @@ TEST_CASE_METHOD(ToolGateFixture, "Calibration start: per-head offsets keep the 
     CHECK_FALSE(client.last_send_script().empty());
 }
 
+namespace {
+
+/// A WonderMaker ZR: the probe sits on T0's head, and the backend names the mounted head.
+class ZrToolGateFixture : public ToolGateFixture {
+  public:
+    ZrToolGateFixture() {
+        const json objects = json::array(
+            {"gcode_move", "toolhead", "extruder", "extruder1", "custom_hall", "save_variables",
+             "filament_switch_sensor docked0", "filament_switch_sensor docked1"});
+        use_strategy(ZOffsetCalibrationStrategy::PROBE_CALIBRATE, objects);
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(objects);
+        helix::ToolState::instance().init_tools(hw);
+    }
+    ~ZrToolGateFixture() override {
+        helix::ToolState::instance().clear_backend_active_tool();
+    }
+    void mount_head(int index) {
+        helix::ToolState::instance().set_backend_active_tool(index);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(ZrToolGateFixture,
+                 "Calibration start: a probe on T0's head refuses any other head, and none",
+                 "[zoffset][calibration][reference_tool]") {
+    panel.on_activate();
+    const int mounted = GENERATE(1, -1);
+    CAPTURE(mounted);
+    mount_head(mounted);
+    start();
+    CHECK(Modal::get_top() == nullptr); // refused outright, not asked
+    CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::ERROR);
+    CHECK(client.last_send_script().empty());
+}
+
+TEST_CASE_METHOD(ZrToolGateFixture, "Calibration start: T0 on the carriage starts at once",
+                 "[zoffset][calibration][reference_tool]") {
+    panel.on_activate();
+    mount_head(0);
+    start();
+    CHECK(Modal::get_top() == nullptr);
+    CHECK(panel.get_state() != ZOffsetCalibrationPanel::State::ERROR);
+    CHECK(panel.get_state() != ZOffsetCalibrationPanel::State::IDLE);
+    CHECK_FALSE(client.last_send_script().empty());
+}
+
 TEST_CASE_METHOD(
     CalibrationSendFixture,
     "Calibration accept: a printer that applies head offsets at pickup sends no offset",

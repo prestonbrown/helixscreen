@@ -3213,6 +3213,7 @@
   <translation tag="Motors disabled" ja="モーターを無効化しました"/>
   <translation tag="Motors stay on while a print is active" ja="印刷中はモーターを停止できません"/>
   <translation tag="Motors were asked to step too fast" ja="モーターのステップ指令が速すぎます"/>
+  <translation tag="Mount {} first. This printer&apos;s probe reads only with that tool." ja="先に {} を装着してください。このプリンターのプローブはそのツールでのみ測定できます。"/>
   <translation tag="Mounted: {}" ja="装着中: {}"/>
   <translation tag="Move" ja="移動"/>
   <translation tag="Move before homing" ja="ホーミング前の移動"/>
