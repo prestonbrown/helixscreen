@@ -919,6 +919,8 @@ install_camera_k2() {
         snap_url="/webcam/?action=snapshot"
         reg_desc="$stream_url (via nginx proxy)"
     else
+        # A pin an earlier run made names the proxy, which no longer serves.
+        _unpin_timelapse_snapshot_url
         local lan_ip
         lan_ip="$(detect_lan_ip)"
         if [ -z "$lan_ip" ]; then
