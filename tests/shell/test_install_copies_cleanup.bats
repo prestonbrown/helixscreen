@@ -99,3 +99,16 @@ setup() {
     run cleanup_install_copies
     [ "$status" -eq 0 ]
 }
+
+@test "cleanup_install_copies: the moonraker.conf copy stays while Moonraker has not restarted on the edit" {
+    add_update_manager_section "$CFG/moonraker.conf"
+    echo old > "$CFG/printer.cfg.pre-helix"
+    MOONRAKER_RESTART_RC=4
+
+    run cleanup_install_copies
+
+    [ "$status" -eq 0 ]
+    [ -f "$CFG/moonraker.conf.bak.helixscreen" ] || fail "deleted the copy Moonraker may still need"
+    [[ "$output" == *"$CFG/moonraker.conf.bak.helixscreen"* ]] || fail "kept it without saying where: $output"
+    [ ! -e "$CFG/printer.cfg.pre-helix" ] || fail "kept a copy Moonraker never reads"
+}
