@@ -3309,6 +3309,7 @@
   <translation tag="Rounded" ja="ラウンド"/>
   <translation tag="Run" ja="実行"/>
   <translation tag="Run Calibration Wizard" ja="キャリブレーションウィザードを実行"/>
+  <translation tag="Run Check Slot to see if this gate holds filament" ja="スロットを確認で、このゲートにフィラメントがあるか確認"/>
   <translation tag="Run Dangerous Macro?" ja="危険なマクロを実行しますか？"/>
   <translation tag="Run Macro" ja="マクロを実行"/>
   <translation tag="Run Macro During Print?" ja="印刷中にマクロを実行しますか？"/>

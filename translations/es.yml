@@ -3586,6 +3586,7 @@ translations:
   Rounded: Redondeado
   Run: Ejecutar
   Run Calibration Wizard: 'Ejecutar el asistente de calibración'
+  Run Check Slot to see if this gate holds filament: "Usa Comprobar ranura para ver si este Gate tiene filamento"
   Run Dangerous Macro?: ¿Ejecutar macro peligroso?
   Run Macro: Ejecutar macro
   Run Macro During Print?: '¿Ejecutar macro durante la impresión?'

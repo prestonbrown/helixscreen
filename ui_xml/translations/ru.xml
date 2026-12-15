@@ -3366,6 +3366,7 @@
   <translation tag="Rounded" ru="Скруглённый"/>
   <translation tag="Run" ru="Запуск"/>
   <translation tag="Run Calibration Wizard" ru="Запустить мастер калибровки"/>
+  <translation tag="Run Check Slot to see if this gate holds filament" ru="Нажмите «Проверить слот», чтобы узнать, есть ли в этом шлюзе филамент"/>
   <translation tag="Run Dangerous Macro?" ru="Запустить опасный макрос?"/>
   <translation tag="Run Macro" ru="Запустить макрос"/>
   <translation tag="Run Macro During Print?" ru="Выполнить макрос во время печати?"/>

@@ -3635,6 +3635,7 @@ translations:
   Rounded: Скруглённый
   Run: Запуск
   Run Calibration Wizard: 'Запустить мастер калибровки'
+  Run Check Slot to see if this gate holds filament: "Нажмите «Проверить слот», чтобы узнать, есть ли в этом шлюзе филамент"
   Run Dangerous Macro?: Запустить опасный макрос?
   Run Macro: Запустить макрос
   Run Macro During Print?: 'Выполнить макрос во время печати?'

@@ -3413,6 +3413,7 @@ translations:
   Rounded: 圆角
   Run: 运行
   Run Calibration Wizard: '运行校准向导'
+  Run Check Slot to see if this gate holds filament: "运行检查槽位，查看此通道是否有耗材"
   Run Dangerous Macro?: 运行危险宏？
   Run Macro: 运行宏
   Run Macro During Print?: '打印期间运行宏？'

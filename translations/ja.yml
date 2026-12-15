@@ -3422,6 +3422,7 @@ translations:
   Rounded: ラウンド
   Run: 実行
   Run Calibration Wizard: 'キャリブレーションウィザードを実行'
+  Run Check Slot to see if this gate holds filament: "スロットを確認で、このゲートにフィラメントがあるか確認"
   Run Dangerous Macro?: 危険なマクロを実行しますか？
   Run Macro: マクロを実行
   Run Macro During Print?: '印刷中にマクロを実行しますか？'

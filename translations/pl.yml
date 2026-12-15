@@ -3522,6 +3522,7 @@ translations:
   Rounded: Zaokrąglony
   Run: Uruchom
   Run Calibration Wizard: Uruchom kreator kalibracji
+  Run Check Slot to see if this gate holds filament: "Użyj Sprawdź slot, aby sprawdzić, czy ten Gate ma filament"
   Run Dangerous Macro?: Uruchomić niebezpieczne makro?
   Run Macro: Uruchom makro
   Run Macro During Print?: 'Uruchomić makro podczas druku?'

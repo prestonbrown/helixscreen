@@ -3616,6 +3616,7 @@ translations:
   Rounded: Arrondi
   Run: Exécuter
   Run Calibration Wizard: 'Lancer l''assistant de calibration'
+  Run Check Slot to see if this gate holds filament: "Lancez Vérifier le slot pour savoir si ce Gate contient du filament"
   Run Dangerous Macro?: Exécuter le macro dangereux ?
   Run Macro: Exécuter la macro
   Run Macro During Print?: 'Exécuter la macro pendant l''impression ?'

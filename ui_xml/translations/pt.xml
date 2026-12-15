@@ -3309,6 +3309,7 @@
   <translation tag="Rounded" pt="Arredondado"/>
   <translation tag="Run" pt="Executar"/>
   <translation tag="Run Calibration Wizard" pt="Executar o assistente de calibração"/>
+  <translation tag="Run Check Slot to see if this gate holds filament" pt="Use Verificar slot para ver se este Gate tem filamento"/>
   <translation tag="Run Dangerous Macro?" pt="Executar Macro Perigosa?"/>
   <translation tag="Run Macro" pt="Executar macro"/>
   <translation tag="Run Macro During Print?" pt="Executar macro durante a impressão?"/>

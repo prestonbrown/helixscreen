@@ -3309,6 +3309,7 @@
   <translation tag="Rounded" zh="圆角"/>
   <translation tag="Run" zh="运行"/>
   <translation tag="Run Calibration Wizard" zh="运行校准向导"/>
+  <translation tag="Run Check Slot to see if this gate holds filament" zh="运行检查槽位，查看此通道是否有耗材"/>
   <translation tag="Run Dangerous Macro?" zh="运行危险宏？"/>
   <translation tag="Run Macro" zh="运行宏"/>
   <translation tag="Run Macro During Print?" zh="打印期间运行宏？"/>
