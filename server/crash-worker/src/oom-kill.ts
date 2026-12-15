@@ -17,6 +17,13 @@ export interface OomKill {
   invoker?: string;
   fn?: string;
   order?: number;
+  /** "CONSTRAINT_MEMCG" for a memory cgroup's limit, "CONSTRAINT_NONE" for the machine. */
+  constraint?: string;
+  /** The memory cgroup whose limit was hit, and that limit. */
+  memcg?: string;
+  memcgLimitKb?: number;
+  /** memory.peak of the app's own cgroup when the watchdog reaped it. */
+  cgroupMemPeakKb?: number;
   peakRssKb?: number;
   memTotalKb?: number;
   memAvailableKb?: number;
@@ -38,6 +45,10 @@ const INVOKER_SHAPE = /^[A-Za-z0-9_./:+ -]{1,32}$/;
 const FUNCTION_SHAPE = /^[A-Za-z0-9_.]{1,64}$/;
 /** DRM driver names, space-separated (the record's charset, kOomFunctionMaxChars). */
 const DRIVERS_SHAPE = /^[A-Za-z0-9_-]+( [A-Za-z0-9_-]+)*$/;
+/** The oom-kill: line's constraint (kOomInvokerMaxChars). */
+const CONSTRAINT_SHAPE = /^CONSTRAINT_[A-Z_]{1,21}$/;
+/** A cgroup path in the record's charset (kOomMemcgMaxChars, memcg_token). */
+const MEMCG_SHAPE = /^\/[A-Za-z0-9_.:@+\/-]{0,127}$/;
 /** Allocation orders the watchdog records (kOomMaxOrder). */
 const MAX_ORDER = 20;
 /** Larger than any printer's memory in kB; bounds a hostile number. */
@@ -45,6 +56,12 @@ const MAX_KB = 2 ** 40;
 
 function shaped(value: unknown, shape: RegExp): string | undefined {
   return typeof value === "string" && shape.test(value) ? value : undefined;
+}
+
+/** A cgroup path GitHub would not turn into a link. */
+function memcgPath(value: unknown): string | undefined {
+  const path = shaped(value, MEMCG_SHAPE);
+  return path && !path.includes("//") ? path : undefined;
 }
 
 /** A task name GitHub would not turn into a link. */
@@ -68,6 +85,10 @@ export function oomKill(report: CrashReport): OomKill | null {
     ["invoker", invokerName(report.kill_oom_invoker)],
     ["fn", shaped(report.kill_oom_function, FUNCTION_SHAPE)],
     ["order", boundedInt(report.kill_oom_order, MAX_ORDER)],
+    ["constraint", shaped(report.kill_oom_constraint, CONSTRAINT_SHAPE)],
+    ["memcg", memcgPath(report.kill_oom_memcg)],
+    ["memcgLimitKb", boundedInt(report.kill_oom_memcg_limit_kb, MAX_KB)],
+    ["cgroupMemPeakKb", boundedInt(report.kill_cgroup_mem_peak_kb, MAX_KB)],
     ["peakRssKb", boundedInt(report.kill_peak_rss_kb, MAX_KB)],
     ["memTotalKb", boundedInt(report.kill_mem_total_kb, MAX_KB)],
     ["memAvailableKb", boundedInt(report.kill_mem_available_kb, MAX_KB)],
@@ -106,6 +127,29 @@ export function oomKillSummary(kill: OomKill): string {
     detail += detail ? `, order ${kill.order}` : `order ${kill.order}`;
   }
   return detail ? `Killed by the kernel OOM killer (${detail})` : "Killed by the kernel OOM killer";
+}
+
+/**
+ * What bounded the OOM: "memory cgroup <path>, limit N kB", "the whole machine",
+ * or another kernel constraint, then "; the app's cgroup peaked at N kB" when its
+ * memory.peak was read; undefined when the kernel's report was not read.
+ * CrashReporter::oom_scope_summary() on the device words it the same way.
+ */
+export function oomScopeSummary(kill: OomKill): string | undefined {
+  if (!kill.constraint) return undefined;
+  let out: string;
+  if (kill.constraint === "CONSTRAINT_NONE") {
+    out = "the whole machine";
+  } else if (kill.constraint !== "CONSTRAINT_MEMCG") {
+    out = kill.constraint;
+  } else {
+    out = kill.memcg ? `memory cgroup ${kill.memcg}` : "a memory cgroup";
+    if (kill.memcgLimitKb !== undefined) out += `, limit ${kill.memcgLimitKb} kB`;
+  }
+  if (kill.cgroupMemPeakKb !== undefined) {
+    out += `; the app's cgroup peaked at ${kill.cgroupMemPeakKb} kB`;
+  }
+  return out;
 }
 
 /** A platform key's shape (UpdateChecker::get_platform_key()). */

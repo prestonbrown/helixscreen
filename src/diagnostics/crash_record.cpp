@@ -283,6 +283,27 @@ std::string cgroup_v2_dir(std::string_view proc_cgroup) {
     return dir;
 }
 
+void read_memory_events(std::string_view memory_events, OomCounters& counters) {
+    counters.cgroup = parse_counter(memory_events, "oom_kill");
+    counters.cgroup_limit = parse_counter(memory_events, "oom");
+}
+
+long long parse_memory_peak_kb(std::string_view memory_peak) {
+    const auto bytes = helix::text_io::scan_number<long long>(memory_peak);
+    return (bytes && *bytes >= 0 && helix::text_io::trim(memory_peak).empty()) ? *bytes / 1024 : -1;
+}
+
+long long read_cgroup_memory_peak_kb() {
+    namespace tio = helix::text_io;
+    const auto self = tio::read_file("/proc/self/cgroup", 4096);
+    const std::string dir = self ? cgroup_v2_dir(*self) : std::string{};
+    if (dir.empty()) {
+        return -1;
+    }
+    const auto peak = tio::read_file(dir + "/memory.peak", 64);
+    return peak ? parse_memory_peak_kb(*peak) : -1;
+}
+
 OomCounters read_oom_counters() {
     namespace tio = helix::text_io;
     OomCounters c;
@@ -293,7 +314,7 @@ OomCounters read_oom_counters() {
         const std::string dir = cgroup_v2_dir(*self);
         if (!dir.empty()) {
             if (const auto events = tio::read_file(dir + "/memory.events", 1024)) {
-                c.cgroup = parse_counter(*events, "oom_kill");
+                read_memory_events(*events, c);
             }
         }
     }
@@ -407,6 +428,53 @@ std::string report_line(std::string_view line) {
     return out;
 }
 
+/// The value of "<key>=" in an "oom-kill:constraint=...,oom_memcg=/x,..." line, up to
+/// the next ','; "" when absent.
+std::string_view oom_kill_field(std::string_view text, std::string_view key) {
+    size_t at = 0;
+    while ((at = text.find(key, at)) != std::string_view::npos) {
+        const size_t value_at = at + key.size();
+        const bool starts_field = at == 0 || text[at - 1] == ',' || text[at - 1] == ':';
+        if (starts_field && value_at < text.size() && text[value_at] == '=') {
+            const std::string_view rest = text.substr(value_at + 1);
+            return rest.substr(0, rest.find(','));
+        }
+        at = value_at;
+    }
+    return {};
+}
+
+/// @p path as a kill record keeps a cgroup path: '/' first, then letters, digits and
+/// "_.:@+-/", at most kOomMemcgMaxChars; "" for anything else.
+std::string memcg_token(std::string_view path) {
+    if (path.empty() || path.front() != '/' || path.size() > kOomMemcgMaxChars) {
+        return {};
+    }
+    for (const char c : path) {
+        if (!is_symbol_char(c) && c != '/' && c != ':' && c != '@' && c != '+' && c != '-') {
+            return {};
+        }
+    }
+    return std::string(path);
+}
+
+/// The limit in a memory cgroup report's "memory: usage 65536kB, limit 65536kB, failcnt
+/// 42" line; -1 for any other line.
+long long memcg_limit_kb(std::string_view text) {
+    constexpr std::string_view kMemory = "memory: usage ";
+    constexpr std::string_view kLimit = ", limit ";
+    if (text.compare(0, kMemory.size(), kMemory) != 0) {
+        return -1;
+    }
+    const size_t at = text.find(kLimit);
+    if (at == std::string_view::npos) {
+        return -1;
+    }
+    std::string_view rest = text.substr(at + kLimit.size());
+    const auto kb = helix::text_io::scan_number<long long>(rest);
+    return (kb && *kb >= 0 && rest.compare(0, 2, "kB") == 0) ? *kb : -1;
+}
+
 /// The victim pid of an OOM killer's "Killed process <pid> (" line; -1 for any other.
 long killed_pid(std::string_view text) {
     constexpr std::string_view kKilled = "Killed process ";
@@ -479,6 +547,11 @@ void OomReportScanner::feed(std::string_view line) {
         if (pid == victim_pid_) {
             victim_killed_ = true;
             if (current_) {
+                // Kernels before the oom-kill: line say it only here.
+                if (current_->constraint.empty() &&
+                    text.compare(0, 27, "Memory cgroup out of memory") == 0) {
+                    current_->constraint = "CONSTRAINT_MEMCG";
+                }
                 result_ = std::move(current_);
                 keep_line(line);
                 result_lines_ = finish_lines();
@@ -493,6 +566,17 @@ void OomReportScanner::feed(std::string_view line) {
         return;
     }
     keep_line(line);
+    constexpr std::string_view kOomKill = "oom-kill:";
+    if (text.compare(0, kOomKill.size(), kOomKill) == 0) {
+        current_->constraint =
+            record_token(oom_kill_field(text, "constraint"), kOomInvokerMaxChars);
+        current_->memcg = memcg_token(oom_kill_field(text, "oom_memcg"));
+        return;
+    }
+    if (const long long limit = memcg_limit_kb(text); limit >= 0) {
+        current_->memcg_limit_kb = limit;
+        return;
+    }
     constexpr std::string_view kWorkqueue = "Workqueue: ";
     if (text.compare(0, kWorkqueue.size(), kWorkqueue) == 0) {
         // "Workqueue: <queue> <function>[ [module]][ (description)]": the second word.
@@ -758,8 +842,19 @@ bool killed_by_oom(const KillEvidence& ev) {
             counter_delta(ev.at_start.system, ev.at_death.system) > 0);
 }
 
+OomScope oom_scope(const KillEvidence& ev) {
+    if (!killed_by_oom(ev)) {
+        return OomScope::None;
+    }
+    if (ev.oom && !ev.oom->constraint.empty()) {
+        return ev.oom->constraint == "CONSTRAINT_MEMCG" ? OomScope::Cgroup : OomScope::System;
+    }
+    return counter_delta(ev.at_start.cgroup_limit, ev.at_death.cgroup_limit) > 0 ? OomScope::Cgroup
+                                                                                 : OomScope::System;
+}
+
 bool killed_by_system_oom(const KillEvidence& ev) {
-    return killed_by_oom(ev) && counter_delta(ev.at_start.system, ev.at_death.system) > 0;
+    return oom_scope(ev) == OomScope::System;
 }
 
 std::string format_kill_record(const KillEvidence& ev, const char* version, long timestamp,
@@ -779,12 +874,15 @@ std::string format_kill_record(const KillEvidence& ev, const char* version, long
     const long long cgroup_kills = counter_delta(ev.at_start.cgroup, ev.at_death.cgroup);
     const long long system_kills = counter_delta(ev.at_start.system, ev.at_death.system);
     const char* cause = "unknown";
-    if (ev.oom_victim_logged == 0) {
-        // The counters moved for some other process's kill.
-    } else if (cgroup_kills > 0) {
+    switch (oom_scope(ev)) {
+    case OomScope::Cgroup:
         cause = "oom_kill_in_cgroup";
-    } else if (system_kills > 0) {
+        break;
+    case OomScope::System:
         cause = "oom_kill_on_system";
+        break;
+    case OomScope::None:
+        break;
     }
     add_line(out, "kill_cause", cause);
     if (ev.oom_victim_logged >= 0) {
@@ -840,6 +938,9 @@ std::string format_kill_record(const KillEvidence& ev, const char* version, long
     if (ev.gpu_mem_peak_kb >= 0) {
         add_number(out, "kill_gpu_mem_peak_kb", ev.gpu_mem_peak_kb);
     }
+    if (ev.cgroup_mem_peak_kb >= 0) {
+        add_number(out, "kill_cgroup_mem_peak_kb", ev.cgroup_mem_peak_kb);
+    }
     if (ev.oom) {
         const std::string invoker = record_token(ev.oom->invoker, kOomInvokerMaxChars);
         const std::string function = record_token(ev.oom->function, kOomFunctionMaxChars);
@@ -851,6 +952,16 @@ std::string format_kill_record(const KillEvidence& ev, const char* version, long
         }
         if (ev.oom->order >= 0 && ev.oom->order <= kOomMaxOrder) {
             add_number(out, "kill_oom_order", ev.oom->order);
+        }
+        if (const std::string constraint = record_token(ev.oom->constraint, kOomInvokerMaxChars);
+            !constraint.empty()) {
+            add_line(out, "kill_oom_constraint", constraint);
+        }
+        if (const std::string memcg = memcg_token(ev.oom->memcg); !memcg.empty()) {
+            add_line(out, "kill_oom_memcg", memcg);
+        }
+        if (ev.oom->memcg_limit_kb >= 0) {
+            add_number(out, "kill_oom_memcg_limit_kb", ev.oom->memcg_limit_kb);
         }
     }
     const size_t report_cap = kOomReportMaxLines + kOomReportTailLines + 1;

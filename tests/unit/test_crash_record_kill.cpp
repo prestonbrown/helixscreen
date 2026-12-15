@@ -96,11 +96,18 @@ TEST_CASE("Kill record: kill_cause names the OOM killer only when a counter move
           "[crash][kill_record]") {
     cr::KillEvidence ev;
 
-    SECTION("a kill in the app's cgroup") {
-        ev.at_start = {3, 0};
-        ev.at_death = {4, 1};
+    SECTION("a kill in the app's cgroup, whose limit was hit") {
+        ev.at_start = {3, 0, 0};
+        ev.at_death = {4, 1, 1};
         const std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
         CHECK(r.find("kill_cause:oom_kill_in_cgroup\n") != std::string::npos);
+        CHECK(r.find("kill_oom_kills_cgroup:1\n") != std::string::npos);
+    }
+    SECTION("a machine-wide kill of the app, which its cgroup counts too") {
+        ev.at_start = {3, 0, 0};
+        ev.at_death = {4, 1, 0};
+        const std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
+        CHECK(r.find("kill_cause:oom_kill_on_system\n") != std::string::npos);
         CHECK(r.find("kill_oom_kills_cgroup:1\n") != std::string::npos);
     }
     SECTION("a kill elsewhere on the machine") {
@@ -195,6 +202,18 @@ TEST_CASE("Kill record: the /proc and cgroup readers", "[crash][kill_record]") {
         CHECK(cr::parse_counter("oom 1\n", "oom_kill") == -1);
         CHECK(cr::parse_counter("oom_kill x\n", "oom_kill") == -1);
         CHECK(cr::parse_counter("", "oom_kill") == -1);
+    }
+    SECTION("memory.events: members killed, and limit hits") {
+        cr::OomCounters c;
+        cr::read_memory_events("low 0\nhigh 0\nmax 9\noom 2\noom_kill 3\noom_group_kill 0\n", c);
+        CHECK(c.cgroup == 3);
+        CHECK(c.cgroup_limit == 2);
+    }
+    SECTION("memory.peak: bytes to kB, or nothing") {
+        CHECK(cr::parse_memory_peak_kb("67104768\n") == 65532);
+        CHECK(cr::parse_memory_peak_kb("max\n") == -1);
+        CHECK(cr::parse_memory_peak_kb("12x\n") == -1);
+        CHECK(cr::parse_memory_peak_kb("") == -1);
     }
     SECTION("pressure avg10 is a plain decimal or nothing") {
         CHECK(cr::parse_psi_avg10(kPressure, "some") == "41.27");
@@ -436,13 +455,129 @@ TEST_CASE("Kill record: an OOM kill elsewhere during the run is not our cause of
 }
 
 TEST_CASE("Kill record: only a kill on the machine starts an OOM episode", "[crash][kill_record]") {
+    // Every OOM kill moves /proc/vmstat and the victim's cgroup oom_kill alike.
     cr::KillEvidence ev;
-    ev.at_start = {3, 0};
-    ev.at_death = {3, 1};
-    CHECK(cr::killed_by_oom(ev));
-    CHECK_FALSE(cr::killed_by_system_oom(ev));
-    ev.at_death = {4, 1};
-    CHECK(cr::killed_by_system_oom(ev));
+    ev.at_start = {3, 0, 0};
+    ev.at_death = {4, 1, 0};
+    SECTION("no report: the cgroup's limit-hit counter decides") {
+        CHECK(cr::oom_scope(ev) == cr::OomScope::System);
+        CHECK(cr::killed_by_system_oom(ev));
+        ev.at_death.cgroup_limit = 1;
+        CHECK(cr::oom_scope(ev) == cr::OomScope::Cgroup);
+        CHECK_FALSE(cr::killed_by_system_oom(ev));
+    }
+    SECTION("the report's constraint decides over the counters") {
+        ev.at_death.cgroup_limit = 1;
+        ev.oom = cr::OomInvocation{"python3", "", 0, "CONSTRAINT_NONE"};
+        CHECK(cr::oom_scope(ev) == cr::OomScope::System);
+        CHECK(cr::format_kill_record(ev, "1.2.3", 1, "watchdog")
+                  .find("kill_cause:oom_kill_on_system\n") != std::string::npos);
+        ev.at_death.cgroup_limit = 0;
+        ev.oom->constraint = "CONSTRAINT_MEMCG";
+        CHECK(cr::oom_scope(ev) == cr::OomScope::Cgroup);
+        CHECK_FALSE(cr::killed_by_system_oom(ev));
+        CHECK(cr::format_kill_record(ev, "1.2.3", 1, "watchdog")
+                  .find("kill_cause:oom_kill_in_cgroup\n") != std::string::npos);
+    }
+    SECTION("not the OOM killer: no scope") {
+        ev.at_death = ev.at_start;
+        CHECK(cr::oom_scope(ev) == cr::OomScope::None);
+        CHECK_FALSE(cr::killed_by_system_oom(ev));
+    }
+}
+
+namespace {
+
+/// A memory cgroup's OOM report (prestonbrown/helixscreen#2326): python3 in a 64M
+/// service cgroup hits its limit and the app, which shares that cgroup, is the victim.
+std::string memcg_oom_report(long victim_pid, bool with_oom_kill_line = true) {
+    std::string log =
+        "[  9112.200100] python3 invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, "
+        "oom_score_adj=0\n"
+        "[  9112.200120] Call trace:\n"
+        "[  9112.200121]  dump_backtrace+0xdc/0x130\n"
+        "[  9112.200122]  oom_kill_process+0x2b0/0x2b4\n"
+        "[  9112.200123]  out_of_memory+0xe8/0x35c\n"
+        "[  9112.200124]  mem_cgroup_out_of_memory+0x134/0x150\n"
+        "[  9112.200125]  try_charge_memcg+0x5d8/0x6a4\n"
+        "[  9112.200126]  charge_memcg+0x48/0x100\n"
+        "[  9112.200200] memory: usage 65536kB, limit 65536kB, failcnt 812\n"
+        "[  9112.200201] memory+swap: usage 65536kB, limit 9007199254740988kB, failcnt 0\n"
+        "[  9112.200202] Memory cgroup stats for /ext/firmware-config:\n";
+    if (with_oom_kill_line) {
+        log += "[  9112.200400] oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=/,"
+               "mems_allowed=0,oom_memcg=/ext/firmware-config,task_memcg=/ext/firmware-config,"
+               "task=helix-screen,pid=" +
+               std::to_string(victim_pid) + ",uid=0\n";
+    }
+    log += "[  9112.200401] Memory cgroup out of memory: Killed process " +
+           std::to_string(victim_pid) + " (helix-screen) total-vm:1104800kB, anon-rss:23192kB\n";
+    return log;
+}
+
+} // namespace
+
+TEST_CASE("Kill record: the report says whether a memory cgroup's limit bounded the OOM",
+          "[crash][kill_record][oom_invocation]") {
+    SECTION("a memory cgroup's report names the cgroup and its limit") {
+        const auto inv = scan_kernel_log(memcg_oom_report(4075), 4075);
+        REQUIRE(inv);
+        CHECK(inv->invoker == "python3");
+        CHECK(inv->function == "try_charge_memcg");
+        CHECK(inv->constraint == "CONSTRAINT_MEMCG");
+        CHECK(inv->memcg == "/ext/firmware-config");
+        CHECK(inv->memcg_limit_kb == 65536);
+    }
+    SECTION("a machine-wide report names no cgroup") {
+        const auto inv = scan_kernel_log(usbnet_oom_report(30015), 30015);
+        REQUIRE(inv);
+        CHECK(inv->constraint == "CONSTRAINT_NONE");
+        CHECK(inv->memcg.empty());
+        CHECK(inv->memcg_limit_kb == -1);
+    }
+    SECTION("a kernel without the oom-kill line says it in the kill line") {
+        const auto inv = scan_kernel_log(memcg_oom_report(4075, false), 4075);
+        REQUIRE(inv);
+        CHECK(inv->constraint == "CONSTRAINT_MEMCG");
+        CHECK(inv->memcg.empty());
+        CHECK(inv->memcg_limit_kb == 65536);
+    }
+}
+
+TEST_CASE("Kill record: the cgroup the OOM was bounded by reaches the record and reads back",
+          "[crash][kill_record][oom_invocation]") {
+    KillRecordDir dir;
+    cr::KillEvidence ev;
+    ev.at_start = {3, 0, 0};
+    ev.at_death = {4, 1, 1};
+    ev.oom = scan_kernel_log(memcg_oom_report(4075), 4075);
+    ev.cgroup_mem_peak_kb = 65532;
+    REQUIRE(ev.oom);
+    const std::string r = cr::format_kill_record(ev, "1.2.3", 1707350400, "watchdog");
+    REQUIRE(cr::write_record_if_absent(dir.path(), r, 0));
+
+    const auto result = crash_handler::read_crash_file(dir.path());
+    REQUIRE_FALSE(result.is_null());
+    CHECK(result.value("kill_cause", "") == "oom_kill_in_cgroup");
+    CHECK(result.value("kill_oom_constraint", "") == "CONSTRAINT_MEMCG");
+    CHECK(result.value("kill_oom_memcg", "") == "/ext/firmware-config");
+    CHECK(result.value("kill_oom_memcg_limit_kb", -1LL) == 65536);
+    CHECK(result.value("kill_cgroup_mem_peak_kb", -1LL) == 65532);
+}
+
+TEST_CASE("Kill record: a cgroup path outside the record's charset is left out",
+          "[crash][kill_record][oom_invocation]") {
+    cr::KillEvidence ev;
+    ev.oom = cr::OomInvocation{"python3", "", 0, "CONSTRAINT_MEMCG", "/a\nsignal:11"};
+    std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
+    CHECK(r.find("kill_oom_memcg") == std::string::npos);
+    CHECK(r.find("\nsignal:11") == std::string::npos);
+    ev.oom->memcg = "relative/path";
+    r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
+    CHECK(r.find("kill_oom_memcg") == std::string::npos);
+    ev.oom->memcg = "/user.slice/user@1000.service";
+    r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
+    CHECK(r.find("kill_oom_memcg:/user.slice/user@1000.service\n") != std::string::npos);
 }
 
 // The evidence that tells a full machine from free memory a kernel allocation could not
