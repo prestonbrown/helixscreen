@@ -202,8 +202,8 @@ esac
 
     grep -q '"only": "copy"' "$roomy/helixscreen-rollback.kept.2/config/settings.json" \
         || fail "the earlier tree's settings are gone: $(cat "$BATS_TEST_TMPDIR/out")"
-    grep -q "$roomy/helixscreen-rollback.kept.2" "$BATS_TEST_TMPDIR/out" \
-        || fail "moved it without saying where: $(cat "$BATS_TEST_TMPDIR/out")"
+    grep -qF "copy $roomy/helixscreen-rollback.kept.2/config/settings.json" "$BATS_TEST_TMPDIR/out" \
+        || fail "moved it without saying where to restore from: $(cat "$BATS_TEST_TMPDIR/out")"
     grep -q "old binary" "$roomy/helixscreen-rollback/helixscreen/bin/helix-screen" \
         || fail "this run's rollback copy is not the old install"
 
@@ -358,6 +358,8 @@ esac
     [ -f "$stranded/helixscreen.env" ]
     [[ "$output" == *"Keeping $BATS_TEST_TMPDIR/stranded/helixscreen-rollback"* ]] \
         || fail "kept it without saying where: $output"
+    [[ "$output" == *"copy $stranded/settings.json and helixscreen.env into "* ]] \
+        || fail "kept it without saying how to restore the settings: $output"
     [ ! -e "$BATS_TEST_TMPDIR/linked/helixscreen-rollback" ] || fail "kept a tree holding only links"
     [ -f "$BATS_TEST_TMPDIR/printer_data/settings.json" ]
 }
