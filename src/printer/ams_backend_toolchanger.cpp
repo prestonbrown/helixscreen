@@ -48,6 +48,26 @@ namespace helix {
 
 namespace {
 
+/// Sets @p readings[i], growing the vector to hold it.
+void set_reading(std::vector<std::optional<bool>>& readings, size_t i, bool value) {
+    if (i >= readings.size()) {
+        readings.resize(i + 1);
+    }
+    readings[i] = value;
+}
+
+/// Copies the entries @p delta carries into @p readings and leaves the rest:
+/// Moonraker republishes only changed fields, so a frame naming two sensors
+/// says nothing about a third and must not blank it.
+void merge_delta(std::vector<std::optional<bool>>& readings,
+                 const std::vector<std::optional<bool>>& delta) {
+    for (size_t i = 0; i < delta.size(); ++i) {
+        if (delta[i].has_value()) {
+            set_reading(readings, i, *delta[i]);
+        }
+    }
+}
+
 /// Shown while the dock sensors cannot name the mounted tool (a catalog key).
 constexpr const char* kSensorErrorDetail = TR_NOOP("Sensor Error");
 
@@ -1264,28 +1284,10 @@ void AmsBackendToolChanger::apply_tool_sensor_locked(
         system_info_.filament_loaded = (tool >= 0);
     }
 
-    // Dock occupancy, when the frame carried any. Merged rather than replaced:
-    // Moonraker republishes only changed fields, so a frame naming two docks
-    // says nothing about the third and must not blank it.
-    for (size_t i = 0; i < reading.docks.size(); ++i) {
-        if (!reading.docks[i].has_value()) {
-            continue;
-        }
-        if (i >= dock_seated_.size()) {
-            dock_seated_.resize(i + 1);
-        }
-        dock_seated_[i] = reading.docks[i];
-    }
-    // Per-head filament switches (WonderMaker ZR), merged the same way.
-    for (size_t i = 0; i < reading.head_filament.size(); ++i) {
-        if (!reading.head_filament[i].has_value()) {
-            continue;
-        }
-        if (i >= head_filament_.size()) {
-            head_filament_.resize(i + 1);
-        }
-        head_filament_[i] = reading.head_filament[i];
-    }
+    // Dock occupancy and the per-head filament switches (WonderMaker ZR), when
+    // the frame carried any.
+    merge_delta(dock_seated_, reading.docks);
+    merge_delta(head_filament_, reading.head_filament);
 
     refresh_slot_statuses_locked();
 
@@ -1425,10 +1427,7 @@ void AmsBackendToolChanger::apply_material_reading_locked(
             firmware_identity_[i] = std::make_pair(slot->material, *slot->rgb);
         }
         if (slot->filament_present) {
-            if (i >= head_filament_.size()) {
-                head_filament_.resize(i + 1);
-            }
-            head_filament_[i] = *slot->filament_present;
+            set_reading(head_filament_, i, *slot->filament_present);
             filament_changed = true;
         }
     }
