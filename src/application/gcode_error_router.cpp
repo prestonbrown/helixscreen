@@ -556,6 +556,13 @@ void GcodeErrorRouter::show_deferred(const ErrorEvent& e, PresentAs how,
             return; // nothing was shown; do not count it
         break;
     case PresentAs::TOAST:
+        if (e.notice) {
+            if (e.title.empty())
+                ui_notification_warning(short_form.c_str());
+            else
+                ui_notification_warning(e.title.c_str(), short_form.c_str());
+            break;
+        }
         // A classifier that named the fault leads with that name.
         ui_notification_error(e.title.empty() ? lv_tr("Klipper Error") : e.title.c_str(),
                               short_form.c_str(), /*modal=*/false);
@@ -639,8 +646,10 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
         ev->severity = ErrorSeverity::WARNING;
     }
 
-    spdlog::error("[GcodeError] sev={} src={} code={}: {}", static_cast<int>(ev->severity),
-                  static_cast<int>(ev->source), ev->code.empty() ? "-" : ev->code, ev->detail);
+    spdlog::log(ev->notice ? spdlog::level::info : spdlog::level::err,
+                "[GcodeError] sev={} src={} code={}{}: {}", static_cast<int>(ev->severity),
+                static_cast<int>(ev->source), ev->code.empty() ? "-" : ev->code,
+                ev->notice ? " notice" : "", ev->detail);
     // Support threads need the firmware's exact line, which worded text replaces.
     if (!ev->raw_detail.empty() && ev->raw_detail != ev->detail) {
         spdlog::error("[GcodeError] firmware said: {}", ev->raw_detail);
