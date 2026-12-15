@@ -8,6 +8,7 @@
 #include "bed_mesh_probe_parser.h"
 #include "connection_state.h"
 #include "core/error_reporting.h"
+#include "core/gcode_params.h"
 #include "core/observer_factory.h"
 #include "core/observer_guard.h"
 #include "core/operation_timeout_guard.h"
@@ -3209,10 +3210,14 @@ void MoonrakerAdvancedAPI::execute_macro(const std::string& name,
         }
 
         // Safe to include - quote if it has spaces
-        if (value.find(' ') != std::string::npos) {
+        if (value.find(' ') != std::string::npos && !helix::gcode::is_traditional_gcode(name)) {
             gcode += " " + key + "=\"" + value + "\"";
+        } else if (const auto arg = helix::gcode::gcode_param_arg(name, key, value)) {
+            gcode += " " + *arg;
         } else {
-            gcode += " " + key + "=" + value;
+            spdlog::warn("[Moonraker API] Skipping {}={} for {}: a traditional command takes "
+                         "only a number",
+                         key, value, name);
         }
     }
 

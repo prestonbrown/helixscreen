@@ -1724,6 +1724,13 @@ def test_status_offers_the_interrupted_job(plr, resume):
     assert reply["storage"]["storage_class"] in ("emmc", "sd", "ssd", "nand", "unknown")
 
 
+def test_status_says_when_a_snapshot_has_no_job_record(plr, resume):
+    assert run(plr.handle_status(Req()))["resume_unaccounted"] is False
+    plr.job = None
+    reply = run(plr.handle_status(Req()))
+    assert reply["snapshot"] is None and reply["resume_unaccounted"] is True
+
+
 def test_status_blocks_a_job_that_finished_normally(plr, helix, resume):
     helix.history.jobs.clear()
     helix.history.add_job("0000B2", status="completed")
@@ -2608,6 +2615,228 @@ def test_scan_follows_the_file_klipper_reads(plr, helix, resume):
         0.5).result()
     layer4 = resume.index(b"SET_PRINT_STATS_INFO CURRENT_LAYER=4")
     assert point.offset == resume.index(b"G1 X55 Y10", layer4) + shift
+
+
+def printed_archive(directory, plates):
+    """A .gcode.3mf holding Metadata/plate_<N>.gcode for each (N, bytes)."""
+    import zipfile
+    archive = directory / "part.gcode.3mf"
+    with zipfile.ZipFile(str(archive), "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("3D/3dmodel.model", "<model/>")
+        for number, data in plates:
+            zf.writestr("Metadata/plate_%d.gcode" % number, data)
+    return archive
+
+
+@pytest.mark.parametrize("plate_index, plates", [
+    (2, [(1, b"other"), (2, None)]),
+    # A web client asks for plate 1 of a file sliced for plate 3 alone.
+    (1, [(3, None)]),
+])
+def test_scan_reads_the_plate_of_a_printed_3mf(plr, helix, resume, plate_index, plates):
+    """QIDI prints a .3mf as it is: file_path names the archive and
+    file_position counts bytes of the plate inside it (#2322)."""
+    record = plr.store.load()
+    archive = printed_archive(helix.gc_path.parent,
+                              [(n, resume if d is None else d) for n, d in plates])
+    s = printing_status(100, layer=4)
+    s["virtual_sdcard"]["file_path"] = str(archive)
+    s["virtual_sdcard"]["plate_index"] = plate_index
+    tick(plr, 0.1, **s)
+    path, index, ident = plr.print_target()
+    assert ".helix_index/.external/part.gcode.3mf" in index
+    assert ident["file_size"] == archive.stat().st_size
+    scan, point = plr._plan_submit(
+        helix_plr._scan_and_locate, path, record["file_position"], index, ident, record,
+        0.5, plr.print_archive()).result()
+    layer4 = resume.index(b"SET_PRINT_STATS_INFO CURRENT_LAYER=4")
+    assert point is not None and point.offset == resume.index(b"G1 X55 Y10", layer4)
+    assert path.read_bytes() == resume
+    assert str(path) in plr.protected_paths()
+
+
+def test_a_plate_replaced_without_its_record_is_extracted_again(helix, monkeypatch, tmp_path):
+    """Power lost after archive B's plate replaced A's but before B's record
+    was written: the next call for A must not trust what dest holds."""
+    first = tmp_path / "a"
+    second = tmp_path / "b"
+    first.mkdir()
+    second.mkdir()
+    archive_a = printed_archive(first, [(1, b"plate A\n")])
+    archive_b = printed_archive(second, [(1, b"plate B\n")])
+    dest = tmp_path / "scratch" / "printing.gcode"
+    helix_plr.ensure_plate(archive_a, 1, dest)
+    real_replace = os.replace
+
+    def cut_before_record(src, dst):
+        if str(dst).endswith(helix_plr.PLATE_SCRATCH_SOURCE_SUFFIX):
+            raise OSError("power lost")
+        real_replace(src, dst)
+
+    monkeypatch.setattr(helix_plr.os, "replace", cut_before_record)
+    with pytest.raises(OSError):
+        helix_plr.ensure_plate(archive_b, 1, dest)
+    monkeypatch.setattr(helix_plr.os, "replace", real_replace)
+    helix_plr.ensure_plate(archive_a, 1, dest)
+    assert dest.read_bytes() == b"plate A\n"
+
+
+def test_a_truncated_plate_under_a_complete_record_is_extracted_again(tmp_path):
+    """A power cut can leave the record written and the plate short of its
+    data: the size the record carries catches it."""
+    archive = printed_archive(tmp_path, [(1, b"G1 X1\n" * 100)])
+    dest = tmp_path / "scratch" / "printing.gcode"
+    helix_plr.ensure_plate(archive, 1, dest)
+    dest.write_bytes(b"G1 X1\n" * 3)
+    helix_plr.ensure_plate(archive, 1, dest)
+    assert dest.read_bytes() == b"G1 X1\n" * 100
+
+
+def test_a_failed_extraction_leaves_no_previous_plate_behind(tmp_path):
+    first = tmp_path / "a"
+    second = tmp_path / "b"
+    first.mkdir()
+    second.mkdir()
+    dest = tmp_path / "scratch" / "printing.gcode"
+    helix_plr.ensure_plate(printed_archive(first, [(1, b"plate A\n")]), 1, dest)
+    # Plate 3 of an archive with plates 1 and 2: nothing to extract.
+    with pytest.raises(helix_plr.PlateUnavailable):
+        helix_plr.ensure_plate(printed_archive(second, [(1, b"x"), (2, b"y")]), 3, dest)
+    assert not dest.exists()
+
+
+def test_a_stopped_follower_abandons_its_plate_extraction(plr, helix, monkeypatch, tmp_path):
+    """Stopping the follower (a cancel, the next job) interrupts a long copy:
+    _stop_follower flags it, and the copy gives up at its next chunk."""
+    monkeypatch.setattr(helix_plr, "FOLLOW_MIN_BYTES", 1000)
+    monkeypatch.setattr(helix_plr.helix_3mf, "CHUNK_SIZE", 64)
+    archive = printed_archive(helix.gc_path.parent, [(1, layered_gcode())])
+    added(plr)
+    plr._follow_executor = SyncExecutor()
+    tick(plr, **printing_from(archive, 2000))
+    follower = plr.follower
+    run(plr._stop_follower(None))
+    assert follower.stopping
+
+    dest = tmp_path / "scratch" / "printing.gcode"
+    stopped = helix_plr.LayerFollower(dest, str(tmp_path / "idx"), {},
+                                      archive=(archive.resolve(), 1))
+    chunks = []
+    real_extract = helix_plr.helix_3mf.extract_plate
+
+    def stop_mid_copy(zf, plate, out, throttle=None):
+        def pace(copied):
+            chunks.append(copied)
+            stopped.stopping = True
+            throttle(copied)
+        return real_extract(zf, plate, out, pace)
+
+    monkeypatch.setattr(helix_plr.helix_3mf, "extract_plate", stop_mid_copy)
+    with pytest.raises(helix_plr.FollowerStopped):
+        stopped.step(6000)
+    assert len(chunks) == 1 and not dest.exists()
+
+
+def test_the_follower_and_the_plan_never_extract_the_plate_at_once(monkeypatch, tmp_path):
+    import threading
+    archive = printed_archive(tmp_path, [(1, b"plate\n")])
+    dest = tmp_path / "scratch" / "printing.gcode"
+    lock = threading.Lock()
+    both_in = threading.Event()
+    active = [0]
+    most = [0]
+    real_extract = helix_plr.helix_3mf.extract_plate
+
+    def slow_extract(zf, plate, tmp, *rest):
+        with lock:
+            active[0] += 1
+            most[0] = max(most[0], active[0])
+            if active[0] == 2:
+                both_in.set()
+        both_in.wait(0.2)
+        try:
+            return real_extract(zf, plate, tmp, *rest)
+        finally:
+            with lock:
+                active[0] -= 1
+
+    monkeypatch.setattr(helix_plr.helix_3mf, "extract_plate", slow_extract)
+    # Two requests for different plates, so neither finds the other's result.
+    threads = [threading.Thread(target=helix_plr.ensure_plate, args=(archive, n, dest))
+               for n in (1, None)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert most[0] == 1
+    assert dest.read_bytes() == b"plate\n"
+
+
+def test_a_plate_the_disk_has_no_room_for_is_not_extracted(monkeypatch, tmp_path):
+    import collections
+    archive = printed_archive(tmp_path, [(1, b"G1 X1\n" * 1000)])
+    dest = tmp_path / "scratch" / "printing.gcode"
+    usage = collections.namedtuple("usage", "total used free")
+    monkeypatch.setattr(helix_plr.shutil, "disk_usage", lambda p: usage(10**9, 10**9, 4096))
+    with pytest.raises(helix_plr.PlateUnavailable):
+        helix_plr.ensure_plate(archive, 1, dest)
+    assert not dest.exists() and not dest.with_name(dest.name + ".tmp").exists()
+
+
+def test_follower_stops_trying_a_plate_it_cannot_extract(plr, helix, monkeypatch):
+    """Plate 3 asked of an archive with plates 1 and 2: retrying every
+    follow interval for the rest of the print cannot help."""
+    monkeypatch.setattr(helix_plr, "FOLLOW_MIN_BYTES", 1000)
+    archive = printed_archive(helix.gc_path.parent, [(1, b"a"), (2, b"b")])
+    calls = []
+    real = helix_plr.ensure_plate
+    monkeypatch.setattr(helix_plr, "ensure_plate",
+                        lambda *a, **k: (calls.append(a), real(*a, **k)))
+    plr._follow_executor = SyncExecutor()
+    added(plr)
+    for i in range(1, 6):
+        s = printing_from(archive, 2000 * i)
+        s["virtual_sdcard"]["plate_index"] = 3
+        tick(plr, helix_plr.FOLLOW_INTERVAL_S + 1, **s)
+    assert len(calls) == 1 and plr.follower is None
+
+
+@pytest.mark.parametrize("status", ["completed", "cancelled"])
+def test_a_finished_3mf_job_removes_its_scratch_plate(plr, helix, monkeypatch, status):
+    monkeypatch.setattr(helix_plr, "FOLLOW_MIN_BYTES", 1000)
+    archive = printed_archive(helix.gc_path.parent, [(1, layered_gcode())])
+    plr._follow_executor = SyncExecutor()
+    added(plr)
+    tick(plr, **printing_from(archive, 2000))
+    tick(plr, 0.1, **printing_from(archive, 6000, layer=3))
+    scratch = helix_plr.plate_scratch_path(helix.gc_path)
+    assert scratch.exists()
+    finished(plr, status)
+    assert not scratch.exists()
+    assert not Path(str(scratch) + helix_plr.PLATE_SCRATCH_SOURCE_SUFFIX).exists()
+
+
+def test_follower_indexes_the_plate_of_a_printed_3mf(plr, helix, monkeypatch):
+    monkeypatch.setattr(helix_plr, "FOLLOW_MIN_BYTES", 1000)
+    data = layered_gcode()
+    archive = printed_archive(helix.gc_path.parent, [(1, data)])
+    plr._follow_executor = SyncExecutor()
+    added(plr)
+    s = printing_from(archive, 2000)
+    s["virtual_sdcard"]["plate_index"] = 1
+    tick(plr, **s)
+    s = printing_from(archive, 6000, layer=3)
+    s["virtual_sdcard"]["plate_index"] = 1
+    tick(plr, 0.1, **s)
+    assert plr.follower.path.read_bytes() == data
+    # The layer the plate's own bytes reach at that position, not the zip's.
+    plain = helix.gc_path.parent / "plain.gcode"
+    plain.write_bytes(data)
+    expected = helix_plr.LayerFollower(plain, str(helix.gc_path.parent / "plain.idx"),
+                                       helix_plr.file_identity(plain))
+    expected.step(6000)
+    assert plr.follower.state is not None and expected.state.layer > 1
+    assert plr.follower.state.layer == expected.state.layer
 
 
 # --------------------------------------------------------------------------

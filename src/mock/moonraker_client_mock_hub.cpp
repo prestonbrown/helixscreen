@@ -71,6 +71,12 @@ auto MoonrakerClientMock::connect(const char* url, helix::SharedCallback<void()>
     return impl_->connect_body(url, std::move(on_connected), std::move(on_disconnected));
 }
 
+auto MoonrakerClientMock::set_connection_callbacks(helix::SharedCallback<void()> on_connected,
+                                                   helix::SharedCallback<void()> on_disconnected)
+    -> void {
+    impl_->set_connection_callbacks(std::move(on_connected), std::move(on_disconnected));
+}
+
 auto MoonrakerClientMock::discover_printer(
     helix::SharedCallback<void()> on_complete,
     helix::SharedCallback<void(const std::string& reason)> on_error) -> void {

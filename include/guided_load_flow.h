@@ -34,6 +34,18 @@ inline constexpr int kPurgeSpeedMmMin = 300;
 /// release or clean up, because no printer wizard is waiting.
 [[nodiscard]] filament_macros::GuidedLoad hand_feed_steps();
 
+/// The sensor whose empty-to-detected edge says the hand-pushed filament reached
+/// the extruder gears.
+enum class PushArrivalSensor { Toolhead, Runout };
+
+/// The Toolhead sensor when it gives a live reading (@p toolhead_detected is 1 or
+/// 0), else the Runout sensor. A Runout sensor upstream of the extruder sees the
+/// filament a whole tube early, so it only stands in for a missing Toolhead one.
+[[nodiscard]] constexpr PushArrivalSensor push_arrival_sensor(int toolhead_detected) {
+    return (toolhead_detected == 0 || toolhead_detected == 1) ? PushArrivalSensor::Toolhead
+                                                              : PushArrivalSensor::Runout;
+}
+
 enum class GuidedLoadStage {
     Heating,       ///< The nozzle is heating for the load; nothing is sent until it is hot.
     AwaitPush,     ///< The macro stopped; the user pushes filament into the extruder.

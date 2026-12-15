@@ -223,6 +223,12 @@ class MoonrakerClientMock::Impl {
     }
     int connect_body(const char* url, helix::SharedCallback<void()> on_connected,
                      helix::SharedCallback<void()> on_disconnected);
+    void set_connection_callbacks(helix::SharedCallback<void()> on_connected,
+                                  helix::SharedCallback<void()> on_disconnected) {
+        std::lock_guard<std::mutex> lock(connect_callbacks_mutex_);
+        last_on_connected_ = std::move(on_connected);
+        last_on_disconnected_ = std::move(on_disconnected);
+    }
     void discover_printer_body(
         helix::SharedCallback<void()> on_complete,
         helix::SharedCallback<void(const std::string& reason)> on_error = nullptr);

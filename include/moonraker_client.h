@@ -189,6 +189,9 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      */
     void set_auto_reconnect(bool enabled) override;
 
+    void set_connection_callbacks(helix::SharedCallback<void()> on_connected,
+                                  helix::SharedCallback<void()> on_disconnected) override;
+
     ConnectFailureKind last_connect_failure() const override {
         return last_connect_failure_.load(std::memory_order_relaxed);
     }
@@ -580,8 +583,10 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      *
      * @param timeout_ms Connection timeout (default 10000ms)
      */
+    /// Also the dial timeout of every later reconnect, not only of the next connect().
     void set_connection_timeout(uint32_t timeout_ms) override {
         connection_timeout_ms_ = timeout_ms;
+        setConnectTimeout(static_cast<int>(timeout_ms));
     }
 
     /**

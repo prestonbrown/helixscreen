@@ -275,3 +275,16 @@ TEST_CASE("GuidedLoadFlow: a manual load sends nothing until the nozzle is hot",
         CHECK(flow.stage() == GuidedLoadStage::Cancelled);
     }
 }
+
+TEST_CASE("push_arrival_sensor: the Toolhead sensor when it reads, else Runout",
+          "[guided_load][sensor]") {
+    using helix::push_arrival_sensor;
+    using helix::PushArrivalSensor;
+    // A Toolhead sensor reading empty or loaded sees the filament at the gears,
+    // whatever sits upstream in the Runout role (#2319).
+    CHECK(push_arrival_sensor(0) == PushArrivalSensor::Toolhead);
+    CHECK(push_arrival_sensor(1) == PushArrivalSensor::Toolhead);
+    // None configured or unavailable (-1), or switched off (2): Runout stands in.
+    CHECK(push_arrival_sensor(-1) == PushArrivalSensor::Runout);
+    CHECK(push_arrival_sensor(2) == PushArrivalSensor::Runout);
+}

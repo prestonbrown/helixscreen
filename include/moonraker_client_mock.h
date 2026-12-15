@@ -279,6 +279,9 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     int connect(const char* url, helix::SharedCallback<void()> on_connected,
                 helix::SharedCallback<void()> on_disconnected) override;
 
+    void set_connection_callbacks(helix::SharedCallback<void()> on_connected,
+                                  helix::SharedCallback<void()> on_disconnected) override;
+
     /**
      * @brief Run the real discovery sequence under discovery_mutex_
      *
