@@ -956,7 +956,7 @@ jobs:
     name: Build (iOS IPA)
     needs: [ios-config, validate-shell, plan]
     if: ${{ needs.ios-config.outputs.configured == 'true' }}
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 90
 
     steps:
@@ -970,7 +970,7 @@ jobs:
 
     - name: Select Xcode
       run: |
-        sudo xcode-select -s /Applications/Xcode_26.6.app
+        sudo xcode-select -s /Applications/Xcode_27.2.app
         xcodebuild -version
 
     - name: Install dependencies
@@ -1100,7 +1100,7 @@ jobs:
     name: Publish to TestFlight
     needs: [build-ios, ios-config, release, publish-release, plan]
     if: ${{ !cancelled() && needs.ios-config.outputs.configured == 'true' && needs.build-ios.result == 'success' && needs.publish-release.result == 'success' && needs.release.outputs.channel == 'stable' && needs.plan.outputs.mode == 'publish' }}
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
 
     steps:

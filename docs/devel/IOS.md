@@ -7,7 +7,7 @@ not published yet; it will come through TestFlight and the App Store.
 
 ## Build
 
-Needs a Mac with Xcode 26 or later (App Store Connect refuses a build made with an older SDK; CI uses 26.6), `cmake`, `ninja`, and GNU `make` 4.2 or newer
+Needs a Mac with Xcode 27 or later (from April 2027 App Store Connect refuses a build made with an older SDK; CI uses 27.2), `cmake`, `ninja`, and GNU `make` 4.2 or newer
 for the patch step (Apple's `/usr/bin/make` is 3.81; `brew install make ninja`).
 
 ```bash
