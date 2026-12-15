@@ -63,9 +63,11 @@ The `timelapse_owner` subject (`TimelapseOwner`: 0 none, 1 plugin, 2 firmware) c
 | 1. Check webcam | `api->get_webcam_list()` -- abort if none found |
 | 2. Check plugin | `api->get_timelapse_settings()` -- skip to done if already responding |
 | 3. SSH instructions | Show git clone + make install commands; user taps "Check Again" |
-| 4. Configure Moonraker | Download `moonraker.conf`, check/append `[timelapse]` + `[update_manager timelapse]` sections, upload |
+| 4. Configure Moonraker | Download `moonraker.conf`, check/append `[timelapse]` + `[update_manager timelapse]` sections, upload. `[timelapse]` pins `snapshoturl` when the webcam's snapshot URL is relative and only a frontend port serves it (below) |
 | 5. Restart Moonraker | `api->restart_moonraker()` with 15s disconnect suppression |
 | 6. Verify | Re-query `get_timelapse_settings()` after 8s delay, update capability state on success |
+
+**Snapshot URL.** The plugin fetches frames on the Moonraker host with wget and turns a relative `snapshot_url` into `http://localhost<path>`, port 80. A browser resolves the same path against the frontend's origin, so on a printer whose Fluidd or Mainsail sits on another port (4408, 4409) the camera shows in the browser while every frame fails. When Moonraker runs on this host, `helix::timelapse_snapshot_pin()` (`include/timelapse_local_installer.h`) probes the first webcam's relative URL on port 80 and then on `kTimelapseFrontendPorts`, and the wizard writes the first that serves an image as `snapshoturl`. The webcam entry stays relative, which keeps it right for browsers and for other hosts. The K2 installer pins the same URL into an existing `[timelapse]` section that has none (`_pin_timelapse_snapshot_url` in `scripts/lib/installer/camera.sh`), and uninstall takes it out.
 
 Key patterns:
 - **Alive guard**: `std::shared_ptr<bool>` captures prevent callbacks from touching destroyed overlay
