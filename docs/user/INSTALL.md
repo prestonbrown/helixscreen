@@ -136,6 +136,7 @@ A remote screen controls the printer just like one on the printer. Only the thin
 - **The setup wizard** appears on the screen the first time HelixScreen starts. [First-Time Setup](guide/getting-started.md#first-time-setup) walks through every step.
 - **Updating:** **Settings > Updates** on the screen, Mainsail or Fluidd's update manager, or the installer with `--update`. [Upgrading](UPGRADING.md) has the details for every printer.
 - **Every installer option**, the install log and installing a release you downloaded are in the [Installer Reference](guide/installer-reference.md).
+- **Checking the install:** [Checking Your Installation](TESTING_INSTALLATION.md) confirms HelixScreen is installed where you expect, starts on its own and reaches your printer.
 - **Trying a beta:** see [Beta Releases](guide/beta-features.md).
 
 ---
