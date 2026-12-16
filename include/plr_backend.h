@@ -207,14 +207,21 @@ PlrRecoveryPlan plr_build_plan(PlrBackendType backend, const std::string& recove
 /// quote and escape characters), comment/terminator characters and `=` are not.
 bool plr_is_safe_recovery_filename(const std::string& name);
 
-/// Convert the sidecar's ABSOLUTE `file_path` into the name
-/// `SDCARD_PRINT_FILE` expects: relative to the virtual_sdcard root. Klipper
-/// matches FILENAME against a file list built relative to that root (an
-/// absolute path merely loses its leading `/` and then misses), and on the
-/// resume path the reopened file's absolute name is compared back against the
-/// sidecar's `file_path` — a mismatch discards the recovery data and restarts
-/// the print. An already-relative name is returned unchanged.
-std::string plr_creality_sdcard_relative_name(const std::string& path);
+/// The gcodes-relative name of a job that a firmware's power-loss recovery names
+/// by another path. Two shapes reach here:
+/// - Creality's recovery sidecar holds an ABSOLUTE `file_path`, and
+///   `SDCARD_PRINT_FILE` needs it relative to the virtual_sdcard root. Klipper
+///   matches FILENAME against a file list built relative to that root (an
+///   absolute path merely loses its leading `/` and then misses), and on the
+///   resume path the reopened file's absolute name is compared back against the
+///   sidecar's `file_path`: a mismatch discards the recovery data and restarts
+///   the print.
+/// - QIDI resumes from its own copy of the job in printer_data/.cache, so
+///   print_stats names that copy for the rest of the job; the copy keeps the
+///   original's basename (prestonbrown/helixscreen#2342).
+/// An already-relative name, and an absolute path with no recognizable root, is
+/// returned unchanged.
+std::string plr_gcodes_relative_name(const std::string& path);
 
 /// Extract `file_path` from the Creality recovery sidecar JSON. Returns an
 /// empty string for malformed input or a missing/non-string key.

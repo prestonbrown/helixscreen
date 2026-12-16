@@ -31,6 +31,13 @@ constexpr const char* kGcodeParamBreakers = "\n\r;#*=\"\\";
 /// Path segment that ends the virtual_sdcard root in every Creality image.
 constexpr const char* kGcodesDirMarker = "/gcodes/";
 
+/// Where QIDI's Moonraker copies each job before printing it, as an absolute path and
+/// relative to printer_data. The copy keeps the file's basename
+/// (klippy_apis.py#start_print), and QIDI's power-loss resume reopens it by absolute
+/// path (virtual_sdcard.py#cmd_SDCARD_POWER_OFF_CONTINUES_PINT_FILE).
+constexpr std::array<const char*, 2> kQidiCacheDirs = {"/home/qidi/printer_data/.cache/",
+                                                       ".cache/"};
+
 using json = nlohmann::json;
 
 /// One recovery backend: which status fields it reads on a discovered printer,
@@ -180,7 +187,17 @@ const PlrProvider* select_provider(const PlrCapabilitySignals& caps) {
 
 } // namespace
 
-std::string plr_creality_sdcard_relative_name(const std::string& path) {
+std::string plr_gcodes_relative_name(const std::string& path) {
+    // QIDI's job copy: the original sits in the gcodes root under the same name. The
+    // copy flattens folders, so a job from a subfolder maps to a root name that may
+    // not exist; nothing in the copy says where it came from.
+    for (const char* cache : kQidiCacheDirs) {
+        if (path.rfind(cache, 0) == 0) {
+            const std::string rest = path.substr(std::string(cache).size());
+            const size_t slash = rest.rfind('/');
+            return slash == std::string::npos ? rest : rest.substr(slash + 1);
+        }
+    }
     if (path.empty() || path.front() != '/') {
         return path; // already relative — nothing to strip
     }
@@ -199,9 +216,7 @@ std::string plr_creality_sdcard_relative_name(const std::string& path) {
     if (pos != std::string::npos) {
         return path.substr(pos + std::string(kGcodesDirMarker).size());
     }
-    spdlog::warn("[PLR] Creality recovery path '{}' has no recognizable gcodes root — "
-                 "sending it unchanged",
-                 path);
+    spdlog::debug("[PLR] '{}' has no recognizable gcodes root; leaving it unchanged", path);
     return path;
 }
 
@@ -431,7 +446,7 @@ PlrRecoveryPlan plr_build_plan(PlrBackendType backend, const std::string& recove
             // name is compared back against the sidecar's file_path, and a mismatch
             // DELETES the recovery data and prints from the beginning. Both hinge
             // on sending the relative name.
-            std::string wire_name = plr_creality_sdcard_relative_name(recovery_file);
+            std::string wire_name = plr_gcodes_relative_name(recovery_file);
             if (!plr_is_safe_recovery_filename(wire_name)) {
                 // The gcode embeds FILENAME=, so with nothing safe to substitute
                 // there is no command we can send at all.
