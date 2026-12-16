@@ -101,16 +101,35 @@ std::string get_prerendered_printer_path(const std::string& printer_name, int sc
     int size = get_printer_image_size(screen_width);
     announce_tier_once(size);
 
-    // Path relative to install directory
-    std::string path = "assets/images/printers/prerendered/";
-    path += printer_name;
-    path += "-";
-    path += std::to_string(size);
-    path += ".bin";
+    // Resolve the prerendered .bin relative to the install directory. Try the
+    // exact tier the display asked for first, then fall back to any other tier
+    // that was generated, before paying to decode a full-resolution PNG or
+    // showing the generic frame. A build that shipped only the 150px renders
+    // onto a 1024px panel (which asks for 300) still shows the right printer,
+    // scaled, instead of a blank widget. Order the tiers largest-first so the
+    // fallback is the sharpest render available.
+    auto tier_path = [&](int px) {
+        return "assets/images/printers/prerendered/" + printer_name + "-" + std::to_string(px) +
+               ".bin";
+    };
 
+    std::string path = tier_path(size);
     if (prerendered_exists(path)) {
         spdlog::debug("[Prerendered] {} -> {}", printer_name, path);
         return asset_component_uri(path);
+    }
+
+    static const int kTierSizes[] = {300, 150};
+    for (int px : kTierSizes) {
+        if (px == size) {
+            continue;
+        }
+        std::string alt = tier_path(px);
+        if (prerendered_exists(alt)) {
+            spdlog::debug("[Prerendered] {} -> {} (nearest tier for {}px request)", printer_name,
+                          alt, size);
+            return asset_component_uri(alt);
+        }
     }
 
     // Fall back to original PNG, but verify it exists
