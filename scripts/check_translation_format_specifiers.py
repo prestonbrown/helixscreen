@@ -16,7 +16,9 @@ This guard covers both styles:
      specifier sequence (count + type). Order matters for C varargs unless
      positional ($) specifiers are used, in which case the multiset must match.
   2. {fmt}-style — scans src/ for fmt::format(lv_tr("LITERAL"), ...); a
-     translation must not require MORE args than the source (extra fields throw).
+     translation must not require MORE args than the source, must not mix {}
+     with {N}, and a field's type ('f' in {:.1f}) must be one the source
+     applies to that same argument. Each of these throws at runtime.
 
 Both passes are gated on real format-sink usage so literal '%' / '{}' in
 descriptive prose strings never false-positive.
@@ -97,6 +99,52 @@ def fmt_arg_count(s: str) -> int:
         elif head == "":
             auto += 1
     return max(auto, max_index + 1)
+
+
+def fmt_fields(s: str):
+    """(argument index, presentation type) per {fmt} field, or None.
+
+    The index is the one fmt resolves: auto-numbered fields take 0, 1, ... in
+    order. The type is the spec's last letter ('f' in {:.1f}), '' when the spec
+    names none. None when the string mixes {} and {N}, which fmt refuses with a
+    format_error.
+    """
+    stripped = s.replace("{{", "").replace("}}", "")
+    out = []
+    auto = 0
+    styles = set()
+    for field in FMT_FIELD_RE.finditer(stripped):
+        head, _, spec = field.group(1).partition(":")
+        if head.isdigit():
+            styles.add("manual")
+            index = int(head)
+        elif head == "":
+            styles.add("auto")
+            index = auto
+            auto += 1
+        else:
+            continue
+        kind = spec[-1] if spec[-1:].isalpha() else ""
+        out.append((index, kind))
+    return None if len(styles) > 1 else out
+
+
+def fmt_type_problem(source: str, translation: str):
+    """Why a translation's fields would throw against the source's arguments.
+
+    Each field that names a presentation type must name one the source applies
+    to that same argument: '{:.1f}' moved onto a string argument throws
+    format_error. A field with no type formats any argument. Returns None when
+    every field fits.
+    """
+    tr = fmt_fields(translation)
+    if tr is None:
+        return "mixes {} and {N} fields"
+    src = fmt_fields(source) or []
+    for index, kind in tr:
+        if kind and (index, kind) not in src:
+            return f"'{kind}' on argument {index}, which the source formats otherwise"
+    return None
 
 
 def conversion_type(conv: str) -> str:
@@ -294,6 +342,12 @@ def check(verbose: bool, src_roots=None, trans_dir=None) -> int:
                 problems.append(
                     ("fmt EXTRA-FIELD (throw risk)", locale, tag, val,
                      f"{src_n} arg(s)", f"{tr_n} arg(s)")
+                )
+                continue
+            why = fmt_type_problem(tag, val)
+            if why:
+                problems.append(
+                    ("fmt FIELD-TYPE (throw risk)", locale, tag, val, "", why)
                 )
 
     if problems:

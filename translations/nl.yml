@@ -5333,7 +5333,7 @@ translations:
   Still running; no reply after {} min: Loopt nog; geen antwoord na {} min
   Still saving this spool…: Spoel wordt nog opgeslagen…
   Still working... taking longer than usual: Nog bezig... duurt langer dan normaal
-  'Still {:.1f} mm apart after {} towers: the middle, {:.1f} mm, is taken.': 'Na {} torens nog {:.1f} mm uit elkaar: het midden, {:.1f} mm, wordt genomen.'
+  'Still {:.1f} mm apart after {} towers: the middle, {:.1f} mm, is taken.': 'Na {1} torens nog {0:.1f} mm uit elkaar: het midden, {2:.1f} mm, wordt genomen.'
   Stop: Stoppen
   Stop Drying: Drogen stoppen
   Stop Print?: Print stoppen?

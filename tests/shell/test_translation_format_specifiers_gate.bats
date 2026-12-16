@@ -104,3 +104,35 @@ plural_fixture() {
     [ "$status" -eq 1 ]
     [[ "$output" == *"%s канала"* ]]
 }
+
+# {fmt} fields: a reordered translation must carry each type to the argument
+# the source gave it, or fmt::format throws on the mismatched argument.
+fmt_fixture() {
+    # $1: ko.yml value for '{} at {:.1f} mm'
+    local d="${BATS_TEST_TMPDIR}/fmt"
+    mkdir -p "$d/src" "$d/trans"
+    printf '%s\n' 'void f(const char* s, float z) { auto t = fmt::format(fmt::runtime(lv_tr("{} at {:.1f} mm")), s, z); }' > "$d/src/a.cpp"
+    printf "translations:\n  '{} at {:.1f} mm': '%s'\n" "$1" > "$d/trans/ko.yml"
+    printf '%s' "$d"
+}
+
+@test "a fmt translation that moves a float type onto a string argument fails" {
+    local d
+    d="$(fmt_fixture '{:.1f} mm 위치의 {}')"
+    run python3 "$GATE" --src "$d/src" --trans "$d/trans"
+    [ "$status" -eq 1 ]
+}
+
+@test "a fmt translation that mixes auto and numbered fields fails" {
+    local d
+    d="$(fmt_fixture '{1:.1f} mm 위치의 {}')"
+    run python3 "$GATE" --src "$d/src" --trans "$d/trans"
+    [ "$status" -eq 1 ]
+}
+
+@test "a fmt translation reordered with numbered fields passes" {
+    local d
+    d="$(fmt_fixture '{1:.1f} mm 위치의 {0}')"
+    run python3 "$GATE" --src "$d/src" --trans "$d/trans"
+    [ "$status" -eq 0 ]
+}

@@ -5079,7 +5079,7 @@
   <translation tag="Still running; no reply after {} min" nl="Loopt nog; geen antwoord na {} min"/>
   <translation tag="Still saving this spool…" nl="Spoel wordt nog opgeslagen…"/>
   <translation tag="Still working... taking longer than usual" nl="Nog bezig... duurt langer dan normaal"/>
-  <translation tag="Still {:.1f} mm apart after {} towers: the middle, {:.1f} mm, is taken." nl="Na {} torens nog {:.1f} mm uit elkaar: het midden, {:.1f} mm, wordt genomen."/>
+  <translation tag="Still {:.1f} mm apart after {} towers: the middle, {:.1f} mm, is taken." nl="Na {1} torens nog {0:.1f} mm uit elkaar: het midden, {2:.1f} mm, wordt genomen."/>
   <translation tag="Stop" nl="Stoppen"/>
   <translation tag="Stop Drying" nl="Drogen stoppen"/>
   <translation tag="Stop Print?" nl="Print stoppen?"/>

@@ -525,8 +525,8 @@
   <translation tag="Auto Belt Tension" ko="자동 벨트 장력 조절"/>
   <translation tag="Auto Cal" ko="자동 보정"/>
   <translation tag="Auto Fans" ko="자동 팬"/>
-  <translation tag="Auto adds no clearance: the laps stay inside the travel and over the bed."/>
-  <translation tag="Auto keeps {:.0f} mm clear of this AWD printer&apos;s front motors."/>
+  <translation tag="Auto adds no clearance: the laps stay inside the travel and over the bed." ko="자동 모드는 여유 거리를 두지 않습니다: 왕복은 이동 범위 안, 베드 위에서만 이루어집니다."/>
+  <translation tag="Auto keeps {:.0f} mm clear of this AWD printer&apos;s front motors." ko="자동 모드는 이 AWD 프린터의 전면 모터와 {:.0f} mm 거리를 유지합니다."/>
   <translation tag="Auto loading" ko="자동 로드"/>
   <translation tag="Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand." ko="이 툴헤드의 자동 로드가 꺼져 있습니다. 출력 동작 설정에서 켜거나 수동으로 필라멘트를 로드하세요."/>
   <translation tag="Auto loading is off; turn it on under Print Behavior" ko="자동 로드가 꺼져 있습니다. 출력 동작 설정에서 켜세요"/>
@@ -1031,7 +1031,7 @@
   <translation tag="Check the spool, the feeder and the feed tube to this head, then load the head again." ko="스풀, 피더 및 이 헤드로 연결되는 공급 튜브를 확인한 후 헤드를 다시 로드하세요."/>
   <translation tag="Check the switch with QUERY_ENDSTOPS (or QUERY_PROBE) and its wiring and pin. For sensorless homing, tune the driver&apos;s stall threshold." ko="QUERY_ENDSTOPS(또는 QUERY_PROBE)로 스위치와 배선 및 핀을 확인하세요. 센서리스 호밍의 경우 드라이버의 스톨 임계값을 튜닝하세요."/>
   <translation tag="Check the tension of the motion belts" ko="구동 벨트의 장력을 확인하세요"/>
-  <translation tag="Check the tool on the head"/>
+  <translation tag="Check the tool on the head" ko="헤드에 장착된 툴을 확인하세요"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." ko="이 헤드의 피더에 필라멘트가 걸렸는지 확인한 후 헤드를 다시 로드하세요. 모터가 여전히 회전하지 않으면 프린터를 재시작하세요."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" ko="히터 정격 출력을 확인하세요 (일반적으로 핫엔드는 40-60W)"/>
   <translation tag="Checked {} · finds the speeds that leave fine vertical lines" ko="{} 확인됨 · 미세한 세로 줄무늬가 생기는 속도를 찾습니다"/>
@@ -1783,7 +1783,7 @@
   <translation tag="Every toolhead reads as docked." ko="모든 툴헤드가 도킹된 것으로 인식됩니다."/>
   <translation tag="Every unit keeps its filament gripped" ko="모든 유닛이 필라멘트를 고정 상태로 유지합니다"/>
   <translation tag="Everything else was saved. Change them in Spoolman." ko="나머지 항목은 저장되었습니다. 해당 항목은 Spoolman에서 변경하세요."/>
-  <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /"/>
+  <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" ko="나머지 항목은 저장되었습니다. 공백 없이 영문자, 숫자 및 + - _ . ( ) / 만 사용하여 재질 이름을 한 단어로 변경하세요"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" ko="나머지 항목은 저장되었습니다. 영문자, 숫자, 공백 및 + - _ . ( ) / 만 사용하여 재질 이름을 변경하세요"/>
   <translation tag="Everything&apos;s ready" ko="모든 준비 완료"/>
   <translation tag="Excellent Accuracy" ko="매우 높은 정확도"/>
@@ -2212,7 +2212,7 @@
   <translation tag="Front Left" ko="좌측 전면"/>
   <translation tag="Front Right" ko="우측 전면"/>
   <translation tag="Front best height" ko="전면 최적 높이"/>
-  <translation tag="Front clearance"/>
+  <translation tag="Front clearance" ko="전면 여유 거리"/>
   <translation tag="Front transitions" ko="전면 전환 구간"/>
   <translation tag="Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle." ko="전면(좌우 측면 조명): 왼쪽의 일시정지 지점과 오른쪽의 감속 지점을 확인하세요. 차이가 매우 미세합니다."/>
   <translation tag="Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle." ko="전면(좌우 측면 조명): 중앙 감속 구간, 일시정지 지점, 감속 지점을 확인하세요. 차이가 매우 미세합니다."/>
@@ -2531,8 +2531,8 @@
   <translation tag="INDX dock positions are not calibrated" ko="INDX 도크 위치가 보정되지 않았습니다"/>
   <translation tag="INDX gathers its logs and settings for Bondtech support" ko="Bondtech 고객 지원을 위해 INDX 로그 및 설정을 수집합니다"/>
   <translation tag="INDX macros not recognized" ko="INDX 매크로를 인식할 수 없습니다"/>
-  <translation tag="INDX stopped"/>
-  <translation tag="INDX stopped without saying why. Check the console."/>
+  <translation tag="INDX stopped" ko="INDX 중지됨"/>
+  <translation tag="INDX stopped without saying why. Check the console." ko="INDX가 이유 없이 중지되었습니다. 콘솔을 확인하세요."/>
   <translation tag="INDX writes its state to the console" ko="INDX 상태를 콘솔에 기록합니다"/>
   <translation tag="INDX&apos;s own guided setup" ko="INDX 자체 단계별 설정"/>
   <translation tag="INPUTS" ko="입력"/>
@@ -2799,7 +2799,7 @@
   <translation tag="Lanes" ko="레인"/>
   <translation tag="Language" ko="언어"/>
   <translation tag="Language &amp; Time" ko="언어 및 시간"/>
-  <translation tag="Lap the bed before measuring, so a tensioner turn spreads along the belt"/>
+  <translation tag="Lap the bed before measuring, so a tensioner turn spreads along the belt" ko="측정 전에 베드를 왕복하여 텐셔너 조정이 벨트 전체에 퍼지도록 합니다"/>
   <translation tag="Last 12 months" ko="최근 12개월"/>
   <translation tag="Last 24 hours" ko="최근 24시간"/>
   <translation tag="Last 30 days" ko="최근 30일"/>
@@ -2892,7 +2892,7 @@
   <translation tag="Lines from other apps replace tips" ko="다른 앱의 라인이 팁을 대체함"/>
   <translation tag="Link Spools from Tags" ko="태그로 스풀 연결"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" ko="태그에 지정된 이름의 Spoolman 스풀에 슬롯 연결"/>
-  <translation tag="Link to a {}"/>
+  <translation tag="Link to a {}" ko="{}에 연결"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" ko="이 프린터의 웹캠 목록에 공유 화면 표시"/>
   <translation tag="Listen to all theme sounds" ko="모든 테마 사운드 미리 듣기"/>
   <translation tag="Listening" ko="수신 대기 중"/>
@@ -3222,7 +3222,7 @@
   <translation tag="Motors disabled" ko="모터 비활성화됨"/>
   <translation tag="Motors stay on while a print is active" ko="출력이 진행되는 동안 모터 전원 유지"/>
   <translation tag="Motors were asked to step too fast" ko="모터에 설정된 스텝 속도가 너무 빠릅니다"/>
-  <translation tag="Mount {} first. This printer&apos;s probe reads only with that tool."/>
+  <translation tag="Mount {} first. This printer&apos;s probe reads only with that tool." ko="먼저 {}을(를) 장착하세요. 이 프린터의 프로브는 해당 툴로만 측정합니다."/>
   <translation tag="Mounted: {}" ko="장착됨: {}"/>
   <translation tag="Move" ko="이동"/>
   <translation tag="Move before homing" ko="원점 복귀 전 이동"/>
@@ -3544,7 +3544,7 @@
   <translation tag="Nothing was saved" ko="저장된 항목 없음"/>
   <translation tag="Nothing was saved and the heaters are off." ko="저장된 항목이 없으며 히터가 꺼졌습니다."/>
   <translation tag="Nothing was saved." ko="저장된 항목이 없습니다."/>
-  <translation tag="Nothing was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /"/>
+  <translation tag="Nothing was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" ko="저장된 항목이 없습니다. 공백 없이 영문자, 숫자 및 + - _ . ( ) / 만 사용하여 재질 이름을 한 단어로 변경하세요"/>
   <translation tag="Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" ko="저장된 항목이 없습니다. 영문자, 숫자, 공백 및 + - _ . ( ) / 만 사용하여 재질 이름을 변경하세요"/>
   <translation tag="Notification" ko="알림"/>
   <translation tag="Notification History" ko="알림 기록"/>
@@ -4493,7 +4493,7 @@
   <translation tag="Run Again" ko="다시 실행"/>
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." ko="BLTOUCH_DEBUG COMMAND=reset 명령을 실행하고 핀이 자유롭게 움직이는지와 배선 상태를 확인하세요. 호환(클론) 제품의 경우 pin_up_touch_mode_reports_triggered를 False로 설정해야 할 수 있습니다."/>
   <translation tag="Run Calibration Wizard" ko="보정 마법사 실행"/>
-  <translation tag="Run Check Slot to see if this gate holds filament"/>
+  <translation tag="Run Check Slot to see if this gate holds filament" ko="이 게이트에 필라멘트가 있는지 보려면 슬롯 확인을 실행하세요"/>
   <translation tag="Run Dangerous Macro?" ko="위험 매크로를 실행할까요?"/>
   <translation tag="Run INDX setup" ko="INDX 설정 실행"/>
   <translation tag="Run Macro" ko="매크로 실행"/>
@@ -4510,7 +4510,7 @@
   <translation tag="Run it again" ko="다시 실행하기"/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor." ko="프린터에서 요청하거나 모터 문제를 해결할 때 실행하세요."/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts." ko="프린터에서 요청하거나 모터 문제를 해결할 때 실행하세요. 중간에 중지하면 Klipper를 재시작할 때까지 펌웨어가 대기 상태로 남습니다."/>
-  <translation tag="Run settling laps"/>
+  <translation tag="Run settling laps" ko="안정화 왕복 실행"/>
   <translation tag="Run stopped" ko="실행 중지됨"/>
   <translation tag="Run test sequence on all lanes" ko="모든 레인에서 테스트 시퀀스 실행"/>
   <translation tag="Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform." ko="이 프린터의 터미널에서 --update 옵션을 붙여 HelixScreen 설치 프로그램을 실행하세요. QR 코드를 스캔하면 플랫폼별 명령어를 확인할 수 있습니다."/>
@@ -4806,7 +4806,7 @@
   <translation tag="Settings Snapshot" ko="설정 스냅샷"/>
   <translation tag="Settings reset to defaults. Restarting..." ko="설정이 기본값으로 초기화되었습니다. 재시작 중..."/>
   <translation tag="Settling belts" ko="벨트 안정화 중"/>
-  <translation tag="Settling laps"/>
+  <translation tag="Settling laps" ko="안정화 왕복"/>
   <translation tag="Settling the belts" ko="벨트 안정화 중"/>
   <translation tag="Setup" ko="설정"/>
   <translation tag="Setup Timelapse" ko="타임랩스 설정"/>
@@ -4964,7 +4964,7 @@
   <translation tag="Spool saved" ko="스풀 저장됨"/>
   <translation tag="Spool switching per tool and lane" ko="툴 및 레인별 스풀 전환"/>
   <translation tag="Spool wt (g)" ko="스풀 무게 (g)"/>
-  <translation tag="Spool {}"/>
+  <translation tag="Spool {}" ko="스풀 {}"/>
   <translation tag="Spoolman" ko="Spoolman"/>
   <translation tag="Spoolman Details" ko="Spoolman 세부 정보"/>
   <translation tag="Spoolman Not Available" ko="Spoolman을 사용할 수 없음"/>
@@ -5290,7 +5290,7 @@
   <translation tag="The CFS odometer hardware is faulty and needs repair or replacement" ko="CFS 주행 거리계(오도미터) 하드웨어에 결함이 있어 수리 또는 교체가 필요합니다"/>
   <translation tag="The CFS ran out of filament in {}. Printing continues on what is left in the tube." ko="CFS의 {}에서 필라멘트가 소진되었습니다. 튜브에 남은 필라멘트로 출력을 계속합니다."/>
   <translation tag="The CFS ran out of filament. Printing continues on what is left in the tube." ko="CFS의 필라멘트가 소진되었습니다. 튜브에 남은 필라멘트로 출력을 계속합니다."/>
-  <translation tag="The CFS runout on {} cleared. Printing continues normally."/>
+  <translation tag="The CFS runout on {} cleared. Printing continues normally." ko="{}의 CFS 소진 상태가 해제되었습니다. 출력이 정상적으로 계속됩니다."/>
   <translation tag="The DNS server is not a valid address." ko="DNS 서버 주소가 올바르지 않습니다."/>
   <translation tag="The HelixPrint plugin enables fast G-code modifications directly on your printer—like skipping bed mesh for quick reprints." ko="HelixPrint 플러그인을 사용하면 빠른 재출력을 위한 베드 메시 건너뛰기 등 프린터에서 직접 빠른 G-code 수정 기능을 사용할 수 있습니다."/>
   <translation tag="The HelixPrint plugin has to come from your printer&apos;s firmware, which manages HelixScreen&apos;s software." ko="HelixPrint 플러그인은 HelixScreen 소프트웨어를 관리하는 프린터 펌웨어에서 제공되어야 합니다."/>
@@ -5378,7 +5378,7 @@
   <translation tag="The dryer did not take the command." ko="건조기가 명령을 수신하지 못했습니다."/>
   <translation tag="The dryer is no longer reported by the printer." ko="프린터에서 더 이상 건조기가 보고되지 않습니다."/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}" ko="건조기가 응답하지 않습니다. ff-vds를 설정하세요: {}"/>
-  <translation tag="The dryer&apos;s spools could not be saved"/>
+  <translation tag="The dryer&apos;s spools could not be saved" ko="건조기의 스풀을 저장하지 못했습니다"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." ko="화면 또는 웹 인터페이스에서 비상 정지가 눌려 프린터가 셧다운되었습니다."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." ko="정확한 중단 지점을 찾을 수 없습니다. 현재 레이어의 나머지 부분을 건너뛰고 다음 레이어 시작 지점에서 출력을 재개합니다."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" ko="익스트루더가 필라멘트를 원활하게 당기지 못합니다. 스풀 엉킴이나 매듭, PTFE 튜브의 심한 꺾임을 확인하세요"/>
@@ -6071,7 +6071,7 @@
   <translation tag="Turn off bypass mode to load from a lane" ko="레인에서 로드하려면 바이패스 모드를 끄세요"/>
   <translation tag="Turn off detection" ko="감지 끄기"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." ko="이 출력에서 유량 보정을 끄거나 더 큰 노즐을 사용하세요."/>
-  <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync."/>
+  <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." ko="툴헤드가 베드를 안전하게 왕복할 수 없으면 끄세요. 먼저 motors-sync 등으로 벨트를 직접 안정화하세요."/>
   <translation tag="Turn on the lights your light buttons control" ko="조명 버튼으로 제어할 조명을 켭니다"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." ko="화면이 절전 모드로 전환되면 챔버 조명을 끄고 깨어날 때 다시 켭니다. 유휴 상태에서만 작동합니다."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ko="로드 또는 언로드 완료 후 익스트루더 히터 끄기"/>
@@ -6804,7 +6804,7 @@
   <translation tag="{} and {}" ko="{} 및 {}"/>
   <translation tag="{} and {} are both mapped here" ko="{} 및 {} 모두 여기에 매핑되어 있습니다"/>
   <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." ko="{0}와(과) {1} 모두 동일한 툴헤드에서 출력됩니다. 이 프린터는 각 툴헤드에 하나의 툴 번호만 할당하므로 둘 중 하나는 표시된 것과 다른 툴헤드에서 출력됩니다. 필라멘트 매핑에서 둘 중 하나의 툴헤드를 다르게 선택하세요."/>
-  <translation tag="{} at {:.1f} mm" ko="{:.1f} mm 위치의 {}"/>
+  <translation tag="{} at {:.1f} mm" ko="{1:.1f} mm 위치의 {0}"/>
   <translation tag="{} auto-feed setting not applied" ko="{} 자동 공급 설정이 적용되지 않음"/>
   <translation tag="{} available" ko="{} 사용 가능"/>
   <translation tag="{} axes homed" ko="{}개 축 원점 복귀됨"/>
@@ -6911,7 +6911,7 @@
   <translation tag="{} mm above last time" ko="이전보다 {} mm 높음"/>
   <translation tag="{} mm below last time" ko="이전보다 {} mm 낮음"/>
   <translation tag="{} more taps to {} beta features" ko="베타 기능을 {1}하려면 {0}번 더 누르세요"/>
-  <translation tag="{} needs a check: INDX does not know whether it is seated on the head. Check it by hand."/>
+  <translation tag="{} needs a check: INDX does not know whether it is seated on the head. Check it by hand." ko="{} 확인 필요: INDX가 헤드에 안착되었는지 알 수 없습니다. 직접 확인하세요."/>
   <translation tag="{} needs the HelixPrint plugin. Printing original file." ko="{} 기능을 사용하려면 HelixPrint 플러그인이 필요합니다. 원본 파일을 출력합니다."/>
   <translation tag="{} new" ko="신규 {}개"/>
   <translation tag="{} new hardware available" ko="새 하드웨어 {}개 사용 가능"/>
