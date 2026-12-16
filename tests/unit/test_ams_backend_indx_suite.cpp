@@ -659,11 +659,16 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: a material or color edit is recorded 
     test::edit_slot_as_user(b, 2, pvb);
     CHECK(b.sent().back() == "INDX_SET_MATERIAL TOOL=2 TYPE=PVB COLOR=00ff00 TEMP=210");
 
-    // A material INDX cannot take on one line refuses the edit and sends nothing.
+    // A material INDX cannot take on one line: the edit is saved, INDX's
+    // record of the tool is not written, and the result says so.
     const size_t before = b.sent().size();
     SlotInfo spaced = b.get_slot_info(3);
     spaced.material = "Wood Fill";
-    CHECK_FALSE(test::apply_edit(b, 3, spaced).success());
+    spaced.brand = "Polymaker";
+    const AmsError partial = test::apply_edit(b, 3, spaced);
+    CHECK_FALSE(partial.success());
+    CHECK(partial.partially_applied);
+    CHECK(b.get_slot_info(3).brand == "Polymaker");
     CHECK(b.sent().size() == before);
 
     // An edit that leaves material and color as they were, or clears the

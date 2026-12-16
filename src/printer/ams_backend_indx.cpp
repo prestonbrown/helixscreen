@@ -227,10 +227,6 @@ AmsError AmsBackendIndx::apply_user_edit(int slot_index, const SlotInfo& info) {
         if (const SlotInfo* slot = system_info_.get_slot_global(slot_index)) {
             material_line = set_material_line_locked(slot_index, *slot, info);
         }
-        if (material_line && material_line->line.empty()) {
-            return AmsErrorHelper::invalid_parameter("Material '" + info.material +
-                                                     "' cannot be recorded in INDX");
-        }
         const auto it = state_.tool_spool_ids.find(slot_index);
         if (it != state_.tool_spool_ids.end()) {
             macro_link = it->second;
@@ -242,6 +238,19 @@ AmsError AmsBackendIndx::apply_user_edit(int slot_index, const SlotInfo& info) {
     AmsError err = AmsBackendToolChanger::apply_user_edit(slot_index, info);
     if (!err.success() && !err.partially_applied) {
         return err;
+    }
+    if (material_line && material_line->line.empty()) {
+        // INDX takes no such type, so only its record of the tool is left as
+        // it was; the rest of the edit stands.
+        spdlog::warn("{} Tool {} material '{}' cannot be recorded in INDX; the edit is saved "
+                     "without it",
+                     backend_log_tag(), slot_index, info.material);
+        if (err.success()) {
+            err = AmsErrorHelper::invalid_parameter("Material '" + info.material +
+                                                    "' cannot be recorded in INDX");
+            err.partially_applied = true;
+        }
+        material_line.reset();
     }
     if (material_line) {
         // The edit's echo is the type as INDX records it.
