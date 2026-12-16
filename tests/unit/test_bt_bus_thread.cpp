@@ -150,7 +150,7 @@ TEST_CASE("BusThread stop breaks pending futures", "[bt][slow]") {
     // stop() runs while the worker is still inside the slow item; pending stays queued
     // and gets its promise broken in stop()'s post-join drain. A worker that has not
     // dequeued slow yet when stop() lands breaks slow's promise too.
-    slow_running.wait();
+    REQUIRE(slow_running.wait_for(5s) == std::future_status::ready);
     t.stop();
 
     REQUIRE_NOTHROW(slow.get());
@@ -279,7 +279,7 @@ TEST_CASE("BusThread post-loop drain breaks promises before destructor", "[bt][b
         started.set_value();
         std::this_thread::sleep_for(50ms);
     });
-    slow_running.wait();
+    REQUIRE(slow_running.wait_for(5s) == std::future_status::ready);
 
     std::vector<std::future<void>> pending;
     for (int i = 0; i < 5; ++i) {
