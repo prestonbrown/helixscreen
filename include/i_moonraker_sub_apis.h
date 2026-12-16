@@ -155,7 +155,9 @@ class IJobAPI {
 
     virtual void resume_print(SuccessCallback on_success, ErrorCallback on_error) = 0;
 
-    virtual void cancel_print(SuccessCallback on_success, ErrorCallback on_error) = 0;
+    /// @param timeout_ms How long to wait for the reply; 0 uses the API's default.
+    virtual void cancel_print(SuccessCallback on_success, ErrorCallback on_error,
+                              uint32_t timeout_ms = 0) = 0;
 
     /// How many cancels cancel_print() has sent since startup. No cancel made
     /// elsewhere passes here, so two readings tell whether the screen sent one
