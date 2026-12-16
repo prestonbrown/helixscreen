@@ -2,9 +2,6 @@
 
 HelixScreen runs on Android phones, tablets and TVs. It is a [remote screen](../INSTALL.md#remote-screen-setup-run-on-a-separate-device): it talks to your printer's Moonraker over the network and installs nothing on the printer.
 
-<!-- TODO(Preston): keep calling the Android app experimental in 1.2, or drop this note? The old INSTALL heading said "(Experimental)". -->
-> **This is experimental.** It works, but it has had less real-world use than the Linux builds. Please report the rough edges you find.
-
 ## What You Need
 
 - Android 7.0 or newer

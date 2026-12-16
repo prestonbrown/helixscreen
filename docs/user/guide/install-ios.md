@@ -13,10 +13,13 @@ HelixScreen runs on iPhone and iPad as a remote screen, like the [Android app](i
 
 ## Installing
 
-<!-- TODO(Preston): the public TestFlight invitation link goes here once Beta App Review has passed. -->
+Anyone can join the beta through HelixScreen's public TestFlight link. No invitation or sign-up is needed.
+
+**Join the beta:** the public link is posted here when the first build is out.
+<!-- TODO(Preston): replace the line above with the public TestFlight link, as [Join the HelixScreen beta on TestFlight](https://testflight.apple.com/join/XXXXXXXX). -->
 
 1. Install **TestFlight** from the App Store.
-2. Open the HelixScreen TestFlight invitation link on the phone or tablet. Ask in the [HelixScreen Discord](https://discord.gg/RZCT2StKhr) for the link.
+2. On the phone or tablet, open the public link above.
 3. Tap **Accept**, then **Install**.
 4. Open HelixScreen. The first time it looks for printers, iOS asks whether HelixScreen may find devices on your local network. Tap **Allow**, or it can't find or reach your printer.
 
@@ -26,6 +29,7 @@ The setup wizard skips the network step. At its [Connection step](getting-starte
 
 ## Good to Know
 
+- **Leaving the beta:** delete the app, or open it in TestFlight and tap **Stop Testing**.
 - **Updates come from TestFlight.** **Settings > Updates** has no channel to pick. TestFlight shows each new beta, and installs it by itself if you let it.
 - **It turns with the device.** **Settings > Display > Screen Orientation** keeps it in landscape or portrait instead.
 - **Some things an app on a phone can't do:** plugins, the host terminal, and shutting down or restarting the device it runs on. The power controls act on the printer only.
