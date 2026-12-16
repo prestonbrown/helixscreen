@@ -74,8 +74,8 @@ bool AmsErrorBridge::shown_fault_still_stands() const {
     if (shown == nullptr) {
         return false;
     }
-    const auto standing = AmsState::instance().standing_fault_for(*shown);
-    return standing && standing->detail == shown->detail;
+    // The same fault by source and code: its cause text can change under it.
+    return AmsState::instance().standing_fault_for(*shown).has_value();
 }
 
 void AmsErrorBridge::refresh_shown_lane_actions() {
@@ -91,6 +91,15 @@ void AmsErrorBridge::refresh_shown_lane_actions() {
     const helix::ErrorEvent* shown = presenter_.shown_fault();
     if (shown == nullptr) {
         return;
+    }
+    if (held_past_edge_) {
+        // Nothing else re-presents a held fault, so it takes the standing
+        // copy's words here.
+        if (const auto standing = AmsState::instance().standing_fault_for(*shown);
+            standing && standing->detail != shown->detail) {
+            presenter_.present(*standing);
+            return;
+        }
     }
     helix::ErrorEvent next = *shown;
     auto& actions = next.recovery_actions;

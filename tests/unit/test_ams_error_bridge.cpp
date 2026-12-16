@@ -985,3 +985,48 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     ams.set_backend(nullptr);
 }
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "AmsErrorBridge keeps a held fault up when its text changes, showing the new text",
+                 "[error-center][ams-bridge][2230]") {
+    auto& ams = AmsState::instance();
+    ams.init_subjects(true);
+    auto backend = std::make_unique<ErrorReportingBackend>(4);
+    auto* raw = backend.get();
+    ams.set_backend(std::move(backend));
+
+    helix::ErrorEvent e;
+    e.source = helix::ErrorSource::AFC;
+    e.severity = helix::ErrorSeverity::CRITICAL;
+    e.detail = "lane1 couldn't load: lane0's filament is still in the hub.";
+    e.recovery_actions = {{"Recover", "AFC_RESET", "afc::reset", "danger"}};
+    raw->set_error(e);
+
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    helix::AmsErrorBridge bridge(presenter);
+    bridge.start();
+
+    ams.set_action(AmsAction::ERROR);
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
+    REQUIRE(presenter.is_visible());
+
+    // The action leaves ERROR and the fault stands: the dialog is held.
+    ams.set_action(AmsAction::IDLE);
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
+    REQUIRE(presenter.is_visible());
+
+    // The same fault, now told in other words.
+    e.detail = "lane0's filament is still in the hub; lane1 can't load.";
+    raw->set_error(e);
+    ams.bump_data_revision();
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
+    CHECK(presenter.is_visible());
+    CHECK(RecoveryModalPresenterTestAccess::shown_detail(presenter) == e.detail);
+
+    presenter.dismiss();
+    process_lvgl(20);
+    ams.set_backend(nullptr);
+}
