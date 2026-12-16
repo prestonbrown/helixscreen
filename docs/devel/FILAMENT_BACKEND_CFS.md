@@ -62,9 +62,9 @@ to show its `title` and `message`.
 the extruder has fed `extruder_threshold_mm` while the CFS encoder saw no refill. It feeds
 the clog meter's encoder reading (`AmsSystemInfo::encoder_info`): the headroom is the
 threshold less `extruder_delta_mm`, and `triggered` is the warning. A detector with state
-`inactive` or no extruder delta is not counting, which the meter shows as Off ("Disarmed").
-The module stops counting for an external spool and for the tube's tail after a slot runs
-out. A build without `enabled` reports its detector as on
+`inactive` or `disabled`, or no extruder delta, is not counting, which the meter shows as Off
+("Disarmed"). The module stops counting for an external spool and for the tube's tail after a
+slot runs out, and starts again from a fresh baseline when that runout ends. A build without `enabled` reports its detector as on
 (`src/printer/ams_backend_cfs.cpp#flat_clog_detection`).
 
 **Runout mid-print.** When a slot runs dry box.py keeps printing on the filament left in the
@@ -76,6 +76,15 @@ repeats the line while the tube runs down, so a slot warns once per runout: it r
 box.py echoes `Loading Box <n>, slot <m>` for it, and every slot re-arms when the job ends. It
 claims nothing, so the line reaches the console as before
 (`src/printer/ams_backend_cfs.cpp#classify_error`).
+
+box.py's status shows a runout open while its clog detector stands down (`enabled` with state
+`disabled`) or `runout.leftover_mm` counts the tube. A faulty inlet sensor flaps the box's
+status RUNOUT and OK inside one such runout, so the flap warns once. When the runout closes
+with `load_path.tracking_active` still set for a warned slot, box.py ended it with the slot
+still feeding: the slot re-arms and an info notice says the runout cleared and printing
+continues normally. A runout that closes with the slot no longer tracked (its tail ran out,
+or became the external spool) keeps its warning
+(`src/printer/ams_backend_cfs.cpp#watch_flat_runout_episode`).
 
 **Tool remap.** `BOX_PRINT_MAP MAP=<tool>:<slot>,...` sets the map for the next print
 only, so a revision 4 box declares `RemapStrategy::PrePrintSend` and

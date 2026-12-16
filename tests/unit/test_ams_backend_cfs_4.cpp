@@ -1561,3 +1561,116 @@ TEST_CASE("CFS runout: box.py's repeated carry-on lines warn once a runout",
     }
     helix::ui::UpdateQueue::instance().drain_until_empty();
 }
+
+namespace {
+
+// box.py's status while it prints Box 1 slot 1 on: during a runout its clog
+// detector stands down (state "disabled", no extruder delta) and runout.leftover_mm
+// counts the tube down. When the runout clears with the slot still feeding, the
+// detector is "active" again and leftover_mm is null.
+json fork_runout_frame(bool runout_open, bool detector_enabled = true,
+                       bool leftover_counted = true) {
+    json box = make_flat_fork_box();
+    box["load_path"] =
+        json{{"source_slot", 0},
+             {"box_addr", 1},
+             {"tracking_active", true},
+             {"clog_detection", json{{"enabled", detector_enabled},
+                                     {"state", !detector_enabled ? "disabled"
+                                               : runout_open     ? "disabled"
+                                                                 : "active"},
+                                     {"baseline_ready", !runout_open},
+                                     {"extruder_delta_mm", runout_open ? json(nullptr) : json(0.0)},
+                                     {"extruder_threshold_mm", 80.0},
+                                     {"triggered", false}}}};
+    box["runout"] =
+        json{{"loaded_slot", 0},
+             {"chain", json::array({1})},
+             {"leftover_mm", runout_open && leftover_counted ? json(640) : json(nullptr)}};
+    return box;
+}
+
+} // namespace
+
+// A faulty inlet sensor flaps a slot RUNOUT -> OK -> RUNOUT while the spool is
+// fine. box.py ends that runout once the tube should have run dry and the hub
+// still shows the slot loaded: the slot keeps feeding and the clog detector
+// counts again. The warning ends with it.
+TEST_CASE("CFS runout: a runout that clears with the slot still feeding ends its warning",
+          "[ams][cfs][runout_continue]") {
+    helix::test::StartedBackend<CfsLifecycleHelper> backend;
+    helix::test::set_wire_state(backend.state, helix::PrintJobState::PRINTING);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    helix::test::ScopedNoticeCapture notices;
+    helix::ClassifyContext printing;
+    printing.is_printing = true;
+    const std::string ran_out = "// [BOX]: Box 1, slot 1 ran out. The print carries on with the "
+                                "filament left in the tube.";
+    const std::string warning = "The CFS ran out of filament in Slot 1. Printing continues on "
+                                "what is left in the tube.";
+    const std::string cleared = "The CFS runout on Slot 1 cleared. Printing continues normally.";
+
+    backend.fire_status(make_cfs_notification(fork_runout_frame(false)));
+
+    SECTION("a flapping sensor inside one runout warns once and never says it cleared") {
+        backend.fire_status(make_cfs_notification(fork_runout_frame(true)));
+        for (int i = 0; i < 3; ++i) {
+            (void)backend.classify_error(ran_out, printing);
+            backend.fire_status(make_cfs_notification(fork_runout_frame(true)));
+        }
+        CHECK(notices.count(warning) == 1);
+        CHECK(notices.count(cleared) == 0);
+    }
+
+    SECTION("the runout clearing says so once, and a later runout warns again") {
+        backend.fire_status(make_cfs_notification(fork_runout_frame(true)));
+        (void)backend.classify_error(ran_out, printing);
+        backend.fire_status(make_cfs_notification(fork_runout_frame(false)));
+        backend.fire_status(make_cfs_notification(fork_runout_frame(false)));
+        REQUIRE(notices.count(cleared) == 1);
+        CHECK(notices.all().back().keep_in_history);
+
+        backend.fire_status(make_cfs_notification(fork_runout_frame(true)));
+        (void)backend.classify_error(ran_out, printing);
+        CHECK(notices.count(warning) == 2);
+    }
+
+    SECTION("with the clog detector off, the tube's leftover marks the runout") {
+        backend.fire_status(make_cfs_notification(fork_runout_frame(true, false)));
+        (void)backend.classify_error(ran_out, printing);
+        backend.fire_status(make_cfs_notification(fork_runout_frame(false, false)));
+        CHECK(notices.count(cleared) == 1);
+    }
+
+    SECTION("with no leftover count, the detector standing down marks the runout") {
+        backend.fire_status(make_cfs_notification(fork_runout_frame(true, true, false)));
+        (void)backend.classify_error(ran_out, printing);
+        backend.fire_status(make_cfs_notification(fork_runout_frame(false)));
+        CHECK(notices.count(cleared) == 1);
+    }
+
+    SECTION("a runout that ends with the box no longer feeding the slot says nothing") {
+        backend.fire_status(make_cfs_notification(fork_runout_frame(true)));
+        (void)backend.classify_error(ran_out, printing);
+        json released = fork_runout_frame(false);
+        released["load_path"]["tracking_active"] = false;
+        released["load_path"]["clog_detection"]["state"] = "inactive";
+        backend.fire_status(make_cfs_notification(released));
+        CHECK(notices.count(cleared) == 0);
+    }
+
+    SECTION("a warning that arrives before the status shows the runout stands") {
+        (void)backend.classify_error(ran_out, printing);
+        backend.fire_status(make_cfs_notification(fork_runout_frame(false)));
+        (void)backend.classify_error(ran_out, printing);
+        CHECK(notices.count(cleared) == 0);
+        CHECK(notices.count(warning) == 1);
+    }
+
+    SECTION("a runout the screen never warned about clears silently") {
+        backend.fire_status(make_cfs_notification(fork_runout_frame(true)));
+        backend.fire_status(make_cfs_notification(fork_runout_frame(false)));
+        CHECK(notices.count(cleared) == 0);
+    }
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+}

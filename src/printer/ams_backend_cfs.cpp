@@ -553,8 +553,9 @@ static std::optional<SlotInfo> find_external_slot_reading(const nlohmann::json& 
 /// The fork's clog detector (load_path.clog_detection): it pauses once the
 /// extruder has fed extruder_threshold_mm while the CFS encoder saw no refill.
 /// Headroom is what the extruder may still feed before that trip. The detector
-/// counts only while it has a baseline: state "inactive", or no extruder delta,
-/// means it is not watching (an external spool, the tube's tail after a runout).
+/// counts only while it has a baseline: state "inactive" or "disabled", or no
+/// extruder delta, means it is not watching (an external spool, the tube's tail
+/// after a runout).
 static EncoderClogInfo flat_clog_detection(const nlohmann::json& path) {
     EncoderClogInfo clog;
     const auto* det = helix::json_util::find_object(path, "clog_detection");
@@ -567,7 +568,9 @@ static EncoderClogInfo flat_clog_detection(const nlohmann::json& path) {
     const auto threshold = helix::json_util::read_field<double>(*det, "extruder_threshold_mm");
     const auto fed = helix::json_util::read_field<double>(*det, "extruder_delta_mm");
     clog.detection_length = threshold && *threshold > 0 ? static_cast<float>(*threshold) : 0.0f;
-    clog.tracking = fed.has_value() && helix::json_util::safe_string(*det, "state") != "inactive";
+    // "disabled" is a detector switched off or standing down through a runout.
+    const std::string state = helix::json_util::safe_string(*det, "state");
+    clog.tracking = fed.has_value() && state != "inactive" && state != "disabled";
     if (clog.triggered) {
         // A trip spends the headroom, whether or not the detector still counts.
         clog.headroom = 0.0f;
@@ -1271,6 +1274,12 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds
     // A flat session has nothing to parse until the box has stated its slots.
     if (!is_full_update || (is_flat && detect_schema(state) != CfsSchema::Flat)) {
         return;
+    }
+
+    if (is_flat) {
+        watch_flat_runout_episode(state);
+    } else {
+        flat_runout_open_ = false;
     }
 
     // Snapshot under the lock: pushed_material_codes_ is written by
@@ -4245,6 +4254,62 @@ static std::optional<int> flat_box_slot_named(std::string_view line) {
         return std::nullopt;
     }
     return (*box - 1) * kBaysPerBox + (*slot - 1);
+}
+
+/// box.py's own runout as its status shows it: the clog detector stands down
+/// (state "disabled" while enabled) and the tube's leftover may be counted.
+static bool flat_runout_open(const nlohmann::json& state) {
+    if (const auto* path = helix::json_util::find_object(state, "load_path")) {
+        if (const auto* det = helix::json_util::find_object(*path, "clog_detection")) {
+            if (helix::json_util::safe_bool(*det, "enabled", false) &&
+                helix::json_util::safe_string(*det, "state") == "disabled") {
+                return true;
+            }
+        }
+    }
+    const auto* runout = helix::json_util::find_object(state, "runout");
+    return runout != nullptr &&
+           helix::json_util::read_field<double>(*runout, "leftover_mm").has_value();
+}
+
+/// The bay box.py is feeding the print from, or nullopt while it tracks none.
+static std::optional<int> flat_tracked_slot(const nlohmann::json& state) {
+    const auto* path = helix::json_util::find_object(state, "load_path");
+    if (path == nullptr || !helix::json_util::safe_bool(*path, "tracking_active", false)) {
+        return std::nullopt;
+    }
+    const auto slot = helix::json_util::read_field<int>(*path, "source_slot");
+    if (!slot || *slot < 0) {
+        return std::nullopt;
+    }
+    return slot;
+}
+
+void AmsBackendCfs::watch_flat_runout_episode(const nlohmann::json& state) {
+    const bool open = flat_runout_open(state);
+    const bool was_open = std::exchange(flat_runout_open_, open);
+    if (open || !was_open) {
+        return;
+    }
+    // A runout box.py closes without tracking the bay any more is a tail that
+    // ran out or became the external spool: the warning still holds.
+    const auto slot = flat_tracked_slot(state);
+    if (!slot) {
+        return;
+    }
+    if (tube_runout_warned_.erase(*slot) == 0) {
+        return;
+    }
+    const std::string label = helix::ui::lane_label(lane_noun(), *slot);
+    spdlog::info("{} runout on {} cleared with the bay still feeding; clog detection resumes",
+                 backend_log_tag(), label);
+    helix::Notice notice{
+        helix::NoticeSeverity::INFO,
+        fmt::format(
+            fmt::runtime(lv_tr("The CFS runout on {} cleared. Printing continues normally.")),
+            label)};
+    notice.keep_in_history = true;
+    helix::publish_notice(notice);
 }
 
 std::optional<helix::ErrorEvent>
