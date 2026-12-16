@@ -53,6 +53,10 @@ std::string format_localized_short_date(const struct tm* tm_info);
 /// fallback table's (English when the language has none).
 std::string format_localized_meridiem(bool pm);
 
+/// `time` ("5:00") with the AM/PM marker on the side the active language puts it:
+/// "5:00 PM" (en), "오후 5:00" (ko).
+std::string format_localized_12h_time(const std::string& time, bool pm);
+
 /// Localized weekday abbreviation ("Mon", "lun.", "月") from tm_wday.
 std::string format_localized_weekday_abbr(const struct tm* tm_info);
 

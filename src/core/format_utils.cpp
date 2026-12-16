@@ -286,14 +286,14 @@ FinishClock finish_clock(int remaining_seconds, std::time_t now, bool use_24h) {
     if (use_24h) {
         std::snprintf(buf, sizeof(buf), "%d:%02d", hour, minute);
     } else {
-        const std::string ampm = helix::locale::format_localized_meridiem(hour >= 12);
         int hour12 = hour % 12;
         if (hour12 == 0) {
             hour12 = 12;
         }
-        std::snprintf(buf, sizeof(buf), "%d:%02d %s", hour12, minute, ampm.c_str());
+        std::snprintf(buf, sizeof(buf), "%d:%02d", hour12, minute);
     }
-    out.time = buf;
+    out.time =
+        use_24h ? std::string(buf) : helix::locale::format_localized_12h_time(buf, hour >= 12);
     return out;
 }
 

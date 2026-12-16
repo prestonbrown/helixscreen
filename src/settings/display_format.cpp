@@ -139,18 +139,19 @@ static std::string format_time_as(const struct tm* tm_info, TimeShape shape) {
     strftime(buf, sizeof(buf), get_time_format_string(shape), tm_info);
 
     std::string result(buf);
-    if (format_is_12h && shape != TimeShape::MinutesNoPeriod) {
-        // The marker comes from the active language, not libc's %p, which is English or empty
-        // where the C library has no locale for it.
-        result += ' ';
-        result += helix::locale::format_localized_meridiem(tm_info->tm_hour >= 12);
+    if (!format_is_12h) {
+        return result;
     }
-    // Strip leading zero only for 12H format (%I produces "01"-"12")
-    // 24H "08:30" should keep the zero
-    if (format_is_12h && !result.empty() && result[0] == '0') {
+    // %I produces "01"-"12"; the leading zero goes. 24H "08:30" keeps it.
+    if (!result.empty() && result[0] == '0') {
         result.erase(0, 1);
     }
-    return result;
+    if (shape == TimeShape::MinutesNoPeriod) {
+        return result;
+    }
+    // The marker comes from the active language, not libc's %p, which is English or empty
+    // where the C library has no locale for it.
+    return helix::locale::format_localized_12h_time(result, tm_info->tm_hour >= 12);
 }
 
 std::string format_time(const struct tm* tm_info) {

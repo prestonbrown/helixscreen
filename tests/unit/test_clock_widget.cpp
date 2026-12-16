@@ -496,7 +496,11 @@ TEST_CASE_METHOD(HelixTestFixture, "Korean 12-hour times carry 오전/오후", "
     CHECK(helix::locale::format_localized_meridiem(false) == "오전");
     CHECK(helix::locale::format_localized_meridiem(true) == "오후");
 
+    CHECK(helix::locale::format_localized_12h_time("5:00", true) == "오후 5:00");
+    CHECK(helix::locale::format_localized_12h_time("12:00", false) == "오전 12:00");
+
     helix::locale::locale_set_language("en");
+    CHECK(helix::locale::format_localized_12h_time("5:00", true) == "5:00 PM");
     CHECK(helix::locale::format_localized_meridiem(false) == "AM");
     CHECK(helix::locale::format_localized_meridiem(true) == "PM");
 }

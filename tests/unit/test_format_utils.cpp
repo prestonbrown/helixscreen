@@ -373,8 +373,8 @@ TEST_CASE("finish_clock writes the 12-hour marker in the active language", "[for
     const auto pm = finish_clock(3 * 3600, make_ref_time(14, 0));
     const auto am = finish_clock(34 * 3600, make_ref_time(14, 0));
     helix::locale::locale_set_language("en");
-    CHECK(pm.time == "5:00 오후");
-    CHECK(am.time == "12:00 오전");
+    CHECK(pm.time == "오후 5:00");
+    CHECK(am.time == "오전 12:00");
 }
 
 TEST_CASE("finish_clock reads the clock across a daylight-saving change", "[format_utils][eta]") {
