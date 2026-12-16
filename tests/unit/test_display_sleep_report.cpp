@@ -33,11 +33,11 @@ PrinterDiscovery printer_with_objects(std::initializer_list<const char*> extra) 
     return hw;
 }
 
-/// The part of a QIDI Q2's objects list that carries its screen-state hook.
+/// The part of a QIDI Q2's objects list (firmware 01.01.02.01) that carries its
+/// screen-state hook: the macro and the one smart pin, the caselight.
 PrinterDiscovery qidi_q2() {
     return printer_with_objects({"gcode_macro SMART_STATUS", "output_pin caselight",
-                                 "smart_output_pin caselight", "smart_output_pin beeper",
-                                 "save_variables"});
+                                 "smart_output_pin caselight", "save_variables"});
 }
 
 /// A reporter whose firmware answers with @p sleep / @p wake, recording what it sends.
