@@ -289,34 +289,42 @@ TEST_CASE("plr_build_plan: CREALITY sends the sidecar path relative and quoted",
 // Sidecar path -> SDCARD_PRINT_FILE name
 // ===========================================================================
 
-TEST_CASE("plr_creality_sdcard_relative_name: strips the known data roots", "[plr][backend]") {
-    REQUIRE(helix::plr_creality_sdcard_relative_name("/usr/data/printer_data/gcodes/a.gcode") ==
-            "a.gcode");
-    REQUIRE(helix::plr_creality_sdcard_relative_name("/mnt/UDISK/printer_data/gcodes/a.gcode") ==
-            "a.gcode");
+TEST_CASE("plr_gcodes_relative_name: strips the known data roots", "[plr][backend]") {
+    REQUIRE(helix::plr_gcodes_relative_name("/usr/data/printer_data/gcodes/a.gcode") == "a.gcode");
+    REQUIRE(helix::plr_gcodes_relative_name("/mnt/UDISK/printer_data/gcodes/a.gcode") == "a.gcode");
 }
 
-TEST_CASE("plr_creality_sdcard_relative_name: keeps subdirectories", "[plr][backend]") {
+TEST_CASE("plr_gcodes_relative_name: keeps subdirectories", "[plr][backend]") {
     // check_subdirs=True, and the file list stores "sub/a.gcode" — dropping the
     // subdirectory would miss just as badly as leaving the root on.
-    REQUIRE(helix::plr_creality_sdcard_relative_name(
-                "/usr/data/printer_data/gcodes/sub dir/a.gcode") == "sub dir/a.gcode");
+    REQUIRE(helix::plr_gcodes_relative_name("/usr/data/printer_data/gcodes/sub dir/a.gcode") ==
+            "sub dir/a.gcode");
     // A job genuinely stored in a folder called "gcodes" keeps it: the marker
     // search takes the FIRST segment, not the last.
-    REQUIRE(helix::plr_creality_sdcard_relative_name("/opt/printer_data/gcodes/gcodes/a.gcode") ==
+    REQUIRE(helix::plr_gcodes_relative_name("/opt/printer_data/gcodes/gcodes/a.gcode") ==
             "gcodes/a.gcode");
 }
 
-TEST_CASE("plr_creality_sdcard_relative_name: relative input passes through", "[plr][backend]") {
-    REQUIRE(helix::plr_creality_sdcard_relative_name("a.gcode") == "a.gcode");
-    REQUIRE(helix::plr_creality_sdcard_relative_name("sub/a.gcode") == "sub/a.gcode");
-    REQUIRE(helix::plr_creality_sdcard_relative_name("").empty());
+TEST_CASE("plr_gcodes_relative_name: a QIDI cache copy names its gcodes file",
+          "[plr][backend][2342]") {
+    // QIDI's resume reopens its job copy by absolute path, and print_stats names it.
+    REQUIRE(helix::plr_gcodes_relative_name(
+                "/home/qidi/printer_data/.cache/Cube_PLA_4m42s.gcode.3mf") ==
+            "Cube_PLA_4m42s.gcode.3mf");
+    // A print started through QIDI's Moonraker names the copy relative to printer_data.
+    REQUIRE(helix::plr_gcodes_relative_name(".cache/Disc PETG.gcode") == "Disc PETG.gcode");
 }
 
-TEST_CASE("plr_creality_sdcard_relative_name: unrecognizable root left alone", "[plr][backend]") {
+TEST_CASE("plr_gcodes_relative_name: relative input passes through", "[plr][backend]") {
+    REQUIRE(helix::plr_gcodes_relative_name("a.gcode") == "a.gcode");
+    REQUIRE(helix::plr_gcodes_relative_name("sub/a.gcode") == "sub/a.gcode");
+    REQUIRE(helix::plr_gcodes_relative_name("").empty());
+}
+
+TEST_CASE("plr_gcodes_relative_name: unrecognizable root left alone", "[plr][backend]") {
     // Nothing safe to strip. Sending it unchanged fails loudly with "Unable to
     // open file" rather than silently addressing the wrong job.
-    REQUIRE(helix::plr_creality_sdcard_relative_name("/somewhere/else/a.gcode") ==
+    REQUIRE(helix::plr_gcodes_relative_name("/somewhere/else/a.gcode") ==
             "/somewhere/else/a.gcode");
 }
 

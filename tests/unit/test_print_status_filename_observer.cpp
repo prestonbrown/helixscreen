@@ -149,3 +149,17 @@ TEST_CASE_METHOD(FilenameObserverFixture,
     CHECK(Access::displayed_src(panel()) == kThumbB);
     CHECK(Access::displayed_file(panel()) == "printB.gcode");
 }
+
+TEST_CASE_METHOD(FilenameObserverFixture,
+                 "Filename observer: a QIDI power-loss resume shows the gcodes file's thumbnail",
+                 "[print_status][thumbnail][2342]") {
+    // QIDI's resume prints its own copy, and print_stats names it by absolute path
+    // for the rest of the job. Thumbnails are looked up by the gcodes file.
+    report_filename("/home/qidi/printer_data/.cache/Cube_PLA_4m42s.gcode.3mf");
+
+    CHECK(state().print_state().get_effective_print_filename() == "Cube_PLA_4m42s.gcode.3mf");
+
+    state().print_state().set_print_thumbnail("Cube_PLA_4m42s.gcode.3mf", kThumbB);
+    drain();
+    CHECK(Access::displayed_src(panel()) == kThumbB);
+}
