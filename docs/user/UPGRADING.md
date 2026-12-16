@@ -16,7 +16,7 @@ The easiest ways to update, in order:
 
 ![The Updates screen, with the Update Channel and Check for Updates rows marked](../images/user/settings-updates-check.png)
 
-1. **Update Channel**: picks Stable or Beta.
+1. **Update Channel**: picks Stable, Beta or Dev.
 2. **Check for Updates**: asks for a new version. When one is out, an **Install Update** row appears below it.
 
 An update keeps your settings. See [What an Update Keeps](#what-an-update-keeps).
@@ -68,7 +68,7 @@ For example, on a K2: `sh /mnt/UDISK/helixscreen/install.sh --update`. When the 
 
 ## Coming from 1.1
 
-> **Note:** 1.2 is in its alpha stage and reaches only the **Dev** update channel until it is released. To try it, switch to **Settings > Updates > Update Channel > Dev**, then **Check for Updates**. Dev builds have rough edges: stay on **Stable** or **Beta** for a printer you depend on.
+> **Note:** 1.2 is in beta. It reaches the **Beta** and **Dev** update channels, and Stable once it is released. To try it, switch to **Settings > Updates > Update Channel > Beta**, then **Check for Updates**. A beta is meant for daily use but may have some rough edges. [Beta Releases](guide/beta-features.md) covers what that means and how to go back to 1.1.
 
 1.2 installs over 1.1 as a normal update. What to expect:
 

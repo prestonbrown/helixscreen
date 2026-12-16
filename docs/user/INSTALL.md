@@ -210,7 +210,7 @@ Ignore the `.aab` file on the release page. It is for publishing to Google Play 
 
 **Good to know:**
 
-- **It runs in landscape.** Turn the device sideways, or let auto-rotate do it.
+- **It turns with the device.** **Settings > Display > Screen Orientation** keeps it in landscape or portrait instead.
 - **It asks for very little:** network access, permission to keep the screen awake while you watch a print, and permission to start when the device boots, which it only uses in kiosk mode (below). No location, storage, contacts or camera.
 - **Updating means installing the new APK over the old one.** **Settings > Updates** tells you when a new version is out; installing it opens the release page, where you download the new APK.
 - **Your settings survive updates.** Installing a new APK over the old one keeps your settings and never overwrites a theme you made or edited. When Android's backup is on, your HelixScreen settings are backed up with the rest of the phone and come back on a new device restored from it.
@@ -253,9 +253,33 @@ A tablet left on its charger all the time ages its battery faster. A smart plug 
 
 ## iPhone and iPad App
 
-HelixScreen is being built for iPhone and iPad as a remote screen, like the Android app: it talks to your printer's Moonraker over your network and installs nothing on the printer.
+HelixScreen runs on iPhone and iPad as a remote screen, like the Android app: it talks to your printer's Moonraker over your network and installs nothing on the printer.
 
-**It is not published yet.** There is nothing to download today. When it is ready it will come through TestFlight and then the App Store, and this section will say how to get it.
+> **This is a beta, through Apple's TestFlight.** The app is not in the App Store yet. Betas go out through TestFlight, Apple's app for trying apps before they are released.
+
+**What you need:**
+
+- An iPhone or iPad on iOS or iPadOS 16 or newer
+- The phone or tablet on the same network as your printer
+- Your printer's IP address, if HelixScreen does not find the printer by itself
+
+**Installing it:**
+
+<!-- TODO(Preston): the public TestFlight invitation link goes here once Beta App Review has passed. -->
+
+1. Install **TestFlight** from the App Store.
+2. Open the HelixScreen TestFlight invitation link on the phone or tablet. Ask in the [HelixScreen Discord](https://discord.gg/RZCT2StKhr) for the link.
+3. Tap **Accept**, then **Install**.
+4. Open HelixScreen. The first time it looks for printers, iOS asks whether HelixScreen may find devices on your local network. Tap **Allow**, or it can't find or reach your printer.
+
+**First run.** The setup wizard skips the network step. At [Step 4: Moonraker Connection](#step-4-moonraker-connection), pick your printer from the discovered list, or enter its IP address (for example `192.168.1.50`) and leave the port at `7125`.
+
+**Good to know:**
+
+- **Updates come from TestFlight.** **Settings > Updates** has no channel to pick. TestFlight shows each new beta, and installs it by itself if you let it.
+- **It turns with the device.** **Settings > Display > Screen Orientation** keeps it in landscape or portrait instead.
+- **Some things an app on a phone can't do:** plugins, the host terminal, and shutting down or restarting the device it runs on. The power controls act on the printer only.
+- **If it can't find your printer,** check **Settings > Privacy & Security > Local Network** on the device and turn HelixScreen on.
 
 ---
 

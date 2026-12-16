@@ -2,7 +2,7 @@
 
 The BigTreeTech K-Touch is a small standalone touchscreen built around an ESP32-S3 chip. HelixScreen runs on it as firmware: the panel joins your WiFi and talks to your printer's Moonraker, like any other [remote screen](../INSTALL.md#remote-screen-setup-run-on-a-separate-device). Nothing is installed on the printer.
 
-> **Support status in 1.1: beta.** The K-Touch firmware is built with every 1.1 release, beta or stable, but it is the newest port: expect rough edges and missing features (see [What doesn't work yet](#what-doesnt-work-yet-on-the-k-touch)). Because it is a beta, a release whose firmware build fails ships without it; if a release has no K-Touch zip, use the one before or after it. The 1.0 releases have no K-Touch firmware. Flashing replaces BigTreeTech's stock firmware on the panel.
+> **Support status: beta.** The K-Touch firmware is built with every release since the 1.1 betas, but it is the newest port: expect rough edges and missing features (see [What doesn't work yet](#what-doesnt-work-yet-on-the-k-touch)). Because it is a beta, a release whose firmware build fails ships without it; if a release has no K-Touch zip, use the one before or after it. The 1.0 releases have no K-Touch firmware. Flashing replaces BigTreeTech's stock firmware on the panel.
 
 ## Getting started
 
@@ -130,7 +130,7 @@ The K-Touch dims and sleeps on the same timers as other screens. Set them under 
 
 - The camera feed and QR code features
 - The 2D G-code view and the 3D bed mesh view
-- Chinese, Japanese and Korean (the panel has no room for their font)
+- Chinese, Japanese, Korean and Turkish (the panel has no room for them)
 - Sounds, screensavers, label printers, belt tuning, the timelapse viewer, and screen plugins (the ones listed under Settings > Plugins on other screens)
 - Updating over WiFi
 
