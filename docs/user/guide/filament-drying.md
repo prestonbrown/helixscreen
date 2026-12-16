@@ -117,7 +117,7 @@ A lane that isn't part of a cycle has no badge. Shared-heater units, Happy Hare 
 
 ## Standalone Dryers
 
-A standalone dryer is a dryer that stands beside the printer instead of belonging to a filament unit. HelixScreen reads one natively today: the **Flashforge VDS**, through the community [ff-vds](https://github.com/DIEHARDave/ff-vds) Klipper module. It is detected by the module's `ff_vds` object, so the module has to be installed and running on the printer. Plugins can register other dryers too.
+A standalone dryer is a dryer that stands beside the printer instead of belonging to a filament unit. HelixScreen reads one natively: the **Flashforge VDS**, through the community [ff-vds](https://github.com/DIEHARDave/ff-vds) Klipper module. It is detected by the module's `ff_vds` object, so the module has to be installed and running on the printer. Plugins can register other dryers too.
 
 Where they show up:
 
