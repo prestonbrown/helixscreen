@@ -144,13 +144,13 @@ Once configured:
   throwaway keychain, and zips the bundle as `Payload/HelixScreen.app` into an IPA. The IPA is
   the `release-ios` artifact, so a dry run proves it before any tag. An Xcode-generated CMake
   project is not used: its archive action never writes the static libraries it links.
+- **Validate.** On a dry run, `altool --validate-app` runs App Store Connect's upload checks on
+  the IPA (SDK floor, required Info.plist keys, signature) without uploading anything.
 - **Publish.** `publish-ios` uploads that IPA to TestFlight with `xcrun altool`. It runs only
-  after the GitHub release is published, and only on the stable channel, for the reason
-  `publish-android` does: App Store Connect never accepts a build number twice, and the number is
-  a one-way ratchet.
-
-The signing steps have not run on a real runner yet; the first dry run with the secrets in place
-is their verification.
+  after the GitHub release is published, because App Store Connect never accepts a build number
+  twice. Stable and beta releases upload; the trunk's dev alphas do not. A beta's build number
+  sorts below the stable release it leads to, so a beta upload never blocks that release's.
+  Which TestFlight build goes to App Store review is chosen in App Store Connect.
 
 ## Not supported
 
