@@ -2057,6 +2057,70 @@
     "expect": "FlashForge Creator 5"
   },
   {
+    "name": "WonderMaker ZR Ultra S (custom_hall, heated chamber, air filter fan)",
+    "note": "Object names of a stock ZR Ultra S (Makerbase Klipper, System 1.1.13), as test_toolchanger_wondermaker_zr.cpp lists them; fan names as its preset maps them.",
+    "hardware": {
+      "heaters": ["extruder", "extruder1", "extruder2", "extruder3", "heater_bed", "heater_generic chamber"],
+      "sensors": [],
+      "fans": ["fan", "heater_fan hotend0_fan", "fan_generic auxiliary_fan", "fan_generic air_fan", "controller_fan chamber_fan1", "controller_fan chamber_fan2", "controller_fan motherboard_fan"],
+      "leds": [],
+      "hostname": "TM-T1",
+      "printer_objects": ["custom_hall", "save_variables", "probe", "probe_air", "tools_calibrate", "heater_bed", "heater_generic chamber", "toolhead", "gcode_move", "configfile", "extruder", "extruder1", "extruder2", "extruder3", "gcode_macro T0", "gcode_macro T1", "gcode_macro T2", "gcode_macro T3", "gcode_macro PARK_CURRENT_TOOL", "gcode_macro WIPE_NOZZLE", "gcode_macro LOAD_FILAMENT", "gcode_macro UNLOAD_FILAMENT", "filament_switch_sensor docked0", "filament_switch_sensor filament0", "filament_switch_sensor path_0", "filament_switch_sensor docked1", "filament_switch_sensor filament1", "filament_switch_sensor path_1", "filament_switch_sensor docked2", "filament_switch_sensor filament2", "filament_switch_sensor path_2", "filament_switch_sensor docked3", "filament_switch_sensor filament3", "filament_switch_sensor path_3", "fan_generic air_fan"],
+      "steppers": [],
+      "kinematics": "corexy",
+      "objects_reported": true
+    },
+    "expect": "WonderMaker ZR Ultra S"
+  },
+  {
+    "name": "WonderMaker ZR Ultra S on its chamber heater alone",
+    "note": "The S fingerprint without the air filter fan: the chamber heater by itself names the S.",
+    "hardware": {
+      "heaters": ["extruder", "extruder1", "extruder2", "extruder3", "heater_bed", "heater_generic chamber"],
+      "sensors": [],
+      "fans": ["fan", "heater_fan hotend0_fan", "fan_generic auxiliary_fan", "controller_fan chamber_fan1", "controller_fan chamber_fan2", "controller_fan motherboard_fan"],
+      "leds": [],
+      "hostname": "TM-T1",
+      "printer_objects": ["custom_hall", "save_variables", "probe", "probe_air", "tools_calibrate", "heater_bed", "heater_generic chamber", "toolhead", "gcode_move", "configfile", "extruder", "extruder1", "extruder2", "extruder3", "gcode_macro T0", "gcode_macro T1", "gcode_macro T2", "gcode_macro T3", "gcode_macro PARK_CURRENT_TOOL", "gcode_macro WIPE_NOZZLE", "gcode_macro LOAD_FILAMENT", "gcode_macro UNLOAD_FILAMENT", "filament_switch_sensor docked0", "filament_switch_sensor filament0", "filament_switch_sensor path_0", "filament_switch_sensor docked1", "filament_switch_sensor filament1", "filament_switch_sensor path_1", "filament_switch_sensor docked2", "filament_switch_sensor filament2", "filament_switch_sensor path_2", "filament_switch_sensor docked3", "filament_switch_sensor filament3", "filament_switch_sensor path_3"],
+      "steppers": [],
+      "kinematics": "corexy",
+      "objects_reported": true
+    },
+    "expect": "WonderMaker ZR Ultra S"
+  },
+  {
+    "name": "WonderMaker ZR Ultra (custom_hall, no chamber heater)",
+    "note": "The ZR Ultra S fingerprint above minus the heated chamber (heater, heater fans) and the air filter fan: the open-frame model runs the same Makerbase Klipper.",
+    "hardware": {
+      "heaters": ["extruder", "extruder1", "extruder2", "extruder3", "heater_bed"],
+      "sensors": [],
+      "fans": ["fan", "heater_fan hotend0_fan", "fan_generic auxiliary_fan", "controller_fan motherboard_fan"],
+      "leds": [],
+      "hostname": "TM-T1",
+      "printer_objects": ["custom_hall", "save_variables", "probe", "probe_air", "tools_calibrate", "heater_bed", "toolhead", "gcode_move", "configfile", "extruder", "extruder1", "extruder2", "extruder3", "gcode_macro T0", "gcode_macro T1", "gcode_macro T2", "gcode_macro T3", "gcode_macro PARK_CURRENT_TOOL", "gcode_macro WIPE_NOZZLE", "gcode_macro LOAD_FILAMENT", "gcode_macro UNLOAD_FILAMENT", "filament_switch_sensor docked0", "filament_switch_sensor filament0", "filament_switch_sensor path_0", "filament_switch_sensor docked1", "filament_switch_sensor filament1", "filament_switch_sensor path_1", "filament_switch_sensor docked2", "filament_switch_sensor filament2", "filament_switch_sensor path_2", "filament_switch_sensor docked3", "filament_switch_sensor filament3", "filament_switch_sensor path_3"],
+      "steppers": [],
+      "kinematics": "corexy",
+      "objects_reported": true
+    },
+    "expect": "WonderMaker ZR Ultra"
+  },
+  {
+    "name": "The S's air filter fan alone is not a plain ZR Ultra",
+    "note": "The ZR Ultra fingerprint plus the S's air filter fan: the fan comes with the S's chamber, so it rules the plain Ultra out.",
+    "hardware": {
+      "heaters": ["extruder", "extruder1", "extruder2", "extruder3", "heater_bed"],
+      "sensors": [],
+      "fans": ["fan", "heater_fan hotend0_fan", "fan_generic auxiliary_fan", "fan_generic air_fan", "controller_fan motherboard_fan"],
+      "leds": [],
+      "hostname": "TM-T1",
+      "printer_objects": ["custom_hall", "save_variables", "probe", "probe_air", "tools_calibrate", "heater_bed", "toolhead", "gcode_move", "configfile", "extruder", "extruder1", "extruder2", "extruder3", "gcode_macro T0", "gcode_macro T1", "gcode_macro T2", "gcode_macro T3", "gcode_macro PARK_CURRENT_TOOL", "gcode_macro WIPE_NOZZLE", "gcode_macro LOAD_FILAMENT", "gcode_macro UNLOAD_FILAMENT", "filament_switch_sensor docked0", "filament_switch_sensor filament0", "filament_switch_sensor path_0", "filament_switch_sensor docked1", "filament_switch_sensor filament1", "filament_switch_sensor path_1", "filament_switch_sensor docked2", "filament_switch_sensor filament2", "filament_switch_sensor path_2", "filament_switch_sensor docked3", "filament_switch_sensor filament3", "filament_switch_sensor path_3", "fan_generic air_fan"],
+      "steppers": [],
+      "kinematics": "corexy",
+      "objects_reported": true
+    },
+    "not": ["WonderMaker ZR Ultra"]
+  },
+  {
     "name": "AD5X Z-Mod (zmod_color, IFS) is not a Creator 5",
     "note": "zmod_color exists on AD5X Z-Mod too; with the grab buttons absent it must never pull the machine toward either Creator 5 entry, and the IFS objects must exclude both outright. \"Creator 5\" is a substring of \"Creator 5 Pro\", so one check covers both entries as winner and as runner-up.",
     "hardware": {
