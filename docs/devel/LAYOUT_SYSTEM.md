@@ -697,6 +697,11 @@ the caller fall back to `build_default_grid`'s hardcoded printer image, print st
   (iPad Pro 13). Each widens the printer image to 6 columns (8 on the iPad Pro) with the
   temperature tiles, fans and notifications along the top beside it, and gives the temperature
   graph the right-hand column.
+- the 16x10 grid (`large@16x10` and `xlarge@16x10`): 1024x600 and 1280x720 panels and the
+  iPhone Plus and Pro Max in landscape. A 6x6 printer image with one readout band beside it,
+  the print status filling the rest of the image's height, and under the image the bed mesh
+  and a tall fan stack beside a full-width temperature graph. A tool changer's strip takes the
+  temperature tiles' place in the band. Tips are off.
 
 What every table shares: notifications in the top-right corner; temperatures, fans and the
 spool slot (the AMS tile, or a pair of `ENV_FIL` readouts) beside the printer image;
