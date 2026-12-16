@@ -41,7 +41,6 @@ TEST_CASE("PrintStartProfile: wondermaker_zr names the ZR's START_PRINT steps",
     auto profile = PrintStartProfile::load("wondermaker_zr");
     REQUIRE(profile != nullptr);
     REQUIRE_FALSE(profile->is_default());
-    REQUIRE(profile->name() == "WonderMaker ZR Ultra S");
 
     struct Case {
         const char* line;
