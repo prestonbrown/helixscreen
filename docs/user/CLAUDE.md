@@ -85,7 +85,7 @@ These docs are **end-user facing**. They must be written for people who are NOT 
 | `guide/advanced.md` | Console, Host Terminal, macros, power, history, timelapse |
 | `guide/timelapse.md` | Timelapse recording modes (Layer vs Hyperlapse), the TIMELAPSE_TAKE_FRAME slicer line per slicer, parking, the No Timelapse Frames warning and its choices, on/off controls, gotchas |
 | `guide/helixprint-plugin.md` | The HelixPrint plugin: installing it, what each feature does with and without it, what its "Requires…" labels mean |
-| `guide/beta-features.md` | Beta activation, feature list, update channels |
+| `guide/beta-features.md` | What a beta release is, trying the beta per platform, going back to stable, update channels, the hidden beta features switch, ESP32 firmware status |
 | `guide/tips.md` | Workflow tips, troubleshooting, panel reference |
 | `INSTALL.md` | Installation guide for all platforms |
 | `CONFIGURATION.md` | All settings explained with examples |

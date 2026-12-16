@@ -122,7 +122,7 @@ The home screen is yours to build: pick the widgets, size them, and spread them 
 ### More
 
 - **[Tips & Best Practices](guide/tips.md)**: shortcuts, quick troubleshooting, and which panel to use for what.
-- **[Beta Features](guide/beta-features.md)**: turning on beta features and choosing an update channel.
+- **[Beta Releases and Beta Features](guide/beta-features.md)**: what a beta is, trying one, going back to stable, and the hidden beta features switch.
 - **[Troubleshooting](TROUBLESHOOTING.md)**, **[FAQ](FAQ.md)**, **[Configuration](CONFIGURATION.md)**, and **[Upgrading](UPGRADING.md)**.
 - **[Creality K1C Setup](guide/creality-k1c-setup.md)**: rooting, community firmware, and installing HelixScreen on a K1, K1C or K1 Max.
 
