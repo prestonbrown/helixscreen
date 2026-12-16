@@ -381,7 +381,7 @@ void AbortManager::send_cancel_print() {
                     complete_abort("Cancel command failed. Use E-Stop if print continues.");
                 }
             }),
-        in_print_start() ? MoonrakerJobAPI::kCancelInPrintStartTimeoutMs : kCancelTimeoutMs);
+        in_print_start() ? kCancelInPrintStartTimeoutMs : kCancelTimeoutMs);
 }
 
 void AbortManager::escalate_to_estop() {

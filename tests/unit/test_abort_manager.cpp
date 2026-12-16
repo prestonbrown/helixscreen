@@ -29,6 +29,7 @@
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "safety_settings_manager.h"
+#include "scope_exit.h"
 #include "settings_manager.h"
 
 #include <spdlog/spdlog.h>
@@ -952,6 +953,8 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
     auto& m = AbortManager::instance();
     m.init_subjects();
     m.init(&api, &state);
+    // The manager outlives this test's api and state, so it is reset on every exit path.
+    helix::ScopeExit reset_manager([&m] { AbortManagerTestAccess::reset(m); });
 
     SECTION("during the print start") {
         state.print_state().set_print_start_state(PrintStartPhase::BED_MESH, "Meshing", 40);
@@ -961,7 +964,7 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
         m.start_abort(AbortManager::Entry::Cancel);
         REQUIRE(m.get_state() == AbortManager::State::SENT_CANCEL);
         CHECK(api.jobs.timeouts ==
-              std::vector<uint32_t>{MoonrakerJobAPI::kCancelInPrintStartTimeoutMs});
+              std::vector<uint32_t>{AbortManager::kCancelInPrintStartTimeoutMs});
 
         simulate_cancel_timeout();
         CHECK(m.get_state() == AbortManager::State::SENT_CANCEL);
@@ -978,9 +981,6 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
         simulate_cancel_timeout();
         CHECK(m.get_progress_message().find("taking a while") != std::string::npos);
     }
-
-    // The manager outlives this test's api and state.
-    AbortManagerTestAccess::reset(m);
 }
 
 // The 5 min default must survive callers that pass no timeout.
