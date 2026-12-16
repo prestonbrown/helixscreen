@@ -1111,13 +1111,14 @@ jobs:
 
   # Gated on `release` and `publish-release` for the reason publish-android is: a
   # build number App Store Connect has seen can never be reused, so a version
-  # whose GitHub release failed to materialize must not reach it. Stable only,
-  # for the same reason too: the build number is the versionCode packing, a
-  # one-way ratchet.
+  # whose GitHub release failed to materialize must not reach it. Stable and beta
+  # releases upload; TestFlight is where a beta reaches testers, and a beta's
+  # build number sorts below the stable release it leads to. Dev (the trunk's
+  # alphas) never uploads.
   publish-ios:
     name: Publish to TestFlight
     needs: [build-ios, ios-config, release, publish-release, plan]
-    if: ${{ !cancelled() && needs.ios-config.outputs.configured == 'true' && needs.build-ios.result == 'success' && needs.publish-release.result == 'success' && needs.release.outputs.channel == 'stable' && needs.plan.outputs.mode == 'publish' }}
+    if: ${{ !cancelled() && needs.ios-config.outputs.configured == 'true' && needs.build-ios.result == 'success' && needs.publish-release.result == 'success' && (needs.release.outputs.channel == 'stable' || needs.release.outputs.channel == 'beta') && needs.plan.outputs.mode == 'publish' }}
     runs-on: xcode-27
     timeout-minutes: 30
 
