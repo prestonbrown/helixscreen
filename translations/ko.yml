@@ -540,6 +540,8 @@ translations:
   Auto Bed Mesh: 자동 베드 메시
   Auto Cal: 자동 보정
   Auto Fans: 자동 팬
+  'Auto adds no clearance: the laps stay inside the travel and over the bed.': ''
+  Auto keeps {:.0f} mm clear of this AWD printer's front motors.: ''
   Auto loading: 자동 로드
   Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand.: 이 툴헤드의 자동 로드가 꺼져 있습니다. 출력 동작 설정에서 켜거나 수동으로 필라멘트를 로드하세요.
   Auto loading is off; turn it on under Print Behavior: 자동 로드가 꺼져 있습니다. 출력 동작 설정에서 켜세요
@@ -1045,6 +1047,7 @@ translations:
   Check the spool, the feeder and the feed tube to this head, then load the head again.: 스풀, 피더 및 이 헤드로 연결되는 공급 튜브를 확인한 후 헤드를 다시 로드하세요.
   "Check the switch with QUERY_ENDSTOPS (or QUERY_PROBE) and its wiring and pin. For sensorless homing, tune the driver's stall threshold.": "QUERY_ENDSTOPS(또는 QUERY_PROBE)로 스위치와 배선 및 핀을 확인하세요. 센서리스 호밍의 경우 드라이버의 스톨 임계값을 튜닝하세요."
   Check the tension of the motion belts: 구동 벨트의 장력을 확인하세요
+  Check the tool on the head: ''
   "Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.": "이 헤드의 피더에 필라멘트가 걸렸는지 확인한 후 헤드를 다시 로드하세요. 모터가 여전히 회전하지 않으면 프린터를 재시작하세요."
   Check your heater's rating (typically 40-60W for hotends): 히터 정격 출력을 확인하세요 (일반적으로 핫엔드는 40-60W)
   Checked {} · finds the speeds that leave fine vertical lines: '{} 확인됨 · 미세한 세로 줄무늬가 생기는 속도를 찾습니다'
@@ -1837,6 +1840,7 @@ translations:
   Every toolhead reads as docked.: '모든 툴헤드가 도킹된 것으로 인식됩니다.'
   Every unit keeps its filament gripped: '모든 유닛이 필라멘트를 고정 상태로 유지합니다'
   Everything else was saved. Change them in Spoolman.: '나머지 항목은 저장되었습니다. 해당 항목은 Spoolman에서 변경하세요.'
+  Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: ''
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: '나머지 항목은 저장되었습니다. 영문자, 숫자, 공백 및 + - _ . ( ) / 만 사용하여 재질 이름을 변경하세요'
   Every object is set to skip, so there is nothing to print: '모든 오브젝트가 건너뛰기로 설정되어 출력할 항목이 없습니다'
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: '모든 툴을 차례로 픽업한 후 파킹합니다. 완료 후 헤드는 비어 있게 되며 몇 분 정도 소요됩니다.'
@@ -2272,6 +2276,7 @@ translations:
   Front Left: '좌측 전면'
   Front Right: '우측 전면'
   Front best height: '전면 최적 높이'
+  Front clearance: ''
   Front transitions: '전면 전환 구간'
   'Front, lit from far left or right: the pause at the left and the slow spot at the right. Very subtle.': '전면(좌우 측면 조명): 왼쪽의 일시정지 지점과 오른쪽의 감속 지점을 확인하세요. 차이가 매우 미세합니다.'
   'Front, lit from far left or right: the slow middle, the pause, the slow spot. Very subtle.': '전면(좌우 측면 조명): 중앙 감속 구간, 일시정지 지점, 감속 지점을 확인하세요. 차이가 매우 미세합니다.'
@@ -2596,6 +2601,8 @@ translations:
   INDX dock positions are not calibrated: 'INDX 도크 위치가 보정되지 않았습니다'
   INDX gathers its logs and settings for Bondtech support: 'Bondtech 고객 지원을 위해 INDX 로그 및 설정을 수집합니다'
   INDX macros not recognized: 'INDX 매크로를 인식할 수 없습니다'
+  INDX stopped: ''
+  INDX stopped without saying why. Check the console.: ''
   INDX writes its state to the console: 'INDX 상태를 콘솔에 기록합니다'
   INDX's own guided setup: 'INDX 자체 단계별 설정'
   INPUTS: '입력'
@@ -2871,6 +2878,7 @@ translations:
   Language: '언어'
   Language & Time: '언어 및 시간'
   # Source: 'calibration_pid_panel.xml:333'
+  Lap the bed before measuring, so a tensioner turn spreads along the belt: ''
   Last 12 months: '최근 12개월'
   Last 24 hours: '최근 24시간'
   Last 30 days: '최근 30일'
@@ -2965,6 +2973,7 @@ translations:
   Lines from other apps replace tips: '다른 앱의 라인이 팁을 대체함'
   Link Spools from Tags: '태그로 스풀 연결'
   Link a slot to the Spoolman spool its tag names: '태그에 지정된 이름의 Spoolman 스풀에 슬롯 연결'
+  Link to a {}: ''
   List the shared screen with this printer's webcams: '이 프린터의 웹캠 목록에 공유 화면 표시'
   Listen to all theme sounds: '모든 테마 사운드 미리 듣기'
   Listening: '수신 대기 중'
@@ -3289,6 +3298,7 @@ translations:
   Motors disabled: '모터 비활성화됨'
   Motors stay on while a print is active: '출력이 진행되는 동안 모터 전원 유지'
   Motors were asked to step too fast: '모터에 설정된 스텝 속도가 너무 빠릅니다'
+  Mount {} first. This printer's probe reads only with that tool.: ''
   'Mounted: {}': '장착됨: {}'
   Move: '이동'
   Move before homing: '원점 복귀 전 이동'
@@ -3610,6 +3620,7 @@ translations:
   Nothing was saved: '저장된 항목 없음'
   Nothing was saved and the heaters are off.: '저장된 항목이 없으며 히터가 꺼졌습니다.'
   Nothing was saved.: '저장된 항목이 없습니다.'
+  Nothing was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: ''
   Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: '저장된 항목이 없습니다. 영문자, 숫자, 공백 및 + - _ . ( ) / 만 사용하여 재질 이름을 변경하세요'
   Notification: '알림'
   Notification History: '알림 기록'
@@ -4568,6 +4579,7 @@ translations:
   ? Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False.
   : 'BLTOUCH_DEBUG COMMAND=reset 명령을 실행하고 핀이 자유롭게 움직이는지와 배선 상태를 확인하세요. 호환(클론) 제품의 경우 pin_up_touch_mode_reports_triggered를 False로 설정해야 할 수 있습니다.'
   Run Calibration Wizard: '보정 마법사 실행'
+  Run Check Slot to see if this gate holds filament: ''
   Run Dangerous Macro?: '위험 매크로를 실행할까요?'
   Run INDX setup: 'INDX 설정 실행'
   Run Macro: '매크로 실행'
@@ -4585,6 +4597,7 @@ translations:
   Run it when the printer asks for it, or to troubleshoot a motor.: '프린터에서 요청하거나 모터 문제를 해결할 때 실행하세요.'
   ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
   : '프린터에서 요청하거나 모터 문제를 해결할 때 실행하세요. 중간에 중지하면 Klipper를 재시작할 때까지 펌웨어가 대기 상태로 남습니다.'
+  Run settling laps: ''
   Run stopped: '실행 중지됨'
   Run test sequence on all lanes: '모든 레인에서 테스트 시퀀스 실행'
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: '이 프린터의 터미널에서 --update 옵션을 붙여 HelixScreen 설치 프로그램을 실행하세요. QR 코드를 스캔하면 플랫폼별 명령어를 확인할 수 있습니다.'
@@ -4887,6 +4900,7 @@ translations:
   Settings Snapshot: '설정 스냅샷'
   Settings reset to defaults. Restarting...: '설정이 기본값으로 초기화되었습니다. 재시작 중...'
   Settling belts: '벨트 안정화 중'
+  Settling laps: ''
   Settling the belts: '벨트 안정화 중'
   Setup: '설정'
   Setup Timelapse: '타임랩스 설정'
@@ -5045,6 +5059,7 @@ translations:
   Spool saved: '스풀 저장됨'
   Spool switching per tool and lane: '툴 및 레인별 스풀 전환'
   Spool wt (g): '스풀 무게 (g)'
+  Spool {}: ''
   Spoolman: 'Spoolman'
   Spoolman Details: 'Spoolman 세부 정보'
   Spoolman Not Available: 'Spoolman을 사용할 수 없음'
@@ -5373,6 +5388,7 @@ translations:
   The CFS odometer hardware is faulty and needs repair or replacement: 'CFS 주행 거리계(오도미터) 하드웨어에 결함이 있어 수리 또는 교체가 필요합니다'
   The CFS ran out of filament in {}. Printing continues on what is left in the tube.: 'CFS의 {}에서 필라멘트가 소진되었습니다. 튜브에 남은 필라멘트로 출력을 계속합니다.'
   The CFS ran out of filament. Printing continues on what is left in the tube.: 'CFS의 필라멘트가 소진되었습니다. 튜브에 남은 필라멘트로 출력을 계속합니다.'
+  The CFS runout on {} cleared. Printing continues normally.: ''
   The DNS server is not a valid address.: 'DNS 서버 주소가 올바르지 않습니다.'
   ? The HelixPrint plugin enables fast G-code modifications directly on your printer—like skipping bed mesh for quick reprints.
   : 'HelixPrint 플러그인을 사용하면 빠른 재출력을 위한 베드 메시 건너뛰기 등 프린터에서 직접 빠른 G-code 수정 기능을 사용할 수 있습니다.'
@@ -5473,6 +5489,7 @@ translations:
   The dryer did not take the command.: '건조기가 명령을 수신하지 못했습니다.'
   The dryer is no longer reported by the printer.: '프린터에서 더 이상 건조기가 보고되지 않습니다.'
   'The dryer is not answering. Set up ff-vds: {}': '건조기가 응답하지 않습니다. ff-vds를 설정하세요: {}'
+  The dryer's spools could not be saved: ''
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: '화면 또는 웹 인터페이스에서 비상 정지가 눌려 프린터가 셧다운되었습니다.'
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : '정확한 중단 지점을 찾을 수 없습니다. 현재 레이어의 나머지 부분을 건너뛰고 다음 레이어 시작 지점에서 출력을 재개합니다.'
@@ -6223,6 +6240,7 @@ translations:
   Turn off bypass mode to load from a lane: '레인에서 로드하려면 바이패스 모드를 끄세요'
   Turn off detection: '감지 끄기'
   Turn off flow calibration for this print, or use a larger nozzle.: '이 출력에서 유량 보정을 끄거나 더 큰 노즐을 사용하세요.'
+  Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: ''
   Turn on the lights your light buttons control: '조명 버튼으로 제어할 조명을 켭니다'
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: '화면이 절전 모드로 전환되면 챔버 조명을 끄고 깨어날 때 다시 켭니다. 유휴 상태에서만 작동합니다.'
   Turn the extruder heater off after a load or unload finishes: '로드 또는 언로드 완료 후 익스트루더 히터 끄기'
@@ -7058,6 +7076,7 @@ translations:
   '{} mm above last time': '이전보다 {} mm 높음'
   '{} mm below last time': '이전보다 {} mm 낮음'
   '{} more taps to {} beta features': '베타 기능을 {1}하려면 {0}번 더 누르세요'
+  '{} needs a check: INDX does not know whether it is seated on the head. Check it by hand.': ''
   '{} needs the HelixPrint plugin. Printing original file.': '{} 기능을 사용하려면 HelixPrint 플러그인이 필요합니다. 원본 파일을 출력합니다.'
   '{} new': '신규 {}개'
   '{} new hardware available': '새 하드웨어 {}개 사용 가능'
