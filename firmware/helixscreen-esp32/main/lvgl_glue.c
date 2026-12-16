@@ -3,6 +3,7 @@
 
 #include "app_boot.h"
 #include "board_display.h"
+#include "boot_splash.h"
 #include "esp32s3/rom/cache.h"
 #include "esp_async_memcpy.h"
 #include "esp_attr.h"
@@ -671,13 +672,16 @@ static void* ui_thread_main(void* arg) {
     s_panel = board_display_init();
 
     // The one scan-out FB, in PSRAM, 64-byte aligned like the driver's own (one
-    // data-cache line), zeroed so the panel shows black until the first present.
-    s_fb = heap_caps_aligned_calloc(64, 1, SHADOW_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    // data-cache line). It holds the boot splash until the first present: drawn here,
+    // before the refill callback below starts reading it, so no write races the beam,
+    // and before the asset check, the storage mount, lv_init and the shell.
+    s_fb = heap_caps_aligned_alloc(64, SHADOW_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!s_fb) {
         ESP_LOGE(TAG, "FATAL: no PSRAM framebuffer %uB (largest=%u)", (unsigned)SHADOW_BYTES,
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
         abort();
     }
+    boot_splash_draw((uint16_t*)s_fb, BOARD_LCD_H_RES, BOARD_LCD_V_RES);
     for (int core = 0; core < portNUM_PROCESSORS; core++) {
         if (esp_ipc_call_blocking(core, record_ipc_task, &s_ipc_task[core]) != ESP_OK)
             ESP_LOGW(TAG, "no IPC task handle for core %d", core);
@@ -887,8 +891,8 @@ void lvgl_glue_start(void (*ui_build)(void), void (*ui_tick)(void)) {
     s_ui_tick = ui_tick;
 
     // Create the UI pthread as the FIRST sizeable heap allocation of the boot —
-    // before the thread body's board_display_init/lv_init and before the net
-    // task app_main spawns next. esp_pthread_set_cfg applies to the next
+    // before the thread body's board_display_init/lv_init and before any network
+    // task. esp_pthread_set_cfg applies to the next
     // pthread_create only. Detached: runs the render loop for the process
     // lifetime, never joined.
     esp_pthread_cfg_t cfg = esp_pthread_get_default_config();

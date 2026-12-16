@@ -18,12 +18,14 @@ feature cut. ESP32 is not built or shipped on the `release/1.0` line.
 ```mermaid
 flowchart TB
     subgraph boot["app_main (8KB stack, returns)"]
-        M1["storage_mount()<br/>/assets frogfs + /config LittleFS"] --> M2["lvgl_glue_start()"]
+        M2["lvgl_glue_start()"]
     end
     M2 --> UI
     subgraph UI["ui pthread, 40KB internal stack, prio 5"]
-        U1["board_display_init()<br/>RGB panel + 2x32KB bounce (internal DMA)"] --> U2["lv_init, lv_xml_init,<br/>PSRAM shadow, touch"]
-        U2 --> U3["app_boot_ui()<br/>Config, fonts, theme, XML, subjects,<br/>MoonrakerManager, shell (home only)"]
+        U1["board_display_init()<br/>RGB panel + 2x32KB bounce (internal DMA)"] --> U1S["boot splash<br/>embedded PNG into the scan-out FB"]
+        U1S --> U2["lv_init, lv_xml_init,<br/>PSRAM shadow, touch"]
+        U2 --> U2M["asset image check,<br/>storage_mount(): /assets frogfs + /config LittleFS"]
+        U2M --> U3["app_boot_ui()<br/>Config, fonts, theme, XML, subjects,<br/>MoonrakerManager, shell (home only)"]
         U3 --> U4["ota_health_confirm()"] --> U5["render loop:<br/>lv_timer_handler + app_boot_tick"]
     end
     U3 -->|last step| NET["app_net pthread, 24KB<br/>WiFi bring-up, portal, exits"]
@@ -41,8 +43,9 @@ flowchart TB
 
 | Path | Role |
 |------|------|
-| [`firmware/helixscreen-esp32/main/app_main.c`](../../../firmware/helixscreen-esp32/main/app_main.c) | Entry point: mount storage, start the UI pthread, return |
+| [`firmware/helixscreen-esp32/main/app_main.c`](../../../firmware/helixscreen-esp32/main/app_main.c) | Entry point: start the UI pthread and return; its first build step checks the asset image and mounts storage |
 | [`firmware/helixscreen-esp32/main/lvgl_glue.c`](../../../firmware/helixscreen-esp32/main/lvgl_glue.c) | UI thread body, LVGL display and draw buffer, the PSRAM shadow and the vsync presenter, the render loop |
+| [`firmware/helixscreen-esp32/main/boot_splash.c`](../../../firmware/helixscreen-esp32/main/boot_splash.c), [`boot_splash.png`](../../../firmware/helixscreen-esp32/main/boot_splash.png) | The boot splash, the first thing drawn: a 32-colour PNG `scripts/esp32_splash_image.py` makes from the logo, decoded by the linked stb_image |
 | [`firmware/helixscreen-esp32/main/board_display.c`](../../../firmware/helixscreen-esp32/main/board_display.c) | RGB panel config, bounce buffers, backlight; pins and timings in `boards/ktouch.h` |
 | [`firmware/helixscreen-esp32/main/storage_mount.c`](../../../firmware/helixscreen-esp32/main/storage_mount.c), [`ota_health.c`](../../../firmware/helixscreen-esp32/main/ota_health.c), [`serial_snapshot.c`](../../../firmware/helixscreen-esp32/main/serial_snapshot.c), [`touch_input.c`](../../../firmware/helixscreen-esp32/main/touch_input.c) | Mounts, OTA confirm, the serial console, GT911 touch with injected taps |
 | [`firmware/helixscreen-esp32/components/helixapp/app_boot.cpp`](../../../firmware/helixscreen-esp32/components/helixapp/app_boot.cpp) | The firmware's `Application`: boot phases, WiFi and connect thread, printer switch and crash fallbacks, the per-frame tick |

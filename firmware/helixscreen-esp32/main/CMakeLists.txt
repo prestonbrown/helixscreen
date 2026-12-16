@@ -1,11 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 idf_component_register(SRCS "app_main.c" "board_display.c" "lvgl_glue.c" "touch_input.c" "ota_health.c"
                              "storage_mount.c" "net_hil.cpp" "font_registration.c" "serial_snapshot.c"
+                             "boot_splash.c"
                        PRIV_REQUIRES esp_timer esp_mm esp_hw_support app_update esp_lcd driver helixcore helixnet helixapp pthread
                                      mbedtls
                                      esp_wifi esp_netif esp_event nvs_flash esp_littlefs
                                      jkent__frogfs
-                       INCLUDE_DIRS "." "../boards")
+                       INCLUDE_DIRS "." "../boards"
+                       # scripts/esp32_splash_image.py writes it; quality.yml checks it
+                       # still matches the logo.
+                       EMBED_FILES "boot_splash.png")
 
 # font_registration.c's helix_fonts_register() has no caller yet (Task 6
 # wires the call site before theme init) and defines no symbol any other
@@ -111,7 +115,8 @@ target_include_directories(${COMPONENT_LIB} PRIVATE
     ${HELIXNET_SHIM}/include    # <spdlog/spdlog.h>, <hv/json.hpp> aliases
     ${HELIXNET_SHIM})           # spdlog_shim.h, hv_json_shim.h, platform_stubs.h
 target_include_directories(${COMPONENT_LIB} SYSTEM PRIVATE
-    ${REPO_ROOT}/lib)           # libhv/include/hv/json.hpp + spdlog bundled fmt
+    ${REPO_ROOT}/lib            # libhv/include/hv/json.hpp + spdlog bundled fmt
+    ${REPO_ROOT}/lib/stb)       # stb_image.h; helixapp's stb_impl.c holds the implementation
 
 target_compile_options(${COMPONENT_LIB} PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++17>
