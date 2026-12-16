@@ -2,7 +2,7 @@
 
 ## Quick Start
 
-**HelixScreen**: LVGL 9.5 touchscreen UI for Klipper 3D printers. XML engine in `lib/helix-xml/`, our own MIT fork of the engine LVGL removed in 9.5 and its own repo ([prestonbrown/helix-xml](https://github.com/prestonbrown/helix-xml)), so a fresh clone needs `git submodule update --init --recursive`. Pattern: XML → Subjects → C++.
+**HelixScreen**: LVGL 9.6.1 touchscreen UI for Klipper 3D printers. XML engine in `lib/helix-xml/`, our own MIT fork of the engine LVGL removed in 9.5 and its own repo ([prestonbrown/helix-xml](https://github.com/prestonbrown/helix-xml)), so a fresh clone needs `git submodule update --init --recursive`. Pattern: XML → Subjects → C++.
 
 **macOS is a development platform only, never a deployment target.** The app ships to embedded Linux (MIPS, ARM, aarch64) and Raspberry Pi. Fix a Mac portability break only when it blocks your own build or test run; never add CI jobs or abstractions to defend macOS as a runtime.
 

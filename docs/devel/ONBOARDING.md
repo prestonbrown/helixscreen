@@ -1,6 +1,6 @@
 # Welcome to HelixScreen
 
-HelixScreen is an LVGL 9.5 touchscreen UI for Klipper 3D printers. This guide gets
+HelixScreen is an LVGL 9.6.1 touchscreen UI for Klipper 3D printers. This guide gets
 a new contributor from a fresh checkout to a first change.
 
 You should have arrived here from [CONTRIBUTING.md](../../CONTRIBUTING.md). The

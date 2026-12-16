@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Compiles the repo's LVGL submodule (lib/lvgl, pinned 9.5.0 + patches) and
+# Compiles the repo's LVGL submodule (lib/lvgl, pinned 9.6.1 + patches) and
 # lib/helix-xml UNMODIFIED, via relative paths into the main checkout.
 #
 # Why not the ESP-IDF managed lvgl/lvgl component: helix-xml includes

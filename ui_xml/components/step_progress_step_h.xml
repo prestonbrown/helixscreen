@@ -8,9 +8,7 @@
        slot. The step binds its state from state_subject (0 pending, 1 active,
        2 done, 3 failed) and trickles it to the dot and label: LV_STATE_USER_1
        active, LV_STATE_CHECKED done, LV_STATE_USER_2 failed. The label is the
-       string subject label_subject, since it can be printer text. The state
-       binds come last, so the state they set trickles to children that already
-       exist. -->
+       string subject label_subject, since it can be printer text. -->
   <api>
     <prop name="state_subject" type="string" default=""/>
     <prop name="label_subject" type="string" default=""/>
