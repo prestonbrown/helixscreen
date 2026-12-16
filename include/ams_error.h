@@ -598,9 +598,25 @@ class AmsErrorHelper {
      *        cannot go without a material sends nothing and passes false, and
      *        the message then says the whole edit was not saved, since the
      *        edit screen shows only user_msg.
+     * @param one_word The firmware takes the material as one word (INDX's
+     *        TYPE=), so a space is refused too and the advice says so.
      * @return AmsError configured for UI display
      */
-    static AmsError material_not_sendable(const std::string& material, bool rest_saved) {
+    static AmsError material_not_sendable(const std::string& material, bool rest_saved,
+                                          bool one_word = false) {
+        if (one_word) {
+            const std::string technical =
+                "Material '" + material + "' cannot be sent as a one-word G-code parameter";
+            AmsError err(AmsResult::COMMAND_FAILED, technical,
+                         rest_saved ? lv_tr("Couldn't save the material name")
+                                    : lv_tr("Nothing was saved. Rename the material as one word "
+                                            "using letters, digits, and + - _ . ( ) /"),
+                         rest_saved ? lv_tr("Everything else was saved. Rename the material as "
+                                            "one word using letters, digits, and + - _ . ( ) /")
+                                    : "");
+            err.partially_applied = rest_saved;
+            return err;
+        }
         const std::string technical =
             "Material '" + material +
             "' contains characters that cannot be sent as a G-code parameter";

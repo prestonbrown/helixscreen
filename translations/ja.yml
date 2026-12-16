@@ -1889,6 +1889,7 @@ translations:
   Every toolhead reads as docked.: 'すべてのツールヘッドがドック中として検出されています。'
   Every unit keeps its filament gripped: "すべてのユニットがフィラメントを保持したままです"
   Everything else was saved. Change them in Spoolman.: その他はすべて保存されました。変更は Spoolman で行ってください。
+  Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: 'その他はすべて保存されました。材料名は英字・数字・+ - _ . ( ) / のみで、スペースを含まない一語に変更してください'
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: 'その他はすべて保存されました。材料名は英字・数字・スペース・+ - _ . ( ) / で構成される名前に変更してください'
   Every object is set to skip, so there is nothing to print: 'すべてのオブジェクトがスキップ対象のため、印刷するものがありません'
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: 各ツールを順に取り付けて戻します。最後はヘッドが空になります。数分かかります。
@@ -3683,6 +3684,7 @@ translations:
   Nothing was saved: 何も保存されていません
   Nothing was saved and the heaters are off.: 何も保存されず、ヒーターはオフです。
   Nothing was saved.: '何も保存されませんでした。'
+  Nothing was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: '何も保存されませんでした。材料名は英字・数字・+ - _ . ( ) / のみで、スペースを含まない一語に変更してください'
   Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: '何も保存されませんでした。材料名は英字・数字・スペース・+ - _ . ( ) / で構成される名前に変更してください'
   Notification: 通知
   Notification History: 通知履歴

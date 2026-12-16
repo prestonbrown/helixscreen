@@ -678,6 +678,12 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: a material or color edit is recorded 
     const AmsError partial = test::apply_edit(b, 3, spaced);
     CHECK_FALSE(partial.success());
     CHECK(partial.partially_applied);
+    // The same partial save the other backends report for a material they
+    // cannot send, so the QR and edit paths say the rest was saved.
+    const AmsError not_sendable =
+        AmsErrorHelper::material_not_sendable(spaced.material, /*rest_saved=*/true);
+    CHECK(partial.result == not_sendable.result);
+    CHECK(partial.user_msg == not_sendable.user_msg);
     CHECK(b.get_slot_info(3).brand == "Polymaker");
     CHECK(b.sent().size() == before);
 

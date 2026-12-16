@@ -1783,6 +1783,7 @@
   <translation tag="Every toolhead reads as docked." tr="Tüm baskı kafaları yuvasında görünüyor."/>
   <translation tag="Every unit keeps its filament gripped" tr="Her ünite filamentini kavramış durumda"/>
   <translation tag="Everything else was saved. Change them in Spoolman." tr="Diğer değişiklikler kaydedildi. Bunları Spoolman&apos;da düzenleyin."/>
+  <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" tr="Diğer her şey kaydedildi. Malzeme adını harf, rakam ve + - _ . ( ) / kullanarak tek kelime olarak değiştirin"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" tr="Diğer her şey kaydedildi. Malzeme adında yalnızca harf, rakam, boşluk ve + - _ . ( ) / kullanın."/>
   <translation tag="Everything&apos;s ready" tr="Her şey hazır"/>
   <translation tag="Excellent Accuracy" tr="Mükemmel Doğruluk"/>
@@ -3543,6 +3544,7 @@
   <translation tag="Nothing was saved" tr="Hiçbir şey kaydedilmedi"/>
   <translation tag="Nothing was saved and the heaters are off." tr="Hiçbir şey kaydedilmedi ve ısıtıcılar kapalı."/>
   <translation tag="Nothing was saved." tr="Hiçbir şey kaydedilmedi."/>
+  <translation tag="Nothing was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" tr="Hiçbir şey kaydedilmedi. Malzeme adını harf, rakam ve + - _ . ( ) / kullanarak tek kelime olarak değiştirin"/>
   <translation tag="Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" tr="Hiçbir şey kaydedilmedi. Malzeme adını harf, rakam, boşluk ve + - _ . ( ) / kullanarak değiştirin"/>
   <translation tag="Notification" tr="Bildirim"/>
   <translation tag="Notification History" tr="Bildirim Geçmişi"/>

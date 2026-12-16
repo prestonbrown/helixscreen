@@ -38,10 +38,11 @@ class AmsErrorBridge {
     /// standing copy of the same fault (same source and code) no longer offers,
     /// adds a lane-bound one (RecoveryAction::acts_on_lane) it now offers on the
     /// lane the shown text names, and withdraws a requires_paused one once the
-    /// print is no longer paused. A dialog the user closed stays closed. Runs
-    /// on every backend data sync and print-state change.
+    /// print is no longer paused. A dialog held past the ERROR edge takes the
+    /// standing copy's text. A dialog the user closed stays closed. Runs on
+    /// every backend data sync and print-state change.
     void refresh_shown_lane_actions();
-    /// Whether the fault on screen still stands as shown: same source, code and text.
+    /// Whether the fault on screen still stands: same source and code, whatever its text.
     [[nodiscard]] bool shown_fault_still_stands() const;
 
     /// Runs one queue tick after the ERROR edge. Toasts only if the fault is

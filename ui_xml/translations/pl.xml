@@ -1828,6 +1828,7 @@
   <translation tag="Every toolhead reads as docked." pl="Każda głowica jest odczytywana jako zadokowana."/>
   <translation tag="Every unit keeps its filament gripped" pl="Każda jednostka trzyma swój filament"/>
   <translation tag="Everything else was saved. Change them in Spoolman." pl="Wszystko inne zapisano. Zmień je w Spoolman."/>
+  <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" pl="Wszystko inne zapisano. Zmień nazwę materiału na jedno słowo, używając liter, cyfr oraz + - _ . ( ) /"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" pl="Wszystko inne zapisano. Zmień nazwę materiału, używając liter, cyfr, spacji oraz + - _ . ( ) /"/>
   <translation tag="Everything&apos;s ready" pl="Wszystko gotowe"/>
   <translation tag="Excellent Accuracy" pl="Doskonała dokładność"/>
@@ -3591,6 +3592,7 @@
   <translation tag="Nothing was saved" pl="Nic nie zapisano"/>
   <translation tag="Nothing was saved and the heaters are off." pl="Nic nie zapisano, a grzałki są wyłączone."/>
   <translation tag="Nothing was saved." pl="Nic nie zapisano."/>
+  <translation tag="Nothing was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" pl="Nic nie zapisano. Zmień nazwę materiału na jedno słowo, używając liter, cyfr oraz + - _ . ( ) /"/>
   <translation tag="Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" pl="Nic nie zapisano. Zmień nazwę materiału, używając liter, cyfr, spacji oraz + - _ . ( ) /"/>
   <translation tag="Notification" pl="Powiadomienie"/>
   <translation tag="Notification History" pl="Historia powiadomień"/>
