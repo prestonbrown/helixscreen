@@ -205,7 +205,7 @@ An enclosed four-head tool changer with a chamber heater. HelixScreen runs on th
 
 **Requirements:** stock firmware; SSH is on by default. The stock screen also runs the end of each print and starts Klipper at boot, so follow [Installing on the ZR Ultra-S](install-zr-ultra-s.md).
 
-**Status:** Community. One owner runs it on firmware System 1.1.13. The ZR Ultra without the chamber heater has not been tried and is not recognized as this model.
+**Status:** Community. One owner runs it on firmware System 1.1.13. The ZR Ultra without the chamber heater is recognized as its own model, the WonderMaker ZR Ultra, with the same tool-changer support. It has not been tried on a real printer.
 
 ---
 
