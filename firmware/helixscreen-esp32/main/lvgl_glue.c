@@ -3,6 +3,7 @@
 
 #include "app_boot.h"
 #include "board_display.h"
+#include "boot_present_gate.h"
 #include "boot_splash_esp.h"
 #include "esp32s3/rom/cache.h"
 #include "esp_async_memcpy.h"
@@ -113,6 +114,7 @@ static volatile uint32_t s_writer_wait_ms;
 static volatile uint32_t s_tears;
 static volatile uint32_t s_presents;
 static volatile bool s_presented_once; // the first full UI frame has replaced the splash
+static volatile bool s_net_started;    // WiFi's start has returned (boot_present_gate.h)
 
 // vsync semaphore: given by the on_vsync ISR every frame, taken by the presenter
 // to align each blit to a fresh frame top.
@@ -155,6 +157,27 @@ static volatile uint32_t s_vsync_n;
 static volatile int64_t s_vsync_isr_us;
 static volatile uint32_t s_frame_complete_n;
 
+// Refill log: each frame in which the refill skipped a buffer (cache off, see
+// on_bounce_empty) or ran late (more than 1.5 buffer periods after the one
+// before within the frame), stamped with the vsync that ended it, in ms since boot. The vsync
+// ISR appends and the render loop prints and empties it every 10s, so each
+// glitch lines up with the log lines around it. Internal RAM: the ISRs write it
+// with the cache off.
+typedef struct {
+    uint32_t ms;
+    uint8_t skipped;
+    uint8_t late;
+} refill_event_t;
+#define REFILL_LOG_LEN 256
+static refill_event_t* s_refill_log;
+static volatile uint32_t s_refill_log_n;
+static volatile uint32_t s_refill_log_lost;
+static volatile uint32_t s_frame_skipped;
+static volatile uint32_t s_frame_late;
+static volatile int64_t s_last_refill_us;
+static int64_t s_refill_late_us;
+static portMUX_TYPE s_refill_mux = portMUX_INITIALIZER_UNLOCKED;
+
 static IRAM_ATTR bool flush_on_vsync(esp_lcd_panel_handle_t panel,
                                      const esp_lcd_rgb_panel_event_data_t* edata, void* user_ctx) {
     (void)panel;
@@ -162,6 +185,21 @@ static IRAM_ATTR bool flush_on_vsync(esp_lcd_panel_handle_t panel,
     (void)user_ctx;
     s_vsync_n++;
     s_vsync_isr_us = esp_timer_get_time();
+    s_last_refill_us = 0; // the blanking gap is no late refill
+    if (s_frame_skipped || s_frame_late) {
+        portENTER_CRITICAL_ISR(&s_refill_mux);
+        if (s_refill_log && s_refill_log_n < REFILL_LOG_LEN) {
+            refill_event_t* e = &s_refill_log[s_refill_log_n++];
+            e->ms = (uint32_t)(s_vsync_isr_us / 1000);
+            e->skipped = s_frame_skipped > 255 ? 255 : (uint8_t)s_frame_skipped;
+            e->late = s_frame_late > 255 ? 255 : (uint8_t)s_frame_late;
+        } else {
+            s_refill_log_lost++;
+        }
+        portEXIT_CRITICAL_ISR(&s_refill_mux);
+        s_frame_skipped = 0;
+        s_frame_late = 0;
+    }
     BaseType_t high_task_woken = pdFALSE;
     if (s_vsync_sem) {
         xSemaphoreGiveFromISR(s_vsync_sem, &high_task_woken);
@@ -275,11 +313,16 @@ static IRAM_ATTR bool on_bounce_empty(esp_lcd_panel_handle_t panel, void* bounce
         }
         return false;
     }
+    const int64_t now_us = esp_timer_get_time();
+    if (s_last_refill_us && now_us - s_last_refill_us > s_refill_late_us)
+        s_frame_late++;
+    s_last_refill_us = now_us;
     const int core = xPortGetCoreID();
-    if (!s_fb || !fb_readable(core))
+    if (!s_fb || !fb_readable(core) ||
+        (s_ipc_task[core] && pxCurrentTCBs[core] == s_ipc_task[core])) {
+        s_frame_skipped++;
         return false;
-    if (s_ipc_task[core] && pxCurrentTCBs[core] == s_ipc_task[core])
-        return false;
+    }
     memcpy(bounce_buf, s_fb + (size_t)pos_px * FB_BPP, (size_t)len_bytes);
     // Start fetching the next refill's lines, as the driver does for its own FB.
     int next = pos_px + len_bytes / (int)FB_BPP;
@@ -572,6 +615,8 @@ static void present_blit(int32_t y1, int32_t y2) {
 // fresh vsync so the copy starts at frame top and outruns the beam.
 static void present_task(void* arg) {
     (void)arg;
+    int64_t first_ready_us = 0;
+    int64_t first_held_ms = -1;
     while (true) {
         if (s_stopping) {
             xSemaphoreGive(s_present_parked);
@@ -586,6 +631,21 @@ static void present_task(void* arg) {
             // Tolerates empty vsyncs.
             xSemaphoreTake(s_vsync_sem, pdMS_TO_TICKS(50));
             continue;
+        }
+
+        // The splash stays until WiFi's start, which reads flash with the cache
+        // off, has returned (boot_present_gate.h). Frames rendered meanwhile
+        // merge into the pending one.
+        if (!s_presented_once) {
+            const int64_t now_us = esp_timer_get_time();
+            if (first_ready_us == 0)
+                first_ready_us = now_us;
+            if (!boot_first_present_may_start(s_net_started, first_ready_us, now_us,
+                                              BOOT_FIRST_PRESENT_MAX_HOLD_US)) {
+                xSemaphoreTake(s_vsync_sem, pdMS_TO_TICKS(50));
+                continue;
+            }
+            first_held_ms = (now_us - first_ready_us) / 1000;
         }
 
         // Take the shadow before the vsync wait, so the blit still starts at
@@ -612,9 +672,18 @@ static void present_task(void* arg) {
         if (y2 > BOARD_LCD_V_RES - 1)
             y2 = BOARD_LCD_V_RES - 1;
         if (y2 >= y1) {
+            const int64_t blit_us = esp_timer_get_time();
             present_blit(y1, y2);
             s_presents++;
-            s_presented_once = true;
+            if (!s_presented_once) {
+                s_presented_once = true;
+                ESP_LOGI(TAG,
+                         "first frame: y[%ld..%ld] shown %lld-%lldms, held %lldms for WiFi's "
+                         "start (%s)",
+                         (long)y1, (long)y2, (long long)(blit_us / 1000),
+                         (long long)(esp_timer_get_time() / 1000), (long long)first_held_ms,
+                         s_net_started ? "returned" : "cap reached");
+            }
         }
         // Only under the shadow lock: ending an update screen frees the band
         // while holding it.
@@ -654,8 +723,31 @@ static void lvgl_glue_shutdown(void) {
     vTaskDelay(pdMS_TO_TICKS(PANEL_DRAIN_MS));
 }
 
-static bool frame_presented(void) {
-    return s_presented_once;
+static void release_first_present(void) {
+    s_net_started = true;
+}
+
+// Prints and empties the refill log (see refill_event_t).
+static void refill_log_print(void) {
+    static refill_event_t* copy;
+    if (!copy)
+        copy = heap_caps_malloc(REFILL_LOG_LEN * sizeof(*copy), MALLOC_CAP_SPIRAM);
+    if (!copy || !s_refill_log)
+        return;
+    uint32_t n, lost;
+    portENTER_CRITICAL(&s_refill_mux);
+    n = s_refill_log_n;
+    lost = s_refill_log_lost;
+    memcpy(copy, s_refill_log, n * sizeof(copy[0]));
+    s_refill_log_n = 0;
+    s_refill_log_lost = 0;
+    portEXIT_CRITICAL(&s_refill_mux);
+    for (uint32_t i = 0; i < n; i++) {
+        ESP_LOGI(TAG, "[refill] frame ending %lums: %u skipped, %u late", (unsigned long)copy[i].ms,
+                 copy[i].skipped, copy[i].late);
+    }
+    if (lost)
+        ESP_LOGW(TAG, "[refill] %lu more frames not logged (log full)", (unsigned long)lost);
 }
 
 static uint32_t tick_cb(void) {
@@ -688,6 +780,12 @@ static void* ui_thread_main(void* arg) {
         abort();
     }
     boot_splash_draw((uint16_t*)s_fb, BOARD_LCD_H_RES, BOARD_LCD_V_RES);
+    // NVS's start scans flash with the cache off; here the refill is not yet
+    // reading the FB, so nothing on the panel shows it.
+    app_boot_prepare_flash();
+    s_refill_log = heap_caps_calloc(REFILL_LOG_LEN, sizeof(refill_event_t),
+                                    MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    s_refill_late_us = (int64_t)BOUNCE_LINES * LINE_US_X100 * 3 / 200;
     for (int core = 0; core < portNUM_PROCESSORS; core++) {
         if (esp_ipc_call_blocking(core, record_ipc_task, &s_ipc_task[core]) != ESP_OK)
             ESP_LOGW(TAG, "no IPC task handle for core %d", core);
@@ -750,7 +848,7 @@ static void* ui_thread_main(void* arg) {
     // enqueue the user-visible warning before it drains the warning queue.
     app_boot_set_touch_available(touch_input_init());
     app_boot_set_backlight(board_display_backlight_available() ? board_display_backlight : NULL);
-    app_boot_set_frame_presented_probe(frame_presented);
+    app_boot_set_first_present_release(release_first_present);
 
     // Scrolls move the shadow's pixels and render only what scrolled in. The
     // copy runs row to row: the band is the presenter's, whose fallback copy
@@ -795,6 +893,7 @@ static void* ui_thread_main(void* arg) {
                          (long)(drift - underrun_prev_drift));
             }
             underrun_prev_drift = drift;
+            refill_log_print();
 
             // Present-side cost of the shadow lock: frames shown, how often and
             // how long the UI thread waited for a blit, and unlocked timeouts.

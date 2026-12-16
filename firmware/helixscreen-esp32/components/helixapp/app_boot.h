@@ -38,10 +38,15 @@ void app_boot_set_backlight(void (*set_percent)(uint8_t percent));
 void app_boot_set_retained_frame(uint8_t* buf, size_t stride, uint8_t* scratch,
                                  size_t scratch_bytes, bool (*claim_rows)(int32_t, int32_t));
 
-// Hand down a probe that reports whether the panel has shown a full UI frame, or
-// NULL to report it at once. The network bring-up waits for it (boot_net_gate.h).
-// Called before app_boot_ui().
-void app_boot_set_frame_presented_probe(bool (*presented)(void));
+// Hand down the call that lets the first UI frame replace the splash
+// (boot_present_gate.h). app_boot makes it once WiFi's start has returned, or at
+// once in builds without the app's network. Called before app_boot_ui().
+void app_boot_set_first_present_release(void (*release)(void));
+
+// Start NVS. main/ calls it before the panel refill starts reading the
+// framebuffer: NVS's start scans flash with the cache off, which the refill
+// would show as repeated lines.
+void app_boot_prepare_flash(void);
 
 // Build the shell. Runs once on the UI thread before the render loop starts.
 void app_boot_ui(void);

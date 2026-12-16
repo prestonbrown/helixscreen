@@ -59,6 +59,11 @@ static void mount_storage(void) {
     ota_health_set_assets_ready(storage_assets_mounted());
     if (!storage_assets_mounted()) {
         ota_health_assets_unusable();
+    } else {
+        // Matching assets end whatever stop the recovery history caused, and a later app never
+        // inherits its count. NVS is already started (lvgl_glue), so this is a lookup that writes
+        // only after a recovery, with the boot's other storage access over the splash.
+        asset_recovery_forget_history();
     }
     ota_update_set_available(true);
 }

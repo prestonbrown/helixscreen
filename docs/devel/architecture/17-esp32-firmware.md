@@ -22,13 +22,14 @@ flowchart TB
     end
     M2 --> UI
     subgraph UI["ui pthread, 40KB internal stack, prio 5"]
-        U1["board_display_init()<br/>RGB panel + 2x32KB bounce (internal DMA)"] --> U1S["boot splash<br/>embedded PNG into the scan-out FB"]
+        U1["board_display_init()<br/>RGB panel + 2x32KB bounce (internal DMA)"] --> U1S["boot splash<br/>embedded PNG into the scan-out FB;<br/>NVS started before the refill reads it"]
         U1S --> U2["lv_init, lv_xml_init,<br/>PSRAM shadow, touch"]
         U2 --> U2M["asset image check,<br/>storage_mount(): /assets frogfs + /config LittleFS"]
         U2M --> U3["app_boot_ui()<br/>Config, fonts, theme, XML, subjects,<br/>MoonrakerManager, shell (home only)"]
         U3 --> U4["ota_health_confirm()"] --> U5["render loop:<br/>lv_timer_handler + app_boot_tick"]
     end
-    U5 -->|first frame on the panel| NET["app_net pthread, 24KB<br/>WiFi bring-up, portal, exits"]
+    U3 -->|last step, splash still shown| NET["app_net pthread, 24KB<br/>WiFi bring-up, portal, exits"]
+    NET -.->|WiFi start returned:<br/>first frame may replace the splash| U5
     NET -->|WiFi up + thread gone| CONN["connect on UI thread"]
     CONN --> WS["websocket_task, 10KB internal<br/>frames, discovery, callbacks"]
     WS -->|queue_update| U5
@@ -218,10 +219,12 @@ splits the heap for the next one. The order is chosen so the large, unavoidable 
    `src/application/moonraker_manager.cpp#create_client`), panel subjects, the shared session services, then the
    shell (`firmware/helixscreen-esp32/components/helixapp/app_boot.cpp#"void app_boot_ui(void) {"`). The shell and
    the discovery wiring come from `src/application/session_wiring.cpp`, the half desktop and firmware share.
-4. The last step of `app_boot_ui()`, after the home panel is up, arms `app_net`; `app_boot_tick()` starts it
-   (`firmware/helixscreen-esp32/components/helixapp/app_boot.cpp#app_net_start`) once the first UI frame has
-   replaced the boot splash, or after 3 s (`boot_net_gate.h`): WiFi's start reads flash with the cache off, which
-   starves the panel refill and tears whatever is on screen. WiFi's own internal allocations
+4. The last step of `app_boot_ui()`, after the home panel is built and while the splash is still shown, starts
+   `app_net` (`firmware/helixscreen-esp32/components/helixapp/app_boot.cpp#app_net_start`). The first UI frame
+   waits until WiFi's start has returned, at most 1 s (`boot_present_gate.h`): WiFi's start reads flash with the
+   cache off, which starves the panel refill, and over the static splash that shows least. Every other boot-time
+   flash access (NVS start, settings, the thumbnail cache directory, the asset-recovery history) also runs before
+   the first frame. WiFi's own internal allocations
    come after every UI gate has passed, and the hardware bring-up is gated
    (`wifi_backend_esp_allow_hardware_bringup()`) so a `WiFiManager` constructed earlier by a widget cannot start
    the radio on the wrong stack.
