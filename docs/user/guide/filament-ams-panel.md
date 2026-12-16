@@ -63,6 +63,19 @@ When a slot runs into trouble, HelixScreen shows it visually so you don't have t
 - **Unload** - when filament is at the toolhead. Heats the nozzle first.
 - **Unlock** - a last resort that clears Happy Hare's pause lock without moving anything.
 
+**On AFC, when a load is refused because filament is still in the hub**, a paused print opens a **Filament System Error** dialog that names the lane that couldn't load and, when AFC says which, the lane whose filament is still in the hub. Below the message a card shows that lane's color and name and the hub sensor's live reading:
+
+- **Hub: filament** (amber) - the hub sensor still sees filament.
+- **Hub: clear** (green) - the strand is out. The message changes to say the lane can load now.
+
+The card has a jog for the lane in the hub: pick **5 mm**, **10 mm** or **20 mm**, then tap **Retract** or **Feed**. The jog runs one move at a time, **Feed** is grayed out while the hub reads filament, **Retract** is grayed out once it reads clear, and the total travel in one dialog is capped. The jog row is hidden when HelixScreen can't tell which lane is in the hub. The buttons are:
+
+- **Load T<n>** (or **Load <lane>** when the lane has no tool number) - loads the refused lane. Grayed out until the hub reads clear, and also while the hub has no reading. It needs a hot nozzle.
+- **Eject <lane>** - pulls the lane that is in the hub back to its spool. Only shown when that lane is known.
+- **Recover** - runs `AFC_RESET`.
+
+When the lane reads loaded, a **Filament loaded** prompt asks "The lane is loaded. Resume the print?" and **Resume** continues the print.
+
 ## Sidebar
 
 The sidebar shows the status of the currently loaded filament and provides quick-access controls. On a printer with more than one toolhead, a **Mounted:** line naming the tool on the carriage (for example **Mounted: Tool 2**, or **No tool mounted** when none is) tops the sidebar. On a portrait screen the loaded-filament strip and status line sit above the slot view, and the buttons sit below it.
@@ -195,10 +208,20 @@ Tapping the mounted toolhead, or any slot's filament tube or spool, opens the sl
 | **Recover** | Pull filament that is stranded partway down the tube back toward its slot, without heating the nozzle. Takes the place of **Unload** when the system can tell that this slot's filament is stuck past the hub. |
 | **Check Slot** | Happy Hare only. Check this gate's filament sensor. Grayed out while the MMU is busy. |
 | **Preload** | Happy Hare only. Feed filament from the spool into its gate, ready for a later load. Grayed out during a print, while any filament is loaded, or while the MMU is busy. |
+| **Mark Available** | Happy Hare only. Tell Happy Hare this gate holds filament. Shown only when Happy Hare has marked the gate empty, which usually happens after a load couldn't pick the filament up while the spool is still there. It moves nothing. Grayed out while the MMU is busy, and during a print until the print is paused. |
 | **Edit Spool** | Open the spool editor to see or change what the slot holds: the material, brand, color and remaining weight, and in its Lane Settings the tool the slot feeds and its Endless Spool backup. See [Editing Filament Properties](#editing-filament-properties). |
 | **Select Spool** | Open the spool editor on your list of Spoolman spools, to put one in this slot. Only shown when Spoolman is configured. See [Putting in a different spool](#putting-in-a-different-spool). |
 | **Scan QR Code** | Scan a filament QR code to auto-fill spool data. Only shown when Spoolman is configured. |
 | **Clear Spool** | Erase everything HelixScreen and the printer's firmware remember about this slot: your saved edits, the slot's spool details, and the Spoolman link, plus the printer's own record where the firmware lets it be wiped (Happy Hare's whole gate map entry, the QIDI Box's stored slot values, the CFS's stored color and material, an ACE slot on the ACEPRO driver). What is left afterwards is only what the hardware can physically read - on the Snapmaker U1 and on ACE drivers other than ACEPRO the firmware's record cannot be wiped (it is read-only), so the slot repopulates from it, and an RFID spool's tag is read again the next time it goes in. Shown whenever the slot carries an assignment, loaded or not. Refused on the lane feeding an active, paused or preparing print - the button grays out and says why. |
+
+**Remove filament (ACE units under AFC).** An ACE's feeders keep their grip on a strand after an eject. When you tap **Eject** on one of its lanes and the eject finishes with filament still in the lane, a toast says the lane "stays in" the unit "until you remove it" and offers **Remove filament**, which stays up for about ten seconds. Tapping it opens a **Remove Filament** dialog:
+
+- The text tells you to press the lane's lever and pull the filament out.
+- A pill reads **Lane: filament** (amber) until the lane reads empty, then **Lane: empty** (green).
+- **Done** is grayed out until the lane reads empty.
+- **Load It Back** feeds the strand back in the way the slot menu's **Load** does. It is grayed out once the lane is empty.
+
+No toast appears while the eject runs, after a failed or aborted eject, or when the lane already reads empty.
 
 > **Note:** On a Happy Hare printer that fills its gates from Spoolman (Spoolman pull mode), the firmware side is refused for both edits and Clear Spool, and the reason names Spoolman: make color, material and spool changes in Spoolman itself. Clear Spool still clears HelixScreen's own copy, so remove the spool in Spoolman to finish the job.
 
