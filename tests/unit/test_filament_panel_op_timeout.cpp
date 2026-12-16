@@ -50,6 +50,7 @@
 #include "ams_state.h"
 #include "ams_types.h"
 #include "filament_op_router.h"
+#include "misc/lv_timer_private.h"
 #include "tool_state.h"
 
 #include <lvgl.h>
@@ -174,7 +175,7 @@ struct TimeoutHarness {
         TA::choose_target(idx);
     }
 
-    /// Fire the guard's armed timer now instead of at the 120s budget.
+    /// Fire the guard's armed timer now instead of at its full budget.
     void fire_operation_timeout() {
         lv_timer_t* t = TA::operation_timer(*panel);
         REQUIRE(t != nullptr);
@@ -221,6 +222,29 @@ TEST_CASE_METHOD(LVGLUITestFixture, "#1183: a timed-out backend load stops the s
     CHECK_FALSE(TA::operation_active(*h.panel));
 }
 
+// One press can home, fetch a docked tool, heat, feed, wipe and change back. A
+// guard shorter than the backend's own G-code limit fails an op that still runs.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "A backend op gets the backend's G-code limit, other ops the panel's",
+                 "[ui_integration][filament][op_timeout_budget]") {
+    TimeoutHarness h(*this);
+
+    SECTION("backend load") {
+        TA::execute_load(*h.panel);
+        REQUIRE(TA::backend_op_active(*h.panel));
+        REQUIRE(TA::operation_timer(*h.panel) != nullptr);
+        CHECK(TA::operation_timer(*h.panel)->period ==
+              helix::IMoonrakerAPI::kAmsOperationTimeoutMs);
+    }
+
+    SECTION("extrude") {
+        TA::execute_extrude(*h.panel);
+        REQUIRE_FALSE(TA::backend_op_active(*h.panel));
+        REQUIRE(TA::operation_timer(*h.panel) != nullptr);
+        CHECK(TA::operation_timer(*h.panel)->period == TA::kOperationTimeoutMs);
+    }
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "#1183: a timed-out backend op clears the in-flight bookkeeping",
                  "[ui_integration][filament][regression][1183]") {
@@ -260,8 +284,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A timed-out backend op leaves the backend's
 TEST_CASE_METHOD(LVGLUITestFixture, "#1183: AmsAction::ERROR ends the operation and fails the op",
                  "[ui_integration][filament][regression][1183]") {
     // AmsBackendAfc::check_action_timeout()'s entire output is a flip to ERROR.
-    // Before the fix the observer accepted only IDLE, so that backstop changed
-    // nothing on this panel and the spinner ran to the 120s timeout.
+    // An observer accepting only IDLE would make that backstop change nothing
+    // on this panel, and the spinner would run to the guard's timeout.
     TimeoutHarness h(*this);
 
     TA::execute_load(*h.panel);

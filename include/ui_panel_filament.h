@@ -739,8 +739,10 @@ class FilamentPanel : public PanelBase {
     void handle_cooldown();
     void update_material_temp_display();
     void update_status_icon_for_state();
-    static constexpr uint32_t kOperationTimeoutMs =
-        120000; // 2 min — purge/extrude at slow feedrate
+    /// How long a filament operation may run before the panel gives up on it
+    /// (a purge or extrude at a slow feedrate). Backend operations get
+    /// IMoonrakerAPI::kAmsOperationTimeoutMs instead.
+    static constexpr uint32_t kOperationTimeoutMs = 120000;
 
     // Filament sensor warning helpers
     void show_load_warning();
