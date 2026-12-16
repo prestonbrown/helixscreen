@@ -10,9 +10,7 @@
        label (translated through label_tag) or, for printer text, the string
        subject label_subject. The detail wraps; detail_max_h caps its height (two
        lines of its font, say) and the last line shown ends in dots. The dot props
-       pass through to step_progress_dot.
-       The state binds come last, so the state they set trickles to children
-       that already exist. -->
+       pass through to step_progress_dot. -->
   <api>
     <prop name="state_subject" type="string" default=""/>
     <prop name="label" type="string" default=""/>

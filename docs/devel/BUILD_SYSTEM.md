@@ -2228,14 +2228,14 @@ make compile_commands_full
 
 The project uses git submodules for external dependencies:
 
-- `lvgl` - LVGL 9.5 graphics library (with automatic patches)
+- `lvgl` - LVGL 9.6.1 graphics library (with automatic patches)
 - `libhv` - HTTP/WebSocket client library (auto-built)
 - `spdlog` - Logging library
 - `wpa_supplicant` - WiFi control (Linux only, auto-built)
 
 Additionally, `lib/helix-xml/` is the XML engine — a permanent MIT fork taken from LVGL at `a15dcbeb5` (`v9.4.0-358`), the last commit before v9.5 removed XML from core. It is a submodule, but **ours**: [prestonbrown/helix-xml](https://github.com/prestonbrown/helix-xml). That makes its workflow the opposite of every other submodule here — edit the files directly, commit and push inside `lib/helix-xml/`, then commit the bumped pointer in this repo. It gets no `patches/*.patch` entry, and it is excluded from clang-format. See `HELIX_XML_FORK.md`.
 
-Being its own repo, it also carries its own tests and its own CI. `lib/helix-xml/tests/` is a standalone CMake + Unity suite that builds the engine against a pinned upstream LVGL v9.5.0 rather than our patched `lib/lvgl`; run it with `make test-xml` (`make test` does not build it), and see **[TESTING.md](TESTING.md)** § "helix-xml Engine Tests". `.github/workflows/ci.yml` *inside* the submodule covers a gcc + clang matrix, ASAN/UBSAN, and a conf-guards job. That CI judges every helix-xml commit before this repo pins it, so this repo's quality sweep does not rerun the suite; run `make test-xml` by hand when you change the engine and want the answer before you push it.
+Being its own repo, it also carries its own tests and its own CI. `lib/helix-xml/tests/` is a standalone CMake + Unity suite that builds the engine against a pinned upstream LVGL v9.6.0 rather than our patched `lib/lvgl`; run it with `make test-xml` (`make test` does not build it), and see **[TESTING.md](TESTING.md)** § "helix-xml Engine Tests". `.github/workflows/ci.yml` *inside* the submodule covers a gcc + clang matrix, ASAN/UBSAN, and a conf-guards job. That CI judges every helix-xml commit before this repo pins it, so this repo's quality sweep does not rerun the suite; run `make test-xml` by hand when you change the engine and want the answer before you push it.
 
 **Automatic handling**: Submodule dependencies are built automatically when missing. Patches are applied automatically before builds. Never commit changes directly to submodules - always create patches instead.
 

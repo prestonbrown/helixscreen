@@ -426,7 +426,7 @@ standalone CMake + Unity suite under `lib/helix-xml/tests/`. `make test` never b
 `helix-tests` only reaches the engine through the app, so a submodule pointer bump that
 regresses the parser is invisible to every Catch2 gate here.
 
-The suite builds the engine against a **pinned upstream LVGL v9.5.0** pulled by CMake
+The suite builds the engine against a **pinned upstream LVGL v9.6.0** pulled by CMake
 `FetchContent`, not against our patched `lib/lvgl`. That is the point: the engine is a
 library, and its tests must not depend on the consuming application.
 

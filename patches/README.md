@@ -4,7 +4,7 @@ Local patches applied to git submodules. Managed by `mk/patches.mk` — run `mak
 
 ## Base Version
 
-**LVGL**: head of upstream `release/v9.6` (commit `8fc7872d1`): v9.6.0 plus its backported fixes
+**LVGL**: upstream tag `v9.6.1` (commit `a57f5f688`)
 
 ## Upstream PR Status
 
