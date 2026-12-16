@@ -136,3 +136,10 @@ TEST_CASE("jpeg: RGB565 and BGRA sources convert to the same RGB888", "[jpeg]") 
     // RGB565 expansion replicates high bits, so 0x08/0x10 come back as 0x08/0x10.
     CHECK(from_565 == from_bgra);
 }
+
+TEST_CASE("jpeg: an RGB888 source in LVGL's B,G,R order converts to R,G,B", "[jpeg]") {
+    const std::vector<uint8_t> bgr = {0x03, 0x02, 0x01, 0x30, 0x20, 0x10}; // two pixels
+    std::vector<uint8_t> rgb(6);
+    convert_to_rgb888(bgr.data(), 6, 2, 1, 3, rgb.data());
+    CHECK(rgb == std::vector<uint8_t>{0x01, 0x02, 0x03, 0x10, 0x20, 0x30});
+}
