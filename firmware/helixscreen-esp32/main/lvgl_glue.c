@@ -112,6 +112,7 @@ static volatile uint32_t s_writer_waits;
 static volatile uint32_t s_writer_wait_ms;
 static volatile uint32_t s_tears;
 static volatile uint32_t s_presents;
+static volatile bool s_presented_once; // the first full UI frame has replaced the splash
 
 // vsync semaphore: given by the on_vsync ISR every frame, taken by the presenter
 // to align each blit to a fresh frame top.
@@ -613,6 +614,7 @@ static void present_task(void* arg) {
         if (y2 >= y1) {
             present_blit(y1, y2);
             s_presents++;
+            s_presented_once = true;
         }
         // Only under the shadow lock: ending an update screen frees the band
         // while holding it.
@@ -650,6 +652,10 @@ static void lvgl_glue_shutdown(void) {
     lcd_ll_stop(&LCD_CAM);
     lcd_ll_clear_interrupt_status(&LCD_CAM, UINT32_MAX);
     vTaskDelay(pdMS_TO_TICKS(PANEL_DRAIN_MS));
+}
+
+static bool frame_presented(void) {
+    return s_presented_once;
 }
 
 static uint32_t tick_cb(void) {
@@ -744,6 +750,7 @@ static void* ui_thread_main(void* arg) {
     // enqueue the user-visible warning before it drains the warning queue.
     app_boot_set_touch_available(touch_input_init());
     app_boot_set_backlight(board_display_backlight_available() ? board_display_backlight : NULL);
+    app_boot_set_frame_presented_probe(frame_presented);
 
     // Scrolls move the shadow's pixels and render only what scrolled in. The
     // copy runs row to row: the band is the presenter's, whose fallback copy

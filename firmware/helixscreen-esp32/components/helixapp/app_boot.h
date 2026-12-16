@@ -38,6 +38,11 @@ void app_boot_set_backlight(void (*set_percent)(uint8_t percent));
 void app_boot_set_retained_frame(uint8_t* buf, size_t stride, uint8_t* scratch,
                                  size_t scratch_bytes, bool (*claim_rows)(int32_t, int32_t));
 
+// Hand down a probe that reports whether the panel has shown a full UI frame, or
+// NULL to report it at once. The network bring-up waits for it (boot_net_gate.h).
+// Called before app_boot_ui().
+void app_boot_set_frame_presented_probe(bool (*presented)(void));
+
 // Build the shell. Runs once on the UI thread before the render loop starts.
 void app_boot_ui(void);
 

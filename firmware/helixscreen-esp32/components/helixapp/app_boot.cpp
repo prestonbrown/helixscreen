@@ -46,6 +46,7 @@
 #include "async_lifetime_guard.h"
 #include "boot_connect_handoff.h"
 #include "boot_crash_guard.h"
+#include "boot_net_gate.h"
 #include "config.h"
 #include "config_storage.h"
 #include "connection_state.h"
@@ -752,11 +753,14 @@ void* app_net_thread_main(void*) {
     return nullptr;
 }
 
-// Spawn the connect thread. Called at the END of app_boot_ui() (home panel up),
-// so the pthread stack — the largest internal allocation on this path — is
-// claimed AFTER the boot's internal-DRAM gates and BEFORE esp_wifi_start()
-// (which runs inside the thread). pthread-created + detached, mirroring net_hil
-// (which documented an ENOMEM near-miss when a net thread spawned after WiFi).
+// Spawn the connect thread. Called from app_boot_tick() once the first frame is up
+// (armed at the END of app_boot_ui()), so the pthread stack — the largest internal allocation on
+// this path — is claimed AFTER the boot's internal-DRAM gates and BEFORE esp_wifi_start() (which
+// runs inside the thread). pthread-created + detached, mirroring net_hil (which documented an
+// ENOMEM near-miss when a net thread spawned after WiFi). When app_boot_ui() armed the network
+// bring-up; 0 once it has started.
+int64_t s_net_armed_us = 0;
+
 void app_net_start() {
     s_wifi_up_sem = xSemaphoreCreateBinary();
     pthread_attr_t attr;
@@ -795,6 +799,13 @@ static bool s_touch_available = true;
 
 extern "C" void app_boot_set_touch_available(bool available) {
     s_touch_available = available;
+}
+
+// Set by main/ during display bring-up; see app_boot_set_frame_presented_probe().
+static bool (*s_frame_presented)(void) = nullptr;
+
+extern "C" void app_boot_set_frame_presented_probe(bool (*presented)(void)) {
+    s_frame_presented = presented;
 }
 
 extern "C" void app_boot_set_retained_frame(uint8_t* buf, size_t stride, uint8_t* scratch,
@@ -1067,14 +1078,28 @@ extern "C" void app_boot_ui(void) {
     // Bring up WiFi + connect to Moonraker, LAST — the shell is already up, so
     // the connect thread's stack (the largest internal alloc on this path)
     // is claimed after every boot internal-DRAM gate, and the not-ready UI is
-    // already on screen while the network converges. Gated off for the NET_HIL
-    // test build (net_hil.cpp owns WiFi + its own client there) and for mock
-    // builds (synthetic driver, no network).
-    app_net_start();
+    // already on screen while the network converges. app_boot_tick() starts it
+    // once the first frame has replaced the splash (boot_net_gate.h). Gated off
+    // for the NET_HIL test build (net_hil.cpp owns WiFi + its own client there)
+    // and for mock builds (synthetic driver, no network).
+    s_net_armed_us = esp_timer_get_time();
 #endif
 }
 
 extern "C" void app_boot_tick(void) {
+#if !CONFIG_HELIX_MOCK_PRINTER && !CONFIG_HELIX_NET_HIL
+    if (s_net_armed_us != 0) {
+        const bool presented = !s_frame_presented || s_frame_presented();
+        const int64_t now_us = esp_timer_get_time();
+        if (boot_net_may_start(presented, s_net_armed_us, now_us)) {
+            ESP_LOGI(TAG, "app_net: starting %lldms after the home panel (%s)",
+                     (long long)((now_us - s_net_armed_us) / 1000),
+                     presented ? "first frame shown" : "no frame yet");
+            s_net_armed_us = 0;
+            app_net_start();
+        }
+    }
+#endif
     if (g_manager) {
         // Drain queued Moonraker notifications + request timeouts on the UI
         // thread — the work Application does each main-loop iteration.
