@@ -271,6 +271,7 @@ The Controls panel's **Calibration & Tools** card holds the calibration actions 
 - **Tool Offsets** (tool changers with the offset calibration macro)
 - **Pressure Adv.** (printers that can measure pressure advance; see [Pressure Advance](calibration.md#pressure-advance))
 - **Bed Screws** (shown only when `screws_tilt_adjust` is configured)
+- **Service Mode** (see [Service Mode](#service-mode))
 
 QGL and Z-Tilt are disabled during an active print and while another operation is running. **Motors Off** sits beside **Motion** on the Position card, and the light switch is one of the Quick Actions choices (see [Quick Buttons](settings/printing.md#quick-buttons)).
 
@@ -283,6 +284,18 @@ The **Motors Off** button appears both on the Move tab and beside **Motion** on 
 Tapping it asks for confirmation ("Release all stepper motors. Position will be lost.") before disabling the steppers. The button is disabled while a print is running or paused. If a print starts while the confirmation is open, confirming only tells you "Motors stay on while a print is active" and leaves the motors alone.
 
 > **Safety note:** Releasing the motors drops all holding torque. On a bed-slinger the bed can drop or the gantry can sag under its own weight, and the printer no longer knows its position, so you must re-home before printing or jogging. To stop a running print, use the E-Stop or cancel the print, not Motors Off.
+
+---
+
+## Service Mode
+
+**Service Mode** on the **Calibration & Tools** card sets the printer up for work by hand: cleaning, swapping a nozzle, clearing a jam.
+
+- The chamber light turns on and stays on, even on firmware that switches it off when idle.
+- Every heater turns off and the stepper motors are released.
+- The toolhead stays powered. Switch the printer off before unplugging anything.
+
+Tapping it asks for confirmation first. While service mode is on the button's icon is lit; tap it again to leave, which lets the light follow its usual timers again. Service mode is refused while a print is running or paused, because releasing the motors would lose the position a paused print needs to resume. A print started from elsewhere ends it.
 
 ---
 

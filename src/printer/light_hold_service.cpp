@@ -3,8 +3,6 @@
 
 #include "light_hold_service.h"
 
-#include "ui_error_reporting.h"
-
 #include "app_globals.h"
 #include "core/observer_factory.h"
 #include "core/static_subject_registry.h"
@@ -16,7 +14,9 @@
 #include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "system/notify_tr.h"
 #include "temperature_controller.h"
+#include "translation_loader.h"
 
 #include <spdlog/spdlog.h>
 
@@ -119,9 +119,9 @@ void LightHoldService::init_subjects() {
     const SubjectLifetime lifetime = printer_state_.get_subjects_lifetime();
     // Immediate, so the previous state read beside it belongs to this transition; the
     // work itself runs after the notification.
-    lifecycle_observer_ = ui::observe<int>(
+    lifecycle_observer_ = ui::observe_print_lifecycle(
         printer_state_.print_state().get_print_lifecycle_subject(), this,
-        [](LightHoldService* self, int now) { self->on_lifecycle(now); }, lifetime,
+        [](LightHoldService* self, PrintState now) { self->on_lifecycle(now); }, lifetime,
         ui::Dispatch::Immediate);
     klippy_observer_ = ui::observe<int>(
         printer_state_.network_state().get_klippy_state_subject(), this,
@@ -146,13 +146,11 @@ void LightHoldService::deinit_subjects() {
     subjects_initialized_ = false;
 }
 
-void LightHoldService::on_lifecycle(int now) {
-    const auto prev = static_cast<PrintState>(
-        lv_subject_get_int(printer_state_.print_state().get_print_lifecycle_prev_subject()));
-    const auto current = static_cast<PrintState>(now);
-    lifetime_.defer("LightHoldService::on_lifecycle", [this, prev, current]() {
-        hold_.on_lifecycle(prev, current);
-        service_.on_lifecycle(current);
+void LightHoldService::on_lifecycle(PrintState now) {
+    const PrintState prev = printer_state_.print_state().get_print_lifecycle_prev();
+    lifetime_.defer("LightHoldService::on_lifecycle", [this, prev, now]() {
+        hold_.on_lifecycle(prev, now);
+        service_.on_lifecycle(now);
     });
 }
 

@@ -336,6 +336,7 @@
   <translation tag="AFC retracts filament from the toolhead at end of print" ru="AFC выгружает филамент из печатающей головки по завершении печати"/>
   <translation tag="AFC&apos;s remember_spool is retaining spool info in firmware; that takes precedence over this toggle" ru="Параметр remember_spool в AFC сохраняет данные катушки в прошивке и имеет приоритет над этим переключателем"/>
   <translation tag="AFC.cfg could not be changed. Add these lines to your AFC config:" ru="Не удалось изменить AFC.cfg. Добавьте эти строки в конфигурацию AFC:"/>
+  <translation tag="AFTER A PRINT" ru="ПОСЛЕ ПЕЧАТИ"/>
   <translation tag="AI detection" ru="AI-детекция"/>
   <translation tag="ALL DEVICES" ru="ВСЕ УСТРОЙСТВА"/>
   <translation tag="ALL HARDWARE" ru="ВСЁ ОБОРУДОВАНИЕ"/>
@@ -1770,6 +1771,7 @@
   <translation tag="Enter G-code command..." ru="Введите команду G-code..."/>
   <translation tag="Enter New PIN" ru="Введите новый PIN"/>
   <translation tag="Enter PIN" ru="Введите PIN"/>
+  <translation tag="Enter Service Mode?" ru="Включить сервисный режим?"/>
   <translation tag="Enter WiFi Password" ru="Введите пароль WiFi"/>
   <translation tag="Enter a DNS server address." ru="Введите адрес DNS-сервера."/>
   <translation tag="Enter a gateway address." ru="Введите адрес шлюза."/>
@@ -2465,6 +2467,7 @@
   <translation tag="High-temp" ru="Высокотемп."/>
   <translation tag="Hold anywhere to cancel" ru="Удерживайте в любом месте для отмены"/>
   <translation tag="Hold slicer prints that do not fit" ru="Задерживать печать из слайсера, если файл не подходит"/>
+  <translation tag="Hold the chamber light on after a pause, error or cancel" ru="Оставлять подсветку камеры включённой после паузы, ошибки или отмены"/>
   <translation tag="Hold to stop" ru="Удерживайте для остановки"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." ru="Удерживайте {} плотно на головке. Защелка зафиксирует его, и он станет установленным инструментом."/>
   <translation tag="Holding nozzle at {} to purge previous filament." ru="Удержание сопла при {} для очистки от предыдущего филамента."/>
@@ -2741,6 +2744,7 @@
   <translation tag="Kalico" ru="Kalico"/>
   <translation tag="Keep" ru="Оставить"/>
   <translation tag="Keep %s?" ru="Оставить %s?"/>
+  <translation tag="Keep Light On" ru="Оставлять свет включённым"/>
   <translation tag="Keep Navigation Bar" ru="Сохранить панель навигации"/>
   <translation tag="Keep PID" ru="Оставить PID"/>
   <translation tag="Keep Printing" ru="Продолжить печать"/>
@@ -2757,6 +2761,7 @@
   <translation tag="Keep hands clear except when asked. The printer moves on its own." ru="Держите руки подальше, если не появится запрос. Принтер двигается сам."/>
   <translation tag="Keep hands clear. The printer moves on its own." ru="Держите руки подальше. Принтер двигается сам."/>
   <translation tag="Keep its own data on this screen (up to 256 KB)." ru="Хранит собственные данные на этом экране (до 256 КБ)."/>
+  <translation tag="Keep light on after a failed print" ru="Оставлять свет после неудачной печати"/>
   <translation tag="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)." ru="Не используйте эти скорости для внешних стенок (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Keep pushing filament while it cools" ru="Продолжайте подавать филамент, пока он остывает"/>
   <translation tag="Keep the bypass spool visible when bypass is off" ru="Показывать катушку байпаса, даже когда байпас выключен"/>
@@ -4826,8 +4831,12 @@
   <translation tag="Separate on/off macros. HelixScreen tracks the state." ru="Отдельные макросы вкл/выкл. HelixScreen отслеживает состояние."/>
   <translation tag="Server Setup" ru="Настройка сервера"/>
   <translation tag="Server-side edits" ru="Правка на сервере"/>
+  <translation tag="Service Mode" ru="Сервисный режим"/>
   <translation tag="Service hours for the filter, nozzle, and rails" ru="Моточасы фильтра, сопла и направляющих"/>
   <translation tag="Service hours for the parts that wear" ru="Моточасы изнашиваемых деталей"/>
+  <translation tag="Service mode is not available while a print is running or paused" ru="Сервисный режим недоступен во время печати или паузы"/>
+  <translation tag="Service mode off" ru="Сервисный режим выключен"/>
+  <translation tag="Service mode on: tap Service Mode again to leave" ru="Сервисный режим включён: нажмите «Сервисный режим» ещё раз, чтобы выйти"/>
   <translation tag="Servo" ru="Сервопривод"/>
   <translation tag="Servo Down" ru="Сервопривод вниз"/>
   <translation tag="Servo Move" ru="Переместить сервопривод"/>
@@ -4861,6 +4870,7 @@
   <translation tag="Set up" ru="Настроить"/>
   <translation tag="Set up your label printer in Settings" ru="Настройте принтер этикеток в Настройках"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." ru="Укажите, что на самом деле выбрано и загружено. Ничего не двигается."/>
+  <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." ru="Готовит принтер к ручной работе.&#10;&#10;- Подсветка камеры включается и остаётся включённой.&#10;- Нагреватели выключаются, моторы отпускаются.&#10;- Печатающая головка остаётся под питанием: выключите принтер, прежде чем что-либо отсоединять.&#10;- Нажмите «Сервисный режим» ещё раз, чтобы выйти."/>
   <translation tag="Setting the nozzle height" ru="Установка высоты сопла"/>
   <translation tag="Settings" ru="Настройки"/>
   <translation tag="Settings Snapshot" ru="Снимок настроек"/>
@@ -5210,6 +5220,7 @@
   <translation tag="Switch to v%s" ru="Перейти на v%s"/>
   <translation tag="Switch to {}?" ru="Переключиться на {}?"/>
   <translation tag="Switched to {}" ru="Переключено на {}"/>
+  <translation tag="Switches the chamber light on when a print pauses, fails or is canceled.&#10;&#10;- It stays on until the next print starts or you switch it off.&#10;- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.&#10;- Needs a chamber light HelixScreen can switch." ru="Включает подсветку камеры, когда печать приостановлена, завершилась ошибкой или отменена.&#10;&#10;- Она остаётся включённой до начала следующей печати или пока вы её не выключите.&#10;- Прошивка, выключающая свет в простое, на это время приостанавливается, если HelixScreen её знает.&#10;- Нужна подсветка камеры, которой HelixScreen может управлять."/>
   <translation tag="Switches the motors off" ru="Отключает моторы"/>
   <translation tag="Switches to another spool on runout" ru="При обрыве переключится на другую катушку"/>
   <translation tag="Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature." ru="Возврат к PID меняет способ управления этим нагревателем, а затем калибрует его. Это занимает несколько минут при рабочей температуре."/>

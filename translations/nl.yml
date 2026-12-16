@@ -333,6 +333,7 @@ translations:
   AFC retracts filament from the toolhead at end of print: AFC trekt aan het einde van de print het filament uit de printkop terug
   AFC's remember_spool is retaining spool info in firmware; that takes precedence over this toggle: remember_spool van AFC bewaart spoelinfo in de firmware; dat gaat voor deze schakelaar
   'AFC.cfg could not be changed. Add these lines to your AFC config:': 'AFC.cfg kon niet worden gewijzigd. Voeg deze regels toe aan je AFC-configuratie:'
+  AFTER A PRINT: "NA EEN PRINT"
   AI detection: AI-detectie
   ALL DEVICES: ALLE APPARATEN
   ALL HARDWARE: ALLE HARDWARE
@@ -1827,6 +1828,7 @@ translations:
   Enter G-code command...: G-code-opdracht invoeren...
   Enter New PIN: Nieuwe pincode invoeren
   Enter PIN: Pincode invoeren
+  Enter Service Mode?: "Servicemodus starten?"
   Enter WiFi Password: WiFi-wachtwoord invoeren
   Enter a DNS server address.: Vul een DNS-serveradres in.
   Enter a gateway address.: Vul een gatewayadres in.
@@ -2550,6 +2552,7 @@ translations:
   High-temp: Hoge temp.
   Hold anywhere to cancel: Houd ergens ingedrukt om te annuleren
   Hold slicer prints that do not fit: Slicerprints die niet passen vasthouden
+  Hold the chamber light on after a pause, error or cancel: "Kamerverlichting aan laten na een pauze, fout of annulering"
   Hold to stop: Ingedrukt houden om te stoppen
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Houd {} volledig op de kop. De vergrendeling klikt erop vast en het wordt de gemonteerde tool.
   Holding nozzle at {} to purge previous filament.: Nozzle wordt op {} gehouden om het vorige filament te purgen.
@@ -2834,6 +2837,7 @@ translations:
   Kalico: Kalico
   Keep: Behouden
   Keep %s?: '%s behouden?'
+  Keep Light On: "Licht aan laten"
   Keep Navigation Bar: Navigatiebalk behouden
   Keep PID: PID behouden
   Keep Printing: Doorgaan met printen
@@ -2849,6 +2853,7 @@ translations:
   Keep hands clear except when asked. The printer moves on its own.: Houd je handen weg, behalve als erom gevraagd wordt. De printer beweegt vanzelf.
   Keep hands clear. The printer moves on its own.: Handen weg. De printer beweegt vanzelf.
   Keep its own data on this screen (up to 256 KB).: Eigen gegevens op dit scherm bewaren (tot 256 KB).
+  Keep light on after a failed print: "Licht aan laten na een mislukte print"
   'Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters).': 'Houd buitenwanden buiten deze snelheden (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   Keep pushing filament while it cools: Blijf filament doorduwen terwijl het afkoelt
   Keep the bypass spool visible when bypass is off: Bypass-spoel zichtbaar houden als bypass uit staat
@@ -5018,8 +5023,12 @@ translations:
   Separate on/off macros. HelixScreen tracks the state.: Aparte aan/uit-macro's. HelixScreen houdt de status bij.
   Server Setup: Serverinstelling
   Server-side edits: Wijzigingen op de server
+  Service Mode: "Servicemodus"
   Service hours for the filter, nozzle, and rails: Onderhoudsuren voor filter, nozzle en rails
   Service hours for the parts that wear: Onderhoudsuren voor slijtende onderdelen
+  Service mode is not available while a print is running or paused: "Servicemodus is niet beschikbaar terwijl een print loopt of gepauzeerd is"
+  Service mode off: "Servicemodus uit"
+  'Service mode on: tap Service Mode again to leave': "Servicemodus aan: tik opnieuw op Servicemodus om af te sluiten"
   Servo: Servo
   Servo Down: Servo omlaag
   Servo Move: Servo bewegen
@@ -5054,6 +5063,8 @@ translations:
   Set up: Instellen
   Set up your label printer in Settings: Stel je labelprinter in via Instellingen
   Set what is really selected and loaded. Nothing moves.: Stel in wat echt geselecteerd en geladen is. Er beweegt niets.
+  ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
+  : "Maakt de printer klaar voor handwerk.\n\n- De kamerverlichting gaat aan en blijft aan.\n- De verwarming gaat uit en de motoren worden vrijgegeven.\n- De printkop blijft onder stroom: zet de printer uit voordat je iets loskoppelt.\n- Tik opnieuw op Servicemodus om af te sluiten."
   Setting the nozzle height: Nozzlehoogte instellen
   Settings: Instellingen
   Settings Snapshot: Momentopname instellingen
@@ -5405,6 +5416,8 @@ translations:
   Switch to v%s: Naar v%s wisselen
   Switch to {}?: Wisselen naar {}?
   Switched to {}: Gewisseld naar {}
+  ? "Switches the chamber light on when a print pauses, fails or is canceled.\n\n- It stays on until the next print starts or you switch it off.\n- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.\n- Needs a chamber light HelixScreen can switch."
+  : "Zet de kamerverlichting aan wanneer een print pauzeert, mislukt of wordt geannuleerd.\n\n- Ze blijft aan tot de volgende print start of je ze uitzet.\n- Firmware die het licht bij inactiviteit uitzet, wordt intussen onderbroken, als HelixScreen die kent.\n- Vereist kamerverlichting die HelixScreen kan schakelen."
   Switches the motors off: Zet de motoren uit
   Switches to another spool on runout: Wisselt bij runout naar een andere spoel
   ? Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.

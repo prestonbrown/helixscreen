@@ -336,6 +336,7 @@ translations:
   AFC retracts filament from the toolhead at end of print: AFC wycofuje filament z głowicy na koniec druku
   AFC's remember_spool is retaining spool info in firmware; that takes precedence over this toggle: remember_spool w AFC przechowuje informacje o szpuli w firmware; to ma pierwszeństwo przed tym przełącznikiem
   'AFC.cfg could not be changed. Add these lines to your AFC config:': 'Nie można zmienić AFC.cfg. Dodaj te linie do konfiguracji AFC:'
+  AFTER A PRINT: "PO WYDRUKU"
   AI detection: Wykrywanie AI
   ALL DEVICES: WSZYSTKIE URZĄDZENIA
   ALL HARDWARE: 'CAŁY SPRZĘT'
@@ -1831,6 +1832,7 @@ translations:
   Enter G-code command...: Wpisz polecenie G-code...
   Enter New PIN: Wpisz nowy PIN
   Enter PIN: Wpisz PIN
+  Enter Service Mode?: "Włączyć tryb serwisowy?"
   Enter WiFi Password: Wpisz hasło Wi-Fi
   Enter a DNS server address.: Wpisz adres serwera DNS.
   Enter a gateway address.: Wpisz adres bramy.
@@ -2554,6 +2556,7 @@ translations:
   High-temp: 'Wysoka temperatura'
   Hold anywhere to cancel: Przytrzymaj gdziekolwiek, aby anulować
   Hold slicer prints that do not fit: Wstrzymuj wydruki ze slicera, które się nie mieszczą
+  Hold the chamber light on after a pause, error or cancel: "Pozostaw oświetlenie komory włączone po pauzie, błędzie lub anulowaniu"
   Hold to stop: 'Przytrzymaj, aby zatrzymać'
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Przytrzymaj {} dociśnięte do głowicy. Zatrzask je zablokuje i stanie się zamontowanym narzędziem.
   Holding nozzle at {} to purge previous filament.: Dysza trzyma {}, aby wypłukać poprzedni filament.
@@ -2838,6 +2841,7 @@ translations:
   Kalico: Kalico
   Keep: Zachowaj
   Keep %s?: Zachować %s?
+  Keep Light On: "Pozostaw światło włączone"
   Keep Navigation Bar: Zachowaj pasek nawigacji
   Keep PID: Zachowaj PID
   Keep Printing: Drukuj dalej
@@ -2853,6 +2857,7 @@ translations:
   Keep hands clear except when asked. The printer moves on its own.: Trzymaj ręce z dala, chyba że pojawi się prośba. Drukarka porusza się sama.
   Keep hands clear. The printer moves on its own.: Trzymaj ręce z dala. Drukarka porusza się sama.
   Keep its own data on this screen (up to 256 KB).: Przechowuj własne dane na tym ekranie (do 256 KB).
+  Keep light on after a failed print: "Pozostaw światło włączone po nieudanym wydruku"
   'Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters).': 'Unikaj tych prędkości dla ścian zewnętrznych (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   Keep pushing filament while it cools: Wpychaj dalej filament, gdy stygnie
   Keep the bypass spool visible when bypass is off: Pokazuj szpulę obejściową, gdy obejście jest wyłączone
@@ -5012,8 +5017,12 @@ translations:
   Separate on/off macros. HelixScreen tracks the state.: Osobne makra wł./wył. HelixScreen śledzi stan.
   Server Setup: Konfiguracja serwera
   Server-side edits: Edycje po stronie serwera
+  Service Mode: "Tryb serwisowy"
   Service hours for the filter, nozzle, and rails: Godziny serwisowe filtra, dyszy i prowadnic
   Service hours for the parts that wear: Godziny serwisowe części zużywających się
+  Service mode is not available while a print is running or paused: "Tryb serwisowy jest niedostępny podczas trwającego lub wstrzymanego wydruku"
+  Service mode off: "Tryb serwisowy wyłączony"
+  'Service mode on: tap Service Mode again to leave': "Tryb serwisowy włączony: dotknij ponownie Tryb serwisowy, aby wyjść"
   Servo: Serwo
   Servo Down: Serwo w dół
   Servo Move: Ruch serwa
@@ -5048,6 +5057,8 @@ translations:
   Set up: Skonfiguruj
   Set up your label printer in Settings: Skonfiguruj drukarkę etykiet w Ustawieniach
   Set what is really selected and loaded. Nothing moves.: Ustaw, co jest naprawdę wybrane i załadowane. Nic się nie poruszy.
+  ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
+  : "Przygotowuje drukarkę do pracy ręcznej.\n\n- Oświetlenie komory włącza się i pozostaje włączone.\n- Grzałki wyłączają się, a silniki zostają zwolnione.\n- Głowica pozostaje zasilana: wyłącz drukarkę przed odłączeniem czegokolwiek.\n- Dotknij ponownie Tryb serwisowy, aby wyjść."
   Setting the nozzle height: Ustawianie wysokości dyszy
   Settings: Ustawienia
   Settings Snapshot: Migawka ustawień
@@ -5398,6 +5409,8 @@ translations:
   Switch to v%s: Przełącz na v%s
   Switch to {}?: Przełączyć na {}?
   Switched to {}: Przełączono na {}
+  ? "Switches the chamber light on when a print pauses, fails or is canceled.\n\n- It stays on until the next print starts or you switch it off.\n- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.\n- Needs a chamber light HelixScreen can switch."
+  : "Włącza oświetlenie komory, gdy wydruk zostanie wstrzymany, nie powiedzie się lub zostanie anulowany.\n\n- Pozostaje włączone do rozpoczęcia następnego wydruku lub do wyłączenia go przez Ciebie.\n- Oprogramowanie, które wyłącza światło w bezczynności, zostaje w tym czasie wstrzymane, jeśli HelixScreen je zna.\n- Wymaga oświetlenia komory, którym HelixScreen może sterować."
   Switches the motors off: "Wyłącza silniki"
   Switches to another spool on runout: Przełącza na inną szpulę po skończeniu filamentu
   ? Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.

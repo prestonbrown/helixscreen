@@ -336,6 +336,7 @@ translations:
   AFC retracts filament from the toolhead at end of print: AFC retracts filament from the toolhead at end of print
   AFC's remember_spool is retaining spool info in firmware; that takes precedence over this toggle: AFC's remember_spool is retaining spool info in firmware; that takes precedence over this toggle
   'AFC.cfg could not be changed. Add these lines to your AFC config:': 'AFC.cfg could not be changed. Add these lines to your AFC config:'
+  AFTER A PRINT: AFTER A PRINT
   AI detection: AI detection
   ALL DEVICES: ALL DEVICES
   ALL HARDWARE: ALL HARDWARE
@@ -1827,6 +1828,7 @@ translations:
   Enter G-code command...: Enter G-code command...
   Enter New PIN: Enter New PIN
   Enter PIN: Enter PIN
+  Enter Service Mode?: Enter Service Mode?
   Enter WiFi Password: Enter WiFi Password
   Enter a DNS server address.: Enter a DNS server address.
   Enter a gateway address.: Enter a gateway address.
@@ -2526,6 +2528,7 @@ translations:
   High-temp: High-temp
   Hold anywhere to cancel: Hold anywhere to cancel
   Hold slicer prints that do not fit: Hold slicer prints that do not fit
+  Hold the chamber light on after a pause, error or cancel: Hold the chamber light on after a pause, error or cancel
   Hold to stop: Hold to stop
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.
   Holding nozzle at {} to purge previous filament.: Holding nozzle at {} to purge previous filament.
@@ -2806,6 +2809,7 @@ translations:
   Kalico: Kalico
   Keep: Keep
   Keep %s?: Keep %s?
+  Keep Light On: Keep Light On
   Keep Navigation Bar: Keep Navigation Bar
   Keep PID: Keep PID
   Keep Printing: Keep Printing
@@ -2821,6 +2825,7 @@ translations:
   Keep hands clear except when asked. The printer moves on its own.: Keep hands clear except when asked. The printer moves on its own.
   Keep hands clear. The printer moves on its own.: Keep hands clear. The printer moves on its own.
   Keep its own data on this screen (up to 256 KB).: Keep its own data on this screen (up to 256 KB).
+  Keep light on after a failed print: Keep light on after a failed print
   'Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters).': 'Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   Keep pushing filament while it cools: Keep pushing filament while it cools
   Keep the bypass spool visible when bypass is off: Keep the bypass spool visible when bypass is off
@@ -4899,8 +4904,12 @@ translations:
   Separate on/off macros. HelixScreen tracks the state.: Separate on/off macros. HelixScreen tracks the state.
   Server Setup: Server Setup
   Server-side edits: Server-side edits
+  Service Mode: Service Mode
   Service hours for the filter, nozzle, and rails: Service hours for the filter, nozzle, and rails
   Service hours for the parts that wear: Service hours for the parts that wear
+  Service mode is not available while a print is running or paused: Service mode is not available while a print is running or paused
+  Service mode off: Service mode off
+  'Service mode on: tap Service Mode again to leave': 'Service mode on: tap Service Mode again to leave'
   Servo: Servo
   Servo Down: Servo Down
   Servo Move: Servo Move
@@ -4935,6 +4944,8 @@ translations:
   Set up: Set up
   Set up your label printer in Settings: Set up your label printer in Settings
   Set what is really selected and loaded. Nothing moves.: Set what is really selected and loaded. Nothing moves.
+  ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
+  : "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   Setting the nozzle height: Setting the nozzle height
   Settings: Settings
   Settings Snapshot: Settings Snapshot
@@ -5279,6 +5290,8 @@ translations:
   Switch to v%s: Switch to v%s
   Switch to {}?: Switch to {}?
   Switched to {}: Switched to {}
+  ? "Switches the chamber light on when a print pauses, fails or is canceled.\n\n- It stays on until the next print starts or you switch it off.\n- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.\n- Needs a chamber light HelixScreen can switch."
+  : "Switches the chamber light on when a print pauses, fails or is canceled.\n\n- It stays on until the next print starts or you switch it off.\n- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.\n- Needs a chamber light HelixScreen can switch."
   Switches the motors off: Switches the motors off
   Switches to another spool on runout: Switches to another spool on runout
   ? Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.

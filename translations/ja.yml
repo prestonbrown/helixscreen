@@ -1835,6 +1835,7 @@ translations:
   Enter G-code command...: G-code コマンドを入力...
   Enter New PIN: 新しい PIN を入力
   Enter PIN: PIN を入力
+  Enter Service Mode?: "サービスモードに入りますか？"
   Enter WiFi Password: WiFi パスワードを入力
   Enter a DNS server address.: 'DNSサーバーのアドレスを入力してください。'
   Enter a gateway address.: 'ゲートウェイのアドレスを入力してください。'
@@ -2537,6 +2538,7 @@ translations:
   High-temp: '高温'
   Hold anywhere to cancel: どこかを長押ししてキャンセル
   Hold slicer prints that do not fit: '合わないスライサーの印刷を保留'
+  Hold the chamber light on after a pause, error or cancel: "一時停止、エラー、キャンセルの後もチャンバーライトを点灯したままにする"
   Hold to stop: 長押しで停止
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: '{}をヘッドにしっかり押し当ててください。ラッチがロックし、装着中のツールになります。'
   Holding nozzle at {} to purge previous filament.: 前のフィラメントをパージするためノズルを {} に保持しています。
@@ -2819,6 +2821,7 @@ translations:
   Kalico: 'Kalico'
   Keep: '保持'
   Keep %s?: '%s を保持しますか?'
+  Keep Light On: "ライトを点灯したままにする"
   Keep Navigation Bar: ナビゲーションバーを維持
   Keep PID: PID のまま
   Keep Printing: 印刷を続行
@@ -2835,6 +2838,7 @@ translations:
   Keep hands clear. The printer moves on its own.: 手を近づけないでください。プリンターは自動で動きます。
 
   Keep its own data on this screen (up to 256 KB).: 'この画面に独自のデータを保存します（最大256 KB）。'
+  Keep light on after a failed print: "印刷失敗後もライトを点灯したままにする"
   'Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters).': '外壁はこれらの速度を避けてください (Orca: Outer wall speed; PrusaSlicer: External perimeters)。'
   Keep pushing filament while it cools: "冷却中もフィラメントを押し続けてください"
   Keep the bypass spool visible when bypass is off: バイパスオフ時もバイパススプールの表示を維持
@@ -4925,8 +4929,12 @@ translations:
   Separate on/off macros. HelixScreen tracks the state.: 個別のオン/オフマクロ。HelixScreenが状態を追跡します。
   Server Setup: サーバー設定
   Server-side edits: 'サーバー側の編集'
+  Service Mode: "サービスモード"
   Service hours for the filter, nozzle, and rails: 'フィルター、ノズル、レールの稼働時間'
   Service hours for the parts that wear: "交換部品の稼働時間"
+  Service mode is not available while a print is running or paused: "印刷中または一時停止中はサービスモードを使用できません"
+  Service mode off: "サービスモード オフ"
+  'Service mode on: tap Service Mode again to leave': "サービスモード オン：もう一度サービスモードをタップすると終了します"
   Servo: サーボ
   Servo Down: 'サーボを下げる'
   Servo Move: 'サーボを移動'
@@ -4961,6 +4969,8 @@ translations:
   Set up: セットアップ
   Set up your label printer in Settings: 設定でラベルプリンターをセットアップしてください
   Set what is really selected and loaded. Nothing moves.: '実際に選択・装填されている状態を設定します。何も動きません。'
+  ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
+  : "手作業で整備できるようプリンターを準備します。\n\n- チャンバーライトが点灯し、点灯したままになります。\n- ヒーターがオフになり、モーターが解放されます。\n- ツールヘッドには電源が入ったままです。何かを抜く前にプリンターの電源を切ってください。\n- もう一度サービスモードをタップすると終了します。"
   Setting the nozzle height: ノズルの高さを設定中
   Settings: 設定
   Settings Snapshot: 設定スナップショット
@@ -5310,6 +5320,8 @@ translations:
   Switch to v%s: 'v%s に切り替え'
   Switch to {}?: '{} に切り替えますか?'
   Switched to {}: '{} に切替えました'
+  ? "Switches the chamber light on when a print pauses, fails or is canceled.\n\n- It stays on until the next print starts or you switch it off.\n- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.\n- Needs a chamber light HelixScreen can switch."
+  : "印刷が一時停止、失敗、またはキャンセルされたときにチャンバーライトを点灯します。\n\n- 次の印刷が始まるか、ライトを消すまで点灯したままです。\n- アイドル時にライトを消すファームウェアは、HelixScreenが把握している場合、その間停止されます。\n- HelixScreenが操作できるチャンバーライトが必要です。"
   Switches the motors off: "モーターをオフにします"
   Switches to another spool on runout: フィラメント切れ時に別のスプールへ切り替えます
   ? Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.
@@ -6918,6 +6930,7 @@ translations:
   'off': オフ
   AFC's remember_spool is retaining spool info in firmware; that takes precedence over this toggle: AFC の remember_spool がファームウェア側でスプール情報を保持しているため、このトグル設定より優先されます
   'AFC.cfg could not be changed. Add these lines to your AFC config:': 'AFC.cfgを変更できませんでした。AFCの設定に次の行を追加してください:'
+  AFTER A PRINT: "印刷後"
   AI detection: AI 検出
   Modifying G-code is not available on this device. Printing original file.: 'このデバイスでは G-code を変更できません。元のファイルを印刷します。'
   Modifying G-code needs the HelixPrint plugin. Printing original file.: G-codeの変更にはHelixPrintプラグインが必要です。元のファイルを印刷します。

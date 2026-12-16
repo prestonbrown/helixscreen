@@ -300,6 +300,7 @@
   <translation tag="AFC retracts filament from the toolhead at end of print" zh="AFC 在打印结束时将耗材从工具头退出"/>
   <translation tag="AFC&apos;s remember_spool is retaining spool info in firmware; that takes precedence over this toggle" zh="AFC 的 remember_spool 会在固件中保留料盘信息；其优先级高于此开关"/>
   <translation tag="AFC.cfg could not be changed. Add these lines to your AFC config:" zh="无法修改 AFC.cfg。请将以下内容添加到 AFC 配置中："/>
+  <translation tag="AFTER A PRINT" zh="打印后"/>
   <translation tag="AI detection" zh="AI 检测"/>
   <translation tag="ALL DEVICES" zh="所有设备"/>
   <translation tag="ALL HARDWARE" zh="全部硬件"/>
@@ -1725,6 +1726,7 @@
   <translation tag="Enter G-code command..." zh="输入 G-code 命令..."/>
   <translation tag="Enter New PIN" zh="输入新 PIN"/>
   <translation tag="Enter PIN" zh="输入 PIN"/>
+  <translation tag="Enter Service Mode?" zh="进入检修模式？"/>
   <translation tag="Enter WiFi Password" zh="输入 WiFi 密码"/>
   <translation tag="Enter a DNS server address." zh="请输入 DNS 服务器地址。"/>
   <translation tag="Enter a gateway address." zh="请输入网关地址。"/>
@@ -2417,6 +2419,7 @@
   <translation tag="High-temp" zh="高温"/>
   <translation tag="Hold anywhere to cancel" zh="长按任意位置取消"/>
   <translation tag="Hold slicer prints that do not fit" zh="暂缓不适合的切片软件打印"/>
+  <translation tag="Hold the chamber light on after a pause, error or cancel" zh="暂停、出错或取消后保持腔体灯常亮"/>
   <translation tag="Hold to stop" zh="长按停止"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." zh="将{}完全按在打印头上。锁定装置会锁住它，它将成为已安装的工具。"/>
   <translation tag="Holding nozzle at {} to purge previous filament." zh="将喷嘴保持在 {} 以清洗之前的耗材。"/>
@@ -2693,6 +2696,7 @@
   <translation tag="Kalico" zh="Kalico"/>
   <translation tag="Keep" zh="保留"/>
   <translation tag="Keep %s?" zh="保留 %s？"/>
+  <translation tag="Keep Light On" zh="保持灯光常亮"/>
   <translation tag="Keep Navigation Bar" zh="保留导航栏"/>
   <translation tag="Keep PID" zh="保留 PID"/>
   <translation tag="Keep Printing" zh="继续打印"/>
@@ -2709,6 +2713,7 @@
   <translation tag="Keep hands clear except when asked. The printer moves on its own." zh="除提示时外请让手远离打印机。打印机会自行移动。"/>
   <translation tag="Keep hands clear. The printer moves on its own." zh="请勿将手靠近。打印机会自行移动。"/>
   <translation tag="Keep its own data on this screen (up to 256 KB)." zh="在此屏幕上保存自己的数据（最多256 KB）。"/>
+  <translation tag="Keep light on after a failed print" zh="打印失败后保持灯光常亮"/>
   <translation tag="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)." zh="外墙请避开这些速度（Orca: Outer wall speed; PrusaSlicer: External perimeters）。"/>
   <translation tag="Keep pushing filament while it cools" zh="冷却时继续推送耗材"/>
   <translation tag="Keep the bypass spool visible when bypass is off" zh="旁路关闭时保持料盘可见"/>
@@ -4766,8 +4771,12 @@
   <translation tag="Separate on/off macros. HelixScreen tracks the state." zh="独立的开/关宏。HelixScreen 跟踪状态。"/>
   <translation tag="Server Setup" zh="服务器设置"/>
   <translation tag="Server-side edits" zh="服务器端编辑"/>
+  <translation tag="Service Mode" zh="检修模式"/>
   <translation tag="Service hours for the filter, nozzle, and rails" zh="过滤器、喷嘴和导轨的使用小时数"/>
   <translation tag="Service hours for the parts that wear" zh="易损件的使用时长"/>
+  <translation tag="Service mode is not available while a print is running or paused" zh="打印进行中或暂停时无法使用检修模式"/>
+  <translation tag="Service mode off" zh="检修模式已关闭"/>
+  <translation tag="Service mode on: tap Service Mode again to leave" zh="检修模式已开启：再次点按检修模式即可退出"/>
   <translation tag="Servo" zh="舵机"/>
   <translation tag="Servo Down" zh="舵机落下"/>
   <translation tag="Servo Move" zh="移动舵机"/>
@@ -4801,6 +4810,7 @@
   <translation tag="Set up" zh="设置"/>
   <translation tag="Set up your label printer in Settings" zh="在设置中配置标签打印机"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." zh="设置实际选择和加载的状态。不会移动任何部件。"/>
+  <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." zh="为手动作业准备打印机。&#10;&#10;- 腔体灯打开并保持常亮。&#10;- 加热器关闭，电机释放。&#10;- 工具头仍然通电：拔出任何部件前请先关闭打印机电源。&#10;- 再次点按检修模式即可退出。"/>
   <translation tag="Setting the nozzle height" zh="正在设置喷嘴高度"/>
   <translation tag="Settings" zh="设置"/>
   <translation tag="Settings Snapshot" zh="设置快照"/>
@@ -5144,6 +5154,7 @@
   <translation tag="Switch to v%s" zh="切换到 v%s"/>
   <translation tag="Switch to {}?" zh="切换到 {}?"/>
   <translation tag="Switched to {}" zh="已切换到 {}"/>
+  <translation tag="Switches the chamber light on when a print pauses, fails or is canceled.&#10;&#10;- It stays on until the next print starts or you switch it off.&#10;- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.&#10;- Needs a chamber light HelixScreen can switch." zh="打印暂停、失败或被取消时打开腔体灯。&#10;&#10;- 灯会一直亮着，直到下一次打印开始或您将其关闭。&#10;- 若 HelixScreen 识别该固件，会在此期间暂停空闲时关灯的固件功能。&#10;- 需要 HelixScreen 可控制的腔体灯。"/>
   <translation tag="Switches the motors off" zh="关闭电机"/>
   <translation tag="Switches to another spool on runout" zh="耗材用尽时切换到另一个料盘"/>
   <translation tag="Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature." zh="切回 PID 会改变此加热器的控制方式，随后会进行校准。这需要在工作温度下耗时数分钟。"/>

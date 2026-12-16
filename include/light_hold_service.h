@@ -49,11 +49,15 @@ class LightHoldService {
     [[nodiscard]] bool service_mode_active() const {
         return service_.active();
     }
+    /// enter_service_mode() would refuse now.
+    [[nodiscard]] bool service_mode_refused() const {
+        return service_.refused();
+    }
 
   private:
     light_hold::LightHoldController::Ports hold_ports();
     ServiceMode::Ports service_ports();
-    void on_lifecycle(int now);
+    void on_lifecycle(PrintState now);
 
     PrinterState& printer_state_;
     light_hold::LightHoldController hold_;

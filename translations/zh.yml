@@ -1835,6 +1835,7 @@ translations:
   Enter G-code command...: 输入 G-code 命令...
   Enter New PIN: 输入新 PIN
   Enter PIN: 输入 PIN
+  Enter Service Mode?: "进入检修模式？"
   Enter WiFi Password: 输入 WiFi 密码
   Enter a DNS server address.: '请输入 DNS 服务器地址。'
   Enter a gateway address.: '请输入网关地址。'
@@ -2537,6 +2538,7 @@ translations:
   High-temp: '高温'
   Hold anywhere to cancel: 长按任意位置取消
   Hold slicer prints that do not fit: '暂缓不适合的切片软件打印'
+  Hold the chamber light on after a pause, error or cancel: "暂停、出错或取消后保持腔体灯常亮"
   Hold to stop: 长按停止
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: 将{}完全按在打印头上。锁定装置会锁住它，它将成为已安装的工具。
   Holding nozzle at {} to purge previous filament.: 将喷嘴保持在 {} 以清洗之前的耗材。
@@ -2819,6 +2821,7 @@ translations:
   Kalico: 'Kalico'
   Keep: '保留'
   Keep %s?: '保留 %s？'
+  Keep Light On: "保持灯光常亮"
   Keep Navigation Bar: 保留导航栏
   Keep PID: 保留 PID
   Keep Printing: 继续打印
@@ -2835,6 +2838,7 @@ translations:
   Keep hands clear. The printer moves on its own.: 请勿将手靠近。打印机会自行移动。
 
   Keep its own data on this screen (up to 256 KB).: '在此屏幕上保存自己的数据（最多256 KB）。'
+  Keep light on after a failed print: "打印失败后保持灯光常亮"
   'Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters).': '外墙请避开这些速度（Orca: Outer wall speed; PrusaSlicer: External perimeters）。'
   Keep pushing filament while it cools: "冷却时继续推送耗材"
   Keep the bypass spool visible when bypass is off: 旁路关闭时保持料盘可见
@@ -4925,8 +4929,12 @@ translations:
   Separate on/off macros. HelixScreen tracks the state.: 独立的开/关宏。HelixScreen 跟踪状态。
   Server Setup: 服务器设置
   Server-side edits: '服务器端编辑'
+  Service Mode: "检修模式"
   Service hours for the filter, nozzle, and rails: '过滤器、喷嘴和导轨的使用小时数'
   Service hours for the parts that wear: "易损件的使用时长"
+  Service mode is not available while a print is running or paused: "打印进行中或暂停时无法使用检修模式"
+  Service mode off: "检修模式已关闭"
+  'Service mode on: tap Service Mode again to leave': "检修模式已开启：再次点按检修模式即可退出"
   Servo: 舵机
   Servo Down: '舵机落下'
   Servo Move: '移动舵机'
@@ -4961,6 +4969,8 @@ translations:
   Set up: 设置
   Set up your label printer in Settings: 在设置中配置标签打印机
   Set what is really selected and loaded. Nothing moves.: '设置实际选择和加载的状态。不会移动任何部件。'
+  ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
+  : "为手动作业准备打印机。\n\n- 腔体灯打开并保持常亮。\n- 加热器关闭，电机释放。\n- 工具头仍然通电：拔出任何部件前请先关闭打印机电源。\n- 再次点按检修模式即可退出。"
   Setting the nozzle height: 正在设置喷嘴高度
   Settings: 设置
   Settings Snapshot: 设置快照
@@ -5310,6 +5320,8 @@ translations:
   Switch to v%s: '切换到 v%s'
   Switch to {}?: '切换到 {}?'
   Switched to {}: '已切换到 {}'
+  ? "Switches the chamber light on when a print pauses, fails or is canceled.\n\n- It stays on until the next print starts or you switch it off.\n- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.\n- Needs a chamber light HelixScreen can switch."
+  : "打印暂停、失败或被取消时打开腔体灯。\n\n- 灯会一直亮着，直到下一次打印开始或您将其关闭。\n- 若 HelixScreen 识别该固件，会在此期间暂停空闲时关灯的固件功能。\n- 需要 HelixScreen 可控制的腔体灯。"
   Switches the motors off: "关闭电机"
   Switches to another spool on runout: 耗材用尽时切换到另一个料盘
   ? Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.
@@ -6918,6 +6930,7 @@ translations:
   'off': 关闭
   AFC's remember_spool is retaining spool info in firmware; that takes precedence over this toggle: AFC 的 remember_spool 会在固件中保留料盘信息；其优先级高于此开关
   'AFC.cfg could not be changed. Add these lines to your AFC config:': '无法修改 AFC.cfg。请将以下内容添加到 AFC 配置中：'
+  AFTER A PRINT: "打印后"
   AI detection: AI 检测
   Modifying G-code is not available on this device. Printing original file.: '此设备不支持修改 G-code。将打印原始文件。'
   Modifying G-code needs the HelixPrint plugin. Printing original file.: 修改 G-code 需要 HelixPrint 插件。将打印原始文件。

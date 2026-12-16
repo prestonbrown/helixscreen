@@ -524,6 +524,11 @@
                         icon_name="btn_screws_icon" moves_machine="true" hidden="true">
               <bind_flag_if cond="printer_has_screws_tilt eq 0" flag="hidden"/>
             </calib_tile>
+            <!-- Service Mode: lit while active; refused with a toast while a print holds the machine. -->
+            <calib_tile icon="toolbox_outline"
+                        icon_variant="warning" alt_icon="toolbox_outline" icon_swap_subject="service_mode_active"
+                        label="Service Mode" callback="on_controls_service_mode" button_name="btn_service_mode"
+                        icon_name="btn_service_mode_icon"/>
           </lv_obj>
         </ui_card>
         <!-- Card 5: Quick Actions (50% width) -->

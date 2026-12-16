@@ -1835,6 +1835,7 @@ translations:
   Enter G-code command...: Введите команду G-code...
   Enter New PIN: Введите новый PIN
   Enter PIN: Введите PIN
+  Enter Service Mode?: "Включить сервисный режим?"
   Enter WiFi Password: Введите пароль WiFi
   Enter a DNS server address.: 'Введите адрес DNS-сервера.'
   Enter a gateway address.: 'Введите адрес шлюза.'
@@ -2537,6 +2538,7 @@ translations:
   High-temp: 'Высокотемп.'
   Hold anywhere to cancel: Удерживайте в любом месте для отмены
   Hold slicer prints that do not fit: 'Задерживать печать из слайсера, если файл не подходит'
+  Hold the chamber light on after a pause, error or cancel: "Оставлять подсветку камеры включённой после паузы, ошибки или отмены"
   Hold to stop: Удерживайте для остановки
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Удерживайте {} плотно на головке. Защелка зафиксирует его, и он станет установленным инструментом.
   Holding nozzle at {} to purge previous filament.: Удержание сопла при {} для очистки от предыдущего филамента.
@@ -2819,6 +2821,7 @@ translations:
   Kalico: 'Kalico'
   Keep: 'Оставить'
   Keep %s?: 'Оставить %s?'
+  Keep Light On: "Оставлять свет включённым"
   Keep Navigation Bar: Сохранить панель навигации
   Keep PID: Оставить PID
   Keep Printing: Продолжить печать
@@ -2835,6 +2838,7 @@ translations:
   Keep hands clear. The printer moves on its own.: Держите руки подальше. Принтер двигается сам.
 
   Keep its own data on this screen (up to 256 KB).: 'Хранит собственные данные на этом экране (до 256 КБ).'
+  Keep light on after a failed print: "Оставлять свет после неудачной печати"
   'Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters).': 'Не используйте эти скорости для внешних стенок (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   Keep pushing filament while it cools: "Продолжайте подавать филамент, пока он остывает"
   Keep the bypass spool visible when bypass is off: Показывать катушку байпаса, даже когда байпас выключен
@@ -4925,8 +4929,12 @@ translations:
   Separate on/off macros. HelixScreen tracks the state.: Отдельные макросы вкл/выкл. HelixScreen отслеживает состояние.
   Server Setup: Настройка сервера
   Server-side edits: 'Правка на сервере'
+  Service Mode: "Сервисный режим"
   Service hours for the filter, nozzle, and rails: 'Моточасы фильтра, сопла и направляющих'
   Service hours for the parts that wear: "Моточасы изнашиваемых деталей"
+  Service mode is not available while a print is running or paused: "Сервисный режим недоступен во время печати или паузы"
+  Service mode off: "Сервисный режим выключен"
+  'Service mode on: tap Service Mode again to leave': "Сервисный режим включён: нажмите «Сервисный режим» ещё раз, чтобы выйти"
   Servo: Сервопривод
   Servo Down: 'Сервопривод вниз'
   Servo Move: 'Переместить сервопривод'
@@ -4961,6 +4969,8 @@ translations:
   Set up: Настроить
   Set up your label printer in Settings: Настройте принтер этикеток в Настройках
   Set what is really selected and loaded. Nothing moves.: 'Укажите, что на самом деле выбрано и загружено. Ничего не двигается.'
+  ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
+  : "Готовит принтер к ручной работе.\n\n- Подсветка камеры включается и остаётся включённой.\n- Нагреватели выключаются, моторы отпускаются.\n- Печатающая головка остаётся под питанием: выключите принтер, прежде чем что-либо отсоединять.\n- Нажмите «Сервисный режим» ещё раз, чтобы выйти."
   Setting the nozzle height: Установка высоты сопла
   Settings: Настройки
   Settings Snapshot: Снимок настроек
@@ -5310,6 +5320,8 @@ translations:
   Switch to v%s: 'Перейти на v%s'
   Switch to {}?: 'Переключиться на {}?'
   Switched to {}: 'Переключено на {}'
+  ? "Switches the chamber light on when a print pauses, fails or is canceled.\n\n- It stays on until the next print starts or you switch it off.\n- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.\n- Needs a chamber light HelixScreen can switch."
+  : "Включает подсветку камеры, когда печать приостановлена, завершилась ошибкой или отменена.\n\n- Она остаётся включённой до начала следующей печати или пока вы её не выключите.\n- Прошивка, выключающая свет в простое, на это время приостанавливается, если HelixScreen её знает.\n- Нужна подсветка камеры, которой HelixScreen может управлять."
   Switches the motors off: "Отключает моторы"
   Switches to another spool on runout: При обрыве переключится на другую катушку
   ? Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.
@@ -6918,6 +6930,7 @@ translations:
   'off': выкл
   AFC's remember_spool is retaining spool info in firmware; that takes precedence over this toggle: Параметр remember_spool в AFC сохраняет данные катушки в прошивке и имеет приоритет над этим переключателем
   'AFC.cfg could not be changed. Add these lines to your AFC config:': 'Не удалось изменить AFC.cfg. Добавьте эти строки в конфигурацию AFC:'
+  AFTER A PRINT: "ПОСЛЕ ПЕЧАТИ"
   AI detection: AI-детекция
   Modifying G-code is not available on this device. Printing original file.: 'Изменение G-code недоступно на этом устройстве. Будет напечатан исходный файл.'
   Modifying G-code needs the HelixPrint plugin. Printing original file.: Для изменения G-code нужен плагин HelixPrint. Печатается исходный файл.

@@ -18,6 +18,7 @@
 #include "ui_panel_motion.h"
 #include "ui_panel_screws_tilt.h"
 #include "ui_position_utils.h"
+#include "ui_service_mode.h"
 #include "ui_settings_sensors.h"
 #include "ui_temperature_utils.h"
 #include "ui_toast_manager.h"
@@ -281,6 +282,8 @@ void ControlsPanel::init_subjects() {
          [](lv_event_t*) { get_global_controls_panel().handle_calibration_nozzle_offset(); }},
         {"on_calibration_motors",
          [](lv_event_t*) { get_global_controls_panel().handle_calibration_motors(); }},
+        {"on_controls_service_mode",
+         [](lv_event_t*) { get_global_controls_panel().handle_service_mode(); }},
         {"on_calib_grid_layout_changed",
          [](lv_event_t* e) { update_calib_grid(lv_event_get_current_target_obj(e)); }},
 
@@ -1079,6 +1082,10 @@ void ControlsPanel::run_nozzle_offset_cal() {
                              err(none);
                          }
                      });
+}
+
+void ControlsPanel::handle_service_mode() {
+    helix::ui::toggle_service_mode(service_mode_dialog_, object_lifetime_.token());
 }
 
 void ControlsPanel::handle_calibration_motors() {

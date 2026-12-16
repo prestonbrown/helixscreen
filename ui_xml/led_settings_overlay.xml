@@ -29,6 +29,17 @@
         </setting_slider_row>
       </setting_group>
       <!-- ================================================================== -->
+      <!-- AFTER A PRINT SECTION -->
+      <!-- ================================================================== -->
+      <setting_group name="group_after_print">
+        <setting_group_header title="AFTER A PRINT" icon="light" hide_icon="false"/>
+        <setting_toggle_row name="row_keep_light_after_failure"
+                            label="Keep light on after a failed print" icon="lightbulb_on"
+                            description="Hold the chamber light on after a pause, error or cancel"
+                            subject="led_keep_light_after_failure" callback="on_keep_light_after_failure_changed"
+                            info_callback="on_keep_light_after_failure_info"/>
+      </setting_group>
+      <!-- ================================================================== -->
       <!-- AUTO STATE SECTION -->
       <!-- ================================================================== -->
       <setting_group name="group_auto_state">

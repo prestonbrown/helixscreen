@@ -15,7 +15,7 @@ ServiceMode::EnterResult ServiceMode::enter() {
     if (active_) {
         return EnterResult::AlreadyActive;
     }
-    if (job_holds_machine(ports_.lifecycle())) {
+    if (refused()) {
         spdlog::info("[ServiceMode] Refused: a print holds the machine");
         return EnterResult::RefusedJobActive;
     }

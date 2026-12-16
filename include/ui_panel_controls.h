@@ -207,6 +207,7 @@ class ControlsPanel : public PanelBase {
     //
 
     helix::ui::WidgetRef motors_confirmation_dialog_;
+    helix::ui::WidgetRef service_mode_dialog_;
     OperationTimeoutGuard operation_guard_;
 
     //
@@ -408,6 +409,7 @@ class ControlsPanel : public PanelBase {
     void handle_calibration_screws();
     void handle_calibration_tool_offsets();
     void handle_calibration_motors();
+    void handle_service_mode();
     void handle_calibration_nozzle_offset();
     void run_nozzle_offset_cal();
 

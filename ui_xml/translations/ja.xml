@@ -300,6 +300,7 @@
   <translation tag="AFC retracts filament from the toolhead at end of print" ja="AFCは印刷終了時にツールヘッドからフィラメントを引き戻します"/>
   <translation tag="AFC&apos;s remember_spool is retaining spool info in firmware; that takes precedence over this toggle" ja="AFC の remember_spool がファームウェア側でスプール情報を保持しているため、このトグル設定より優先されます"/>
   <translation tag="AFC.cfg could not be changed. Add these lines to your AFC config:" ja="AFC.cfgを変更できませんでした。AFCの設定に次の行を追加してください:"/>
+  <translation tag="AFTER A PRINT" ja="印刷後"/>
   <translation tag="AI detection" ja="AI 検出"/>
   <translation tag="ALL DEVICES" ja="すべてのデバイス"/>
   <translation tag="ALL HARDWARE" ja="すべてのハードウェア"/>
@@ -1725,6 +1726,7 @@
   <translation tag="Enter G-code command..." ja="G-code コマンドを入力..."/>
   <translation tag="Enter New PIN" ja="新しい PIN を入力"/>
   <translation tag="Enter PIN" ja="PIN を入力"/>
+  <translation tag="Enter Service Mode?" ja="サービスモードに入りますか？"/>
   <translation tag="Enter WiFi Password" ja="WiFi パスワードを入力"/>
   <translation tag="Enter a DNS server address." ja="DNSサーバーのアドレスを入力してください。"/>
   <translation tag="Enter a gateway address." ja="ゲートウェイのアドレスを入力してください。"/>
@@ -2417,6 +2419,7 @@
   <translation tag="High-temp" ja="高温"/>
   <translation tag="Hold anywhere to cancel" ja="どこかを長押ししてキャンセル"/>
   <translation tag="Hold slicer prints that do not fit" ja="合わないスライサーの印刷を保留"/>
+  <translation tag="Hold the chamber light on after a pause, error or cancel" ja="一時停止、エラー、キャンセルの後もチャンバーライトを点灯したままにする"/>
   <translation tag="Hold to stop" ja="長押しで停止"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." ja="{}をヘッドにしっかり押し当ててください。ラッチがロックし、装着中のツールになります。"/>
   <translation tag="Holding nozzle at {} to purge previous filament." ja="前のフィラメントをパージするためノズルを {} に保持しています。"/>
@@ -2693,6 +2696,7 @@
   <translation tag="Kalico" ja="Kalico"/>
   <translation tag="Keep" ja="保持"/>
   <translation tag="Keep %s?" ja="%s を保持しますか?"/>
+  <translation tag="Keep Light On" ja="ライトを点灯したままにする"/>
   <translation tag="Keep Navigation Bar" ja="ナビゲーションバーを維持"/>
   <translation tag="Keep PID" ja="PID のまま"/>
   <translation tag="Keep Printing" ja="印刷を続行"/>
@@ -2709,6 +2713,7 @@
   <translation tag="Keep hands clear except when asked. The printer moves on its own." ja="指示があるとき以外は手を近づけないでください。プリンターは自動で動きます。"/>
   <translation tag="Keep hands clear. The printer moves on its own." ja="手を近づけないでください。プリンターは自動で動きます。"/>
   <translation tag="Keep its own data on this screen (up to 256 KB)." ja="この画面に独自のデータを保存します（最大256 KB）。"/>
+  <translation tag="Keep light on after a failed print" ja="印刷失敗後もライトを点灯したままにする"/>
   <translation tag="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)." ja="外壁はこれらの速度を避けてください (Orca: Outer wall speed; PrusaSlicer: External perimeters)。"/>
   <translation tag="Keep pushing filament while it cools" ja="冷却中もフィラメントを押し続けてください"/>
   <translation tag="Keep the bypass spool visible when bypass is off" ja="バイパスオフ時もバイパススプールの表示を維持"/>
@@ -4766,8 +4771,12 @@
   <translation tag="Separate on/off macros. HelixScreen tracks the state." ja="個別のオン/オフマクロ。HelixScreenが状態を追跡します。"/>
   <translation tag="Server Setup" ja="サーバー設定"/>
   <translation tag="Server-side edits" ja="サーバー側の編集"/>
+  <translation tag="Service Mode" ja="サービスモード"/>
   <translation tag="Service hours for the filter, nozzle, and rails" ja="フィルター、ノズル、レールの稼働時間"/>
   <translation tag="Service hours for the parts that wear" ja="交換部品の稼働時間"/>
+  <translation tag="Service mode is not available while a print is running or paused" ja="印刷中または一時停止中はサービスモードを使用できません"/>
+  <translation tag="Service mode off" ja="サービスモード オフ"/>
+  <translation tag="Service mode on: tap Service Mode again to leave" ja="サービスモード オン：もう一度サービスモードをタップすると終了します"/>
   <translation tag="Servo" ja="サーボ"/>
   <translation tag="Servo Down" ja="サーボを下げる"/>
   <translation tag="Servo Move" ja="サーボを移動"/>
@@ -4801,6 +4810,7 @@
   <translation tag="Set up" ja="セットアップ"/>
   <translation tag="Set up your label printer in Settings" ja="設定でラベルプリンターをセットアップしてください"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." ja="実際に選択・装填されている状態を設定します。何も動きません。"/>
+  <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." ja="手作業で整備できるようプリンターを準備します。&#10;&#10;- チャンバーライトが点灯し、点灯したままになります。&#10;- ヒーターがオフになり、モーターが解放されます。&#10;- ツールヘッドには電源が入ったままです。何かを抜く前にプリンターの電源を切ってください。&#10;- もう一度サービスモードをタップすると終了します。"/>
   <translation tag="Setting the nozzle height" ja="ノズルの高さを設定中"/>
   <translation tag="Settings" ja="設定"/>
   <translation tag="Settings Snapshot" ja="設定スナップショット"/>
@@ -5144,6 +5154,7 @@
   <translation tag="Switch to v%s" ja="v%s に切り替え"/>
   <translation tag="Switch to {}?" ja="{} に切り替えますか?"/>
   <translation tag="Switched to {}" ja="{} に切替えました"/>
+  <translation tag="Switches the chamber light on when a print pauses, fails or is canceled.&#10;&#10;- It stays on until the next print starts or you switch it off.&#10;- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.&#10;- Needs a chamber light HelixScreen can switch." ja="印刷が一時停止、失敗、またはキャンセルされたときにチャンバーライトを点灯します。&#10;&#10;- 次の印刷が始まるか、ライトを消すまで点灯したままです。&#10;- アイドル時にライトを消すファームウェアは、HelixScreenが把握している場合、その間停止されます。&#10;- HelixScreenが操作できるチャンバーライトが必要です。"/>
   <translation tag="Switches the motors off" ja="モーターをオフにします"/>
   <translation tag="Switches to another spool on runout" ja="フィラメント切れ時に別のスプールへ切り替えます"/>
   <translation tag="Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature." ja="PIDに戻すと、このヒーターの制御方法が変わり、その後キャリブレーションが行われます。温度に達した状態で数分かかります。"/>

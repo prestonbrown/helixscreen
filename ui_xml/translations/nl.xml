@@ -300,6 +300,7 @@
   <translation tag="AFC retracts filament from the toolhead at end of print" nl="AFC trekt aan het einde van de print het filament uit de printkop terug"/>
   <translation tag="AFC&apos;s remember_spool is retaining spool info in firmware; that takes precedence over this toggle" nl="remember_spool van AFC bewaart spoelinfo in de firmware; dat gaat voor deze schakelaar"/>
   <translation tag="AFC.cfg could not be changed. Add these lines to your AFC config:" nl="AFC.cfg kon niet worden gewijzigd. Voeg deze regels toe aan je AFC-configuratie:"/>
+  <translation tag="AFTER A PRINT" nl="NA EEN PRINT"/>
   <translation tag="AI detection" nl="AI-detectie"/>
   <translation tag="ALL DEVICES" nl="ALLE APPARATEN"/>
   <translation tag="ALL HARDWARE" nl="ALLE HARDWARE"/>
@@ -1725,6 +1726,7 @@
   <translation tag="Enter G-code command..." nl="G-code-opdracht invoeren..."/>
   <translation tag="Enter New PIN" nl="Nieuwe pincode invoeren"/>
   <translation tag="Enter PIN" nl="Pincode invoeren"/>
+  <translation tag="Enter Service Mode?" nl="Servicemodus starten?"/>
   <translation tag="Enter WiFi Password" nl="WiFi-wachtwoord invoeren"/>
   <translation tag="Enter a DNS server address." nl="Vul een DNS-serveradres in."/>
   <translation tag="Enter a gateway address." nl="Vul een gatewayadres in."/>
@@ -2417,6 +2419,7 @@
   <translation tag="High-temp" nl="Hoge temp."/>
   <translation tag="Hold anywhere to cancel" nl="Houd ergens ingedrukt om te annuleren"/>
   <translation tag="Hold slicer prints that do not fit" nl="Slicerprints die niet passen vasthouden"/>
+  <translation tag="Hold the chamber light on after a pause, error or cancel" nl="Kamerverlichting aan laten na een pauze, fout of annulering"/>
   <translation tag="Hold to stop" nl="Ingedrukt houden om te stoppen"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." nl="Houd {} volledig op de kop. De vergrendeling klikt erop vast en het wordt de gemonteerde tool."/>
   <translation tag="Holding nozzle at {} to purge previous filament." nl="Nozzle wordt op {} gehouden om het vorige filament te purgen."/>
@@ -2693,6 +2696,7 @@
   <translation tag="Kalico" nl="Kalico"/>
   <translation tag="Keep" nl="Behouden"/>
   <translation tag="Keep %s?" nl="%s behouden?"/>
+  <translation tag="Keep Light On" nl="Licht aan laten"/>
   <translation tag="Keep Navigation Bar" nl="Navigatiebalk behouden"/>
   <translation tag="Keep PID" nl="PID behouden"/>
   <translation tag="Keep Printing" nl="Doorgaan met printen"/>
@@ -2709,6 +2713,7 @@
   <translation tag="Keep hands clear except when asked. The printer moves on its own." nl="Houd je handen weg, behalve als erom gevraagd wordt. De printer beweegt vanzelf."/>
   <translation tag="Keep hands clear. The printer moves on its own." nl="Handen weg. De printer beweegt vanzelf."/>
   <translation tag="Keep its own data on this screen (up to 256 KB)." nl="Eigen gegevens op dit scherm bewaren (tot 256 KB)."/>
+  <translation tag="Keep light on after a failed print" nl="Licht aan laten na een mislukte print"/>
   <translation tag="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)." nl="Houd buitenwanden buiten deze snelheden (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Keep pushing filament while it cools" nl="Blijf filament doorduwen terwijl het afkoelt"/>
   <translation tag="Keep the bypass spool visible when bypass is off" nl="Bypass-spoel zichtbaar houden als bypass uit staat"/>
@@ -4766,8 +4771,12 @@
   <translation tag="Separate on/off macros. HelixScreen tracks the state." nl="Aparte aan/uit-macro&apos;s. HelixScreen houdt de status bij."/>
   <translation tag="Server Setup" nl="Serverinstelling"/>
   <translation tag="Server-side edits" nl="Wijzigingen op de server"/>
+  <translation tag="Service Mode" nl="Servicemodus"/>
   <translation tag="Service hours for the filter, nozzle, and rails" nl="Onderhoudsuren voor filter, nozzle en rails"/>
   <translation tag="Service hours for the parts that wear" nl="Onderhoudsuren voor slijtende onderdelen"/>
+  <translation tag="Service mode is not available while a print is running or paused" nl="Servicemodus is niet beschikbaar terwijl een print loopt of gepauzeerd is"/>
+  <translation tag="Service mode off" nl="Servicemodus uit"/>
+  <translation tag="Service mode on: tap Service Mode again to leave" nl="Servicemodus aan: tik opnieuw op Servicemodus om af te sluiten"/>
   <translation tag="Servo" nl="Servo"/>
   <translation tag="Servo Down" nl="Servo omlaag"/>
   <translation tag="Servo Move" nl="Servo bewegen"/>
@@ -4801,6 +4810,7 @@
   <translation tag="Set up" nl="Instellen"/>
   <translation tag="Set up your label printer in Settings" nl="Stel je labelprinter in via Instellingen"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." nl="Stel in wat echt geselecteerd en geladen is. Er beweegt niets."/>
+  <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." nl="Maakt de printer klaar voor handwerk.&#10;&#10;- De kamerverlichting gaat aan en blijft aan.&#10;- De verwarming gaat uit en de motoren worden vrijgegeven.&#10;- De printkop blijft onder stroom: zet de printer uit voordat je iets loskoppelt.&#10;- Tik opnieuw op Servicemodus om af te sluiten."/>
   <translation tag="Setting the nozzle height" nl="Nozzlehoogte instellen"/>
   <translation tag="Settings" nl="Instellingen"/>
   <translation tag="Settings Snapshot" nl="Momentopname instellingen"/>
@@ -5144,6 +5154,7 @@
   <translation tag="Switch to v%s" nl="Naar v%s wisselen"/>
   <translation tag="Switch to {}?" nl="Wisselen naar {}?"/>
   <translation tag="Switched to {}" nl="Gewisseld naar {}"/>
+  <translation tag="Switches the chamber light on when a print pauses, fails or is canceled.&#10;&#10;- It stays on until the next print starts or you switch it off.&#10;- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.&#10;- Needs a chamber light HelixScreen can switch." nl="Zet de kamerverlichting aan wanneer een print pauzeert, mislukt of wordt geannuleerd.&#10;&#10;- Ze blijft aan tot de volgende print start of je ze uitzet.&#10;- Firmware die het licht bij inactiviteit uitzet, wordt intussen onderbroken, als HelixScreen die kent.&#10;- Vereist kamerverlichting die HelixScreen kan schakelen."/>
   <translation tag="Switches the motors off" nl="Zet de motoren uit"/>
   <translation tag="Switches to another spool on runout" nl="Wisselt bij runout naar een andere spoel"/>
   <translation tag="Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature." nl="Terug naar PID verandert hoe deze verwarming wordt geregeld en kalibreert hem daarna. Dat duurt enkele minuten op temperatuur."/>

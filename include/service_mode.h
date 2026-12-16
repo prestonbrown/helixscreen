@@ -37,6 +37,11 @@ class ServiceMode {
     /// The print lifecycle changed.
     void on_lifecycle(PrintState now);
 
+    /// enter() would refuse now: a job holds the machine.
+    [[nodiscard]] bool refused() const {
+        return !active_ && job_holds_machine(ports_.lifecycle());
+    }
+
     [[nodiscard]] bool active() const {
         return active_;
     }
