@@ -64,6 +64,7 @@ std::string tail_syslog(int num_lines);
 /// feed fake syslog files without touching /var/log.
 /// @p exclude_pids leaves out those processes' lines ("<identifier>[<pid>]:"): the
 /// running app's, so what remains is the runs before it.
+/// Only the last 8 MiB of each file is read.
 std::string tail_syslog_from(const std::vector<std::string>& paths, int num_lines,
                              const std::vector<long>& exclude_pids = {});
 
@@ -90,6 +91,8 @@ std::optional<long long> syslog_line_epoch(std::string_view line, long long now_
 
 /// tail_syslog_from()'s helix lines, only those stamped before @p before_epoch: a dead
 /// run's lines in a file that also holds this boot's. Lines with no stamp are left out.
+/// Only the last 8 MiB of each file is read: when more than that was logged after the
+/// cutoff, nothing is returned.
 std::string tail_syslog_before(const std::vector<std::string>& paths, int num_lines,
                                long long before_epoch, long long now_epoch);
 
