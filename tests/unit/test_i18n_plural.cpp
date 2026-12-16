@@ -113,7 +113,7 @@ TEST_CASE("plural_category for the one/other languages", "[i18n][plural]") {
             lang,
             {{0, C::One}, {1, C::One}, {2, C::Other}, {1000000, C::Many}, {1000001, C::Other}});
     }
-    for (const char* lang : {"ja", "zh"}) {
+    for (const char* lang : {"ja", "zh", "ko"}) {
         check_rows(lang, {{0, C::Other}, {1, C::Other}, {2, C::Other}, {5, C::Other}});
     }
 }

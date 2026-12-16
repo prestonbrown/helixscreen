@@ -47,6 +47,11 @@ TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: Chinese loads CJK", "[c
     REQUIRE(CjkFontManager::instance().is_loaded());
 }
 
+TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: Korean loads CJK", "[cjk_font]") {
+    CjkFontManager::instance().on_language_changed("ko");
+    REQUIRE(CjkFontManager::instance().is_loaded());
+}
+
 TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: regional Japanese loads CJK",
                  "[cjk_font]") {
     CjkFontManager::instance().on_language_changed("ja-JP");
