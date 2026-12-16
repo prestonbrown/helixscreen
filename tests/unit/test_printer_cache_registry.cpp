@@ -17,6 +17,7 @@
 //     stale by another component's bad cleanup is the exact bug being prevented
 
 #include "../helix_test_fixture.h"
+#include "../test_helpers/printer_cache_registry_test_access.h"
 #include "printer_cache_registry.h"
 #include "printer_state.h"
 
@@ -31,15 +32,16 @@ using helix::PrinterCacheRegistry;
 namespace {
 
 /// Registry entries are process-wide and persist by design, so every test starts
-/// from a cleared registry and leaves one behind.
+/// from an empty registry. Its registrations capture the test's locals and go
+/// with it; the process singletons' entries come back.
 class PrinterCacheRegistryFixture : public HelixTestFixture {
   public:
-    PrinterCacheRegistryFixture() {
-        PrinterCacheRegistry::instance().clear();
-    }
     ~PrinterCacheRegistryFixture() override {
         PrinterCacheRegistry::instance().clear();
     }
+
+  private:
+    helix::ScopedPrinterCacheRegistry scoped_registry_;
 };
 
 } // namespace

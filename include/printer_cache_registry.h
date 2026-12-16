@@ -135,7 +135,11 @@ class PrinterCacheRegistry {
     bool invalidate_one(const char* name);
 
     /**
-     * @brief Drop all registrations without running them (test isolation)
+     * @brief Drop all registrations without running them
+     *
+     * Process singletons register once and never again, so a test that empties the
+     * registry takes a ScopedPrinterCacheRegistry (tests/test_helpers) instead, which
+     * puts their entries back when it ends.
      */
     void clear();
 
@@ -152,6 +156,8 @@ class PrinterCacheRegistry {
     [[nodiscard]] std::vector<std::string> names() const;
 
   private:
+    friend class PrinterCacheRegistryTestAccess;
+
     PrinterCacheRegistry() = default;
     ~PrinterCacheRegistry();
 

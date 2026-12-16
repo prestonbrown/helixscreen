@@ -18,6 +18,7 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
+#include "../test_helpers/printer_cache_registry_test_access.h"
 #include "../test_helpers/xml_stand_in_subject.h"
 #include "app_globals.h"
 #include "async_lifetime_guard.h"
@@ -126,7 +127,6 @@ class SwitchFlowFixture : public XMLTestFixture {
         data["printers"]["beta"]["printer_name"] = "Beta";
         helix::ConfigTestAccess::data(*cfg_) = data;
         helix::ConfigTestAccess::active_printer_id(*cfg_) = "alpha";
-        helix::PrinterCacheRegistry::instance().clear();
 
         saved_read_only_ = helix::ConfigTestAccess::read_only_mode(*cfg_);
         helix::ConfigTestAccess::read_only_mode(*cfg_) = false;
@@ -190,6 +190,7 @@ class SwitchFlowFixture : public XMLTestFixture {
     nlohmann::json saved_data_;
     std::string saved_active_;
     bool saved_read_only_ = false;
+    helix::ScopedPrinterCacheRegistry scoped_registry_;
 };
 
 const std::vector<std::string> kFullRestart = {"teardown", "rebuild", "home"};
