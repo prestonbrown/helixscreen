@@ -106,6 +106,8 @@ Every run writes a log you can read from Mainsail or Fluidd, and the installer c
 
 ## With the Easy Installer
 
+> **Coming with HelixScreen 1.2:** the easy installer is not released yet. Until it is, install from the command line as this page describes.
+
 > **Status:** updating a Klipper host that already runs HelixScreen is the tested path today. A first install uses the same steps and is still being tested.
 
 The easy installer is a desktop app for Windows, macOS and Linux. It finds the host on your network, signs in over SSH and installs or updates HelixScreen for you.

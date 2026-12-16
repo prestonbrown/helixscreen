@@ -18,6 +18,8 @@ The rest of this page covers the same install from the easy installer or a termi
 
 ## With the easy installer
 
+> **Coming with HelixScreen 1.2:** the easy installer is not released yet. Until it is, use the [browser flasher](#getting-started) or a terminal.
+
 The [HelixScreen easy installer](https://helixscreen.org/installer/) is a desktop app (Windows, macOS, Linux) that can flash the K-Touch over USB, with no Python, esptool or browser needed. It installs the newest beta build. If your copy of the easy installer does not list the K-Touch, use the [browser flasher](#getting-started) instead.
 
 1. Plug the K-Touch into your computer with a USB-C data cable and switch it on.

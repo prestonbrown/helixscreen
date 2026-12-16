@@ -19,30 +19,11 @@ If you are a developer building from source, see [DEVELOPMENT.md](../devel/DEVEL
 | A Linux desktop or laptop, with HelixScreen in a window | [Linux Desktop](guide/install-linux-desktop.md) |
 | A home server, NAS or Unraid box, with HelixScreen in a browser | [Docker](guide/install-docker.md) |
 
-Rather not use a terminal? The [easy installer](#easy-installer-desktop-app) does many of these from your Windows, macOS or Linux computer.
+A desktop [easy installer](#easy-installer-desktop-app) for Windows, macOS and Linux is coming with the HelixScreen 1.2 release. Until then, install from a terminal.
 
 ---
 
 ## Quick Start
-
-### Easy installer (desktop app)
-
-If you would rather not use a terminal, the HelixScreen easy installer runs on a Windows, macOS or Linux computer. [Download it](https://helixscreen.org/installer/), switch your printer on, and open the app. It looks for printers on your network, shows the ones it knows how to handle, and walks you through the rest. It signs in to the printer over SSH, with a password or your SSH key. When it is not sure what a printer is, it stops and changes nothing, and it never installs an older version of HelixScreen over a newer one.
-
-What it handles today is mostly updating printers that already run Klipper or a firmware mod:
-
-| Printer | Guide |
-|---------|-------|
-| Raspberry Pi, BTT CB1/CB2 and other Klipper hosts | [Klipper host](guide/install-generic.md) |
-| Creality K1 / K1C / K1 Max already on Simple AF or rooted | [K1 series](guide/install-k1.md) |
-| Creality K2 / K2 Plus / K2 Pro | [K2 series](guide/install-k2.md) |
-| QIDI Q2 / Max 4 / Plus 5 | [QIDI](guide/install-qidi.md) |
-| Flashforge Adventurer 5M / 5M Pro on Forge-X | [Adventurer 5M](guide/install-ad5m.md) |
-| BigTreeTech K-Touch (flashing the firmware over USB) | [K-Touch](guide/install-esp32.md#with-the-easy-installer) |
-
-First installs on printers that need a firmware mod first (a K1 on stock firmware, the Adventurer 5M and 5X) are still to come. Until then, use the guide for your printer in [the table below](#which-printer-are-you-installing-on).
-
-A printer the app recognizes but cannot handle sends you to [Printers the easy installer doesn't handle](guide/easy-installer-unsupported.md). macOS and Windows may warn the first time you open the app; the [download page](https://helixscreen.org/installer/) shows how to get past that.
 
 ### From the command line
 
@@ -62,6 +43,27 @@ Some printers have no `curl`, or no secure download support at all. Their instal
 
 After installing, the [setup wizard](guide/getting-started.md#first-time-setup) appears on the screen.
 
+### Easy installer (desktop app)
+
+> **Coming with HelixScreen 1.2.** The easy installer is not released yet, so the beta installs from the command line above. This is what it will do.
+
+The HelixScreen easy installer runs on a Windows, macOS or Linux computer. Download it, switch your printer on, and open the app. It looks for printers on your network, shows the ones it knows how to handle, and walks you through the rest. It signs in to the printer over SSH, with a password or your SSH key. When it is not sure what a printer is, it stops and changes nothing, and it never installs an older version of HelixScreen over a newer one.
+
+At first it handles mostly updating printers that already run Klipper or a firmware mod:
+
+| Printer | Guide |
+|---------|-------|
+| Raspberry Pi, BTT CB1/CB2 and other Klipper hosts | [Klipper host](guide/install-generic.md) |
+| Creality K1 / K1C / K1 Max already on Simple AF or rooted | [K1 series](guide/install-k1.md) |
+| Creality K2 / K2 Plus / K2 Pro | [K2 series](guide/install-k2.md) |
+| QIDI Q2 / Max 4 / Plus 5 | [QIDI](guide/install-qidi.md) |
+| Flashforge Adventurer 5M / 5M Pro on Forge-X | [Adventurer 5M](guide/install-ad5m.md) |
+| BigTreeTech K-Touch (flashing the firmware over USB) | [K-Touch](guide/install-esp32.md#with-the-easy-installer) |
+
+First installs on printers that need a firmware mod first (a K1 on stock firmware, the Adventurer 5M and 5X) come later. For those, use the guide for your printer in [the table below](#which-printer-are-you-installing-on).
+
+A printer the app recognizes but cannot handle sends you to [Printers the easy installer doesn't handle](guide/easy-installer-unsupported.md). macOS and Windows may warn the first time you open the app; its download page will show how to get past that.
+
 ---
 
 ## Which printer are you installing on?
@@ -70,9 +72,9 @@ The command above works on every supported printer, but each family has its own 
 
 | Printer | Install guide |
 |---------|---------------|
-| Raspberry Pi, BTT CB1/CB2/Manta, x86 PC running Klipper | [Raspberry Pi and Other Klipper Hosts](guide/install-generic.md): from a terminal or with the easy installer |
+| Raspberry Pi, BTT CB1/CB2/Manta, x86 PC running Klipper | [Raspberry Pi and Other Klipper Hosts](guide/install-generic.md): from a terminal |
 | FLSUN T1 | [Raspberry Pi and Other Klipper Hosts](guide/install-generic.md): the standard installer over SSH |
-| Creality K1 / K1C / K1 Max | [K1 Series Install](guide/install-k1.md): by hand (root access, then Simple AF or the Guilouz helper script) or with the easy installer |
+| Creality K1 / K1C / K1 Max | [K1 Series Install](guide/install-k1.md): root access, then Simple AF or the Guilouz helper script |
 | Creality K2 / K2 Plus / K2 Pro | [K2 Series Install](guide/install-k2.md): works on stock firmware |
 | Flashforge Adventurer 5M / 5M Pro | [Adventurer 5M Install](guide/install-ad5m.md): needs the Forge-X (recommended), ZMOD or Klipper Mod firmware mod first |
 | Flashforge Adventurer 5X | [Adventurer 5X Install](guide/install-ad5x.md): the ZMOD firmware mod installs and updates HelixScreen |

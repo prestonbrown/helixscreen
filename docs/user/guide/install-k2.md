@@ -2,7 +2,7 @@
 
 How to run HelixScreen on the touchscreen of a Creality K2, K2 Plus or K2 Pro, on Creality's stock firmware: install, update and remove it. No community firmware is needed; the stock firmware already includes Moonraker.
 
-> **Easy installer:** the [HelixScreen easy installer](https://helixscreen.org/installer/) can update HelixScreen on a K2 from a desktop app. A first install is done with this guide.
+> **Easy installer:** the HelixScreen easy installer, coming with HelixScreen 1.2, will update HelixScreen on a K2 from a desktop app. A first install is done with this guide.
 
 ## What You Need
 
