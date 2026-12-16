@@ -1,9 +1,9 @@
 {
   "id": "eva",
-  "aspect": 0.5271,
+  "aspect": 0.6661,
   "tiers": {
     "full": {
-      "width": 84,
+      "width": 107,
       "height": 160,
       "back": "full.png",
       "tint": "full_tint.png",
@@ -16,7 +16,7 @@
       }
     },
     "path": {
-      "width": 38,
+      "width": 48,
       "height": 72,
       "back": "path.png",
       "tint": "path_tint.png",
