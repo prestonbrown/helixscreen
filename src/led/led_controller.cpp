@@ -187,6 +187,7 @@ void LedController::deinit() {
     discovered_led_macros_.clear();
     led_on_at_start_ = false;
     startup_brightness_ = 80;
+    keep_light_after_failure_ = false;
     macro_last_sent_on_.clear();
     pending_query_ids_.clear();
     configfile_config_ = nlohmann::json();
@@ -1495,6 +1496,11 @@ void LedController::load_config() {
     led_on_at_start_ = on_at_start_json != nullptr && on_at_start_json->is_boolean() &&
                        on_at_start_json->get<bool>();
 
+    const nlohmann::json* keep_light_json =
+        cfg->try_get_json(cfg->df() + "leds/keep_light_after_failure");
+    keep_light_after_failure_ =
+        keep_light_json != nullptr && keep_light_json->is_boolean() && keep_light_json->get<bool>();
+
     const nlohmann::json* startup_brightness_json =
         cfg->try_get_json(cfg->df() + "leds/startup_brightness");
     startup_brightness_ =
@@ -1562,6 +1568,7 @@ void LedController::save_config() {
     // LED on at start preference
     cfg->set(cfg->df() + "leds/led_on_at_start", led_on_at_start_);
     cfg->set(cfg->df() + "leds/startup_brightness", startup_brightness_);
+    cfg->set(cfg->df() + "leds/keep_light_after_failure", keep_light_after_failure_);
 
     cfg->save();
     spdlog::debug("[LedController] Saved config");
@@ -2054,6 +2061,14 @@ bool LedController::get_led_on_at_start() const {
 
 void LedController::set_led_on_at_start(bool enabled) {
     led_on_at_start_ = enabled;
+}
+
+bool LedController::get_keep_light_after_failure() const {
+    return keep_light_after_failure_;
+}
+
+void LedController::set_keep_light_after_failure(bool enabled) {
+    keep_light_after_failure_ = enabled;
 }
 
 int LedController::get_startup_brightness() const {

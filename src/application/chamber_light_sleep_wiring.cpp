@@ -9,6 +9,7 @@
 #include "display_settings_manager.h"
 #include "led/chamber_light_sleep.h"
 #include "led/led_controller.h"
+#include "light_hold_service.h"
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
 #include "printer_calibration_state.h"
@@ -52,6 +53,10 @@ class ChamberLightSleepWiring {
                 return job_holds_machine(ps.print_state().get_print_lifecycle()) ||
                        lv_subject_get_int(
                            ps.calibration_state().get_idle_timeout_printing_subject()) != 0;
+            },
+            [] {
+                const LightHoldService* hold = get_light_hold_service();
+                return hold != nullptr && hold->light_held();
             },
             [leds] { return leds().chamber_light(); },
             [leds](const std::string& id) { return leds().device_state(id).power; },

@@ -510,6 +510,11 @@ class LedController {
     [[nodiscard]] bool get_led_on_at_start() const;
     void set_led_on_at_start(bool enabled);
 
+    /// "Keep light on after a failed print": a paused, failed or canceled print
+    /// switches the chamber light on and holds it (helix::light_hold).
+    [[nodiscard]] bool get_keep_light_after_failure() const;
+    void set_keep_light_after_failure(bool enabled);
+
     [[nodiscard]] int get_startup_brightness() const;
     void set_startup_brightness(int brightness_pct);
 
@@ -636,6 +641,7 @@ class LedController {
     std::vector<std::string> discovered_led_macros_; // Raw macro names from hardware
     bool led_on_at_start_ = false;
     int startup_brightness_ = 80;
+    bool keep_light_after_failure_ = false;
 
     /// One-shot latch for apply_startup_preference(). Deliberately NOT reset by
     /// init(): printer_discovery re-runs init() on every discovery, and a Klippy
