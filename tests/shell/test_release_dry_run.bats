@@ -378,9 +378,10 @@ PY
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-# Evaluates publish-ios's `if:` for one channel, with every other condition met.
+# Evaluates publish-ios's `if:` for one channel, with every other job succeeded
+# unless a second argument names one that failed.
 testflight_uploads_for_channel() {
-    python3 - "$YML" "$1" <<'PY'
+    python3 - "$YML" "$1" "${2:-}" <<'PY'
 import re, sys, yaml
 cond = yaml.safe_load(open(sys.argv[1]))["jobs"]["publish-ios"]["if"]
 expr = cond.strip()
@@ -388,7 +389,10 @@ expr = re.sub(r"^\$\{\{|\}\}$", "", expr).strip()
 expr = expr.replace("!cancelled()", "True")
 expr = expr.replace("needs.release.outputs.channel", repr(sys.argv[2]))
 expr = expr.replace("needs.plan.outputs.mode", "'publish'")
-expr = re.sub(r"needs\.[\w-]+\.(result|outputs\.configured)", lambda m: "'success'" if m.group(1) == "result" else "'true'", expr)
+failed = sys.argv[3]
+expr = re.sub(r"needs\.([\w-]+)\.(result|outputs\.configured)",
+              lambda m: "'true'" if m.group(2) != "result"
+              else ("'failure'" if m.group(1) == failed else "'success'"), expr)
 expr = expr.replace("&&", " and ").replace("||", " or ")
 sys.exit(0 if eval(expr) else 1)
 PY
@@ -398,6 +402,8 @@ PY
     testflight_uploads_for_channel stable || fail "stable does not upload"
     testflight_uploads_for_channel beta || fail "beta does not upload"
     ! testflight_uploads_for_channel dev || fail "dev uploads"
+    ! testflight_uploads_for_channel beta publish-release || fail "beta uploads after a failed GitHub release"
+    ! testflight_uploads_for_channel beta build-ios || fail "beta uploads after a failed IPA build"
 }
 
 @test "the release bucket's write token is read only inside a signing environment" {
