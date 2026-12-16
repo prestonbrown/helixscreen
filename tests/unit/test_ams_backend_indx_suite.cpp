@@ -5,14 +5,24 @@
 // Bondtech's extension API notes (docs/extension-api-changes.md, beta 12.1).
 // Gcode is captured, never sent.
 
+#include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
+#include "../test_helpers/print_state_test_drivers.h"
+#include "../test_helpers/recovery_modal_presenter_test_access.h"
 #include "../test_helpers/registered_backend.h"
 #include "../test_helpers/seeded_override.h"
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend_indx.h"
+#include "ams_error_bridge.h"
+#include "ams_state.h"
+#include "core/update_queue.h"
+#include "fault_surface_correlation.h"
 #include "filament_op_dispatch.h"
 #include "macro_param_cache.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
+#include "recovery_modal_presenter.h"
 
 #include <any>
 #include <string>
@@ -797,4 +807,50 @@ TEST_CASE_METHOD(IndxFixture,
     const auto err = held.current_error();
     REQUIRE(err.has_value());
     CHECK(err->detail == "T1 did not seat");
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "INDX Suite: a stop that lands after the pause raises its dialog",
+                 "[ams][indx][suite][fault][ams-bridge]") {
+    IndxFixture cache_reset;
+    fault_surface_correlation::clear_for_test();
+    auto& ams = AmsState::instance();
+    ams.init_subjects(true);
+    ams.set_action(AmsAction::IDLE);
+    test::set_wire_state(state(), PrintJobState::PRINTING);
+    state().print_state().set_print_stop_reason("");
+    auto owned = std::make_unique<SuiteIndx>();
+    SuiteIndx* b = owned.get();
+    ams.set_backend(std::move(owned));
+    b->set_discovery(discover(suite_objects()));
+    b->feed(suite_frame());
+    b->feed(json{{"indx_api", {{"stop", nullptr}}}});
+    const auto pump = [this] {
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(20);
+    };
+    pump();
+
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    AmsErrorBridge bridge(presenter);
+    bridge.start();
+
+    // The pause and its reason reach the screen before INDX's stop record.
+    b->paused = true;
+    test::set_wire_state(state(), PrintJobState::PAUSED);
+    pump();
+    state().print_state().set_print_stop_reason("T1 did not seat");
+    pump();
+    REQUIRE_FALSE(presenter.is_visible());
+
+    b->feed(json{{"indx_api", {{"stop", stop_record("T1 did not seat", 100.0)}}}});
+    pump();
+    CHECK(presenter.is_visible());
+    CHECK(RecoveryModalPresenterTestAccess::shown_detail(presenter) == "T1 did not seat");
+
+    presenter.dismiss();
+    ams.set_backend(nullptr);
+    test::set_wire_state(state(), PrintJobState::STANDBY);
+    state().print_state().set_print_stop_reason("");
+    pump();
 }
