@@ -38,6 +38,10 @@ class PrinterCacheRegistryTestAccess {
 /// unhooks it for every later test in the process, and a printer switch in one of
 /// them stops dropping that singleton's cache. Entries the scope registered stay;
 /// a scope whose registrations capture its own locals clear()s before it ends.
+///
+/// Every owner registered when the scope opens must outlive it: an owner that
+/// unregisters inside the scope finds nothing to remove, and its entry comes back
+/// at the end pointing at freed memory.
 class ScopedPrinterCacheRegistry {
   public:
     ScopedPrinterCacheRegistry()

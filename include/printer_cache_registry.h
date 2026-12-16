@@ -137,9 +137,9 @@ class PrinterCacheRegistry {
     /**
      * @brief Drop all registrations without running them
      *
-     * Process singletons register once and never again, so a test that empties the
-     * registry takes a ScopedPrinterCacheRegistry (tests/test_helpers) instead, which
-     * puts their entries back when it ends.
+     * A process singleton registers from an init that later calls skip, so a test that
+     * empties the registry takes a ScopedPrinterCacheRegistry (tests/test_helpers)
+     * instead, which puts the singletons' entries back when it ends.
      */
     void clear();
 
