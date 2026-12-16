@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -323,11 +324,11 @@ TEST_CASE("CameraFanOut: views come and go while the stream thread delivers",
     std::atomic<bool> stop{false};
     std::atomic<int> late_frames{0};
     std::atomic<int> delivered{0};
-    std::atomic<int> watched_delivered{0};
 
     // A view whose deliveries count as late once remove() has returned.
     struct Watched {
         std::atomic<bool> gone{false};
+        std::atomic<int> frames{0};
     };
     auto watched_deliver = [&](const std::shared_ptr<Watched>& w) {
         return [&, w](lv_draw_buf_t* f, CameraFanOut::RetiredPtr) {
@@ -337,7 +338,7 @@ TEST_CASE("CameraFanOut: views come and go while the stream thread delivers",
             if (w->gone.load()) {
                 ++late_frames;
             }
-            ++watched_delivered;
+            ++w->frames;
         };
     };
 
@@ -372,6 +373,15 @@ TEST_CASE("CameraFanOut: views come and go while the stream thread delivers",
         (void)fan_out.decode_target();
         (void)fan_out.stream_fps();
         std::this_thread::yield();
+        if (i == 1) {
+            // One churning view is really delivered to while it lives. The
+            // others leave as the scheduler lets them, frame or no frame.
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+            while (w->frames.load() == 0 && std::chrono::steady_clock::now() < deadline) {
+                std::this_thread::yield();
+            }
+            CHECK(w->frames.load() > 0);
+        }
         fan_out.remove(sink);
         w->gone.store(true);
     }
@@ -379,8 +389,6 @@ TEST_CASE("CameraFanOut: views come and go while the stream thread delivers",
     stream.join();
 
     CHECK(late_frames.load() == 0);
-    // The churning views were really delivered to while they lived.
-    CHECK(watched_delivered.load() > 0);
     // With every view gone, every retired buffer is freed.
     fan_out.remove(steady_plain);
     CHECK(RetiredFrameBuffers::live_buffers() == retired_before);
