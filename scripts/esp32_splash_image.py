@@ -3,8 +3,9 @@
 """
 Build the K-Touch boot splash: the HelixScreen logo on the default dark theme's
 screen background, as a small indexed PNG the firmware embeds in its app image
-(firmware/helixscreen-esp32/main/boot_splash.png) and draws before anything else
-boots, decoding it with the stb_image PNG path the app already links.
+(firmware/helixscreen-esp32/components/helixapp/boot_splash.png) and draws before anything else
+boots, decoding it with the app's own PNG thumbnail decoder (thumbnail_png_stream.h)
+over the ROM's inflater, so the splash adds no decoder code.
 
 The app image sits within a few tens of KB of its budget (size_budget.json), so
 the encoding is chosen for size:
@@ -13,6 +14,8 @@ the encoding is chosen for size:
   - k-means to PALETTE_COLORS colours with one entry pinned to the exact
     background, so the firmware reads the fill colour from the corner pixel;
   - filter 0 on every row (the sub/up filters only grow palette indices), zlib 9.
+The firmware's decoder takes 8-bit, non-interlaced PNGs of at most
+FIRMWARE_MAX_SIDE a side (kThumbnailMaxSide); --check holds the PNG to that.
 
 Usage:
     python3 scripts/esp32_splash_image.py           # writes the PNG
@@ -32,7 +35,7 @@ from PIL import Image
 REPO = Path(__file__).resolve().parent.parent
 LOGO = REPO / "assets/images/helixscreen-logo.png"
 THEME = REPO / "assets/config/themes/defaults/helixscreen.json"
-OUT = REPO / "firmware/helixscreen-esp32/main/boot_splash.png"
+OUT = REPO / "firmware/helixscreen-esp32/components/helixapp/boot_splash.png"
 
 LOGO_WIDTH = 400
 PALETTE_COLORS = 32
@@ -40,6 +43,8 @@ KMEANS_ITERATIONS = 30
 # The committed PNG against a fresh render of the logo, both reduced to the panel's
 # RGB565. The encoder reaches about 35.6 dB; a different logo lands far below this.
 MIN_PSNR_DB = 33.0
+# include/thumbnail_png_stream.h: kThumbnailMaxSide.
+FIRMWARE_MAX_SIDE = 640
 
 
 def background_rgb() -> tuple[int, int, int]:
@@ -105,6 +110,12 @@ def _rgb565(img: Image.Image) -> np.ndarray:
 
 def mismatch(png: bytes) -> str | None:
     """Why `png` is not the splash for the current logo and theme, or None."""
+    if png[:8] != b"\x89PNG\r\n\x1a\n" or png[12:16] != b"IHDR":
+        return "not a PNG"
+    width, height, depth, _, _, _, interlace = struct.unpack(">IIBBBBB", png[16:29])
+    if depth != 8 or interlace or max(width, height) > FIRMWARE_MAX_SIDE:
+        return (f"the firmware decodes 8-bit non-interlaced PNGs up to {FIRMWARE_MAX_SIDE} a "
+                f"side; this is {width}x{height}, {depth}-bit, interlace {interlace}")
     bg = background_rgb()
     expected = render_logo(bg)
     shown = Image.open(io.BytesIO(png))

@@ -43,3 +43,10 @@ def test_encoder_keeps_the_background_exact_and_the_logo_close():
     assert image.mode == "P"
     assert len(image.getpalette()) // 3 <= splash.PALETTE_COLORS
     assert splash.mismatch(data) is None
+
+
+def test_check_refuses_a_png_the_firmware_cannot_decode():
+    too_wide = Image.new("RGB", (splash.FIRMWARE_MAX_SIDE + 1, 10), splash.background_rgb())
+    buf = io.BytesIO()
+    too_wide.save(buf, "PNG")
+    assert "the firmware decodes" in splash.mismatch(buf.getvalue())

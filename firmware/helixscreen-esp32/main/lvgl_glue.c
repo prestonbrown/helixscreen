@@ -3,7 +3,7 @@
 
 #include "app_boot.h"
 #include "board_display.h"
-#include "boot_splash.h"
+#include "boot_splash_esp.h"
 #include "esp32s3/rom/cache.h"
 #include "esp_async_memcpy.h"
 #include "esp_attr.h"
