@@ -166,7 +166,7 @@ A printed (DIY) head can be drawn in the colors its owner printed it in (#2127),
 | EVA | The green shroud and duct arms | None | None |
 | MedusaHC | The navy cowl and ducts | The light grey tool plate, fin, filament block, idler arm and foot bar | The darker grey feeder plates, lever and motor plate |
 
-Their masks add 114 KB over the nine heads (from 6 KB for the EVA to 17 KB for the A4T).
+Their masks add 116 KB over the nine heads (from 8 KB for the EVA to 17 KB for the A4T).
 
 ## Adding a unit
 
