@@ -70,7 +70,7 @@ When a slot runs into trouble, HelixScreen shows it visually so you don't have t
 
 The card has a jog for the lane in the hub: pick **5 mm**, **10 mm** or **20 mm**, then tap **Retract** or **Feed**. The jog runs one move at a time, **Feed** is grayed out while the hub reads filament, **Retract** is grayed out once it reads clear, and the total travel in one dialog is capped. The jog row is hidden when HelixScreen can't tell which lane is in the hub. The buttons are:
 
-- **Load T<n>** (or **Load <lane>** when the lane has no tool number) - loads the refused lane. Grayed out until the hub reads clear, and also while the hub has no reading. It needs a hot nozzle.
+- **Load T<n>** (or **Load <lane>** when the lane has no tool number) - loads the refused lane. Grayed out until the hub reads clear, and also while the hub has no reading. If the nozzle is too cold to extrude, HelixScreen heats it first, says "Heating to ... before ...", and loads once it is hot.
 - **Eject <lane>** - pulls the lane that is in the hub back to its spool. Only shown when that lane is known.
 - **Recover** - runs `AFC_RESET`.
 
