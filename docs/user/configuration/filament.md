@@ -33,6 +33,36 @@ The external spool is not a setting. It is stored on the printer, in Moonraker's
 
 The temperatures behind each material preset are edited at **Settings > Printing > Material Temperatures** and saved with your filament overrides. The same screen's **Flow (mm³/s)** field is saved there as `max_volumetric_speed`, a limit from 0.5 to 100 mm³/s (see [Max flow](../guide/settings/printing.md#max-flow) and [Editing materials and brands by hand](../guide/settings/printing.md#editing-materials-and-brands-by-hand)). The four preset buttons on the temperature panel are stored in `preset_materials` (whole screen). Edit them from the screen.
 
+### Print cost
+
+The prices behind the cost HelixScreen shows for a print are set at **Settings > Printing > Print Cost** (see [Print Cost](../guide/settings/printing.md#print-cost)). They are stored in a `print_cost` section for the whole screen, except the printer's power draw, which belongs to each printer.
+
+| Key | Default | Values | What it does |
+|-----|---------|--------|--------------|
+| `print_cost.currency` | `"USD"` | a currency code from the **Currency** list | The currency of every price. A spool's own price in Spoolman is used when it has one. |
+| `print_cost.default_price_per_kg` | `0` | a price, `0` or more | The filament price per kilogram for any material without its own. **Any other material**. |
+| `print_cost.price_per_kg` | `{}` | an object of material name to price | The filament price per kilogram for each material, such as `{"PLA": 20}`. HelixScreen stores names in upper case. **FILAMENT PRICE PER KG**. |
+| `print_cost.price_per_kwh` | `0` | a price, `0` or more | The electricity price per kilowatt hour. **Price per kWh**. |
+| `printers.<id>.print_cost_watts` | `0` | watts, `0` or more | The average power the printer draws while printing. Electricity is added to the cost only when this and `price_per_kwh` are both above `0`. **Printer power**. |
+
+A negative or non-numeric price counts as `0`, which reads **Not set** on the screen.
+
+### Cold pull temperatures
+
+The cold pull guide at **Advanced > Cold Pull** keeps the soak and pull temperatures you choose, in the `cold_pull` section for the whole screen. Edit them from that screen.
+
+| Key | Default | Values | What it does |
+|-----|---------|--------|--------------|
+| `cold_pull.pla` | `{"soak": 230, "pull": 90}` | `soak` and `pull` in °C | The temperatures for PLA. |
+| `cold_pull.nylon` | `{"soak": 250, "pull": 140}` | the same | The temperatures for nylon. |
+| `cold_pull.cleaning` | `{"soak": 260, "pull": 100}` | the same | The temperatures for cleaning filament. |
+
+The soak must be at most 500, the pull at least 40, and the soak at least 60 above the pull. An entry that breaks these is ignored and the default is used.
+
+### Set by HelixScreen, leave alone
+
+`material_overrides` is a top-level section that earlier versions used for edits to material temperatures. HelixScreen moves its entries into the filament overlay (see [Editing materials and brands by hand](../guide/settings/printing.md#editing-materials-and-brands-by-hand)) when it starts and then removes the section. Do not add to it.
+
 ---
 
 ## Multi-filament systems

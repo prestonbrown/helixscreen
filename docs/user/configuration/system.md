@@ -20,6 +20,17 @@ A level given on the command line wins over the settings file. The order is `--l
 
 ---
 
+## G-code console
+
+These two keys are at the top level of the `console` section and are **per screen**. They are the toggles in the console's own settings: open **Advanced > G-code Console** and tap the gear icon.
+
+| Key | Default | Values | What it does |
+|-----|---------|--------|--------------|
+| `console.filter_temps` | `true` | `true` or `false` | Hides the periodic temperature status lines from the console. **Hide Temperature Reports**. |
+| `console.filter_firmware_noise` | `true` | `true` or `false` | Hides routine firmware chatter from the console. **Hide Firmware Noise**. |
+
+---
+
 ## Updates
 
 The update channel is in the `update` section. **Settings > Updates > Update Channel** changes it.
@@ -28,6 +39,7 @@ The update channel is in the `update` section. **Settings > Updates > Update Cha
 |-----|---------|--------|--------------|
 | `update.channel` | `0` | `0` Stable, `1` Beta, `2` Dev | Which releases HelixScreen offers. Stable and Beta come from HelixScreen's release servers and fall back to GitHub releases. Dev reads the dev channel from the same servers, with no GitHub fallback. |
 | `beta_features` (top level) | `false` | `true` or `false` | Turns on beta features. Always on under `--test`. You can also switch it by tapping the version button seven times in **Settings > Help & About > About**. See [Beta Features](../guide/beta-features.md). |
+| `update.auto_mode` | `1` | `0` Off, `1` Download and ask, `2` Install overnight | How HelixScreen handles a new release. `0` leaves it to you, `1` downloads it and asks before installing, and `2` also installs it overnight. **Settings > Updates > Automatic Updates**, where **Install overnight** is offered only on screens that can roll back a failed install. |
 
 The server addresses are **not** in `settings.json`. The updater installs whatever those addresses serve, and `settings.json` can be edited from the web, so they live in a separate file that only root can write: `/var/lib/helixscreen/update_urls.json`. HelixScreen ignores `r2_url` and `dev_url` in `settings.json` and logs a warning if it finds them.
 
@@ -49,6 +61,16 @@ The file is used only when it is owned by root or the user HelixScreen runs as, 
 sudo mkdir -p /var/lib/helixscreen && sudo chown root:root /var/lib/helixscreen && sudo chmod 755 /var/lib/helixscreen
 sudo install -o root -g root -m 644 update_urls.json /var/lib/helixscreen/update_urls.json
 ```
+
+### Set by HelixScreen, leave alone
+
+These top-level keys remember your answer to the offer to install the HelixScreen plugin. They have no menu row, and HelixScreen rewrites them itself.
+
+| Key | Default | What it does |
+|-----|---------|--------------|
+| `plugin_install_declined` | `false` | Set to `true` when you decline the offer for good, so it is not shown again. |
+| `plugin_prompt_snoozed_at` | `0` | The time, in Unix seconds, when you postponed the offer. The offer returns after 7 days. |
+| `plugin_prompt_unmeasured_starts` | `0` | Counts starts while the screen's clock is not trusted, so a postponed offer still returns after enough starts when 7 days cannot be measured. |
 
 ### Update reminders
 

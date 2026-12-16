@@ -38,6 +38,7 @@ You do not need to edit this by hand. **Settings > Connection > Printers** adds,
 | Key | Default | What it does |
 |-----|---------|--------------|
 | `printers.show_printer_switcher` | `false` | Shows a printer icon in the navigation bar for jumping between printers. Off by default because a single-printer setup does not need it. **Settings > Connection > Printers > Show Printer Switcher**. |
+| `appearance.start_on_dashboard` | `false` | Opens the Printers dashboard when HelixScreen starts, so you see every printer before picking one. It acts only when more than one printer is set up. Values `true` or `false`. **Settings > Connection > Start on Printers**. |
 
 ---
 
