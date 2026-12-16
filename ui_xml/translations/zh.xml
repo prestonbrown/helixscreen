@@ -1783,6 +1783,7 @@
   <translation tag="Every toolhead reads as docked." zh="所有工具头都显示为已停靠。"/>
   <translation tag="Every unit keeps its filament gripped" zh="每个单元都保持夹紧耗材"/>
   <translation tag="Everything else was saved. Change them in Spoolman." zh="其他内容均已保存。请在 Spoolman 中修改。"/>
+  <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" zh="其他内容均已保存。请使用字母、数字以及 + - _ . ( ) / 将材料重命名为不含空格的名称"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" zh="其他内容均已保存。请使用字母、数字、空格以及 + - _ . ( ) / 重命名材料"/>
   <translation tag="Everything&apos;s ready" zh="一切就绪"/>
   <translation tag="Excellent Accuracy" zh="精度极佳"/>
@@ -3543,6 +3544,7 @@
   <translation tag="Nothing was saved" zh="未保存任何内容"/>
   <translation tag="Nothing was saved and the heaters are off." zh="未保存任何内容，加热器已关闭。"/>
   <translation tag="Nothing was saved." zh="未保存任何内容。"/>
+  <translation tag="Nothing was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" zh="未保存任何内容。请使用字母、数字以及 + - _ . ( ) / 将材料重命名为不含空格的名称"/>
   <translation tag="Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" zh="未保存任何内容。请使用字母、数字、空格以及 + - _ . ( ) / 重命名材料"/>
   <translation tag="Notification" zh="通知"/>
   <translation tag="Notification History" zh="通知历史"/>

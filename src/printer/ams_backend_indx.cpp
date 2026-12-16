@@ -246,9 +246,8 @@ AmsError AmsBackendIndx::apply_user_edit(int slot_index, const SlotInfo& info) {
                      "without it",
                      backend_log_tag(), slot_index, info.material);
         if (err.success()) {
-            err = AmsErrorHelper::invalid_parameter("Material '" + info.material +
-                                                    "' cannot be recorded in INDX");
-            err.partially_applied = true;
+            err = AmsErrorHelper::material_not_sendable(info.material, /*rest_saved=*/true,
+                                                        /*one_word=*/true);
         }
         material_line.reset();
     }

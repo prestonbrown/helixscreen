@@ -1828,6 +1828,7 @@
   <translation tag="Every toolhead reads as docked." ru="Все печатающие головки числятся в доках."/>
   <translation tag="Every unit keeps its filament gripped" ru="Каждый блок держит свой филамент зажатым"/>
   <translation tag="Everything else was saved. Change them in Spoolman." ru="Всё остальное сохранено. Измените их в Spoolman."/>
+  <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" ru="Всё остальное сохранено. Переименуйте материал одним словом, используя буквы, цифры и + - _ . ( ) /"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" ru="Всё остальное сохранено. Переименуйте материал, используя буквы, цифры, пробелы и + - _ . ( ) /"/>
   <translation tag="Everything&apos;s ready" ru="Всё готово"/>
   <translation tag="Excellent Accuracy" ru="Отличная точность"/>
@@ -3591,6 +3592,7 @@
   <translation tag="Nothing was saved" ru="Ничего не сохранено"/>
   <translation tag="Nothing was saved and the heaters are off." ru="Ничего не сохранено, нагреватели выключены."/>
   <translation tag="Nothing was saved." ru="Ничего не сохранено."/>
+  <translation tag="Nothing was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" ru="Ничего не сохранено. Переименуйте материал одним словом, используя буквы, цифры и + - _ . ( ) /"/>
   <translation tag="Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" ru="Ничего не сохранено. Переименуйте материал, используя буквы, цифры, пробелы и + - _ . ( ) /"/>
   <translation tag="Notification" ru="Уведомление"/>
   <translation tag="Notification History" ru="История уведомлений"/>

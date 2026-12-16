@@ -1783,6 +1783,7 @@
   <translation tag="Every toolhead reads as docked." nl="Alle printkoppen worden als gedockt gezien."/>
   <translation tag="Every unit keeps its filament gripped" nl="Elke unit houdt zijn filament vast"/>
   <translation tag="Everything else was saved. Change them in Spoolman." nl="De rest is opgeslagen. Wijzig deze in Spoolman."/>
+  <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" nl="De rest is opgeslagen. Hernoem het materiaal tot één woord met letters, cijfers en + - _ . ( ) /"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" nl="De rest is opgeslagen. Hernoem het materiaal met letters, cijfers, spaties en + - _ . ( ) /"/>
   <translation tag="Everything&apos;s ready" nl="Alles is klaar"/>
   <translation tag="Excellent Accuracy" nl="Uitstekende nauwkeurigheid"/>
@@ -3543,6 +3544,7 @@
   <translation tag="Nothing was saved" nl="Er is niets opgeslagen"/>
   <translation tag="Nothing was saved and the heaters are off." nl="Er is niets opgeslagen en de verwarmingen zijn uit."/>
   <translation tag="Nothing was saved." nl="Er is niets opgeslagen."/>
+  <translation tag="Nothing was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" nl="Er is niets opgeslagen. Hernoem het materiaal tot één woord met letters, cijfers en + - _ . ( ) /"/>
   <translation tag="Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" nl="Er is niets opgeslagen. Hernoem het materiaal met letters, cijfers, spaties en + - _ . ( ) /"/>
   <translation tag="Notification" nl="Melding"/>
   <translation tag="Notification History" nl="Meldingsgeschiedenis"/>

@@ -1889,6 +1889,7 @@ translations:
   Every toolhead reads as docked.: 'Todos los cabezales figuran en su base.'
   Every unit keeps its filament gripped: "Cada unidad mantiene sujeto su filamento"
   Everything else was saved. Change them in Spoolman.: Todo lo demás se guardó. Cámbielos en Spoolman.
+  Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: 'Todo lo demás se guardó. Renombre el material con una sola palabra usando letras, dígitos y + - _ . ( ) /'
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: 'Todo lo demás se guardó. Renombre el material usando letras, dígitos, espacios y + - _ . ( ) /'
   Every object is set to skip, so there is nothing to print: 'Todos los objetos están marcados para omitir, no hay nada que imprimir'
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: Cada herramienta se toma y se aparca por turno. El cabezal queda vacío al final. Esto tarda unos minutos.
@@ -3683,6 +3684,7 @@ translations:
   Nothing was saved: No se guardó nada
   Nothing was saved and the heaters are off.: No se guardó nada y los calentadores están apagados.
   Nothing was saved.: 'No se guardó nada.'
+  Nothing was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: 'No se guardó nada. Renombre el material con una sola palabra usando letras, dígitos y + - _ . ( ) /'
   Nothing was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: 'No se guardó nada. Renombre el material usando letras, dígitos, espacios y + - _ . ( ) /'
   Notification: Notificación
   Notification History: Historial de notificaciones
