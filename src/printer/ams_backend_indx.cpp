@@ -108,7 +108,7 @@ void AmsBackendIndx::handle_status(const nlohmann::json& status) {
     auto update = indx::read_status(status);
     std::optional<int> resize;
     bool changed = false;
-    const bool paused = update && update->stop && print_paused();
+    const bool paused = update && print_paused();
     if (update) {
         std::lock_guard<std::mutex> lock(mutex_);
         const indx::Reading before = state_;
@@ -325,11 +325,15 @@ void AmsBackendIndx::track_stop_locked(const indx::Reading& before, bool paused)
                                    state_.last_pickup->tool >= 0 && state_.last_pickup->ok;
         const bool print_edge =
             before.printing && state_.printing && *before.printing != *state_.printing;
-        if (head_moved || pickup_passed || print_edge) {
+        // The frame that carried a connect-time stop can be read before
+        // the printer's own pause is; any frame after it is not.
+        const bool connect_stop_unpaused = stop_from_connect_ && before.stop && !paused;
+        if (head_moved || pickup_passed || print_edge || connect_stop_unpaused) {
             spdlog::info("{} INDX stop retired: {}", backend_log_tag(),
                          head_moved      ? "the tool on the head changed"
                          : pickup_passed ? "a later pickup passed its check"
-                                         : "a print started or ended");
+                         : print_edge    ? "a print started or ended"
+                                         : "it predates this connection");
             live_stop_.reset();
         }
     }
@@ -343,13 +347,15 @@ void AmsBackendIndx::track_stop_locked(const indx::Reading& before, bool paused)
     }
     // The first reading on a connection can be a stop from long ago; it is
     // news only while the pause it caused still holds.
-    if (!before.stop && !paused) {
-        spdlog::info("{} INDX's last stop predates this connection: {}", backend_log_tag(),
-                     stop.reason);
-        return;
+    stop_from_connect_ = !before.stop;
+    if (stop_from_connect_) {
+        spdlog::info("{} INDX's last stop came with the connection and stands only while the "
+                     "print is paused: {}",
+                     backend_log_tag(), stop.reason);
+    } else {
+        spdlog::warn("{} INDX stopped (check '{}', source '{}', tool {}): {}", backend_log_tag(),
+                     stop.check, stop.source, stop.tool, stop.reason);
     }
-    spdlog::warn("{} INDX stopped (check '{}', source '{}', tool {}): {}", backend_log_tag(),
-                 stop.check, stop.source, stop.tool, stop.reason);
     if (state_.last_pickup && state_.last_pickup->tool >= 0) {
         spdlog::info("{} Last pickup: tool {} {} {}", backend_log_tag(), state_.last_pickup->tool,
                      state_.last_pickup->ok ? "ok" : "failed", state_.last_pickup->reason);
@@ -510,6 +516,7 @@ void AmsBackendIndx::refresh_translated_texts() {
 }
 
 std::optional<helix::ErrorEvent> AmsBackendIndx::current_error() const {
+    const bool paused = print_paused();
     std::lock_guard<std::mutex> lock(mutex_);
     if (!contract_.recognized) {
         return helix::make_ams_fault_event(
@@ -528,7 +535,7 @@ std::optional<helix::ErrorEvent> AmsBackendIndx::current_error() const {
                                            lv_tr("Check the tool on the head"),
                                            indx::fault_reason(state_), build_recovery_actions());
     }
-    if (live_stop_) {
+    if (live_stop_ && (paused || !stop_from_connect_)) {
         // INDX's own sentence; an extension that stopped it is named first.
         const indx::StopRecord& stop = *live_stop_;
         std::string detail = stop.reason;

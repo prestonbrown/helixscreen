@@ -799,6 +799,18 @@ TEST_CASE_METHOD(IndxFixture,
     idle.feed(json{{"indx_api", {{"stop", stop_record("T1 did not seat", 100.0)}}}});
     CHECK_FALSE(idle.current_error().has_value());
 
+    SECTION("the pause read after the frame that carried it") {
+        idle.paused = true;
+        const auto err = idle.current_error();
+        REQUIRE(err.has_value());
+        CHECK(err->detail == "T1 did not seat");
+    }
+    SECTION("a later frame read while not paused retires it") {
+        idle.feed(screen_frame({{"latch", "locked"}}));
+        idle.paused = true;
+        CHECK_FALSE(idle.current_error().has_value());
+    }
+
     SuiteIndx held;
     held.paused = true;
     held.set_discovery(discover(suite_objects()));
