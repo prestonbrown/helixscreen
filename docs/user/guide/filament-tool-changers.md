@@ -1,6 +1,6 @@
 # Tool Changers
 
-Printers with one toolhead or hot end per slot: the Snapmaker U1, MedusaHC, Bondtech INDX, VRTX and the Creator 5. Back to [Filament Management](filament.md).
+Printers with one toolhead or hot end per slot: the Snapmaker U1, MedusaHC, Bondtech INDX, VRTX, the Creator 5 and the WonderMaker ZR Ultra-S. Back to [Filament Management](filament.md).
 
 ---
 

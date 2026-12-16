@@ -192,6 +192,23 @@ For screen sharing on other printers, see [Screen Sharing](screen-sharing.md).
 
 ---
 
+### WonderMaker ZR Ultra-S
+
+An enclosed four-head tool changer with a chamber heater. HelixScreen runs on the printer's built-in 800x480 screen in place of the stock screen program. Needs HelixScreen 1.2.0-alpha.12 or newer.
+
+**What works:**
+- **Four toolheads**: pick up and park a head from the screen, and see which head is mounted, which are docked and which have filament
+- **Load and Unload per head**, also for a docked head, if the printer has the macros from [wondermaker-zr-ultra-s-fixes](https://github.com/GHswitt/wondermaker-zr-ultra-s-fixes). The stock macros don't pick up the head first, so without the fixes **Pick up...** and **Park** take the place of these buttons. With the fixes, HelixScreen refuses to change heads, load or unload while a print is paused, because each of these can swap the head in the middle of the job
+- **Tool offsets** from the printer's own calibration are shown. HelixScreen doesn't change them
+- **Bed mesh** runs the printer's own leveling, and the **Z offset calibration** asks for the first head, which carries the bed probe
+- **Print start steps** by name: heating, cleaning, homing, bed mesh
+
+**Requirements:** stock firmware; SSH is on by default. The stock screen also runs the end of each print and starts Klipper at boot, so follow [Installing on the ZR Ultra-S](install-zr-ultra-s.md).
+
+**Status:** Community. One owner runs it on firmware System 1.1.13. The ZR Ultra without the chamber heater has not been tried and is not recognized as this model.
+
+---
+
 ### Anycubic Kobra + ACE Pro, and Sovol SV06 ACE
 
 The **Anycubic ACE Pro** filament system is integrated on the Kobra 2 Pro, Kobra 3, Kobra 3 V2, Kobra 3 Max, Kobra S1 and Kobra S1 Max, and on the Sovol SV06 ACE. These usually run community firmware, with HelixScreen on the printer or on a separate screen.
