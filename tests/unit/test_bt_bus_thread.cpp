@@ -270,9 +270,16 @@ TEST_CASE("BusThread post-loop drain breaks promises before destructor", "[bt][b
     auto bt = std::make_unique<BusThread>(nullptr);
     bt->start();
 
-    // Block the worker on a slow item so the next submits sit in the queue.
-    auto slow = bt->submit([](sd_bus*) { std::this_thread::sleep_for(50ms); });
-    std::this_thread::sleep_for(5ms); // ensure worker picked up `slow`
+    // Block the worker on a slow item so the next submits sit in the queue. A
+    // worker that has not dequeued `slow` when stop() lands breaks its promise
+    // too, so wait until it is running.
+    std::promise<void> started;
+    auto slow_running = started.get_future();
+    auto slow = bt->submit([&started](sd_bus*) {
+        started.set_value();
+        std::this_thread::sleep_for(50ms);
+    });
+    slow_running.wait();
 
     std::vector<std::future<void>> pending;
     for (int i = 0; i < 5; ++i) {
