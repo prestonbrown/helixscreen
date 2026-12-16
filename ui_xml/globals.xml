@@ -692,6 +692,18 @@
     <px name="button_height_xlarge" value="80"/>
     <px name="button_height_xxlarge" value="96"/>
 
+    <!-- disc_icon_size: the icon in a round button as tall as button_height
+         (the navbar E-stop and drying discs, the camera and timelapse E-stops).
+         It keeps the glyph's ink near half the disc at every breakpoint; the
+         icon_font_* table below sets what each size name draws there. -->
+    <string name="disc_icon_size_micro" value="sm"/>
+    <string name="disc_icon_size_tiny" value="md"/>
+    <string name="disc_icon_size_small" value="md"/>
+    <string name="disc_icon_size_medium" value="md"/>
+    <string name="disc_icon_size_large" value="lg"/>
+    <string name="disc_icon_size_xlarge" value="md"/>
+    <string name="disc_icon_size_xxlarge" value="md"/>
+
     <!-- modal_button_height: a dialog's footer button row (modal_button_row and
          the hand-built footers shaped like it). A dialog's confirm/cancel pair is
          the one control the user must hit, so at 480x272 it stands taller than
