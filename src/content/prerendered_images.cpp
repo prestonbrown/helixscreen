@@ -97,23 +97,47 @@ void announce_tier_once(int size) {
 
 } // namespace
 
+namespace {
+
+std::string prerendered_tier_path(const std::string& art_name, int px) {
+    return "assets/images/printers/prerendered/" + art_name + "-" + std::to_string(px) + ".bin";
+}
+
+/// The prerendered .bin to draw `art_name` with: the tier the display asked for,
+/// else the sharpest other installed tier, so an install that carries only one
+/// tier still draws. Empty when no tier is installed.
+std::string find_prerendered_tier(const std::string& art_name, int size) {
+    std::string exact = prerendered_tier_path(art_name, size);
+    if (prerendered_exists(exact)) {
+        return exact;
+    }
+    static const int kTierSizes[] = {300, 150}; // largest first
+    for (int px : kTierSizes) {
+        if (px == size) {
+            continue;
+        }
+        std::string alt = prerendered_tier_path(art_name, px);
+        if (prerendered_exists(alt)) {
+            spdlog::debug("[Prerendered] {}: no {}px render, using {}px", art_name, size, px);
+            return alt;
+        }
+    }
+    return {};
+}
+
+} // namespace
+
 std::string get_prerendered_printer_path(const std::string& printer_name, int screen_width) {
     int size = get_printer_image_size(screen_width);
     announce_tier_once(size);
 
-    // Path relative to install directory
-    std::string path = "assets/images/printers/prerendered/";
-    path += printer_name;
-    path += "-";
-    path += std::to_string(size);
-    path += ".bin";
-
-    if (prerendered_exists(path)) {
-        spdlog::debug("[Prerendered] {} -> {}", printer_name, path);
-        return asset_component_uri(path);
+    // Relative to the install directory: tier render, then the full-resolution PNG.
+    std::string bin = find_prerendered_tier(printer_name, size);
+    if (!bin.empty()) {
+        spdlog::debug("[Prerendered] {} -> {}", printer_name, bin);
+        return asset_component_uri(bin);
     }
 
-    // Fall back to original PNG, but verify it exists
     std::string png_path = "assets/images/printers/" + printer_name + ".png";
     if (prerendered_exists(png_path)) {
         // A render dir that exists but lacks THIS printer is partial coverage, and
@@ -121,22 +145,21 @@ std::string get_prerendered_printer_path(const std::string& printer_name, int sc
         // spoke once in announce_tier_once(); repeating it per printer buries it.
         if (prerendered_exists("assets/images/printers/prerendered") &&
             first_mention(printer_name + "-" + std::to_string(size))) {
-            spdlog::warn("[Prerendered] No {}px render for '{}' - decoding {} at full "
-                         "resolution on every repaint. Expected {}",
-                         size, printer_name, png_path, path);
+            spdlog::warn("[Prerendered] No render for '{}' - decoding {} at full resolution on "
+                         "every repaint. Expected {}",
+                         printer_name, png_path, prerendered_tier_path(printer_name, size));
         }
         spdlog::debug("[Prerendered] {} -> {} (full-resolution PNG)", printer_name, png_path);
         return asset_component_uri(png_path);
     }
 
-    // Neither prerendered nor PNG exists — fall back to generic
+    // Neither prerendered nor PNG exists: the generic frame, by the same rule.
     if (first_mention("generic:" + printer_name)) {
         spdlog::warn("[Prerendered] No artwork for '{}' - showing the generic CoreXY frame",
                      printer_name);
     }
-    std::string generic_bin =
-        "assets/images/printers/prerendered/generic-corexy-" + std::to_string(size) + ".bin";
-    if (prerendered_exists(generic_bin)) {
+    std::string generic_bin = find_prerendered_tier("generic-corexy", size);
+    if (!generic_bin.empty()) {
         return asset_component_uri(generic_bin);
     }
     return asset_component_uri("assets/images/printers/generic-corexy.png");

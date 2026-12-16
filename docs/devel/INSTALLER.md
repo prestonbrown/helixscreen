@@ -1009,9 +1009,12 @@ The installer tracks what it disabled in `$INSTALL_DIR/config/.disabled_services
 systemd:KlipperScreen
 sysv-chmod:/etc/init.d/S80klipperscreen
 sysv-chmod:/etc/init.d/S40xorg
+systemd-enabled:klipper.service
 ```
 
-The uninstaller reads this file and reverses each action (systemd enable, chmod +x). It is in `HELIX_USER_CONFIG_FILES`, so it lives in `printer_data/config/helixscreen/` and survives zip updates through the config symlink.
+`systemd-enabled` is the one entry for a unit the install turned *on*. Some vendors ship `klipper.service` disabled and let their screen client start Klipper (WonderMaker's `makerbase-client`), so when a screen UI was taken down and Klipper is running from a disabled unit, `enable_klipper_at_boot` enables it. Uninstall disables it again: that client scans the CAN bus at boot for toolheads Klipper has not claimed, so Klipper must not start before it.
+
+The uninstaller reads this file and reverses each action (systemd enable, systemd disable for `systemd-enabled`, chmod +x). It is in `HELIX_USER_CONFIG_FILES`, so it lives in `printer_data/config/helixscreen/` and survives zip updates through the config symlink.
 
 ---
 

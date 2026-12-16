@@ -161,7 +161,8 @@ class FilamentPanel : public PanelBase {
 
   public:
     /// How long a filament operation may run before the panel gives up on it
-    /// (a purge or extrude at a slow feedrate).
+    /// (a purge or extrude at a slow feedrate). Backend operations get
+    /// IMoonrakerAPI::kAmsOperationTimeoutMs instead.
     static constexpr uint32_t kOperationTimeoutMs = 120000;
 
     /**

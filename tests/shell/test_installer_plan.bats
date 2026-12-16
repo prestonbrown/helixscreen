@@ -388,6 +388,37 @@ _cp_setup() {
     [ ! -e "$TMP_DIR" ]
 }
 
+@test "confirm_point lists the klipper.service enable the install will make" {
+    _cp_setup
+    DRY_RUN=true
+    COMPETING_UIS_FOUND=makerbase-client
+    mock_command_script "systemctl" '
+case "$1 $2" in
+    "is-active --quiet") exit 0 ;;
+    "is-enabled klipper.service") echo disabled; exit 1 ;;
+esac
+exit 3'
+    run confirm_point pi v1.2.3
+    [ "$status" -eq 0 ]
+    contains "Disable    makerbase-client" "$output"
+    contains "Enable     klipper.service" "$output"
+}
+
+@test "confirm_point lists no klipper.service enable for a screen UI the owner chose" {
+    _cp_setup
+    DRY_RUN=true
+    COMPETING_UIS_FOUND=KlipperScreen
+    mock_command_script "systemctl" '
+case "$1 $2" in
+    "is-active --quiet") exit 0 ;;
+    "is-enabled klipper.service") echo disabled; exit 1 ;;
+esac
+exit 3'
+    run confirm_point pi v1.2.3
+    [ "$status" -eq 0 ]
+    lacks "klipper.service" "$output"
+}
+
 @test "confirm_point with no terminal continues, closes Checked system and opens the log" {
     _cp_setup
     UI_TTY=0

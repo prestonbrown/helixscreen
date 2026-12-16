@@ -602,7 +602,7 @@ void FilamentPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     // End the operation guard when the AMS action reaches a terminal state. IDLE
     // means the backend finished; ERROR means it gave up — AFC's stuck-action
     // backstop resolves to ERROR and nothing else, so accepting only IDLE left the
-    // guard armed and the button spinning until the 120s timeout (#1183).
+    // guard armed and the button spinning until the guard's timeout (#1183).
     ams_action_observer_ = observe<int>(
         AmsState::instance().get_ams_action_subject(), this,
         [](FilamentPanel* self, int action) {
@@ -2850,7 +2850,11 @@ helix::ui::FilamentOpSurface FilamentPanel::op_surface(FilamentOp op) {
     surface.param_policy = helix::ui::ParamPolicy::Prompt;
 
     surface.on_begin = [this, op](const helix::ui::FilamentOpPlan& plan) {
-        begin_operation_guard();
+        // One backend op can home, change tools, heat, feed and wipe, so it gets
+        // as long as the backend gives its own G-code.
+        begin_operation_guard(plan.tier == helix::ui::FilamentTier::AmsBackend
+                                  ? IMoonrakerAPI::kAmsOperationTimeoutMs
+                                  : kOperationTimeoutMs);
         // backend_op_active_ gates ams_action_observer_ so it completes ONLY
         // backend ops; a macro or fallback finishes on its own reply instead,
         // and letting the observer claim those would end the guard on an

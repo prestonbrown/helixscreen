@@ -39,6 +39,7 @@ HelixScreen works with any Klipper printer that runs Moonraker. This table gives
 | Elegoo Centauri Carbon | **Tested** | Needs [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware 26.07.0 or newer |
 | Elegoo Centauri Carbon 2 | **Preliminary** | Recognized on OpenCentauri COSMOS, CANVAS included; not yet tested on the printer. See [Installing on the Centauri Carbon 2](guide/install-cc2.md) |
 | Snapmaker U1 (SnapSwap) | **Tested** | Needs SSH: stock firmware 1.2 or newer with its **Root access** option, or PAXX Extended Firmware. Tested on PAXX 1.2.x to 1.4.x; the stock-firmware path has not been checked on a real stock printer. Reinstall after a firmware update |
+| WonderMaker ZR Ultra-S | **Community** | Four-head tool changer. Works on stock firmware from HelixScreen 1.2; Load and Unload per head need changed printer macros. See [Installing on the ZR Ultra-S](guide/install-zr-ultra-s.md) |
 | QIDI Q2 / Plus 5 / Max 4 | **Supported** | Stock firmware works, as do FreeDi and FreeQIDI. The Plus 4 and the 3-series models (X-Smart 3, X-Plus 3, X-Max 3, Q1 Pro) have a serial display, so on those HelixScreen can only run as a remote screen |
 | Anycubic Kobra 2 Pro / Kobra 3 / 3 V2 / 3 Max / S1 / S1 Max, Sovol SV06 ACE | **Community** | Needs community firmware such as [Rinkhals](https://github.com/jbatonnet/Rinkhals). The ACE Pro is supported. Not yet tested on the team's hardware |
 | Sovol SV06 / SV08 | **Tested** | |

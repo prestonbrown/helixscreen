@@ -72,7 +72,8 @@ WAYLAND_COMPOSITORS="cage weston labwc sway wayfire"
 DISPLAY_MANAGERS="lightdm gdm3 gdm sddm xdm nodm slim"
 
 # Record a disabled service for later re-enablement
-# Args: $1 = type ("systemd", "systemd-dropin" or "sysv-chmod"), $2 = target (service name or script path)
+# Args: $1 = type ("systemd", "systemd-dropin", "systemd-enabled" or "sysv-chmod"),
+#       $2 = target (service name or script path)
 record_disabled_service() {
     local type="$1"
     local target="$2"
@@ -121,6 +122,8 @@ competing_ui_dropin() {
 # Units taken down in this run, by resolved Id: gdm3 is an alias of
 # gdm.service on Debian, and both names must land on the one real unit.
 _TAKEN_DOWN_UNITS=""
+# 1 once a vendor stock screen unit is among them.
+_TAKEN_DOWN_STOCK_UI=""
 
 # Stop and disable a competing systemd unit, and add a drop-in that refuses
 # to start it while HelixScreen is installed. disable only removes the wants
@@ -140,6 +143,7 @@ _take_down_unit() {
     case "$unit" in *.*) ;; *) unit="$unit.service" ;; esac
     case " $_TAKEN_DOWN_UNITS " in *" $unit "*) return 0 ;; esac
     _TAKEN_DOWN_UNITS="$_TAKEN_DOWN_UNITS $unit"
+    _is_vendor_stock_ui_unit "$unit" && _TAKEN_DOWN_STOCK_UI=1
 
     dropin=$(competing_ui_dropin "$unit")
     if $SUDO mkdir -p "$(dirname "$dropin")" 2>/dev/null \
@@ -154,6 +158,63 @@ _take_down_unit() {
     $SUDO systemctl disable "$unit" 2>/dev/null || true
     record_disabled_service "$record" "$unit"
     $SUDO systemctl reset-failed "$unit" 2>/dev/null || true
+}
+
+# Vendor stock screen units whose client starts Klipper itself: WonderMaker
+# (and QIDI firmware 1.1.x) ship klipper.service disabled and let
+# makerbase-client run `systemctl restart klipper` after its own boot steps.
+VENDOR_STOCK_UI_UNITS="makerbase-client qidi-client"
+
+# True when $1 (a unit name, with or without .service) is the vendor's own
+# stock screen: a name from VENDOR_STOCK_UI_UNITS, or a unit whose ExecStart
+# runs the QIDI client. KlipperScreen, GuppyScreen and the like are the
+# owner's choice and are never the vendor's.
+_is_vendor_stock_ui_unit() {
+    local name="${1%.service}" known
+    for known in $VENDOR_STOCK_UI_UNITS; do
+        [ "$name" = "$known" ] && return 0
+    done
+    _qidi_stock_ui_units | grep -qxF "$name.service"
+}
+
+# True when klipper.service runs but is disabled: the sign that a stock screen
+# client is what starts it. Disabled and stopped is the owner's choice.
+_klipper_runs_without_boot_start() {
+    systemctl is-active --quiet klipper.service 2>/dev/null || return 1
+    [ "$(systemctl is-enabled klipper.service 2>/dev/null)" = "disabled" ]
+}
+
+# True when the install will enable klipper.service: the plan's Enable row is
+# decided here from the names detect_competing_uis found.
+# Reads: COMPETING_UIS_FOUND
+klipper_boot_enable_planned() {
+    local ui
+    [ "$INIT_SYSTEM" = "systemd" ] || return 1
+    for ui in ${COMPETING_UIS_FOUND:-}; do
+        _is_vendor_stock_ui_unit "$ui" && _klipper_runs_without_boot_start && return 0
+    done
+    return 1
+}
+
+# Enable klipper.service when the vendor's own stock screen UI was just taken
+# down, so Klipper keeps starting at boot without the client that started it.
+#
+# Recorded as systemd-enabled, so uninstall disables the unit again. Klipper must
+# not start ahead of the returning client: its boot scan of the CAN bus counts
+# only the toolheads Klipper has not claimed yet, and rewrites printer.cfg when
+# that count differs from the configured one.
+enable_klipper_at_boot() {
+    [ "$INIT_SYSTEM" = "systemd" ] || return 0
+    [ "$_TAKEN_DOWN_STOCK_UI" = "1" ] || return 0
+    _klipper_runs_without_boot_start || return 0
+
+    log_info "Enabling klipper.service, so Klipper starts at boot without the stock screen UI..."
+    if $SUDO systemctl enable klipper.service 2>/dev/null; then
+        record_disabled_service "systemd-enabled" "klipper.service"
+    else
+        log_warn "Could not enable klipper.service, so Klipper will not start at the next boot."
+        log_warn "Run: sudo systemctl enable klipper.service"
+    fi
 }
 
 # True when this installer runs inside a desktop session, where stopping the
@@ -938,6 +999,8 @@ stop_competing_uis() {
     stop_wayland_compositors
 
     stop_display_managers
+
+    enable_klipper_at_boot
 
     if [ "$found_any" = true ]; then
         log_info "Waiting for competing UIs to stop..."

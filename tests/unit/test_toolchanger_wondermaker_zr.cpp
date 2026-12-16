@@ -5,7 +5,7 @@
  * @brief The WonderMaker ZR Ultra row: detection, swap commands, the carriage
  *        and switch readings, the gated per-head load/unload, and its tool offsets.
  *
- * Object names are the stock ZR Ultra S's (Makerbase Klipper, System 1.1.13):
+ * Object names are the stock ZR Ultra-S's (Makerbase Klipper, System 1.1.13):
  * custom_hall on the carriage, save_variables `current_extruder` (99 = none),
  * and per tool board `filament_switch_sensor docked<n>` / `filament<n>`.
  */
@@ -29,7 +29,7 @@ using helix::test::ToolChangerHelper;
 
 namespace {
 
-/// A stock ZR Ultra S. @p mounting_load adds the marker a config sets when its
+/// A stock ZR Ultra-S. @p mounting_load adds the marker a config sets when its
 /// LOAD_FILAMENT / UNLOAD_FILAMENT mount the head themselves.
 PrinterDiscovery zr_discovery(bool mounting_load = false) {
     json objects = json::array({"custom_hall",

@@ -2057,8 +2057,8 @@
     "expect": "FlashForge Creator 5"
   },
   {
-    "name": "WonderMaker ZR Ultra S (custom_hall, heated chamber, air filter fan)",
-    "note": "Object names of a stock ZR Ultra S (Makerbase Klipper, System 1.1.13), as test_toolchanger_wondermaker_zr.cpp lists them; fan names as its preset maps them.",
+    "name": "WonderMaker ZR Ultra-S (custom_hall, heated chamber, air filter fan)",
+    "note": "Object names of a stock ZR Ultra-S (Makerbase Klipper, System 1.1.13), as test_toolchanger_wondermaker_zr.cpp lists them; fan names as its preset maps them.",
     "hardware": {
       "heaters": ["extruder", "extruder1", "extruder2", "extruder3", "heater_bed", "heater_generic chamber"],
       "sensors": [],
@@ -2070,10 +2070,10 @@
       "kinematics": "corexy",
       "objects_reported": true
     },
-    "expect": "WonderMaker ZR Ultra S"
+    "expect": "WonderMaker ZR Ultra-S"
   },
   {
-    "name": "WonderMaker ZR Ultra S on its chamber heater alone",
+    "name": "WonderMaker ZR Ultra-S on its chamber heater alone",
     "note": "The S fingerprint without the air filter fan: the chamber heater by itself names the S.",
     "hardware": {
       "heaters": ["extruder", "extruder1", "extruder2", "extruder3", "heater_bed", "heater_generic chamber"],
@@ -2086,11 +2086,11 @@
       "kinematics": "corexy",
       "objects_reported": true
     },
-    "expect": "WonderMaker ZR Ultra S"
+    "expect": "WonderMaker ZR Ultra-S"
   },
   {
     "name": "WonderMaker ZR Ultra (custom_hall, no chamber heater)",
-    "note": "The ZR Ultra S fingerprint above minus the heated chamber (heater, heater fans) and the air filter fan: the open-frame model runs the same Makerbase Klipper.",
+    "note": "The ZR Ultra-S fingerprint above minus the heated chamber (heater, heater fans) and the air filter fan: the open-frame model runs the same Makerbase Klipper.",
     "hardware": {
       "heaters": ["extruder", "extruder1", "extruder2", "extruder3", "heater_bed"],
       "sensors": [],

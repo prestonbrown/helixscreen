@@ -413,7 +413,7 @@ print start, so it keeps the GcodeRewrite remap and is sent no map.
 
 ## WonderMaker ZR Ultra
 
-The WonderMaker ZR Ultra / ZR Ultra S is a four-head tool changer on Makerbase's Klipper
+The WonderMaker ZR Ultra / ZR Ultra-S is a four-head tool changer on Makerbase's Klipper
 (host `TM-T1`, an RK3308 board with an 800x480 panel). It has no klipper-toolchanger and no
 `[toolchanger]` object: its own `T<n>` macros swap the heads (slot n, through the firmware's
 `box_modify_t<n>` slot mapping) and `PARK_CURRENT_TOOL` docks the mounted one. Each head has its

@@ -106,6 +106,8 @@ confirm_point() { # platform version
         "$(display_path "${INSTALL_DIR:-}"), its settings and config backups, thumbnail caches (--clean)"
     [ -n "$_cp_libs" ] && plan_set Libraries "$_cp_libs (apt)"
     [ -n "${COMPETING_UIS_FOUND:-}" ] && plan_set Disable "$COMPETING_UIS_FOUND"
+    klipper_boot_enable_planned && plan_set Enable \
+        "klipper.service (runs now but not at boot; the stock screen UI started it; --uninstall disables it again)"
     [ -n "$_cp_add" ] && plan_set Add "$_cp_add"
     [ -n "${KIAUH_WRITE_SKIPPED:-}" ] && plan_set KIAUH \
         "found at $(display_path "$KIAUH_WRITE_SKIPPED"), not writable without sudo: extension skipped"
