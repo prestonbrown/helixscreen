@@ -214,6 +214,8 @@ Ignore the `.aab` file on the release page. It is for publishing to Google Play 
 - **It asks for very little:** network access, permission to keep the screen awake while you watch a print, and permission to start when the device boots, which it only uses in kiosk mode (below). No location, storage, contacts or camera.
 - **Updating means installing the new APK over the old one.** **Settings > Updates** tells you when a new version is out; installing it opens the release page, where you download the new APK.
 - **Your settings survive updates.** Installing a new APK over the old one keeps your settings and never overwrites a theme you made or edited. When Android's backup is on, your HelixScreen settings are backed up with the rest of the phone and come back on a new device restored from it.
+- **Android TV works too.** HelixScreen appears in the TV's app row. Arrows on the remote or a D-pad move between controls, and Back goes back one step.
+- **If connecting says "Local network access is off",** Android is blocking HelixScreen from your network. Allow HelixScreen's **Nearby devices** permission in Android's app settings.
 - **Foldables and unusual screen shapes** can show layout quirks when the device folds or resizes. Reports with a screenshot are welcome.
 - **Power controls reach the printer only.** An Android app cannot shut down or restart the device it runs on, so the Shutdown/Reboot widget and the power rows of the Advanced screen act on the printer alone, with no Screen or Both choice. Moonraker power devices, such as smart plugs, work too.
 
