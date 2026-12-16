@@ -2,9 +2,9 @@
 """Qidi X-Plus 3, X-Smart 3 and X-Max 3: the stock head, a silver sheet-metal front cover over a silver-white shell.
 The cover carries a round grille in its upper middle (six dark slots around a solid centre, split by six spokes),
 four curved slots on a wider circle, a small round hole between each pair of them, and plain metal below. Its
-lower corners chamfer in over the two cooling ducts. The ducts run the head's full width and depth either side
-of a notch at the bottom center where the nozzle sits, filling the chamfered corners; the cover wraps their inner
-fronts and curves back under the head. The top is open over the hotend and the right side carries vent slots.
+lower corners chamfer in at 45 degrees to the narrower section of the two cooling ducts, either side of a notch at
+the bottom center where the nozzle sits. The whole outline, chamfers, ducts and notch, runs straight back the
+head's full depth. The top is open over the hotend and the right side carries vent slots.
 
 The outline is measured in pixels off a straight-on photo of the head (855 x 1083) whose own cover is a printed
 replacement; its outline, ducts and depth agree with the stock X-Max 3 photos (the ducts span 0.68 of the
@@ -33,7 +33,8 @@ def _row(row):
     return FRONT_TOP + (row - FRONT_TOP) * STRETCH
 
 
-BASE_ROW = _row(955)  # the ducts' floor
+FLOOR = 955
+BASE_ROW = _row(FLOOR)  # the ducts' floor
 PX = 1.0 / (BASE_ROW - FRONT_TOP)
 
 
@@ -54,16 +55,10 @@ def mirror_half(left):
 
 HALF = 310
 CORNER_R = 14
-# The shell's left half: the top edge, the side, the chamfer in to the ducts' width.
-DUCT_HALF, BEND_ROW = 211, 866
-SHELL = [(0, FRONT_TOP), (HALF, FRONT_TOP), (HALF, 718), (219, 815), (DUCT_HALF, 835), (DUCT_HALF, BEND_ROW), (0, BEND_ROW)]
-# Below BEND_ROW the face curves back under the head, reaching the ducts' underside BEND_DEPTH behind the front.
-BEND_DEPTH, BEND_STEPS = 120, 10
-# The ducts' fronts in the chamfered corners sit this far behind the cover, in its shadow, so the chamfer shows.
-DUCT_RECESS = 16
-NOTCH_HALF, NOTCH_TOP = 73, 922
-# The curve's front-facing top in the face's color, turning to the photo's darkest band where it faces down.
-BEND_DARK = "#8f9190"
+# The shell's left half: the top edge, the side, the chamfer in to the ducts' width, the ducts, the notch.
+DUCT_HALF, NOTCH_HALF, NOTCH_TOP = 211, 73, 922
+SHELL = [(0, FRONT_TOP), (HALF, FRONT_TOP), (HALF, 718), (219, 815), (DUCT_HALF, 835), (DUCT_HALF, FLOOR),
+         (NOTCH_HALF, FLOOR), (NOTCH_HALF, NOTCH_TOP), (0, NOTCH_TOP)]
 
 # The cover's grille: six slots between an inner and an outer circle, split by spokes of constant width.
 GRILLE_ROW, GRILLE_IN, GRILLE_OUT, SPOKE_W, GRILLE_SLOTS = 394, 120, 182, 28, 6
@@ -87,11 +82,17 @@ TIP = (0.0, _y(TIP_DEPTH), (BASE_ROW - _row(TIP_ROW)) * PX)
 ENTRY = (0.0, _y(200), (BASE_ROW - FRONT_TOP) * PX)
 
 
-def _shell(d):
+def _outline(d):
     outline = mirror_half(SHELL)
-    if d.detail:
-        outline = rounded(outline, CORNER_R * PX)
-    d.solid(outline, 0.0, _y(DEPTH), SHELL_SIDE, bevel=_y(CORNER_R), amb=0.85, dif=0.3, spec=0.0)
+    return rounded(outline, CORNER_R * PX) if d.detail else outline
+
+
+def _body(d):
+    d.solid(_outline(d), 0.0, _y(DEPTH), SHELL_SIDE, bevel=_y(CORNER_R), amb=0.85, dif=0.3, spec=0.0)
+
+
+def _front(d):
+    outline = _outline(d)
     d.scene.poly([(x, -0.0005, z) for x, z in outline], SHELL_FRONT)
     # The top opening and the fitting inside it.
     z_top = (BASE_ROW - FRONT_TOP) * PX
@@ -106,60 +107,6 @@ def _shell(d):
         for k in range(VENTS):
             y0 = _y(VENT_FIRST + k * VENT_PITCH)
             d.scene.poly([(x, y0, z0), (x, y0 + _y(VENT_W), z0), (x, y0 + _y(VENT_W), z1), (x, y0, z1)], VENT)
-
-
-def _mix(c0, c1, t):
-    p, q = (int(c0[i:i + 2], 16) for i in (1, 3, 5)), (int(c1[i:i + 2], 16) for i in (1, 3, 5))
-    return "#" + "".join(f"{round(u + (v - u) * t):02x}" for u, v in zip(p, q))
-
-
-def _bend_profile():
-    """The underside curve as (depth, height, angle 0..1) from the front face down to the ducts' floor.
-
-    One sample falls on the notch's top, so the curve splits there into the full width and the two ducts."""
-    z0, z1 = _px(0, BEND_ROW)[1], 0.0
-    rz, ry = z0 - z1, _y(BEND_DEPTH)
-    split = math.asin((_px(0, BEND_ROW)[1] - _px(0, NOTCH_TOP)[1]) / rz)
-    angles = sorted({split} | {math.pi / 2 * i / BEND_STEPS for i in range(BEND_STEPS + 1)})
-    return [(ry * (1 - math.cos(t)), z0 - rz * math.sin(t), t / (math.pi / 2)) for t in angles], z0 - rz * math.sin(split)
-
-
-def _notch_wall(d):
-    """The left duct's inner wall, seen through the notch, in the shadow under the head; the shell hides its far end."""
-    profile, z_notch = _bend_profile()
-    back, n = _y(DEPTH), NOTCH_HALF * PX
-    wall = [(y, z) for y, z, _ in profile if z <= z_notch + 1e-9] + [(back, profile[-1][1]), (back, z_notch)]
-    d.facet([(-n, y, z) for y, z in wall], BEND_DARK, amb=0.85, dif=0.3, spec=0.0)
-
-
-def _ducts(d):
-    """The cover's lower edge curving back under the head, and the two ducts it runs into, full width and depth."""
-    profile, z_notch = _bend_profile()
-    back, w, n, side, r = _y(DEPTH), DUCT_HALF * PX, NOTCH_HALF * PX, HALF * PX, _y(DUCT_RECESS)
-    floor = profile[-1][1]
-    under = _px(0, 718)[1]
-    bend = profile[0][1]
-    # The front strip the shell's rounded corners leave, then each duct's front in the chamfered corner.
-    top = _px(0, BEND_ROW - CORNER_R)[1]
-    d.scene.poly([(-w, -0.0005, top), (w, -0.0005, top), (w, -0.0005, bend), (-w, -0.0005, bend)], SHELL_FRONT)
-    corner = [_px(HALF, 718), _px(219, 815), _px(DUCT_HALF, 835), (w, bend), (side, bend)]
-    for sign in (-1, 1):
-        d.scene.poly([(sign * x, r, z) for x, z in corner], SHELL_SIDE)
-    # The curve, darkening as it turns to face down.
-    for (y0, z0, t0), (y1, z1, t1) in zip(profile, profile[1:]):
-        # A strip turned away from the camera lies under the head, behind the strips above it.
-        outward = (0.0, z1 - z0, y0 - y1)
-        if sum(a * b for a, b in zip(outward, d.camera.view)) <= 0:
-            continue
-        t = (t0 + t1) / 2
-        inner = ((-w, w),) if z1 >= z_notch - 1e-9 else ((-w, -n), (n, w))
-        cover, shaded = _mix(SHELL_FRONT, BEND_DARK, t), _mix(SHELL_SIDE, BEND_DARK, t)
-        spans = [(lo, hi, 0.0, cover) for lo, hi in inner] + [(-side, -w, r, shaded), (w, side, r, shaded)]
-        for lo, hi, dy, color in spans:
-            d.scene.poly([(lo, y0 + dy, z0), (hi, y0 + dy, z0), (hi, y1 + dy, z1), (lo, y1 + dy, z1)], color)
-    # The right duct's outer side, flush with the shell's side above it, from behind the cover to the rear face.
-    outline = [(r, under), (r, bend)] + [(y + r, z) for y, z, _ in profile[1:]] + [(back, floor), (back, under)]
-    d.facet([(side, y, z) for y, z in outline], SHELL_SIDE, amb=0.85, dif=0.3, spec=0.0)
 
 
 def _ring_point(cz, r, deg):
@@ -209,10 +156,10 @@ def _cover(d):
 
 def draw_art(scene, tier):
     d = Drawing(scene, tier)
-    _notch_wall(d)
+    _body(d)
+    # The nozzle stands in front of the notch's far wall and behind the face.
     d.nozzle(TIP[0], TIP[1], _px(0, NOTCH_TOP)[1], r_top=0.024, r_tip=0.008, z_tip=TIP[2])
-    _shell(d)
-    _ducts(d)
+    _front(d)
     _cover(d)
 
 

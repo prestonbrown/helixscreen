@@ -1,9 +1,9 @@
 {
   "id": "qidi_x3",
-  "aspect": 0.697,
+  "aspect": 0.6954,
   "tiers": {
     "full": {
-      "width": 112,
+      "width": 111,
       "height": 160,
       "back": "full.png",
       "tint": "full_tint.png",
