@@ -58,7 +58,8 @@ translations:
   '%u layers': '%u 레이어'
   '%zu events queued': '이벤트 %zu개 대기 중'
   '%zu plugins failed to load': '플러그인 %zu개 로드 실패'
-  'A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:': '브라우저에서 다음 G-code 줄을 LED 매크로로 저장하려고 합니다. 프린터 조명을 켜고 끄거나 상태가 바뀔 때 실행됩니다:'
+  ? 'A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:'
+  : '브라우저에서 다음 G-code 줄을 LED 매크로로 저장하려고 합니다. 프린터 조명을 켜고 끄거나 상태가 바뀔 때 실행됩니다:'
   "Auto Belt Tension": "자동 벨트 장력 조절"
   Both axes: 양축 모두
   "Both belts": "양쪽 벨트"
@@ -66,9 +67,12 @@ translations:
   "Find the filament cutter's position": "필라멘트 커터 위치 찾기"
   Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware.: 식힌 후 {1}의 run_current를 낮추거나 드라이버 쿨링을 개선한 다음 펌웨어를 재시작하세요.
   "Let the printer's tensioners set the belts": "프린터 텐셔너로 벨트 장력 자동 조절"
-  "The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first.": "필요 시 X축과 Y축 원점 복귀 후 툴헤드를 커터로 이동해 위치를 찾습니다. 먼저 필라멘트를 언로드하고 베드를 비우세요."
-  "The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first.": "필요 시 X축과 Y축 원점 복귀 후 툴헤드를 커터로 이동해 위치를 찾습니다. 먼저 필라멘트를 언로드하세요."
-  "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer.": "프린터가 X축과 Y축 원점 복귀 후 툴헤드를 베드 중앙으로 이동하여 텐셔너로 각 벨트를 조절합니다. 완료 후 모터 잠금이 해제되므로 이동하기 전에 원점 복귀하세요."
+  ? "The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first."
+  : "필요 시 X축과 Y축 원점 복귀 후 툴헤드를 커터로 이동해 위치를 찾습니다. 먼저 필라멘트를 언로드하고 베드를 비우세요."
+  ? "The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first."
+  : "필요 시 X축과 Y축 원점 복귀 후 툴헤드를 커터로 이동해 위치를 찾습니다. 먼저 필라멘트를 언로드하세요."
+  ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
+  : "프린터가 X축과 Y축 원점 복귀 후 툴헤드를 베드 중앙으로 이동하여 텐셔너로 각 벨트를 조절합니다. 완료 후 모터 잠금이 해제되므로 이동하기 전에 원점 복귀하세요."
   'PRESETS: {}': '프리셋: {}'
   'Printing label on {}...': '{}에서 라벨 인쇄 중...'
   'Save LED macros from a browser?': '브라우저의 LED 매크로를 저장할까요?'
@@ -194,7 +198,8 @@ translations:
   = Loosen: = 풀기
   = Tighten: = 조이기
   A: A
-  "A 0.2 mm nozzle can't print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you'll need to set it again.": "0.2 mm 노즐로는 PA, PC, TPU 및 탄소/유리 섬유 강화 필라멘트 등 일부 재질을 출력할 수 없습니다. 이 헤드에 해당 필라멘트가 로드되어 있으면 프린터가 필라멘트 정보를 초기화하므로 다시 설정해야 합니다."
+  ? "A 0.2 mm nozzle can't print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you'll need to set it again."
+  : "0.2 mm 노즐로는 PA, PC, TPU 및 탄소/유리 섬유 강화 필라멘트 등 일부 재질을 출력할 수 없습니다. 이 헤드에 해당 필라멘트가 로드되어 있으면 프린터가 필라멘트 정보를 초기화하므로 다시 설정해야 합니다."
   A blob was still molten. More cooling strokes and a cooler cool-down.: 덩어리가 아직 녹아 있습니다. 냉각 스트로크를 늘리고 더 낮은 온도로 식히세요.
   A board could not keep up with its timing and shut down.: 보드가 타이밍을 맞추지 못해 셧다운되었습니다.
   A board stopped answering while the printer was running.: 프린터 작동 중 보드 응답이 중단되었습니다.
@@ -215,18 +220,22 @@ translations:
   A cooling fan stopped while its heater was on, so the firmware turned the heater off.: 히터가 켜진 상태에서 냉각 팬이 멈춰 펌웨어가 히터를 껐습니다.
   A delta printer can't home X and Y without moving Z, so a print can't be resumed.: 델타 프린터는 Z축 이동 없이 X와 Y축 원점 복귀를 할 수 없어 출력을 재개할 수 없습니다.
   A different toolhead than the one asked for is on the carriage.: 요청한 것과 다른 툴헤드가 캐리지에 장착되어 있습니다.
-  'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.': '도크 또는 그랩 센서 값이 잘못되었습니다: 헤드가 도크에 제대로 안착되지 않았거나, 스위치가 오염·고장났거나, 캐리지가 아직 헤드를 잡고 있습니다.'
+  ? 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
+  : '도크 또는 그랩 센서 값이 잘못되었습니다: 헤드가 도크에 제대로 안착되지 않았거나, 스위치가 오염·고장났거나, 캐리지가 아직 헤드를 잡고 있습니다.'
   A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.: 인클로저 내부 공기를 필터로 통과시켜 배출하는 팬입니다. 챔버 온도 화면에서 제어하세요.
   A few minutes, nearly all of it heating. You judge nothing by eye.: 몇 분 정도 소요되며 대부분 가열 시간입니다. 육안으로 판별할 필요가 없습니다.
   A first-layer offset and bed mesh for each material: 재질별 첫 레이어 오프셋 및 베드 메시
   A folder name in moonraker.conf is unsafe.: moonraker.conf의 폴더 이름이 안전하지 않습니다.
   A grid marks a material with a stored bed mesh, loaded at print start for prints that do not mesh.: 격자 표시는 저장된 베드 메시가 있는 재질을 나타내며, 메시 측정을 건너뛰는 출력 시작 시 불러옵니다.
-  "A guided series of towers the firmware prints itself, each sweeping one value of the nonlinear model while you judge the slow and fast sides. Three towers for direct drive, four for Bowden.": "펌웨어가 직접 출력하는 단계별 테스트 타워입니다. 각 타워는 비선형 모델의 값 하나를 변경하며 출력되며, 사용자는 저속 및 고속 면을 보고 판별합니다. 직결식은 타워 3개, 보우덴은 4개를 출력합니다."
+  ? "A guided series of towers the firmware prints itself, each sweeping one value of the nonlinear model while you judge the slow and fast sides. Three towers for direct drive, four for Bowden."
+  : "펌웨어가 직접 출력하는 단계별 테스트 타워입니다. 각 타워는 비선형 모델의 값 하나를 변경하며 출력되며, 사용자는 저속 및 고속 면을 보고 판별합니다. 직결식은 타워 3개, 보우덴은 4개를 출력합니다."
   A hair is pulled from soft plastic. A skinny dip melts it off.: 녹은 플라스틱에서 실처럼 길게 늘어졌습니다. 스키니 딥(Skinny dip)으로 녹여 제거합니다.
   A heat soak macro is set up on the printer. HelixScreen detects it but does not run it.: 프린터에 히트 소크(Heat soak) 매크로가 설정되어 있습니다. HelixScreen이 이를 감지했지만 자동 실행하지는 않습니다.
-  "A heated bed expands with temperature, so each material can keep its own first-layer offset. The print-start macro applies it, and a Save during a print changes only that print's material.": "히팅 베드는 온도에 따라 팽창하므로 재질별로 고유한 첫 레이어 오프셋을 저장할 수 있습니다. 시작 매크로가 이를 적용하며, 출력 중 저장하면 해당 출력의 재질 값만 변경됩니다."
+  ? "A heated bed expands with temperature, so each material can keep its own first-layer offset. The print-start macro applies it, and a Save during a print changes only that print's material."
+  : "히팅 베드는 온도에 따라 팽창하므로 재질별로 고유한 첫 레이어 오프셋을 저장할 수 있습니다. 시작 매크로가 이를 적용하며, 출력 중 저장하면 해당 출력의 재질 값만 변경됩니다."
   A heater did not warm up at the expected rate.: 히터가 예상 속도로 가열되지 않았습니다.
-  "A heater or fan update from the host arrived too late. The USB or CAN connection to the board most likely dropped out for a moment, or the host stalled.": "호스트의 히터 또는 팬 업데이트가 너무 늦게 도착했습니다. 보드와의 USB 또는 CAN 연결이 잠시 끊겼거나 호스트가 일시 정지되었을 가능성이 높습니다."
+  ? "A heater or fan update from the host arrived too late. The USB or CAN connection to the board most likely dropped out for a moment, or the host stalled."
+  : "호스트의 히터 또는 팬 업데이트가 너무 늦게 도착했습니다. 보드와의 USB 또는 CAN 연결이 잠시 끊겼거나 호스트가 일시 정지되었을 가능성이 높습니다."
   A heater that warms the air inside the enclosure. Set its temperature on the chamber temperature screen.: 인클로저 내부 공기를 데우는 히터입니다. 챔버 온도 화면에서 온도를 설정하세요.
   A height map of the bed that Klipper uses to make up for an uneven surface. View and calibrate it on the Bed Mesh screen.: Klipper가 고르지 않은 베드 표면을 보정하기 위해 사용하는 높이 맵입니다. 베드 메시 화면에서 확인하고 보정하세요.
   A home-origin calibration point failed or stayed unstable.: 원점 기준 보정 지점이 실패했거나 불안정합니다.
@@ -237,7 +246,8 @@ translations:
   A lower, B upper: A 아래쪽, B 위쪽
   "A macro printed stray template text '{}': check its Jinja tags": "매크로에서 처리되지 않은 템플릿 텍스트 '{}'이(가) 출력되었습니다: Jinja 태그를 확인하세요"
   A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options.: 노즐을 닦아내는 매크로입니다. 출력 전 옵션에서 활성화하면 출력 시작 전에 실행할 수 있습니다.
-  "A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets": "재질 프리셋은 노즐과 함께 베드 및 챔버 온도를 설정하며, 끄면 노즐만 가열합니다. 가열을 처리하는 예열 매크로가 있는 경우 해당 매크로에 지정된 히터가 작동합니다"
+  ? "A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets"
+  : "재질 프리셋은 노즐과 함께 베드 및 챔버 온도를 설정하며, 끄면 노즐만 가열합니다. 가열을 처리하는 예열 매크로가 있는 경우 해당 매크로에 지정된 히터가 작동합니다"
   A motor IO pin couldn't be restored. Power-cycle the printer to recover: 모터 IO 핀을 복원할 수 없습니다. 복구하려면 프린터 전원을 껐다 켜세요
   A motor driver reported a fault such as overheating or a short.: 모터 드라이버에서 과열이나 단락 등의 오류가 보고되었습니다.
   A motor's parameters couldn't be written. Power-cycle the printer to retry: 모터 파라미터를 기록할 수 없습니다. 다시 시도하려면 프린터 전원을 껐다 켜세요
@@ -247,12 +257,14 @@ translations:
   A move was sent before the axes were homed, often because the motors were turned off after the printer sat idle.: 축의 원점 복귀 전에 이동 명령이 전송되었습니다. 주로 프린터가 유휴 상태로 대기하다 모터가 꺼진 후 발생합니다.
   A move went outside the printer's travel.: 이동이 프린터의 이동 범위를 벗어났습니다.
   A move went past the printer's travel limits.: 이동이 프린터의 최대 이동 한계를 초과했습니다.
-  "A move would push out far more filament than its length allows ({1} square mm against a limit of {2}), usually because the slicer and the start G-code disagree on relative or absolute extrusion.": "이동 길이 대비 너무 많은 필라멘트를 압출하려 합니다(제한 {2} 대비 {1} mm²). 주로 슬라이서와 시작 G-code의 상대/절대 압출 설정이 일치하지 않을 때 발생합니다."
+  ? "A move would push out far more filament than its length allows ({1} square mm against a limit of {2}), usually because the slicer and the start G-code disagree on relative or absolute extrusion."
+  : "이동 길이 대비 너무 많은 필라멘트를 압출하려 합니다(제한 {2} 대비 {1} mm²). 주로 슬라이서와 시작 G-code의 상대/절대 압출 설정이 일치하지 않을 때 발생합니다."
   "A new Print Status screen": "새로운 출력 상태 화면"
   A newer version of the helper macros is available: 새 버전의 헬퍼 매크로를 사용할 수 있습니다
   A picture of your printer: 프린터 사진
   A piece of filament is already in this head's feed path.: 이 헤드의 공급 경로에 이미 필라멘트 조각이 있습니다.
-  "A pressure advance run was interrupted. The X/Y drivers were released and the motion limits and pressure advance reset; home the printer before moving it.": "Pressure Advance 테스트가 중단되었습니다. X/Y 드라이버가 해제되고 모션 한계 및 Pressure Advance가 초기화되었으므로 이동 전에 원점 복귀하세요."
+  ? "A pressure advance run was interrupted. The X/Y drivers were released and the motion limits and pressure advance reset; home the printer before moving it."
+  : "Pressure Advance 테스트가 중단되었습니다. X/Y 드라이버가 해제되고 모션 한계 및 Pressure Advance가 초기화되었으므로 이동 전에 원점 복귀하세요."
   A print holds the printer: 출력 작업이 프린터를 점유 중입니다
   A print holds the printer.: 출력 작업이 프린터를 점유 중입니다.
   A print holds the printer. Continue once it ends.: 출력 작업이 프린터를 점유 중입니다. 출력이 끝난 후 계속하세요.
@@ -270,7 +282,8 @@ translations:
   A restart is already in progress: 이미 재시작이 진행 중입니다
   A right, B left: A 오른쪽, B 왼쪽
   A saturated filter stops trapping fumes and particles.: 포화된 필터는 유해 가스와 미세먼지를 더 이상 거르지 못합니다.
-  "A sensor that measures the distance to the bed. HelixScreen uses it for Z offset calibration and probe tests on the Probe screen.": "베드까지의 거리를 측정하는 센서입니다. HelixScreen은 프로브 화면의 Z 오프셋 보정 및 프로브 테스트에 이를 사용합니다."
+  ? "A sensor that measures the distance to the bed. HelixScreen uses it for Z offset calibration and probe tests on the Probe screen."
+  : "베드까지의 거리를 측정하는 센서입니다. HelixScreen은 프로브 화면의 Z 오프셋 보정 및 프로브 테스트에 이를 사용합니다."
   A sensor that reads the air temperature inside the enclosure. Watch it on the chamber temperature screen.: 인클로저 내부 공기 온도를 측정하는 센서입니다. 챔버 온도 화면에서 확인하세요.
   A setting has a value Klipper can't use: 설정에 Klipper가 사용할 수 없는 값이 들어 있습니다
   A setting or pin in the printer's configuration is invalid.: 프린터 설정의 항목 또는 핀이 올바르지 않습니다.
@@ -279,10 +292,13 @@ translations:
   A spool may be tangled or the drive gear is jammed: 스풀이 엉켰거나 드라이브 기어가 걸렸을 수 있습니다
   A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: Spoolman에 자체 가격이 등록된 스풀은 해당 가격을 사용합니다. 이 가격은 그 외 모든 스풀에 적용됩니다.
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 벨트 진동수 대역에 {:.0f} Hz의 일정한 윙윙거리는 소음(팬 소음 등)이 감지됩니다. 가장 정확한 측정을 위해 팬을 끄세요.
-  "A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.": "여러 필라멘트를 툴헤드로 공급하는 시스템으로 슬롯 수와 함께 표시됩니다. 필라멘트 시스템 화면에서 슬롯을 관리하세요."
-  "A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.": "목표 온도 {1} °C가 요청되었으나 이 히터의 허용 범위({2}~{3} °C)를 벗어납니다. 주로 고온 필라멘트용 슬라이서 시작 G-code에서 요청할 때 발생합니다."
+  ? "A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen."
+  : "여러 필라멘트를 툴헤드로 공급하는 시스템으로 슬롯 수와 함께 표시됩니다. 필라멘트 시스템 화면에서 슬롯을 관리하세요."
+  ? "A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it."
+  : "목표 온도 {1} °C가 요청되었으나 이 히터의 허용 범위({2}~{3} °C)를 벗어납니다. 주로 고온 필라멘트용 슬라이서 시작 G-code에서 요청할 때 발생합니다."
   A temperature reading went outside its valid range.: 온도 측정값이 유효 범위를 벗어났습니다.
-  "A temperature sensor read a value outside its configured minimum or maximum, so the firmware stopped every heater to be safe.": "온도 센서가 설정된 최소 또는 최대 범위를 벗어난 값을 읽어 안전을 위해 펌웨어가 모든 히터를 정지시켰습니다."
+  ? "A temperature sensor read a value outside its configured minimum or maximum, so the firmware stopped every heater to be safe."
+  : "온도 센서가 설정된 최소 또는 최대 범위를 벗어난 값을 읽어 안전을 위해 펌웨어가 모든 히터를 정지시켰습니다."
   A temperature was set for a toolhead number that does not exist.: 존재하지 않는 툴헤드 번호에 온도가 설정되었습니다.
   A toolhead is in an unknown position, so the change did not start.: 툴헤드 위치를 알 수 없어 교체를 시작하지 않았습니다.
   A toolhead is neither in its dock nor on the carriage.: 툴헤드가 도크에도, 캐리지에도 위치해 있지 않습니다.
@@ -292,7 +308,8 @@ translations:
   A toolhead's fan stopped reporting during the print, which points to the pogo pins.: 출력 중 툴헤드 팬의 상태 보고가 중단되었습니다. 포고 핀(pogo pins) 접촉 불량일 수 있습니다.
   A top cover was detected. Its fans and air modes are on the Fans screen.: 상단 커버가 감지되었습니다. 관련 팬과 공기 모드는 팬 화면에 있습니다.
   A upper, B lower: A 위쪽, B 아래쪽
-  "A value in the printer's configuration has the wrong type or is outside the range the setting allows. Klipper's message names the setting and its section.": "프린터 설정 값의 형식이 잘못되었거나 허용 범위를 벗어났습니다. Klipper 메시지에 해당 설정 이름과 섹션이 표시됩니다."
+  ? "A value in the printer's configuration has the wrong type or is outside the range the setting allows. Klipper's message names the setting and its section."
+  : "프린터 설정 값의 형식이 잘못되었거나 허용 범위를 벗어났습니다. Klipper 메시지에 해당 설정 이름과 섹션이 표시됩니다."
   ABS: ABS
   ABS / ASA: ABS / ASA
   ACCELEROMETERS: 가속도계
@@ -412,11 +429,13 @@ translations:
   After: 보정 후
   'After a restart, the slot saved as loaded no longer exists: the Box was removed or the number of Boxes changed.': '재시작 후 로드된 상태로 저장된 슬롯이 더 이상 존재하지 않습니다: Box가 제거되었거나 Box 개수가 변경되었습니다.'
   After an error: 오류 발생 후
-  'After backing off, the {1} endstop still reads as triggered: the switch is stuck, its signal is inverted, or the retract distance is too short.': '후퇴 후에도 {1} 엔드스톱이 여전히 트리거 상태로 감지됩니다: 스위치가 걸렸거나, 신호가 반전되었거나, 후퇴 거리가 너무 짧습니다.'
+  ? 'After backing off, the {1} endstop still reads as triggered: the switch is stuck, its signal is inverted, or the retract distance is too short.'
+  : '후퇴 후에도 {1} 엔드스톱이 여전히 트리거 상태로 감지됩니다: 스위치가 걸렸거나, 신호가 반전되었거나, 후퇴 거리가 너무 짧습니다.'
   After connecting the {}, we recommend recalibrating input shaping to ensure print quality.: "{} 연결 후 출력 품질 유지를 위해 입력 성형(Input Shaping)을 다시 보정하는 것이 좋습니다."
   After parking, the head does not read as docked.: 파킹 후 헤드가 도크 장착 상태로 감지되지 않습니다.
   After running the commands, tap Check Again below.: 명령을 실행한 후 아래의 다시 확인을 탭하세요.
-  'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.': '절단 및 리트랙션 후에도 툴헤드 센서에 필라멘트가 감지됩니다: 절단에 실패했거나, 끝부분이 기어에 걸렸거나, 센서가 오염되었습니다.'
+  ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
+  : '절단 및 리트랙션 후에도 툴헤드 센서에 필라멘트가 감지됩니다: 절단에 실패했거나, 끝부분이 기어에 걸렸거나, 센서가 오염되었습니다.'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: 완료 후 이 메뉴의 수직 아티팩트 확인에서 개선 정도를 확인할 수 있습니다.
   Air filter: 공기 필터
   Alert: 경고
@@ -465,7 +484,8 @@ translations:
   An error occurred during probing.: 프로빙 중 오류가 발생했습니다.
   An error occurred while loading filament.: 필라멘트를 로드하는 중 오류가 발생했습니다.
   An error occurred.: 오류가 발생했습니다.
-  "An internal error occurred. The app continues running. Please send a debug bundle from Settings > Help & About if it repeats.": "내부 오류가 발생했습니다. 앱은 계속 실행됩니다. 문제가 반복되면 설정 > 도움말 및 정보에서 디버그 번들을 보내주세요."
+  ? "An internal error occurred. The app continues running. Please send a debug bundle from Settings > Help & About if it repeats."
+  : "내부 오류가 발생했습니다. 앱은 계속 실행됩니다. 문제가 반복되면 설정 > 도움말 및 정보에서 디버그 번들을 보내주세요."
   An unexpected internal error stopped the printer from starting.: 예기치 않은 내부 오류로 프린터를 시작하지 못했습니다.
   An unexpected printer error occurred.: 예기치 않은 프린터 오류가 발생했습니다.
   An unknown error occurred.: 알 수 없는 오류가 발생했습니다.
@@ -489,15 +509,19 @@ translations:
   Another update is already running: 다른 업데이트가 이미 실행 중입니다
   Any notes...: 메모 입력...
   Any other material: 기타 재질
-  "Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code.": "네트워크에서 이 프린터에 접근할 수 있는 사람은 누구나 코드 입력 없이 웹 브라우저로 화면을 제어할 수 있습니다."
+  ? "Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code."
+  : "네트워크에서 이 프린터에 접근할 수 있는 사람은 누구나 코드 입력 없이 웹 브라우저로 화면을 제어할 수 있습니다."
   App Background: 앱 배경
   App startup encountered an error. Some features may be unavailable.: 앱 시작 중 오류가 발생했습니다. 일부 기능을 사용하지 못할 수 있습니다.
   Appearance: 화면 스타일
   Appearance & Region: 화면 스타일 및 지역
   'Applied for this session only: {}': '현재 세션에만 적용됨: {}'
-  "Applied to {} as linear_advance, the nonlinear model's high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder's config section.": "{}에 비선형 모델의 고속 기울기인 linear_advance 값으로 적용되었습니다. Klipper 재시작 시 초기화되므로 익스트루더 설정 섹션에 linear_advance = {}을(를) 입력하세요."
-  "Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer's filament profile, or save it to the spool.": "{}에 적용되었습니다. Klipper 재시작 시 초기화되므로 슬라이서의 필라멘트 프로필에 Pressure Advance 값으로 {}을(를) 입력하거나 스풀에 저장하세요."
-  "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile, or save it to the spool.": "{}에 적용되었습니다. Klipper 재시작 시 초기화되므로 설정에 {}을(를) 저장하거나, 슬라이서 필라멘트 프로필에 Pressure Advance 값으로 입력하거나, 스풀에 저장하세요."
+  ? "Applied to {} as linear_advance, the nonlinear model's high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder's config section."
+  : "{}에 비선형 모델의 고속 기울기인 linear_advance 값으로 적용되었습니다. Klipper 재시작 시 초기화되므로 익스트루더 설정 섹션에 linear_advance = {}을(를) 입력하세요."
+  ? "Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer's filament profile, or save it to the spool."
+  : "{}에 적용되었습니다. Klipper 재시작 시 초기화되므로 슬라이서의 필라멘트 프로필에 Pressure Advance 값으로 {}을(를) 입력하거나 스풀에 저장하세요."
+  ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile, or save it to the spool."
+  : "{}에 적용되었습니다. Klipper 재시작 시 초기화되므로 설정에 {}을(를) 저장하거나, 슬라이서 필라멘트 프로필에 Pressure Advance 값으로 입력하거나, 스풀에 저장하세요."
   'Applied: the next print uses it. Save it to keep it after a restart.': '적용됨: 다음 출력부터 사용됩니다. 재시작 후에도 유지하려면 저장하세요.'
   Applies after the next Klipper restart: 다음 Klipper 재시작 후 적용됩니다
   Applies to: 적용 대상
@@ -766,7 +790,8 @@ translations:
   Bypass failed: 바이패스 실패
   Bypass filament is at the toolhead. Unload it before turning off bypass.: 툴헤드에 바이패스 필라멘트가 있습니다. 바이패스를 끄기 전에 먼저 언로드하세요.
   Bypass filament is loaded: 바이패스 필라멘트가 로드됨
-  "Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?": "바이패스가 활성화되어 있지만 이 출력은 AMS 슬롯을 사용합니다. 툴헤드에 바이패스 필라멘트가 있으면 슬롯 로드가 거부될 수 있습니다. 출력 전에 필라멘트를 제거하고 바이패스를 끄세요. 그래도 시작할까요?"
+  ? "Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?"
+  : "바이패스가 활성화되어 있지만 이 출력은 AMS 슬롯을 사용합니다. 툴헤드에 바이패스 필라멘트가 있으면 슬롯 로드가 거부될 수 있습니다. 출력 전에 필라멘트를 제거하고 바이패스를 끄세요. 그래도 시작할까요?"
   Bypass is still changing: 바이패스 전환 중입니다
   Bypass mode is not currently active: 현재 바이패스 모드가 비활성 상태입니다
   Bypass mode is on: 바이패스 모드가 켜져 있습니다
@@ -972,7 +997,8 @@ translations:
   Change it before starting the print.: 출력을 시작하기 전에 변경하세요.
   Change nozzle size on {}?: '{}의 노즐 크기를 변경할까요?'
   Change nozzle size?: 노즐 크기를 변경할까요?
-  "Change printer settings through Moonraker, including uploading, rewriting and deleting files in the printer's config folder.": "Moonraker를 통해 프린터 설정 폴더의 파일 업로드, 수정 및 삭제를 포함한 프린터 설정을 변경합니다."
+  ? "Change printer settings through Moonraker, including uploading, rewriting and deleting files in the printer's config folder."
+  : "Moonraker를 통해 프린터 설정 폴더의 파일 업로드, 수정 및 삭제를 포함한 프린터 설정을 변경합니다."
   Change the name or the linked spool in Spoolman.: Spoolman에서 이름 또는 연결된 스풀을 변경하세요.
   Change tool: 툴 교체
   Changes apply immediately. Adjust during print for tuning.: 변경 사항이 즉시 적용됩니다. 튜닝하려면 출력 중에 조절하세요.
@@ -1000,14 +1026,16 @@ translations:
   Check that fan for a loose plug, debris or a failed motor.: 해당 팬의 플러그 헐거움, 이물질 끼임 또는 모터 고장을 확인하세요.
   Check that motor power is on and its connectors are tight, then restart the firmware.: 모터 전원이 켜져 있고 커넥터가 단단히 연결되었는지 확인한 후 펌웨어를 재시작하세요.
   Check that nothing blocks the toolhead or the head's dock, then load the head again.: 툴헤드나 헤드 도크를 가로막는 물체가 없는지 확인한 후 헤드를 다시 로드하세요.
-  "Check that nothing blocks the toolhead, then unload the head again. If the filament is stuck, heat the nozzle and pull it out by hand.": "툴헤드를 가로막는 물체가 없는지 확인한 후 헤드를 다시 언로드하세요. 필라멘트가 걸렸다면 노즐을 가열한 뒤 손으로 당겨 빼세요."
+  ? "Check that nothing blocks the toolhead, then unload the head again. If the filament is stuck, heat the nozzle and pull it out by hand."
+  : "툴헤드를 가로막는 물체가 없는지 확인한 후 헤드를 다시 언로드하세요. 필라멘트가 걸렸다면 노즐을 가열한 뒤 손으로 당겨 빼세요."
   Check that only one filament path is active: 하나의 필라멘트 경로만 활성화되어 있는지 확인하세요
   Check that stepper_z to stepper_z3 match their corners in the configuration, and check the probe with PROBE_ACCURACY.: 설정에서 stepper_z ~ stepper_z3가 각 모서리 위치와 일치하는지 확인하고 PROBE_ACCURACY로 프로브를 점검하세요.
   Check that the build plate is in place and nothing blocks the axis, clean the nozzle tip, then home again.: 빌드 플레이트가 제자리에 있고 축 이동을 방해하는 물체가 없는지 확인한 뒤 노즐 끝을 닦고 다시 원점 복귀하세요.
   Check that the camera's live view works, or turn off timelapse for this print, then resume.: 카메라 실시간 화면이 정상 작동하는지 확인하거나 이 출력의 타임랩스를 끈 후 재개하세요.
   Check that the cutter cut fully and pull the filament back by hand if needed, then retry.: 커터가 필라멘트를 완전히 절단했는지 확인하고 필요 시 손으로 필라멘트를 당겨 뺀 후 다시 시도하세요.
   Check that the cutter mechanism is properly installed: 커터 장치가 올바르게 장착되어 있는지 확인하세요
-  "Check that the model fits the bed and that the slicer's bed size matches this printer, and check macros that park or purge.": "모델이 베드 크기 안에 들어오는지, 슬라이서의 베드 크기가 이 프린터와 일치하는지, 그리고 파킹 또는 퍼지 매크로를 확인하세요."
+  ? "Check that the model fits the bed and that the slicer's bed size matches this printer, and check macros that park or purge."
+  : "모델이 베드 크기 안에 들어오는지, 슬라이서의 베드 크기가 이 프린터와 일치하는지, 그리고 파킹 또는 퍼지 매크로를 확인하세요."
   Check that the printer is powered on and connected to the network: 프린터 전원이 켜져 있고 네트워크에 연결되어 있는지 확인하세요
   Check that the spool turns freely and lane {1}'s tube is not kinked, and clear debris from the pinch roller.: 스풀이 자유롭게 회전하는지, 레인 {1}의 튜브가 꺾이지 않았는지 확인하고 핀치 롤러의 이물질을 제거하세요.
   Check that the toolhead is really empty, then resume.: 툴헤드가 실제로 비어 있는지 확인한 후 재개하세요.
@@ -1017,38 +1045,47 @@ translations:
   Check the PTFE tube along the drag chain for kinks, and the bend where it enters the extruder sensor: 드래그 체인을 따라 연결된 PTFE 튜브의 꺾임 여부와 익스트루더 센서 진입부의 굽힘 상태를 확인하세요
   Check the PTFE tube from the Box to the toolhead and the toolhead entry, and clear any cut tip, then retry.: Box에서 툴헤드까지의 PTFE 튜브와 툴헤드 입구를 확인하고 잘린 필라멘트 조각을 제거한 후 다시 시도하세요.
   Check the RS-485 cable between printer and CFS: 프린터와 CFS 사이의 RS-485 케이블을 확인하세요
-  "Check the USB or CAN cable and its termination, keep it away from motor wires, check the host's load, then restart the firmware.": "USB 또는 CAN 케이블과 종단 저항을 확인하고 모터 배선에서 떨어뜨려 놓은 뒤, 호스트 부하를 점검하고 펌웨어를 재시작하세요."
+  ? "Check the USB or CAN cable and its termination, keep it away from motor wires, check the host's load, then restart the firmware."
+  : "USB 또는 CAN 케이블과 종단 저항을 확인하고 모터 배선에서 떨어뜨려 놓은 뒤, 호스트 부하를 점검하고 펌웨어를 재시작하세요."
   Check the accelerometer cable and the cs_pin in its configuration section, then run ACCELEROMETER_QUERY.: 가속도계 케이블과 설정 섹션의 cs_pin을 확인한 후 ACCELEROMETER_QUERY를 실행하세요.
-  "Check the active spool and its tube. If the slot is wrong, set it with SET_EXTRUDER_SLOT. For false alarms, raise detection_length of the IFS motion sensor (8 to 17).": "활성 스풀과 해당 튜브를 확인하세요. 슬롯이 잘못 지정되었다면 SET_EXTRUDER_SLOT으로 설정하세요. 오작동이 잦다면 IFS 모션 센서의 detection_length 값을 높이세요 (8~17)."
+  ? "Check the active spool and its tube. If the slot is wrong, set it with SET_EXTRUDER_SLOT. For false alarms, raise detection_length of the IFS motion sensor (8 to 17)."
+  : "활성 스풀과 해당 튜브를 확인하세요. 슬롯이 잘못 지정되었다면 SET_EXTRUDER_SLOT으로 설정하세요. 오작동이 잦다면 IFS 모션 센서의 detection_length 값을 높이세요 (8~17)."
   Check the bed temperature in the slicer's profile.: 슬라이서 프로필의 베드 온도를 확인하세요.
   Check the belts and rails for debris or looseness, then home again.: 벨트와 레일에 이물질이 있거나 헐거운 부분이 없는지 확인한 후 다시 원점 복귀하세요.
-  "Check the board's power and cable, and the serial or canbus_uuid setting in the printer's configuration, then restart the firmware.": "보드의 전원 및 케이블과 프린터 설정의 serial 또는 canbus_uuid 값을 확인한 후 펌웨어를 재시작하세요."
+  ? "Check the board's power and cable, and the serial or canbus_uuid setting in the printer's configuration, then restart the firmware."
+  : "보드의 전원 및 케이블과 프린터 설정의 serial 또는 canbus_uuid 값을 확인한 후 펌웨어를 재시작하세요."
   Check the board's power supply and look for damaged or shorted wiring, then restart the firmware.: 보드 전원 공급 장치를 점검하고 손상되거나 단락된 배선이 없는지 확인한 후 펌웨어를 재시작하세요.
   Check the buffer unit on the back of the printer: 프린터 뒷면의 버퍼 유닛을 확인하세요
-  "Check the cable, connectors and power of that board (often the toolhead board) and the CAN termination, then restart the firmware.": "해당 보드(주로 툴헤드 보드)의 케이블, 커넥터, 전원 및 CAN 종단 저항을 확인한 후 펌웨어를 재시작하세요."
+  ? "Check the cable, connectors and power of that board (often the toolhead board) and the CAN termination, then restart the firmware."
+  : "해당 보드(주로 툴헤드 보드)의 케이블, 커넥터, 전원 및 CAN 종단 저항을 확인한 후 펌웨어를 재시작하세요."
   Check the chips, then save: 칩을 확인한 후 저장하세요
   Check the dock for debris or a bent latch, guide the head into its dock, then home and resume.: 도크에 이물질이 있거나 걸쇠가 휘지 않았는지 확인하고 헤드를 도크에 안착시킨 후 원점 복귀 및 재개하세요.
   Check the fan for obstructions and its cable, then resume.: 팬에 걸린 이물질과 케이블을 확인한 후 재개하세요.
   Check the filament path and try again.: 필라멘트 경로를 확인하고 다시 시도하세요.
-  "Check the heater and thermistor wiring and that the thermistor is seated, keep fans off the heater block and run PID tuning again, then restart the firmware.": "히터와 서미스터 배선 및 서미스터 장착 상태를 확인하고, 팬 바람이 히터 블록에 닿지 않게 한 뒤 PID 튜닝을 다시 실행하고 펌웨어를 재시작하세요."
+  ? "Check the heater and thermistor wiring and that the thermistor is seated, keep fans off the heater block and run PID tuning again, then restart the firmware."
+  : "히터와 서미스터 배선 및 서미스터 장착 상태를 확인하고, 팬 바람이 히터 블록에 닿지 않게 한 뒤 PID 튜닝을 다시 실행하고 펌웨어를 재시작하세요."
   Check the lane and the toolhead before you run it again.: 다시 실행하기 전에 레인과 툴헤드를 확인하세요.
   Check the lane's tube and the toolhead entry for a jam. For a load, check that the toolhead sensor works.: 레인 튜브와 툴헤드 입구에 막힘이 없는지 확인하세요. 로드 시에는 툴헤드 센서가 정상 작동하는지 확인하세요.
   Check the motor cable, the driver's cooling and the motor power, then restart the firmware.: 모터 케이블, 드라이버 쿨링 및 모터 전원을 확인한 후 펌웨어를 재시작하세요.
   Check the nozzle temperature in the slicer's filament profile.: 슬라이서의 필라멘트 프로필에서 노즐 온도를 확인하세요.
-  "Check the path from the slot to the hub for a tangle or drag. If the slot feeds freely, the hub sensor or the feeder motor may have failed": "슬롯에서 허브까지의 경로에 엉킴이나 마찰이 있는지 확인하세요. 슬롯 공급이 원활하다면 허브 센서 또는 피더 모터 고장일 수 있습니다"
+  ? "Check the path from the slot to the hub for a tangle or drag. If the slot feeds freely, the hub sensor or the feeder motor may have failed"
+  : "슬롯에서 허브까지의 경로에 엉킴이나 마찰이 있는지 확인하세요. 슬롯 공급이 원활하다면 허브 센서 또는 피더 모터 고장일 수 있습니다"
   Check the power cable and outlet. When power is back, resume the print if the printer offers it.: 전원 케이블과 콘센트를 확인하세요. 전원이 복구된 후 프린터에서 재개 옵션을 제공하면 출력을 재개하세요.
   Check the print. Resume only if it looks fine; otherwise cancel and clean the plate.: 출력물을 확인하세요. 이상이 없을 때만 재개하고, 그렇지 않으면 취소한 뒤 플레이트를 청소하세요.
   Check the provided value and try again: 입력한 값을 확인하고 다시 시도하세요
   Check the sensor leads at the amplifier board and the amplifier's wiring to the controller, then restart the firmware.: 증폭기 보드의 센서 리드선과 컨트롤러로 이어지는 증폭기 배선을 확인한 후 펌웨어를 재시작하세요.
-  "Check the sensor's wiring and connector, and that the room is not colder than the sensor's minimum. Let the printer cool, then restart the firmware.": "센서 배선과 커넥터를 확인하고 실내 온도가 센서의 최소 허용 온도보다 낮지 않은지 확인하세요. 프린터를 식힌 후 펌웨어를 재시작하세요."
+  ? "Check the sensor's wiring and connector, and that the room is not colder than the sensor's minimum. Let the printer cool, then restart the firmware."
+  : "센서 배선과 커넥터를 확인하고 실내 온도가 센서의 최소 허용 온도보다 낮지 않은지 확인하세요. 프린터를 식힌 후 펌웨어를 재시작하세요."
   Check the spool and the filament path for a jam, then retry: 스풀과 필라멘트 경로에 막힘이 있는지 확인한 후 다시 시도하세요
   Check the spool for a tangle and the feed tube for a kink or a loose fitting, then load the head again.: 스풀이 엉키지 않았는지, 공급 튜브가 꺾이거나 피팅이 느슨하지 않은지 확인한 후 헤드를 다시 로드하세요.
   Check the spool for a tangle or a stuck spool, clear the filament path, then resume.: 스풀이 엉키거나 걸리지 않았는지 확인하고 필라멘트 경로를 정리한 후 재개하세요.
   Check the spool, the feeder and the feed tube to this head, then load the head again.: 스풀, 피더 및 이 헤드로 연결되는 공급 튜브를 확인한 후 헤드를 다시 로드하세요.
-  "Check the switch with QUERY_ENDSTOPS (or QUERY_PROBE) and its wiring and pin. For sensorless homing, tune the driver's stall threshold.": "QUERY_ENDSTOPS(또는 QUERY_PROBE)로 스위치와 배선 및 핀을 확인하세요. 센서리스 호밍의 경우 드라이버의 스톨 임계값을 튜닝하세요."
+  ? "Check the switch with QUERY_ENDSTOPS (or QUERY_PROBE) and its wiring and pin. For sensorless homing, tune the driver's stall threshold."
+  : "QUERY_ENDSTOPS(또는 QUERY_PROBE)로 스위치와 배선 및 핀을 확인하세요. 센서리스 호밍의 경우 드라이버의 스톨 임계값을 튜닝하세요."
   Check the tension of the motion belts: 구동 벨트의 장력을 확인하세요
   Check the tool on the head: ''
-  "Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.": "이 헤드의 피더에 필라멘트가 걸렸는지 확인한 후 헤드를 다시 로드하세요. 모터가 여전히 회전하지 않으면 프린터를 재시작하세요."
+  ? "Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn."
+  : "이 헤드의 피더에 필라멘트가 걸렸는지 확인한 후 헤드를 다시 로드하세요. 모터가 여전히 회전하지 않으면 프린터를 재시작하세요."
   Check your heater's rating (typically 40-60W for hotends): 히터 정격 출력을 확인하세요 (일반적으로 핫엔드는 40-60W)
   Checked {} · finds the speeds that leave fine vertical lines: '{} 확인됨 · 미세한 세로 줄무늬가 생기는 속도를 찾습니다'
   Checked {} · shows how far to turn each screw: '{} 확인됨 · 각 나사를 얼마나 돌려야 하는지 표시합니다'
