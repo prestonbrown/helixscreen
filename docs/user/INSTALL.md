@@ -88,6 +88,8 @@ The command above works on every supported printer, but each family has its own 
 | An Android phone, tablet or TV | [Android](guide/install-android.md) |
 | An iPhone or iPad | [iPhone and iPad](guide/install-ios.md): beta, through TestFlight |
 
+<!-- TODO(Preston): FLSUN T1 has no row yet. Which install path does it take (the generic command, a firmware mod, or a guide of its own)? -->
+
 ---
 
 ## Remote Screen Setup (Run on a Separate Device)
@@ -157,6 +159,113 @@ To remove HelixScreen without the installer, see [Uninstalling by Hand](guide/in
 ## Getting Help
 
 If the install failed, read the [installer log](guide/installer-reference.md#installer-log) first. [Troubleshooting](TROUBLESHOOTING.md) covers connection, display and touch problems, and [Diagnostics](troubleshooting/diagnostics.md) shows how to send a debug bundle. Still stuck? Ask in the [HelixScreen Discord](https://discord.gg/RZCT2StKhr) or look through [GitHub Issues](https://github.com/prestonbrown/helixscreen/issues).
+
+---
+
+## Sections That Moved
+
+Older links and bookmarks to this page land here. Each entry points to where the section lives now.
+
+<a id="new-in-11"></a>
+- New in 1.1: [Upgrading](UPGRADING.md#coming-from-10)
+
+<a id="installer-options"></a>
+- Installer options: [Installer Options](guide/installer-reference.md#installer-options)
+
+<a id="installer-log"></a>
+- Installer log: [Installer Log](guide/installer-reference.md#installer-log)
+
+<a id="installing-from-a-downloaded-package"></a>
+- Installing from a downloaded package: [Installing from a Downloaded Package](guide/installer-reference.md#installing-from-a-downloaded-package)
+
+<a id="android-app-experimental"></a>
+- Android app: [Installing HelixScreen on Android](guide/install-android.md)
+
+<a id="kiosk-mode-a-tablet-that-boots-into-helixscreen"></a>
+- Kiosk mode, a tablet that boots into HelixScreen: [Kiosk mode](guide/install-android.md#kiosk-mode-a-tablet-that-boots-into-helixscreen)
+
+<a id="iphone-and-ipad-app"></a>
+- iPhone and iPad app: [Installing HelixScreen on iPhone and iPad](guide/install-ios.md)
+
+<a id="generic-linux-install-raspberry-pi-btt-x86"></a>
+<a id="prerequisites"></a>
+<a id="step-1-connect-to-your-pi"></a>
+<a id="step-2-run-the-installer"></a>
+<a id="step-3-complete-the-setup-wizard"></a>
+- Generic Linux install (Raspberry Pi, BTT, x86): [Raspberry Pi and Klipper hosts](guide/install-generic.md)
+
+<a id="where-it-installs"></a>
+- Where it installs: [Where it installs](guide/install-generic.md#where-it-installs)
+
+<a id="service-management"></a>
+- Service management: [Service Control and Logs](guide/install-generic.md#service-control-and-logs)
+
+<a id="raspberry-pi-5"></a>
+- Raspberry Pi 5: [Raspberry Pi 5 Display Devices](guide/install-generic.md#raspberry-pi-5-display-devices)
+
+<a id="low-memory-systems-pi-3-pi-zero-2-w"></a>
+- Low memory systems (Pi 3, Pi Zero 2 W): [Low Memory Systems](guide/install-generic.md#low-memory-systems-pi-3-pi-zero-2-w)
+
+<a id="first-boot--setup-wizard"></a>
+<a id="step-1-touchscreen-calibration"></a>
+<a id="step-2-language"></a>
+<a id="step-5-printer-identification"></a>
+<a id="step-6-heaters"></a>
+<a id="step-7-fans"></a>
+<a id="step-8-multi-filament-system-if-detected"></a>
+<a id="step-9-leds-optional"></a>
+<a id="step-10-filament-sensor-optional"></a>
+<a id="step-11-input-shaping-optional"></a>
+<a id="step-12-preferences"></a>
+<a id="step-13-review"></a>
+<a id="completion"></a>
+- First boot and setup wizard: [First-Time Setup](guide/getting-started.md#first-time-setup)
+
+<a id="step-3-network"></a>
+- Wizard network step: [Network](guide/getting-started.md#network)
+
+<a id="step-4-moonraker-connection"></a>
+- Wizard Moonraker connection step: [Connection](guide/getting-started.md#connection)
+
+<a id="display-configuration"></a>
+<a id="hdmi-displays"></a>
+<a id="official-raspberry-pi-touchscreen-dsi"></a>
+<a id="spi-displays"></a>
+<a id="btt-pad-7-and-similar-all-in-one-pads"></a>
+- Display configuration: [Display Configuration](guide/install-generic.md#display-configuration)
+
+<a id="screen-rotation"></a>
+- Screen rotation: [Screen Rotation](guide/install-generic.md#screen-rotation)
+
+<a id="display-backends-drm-vs-framebuffer"></a>
+- Display backends, DRM vs framebuffer: [Display Backends](guide/install-generic.md#display-backends-drm-vs-framebuffer)
+
+<a id="updating-helixscreen"></a>
+<a id="in-the-app-preferred"></a>
+<a id="from-mainsail-or-fluidd"></a>
+<a id="from-the-command-line-1"></a>
+- Updating HelixScreen: [Upgrading](UPGRADING.md)
+
+<a id="check-your-version"></a>
+- Check your version: [Checking Your Version](UPGRADING.md#checking-your-version)
+
+<a id="with-the-installer-recommended"></a>
+- Uninstalling with the installer: [Uninstalling](#uninstalling)
+
+<a id="by-hand-generic-linux"></a>
+- Uninstalling by hand: [Uninstalling by Hand](guide/installer-reference.md#uninstalling-by-hand)
+
+<a id="for-image-builders-preinstalling-helixscreen"></a>
+<a id="with-a-custompios-or-mainsailos-build"></a>
+<a id="with-your-own-build-script"></a>
+<a id="what-happens-at-build-time-and-at-first-boot"></a>
+- For image builders: [For Image Builders](guide/installer-reference.md#for-image-builders-preinstalling-helixscreen)
+
+<a id="check-the-logs-first"></a>
+<a id="capturing-logs-for-a-bug-report"></a>
+<a id="common-issues"></a>
+<a id="still-stuck"></a>
+- Logs, common issues and getting help: [Getting Help](#getting-help)
 
 ---
 
