@@ -17,6 +17,7 @@ struct FakeRig {
     bool enabled = true;
     int delay_sec = 300;
     bool busy = false;
+    bool held = false;
     std::string light = "neopixel chamber_light";
     PowerState state = PowerState::On;
     LightLook look{true, 0.6, 0.5, 0.2, 0.1, {"led_effect glow"}};
@@ -29,6 +30,7 @@ struct FakeRig {
         [this] { return enabled; },
         [this] { return delay_sec; },
         [this] { return busy; },
+        [this] { return held; },
         [this] { return light; },
         [this](const std::string&) { return state; },
         [this](const std::string&) { return look; },
@@ -137,6 +139,15 @@ TEST_CASE("chamber light sleep: a busy printer keeps the light on", "[chamber_li
     rig.busy = false;
     rig.follower.fire();
     CHECK(rig.sent.empty());
+}
+
+TEST_CASE("chamber light sleep: a held light stays on through the sleep", "[chamber_light_sleep]") {
+    FakeRig rig;
+    rig.held = true; // after a stopped print, or in service mode
+    rig.sleep();
+    rig.follower.fire();
+    CHECK(rig.sent.empty());
+    CHECK_FALSE(rig.follower.holding_light_off());
 }
 
 TEST_CASE("chamber light sleep: a light already off or unknown is left alone",

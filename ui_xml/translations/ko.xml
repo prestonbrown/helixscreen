@@ -300,6 +300,7 @@
   <translation tag="AFC retracts filament from the toolhead at end of print" ko="출력 종료 시 AFC가 툴헤드에서 필라멘트를 리트랙션합니다"/>
   <translation tag="AFC&apos;s remember_spool is retaining spool info in firmware; that takes precedence over this toggle" ko="AFC의 remember_spool 설정이 펌웨어에 스풀 정보를 유지하고 있으며, 이 설정보다 우선 적용됩니다"/>
   <translation tag="AFC.cfg could not be changed. Add these lines to your AFC config:" ko="AFC.cfg를 수정할 수 없습니다. AFC 설정에 다음 줄을 추가하세요:"/>
+  <translation tag="AFTER A PRINT" ko="출력 후"/>
   <translation tag="AI detection" ko="AI 감지"/>
   <translation tag="ALL DEVICES" ko="모든 장치"/>
   <translation tag="ALL HARDWARE" ko="모든 하드웨어"/>
@@ -1725,6 +1726,7 @@
   <translation tag="Enter G-code command..." ko="G-code 명령 입력..."/>
   <translation tag="Enter New PIN" ko="새 PIN 입력"/>
   <translation tag="Enter PIN" ko="PIN 입력"/>
+  <translation tag="Enter Service Mode?" ko="서비스 모드로 전환할까요?"/>
   <translation tag="Enter WiFi Password" ko="WiFi 비밀번호 입력"/>
   <translation tag="Enter a DNS server address." ko="DNS 서버 주소를 입력하세요."/>
   <translation tag="Enter a gateway address." ko="게이트웨이 주소를 입력하세요."/>
@@ -2417,6 +2419,7 @@
   <translation tag="High-temp" ko="고온용"/>
   <translation tag="Hold anywhere to cancel" ko="취소하려면 아무 곳이나 길게 누르세요"/>
   <translation tag="Hold slicer prints that do not fit" ko="크기가 맞지 않는 슬라이서 출력물 보류"/>
+  <translation tag="Hold the chamber light on after a pause, error or cancel" ko="일시정지, 오류 또는 취소 후 챔버 조명을 켜 둡니다"/>
   <translation tag="Hold to stop" ko="길게 눌러 중지"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." ko="{}을(를) 헤드에 완전히 밀착해 잡으세요. 래치가 잠기면서 해당 툴이 장착됩니다."/>
   <translation tag="Holding nozzle at {} to purge previous filament." ko="이전 필라멘트를 퍼지하기 위해 노즐 온도를 {}로 유지하는 중입니다."/>
@@ -2693,6 +2696,7 @@
   <translation tag="Kalico" ko="Kalico"/>
   <translation tag="Keep" ko="유지"/>
   <translation tag="Keep %s?" ko="%s을(를) 유지할까요?"/>
+  <translation tag="Keep Light On" ko="조명 켜 두기"/>
   <translation tag="Keep Navigation Bar" ko="탐색 표시줄 유지"/>
   <translation tag="Keep PID" ko="PID 유지"/>
   <translation tag="Keep Printing" ko="출력 계속하기"/>
@@ -2709,6 +2713,7 @@
   <translation tag="Keep hands clear except when asked. The printer moves on its own." ko="안내가 있을 때를 제외하고 손을 대지 마세요. 프린터가 자동으로 움직입니다."/>
   <translation tag="Keep hands clear. The printer moves on its own." ko="손을 대지 마세요. 프린터가 자동으로 움직입니다."/>
   <translation tag="Keep its own data on this screen (up to 256 KB)." ko="이 화면에 자체 데이터를 보관합니다(최대 256 KB)."/>
+  <translation tag="Keep light on after a failed print" ko="출력 실패 후 조명 켜 두기"/>
   <translation tag="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)." ko="외벽 속도가 이 범위에 들지 않도록 설정하세요 (Orca: 외벽 속도, PrusaSlicer: 외부 외곽선)."/>
   <translation tag="Keep pushing filament while it cools" ko="냉각되는 동안 필라멘트를 계속 밀어 넣으세요"/>
   <translation tag="Keep the bypass spool visible when bypass is off" ko="바이패스가 꺼져 있을 때도 바이패스 스풀 표시 유지"/>
@@ -4766,8 +4771,13 @@
   <translation tag="Separate on/off macros. HelixScreen tracks the state." ko="켜기/끄기 매크로가 분리되어 있습니다. HelixScreen이 상태를 추적합니다."/>
   <translation tag="Server Setup" ko="서버 설정"/>
   <translation tag="Server-side edits" ko="서버 측 편집"/>
+  <translation tag="Service Mode" ko="서비스 모드"/>
   <translation tag="Service hours for the filter, nozzle, and rails" ko="필터, 노즐 및 레일의 정비 주기(사용 시간)"/>
   <translation tag="Service hours for the parts that wear" ko="소모성 부품의 정비 주기(사용 시간)"/>
+  <translation tag="Service mode is not available while a print is running or paused" ko="출력 중이거나 일시정지 중에는 서비스 모드를 사용할 수 없습니다"/>
+  <translation tag="Service mode needs the printer connected and ready" ko="서비스 모드를 사용하려면 프린터가 연결되어 준비된 상태여야 합니다"/>
+  <translation tag="Service mode off" ko="서비스 모드 꺼짐"/>
+  <translation tag="Service mode on: tap Service Mode again to leave" ko="서비스 모드 켜짐: 종료하려면 서비스 모드를 다시 탭하세요"/>
   <translation tag="Servo" ko="서보"/>
   <translation tag="Servo Down" ko="서보 내리기"/>
   <translation tag="Servo Move" ko="서보 이동"/>
@@ -4801,6 +4811,7 @@
   <translation tag="Set up" ko="설정"/>
   <translation tag="Set up your label printer in Settings" ko="설정에서 라벨 프린터를 구성하세요"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." ko="실제로 선택되고 로드된 상태를 수동으로 지정합니다. 모터는 움직이지 않습니다."/>
+  <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." ko="프린터를 손으로 작업할 수 있도록 준비합니다.&#10;&#10;- 챔버 조명이 켜지고 계속 켜져 있습니다.&#10;- 히터가 꺼지고 모터 고정이 해제됩니다.&#10;- 툴헤드에는 전원이 계속 공급됩니다. 무엇이든 분리하기 전에 프린터 전원을 끄세요.&#10;- 종료하려면 서비스 모드를 다시 탭하세요."/>
   <translation tag="Setting the nozzle height" ko="노즐 높이 설정 중"/>
   <translation tag="Settings" ko="설정"/>
   <translation tag="Settings Snapshot" ko="설정 스냅샷"/>
@@ -5144,6 +5155,7 @@
   <translation tag="Switch to v%s" ko="v%s 버전으로 전환"/>
   <translation tag="Switch to {}?" ko="{}(으)로 전환할까요?"/>
   <translation tag="Switched to {}" ko="{}(으)로 전환됨"/>
+  <translation tag="Switches the chamber light on when a print pauses, fails or is canceled.&#10;&#10;- It stays on until the next print starts or you switch it off.&#10;- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.&#10;- Needs a chamber light HelixScreen can switch." ko="출력이 일시정지되거나 실패하거나 취소되면 챔버 조명을 켭니다.&#10;&#10;- 다음 출력이 시작되거나 직접 끌 때까지 켜져 있습니다.&#10;- 대기 중에 조명을 끄는 펌웨어는 HelixScreen이 알고 있는 경우 그동안 중지됩니다.&#10;- HelixScreen이 제어할 수 있는 챔버 조명이 필요합니다."/>
   <translation tag="Switches the motors off" ko="모터 전원 끄기"/>
   <translation tag="Switches to another spool on runout" ko="소진 시 다른 스풀로 전환"/>
   <translation tag="Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature." ko="PID로 되돌리면 이 히터의 제어 방식이 변경된 후 보정이 진행됩니다. 목표 온도에서 몇 분 정도 소요됩니다."/>

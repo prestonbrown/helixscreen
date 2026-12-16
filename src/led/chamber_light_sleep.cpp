@@ -54,7 +54,7 @@ void ChamberLightSleepFollower::fire() {
         return;
     }
     armed_ = false;
-    if (!ports_.enabled() || ports_.printer_busy()) {
+    if (!ports_.enabled() || ports_.printer_busy() || ports_.light_held()) {
         return;
     }
     const std::string light = ports_.light();

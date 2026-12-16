@@ -22,8 +22,8 @@ inline constexpr int kChamberLightSleepDefaultDelayIndex = 1;
 /// when the display wakes.
 ///
 /// It acts only for a light that was on, only while nothing is running on the
-/// printer, and gives the light back only if it is still off: a light the user
-/// switched in the meantime is left alone, and so is one this never switched off.
+/// printer and nothing holds the light on, and gives the light back only if it is still off: a
+/// light the user switched in the meantime is left alone, and so is one this never switched off.
 /// What comes back is the look the light had (a strip's color and its effects).
 /// Main thread only. The timer is the caller's: schedule() arms a one-shot that
 /// calls fire(), and cancel() drops it.
@@ -34,6 +34,9 @@ class ChamberLightSleepFollower {
         std::function<int()> delay_sec;
         /// A print is preparing, running or paused, or Klipper reports itself busy.
         std::function<bool()> printer_busy;
+        /// Something holds the light on (helix::light_hold): after a stopped print, or
+        /// in service mode.
+        std::function<bool()> light_held;
         /// The chamber light's device id; empty when the printer has none.
         std::function<std::string()> light;
         std::function<PowerState(const std::string&)> power;
@@ -52,8 +55,8 @@ class ChamberLightSleepFollower {
     /// The setting changed: turning it off drops a pending switch-off.
     void on_setting_changed();
 
-    /// The delay has passed. One attempt per sleep: a busy printer or an unknown light
-    /// state at this moment leaves the light alone until the next sleep.
+    /// The delay has passed. One attempt per sleep: a busy printer, a held light or an unknown
+    /// light state at this moment leaves the light alone until the next sleep.
     void fire();
 
     /// Whether this switched the light off and has not yet given it back.

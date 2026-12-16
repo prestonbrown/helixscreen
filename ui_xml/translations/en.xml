@@ -300,6 +300,7 @@
   <translation tag="AFC retracts filament from the toolhead at end of print" en="AFC retracts filament from the toolhead at end of print"/>
   <translation tag="AFC&apos;s remember_spool is retaining spool info in firmware; that takes precedence over this toggle" en="AFC&apos;s remember_spool is retaining spool info in firmware; that takes precedence over this toggle"/>
   <translation tag="AFC.cfg could not be changed. Add these lines to your AFC config:" en="AFC.cfg could not be changed. Add these lines to your AFC config:"/>
+  <translation tag="AFTER A PRINT" en="AFTER A PRINT"/>
   <translation tag="AI detection" en="AI detection"/>
   <translation tag="ALL DEVICES" en="ALL DEVICES"/>
   <translation tag="ALL HARDWARE" en="ALL HARDWARE"/>
@@ -1725,6 +1726,7 @@
   <translation tag="Enter G-code command..." en="Enter G-code command..."/>
   <translation tag="Enter New PIN" en="Enter New PIN"/>
   <translation tag="Enter PIN" en="Enter PIN"/>
+  <translation tag="Enter Service Mode?" en="Enter Service Mode?"/>
   <translation tag="Enter WiFi Password" en="Enter WiFi Password"/>
   <translation tag="Enter a DNS server address." en="Enter a DNS server address."/>
   <translation tag="Enter a gateway address." en="Enter a gateway address."/>
@@ -2417,6 +2419,7 @@
   <translation tag="High-temp" en="High-temp"/>
   <translation tag="Hold anywhere to cancel" en="Hold anywhere to cancel"/>
   <translation tag="Hold slicer prints that do not fit" en="Hold slicer prints that do not fit"/>
+  <translation tag="Hold the chamber light on after a pause, error or cancel" en="Hold the chamber light on after a pause, error or cancel"/>
   <translation tag="Hold to stop" en="Hold to stop"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." en="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool."/>
   <translation tag="Holding nozzle at {} to purge previous filament." en="Holding nozzle at {} to purge previous filament."/>
@@ -2693,6 +2696,7 @@
   <translation tag="Kalico" en="Kalico"/>
   <translation tag="Keep" en="Keep"/>
   <translation tag="Keep %s?" en="Keep %s?"/>
+  <translation tag="Keep Light On" en="Keep Light On"/>
   <translation tag="Keep Navigation Bar" en="Keep Navigation Bar"/>
   <translation tag="Keep PID" en="Keep PID"/>
   <translation tag="Keep Printing" en="Keep Printing"/>
@@ -2709,6 +2713,7 @@
   <translation tag="Keep hands clear except when asked. The printer moves on its own." en="Keep hands clear except when asked. The printer moves on its own."/>
   <translation tag="Keep hands clear. The printer moves on its own." en="Keep hands clear. The printer moves on its own."/>
   <translation tag="Keep its own data on this screen (up to 256 KB)." en="Keep its own data on this screen (up to 256 KB)."/>
+  <translation tag="Keep light on after a failed print" en="Keep light on after a failed print"/>
   <translation tag="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)." en="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Keep pushing filament while it cools" en="Keep pushing filament while it cools"/>
   <translation tag="Keep the bypass spool visible when bypass is off" en="Keep the bypass spool visible when bypass is off"/>
@@ -4766,8 +4771,13 @@
   <translation tag="Separate on/off macros. HelixScreen tracks the state." en="Separate on/off macros. HelixScreen tracks the state."/>
   <translation tag="Server Setup" en="Server Setup"/>
   <translation tag="Server-side edits" en="Server-side edits"/>
+  <translation tag="Service Mode" en="Service Mode"/>
   <translation tag="Service hours for the filter, nozzle, and rails" en="Service hours for the filter, nozzle, and rails"/>
   <translation tag="Service hours for the parts that wear" en="Service hours for the parts that wear"/>
+  <translation tag="Service mode is not available while a print is running or paused" en="Service mode is not available while a print is running or paused"/>
+  <translation tag="Service mode needs the printer connected and ready" en="Service mode needs the printer connected and ready"/>
+  <translation tag="Service mode off" en="Service mode off"/>
+  <translation tag="Service mode on: tap Service Mode again to leave" en="Service mode on: tap Service Mode again to leave"/>
   <translation tag="Servo" en="Servo"/>
   <translation tag="Servo Down" en="Servo Down"/>
   <translation tag="Servo Move" en="Servo Move"/>
@@ -4801,6 +4811,7 @@
   <translation tag="Set up" en="Set up"/>
   <translation tag="Set up your label printer in Settings" en="Set up your label printer in Settings"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." en="Set what is really selected and loaded. Nothing moves."/>
+  <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." en="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave."/>
   <translation tag="Setting the nozzle height" en="Setting the nozzle height"/>
   <translation tag="Settings" en="Settings"/>
   <translation tag="Settings Snapshot" en="Settings Snapshot"/>
@@ -5144,6 +5155,7 @@
   <translation tag="Switch to v%s" en="Switch to v%s"/>
   <translation tag="Switch to {}?" en="Switch to {}?"/>
   <translation tag="Switched to {}" en="Switched to {}"/>
+  <translation tag="Switches the chamber light on when a print pauses, fails or is canceled.&#10;&#10;- It stays on until the next print starts or you switch it off.&#10;- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.&#10;- Needs a chamber light HelixScreen can switch." en="Switches the chamber light on when a print pauses, fails or is canceled.&#10;&#10;- It stays on until the next print starts or you switch it off.&#10;- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.&#10;- Needs a chamber light HelixScreen can switch."/>
   <translation tag="Switches the motors off" en="Switches the motors off"/>
   <translation tag="Switches to another spool on runout" en="Switches to another spool on runout"/>
   <translation tag="Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature." en="Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature."/>

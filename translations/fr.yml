@@ -1835,6 +1835,7 @@ translations:
   Enter G-code command...: Entrez une commande G-code...
   Enter New PIN: Entrez le nouveau PIN
   Enter PIN: Entrez le PIN
+  Enter Service Mode?: "Activer le mode service ?"
   Enter WiFi Password: Entrez le mot de passe WiFi
   Enter a DNS server address.: 'Saisissez l''adresse d''un serveur DNS.'
   Enter a gateway address.: 'Saisissez l''adresse de la passerelle.'
@@ -2537,6 +2538,7 @@ translations:
   High-temp: 'Haute température'
   Hold anywhere to cancel: Maintenez n'importe où pour annuler
   Hold slicer prints that do not fit: 'Retenir les impressions du trancheur qui ne conviennent pas'
+  Hold the chamber light on after a pause, error or cancel: "Garder l'éclairage de chambre allumé après une pause, une erreur ou une annulation"
   Hold to stop: Maintenez pour arrêter
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Maintenez {} bien en place sur la tête. Le verrou se ferme dessus et il devient l'outil monté.
   Holding nozzle at {} to purge previous filament.: Maintien de la buse à {} pour purger le filament précédent.
@@ -2819,6 +2821,7 @@ translations:
   Kalico: 'Kalico'
   Keep: 'Conserver'
   Keep %s?: 'Conserver %s ?'
+  Keep Light On: "Garder l'éclairage allumé"
   Keep Navigation Bar: Conserver la barre de navigation
   Keep PID: Garder PID
   Keep Printing: Continuer l'impression
@@ -2835,6 +2838,7 @@ translations:
   Keep hands clear. The printer moves on its own.: Tenez vos mains à distance. L'imprimante bouge seule.
 
   Keep its own data on this screen (up to 256 KB).: 'Conserve ses propres données sur cet écran (jusqu''à 256 Ko).'
+  Keep light on after a failed print: "Garder l'éclairage allumé après un échec d'impression"
   'Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters).': 'Gardez les parois externes hors de ces vitesses (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   Keep pushing filament while it cools: "Continuez à pousser le filament pendant qu'il refroidit"
   Keep the bypass spool visible when bypass is off: Garder la bobine de bypass visible lorsque le bypass est désactivé
@@ -4925,8 +4929,13 @@ translations:
   Separate on/off macros. HelixScreen tracks the state.: Macros marche/arrêt séparées. HelixScreen suit l'état.
   Server Setup: Configuration du serveur
   Server-side edits: 'Modifications sur le serveur'
+  Service Mode: "Mode service"
   Service hours for the filter, nozzle, and rails: 'Heures de service du filtre, de la buse et des rails'
   Service hours for the parts that wear: "Heures de service des pièces d'usure"
+  Service mode is not available while a print is running or paused: "Le mode service n'est pas disponible pendant une impression en cours ou en pause"
+  Service mode needs the printer connected and ready: "Le mode service nécessite une imprimante connectée et prête"
+  Service mode off: "Mode service désactivé"
+  'Service mode on: tap Service Mode again to leave': "Mode service activé : touchez Mode service à nouveau pour le quitter"
   Servo: Servo
   Servo Down: 'Servo en bas'
   Servo Move: 'Déplacer le servo'
@@ -4961,6 +4970,8 @@ translations:
   Set up: Configurer
   Set up your label printer in Settings: Configurez votre imprimante d'étiquettes dans les Paramètres
   Set what is really selected and loaded. Nothing moves.: 'Indiquez ce qui est réellement sélectionné et chargé. Rien ne bouge.'
+  ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
+  : "Prépare l'imprimante pour une intervention manuelle.\n\n- L'éclairage de chambre s'allume et reste allumé.\n- Les chauffages s'éteignent et les moteurs sont relâchés.\n- La tête d'outil reste alimentée : éteignez l'imprimante avant de débrancher quoi que ce soit.\n- Touchez Mode service à nouveau pour le quitter."
   Setting the nozzle height: Réglage de la hauteur de la buse
   Settings: Paramètres
   Settings Snapshot: Instantané des paramètres
@@ -5310,6 +5321,8 @@ translations:
   Switch to v%s: 'Passer à la v%s'
   Switch to {}?: 'Passer à {} ?'
   Switched to {}: 'Basculé sur {}'
+  ? "Switches the chamber light on when a print pauses, fails or is canceled.\n\n- It stays on until the next print starts or you switch it off.\n- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.\n- Needs a chamber light HelixScreen can switch."
+  : "Allume l'éclairage de chambre quand une impression est mise en pause, échoue ou est annulée.\n\n- Il reste allumé jusqu'au début de la prochaine impression ou jusqu'à ce que vous l'éteigniez.\n- Le micrologiciel qui éteint l'éclairage au repos est suspendu entre-temps, si HelixScreen le connaît.\n- Nécessite un éclairage de chambre que HelixScreen peut commander."
   Switches the motors off: "Coupe les moteurs"
   Switches to another spool on runout: Passe à une autre bobine en fin de filament
   ? Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.
@@ -6918,6 +6931,7 @@ translations:
   'off': éteint
   AFC's remember_spool is retaining spool info in firmware; that takes precedence over this toggle: Le paramètre remember_spool d'AFC retient les informations de bobine dans le firmware ; il prime sur cette option
   'AFC.cfg could not be changed. Add these lines to your AFC config:': 'Impossible de modifier AFC.cfg. Ajoutez ces lignes à votre configuration AFC :'
+  AFTER A PRINT: "APRÈS UNE IMPRESSION"
   AI detection: Détection AI
   Modifying G-code is not available on this device. Printing original file.: 'La modification du G-Code n''est pas disponible sur cet appareil. Le fichier original sera imprimé.'
   Modifying G-code needs the HelixPrint plugin. Printing original file.: Modifier le G-Code nécessite le plugin HelixPrint. Le fichier original sera imprimé.

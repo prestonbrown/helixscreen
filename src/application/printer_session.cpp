@@ -48,6 +48,7 @@
 #include "led/led_auto_state.h"
 #include "led/led_controller.h"
 #include "light_button_config.h"
+#include "light_hold_service.h"
 #include "material_z_offset_state.h"
 #include "memory_monitor.h"
 #include "mock_performance_source.h"
@@ -272,6 +273,11 @@ bool PrinterSession::init_moonraker() {
         std::make_unique<BedOccupancyState>(get_printer_state(), m_history_manager.get());
     m_bed_occupancy_state->init_subjects();
     set_bed_occupancy_state(m_bed_occupancy_state.get());
+
+    // Holds the chamber light after a stopped print, and runs service mode
+    m_light_hold_service = std::make_unique<LightHoldService>(get_printer_state());
+    m_light_hold_service->init_subjects();
+    set_light_hold_service(m_light_hold_service.get());
 
     m_job_queue_state = std::make_unique<JobQueueState>(m_moonraker->api(), get_moonraker_client());
     m_job_queue_state->init_subjects();
@@ -659,6 +665,9 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     // Backends speak last while the client can still send: an operation left running
     // (a calibration holding the heaters) is ended on the printer, not abandoned there.
     AmsState::instance().before_disconnect();
+    if (m_light_hold_service) {
+        m_light_hold_service->before_disconnect();
+    }
     if (m_subjects) {
         m_subjects->before_disconnect();
     }
@@ -684,6 +693,7 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     set_moonraker_client(nullptr);
     set_job_queue_state(nullptr);     // the object itself dies after deinit_all(), below
     set_bed_occupancy_state(nullptr); // likewise
+    set_light_hold_service(nullptr);  // likewise
     set_print_history_manager(nullptr);
     set_temperature_history_manager(nullptr);
 
@@ -851,6 +861,7 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     // object; before m_moonraker.reset() so client unregistration works.
     m_job_queue_state.reset();
     m_bed_occupancy_state.reset();
+    m_light_hold_service.reset();
 
     if (exiting) {
         // Destroy runtime CJK fonts before LVGL shutdown

@@ -300,6 +300,7 @@
   <translation tag="AFC retracts filament from the toolhead at end of print" tr="AFC baskı sonunda filamenti baskı kafasından geri çeker"/>
   <translation tag="AFC&apos;s remember_spool is retaining spool info in firmware; that takes precedence over this toggle" tr="AFC’nin remember_spool özelliği makara bilgisini firmware içinde saklıyor; bu ayardan önceliklidir."/>
   <translation tag="AFC.cfg could not be changed. Add these lines to your AFC config:" tr="AFC.cfg değiştirilemedi. Bu satırları AFC yapılandırmanıza ekleyin:"/>
+  <translation tag="AFTER A PRINT" tr="BASKIDAN SONRA"/>
   <translation tag="AI detection" tr="Yapay Zekâ Algılaması"/>
   <translation tag="ALL DEVICES" tr="TÜM CİHAZLAR"/>
   <translation tag="ALL HARDWARE" tr="TÜM DONANIM"/>
@@ -1725,6 +1726,7 @@
   <translation tag="Enter G-code command..." tr="G-code komutunu girin..."/>
   <translation tag="Enter New PIN" tr="Yeni PIN kodunu girin"/>
   <translation tag="Enter PIN" tr="PIN gir"/>
+  <translation tag="Enter Service Mode?" tr="Servis moduna girilsin mi?"/>
   <translation tag="Enter WiFi Password" tr="Wi-Fi parolasını girin"/>
   <translation tag="Enter a DNS server address." tr="DNS sunucu adresini girin."/>
   <translation tag="Enter a gateway address." tr="Ağ geçidi adresini girin."/>
@@ -2417,6 +2419,7 @@
   <translation tag="High-temp" tr="Yüksek sıcaklık"/>
   <translation tag="Hold anywhere to cancel" tr="İptal etmek için ekranda herhangi bir yere basılı tutun"/>
   <translation tag="Hold slicer prints that do not fit" tr="Yazıcı sınırlarını aşan baskıları beklet"/>
+  <translation tag="Hold the chamber light on after a pause, error or cancel" tr="Duraklatma, hata veya iptalden sonra kabin ışığını açık tut"/>
   <translation tag="Hold to stop" tr="Durdurmak için basılı tutun"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." tr="{} parçasını kafaya tam oturtun. Mandal kilitlendiğinde takılı takım hâline gelir."/>
   <translation tag="Holding nozzle at {} to purge previous filament." tr="Önceki filamenti temizlemek için nozul {} sıcaklıkta tutuluyor."/>
@@ -2693,6 +2696,7 @@
   <translation tag="Kalico" tr="Kalico"/>
   <translation tag="Keep" tr="Koru"/>
   <translation tag="Keep %s?" tr="%s korunsun mu?"/>
+  <translation tag="Keep Light On" tr="Işığı açık tut"/>
   <translation tag="Keep Navigation Bar" tr="Gezinme Çubuğunu Koru"/>
   <translation tag="Keep PID" tr="PID değerlerini koru"/>
   <translation tag="Keep Printing" tr="Baskıya Devam Et"/>
@@ -2709,6 +2713,7 @@
   <translation tag="Keep hands clear except when asked. The printer moves on its own." tr="İstenmedikçe ellerinizi uzak tutun. Yazıcı kendiliğinden hareket eder."/>
   <translation tag="Keep hands clear. The printer moves on its own." tr="Ellerinizi uzak tutun. Yazıcı kendiliğinden hareket eder."/>
   <translation tag="Keep its own data on this screen (up to 256 KB)." tr="Kendi verilerini bu ekranda saklar (en fazla 256 KB)."/>
+  <translation tag="Keep light on after a failed print" tr="Başarısız baskıdan sonra ışığı açık tut"/>
   <translation tag="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)." tr="Dış duvarlar bu hızlarda basılmamalı (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Keep pushing filament while it cools" tr="Soğurken filamenti itmeye devam edin"/>
   <translation tag="Keep the bypass spool visible when bypass is off" tr="Harici besleme kapalıyken de harici makarayı göster"/>
@@ -4766,8 +4771,13 @@
   <translation tag="Separate on/off macros. HelixScreen tracks the state." tr="Açma ve kapatma için ayrı makrolar. HelixScreen durumu takip eder."/>
   <translation tag="Server Setup" tr="Sunucu kurulumu"/>
   <translation tag="Server-side edits" tr="Sunucu tarafındaki düzenlemeler"/>
+  <translation tag="Service Mode" tr="Servis Modu"/>
   <translation tag="Service hours for the filter, nozzle, and rails" tr="Filtre, nozul ve rayların bakım saatleri"/>
   <translation tag="Service hours for the parts that wear" tr="Aşınan parçaların bakım saatleri"/>
+  <translation tag="Service mode is not available while a print is running or paused" tr="Bir baskı sürerken veya duraklatılmışken servis modu kullanılamaz"/>
+  <translation tag="Service mode needs the printer connected and ready" tr="Servis modu için yazıcının bağlı ve hazır olması gerekir"/>
+  <translation tag="Service mode off" tr="Servis modu kapalı"/>
+  <translation tag="Service mode on: tap Service Mode again to leave" tr="Servis modu açık: çıkmak için Servis Modu&apos;na tekrar dokunun"/>
   <translation tag="Servo" tr="Servo"/>
   <translation tag="Servo Down" tr="Servoyu indir"/>
   <translation tag="Servo Move" tr="Servo hareketi"/>
@@ -4801,6 +4811,7 @@
   <translation tag="Set up" tr="Kur"/>
   <translation tag="Set up your label printer in Settings" tr="Etiket yazıcınızı Ayarlar&apos;dan kurun"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." tr="Gerçekte seçili ve yüklü olanı belirtin. Herhangi bir hareket gerçekleşmez."/>
+  <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." tr="Yazıcıyı elle çalışmaya hazırlar.&#10;&#10;- Kabin ışığı yanar ve açık kalır.&#10;- Isıtıcılar kapanır ve motorlar serbest bırakılır.&#10;- Baskı kafası enerjili kalır: herhangi bir şeyi çıkarmadan önce yazıcıyı kapatın.&#10;- Çıkmak için Servis Modu&apos;na tekrar dokunun."/>
   <translation tag="Setting the nozzle height" tr="Nozul yüksekliği ayarlanıyor"/>
   <translation tag="Settings" tr="Ayarlar"/>
   <translation tag="Settings Snapshot" tr="Ayar Anlık Görüntüsü"/>
@@ -5144,6 +5155,7 @@
   <translation tag="Switch to v%s" tr="v%s sürümüne geç"/>
   <translation tag="Switch to {}?" tr="{} ögesine geçilsin mi?"/>
   <translation tag="Switched to {}" tr="{} ögesine geçildi"/>
+  <translation tag="Switches the chamber light on when a print pauses, fails or is canceled.&#10;&#10;- It stays on until the next print starts or you switch it off.&#10;- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.&#10;- Needs a chamber light HelixScreen can switch." tr="Bir baskı duraklatıldığında, başarısız olduğunda veya iptal edildiğinde kabin ışığını açar.&#10;&#10;- Sonraki baskı başlayana veya siz kapatana kadar açık kalır.&#10;- Boştayken ışığı kapatan ürün yazılımı, HelixScreen onu tanıyorsa bu süre boyunca durdurulur.&#10;- HelixScreen&apos;in kontrol edebileceği bir kabin ışığı gerekir."/>
   <translation tag="Switches the motors off" tr="Motorları kapatır"/>
   <translation tag="Switches to another spool on runout" tr="Filament bitince başka makaraya geçer"/>
   <translation tag="Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature." tr="PID kontrolüne geri dönüldüğünde ısıtıcının kontrol yöntemi değişir ve ardından kalibrasyon yapılır. Bu işlem çalışma sıcaklığında birkaç dakika sürer."/>

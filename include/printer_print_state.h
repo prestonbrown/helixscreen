@@ -1246,6 +1246,9 @@ class PrinterPrintState {
      */
     [[nodiscard]] PrintState get_print_lifecycle() const;
 
+    /// The lifecycle before the current one: get_print_lifecycle_prev_subject(), typed.
+    [[nodiscard]] PrintState get_print_lifecycle_prev() const;
+
     [[nodiscard]] bool can_start_new_print() const;
 
     /// True while the UI print-start workflow runs (preparation), not while printing.

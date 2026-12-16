@@ -10,6 +10,7 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_event_safety.h"
+#include "ui_modal.h"
 #include "ui_row_text.h"
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
@@ -18,6 +19,7 @@
 #include "core/update_queue.h"
 #include "led/led_auto_state.h"
 #include "led/led_controller.h"
+#include "light_hold_service.h"
 #include "lvgl.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
@@ -135,6 +137,14 @@ void apply_led_on_at_start(bool on) {
     helix::led::LedController::instance().save_config();
 }
 
+void apply_keep_light_after_failure(bool on) {
+    helix::led::LedController::instance().set_keep_light_after_failure(on);
+    helix::led::LedController::instance().save_config();
+    if (auto* hold = helix::get_light_hold_service()) {
+        hold->on_setting_changed();
+    }
+}
+
 void apply_startup_brightness(int percent) {
     helix::led::LedController::instance().set_startup_brightness(percent);
     helix::led::LedController::instance().save_config();
@@ -208,6 +218,7 @@ void LedSettingsOverlay::refresh() {
     }
     populate_led_chips();
     init_led_on_at_start_toggle();
+    init_keep_light_toggle();
     init_auto_state_toggle();
     populate_auto_state_rows();
     populate_macro_devices();
@@ -221,6 +232,7 @@ void LedSettingsOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_INT(auto_state_enabled_subject_, 0, "led_auto_state_enabled", subjects_);
     UI_MANAGED_SUBJECT_INT(led_on_at_start_subject_, 0, "led_on_at_start_enabled", subjects_);
     UI_MANAGED_SUBJECT_INT(startup_brightness_subject_, 0, "led_startup_brightness", subjects_);
+    UI_MANAGED_SUBJECT_INT(keep_light_subject_, 0, "led_keep_light_after_failure", subjects_);
     UI_MANAGED_SUBJECT_INT(print_macros_drive_leds_subject_, 0, "led_print_macros_drive_leds",
                            subjects_);
     UI_MANAGED_SUBJECT_INT(auto_preset_count_, 0, "led_auto_preset_count", subjects_);
@@ -271,6 +283,19 @@ void LedSettingsOverlay::register_callbacks() {
         {"on_led_on_at_start_changed",
          [](lv_event_t* e) {
              get_led_settings_overlay().handle_led_on_at_start_changed(event_checked(e));
+         }},
+        {"on_keep_light_after_failure_changed",
+         [](lv_event_t* e) { apply_keep_light_after_failure(event_checked(e)); }},
+        {"on_keep_light_after_failure_info",
+         [](lv_event_t*) {
+             helix::ui::modal_alert(
+                 lv_tr("Keep Light On"),
+                 lv_tr("Switches the chamber light on when a print pauses, fails or is "
+                       "canceled.\n\n- It stays on until the next print starts or you switch "
+                       "it off.\n- Printer firmware that switches the light off when idle is "
+                       "paused meanwhile, where HelixScreen knows it.\n- Needs a chamber light "
+                       "HelixScreen can switch."),
+                 ModalSeverity::Info);
          }},
         {"on_startup_brightness_changed",
          [](lv_event_t* e) {
@@ -377,6 +402,7 @@ void LedSettingsOverlay::on_activate() {
 
     populate_led_chips();
     init_led_on_at_start_toggle();
+    init_keep_light_toggle();
     init_auto_state_toggle();
     populate_auto_state_rows();
     populate_macro_devices();
@@ -808,6 +834,12 @@ void LedSettingsOverlay::handle_led_chip_clicked(const std::string& led_name) {
 }
 
 // EVENT HANDLERS
+
+void LedSettingsOverlay::init_keep_light_toggle() {
+    lv_subject_set_int(&keep_light_subject_,
+                       helix::led::LedController::instance().get_keep_light_after_failure() ? 1
+                                                                                            : 0);
+}
 
 void LedSettingsOverlay::handle_led_on_at_start_changed(bool enabled) {
     spdlog::info("[{}] LED on at start toggled: {}", get_name(), enabled ? "ON" : "OFF");

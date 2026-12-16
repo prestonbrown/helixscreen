@@ -300,6 +300,7 @@
   <translation tag="AFC retracts filament from the toolhead at end of print" pt="AFC retrai o filamento do cabeçote ao final da impressão"/>
   <translation tag="AFC&apos;s remember_spool is retaining spool info in firmware; that takes precedence over this toggle" pt="O remember_spool do AFC retém informações do carretel no firmware; isso tem precedência sobre esta opção"/>
   <translation tag="AFC.cfg could not be changed. Add these lines to your AFC config:" pt="Não foi possível alterar o AFC.cfg. Adicione estas linhas à configuração do AFC:"/>
+  <translation tag="AFTER A PRINT" pt="APÓS UMA IMPRESSÃO"/>
   <translation tag="AI detection" pt="Detecção por AI"/>
   <translation tag="ALL DEVICES" pt="TODOS OS DISPOSITIVOS"/>
   <translation tag="ALL HARDWARE" pt="TODO O HARDWARE"/>
@@ -1725,6 +1726,7 @@
   <translation tag="Enter G-code command..." pt="Digite o comando G-code..."/>
   <translation tag="Enter New PIN" pt="Digite o Novo PIN"/>
   <translation tag="Enter PIN" pt="Digite o PIN"/>
+  <translation tag="Enter Service Mode?" pt="Entrar no modo de serviço?"/>
   <translation tag="Enter WiFi Password" pt="Digite a Senha WiFi"/>
   <translation tag="Enter a DNS server address." pt="Digite o endereço de um servidor DNS."/>
   <translation tag="Enter a gateway address." pt="Digite o endereço do gateway."/>
@@ -2417,6 +2419,7 @@
   <translation tag="High-temp" pt="Alta temperatura"/>
   <translation tag="Hold anywhere to cancel" pt="Segure em qualquer lugar para cancelar"/>
   <translation tag="Hold slicer prints that do not fit" pt="Reter impressões do fatiador que não cabem"/>
+  <translation tag="Hold the chamber light on after a pause, error or cancel" pt="Manter a luz da câmara acesa após uma pausa, erro ou cancelamento"/>
   <translation tag="Hold to stop" pt="Segure para parar"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." pt="Segure {} totalmente no cabeçote. A trava se fecha nela e ela passa a ser a ferramenta montada."/>
   <translation tag="Holding nozzle at {} to purge previous filament." pt="Mantendo o bico a {} para purgar o filamento anterior."/>
@@ -2693,6 +2696,7 @@
   <translation tag="Kalico" pt="Kalico"/>
   <translation tag="Keep" pt="Manter"/>
   <translation tag="Keep %s?" pt="Manter %s?"/>
+  <translation tag="Keep Light On" pt="Manter luz acesa"/>
   <translation tag="Keep Navigation Bar" pt="Manter barra de navegação"/>
   <translation tag="Keep PID" pt="Manter PID"/>
   <translation tag="Keep Printing" pt="Continuar Imprimindo"/>
@@ -2709,6 +2713,7 @@
   <translation tag="Keep hands clear except when asked. The printer moves on its own." pt="Mantenha as mãos afastadas, exceto quando solicitado. A impressora se move sozinha."/>
   <translation tag="Keep hands clear. The printer moves on its own." pt="Mantenha as mãos afastadas. A impressora se move sozinha."/>
   <translation tag="Keep its own data on this screen (up to 256 KB)." pt="Guarda seus próprios dados nesta tela (até 256 KB)."/>
+  <translation tag="Keep light on after a failed print" pt="Manter a luz acesa após uma impressão com falha"/>
   <translation tag="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)." pt="Mantenha as paredes externas fora destas velocidades (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Keep pushing filament while it cools" pt="Continue empurrando o filamento enquanto esfria"/>
   <translation tag="Keep the bypass spool visible when bypass is off" pt="Manter o carretel de bypass visível quando o bypass estiver desligado"/>
@@ -4766,8 +4771,13 @@
   <translation tag="Separate on/off macros. HelixScreen tracks the state." pt="Macros ligado/desligado separadas. HelixScreen rastreia o estado."/>
   <translation tag="Server Setup" pt="Configuração do Servidor"/>
   <translation tag="Server-side edits" pt="Edições no servidor"/>
+  <translation tag="Service Mode" pt="Modo de serviço"/>
   <translation tag="Service hours for the filter, nozzle, and rails" pt="Horas de serviço do filtro, bico e trilhos"/>
   <translation tag="Service hours for the parts that wear" pt="Horas de serviço das peças de desgaste"/>
+  <translation tag="Service mode is not available while a print is running or paused" pt="O modo de serviço não está disponível enquanto uma impressão está em andamento ou pausada"/>
+  <translation tag="Service mode needs the printer connected and ready" pt="O modo de serviço precisa da impressora conectada e pronta"/>
+  <translation tag="Service mode off" pt="Modo de serviço desligado"/>
+  <translation tag="Service mode on: tap Service Mode again to leave" pt="Modo de serviço ligado: toque em Modo de serviço novamente para sair"/>
   <translation tag="Servo" pt="Servo"/>
   <translation tag="Servo Down" pt="Servo para baixo"/>
   <translation tag="Servo Move" pt="Mover o servo"/>
@@ -4801,6 +4811,7 @@
   <translation tag="Set up" pt="Configurar"/>
   <translation tag="Set up your label printer in Settings" pt="Configure sua impressora de etiquetas em Configurações"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." pt="Defina o que está realmente selecionado e carregado. Nada se move."/>
+  <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." pt="Prepara a impressora para trabalho manual.&#10;&#10;- A luz da câmara acende e permanece acesa.&#10;- Os aquecedores desligam e os motores são liberados.&#10;- O cabeçote continua energizado: desligue a impressora antes de desconectar qualquer coisa.&#10;- Toque em Modo de serviço novamente para sair."/>
   <translation tag="Setting the nozzle height" pt="Definindo a altura do bico"/>
   <translation tag="Settings" pt="Configurações"/>
   <translation tag="Settings Snapshot" pt="Captura de Configurações"/>
@@ -5144,6 +5155,7 @@
   <translation tag="Switch to v%s" pt="Mudar para a v%s"/>
   <translation tag="Switch to {}?" pt="Trocar para {}?"/>
   <translation tag="Switched to {}" pt="Alterado para {}"/>
+  <translation tag="Switches the chamber light on when a print pauses, fails or is canceled.&#10;&#10;- It stays on until the next print starts or you switch it off.&#10;- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.&#10;- Needs a chamber light HelixScreen can switch." pt="Acende a luz da câmara quando uma impressão é pausada, falha ou é cancelada.&#10;&#10;- Ela fica acesa até a próxima impressão começar ou você apagá-la.&#10;- O firmware que apaga a luz em repouso fica suspenso enquanto isso, se o HelixScreen o conhecer.&#10;- Requer uma luz da câmara que o HelixScreen possa controlar."/>
   <translation tag="Switches the motors off" pt="Desliga os motores"/>
   <translation tag="Switches to another spool on runout" pt="Troca para outro carretel ao acabar"/>
   <translation tag="Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature." pt="Voltar para PID altera como este aquecedor é controlado e depois o calibra. Isso leva vários minutos em temperatura."/>

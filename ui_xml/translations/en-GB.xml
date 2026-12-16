@@ -148,6 +148,7 @@
   <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" en-GB="Spoolman already has &quot;{}&quot; from this brand in a close colour. Use it for lane {}, or add a new filament?"/>
   <translation tag="Spoolman needs a color for this filament." en-GB="Spoolman needs a colour for this filament."/>
   <translation tag="Still reading the printer&apos;s lane records" en-GB="Still reading the printer&apos;s lane records"/>
+  <translation tag="Switches the chamber light on when a print pauses, fails or is canceled.&#10;&#10;- It stays on until the next print starts or you switch it off.&#10;- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.&#10;- Needs a chamber light HelixScreen can switch." en-GB="Switches the chamber light on when a print pauses, fails or is cancelled.&#10;&#10;- It stays on until the next print starts or you switch it off.&#10;- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.&#10;- Needs a chamber light HelixScreen can switch."/>
   <translation tag="TD-1 filament color detection" en-GB="TD-1 filament colour detection"/>
   <translation tag="THEME COLORS" en-GB="THEME COLOURS"/>
   <translation tag="Temperature control optimized for {} at {}." en-GB="Temperature control optimised for {} at {}."/>

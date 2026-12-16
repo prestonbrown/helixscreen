@@ -108,6 +108,7 @@ src/core/format_utils.cpp
 src/core/json_utils.cpp
 src/layout/layout_manager.cpp
 src/led/chamber_light_sleep.cpp
+src/led/light_hold.cpp
 src/led/led_auto_state.cpp
 src/led/led_controller.cpp
 src/led/led_devices.cpp
@@ -314,7 +315,9 @@ src/printer/printer_state.cpp
 src/printer/printer_temperature_state.cpp
 src/printer/printer_versions_state.cpp
 src/printer/runout_other_head.cpp
+src/printer/light_hold_service.cpp
 src/printer/sensor_state.cpp
+src/printer/service_mode.cpp
 src/printer/slot_registry.cpp
 src/printer/snapmaker_channel_state.cpp
 src/printer/snapmaker_exceptions.cpp
@@ -782,6 +785,7 @@ src/ui/controls/ui_panel_controls.cpp
 src/ui/home/quick_action_slots.cpp
 src/ui/home/quick_action_buttons.cpp
 src/ui/controls/ui_motors_off.cpp
+src/ui/controls/ui_service_mode.cpp
 src/ui/filament/ui_panel_filament.cpp
 src/ui/print/ui_panel_history_dashboard.cpp
 src/ui/print/ui_panel_history_list.cpp

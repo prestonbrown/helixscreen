@@ -333,6 +333,7 @@ translations:
   AFC retracts filament from the toolhead at end of print: 출력 종료 시 AFC가 툴헤드에서 필라멘트를 리트랙션합니다
   AFC's remember_spool is retaining spool info in firmware; that takes precedence over this toggle: AFC의 remember_spool 설정이 펌웨어에 스풀 정보를 유지하고 있으며, 이 설정보다 우선 적용됩니다
   'AFC.cfg could not be changed. Add these lines to your AFC config:': 'AFC.cfg를 수정할 수 없습니다. AFC 설정에 다음 줄을 추가하세요:'
+  AFTER A PRINT: "출력 후"
   AI detection: AI 감지
   ALL DEVICES: 모든 장치
   ALL HARDWARE: 모든 하드웨어
@@ -1823,6 +1824,7 @@ translations:
   Enter G-code command...: 'G-code 명령 입력...'
   Enter New PIN: '새 PIN 입력'
   Enter PIN: 'PIN 입력'
+  Enter Service Mode?: "서비스 모드로 전환할까요?"
   Enter WiFi Password: 'WiFi 비밀번호 입력'
   Enter a DNS server address.: 'DNS 서버 주소를 입력하세요.'
   Enter a gateway address.: '게이트웨이 주소를 입력하세요.'
@@ -2522,6 +2524,7 @@ translations:
   High-temp: '고온용'
   Hold anywhere to cancel: '취소하려면 아무 곳이나 길게 누르세요'
   Hold slicer prints that do not fit: '크기가 맞지 않는 슬라이서 출력물 보류'
+  Hold the chamber light on after a pause, error or cancel: "일시정지, 오류 또는 취소 후 챔버 조명을 켜 둡니다"
   Hold to stop: '길게 눌러 중지'
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: '{}을(를) 헤드에 완전히 밀착해 잡으세요. 래치가 잠기면서 해당 툴이 장착됩니다.'
   Holding nozzle at {} to purge previous filament.: '이전 필라멘트를 퍼지하기 위해 노즐 온도를 {}로 유지하는 중입니다.'
@@ -2802,6 +2805,7 @@ translations:
   Kalico: 'Kalico'
   Keep: '유지'
   Keep %s?: '%s을(를) 유지할까요?'
+  Keep Light On: "조명 켜 두기"
   Keep Navigation Bar: '탐색 표시줄 유지'
   Keep PID: 'PID 유지'
   Keep Printing: '출력 계속하기'
@@ -2817,6 +2821,7 @@ translations:
   Keep hands clear except when asked. The printer moves on its own.: '안내가 있을 때를 제외하고 손을 대지 마세요. 프린터가 자동으로 움직입니다.'
   Keep hands clear. The printer moves on its own.: '손을 대지 마세요. 프린터가 자동으로 움직입니다.'
   Keep its own data on this screen (up to 256 KB).: '이 화면에 자체 데이터를 보관합니다(최대 256 KB).'
+  Keep light on after a failed print: "출력 실패 후 조명 켜 두기"
   'Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters).': '외벽 속도가 이 범위에 들지 않도록 설정하세요 (Orca: 외벽 속도, PrusaSlicer: 외부 외곽선).'
   Keep pushing filament while it cools: '냉각되는 동안 필라멘트를 계속 밀어 넣으세요'
   Keep the bypass spool visible when bypass is off: '바이패스가 꺼져 있을 때도 바이패스 스풀 표시 유지'
@@ -4896,8 +4901,13 @@ translations:
   Separate on/off macros. HelixScreen tracks the state.: '켜기/끄기 매크로가 분리되어 있습니다. HelixScreen이 상태를 추적합니다.'
   Server Setup: '서버 설정'
   Server-side edits: '서버 측 편집'
+  Service Mode: "서비스 모드"
   Service hours for the filter, nozzle, and rails: '필터, 노즐 및 레일의 정비 주기(사용 시간)'
   Service hours for the parts that wear: '소모성 부품의 정비 주기(사용 시간)'
+  Service mode is not available while a print is running or paused: "출력 중이거나 일시정지 중에는 서비스 모드를 사용할 수 없습니다"
+  Service mode needs the printer connected and ready: "서비스 모드를 사용하려면 프린터가 연결되어 준비된 상태여야 합니다"
+  Service mode off: "서비스 모드 꺼짐"
+  'Service mode on: tap Service Mode again to leave': "서비스 모드 켜짐: 종료하려면 서비스 모드를 다시 탭하세요"
   Servo: '서보'
   Servo Down: '서보 내리기'
   Servo Move: '서보 이동'
@@ -4932,6 +4942,8 @@ translations:
   Set up: '설정'
   Set up your label printer in Settings: '설정에서 라벨 프린터를 구성하세요'
   Set what is really selected and loaded. Nothing moves.: '실제로 선택되고 로드된 상태를 수동으로 지정합니다. 모터는 움직이지 않습니다.'
+  ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
+  : "프린터를 손으로 작업할 수 있도록 준비합니다.\n\n- 챔버 조명이 켜지고 계속 켜져 있습니다.\n- 히터가 꺼지고 모터 고정이 해제됩니다.\n- 툴헤드에는 전원이 계속 공급됩니다. 무엇이든 분리하기 전에 프린터 전원을 끄세요.\n- 종료하려면 서비스 모드를 다시 탭하세요."
   Setting the nozzle height: '노즐 높이 설정 중'
   Settings: '설정'
   Settings Snapshot: '설정 스냅샷'
@@ -5277,6 +5289,8 @@ translations:
   Switch to v%s: 'v%s 버전으로 전환'
   Switch to {}?: '{}(으)로 전환할까요?'
   Switched to {}: '{}(으)로 전환됨'
+  ? "Switches the chamber light on when a print pauses, fails or is canceled.\n\n- It stays on until the next print starts or you switch it off.\n- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.\n- Needs a chamber light HelixScreen can switch."
+  : "출력이 일시정지되거나 실패하거나 취소되면 챔버 조명을 켭니다.\n\n- 다음 출력이 시작되거나 직접 끌 때까지 켜져 있습니다.\n- 대기 중에 조명을 끄는 펌웨어는 HelixScreen이 알고 있는 경우 그동안 중지됩니다.\n- HelixScreen이 제어할 수 있는 챔버 조명이 필요합니다."
   Switches the motors off: '모터 전원 끄기'
   Switches to another spool on runout: '소진 시 다른 스풀로 전환'
   ? Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.
