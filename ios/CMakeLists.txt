@@ -5,7 +5,7 @@
 #   cmake -S ios -B build/ios-sim -G Ninja -DCMAKE_SYSTEM_NAME=iOS \
 #         -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 \
 #         -DCMAKE_BUILD_TYPE=Debug
-# (docs/devel/plans/2026-12-10-ios-port.md).
+# (docs/devel/IOS.md).
 
 cmake_minimum_required(VERSION 3.21)
 
