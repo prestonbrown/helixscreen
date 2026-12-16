@@ -161,7 +161,7 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     HELIX_HAS_BED_MESH_3D=0
     HELIX_HAS_LABEL_PRINTER=0
     # No CJK font fits the storage partition (~900KB for the faces the panel
-    # uses), so zh/ja are left out of the language list and the asset image.
+    # uses), so zh/ja/ko are left out of the language list and the asset image.
     HELIX_HAS_CJK=0
     HELIX_ENABLE_SCREENSAVER=0
     HELIX_RELEASE_BUILD)

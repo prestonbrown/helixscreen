@@ -3,7 +3,7 @@
 # for mutable settings - asset reflashes (storage) never wipe it. The app
 # builds without exceptions at about 6.34MB (0x657360, 2% free in its slot);
 # storage holds the XML, the translation packs of every language the firmware
-# offers (not tr, ja or zh), printer pictures and every font face except LVGL's
+# offers (not tr, ja, ko or zh), printer pictures and every font face except LVGL's
 # built-in montserrat_14, and packs to about 2.8MB (14KB under the pack budget). The table ends exactly at 0x1000000.
 # A partition table cannot change over OTA: changing an offset takes a full USB
 # reflash (idf.py flash writes the table, otadata and both images). nvs and cfg
