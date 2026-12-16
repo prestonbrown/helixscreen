@@ -20,6 +20,7 @@ enum class RemoteScreenPixelFormat {
     Unknown = 0,
     BGRA8888, ///< 4 bytes/px, B,G,R,A — straight copy to a 32bpp fbdev.
     RGB565,   ///< 2 bytes/px, little-endian 0bRRRRRGGGGGGBBBBB.
+    RGB888,   ///< 3 bytes/px, B,G,R — LVGL's 24bpp draw buffer (lv_color_t order).
 };
 
 /**

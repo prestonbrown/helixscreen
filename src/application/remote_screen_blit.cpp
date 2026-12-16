@@ -13,6 +13,8 @@ int remote_frame_src_bpp(RemoteScreenPixelFormat fmt) {
         return 4;
     case RemoteScreenPixelFormat::RGB565:
         return 2;
+    case RemoteScreenPixelFormat::RGB888:
+        return 3;
     case RemoteScreenPixelFormat::Unknown:
         break;
     }
@@ -26,7 +28,7 @@ BlitResult blit_remote_frame(const RemoteScreenFrame& f, const BlitTarget& dst) 
         return res;
     }
     const int src_bpp = remote_frame_src_bpp(f.src_format);
-    if (src_bpp == 0 || f.src_stride == 0 || (dst.bpp != 16 && dst.bpp != 32)) {
+    if (src_bpp == 0 || f.src_stride == 0 || (dst.bpp != 16 && dst.bpp != 24 && dst.bpp != 32)) {
         res.status = BlitStatus::UnknownFormat;
         return res;
     }
