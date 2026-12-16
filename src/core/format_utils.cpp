@@ -4,6 +4,7 @@
 #include "format_utils.h"
 
 #include "core/text_io.h"
+#include "locale_formats.h"
 #include "translation_loader.h"
 
 #include <cstdint>
@@ -285,12 +286,12 @@ FinishClock finish_clock(int remaining_seconds, std::time_t now, bool use_24h) {
     if (use_24h) {
         std::snprintf(buf, sizeof(buf), "%d:%02d", hour, minute);
     } else {
-        const char* ampm = (hour >= 12) ? "PM" : "AM";
+        const std::string ampm = helix::locale::format_localized_meridiem(hour >= 12);
         int hour12 = hour % 12;
         if (hour12 == 0) {
             hour12 = 12;
         }
-        std::snprintf(buf, sizeof(buf), "%d:%02d %s", hour12, minute, ampm);
+        std::snprintf(buf, sizeof(buf), "%d:%02d %s", hour12, minute, ampm.c_str());
     }
     out.time = buf;
     return out;

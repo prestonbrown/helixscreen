@@ -123,15 +123,7 @@ static const char* get_time_format_string(TimeShape shape) {
     // NOTE: %l (space-padded hour) is a GNU extension NOT supported by musl libc,
     // which produces empty strings on K1C (MIPS/musl) and other musl-based targets.
     if (format == TimeFormat::HOUR_12) {
-        switch (shape) {
-        case TimeShape::Seconds:
-            return "%I:%M:%S %p";
-        case TimeShape::MinutesNoPeriod:
-            return "%I:%M";
-        case TimeShape::Minutes:
-            break;
-        }
-        return "%I:%M %p";
+        return shape == TimeShape::Seconds ? "%I:%M:%S" : "%I:%M";
     }
     return shape == TimeShape::Seconds ? "%H:%M:%S" : "%H:%M";
 }
@@ -141,14 +133,21 @@ static std::string format_time_as(const struct tm* tm_info, TimeShape shape) {
         return helix::format::UNAVAILABLE;
     }
 
+    const bool format_is_12h =
+        DisplaySettingsManager::instance().get_time_format() == TimeFormat::HOUR_12;
     char buf[16];
     strftime(buf, sizeof(buf), get_time_format_string(shape), tm_info);
 
     std::string result(buf);
+    if (format_is_12h && shape != TimeShape::MinutesNoPeriod) {
+        // The marker comes from the active language, not libc's %p, which is English or empty
+        // where the C library has no locale for it.
+        result += ' ';
+        result += helix::locale::format_localized_meridiem(tm_info->tm_hour >= 12);
+    }
     // Strip leading zero only for 12H format (%I produces "01"-"12")
     // 24H "08:30" should keep the zero
-    if (DisplaySettingsManager::instance().get_time_format() == TimeFormat::HOUR_12 &&
-        !result.empty() && result[0] == '0') {
+    if (format_is_12h && !result.empty() && result[0] == '0') {
         result.erase(0, 1);
     }
     return result;

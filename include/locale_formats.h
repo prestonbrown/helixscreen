@@ -49,6 +49,10 @@ std::string format_localized_month_day(const struct tm* tm_info);
 /// Examples: "Mar 09" (en), "09. Mär." (de), "3/9" (ja)
 std::string format_localized_short_date(const struct tm* tm_info);
 
+/// The 12-hour clock's AM/PM marker for the active language: the system locale's, else the
+/// fallback table's (English when the language has none).
+std::string format_localized_meridiem(bool pm);
+
 /// Localized weekday abbreviation ("Mon", "lun.", "月") from tm_wday.
 std::string format_localized_weekday_abbr(const struct tm* tm_info);
 

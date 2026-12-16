@@ -4,6 +4,7 @@
 #include "../test_helpers/scoped_tz.h"
 #include "display_format.h"
 #include "format_utils.h"
+#include "locale_formats.h"
 #include "lvgl.h"
 #include "print_progress_text.h"
 
@@ -365,6 +366,15 @@ TEST_CASE("finish_clock counts the calendar days the finish falls after today",
     CHECK(later.days_later == 2);
 
     CHECK(finish_clock(0, make_ref_time(14, 0)).time.empty());
+}
+
+TEST_CASE("finish_clock writes the 12-hour marker in the active language", "[format_utils][eta]") {
+    helix::locale::locale_set_language("ko");
+    const auto pm = finish_clock(3 * 3600, make_ref_time(14, 0));
+    const auto am = finish_clock(34 * 3600, make_ref_time(14, 0));
+    helix::locale::locale_set_language("en");
+    CHECK(pm.time == "5:00 오후");
+    CHECK(am.time == "12:00 오전");
 }
 
 TEST_CASE("finish_clock reads the clock across a daylight-saving change", "[format_utils][eta]") {

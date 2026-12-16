@@ -54,6 +54,12 @@ static const std::unordered_map<std::string, std::array<const char*, 7>> k_day_a
     {"ko", {{u8"일", u8"월", u8"화", u8"수", u8"목", u8"금", u8"토"}}},
 };
 
+// AM/PM markers indexed by 0 = before noon, 1 = from noon. A language missing here shows English.
+static const std::unordered_map<std::string, std::array<const char*, 2>> k_meridiem = {
+    {"en", {{"AM", "PM"}}},
+    {"ko", {{u8"오전", u8"오후"}}},
+};
+
 // Month abbreviations indexed by tm_mon (0 = January)
 static const std::unordered_map<std::string, std::array<const char*, 12>> k_month_abbr = {
     {"en", {{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}}},
@@ -226,6 +232,10 @@ localized_name(const struct tm* tm_info, const char* format,
     return it->second[static_cast<size_t>(index)];
 }
 
+static std::string get_meridiem(const struct tm* tm_info) {
+    return localized_name(tm_info, "%p", k_meridiem, tm_info->tm_hour >= 12 ? 1 : 0);
+}
+
 static std::string get_day_name(const struct tm* tm_info) {
     return localized_name(tm_info, "%a", k_day_abbr, tm_info->tm_wday);
 }
@@ -327,6 +337,12 @@ void locale_set_language(const std::string& lang_code) {
     apply_locale(lang_code);
     for (auto& [id, fn] : language_listeners())
         fn(lang_code);
+}
+
+std::string format_localized_meridiem(bool pm) {
+    struct tm tm_info = {};
+    tm_info.tm_hour = pm ? 12 : 0;
+    return get_meridiem(&tm_info);
 }
 
 std::string format_localized_weekday_abbr(const struct tm* tm_info) {
