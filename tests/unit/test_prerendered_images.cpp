@@ -267,6 +267,55 @@ TEST_CASE("Prerendered paths fall back to PNG when .bin missing", "[assets][fall
     }
 }
 
+// An install that carries one prerendered tier still draws on a display that asks for the other.
+TEST_CASE("Printer art falls back to the tier that is installed", "[assets][printer][fallback]") {
+    const auto tmp = std::filesystem::temp_directory_path() /
+                     ("helix_tier_fallback_" + std::to_string(::getpid()));
+    struct Cleanup {
+        std::string root = helix::asset_root();
+        std::filesystem::path dir;
+        ~Cleanup() {
+            helix::set_asset_root(root);
+            std::error_code ec;
+            std::filesystem::remove_all(dir, ec);
+        }
+    } cleanup{helix::asset_root(), tmp};
+    const auto printers = tmp / "assets/images/printers";
+    std::filesystem::create_directories(printers / "prerendered");
+    helix::set_asset_root(tmp.string());
+    const auto touch = [&](const std::filesystem::path& rel) {
+        std::ofstream(printers / rel) << "x";
+    };
+    const auto ends_with = [](const std::string& s, const std::string& tail) {
+        return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
+    };
+
+    SECTION("a printer with only the 150px tier, asked for 300px") {
+        touch("prerendered/testbot-150.bin");
+        touch("testbot.png");
+        CHECK(ends_with(get_prerendered_printer_path("testbot", 800), "testbot-150.bin"));
+    }
+
+    SECTION("a printer with only the 300px tier, asked for 150px") {
+        touch("prerendered/testbot-300.bin");
+        CHECK(ends_with(get_prerendered_printer_path("testbot", 480), "testbot-300.bin"));
+    }
+
+    SECTION("the requested tier wins over the other") {
+        touch("prerendered/testbot-150.bin");
+        touch("prerendered/testbot-300.bin");
+        CHECK(ends_with(get_prerendered_printer_path("testbot", 480), "testbot-150.bin"));
+        CHECK(ends_with(get_prerendered_printer_path("testbot", 800), "testbot-300.bin"));
+    }
+
+    SECTION("a printer with no art draws the generic frame from the tier that is installed") {
+        touch("prerendered/generic-corexy-150.bin");
+        touch("generic-corexy.png");
+        CHECK(ends_with(get_prerendered_printer_path("no-such-printer", 800),
+                        "generic-corexy-150.bin"));
+    }
+}
+
 // Edge Cases
 
 TEST_CASE("Prerendered image edge cases", "[assets][edge]") {
