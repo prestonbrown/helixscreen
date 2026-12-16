@@ -341,6 +341,33 @@ TEST_CASE("helix::logs::tail_syslog_from skips an empty file for the next path",
     CHECK(result.find("from-next") != std::string::npos);
 }
 
+TEST_CASE("helix::logs::tail_syslog_from drops a helix line the byte budget cuts in two",
+          "[log_collector][syslog_tail][slow]") {
+    TempDirGuard tmp;
+    auto path = tmp.path / "messages";
+    // Every line is a helix line of the same length, and the file is longer than any
+    // sensible budget, so the scan's start falls inside one of them.
+    constexpr size_t kLineBytes = 1000;
+    constexpr int kEntries = 12000;
+    {
+        std::ofstream ofs(path);
+        for (int i = 0; i < kEntries; ++i) {
+            const std::string head = "Apr 18 03:48:31 host ";
+            const std::string tail = "helix-screen[7]: entry-" + std::to_string(i) + "-end\n";
+            ofs << head << std::string(kLineBytes - head.size() - tail.size(), '.') << tail;
+        }
+    }
+
+    const auto lines = split_lines(helix::logs::tail_syslog_from({path.string()}, kEntries));
+
+    REQUIRE(!lines.empty());
+    REQUIRE(lines.size() < static_cast<size_t>(kEntries));
+    for (const auto& line : lines) {
+        REQUIRE(line.size() == kLineBytes - 1);
+        REQUIRE(line.rfind("Apr 18", 0) == 0);
+    }
+}
+
 TEST_CASE("helix::logs::tail_syslog_before stops at the end of a large file",
           "[log_collector][syslog_tail][slow]") {
     TempDirGuard tmp;
