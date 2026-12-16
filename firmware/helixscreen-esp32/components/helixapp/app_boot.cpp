@@ -693,6 +693,9 @@ void* app_net_thread_main(void*) {
     // internal-DRAM gates), not from whatever thread happens to call
     // get_wifi_manager() first (e.g. NetworkWidget's ctor during the earlier,
     // heavy build_shell() phase).
+    // The bring-up runs in whichever of get_wifi_manager() (a first construction)
+    // and retry_async() below gets the open gate, so its time is taken over both.
+    const int64_t start_us = esp_timer_get_time();
     helix::wifi_backend_esp_allow_hardware_bringup();
 
     auto wifi = helix::get_wifi_manager();
@@ -711,7 +714,6 @@ void* app_net_thread_main(void*) {
     // was a harmless no-op. Kick a real bring-up attempt now that the gate is
     // open; idempotent if this call IS the first construction (the ctor
     // already invoked start_async() once).
-    const int64_t start_us = esp_timer_get_time();
     wifi->retry_async();
     // retry_async() runs the backend's start() on this thread, so esp_wifi_start() and its
     // flash reads are done here, and the first frame can replace the splash.
