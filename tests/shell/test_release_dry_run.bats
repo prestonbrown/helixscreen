@@ -153,6 +153,27 @@ PY
     [[ "$output" == *"validate-shell / Planted docker push: mutating call"* ]] || fail "$output"
 }
 
+@test "the guard lint flags every ungated altool call except a bare validation" {
+    local broken="$BATS_TEST_TMPDIR/release.yml"
+    awk '{ print }
+         /^      run: make test-shell( |$)/ {
+             print "    - name: Planted altool upload"
+             print "      run: xcrun altool --upload-app --type ios --file a.ipa"
+             print "    - name: Planted upload beside validate"
+             print "      run: xcrun altool --validate-app --upload-package a.pkg"
+             print "    - name: Planted altool notarize"
+             print "      run: xcrun altool --notarize-app --file a.zip"
+             print "    - name: Planted altool validate"
+             print "      run: xcrun altool --validate-app --type ios --file a.ipa"
+         }' "$YML" > "$broken"
+    run lint_publish_guards "$broken"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"validate-shell / Planted altool upload: mutating call"* ]] || fail "$output"
+    [[ "$output" == *"validate-shell / Planted upload beside validate: mutating call"* ]] || fail "$output"
+    [[ "$output" == *"validate-shell / Planted altool notarize: mutating call"* ]] || fail "$output"
+    [[ "$output" != *"Planted altool validate:"* ]] || fail "$output"
+}
+
 # ------------------------------------------------------------- verifier
 
 VERSION=0.0.0-dryrun.42
