@@ -1262,6 +1262,7 @@ detect_moonraker_integration() {
     local conf asvc
     MOONRAKER_ADDS=""
     [ "${1:-}" = "ad5m" ] && [ "${HELIX_MOD_PAYLOAD:-}" != "1" ] && return 0
+    image_ships_helixscreen_units "${1:-}" && return 0
     # A desktop install talks to a printer elsewhere; this box's Moonraker,
     # if it has one, does not manage it.
     [ "${1:-}" = "x86-desktop" ] && return 0
@@ -1347,6 +1348,13 @@ configure_moonraker_updates() {
     # are unverified. A Forge-X payload install is gated below like any other.
     if [ "$platform" = "ad5m" ] && [ "${HELIX_MOD_PAYLOAD:-}" != "1" ]; then
         log_info "Skipping Moonraker update_manager on a standalone AD5M install"
+        return 0
+    fi
+
+    # An image that ships HelixScreen's units also updates it (#2257): its
+    # entry in Moonraker, switched on, off or absent, is the image's to keep.
+    if image_ships_helixscreen_units "$platform"; then
+        log_info "This firmware image updates HelixScreen itself; leaving Moonraker's update entry as it is"
         return 0
     fi
 
