@@ -1,6 +1,6 @@
 # Settings: LED Settings
 
-Go to **Settings > Devices** and tap **LED Settings** to open the LED configuration screen. It has three sections: **STARTUP** (turn lights on when the printer starts), **AUTO STATE** (change lights with what the printer is doing) and **MACRO DEVICES** (lights driven by your own macros). The row only appears when HelixScreen finds a light; if your printer declares a light that isn't fitted, see [Chamber light fitted](devices.md#chamber-light-fitted).
+Go to **Settings > Devices** and tap **LED Settings** to open the LED configuration screen. It has four sections: **STARTUP** (turn lights on when the printer starts), **AFTER A PRINT** (keep the light on when a print stops), **AUTO STATE** (change lights with what the printer is doing) and **MACRO DEVICES** (lights driven by your own macros). The row only appears when HelixScreen finds a light; if your printer declares a light that isn't fitted, see [Chamber light fitted](devices.md#chamber-light-fitted).
 
 > **Tip:** Each **Light** button on the Home Panel controls one light of your choosing, or every light at once. Tap the gear icon on a Light button in Edit Mode to pick which one; see [Home Panel > LED Controls](../home-widgets-controls.md#led-controls). A Light button sized 2x1 or larger also has an arrow that opens full color, brightness, and effects for its light in the LEDs overlay; the separate **LED Controls** widget always opens straight to that overlay.
 
@@ -43,6 +43,22 @@ Turns on your lights when Klipper becomes ready: every light your Home Panel Lig
 > Only shown while LED on at Start is on.
 
 A slider from 1 to 100% (80% to begin with) that sets how bright the lights are when they come on at startup. HelixScreen also uses this brightness for later light commands until you change it in the LEDs overlay.
+
+---
+
+## After a Print
+
+### Keep light on after a failed print
+
+Switches the chamber light on when a print pauses, fails or is canceled, and keeps it on. That is when you walk over to look at the printer, and some printers switch the light off a few minutes after a print stops. **Off** by default.
+
+- The light stays on until the next print starts or you switch it off yourself.
+- Klipper shutting down or hitting an error during a print holds the light too. If Klipper restarts while the light is held, HelixScreen switches it back on.
+- Printer firmware that switches the light off when idle is paused while the light is held, where HelixScreen knows that firmware: `led_idle_manager` on the K2 community firmware. It gets its timer back when the hold ends.
+- **Light Off With Screen** under [Display](display.md#light-off-with-screen) leaves a held light on.
+- It needs a chamber light HelixScreen can switch. Without one, the row does nothing.
+
+> **Working on the printer?** [Service Mode](../motion.md#service-mode) on the Controls panel holds the light the same way.
 
 ---
 
