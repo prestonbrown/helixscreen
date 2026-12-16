@@ -6,8 +6,7 @@ HelixScreen runs on iPhone and iPad as a remote screen, like the [Android app](i
 
 ## What You Need
 
-- An iPhone or iPad on iOS or iPadOS 16 or newer
-<!-- TODO(Preston): confirm 16.0 as the minimum users should be told (ios/CMakeLists.txt sets the deployment target to 16.0). -->
+- An iPhone or iPad on iOS or iPadOS 16 or later
 - The phone or tablet on the same network as your printer
 - Your printer's IP address, if HelixScreen does not find the printer by itself
 

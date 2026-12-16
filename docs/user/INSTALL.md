@@ -71,6 +71,7 @@ The command above works on every supported printer, but each family has its own 
 | Printer | Install guide |
 |---------|---------------|
 | Raspberry Pi, BTT CB1/CB2/Manta, x86 PC running Klipper | [Raspberry Pi and Other Klipper Hosts](guide/install-generic.md): from a terminal or with the easy installer |
+| FLSUN T1 | [Raspberry Pi and Other Klipper Hosts](guide/install-generic.md): the standard installer over SSH |
 | Creality K1 / K1C / K1 Max | [K1 Series Install](guide/install-k1.md): by hand (root access, then Simple AF or the Guilouz helper script) or with the easy installer |
 | Creality K2 / K2 Plus / K2 Pro | [K2 Series Install](guide/install-k2.md): works on stock firmware |
 | Flashforge Adventurer 5M / 5M Pro | [Adventurer 5M Install](guide/install-ad5m.md): needs the Forge-X (recommended), ZMOD or Klipper Mod firmware mod first |
@@ -87,8 +88,6 @@ The command above works on every supported printer, but each family has its own 
 | A home server, NAS or Unraid box (HelixScreen in a Docker container, used from a browser) | [Run HelixScreen in a Docker Container](guide/install-docker.md) |
 | An Android phone, tablet or TV | [Android](guide/install-android.md) |
 | An iPhone or iPad | [iPhone and iPad](guide/install-ios.md): beta, through TestFlight |
-
-<!-- TODO(Preston): FLSUN T1 has no row yet. Which install path does it take (the generic command, a firmware mod, or a guide of its own)? -->
 
 ---
 
