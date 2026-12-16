@@ -236,6 +236,9 @@
 #include "plugin_host.h"
 #include "plugin_source_app.h"
 #endif
+#include "connection_state.h"
+#include "display_sleep_report.h"
+#include "i_moonraker_api.h"
 #include "platform_table.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
@@ -1470,6 +1473,43 @@ bool Application::init_display() {
         }
     });
 #endif
+
+    // Report sleep and wake to firmware that switches its own lights with the screen
+    // (#2344). Registered here for the same reason as above: once per process, with the
+    // printer read at the moment of the change.
+    auto sleep_reporter = std::make_shared<helix::display_report::SleepReporter>(
+        helix::display_report::SleepReporter::Ports{
+            [this](bool sleeping) -> std::string {
+                MoonrakerManager* manager = m_session.moonraker().get();
+                helix::IMoonrakerAPI* api = manager ? manager->api() : nullptr;
+                if (api == nullptr) {
+                    return {};
+                }
+                return sleeping ? helix::display_report::sleep_gcode(api->hardware())
+                                : helix::display_report::wake_gcode(api->hardware());
+            },
+            [this](const std::string& gcode) {
+                MoonrakerManager* manager = m_session.moonraker().get();
+                helix::IMoonrakerAPI* api = manager ? manager->api() : nullptr;
+                if (api == nullptr || manager->client() == nullptr ||
+                    manager->client()->get_connection_state() != ConnectionState::CONNECTED) {
+                    return false;
+                }
+                spdlog::info("[DisplaySleep] Reporting to firmware ({}): {}",
+                             helix::display_report::provider_name(api->hardware()), gcode);
+                // Fire-and-forget: the callbacks only log and capture nothing.
+                api->execute_gcode(
+                    gcode, nullptr,
+                    [](const MoonrakerError& err) {
+                        spdlog::warn("[DisplaySleep] Firmware sleep report failed: {}",
+                                     err.message);
+                    },
+                    0, /*silent=*/true, /*on_queued=*/nullptr, /*caller_surfaces_errors=*/false);
+                return true;
+            },
+        });
+    m_display->register_sleep_callback(
+        [sleep_reporter](bool sleeping) { sleep_reporter->on_display_sleep(sleeping); });
 
     // Register LVGL log handler AFTER lv_init() (called inside display->init())
     // Must be after lv_init() because it resets global state and clears callbacks
