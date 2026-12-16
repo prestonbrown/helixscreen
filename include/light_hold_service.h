@@ -49,9 +49,15 @@ class LightHoldService {
     [[nodiscard]] bool service_mode_active() const {
         return service_.active();
     }
-    /// enter_service_mode() would refuse now.
-    [[nodiscard]] bool service_mode_refused() const {
-        return service_.refused();
+    /// Why enter_service_mode() would refuse now, or None.
+    [[nodiscard]] ServiceMode::Refusal service_mode_refusal() const {
+        return service_.refusal();
+    }
+
+    /// The session is ending while the printer can still be told: give the firmware
+    /// its idle light timer back. The light itself is left as it is.
+    void before_disconnect() {
+        hold_.before_disconnect();
     }
 
   private:

@@ -4775,6 +4775,7 @@
   <translation tag="Service hours for the filter, nozzle, and rails" ja="フィルター、ノズル、レールの稼働時間"/>
   <translation tag="Service hours for the parts that wear" ja="交換部品の稼働時間"/>
   <translation tag="Service mode is not available while a print is running or paused" ja="印刷中または一時停止中はサービスモードを使用できません"/>
+  <translation tag="Service mode needs the printer connected and ready" ja="サービスモードにはプリンターの接続と準備完了が必要です"/>
   <translation tag="Service mode off" ja="サービスモード オフ"/>
   <translation tag="Service mode on: tap Service Mode again to leave" ja="サービスモード オン：もう一度サービスモードをタップすると終了します"/>
   <translation tag="Servo" ja="サーボ"/>

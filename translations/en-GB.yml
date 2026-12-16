@@ -4911,6 +4911,7 @@ translations:
   Service hours for the filter, nozzle, and rails: ''
   Service hours for the parts that wear: ''
   Service mode is not available while a print is running or paused: ''
+  Service mode needs the printer connected and ready: ''
   Service mode off: ''
   'Service mode on: tap Service Mode again to leave': ''
   Servo: ''

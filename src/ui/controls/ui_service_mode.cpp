@@ -14,8 +14,12 @@ namespace helix::ui {
 
 namespace {
 
-void notify_refused() {
-    NOTIFY_WARNING(lv_tr("Service mode is not available while a print is running or paused"));
+void notify_refused(ServiceMode::Refusal why) {
+    if (why == ServiceMode::Refusal::NotReady) {
+        NOTIFY_WARNING(lv_tr("Service mode needs the printer connected and ready"));
+    } else {
+        NOTIFY_WARNING(lv_tr("Service mode is not available while a print is running or paused"));
+    }
 }
 
 void enter() {
@@ -27,8 +31,11 @@ void enter() {
     case ServiceMode::EnterResult::Entered:
         NOTIFY_INFO(lv_tr("Service mode on: tap Service Mode again to leave"));
         break;
+    case ServiceMode::EnterResult::RefusedNotReady:
+        notify_refused(ServiceMode::Refusal::NotReady);
+        break;
     case ServiceMode::EnterResult::RefusedJobActive:
-        notify_refused();
+        notify_refused(ServiceMode::Refusal::JobActive);
         break;
     case ServiceMode::EnterResult::AlreadyActive:
         break;
@@ -47,8 +54,8 @@ void toggle_service_mode(WidgetRef& stored, std::optional<LifetimeToken> owner_t
         NOTIFY_INFO(lv_tr("Service mode off"));
         return;
     }
-    if (service->service_mode_refused()) {
-        notify_refused();
+    if (const auto why = service->service_mode_refusal(); why != ServiceMode::Refusal::None) {
+        notify_refused(why);
         return;
     }
 

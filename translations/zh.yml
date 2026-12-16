@@ -4933,6 +4933,7 @@ translations:
   Service hours for the filter, nozzle, and rails: '过滤器、喷嘴和导轨的使用小时数'
   Service hours for the parts that wear: "易损件的使用时长"
   Service mode is not available while a print is running or paused: "打印进行中或暂停时无法使用检修模式"
+  Service mode needs the printer connected and ready: "检修模式需要打印机已连接并就绪"
   Service mode off: "检修模式已关闭"
   'Service mode on: tap Service Mode again to leave': "检修模式已开启：再次点按检修模式即可退出"
   Servo: 舵机

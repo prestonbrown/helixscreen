@@ -93,9 +93,20 @@ void LightHoldController::on_lifecycle(PrintState prev, PrintState now) {
         }
         break;
     case Trigger::Release:
-        release();
-        // A suspend left over from a user switch-off ends with the next print too.
-        release_firmware();
+        if (held()) {
+            spdlog::info("[LightHold] A print is starting; releasing {}", held_light_);
+        }
+        failure_held_ = false;
+        service_held_ = false;
+        // While printing the firmware's resume command cannot switch the light on. With
+        // the setting on it goes out whether or not this session suspended the timer,
+        // since a suspend outlives a Moonraker restart or this app's.
+        if (now == PrintState::Printing && (firmware_suspended_ || ports_.enabled())) {
+            firmware_suspended_ = false;
+            if (const std::string g = ports_.release_gcode(); !g.empty()) {
+                ports_.send_gcode(g);
+            }
+        }
         break;
     case Trigger::None:
         break;
@@ -104,32 +115,28 @@ void LightHoldController::on_lifecycle(PrintState prev, PrintState now) {
 
 void LightHoldController::on_klippy_state(KlippyState state) {
     if (state == KlippyState::SHUTDOWN || state == KlippyState::ERROR) {
-        if (!held_ && ports_.enabled() && ports_.job_active()) {
+        if (!failure_held_ && ports_.enabled() && ports_.job_active()) {
             hold(Reason::Failure);
         }
         return;
     }
-    if (state != KlippyState::READY) {
-        return;
-    }
-    // A Klipper restart drops the firmware's session state, and with it the suspend.
-    firmware_suspended_ = false;
-    if (held_) {
+    if (state == KlippyState::READY && held()) {
         spdlog::info("[LightHold] Klipper ready; holding {} again", held_light_);
         assert_hold();
     }
 }
 
 void LightHoldController::on_light_state() {
-    if (held_) {
+    if (held()) {
         const PowerState p = ports_.power(held_light_);
         if (p == PowerState::On) {
             seen_on_ = true;
         } else if (p == PowerState::Off && seen_on_) {
             spdlog::info("[LightHold] {} was switched off; ending the hold", held_light_);
-            held_ = false;
+            failure_held_ = false;
+            service_held_ = false;
             // The firmware's resume command would switch the light straight back on, so
-            // the suspend stays until the light is on again or a print starts.
+            // the suspend stays until the light is on again or a print runs.
         }
         return;
     }
@@ -140,13 +147,18 @@ void LightHoldController::on_light_state() {
 }
 
 void LightHoldController::on_setting_changed() {
-    if (held_ && reason_ == Reason::Failure && !ports_.enabled()) {
-        release();
+    if (failure_held_ && !ports_.enabled()) {
+        release(Reason::Failure);
     }
 }
 
 void LightHoldController::hold(Reason reason) {
-    if (held_) {
+    bool& flag = reason == Reason::Service ? service_held_ : failure_held_;
+    if (flag) {
+        return;
+    }
+    if (held()) {
+        flag = true;
         return;
     }
     const std::string light = ports_.light();
@@ -155,18 +167,25 @@ void LightHoldController::hold(Reason reason) {
     }
     spdlog::info("[LightHold] Holding {} on ({})", light,
                  reason == Reason::Service ? "service mode" : "print stopped");
-    held_ = true;
-    reason_ = reason;
+    flag = true;
     held_light_ = light;
     assert_hold();
 }
 
-void LightHoldController::release() {
-    if (!held_) {
+void LightHoldController::release(Reason reason) {
+    bool& flag = reason == Reason::Service ? service_held_ : failure_held_;
+    if (!flag) {
+        return;
+    }
+    flag = false;
+    if (held()) {
         return;
     }
     spdlog::info("[LightHold] Releasing {}", held_light_);
-    held_ = false;
+    release_firmware();
+}
+
+void LightHoldController::before_disconnect() {
     release_firmware();
 }
 

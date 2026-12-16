@@ -4775,6 +4775,7 @@
   <translation tag="Service hours for the filter, nozzle, and rails" zh="过滤器、喷嘴和导轨的使用小时数"/>
   <translation tag="Service hours for the parts that wear" zh="易损件的使用时长"/>
   <translation tag="Service mode is not available while a print is running or paused" zh="打印进行中或暂停时无法使用检修模式"/>
+  <translation tag="Service mode needs the printer connected and ready" zh="检修模式需要打印机已连接并就绪"/>
   <translation tag="Service mode off" zh="检修模式已关闭"/>
   <translation tag="Service mode on: tap Service Mode again to leave" zh="检修模式已开启：再次点按检修模式即可退出"/>
   <translation tag="Servo" zh="舵机"/>

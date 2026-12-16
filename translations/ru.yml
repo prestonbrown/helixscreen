@@ -4933,6 +4933,7 @@ translations:
   Service hours for the filter, nozzle, and rails: 'Моточасы фильтра, сопла и направляющих'
   Service hours for the parts that wear: "Моточасы изнашиваемых деталей"
   Service mode is not available while a print is running or paused: "Сервисный режим недоступен во время печати или паузы"
+  Service mode needs the printer connected and ready: "Для сервисного режима принтер должен быть подключён и готов"
   Service mode off: "Сервисный режим выключен"
   'Service mode on: tap Service Mode again to leave': "Сервисный режим включён: нажмите «Сервисный режим» ещё раз, чтобы выйти"
   Servo: Сервопривод

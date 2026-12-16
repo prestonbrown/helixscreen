@@ -4933,6 +4933,7 @@ translations:
   Service hours for the filter, nozzle, and rails: 'Ore di servizio di filtro, ugello e guide'
   Service hours for the parts that wear: "Ore di servizio dei componenti soggetti a usura"
   Service mode is not available while a print is running or paused: "La modalità assistenza non è disponibile durante una stampa in corso o in pausa"
+  Service mode needs the printer connected and ready: "La modalità assistenza richiede la stampante collegata e pronta"
   Service mode off: "Modalità assistenza disattivata"
   'Service mode on: tap Service Mode again to leave': "Modalità assistenza attiva: tocca di nuovo Modalità assistenza per uscire"
   Servo: Servo

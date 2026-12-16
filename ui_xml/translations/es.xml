@@ -4775,6 +4775,7 @@
   <translation tag="Service hours for the filter, nozzle, and rails" es="Horas de servicio del filtro, la boquilla y los rieles"/>
   <translation tag="Service hours for the parts that wear" es="Horas de servicio de las piezas de desgaste"/>
   <translation tag="Service mode is not available while a print is running or paused" es="El modo de servicio no está disponible mientras una impresión está en curso o en pausa"/>
+  <translation tag="Service mode needs the printer connected and ready" es="El modo de servicio necesita la impresora conectada y lista"/>
   <translation tag="Service mode off" es="Modo de servicio desactivado"/>
   <translation tag="Service mode on: tap Service Mode again to leave" es="Modo de servicio activado: toca Modo de servicio de nuevo para salir"/>
   <translation tag="Servo" es="Servo"/>

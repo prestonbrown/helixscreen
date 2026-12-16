@@ -4775,6 +4775,7 @@
   <translation tag="Service hours for the filter, nozzle, and rails" tr="Filtre, nozul ve rayların bakım saatleri"/>
   <translation tag="Service hours for the parts that wear" tr="Aşınan parçaların bakım saatleri"/>
   <translation tag="Service mode is not available while a print is running or paused" tr="Bir baskı sürerken veya duraklatılmışken servis modu kullanılamaz"/>
+  <translation tag="Service mode needs the printer connected and ready" tr="Servis modu için yazıcının bağlı ve hazır olması gerekir"/>
   <translation tag="Service mode off" tr="Servis modu kapalı"/>
   <translation tag="Service mode on: tap Service Mode again to leave" tr="Servis modu açık: çıkmak için Servis Modu&apos;na tekrar dokunun"/>
   <translation tag="Servo" tr="Servo"/>

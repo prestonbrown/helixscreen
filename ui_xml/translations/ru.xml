@@ -4835,6 +4835,7 @@
   <translation tag="Service hours for the filter, nozzle, and rails" ru="Моточасы фильтра, сопла и направляющих"/>
   <translation tag="Service hours for the parts that wear" ru="Моточасы изнашиваемых деталей"/>
   <translation tag="Service mode is not available while a print is running or paused" ru="Сервисный режим недоступен во время печати или паузы"/>
+  <translation tag="Service mode needs the printer connected and ready" ru="Для сервисного режима принтер должен быть подключён и готов"/>
   <translation tag="Service mode off" ru="Сервисный режим выключен"/>
   <translation tag="Service mode on: tap Service Mode again to leave" ru="Сервисный режим включён: нажмите «Сервисный режим» ещё раз, чтобы выйти"/>
   <translation tag="Servo" ru="Сервопривод"/>

@@ -11,6 +11,7 @@
 #include "led/light_hold.h"
 #include "printer_discovery.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -172,19 +173,32 @@ TEST_CASE("light hold: a printer without a chamber light holds nothing", "[light
     CHECK(rig.gcode.empty());
 }
 
-TEST_CASE("light hold: the next print start releases the hold and the firmware timer",
+TEST_CASE("light hold: a print start drops the hold; printing gives the firmware timer back",
           "[light_hold]") {
     FakeRig rig;
     rig.fail_print();
     rig.light_reads(PowerState::On);
     REQUIRE(rig.ctrl.held());
 
+    // Preparing is not yet printing: the resume command would still switch the light on.
     rig.ctrl.on_lifecycle(PrintState::Error, PrintState::Preparing);
     CHECK_FALSE(rig.ctrl.held());
-    CHECK(rig.gcode == std::vector<std::string>{"LED_IDLE_MANAGER_OFF", "LED_IDLE_MANAGER_ON"});
+    CHECK(rig.gcode == std::vector<std::string>{"LED_IDLE_MANAGER_OFF"});
 
     rig.ctrl.on_lifecycle(PrintState::Preparing, PrintState::Printing);
-    CHECK(rig.gcode.size() == 2); // released once
+    CHECK(rig.gcode == std::vector<std::string>{"LED_IDLE_MANAGER_OFF", "LED_IDLE_MANAGER_ON"});
+}
+
+TEST_CASE("light hold: an aborted start leaves a user-off light's suspend in place",
+          "[light_hold]") {
+    FakeRig rig;
+    rig.fail_print();
+    rig.light_reads(PowerState::On);
+    rig.light_reads(PowerState::Off);
+    rig.ctrl.on_lifecycle(PrintState::Idle, PrintState::Preparing);
+    rig.ctrl.on_lifecycle(PrintState::Preparing, PrintState::Cancelled);
+    // The canceled start holds again; the resume command never went out.
+    CHECK(std::count(rig.gcode.begin(), rig.gcode.end(), "LED_IDLE_MANAGER_ON") == 0);
 }
 
 TEST_CASE("light hold: the light reading off before it ever read on is the switch-on in flight",
@@ -212,8 +226,8 @@ TEST_CASE("light hold: the user switching the held light off ends the hold witho
         rig.light_reads(PowerState::On);
         CHECK(rig.gcode.size() == 2);
     }
-    SECTION("or at the next print start") {
-        rig.ctrl.on_lifecycle(PrintState::Idle, PrintState::Preparing);
+    SECTION("or once the next print is printing") {
+        rig.ctrl.on_lifecycle(PrintState::Preparing, PrintState::Printing);
         CHECK(rig.gcode == std::vector<std::string>{"LED_IDLE_MANAGER_OFF", "LED_IDLE_MANAGER_ON"});
     }
 }
@@ -235,7 +249,7 @@ TEST_CASE("light hold: a service hold ignores the setting", "[light_hold]") {
     REQUIRE(rig.ctrl.held());
     rig.ctrl.on_setting_changed();
     CHECK(rig.ctrl.held());
-    rig.ctrl.release();
+    rig.ctrl.release(Reason::Service);
     CHECK_FALSE(rig.ctrl.held());
     CHECK(rig.gcode == std::vector<std::string>{"LED_IDLE_MANAGER_OFF", "LED_IDLE_MANAGER_ON"});
 }
@@ -266,16 +280,67 @@ TEST_CASE("light hold: Klipper shutting down with no job leaves the light alone"
     CHECK(rig.gcode.empty());
 }
 
-TEST_CASE("light hold: a Klipper restart forgets a suspend left over from a user switch-off",
+TEST_CASE("light hold: with the setting on, every print gives the firmware timer back",
           "[light_hold]") {
+    // A fresh session knows nothing of a suspend an earlier one left (Moonraker or this
+    // app restarted after the user switched the light off).
     FakeRig rig;
-    rig.fail_print();
+    rig.ctrl.on_lifecycle(PrintState::Preparing, PrintState::Printing);
+    CHECK(rig.gcode == std::vector<std::string>{"LED_IDLE_MANAGER_ON"});
+
+    SECTION("but not with the setting off") {
+        FakeRig off;
+        off.enabled = false;
+        off.ctrl.on_lifecycle(PrintState::Preparing, PrintState::Printing);
+        CHECK(off.gcode.empty());
+    }
+}
+
+TEST_CASE("light hold: Klipper ready again keeps a suspend pending", "[light_hold]") {
+    // READY also follows a Moonraker restart, where the firmware still holds the suspend.
+    FakeRig rig;
+    rig.enabled = false;
+    rig.ctrl.hold(Reason::Service);
     rig.light_reads(PowerState::On);
     rig.light_reads(PowerState::Off);
     REQUIRE_FALSE(rig.ctrl.held());
-
     rig.ctrl.on_klippy_state(KlippyState::READY);
-    rig.light_reads(PowerState::On);
-    // The restarted firmware runs its timer already; resuming it again is noise.
+    rig.ctrl.on_lifecycle(PrintState::Preparing, PrintState::Printing);
+    CHECK(rig.gcode == std::vector<std::string>{"LED_IDLE_MANAGER_OFF", "LED_IDLE_MANAGER_ON"});
+}
+
+TEST_CASE("light hold: turning the setting off mid-service-mode keeps the light held",
+          "[light_hold]") {
+    FakeRig rig;
+    rig.ctrl.on_lifecycle(PrintState::Printing, PrintState::Cancelled);
+    rig.ctrl.hold(Reason::Service);
+    rig.enabled = false;
+    rig.ctrl.on_setting_changed();
+    CHECK(rig.ctrl.held());
     CHECK(rig.gcode == std::vector<std::string>{"LED_IDLE_MANAGER_OFF"});
+
+    rig.ctrl.release(Reason::Service);
+    CHECK_FALSE(rig.ctrl.held());
+    CHECK(rig.gcode == std::vector<std::string>{"LED_IDLE_MANAGER_OFF", "LED_IDLE_MANAGER_ON"});
+}
+
+TEST_CASE("light hold: leaving service mode keeps an earlier failure hold", "[light_hold]") {
+    FakeRig rig;
+    rig.ctrl.on_lifecycle(PrintState::Printing, PrintState::Cancelled);
+    rig.ctrl.hold(Reason::Service);
+    rig.ctrl.release(Reason::Service);
+    CHECK(rig.ctrl.held());
+    CHECK(rig.gcode == std::vector<std::string>{"LED_IDLE_MANAGER_OFF"});
+    CHECK(rig.on_sent.size() == 1);
+}
+
+TEST_CASE("light hold: a session ending mid-hold gives the firmware timer back", "[light_hold]") {
+    FakeRig rig;
+    rig.fail_print();
+    rig.ctrl.before_disconnect();
+    CHECK(rig.gcode == std::vector<std::string>{"LED_IDLE_MANAGER_OFF", "LED_IDLE_MANAGER_ON"});
+    CHECK(rig.on_sent.size() == 1); // the light is left as it is
+
+    rig.ctrl.before_disconnect();
+    CHECK(rig.gcode.size() == 2);
 }

@@ -4933,6 +4933,7 @@ translations:
   Service hours for the filter, nozzle, and rails: 'フィルター、ノズル、レールの稼働時間'
   Service hours for the parts that wear: "交換部品の稼働時間"
   Service mode is not available while a print is running or paused: "印刷中または一時停止中はサービスモードを使用できません"
+  Service mode needs the printer connected and ready: "サービスモードにはプリンターの接続と準備完了が必要です"
   Service mode off: "サービスモード オフ"
   'Service mode on: tap Service Mode again to leave': "サービスモード オン：もう一度サービスモードをタップすると終了します"
   Servo: サーボ

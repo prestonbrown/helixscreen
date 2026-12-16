@@ -665,6 +665,9 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     // Backends speak last while the client can still send: an operation left running
     // (a calibration holding the heaters) is ended on the printer, not abandoned there.
     AmsState::instance().before_disconnect();
+    if (m_light_hold_service) {
+        m_light_hold_service->before_disconnect();
+    }
     if (m_subjects) {
         m_subjects->before_disconnect();
     }

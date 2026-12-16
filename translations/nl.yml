@@ -5027,6 +5027,7 @@ translations:
   Service hours for the filter, nozzle, and rails: Onderhoudsuren voor filter, nozzle en rails
   Service hours for the parts that wear: Onderhoudsuren voor slijtende onderdelen
   Service mode is not available while a print is running or paused: "Servicemodus is niet beschikbaar terwijl een print loopt of gepauzeerd is"
+  Service mode needs the printer connected and ready: "Servicemodus vereist een verbonden printer die gereed is"
   Service mode off: "Servicemodus uit"
   'Service mode on: tap Service Mode again to leave': "Servicemodus aan: tik opnieuw op Servicemodus om af te sluiten"
   Servo: Servo

@@ -5021,6 +5021,7 @@ translations:
   Service hours for the filter, nozzle, and rails: Godziny serwisowe filtra, dyszy i prowadnic
   Service hours for the parts that wear: Godziny serwisowe części zużywających się
   Service mode is not available while a print is running or paused: "Tryb serwisowy jest niedostępny podczas trwającego lub wstrzymanego wydruku"
+  Service mode needs the printer connected and ready: "Tryb serwisowy wymaga podłączonej i gotowej drukarki"
   Service mode off: "Tryb serwisowy wyłączony"
   'Service mode on: tap Service Mode again to leave': "Tryb serwisowy włączony: dotknij ponownie Tryb serwisowy, aby wyjść"
   Servo: Serwo

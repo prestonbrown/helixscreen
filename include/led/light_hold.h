@@ -42,15 +42,16 @@ namespace helix::light_hold {
 enum class Trigger {
     None,
     Hold,    ///< A job that held the machine stopped: paused, failed or canceled.
-    Release, ///< A print is starting or resuming.
+    Release, ///< A print is starting or resuming: preparing or printing.
 };
 
 [[nodiscard]] Trigger lifecycle_trigger(PrintState prev, PrintState now);
 
-/// Why the light is held. A failure hold follows the setting; a service hold does not.
+/// Why the light is held. Each reason is held and released on its own: a failure
+/// hold follows the setting, a service hold follows service mode.
 enum class Reason { Failure, Service };
 
-/// Keeps the chamber light on while held. Main thread only.
+/// Keeps the chamber light on while any reason holds it. Main thread only.
 class LightHoldController {
   public:
     struct Ports {
@@ -69,28 +70,35 @@ class LightHoldController {
 
     explicit LightHoldController(Ports ports);
 
-    /// The print lifecycle moved from @p prev to @p now.
+    /// The print lifecycle moved from @p prev to @p now. A print starting drops every
+    /// hold; the firmware gets its timer back once the print reaches Printing, where
+    /// the resume command cannot switch the light on.
     void on_lifecycle(PrintState prev, PrintState now);
 
     /// Klipper's state changed. A shutdown or error mid-job holds the light; Klipper
-    /// coming back ready while held re-asserts the hold, since the firmware forgets it.
+    /// coming back ready while held re-asserts the hold, since a restart forgets it.
     void on_klippy_state(KlippyState state);
 
     /// A device's state may have changed. A held light that was on and reads off
-    /// was switched off by someone, which ends the hold.
+    /// was switched off by someone, which ends every hold.
     void on_light_state();
 
     /// The setting changed: turning it off ends a failure hold.
     void on_setting_changed();
 
-    /// Switch the light on and hold it. A held light keeps its first reason.
+    /// Switch the light on and hold it for @p reason.
     void hold(Reason reason);
 
-    /// End the hold and give the firmware its timer back. The light stays as it is.
-    void release();
+    /// Drop @p reason. With no reason left, the firmware gets its timer back; the
+    /// light stays as it is.
+    void release(Reason reason);
+
+    /// The session is ending while the printer can still be told: give the firmware
+    /// its timer back if it is suspended. Sends nothing else.
+    void before_disconnect();
 
     [[nodiscard]] bool held() const {
-        return held_;
+        return failure_held_ || service_held_;
     }
 
   private:
@@ -98,8 +106,8 @@ class LightHoldController {
     void release_firmware();
 
     Ports ports_;
-    bool held_ = false;
-    Reason reason_ = Reason::Failure;
+    bool failure_held_ = false;
+    bool service_held_ = false;
     std::string held_light_;
     /// The held light has read on since the hold began, so an off reading is news.
     bool seen_on_ = false;

@@ -14,11 +14,13 @@ namespace {
 
 struct FakeRig {
     PrintState lifecycle = PrintState::Idle;
+    bool ready = true;
     std::vector<std::string> calls;
     std::vector<bool> changes;
 
     ServiceMode mode{{
         [this] { return lifecycle; },
+        [this] { return ready; },
         [this] { calls.emplace_back("hold"); },
         [this] { calls.emplace_back("release"); },
         [this] { calls.emplace_back("heaters_off"); },
@@ -56,6 +58,18 @@ TEST_CASE("service mode: refused while a print is printing, paused or preparing"
         CHECK_FALSE(rig.mode.active());
         CHECK(rig.calls.empty());
     }
+}
+
+TEST_CASE("service mode: refused until the printer is connected and ready", "[service_mode]") {
+    FakeRig rig;
+    rig.ready = false;
+    CHECK(rig.mode.refusal() == ServiceMode::Refusal::NotReady);
+    CHECK(rig.mode.enter() == ServiceMode::EnterResult::RefusedNotReady);
+    CHECK_FALSE(rig.mode.active());
+    CHECK(rig.calls.empty());
+
+    rig.ready = true;
+    CHECK(rig.mode.refusal() == ServiceMode::Refusal::None);
 }
 
 TEST_CASE("service mode: allowed after a print stopped", "[service_mode]") {

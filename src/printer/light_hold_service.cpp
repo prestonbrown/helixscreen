@@ -80,8 +80,12 @@ light_hold::LightHoldController::Ports LightHoldService::hold_ports() {
 ServiceMode::Ports LightHoldService::service_ports() {
     return {
         [this] { return printer_state_.print_state().get_print_lifecycle(); },
+        [this] {
+            return lv_subject_get_int(
+                       printer_state_.network_state().get_nav_buttons_enabled_subject()) != 0;
+        },
         [this] { hold_.hold(light_hold::Reason::Service); },
-        [this] { hold_.release(); },
+        [this] { hold_.release(light_hold::Reason::Service); },
         [] {
             IMoonrakerAPI* api = get_moonraker_api();
             TemperatureController* temps = get_temperature_controller();

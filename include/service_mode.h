@@ -19,6 +19,8 @@ class ServiceMode {
   public:
     struct Ports {
         std::function<PrintState()> lifecycle;
+        /// Moonraker is connected and Klipper is ready.
+        std::function<bool()> printer_ready;
         std::function<void()> hold_light;
         std::function<void()> release_light;
         std::function<void()> heaters_off;
@@ -27,7 +29,10 @@ class ServiceMode {
         std::function<void(bool active)> changed;
     };
 
-    enum class EnterResult { Entered, AlreadyActive, RefusedJobActive };
+    /// Why enter() would refuse now.
+    enum class Refusal { None, NotReady, JobActive };
+
+    enum class EnterResult { Entered, AlreadyActive, RefusedNotReady, RefusedJobActive };
 
     explicit ServiceMode(Ports ports);
 
@@ -37,10 +42,9 @@ class ServiceMode {
     /// The print lifecycle changed.
     void on_lifecycle(PrintState now);
 
-    /// enter() would refuse now: a job holds the machine.
-    [[nodiscard]] bool refused() const {
-        return !active_ && job_holds_machine(ports_.lifecycle());
-    }
+    /// Why enter() would refuse now, or None. A lifecycle read before the printer
+    /// is connected and ready may not have caught up, so not ready refuses too.
+    [[nodiscard]] Refusal refusal() const;
 
     [[nodiscard]] bool active() const {
         return active_;

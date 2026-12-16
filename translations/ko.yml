@@ -4905,6 +4905,7 @@ translations:
   Service hours for the filter, nozzle, and rails: '필터, 노즐 및 레일의 정비 주기(사용 시간)'
   Service hours for the parts that wear: '소모성 부품의 정비 주기(사용 시간)'
   Service mode is not available while a print is running or paused: "출력 중이거나 일시정지 중에는 서비스 모드를 사용할 수 없습니다"
+  Service mode needs the printer connected and ready: "서비스 모드를 사용하려면 프린터가 연결되어 준비된 상태여야 합니다"
   Service mode off: "서비스 모드 꺼짐"
   'Service mode on: tap Service Mode again to leave': "서비스 모드 켜짐: 종료하려면 서비스 모드를 다시 탭하세요"
   Servo: '서보'

@@ -4868,6 +4868,7 @@ translations:
   "Service hours for the filter, nozzle, and rails": "Filtre, nozul ve rayların bakım saatleri"
   "Service hours for the parts that wear": "Aşınan parçaların bakım saatleri"
   Service mode is not available while a print is running or paused: "Bir baskı sürerken veya duraklatılmışken servis modu kullanılamaz"
+  Service mode needs the printer connected and ready: "Servis modu için yazıcının bağlı ve hazır olması gerekir"
   Service mode off: "Servis modu kapalı"
   'Service mode on: tap Service Mode again to leave': "Servis modu açık: çıkmak için Servis Modu'na tekrar dokunun"
   "Servo": "Servo"

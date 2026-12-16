@@ -11,13 +11,26 @@ namespace helix {
 
 ServiceMode::ServiceMode(Ports ports) : ports_(std::move(ports)) {}
 
+ServiceMode::Refusal ServiceMode::refusal() const {
+    if (!ports_.printer_ready()) {
+        return Refusal::NotReady;
+    }
+    return job_holds_machine(ports_.lifecycle()) ? Refusal::JobActive : Refusal::None;
+}
+
 ServiceMode::EnterResult ServiceMode::enter() {
     if (active_) {
         return EnterResult::AlreadyActive;
     }
-    if (refused()) {
+    switch (refusal()) {
+    case Refusal::NotReady:
+        spdlog::info("[ServiceMode] Refused: the printer is not connected and ready");
+        return EnterResult::RefusedNotReady;
+    case Refusal::JobActive:
         spdlog::info("[ServiceMode] Refused: a print holds the machine");
         return EnterResult::RefusedJobActive;
+    case Refusal::None:
+        break;
     }
     spdlog::info("[ServiceMode] Entering: light held, heaters off, motors released");
     ports_.hold_light();
