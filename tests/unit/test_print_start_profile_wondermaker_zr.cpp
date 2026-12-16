@@ -8,9 +8,9 @@
 
 using namespace helix;
 
-// WonderMaker ZR Ultra S Profile Tests
+// WonderMaker ZR Ultra-S Profile Tests
 //
-// Console lines verbatim from Moonraker's gcode_store on a ZR Ultra S running
+// Console lines verbatim from Moonraker's gcode_store on a ZR Ultra-S running
 // the stock START_PRINT (System 1.1.13), 2026-12-10: first tool T0, adaptive
 // 4x4 mesh, then a start on T1.
 
@@ -41,7 +41,7 @@ TEST_CASE("PrintStartProfile: wondermaker_zr names the ZR's START_PRINT steps",
     auto profile = PrintStartProfile::load("wondermaker_zr");
     REQUIRE(profile != nullptr);
     REQUIRE_FALSE(profile->is_default());
-    REQUIRE(profile->name() == "WonderMaker ZR Ultra S");
+    REQUIRE(profile->name() == "WonderMaker ZR Ultra-S");
 
     struct Case {
         const char* line;

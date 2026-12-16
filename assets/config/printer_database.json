@@ -8621,7 +8621,10 @@
     },
     {
       "id": "wondermaker_zr_ultra_s",
-      "name": "WonderMaker ZR Ultra S",
+      "name": "WonderMaker ZR Ultra-S",
+      "aliases": [
+        "WonderMaker ZR Ultra S"
+      ],
       "manufacturer": "WonderMaker",
       "image": "generic-corexy.png",
       "preset": "wondermaker_zr_ultra_s",

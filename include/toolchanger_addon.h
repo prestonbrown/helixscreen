@@ -252,7 +252,7 @@ helix::ui::ToolNumberStyle tool_number_style(const PrinterDiscovery& hw);
 /// panel wants) from a machine that is really a head changer.
 bool zmod_c5_present(const PrinterDiscovery& hw);
 
-/// Whether this is a WonderMaker ZR Ultra / ZR Ultra S: the row whose own
+/// Whether this is a WonderMaker ZR Ultra / ZR Ultra-S: the row whose own
 /// T<n> macros swap its four heads. The tool offset model asks this too: the
 /// printer keeps each head's offset in its own save_variables.
 bool wondermaker_zr_present(const PrinterDiscovery& hw);
