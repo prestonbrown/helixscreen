@@ -9,10 +9,12 @@
 // hold switches the light on and keeps it on until the next print starts or the
 // user switches it off. Service mode holds it the same way.
 //
-// Some firmware switches the light off by itself while the printer is idle. The
-// provider table in light_hold.cpp is the ONLY place that knows which firmware does
-// and how to suspend it; generic code asks hold_gcode() / release_gcode() and never
-// names a firmware. Adding a firmware means adding one row there.
+// Some firmware switches the light off by itself: on an idle timer, or when the
+// screen reports that it went dark. The provider table in light_hold.cpp is the ONLY
+// place that knows which firmware does what, how to suspend its timer and what to
+// report when the display sleeps or wakes; generic code asks hold_gcode() /
+// release_gcode() / display_sleep_gcode() / display_wake_gcode() and never names a
+// firmware. Adding a firmware means adding one row there.
 
 #include "led/led_devices.h"
 #include "print_lifecycle_state.h"
@@ -35,8 +37,42 @@ namespace helix::light_hold {
 /// the light on, so it is sent only while the light is on or a print is starting.
 [[nodiscard]] std::string release_gcode(const PrinterDiscovery& hw);
 
+/// G-code reporting that the display went to sleep, or empty when the printer's
+/// firmware does not listen for it. The firmware may switch the light off.
+[[nodiscard]] std::string display_sleep_gcode(const PrinterDiscovery& hw);
+
+/// G-code reporting that the display woke, or empty. It may switch the light on.
+[[nodiscard]] std::string display_wake_gcode(const PrinterDiscovery& hw);
+
 /// Name of the matched firmware, for logging. Empty when none matches.
 [[nodiscard]] std::string provider_name(const PrinterDiscovery& hw);
+
+/// Sends the display sleep and wake reports as the display changes. Main thread only.
+///
+/// A held light gets no sleep report, since the firmware would switch it off. A wake
+/// is reported only to answer a sleep that reached the printer: the wake command can
+/// switch the light on, so a wake from dim, the first wake after startup, or a wake
+/// after a sleep that was skipped or never went out sends nothing.
+class SleepReporter {
+  public:
+    struct Ports {
+        /// The report for @p sleeping on the current printer; empty when it wants none.
+        std::function<std::string(bool sleeping)> gcode;
+        /// Something holds the light on (LightHoldController::held()).
+        std::function<bool()> light_held;
+        /// Hands @p gcode to the printer. False when it could not go out.
+        std::function<bool(const std::string& gcode)> send;
+    };
+
+    explicit SleepReporter(Ports ports);
+
+    /// The display went to sleep (true) or woke (false).
+    void on_display_sleep(bool sleeping);
+
+  private:
+    Ports ports_;
+    bool sleep_reported_ = false;
+};
 
 /// What a print lifecycle transition does to the hold.
 enum class Trigger {

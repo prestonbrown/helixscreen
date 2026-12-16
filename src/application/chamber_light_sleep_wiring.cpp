@@ -4,11 +4,15 @@
 #include "chamber_light_sleep_wiring.h"
 
 #include "app_globals.h"
+#include "connection_state.h"
 #include "core/observer_factory.h"
 #include "display_manager.h"
 #include "display_settings_manager.h"
+#include "i_moonraker_api.h"
+#include "i_moonraker_client.h"
 #include "led/chamber_light_sleep.h"
 #include "led/led_controller.h"
+#include "led/light_hold.h"
 #include "light_hold_service.h"
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
@@ -16,19 +20,31 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 
+#include <spdlog/spdlog.h>
+
 namespace helix {
 
 namespace {
 
-/// The follower with its one-shot LVGL timer, which exists only between a sleep and the
-/// wake or switch-off that ends it, so an idle display wakes the main loop for nothing.
+bool light_held() {
+    const LightHoldService* hold = get_light_hold_service();
+    return hold != nullptr && hold->light_held();
+}
+
+/// The firmware's own sleep handling (light_hold::SleepReporter) and the follower with its
+/// one-shot LVGL timer, which exists only between a sleep and the wake or switch-off that
+/// ends it, so an idle display wakes the main loop for nothing.
 class ChamberLightSleepWiring {
   public:
-    ChamberLightSleepWiring() : follower_(ports()) {}
+    ChamberLightSleepWiring() : reporter_(reporter_ports()), follower_(ports()) {}
 
     void attach(DisplayManager& display) {
-        display.register_sleep_callback(
-            [this](bool sleeping) { follower_.on_display_sleep(sleeping); });
+        // The firmware hears first, so on a wake its own switch-on is already sent when
+        // the follower decides whether to give the light back.
+        display.register_sleep_callback([this](bool sleeping) {
+            reporter_.on_display_sleep(sleeping);
+            follower_.on_display_sleep(sleeping);
+        });
         auto& settings = DisplaySettingsManager::instance();
         if (settings.are_subjects_initialized()) {
             setting_observer_ = ui::observe<int>(
@@ -39,6 +55,40 @@ class ChamberLightSleepWiring {
     }
 
   private:
+    static light_hold::SleepReporter::Ports reporter_ports() {
+        return {
+            [](bool sleeping) -> std::string {
+                IMoonrakerAPI* api = get_moonraker_api();
+                if (api == nullptr) {
+                    return {};
+                }
+                return sleeping ? light_hold::display_sleep_gcode(api->hardware())
+                                : light_hold::display_wake_gcode(api->hardware());
+            },
+            [] { return light_held(); },
+            [](const std::string& gcode) {
+                IMoonrakerAPI* api = get_moonraker_api();
+                IMoonrakerClient* client = get_moonraker_client();
+                if (api == nullptr || client == nullptr ||
+                    client->get_connection_state() != ConnectionState::CONNECTED) {
+                    return false;
+                }
+                spdlog::info("[ChamberLightSleep] Reporting to firmware ({}): {}",
+                             light_hold::provider_name(api->hardware()), gcode);
+                // Fire-and-forget: the callbacks only log and capture nothing.
+                api->execute_gcode(
+                    gcode, nullptr,
+                    [](const MoonrakerError& err) {
+                        spdlog::warn("[ChamberLightSleep] Firmware sleep report failed: {}",
+                                     err.message);
+                    },
+                    0, /*silent=*/true, /*on_queued=*/nullptr,
+                    /*caller_surfaces_errors=*/false);
+                return true;
+            },
+        };
+    }
+
     led::ChamberLightSleepFollower::Ports ports() {
         auto leds = []() -> led::LedController& { return led::LedController::instance(); };
         return {
@@ -54,10 +104,7 @@ class ChamberLightSleepWiring {
                        lv_subject_get_int(
                            ps.calibration_state().get_idle_timeout_printing_subject()) != 0;
             },
-            [] {
-                const LightHoldService* hold = get_light_hold_service();
-                return hold != nullptr && hold->light_held();
-            },
+            [] { return light_held(); },
             [leds] { return leds().chamber_light(); },
             [leds](const std::string& id) { return leds().device_state(id).power; },
             [leds](const std::string& id) { return leds().capture_look(id); },
@@ -88,6 +135,7 @@ class ChamberLightSleepWiring {
         self->follower_.fire();
     }
 
+    light_hold::SleepReporter reporter_;
     led::ChamberLightSleepFollower follower_;
     lv_timer_t* timer_ = nullptr;
     ObserverGuard setting_observer_;

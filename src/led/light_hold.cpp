@@ -17,7 +17,8 @@ using led::PowerState;
 
 namespace {
 
-/// One firmware that switches the light off by itself while the printer is idle.
+/// One firmware that switches the light by itself. Empty strings where it has no
+/// such command.
 struct Provider {
     const char* name;
     bool (*detect)(const PrinterDiscovery& hw);
@@ -25,6 +26,10 @@ struct Provider {
     const char* hold_gcode;
     /// Gives the timer back. May switch the light on.
     const char* release_gcode;
+    /// Reports that the display went to sleep. May switch the light off.
+    const char* display_sleep_gcode;
+    /// Reports that the display woke. May switch the light on.
+    const char* display_wake_gcode;
 };
 
 bool has_object(const PrinterDiscovery& hw, const char* name) {
@@ -41,8 +46,28 @@ bool detect_led_idle_manager(const PrinterDiscovery& hw) {
     return has_object(hw, "led_idle_manager");
 }
 
+bool has_object_prefix(const PrinterDiscovery& hw, const char* prefix) {
+    const auto& objects = hw.printer_objects();
+    return std::any_of(objects.begin(), objects.end(),
+                       [prefix](const std::string& o) { return o.rfind(prefix, 0) == 0; });
+}
+
+// QIDI stock firmware (Q2 and its siblings). gcode_macro SMART_STATUS stores the
+// screen state and raises the "ui:sleep" event. Two modules listen: smart_output_pin's
+// caselight switches the chamber light off on SCREEN=0 unless a print needs it (AI
+// detection or timelapse), and on with SCREEN=1; neopixel switches the status strip
+// off on SCREEN=0 while idle. Both leave the light alone in QIDI's manual light mode.
+// It has no idle timer: the light goes off only on a sleep report.
+// The macro alone is not enough: without smart_output_pin nothing listens.
+bool detect_qidi_smart_status(const PrinterDiscovery& hw) {
+    return hw.has_macro("SMART_STATUS") && has_object_prefix(hw, "smart_output_pin ");
+}
+
 const Provider kProviders[] = {
-    {"led_idle_manager", detect_led_idle_manager, "LED_IDLE_MANAGER_OFF", "LED_IDLE_MANAGER_ON"},
+    {"led_idle_manager", detect_led_idle_manager, "LED_IDLE_MANAGER_OFF", "LED_IDLE_MANAGER_ON", "",
+     ""},
+    {"QIDI SMART_STATUS", detect_qidi_smart_status, "", "", "SMART_STATUS SCREEN=0",
+     "SMART_STATUS SCREEN=1"},
 };
 
 const Provider* match(const PrinterDiscovery& hw) {
@@ -64,6 +89,16 @@ std::string hold_gcode(const PrinterDiscovery& hw) {
 std::string release_gcode(const PrinterDiscovery& hw) {
     const Provider* p = match(hw);
     return p != nullptr ? p->release_gcode : "";
+}
+
+std::string display_sleep_gcode(const PrinterDiscovery& hw) {
+    const Provider* p = match(hw);
+    return p != nullptr ? p->display_sleep_gcode : "";
+}
+
+std::string display_wake_gcode(const PrinterDiscovery& hw) {
+    const Provider* p = match(hw);
+    return p != nullptr ? p->display_wake_gcode : "";
 }
 
 std::string provider_name(const PrinterDiscovery& hw) {
@@ -210,6 +245,24 @@ void LightHoldController::release_firmware() {
     if (const std::string g = ports_.release_gcode(); !g.empty()) {
         ports_.send_gcode(g);
     }
+}
+
+SleepReporter::SleepReporter(Ports ports) : ports_(std::move(ports)) {}
+
+void SleepReporter::on_display_sleep(bool sleeping) {
+    if (!sleeping && !sleep_reported_) {
+        return;
+    }
+    sleep_reported_ = false;
+    if (sleeping && ports_.light_held()) {
+        return;
+    }
+    const std::string gcode = ports_.gcode(sleeping);
+    if (gcode.empty()) {
+        return;
+    }
+    const bool sent = ports_.send(gcode);
+    sleep_reported_ = sleeping && sent;
 }
 
 } // namespace helix::light_hold
