@@ -174,11 +174,11 @@ On the BTT K-Touch the icon opens a compact **Switch Printer** menu instead, bec
 The **Printers** screen shows every printer you have set up at a glance, so you can see which ones are printing and which need you.
 
 **Open it:**
-- Tap the printer icon in the navigation bar (needs **Show Printer Switcher**).
+- Tap the printer icon in the navigation bar (needs **Show Printer Switcher**). It works with a single printer too, showing one tile.
 - Turn on **Start on Printers** in **Settings > Connection > Printers** to open it when HelixScreen starts. It only acts when more than one printer is set up.
 
 **What each printer shows:**
-- Its name and a state color: blue while printing, orange when paused or when Klipper is not ready, green when done, red when a job failed.
+- Its name, a pill with its state (such as **Printing** or **Paused**) where the tile has room, and a state color: blue while printing, orange when paused or when Klipper is not ready, green when done, red when a job failed.
 - A headline. While printing or paused it is the time left, or the percent if no time estimate exists. Otherwise it reads **Ready**, **Done**, **Canceled**, **Failed**, **Offline**, **Connecting...**, or **Shutdown**, **Starting** or **Klipper Error** when Klipper is not ready.
 - A progress bar and the job name with its percent while printing or paused.
 - Nozzle and bed temperatures, with the target after a slash while a heater is on. Larger tiles also show the layer count.
