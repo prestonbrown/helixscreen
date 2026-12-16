@@ -270,7 +270,7 @@ For layout, use Edit Mode on the Home screen. **Settings > Display** also has a 
 
 ### Does it support multiple printers?
 
-Yes. Add printers in **Settings > Connection > Printers** and switch between them there. Turn on **Show Printer Switcher** on the same page to put a printer icon in the navigation bar. You view one printer at a time. See [Connection settings](guide/settings/connection.md#printers).
+Yes. Add printers in **Settings > Connection > Printers** and switch between them there. Turn on **Show Printer Switcher** on the same page to put a printer icon in the navigation bar. It opens the Printers dashboard, which shows every printer's state, progress and camera at once; tap one to switch to it. You control one printer at a time. See [The Printers dashboard](guide/printer-manager.md#the-printers-dashboard) and [Connection settings](guide/settings/connection.md#printers).
 
 ### Can I view print history?
 
