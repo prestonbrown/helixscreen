@@ -18,6 +18,7 @@
 #include "format_utils.h"
 #include "json_utils.h"
 #include "moonraker_error.h"
+#include "plr_backend.h"
 #include "print_lifecycle_state.h"
 #include "print_start_phase.h"
 #include "printer_state.h" // For enum definitions
