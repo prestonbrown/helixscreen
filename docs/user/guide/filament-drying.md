@@ -16,12 +16,14 @@ The home screen can show every drying cycle at a glance with the [Filament Dryer
 
 | System | What you get |
 |--------|--------------|
-| **Anycubic ACE Pro** | Temperature, humidity, and drying (built-in heated chamber) |
+| **Anycubic ACE Pro** | Temperature, humidity, and drying (built-in heated chamber), whether HelixScreen talks to it directly or it runs under AFC |
 | **QIDI Box** | Temperature, humidity, and drying (PTC heater; QIDI PLUS4, Q2, MAX4) |
 | **Happy Hare** | Temperature and humidity wherever sensors are configured, drying wherever a filament heater is. A setup with per-lane heaters and sensors reports each lane as its own box |
+| **OpenAMS** | Temperature and humidity, and drying, for each unit whose firmware reports a sensor or offers a dryer. Under AFC, an OpenAMS unit's sensor is read but the dryer is not offered |
 | **Creality CFS** | Temperature and humidity, one box per unit. The CFS has no heater, so there is nothing to start |
+| **Standalone dryers** | A dryer that is not part of a filament unit, such as the Flashforge VDS. See [Standalone Dryers](#standalone-dryers) |
 
-AFC (Box Turtle, OpenAMS), AD5X IFS, Snapmaker U1 and tool changers report no environment data at all, so nothing appears for them.
+Other AFC units (Box Turtle and the rest), AD5X IFS, Snapmaker U1 and tool changers report no environment data at all, so nothing appears for them.
 
 > **QIDI Box note:** QIDI Box drying control requires recent QIDI firmware that exposes the `box_extras` Klipper plugin. On older firmware the heater still works, but the session timer isn't tracked - the heater runs until you tap Stop.
 
@@ -112,6 +114,33 @@ Each lane's part in the cycle shows on its spool on the **Filament** panel, as a
 | Cross | Stopped before it finished |
 
 A lane that isn't part of a cycle has no badge. Shared-heater units, Happy Hare 3 and every other filament system don't show the chips or the badges, and dry exactly as they always have.
+
+## Standalone Dryers
+
+A standalone dryer is a dryer that stands beside the printer instead of belonging to a filament unit. HelixScreen reads one natively today: the **Flashforge VDS**, through the community [ff-vds](https://github.com/DIEHARDave/ff-vds) Klipper module. It is detected by the module's `ff_vds` object, so the module has to be installed and running on the printer. Plugins can register other dryers too.
+
+Where they show up:
+
+- **Filament panel.** A **Dryers** entry appears when the printer has a standalone dryer and its filament system has no box of its own. Tap it. With one dryer you land on its screen; with several you get the list of every zone first.
+- **Filament Dryer widget.** The home screen widget lists standalone dryers alongside the boxes and opens them when tapped.
+
+A dryer's screen works like a box's screen, with a few differences:
+
+- **Chambers.** The VDS has two chambers, **Chamber A** and **Chamber B**. Each is its own tab, with its own readings, cycle and controls.
+- **Temperature and time.** The VDS takes 45-85 °C and 1 to 48 hours. The presets (PLA, PETG, ABS) come from the module's own configuration.
+- **Keep dry.** A **Keep dry** chip starts drying on its own when the chamber gets humid. Turning it off while a cycle is running asks "Turn off Keep dry?", because that also stops the cycle. It can't be turned on while the dryer is offline or faulted.
+- **Offline.** If the module can't reach the dryer, the screen reads "The dryer is not answering" and names the ff-vds setup page.
+
+### Which Spool Is in Which Place
+
+No dryer reports which spool sits inside it, so you tell HelixScreen. Tap the dryer's drawing to see its places, which read **Left** and **Right** where a chamber has two, or **Spool 1**, **Spool 2** and so on. Tap a place for these choices:
+
+- **Assign Spool** picks a spool for that place through the spool editor.
+- **Edit Spool** changes the spool already there.
+- **Link to a Lane** (the noun follows your system, for example "Link to a Gate") makes the place follow one of your filament system's lanes. The place then shows whatever that lane holds now, color included, and changes when the lane does. This choice appears only when the printer has a filament system with lanes.
+- **Clear** empties the place.
+
+Once you have assigned any place, the unassigned ones are drawn as bare reels. The assignments are saved per printer in Moonraker's database, so they survive a restart. If a save fails, a notice reads "The dryer's spools could not be saved".
 
 ## Material Comfort
 
