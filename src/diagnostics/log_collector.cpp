@@ -64,6 +64,57 @@ std::string read_tail_lines(const std::string& path, int num_lines, std::string_
     return join_lines(lines);
 }
 
+/// Syslog files grow without bound on a host that never rotates them; a bundle only
+/// wants the end, so no scan reads further back than this.
+constexpr std::streamoff kSyslogScanBudgetBytes = 8 * 1024 * 1024;
+constexpr std::streamoff kSyslogScanChunkBytes = 64 * 1024;
+
+/// Hands @p path's lines to @p visit newest first, reading backwards in chunks until
+/// @p visit returns false, the file start is reached, or @p budget_bytes have been
+/// read. A line cut by the budget is not delivered. False when the file cannot be opened.
+template <typename Visit>
+bool for_each_line_backwards(const std::string& path, std::streamoff budget_bytes, Visit visit) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file.good())
+        return false;
+    file.seekg(0, std::ios::end);
+    std::streamoff pos = file.tellg();
+    if (pos < 0)
+        return true;
+    const std::streamoff floor_pos = std::max<std::streamoff>(0, pos - budget_bytes);
+
+    // Bytes after the newest newline read so far: the start of a line whose head is
+    // still further back.
+    std::string carry;
+    bool first_chunk = true;
+    while (pos > floor_pos) {
+        const std::streamoff start = std::max(floor_pos, pos - kSyslogScanChunkBytes);
+        std::string data(static_cast<size_t>(pos - start), '\0');
+        file.seekg(start);
+        file.read(data.data(), static_cast<std::streamsize>(data.size()));
+        data.resize(static_cast<size_t>(file.gcount()));
+        file.clear();
+        data += carry;
+        pos = start;
+
+        size_t end = data.size();
+        for (size_t nl = data.rfind('\n'); nl != std::string::npos && end > 0;
+             nl = nl == 0 ? std::string::npos : data.rfind('\n', nl - 1)) {
+            const bool trailing_empty = first_chunk && nl + 1 == end;
+            if (!trailing_empty && !visit(data.substr(nl + 1, end - nl - 1)))
+                return true;
+            first_chunk = false;
+            end = nl;
+        }
+        carry = data.substr(0, end);
+        first_chunk = false;
+    }
+    // The head of the file is a whole line; a head cut by the budget is not.
+    if (floor_pos == 0 && !carry.empty())
+        visit(std::move(carry));
+    return true;
+}
+
 /// Syslog entries look like "Apr 18 03:48:31 host helix-screen[1234]: ...".
 /// Cheap substring match is good enough — our identifier prefixes don't collide
 /// with anything else on these systems.
@@ -272,23 +323,21 @@ bool logged_by(const std::string& line, const std::vector<long>& pids) {
 
 std::string tail_syslog_from(const std::vector<std::string>& paths, int num_lines,
                              const std::vector<long>& exclude_pids) {
+    if (num_lines <= 0)
+        return {};
     for (const auto& path : paths) {
-        std::ifstream file(path);
-        if (!file.good())
-            continue;
-
         std::deque<std::string> lines;
-        std::string line;
-        while (std::getline(file, line)) {
-            // Leaving out a pid means reading runs of our own processes, so only
-            // their own lines ("helix-screen[1234]:"), not other daemons' about them.
-            if ((exclude_pids.empty() ? is_helix_line(line) : is_helix_process_line(line)) &&
-                !logged_by(line, exclude_pids)) {
-                push_bounded(lines, std::move(line), num_lines);
-            }
-        }
-
-        if (lines.empty())
+        const bool opened =
+            for_each_line_backwards(path, kSyslogScanBudgetBytes, [&](std::string line) {
+                // Leaving out a pid means reading runs of our own processes, so only
+                // their own lines ("helix-screen[1234]:"), not other daemons' about them.
+                if ((exclude_pids.empty() ? is_helix_line(line) : is_helix_process_line(line)) &&
+                    !logged_by(line, exclude_pids)) {
+                    lines.push_front(std::move(line));
+                }
+                return static_cast<int>(lines.size()) < num_lines;
+            });
+        if (!opened || lines.empty())
             continue;
         spdlog::debug("[Logs] Read {} syslog lines from {}", lines.size(), path);
         return join_lines(lines);
@@ -452,21 +501,19 @@ std::optional<long long> syslog_line_epoch(std::string_view line, long long now_
 
 std::string tail_syslog_before(const std::vector<std::string>& paths, int num_lines,
                                long long before_epoch, long long now_epoch) {
+    if (num_lines <= 0)
+        return {};
     for (const auto& path : paths) {
-        std::ifstream file(path);
-        if (!file.good())
-            continue;
         std::deque<std::string> lines;
-        std::string line;
-        while (std::getline(file, line)) {
-            if (!is_helix_process_line(line)) {
-                continue;
+        for_each_line_backwards(path, kSyslogScanBudgetBytes, [&](std::string line) {
+            if (is_helix_process_line(line)) {
+                const auto at = syslog_line_epoch(line, now_epoch);
+                if (at && *at < before_epoch) {
+                    lines.push_front(std::move(line));
+                }
             }
-            const auto at = syslog_line_epoch(line, now_epoch);
-            if (at && *at < before_epoch) {
-                push_bounded(lines, std::move(line), num_lines);
-            }
-        }
+            return static_cast<int>(lines.size()) < num_lines;
+        });
         if (!lines.empty()) {
             return join_lines(lines);
         }
