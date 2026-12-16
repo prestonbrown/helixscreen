@@ -1,27 +1,25 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """EVA 2.4 with its standard front shroud and a BMG extruder: a green octagonal shroud round a 4010 hotend fan with a
 large hub, a diamond boss above the fan, a screw boss at each fan corner and slanted vents in its right side; two duct
-wings either side of the heater block and nozzle below; and the black BMG with its chamfered corner, logo plate, idler
-lever rising above it and tension knob to the right.
+wings either side of the heater block and nozzle below; and the black BMG standing on the shroud, with its chamfered
+corner, logo plate, idler lever up its right side and tension knob out to the right.
 
-Every vertex is a pixel traced off the line edges of the EVA 2.4.2 CAD render of the BMG build (docs/assets/ALL.png in
-EVA-3D/eva-main, the top row's right-hand head, cropped at 1820,20). The render is a perspective view of a row of heads:
-the right-hand head's front faces stay square on (the fan bore is 222 by 219 px), and a point further back lands further
-right, by 0.34 px per px of depth (the BMG's 68 px side against its 33.4 mm depth). So a front-facing part at depth y
-traced at column c sits at c - 0.34 y; that one ratio places the heater block, the nozzle, the duct wings and the parts
-behind the shroud. The shroud is mirror-symmetric, so its left half, which no side wall overlaps, is traced and mirrored
-about column 170. The BMG and its lever are not symmetric and are traced as they stand. The printed parts take the
-owner's color as main.
+The shroud, fan, wings and the parts behind them are traced off the line edges of the EVA 2.4.2 CAD render of the BMG
+build (docs/assets/ALL.png in EVA-3D/eva-main, the top row's right-hand head, cropped at 1820,20). That render is a
+perspective view, so it places nothing in depth. The BMG, its lever and knob, the heater block and nozzle are measured
+in millimetres off the EVA 2.4 BMG assembly itself (the Onshape document the EVA 2.4.2 BMG page links), rendered square
+on from the front, side and top, and set on the trace by the shroud they share: its centre, its top and its front face.
+The BMG's front plate stands 14.4 mm behind the shroud's front, its foot 4.2 mm below the shroud's top, and the filament
+runs straight down from its inlet to the nozzle. The printed parts take the owner's color as main.
 """
 import math
 
 from ..head import Drawing, HeadDef, circle
 from . import dragonburner as db
 
-# 6 px to the millimetre (the 4010 fan's 37 mm bore is 222 px), on Dragon Burner's millimetre scale.
+# One px of the trace in head units; the head's drawn size comes from HEAD.size, not from this scale.
 PX = 1.0 / (127.9 * 6.0)
 CENTER, BASE_ROW = 170, 840  # the shroud's centre column, and the duct wings' underside
-SHIFT = 0.34  # columns a point moves right per px of depth, in the render
 
 
 def _px(half, row):
@@ -29,13 +27,24 @@ def _px(half, row):
     return (half * PX, (BASE_ROW - row) * PX)
 
 
-def _col(col, row, depth=0.0):
-    """A point on an asymmetric part, given as its traced column and row and the depth of the face it lies on."""
-    return _px(col - CENTER - SHIFT * depth, row)
-
-
 def _y(px):
     return px * PX
+
+
+# Millimetres off the assembly, placed on the trace by the shroud: its centre (x -0.5 mm) on CENTER, its top
+# (z 87.7 mm) on row 420 and its front face (y -42.6 mm) at depth 0, at 5.33 px to the millimetre (the shroud's 45 mm
+# across its 240 px).
+MM, MM_X, MM_TOP, MM_FRONT, SHROUD_TOP_ROW = 5.33, -0.5, 87.7, -42.6, 420
+
+
+def _mm(x, z):
+    """A point given in the assembly's millimetres, across and up."""
+    return _px((x - MM_X) * MM, SHROUD_TOP_ROW + (MM_TOP - z) * MM)
+
+
+def _dmm(y):
+    """A depth given in the assembly's millimetres, front to back."""
+    return _y((y - MM_FRONT) * MM)
 
 
 def mirror_half(left):
@@ -50,12 +59,10 @@ def _front(d, pts, y, color, stroke=None):
 
 # Shroud front, left half, top to bottom: the top edge's corner, the chamfer to the side, the side, the bottom chamfer.
 SHROUD = [(52, 420), (80, 452), (98, 470), (107, 490), (114, 510), (120, 530), (120, 720), (111, 730), (90, 740), (82, 745)]
-# The funnel under the shroud down to the heater block, left half.
 # Behind the front bezel the shroud is square-topped, and its lower back reaches further down than the bezel.
 BODY_TOP, BODY_TOP_Y = [(85, 438), (105, 455), (120, 490), (120, 720)], (30, 235)
 BODY_LOW, BODY_LOW_Y = [(120, 700), (120, 735), (108, 760), (89, 770), (60, 776)], (120, 235)
 BEZEL_DEPTH = 40
-FUNNEL = [(82, 745), (77, 750), (68, 760), (36, 773)]
 FAN_ROW, FAN_RING, FAN_LIP, FAN_BORE, FAN_HUB, BLADES = 617.5, 118, 115, 110, 70, 7
 SCREW_HALF, SCREW_ROWS, BOSS_R, SCREW_R = 98, (521.5, 709), 19, 11
 DIAMOND_ROW, DIAMOND_R = 461, 30
@@ -65,28 +72,34 @@ VENT_W = 16
 # Round bosses on the left and right sides near the front, as (row, radius); they stand out to KNOB_OUT.
 SIDE_KNOBS, KNOB_OUT, KNOB_Y = [(634, 19), (681, 16)], 137, 20
 
-# The BMG's front, as it stands: the left side, the chamfered top left, the top and its small right chamfer.
-BMG = [(95, 520), (85, 455), (64, 440), (45, 430), (45, 232), (118, 150), (160, 130), (265, 115), (287, 133), (287, 520)]
-# Behind its front plate the BMG's top falls away: its right side's top edge runs from row 235 at BMG_PLATE back to
-# row 300 at its back.
-BMG_PLATE, BMG_SLOPE = 115, (235, 300)
-CAP = (201, 124, 115, 19)  # column, foot row, top row, radius of the filament inlet on top
-BMG_SCREWS = [(75, 236), (72, 406), (248, 390)]
-BADGE = [(62, 300), (80, 272), (250, 270), (265, 285), (265, 340), (250, 355), (80, 357), (62, 330)]
-LOGO = (85, 322)
-# The idler lever, as it stands: its front face, and the lit bevel between front and side.
-LEVER = [(283, 318), (283, 80), (288, 45), (296, 20), (300, 20), (305, 40), (309, 60), (309, 318), (296, 334)]
-LEVER_BEVEL = [(304, 30), (309, 30), (309, 300), (304, 300)]
-KNOB_ROW, KNOB_R, SHAFT_ROW, SHAFT_R = 145, 37, 152, 17
-# The knob's silhouette edges as traced; a cylinder across the head shows its back half further right.
-SHAFT_COLS, KNOB_COLS = (318, 380), (380, 401)
+# The BMG in the assembly's millimetres. Its front plate, as (x, z): the left side, the chamfered top left, the top and
+# its small right chamfer, down to its foot behind the shroud's top. The body runs back square from it.
+BMG = [(-25.9, 83.5), (-25.9, 121.25), (-12.75, 134.4), (-6.75, 136.75), (12.5, 136.75), (16.0, 133.25), (16.0, 83.5)]
+BMG_Y = (-28.25, 4.85)
+CAP = (-0.7, -17.65, 139.85, 3.55)  # x, y, top and radius of the filament inlet on top
+BMG_SCREWS, SCREW_HEAD, SCREW_HEX = [(-20.4, 119.4), (-20.4, 88.5), (10.6, 88.5)], 3.2, 1.6
+BADGE = [(-22.65, 108.25), (-15.75, 110.0), (5.85, 110.0), (12.75, 108.25), (12.75, 99.4), (5.85, 97.65), (-15.75, 97.65), (-22.65, 99.4)]
+LOGO, LOGO_R = (-17.75, 103.75), 3.0
+# The idler lever: a slab up the body's right side, x 14.25 to 18.75, its side outline as (y, z).
+LEVER_X = (14.25, 18.75)
+LEVER = [(-23.75, 102.75), (-3.75, 102.75), (-8.0, 154.0), (-9.0, 155.5), (-18.25, 155.5), (-19.25, 154.0)]
+# The tension screw across the head through the lever: its collar, shaft and knob, as (x0, x1, radius), on one axis.
+KNOB_AXIS = (-13.75, 131.85)  # y, z
+COLLAR, SHAFT, KNOB = (18.75, 20.25, 3.6), (20.25, 29.75, 2.9), (29.75, 32.25, 6.1)
+# The printed mount's right wall, beside the body behind the lever and falling away over the motor: x span, side
+# outline as (y, z), and its two screw holes.
+MOUNT_X = (16.0, 21.25)
+MOUNT = [(-7.75, 83.0), (28.0, 83.0), (4.85, 123.0), (-7.75, 120.0)]
+MOUNT_HOLES, MOUNT_HOLE_R = [(12.2, 105.5), (12.2, 95.0)], 1.6
+# The stepper behind the BMG: x, y and z spans.
+MOTOR = ((-26.0, 16.0), (7.0, 32.5), (83.0, 125.0))
 
-# The heater block and nozzle, centred under the shroud at their depth.
-BLOCK_HALF, BLOCK_ROWS, BLOCK_Y = 47.5, (753, 815), (43, 102)
+# The heater block (its x and y in the assembly's millimetres), and the nozzle under the BMG's inlet.
+BLOCK_X, BLOCK_ROWS, BLOCK_Y = (-13.0, 10.8), (753, 815), (-21.75, -12.0)
 CARTRIDGE_ROW = 790
-BRASS_ROWS, BRASS_R, NOZZLE_Y, TIP_ROW = (815, 832), 21, 85, 850
+BRASS_ROWS, BRASS_R, TIP_ROW = (815, 832), 21, 850
 # Duct wings, left half of each front end, traced as it stands at the wing's front depth and set back by it.
-WING_Y = (70, 180)
+WING_Y = (99, 230)
 # The duct's bridge between the wings, behind the nozzle.
 BRIDGE_HALF, BRIDGE_ROWS, BRIDGE_Y = 61, (815, 836), (110, 180)
 WING = [(61, 777), (124, 778), (136, 785), (142, 790), (148, 800), (147, 810), (134, 820), (112, 830), (87, 838), (77, 838), (61, 830)]
@@ -98,20 +111,16 @@ REAR_Y = (235, 262)
 EAR = (126, 540, 26, 300)  # half, row, radius, depth
 REAR_KNOB = (699, 20, 265, 138)  # row, radius, depth, outer half-width
 
-# Depths behind the shroud's front, in px.
-SHROUD_DEPTH, FUNNEL_DEPTH = 235, 120
-BMG_FRONT, BMG_DEPTH, LEVER_FRONT, LEVER_DEPTH = 10, 210, 6, 35
-
 # Render colors read off the CAD view.
 FACE, SIDE, WING_GREEN, LIP = "#479800", "#449000", "#52ae00", "#6ed512"
 WELL, BLADE, HUB, MARK, OUTLINE = "#252525", "#3a3a3a", "#272727", "#0d1c00", "#050505"
 SCREW, SOCKET = "#0b0b0a", "#3a3a3a"
 BMG_FACE, BMG_SIDE, BADGE_FACE, BONDTECH = "#2d2d2d", "#222222", "#2a2a2a", "#b8452a"
-LEVER_FACE, LEVER_LIT, LEVER_SIDE, SHAFT, KNOB = "#303030", "#b8b8b8", "#424242", "#585858", "#2c2c2c"
+LEVER_FACE, LEVER_SIDE, SHAFT_COLOR, KNOB_COLOR = "#303030", "#424242", "#9a9a9a", "#2c2c2c"
 BLOCK, BRASS, KNOB_DARK, REAR_DARK = "#8b8b8b", "#8f6c08", "#292929", "#1c1c1c"
 
-TIP = (0.0, _y(NOZZLE_Y), (BASE_ROW - TIP_ROW) * PX)
-ENTRY = (_col(CAP[0], 0, BMG_FRONT + BMG_PLATE / 2)[0], _y(BMG_FRONT + BMG_PLATE / 2), _px(0, CAP[2])[1])
+TIP = (_mm(CAP[0], 0)[0], _dmm(CAP[1]), (BASE_ROW - TIP_ROW) * PX)
+ENTRY = (TIP[0], TIP[1], _mm(0, CAP[2])[1])
 
 
 def _rear(d):
@@ -130,56 +139,71 @@ def _rear(d):
     db._cylinder_x(d, _y(depth), _px(0, row)[1], r * PX, 120 * PX, out * PX, KNOB_DARK, SOCKET, n=16)
 
 
-def _bmg(d):
-    outline = [_col(c, r) for c, r in BMG]
-    back = _y(BMG_FRONT + BMG_DEPTH)
-    x0, x1 = _col(45, 0)[0], _col(287, 0)[0]
-    (z_top, z_low), z_foot = (_px(0, r)[1] for r in BMG_SLOPE), _px(0, BMG[0][1])[1]
-    body = [(_col(95, 0)[0], z_foot), (x1, z_foot), (x1, z_low), (x0, z_low)]
-    d.solid(body, _y(BMG_FRONT + BMG_PLATE), back, BMG_SIDE, amb=0.8, dif=0.3, spec=0.05)
-    plate_back = _y(BMG_FRONT + BMG_PLATE)
-    d.facet([(x0, plate_back, z_top), (x1, plate_back, z_top), (x1, back, z_low), (x0, back, z_low)], BMG_SIDE, amb=0.8, dif=0.3, spec=0.05)
-    d.facet([(x1, plate_back, z_top), (x1, back, z_low), (x1, plate_back, z_low)], BMG_SIDE, amb=0.8, dif=0.3, spec=0.05)
-    d.solid(outline, _y(BMG_FRONT), plate_back, BMG_SIDE, amb=0.8, dif=0.3, spec=0.05)
-    _front(d, outline, _y(BMG_FRONT) - 0.0005, BMG_FACE, OUTLINE)
-    col, foot, top, r = CAP
-    d.tube(ENTRY[0], ENTRY[1], _px(0, foot)[1], _px(0, top)[1], r * PX, "#1a1a1a")
-    y = _y(BMG_FRONT) - 0.001
+def _slab_x(d, outline, x0, x1, color, face):
+    """An outline in the (y, z) plane run across the head from x0 to x1: its edges, then its outer face at x1."""
+    pts = outline if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(outline, outline[1:] + outline[:1])) > 0 else outline[::-1]
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        # The edge's outward normal in (y, z); only edges turned towards the camera are drawn.
+        n = (0.0, b[1] - a[1], -(b[0] - a[0]))
+        if sum(p * q for p, q in zip(n, d.camera.view)) > 0:
+            d.facet([(x0, a[0], a[1]), (x1, a[0], a[1]), (x1, b[0], b[1]), (x0, b[0], b[1])], color, amb=0.8, dif=0.3, spec=0.05)
+    d.facet([(x1, y, z) for y, z in pts], face, amb=0.85, dif=0.3, spec=0.1)
+
+
+def _motor(d):
+    (x0, x1), (y0, y1), (z0, z1) = MOTOR
+    (a, b), (c, e) = _mm(x0, z0), _mm(x1, z1)
+    d.solid([(a, b), (c, b), (c, e), (a, e)], _dmm(y0), _dmm(y1), REAR_DARK, amb=0.8, dif=0.3, spec=0.05)
+
+
+def _mount(d):
+    x0, x1 = (_mm(x, 0)[0] for x in MOUNT_X)
+    _slab_x(d, [(_dmm(y), _mm(0, z)[1]) for y, z in MOUNT], x0, x1, BMG_SIDE, BMG_SIDE)
     if d.detail:
-        _front(d, [_col(c, r) for c, r in BADGE], y, BADGE_FACE, OUTLINE)
-        cx, cz = _col(*LOGO)
-        d.disc(cx, cz, 11 * PX, y - 0.0005, BONDTECH, sides=16)
-        d.disc(cx, cz, 6 * PX, y - 0.001, BADGE_FACE, sides=12)
-    for c, r in BMG_SCREWS:
-        cx, cz = _col(c, r)
-        d.disc(cx, cz, 14 * PX, y, SCREW, sides=16)
+        for y, z in MOUNT_HOLES:
+            ring = circle(_dmm(y), _mm(0, z)[1], MOUNT_HOLE_R * MM * PX, 12)
+            d.scene.poly([(x1 + 0.0005, cy, cz) for cy, cz in ring], SCREW, stroke=OUTLINE, sw=1.5 * PX)
+
+
+def _bmg(d):
+    outline = [_mm(x, z) for x, z in BMG]
+    y0, y1 = (_dmm(y) for y in BMG_Y)
+    d.solid(outline, y0, y1, BMG_SIDE, amb=0.8, dif=0.3, spec=0.05)
+    _front(d, outline, y0 - 0.0005, BMG_FACE, OUTLINE)
+    x, y, top, r = CAP
+    d.tube(ENTRY[0], ENTRY[1], _mm(0, BMG[3][1])[1], _mm(0, top)[1], r * MM * PX, "#1a1a1a")
+    y = y0 - 0.001
+    if d.detail:
+        _front(d, [_mm(*p) for p in BADGE], y, BADGE_FACE, OUTLINE)
+        cx, cz = _mm(*LOGO)
+        d.disc(cx, cz, LOGO_R * MM * PX, y - 0.0005, BONDTECH, sides=16)
+        d.disc(cx, cz, LOGO_R * 0.5 * MM * PX, y - 0.001, BADGE_FACE, sides=12)
+    for p in BMG_SCREWS:
+        cx, cz = _mm(*p)
+        d.disc(cx, cz, SCREW_HEAD * MM * PX, y, SCREW, sides=16)
         if d.detail:
-            d.disc(cx, cz, 6 * PX, y - 0.0005, SOCKET, sides=6)
+            d.disc(cx, cz, SCREW_HEX * MM * PX, y - 0.0005, SOCKET, sides=6)
 
 
 def _lever(d):
-    outline = [_col(c, r) for c, r in LEVER]
-    d.solid(outline, _y(LEVER_FRONT), _y(LEVER_FRONT + LEVER_DEPTH), LEVER_SIDE, amb=0.85, dif=0.3, spec=0.1)
-    _front(d, outline, _y(LEVER_FRONT) - 0.0005, LEVER_FACE, OUTLINE)
-    _front(d, [_col(c, r) for c, r in LEVER_BEVEL], _y(LEVER_FRONT) - 0.001, LEVER_LIT)
-    cy, cz = _y(LEVER_FRONT + LEVER_DEPTH / 2), _col(0, KNOB_ROW)[1]
-    mid = LEVER_FRONT + LEVER_DEPTH / 2
-    x0 = _col(SHAFT_COLS[0], 0, mid)[0]
-    x1 = _col(KNOB_COLS[0], 0, mid - KNOB_R)[0]
-    x2 = _col(KNOB_COLS[1], 0, mid + KNOB_R)[0]
-    db._cylinder_x(d, cy, _col(0, SHAFT_ROW)[1], SHAFT_R * PX, x0, x1, SHAFT, SHAFT, n=12)
-    db._cylinder_x(d, cy, cz, KNOB_R * PX, x1, x2, KNOB, "#3a3a3a", n=24)
+    x0, x1 = (_mm(x, 0)[0] for x in LEVER_X)
+    _slab_x(d, [(_dmm(y), _mm(0, z)[1]) for y, z in LEVER], x0, x1, LEVER_SIDE, LEVER_FACE)
+    cy, cz = _dmm(KNOB_AXIS[0]), _mm(0, KNOB_AXIS[1])[1]
+    for (a, b, r), color, cap in ((COLLAR, SHAFT_COLOR, SHAFT_COLOR), (SHAFT, SHAFT_COLOR, SHAFT_COLOR), (KNOB, KNOB_COLOR, "#3a3a3a")):
+        db._cylinder_x(d, cy, cz, r * MM * PX, _mm(a, 0)[0], _mm(b, 0)[0], color, cap, n=24 if r > 5 else 12)
 
 
 def _hotend(d):
     d.nozzle(TIP[0], TIP[1], _px(0, BRASS_ROWS[1])[1], r_top=12 * PX, r_tip=4 * PX, z_tip=TIP[2])
-    d.tube(0.0, _y(NOZZLE_Y), _px(0, BRASS_ROWS[1])[1], _px(0, BRASS_ROWS[0])[1], BRASS_R * PX, BRASS)
-    block = mirror_half([(0, BLOCK_ROWS[0]), (BLOCK_HALF, BLOCK_ROWS[0]), (BLOCK_HALF, BLOCK_ROWS[1]), (0, BLOCK_ROWS[1])])
-    d.solid(block, _y(BLOCK_Y[0]), _y(BLOCK_Y[1]), BLOCK, amb=0.75, dif=0.35, spec=0.1)
+    d.tube(TIP[0], TIP[1], _px(0, BRASS_ROWS[1])[1], _px(0, BRASS_ROWS[0])[1], BRASS_R * PX, BRASS)
+    (x0, _), (x1, _) = _mm(BLOCK_X[0], 0), _mm(BLOCK_X[1], 0)
+    z0, z1 = _px(0, BLOCK_ROWS[0])[1], _px(0, BLOCK_ROWS[1])[1]
+    y0, y1 = _dmm(BLOCK_Y[0]), _dmm(BLOCK_Y[1])
+    d.solid([(x0, z0), (x1, z0), (x1, z1), (x0, z1)], y0, y1, BLOCK, amb=0.75, dif=0.35, spec=0.1)
     if d.detail:
         z = _px(0, CARTRIDGE_ROW)[1]
-        d.scene.line([(-BLOCK_HALF * PX, _y(BLOCK_Y[0]) - 0.001, z), (BLOCK_HALF * PX, _y(BLOCK_Y[0]) - 0.001, z)], "#505050", 3 * PX)
-    db._cylinder_x(d, _y(sum(BLOCK_Y) / 2), _px(0, CARTRIDGE_ROW)[1], 10 * PX, BLOCK_HALF * PX, (BLOCK_HALF + 8) * PX, "#c8c8c8", "#9a9a9a", n=12)
+        d.scene.line([(x0, y0 - 0.001, z), (x1, y0 - 0.001, z)], "#505050", 3 * PX)
+    db._cylinder_x(d, (y0 + y1) / 2, _px(0, CARTRIDGE_ROW)[1], 10 * PX, x1, x1 + 8 * PX, "#c8c8c8", "#9a9a9a", n=12)
 
 
 def _bridge(d):
@@ -196,20 +220,19 @@ def _wings(d):
             d.solid(outline, _y(WING_Y[0]), _y(WING_Y[1]), WING_GREEN, bevel=_y(6), amb=0.6, dif=0.45, spec=0.15)
 
 
-def _funnel(d):
-    outline = mirror_half(FUNNEL + [(0, FUNNEL[-1][1])])
+def _shroud_body(d):
+    """The shroud's body behind its front bezel, which the BMG stands on."""
     with d.scene.painted("main"):
-        d.solid(outline, _y(5), _y(FUNNEL_DEPTH), SIDE, amb=0.6, dif=0.45, spec=0.1)
+        low = mirror_half([(0, BODY_LOW[0][1])] + BODY_LOW + [(0, BODY_LOW[-1][1])])
+        d.solid(low, _y(BODY_LOW_Y[0]), _y(BODY_LOW_Y[1]), SIDE, amb=0.7, dif=0.5, spec=0.1)
+        top = mirror_half([(0, BODY_TOP[0][1])] + BODY_TOP + [(0, BODY_TOP[-1][1])])
+        d.solid(top, _y(BODY_TOP_Y[0]), _y(BODY_TOP_Y[1]), SIDE, amb=0.7, dif=0.5, spec=0.1)
 
 
 def _shroud(d):
     outline = mirror_half(SHROUD + [(0, SHROUD[-1][1])])
     fz = _px(0, FAN_ROW)[1]
     with d.scene.painted("main"):
-        low = mirror_half([(0, BODY_LOW[0][1])] + BODY_LOW + [(0, BODY_LOW[-1][1])])
-        d.solid(low, _y(BODY_LOW_Y[0]), _y(BODY_LOW_Y[1]), SIDE, amb=0.7, dif=0.5, spec=0.1)
-        top = mirror_half([(0, BODY_TOP[0][1])] + BODY_TOP + [(0, BODY_TOP[-1][1])])
-        d.solid(top, _y(BODY_TOP_Y[0]), _y(BODY_TOP_Y[1]), SIDE, amb=0.7, dif=0.5, spec=0.1)
         d.solid(outline, 0.0, _y(BEZEL_DEPTH), SIDE, amb=0.7, dif=0.5, spec=0.1)
         _front(d, outline, -0.0005, FACE, OUTLINE)
         d.disc(0.0, fz, FAN_RING * PX, -0.001, OUTLINE, sides=48)
@@ -270,12 +293,14 @@ def _side_knobs(d):
 def draw_art(scene, tier):
     d = Drawing(scene, tier)
     _rear(d)
+    _shroud_body(d)
+    _motor(d)
     _bmg(d)
+    _mount(d)
     _lever(d)
     _bridge(d)
     _wings(d)
     _hotend(d)
-    _funnel(d)
     _shroud(d)
     _side_knobs(d)
 
