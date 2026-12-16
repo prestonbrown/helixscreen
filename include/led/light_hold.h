@@ -49,17 +49,25 @@ namespace helix::light_hold {
 
 /// Sends the display sleep and wake reports as the display changes. Main thread only.
 ///
-/// A held light gets no sleep report, since the firmware would switch it off. A wake
-/// is reported only to answer a sleep that reached the printer: the wake command can
-/// switch the light on, so a wake from dim, the first wake after startup, or a wake
-/// after a sleep that was skipped or never went out sends nothing.
+/// The firmware switches the light off on a sleep report, so a sleep is reported only
+/// while the printer is idle, the light is on and nothing holds it: mid-print it would
+/// darken the print (and its camera), and a light the user switched off would come
+/// back on at the wake. A wake is reported only to answer a sleep that reached the
+/// printer, since the wake command can switch the light on. A wake that could not go
+/// out stays owed and goes out when Klipper is next ready with the display awake.
 class SleepReporter {
   public:
     struct Ports {
         /// The report for @p sleeping on the current printer; empty when it wants none.
         std::function<std::string(bool sleeping)> gcode;
+        /// A print is preparing, running or paused, or Klipper reports itself busy.
+        std::function<bool()> printer_busy;
         /// Something holds the light on (LightHoldController::held()).
         std::function<bool()> light_held;
+        /// The chamber light is known to be off.
+        std::function<bool()> light_off;
+        /// Klipper is ready to run G-code.
+        std::function<bool()> klippy_ready;
         /// Hands @p gcode to the printer. False when it could not go out.
         std::function<bool(const std::string& gcode)> send;
     };
@@ -69,9 +77,16 @@ class SleepReporter {
     /// The display went to sleep (true) or woke (false).
     void on_display_sleep(bool sleeping);
 
+    /// Klipper became ready: an owed wake goes out if the display is awake.
+    void on_klippy_ready();
+
   private:
+    void report_wake();
+
     Ports ports_;
-    bool sleep_reported_ = false;
+    bool display_asleep_ = false;
+    /// A sleep report reached the printer and no wake has since.
+    bool firmware_dark_ = false;
 };
 
 /// What a print lifecycle transition does to the hold.

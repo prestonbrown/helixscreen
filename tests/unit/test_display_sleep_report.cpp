@@ -48,12 +48,18 @@ PrinterDiscovery qidi_q2() {
 struct Harness {
     std::string sleep_cmd;
     std::string wake_cmd;
-    bool connected = true;
+    bool busy = false;
     bool held = false;
+    bool light_off = false;
+    bool ready = true;
+    bool connected = true;
     std::vector<std::string> sent;
     SleepReporter reporter{{
         [this](bool sleeping) { return sleeping ? sleep_cmd : wake_cmd; },
+        [this] { return busy; },
         [this] { return held; },
+        [this] { return light_off; },
+        [this] { return ready; },
         [this](const std::string& gcode) {
             if (!connected) {
                 return false;
@@ -176,28 +182,120 @@ TEST_CASE("display sleep report: a held light gets no sleep report and no wake",
     CHECK(h.sent == std::vector<std::string>{"SLEEP"});
 }
 
+TEST_CASE("display sleep report: a busy printer gets no sleep report and no wake",
+          "[display_sleep_report]") {
+    // SCREEN=0 mid-print switches QIDI's light off for the rest of the print.
+    Harness h;
+    h.sleep_cmd = "SLEEP";
+    h.wake_cmd = "WAKE";
+    h.busy = true;
+    h.reporter.on_display_sleep(true);
+    h.busy = false;
+    h.reporter.on_display_sleep(false);
+    CHECK(h.sent.empty());
+}
+
+TEST_CASE("display sleep report: a light already off stays off through sleep and wake",
+          "[display_sleep_report]") {
+    // The wake would switch on a light the user switched off.
+    Harness h;
+    h.sleep_cmd = "SLEEP";
+    h.wake_cmd = "WAKE";
+    h.light_off = true;
+    h.reporter.on_display_sleep(true);
+    h.reporter.on_display_sleep(false);
+    CHECK(h.sent.empty());
+}
+
+TEST_CASE("display sleep report: a light switched on during sleep is still woken",
+          "[display_sleep_report]") {
+    Harness h;
+    h.sleep_cmd = "SLEEP";
+    h.wake_cmd = "WAKE";
+    h.reporter.on_display_sleep(true);
+    h.light_off = false; // the firmware switched it off, then someone switched it on
+    h.reporter.on_display_sleep(false);
+    CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
+}
+
+TEST_CASE("display sleep report: a sleep while Klipper is not ready gets no wake",
+          "[display_sleep_report]") {
+    // Klipper refuses G-code while shut down; a wake after the restart would switch
+    // the light on with nothing to answer.
+    Harness h;
+    h.sleep_cmd = "SLEEP";
+    h.wake_cmd = "WAKE";
+    h.ready = false;
+    h.reporter.on_display_sleep(true);
+    h.ready = true;
+    h.reporter.on_klippy_ready();
+    h.reporter.on_display_sleep(false);
+    CHECK(h.sent.empty());
+}
+
+TEST_CASE("display sleep report: a wake that could not go out is sent when Klipper is next ready",
+          "[display_sleep_report]") {
+    Harness h;
+    h.sleep_cmd = "SLEEP";
+    h.wake_cmd = "WAKE";
+    h.reporter.on_display_sleep(true);
+    h.connected = false;
+    h.reporter.on_display_sleep(false);
+    REQUIRE(h.sent == std::vector<std::string>{"SLEEP"});
+
+    h.connected = true;
+    h.reporter.on_klippy_ready();
+    CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
+    h.reporter.on_klippy_ready();
+    CHECK(h.sent.size() == 2);
+}
+
+TEST_CASE("display sleep report: an owed wake waits while the display sleeps again",
+          "[display_sleep_report]") {
+    Harness h;
+    h.sleep_cmd = "SLEEP";
+    h.wake_cmd = "WAKE";
+    h.reporter.on_display_sleep(true);
+    h.connected = false;
+    h.reporter.on_display_sleep(false);
+    h.connected = true;
+    h.reporter.on_display_sleep(true); // the firmware still has the screen dark
+    h.reporter.on_klippy_ready();
+    REQUIRE(h.sent == std::vector<std::string>{"SLEEP"});
+    h.reporter.on_display_sleep(false);
+    CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
+}
+
 namespace {
 
-/// A QIDI caselight driven by the reporter's SMART_STATUS and the opt-in sleep
-/// follower at once. The firmware half models smart_output_pin's ui:sleep handler on
-/// an idle printer: in smart mode SCREEN=0 switches the light off and SCREEN=1 on;
-/// in manual mode it does nothing.
+/// A QIDI caselight driven by the reporter's SMART_STATUS and the opt-in sleep follower
+/// at once. The firmware half models smart_output_pin's ui:sleep handler on an idle
+/// printer: in smart mode SCREEN=0 switches the light off and SCREEN=1 on; in manual
+/// mode it does nothing. A command takes effect at the printer when sent, but the
+/// power both halves read is what Klipper last reported, which changes only at
+/// klipper_reports(), as LedController's does.
 struct QidiRig {
     bool smart_mode = true;
-    PowerState light = PowerState::On;
-    std::vector<std::string> writes; ///< every command that switched the light, by source
+    PowerState printer_light = PowerState::On; ///< the pin itself
+    PowerState reported = PowerState::On;      ///< what the app last heard
+    std::vector<std::string> writes;           ///< every command that switched the light
     bool timer_armed = false;
 
+    void set_light(PowerState state, const char* who) {
+        printer_light = state;
+        writes.push_back(who);
+    }
+    void klipper_reports() {
+        reported = printer_light;
+    }
     void firmware(const std::string& gcode) {
         if (!smart_mode) {
             return;
         }
         if (gcode == "SMART_STATUS SCREEN=0") {
-            light = PowerState::Off;
-            writes.push_back("firmware off");
+            set_light(PowerState::Off, "firmware off");
         } else if (gcode == "SMART_STATUS SCREEN=1") {
-            light = PowerState::On;
-            writes.push_back("firmware on");
+            set_light(PowerState::On, "firmware on");
         }
     }
 
@@ -208,6 +306,9 @@ struct QidiRig {
                             : helix::light_hold::display_wake_gcode(hw);
         },
         [] { return false; },
+        [] { return false; },
+        [this] { return reported == PowerState::Off; },
+        [] { return true; },
         [this](const std::string& gcode) {
             firmware(gcode);
             return true;
@@ -219,16 +320,10 @@ struct QidiRig {
         [] { return false; },
         [] { return false; },
         [] { return std::string("output_pin caselight"); },
-        [this](const std::string&) { return light; },
+        [this](const std::string&) { return reported; },
         [](const std::string&) { return LightLook{}; },
-        [this](const std::string&) {
-            light = PowerState::Off;
-            writes.push_back("follower off");
-        },
-        [this](const std::string&, const LightLook&) {
-            light = PowerState::On;
-            writes.push_back("follower on");
-        },
+        [this](const std::string&) { set_light(PowerState::Off, "follower off"); },
+        [this](const std::string&, const LightLook&) { set_light(PowerState::On, "follower on"); },
         [this](uint32_t) { timer_armed = true; },
         [this] { timer_armed = false; },
     }};
@@ -252,11 +347,11 @@ TEST_CASE("display sleep report: in smart mode the firmware switches the light a
           "[display_sleep_report][chamber_light_sleep]") {
     QidiRig rig;
     rig.display(true);
-    CHECK(rig.light == PowerState::Off);
+    rig.klipper_reports();
     rig.delay_passes();
-    CHECK(rig.light == PowerState::Off);
     rig.display(false);
-    CHECK(rig.light == PowerState::On);
+    rig.klipper_reports();
+    CHECK(rig.printer_light == PowerState::On);
     CHECK(rig.writes == std::vector<std::string>{"firmware off", "firmware on"});
 }
 
@@ -265,24 +360,45 @@ TEST_CASE("display sleep report: in manual mode the follower switches the light 
     QidiRig rig;
     rig.smart_mode = false;
     rig.display(true);
-    CHECK(rig.light == PowerState::On);
+    rig.klipper_reports();
     rig.delay_passes();
-    CHECK(rig.light == PowerState::Off);
+    rig.klipper_reports();
+    REQUIRE(rig.printer_light == PowerState::Off);
     rig.display(false);
-    CHECK(rig.light == PowerState::On);
+    rig.klipper_reports();
+    CHECK(rig.printer_light == PowerState::On);
     CHECK(rig.writes == std::vector<std::string>{"follower off", "follower on"});
 }
 
-TEST_CASE("display sleep report: a light switched on during sleep goes off once and comes "
-          "back on once",
+TEST_CASE("display sleep report: a light switched on during sleep goes off once and ends on",
           "[display_sleep_report][chamber_light_sleep]") {
     QidiRig rig;
     rig.display(true);
-    REQUIRE(rig.light == PowerState::Off);
-    rig.light = PowerState::On; // someone switches it on from another client
+    rig.klipper_reports();
+    REQUIRE(rig.reported == PowerState::Off);
+    rig.set_light(PowerState::On, "user on"); // from another client
+    rig.klipper_reports();
     rig.delay_passes();
-    CHECK(rig.light == PowerState::Off);
+    rig.klipper_reports();
     rig.display(false);
-    CHECK(rig.light == PowerState::On);
-    CHECK(rig.writes == std::vector<std::string>{"firmware off", "follower off", "firmware on"});
+    rig.klipper_reports();
+    CHECK(rig.printer_light == PowerState::On);
+    // Both halves switch it on at the wake: the follower still reads the off it
+    // caused, since the firmware's switch-on has not been reported yet. Two requests
+    // for on leave it on.
+    CHECK(rig.writes == std::vector<std::string>{"firmware off", "user on", "follower off",
+                                                 "firmware on", "follower on"});
+}
+
+TEST_CASE("display sleep report: a light the user switched off stays off with the follower on",
+          "[display_sleep_report][chamber_light_sleep]") {
+    QidiRig rig;
+    rig.printer_light = PowerState::Off;
+    rig.klipper_reports();
+    rig.display(true);
+    rig.delay_passes();
+    rig.display(false);
+    rig.klipper_reports();
+    CHECK(rig.printer_light == PowerState::Off);
+    CHECK(rig.writes.empty());
 }

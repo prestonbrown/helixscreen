@@ -10,6 +10,7 @@
 #include "display_settings_manager.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
+#include "klippy_state.h"
 #include "led/chamber_light_sleep.h"
 #include "led/led_controller.h"
 #include "led/light_hold.h"
@@ -17,6 +18,7 @@
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
 #include "printer_calibration_state.h"
+#include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 
@@ -31,6 +33,24 @@ bool light_held() {
     return hold != nullptr && hold->light_held();
 }
 
+bool printer_busy() {
+    auto& ps = get_printer_state();
+    // A macro started from elsewhere keeps Klipper's idle_timeout in Printing too.
+    return job_holds_machine(ps.print_state().get_print_lifecycle()) ||
+           lv_subject_get_int(ps.calibration_state().get_idle_timeout_printing_subject()) != 0;
+}
+
+bool chamber_light_off() {
+    auto& leds = led::LedController::instance();
+    const std::string light = leds.chamber_light();
+    return !light.empty() && leds.device_state(light).power == led::PowerState::Off;
+}
+
+bool klippy_ready() {
+    return lv_subject_get_int(get_printer_state().network_state().get_klippy_state_subject()) ==
+           static_cast<int>(KlippyState::READY);
+}
+
 /// The firmware's own sleep handling (light_hold::SleepReporter) and the follower with its
 /// one-shot LVGL timer, which exists only between a sleep and the wake or switch-off that
 /// ends it, so an idle display wakes the main loop for nothing.
@@ -39,12 +59,22 @@ class ChamberLightSleepWiring {
     ChamberLightSleepWiring() : reporter_(reporter_ports()), follower_(ports()) {}
 
     void attach(DisplayManager& display) {
-        // The firmware hears first, so on a wake its own switch-on is already sent when
-        // the follower decides whether to give the light back.
+        // The firmware is told first. The follower reads the light's power as Klipper
+        // last reported it, so on a wake it can also switch on a light the firmware is
+        // already switching on: both ask for on, which is harmless.
         display.register_sleep_callback([this](bool sleeping) {
             reporter_.on_display_sleep(sleeping);
             follower_.on_display_sleep(sleeping);
         });
+        auto& ps = get_printer_state();
+        klippy_observer_ = ui::observe<int>(
+            ps.network_state().get_klippy_state_subject(), this,
+            [](ChamberLightSleepWiring* self, int state) {
+                if (state == static_cast<int>(KlippyState::READY)) {
+                    self->reporter_.on_klippy_ready();
+                }
+            },
+            ps.get_subjects_lifetime());
         auto& settings = DisplaySettingsManager::instance();
         if (settings.are_subjects_initialized()) {
             setting_observer_ = ui::observe<int>(
@@ -65,7 +95,10 @@ class ChamberLightSleepWiring {
                 return sleeping ? light_hold::display_sleep_gcode(api->hardware())
                                 : light_hold::display_wake_gcode(api->hardware());
             },
+            [] { return printer_busy(); },
             [] { return light_held(); },
+            [] { return chamber_light_off(); },
+            [] { return klippy_ready(); },
             [](const std::string& gcode) {
                 IMoonrakerAPI* api = get_moonraker_api();
                 IMoonrakerClient* client = get_moonraker_client();
@@ -97,13 +130,7 @@ class ChamberLightSleepWiring {
                 return led::chamber_light_sleep_delay_sec(
                     DisplaySettingsManager::instance().get_chamber_light_sleep_delay_index());
             },
-            [] {
-                auto& ps = get_printer_state();
-                // A macro started from elsewhere keeps Klipper's idle_timeout in Printing too.
-                return job_holds_machine(ps.print_state().get_print_lifecycle()) ||
-                       lv_subject_get_int(
-                           ps.calibration_state().get_idle_timeout_printing_subject()) != 0;
-            },
+            [] { return printer_busy(); },
             [] { return light_held(); },
             [leds] { return leds().chamber_light(); },
             [leds](const std::string& id) { return leds().device_state(id).power; },
@@ -139,6 +166,7 @@ class ChamberLightSleepWiring {
     led::ChamberLightSleepFollower follower_;
     lv_timer_t* timer_ = nullptr;
     ObserverGuard setting_observer_;
+    ObserverGuard klippy_observer_;
 };
 
 } // namespace
