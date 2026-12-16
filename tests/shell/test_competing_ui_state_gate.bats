@@ -467,18 +467,19 @@ exit 0
 # makerbase-client running and enabled, klipper.service in the given state.
 # Args: $1 = klipper is-active exit (0 running), $2 = klipper is-enabled word,
 #       $3 = exit status of `enable klipper.service` (default 0),
-#       $4 = makerbase-client state: "present" (default) or "absent"
+#       $4 = screen UI state: "present" (default) or "absent"
+#       $5 = the screen UI unit (default makerbase-client, the vendor's own)
 mock_vendor_client_and_klipper() {
-    local client_active=0 client_word=enabled
+    local client_active=0 client_word=enabled ui="${5:-makerbase-client}"
     [ "${4:-present}" = "absent" ] && { client_active=3; client_word=not-found; }
     mock_command_script "systemctl" "
 echo \"\$@\" >> '$SYSTEMCTL_LOG'
 for last; do :; done
 case \"\$1 \$last\" in
-    'is-active makerbase-client') exit $client_active ;;
+    'is-active $ui') exit $client_active ;;
     'is-active klipper.service') exit $1 ;;
     is-active*) exit 3 ;;
-    'is-enabled makerbase-client') echo $client_word ;;
+    'is-enabled $ui') echo $client_word ;;
     'is-enabled klipper.service') echo $2 ;;
     is-enabled*) echo not-found; exit 4 ;;
     'enable klipper.service') exit ${3:-0} ;;
@@ -553,4 +554,41 @@ exit 0
     grep -qx "disable klipper.service" "$SYSTEMCTL_LOG"
     refute_grep "^stop klipper" "$SYSTEMCTL_LOG"
     refute_grep "^enable klipper" "$SYSTEMCTL_LOG"
+}
+
+@test "klipper at boot: a screen UI the owner chose is taken down and klipper.service is left alone" {
+    mock_vendor_client_and_klipper 0 disabled 0 present KlipperScreen
+
+    run stop_competing_uis
+    [ "$status" -eq 0 ]
+
+    grep -qx "disable KlipperScreen.service" "$SYSTEMCTL_LOG"
+    refute_grep "^enable klipper" "$SYSTEMCTL_LOG"
+    refute_grep "klipper.service" "$DISABLED_SERVICES_FILE"
+}
+
+# --- the plan names the enable it will make ---
+
+@test "klipper plan: a vendor stock UI with klipper running disabled is planned" {
+    mock_vendor_client_and_klipper 0 disabled
+    COMPETING_UIS_FOUND="makerbase-client"
+
+    klipper_boot_enable_planned
+}
+
+@test "klipper plan: a screen UI the owner chose is not planned" {
+    mock_vendor_client_and_klipper 0 disabled 0 present KlipperScreen
+    COMPETING_UIS_FOUND="KlipperScreen"
+
+    ! klipper_boot_enable_planned
+}
+
+@test "klipper plan: an enabled or stopped klipper.service is not planned" {
+    COMPETING_UIS_FOUND="makerbase-client"
+
+    mock_vendor_client_and_klipper 0 enabled
+    ! klipper_boot_enable_planned
+
+    mock_vendor_client_and_klipper 3 disabled
+    ! klipper_boot_enable_planned
 }
