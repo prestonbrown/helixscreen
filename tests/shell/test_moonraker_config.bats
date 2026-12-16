@@ -2512,3 +2512,60 @@ fixture_for_install() {
 
     ! grep -qx 'helixscreen' "$asvc" || fail "helixscreen still in $asvc"
 }
+
+# =============================================================================
+# The community K2 image (#2257) updates HelixScreen itself, so the installer
+# leaves Moonraker's HelixScreen entry exactly as it finds it there.
+# =============================================================================
+
+# A K2 whose moonraker.conf ($K2_CONF) holds a switched-off entry, on the
+# stable channel, where configure_moonraker_updates switches an entry back on.
+k2_conf_with_switched_off_entry() {
+    K2_CONF=$(setup_moonraker_home)
+    local conf="$K2_CONF"
+    cp "$WORKTREE_ROOT/tests/fixtures/moonraker_stanza/off.conf" "$conf"
+    MOONRAKER_CONF_PATHS="$conf"
+    R2_CHANNEL=stable
+    rm -f "$INSTALL_DIR/bin/helix-screen"
+    fake_moonraker_src "net_deploy.py" "$NET_DEPLOY_MODERN" >/dev/null
+    mock_command_script "systemctl" 'exit 0'
+    export HELIX_K2_IMAGE_SENTINEL="$BATS_TEST_TMPDIR/etc/.k2_custom"
+    mkdir -p "$(dirname "$HELIX_K2_IMAGE_SENTINEL")"
+    cp "$conf" "$BATS_TEST_TMPDIR/before.conf"
+}
+
+@test "configure_moonraker_updates: the K2 community image's entry is left as it is" {
+    k2_conf_with_switched_off_entry
+    local conf="$K2_CONF"
+    : > "$HELIX_K2_IMAGE_SENTINEL"
+
+    configure_moonraker_updates "k2" 2>/dev/null
+
+    cmp -s "$BATS_TEST_TMPDIR/before.conf" "$conf" || fail "the image's moonraker.conf was edited: $(diff "$BATS_TEST_TMPDIR/before.conf" "$conf")"
+}
+
+@test "configure_moonraker_updates: a stock K2's switched-off entry is switched back on for stable" {
+    k2_conf_with_switched_off_entry
+    local conf="$K2_CONF"
+
+    configure_moonraker_updates "k2" 2>/dev/null
+
+    grep -q '^\[update_manager helixscreen\]' "$conf" || fail "the entry stayed switched off on a stock K2"
+}
+
+@test "detect_moonraker_integration: the plan adds nothing on the K2 community image" {
+    local conf
+    conf=$(setup_moonraker_home)
+    create_moonraker_conf "$conf"
+    MOONRAKER_CONF_PATHS="$conf"
+    R2_CHANNEL=stable
+    export HELIX_K2_IMAGE_SENTINEL="$BATS_TEST_TMPDIR/etc/.k2_custom"
+    mkdir -p "$(dirname "$HELIX_K2_IMAGE_SENTINEL")"
+
+    detect_moonraker_integration "k2"
+    case " $MOONRAKER_ADDS " in *" update-manager "*) ;; *) fail "a stock K2's plan lacks the entry: '$MOONRAKER_ADDS'" ;; esac
+
+    : > "$HELIX_K2_IMAGE_SENTINEL"
+    detect_moonraker_integration "k2"
+    case " $MOONRAKER_ADDS " in *update-manager*) fail "the image's plan adds the entry: '$MOONRAKER_ADDS'" ;; esac
+}
