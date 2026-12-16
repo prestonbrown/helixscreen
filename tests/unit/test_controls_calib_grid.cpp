@@ -142,7 +142,8 @@ class ControlsCalibGridFixture : public LVGLUITestFixture {
         return nullptr;
     }
 
-    /// Bed Mesh and Z Calibration are always shown; each flag adds one tile.
+    /// Bed Mesh, Z Calibration and Service Mode are always shown; each flag adds
+    /// one tile. Service Mode takes a cell like any other, so it counts.
     /// Beta features stay off: no tile depends on them.
     void show(int qgl, int z_tilt, int pa, int screws, int tool_offsets) {
         set("show_beta_features", 0);
@@ -165,7 +166,7 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
                  "[controls][calib-grid]") {
     build();
     SECTION("4 tiles lay out 2x2") {
-        show(1, 0, 1, 0, 0);
+        show(1, 0, 0, 0, 0);
         GridShape s = shape();
         CHECK(s.visible == 4);
         CHECK(s.rows == 2);
@@ -173,7 +174,7 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
         CHECK(s.all_inside);
     }
     SECTION("5 tiles lay out 3x2") {
-        show(1, 0, 1, 1, 0);
+        show(1, 0, 1, 0, 0);
         GridShape s = shape();
         CHECK(s.visible == 5);
         CHECK(s.rows == 2);
@@ -181,7 +182,7 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
         CHECK(s.all_inside);
     }
     SECTION("6 tiles lay out 3x2") {
-        show(1, 0, 1, 1, 1);
+        show(1, 0, 1, 1, 0);
         GridShape s = shape();
         CHECK(s.visible == 6);
         CHECK(s.rows == 2);
@@ -191,7 +192,7 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
         CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "calib_grid_labels")) == 1);
     }
     SECTION("7 tiles lay out 4x2") {
-        show(1, 1, 1, 1, 1);
+        show(1, 0, 1, 1, 1);
         GridShape s = shape();
         CHECK(s.visible == 7);
         CHECK(s.rows == 2);
@@ -199,9 +200,9 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
         CHECK(s.all_inside);
     }
     SECTION("a tile hidden again narrows the grid back to 2 columns") {
-        show(1, 0, 1, 1, 1);
+        show(1, 0, 1, 1, 0);
         REQUIRE(shape().max_columns == 3);
-        show(1, 0, 1, 0, 0);
+        show(1, 0, 0, 0, 0);
         GridShape s = shape();
         CHECK(s.visible == 4);
         CHECK(s.max_columns == 2);
@@ -210,12 +211,12 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
         show(1, 0, 1, 1, 1);
         set("hide_manual_z_calibration", 1);
         GridShape s = shape();
-        CHECK(s.visible == 5);
+        CHECK(s.visible == 6);
         CHECK(s.max_columns == 3);
         CHECK(s.rows == 2);
     }
     SECTION("a tall grid stacks six tiles 2x3") {
-        show(1, 0, 1, 1, 1);
+        show(1, 0, 1, 1, 0);
         resize_grid(220, 300);
         GridShape s = shape();
         CHECK(s.visible == 6);
@@ -226,7 +227,7 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
         CHECK(bed_mesh_label_shown());
     }
     SECTION("a grid too small for captions drops them and still fits every tile") {
-        show(1, 0, 1, 1, 1);
+        show(1, 0, 1, 1, 0);
         resize_grid(120, 80);
         GridShape s = shape();
         CHECK(s.visible == 6);
@@ -236,7 +237,7 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
         CHECK_FALSE(bed_mesh_label_shown());
     }
     SECTION("resizing the grid changes its shape") {
-        show(1, 0, 1, 1, 1);
+        show(1, 0, 1, 1, 0);
         GridShape wide = shape();
         REQUIRE(wide.max_columns == 3);
         REQUIRE(wide.rows == 2);
@@ -247,7 +248,7 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
         CHECK(tall.all_inside);
     }
     SECTION("a narrow grid with wide gaps keeps its tiles inside") {
-        show(1, 0, 1, 1, 1);
+        show(1, 0, 1, 1, 0);
         lv_obj_set_style_pad_column(grid(), 12, LV_PART_MAIN);
         lv_obj_set_style_pad_row(grid(), 12, LV_PART_MAIN);
         resize_grid(266, 241);
