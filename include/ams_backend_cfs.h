@@ -1586,9 +1586,15 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     mutable std::atomic<bool> box_fault_reported_{false};
     // Bays box.py has said run out while printing on from the tube, already
     // warned about (-1: a line that named no bay). One warning per runout: a
-    // bay re-arms when box.py loads it again, every bay when the job ends.
+    // bay re-arms when box.py loads it again or ends the runout with the bay
+    // still feeding, every bay when the job ends.
     // Main thread only, like classify_error() and the lifecycle observer.
     mutable std::set<int> tube_runout_warned_;
+    // box.py's status showed a runout open on the last flat frame. Main thread.
+    bool flat_runout_open_ = false;
+    /// Ends the tube-runout warning when box.py closes a runout while the bay
+    /// still feeds the print, and says the print carries on normally.
+    void watch_flat_runout_episode(const nlohmann::json& state);
     PrintState last_lifecycle_ = PrintState::Idle;
     ::ObserverGuard print_lifecycle_observer_;
     void watch_print_lifecycle();

@@ -5285,6 +5285,7 @@
   <translation tag="The CFS odometer hardware is faulty and needs repair or replacement" de="Die Wegmesshardware des CFS ist defekt und muss repariert oder ersetzt werden"/>
   <translation tag="The CFS ran out of filament in {}. Printing continues on what is left in the tube." de="Dem CFS ist in {} das Filament ausgegangen. Der Druck läuft mit dem Rest im Schlauch weiter."/>
   <translation tag="The CFS ran out of filament. Printing continues on what is left in the tube." de="Dem CFS ist das Filament ausgegangen. Der Druck läuft mit dem Rest im Schlauch weiter."/>
+  <translation tag="The CFS runout on {} cleared. Printing continues normally." de="Der Filamentmangel am CFS in {} ist behoben. Der Druck läuft normal weiter."/>
   <translation tag="The DNS server is not a valid address." de="Der DNS-Server ist keine gültige Adresse."/>
   <translation tag="The HelixPrint plugin enables fast G-code modifications directly on your printer—like skipping bed mesh for quick reprints." de="Das HelixPrint-Plugin ermöglicht schnelle G-Code-Modifikationen direkt auf Ihrem Drucker – wie das Überspringen des Bettnetzes für schnelle Neudrucke."/>
   <translation tag="The HelixPrint plugin has to come from your printer&apos;s firmware, which manages HelixScreen&apos;s software." de="Das HelixPrint-Plugin muss von der Firmware Ihres Druckers kommen, die die Software von HelixScreen verwaltet."/>

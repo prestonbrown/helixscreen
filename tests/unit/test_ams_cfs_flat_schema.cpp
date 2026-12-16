@@ -1502,6 +1502,47 @@ TEST_CASE_METHOD(CfsGoldenFixture, "CFS flat: the box clog detector is the encod
         CHECK(clog.is_warning());
     }
 
+    SECTION("a detector standing down for a runout is not counting") {
+        json runout = full;
+        auto& det = runout["load_path"]["clog_detection"];
+        det["state"] = "disabled";
+        det["extruder_delta_mm"] = 20.0;
+        feed(box_frame(klipper_delta(full, runout)));
+
+        const auto clog = backend.get_system_info().encoder_info;
+        CHECK(clog.enabled);
+        CHECK_FALSE(clog.tracking);
+    }
+
+    SECTION("after a runout the detector counts again from a fresh baseline") {
+        json counting = full;
+        auto& det = counting["load_path"]["clog_detection"];
+        det["state"] = "active";
+        det["baseline_ready"] = true;
+        det["extruder_delta_mm"] = 60.0;
+        feed(box_frame(klipper_delta(full, counting)));
+        json runout = counting;
+        runout["load_path"]["clog_detection"]["state"] = "disabled";
+        runout["load_path"]["clog_detection"]["baseline_ready"] = false;
+        runout["load_path"]["clog_detection"]["extruder_delta_mm"] = nullptr;
+        feed(box_frame(klipper_delta(counting, runout)));
+        REQUIRE_FALSE(backend.get_system_info().encoder_info.tracking);
+
+        json rearming = runout;
+        rearming["load_path"]["clog_detection"]["state"] = "active";
+        feed(box_frame(klipper_delta(runout, rearming)));
+        CHECK_FALSE(backend.get_system_info().encoder_info.tracking);
+
+        json fresh = rearming;
+        fresh["load_path"]["clog_detection"]["baseline_ready"] = true;
+        fresh["load_path"]["clog_detection"]["extruder_delta_mm"] = 0.0;
+        feed(box_frame(klipper_delta(rearming, fresh)));
+        const auto clog = backend.get_system_info().encoder_info;
+        CHECK(clog.tracking);
+        CHECK(clog.headroom == 80.0f);
+        CHECK(clog.min_headroom == 80.0f);
+    }
+
     SECTION("a box that speaks stock again has no detector") {
         REQUIRE(backend.get_system_info().encoder_info.enabled);
         feed(box_frame(make_stock_box_json()));
