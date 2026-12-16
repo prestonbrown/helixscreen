@@ -8623,7 +8623,7 @@
       "id": "wondermaker_zr_ultra_s",
       "name": "WonderMaker ZR Ultra S",
       "manufacturer": "WonderMaker",
-      "image": "generic-corexy.png",
+      "image": "wondermaker-zr-ultra-s.png",
       "preset": "wondermaker_zr_ultra_s",
       "enclosed": true,
       "toolhead_style": "default",
