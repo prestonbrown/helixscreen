@@ -3977,6 +3977,7 @@ TEST_CASE("canonical_type_name resolves former database names", "[detector][mism
         REQUIRE(PD::canonical_type_name("Zero G Nebula 255") == "Zero G Mercury One.1 Nebula");
         REQUIRE(PD::canonical_type_name("Zero G Nebula 370") == "Zero G Mercury One.1 Plus Nebula");
         REQUIRE(PD::canonical_type_name("ZeroG Mercury Hydra 255") == "Zero G Mercury One.1 Hydra");
+        REQUIRE(PD::canonical_type_name("WonderMaker ZR Ultra S") == "WonderMaker ZR Ultra-S");
         for (const char* ke : {"Ender 3 V3 KE", "Ender-3 V3 KE", "creality_ender_3_v3_ke"}) {
             REQUIRE(PD::canonical_type_name(ke) == "Creality Ender-3 V3 KE");
         }

@@ -8622,7 +8622,10 @@
     },
     {
       "id": "wondermaker_zr_ultra_s",
-      "name": "WonderMaker ZR Ultra S",
+      "name": "WonderMaker ZR Ultra-S",
+      "aliases": [
+        "WonderMaker ZR Ultra S"
+      ],
       "manufacturer": "WonderMaker",
       "image": "wondermaker-zr-ultra-s.png",
       "preset": "wondermaker_zr_ultra_s",
@@ -8702,7 +8705,7 @@
           "field": "printer_objects",
           "pattern": "heater_generic chamber",
           "confidence": 0,
-          "reason": "The heated chamber is the ZR Ultra S's (zru-s.cfg); the open-frame ZR Ultra has none"
+          "reason": "The heated chamber is the ZR Ultra-S's (zru-s.cfg); the open-frame ZR Ultra has none"
         },
         {
           "type": "object_exclude",

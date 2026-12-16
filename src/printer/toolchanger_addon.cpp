@@ -310,7 +310,7 @@ std::string reforge_unselect_gcode(const PrinterDiscovery& /*hw*/) {
     return "UNSELECT_TOOL";
 }
 
-// --- WonderMaker ZR Ultra / ZR Ultra S ----------------------------------------
+// --- WonderMaker ZR Ultra / ZR Ultra-S ----------------------------------------
 //
 // A four-head changer on Makerbase's Klipper, no klipper-toolchanger. Its own
 // macros swap heads: T<n> (slot n, through the spare-tool remap
