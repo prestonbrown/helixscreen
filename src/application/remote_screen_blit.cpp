@@ -28,11 +28,17 @@ BlitResult blit_remote_frame(const RemoteScreenFrame& f, const BlitTarget& dst) 
         return res;
     }
     const int src_bpp = remote_frame_src_bpp(f.src_format);
-    if (src_bpp == 0 || f.src_stride == 0 || (dst.bpp != 16 && dst.bpp != 24 && dst.bpp != 32)) {
+    const int dst_bpp = dst.bpp / 8;
+    // Only pairs with a conversion below: a straight copy, or 16bpp <-> 32bpp.
+    // Anything else (RGB888 into 16 or 32bpp, 16 or 32bpp into 24bpp) would read
+    // or write the wrong stride.
+    const bool supported_pair =
+        (dst.bpp == 16 || dst.bpp == 24 || dst.bpp == 32) &&
+        (dst_bpp == src_bpp || (src_bpp == 2 && dst_bpp == 4) || (src_bpp == 4 && dst_bpp == 2));
+    if (src_bpp == 0 || f.src_stride == 0 || !supported_pair) {
         res.status = BlitStatus::UnknownFormat;
         return res;
     }
-    const int dst_bpp = dst.bpp / 8;
 
     // Clamp the rect (display coordinates) into the target.
     int32_t x1 = f.x1 < 0 ? 0 : f.x1;
