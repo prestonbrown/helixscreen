@@ -63,7 +63,7 @@ Point it at Moonraker (port `7125`), not at the Mainsail or Fluidd web page. The
 
 ### Can I use HelixScreen on my phone or tablet?
 
-Yes. The Android app is on [Google Play](https://play.google.com/store/apps/details?id=org.helixscreen.app), and you can also install the APK from the [releases page](https://github.com/prestonbrown/helixscreen/releases/latest). It needs Android 9.0 or newer and runs in landscape. It is a remote screen: it controls a printer over your network and installs nothing on the printer. An install from Google Play is signed differently from the APKs on the releases page, so moving from one to the other means uninstalling first and setting the app up again. See [Android App](INSTALL.md#android-app-experimental).
+Yes. The Android app is on [Google Play](https://play.google.com/store/apps/details?id=org.helixscreen.app), and you can also install the APK from the [releases page](https://github.com/prestonbrown/helixscreen/releases/latest). It needs Android 9.0 or newer and runs in landscape. It is a remote screen: it controls a printer over your network and installs nothing on the printer. An install from Google Play is signed differently from the APKs on the releases page, so moving from one to the other means uninstalling first and setting the app up again. See [Android App](guide/install-android.md).
 
 ### Can I use HelixScreen on a Klipper machine that isn't a printer?
 
@@ -141,7 +141,7 @@ Whatever Pi you already own is almost certainly fine.
 | Pi Zero 2 W | Yes | Good for space-constrained setups |
 | Pi Zero (original) | No | Too slow |
 
-1GB of memory is enough. Both 32-bit and 64-bit Raspberry Pi OS work: the installer checks which one you run and downloads the matching build. You need Debian 11 (Bullseye) or newer. See [Generic Linux Install](INSTALL.md#generic-linux-install-raspberry-pi-btt-x86).
+1GB of memory is enough. Both 32-bit and 64-bit Raspberry Pi OS work: the installer checks which one you run and downloads the matching build. You need Debian 11 (Bullseye) or newer. See [Generic Linux Install](guide/install-generic.md#from-the-command-line).
 
 <a id="can-i-run-helixscreen-alongside-klipperscreenguppyscreen"></a>
 ### Can I run HelixScreen alongside KlipperScreen or GuppyScreen?

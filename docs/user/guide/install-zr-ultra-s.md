@@ -42,7 +42,7 @@ If you don't install the fixes, run `PRINT_END` yourself after every print, from
    curl -sSL https://releases.helixscreen.org/install.sh | R2_CHANNEL=beta sh
    ```
 3. It shows what it will install and change, and asks `Continue? [Y/n]`. The plan should list `makerbase-client` under **Disable**: that is the stock screen program. The install takes several minutes.
-4. HelixScreen appears on the screen. Follow the [setup wizard](../INSTALL.md#first-boot--setup-wizard) and check that the printer is recognized as a WonderMaker ZR Ultra-S.
+4. HelixScreen appears on the screen. Follow the [setup wizard](getting-started.md#first-time-setup) and check that the printer is recognized as a WonderMaker ZR Ultra-S.
 
 Do the next step before you restart the printer.
 
@@ -75,7 +75,7 @@ The installer's log is `helixscreen-install.log` in the printer's logs folder, s
 
 ## Updating HelixScreen
 
-On the screen, use **Settings > Updates**. Fluidd doesn't list HelixScreen for updates, because the printer's Moonraker is too old for it. From a terminal, see [Updating HelixScreen](../INSTALL.md#updating-helixscreen).
+On the screen, use **Settings > Updates**. Fluidd doesn't list HelixScreen for updates, because the printer's Moonraker is too old for it. From a terminal, see [Updating HelixScreen](../UPGRADING.md).
 
 ## Updating the Printer's Firmware
 

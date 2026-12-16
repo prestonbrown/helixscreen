@@ -54,11 +54,11 @@ A new install from a beta package starts on the Beta channel. An existing instal
 
 The beta is not on Google Play. Google Play only ever offers the stable release, so a copy installed from Play stays on stable whatever channel you pick.
 
-To run the beta, download the APK from the beta's page on the [GitHub releases list](https://github.com/prestonbrown/helixscreen/releases) (it is marked **Pre-release**) and install it as described in [Android App](../INSTALL.md#android-app-experimental). If HelixScreen came from Google Play, uninstall it first: Android refuses to install an APK over an app signed by someone else, and Play and GitHub copies are signed differently. Uninstalling removes your HelixScreen settings, unless Android's backup brings them back.
+To run the beta, download the APK from the beta's page on the [GitHub releases list](https://github.com/prestonbrown/helixscreen/releases) (it is marked **Pre-release**) and install it as described in [Android App](install-android.md). If HelixScreen came from Google Play, uninstall it first: Android refuses to install an APK over an app signed by someone else, and Play and GitHub copies are signed differently. Uninstalling removes your HelixScreen settings, unless Android's backup brings them back.
 
 ### iPhone and iPad
 
-The iPhone and iPad app gets betas through Apple's TestFlight. There is no channel to pick in the app. See [iPhone and iPad App](../INSTALL.md#iphone-and-ipad-app).
+The iPhone and iPad app gets betas through Apple's TestFlight. There is no channel to pick in the app. See [iPhone and iPad App](install-ios.md).
 
 ### BigTreeTech K-Touch
 

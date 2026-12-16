@@ -59,7 +59,7 @@ For example, on a K2: `sh /mnt/UDISK/helixscreen/install.sh --update`. When the 
 | Flashforge Adventurer 5X | [Updating in the Adventurer 5X guide](guide/install-ad5x.md#updating): from inside ZMOD's environment (`chroot`) |
 | Flashforge Creator 5 / Creator 5 Pro | Z-Mod or Reforge updates HelixScreen with the firmware |
 | Linux desktop (HelixScreen in a window) | [Updating in the Linux desktop guide](guide/install-linux-desktop.md#updating) |
-| Android | Install the new APK over the old one: see [Android App](INSTALL.md#android-app-experimental) |
+| Android | Install the new APK over the old one: see [Android App](guide/install-android.md) |
 | BigTreeTech K-Touch | [Updating in the K-Touch guide](guide/install-esp32.md#updating) |
 
 `--update` installs the latest version on your update channel and never asks for confirmation. Add `--version v1.1.0` to install a particular version instead.

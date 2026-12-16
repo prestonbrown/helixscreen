@@ -100,7 +100,7 @@ From SSH, run the installer with `--update`. It keeps your settings:
 curl -sSL https://releases.helixscreen.org/install.sh | sh -s -- --update
 ```
 
-To install one particular version, add `--version vX.Y.Z`. To reinstall with fresh settings, use `--clean --yes` instead of `--update`. [Updating HelixScreen](../INSTALL.md#updating-helixscreen) has the details that apply to every printer.
+To install one particular version, add `--version vX.Y.Z`. To reinstall with fresh settings, use `--clean --yes` instead of `--update`. [Updating HelixScreen](../UPGRADING.md) has the details that apply to every printer.
 
 ### Upgrading the printer's firmware with HelixScreen installed
 
