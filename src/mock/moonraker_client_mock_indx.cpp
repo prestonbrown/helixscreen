@@ -83,12 +83,22 @@ void MoonrakerClientMock::Impl::IndxRig::read_indx_knobs() {
     indx_.kalico = f == "kalico";
     indx_.spool_macros = helix::env_flag("HELIX_MOCK_INDX_SPOOL_MACROS");
     indx_.screen_api = helix::env_flag("HELIX_MOCK_INDX_API");
+    indx_.change_cut = f == "change_cut";
+    indx_.stop_on_pickup = f == "stop" ? 1 : -1;
     indx_.no_heat_tools = {indx_.tool_count - 1};
     indx_.spool_ids.clear();
     for (int i = 0; i < indx_.tool_count; ++i) {
         indx_.spool_ids.push_back(i + 1);
         // Tool 0 is the reference every other tool is measured against.
         indx_.offsets.push_back({0.1 * i, -0.05 * i, 0.02 * i});
+    }
+    static const std::array<std::pair<const char*, const char*>, 4> kRecords = {
+        {{"PLA", "ff6a13"}, {"PETG", "1e88e5"}, {"ABS", "2e2e2e"}, {"PLA", "43a047"}}};
+    for (int i = 0; i < indx_.tool_count; ++i) {
+        // The pen (the last tool) and the tools past the seeded ones are empty.
+        const bool seeded = i < static_cast<int>(kRecords.size()) && i != indx_.tool_count - 1;
+        indx_.tool_records.emplace_back(seeded ? kRecords[static_cast<size_t>(i)].first : "",
+                                        seeded ? kRecords[static_cast<size_t>(i)].second : "");
     }
     spdlog::info("[MoonrakerClientMock] INDX mock: {} tools, fault={}, spool macros={}, "
                  "indx_api={}",
@@ -118,6 +128,7 @@ void MoonrakerClientMock::Impl::IndxRig::append_indx_objects(nlohmann::json& obj
     if (indx_.screen_api) {
         objects.push_back("gcode_macro MODE_RACE");
         objects.push_back("gcode_macro INDX_SET_SPOOL");
+        objects.push_back("gcode_macro INDX_SET_MATERIAL");
     }
     for (int i = 0; i < indx_.tool_count; ++i) {
         objects.push_back("gcode_macro T" + std::to_string(i));
@@ -155,7 +166,9 @@ nlohmann::json MoonrakerClientMock::Impl::IndxRig::indx_screen_json() const {
         return std::count(indx_.no_heat_tools.begin(), indx_.no_heat_tools.end(), t) > 0;
     };
     std::string dock_why;
-    if (indx_.seat_suspect >= 0) {
+    if (indx_.change_cut) {
+        dock_why = "A tool change was cut off: check the head first.";
+    } else if (indx_.seat_suspect >= 0) {
         dock_why = "T" + std::to_string(indx_.seat_suspect) + // DISPLAY_NUMBERING_OK: INDX's text
                    " may be half on the head";
     } else if (!indx_.docks_calibrated) {
@@ -208,7 +221,6 @@ nlohmann::json MoonrakerClientMock::Impl::IndxRig::indx_screen_json() const {
     actions["heat"] =
         action("INDX_SET_TEMP TARGET={temp}", "INDX_SET_TEMP TARGET={temp}", heat_why);
     actions["setup"] = action("INDX_SETUP", nullptr, "");
-    // Bondtech has not published these two lines; the names are the mock's own.
     actions["support_bundle"] = action("INDX_SUPPORT_BUNDLE", "INDX_SUPPORT_BUNDLE", "");
     actions["status"] = action("INDX_STATUS", "INDX_STATUS", "");
 
@@ -254,7 +266,30 @@ nlohmann::json MoonrakerClientMock::Impl::IndxRig::indx_status_json() const {
         {"no_heat_tools", indx_.no_heat_tools},
         {"docks_calibrated", indx_.screen_api ? false : indx_.docks_calibrated}};
     if (indx_.screen_api) {
-        status["indx_api"] = {{"api", 1}, {"api_minor", 2}, {"screen", indx_screen_json()}};
+        nlohmann::json records = nlohmann::json::array();
+        for (int i = 0; i < indx_.tool_count; ++i) {
+            const auto& [material, color] = indx_.tool_records[static_cast<size_t>(i)];
+            std::string state = "docked";
+            if (i == indx_.seat_suspect || (indx_.change_cut && i == indx_.active_tool)) {
+                state = "attention";
+            } else if (i == indx_.active_tool) {
+                state = "on_head";
+            }
+            records.push_back(
+                {{"state", state},
+                 {"loaded", !material.empty()},
+                 {"material", material.empty() ? nlohmann::json() : nlohmann::json(material)},
+                 {"color", color.empty() ? nlohmann::json() : nlohmann::json(color)},
+                 {"nozzle", 0.4},
+                 {"dock_present", nullptr}});
+        }
+        status["indx_api"] = {{"api", 1},
+                              {"api_minor", 2},
+                              {"tools", records},
+                              {"stop", indx_.stop},
+                              {"last_pickup", nullptr},
+                              {"last_park", nullptr},
+                              {"screen", indx_screen_json()}};
         for (const auto& [t, id] : indx_.saved_spools) {
             variables["t" + std::to_string(t) + "_spool"] = id;
         }
@@ -374,6 +409,32 @@ MoonrakerClientMock::Impl::IndxRig::gcode_indx(const std::string& gcode) {
         {
             std::lock_guard<std::mutex> lock(indx_mutex_);
             indx_.saved_spools[*t] = *id;
+        }
+        publish_indx_if_changed();
+        return 0;
+    }
+    if (cmd == "INDX_SET_MATERIAL") {
+        const auto t = helix::text_io::parse_leading<int>(param(gcode, "TOOL"));
+        const std::string type = helix::text_io::to_upper(param(gcode, "TYPE"));
+        std::string color = helix::text_io::to_lower(param(gcode, "COLOR"));
+        if (!t || type.empty()) {
+            return refuse("Usage: INDX_SET_MATERIAL TOOL=<n> TYPE=<PLA|PETG|...|NONE> [TEMP=] "
+                          "[COLOR=rrggbb]");
+        }
+        {
+            std::lock_guard<std::mutex> lock(indx_mutex_);
+            if (*t < 0 || *t >= static_cast<int>(indx_.tool_records.size())) {
+                return refuse("INDX_SET_MATERIAL: no such tool");
+            }
+            auto& record = indx_.tool_records[static_cast<size_t>(*t)];
+            if (type == "NONE") {
+                record = {"", ""};
+            } else {
+                record.first = type;
+                if (color.size() == 6) {
+                    record.second = color;
+                }
+            }
         }
         publish_indx_if_changed();
         return 0;
@@ -514,6 +575,8 @@ MoonrakerClientMock::Impl::IndxRig::gcode_indx(const std::string& gcode) {
         target = helix::text_io::parse_leading<double>(param(gcode, "TEMP"))
                      .value_or(preset != kPresetTemps.end() ? preset->second : 0.0);
     }
+    bool stop_published = false;
+    std::string stop_reason;
     bool xyz_homed = false;
     {
         std::lock_guard<std::mutex> lock(owner_.homed_axes_mutex_);
@@ -531,6 +594,21 @@ MoonrakerClientMock::Impl::IndxRig::gcode_indx(const std::string& gcode) {
         if (auto reason = dock_refusal(); !reason.empty()) {
             return refuse(reason);
         }
+        if (!park && tool == indx_.stop_on_pickup && indx_.screen_api) {
+            // The seat check fails: INDX records the stop and refuses in the same words.
+            const std::string reason =
+                "T" + std::to_string(tool) + // DISPLAY_NUMBERING_OK: INDX's text
+                " did not seat: the load cell read 212 g, under 380 g. Leave it in its dock "
+                "and the head empty, then try again";
+            indx_.stop = {{"reason", reason},
+                          {"source", "indx"},
+                          {"check", "seat"},
+                          {"tool", indx_.active_tool},
+                          {"time", 1765000000.0 + indx_.toolchange_count}};
+            indx_published_ = nlohmann::json();
+            stop_published = true;
+            stop_reason = reason;
+        }
         if (tool >= indx_.tool_count) {
             return refuse("T" +
                           std::to_string(tool) + // DISPLAY_NUMBERING_OK: Klipper macro error text
@@ -542,6 +620,10 @@ MoonrakerClientMock::Impl::IndxRig::gcode_indx(const std::string& gcode) {
         if (!park && tool == indx_.active_tool && cmd != "LOAD_FILAMENT") {
             return 0;
         }
+    }
+    if (stop_published) {
+        publish_indx_if_changed();
+        return refuse(stop_reason);
     }
 
     // Klipper runs the macro to the end before the gcode call returns, so the

@@ -86,6 +86,60 @@ struct ScreenAction {
     }
 };
 
+/// One entry of `indx_api.tools` (the INDX Suite): INDX's record of the tool,
+/// the saved t<n>_material and t<n>_color that INDX_SET_MATERIAL and a load write.
+struct ToolRecord {
+    /// docked, on_head, heating, ready, frozen or attention, as INDX names it.
+    std::string state;
+    /// The material recorded; empty when INDX records the tool empty.
+    std::string material;
+    /// The color recorded (six hex digits); nullopt when none is.
+    std::optional<std::uint32_t> color_rgb;
+
+    bool operator==(const ToolRecord& o) const {
+        return state == o.state && material == o.material && color_rgb == o.color_rgb;
+    }
+    bool operator!=(const ToolRecord& o) const {
+        return !(*this == o);
+    }
+};
+
+/// `indx_api.stop`: the last time INDX stopped since Klipper started.
+struct StopRecord {
+    std::string reason; ///< INDX's own sentence
+    std::string source; ///< "indx", or the extension whose hook stopped INDX
+    std::string check;  ///< the check that stopped it ("seat", "dock_park", ...); may be empty
+    int tool = -1;      ///< the tool on the head then; -1 empty or unknown
+    double time = 0.0;  ///< the host's wall clock, seconds; the record's identity
+
+    /// No stop since Klipper started (the status's null).
+    [[nodiscard]] bool none() const {
+        return reason.empty() && time == 0.0;
+    }
+    bool operator==(const StopRecord& o) const {
+        return reason == o.reason && source == o.source && check == o.check && tool == o.tool &&
+               time == o.time;
+    }
+    bool operator!=(const StopRecord& o) const {
+        return !(*this == o);
+    }
+};
+
+/// `indx_api.last_pickup` or `.last_park`: the last load-cell check of a
+/// pickup or a park. tool -1 when INDX has none.
+struct ToolCheck {
+    int tool = -1;
+    bool ok = true;
+    std::string reason; ///< the pickup check's own words; parks carry none
+
+    bool operator==(const ToolCheck& o) const {
+        return tool == o.tool && ok == o.ok && reason == o.reason;
+    }
+    bool operator!=(const ToolCheck& o) const {
+        return !(*this == o);
+    }
+};
+
 /// The screen actions this module sends, by INDX's names.
 enum class Op {
     Change,        ///< "change"
@@ -136,6 +190,15 @@ struct Reading {
     /// upstream; only macro sets that track a spool per tool). 0 when it names
     /// none (None, 0 or a negative id).
     std::map<int, int> tool_spool_ids;
+    /// indx_api.tools, one per tool in tool order; Klipper sends the list whole.
+    std::optional<std::vector<ToolRecord>> tools;
+    /// indx_api.stop; a null reads as a StopRecord that is none().
+    std::optional<StopRecord> stop;
+    /// indx_api.last_pickup and .last_park; a null reads as tool -1.
+    std::optional<ToolCheck> last_pickup;
+    std::optional<ToolCheck> last_park;
+    /// indx_api.screen.printing: a print is running or paused.
+    std::optional<bool> printing;
 
     bool operator==(const Reading& o) const {
         return active_tool == o.active_tool && seat_suspect == o.seat_suspect &&
@@ -143,7 +206,9 @@ struct Reading {
                speed_mode == o.speed_mode && tool_count == o.tool_count &&
                no_heat_tools == o.no_heat_tools && docks_calibrated == o.docks_calibrated &&
                presets == o.presets && tool_spool_ids == o.tool_spool_ids && api == o.api &&
-               api_minor == o.api_minor && actions == o.actions && speed_modes == o.speed_modes;
+               api_minor == o.api_minor && actions == o.actions && speed_modes == o.speed_modes &&
+               tools == o.tools && stop == o.stop && last_pickup == o.last_pickup &&
+               last_park == o.last_park && printing == o.printing;
     }
     bool operator!=(const Reading& o) const {
         return !(*this == o);
@@ -237,6 +302,8 @@ struct Contract {
     /// INDX_SET_SPOOL is there: INDX records each tool's spool itself
     /// (save_variables t<n>_spool).
     bool has_set_spool = false;
+    /// INDX_SET_MATERIAL is there to record a tool's material and color.
+    bool has_set_material = false;
 };
 
 /// The missing objects as one comma-separated line, for logs and the error.
@@ -289,6 +356,23 @@ struct Contract {
 
 /// "Tool 3 (T2) may be half seated...", or empty with no seat fault.
 [[nodiscard]] std::string seat_fault_reason(const Reading& state);
+
+/// The tool a standing fault is about: the half-seated tool, else the first
+/// tool INDX marks `attention` (on the head when a restart cut its change
+/// off). -1 when none is.
+[[nodiscard]] int fault_tool(const Reading& state);
+
+/// Why fault_tool() needs a hand: the seat fault's sentence, else INDX's own
+/// refusal of a change (its words for a change a restart cut off), else ours.
+/// Empty when no tool needs one.
+[[nodiscard]] std::string fault_reason(const Reading& state);
+
+/// `INDX_SET_MATERIAL TOOL=<n> TYPE=<type>`, with ` COLOR=rrggbb` when
+/// @p rgb is given and ` TEMP=<c>` when @p temp_c is. @p type must already be
+/// safe on a G-code line.
+[[nodiscard]] std::string set_material_gcode(int tool, const std::string& type,
+                                             std::optional<std::uint32_t> rgb,
+                                             std::optional<int> temp_c);
 
 /// "Tool 4 (T3)": the app's full tool name, safe off the main thread.
 [[nodiscard]] std::string tool_text(int tool);

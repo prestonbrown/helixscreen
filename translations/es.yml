@@ -1083,6 +1083,7 @@ translations:
   ? Check the switch with QUERY_ENDSTOPS (or QUERY_PROBE) and its wiring and pin. For sensorless homing, tune the driver's stall threshold.
   : Revisa el interruptor con QUERY_ENDSTOPS (o QUERY_PROBE) y su cableado y pin. Para el homing sin sensor, ajusta el umbral de bloqueo del driver.
   Check the tension of the motion belts: "Comprobar la tensión de las correas de movimiento"
+  Check the tool on the head: "Comprueba la herramienta del cabezal"
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : 'Revisa si hay filamento atascado en el alimentador de este cabezal y vuelve a cargarlo. Reinicia la impresora si el motor sigue sin girar.'
   Check your heater's rating (typically 40-60W for hotends): Consulte la potencia de su calentador (normalmente 40-60W para hotends)
@@ -2652,6 +2653,8 @@ translations:
   INDX dock positions are not calibrated: "Las posiciones de los docks de INDX no están calibradas"
   INDX gathers its logs and settings for Bondtech support: INDX reúne sus registros y ajustes para el soporte de Bondtech
   INDX macros not recognized: "Macros de INDX no reconocidas"
+  INDX stopped: "INDX se ha detenido"
+  INDX stopped without saying why. Check the console.: "INDX se ha detenido sin indicar el motivo. Revisa la consola."
   INDX writes its state to the console: INDX escribe su estado en la consola
   INDX's own guided setup: La configuración guiada de INDX
   INPUTS: ENTRADAS
@@ -7147,6 +7150,7 @@ translations:
   '{} mm above last time': "{} mm sobre la última vez"
   '{} mm below last time': "{} mm bajo la última vez"
   '{} more taps to {} beta features': '{} toques más para {} funciones beta'
+  '{} needs a check: INDX does not know whether it is seated on the head. Check it by hand.': "{} necesita una comprobación: INDX no sabe si está asentada en el cabezal. Compruébalo a mano."
   '{} needs the HelixPrint plugin. Printing original file.': '{} necesita el plugin HelixPrint. Se imprimirá el archivo original.'
   '{} new': '{} nuevo(s)'
   '{} new hardware available': '{} nuevo hardware disponible'

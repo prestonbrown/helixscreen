@@ -221,7 +221,8 @@ TEST_CASE("INDX: docks_calibrated comes from indx_api.screen, never TOOL_POSITIO
     // indx_api is asked for whether or not it is listed: Klipper answers only
     // for objects that exist.
     auto subs = indx::required_status_objects(discover(indx_objects(2)));
-    CHECK(subs["indx_api"] == json::array({"api", "api_minor", "screen"}));
+    CHECK(subs["indx_api"] ==
+          json::array({"api", "api_minor", "screen", "tools", "stop", "last_pickup", "last_park"}));
     CHECK(subs["gcode_macro TOOL_POSITIONS"] == json::array({"tool_count", "no_heat_tools"}));
 }
 
@@ -674,4 +675,112 @@ TEST_CASE("INDX: a tool's spool is read from save_variables t<n>_spool",
     CHECK(r->tool_spool_ids == std::map<int, int>{{0, 12}, {3, 0}});
     CHECK(indx::set_spool_gcode(2, 42) == "INDX_SET_SPOOL TOOL=2 ID=42");
     CHECK(indx::set_spool_gcode(2, -1) == "INDX_SET_SPOOL TOOL=2 ID=0");
+}
+
+TEST_CASE("INDX Suite: indx_api.tools is INDX's record of each tool",
+          "[ams][indx][suite][status]") {
+    const json frame = {{"indx_api",
+                         {{"tools",
+                           {{{"state", "on_head"}, {"material", "PETG"}, {"color", "1e88e5"}},
+                            {{"state", "docked"}, {"material", nullptr}, {"color", nullptr}},
+                            {{"state", "attention"}, {"material", "PLA"}, {"color", "#ff0000"}},
+                            {{"state", "frozen"}, {"material", "ABS"}, {"color", "fff"}}}}}}};
+    const auto r = indx::read_status(frame);
+    REQUIRE(r.has_value());
+    REQUIRE(r->tools.has_value());
+    REQUIRE(r->tools->size() == 4);
+    CHECK((*r->tools)[0].state == "on_head");
+    CHECK((*r->tools)[0].material == "PETG");
+    CHECK((*r->tools)[0].color_rgb == 0x1E88E5u);
+    // Null is a tool INDX records empty.
+    CHECK((*r->tools)[1].material.empty());
+    CHECK_FALSE((*r->tools)[1].color_rgb.has_value());
+    // INDX keeps six hex digits and nothing else: any other shape records no color.
+    CHECK_FALSE((*r->tools)[2].color_rgb.has_value());
+    CHECK_FALSE((*r->tools)[3].color_rgb.has_value());
+    CHECK((*r->tools)[3].state == "frozen");
+
+    // A frame without the key is no news; one with it replaces the list.
+    indx::Reading held = *r;
+    indx::merge(held, *indx::read_status(json{{"indx_api", {{"api", 1}}}}));
+    CHECK(held.tools == r->tools);
+    indx::merge(held, *indx::read_status(json{{"indx_api", {{"tools", json::array()}}}}));
+    REQUIRE(held.tools.has_value());
+    CHECK(held.tools->empty());
+}
+
+TEST_CASE("INDX Suite: indx_api.stop, last_pickup and last_park", "[ams][indx][suite][status]") {
+    const json frame = {
+        {"indx_api",
+         {{"stop",
+           {{"reason", "T2 did not seat"},
+            {"source", "indx"},
+            {"check", "seat"},
+            {"tool", nullptr},
+            {"time", 1765000123.5}}},
+          {"last_pickup", {{"tool", 2}, {"ok", false}, {"seat_g", 212.0}, {"reason", "seat low"}}},
+          {"last_park", {{"tool", 1}, {"change_g", 512.3}, {"ok", true}}}}}};
+    const auto r = indx::read_status(frame);
+    REQUIRE(r.has_value());
+    REQUIRE(r->stop.has_value());
+    CHECK(r->stop->reason == "T2 did not seat");
+    CHECK(r->stop->source == "indx");
+    CHECK(r->stop->check == "seat");
+    CHECK(r->stop->tool == -1); // INDX did not know the tool on the head
+    CHECK(r->stop->time == 1765000123.5);
+    CHECK_FALSE(r->stop->none());
+    REQUIRE(r->last_pickup.has_value());
+    CHECK(r->last_pickup->tool == 2);
+    CHECK_FALSE(r->last_pickup->ok);
+    CHECK(r->last_pickup->reason == "seat low");
+    REQUIRE(r->last_park.has_value());
+    CHECK(r->last_park->tool == 1);
+    CHECK(r->last_park->ok);
+
+    // Null: no stop since Klipper started, no check yet.
+    const auto none =
+        indx::read_status(json{{"indx_api", {{"stop", nullptr}, {"last_pickup", nullptr}}}});
+    REQUIRE(none.has_value());
+    REQUIRE(none->stop.has_value());
+    CHECK(none->stop->none());
+    REQUIRE(none->last_pickup.has_value());
+    CHECK(none->last_pickup->tool == -1);
+}
+
+TEST_CASE("INDX Suite: the fault tool is the half-seated one, else one INDX marks for attention",
+          "[ams][indx][suite][fault]") {
+    indx::Reading r;
+    CHECK(indx::fault_tool(r) == -1);
+    CHECK(indx::fault_reason(r).empty());
+
+    r.tools = std::vector<indx::ToolRecord>(4);
+    (*r.tools)[0].state = "frozen"; // normal after a cold pickup: no fault
+    (*r.tools)[2].state = "attention";
+    CHECK(indx::fault_tool(r) == 2);
+    // Without INDX's own sentence, ours names the tool.
+    CHECK_THAT(indx::fault_reason(r), Catch::Matchers::ContainsSubstring(indx::tool_text(2)));
+
+    // INDX's refusal of a change is its own words for it.
+    r.api = 1;
+    r.api_minor = 2;
+    indx::ScreenAction change;
+    change.cmd = "T{tool}";
+    change.hint = {false, "A tool change was cut off: check the head first."};
+    r.actions = std::map<std::string, indx::ScreenAction>{{"change", change}};
+    CHECK(indx::fault_reason(r) == "A tool change was cut off: check the head first.");
+
+    // A half-seated tool wins, in the seat fault's words.
+    r.seat_suspect = 1;
+    CHECK(indx::fault_tool(r) == 1);
+    CHECK(indx::fault_reason(r) == indx::seat_fault_reason(r));
+}
+
+TEST_CASE("INDX Suite: INDX_SET_MATERIAL records a type, a color and a temperature",
+          "[ams][indx][suite][commands]") {
+    CHECK(indx::set_material_gcode(2, "PETG", 0x1E88E5u, std::nullopt) ==
+          "INDX_SET_MATERIAL TOOL=2 TYPE=PETG COLOR=1e88e5");
+    CHECK(indx::set_material_gcode(0, "PLA", 0x00000Au, 215) ==
+          "INDX_SET_MATERIAL TOOL=0 TYPE=PLA COLOR=00000a TEMP=215");
+    CHECK(indx::set_material_gcode(5, "PVB", std::nullopt, std::nullopt) ==
+          "INDX_SET_MATERIAL TOOL=5 TYPE=PVB");
 }

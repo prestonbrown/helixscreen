@@ -13,6 +13,7 @@
 #include "i_moonraker_api.h"
 #include "klipper_extruder_naming.h"
 #include "lane_source_store.h"
+#include "lane_translation.h"
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
 #include "printer_discovery.h"
@@ -107,11 +108,13 @@ void AmsBackendIndx::handle_status(const nlohmann::json& status) {
     auto update = indx::read_status(status);
     std::optional<int> resize;
     bool changed = false;
+    const bool paused = update && update->stop && print_paused();
     if (update) {
         std::lock_guard<std::mutex> lock(mutex_);
         const indx::Reading before = state_;
         indx::merge(state_, *update);
         changed = !(state_ == before);
+        track_stop_locked(before, paused);
         changed |= apply_seat_fault_locked();
         if (contract_.recognized && update->tool_count &&
             *update->tool_count != sized_tool_count_) {
@@ -157,15 +160,16 @@ void AmsBackendIndx::handle_status(const nlohmann::json& status) {
             }
         }
 
-        // T<n>.spool_id is a spool the printer's own macros track per tool.
+        std::set<int> stated;
         for (const auto& [tool, id] : update->tool_spool_ids) {
-            if (tool < 0 || tool >= system_info_.total_slots) {
-                continue;
-            }
-            ams::Observation stated(ams::ObservationSource::Firmware);
-            stated.spoolman_id = id > 0 ? id : 0;
-            ams::ingest(lane_id(tool), stated);
+            stated.insert(tool);
         }
+        if (update->tools) {
+            for (int tool = 0; tool < static_cast<int>(update->tools->size()); ++tool) {
+                stated.insert(tool);
+            }
+        }
+        ingest_tool_records_locked(stated);
 
         if (!system_info_.units.empty()) {
             auto& slots = system_info_.units[0].slots;
@@ -177,10 +181,56 @@ void AmsBackendIndx::handle_status(const nlohmann::json& status) {
     emit_event(EVENT_STATE_CHANGED);
 }
 
+std::optional<AmsBackendIndx::MaterialWrite>
+AmsBackendIndx::set_material_line_locked(int slot_index, const SlotInfo& before,
+                                         const SlotInfo& info) const {
+    if (!contract_.recognized || !contract_.has_set_material || !indx::screen_api(state_)) {
+        return std::nullopt;
+    }
+    const bool color_set = ams::is_declarable_color(info.color_rgb);
+    const bool color_moved =
+        color_set && (before.color_rgb & 0xFFFFFFu) != (info.color_rgb & 0xFFFFFFu);
+    if (info.material.empty() || (info.material == before.material && !color_moved)) {
+        // Recording a tool empty changes how INDX closes the latch on it, so
+        // an edit never does: that stays INDX_UNLOAD's or the user's at the printer.
+        return std::nullopt;
+    }
+    MaterialWrite write;
+    // A preset INDX knows sets the load temperature itself; any other
+    // material carries the spool's own. INDX records the type upper-cased.
+    std::optional<int> temp;
+    if (const auto preset =
+            indx::preset_for_material(info.material, state_.presets.value_or(indx::Presets{}))) {
+        write.type = *preset;
+    } else {
+        write.type = helix::text_io::to_upper(info.material);
+        // INDX takes TYPE= as one word, like its preset names.
+        if (!IMoonrakerAPI::is_safe_material_param(write.type) ||
+            write.type.find_first_of(" \t") != std::string::npos) {
+            return write; // no line: the type cannot go on one
+        }
+        if (info.nozzle_print_temp() > 0) {
+            temp = info.nozzle_print_temp();
+        }
+    }
+    write.line = indx::set_material_gcode(
+        slot_index, write.type,
+        color_set ? std::optional<std::uint32_t>(info.color_rgb) : std::nullopt, temp);
+    return write;
+}
+
 AmsError AmsBackendIndx::apply_user_edit(int slot_index, const SlotInfo& info) {
     std::optional<int> macro_link;
+    std::optional<MaterialWrite> material_line;
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (const SlotInfo* slot = system_info_.get_slot_global(slot_index)) {
+            material_line = set_material_line_locked(slot_index, *slot, info);
+        }
+        if (material_line && material_line->line.empty()) {
+            return AmsErrorHelper::invalid_parameter("Material '" + info.material +
+                                                     "' cannot be recorded in INDX");
+        }
         const auto it = state_.tool_spool_ids.find(slot_index);
         if (it != state_.tool_spool_ids.end()) {
             macro_link = it->second;
@@ -192,6 +242,15 @@ AmsError AmsBackendIndx::apply_user_edit(int slot_index, const SlotInfo& info) {
     AmsError err = AmsBackendToolChanger::apply_user_edit(slot_index, info);
     if (!err.success() && !err.partially_applied) {
         return err;
+    }
+    if (material_line) {
+        // The edit's echo is the type as INDX records it.
+        restate_pending_as_stored(slot_index, std::nullopt, material_line->type);
+        AmsError sent = execute_gcode(material_line->line);
+        if (!sent.success()) {
+            sent.partially_applied = true;
+            return sent;
+        }
     }
     const int link = info.spoolman_id > 0 ? info.spoolman_id : 0;
     if (!macro_link || *macro_link == link) {
@@ -221,10 +280,82 @@ AmsError AmsBackendIndx::apply_user_edit(int slot_index, const SlotInfo& info) {
     return err;
 }
 
+void AmsBackendIndx::ingest_tool_records_locked(const std::set<int>& tools) {
+    for (const int tool : tools) {
+        if (tool < 0 || tool >= system_info_.total_slots) {
+            continue;
+        }
+        // One firmware reading per lane, replaced whole: the spool INDX (or a
+        // T<n> macro) links and what INDX records the tool holds. A tool INDX
+        // records empty states no material, so the lane record still shows.
+        ams::Observation reading(ams::ObservationSource::Firmware);
+        if (const auto it = state_.tool_spool_ids.find(tool); it != state_.tool_spool_ids.end()) {
+            reading.spoolman_id = it->second > 0 ? it->second : 0;
+        }
+        if (state_.tools && tool < static_cast<int>(state_.tools->size())) {
+            const indx::ToolRecord& rec = (*state_.tools)[static_cast<size_t>(tool)];
+            if (!rec.material.empty()) {
+                reading.material = rec.material;
+            }
+            if (rec.color_rgb) {
+                reading.color_rgb = *rec.color_rgb;
+            }
+        }
+        ams::ingest(lane_id(tool), reading);
+    }
+}
+
+void AmsBackendIndx::track_stop_locked(const indx::Reading& before, bool paused) {
+    if (live_stop_) {
+        // Moved on: a tool reached or left the head, a pickup passed its
+        // check, or a print started or ended. The tool change count is no
+        // sign: INDX can save an earlier pickup's count after the stop.
+        const bool head_moved =
+            before.active_tool && state_.active_tool && *before.active_tool != *state_.active_tool;
+        const bool pickup_passed = state_.last_pickup && state_.last_pickup != before.last_pickup &&
+                                   state_.last_pickup->tool >= 0 && state_.last_pickup->ok;
+        const bool print_edge =
+            before.printing && state_.printing && *before.printing != *state_.printing;
+        if (head_moved || pickup_passed || print_edge) {
+            spdlog::info("{} INDX stop retired: {}", backend_log_tag(),
+                         head_moved      ? "the tool on the head changed"
+                         : pickup_passed ? "a later pickup passed its check"
+                                         : "a print started or ended");
+            live_stop_.reset();
+        }
+    }
+    if (!state_.stop || state_.stop == before.stop) {
+        return;
+    }
+    const indx::StopRecord& stop = *state_.stop;
+    if (stop.none()) {
+        live_stop_.reset();
+        return;
+    }
+    // The first reading on a connection can be a stop from long ago; it is
+    // news only while the pause it caused still holds.
+    if (!before.stop && !paused) {
+        spdlog::info("{} INDX's last stop predates this connection: {}", backend_log_tag(),
+                     stop.reason);
+        return;
+    }
+    spdlog::warn("{} INDX stopped (check '{}', source '{}', tool {}): {}", backend_log_tag(),
+                 stop.check, stop.source, stop.tool, stop.reason);
+    if (state_.last_pickup && state_.last_pickup->tool >= 0) {
+        spdlog::info("{} Last pickup: tool {} {} {}", backend_log_tag(), state_.last_pickup->tool,
+                     state_.last_pickup->ok ? "ok" : "failed", state_.last_pickup->reason);
+    }
+    if (state_.last_park && state_.last_park->tool >= 0) {
+        spdlog::info("{} Last park: tool {} {}", backend_log_tag(), state_.last_park->tool,
+                     state_.last_park->ok ? "ok" : "failed");
+    }
+    live_stop_ = stop;
+}
+
 bool AmsBackendIndx::apply_seat_fault_locked() {
-    const bool fault = contract_.recognized && state_.seat_suspect.value_or(-1) >= 0;
+    const bool fault = contract_.recognized && indx::fault_tool(state_) >= 0;
     if (fault) {
-        const std::string detail = indx::seat_fault_reason(state_);
+        const std::string detail = indx::fault_reason(state_);
         if (seat_fault_raised_ && system_info_.action == AmsAction::ERROR &&
             system_info_.operation_detail == detail) {
             return false;
@@ -241,7 +372,7 @@ bool AmsBackendIndx::apply_seat_fault_locked() {
         return false;
     }
     seat_fault_raised_ = false;
-    spdlog::info("{} Half-seated fault cleared", backend_log_tag());
+    spdlog::info("{} Tool fault cleared", backend_log_tag());
     if (system_info_.action == AmsAction::ERROR) {
         system_info_.action = AmsAction::IDLE;
         system_info_.operation_detail.clear();
@@ -365,7 +496,7 @@ std::string AmsBackendIndx::motion_blocked_reason() const {
 void AmsBackendIndx::refresh_translated_texts() {
     std::lock_guard<std::mutex> lock(mutex_);
     if (seat_fault_raised_ && system_info_.action == AmsAction::ERROR) {
-        system_info_.operation_detail = indx::seat_fault_reason(state_);
+        system_info_.operation_detail = indx::fault_reason(state_);
     }
 }
 
@@ -383,11 +514,35 @@ std::optional<helix::ErrorEvent> AmsBackendIndx::current_error() const {
             helix::ErrorSource::TOOLCHANGER, lv_tr("Tool may be half seated"),
             indx::seat_fault_reason(state_), build_recovery_actions());
     }
+    if (indx::fault_tool(state_) >= 0) {
+        return helix::make_ams_fault_event(helix::ErrorSource::TOOLCHANGER,
+                                           lv_tr("Check the tool on the head"),
+                                           indx::fault_reason(state_), build_recovery_actions());
+    }
+    if (live_stop_) {
+        // INDX's own sentence; an extension that stopped it is named first.
+        const indx::StopRecord& stop = *live_stop_;
+        std::string detail = stop.reason;
+        if (detail.empty() && state_.last_pickup && state_.last_pickup->tool == stop.tool &&
+            !state_.last_pickup->ok) {
+            detail = state_.last_pickup->reason;
+        }
+        if (detail.empty()) {
+            detail = lv_tr("INDX stopped without saying why. Check the console.");
+        }
+        if (!stop.source.empty() && stop.source != "indx") {
+            detail = fmt::format("{}: {}", stop.source, detail);
+        }
+        helix::ErrorEvent e = helix::make_ams_fault_event(helix::ErrorSource::TOOLCHANGER,
+                                                          lv_tr("INDX stopped"), detail, {});
+        e.raw_detail = stop.reason;
+        return e;
+    }
     return std::nullopt;
 }
 
 std::vector<helix::RecoveryAction> AmsBackendIndx::build_recovery_actions() const {
-    const int tool = state_.seat_suspect.value_or(-1);
+    const int tool = indx::fault_tool(state_);
     const bool offered =
         indx::offers(state_, indx::Op::SeatByHand, contract_.has_manual_tool_recovery) &&
         indx::offers(state_, indx::Op::ReleaseByHand, contract_.has_manual_tool_recovery);

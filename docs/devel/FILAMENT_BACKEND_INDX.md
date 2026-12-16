@@ -101,6 +101,12 @@ are all there is. `indx::screen_api()` is the switch, `indx::Op` names the actio
 | `screen.seat_suspect`, `.latch`, `.speed_mode`, `.speed_modes`, `.toolchange_count`, `.docks_calibrated` | Read in place of the macro variables they replace; within one frame the screen value wins. Null is no news |
 | `screen.offsets[n].x\|y\|z`, `screen.global_z_offset` | The tool offsets save_variables carries, read first by the `INDX save_variables` row of `src/printer/tool_offsets.cpp` (`indx::screen_tool_offset`). Null is never saved, not zero: the same frame's save_variables answers, or nothing does, and the Tool Offsets rows drop the value they held. A frame stating `api` other than 1 or `api_minor` below 2 is not read |
 | `save_variables.variables.t<n>_spool` | The spool `INDX_SET_SPOOL` recorded for tool n, 0 for none |
+| `indx_api.tools[n]` | INDX's record of tool n: `material` (null when recorded empty) and `color` (six hex digits). Filed as the firmware's reading for the lane together with its spool, so the tool shows what INDX holds; a tool recorded empty states no material and the lane record shows. `state` is read for faults (below). Klipper sends the list whole |
+| `indx_api.stop` | The last stop since Klipper started: `reason` (INDX's sentence), `source` (`indx` or the extension whose hook stopped it), `check`, `tool`, `time`. Null for none |
+| `indx_api.last_pickup`, `.last_park` | The last load-cell check of a pickup (`tool`, `ok`, `reason`, forces) and of a park (`tool`, `ok`, `change_g`). Logged with a stop; a passing pickup retires a standing stop |
+| `screen.printing` | A print is running or paused; its edges retire a standing stop |
+
+Every field above is defined in the INDX Suite package itself (beta 12.1): the status header and `_status()` of its indx_api.py for `tools`, `stop`, `last_pickup` and `last_park`; § 1.2 of its extension-api-changes.md for `screen`; its saved-variables.md and the `INDX_SET_MATERIAL` macro in indx_setup.cfg for the material record.
 
 | Op | Action | Line sent |
 |---|---|---|
@@ -117,6 +123,7 @@ are all there is. `indx::screen_api()` is the switch, `indx::Op` names the actio
 | Heat gate | `heat` | Its refusal first (for the mounted tool where `tools` names it), then the macro contract's rule (no tool on the head, a no-hotend tool): the hint is silent while INDX does not know the mounted tool |
 | Setup, support bundle, status | `setup`, `support_bundle`, `status` | `cmd`, from a plain button (Run INDX setup, Save a support bundle, Report INDX status): INDX's own dialogs ask and run the rest. The hint gates them; setup and the support bundle are also refused while a print holds the printer, the status report never is |
 | Spool edit | (macro) | `INDX_SET_SPOOL TOOL=<n> ID=<id>` where the macro exists, for any tool, since INDX holds the record |
+| Material or color edit | (macro) | `INDX_SET_MATERIAL TOOL=<n> TYPE=<t> [COLOR=rrggbb] [TEMP=<c>]` where the macro exists, after the lane record is saved. `TYPE` is the preset the material names (`helix::match_material`), which sets the load temperature itself; any other material goes upper-cased with the spool's print temperature, and one that is not a single word safe on a G-code line refuses the edit. `MODEL=1` is never sent: INDX keeps a measured heater model, and the edit follow-up below still offers `SET_TOOL_FILAMENT`. An edit that clears the material sends nothing: `TYPE=NONE` changes how INDX closes the latch on that tool, which stays `INDX_UNLOAD`'s and the user's at the printer |
 
 The hints replace the macro contract's own motion rules (half-seated tool, docks), and a
 refused hint refuses with INDX's sentence. A hint can be wrong: the command checks for itself
@@ -177,6 +184,16 @@ first (`AmsBackendIndx::load_refusal_locked`): one refusal, a no-hotend tool or 
 under a paused print, refuses the whole batch, naming the reason, and nothing is sent. Unload
 is never a batch.
 
+### Faults
+
+| Fault | Source | Shown as |
+|---|---|---|
+| Half-seated tool | `seat_suspect` (screen or save_variables) | The ERROR action, "Tool may be half seated", with the buttons below |
+| A tool INDX marks `attention` without a seat suspect | `indx_api.tools[n].state`: on the head when a restart cut its change off | The ERROR action, "Check the tool on the head", in INDX's words (the `change` action's `why`, "A tool change was cut off: check the head first.") or ours naming the tool, with the same buttons for that tool |
+| A stop | `indx_api.stop`, a new record (by its `time`) | `current_error()` "INDX stopped" with INDX's `reason` (an extension's name first), `raw_detail` the reason. No ERROR action of its own: INDX's `!!` line is already a toast, and the standing-fault dialog presents the stop while the print is paused. It stands until the tool on the head changes, a pickup passes its check, or a print starts or ends; a stop already recorded on connect stands only while the print is paused |
+
+`frozen` is not a fault: INDX's beta notes call frozen pickups normal (beta-known-issues.md § "Frozen Pickups Are Normal" in the package), and INDX unfreezes the tool itself before it probes.
+
 A half-seated tool shows as an error with the macro's own instructions. With the `MANUAL_*`
 macros it carries two recovery buttons, each behind a confirm
 (`RecoveryAction::confirm_message`, see FILAMENT_MANAGEMENT.md): **Tool is seated** sends
@@ -234,7 +251,7 @@ accounting).
 mock publishes the objects and macro state above, only when they change; a change publishes
 its park and its pickup before the gcode acks, as the real macro does; heat is refused with no
 tool on the head or on a no-hotend tool, so a missing gate shows as a target that never moves.
-It lists the phase-3 macros, publishes `mode` and per-tool offsets, and answers
+In Suite mode it also publishes `indx_api.tools` (four seeded records; the pen and later tools empty), `stop`, and answers `INDX_SET_MATERIAL`. It lists the phase-3 macros, publishes `mode` and per-tool offsets, and answers
 `INDX_CALIBRATE`, `INDX_FAN_CALIBRATE` and `TC_CYCLE_ALL` a sim-speed-scaled minute later, so
 the status line is visible at `--sim-speed 6`. Knobs in
 `docs/devel/MOCK_ENVIRONMENT_VARIABLES.md`.

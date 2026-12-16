@@ -1087,6 +1087,7 @@ translations:
   ? Check the switch with QUERY_ENDSTOPS (or QUERY_PROBE) and its wiring and pin. For sensorless homing, tune the driver's stall threshold.
   : Check the switch with QUERY_ENDSTOPS (or QUERY_PROBE) and its wiring and pin. For sensorless homing, tune the driver's stall threshold.
   Check the tension of the motion belts: Check the tension of the motion belts
+  Check the tool on the head: Check the tool on the head
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   Check your heater's rating (typically 40-60W for hotends): Check your heater's rating (typically 40-60W for hotends)
@@ -2640,6 +2641,8 @@ translations:
   INDX dock positions are not calibrated: INDX dock positions are not calibrated
   INDX gathers its logs and settings for Bondtech support: INDX gathers its logs and settings for Bondtech support
   INDX macros not recognized: INDX macros not recognized
+  INDX stopped: INDX stopped
+  INDX stopped without saying why. Check the console.: INDX stopped without saying why. Check the console.
   INDX writes its state to the console: INDX writes its state to the console
   INDX's own guided setup: INDX's own guided setup
   INPUTS: INPUTS
@@ -7108,6 +7111,7 @@ translations:
   '{} mm above last time': '{} mm above last time'
   '{} mm below last time': '{} mm below last time'
   '{} more taps to {} beta features': '{} more taps to {} beta features'
+  '{} needs a check: INDX does not know whether it is seated on the head. Check it by hand.': '{} needs a check: INDX does not know whether it is seated on the head. Check it by hand.'
   '{} needs the HelixPrint plugin. Printing original file.': '{} needs the HelixPrint plugin. Printing original file.'
   '{} new': '{} new'
   '{} new hardware available': '{} new hardware available'

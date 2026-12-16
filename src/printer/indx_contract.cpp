@@ -3,6 +3,7 @@
 #include "indx_contract.h"
 
 #include "ams_backend.h"
+#include "color_utils.h"
 #include "core/text_io.h"
 #include "display_numbering.h"
 #include "i_moonraker_api.h"
@@ -32,6 +33,7 @@ constexpr const char* kManualRemove = "MANUAL_TOOL_REMOVE";
 constexpr const char* kManualSeat = "MANUAL_TOOL_SEAT";
 constexpr const char* kSetToolFilament = "SET_TOOL_FILAMENT";
 constexpr const char* kSetSpool = "INDX_SET_SPOOL";
+constexpr const char* kSetMaterial = "INDX_SET_MATERIAL";
 constexpr std::array<const char*, 3> kModeMacros = {"MODE_STEALTH", "MODE_NORMAL", "MODE_SPORT"};
 
 /// A strict int: Klipper serializes these variables as JSON ints, and a
@@ -199,6 +201,66 @@ std::optional<ScreenAction> read_action(const json& obj) {
     return a;
 }
 
+/// indx_api.tools: INDX's record of each tool, in tool order.
+std::optional<std::vector<ToolRecord>> read_tools(const json& value) {
+    const json* tools = helix::json_util::find_array(value, "tools");
+    if (tools == nullptr) {
+        return std::nullopt;
+    }
+    std::vector<ToolRecord> out;
+    for (const auto& t : *tools) {
+        if (out.size() >= static_cast<size_t>(kMaxTools)) {
+            break;
+        }
+        ToolRecord rec;
+        if (t.is_object()) {
+            rec.state = helix::json_util::read_field<std::string>(t, "state").value_or("");
+            rec.material = helix::json_util::read_field<std::string>(t, "material").value_or("");
+            // INDX keeps six hex digits, no '#'; anything else records no color.
+            const auto hex = helix::json_util::read_field<std::string>(t, "color");
+            if (hex && hex->size() == 6) {
+                rec.color_rgb = helix::parse_hex_color(*hex);
+            }
+        }
+        out.push_back(std::move(rec));
+    }
+    return out;
+}
+
+/// indx_api.stop: an object, or null for no stop since Klipper started.
+std::optional<StopRecord> read_stop(const json& value) {
+    const auto it = value.find("stop");
+    if (it == value.end()) {
+        return std::nullopt;
+    }
+    StopRecord stop;
+    if (!it->is_object()) {
+        return stop;
+    }
+    stop.reason = helix::json_util::read_field<std::string>(*it, "reason").value_or("");
+    stop.source = helix::json_util::read_field<std::string>(*it, "source").value_or("");
+    stop.check = helix::json_util::read_field<std::string>(*it, "check").value_or("");
+    stop.tool = strict_int(*it, "tool").value_or(-1);
+    stop.time = helix::json_util::read_field<double>(*it, "time").value_or(0.0);
+    return stop;
+}
+
+/// indx_api.last_pickup or .last_park: an object, or null for none yet.
+std::optional<ToolCheck> read_tool_check(const json& value, const char* key) {
+    const auto it = value.find(key);
+    if (it == value.end()) {
+        return std::nullopt;
+    }
+    ToolCheck check;
+    if (!it->is_object()) {
+        return check;
+    }
+    check.tool = strict_int(*it, "tool").value_or(-1);
+    check.ok = helix::json_util::read_field<bool>(*it, "ok").value_or(true);
+    check.reason = helix::json_util::read_field<std::string>(*it, "reason").value_or("");
+    return check;
+}
+
 /// The fields of indx_api.screen this module reads into @p r. Each wins over
 /// the macro variable it replaces, so the caller applies it after them.
 bool read_screen(const json& screen, Reading& r) {
@@ -217,6 +279,10 @@ bool read_screen(const json& screen, Reading& r) {
     }
     if (const auto mode = helix::json_util::read_field<std::string>(screen, "speed_mode")) {
         r.speed_mode = *mode;
+        saw = true;
+    }
+    if (const auto printing = helix::json_util::read_field<bool>(screen, "printing")) {
+        r.printing = *printing;
         saw = true;
     }
     if (const auto latch = helix::json_util::read_field<std::string>(screen, "latch")) {
@@ -383,6 +449,11 @@ std::optional<Reading> read_status(const nlohmann::json& status) {
                 r.api_minor = *v;
                 saw = true;
             }
+            r.tools = read_tools(value);
+            r.stop = read_stop(value);
+            r.last_pickup = read_tool_check(value, "last_pickup");
+            r.last_park = read_tool_check(value, "last_park");
+            saw |= r.tools || r.stop || r.last_pickup || r.last_park;
             screen = helix::json_util::find_object(value, "screen");
             continue;
         }
@@ -522,6 +593,11 @@ void merge(Reading& into, const Reading& update) {
     take(into.api_minor, update.api_minor);
     take(into.actions, update.actions);
     take(into.speed_modes, update.speed_modes);
+    take(into.tools, update.tools);
+    take(into.stop, update.stop);
+    take(into.last_pickup, update.last_pickup);
+    take(into.last_park, update.last_park);
+    take(into.printing, update.printing);
     for (const auto& [tool, id] : update.tool_spool_ids) {
         into.tool_spool_ids[tool] = id;
     }
@@ -556,6 +632,7 @@ Contract check_contract(const PrinterDiscovery& hw) {
     c.has_manual_tool_recovery = c.has_manual_tool_seat && hw.has_macro(kManualRemove);
     c.has_set_tool_filament = hw.has_macro(kSetToolFilament);
     c.has_set_spool = hw.has_macro(kSetSpool);
+    c.has_set_material = hw.has_macro(kSetMaterial);
     return c;
 }
 
@@ -587,7 +664,8 @@ nlohmann::json required_status_objects(const PrinterDiscovery& hw) {
     objects["save_variables"] = helix::json_util::string_array({"variables"});
     // Klipper answers only for objects that exist, so this costs nothing on
     // INDX Macros, which has no indx_api.
-    objects[kSuiteApi] = helix::json_util::string_array({"api", "api_minor", "screen"});
+    objects[kSuiteApi] = helix::json_util::string_array(
+        {"api", "api_minor", "screen", "tools", "stop", "last_pickup", "last_park"});
     if (hw.has_macro(kToolPositions)) {
         objects[macro_object(hw, kToolPositions)] =
             helix::json_util::string_array({"tool_count", "no_heat_tools"});
@@ -684,6 +762,39 @@ std::string seat_fault_reason(const Reading& state) {
     }
     return fmt::format(fmt::runtime(lv_tr("{} may be half seated on the head. Check it by hand.")),
                        tool_text(*state.seat_suspect));
+}
+
+int fault_tool(const Reading& state) {
+    if (state.seat_suspect.value_or(-1) >= 0) {
+        return *state.seat_suspect;
+    }
+    if (state.tools) {
+        for (size_t i = 0; i < state.tools->size(); ++i) {
+            if ((*state.tools)[i].state == "attention") {
+                return static_cast<int>(i);
+            }
+        }
+    }
+    return -1;
+}
+
+std::string fault_reason(const Reading& state) {
+    if (auto seat = seat_fault_reason(state); !seat.empty()) {
+        return seat;
+    }
+    const int tool = fault_tool(state);
+    if (tool < 0) {
+        return {};
+    }
+    // INDX refuses a change with its own sentence for what is wrong at the head.
+    if (const ScreenAction* change = screen_action(state, Op::Change)) {
+        if (!change->hint.allowed && !change->hint.why.empty()) {
+            return change->hint.why;
+        }
+    }
+    return fmt::format(fmt::runtime(lv_tr("{} needs a check: INDX does not know whether it is "
+                                          "seated on the head. Check it by hand.")),
+                       tool_text(tool));
 }
 
 std::string motion_blocked_reason(const Contract& contract, const Reading& state, Op op, int tool) {
@@ -787,6 +898,18 @@ std::string calibration_blocked_reason(const Contract& contract, const Reading& 
 
 std::string set_spool_gcode(int tool, int spool_id) {
     return fmt::format("{} TOOL={} ID={}", kSetSpool, tool, spool_id > 0 ? spool_id : 0);
+}
+
+std::string set_material_gcode(int tool, const std::string& type, std::optional<std::uint32_t> rgb,
+                               std::optional<int> temp_c) {
+    std::string line = fmt::format("{} TOOL={} TYPE={}", kSetMaterial, tool, type);
+    if (rgb) {
+        line += fmt::format(" COLOR={:06x}", *rgb & 0xFFFFFFu);
+    }
+    if (temp_c) {
+        line += fmt::format(" TEMP={}", *temp_c);
+    }
+    return line;
 }
 
 std::string set_tool_filament_gcode(int tool, const FilamentPreset& preset) {

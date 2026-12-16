@@ -52,6 +52,7 @@ json suite_objects(int tools = 4) {
     for (int i = 0; i < tools; ++i) {
         objects.push_back("gcode_macro T" + std::to_string(i));
     }
+    objects.push_back("gcode_macro INDX_SET_MATERIAL");
     return objects;
 }
 
@@ -123,12 +124,34 @@ struct IndxFixture {
 class SuiteIndx : public test::GcodeCaptureBackend<AmsBackendIndx> {
   public:
     double target_c = 0.0;
+    bool paused = false;
 
   protected:
     [[nodiscard]] double nozzle_target_c() const override {
         return target_c;
     }
+    [[nodiscard]] bool print_paused() const override {
+        return paused;
+    }
 };
+
+/// indx_api.tools for @p n tools, each docked with nothing recorded.
+json tool_records(int n = 4) {
+    json tools = json::array();
+    for (int i = 0; i < n; ++i) {
+        tools.push_back({{"state", "docked"},
+                         {"loaded", false},
+                         {"material", nullptr},
+                         {"color", nullptr},
+                         {"nozzle", 0.4},
+                         {"dock_present", nullptr}});
+    }
+    return tools;
+}
+
+json stop_record(const std::string& reason, double time, const std::string& source = "indx") {
+    return {{"reason", reason}, {"source", source}, {"check", "seat"}, {"tool", 1}, {"time", time}};
+}
 
 const helix::printer::DeviceAction* find_action(const std::vector<helix::printer::DeviceAction>& as,
                                                 const std::string& id) {
@@ -579,4 +602,194 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: an offset INDX clears leaves the offs
     const auto* global = find_action(device, "global_z_offset");
     REQUIRE(global != nullptr);
     CHECK(std::any_cast<std::string>(global->current_value) == "-");
+}
+
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: each tool shows the material and color INDX records",
+                 "[ams][indx][suite][lane_truth]") {
+    test::RegisteredBackend<SuiteIndx> harness;
+    SuiteIndx& b = *harness;
+    b.set_discovery(discover(suite_objects()));
+    b.feed(suite_frame());
+    json tools = tool_records();
+    tools[1]["material"] = "PETG";
+    tools[1]["color"] = "1e88e5";
+    b.feed(json{{"indx_api", {{"tools", tools}}},
+                {"save_variables", {{"variables", {{"t1_spool", 7}}}}}});
+    CHECK(b.get_slot_info(1).material == "PETG");
+    CHECK((b.get_slot_info(1).color_rgb & 0xFFFFFFu) == 0x1E88E5u);
+    CHECK(b.get_slot_info(1).spoolman_id == 7);
+
+    // A later record keeps the spool INDX links, and the reverse.
+    tools[1]["material"] = "ABS";
+    b.feed(json{{"indx_api", {{"tools", tools}}}});
+    CHECK(b.get_slot_info(1).material == "ABS");
+    CHECK(b.get_slot_info(1).spoolman_id == 7);
+    b.feed(json{{"save_variables", {{"variables", {{"t1_spool", 9}}}}}});
+    CHECK(b.get_slot_info(1).spoolman_id == 9);
+    CHECK(b.get_slot_info(1).material == "ABS");
+}
+
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: a material or color edit is recorded in INDX",
+                 "[ams][indx][suite][commands]") {
+    test::RegisteredBackend<SuiteIndx> harness;
+    SuiteIndx& b = *harness;
+    b.set_discovery(discover(suite_objects()));
+    b.feed(suite_frame());
+    json tools = tool_records();
+    tools[0]["material"] = "PLA";
+    b.feed(json{
+        {"indx_api", {{"tools", tools}}},
+        {"gcode_macro LOAD_FILAMENT",
+         {{"filament_presets", {{"PETG", {{"temp", 240}, {"density", 1.27}, {"hc", 1.3}}}}}}}});
+
+    // A preset INDX knows: its own spelling, no temperature.
+    SlotInfo petg = b.get_slot_info(1);
+    petg.material = "petg";
+    petg.color_rgb = 0x1E88E5u;
+    test::edit_slot_as_user(b, 1, petg);
+    REQUIRE_FALSE(b.sent().empty());
+    CHECK(b.sent().back() == "INDX_SET_MATERIAL TOOL=1 TYPE=PETG COLOR=1e88e5");
+
+    // Any other material goes upper-cased, with the spool's temperature.
+    SlotInfo pvb = b.get_slot_info(2);
+    pvb.material = "Pvb";
+    pvb.color_rgb = 0x00FF00u;
+    pvb.nozzle_temp_min = 200;
+    pvb.nozzle_temp_max = 220;
+    test::edit_slot_as_user(b, 2, pvb);
+    CHECK(b.sent().back() == "INDX_SET_MATERIAL TOOL=2 TYPE=PVB COLOR=00ff00 TEMP=210");
+
+    // A material INDX cannot take on one line refuses the edit and sends nothing.
+    const size_t before = b.sent().size();
+    SlotInfo spaced = b.get_slot_info(3);
+    spaced.material = "Wood Fill";
+    CHECK_FALSE(test::apply_edit(b, 3, spaced).success());
+    CHECK(b.sent().size() == before);
+
+    // An edit that leaves material and color as they were, or clears the
+    // material, records nothing in INDX.
+    SlotInfo same = b.get_slot_info(1);
+    same.brand = "Polymaker";
+    REQUIRE(test::apply_edit(b, 1, same).success());
+    SlotInfo cleared = b.get_slot_info(0);
+    REQUIRE(cleared.material == "PLA");
+    cleared.material.clear();
+    REQUIRE(test::apply_edit(b, 0, cleared).success());
+    CHECK(b.sent().size() == before);
+}
+
+TEST_CASE_METHOD(IndxFixture,
+                 "INDX Suite: INDX_SET_MATERIAL only with the screen API and the macro",
+                 "[ams][indx][suite][commands]") {
+    // INDX Macros: no screen API, so the edit stays HelixScreen's.
+    SuiteIndx macros;
+    macros.set_discovery(discover(suite_objects()));
+    macros.feed(suite_frame(suite_actions(), /*api_minor=*/1));
+    SlotInfo edit = macros.get_slot_info(1);
+    edit.material = "PLA";
+    edit.color_rgb = 0xFF0000u;
+    REQUIRE(test::apply_edit(macros, 1, edit).success());
+    for (const auto& line : macros.sent()) {
+        CHECK_THAT(line, !Catch::Matchers::StartsWith("INDX_SET_MATERIAL"));
+    }
+
+    // A Suite without the macro.
+    json objects = suite_objects();
+    objects.erase(std::find(objects.begin(), objects.end(), "gcode_macro INDX_SET_MATERIAL"));
+    SuiteIndx bare;
+    bare.set_discovery(discover(objects));
+    bare.feed(suite_frame());
+    REQUIRE(test::apply_edit(bare, 1, edit).success());
+    for (const auto& line : bare.sent()) {
+        CHECK_THAT(line, !Catch::Matchers::StartsWith("INDX_SET_MATERIAL"));
+    }
+}
+
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: a tool INDX marks for attention is a fault in its words",
+                 "[ams][indx][suite][fault]") {
+    SuiteIndx b;
+    b.set_discovery(discover(suite_objects()));
+    json actions = suite_actions();
+    actions["change"]["allowed"] = false;
+    actions["change"]["why"] = "A tool change was cut off: check the head first.";
+    b.feed(suite_frame(actions, 2, /*active_tool=*/2));
+    CHECK_FALSE(b.current_error().has_value());
+
+    json tools = tool_records();
+    tools[2]["state"] = "attention";
+    b.feed(json{{"indx_api", {{"tools", tools}}}});
+    CHECK(b.get_current_action() == AmsAction::ERROR);
+    const auto err = b.current_error();
+    REQUIRE(err.has_value());
+    CHECK(err->detail == "A tool change was cut off: check the head first.");
+    // Seat it or release it: the same two buttons as a half-seated tool, for this one.
+    REQUIRE(err->recovery_actions.size() == 2);
+    CHECK(err->recovery_actions[0].gcode == "INDX_SEAT_TOOL_BY_HAND TOOL=2");
+    CHECK(err->recovery_actions[1].gcode == "INDX_RELEASE_TOOL_BY_HAND CONFIRM=1");
+
+    // A frozen tool is normal after a cold pickup, never a fault.
+    tools[2]["state"] = "frozen";
+    b.feed(json{{"indx_api", {{"tools", tools}}}});
+    CHECK_FALSE(b.current_error().has_value());
+    CHECK(b.get_current_action() != AmsAction::ERROR);
+}
+
+TEST_CASE_METHOD(IndxFixture,
+                 "INDX Suite: a stop stands as a fault in INDX's words until it is past",
+                 "[ams][indx][suite][fault]") {
+    SuiteIndx b;
+    b.set_discovery(discover(suite_objects()));
+    b.feed(suite_frame());
+    b.feed(json{{"indx_api", {{"stop", nullptr}}}});
+    CHECK_FALSE(b.current_error().has_value());
+
+    b.feed(json{{"indx_api", {{"stop", stop_record("T1 did not seat", 100.0)}}}});
+    auto err = b.current_error();
+    REQUIRE(err.has_value());
+    CHECK(err->detail == "T1 did not seat");
+    CHECK(err->raw_detail == "T1 did not seat");
+    // Not a tool fault: no ERROR action of its own, the pause presents it.
+    CHECK(b.get_current_action() != AmsAction::ERROR);
+
+    SECTION("the tool on the head changes") {
+        b.feed(json{{"save_variables", {{"variables", {{"active_tool", 2}}}}}});
+        CHECK_FALSE(b.current_error().has_value());
+    }
+    SECTION("a later pickup passes its check") {
+        b.feed(json{{"indx_api", {{"last_pickup", {{"tool", 1}, {"ok", false}}}}}});
+        CHECK(b.current_error().has_value());
+        b.feed(json{{"indx_api", {{"last_pickup", {{"tool", 1}, {"ok", true}}}}}});
+        CHECK_FALSE(b.current_error().has_value());
+    }
+    SECTION("a print starts or ends") {
+        b.feed(json{{"indx_api", {{"screen", {{"printing", false}}}}}});
+        CHECK(b.current_error().has_value());
+        b.feed(json{{"indx_api", {{"screen", {{"printing", true}}}}}});
+        CHECK_FALSE(b.current_error().has_value());
+    }
+    SECTION("an extension's stop names it") {
+        b.feed(json{{"indx_api", {{"stop", stop_record("lane jammed", 200.0, "AFC")}}}});
+        err = b.current_error();
+        REQUIRE(err.has_value());
+        CHECK(err->detail == "AFC: lane jammed");
+    }
+}
+
+TEST_CASE_METHOD(IndxFixture,
+                 "INDX Suite: a stop already recorded on connect stands only while paused",
+                 "[ams][indx][suite][fault]") {
+    SuiteIndx idle;
+    idle.set_discovery(discover(suite_objects()));
+    idle.feed(suite_frame());
+    idle.feed(json{{"indx_api", {{"stop", stop_record("T1 did not seat", 100.0)}}}});
+    CHECK_FALSE(idle.current_error().has_value());
+
+    SuiteIndx held;
+    held.paused = true;
+    held.set_discovery(discover(suite_objects()));
+    held.feed(suite_frame());
+    held.feed(json{{"indx_api", {{"stop", stop_record("T1 did not seat", 100.0)}}}});
+    const auto err = held.current_error();
+    REQUIRE(err.has_value());
+    CHECK(err->detail == "T1 did not seat");
 }

@@ -1031,6 +1031,7 @@
   <translation tag="Check the spool, the feeder and the feed tube to this head, then load the head again." es="Revisa la bobina, el alimentador y el tubo de alimentación de este cabezal, y vuelve a cargar el cabezal."/>
   <translation tag="Check the switch with QUERY_ENDSTOPS (or QUERY_PROBE) and its wiring and pin. For sensorless homing, tune the driver&apos;s stall threshold." es="Revisa el interruptor con QUERY_ENDSTOPS (o QUERY_PROBE) y su cableado y pin. Para el homing sin sensor, ajusta el umbral de bloqueo del driver."/>
   <translation tag="Check the tension of the motion belts" es="Comprobar la tensión de las correas de movimiento"/>
+  <translation tag="Check the tool on the head" es="Comprueba la herramienta del cabezal"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." es="Revisa si hay filamento atascado en el alimentador de este cabezal y vuelve a cargarlo. Reinicia la impresora si el motor sigue sin girar."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" es="Consulte la potencia de su calentador (normalmente 40-60W para hotends)"/>
   <translation tag="Checked {} · finds the speeds that leave fine vertical lines" es="Comprobado {} · encuentra las velocidades que dejan finas líneas verticales"/>
@@ -2529,6 +2530,8 @@
   <translation tag="INDX dock positions are not calibrated" es="Las posiciones de los docks de INDX no están calibradas"/>
   <translation tag="INDX gathers its logs and settings for Bondtech support" es="INDX reúne sus registros y ajustes para el soporte de Bondtech"/>
   <translation tag="INDX macros not recognized" es="Macros de INDX no reconocidas"/>
+  <translation tag="INDX stopped" es="INDX se ha detenido"/>
+  <translation tag="INDX stopped without saying why. Check the console." es="INDX se ha detenido sin indicar el motivo. Revisa la consola."/>
   <translation tag="INDX writes its state to the console" es="INDX escribe su estado en la consola"/>
   <translation tag="INDX&apos;s own guided setup" es="La configuración guiada de INDX"/>
   <translation tag="INPUTS" es="ENTRADAS"/>
@@ -6905,6 +6908,7 @@
   <translation tag="{} mm above last time" es="{} mm sobre la última vez"/>
   <translation tag="{} mm below last time" es="{} mm bajo la última vez"/>
   <translation tag="{} more taps to {} beta features" es="{} toques más para {} funciones beta"/>
+  <translation tag="{} needs a check: INDX does not know whether it is seated on the head. Check it by hand." es="{} necesita una comprobación: INDX no sabe si está asentada en el cabezal. Compruébalo a mano."/>
   <translation tag="{} needs the HelixPrint plugin. Printing original file." es="{} necesita el plugin HelixPrint. Se imprimirá el archivo original."/>
   <translation tag="{} new" es="{} nuevo(s)"/>
   <translation tag="{} new hardware available" es="{} nuevo hardware disponible"/>
