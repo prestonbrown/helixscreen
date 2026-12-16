@@ -69,16 +69,39 @@ std::string provider_name(const PrinterDiscovery& hw) {
 SleepReporter::SleepReporter(Ports ports) : ports_(std::move(ports)) {}
 
 void SleepReporter::on_display_sleep(bool sleeping) {
-    if (!sleeping && !sleep_reported_) {
+    display_asleep_ = sleeping;
+    if (!sleeping) {
+        report_wake();
         return;
     }
-    sleep_reported_ = false;
-    const std::string gcode = ports_.gcode(sleeping);
+    if (firmware_dark_ || ports_.printer_busy() || ports_.light_off() || !ports_.klippy_ready()) {
+        return;
+    }
+    const std::string gcode = ports_.gcode(true);
+    if (!gcode.empty() && ports_.send(gcode)) {
+        firmware_dark_ = true;
+    }
+}
+
+void SleepReporter::on_klippy_ready() {
+    if (!display_asleep_) {
+        report_wake();
+    }
+}
+
+void SleepReporter::report_wake() {
+    if (!firmware_dark_ || !ports_.klippy_ready()) {
+        return;
+    }
+    const std::string gcode = ports_.gcode(false);
     if (gcode.empty()) {
+        // The printer changed under the sleep: nothing is owed to this one.
+        firmware_dark_ = false;
         return;
     }
-    const bool sent = ports_.send(gcode);
-    sleep_reported_ = sleeping && sent;
+    if (ports_.send(gcode)) {
+        firmware_dark_ = false;
+    }
 }
 
 } // namespace helix::display_report

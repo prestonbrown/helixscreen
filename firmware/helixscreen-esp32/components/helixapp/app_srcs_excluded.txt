@@ -102,6 +102,7 @@ src/application/detect_printer_cmd.cpp  # not in the v1 Core+AMS cut
 src/application/discovery_steps.cpp  # desktop tail: update checker, telemetry, wizard prompts, timelapse; the firmware runs discovery_steps_core.cpp
 src/application/display_manager.cpp  # not in the v1 Core+AMS cut
 src/application/display_sleep_controller.cpp  # not in the v1 Core+AMS cut
+src/application/display_sleep_report_wiring.cpp  # not in the v1 Core+AMS cut
 src/application/refresh_period_hold.cpp  # not in the v1 Core+AMS cut
 src/application/rotation_probe.cpp  # not in the v1 Core+AMS cut
 src/application/screen_hide_hold.cpp  # not in the v1 Core+AMS cut
@@ -157,6 +158,7 @@ src/print/timelapse_thumbnailer.cpp  # not in the v1 Core+AMS cut
 src/printer/ams_backend_mock.cpp  # NOT the blanket rule: this one IS compiled, but only on the CONFIG_HELIX_MOCK_PRINTER arm (MOCK_SRCS in CMakeLists.txt), never in the default build
 src/printer/detection_manager.cpp  # not in the v1 Core+AMS cut
 src/printer/detection_source_table.cpp  # not in the v1 Core+AMS cut
+src/printer/display_sleep_report.cpp  # not in the v1 Core+AMS cut
 src/printer/lan_client_authorization.cpp  # not in the v1 Core+AMS cut
 src/printer/macro_fan_analyzer.cpp  # not in the v1 Core+AMS cut
 src/printer/macro_manager.cpp  # not in the v1 Core+AMS cut

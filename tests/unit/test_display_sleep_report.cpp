@@ -44,10 +44,16 @@ PrinterDiscovery qidi_q2() {
 struct Harness {
     std::string sleep_cmd;
     std::string wake_cmd;
+    bool busy = false;
+    bool light_off = false;
+    bool ready = true;
     bool connected = true;
     std::vector<std::string> sent;
     SleepReporter reporter{{
         [this](bool sleeping) { return sleeping ? sleep_cmd : wake_cmd; },
+        [this] { return busy; },
+        [this] { return light_off; },
+        [this] { return ready; },
         [this](const std::string& gcode) {
             if (!connected) {
                 return false;
@@ -137,4 +143,88 @@ TEST_CASE("display sleep report: a printer with no hook sends nothing", "[displa
     h.reporter.on_display_sleep(true);
     h.reporter.on_display_sleep(false);
     CHECK(h.sent.empty());
+}
+
+TEST_CASE("display sleep report: a busy printer gets no sleep report and no wake",
+          "[display_sleep_report]") {
+    // SCREEN=0 mid-print switches QIDI's light off for the rest of the print.
+    Harness h;
+    h.sleep_cmd = "SLEEP";
+    h.wake_cmd = "WAKE";
+    h.busy = true;
+    h.reporter.on_display_sleep(true);
+    h.busy = false;
+    h.reporter.on_display_sleep(false);
+    CHECK(h.sent.empty());
+}
+
+TEST_CASE("display sleep report: a light already off stays off through sleep and wake",
+          "[display_sleep_report]") {
+    // The wake would switch on a light the user switched off.
+    Harness h;
+    h.sleep_cmd = "SLEEP";
+    h.wake_cmd = "WAKE";
+    h.light_off = true;
+    h.reporter.on_display_sleep(true);
+    h.reporter.on_display_sleep(false);
+    CHECK(h.sent.empty());
+}
+
+TEST_CASE("display sleep report: a light switched on during sleep is still woken",
+          "[display_sleep_report]") {
+    Harness h;
+    h.sleep_cmd = "SLEEP";
+    h.wake_cmd = "WAKE";
+    h.reporter.on_display_sleep(true);
+    h.light_off = false; // the firmware switched it off, then someone switched it on
+    h.reporter.on_display_sleep(false);
+    CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
+}
+
+TEST_CASE("display sleep report: a sleep while Klipper is not ready gets no wake",
+          "[display_sleep_report]") {
+    // Klipper refuses G-code while shut down; a wake after the restart would switch
+    // the light on with nothing to answer.
+    Harness h;
+    h.sleep_cmd = "SLEEP";
+    h.wake_cmd = "WAKE";
+    h.ready = false;
+    h.reporter.on_display_sleep(true);
+    h.ready = true;
+    h.reporter.on_klippy_ready();
+    h.reporter.on_display_sleep(false);
+    CHECK(h.sent.empty());
+}
+
+TEST_CASE("display sleep report: a wake that could not go out is sent when Klipper is next ready",
+          "[display_sleep_report]") {
+    Harness h;
+    h.sleep_cmd = "SLEEP";
+    h.wake_cmd = "WAKE";
+    h.reporter.on_display_sleep(true);
+    h.connected = false;
+    h.reporter.on_display_sleep(false);
+    REQUIRE(h.sent == std::vector<std::string>{"SLEEP"});
+
+    h.connected = true;
+    h.reporter.on_klippy_ready();
+    CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
+    h.reporter.on_klippy_ready();
+    CHECK(h.sent.size() == 2);
+}
+
+TEST_CASE("display sleep report: an owed wake waits while the display sleeps again",
+          "[display_sleep_report]") {
+    Harness h;
+    h.sleep_cmd = "SLEEP";
+    h.wake_cmd = "WAKE";
+    h.reporter.on_display_sleep(true);
+    h.connected = false;
+    h.reporter.on_display_sleep(false);
+    h.connected = true;
+    h.reporter.on_display_sleep(true); // the firmware still has the screen dark
+    h.reporter.on_klippy_ready();
+    REQUIRE(h.sent == std::vector<std::string>{"SLEEP"});
+    h.reporter.on_display_sleep(false);
+    CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
 }
