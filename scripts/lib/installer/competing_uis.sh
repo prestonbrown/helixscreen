@@ -72,7 +72,8 @@ WAYLAND_COMPOSITORS="cage weston labwc sway wayfire"
 DISPLAY_MANAGERS="lightdm gdm3 gdm sddm xdm nodm slim"
 
 # Record a disabled service for later re-enablement
-# Args: $1 = type ("systemd", "systemd-dropin" or "sysv-chmod"), $2 = target (service name or script path)
+# Args: $1 = type ("systemd", "systemd-dropin", "systemd-enabled" or "sysv-chmod"),
+#       $2 = target (service name or script path)
 record_disabled_service() {
     local type="$1"
     local target="$2"
@@ -154,6 +155,31 @@ _take_down_unit() {
     $SUDO systemctl disable "$unit" 2>/dev/null || true
     record_disabled_service "$record" "$unit"
     $SUDO systemctl reset-failed "$unit" 2>/dev/null || true
+}
+
+# Enable klipper.service when the screen UI just taken down was what started it.
+# WonderMaker ships the unit disabled and lets makerbase-client run
+# `systemctl restart klipper` after its own boot steps, so with that client gone
+# Klipper stays down from the next boot on. Running but disabled is the sign of
+# it; disabled and stopped is the owner's choice and stays as it is.
+#
+# Recorded as systemd-enabled, so uninstall disables the unit again. Klipper must
+# not start ahead of the returning client: its boot scan of the CAN bus counts
+# only the toolheads Klipper has not claimed yet, and rewrites printer.cfg when
+# that count differs from the configured one.
+enable_klipper_at_boot() {
+    [ "$INIT_SYSTEM" = "systemd" ] || return 0
+    [ -n "$_TAKEN_DOWN_UNITS" ] || return 0
+    systemctl is-active --quiet klipper.service 2>/dev/null || return 0
+    [ "$(systemctl is-enabled klipper.service 2>/dev/null)" = "disabled" ] || return 0
+
+    log_info "Enabling klipper.service, so Klipper starts at boot without the previous screen UI..."
+    if $SUDO systemctl enable klipper.service 2>/dev/null; then
+        record_disabled_service "systemd-enabled" "klipper.service"
+    else
+        log_warn "Could not enable klipper.service, so Klipper will not start at the next boot."
+        log_warn "Run: sudo systemctl enable klipper.service"
+    fi
 }
 
 # True when this installer runs inside a desktop session, where stopping the
@@ -938,6 +964,8 @@ stop_competing_uis() {
     stop_wayland_compositors
 
     stop_display_managers
+
+    enable_klipper_at_boot
 
     if [ "$found_any" = true ]; then
         log_info "Waiting for competing UIs to stop..."
