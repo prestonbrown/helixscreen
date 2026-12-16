@@ -43,6 +43,7 @@
 #include "printer_cache_registry.h"
 #include "test_helpers/application_test_access.h"
 #include "test_helpers/config_test_access.h"
+#include "test_helpers/printer_cache_registry_test_access.h"
 #include "test_helpers/update_queue_test_access.h"
 
 #include <algorithm>
@@ -79,10 +80,6 @@ class PrinterSwitchFixture : public ApplicationTestFixture {
         helix::ConfigTestAccess::data(*cfg_) = data;
         helix::ConfigTestAccess::active_printer_id(*cfg_) = "alpha";
         helix::ConfigTestAccess::read_only_mode(*cfg_) = false;
-
-        // The restart paths fire the real registry. Registrations other tests left behind
-        // can capture objects that no longer exist, so start from an empty one.
-        helix::PrinterCacheRegistry::instance().clear();
 
         // Count per-printer cache invalidations without caring who triggers them.
         helix::PrinterCacheRegistry::instance().register_invalidator(
@@ -152,6 +149,9 @@ class PrinterSwitchFixture : public ApplicationTestFixture {
         ApplicationTestAccess::set_restart_hooks(app_, std::move(hooks));
     }
 
+    // The restart paths fire the real registry, so it starts empty: registrations
+    // other tests left behind can capture objects that no longer exist.
+    helix::ScopedPrinterCacheRegistry scoped_registry_;
     helix::Config* cfg_ = nullptr;
     Application app_;
     int invalidations_ = 0;
