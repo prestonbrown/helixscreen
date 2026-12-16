@@ -40,9 +40,11 @@ void AmsErrorBridge::start() {
         [](AmsErrorBridge* self, const char* detail) { self->on_detail_changed(detail); },
         AmsState::instance().get_subjects_lifetime());
 
+    // Backend data landing can raise a fault on its own: INDX's stop record
+    // can arrive after the pause and its reason have already been seen.
     data_revision_observer_ = helix::ui::observe<int>(
         AmsState::instance().get_ams_data_revision_subject(), this,
-        [](AmsErrorBridge* self, int) { self->refresh_shown_lane_actions(); },
+        [](AmsErrorBridge* self, int) { self->evaluate_current_error_with_cause(); },
         AmsState::instance().get_subjects_lifetime());
 
     auto& printer = get_printer_state();

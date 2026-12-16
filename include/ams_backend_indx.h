@@ -209,7 +209,8 @@ class AmsBackendIndx : public AmsBackendToolChanger,
     /// Follow `indx_api.stop` from @p before to state_: a new stop stands as
     /// the backend's fault until the tool on the head changes, a later pickup
     /// passes its check, or a print starts or ends. A stop already recorded
-    /// when this connection first reads it stands only while @p paused.
+    /// when this connection first reads it stands only while the print is
+    /// paused, and a later frame read while not @p paused retires it.
     /// Caller holds mutex_.
     void track_stop_locked(const helix::indx::Reading& before, bool paused);
 
@@ -252,6 +253,8 @@ class AmsBackendIndx : public AmsBackendToolChanger,
 
     /// The INDX stop that stands as a fault. Under mutex_.
     std::optional<helix::indx::StopRecord> live_stop_;
+    /// live_stop_ came with this connection's first reading. Under mutex_.
+    bool stop_from_connect_ = false;
 
     /// The printer's measured offsets, read-only. Under mutex_.
     helix::tool_offsets::OffsetReader offset_reader_;
