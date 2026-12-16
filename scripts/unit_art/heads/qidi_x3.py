@@ -1,16 +1,23 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Qidi X-Plus 3, X-Smart 3 and X-Max 3: a silver-white shell with one large blower in the upper middle of its
-front (a gray bezel ring, a dark well of radial blades and a gray rotor with a center hub), its lower corners
-chamfered in to a silver bracket that bends forward under it, with a notch at the bottom center where the nozzle
-sits. The top is open over the hotend and the right side carries vent slots.
+"""Qidi X-Plus 3, X-Smart 3 and X-Max 3: the stock head, a silver sheet-metal front cover over a silver-white shell.
+The cover carries a round grille in its upper middle (six dark slots around a solid centre, split by six spokes),
+four curved slots on a wider circle, a small round hole between each pair of them, and plain metal below. Its
+lower corners chamfer in to a silver bracket that bends forward under it, with a notch at the bottom center where
+the nozzle sits. The top is open over the hotend and the right side carries vent slots.
 
-Every vertex is a pixel measured off a straight-on product photo of the head (855 x 1083). That photo is taken a
-little from above: the fan's bezel is 423 px tall against 429 px wide, so rows are stretched by 429/423 from the
-front's top edge (`_row`), and the strip of top face above that edge is left out. The front face runs from column
-226 to 846, so columns are read against its centre, 536. The shell is mirror-symmetric, so the outline is written
-as half-widths and mirrored; where the two sides read differently (the bracket shows 204 left and 219 right, the
-camera being a little right of centre) the half-width is their mean. The labels are not drawn: under them the
-shell is plain. The depth, the top opening and the side vents come from a high three-quarter photo of two heads.
+The outline is measured in pixels off a straight-on photo of the head (855 x 1083) whose own cover is a printed
+replacement; its outline, bracket and depth agree with the stock X-Max 3 photos (the bracket is 0.68 of the
+front's width in both, the chamfer 0.16 and the bracket 0.23 of it tall), so only its face is left out. That photo
+is taken a little from above, so rows are stretched by 429/423 from the front's top edge (`_row`), and the strip
+of top face above that edge is left out. The front face runs from column 226 to 846, so columns are read against
+its centre, 536. The shell is mirror-symmetric, so the outline is written as half-widths and mirrored; where the
+two sides read differently (the bracket shows 204 left and 219 right) the half-width is their mean.
+
+The cover's face comes from a straight-on close-up of a stock X-Max 3, its front 303 px wide, scaled by 620/303
+onto these units. Its grille is centred on the same point as the shroud's fan behind it. The curved slots and the
+holes are not mirror-symmetric: each set repeats every quarter turn, the slots centred at 32 degrees above the
+right-hand horizontal plus multiples of 90, the holes at 75 plus multiples of 90. The hole at 255 lies under the
+warning label in every stock photo, so only the three that show are drawn. The label is not drawn.
 """
 import math
 
@@ -54,9 +61,11 @@ NOTCH_HALF, NOTCH_TOP = 73, 922
 # The bracket's front in the photo's light, top to bottom: flat, then bending forward and away from the light.
 BRACKET_BANDS = [(835, 866, "#eceeed"), (866, 878, "#d3d5d4"), (878, 890, "#b2b4b3"), (890, 922, "#959796"), (922, 955, "#a8aaa9")]
 
-# The blower, all centred on one point.
-FAN_ROW, BEZEL_R, WELL_R, ROTOR_R, HUB_R = 394, 213, 163, 113, 9
-BLADES = 40
+# The cover's grille: six slots between an inner and an outer circle, split by spokes of constant width.
+GRILLE_ROW, GRILLE_IN, GRILLE_OUT, SPOKE_W, GRILLE_SLOTS = 394, 120, 182, 28, 6
+# The curved slots (centre radius, width, first centre angle, span in degrees; one every quarter turn) and the holes.
+ARC_R, ARC_W, ARC_FIRST, ARC_SPAN = 268, 18, 32, 38
+HOLE_R, HOLE_SIZE, HOLE_ANGLES = 261, 13, (75, 165, 345)
 
 DEPTH = 440
 # The top opening over the hotend, and the vent slots in the right side.
@@ -65,7 +74,7 @@ VENT_ROWS, VENT_W, VENT_FIRST, VENT_PITCH, VENTS = (190, 520), 22, 110, 60, 5
 
 # Photo colors.
 SHELL_FRONT, SHELL_SIDE = "#eceeed", "#d4d4d4"
-BEZEL, WELL, BLADE, ROTOR, HUB = "#8c9090", "#121216", "#8a8d92", "#7e8285", "#65686f"
+SLOT, ARC_SLOT, HOLE = "#141518", "#5c5f63", "#3c3e42"
 OPENING, VENT = "#1f2023", "#2a2b2e"
 
 # The nozzle hangs in the bracket's notch, about 4 mm below its lips.
@@ -105,18 +114,49 @@ def _bracket(d):
             d.scene.poly([(x, _y(-6) - 0.0005, z) for x, z in pts], color)
 
 
-def _blower(d):
-    cz = _px(0, FAN_ROW)[1]
+def _ring_point(cz, r, deg):
+    t = math.radians(deg)
+    return (r * PX * math.cos(t), cz + r * PX * math.sin(t))
+
+
+def _grille(d, cz, y):
+    pitch = 360 / GRILLE_SLOTS
+    for k in range(GRILLE_SLOTS):
+        mid = 90 + k * pitch
+        edge = []
+        for r in (GRILLE_OUT, GRILLE_IN):
+            # A spoke's edge is a straight line, so the slot's corner angle narrows at the smaller radius.
+            inset = math.degrees(math.asin(SPOKE_W / 2 / r))
+            a0, a1 = mid - pitch / 2 + inset, mid + pitch / 2 - inset
+            steps = [a0 + (a1 - a0) * i / 8 for i in range(9)]
+            edge += [_ring_point(cz, r, a) for a in (steps if r == GRILLE_OUT else reversed(steps))]
+        d.scene.poly([(x, y, z) for x, z in edge], SLOT)
+
+
+def _arc_slot(d, cz, y, mid):
+    a0, a1 = mid - ARC_SPAN / 2, mid + ARC_SPAN / 2
+    half = ARC_W / 2
+    pts = [_ring_point(cz, ARC_R + half, a0 + (a1 - a0) * i / 10) for i in range(11)]
+    end = _ring_point(cz, ARC_R, a1)
+    pts += [(end[0] + half * PX * math.cos(math.radians(a1 + t)), end[1] + half * PX * math.sin(math.radians(a1 + t)))
+            for t in range(30, 180, 30)]
+    pts += [_ring_point(cz, ARC_R - half, a1 - (a1 - a0) * i / 10) for i in range(11)]
+    start = _ring_point(cz, ARC_R, a0)
+    pts += [(start[0] + half * PX * math.cos(math.radians(a0 + 180 + t)),
+             start[1] + half * PX * math.sin(math.radians(a0 + 180 + t))) for t in range(30, 180, 30)]
+    d.scene.poly([(x, y, z) for x, z in pts], ARC_SLOT)
+
+
+def _cover(d):
+    cz = _px(0, GRILLE_ROW)[1]
     y = -0.001
-    d.disc(0.0, cz, BEZEL_R * PX, y, BEZEL, amb=0.9, dif=0.2, spec=0.0)
-    d.disc(0.0, cz, WELL_R * PX, y - 0.001, WELL, amb=0.9, dif=0.2, spec=0.0)
+    _grille(d, cz, y)
     if d.detail:
-        for i in range(BLADES):
-            t = 2 * math.pi * i / BLADES
-            pts = [(r * PX * math.cos(t), y - 0.0015, cz + r * PX * math.sin(t)) for r in (WELL_R - 30, WELL_R - 8)]
-            d.scene.line(pts, BLADE, 4 * PX)
-    d.disc(0.0, cz, ROTOR_R * PX, y - 0.002, ROTOR, amb=0.9, dif=0.3, spec=0.05)
-    d.disc(0.0, cz, HUB_R * PX, y - 0.0025, HUB, amb=0.9, dif=0.3, spec=0.0)
+        for k in range(4):
+            _arc_slot(d, cz, y, ARC_FIRST + 90 * k)
+        for deg in HOLE_ANGLES:
+            x, z = _ring_point(cz, HOLE_R, deg)
+            d.disc(x, z, HOLE_SIZE * PX, y, HOLE, amb=0.9, dif=0.2, spec=0.0)
 
 
 def draw_art(scene, tier):
@@ -124,7 +164,7 @@ def draw_art(scene, tier):
     d.nozzle(TIP[0], TIP[1], _px(0, NOTCH_TOP)[1], r_top=0.024, r_tip=0.008, z_tip=TIP[2])
     _shell(d)
     _bracket(d)
-    _blower(d)
+    _cover(d)
 
 
 HEAD = HeadDef("qidi_x3", "QIDI_X3", draw_art, TIP, entry=ENTRY, size=1.29)
