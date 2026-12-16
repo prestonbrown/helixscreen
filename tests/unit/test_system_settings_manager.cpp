@@ -45,8 +45,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager language index/code con
                  "[system_settings]") {
     SECTION("language_index_to_code valid indices") {
         const char* codes[] = {"en", "en-GB", "de", "fr", "es", "ru", "pt",
-                               "it", "pl",    "tr", "nl", "zh", "ja"};
-        for (int i = 0; i < 13; ++i) {
+                               "it", "pl",    "tr", "nl", "zh", "ja", "ko"};
+        for (int i = 0; i < 14; ++i) {
             CAPTURE(i);
             REQUIRE(SystemSettingsManager::language_index_to_code(i) == codes[i]);
         }
@@ -66,6 +66,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager language index/code con
         REQUIRE(SystemSettingsManager::language_code_to_index("nl") == 10);
         REQUIRE(SystemSettingsManager::language_code_to_index("zh") == 11);
         REQUIRE(SystemSettingsManager::language_code_to_index("ja") == 12);
+        REQUIRE(SystemSettingsManager::language_code_to_index("ko") == 13);
     }
 
     SECTION("language_code_to_index unknown code defaults to 0") {
@@ -167,6 +168,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager language options string
     REQUIRE(names.at(SystemSettingsManager::language_code_to_index("tr")) == "Türkçe");
     REQUIRE(names.at(SystemSettingsManager::language_code_to_index("nl")) == "Nederlands");
     REQUIRE(names.at(SystemSettingsManager::language_code_to_index("ja")) == "日本語");
+    REQUIRE(names.at(SystemSettingsManager::language_code_to_index("ko")) == "한국어");
 }
 
 // Log level subject

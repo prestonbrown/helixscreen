@@ -461,6 +461,7 @@ TEST_CASE("Locale default 24h", "[clock_widget][i18n]") {
     REQUIRE(helix::locale::locale_default_24h("it"));
     REQUIRE(helix::locale::locale_default_24h("ja"));
     REQUIRE(helix::locale::locale_default_24h("zh"));
+    REQUIRE(helix::locale::locale_default_24h("ko"));
     REQUIRE(helix::locale::locale_default_24h("en-GB"));    // its own row
     REQUIRE(helix::locale::locale_default_24h("pt-BR"));    // no row: pt's
     REQUIRE_FALSE(helix::locale::locale_default_24h("xx")); // unknown = en default

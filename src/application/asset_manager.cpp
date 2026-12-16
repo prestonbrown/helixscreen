@@ -290,6 +290,7 @@ void AssetManager::register_images() {
     reg_img("flag_nl", "assets/images/flags/flag_nl.bin");
     reg_img("flag_zh", "assets/images/flags/flag_zh.bin");
     reg_img("flag_ja", "assets/images/flags/flag_ja.bin");
+    reg_img("flag_ko", "assets/images/flags/flag_ko.bin");
 
     s_images_registered = true;
     spdlog::trace("[AssetManager] Images registered successfully");

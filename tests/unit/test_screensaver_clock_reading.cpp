@@ -653,6 +653,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "the long date and weekday read in the active 
         CHECK(helix::locale::format_localized_weekday(&day) == expected_weekday(day, "月曜日"));
     }
     {
+        LanguageScope lang("ko");
+        CHECK(helix::locale::format_localized_long_date(&day) == "2019년 10월 21일");
+        CHECK(helix::locale::format_localized_weekday(&day) == expected_weekday(day, "월요일"));
+    }
+    {
         LanguageScope lang("ru");
         CHECK(helix::locale::format_localized_long_date(&day) == "21 октября 2019");
     }

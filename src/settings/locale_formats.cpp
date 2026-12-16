@@ -51,6 +51,7 @@ static const std::unordered_map<std::string, std::array<const char*, 7>> k_day_a
     {"nl", {{"zo", "ma", "di", "wo", "do", "vr", "za"}}},
     {"zh", {{u8"日", u8"一", u8"二", u8"三", u8"四", u8"五", u8"六"}}},
     {"ja", {{u8"日", u8"月", u8"火", u8"水", u8"木", u8"金", u8"土"}}},
+    {"ko", {{u8"일", u8"월", u8"화", u8"수", u8"목", u8"금", u8"토"}}},
 };
 
 // Month abbreviations indexed by tm_mon (0 = January)
@@ -85,10 +86,13 @@ static const std::unordered_map<std::string, std::array<const char*, 12>> k_mont
     {"ja",
      {{u8"1月", u8"2月", u8"3月", u8"4月", u8"5月", u8"6月", u8"7月", u8"8月", u8"9月", u8"10月",
        u8"11月", u8"12月"}}},
+    {"ko",
+     {{u8"1월", u8"2월", u8"3월", u8"4월", u8"5월", u8"6월", u8"7월", u8"8월", u8"9월", u8"10월",
+       u8"11월", u8"12월"}}},
 };
 
 // Full month names indexed by tm_mon, in the form a long date uses (Russian and Polish take
-// the genitive). Chinese and Japanese long dates are numeric and need none.
+// the genitive). Chinese, Japanese and Korean long dates are numeric and need none.
 static const std::unordered_map<std::string, std::array<const char*, 12>> k_month_full = {
     {"en",
      {{"January", "February", "March", "April", "May", "June", "July", "August", "September",
@@ -143,6 +147,7 @@ static const std::unordered_map<std::string, std::array<const char*, 7>> k_day_f
     {"nl", {{"zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"}}},
     {"zh", {{u8"星期日", u8"星期一", u8"星期二", u8"星期三", u8"星期四", u8"星期五", u8"星期六"}}},
     {"ja", {{u8"日曜日", u8"月曜日", u8"火曜日", u8"水曜日", u8"木曜日", u8"金曜日", u8"土曜日"}}},
+    {"ko", {{u8"일요일", u8"월요일", u8"화요일", u8"수요일", u8"목요일", u8"금요일", u8"토요일"}}},
 };
 
 // Format pattern groups
@@ -374,6 +379,9 @@ std::string format_localized_long_date(const struct tm* tm_info) {
             base == "zh" || base == "ja") {
             // "2019年10月21日"
             snprintf(buf, sizeof(buf), u8"%d年%d月%d日", yyyy, mm, dd);
+        } else if (base == "ko") {
+            // "2019년 10월 21일"
+            snprintf(buf, sizeof(buf), u8"%d년 %d월 %d일", yyyy, mm, dd);
         } else {
             // "2019 October 21"
             snprintf(buf, sizeof(buf), "%d %s %d", yyyy, get_month_full_name(tm_info).c_str(), dd);

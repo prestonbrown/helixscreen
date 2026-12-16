@@ -8,7 +8,7 @@
 # Includes:
 # - Latin (ASCII, Western European, Central European)
 # - Cyrillic (Russian, Ukrainian, etc.)
-# - CJK wizard subset (15 codepoints compiled into .c fonts)
+# - CJK wizard subset (20 codepoints compiled into .c fonts)
 # - CJK runtime (Chinese, Japanese and Korean translation glyphs as .bin files)
 #
 # Source fonts:
@@ -83,8 +83,8 @@ echo "CJK fonts found - will include Chinese, Japanese and Korean support"
 # Wizard welcome page CJK codepoints — always compiled into .c fonts.
 # check_cjk_font_staleness.sh reads this line and fails if the language
 # chooser shows a character missing from it.
-# 欢迎！中文ようこそ！日本語 한국어
-WIZARD_CJK="0x3046,0x3053,0x305d,0x3088,0x4e2d,0x6587,0x65e5,0x672c,0x6b22,0x8a9e,0x8fce,0xad6d,0xc5b4,0xd55c,0xff01"
+# 欢迎！中文ようこそ！日本語 한국어 환영합니다
+WIZARD_CJK="0x3046,0x3053,0x305d,0x3088,0x4e2d,0x6587,0x65e5,0x672c,0x6b22,0x8a9e,0x8fce,0xad6d,0xb2c8,0xb2e4,0xc5b4,0xc601,0xd55c,0xd569,0xd658,0xff01"
 
 # Symbols Noto Sans lacks, taken from the CJK SC font in every size:
 # U+2605 black star (the spool editor's "★ Favorites").
@@ -128,7 +128,7 @@ fi
 
 # Runtime CJK = full extracted set (for .bin files)
 RUNTIME_CJKCHARS="$ALL_CJKCHARS"
-echo "Wizard CJK: 15 codepoints (compiled into .c fonts)"
+echo "Wizard CJK: 20 codepoints (compiled into .c fonts)"
 if [ -n "$RUNTIME_CJKCHARS" ]; then
     RUNTIME_CJK_COUNT=$(echo "$RUNTIME_CJKCHARS" | tr ',' '\n' | wc -l | tr -d ' ')
     echo "Runtime CJK: $RUNTIME_CJK_COUNT codepoints (generated as .bin files)"
@@ -345,7 +345,7 @@ echo "  - ASCII (0x20-0x7F)"
 echo "  - Western European: é, è, ê, ñ, ü, ö, ß, etc."
 echo "  - Central European: ą, ę, ł, ő, etc."
 echo "  - Cyrillic: А-Яа-я (Russian, Ukrainian, etc.)"
-echo "  - CJK wizard (compiled .c): 15 codepoints for welcome page"
+echo "  - CJK wizard (compiled .c): 20 codepoints for welcome page"
 echo "  - CJK runtime (.bin): Translation glyphs for Chinese, Japanese, Korean and other locales"
 echo ""
 echo "Rebuild the project: make -j"

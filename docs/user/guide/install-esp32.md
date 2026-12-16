@@ -130,7 +130,7 @@ The K-Touch dims and sleeps on the same timers as other screens. Set them under 
 
 - The camera feed and QR code features
 - The 2D G-code view and the 3D bed mesh view
-- Chinese and Japanese (the panel has no room for their font)
+- Chinese, Japanese and Korean (the panel has no room for their font)
 - Sounds, screensavers, label printers, belt tuning, the timelapse viewer, and screen plugins (the ones listed under Settings > Plugins on other screens)
 - Updating over WiFi
 

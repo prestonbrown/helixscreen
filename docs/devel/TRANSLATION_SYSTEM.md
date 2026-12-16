@@ -13,6 +13,7 @@ HelixScreen's translation system is built on LVGL's native XML translations. Sou
 | fr   | French     |
 | it   | Italian    |
 | ja   | Japanese   |
+| ko   | Korean     |
 | pl   | Polish     |
 | pt   | Portuguese |
 | ru   | Russian    |
@@ -713,7 +714,7 @@ A dictionary without `other`, or with a category outside `zero one two few many 
 generation. Locales with flat strings get no variant tags and keep their one/other behaviour.
 
 The category comes from `helix::ui::plural_category(lang, n)`, CLDR's integer rules for
-every shipped language: `ja`/`zh` are always `other`; `en`/`de` are `one` for 1; `es`/`it`
+every shipped language: `ja`/`ko`/`zh` are always `other`; `en`/`de` are `one` for 1; `es`/`it`
 are `one` for 1 and `many` for exact millions; `fr`/`pt` are `one` for 0 and 1 and `many` for
 exact millions; `ru` is `one` for 1, 21, 101..., `few` for 2-4, 22-24..., `many` otherwise; `pl` is `one` for exactly 1, `few` for 2-4, 22-24... (not 12-14), `many` otherwise. A
 new language needs its rule there.
