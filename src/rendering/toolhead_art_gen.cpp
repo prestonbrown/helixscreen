@@ -29,7 +29,7 @@ const ToolheadArt kToolheadArt[] = {
     {ToolheadStyle::SOVOL_ZERO, "sovol_zero", 0.6715f, 0.3457f, 0.9939f, 0.9377f, 0.4863f, 0.0686f},
     {ToolheadStyle::ANYCUBIC_KOBRA_S1, "anycubic_kobra_s1", 0.6230f, 0.4145f, 0.9937f, 0.9066f, 0.4894f, 0.0533f},
     {ToolheadStyle::EVA, "eva", 0.5271f, 0.4581f, 0.9816f, 1.0861f, 0.4581f, 0.1090f, 0x01, {0x70d912, 0x000000, 0x000000}},
-    {ToolheadStyle::QIDI_X3, "qidi_x3", 0.6930f, 0.3926f, 0.9886f, 1.2888f, 0.4882f, 0.1123f},
+    {ToolheadStyle::QIDI_X3, "qidi_x3", 0.6970f, 0.3926f, 0.9943f, 1.2815f, 0.4882f, 0.1129f},
 };
 const int kToolheadArtCount = 23;
 
