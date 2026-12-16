@@ -23,10 +23,8 @@
       "part": "fan",
       "hotend": "heater_fan hotend0_fan",
       "aux": "fan_generic auxiliary_fan",
-      "exhaust": "fan_generic air_fan",
       "names": {
         "fan_generic auxiliary_fan": "Aux Fan",
-        "fan_generic air_fan": "Air Filter",
         "controller_fan motherboard_fan": "Board Fan"
       }
     },

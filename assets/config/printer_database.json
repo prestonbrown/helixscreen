@@ -8658,7 +8658,7 @@
           "field": "printer_objects",
           "pattern": "heater_generic chamber",
           "confidence": 0,
-          "reason": "The S has the chamber heater (zru-s.cfg); a ZR Ultra without it is not an S"
+          "reason": "The S has the heated chamber (zru-s.cfg), whose heater_generic chamber is also its chamber temperature reading; a ZR Ultra without it is not an S"
         }
       ]
     },
@@ -8701,7 +8701,14 @@
           "field": "printer_objects",
           "pattern": "heater_generic chamber",
           "confidence": 0,
-          "reason": "The chamber heater is the ZR Ultra S's (zru-s.cfg); the open-frame ZR Ultra has none"
+          "reason": "The heated chamber is the ZR Ultra S's (zru-s.cfg); the open-frame ZR Ultra has none"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "fan_generic air_fan",
+          "confidence": 0,
+          "reason": "The air filter fan comes with the S's chamber (zru-s.cfg; the stock macros test for it); the open-frame ZR Ultra has none"
         }
       ]
     }
