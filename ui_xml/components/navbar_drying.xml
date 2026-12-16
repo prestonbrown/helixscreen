@@ -11,7 +11,7 @@
         width="#nav_estop_size" height="#nav_estop_size" ext_click_area="#nav_estop_reach" style_radius="9999"
         variant="warning" focusable="false" hidden="true">
     <bind_flag_if_eq subject="bed_drying_state" flag="hidden" ref_value="0"/>
-    <icon src="heat_wave" size="sm" variant="text" align="center" clickable="false" event_bubble="true"/>
+    <icon src="heat_wave" size="#disc_icon_size" variant="text" align="center" clickable="false" event_bubble="true"/>
     <event_cb trigger="clicked" callback="on_bed_drying_banner_clicked"/>
   </view>
 </component>
