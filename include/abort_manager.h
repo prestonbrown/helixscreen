@@ -341,6 +341,9 @@ class AbortManager {
      */
     void send_cancel_print();
 
+    /// The print start macro is still running, so Klipper holds a cancel until it ends.
+    bool in_print_start() const;
+
     /**
      * @brief Escalate to M112 emergency stop
      */

@@ -120,7 +120,8 @@ void MoonrakerJobAPI::resume_print(SuccessCallback on_success, ErrorCallback on_
         on_error);
 }
 
-void MoonrakerJobAPI::cancel_print(SuccessCallback on_success, ErrorCallback on_error) {
+void MoonrakerJobAPI::cancel_print(SuccessCallback on_success, ErrorCallback on_error,
+                                   uint32_t timeout_ms) {
     spdlog::info("[Moonraker API] Canceling print");
 
     client_.send_jsonrpc(
@@ -129,7 +130,7 @@ void MoonrakerJobAPI::cancel_print(SuccessCallback on_success, ErrorCallback on_
             spdlog::info("[Moonraker API] Print canceled successfully");
             on_success();
         },
-        on_error, kCancelTimeoutMs);
+        on_error, timeout_ms > 0 ? timeout_ms : kCancelTimeoutMs);
 }
 
 // ============================================================================

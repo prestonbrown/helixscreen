@@ -152,6 +152,29 @@ class HeldReplyApi : public MoonrakerAPIMock {
     std::vector<SuccessCallback> held;
 };
 
+/// Records the timeout each cancel asks for and never answers it.
+struct HeldCancelJobAPI : public MoonrakerJobAPI {
+    using MoonrakerJobAPI::MoonrakerJobAPI;
+
+    void cancel_print(SuccessCallback, ErrorCallback, uint32_t timeout_ms = 0) override {
+        timeouts.push_back(timeout_ms);
+    }
+
+    std::vector<uint32_t> timeouts;
+};
+
+class HeldCancelApi : public MoonrakerAPIMock {
+  public:
+    HeldCancelApi(MoonrakerClient& client, PrinterState& state)
+        : MoonrakerAPIMock(client, state), jobs(client) {}
+
+    MoonrakerJobAPI& job() override {
+        return jobs;
+    }
+
+    HeldCancelJobAPI jobs;
+};
+
 } // namespace
 
 // A reply still in flight when a sequence ends belongs to that sequence;
@@ -911,6 +934,66 @@ TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: Timeout constants are c
     REQUIRE(AbortManager::kCancelNudgeMs == 15000);
     REQUIRE(AbortManager::kCancelNudgeMs < AbortManager::kCancelTimeoutMs);
     REQUIRE(AbortManager::kReconnectTimeoutMs == 30000);
+}
+
+// Klipper holds a cancel until the print start macro ends, which can take longer
+// than the normal limit; any other cancel keeps that limit.
+TEST_CASE_METHOD(AbortManagerTestFixture,
+                 "AbortManager: only a cancel during the print start waits longer",
+                 "[abort][cancel][timeout][print_start]") {
+    SafetySettingsManager::instance().set_cancel_escalation_enabled(false);
+    PrinterState state;
+    state.init_subjects(false);
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    HeldCancelApi api(client, state);
+    state.update_from_status({{"print_stats", {{"state", "printing"}}}});
+    helix::ui::UpdateQueue::instance().drain();
+
+    auto& m = AbortManager::instance();
+    m.init_subjects();
+    m.init(&api, &state);
+
+    SECTION("during the print start") {
+        state.print_state().set_print_start_state(PrintStartPhase::BED_MESH, "Meshing", 40);
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE(state.print_state().is_in_print_start());
+
+        m.start_abort(AbortManager::Entry::Cancel);
+        REQUIRE(m.get_state() == AbortManager::State::SENT_CANCEL);
+        CHECK(api.jobs.timeouts ==
+              std::vector<uint32_t>{MoonrakerJobAPI::kCancelInPrintStartTimeoutMs});
+
+        simulate_cancel_timeout();
+        CHECK(m.get_state() == AbortManager::State::SENT_CANCEL);
+        CHECK(m.get_progress_message().find("print start macro") != std::string::npos);
+    }
+
+    SECTION("later in the print") {
+        REQUIRE_FALSE(state.print_state().is_in_print_start());
+
+        m.start_abort(AbortManager::Entry::Cancel);
+        REQUIRE(m.get_state() == AbortManager::State::SENT_CANCEL);
+        CHECK(api.jobs.timeouts == std::vector<uint32_t>{AbortManager::kCancelTimeoutMs});
+
+        simulate_cancel_timeout();
+        CHECK(m.get_progress_message().find("taking a while") != std::string::npos);
+    }
+
+    // The manager outlives this test's api and state.
+    AbortManagerTestAccess::reset(m);
+}
+
+// The 5 min default must survive callers that pass no timeout.
+TEST_CASE_METHOD(AbortManagerTestFixture, "MoonrakerJobAPI: cancel_print timeout default",
+                 "[abort][cancel][timeout]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    MoonrakerJobAPI jobs(client);
+
+    jobs.cancel_print([]() {}, [](const MoonrakerError&) {});
+    CHECK(client.last_send_timeout_ms() == MoonrakerJobAPI::kCancelTimeoutMs);
+    jobs.cancel_print([]() {}, [](const MoonrakerError&) {},
+                      MoonrakerJobAPI::kCancelInPrintStartTimeoutMs);
+    CHECK(client.last_send_timeout_ms() == MoonrakerJobAPI::kCancelInPrintStartTimeoutMs);
 }
 
 // ============================================================================
