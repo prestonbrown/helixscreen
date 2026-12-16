@@ -109,8 +109,8 @@ std::string get_prerendered_printer_path(const std::string& printer_name, int sc
     // scaled, instead of a blank widget. Order the tiers largest-first so the
     // fallback is the sharpest render available.
     auto tier_path = [&](int px) {
-        return "assets/images/printers/prerendered/" + printer_name + "-" +
-               std::to_string(px) + ".bin";
+        return "assets/images/printers/prerendered/" + printer_name + "-" + std::to_string(px) +
+               ".bin";
     };
 
     std::string path = tier_path(size);
@@ -126,8 +126,8 @@ std::string get_prerendered_printer_path(const std::string& printer_name, int sc
         }
         std::string alt = tier_path(px);
         if (prerendered_exists(alt)) {
-            spdlog::debug("[Prerendered] {} -> {} (nearest tier for {}px request)",
-                          printer_name, alt, size);
+            spdlog::debug("[Prerendered] {} -> {} (nearest tier for {}px request)", printer_name,
+                          alt, size);
             return asset_component_uri(alt);
         }
     }
