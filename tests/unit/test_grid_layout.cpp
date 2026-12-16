@@ -507,8 +507,10 @@ TEST_CASE("PanelWidgetDef: half-cell capability is classified per widget",
     }
 }
 
-TEST_CASE("PanelWidgetDef: a sub-cell floor belongs only to a widget that can decline one",
-          "[widget_def][half_cell][1126][1559]") {
+TEST_CASE_METHOD(XMLTestFixture,
+                 "PanelWidgetDef: a sub-cell floor belongs only to a widget that can decline one",
+                 "[widget_def][half_cell][1126][1559]") {
+    // fits_at measures in theme tokens (a dot of space_md), so the theme is loaded.
     // A one-track span is 31-40px on the small tiers, which clips a widget whose
     // layout is authored around whole cells. Only a widget that measures itself
     // may sit below a cell on either axis, because only it can refuse a box it
