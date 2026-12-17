@@ -245,7 +245,6 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." pl="Wentylator chłodzący zatrzymał się przy włączonej grzałce, więc firmware wyłączył grzałkę."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." pl="Drukarka delta nie zbazuje X i Y bez ruchu Z, więc wydruku nie da się wznowić."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." pl="Na karetce jest inna głowica niż żądana."/>
-  <translation tag="A disabled sensor is ignored, and the firmware remembers it." pl="Wyłączony czujnik jest ignorowany, a firmware to zapamiętuje."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." pl="Czujnik doku lub chwytu odczytuje błędnie: głowica nieosadzona w doku, brudny lub uszkodzony przełącznik albo karetka nadal trzyma głowicę."/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." pl="Wentylator, który przetłacza powietrze z obudowy przez filtr. Sterujesz nim na ekranie temperatury komory."/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." pl="Kilka minut, prawie w całości nagrzewanie. Nic nie oceniasz na oko."/>
@@ -7182,6 +7181,9 @@
   <translation tag="{}:{:02} elapsed" pl="Upłynęło {}:{:02}"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" pl="{}×{} punktów · zapisano jako „{}”"/>
   <translation tag="~{:.1f} Hz / turn" pl="~{:.1f} Hz / obrót"/>
+  <translation tag="• Amber: the reading disagrees with where the filament should be." pl="• Bursztynowy: odczyt nie zgadza się z oczekiwanym położeniem filamentu."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." pl="• Poniżej 100%: ekstruder ciągnie mniej, niż podaje koło."/>
+  <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." pl="• Wyłączony: ignorowany do ponownego włączenia, a firmware to zapamiętuje."/>
+  <translation tag="• Homing: a homing move is seeking this sensor." pl="• Bazowanie: ruch bazowania szuka tego czujnika."/>
   <translation tag="• It never means the nozzle over-extrudes." pl="• Nigdy nie oznacza nadmiernej ekstruzji dyszy."/>
 </translations>

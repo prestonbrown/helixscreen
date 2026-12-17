@@ -10,6 +10,8 @@
 #include "ams_path_sensors.h"
 #include "happy_hare_status_parse.h"
 
+#include <spdlog/fmt/fmt.h>
+
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -222,4 +224,62 @@ TEST_CASE("A toggle names the sensor the way MMU_SENSORS resolves it",
                                    "MMU_SENSORS SENSOR=toolhead UNIT=0 ENABLE=0",
                                });
     CHECK_FALSE(b.set_path_sensor_enabled("mmu_entry_9", false).success());
+}
+
+namespace {
+
+/// Two units of two gates each, named as their [mmu_unit <name>] sections are.
+void name_units(AmsBackendHappyHareTestHelper& b, const char* first, const char* second) {
+    b.initialize_test_gates_multi({2, 2});
+    helix::HappyHareTestAccess::apply_selector_type_config(
+        b, json::object(),
+        json{{"num_units", 2},
+             {"unit_0", {{"name", first}, {"num_gates", 2}, {"first_gate", 0}}},
+             {"unit_1", {{"name", second}, {"num_gates", 2}, {"first_gate", 2}}}});
+}
+
+const PathSensor* hub_of_unit(const std::vector<PathSensor>& all, int unit) {
+    const auto it = std::find_if(all.begin(), all.end(), [&](const PathSensor& s) {
+        return s.place == PathSensorPlace::HubOutput && s.unit == unit;
+    });
+    return it == all.end() ? nullptr : &*it;
+}
+
+} // namespace
+
+TEST_CASE("A unit's shared exit belongs to the unit its prefix names",
+          "[ams][happy_hare][path-sensors]") {
+    struct Names {
+        const char* first;
+        const char* second;
+    };
+    // Names that read as indexes, off by one, and names that read as nothing.
+    const Names cases[] = {{"unit1", "unit2"}, {"ercf", "Tradrack"}};
+    for (const auto& names : cases) {
+        CAPTURE(names.first, names.second);
+        AmsBackendHappyHareTestHelper b;
+        name_units(b, names.first, names.second);
+        b.feed_mmu_status(v4_frame(10, true));
+        feed_objects(b, {{fmt::format("filament_switch_sensor {}:mmu_shared_exit", names.first),
+                          {{"filament_detected", true}, {"enabled", true}}},
+                         {fmt::format("filament_switch_sensor {}:mmu_shared_exit", names.second),
+                          {{"filament_detected", false}, {"enabled", false}}}});
+
+        const auto all = b.path_sensors();
+        const auto hubs = std::count_if(all.begin(), all.end(), [](const PathSensor& s) {
+            return s.place == PathSensorPlace::HubOutput;
+        });
+        CHECK(hubs == 2);
+        REQUIRE(hub_of_unit(all, 0));
+        REQUIRE(hub_of_unit(all, 1));
+        CHECK(hub_of_unit(all, 0)->state == PathSensorState::Triggered);
+        CHECK(hub_of_unit(all, 1)->state == PathSensorState::Disabled);
+
+        // The qualified name reaches exactly that unit's sensor, whatever the unit is called.
+        b.captured_gcodes.clear();
+        REQUIRE(b.set_path_sensor_enabled(hub_of_unit(all, 1)->id, true).success());
+        CHECK(b.captured_gcodes ==
+              std::vector<std::string>{
+                  fmt::format("MMU_SENSORS SENSOR={}:mmu_shared_exit ENABLE=1", names.second)});
+    }
 }

@@ -206,7 +206,6 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." es="Un ventilador de refrigeración se detuvo con su calentador encendido, así que el firmware apagó el calentador."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." es="Una impresora delta no puede hacer home en X e Y sin mover Z, así que no se puede reanudar una impresión."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." es="En el carro hay un cabezal distinto del solicitado."/>
-  <translation tag="A disabled sensor is ignored, and the firmware remembers it." es="Un sensor desactivado se ignora y el firmware lo recuerda."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." es="Un sensor de base o de agarre lee mal: un cabezal mal asentado en su base, un interruptor sucio o averiado, o el carro todavía sujeta un cabezal."/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." es="Un ventilador que hace pasar el aire de la cámara por un filtro. Contrólalo en la pantalla de temperatura de la cámara."/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." es="Unos minutos, casi todo calentando. No juzgas nada a ojo."/>
@@ -7086,6 +7085,9 @@
   <translation tag="{}:{:02} elapsed" es="{}:{:02} transcurrido"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" es="{}×{} puntos · se guarda como «{}»"/>
   <translation tag="~{:.1f} Hz / turn" es="~{:.1f} Hz / vuelta"/>
+  <translation tag="• Amber: the reading disagrees with where the filament should be." es="• Ámbar: la lectura no coincide con donde debería estar el filamento."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." es="• Por debajo del 100 %: el extrusor tira menos de lo que alimenta el engranaje."/>
+  <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." es="• Desactivado: se ignora hasta volver a activarlo, y el firmware lo recuerda."/>
+  <translation tag="• Homing: a homing move is seeking this sensor." es="• Homing: un movimiento de homing está buscando este sensor."/>
   <translation tag="• It never means the nozzle over-extrudes." es="• Nunca significa que la boquilla sobreextruya."/>
 </translations>

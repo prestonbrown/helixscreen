@@ -25,10 +25,32 @@
         <lv_obj width="100%"
                 height="content" style_pad_left="#space_lg" style_pad_right="#space_lg" style_pad_top="#space_sm"
                 style_pad_bottom="#space_md" scrollable="false" flex_flow="column" style_pad_gap="#space_sm">
-          <text_small width="100%" long_mode="wrap" text="What each sensor on the filament path reads now."/>
-          <text_small width="100%"
-                      long_mode="wrap" text="Amber: the reading disagrees with where the filament should be."/>
-          <text_small width="100%" long_mode="wrap" text="A disabled sensor is ignored, and the firmware remembers it."/>
+          <!-- What the readout shows, behind a closed (i) so the rows come first. -->
+          <lv_obj name="path_sensors_help_row"
+                  width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="row"
+                  style_flex_main_place="end" style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0">
+            <lv_obj name="path_sensors_help"
+                    height="content" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="0"
+                    scrollable="false" style_bg_opa="0" style_border_width="0" hidden="true">
+              <bind_flag_if_eq subject="ams_path_sensors_help_open" flag="hidden" ref_value="0"/>
+              <text_small width="100%" text="What each sensor on the filament path reads now." long_mode="wrap"/>
+              <text_tiny width="100%"
+                         text="• Amber: the reading disagrees with where the filament should be." long_mode="wrap"
+                         style_text_color="#text_muted"/>
+              <text_tiny width="100%"
+                         text="• Homing: a homing move is seeking this sensor." long_mode="wrap"
+                         style_text_color="#text_muted"/>
+              <text_tiny width="100%"
+                         text="• Disabled: ignored until switched back on, and the firmware remembers it."
+                         long_mode="wrap" style_text_color="#text_muted"/>
+            </lv_obj>
+            <lv_obj name="path_sensors_info_btn"
+                    width="content" height="content" style_pad_all="2" style_bg_opa="0" style_border_width="0"
+                    ext_click_area="#space_md" clickable="true" event_bubble="false" scrollable="false">
+              <icon src="info_outline" size="xs" variant="muted" clickable="false" event_bubble="true"/>
+              <event_cb trigger="clicked" callback="on_ams_path_sensors_info_clicked"/>
+            </lv_obj>
+          </lv_obj>
           <lv_obj name="path_sensors_list"
                   width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="column"
                   style_pad_gap="#space_xs">

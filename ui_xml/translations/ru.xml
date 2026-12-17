@@ -245,7 +245,6 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." ru="Вентилятор охлаждения остановился при включённом нагревателе, поэтому прошивка выключила нагреватель."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." ru="Дельта-принтер не может выполнить парковку X и Y без движения Z, поэтому печать нельзя продолжить."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." ru="На каретке не та печатающая головка, которая была запрошена."/>
-  <translation tag="A disabled sensor is ignored, and the firmware remembers it." ru="Отключённый датчик игнорируется, и прошивка это запоминает."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." ru="Датчик дока или захвата показывает неверно: головка не встала в док, переключатель загрязнён или неисправен, либо каретка всё ещё держит головку."/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." ru="Вентилятор, который прогоняет воздух камеры через фильтр. Управляйте им на экране температуры камеры."/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." ru="Несколько минут, почти всё время нагрев. Ничего не нужно оценивать на глаз."/>
@@ -7182,6 +7181,9 @@
   <translation tag="{}:{:02} elapsed" ru="прошло {}:{:02}"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" ru="{}×{} точек · сохраняется как «{}»"/>
   <translation tag="~{:.1f} Hz / turn" ru="~{:.1f} Гц / оборот"/>
+  <translation tag="• Amber: the reading disagrees with where the filament should be." ru="• Янтарный: показание не совпадает с ожидаемым положением филамента."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." ru="• Ниже 100%: экструдер тянет меньше, чем подаёт шестерня."/>
+  <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ru="• Отключён: игнорируется до повторного включения, и прошивка это запоминает."/>
+  <translation tag="• Homing: a homing move is seeking this sensor." ru="• Хоминг: движение хоминга ищет этот датчик."/>
   <translation tag="• It never means the nozzle over-extrudes." ru="• Это никогда не означает переэкструзию сопла."/>
 </translations>

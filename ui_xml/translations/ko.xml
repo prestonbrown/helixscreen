@@ -206,7 +206,6 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." ko="히터가 켜진 상태에서 냉각 팬이 멈춰 펌웨어가 히터를 껐습니다."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." ko="델타 프린터는 Z축 이동 없이 X와 Y축 원점 복귀를 할 수 없어 출력을 재개할 수 없습니다."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." ko="요청한 것과 다른 툴헤드가 캐리지에 장착되어 있습니다."/>
-  <translation tag="A disabled sensor is ignored, and the firmware remembers it." ko="비활성화된 센서는 무시되며 이 설정은 펌웨어에 저장됩니다."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." ko="도크 또는 그랩 센서 값이 잘못되었습니다: 헤드가 도크에 제대로 안착되지 않았거나, 스위치가 오염·고장났거나, 캐리지가 아직 헤드를 잡고 있습니다."/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." ko="인클로저 내부 공기를 필터로 통과시켜 배출하는 팬입니다. 챔버 온도 화면에서 제어하세요."/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." ko="몇 분 정도 소요되며 대부분 가열 시간입니다. 육안으로 판별할 필요가 없습니다."/>
@@ -7086,6 +7085,9 @@
   <translation tag="{}:{:02} elapsed" ko="{}:{:02} 경과"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" ko="{}×{}개 지점 · &quot;{}&quot;(으)로 저장됨"/>
   <translation tag="~{:.1f} Hz / turn" ko="~{:.1f} Hz / turn"/>
+  <translation tag="• Amber: the reading disagrees with where the filament should be." ko="• 호박색: 측정값이 필라멘트의 예상 위치와 다릅니다."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." ko="• 100% 미만: 익스트루더가 기어 공급량보다 적게 당깁니다."/>
+  <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ko="• 비활성화됨: 다시 켤 때까지 무시되며 이 설정은 펌웨어에 저장됩니다."/>
+  <translation tag="• Homing: a homing move is seeking this sensor." ko="• 호밍: 호밍 동작이 이 센서를 찾고 있습니다."/>
   <translation tag="• It never means the nozzle over-extrudes." ko="• 노즐 과압출을 뜻하지는 않습니다."/>
 </translations>

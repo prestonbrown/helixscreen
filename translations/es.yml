@@ -233,7 +233,6 @@ translations:
   A cooling fan stopped while its heater was on, so the firmware turned the heater off.: Un ventilador de refrigeración se detuvo con su calentador encendido, así que el firmware apagó el calentador.
   A delta printer can't home X and Y without moving Z, so a print can't be resumed.: "Una impresora delta no puede hacer home en X e Y sin mover Z, así que no se puede reanudar una impresión."
   A different toolhead than the one asked for is on the carriage.: 'En el carro hay un cabezal distinto del solicitado.'
-  'A disabled sensor is ignored, and the firmware remembers it.': 'Un sensor desactivado se ignora y el firmware lo recuerda.'
   ? 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
   : 'Un sensor de base o de agarre lee mal: un cabezal mal asentado en su base, un interruptor sucio o averiado, o el carro todavía sujeta un cabezal.'
   A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.: 'Un ventilador que hace pasar el aire de la cámara por un filtro. Contrólalo en la pantalla de temperatura de la cámara.'
@@ -7364,3 +7363,6 @@ translations:
   The plugin didn't say why.: "El plugin no indicó el motivo."
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Por debajo del 100 %: el extrusor tira menos de lo que alimenta el engranaje.'
   • It never means the nozzle over-extrudes.: '• Nunca significa que la boquilla sobreextruya.'
+  '• Amber: the reading disagrees with where the filament should be.': '• Ámbar: la lectura no coincide con donde debería estar el filamento.'
+  '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Desactivado: se ignora hasta volver a activarlo, y el firmware lo recuerda.'
+  '• Homing: a homing move is seeking this sensor.': '• Homing: un movimiento de homing está buscando este sensor.'

@@ -233,7 +233,6 @@ translations:
   A cooling fan stopped while its heater was on, so the firmware turned the heater off.: Вентилятор охлаждения остановился при включённом нагревателе, поэтому прошивка выключила нагреватель.
   A delta printer can't home X and Y without moving Z, so a print can't be resumed.: "Дельта-принтер не может выполнить парковку X и Y без движения Z, поэтому печать нельзя продолжить."
   A different toolhead than the one asked for is on the carriage.: 'На каретке не та печатающая головка, которая была запрошена.'
-  'A disabled sensor is ignored, and the firmware remembers it.': 'Отключённый датчик игнорируется, и прошивка это запоминает.'
   ? 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
   : 'Датчик дока или захвата показывает неверно: головка не встала в док, переключатель загрязнён или неисправен, либо каретка всё ещё держит головку.'
   A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.: 'Вентилятор, который прогоняет воздух камеры через фильтр. Управляйте им на экране температуры камеры.'
@@ -7364,3 +7363,6 @@ translations:
   The plugin didn't say why.: "Плагин не указал причину."
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Ниже 100%: экструдер тянет меньше, чем подаёт шестерня.'
   • It never means the nozzle over-extrudes.: '• Это никогда не означает переэкструзию сопла.'
+  '• Amber: the reading disagrees with where the filament should be.': '• Янтарный: показание не совпадает с ожидаемым положением филамента.'
+  '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Отключён: игнорируется до повторного включения, и прошивка это запоминает.'
+  '• Homing: a homing move is seeking this sensor.': '• Хоминг: движение хоминга ищет этот датчик.'

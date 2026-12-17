@@ -308,9 +308,9 @@ MachineUnit read_machine_unit(const nlohmann::json& settings, const nlohmann::js
         u.filament_buffer = v->get<bool>();
     }
     // v4 names the unit's encoder on its own [mmu_unit <name>] section; Klipper
-    // lowercases section names in configfile.settings.
-    const std::string name = tio::to_lower(read_string_member(fields, "name"));
-    u.name = name;
+    // lowercases section names in configfile.settings, and nowhere else.
+    u.name = read_string_member(fields, "name");
+    const std::string name = tio::to_lower(u.name);
     const nlohmann::json* cfg = name.empty() ? nullptr : find_member(settings, "mmu_unit " + name);
     if (cfg) {
         u.has_encoder = !read_string_member(*cfg, "encoder").empty();

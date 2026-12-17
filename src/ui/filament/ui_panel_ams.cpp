@@ -888,8 +888,11 @@ void AmsPanel::setup_path_canvas() {
     // Set bypass spool click callback (opens edit modal for external spool)
     ui_filament_path_canvas_set_bypass_callback(path_canvas_, on_bypass_spool_clicked, this);
     ui_filament_path_canvas_set_buffer_callback(path_canvas_, on_buffer_clicked, this);
+#if HELIX_HAS_PATH_SENSOR_READOUT
+    // Without the readout no callback is set, so a tap on the "!" reaches what lies beneath.
     helix::ui::filament_path_canvas_set_sensor_mark_callback(path_canvas_, on_sensor_mark_clicked,
                                                              this);
+#endif
 
     // Configure from backend using shared helper
     relayout_if_capped(ams_detail_setup_path_canvas(path_canvas_, slot_grid_, kAllUnits));
@@ -1154,16 +1157,14 @@ void AmsPanel::on_buffer_clicked(void* user_data) {
     }
 }
 
-void AmsPanel::on_sensor_mark_clicked(void* user_data) {
 #if HELIX_HAS_PATH_SENSOR_READOUT
+void AmsPanel::on_sensor_mark_clicked(void* user_data) {
     auto* self = static_cast<AmsPanel*>(user_data);
     if (self && self->parent_screen_) {
         helix::ui::get_ams_path_sensors_overlay().show(self->parent_screen_);
     }
-#else
-    (void)user_data;
-#endif
 }
+#endif
 
 void AmsPanel::handle_buffer_click() {
     if (!AmsState::instance().get_backend())
