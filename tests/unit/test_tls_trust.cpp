@@ -397,6 +397,18 @@ TEST_CASE("a context that cannot be rebuilt fails the request instead of sending
     CHECK(ours.hits() == sent);
 }
 
+TEST_CASE("a store whose first context fails to build fails the request too", "[tls]") {
+    TestCert trusted("IP:127.0.0.1");
+    TlsServer ours(trusted,
+                   [](const std::string&, const std::string&) { return ok_response("ok"); });
+    detail::SharedCtx shared([] { return detail::SharedCtx::Built{nullptr, true}; });
+
+    helix::tls::TransferFailure failure;
+    CHECK_FALSE(detail::trusted_request(get(ours.url("/ok")), shared, &failure));
+    CHECK(failure.kind == helix::tls::FailureKind::TlsHandshake);
+    CHECK(ours.hits() == 0);
+}
+
 TEST_CASE("with no CA store at all, a request still goes out", "[tls]") {
     TestCert self_signed("IP:127.0.0.1");
     TlsServer server(self_signed,
