@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "ams_path_sensors.h"
 #include "ams_types.h"
 #include "json_fwd.h"
 #include "lane_translation.h"
@@ -164,6 +165,32 @@ struct MmuSensorsDelta {
     /// the dict carries their key whenever they are fitted, null when disabled.
     bool has_toolhead_sensor = false;
     bool has_extruder_sensor = false;
+    /// Every entry as published, in object order: nullopt where Happy Hare sent null (the
+    /// sensor is disabled). Read onto the path with classify_sensor_name().
+    std::vector<std::pair<std::string, std::optional<bool>>> readings;
+};
+
+/// A Happy Hare sensor name read as a place on the filament path.
+struct PathSensorName {
+    PathSensorPlace place = PathSensorPlace::LaneEntry;
+    /// Per-lane sensors: the gate a `_<N>` suffix names, or -1 for the bare name, which
+    /// `sensors` uses for the selected gate's.
+    int gate = -1;
+    /// What a `<name>:` prefix names (a unit, or a toolhead); empty without one.
+    std::string prefix;
+};
+
+/// Where @p name stands on the path, across the v3 and v4 vocabularies: mmu_entry /
+/// mmu_pre_gate, mmu_exit / mmu_gear, mmu_shared_exit / mmu_gate, extruder, toolhead, each
+/// optionally `<prefix>:` qualified and per-gate ones `_<N>` suffixed. nullopt for a name
+/// that is not a presence sensor on the path (buffer switches, the encoder, touch endstops).
+[[nodiscard]] std::optional<PathSensorName> classify_sensor_name(std::string_view name);
+
+/// `homing` (4.3): the endstops an active homing move seeks, qualified names as
+/// MMU_SENSORS prints them; empty when no homing move runs.
+struct HomingDelta {
+    std::vector<std::string> endstops;
+    bool triggered = true; ///< homing toward the sensor triggering (false: until it clears)
 };
 
 struct DryingObjectDelta {
@@ -229,6 +256,8 @@ struct MmuStatusDelta {
     GateIdentityDelta identity;
     MmuTelemetryDelta telemetry;
     std::optional<MmuSensorsDelta> sensors;
+    /// `homing`, when the frame carries it (null reads as no homing move).
+    std::optional<HomingDelta> homing;
     std::optional<DryingDelta> drying;
     /// `drying`: per unit in unit order, nullopt for a unit not drying.
     std::optional<std::vector<std::optional<DryingCycle>>> drying_cycles;
@@ -371,6 +400,18 @@ struct EntrySensorReading {
 /// params, in object order.
 [[nodiscard]] std::vector<EntrySensorReading>
 parse_entry_sensor_objects(const nlohmann::json& params);
+
+/// One `filament_switch_sensor <name>` object Happy Hare registers for a path sensor.
+struct SensorObjectReading {
+    std::string name; ///< the object's sensor name, e.g. "mmu_exit_2", "unit0:mmu_shared_exit"
+    std::optional<bool> detected;
+    std::optional<bool> enabled;
+};
+
+/// Every `filament_switch_sensor` object in a status notification's params whose name
+/// classify_sensor_name() places on the path, in object order.
+[[nodiscard]] std::vector<SensorObjectReading>
+parse_path_sensor_objects(const nlohmann::json& params);
 
 [[nodiscard]] MmuCoreDelta parse_core(const nlohmann::json& mmu);
 [[nodiscard]] MmuTopologyDelta parse_topology(const nlohmann::json& mmu);

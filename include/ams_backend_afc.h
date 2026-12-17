@@ -12,6 +12,7 @@
 #include "ams_lane_recovery.h"
 #include "ams_load_sensor_place.h"
 #include "ams_narration_matcher.h"
+#include "ams_path_sensors.h"
 #include "ams_spool_retention.h"
 #include "ams_subscription_backend.h"
 #include "ams_tip_forming.h"
@@ -190,6 +191,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
                       public helix::ILaneFaults,
                       public helix::IToolPark,
                       public helix::ILoadSensorPlace,
+                      public helix::IPathSensors,
                       public helix::IInsertSignals,
                       public helix::ITipForming {
   public:
@@ -236,8 +238,16 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::IInsertSignals>()) {
             return static_cast<helix::IInsertSignals*>(this);
         }
+        if (tag == helix::type_tag<helix::IPathSensors>()) {
+            return static_cast<helix::IPathSensors*>(this);
+        }
         return AmsSubscriptionBackend::capability(tag);
     }
+
+    // IPathSensors: each lane's prep and load, each unit's hub, each head's tool_start and
+    // tool_end. Read-only: AFC's position is read from these same sensors.
+    [[nodiscard]] std::vector<helix::PathSensor> path_sensors() const override;
+    AmsError set_path_sensor_enabled(const std::string& id, bool enabled) override;
 
     // ITipForming: [AFC_form_tip] (ams_backend_afc_tip_forming.cpp).
     [[nodiscard]] std::string tip_forming_unavailable_reason() const override;

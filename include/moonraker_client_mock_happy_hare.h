@@ -140,6 +140,10 @@ class HappyHareSim {
     HappyHareReply gate_map(const std::string& gcode);
     HappyHareReply endless_spool(const std::string& gcode);
     HappyHareReply heater(const std::string& gcode);
+    /// The path sensors the position puts filament at, in Happy Hare 4's names.
+    void add_path_sensors(nlohmann::json& sensors) const;
+    /// `homing` (Happy Hare 4.3): the sensor a load's homing move seeks, or null.
+    [[nodiscard]] nlohmann::json homing_status() const;
     /// MMU_HEATER's status block for the running cycle, under @p header.
     [[nodiscard]] std::string drying_report(const char* header) const;
 

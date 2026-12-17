@@ -168,6 +168,9 @@ nlohmann::json AmsBackendHappyHare::required_status_objects(const helix::Printer
                                                      "slicer_tool_map",
                                                      "toolchange_purge_volume",
                                                      "leds"});
+    // Path sensors: the sensor a homing move seeks (4.3). The sensors' own readings come
+    // from `sensors` and the filament_switch_sensor objects every switch sensor subscribes.
+    objects["mmu"].push_back("homing");
     return objects;
 }
 
@@ -571,6 +574,21 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
         std::lock_guard<std::mutex> lock(mutex_);
         apply_entry_sensor_objects_locked(entry_sensors);
     }
+    // Every path sensor's own object, after printer.mmu so a bare name reads against the
+    // gate this frame selected.
+    const auto sensor_objects = happy_hare::parse_path_sensor_objects(params);
+    if (!sensor_objects.empty()) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const auto& r : sensor_objects) {
+            // A frame names only the fields that changed: the other is the object's last.
+            auto& raw = sensor_object_raw_[r.name];
+            raw.detected = r.detected.value_or(raw.detected);
+            raw.enabled = r.enabled.value_or(raw.enabled);
+            apply_path_sensor_reading_locked(r.name, !raw.enabled   ? PathSensorState::Disabled
+                                                     : raw.detected ? PathSensorState::Triggered
+                                                                    : PathSensorState::Empty);
+        }
+    }
 
     // Parse live heater_generic temp/target even when mmu key is absent —
     // Moonraker sends heater updates as sibling keys in the same notification.
@@ -582,7 +600,8 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
     // Only re-pump downstream sync when this frame actually carried AMS-relevant
     // data; notify_status_update fires for every Klipper object (toolhead, temps,
     // ...), so an unconditional emit here would be a per-frame event storm.
-    if (mmu_present || !entry_sensors.empty() || heater_updated || humidity_updated) {
+    if (mmu_present || !entry_sensors.empty() || !sensor_objects.empty() || heater_updated ||
+        humidity_updated) {
         emit_event(EVENT_STATE_CHANGED);
     }
     if (mmu_present || heater_updated || humidity_updated) {
@@ -1322,6 +1341,15 @@ void AmsBackendHappyHare::apply_mmu_sensors_locked(const happy_hare::MmuStatusDe
             unit.has_slot_sensors = any_sensor || entry_sensor_objects_seen_;
             unit.has_toolhead_sensor = sensors.has_toolhead_sensor;
         }
+
+        for (const auto& [name, value] : sensors.readings) {
+            apply_path_sensor_reading_locked(name, !value   ? PathSensorState::Disabled
+                                                   : *value ? PathSensorState::Triggered
+                                                            : PathSensorState::Empty);
+        }
+    }
+    if (delta.homing) {
+        homing_endstops_ = delta.homing->endstops;
     }
 
     if (delta.drying) {
@@ -1366,6 +1394,191 @@ void AmsBackendHappyHare::apply_entry_sensor_objects_locked(
             unit.has_slot_sensors = true;
         }
     }
+}
+
+// Path sensors (IPathSensors)
+
+namespace {
+
+/// Happy Hare's own expectation of a sensor at each filament_pos (mmu_sensor_manager's
+/// _get_sensors()): the gate's shared exit reads from HOMED_GATE, the extruder entry from
+/// HOMED_ENTRY, the toolhead sensor from HOMED_TS.
+constexpr int kPosHomedGate = 1;
+constexpr int kPosHomedEntry = 5;
+constexpr int kPosHomedToolheadSensor = 8;
+
+/// A path sensor's key and where it stands, for any Happy Hare spelling of its name. A bare
+/// per-gate name is @p selected_gate's; a unit's shared exit belongs to the unit its prefix
+/// names ("unit<N>") or else the selected gate's unit.
+struct PathSensorKey {
+    std::string id;
+    PathSensorPlace place = PathSensorPlace::LaneEntry;
+    int gate = -1;
+    int unit = -1;
+};
+
+std::optional<PathSensorKey> path_sensor_key(const std::string& name, const AmsSystemInfo& info,
+                                             int selected_gate, int active_unit) {
+    const auto parsed = happy_hare::classify_sensor_name(name);
+    if (!parsed) {
+        return std::nullopt;
+    }
+    PathSensorKey key;
+    key.place = parsed->place;
+    switch (parsed->place) {
+    case PathSensorPlace::LaneEntry:
+    case PathSensorPlace::LaneExit: {
+        key.gate = parsed->gate >= 0 ? parsed->gate : selected_gate;
+        if (key.gate < 0) {
+            return std::nullopt;
+        }
+        key.unit = unit_index_for_gate(info, key.gate);
+        key.id = fmt::format("{}_{}",
+                             parsed->place == PathSensorPlace::LaneEntry ? "mmu_entry" : "mmu_exit",
+                             key.gate);
+        return key;
+    }
+    case PathSensorPlace::HubOutput: {
+        int unit = -1;
+        if (parsed->prefix.rfind("unit", 0) == 0) {
+            unit = tio::parse_leading<int>(parsed->prefix.substr(4)).value_or(-1);
+        }
+        if (unit < 0 || unit >= static_cast<int>(info.units.size())) {
+            unit = unit_index_for_gate(info, selected_gate);
+        }
+        if (unit < 0) {
+            unit = std::max(active_unit, 0);
+        }
+        key.unit = unit;
+        key.id =
+            unit == 0 ? std::string("mmu_shared_exit") : fmt::format("mmu_shared_exit@{}", unit);
+        return key;
+    }
+    case PathSensorPlace::ExtruderEntry:
+        key.id = "extruder";
+        return key;
+    case PathSensorPlace::Toolhead:
+        key.id = "toolhead";
+        return key;
+    case PathSensorPlace::ToolEnd:
+        break;
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+void AmsBackendHappyHare::apply_path_sensor_reading_locked(const std::string& name,
+                                                           PathSensorState state) {
+    const auto key = path_sensor_key(name, system_info_, system_info_.current_slot, active_unit_);
+    if (!key) {
+        return;
+    }
+    PathSensorRecord& rec = path_sensor_records_[key->id];
+    rec.place = key->place;
+    rec.gate = key->gate;
+    rec.unit = key->unit;
+    rec.state = state;
+}
+
+std::optional<bool> AmsBackendHappyHare::path_sensor_expected_locked(PathSensorPlace place) const {
+    if (filament_pos_ < 0) {
+        return std::nullopt;
+    }
+    switch (place) {
+    case PathSensorPlace::HubOutput:
+        return filament_pos_ >= kPosHomedGate;
+    case PathSensorPlace::ExtruderEntry:
+        return filament_pos_ >= kPosHomedEntry;
+    case PathSensorPlace::Toolhead:
+        return filament_pos_ >= kPosHomedToolheadSensor;
+    default:
+        // A parked gate's position says nothing about its own entry and exit sensors.
+        return std::nullopt;
+    }
+}
+
+std::vector<PathSensor> AmsBackendHappyHare::path_sensors() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<std::string> homing_ids;
+    for (const auto& endstop : homing_endstops_) {
+        if (const auto key =
+                path_sensor_key(endstop, system_info_, system_info_.current_slot, active_unit_)) {
+            homing_ids.push_back(key->id);
+        }
+    }
+    // The selected gate's sensors are the active route's; others carry no expectation.
+    const int gate = system_info_.current_slot;
+    std::vector<PathSensor> out;
+    for (const auto& [id, rec] : path_sensor_records_) {
+        if (rec.gate >= slots_.slot_count()) {
+            continue;
+        }
+        PathSensor s;
+        s.id = id;
+        s.place = rec.place;
+        s.slot = rec.gate;
+        s.unit = rec.unit;
+        s.state = rec.state;
+        const bool on_route = rec.gate < 0 || rec.gate == gate;
+        if (on_route && gate >= 0) {
+            s.expected = path_sensor_expected_locked(rec.place);
+        }
+        s.can_toggle = is_v4_locked();
+        s.homing_target = std::find(homing_ids.begin(), homing_ids.end(), id) != homing_ids.end();
+        out.push_back(std::move(s));
+    }
+    // Lanes in gate order, then the shared sensors, each in path order.
+    std::stable_sort(out.begin(), out.end(), [](const PathSensor& a, const PathSensor& b) {
+        const bool a_shared = a.slot < 0;
+        const bool b_shared = b.slot < 0;
+        if (a_shared != b_shared) {
+            return b_shared;
+        }
+        if (a.slot != b.slot) {
+            return a.slot < b.slot;
+        }
+        if (a.place != b.place) {
+            return a.place < b.place;
+        }
+        return a.unit < b.unit;
+    });
+    return out;
+}
+
+AmsError AmsBackendHappyHare::set_path_sensor_enabled(const std::string& id, bool enabled) {
+    std::string cmd;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto it = path_sensor_records_.find(id);
+        if (it == path_sensor_records_.end()) {
+            return AmsErrorHelper::invalid_parameter("unknown sensor " + id);
+        }
+        if (!is_v4_locked()) {
+            return AmsErrorHelper::not_supported("sensor enable");
+        }
+        const PathSensorRecord& rec = it->second;
+        // MMU_SENSORS resolves a gate's sensor by its suffixed name, and a unit or toolhead
+        // sensor by its bare name within the UNIT it names.
+        switch (rec.place) {
+        case PathSensorPlace::LaneEntry:
+        case PathSensorPlace::LaneExit:
+            cmd = fmt::format("MMU_SENSORS SENSOR={} ENABLE={}", id, enabled ? 1 : 0);
+            break;
+        case PathSensorPlace::HubOutput:
+            cmd = fmt::format("MMU_SENSORS SENSOR=mmu_shared_exit UNIT={} ENABLE={}",
+                              std::max(rec.unit, 0), enabled ? 1 : 0);
+            break;
+        default: {
+            const int unit = std::max(unit_index_for_gate(system_info_, system_info_.current_slot),
+                                      std::max(active_unit_, 0));
+            cmd = fmt::format("MMU_SENSORS SENSOR={} UNIT={} ENABLE={}", id, unit, enabled ? 1 : 0);
+            break;
+        }
+        }
+    }
+    spdlog::info("[AMS HappyHare] {} sensor {}", enabled ? "Enabling" : "Disabling", id);
+    return execute_gcode(cmd);
 }
 
 void AmsBackendHappyHare::apply_mmu_drying_locked(const happy_hare::DryingDelta& drying) {

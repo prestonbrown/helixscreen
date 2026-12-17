@@ -132,6 +132,26 @@ MmuSensorsDelta read_sensors(const nlohmann::json& sensors) {
     if (const auto* pre_gate = json_util::find_member(sensors, "mmu_pre_gate")) {
         d.aggregate_pre_gate = pre_gate->is_boolean() && pre_gate->get<bool>();
     }
+    json_util::for_each_member(sensors, [&](const std::string& key, const nlohmann::json& value) {
+        d.readings.emplace_back(key, value.is_boolean() ? std::optional<bool>(value.get<bool>())
+                                                        : std::nullopt);
+    });
+    return d;
+}
+
+std::optional<HomingDelta> read_homing(const nlohmann::json& homing) {
+    HomingDelta d;
+    if (!homing.is_object()) {
+        return d; // null: no homing move runs
+    }
+    if (const auto* endstops = json_util::find_array(homing, "endstops")) {
+        for (const auto& e : *endstops) {
+            if (e.is_string()) {
+                d.endstops.push_back(e.get<std::string>());
+            }
+        }
+    }
+    d.triggered = ams::read_field<bool>(homing, "triggered").value_or(true);
     return d;
 }
 
@@ -565,6 +585,78 @@ std::optional<float> read_config_number(const nlohmann::json* v) {
     return std::nullopt;
 }
 
+std::optional<PathSensorName> classify_sensor_name(std::string_view name) {
+    PathSensorName out;
+    if (const auto colon = name.find(':'); colon != std::string_view::npos) {
+        out.prefix = std::string(name.substr(0, colon));
+        name.remove_prefix(colon + 1);
+    }
+    struct Base {
+        std::string_view name;
+        PathSensorPlace place;
+        bool per_gate;
+    };
+    // v4 names first; v3's mmu_pre_gate / mmu_gear / mmu_gate are the same sensors.
+    static constexpr Base kBases[] = {
+        {"mmu_entry", PathSensorPlace::LaneEntry, true},
+        {"mmu_pre_gate", PathSensorPlace::LaneEntry, true},
+        {"mmu_exit", PathSensorPlace::LaneExit, true},
+        {"mmu_gear", PathSensorPlace::LaneExit, true},
+        {"mmu_shared_exit", PathSensorPlace::HubOutput, false},
+        {"mmu_gate", PathSensorPlace::HubOutput, false},
+        {"extruder", PathSensorPlace::ExtruderEntry, false},
+        {"toolhead", PathSensorPlace::Toolhead, false},
+    };
+    for (const Base& base : kBases) {
+        if (name == base.name) {
+            out.place = base.place;
+            return out;
+        }
+        if (!base.per_gate || name.size() <= base.name.size() + 1 ||
+            name.substr(0, base.name.size()) != base.name || name[base.name.size()] != '_') {
+            continue;
+        }
+        const std::string_view suffix = name.substr(base.name.size() + 1);
+        if (!std::all_of(suffix.begin(), suffix.end(),
+                         [](char c) { return c >= '0' && c <= '9'; })) {
+            continue;
+        }
+        const auto gate = tio::parse_leading<int>(std::string(suffix));
+        if (!gate || *gate < 0) {
+            return std::nullopt;
+        }
+        out.place = base.place;
+        out.gate = *gate;
+        return out;
+    }
+    return std::nullopt;
+}
+
+std::vector<SensorObjectReading> parse_path_sensor_objects(const nlohmann::json& params) {
+    std::vector<SensorObjectReading> readings;
+    if (!params.is_object()) {
+        return readings;
+    }
+    constexpr std::string_view prefix = "filament_switch_sensor ";
+    json_util::for_each_member(params, [&](const std::string& key, const nlohmann::json& value) {
+        if (key.rfind(prefix, 0) != 0 || !value.is_object()) {
+            return;
+        }
+        const std::string name = key.substr(prefix.size());
+        if (!classify_sensor_name(name)) {
+            return;
+        }
+        SensorObjectReading r;
+        r.name = name;
+        r.detected = ams::read_field<bool>(value, "filament_detected");
+        r.enabled = ams::read_field<bool>(value, "enabled");
+        if (r.detected || r.enabled) {
+            readings.push_back(std::move(r));
+        }
+    });
+    return readings;
+}
+
 std::vector<EntrySensorReading> parse_entry_sensor_objects(const nlohmann::json& params) {
     std::vector<EntrySensorReading> readings;
     if (!params.is_object()) {
@@ -765,6 +857,9 @@ MmuStatusDelta parse_mmu_status(const nlohmann::json& mmu) {
 
     if (const auto* sensors = json_util::find_object(mmu, "sensors")) {
         d.sensors = read_sensors(*sensors);
+    }
+    if (const auto* homing = json_util::find_member(mmu, "homing")) {
+        d.homing = read_homing(*homing);
     }
 
     if (auto* it = helix::json_util::find_array(mmu, "drying")) {

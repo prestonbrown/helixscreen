@@ -913,6 +913,74 @@ bool AmsBackendAfc::load_sensor_at_hub(int slot_index) const {
     return false;
 }
 
+std::vector<PathSensor> AmsBackendAfc::path_sensors() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<PathSensor> out;
+    const auto state = [](bool reads) {
+        return reads ? PathSensorState::Triggered : PathSensorState::Empty;
+    };
+    for (int i = 0; i < system_info_.total_slots; ++i) {
+        const std::string lane = slots_.name_of(i);
+        const auto sensors = lane_sensors_.find(lane);
+        if (lane.empty() || sensors == lane_sensors_.end()) {
+            continue;
+        }
+        const AmsUnit* unit = system_info_.unit_for_slot(i);
+        PathSensor s;
+        s.slot = i;
+        s.unit = unit ? unit->unit_index : -1;
+        if (lane_has_prep_switch(unit_infos_, lane)) {
+            s.id = lane + "_prep";
+            s.place = PathSensorPlace::LaneEntry;
+            s.state = state(sensors->second.prep);
+            out.push_back(s);
+        }
+        s.id = lane + "_load";
+        s.place = PathSensorPlace::LaneExit;
+        s.state = state(sensors->second.load);
+        out.push_back(s);
+    }
+    for (const AmsUnit& unit : system_info_.units) {
+        if (unit.has_hub_sensor) {
+            PathSensor s;
+            s.id = "hub@" + std::to_string(unit.unit_index);
+            s.place = PathSensorPlace::HubOutput;
+            s.unit = unit.unit_index;
+            s.state = state(unit.hub_sensor_triggered);
+            out.push_back(s);
+        }
+    }
+    // With several heads, each head's sensors are on only its own lanes' routes.
+    const bool one_head = extruder_sensors_.size() == 1;
+    std::vector<std::string> heads;
+    for (const auto& entry : extruder_sensors_) {
+        heads.push_back(entry.first);
+    }
+    std::sort(heads.begin(), heads.end());
+    for (const std::string& head : heads) {
+        const AfcExtruderSensors& e = extruder_sensors_.at(head);
+        PathSensor s;
+        s.shared_route = one_head;
+        if (e.start_sensor_fitted.value_or(false)) {
+            s.id = head + "_tool_start";
+            s.place = PathSensorPlace::ExtruderEntry;
+            s.state = state(e.tool_start);
+            out.push_back(s);
+        }
+        if (e.end_sensor_fitted.value_or(false)) {
+            s.id = head + "_tool_end";
+            s.place = PathSensorPlace::ToolEnd;
+            s.state = state(e.tool_end);
+            out.push_back(s);
+        }
+    }
+    return out;
+}
+
+AmsError AmsBackendAfc::set_path_sensor_enabled(const std::string& /*id*/, bool /*enabled*/) {
+    return AmsErrorHelper::not_supported("sensor enable");
+}
+
 bool AmsBackendAfc::names_extruder_unlocked(const std::string& lane_extruder,
                                             const std::string& section) const {
     // A lane names its extruder by Klipper name, resolved when its frame arrived;
