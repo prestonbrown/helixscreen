@@ -56,6 +56,7 @@ class BufferStatusModal : public Modal {
     friend class BufferStatusModalProbe;
 
     static void init_subjects();
+    static void on_flow_info_clicked(lv_event_t* e);
     /// Write the modal's subjects for one unit's buffer, and return the
     /// reading the slider draws.
     helix::BufferReading populate(const helix::AmsSystemInfo& info, int effective_unit);

@@ -317,10 +317,13 @@ AmsSystemInfo AmsBackendHappyHare::get_system_info() const {
     std::lock_guard<std::mutex> lock(mutex_);
 
     if (!slots_.is_initialized()) {
-        return system_info_;
+        AmsSystemInfo bare = system_info_;
+        bare.pending_spool_expires_at = pending_spool_expires_at_locked();
+        return bare;
     }
 
     auto info = slots_.build_system_info(system_info_);
+    info.pending_spool_expires_at = pending_spool_expires_at_locked();
 
     // drying_state is one entry per gate across every unit; a short list leaves the
     // gates past its end Idle.
@@ -1411,18 +1414,21 @@ void AmsBackendHappyHare::apply_mmu_telemetry_locked(const happy_hare::MmuTeleme
         system_info_.pending_spool_id = *t.pending_spool_id;
         spdlog::trace("[AMS HappyHare] Pending spool ID: {}", system_info_.pending_spool_id);
     }
-    // 4.3 pending_spool_id_timeout is a reactor time; the reactor clock turns it
-    // into wall time.
+    // 4.3 pending_spool_id_timeout is a reactor time, sent once; it turns
+    // into wall time when read, once some frame has carried the clock.
     if (t.pending_spool_id_timeout) {
-        const auto left = reactor_seconds_until_locked(t.pending_spool_id_timeout);
-        system_info_.pending_spool_expires_at =
-            left ? static_cast<int64_t>(now_fn_()) + static_cast<int64_t>(std::lround(*left)) : 0;
+        pending_spool_deadline_ = *t.pending_spool_id_timeout;
     } else if (t.pending_spool_id_timeout_null) {
-        system_info_.pending_spool_expires_at = 0;
+        pending_spool_deadline_.reset();
     }
+}
+
+int64_t AmsBackendHappyHare::pending_spool_expires_at_locked() const {
     if (system_info_.pending_spool_id <= 0) {
-        system_info_.pending_spool_expires_at = 0;
+        return 0;
     }
+    const auto left = reactor_seconds_until_locked(pending_spool_deadline_);
+    return left ? static_cast<int64_t>(now_fn_()) + static_cast<int64_t>(std::lround(*left)) : 0;
 }
 
 void AmsBackendHappyHare::apply_mmu_sensors_locked(const happy_hare::MmuStatusDelta& delta) {

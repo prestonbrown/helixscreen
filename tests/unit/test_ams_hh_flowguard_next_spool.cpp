@@ -186,6 +186,19 @@ TEST_CASE_METHOD(HhFourGatesWithClient,
     CHECK(helper.get_system_info().pending_spool_expires_at == 0);
 }
 
+TEST_CASE_METHOD(HhFourGatesWithClient,
+                 "A pending spool's timeout that arrives before Klipper's clock still lapses",
+                 "[ams][happy_hare][next_spool]") {
+    HappyHareTestAccess::now_fn(helper) = [] { return std::time_t{1'700'000'000}; };
+
+    // Moonraker sends the timeout once; the frame carrying it has no eventtime.
+    feed_params(helper,
+                {{"mmu", {{"pending_spool_id", 12}, {"pending_spool_id_timeout", 1300.0}}}});
+    feed_at(helper, {{"mmu", {{"spoolman_support", "push"}}}}, 1000.0);
+
+    CHECK(helper.get_system_info().pending_spool_expires_at == 1'700'000'300);
+}
+
 TEST_CASE_METHOD(HhFourGatesWithClient, "Happy Hare's TD-1 scan lands on its gate as a measurement",
                  "[ams][happy_hare][td1]") {
     feed_params(helper, {{"mmu",
