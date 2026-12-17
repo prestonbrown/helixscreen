@@ -274,6 +274,7 @@ std::vector<std::string> read_config_list(const nlohmann::json* v) {
 
 MachineUnit read_machine_unit(const nlohmann::json& settings, const nlohmann::json& fields) {
     MachineUnit u;
+    u.name = read_string_member(fields, "name");
     u.display_name = read_string_member(fields, "display_name");
     // Live unit_N fields say `vendor`; an old [mmu_machine] section says `mmu_vendor`.
     u.vendor = read_string_member(fields, "vendor");
