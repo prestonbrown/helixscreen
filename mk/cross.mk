@@ -991,7 +991,10 @@ ensure-ccache-dir = @mkdir -p "$(DOCKER_CCACHE_BASE)/$(1)"
 # already under $(CURDIR).
 WORKTREE_LIB_REAL := $(sort $(foreach e,$(wildcard lib/*),\
     $(if $(findstring $(CURDIR)/,$(realpath $(e))/),,$(patsubst %/,%,$(dir $(realpath $(e)))))))
-DOCKER_WORKTREE_MOUNT := $(foreach p,$(WORKTREE_LIB_REAL),-v "$(p)":"$(p)")
+# A build/ symlink onto another drive (HELIX_BUILD_ROOT) dangles the same way:
+# mount its real directory at its own path.
+BUILD_DIR_REAL := $(shell scripts/build-dir-mount.sh "$(CURDIR)")
+DOCKER_WORKTREE_MOUNT := $(foreach p,$(WORKTREE_LIB_REAL) $(BUILD_DIR_REAL),-v "$(p)":"$(p)")
 
 # Build provenance. The same mount boundary hides the git metadata: a worktree's
 # .git is a FILE reading "gitdir: $(MAIN)/.git/worktrees/<name>", and that path

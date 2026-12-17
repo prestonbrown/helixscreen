@@ -293,3 +293,33 @@ PY
     [ "$status" -eq 0 ]
     [[ "$output" == *'remote_control'* ]]
 }
+
+# --- a build/ symlink onto another drive resolves inside the container -------
+
+@test "the docker context mounts a build/ symlink's real directory, and nothing for a real dir" {
+    tmp="$BATS_TEST_TMPDIR/tree"
+    mkdir -p "$tmp/real-scratch" "$tmp/plain/build"
+    mkdir -p "$tmp/linked"
+    ln -s "$tmp/real-scratch" "$tmp/linked/build"
+    run ./scripts/build-dir-mount.sh "$tmp/linked"
+    [ "$status" -eq 0 ]
+    [ "$output" = "$tmp/real-scratch" ]
+    run ./scripts/build-dir-mount.sh "$tmp/plain"
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+    run ./scripts/build-dir-mount.sh "$tmp/nothing-here"
+    [ -z "$output" ]
+}
+
+@test "DOCKER_HOST_CONTEXT in a tree with a build/ symlink carries -v for its target" {
+    tmp="$BATS_TEST_TMPDIR/ctx"
+    mkdir -p "$tmp/scratch" "$tmp/scripts"
+    cp scripts/build-dir-mount.sh "$tmp/scripts/"
+    ln -s "$tmp/scratch" "$tmp/build"
+    printf 'include %s/mk/cross.mk\nshow:\n\t@echo "$(DOCKER_HOST_CONTEXT)"\n' "$PWD" > "$tmp/probe.mk"
+    run make --no-print-directory -s -C "$tmp" -f probe.mk show
+    [[ "$output" == *"-v $tmp/scratch:$tmp/scratch"* ]] || { echo "$output" >&2; return 1; }
+    rm "$tmp/build"; mkdir "$tmp/build"
+    run make --no-print-directory -s -C "$tmp" -f probe.mk show
+    [[ "$output" != *"$tmp/scratch"* ]]
+}
