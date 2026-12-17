@@ -13,7 +13,6 @@
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
-#include "runtime_config.h"
 
 #include <spdlog/spdlog.h>
 
@@ -1116,9 +1115,9 @@ namespace {
 constexpr int kHappyHarePrintChanges = 4;
 } // namespace
 
-void MoonrakerClientMock::Impl::happy_hare_begin_print() {
+void MoonrakerClientMock::Impl::happy_hare_begin_print(bool play_toolchanges) {
     hh_print_changes_issued_.store(-1);
-    if (!happy_hare_drives() || !get_runtime_config()->mock_auto_start_print) {
+    if (!happy_hare_drives() || !play_toolchanges) {
         return;
     }
     {
