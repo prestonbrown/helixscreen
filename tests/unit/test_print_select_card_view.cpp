@@ -201,7 +201,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     const auto restored = card_gradients();
     const std::set<const void*> distinct(restored.begin(), restored.end());
     CHECK(distinct.size() == 1);
-    CHECK(distinct.count(nullptr) == 0);
+    REQUIRE(distinct.count(nullptr) == 0);
     const auto* buf = static_cast<const lv_draw_buf_t*>(restored.front());
     CHECK(buf->header.w == 160);
     CHECK(buf->header.h == 200);
