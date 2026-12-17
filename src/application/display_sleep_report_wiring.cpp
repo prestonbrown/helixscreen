@@ -32,9 +32,11 @@ bool printer_takes_gcode(PrinterState& state) {
                static_cast<int>(KlippyState::READY);
 }
 
-SleepReportFeed::SleepReportFeed(display_report::SleepReporter& reporter, PrinterState& state)
-    : reporter_(reporter), state_(state) {
-    reporter_.on_printer_changed();
+SleepReportFeed::SleepReportFeed(display_report::SleepReporter& reporter, PrinterState& state,
+                                 const std::string& printer_id)
+    : reporter_(reporter), state_(state), lifetime_(state.get_subjects_lifetime()) {
+    reporter_.on_printer_changed(printer_id);
+    // Both observers fire once on registration, which pays a wake owed to this printer.
     auto& net = state.network_state();
     klippy_observer_ = ui::observe<int>(
         net.get_klippy_state_subject(), this, [](SleepReportFeed* self, int) { self->on_change(); },
@@ -42,6 +44,11 @@ SleepReportFeed::SleepReportFeed(display_report::SleepReporter& reporter, Printe
     connection_observer_ = ui::observe<int>(
         net.get_printer_connection_state_subject(), this,
         [](SleepReportFeed* self, int) { self->on_change(); }, state.get_subjects_lifetime());
+}
+
+bool SleepReportFeed::follows(PrinterState& state) const {
+    return &state == &state_ && lifetime_ == state.get_subjects_lifetime() && lifetime_ &&
+           *lifetime_;
 }
 
 void SleepReportFeed::on_change() {
@@ -61,9 +68,13 @@ class DisplaySleepReportWiring {
             [this](bool sleeping) { reporter_.on_display_sleep(sleeping); });
     }
 
-    void bind(PrinterState& state) {
+    void bind(PrinterState& state, const std::string& printer_id) {
         feed_.reset();
-        feed_.emplace(reporter_, state);
+        feed_.emplace(reporter_, state, printer_id);
+    }
+
+    [[nodiscard]] bool follows(PrinterState& state) const {
+        return feed_ && feed_->follows(state);
     }
 
   private:
@@ -128,8 +139,12 @@ void wire_display_sleep_report(::DisplayManager& display) {
     wiring().attach(display);
 }
 
-void bind_display_sleep_report(PrinterState& state) {
-    wiring().bind(state);
+void bind_display_sleep_report(PrinterState& state, const std::string& printer_id) {
+    wiring().bind(state, printer_id);
+}
+
+bool display_sleep_report_follows(PrinterState& state) {
+    return wiring().follows(state);
 }
 
 } // namespace helix
