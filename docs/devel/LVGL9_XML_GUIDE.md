@@ -966,16 +966,20 @@ its siblings. HelixScreen closes that gap in one place:
 
 Regression cover: `tests/unit/test_label_one_line.cpp`.
 
-#### Keeping identifiers whole: `wrap_at_spaces`
+#### Where a label wraps, and `wrap_at_spaces`
 
-LVGL wraps at every character in `LV_TXT_BREAK_CHARS` (`" ,.;:-_)]}"`), so a
-wrapping label splits `[save_variables]` into `[save_` and `variables]`, and
-`HELIX_MATERIAL_OFFSET` at any underscore. Text that names a Klipper section, a
-macro or a path sets `wrap_at_spaces="true"` instead of being reworded:
+`LV_TXT_BREAK_CHARS` in `lv_conf.h` (and the K-Touch's copy) is `" -"`: every
+wrapping label breaks only at spaces and hyphens. A number (`3.00 mm`), a version
+(`v1.2.3`), a time (`12:30`) or an identifier (`[save_variables]`,
+`flowguard_max_relief`) stays whole, which matters most for firmware text the
+screen shows as it comes.
+
+A label that must not split at a hyphen either, such as a package name or a path
+with one, sets `wrap_at_spaces="true"`:
 
 ```xml
 <text_body width="100%" long_mode="wrap" wrap_at_spaces="true"
-           text="This printer has no [save_variables] store yet."/>
+           text="This needs klipper-toolchanger installed."/>
 ```
 
 - Lines break only at spaces and new lines. A word wider than the whole label
