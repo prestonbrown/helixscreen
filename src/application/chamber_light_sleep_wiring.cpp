@@ -24,6 +24,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include <optional>
+
 namespace helix {
 
 namespace {
@@ -46,11 +48,6 @@ bool chamber_light_off() {
     return !light.empty() && leds.device_state(light).power == led::PowerState::Off;
 }
 
-bool klippy_ready() {
-    return lv_subject_get_int(get_printer_state().network_state().get_klippy_state_subject()) ==
-           static_cast<int>(KlippyState::READY);
-}
-
 /// The firmware's own sleep handling (light_hold::SleepReporter) and the follower with its
 /// one-shot LVGL timer, which exists only between a sleep and the wake or switch-off that
 /// ends it, so an idle display wakes the main loop for nothing.
@@ -66,15 +63,6 @@ class ChamberLightSleepWiring {
             reporter_.on_display_sleep(sleeping);
             follower_.on_display_sleep(sleeping);
         });
-        auto& ps = get_printer_state();
-        klippy_observer_ = ui::observe<int>(
-            ps.network_state().get_klippy_state_subject(), this,
-            [](ChamberLightSleepWiring* self, int state) {
-                if (state == static_cast<int>(KlippyState::READY)) {
-                    self->reporter_.on_klippy_ready();
-                }
-            },
-            ps.get_subjects_lifetime());
         auto& settings = DisplaySettingsManager::instance();
         if (settings.are_subjects_initialized()) {
             setting_observer_ = ui::observe<int>(
@@ -82,6 +70,11 @@ class ChamberLightSleepWiring {
                 [](ChamberLightSleepWiring* self, int) { self->follower_.on_setting_changed(); },
                 settings.get_subjects_lifetime());
         }
+    }
+
+    void bind(PrinterState& state) {
+        feed_.reset();
+        feed_.emplace(reporter_, state);
     }
 
   private:
@@ -98,7 +91,7 @@ class ChamberLightSleepWiring {
             [] { return printer_busy(); },
             [] { return light_held(); },
             [] { return chamber_light_off(); },
-            [] { return klippy_ready(); },
+            [] { return printer_takes_gcode(get_printer_state()); },
             [](const std::string& gcode) {
                 IMoonrakerAPI* api = get_moonraker_api();
                 IMoonrakerClient* client = get_moonraker_client();
@@ -166,16 +159,50 @@ class ChamberLightSleepWiring {
     led::ChamberLightSleepFollower follower_;
     lv_timer_t* timer_ = nullptr;
     ObserverGuard setting_observer_;
-    ObserverGuard klippy_observer_;
+    std::optional<SleepReportFeed> feed_;
 };
+
+/// Lives for the process: the display's callback list reaches it, and the timer dies
+/// with lv_deinit().
+ChamberLightSleepWiring& wiring() {
+    static ChamberLightSleepWiring instance;
+    return instance;
+}
 
 } // namespace
 
+bool printer_takes_gcode(PrinterState& state) {
+    auto& net = state.network_state();
+    return lv_subject_get_int(net.get_printer_connection_state_subject()) ==
+               static_cast<int>(ConnectionState::CONNECTED) &&
+           lv_subject_get_int(net.get_klippy_state_subject()) ==
+               static_cast<int>(KlippyState::READY);
+}
+
+SleepReportFeed::SleepReportFeed(light_hold::SleepReporter& reporter, PrinterState& state)
+    : reporter_(reporter), state_(state) {
+    reporter_.on_printer_changed();
+    auto& net = state.network_state();
+    klippy_observer_ = ui::observe<int>(
+        net.get_klippy_state_subject(), this, [](SleepReportFeed* self, int) { self->on_change(); },
+        state.get_subjects_lifetime());
+    connection_observer_ = ui::observe<int>(
+        net.get_printer_connection_state_subject(), this,
+        [](SleepReportFeed* self, int) { self->on_change(); }, state.get_subjects_lifetime());
+}
+
+void SleepReportFeed::on_change() {
+    if (printer_takes_gcode(state_)) {
+        reporter_.on_printer_ready();
+    }
+}
+
 void wire_chamber_light_sleep(DisplayManager& display) {
-    // Lives for the process: the display's callback list reaches it, and the timer dies
-    // with lv_deinit().
-    static ChamberLightSleepWiring wiring;
-    wiring.attach(display);
+    wiring().attach(display);
+}
+
+void bind_chamber_light_sleep(PrinterState& state) {
+    wiring().bind(state);
 }
 
 } // namespace helix
