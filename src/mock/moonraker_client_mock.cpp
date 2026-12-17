@@ -1897,7 +1897,7 @@ bool MoonrakerClientMock::Impl::start_print_internal(const std::string& filename
             happy_hare_load_tool_now(dominant);
         }
     }
-    happy_hare_begin_print();
+    happy_hare_begin_print(get_runtime_config()->mock_auto_start_print);
 
     // Set temperature targets for preheat
     double nozzle_target, bed_target;

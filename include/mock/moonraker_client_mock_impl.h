@@ -1044,9 +1044,10 @@ class MoonrakerClientMock::Impl {
     [[nodiscard]] nlohmann::json happy_hare_config_sections() const;
     /// A print's starting tool, loaded at once (no-op unless Happy Hare runs).
     void happy_hare_load_tool_now(int tool);
-    /// A print starts: under HELIX_MOCK_AUTO_PRINT the sim expects kHappyHarePrintChanges
-    /// changes after the first tool and plays them through the print (service below).
-    void happy_hare_begin_print();
+    /// A print starts. With @p play_toolchanges (HELIX_MOCK_AUTO_PRINT) the sim expects
+    /// kHappyHarePrintChanges changes after the first tool and plays them through the
+    /// print (service below).
+    void happy_hare_begin_print(bool play_toolchanges);
     /// Issue the print's next T<n> once progress reaches its share of the print.
     void service_happy_hare_toolchanges();
     /// HELIX_MOCK_OPENAMS_UNITS=shared: an AMS HT and an AMS 2 Pro on one lane.
