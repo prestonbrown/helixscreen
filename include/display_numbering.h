@@ -280,6 +280,22 @@ std::string lane_label(LaneNoun noun, int index);
 std::string tool_lane_label(LaneNoun noun, ToolNumberStyle style, int index);
 
 /**
+ * @brief tool_lane_label() scoped to its unit when @p unit_display_name names one.
+ *
+ * lane_label(noun, unit_display_name, index) for a lane that may be a tool.
+ */
+std::string tool_lane_label(LaneNoun noun, ToolNumberStyle style,
+                            std::string_view unit_display_name, int index);
+
+/**
+ * @brief tool_lane_label()'s number alone, for a chip: "T0" for a tool in Gcode
+ *        style, else lane_number_text().
+ *
+ * @return empty when @p index is negative
+ */
+std::string tool_lane_number_text(LaneNoun noun, ToolNumberStyle style, int index);
+
+/**
  * @brief The refusal a Clear Spool shows when the lane feeds the active print.
  *
  * One sentence for both surfaces that can raise it (the context menu's
@@ -415,6 +431,12 @@ ToolNumberStyle tool_number_style_with_setting(ToolNumberStyle backend_hint);
 
 /// @brief tool_lane_label() under active_tool_number_style(): a lane label on a screen.
 std::string active_tool_lane_label(LaneNoun noun, int index);
+
+/// @brief tool_lane_label() with a unit name, under active_tool_number_style().
+std::string active_tool_lane_label(LaneNoun noun, std::string_view unit_display_name, int index);
+
+/// @brief tool_lane_number_text() under active_tool_number_style(): a chip's number.
+std::string active_tool_lane_number_text(LaneNoun noun, int index);
 
 /// @brief tool_badge_label() under active_tool_number_style(): the nozzle badge text.
 std::string active_tool_badge_label(std::string_view name, int index);

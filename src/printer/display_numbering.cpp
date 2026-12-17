@@ -225,10 +225,31 @@ std::string lane_label(LaneNoun noun, int index) {
     return noun_text(noun) + " " + std::to_string(n);
 }
 
+namespace {
+bool lane_is_gcode_tool(LaneNoun noun, ToolNumberStyle style) {
+    return (noun == LaneNoun::Tool || noun == LaneNoun::Toolhead) &&
+           style == ToolNumberStyle::Gcode;
+}
+} // namespace
+
 std::string tool_lane_label(LaneNoun noun, ToolNumberStyle style, int index) {
-    if ((noun == LaneNoun::Tool || noun == LaneNoun::Toolhead) && style == ToolNumberStyle::Gcode)
-        return tool_label(index);
+    if (lane_is_gcode_tool(noun, style))
+        return tool_label(index); // HEAD_LABEL_OK: a lane that is a tool, named, never mounted
     return lane_label(noun, index);
+}
+
+std::string tool_lane_label(LaneNoun noun, ToolNumberStyle style,
+                            std::string_view unit_display_name, int index) {
+    const std::string body = tool_lane_label(noun, style, index);
+    if (unit_display_name.empty() || body.empty())
+        return body;
+    return unit_scoped_label(unit_display_name, body);
+}
+
+std::string tool_lane_number_text(LaneNoun noun, ToolNumberStyle style, int index) {
+    if (lane_is_gcode_tool(noun, style))
+        return tool_label(index); // HEAD_LABEL_OK: a lane that is a tool, named, never mounted
+    return lane_number_text(index);
 }
 
 std::string clear_spool_blocked_hint(LaneNoun noun, int index) {
@@ -337,6 +358,14 @@ ToolNumberStyle active_tool_number_style() {
 
 std::string active_tool_lane_label(LaneNoun noun, int index) {
     return tool_lane_label(noun, active_tool_number_style(), index);
+}
+
+std::string active_tool_lane_label(LaneNoun noun, std::string_view unit_display_name, int index) {
+    return tool_lane_label(noun, active_tool_number_style(), unit_display_name, index);
+}
+
+std::string active_tool_lane_number_text(LaneNoun noun, int index) {
+    return tool_lane_number_text(noun, active_tool_number_style(), index);
 }
 
 std::string active_tool_badge_label(std::string_view name, int index) {
