@@ -257,7 +257,7 @@ struct LiveHarness {
         state.init_subjects(false);
         set_socket(ConnectionState::CONNECTED);
         set_klippy(KlippyState::READY);
-        feed.emplace(reporter, state);
+        feed.emplace(reporter, state, "alpha");
         settle();
     }
     ~LiveHarness() {
@@ -339,12 +339,51 @@ TEST_CASE("display sleep report: a wake owed to one printer is not sent to the n
     h.reporter.on_display_sleep(false);
     REQUIRE(h.sent == std::vector<std::string>{"SLEEP"});
 
-    // The next printer's session starts its own feed.
-    h.feed.emplace(h.reporter, h.state);
+    // The next session is another printer's.
+    h.feed.emplace(h.reporter, h.state, "beta");
     h.set_socket(ConnectionState::CONNECTED);
+    CHECK(h.sent == std::vector<std::string>{"SLEEP"});
     h.reporter.on_display_sleep(true);
     h.reporter.on_display_sleep(false);
     CHECK(h.sent == std::vector<std::string>{"SLEEP", "SLEEP", "WAKE"});
+}
+
+TEST_CASE("display sleep report: a rebuilt session of the same printer still gets its wake",
+          "[display_sleep_report]") {
+    // Reconnecting the same printer from the picker rebuilds the session: its
+    // subjects are torn down and made again under a live feed.
+    LiveHarness h;
+    h.reporter.on_display_sleep(true);
+    h.set_socket(ConnectionState::RECONNECTING);
+    h.reporter.on_display_sleep(false);
+    REQUIRE(h.sent == std::vector<std::string>{"SLEEP"});
+
+    h.state.deinit_subjects();
+    h.state.init_subjects(false);
+    h.set_socket(ConnectionState::CONNECTED);
+    h.set_klippy(KlippyState::READY);
+    REQUIRE(h.sent == std::vector<std::string>{"SLEEP"});
+
+    // The rebuilt session's discovery binds a feed for the same printer.
+    h.feed.emplace(h.reporter, h.state, "alpha");
+    h.settle();
+    CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
+}
+
+TEST_CASE("display sleep report: a wake waits for discovery to name the firmware",
+          "[display_sleep_report]") {
+    // Mid-rebuild the printer's objects are not known yet, so there is no wake G-code.
+    Harness h;
+    h.sleep_cmd = "SLEEP";
+    h.wake_cmd = "WAKE";
+    h.reporter.on_display_sleep(true);
+    h.wake_cmd.clear();
+    h.reporter.on_display_sleep(false);
+    REQUIRE(h.sent == std::vector<std::string>{"SLEEP"});
+
+    h.wake_cmd = "WAKE";
+    h.reporter.on_printer_ready();
+    CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
 }
 
 TEST_CASE(
