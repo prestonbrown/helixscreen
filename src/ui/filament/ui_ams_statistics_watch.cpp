@@ -97,7 +97,12 @@ void update_statistics() {
     }
     s_seen = now;
     const int over = counters_over_limit(now);
+#if defined(HELIX_PLATFORM_ESP32)
+    // The Statistics screen is kept off the K-Touch image for size (#1918): its row stays hidden.
+    set_int(s_available, 0);
+#else
     set_int(s_available, now.available ? 1 : 0);
+#endif
     set_int(s_over, over);
     set_text(s_over_text, counters_over_text(over));
 }

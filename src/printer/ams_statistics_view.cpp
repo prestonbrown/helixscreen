@@ -10,6 +10,16 @@
 
 namespace helix {
 
+std::string counter_label_text(const MaintenanceCounter& counter) {
+    std::string out = lv_tr(counter.label.c_str());
+    if (!counter.scope.empty()) {
+        out += " (" + counter.scope + ")";
+    }
+    return out;
+}
+
+#if !defined(                                                                                      \
+    HELIX_PLATFORM_ESP32) // the Statistics screen is kept off the K-Touch image for size (#1918)
 namespace {
 
 std::string count_text(int64_t n) {
@@ -111,14 +121,6 @@ std::string lane_health_text(const LaneHealth& lane) {
     return out;
 }
 
-std::string counter_label_text(const MaintenanceCounter& counter) {
-    std::string out = lv_tr(counter.label.c_str());
-    if (!counter.scope.empty()) {
-        out += " (" + counter.scope + ")";
-    }
-    return out;
-}
-
 std::string counter_value_text(const MaintenanceCounter& counter) {
     if (counter.limit) {
         return fmt::format("{} / {}", counter.count, *counter.limit);
@@ -138,6 +140,7 @@ const char* counter_pill_variant(CounterState state) {
     }
     return "muted";
 }
+#endif // !HELIX_PLATFORM_ESP32
 
 std::string counters_over_text(int over) {
     if (over <= 0) {

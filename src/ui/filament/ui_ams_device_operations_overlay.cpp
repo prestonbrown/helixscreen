@@ -12,7 +12,10 @@
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_ams_lane_pull_out_modal.h"
 #include "ui_ams_recover_state_modal.h"
+#if !defined(                                                                                      \
+    HELIX_PLATFORM_ESP32) // the Statistics screen is kept off the K-Touch image for size (#1918)
 #include "ui_ams_statistics_overlay.h"
+#endif
 #include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
 #include "ui_modal.h"
@@ -340,7 +343,9 @@ void AmsDeviceOperationsOverlay::register_callbacks() {
          }},
         {"on_ams_statistics_clicked",
          [](lv_event_t*) {
+#if !defined(HELIX_PLATFORM_ESP32) // the firmware hides the row: no Statistics screen there
              get_ams_statistics_overlay().show(get_ams_device_operations_overlay().parent_screen_);
+#endif
          }},
     });
 }

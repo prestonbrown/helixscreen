@@ -459,3 +459,4 @@ src/ui/calibration/ui_touch_calibration_overlay.cpp  # GT911 needs no calibratio
 src/ui/components/ui_markdown.cpp  # <ui_markdown> appears only in update_notify_modal and telemetry_info_modal, two screens the firmware never opens (scripts/esp32_xml_exempt_screens.txt)
 src/plugin/lua_bind_dryer.cpp  # not in the v1 Core+AMS cut
 src/ui/ui_tap_audit.cpp  # tap telemetry: hashes the build-generated ui_xml name list, and the firmware sends no telemetry
+src/ui/filament/ui_ams_statistics_overlay.cpp  # kept off the K-Touch image for size: a management screen (#1918)
