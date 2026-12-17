@@ -1,0 +1,206 @@
+# K-Touch recovery app and single-slot layout
+
+Ships in 1.2.0-beta.1. Branch `feature/ktouch-recovery-app`, built in CI as `train/ktouch-recovery-app`.
+
+## Goal
+
+Grow the K-Touch app slot from 6.5 MB to 11.5 MB by replacing the two A/B app slots with one large
+app slot (`ota_0`) and a small recovery app in the `factory` partition. Recovery installs every
+update, brings WiFi up on a device that has none, and reinstalls a working release when an update
+fails to start. Nothing but USB ever writes the recovery partition, so it is always there to fall
+back to.
+
+## Layout
+
+The bootloader stays stock IDF and fits at 0x0 below the table at 0x8000, so the table, `nvs`,
+`otadata`, `storage` and `cfg` keep their offsets. Saved WiFi and settings survive a `@flash_args`
+reflash; the factory image (`write_flash 0x0`) still erases WiFi, and recovery then sets it up.
+
+| Name | Type | SubType | Offset | Size | |
+|---|---|---|---|---|---|
+| nvs | data | nvs | 0x9000 | 0x6000 | unchanged |
+| otadata | data | ota | 0xf000 | 0x2000 | unchanged |
+| phy_init | data | phy | 0x11000 | 0x1000 | unchanged |
+| recovery | app | factory | 0x20000 | 0x180000 (1.5 MB) | was the start of ota_0 |
+| ota_0 | app | ota_0 | 0x1a0000 | 0xb80000 (11.5 MB) | the HelixScreen app |
+| storage | data | spiffs | 0xd20000 | 0x2c0000 | unchanged |
+| cfg | data | spiffs | 0xfe0000 | 0x20000 | unchanged, ends at 0x1000000 |
+
+Budgets (slot minus 100 KiB, as `size_budget.json` does today): app 11,956,224 B (was 6,713,344);
+recovery 1,470,464 B. The recovery partition is sized before CI measured the recovery image; if it
+comes in well under 1 MB, shrink it to 0x140000 and give ota_0 the difference before beta.1 ships,
+since the table is fixed once it is in users' hands.
+
+## Boot flow
+
+The IDF bootloader picks the slot (`bootloader_utility_get_selected_boot_partition`, v5.5.5):
+
+- **otadata blank** (fresh USB flash, or the main app handing off an update): boots `factory`, the
+  recovery app.
+- **otadata selects ota_0, state NEW**: marks it PENDING_VERIFY and boots ota_0.
+- **ota_0 PENDING_VERIFY at boot** (the last start never confirmed): marks it ABORTED. With no other
+  valid entry it falls back to `factory`.
+- **ota_0 INVALID** (the app called `esp_ota_mark_app_invalid_rollback_and_reboot`, which
+  `esp_ota_check_rollback_is_possible` allows because `factory` holds a valid image): boots
+  `factory`.
+- **ota_0 selected but its image does not verify** (corrupt flash): `bootloader_utility_load_boot_image`
+  tries the lower slots, which is `factory`.
+
+The main app confirms itself exactly as it does today: `ota_health_confirm()` calls
+`esp_ota_mark_app_valid_cancel_rollback()` once its assets are mounted, and
+`ota_health_assets_unusable()` rolls back, now to recovery.
+
+Recovery decides what to do from four facts (`helix::recovery::plan`, `include/system/recovery_plan.h`,
+host-tested):
+
+| Install request in NVS | ota_0 image | ota_0 otadata state | Action |
+|---|---|---|---|
+| yes | any | any | Install the requested release |
+| no | does not verify | any | Reinstall |
+| no | verifies | ABORTED or INVALID | Reinstall (the image failed to start) |
+| no | verifies | no entry (blank otadata) | First boot after USB: set up WiFi if none is saved, then boot ota_0 |
+| no | verifies | NEW, PENDING_VERIFY or VALID | Boot ota_0 (recovery was started by hand) |
+
+WiFi comes before any download: with no saved network, recovery runs the setup portal first.
+
+**Reinstall** picks, in order: the last release recovery installed that the main app then
+confirmed (its signed-manifest entry is kept in NVS), unless that is the version that just failed;
+else the newest release on the saved channel, unless it is the version that failed; else the newest
+on `stable`. The version that just failed is retried once (a hash-checked rewrite repairs corrupt
+flash); after that recovery shows "Update failed. Reflash over USB" with the failed version and
+keeps retrying hourly.
+
+Recovery sets ota_0 bootable by erasing otadata (`esp_ota_set_boot_partition(factory)`) and then
+calling `esp_ota_set_boot_partition(ota_0)`, so otadata only ever holds the one ota_0 entry and a
+failed start always lands back on recovery.
+
+## Updates: the main app hands off to recovery
+
+The main app cannot write ota_0: it runs from it (`esp_ota_begin` refuses the running partition with
+`ESP_ERR_OTA_PARTITION_CONFLICT`, and its code is fetched from that flash through the cache). So:
+
+1. The main app checks the channel as today (`select_release`, signed manifest), refusing while a
+   print holds the printer or while its own image is still unconfirmed.
+2. It writes the install request to NVS (namespace `recovery`: channel, version, downgrade allowed),
+   then `esp_ota_set_boot_partition(factory)` and restarts.
+3. Recovery fetches the channel manifest again and verifies its signature itself (it never trusts
+   what the main app read), checks the served version is the requested one, streams the image into
+   ota_0 through `apply_image` (size and sha256 checked before ota_0 becomes bootable), records the
+   entry, clears the request, selects ota_0 and restarts.
+4. The new app boots PENDING_VERIFY, fetches its storage image through the existing asset recovery
+   if the release changed it, and confirms.
+
+Power loss, by step: during 1-2 nothing has changed (the request is written before otadata, and an
+orphan request just reinstalls the same version). After 2 the device always boots recovery until
+step 3 completes, because otadata is blank: a cut mid-download restarts the download from the
+request, which is cleared only after ota_0 is selected. A cut between "select ota_0" and the restart
+boots the new app normally. A cut during the new app's first start leaves it PENDING_VERIFY, so the
+next boot aborts it to recovery, which reinstalls it once and then falls back to the previous good
+release.
+
+The asset (`storage`) image stays the main app's job, as today: recovery writes only ota_0.
+
+## What recovery contains
+
+`firmware/helixscreen-recovery/`, a second ESP-IDF project sharing the main project's partition
+table, board header and display driver:
+
+- **Display**: `board_display_init()` (shared source, `num_fbs = 0`) with recovery's own
+  `on_bounce_empty` filling every line from a 1-bit, 800x480 canvas (48 KB) in internal RAM. The
+  panel is fed only from internal RAM, so it stays readable while flash is erased and written with
+  the cache off; reading PSRAM there crashed the main app once (bounce ISR through a shut DCache
+  bus). Text is LVGL's public-domain unscii-8 glyphs scaled 2x/3x, converted to a 96-glyph table by
+  `scripts/esp32_recovery_font.py`. No LVGL, no touch.
+- **WiFi STA**: credentials from NVS namespace `wifi`, keys `ssid` and `psk`, which is what the main
+  app's `WifiBackendEsp` reads and writes.
+- **Provisioning**: open SoftAP `HelixScreen-XXXX` (MAC-derived, like the main app's portal), an
+  HTTP form at 192.168.4.1 that scans for networks and takes SSID and password, writes them to
+  `wifi`/`ssid`,`psk`, and tests the join; a failed join returns to the form with the error.
+- **Fetch**: plain HTTP from the same mirror the main app uses (`CONFIG_HELIX_OTA_MIRROR_URL`,
+  `http://dl.helixscreen.org`), through `plain_tcp_transport` and `EspHttpSource`. Trust comes from
+  the minisign-signed channel manifest (`release_signature::verify_channel_manifest`, the same keys)
+  and the image's sha256 and size from it, exactly as the main app's updater checks them. No TLS:
+  see decision D1.
+- **Write**: `esp_ota_begin/write/end` into ota_0 via the shared `apply_image()`.
+- **Status screen**: title, one status line (joining WiFi, downloading 42%, verifying, restarting,
+  failed: reason), the installed and target versions, and the portal instructions when needed.
+
+## Shared code, no second copy of the update logic
+
+- The manifest, signature and image checks stay in `src/update/ota_update.cpp`,
+  `src/update/release_signature.cpp`, `src/core/sha256_util.cpp`, `src/core/json_utils.cpp`,
+  `src/core/version.cpp` and `lib/monocypher`. The main app keeps compiling them through
+  `app_srcs.txt`; recovery compiles the same files through its `recovery_core` component.
+- `select_release()` takes the image key to read (`app` today, `main` for the new layout).
+- New, shared, host-tested: `src/update/recovery_plan.cpp` (`include/system/recovery_plan.h`): the
+  table above, the reinstall choice, and the install request's encoding.
+- New ESP component `components/recovery_handoff` (in the main project's components dir; recovery
+  adds it through `EXTRA_COMPONENT_DIRS`): reads and writes the request and the install record in NVS,
+  and finds the recovery partition. Both apps use it.
+- `components/helixapp/esp_http_image_source.h`, `main/board_display.c`, `main/backlight_ramp.h` and
+  `boards/ktouch.h` are compiled or included by recovery from their current paths.
+
+## Manifest
+
+Old-layout firmware reads `assets.esp32-ktouch.app` and would write that image into one of its A/B
+slots. The new layout's app image is published as `helixscreen-esp32-ktouch-main-<tag>.bin` and
+listed as `assets.esp32-ktouch.main`; `app` is no longer published. An old-layout device then sees
+`NoBuild` and can only be moved over USB, which is how every user updates today anyway (over-the-air
+update is reachable only from the serial console). `storage` is unchanged. Touched: `generate-manifest.sh`,
+`check-esp32-manifest.sh`, the dl-worker's `ESP32_IMAGE_PATTERN` (`server/dl-worker/src/index.ts`) and its test.
+
+## Build, CI and release packaging
+
+- `esp32-build.yml` builds recovery first, then the main app, in the same container and ccache.
+- The main project adds the recovery image to its `flash` target at the `factory` offset
+  (`esptool_py_flash_target_image`), so `flash_args`, `idf.py flash` and the merged factory image all
+  carry it. Without a built recovery image the main build warns and leaves it out;
+  `esp32_package_release.sh` refuses to package a `flash_args` that lacks it.
+- Size gates: `check_esp32_size.py` runs on both images, each against its own `size_budget.json`
+  (`firmware/helixscreen-recovery/size_budget.json` for recovery).
+- The zip (`release-esp32-ktouch`) gains `helixscreen_recovery.bin` and the new table through
+  `flash_args`. Beside it: `helixscreen-esp32-ktouch-main-<tag>.bin` and the storage image.
+
+## Migration (user docs)
+
+`docs/user/guide/install-esp32.md` gets a "Moving to 1.2" section: the update to 1.2.0-beta.1 must be
+done over USB like every update so far, with the web flasher (Erase device unticked) or the easy
+installer; WiFi and settings are kept. After a factory-image flash or an erase, the panel opens the
+WiFi setup screen on first boot: join `HelixScreen-XXXX` and enter the network. From 1.2 on, updates
+can come over WiFi.
+
+## Bench test list (Preston's K-Touch, in order)
+
+1. **Flash**: USB flash the zip with `@flash_args` over a 1.1/alpha install. Expect recovery to show
+   briefly, then HelixScreen with the old WiFi network and settings.
+2. **First boot, no WiFi**: `erase_flash`, then flash the factory image. Expect the recovery screen
+   with `HelixScreen-XXXX`; join it from a phone, enter the network; expect the app to start and stay
+   connected.
+3. **Update**: serial console `ota <channel>` (or the on-screen check) on a dev-channel build with a
+   newer release served. Expect the restart into recovery, progress to 100%, a restart into the new
+   version, and `OTA image confirmed valid` in the log.
+4. **Power cut mid-download**: pull power at about 50%. Expect recovery on the next boot to restart
+   the download and finish.
+5. **Bad image falls back**: install a test build that aborts before `ota_health_confirm()`. Expect
+   two boots of it, then recovery reinstalling the previous good release.
+6. **Recovery reinstall of the same version**: corrupt ota_0 (`esptool write_flash 0x1a0000` of 4 KB
+   of zeros). Expect recovery to reinstall the same release.
+7. **Timing**: note the download and write time for an 11 MB-budget image (a full one is ~7 MB today).
+
+## Phases
+
+1. Layout, recovery app, handoff, manifest key, CI and packaging (this branch).
+2. Bench tests 1-7 on Preston's K-Touch.
+3. Release notes and the user doc section; then beta.1.
+
+## Decisions for Preston
+
+- **D1. Plain HTTP with signed manifests, not HTTPS, in recovery.** The brief said HTTPS. Recommend
+  plain HTTP: the main updater already relies on the minisign signature plus sha256, which HTTPS
+  adds nothing to; a TLS stack and CA bundle cost ~0.6 MB; and a CA bundle frozen in a partition
+  that is never updated would stop working when the mirror's certificate chain changes, years into
+  the device's life.
+- **D2. Recovery is never updated over the air in 1.2.** Recommend not now. The main app could
+  rewrite it (it is not running), but a cut mid-write leaves a device whose only fallback is broken;
+  revisit if recovery ever needs a fix in the field.
+- **D3. Recovery partition 1.5 MB**, shrunk to 1.25 MB if CI shows the image under ~1 MB.

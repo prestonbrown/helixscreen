@@ -77,12 +77,15 @@ struct Selection {
 /// the signature must hold for @p channel by @p keys (release_signature::verify_channel_manifest),
 /// the served version must differ from @p installed_version and be newer unless @p downgrade
 /// allows an older one, and the manifest's
-/// `assets.<board_key>.app` entry must name a `.bin` file with a sha256 and a size no larger
-/// than @p slot_bytes.
+/// `assets.<board_key>.<image_key>` entry must name a `.bin` file with a sha256 and a size no
+/// larger than @p slot_bytes. @p image_key names the image a board's flash layout takes: `app` for
+/// a two-slot board, `main` for the K-Touch's single app slot, so a board never selects an image
+/// built for the other layout.
 Selection select_release(std::string_view manifest, std::string_view minisig,
                          std::string_view channel, const release_signature::ChannelKeys& keys,
                          std::string_view installed_version, std::string_view board_key,
-                         std::uint64_t slot_bytes, DowngradePolicy downgrade);
+                         std::uint64_t slot_bytes, DowngradePolicy downgrade,
+                         std::string_view image_key = "app");
 
 /// `<mirror_base>/<channel>/manifest.json`; its signature is that plus ".minisig".
 std::string channel_manifest_url(std::string_view mirror_base, std::string_view channel);

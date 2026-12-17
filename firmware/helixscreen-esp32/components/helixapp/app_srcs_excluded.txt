@@ -272,6 +272,7 @@ src/update/update_gate.cpp  # not in the v1 Core+AMS cut
 src/update/helix_verify.cpp  # helix-verify's command line, an installer tool for Linux printers
 src/update/update_rollback.cpp  # the firmware updates by OTA; the in-app installer it backs is off the firmware
 src/update/upgrade_nudge.cpp  # not in the v1 Core+AMS cut
+src/update/recovery_plan.cpp  # the recovery app compiles it (firmware/helixscreen-recovery); the main app only hands off
 src/settings/wizard_step.cpp  # not in the v1 Core+AMS cut
 src/ui/notify/action_prompt_modal.cpp  # not in the v1 Core+AMS cut
 src/ui/gcode/gcode_viewer_loader.cpp  # G-code viewer file loading, compiled out with the viewer (HELIX_HAS_GCODE_VIEWER=0); its no-op API stays in ui_gcode_viewer.cpp
