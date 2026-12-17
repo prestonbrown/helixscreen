@@ -656,8 +656,9 @@ OperationStepModel AmsBackendToolChanger::get_operation_step_model(StepOperation
             if (run_heads.size() < 2 || tool < 0 || static_cast<size_t>(tool) >= run_heads.size()) {
                 return std::string();
             }
-            return fmt::format("{} ({}/{}): ", head_label(run_heads[static_cast<size_t>(tool)]),
-                               tool + 1, run_heads.size());
+            return fmt::format(
+                "{} ({}/{}): ", head_label_locked(run_heads[static_cast<size_t>(tool)]), tool + 1,
+                run_heads.size());
         };
         int index = 0;
         for (const auto& row : helix::mount_feed::bar_rows(load, run_tools)) {
@@ -2612,7 +2613,13 @@ std::string AmsBackendToolChanger::feed_lane_list(const std::vector<int>& heads)
 }
 
 std::string AmsBackendToolChanger::head_label(int head) const {
-    return helix::ui::tool_lane_label(lane_noun(), display_tool_number_style(), head);
+    std::lock_guard<std::mutex> lock(mutex_);
+    return head_label_locked(head);
+}
+
+std::string AmsBackendToolChanger::head_label_locked(int head) const {
+    return helix::ui::tool_lane_label(lane_noun(), display_tool_number_style(), head,
+                                      own_tool_number_locked(head));
 }
 
 void AmsBackendToolChanger::show_feed_toast(const std::string& message, NoticeSeverity severity) {

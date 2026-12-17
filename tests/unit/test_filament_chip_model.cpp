@@ -9,6 +9,7 @@
  */
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/toolchanger_test_access.h"
 #include "ams_backend_toolchanger.h"
 #include "ams_state.h"
 #include "core/update_queue.h"
@@ -214,6 +215,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a tool changer numbered with gaps names each 
     auto backend = std::make_unique<AmsBackendToolChanger>(nullptr, nullptr);
     backend->set_discovered_tools({"T0", "T2", "T3"});
     backend->set_configured_tool_numbers({{"t0", 0}, {"t2", 2}, {"t3", 3}});
+    const AmsBackendToolChanger& changer = *backend;
     AmsState::instance().set_backend(std::move(backend));
     struct BackendReset {
         ~BackendReset() {
@@ -236,6 +238,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "a tool changer numbered with gaps names each 
     CHECK(slot_row_label(tools[1], tools) == "T2");
     CHECK(FilamentMapper::slot_name(tools[2]) == "T3");
     CHECK(helix::ui::active_tool_lane_label(helix::ui::LaneNoun::Tool, 1) == "T2");
+    // The backend's own load/unload toasts and step rows name it the same way.
+    CHECK(ToolChangerTestAccess::head_label(changer, 1) == "T2");
 }
 
 // rank_slots_for_tool / slot_fit_text
