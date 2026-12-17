@@ -17,6 +17,14 @@
                             label="Toolhead settings" icon="nozzle" bind_description="toolhead_settings_summary"
                             description_min_bp="0" callback="on_ams_device_ops_toolhead_settings"/>
       </setting_group>
+      <!-- The filament path's sensors: their count, how many are off, amber when one contradicts the path -->
+      <setting_group name="path_sensors_group">
+        <bind_flag_if cond="ams_path_sensor_count eq 0 or ams_device_ops_has_path_sensor_readout eq 0" flag="hidden"/>
+        <setting_action_row name="row_path_sensors"
+                            label="Sensors" icon="filament_sensor" bind_description="ams_path_sensors_summary"
+                            status_alert="ams_path_sensor_conflict" description_min_bp="0"
+                            callback="on_ams_device_ops_path_sensors"/>
+      </setting_group>
       <!-- ================================================================== -->
       <!-- Card 1: Quick Actions & Behavior                                    -->
       <!-- ================================================================== -->

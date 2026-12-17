@@ -749,8 +749,11 @@ void draw_filament_tip(lv_layer_t* layer, int32_t x, int32_t y, lv_color_t color
 // Creates a pulsing orange/red glow halo to indicate heating
 void draw_heat_glow(lv_layer_t* layer, int32_t cx, int32_t cy, int32_t radius, lv_opa_t pulse_opa) {
     // Heat glow color - warm orange (#FF6B35) at full opacity
-    lv_color_t heat_color = lv_color_hex(0xFF6B35);
+    draw_glow_rings(layer, cx, cy, radius, lv_color_hex(0xFF6B35), pulse_opa);
+}
 
+void draw_glow_rings(lv_layer_t* layer, int32_t cx, int32_t cy, int32_t radius, lv_color_t color,
+                     lv_opa_t pulse_opa) {
     // Outer soft glow (larger, more transparent)
     lv_draw_arc_dsc_t arc_dsc;
     lv_draw_arc_dsc_init(&arc_dsc);
@@ -763,7 +766,7 @@ void draw_heat_glow(lv_layer_t* layer, int32_t cx, int32_t cy, int32_t radius, l
     // Outer ring (widest, most transparent)
     arc_dsc.radius = static_cast<uint16_t>(radius + 8);
     arc_dsc.width = 6;
-    arc_dsc.color = heat_color;
+    arc_dsc.color = color;
     arc_dsc.opa = static_cast<lv_opa_t>(pulse_opa / 4);
     lv_draw_arc(layer, &arc_dsc);
 

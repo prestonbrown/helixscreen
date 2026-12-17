@@ -157,6 +157,9 @@ void AmsState::init_subjects(bool register_xml) {
     INIT_SUBJECT_INT(ams_cards_compact, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_cards_env_line, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_feeder_open, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(ams_path_sensor_count, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(ams_path_sensor_conflict, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(ams_path_sensors_version, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(slots_version, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(tool_map_version, 0, subjects_, register_xml);
     // Default 1 (present) so non-auto-feed / unknown backends never gate Resume (#991).
@@ -768,6 +771,7 @@ void AmsState::install_print_state_observer() {
     // safely skip lv_observer_delete() if PrinterState already deinit'd its
     // subjects (e.g. between tests).
     print_state_observer_.reset();
+    path_truth_recheck_timer_.reset();
     auto lifetime = get_printer_state().print_state().get_static_subjects_lifetime();
     // RAW_PRINT_STATE_OK: subscribes to the WIRE deliberately - recompute_action_detail()
     // labels what the printer reports, and reads the same subject.
@@ -830,6 +834,11 @@ void AmsState::register_xml_subject_names() {
     helix::xml::register_subject_in_current_scope("ams_cards_compact", &ams_cards_compact_);
     helix::xml::register_subject_in_current_scope("ams_cards_env_line", &ams_cards_env_line_);
     helix::xml::register_subject_in_current_scope("ams_feeder_open", &ams_feeder_open_);
+    helix::xml::register_subject_in_current_scope("ams_path_sensor_count", &ams_path_sensor_count_);
+    helix::xml::register_subject_in_current_scope("ams_path_sensor_conflict",
+                                                  &ams_path_sensor_conflict_);
+    helix::xml::register_subject_in_current_scope("ams_path_sensors_version",
+                                                  &ams_path_sensors_version_);
     helix::xml::register_subject_in_current_scope("slots_version", &slots_version_);
     helix::xml::register_subject_in_current_scope("tool_map_version", &tool_map_version_);
     helix::xml::register_subject_in_current_scope("active_tool_port_present",

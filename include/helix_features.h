@@ -102,6 +102,12 @@
 #define HELIX_HAS_CONSOLE 1
 #endif
 
+// The path sensors readout: the AMS management page's Sensors row and the screen it and the
+// canvas's "!" open. The sensor rule and the canvas marks ship either way.
+#ifndef HELIX_HAS_PATH_SENSOR_READOUT
+#define HELIX_HAS_PATH_SENSOR_READOUT 1
+#endif
+
 // The Host Terminal: a shell on the machine HelixScreen runs on, behind an opt-in setting
 // in Advanced, with the libvterm emulator it draws through.
 #ifndef HELIX_HAS_HOST_TERMINAL

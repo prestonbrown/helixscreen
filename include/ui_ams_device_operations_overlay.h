@@ -156,6 +156,8 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
 
     /// Update subjects from backend state
     void update_from_backend();
+    /// The Sensors row's "N sensors · M disabled".
+    void refresh_path_sensors_summary();
 
     /// Set can_abort_subject_ from the current backend
     void update_abort_available();
@@ -262,6 +264,9 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     helix::Subject can_recover_subject_{};
 
     /// ams_device_detail_rows() as "Label: value" lines, "" when there are none.
+    helix::Subject path_sensors_summary_subject_{}; ///< the Sensors row: "6 sensors · 1 disabled"
+    char path_sensors_summary_buf_[96] = {};
+    helix::Subject has_path_sensor_readout_subject_{}; ///< HELIX_HAS_PATH_SENSOR_READOUT
     helix::Subject details_subject_{};
     char details_buf_[512] = {};
     helix::Subject has_details_subject_{}; ///< 1 when details_subject_ is non-empty
@@ -318,6 +323,7 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     /// whose reset command depends on live state (a latched unit fault) can
     /// change them on any status sync, with no action edge.
     ObserverGuard revision_observer_;
+    ObserverGuard path_sensors_observer_; ///< the Sensors row's summary
 
     /// Cached section metadata for row click dispatch
     std::vector<helix::printer::DeviceSection> cached_sections_;

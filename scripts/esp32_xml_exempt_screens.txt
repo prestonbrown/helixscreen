@@ -6,6 +6,7 @@
 # must come off the list.
 action_prompt_modal.xml
 ams_tool_map_overlay.xml
+ams_path_sensors_overlay.xml
 barcode_scanner_settings.xml
 bed_mesh_calibrate_modal.xml
 bed_mesh_panel.xml

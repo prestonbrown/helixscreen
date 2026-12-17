@@ -111,7 +111,8 @@
     "num_toolchanges",
     "slicer_tool_map",
     "toolchange_purge_volume",
-    "leds"
+    "leds",
+    "homing"
   ],
   "motion_report": [
     "live_position",

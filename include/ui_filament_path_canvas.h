@@ -420,6 +420,27 @@ void ui_filament_path_canvas_set_buffer_callback(lv_obj_t* obj, filament_path_bu
                                                  void* user_data);
 
 /**
+ * @brief What the path sensors say about one lane, beyond how far its filament reached
+ *
+ * The lane's band for a disabled sensor is drawn faded; the band of a sensor that contradicts
+ * the tracked position is drawn in the warning color with a "!" beside it, which is a tap
+ * target (filament_path_canvas_set_sensor_mark_callback()); a homing move's target band
+ * pulses in the accent color.
+ *
+ * @param slot the lane these marks are for; -1 clears them
+ */
+namespace helix {
+struct PathSensorMarks;
+} // namespace helix
+namespace helix::ui {
+void filament_path_canvas_set_sensor_marks(lv_obj_t* obj, int slot,
+                                           const helix::PathSensorMarks& marks);
+/// Called when the "!" beside a contradicting sensor is tapped.
+void filament_path_canvas_set_sensor_mark_callback(lv_obj_t* obj, filament_path_buffer_cb_t cb,
+                                                   void* user_data);
+} // namespace helix::ui
+
+/**
  * @brief Set the units of this unit's hub that sit on other pages of a paging screen
  *
  * On a HUB layout each non-zero side draws a chip beside the hub, "+N units", with a drying

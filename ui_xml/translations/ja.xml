@@ -43,14 +43,21 @@
   <translation tag="%dm %02ds" ja="%d分%02d秒"/>
   <translation tag="%ds" ja="%d秒"/>
   <translation tag="%lu days ago" ja="%lu日前"/>
+  <translation tag="%lu disabled" ja="%lu 個無効"/>
   <translation tag="%lu hours ago" ja="%lu時間前"/>
   <translation tag="%lu min ago" ja="%lu分前"/>
+  <translation tag="%lu sensor" ja="%lu 個のセンサー"/>
+  <translation tag="%lu sensors" ja="%lu 個のセンサー"/>
   <translation tag="%s Dryer" ja="%s ドライヤー"/>
   <translation tag="%s Filament" ja="%s のフィラメント"/>
   <translation tag="%s Humidity" ja="%s 湿度"/>
+  <translation tag="%s entry" ja="%s 入口"/>
+  <translation tag="%s exit" ja="%s 出口"/>
   <translation tag="%s has about %.0fg but %s needs about %.0fg. Start anyway?" ja="%s の残量は約 %.0fg ですが、%s には約 %.0fg 必要です。それでも開始しますか？"/>
   <translation tag="%s has no lane assigned. Pick one before printing." ja="%s にレーンが割り当てられていません。印刷前に選択してください。"/>
   <translation tag="%s needs filament in %s, which is empty — this print will run out." ja="%s は %s のフィラメントを必要としますが、空です — この印刷は途中で切れます。"/>
+  <translation tag="%s reads empty, but the filament should be past it." ja="%s は空ですが、フィラメントはすでに通過しているはずです。"/>
+  <translation tag="%s sees filament the system does not expect there." ja="%s が、システムが想定していない位置でフィラメントを検出しています。"/>
   <translation tag="%s unsaved" ja="%s 未保存"/>
   <translation tag="%s uses %s, which has filament but no material set — the printer will not start until you set it." ja="%s は %s を使用しますが、フィラメントはあるのに材料が設定されていません。設定するまでプリンターは開始しません。"/>
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." ja="%s は %s を使用しますが、フィラメントはあるのに材料が設定されていません。この印刷のキャリブレーションに必要です。"/>
@@ -198,6 +205,7 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." ja="ヒーターがオンの間に冷却ファンが停止したため、ファームウェアがヒーターをオフにしました。"/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." ja="デルタプリンターはZを動かさずにXとYをホーミングできないため、印刷を再開できません。"/>
   <translation tag="A different toolhead than the one asked for is on the carriage." ja="指定とは別のツールヘッドがキャリッジにあります。"/>
+  <translation tag="A disabled sensor is ignored, and the firmware remembers it." ja="無効にしたセンサーは無視され、ファームウェアがその設定を記憶します。"/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." ja="ドックまたはグラブのセンサーの値が正しくありません: ヘッドがドックに収まっていない、スイッチの汚れや故障、またはキャリッジがまだヘッドを保持しています。"/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." ja="チャンバー内の空気をフィルターに通すファン。チャンバー温度画面で操作できます。"/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." ja="数分かかりますが、そのほとんどは加熱です。目視での判断は不要です。"/>
@@ -435,6 +443,7 @@
   <translation tag="Also waiting to be saved: {}. Save and Discard include them." ja="ほかにも保存待ちがあります: {}。保存と破棄はこれらにも適用されます。"/>
   <translation tag="Always Show Bypass Spool" ja="バイパススプールを常に表示"/>
   <translation tag="Always show Android navigation bar instead of using gestures" ja="ジェスチャーの代わりにAndroidナビゲーションバーを常に表示"/>
+  <translation tag="Amber: the reading disagrees with where the filament should be." ja="オレンジ色: 読み取り値がフィラメントの想定位置と一致しません。"/>
   <translation tag="Ambient Transfer" ja="環境熱伝達"/>
   <translation tag="AmsIdentify" ja="AMSを識別"/>
   <translation tag="An API key is 32 characters, each 0-9 or a-f." ja="APIキーは32文字で、各文字は0-9またはa-fです。"/>
@@ -1537,6 +1546,7 @@
   <translation tag="Disable Bypass" ja="バイパスを無効化"/>
   <translation tag="Disable Motors?" ja="モーターを無効にしますか？"/>
   <translation tag="Disable the security PIN" ja="セキュリティ PIN を無効化"/>
+  <translation tag="Disabled" ja="無効"/>
   <translation tag="Disabling motors..." ja="モーターを無効化中..."/>
   <translation tag="Disarmed" ja="無効"/>
   <translation tag="Discard" ja="破棄"/>
@@ -1841,6 +1851,7 @@
   <translation tag="Extruder Unload Speed" ja="エクストルーダーのアンロード速度"/>
   <translation tag="Extruder and CFS disagree on filament state — inspect both sensors" ja="エクストルーダーと CFS でフィラメントの状態が一致しません。両方のセンサーを確認してください"/>
   <translation tag="Extruder distances and sensor configuration" ja="エクストルーダー距離とセンサー設定"/>
+  <translation tag="Extruder entry" ja="エクストルーダー入口"/>
   <translation tag="Extruder heats automatically based on material" ja="素材に基づいてエクストルーダーが自動加熱"/>
   <translation tag="Extruder motor calibration" ja="エクストルーダーモーターのキャリブレーション"/>
   <translation tag="Extruder motor calibration failed" ja="エクストルーダーモーターの校正に失敗しました"/>
@@ -2523,6 +2534,7 @@
   <translation tag="Hub &amp; Cutter" ja="ハブとカッター"/>
   <translation tag="Hub Bowden Length" ja="ハブのボーデン長"/>
   <translation tag="Hub Cutter" ja="ハブカッター"/>
+  <translation tag="Hub output" ja="ハブ出口"/>
   <translation tag="Hub: clear" ja="ハブ: 空き"/>
   <translation tag="Hub: filament" ja="ハブ: フィラメントあり"/>
   <translation tag="Hue" ja="色相"/>
@@ -3788,6 +3800,7 @@
   <translation tag="Paste" ja="貼り付け"/>
   <translation tag="Path A" ja="パスA"/>
   <translation tag="Path B" ja="パスB"/>
+  <translation tag="Path Sensors" ja="経路センサー"/>
   <translation tag="Pause" ja="一時停止"/>
   <translation tag="Pause Layer" ja="一時停止レイヤー"/>
   <translation tag="Pause at Layer" ja="レイヤーで一時停止"/>
@@ -4568,6 +4581,7 @@
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." ja="SAVE_CONFIG に失敗しました: {}。Zオフセットは適用されましたが保存されていません。SAVE_CONFIG を手動で実行しないと、再起動時にオフセットが失われます。"/>
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." ja="SAVE_CONFIG がセクション [{1}] に &apos;{2}&apos; を保存しようとしましたが、インクルードされた設定ファイルですでに設定されています。"/>
   <translation tag="SCREEN" ja="画面"/>
+  <translation tag="SENSORS" ja="センサー"/>
   <translation tag="SETTINGS" ja="設定"/>
   <translation tag="SHIPPED IMAGES" ja="付属画像"/>
   <translation tag="SOFTWARE" ja="ソフトウェア"/>
@@ -4783,6 +4797,7 @@
   <translation tag="Sensor Response" ja="センサー応答"/>
   <translation tag="Sensor Source" ja="センサーソース"/>
   <translation tag="Sensor Temperature" ja="センサー温度"/>
+  <translation tag="Sensor change failed" ja="センサーの変更に失敗しました"/>
   <translation tag="Sensor fault" ja="センサー異常"/>
   <translation tag="Sensor mismatch — check extruder and CFS sensors" ja="センサーの不一致です。エクストルーダーと CFS のセンサーを確認してください"/>
   <translation tag="Sensor to Nozzle" ja="センサーからノズルまで"/>
@@ -6038,6 +6053,7 @@
   <translation tag="Toolhead Y" ja="ツールヘッド Y"/>
   <translation tag="Toolhead change stopped at {}" ja="{} でツールヘッド交換が停止しました"/>
   <translation tag="Toolhead did not return to park: {}" ja="ツールヘッドが待機位置に戻りませんでした: {}"/>
+  <translation tag="Toolhead exit" ja="ツールヘッド出口"/>
   <translation tag="Toolhead jam" ja="ツールヘッドの詰まり"/>
   <translation tag="Toolhead lost homing" ja="ツールヘッドのホーミングが解除されました"/>
   <translation tag="Toolhead maintenance due" ja="ツールヘッドのメンテナンス時期です"/>
@@ -6404,6 +6420,7 @@
   <translation tag="Welcome to HelixScreen" ja="HelixScreen へようこそ"/>
   <translation tag="Went past {} by {:.1f} Hz. Back it off a little." ja="{}を{:.1f} Hz超えました。少し戻してください。"/>
   <translation tag="What We Collect" ja="収集する情報"/>
+  <translation tag="What each sensor on the filament path reads now." ja="フィラメント経路上の各センサーの現在の読み取り値です。"/>
   <translation tag="What fills the printer&apos;s disk, and cleanup" ja="プリンターのディスクの使用状況とクリーンアップ"/>
   <translation tag="What happens next" ja="この後の流れ"/>
   <translation tag="What happens when a print ends" ja="印刷終了時の動作"/>

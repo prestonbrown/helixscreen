@@ -70,14 +70,24 @@
   <translation tag="%lu days ago_few" ru="%lu дня назад"/>
   <translation tag="%lu days ago_many" ru="%lu дней назад"/>
   <translation tag="%lu days ago_one" ru="%lu день назад"/>
+  <translation tag="%lu disabled" ru="%lu отключено"/>
   <translation tag="%lu hours ago" ru="%lu ч. назад"/>
   <translation tag="%lu min ago" ru="%lu мин. назад"/>
+  <translation tag="%lu sensor" ru="%lu датчик"/>
+  <translation tag="%lu sensors" ru="%lu датчика"/>
+  <translation tag="%lu sensors_few" ru="%lu датчика"/>
+  <translation tag="%lu sensors_many" ru="%lu датчиков"/>
+  <translation tag="%lu sensors_one" ru="%lu датчик"/>
   <translation tag="%s Dryer" ru="Сушилка %s"/>
   <translation tag="%s Filament" ru="%s: Филамент"/>
   <translation tag="%s Humidity" ru="Влажность %s"/>
+  <translation tag="%s entry" ru="Вход %s"/>
+  <translation tag="%s exit" ru="Выход %s"/>
   <translation tag="%s has about %.0fg but %s needs about %.0fg. Start anyway?" ru="%s: осталось около %.0fг, но для %s нужно около %.0fг. Всё равно начать?"/>
   <translation tag="%s has no lane assigned. Pick one before printing." ru="Для %s не назначен канал. Выберите его перед печатью."/>
   <translation tag="%s needs filament in %s, which is empty — this print will run out." ru="Для %s нужен филамент, но %s пуст — печати не хватит филамента."/>
+  <translation tag="%s reads empty, but the filament should be past it." ru="%s показывает пусто, хотя филамент уже должен был его пройти."/>
+  <translation tag="%s sees filament the system does not expect there." ru="%s видит филамент там, где система его не ожидает."/>
   <translation tag="%s unsaved" ru="%s не сохранено"/>
   <translation tag="%s uses %s, which has filament but no material set — the printer will not start until you set it." ru="%s использует %s, где есть филамент, но не задан материал — принтер не начнёт печать, пока вы его не зададите."/>
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." ru="%s использует %s, где есть филамент, но не задан материал. Он нужен для калибровки в этой печати."/>
@@ -234,6 +244,7 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." ru="Вентилятор охлаждения остановился при включённом нагревателе, поэтому прошивка выключила нагреватель."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." ru="Дельта-принтер не может выполнить парковку X и Y без движения Z, поэтому печать нельзя продолжить."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." ru="На каретке не та печатающая головка, которая была запрошена."/>
+  <translation tag="A disabled sensor is ignored, and the firmware remembers it." ru="Отключённый датчик игнорируется, и прошивка это запоминает."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." ru="Датчик дока или захвата показывает неверно: головка не встала в док, переключатель загрязнён или неисправен, либо каретка всё ещё держит головку."/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." ru="Вентилятор, который прогоняет воздух камеры через фильтр. Управляйте им на экране температуры камеры."/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." ru="Несколько минут, почти всё время нагрев. Ничего не нужно оценивать на глаз."/>
@@ -471,6 +482,7 @@
   <translation tag="Also waiting to be saved: {}. Save and Discard include them." ru="Также ожидают сохранения: {}. «Сохранить» и «Отменить» затронут и их."/>
   <translation tag="Always Show Bypass Spool" ru="Всегда показывать катушку байпаса"/>
   <translation tag="Always show Android navigation bar instead of using gestures" ru="Всегда показывать панель навигации Android вместо жестов"/>
+  <translation tag="Amber: the reading disagrees with where the filament should be." ru="Янтарный: показание не совпадает с ожидаемым положением филамента."/>
   <translation tag="Ambient Transfer" ru="Теплообмен с окружающей средой"/>
   <translation tag="AmsIdentify" ru="Определить AMS"/>
   <translation tag="An API key is 32 characters, each 0-9 or a-f." ru="API-ключ состоит из 32 символов, каждый 0-9 или a-f."/>
@@ -1582,6 +1594,7 @@
   <translation tag="Disable Bypass" ru="Отключить байпас"/>
   <translation tag="Disable Motors?" ru="Отключить моторы?"/>
   <translation tag="Disable the security PIN" ru="Отключить PIN-код"/>
+  <translation tag="Disabled" ru="Отключено"/>
   <translation tag="Disabling motors..." ru="Отключение моторов..."/>
   <translation tag="Disarmed" ru="Отключён"/>
   <translation tag="Discard" ru="Отменить"/>
@@ -1886,6 +1899,7 @@
   <translation tag="Extruder Unload Speed" ru="Скорость выгрузки экструдера"/>
   <translation tag="Extruder and CFS disagree on filament state — inspect both sensors" ru="Экструдер и CFS сообщают разное состояние филамента. Проверьте оба датчика"/>
   <translation tag="Extruder distances and sensor configuration" ru="Расстояния экструдера и настройка датчиков"/>
+  <translation tag="Extruder entry" ru="Вход экструдера"/>
   <translation tag="Extruder heats automatically based on material" ru="Экструдер нагревается автоматически в зависимости от материала"/>
   <translation tag="Extruder motor calibration" ru="Калибровка мотора экструдера"/>
   <translation tag="Extruder motor calibration failed" ru="Не удалась калибровка двигателя экструдера"/>
@@ -2571,6 +2585,7 @@
   <translation tag="Hub &amp; Cutter" ru="Хаб и резак"/>
   <translation tag="Hub Bowden Length" ru="Длина боудена хаба"/>
   <translation tag="Hub Cutter" ru="Резак хаба"/>
+  <translation tag="Hub output" ru="Выход хаба"/>
   <translation tag="Hub: clear" ru="Хаб: свободен"/>
   <translation tag="Hub: filament" ru="Хаб: филамент"/>
   <translation tag="Hue" ru="Оттенок"/>
@@ -3836,6 +3851,7 @@
   <translation tag="Paste" ru="Вставить"/>
   <translation tag="Path A" ru="Путь A"/>
   <translation tag="Path B" ru="Путь B"/>
+  <translation tag="Path Sensors" ru="Датчики пути"/>
   <translation tag="Pause" ru="Пауза"/>
   <translation tag="Pause Layer" ru="Слой паузы"/>
   <translation tag="Pause at Layer" ru="Пауза на слое"/>
@@ -4628,6 +4644,7 @@
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." ru="Ошибка SAVE_CONFIG: {}. Z-смещение применено, но не сохранено. Выполните SAVE_CONFIG вручную, иначе смещение будет потеряно при перезапуске."/>
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." ru="SAVE_CONFIG пытается сохранить &apos;{2}&apos; в секции [{1}], но этот параметр уже задан во включённом файле конфигурации."/>
   <translation tag="SCREEN" ru="ЭКРАН"/>
+  <translation tag="SENSORS" ru="ДАТЧИКИ"/>
   <translation tag="SETTINGS" ru="НАСТРОЙКИ"/>
   <translation tag="SHIPPED IMAGES" ru="ВСТРОЕННЫЕ ИЗОБРАЖЕНИЯ"/>
   <translation tag="SOFTWARE" ru="ПО"/>
@@ -4843,6 +4860,7 @@
   <translation tag="Sensor Response" ru="Отклик датчика"/>
   <translation tag="Sensor Source" ru="Источник датчика"/>
   <translation tag="Sensor Temperature" ru="Температура датчика"/>
+  <translation tag="Sensor change failed" ru="Не удалось изменить датчик"/>
   <translation tag="Sensor fault" ru="Неисправность датчика"/>
   <translation tag="Sensor mismatch — check extruder and CFS sensors" ru="Расхождение датчиков. Проверьте датчики экструдера и CFS"/>
   <translation tag="Sensor to Nozzle" ru="Датчик до сопла"/>
@@ -6104,6 +6122,7 @@
   <translation tag="Toolhead Y" ru="Печатающая головка Y"/>
   <translation tag="Toolhead change stopped at {}" ru="Смена головки остановлена: {}"/>
   <translation tag="Toolhead did not return to park: {}" ru="Печатающая головка не вернулась в положение парковки: {}"/>
+  <translation tag="Toolhead exit" ru="Выход печатающей головки"/>
   <translation tag="Toolhead jam" ru="Замятие в печатающей головке"/>
   <translation tag="Toolhead lost homing" ru="Печатающая головка потеряла парковку"/>
   <translation tag="Toolhead maintenance due" ru="Пора обслужить головки"/>
@@ -6470,6 +6489,7 @@
   <translation tag="Welcome to HelixScreen" ru="Добро пожаловать в HelixScreen"/>
   <translation tag="Went past {} by {:.1f} Hz. Back it off a little." ru="Перешли {} на {:.1f} Гц. Немного верните назад."/>
   <translation tag="What We Collect" ru="Что мы собираем"/>
+  <translation tag="What each sensor on the filament path reads now." ru="Что сейчас показывает каждый датчик на пути филамента."/>
   <translation tag="What fills the printer&apos;s disk, and cleanup" ru="Что занимает диск принтера, и очистка"/>
   <translation tag="What happens next" ru="Что будет дальше"/>
   <translation tag="What happens when a print ends" ru="Что происходит по окончании печати"/>

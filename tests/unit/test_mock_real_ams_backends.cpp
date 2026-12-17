@@ -192,6 +192,45 @@ TEST_CASE("Happy Hare mock: HELIX_MOCK_HH_DEVELOPMENT publishes development-only
               .happy_hare_config_sections()["mmu_parameters"]["endless_spool_auto_groups"] == 1);
 }
 
+TEST_CASE("Happy Hare mock: sensors follow the position, and an env var contradicts one",
+          "[ams][mock][happy_hare][path-sensors]") {
+    const auto reading = [](const helix::happy_hare::MmuStatusDelta& d, const std::string& name) {
+        REQUIRE(d.sensors);
+        for (const auto& [n, v] : d.sensors->readings) {
+            if (n == name) {
+                return v;
+            }
+        }
+        FAIL("no reading for " << name);
+        return std::optional<bool>{};
+    };
+    SECTION("loaded: every sensor on the route reads filament") {
+        HappyHareMock hh;
+        const auto d = helix::happy_hare::parse_mmu_status(hh.mmu());
+        CHECK(reading(d, "mmu_shared_exit") == true);
+        CHECK(reading(d, "extruder") == true);
+        CHECK(reading(d, "toolhead") == true);
+        CHECK_FALSE(d.homing);
+    }
+    SECTION("HELIX_MOCK_HH_SENSOR_CONFLICT flips one, _DISABLED nulls another") {
+        helix::ScopedEnv conflict{"HELIX_MOCK_HH_SENSOR_CONFLICT", "toolhead"};
+        helix::ScopedEnv disabled{"HELIX_MOCK_HH_SENSOR_DISABLED", "extruder"};
+        HappyHareMock hh;
+        const auto d = helix::happy_hare::parse_mmu_status(hh.mmu());
+        CHECK(reading(d, "toolhead") == false);
+        CHECK(reading(d, "extruder") == std::nullopt);
+        CHECK(reading(d, "mmu_shared_exit") == true);
+    }
+    SECTION("HELIX_MOCK_HH_HOMING holds a 4.3 homing move on a sensor") {
+        helix::ScopedEnv development{"HELIX_MOCK_HH_DEVELOPMENT", "1"};
+        helix::ScopedEnv homing{"HELIX_MOCK_HH_HOMING", "toolhead"};
+        HappyHareMock hh;
+        const auto d = helix::happy_hare::parse_mmu_status(hh.mmu());
+        REQUIRE(d.homing);
+        CHECK(d.homing->endstops == std::vector<std::string>{"toolhead"});
+    }
+}
+
 namespace {
 /// Every console line the mock prints from here on.
 struct ConsoleLines {

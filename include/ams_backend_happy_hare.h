@@ -9,6 +9,7 @@
 #include "ams_firmware_prompt_dedup.h"
 #include "ams_gate_selector.h"
 #include "ams_next_spool.h"
+#include "ams_path_sensors.h"
 #include "ams_subscription_backend.h"
 #include "async_lifetime_guard.h"
 #include "error_event.h"
@@ -84,7 +85,8 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
                             public helix::IDryer,
                             public helix::IClogDetectionConfig,
                             public helix::INextSpoolAssign,
-                            public helix::IFirmwarePromptDedup {
+                            public helix::IFirmwarePromptDedup,
+                            public helix::IPathSensors {
   public:
     // PRIVATE namespace: lane_data belongs to the Happy Hare plugin, same as
     // AFC. See AmsBackendAfc for the full rationale. Listed in
@@ -106,6 +108,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::INextSpoolAssign>()) {
             return static_cast<helix::INextSpoolAssign*>(this);
+        }
+        if (tag == helix::type_tag<helix::IPathSensors>()) {
+            return static_cast<helix::IPathSensors*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
     }
@@ -159,6 +164,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     [[nodiscard]] PathSegment get_slot_filament_segment(int slot_index) const override;
     [[nodiscard]] PathSegment infer_error_segment() const override;
     [[nodiscard]] bool slot_has_prep_sensor(int slot_index) const override;
+
+    // Path sensors (IPathSensors): every sensor the `sensors` dict and Happy Hare's
+    // `filament_switch_sensor` objects report, keyed by its v4 name.
+    [[nodiscard]] std::vector<helix::PathSensor> path_sensors() const override;
+    AmsError set_path_sensor_enabled(const std::string& id, bool enabled) override;
 
   protected:
     // Operations. Gated by AmsSubscriptionBackend's NVI wrapper.
@@ -838,6 +848,33 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// against a sensor that is not fitted.
     std::optional<bool> toolhead_sensor_fitted_;
     std::optional<bool> extruder_sensor_fitted_;
+
+    /// One path sensor as last read, from the `sensors` dict (the selected gate's and the
+    /// unit's) or its own `filament_switch_sensor` object (any gate's).
+    struct PathSensorRecord {
+        helix::PathSensorPlace place = helix::PathSensorPlace::LaneEntry;
+        int gate = -1; ///< per-lane sensors only
+        int unit = -1;
+        helix::PathSensorState state = helix::PathSensorState::Unknown;
+    };
+    /// Keyed by the sensor's v4 name ("mmu_entry_2", "toolhead"); a unit's shared exit as
+    /// "mmu_shared_exit" with "@<unit>" appended past the first unit.
+    std::map<std::string, PathSensorRecord> path_sensor_records_;
+    /// Each path sensor object's last filament_detected / enabled, which arrive apart.
+    struct SensorObjectRaw {
+        bool detected = false;
+        bool enabled = true;
+    };
+    std::map<std::string, SensorObjectRaw> sensor_object_raw_;
+    /// `homing` endstops (4.3), as published; empty when no homing move runs.
+    std::vector<std::string> homing_endstops_;
+    /// Record one reading of @p name (any Happy Hare spelling) against the selected gate.
+    /// Caller holds mutex_.
+    void apply_path_sensor_reading_locked(const std::string& name, helix::PathSensorState state);
+    /// What filament_pos_ says @p place should read; nullopt where it says nothing.
+    /// Caller holds mutex_.
+    [[nodiscard]] std::optional<bool>
+    path_sensor_expected_locked(helix::PathSensorPlace place) const;
 
     /// What Happy Hare's gate map says about each gate's identity, keyed by
     /// global gate index and accumulated across frames. Moonraker names only

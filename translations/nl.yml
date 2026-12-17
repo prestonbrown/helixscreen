@@ -43,14 +43,21 @@ translations:
   '%dm %02ds': '%dm %02ds'
   '%ds': '%ds'
   '%lu days ago': '%lu dagen geleden'
+  '%lu disabled': '%lu uitgeschakeld'
   '%lu hours ago': '%lu uur geleden'
   '%lu min ago': '%lu min geleden'
+  '%lu sensor': '%lu sensor'
+  '%lu sensors': '%lu sensoren'
   '%s Dryer': Droger %s
   '%s Filament': Filament %s
   '%s Humidity': Luchtvochtigheid %s
+  '%s entry': '%s ingang'
+  '%s exit': '%s uitgang'
   '%s has about %.0fg but %s needs about %.0fg. Start anyway?': '%s heeft nog ca. %.0fg, maar %s heeft ca. %.0fg nodig. Toch starten?'
   '%s has no lane assigned. Pick one before printing.': '%s heeft geen baan toegewezen. Kies er een voordat je print.'
   '%s needs filament in %s, which is empty — this print will run out.': '%s heeft filament nodig in %s, maar die is leeg — deze print raakt zonder filament.'
+  '%s reads empty, but the filament should be past it.': '%s meldt leeg, maar het filament zou er al voorbij moeten zijn.'
+  '%s sees filament the system does not expect there.': '%s ziet filament waar het systeem dat niet verwacht.'
   '%s unsaved': '%s niet opgeslagen'
   '%s uses %s, which has filament but no material set — the printer will not start until you set it.': '%s gebruikt %s, waar filament in zit maar geen materiaal voor is ingesteld — de printer start pas als je dat instelt.'
   '%s uses %s, which has filament but no material set. A calibration this print runs needs it.': '%s gebruikt %s, waar filament in zit maar geen materiaal voor is ingesteld. Een kalibratie in deze print heeft het nodig.'
@@ -220,6 +227,7 @@ translations:
   A cooling fan stopped while its heater was on, so the firmware turned the heater off.: Een koelventilator stopte terwijl de verwarming aan stond, dus de firmware heeft de verwarming uitgeschakeld.
   A delta printer can't home X and Y without moving Z, so a print can't be resumed.: Een deltaprinter kan X en Y niet homen zonder Z te bewegen, dus een print kan niet worden hervat.
   A different toolhead than the one asked for is on the carriage.: Er zit een andere printkop op de wagen dan gevraagd.
+  'A disabled sensor is ignored, and the firmware remembers it.': 'Een uitgeschakelde sensor wordt genegeerd, en de firmware onthoudt dat.'
   ? 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
   : 'Een dock- of grijpsensor leest verkeerd: een kop zit niet goed in zijn dock, een vuile of defecte schakelaar, of de wagen houdt nog een kop vast.'
   A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.: Een ventilator die de lucht in de behuizing door een filter trekt. Bedien hem op het scherm kamertemperatuur.
@@ -470,6 +478,7 @@ translations:
   'Also waiting to be saved: {}. Save and Discard include them.': 'Wacht ook nog op opslaan: {}. Opslaan en Verwerpen gelden ook daarvoor.'
   Always Show Bypass Spool: Bypass-spoel altijd tonen
   Always show Android navigation bar instead of using gestures: Altijd de Android-navigatiebalk tonen in plaats van gebaren
+  'Amber: the reading disagrees with where the filament should be.': 'Amber: de meting klopt niet met waar het filament zou moeten zijn.'
   Ambient Transfer: Warmteoverdracht omgeving
   AmsIdentify: AmsIdentify
   An earlier install is still finishing...: Een eerdere installatie wordt nog afgerond...
@@ -1639,6 +1648,7 @@ translations:
   Disable Bypass: Bypass uitschakelen
   Disable Motors?: Motoren uitschakelen?
   Disable the security PIN: Beveiligingspincode uitschakelen
+  'Disabled': 'Uitgeschakeld'
   Disabling motors...: Motoren uitschakelen...
   Disarmed: Uitgeschakeld
   Discard: Verwerpen
@@ -1942,6 +1952,7 @@ translations:
   Extruder Unload Speed: Ontlaadsnelheid extruder
   Extruder and CFS disagree on filament state — inspect both sensors: Extruder en CFS zijn het oneens over de filamentstatus — controleer beide sensoren
   Extruder distances and sensor configuration: Extruderafstanden en sensorconfiguratie
+  'Extruder entry': 'Extruderingang'
   Extruder heats automatically based on material: Extruder warmt automatisch op op basis van het materiaal
   Extruder motor calibration: Kalibratie extrudermotor
   Extruder motor calibration failed: Kalibratie extrudermotor mislukt
@@ -2658,6 +2669,7 @@ translations:
   Hub & Cutter: Hub & snijder
   Hub Bowden Length: Bowdenlengte hub
   Hub Cutter: Hub-snijder
+  'Hub output': 'Hub-uitgang'
   'Hub: clear': 'Hub: vrij'
   'Hub: filament': 'Hub: filament'
   Hue: Tint
@@ -4018,6 +4030,7 @@ translations:
   Past Y {:.1f} mm, X moves only in {:.1f} mm steps: Voorbij Y {:.1f} mm beweegt X alleen in stappen van {:.1f} mm
   Path A: Pad A
   Path B: Pad B
+  'Path Sensors': 'Padsensoren'
   Pause: Pauzeren
   Pause Layer: Pauzelaag
   Pause at Layer: Pauzeren bij laag
@@ -4816,6 +4829,7 @@ translations:
   : 'SAVE_CONFIG mislukt: {}. Z-offset is toegepast maar niet opgeslagen. Voer SAVE_CONFIG handmatig uit, anders gaat de offset verloren bij herstart.'
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG wil '{2}' opslaan in sectie [{1}], maar een ingesloten configuratiebestand stelt het al in.
   SCREEN: SCHERM
+  'SENSORS': 'SENSOREN'
   SETTINGS: INSTELLINGEN
   SHIPPED IMAGES: MEEGELEVERDE AFBEELDINGEN
   SOFTWARE: SOFTWARE
@@ -5035,6 +5049,7 @@ translations:
   Sensor Response: Sensorrespons
   Sensor Source: Sensorbron
   Sensor Temperature: Sensortemperatuur
+  'Sensor change failed': 'Sensor wijzigen mislukt'
   Sensor fault: Sensorstoring
   Sensor mismatch — check extruder and CFS sensors: Sensoren komen niet overeen — controleer extruder- en CFS-sensoren
   Sensor to Nozzle: Sensor tot nozzle
@@ -6398,6 +6413,7 @@ translations:
   Toolhead Y: Printkop Y
   Toolhead change stopped at {}: Printkopwissel gestopt bij {}
   'Toolhead did not return to park: {}': 'Printkop niet teruggekeerd naar parkeerpositie: {}'
+  'Toolhead exit': 'Printkop-uitgang'
   Toolhead jam: Printkop verstopt
   Toolhead lost homing: Printkop heeft homing verloren
   Toolhead maintenance due: Printkop heeft onderhoud nodig
@@ -6760,6 +6776,7 @@ translations:
   Welcome to HelixScreen: Welkom bij HelixScreen
   Went past {} by {:.1f} Hz. Back it off a little.: '{} met {:.1f} Hz voorbij. Draai iets terug.'
   What We Collect: Wat we verzamelen
+  'What each sensor on the filament path reads now.': 'Wat elke sensor op het filamentpad nu meet.'
   What fills the printer's disk, and cleanup: Wat de schijf van de printer vult, en opruimen
   What happens next: Wat er nu gebeurt
   What happens when a print ends: Wat er gebeurt als een print eindigt

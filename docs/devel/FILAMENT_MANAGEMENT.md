@@ -74,6 +74,44 @@ HelixScreen uses a backend abstraction layer to support multiple multi-filament 
 | `include/spool_assign.h` | The editor's pure decisions: which page a lane opens on, spool sizes and steps, the archive threshold, list ranking, Undo |
 | `include/spool_remaining_format.h` | How every screen states what is left on a spool ([§ Remaining weight](#remaining-weight-one-formatter)) |
 | `include/ui_ams_device_operations_overlay.h` | Device operations overlay (home, recover, bypass, etc.) |
+| `include/ams_path_sensors.h` | `IPathSensors`: every sensor on the filament path, its reading and the backend's expectation; `classify_path_truth()` / `PathTruthTracker` decide how far the drawing may show filament and when a sensor contradicts it ([§ Path sensors](#path-sensors)) |
+| `include/ui_ams_path_sensors_overlay.h` | The path sensors readout: a `sensor_row` per sensor, a switch where the firmware lets one be turned off |
+
+### Path sensors
+
+A backend that knows its path sensors implements `IPathSensors` (`as<IPathSensors>()`):
+`path_sensors()` lists each with its place (lane entry, lane exit, hub output, extruder entry,
+toolhead, tool end), lane or unit, live state (Triggered, Empty, Disabled, Unknown), and
+`expected` where the backend's own position says whether filament should be there.
+`set_path_sensor_enabled()` switches one where the firmware can; `can_toggle` says which.
+Happy Hare publishes all of them with expectations and v4 switches
+([FILAMENT_BACKEND_HAPPY_HARE.md](FILAMENT_BACKEND_HAPPY_HARE.md#path-sensors)); AFC publishes
+prep, load, hub, tool_start and tool_end read-only, without expectations (its position is read
+from those same sensors). A head of several is on no lane's route (`shared_route` false).
+
+`AmsState::sync_path_sensors()` runs on every sync: it takes the active lane's route
+(`route_sensors()`), runs `PathTruthTracker` over it and publishes `path_sensors()`,
+`path_truth()`, `ams_path_sensor_count`, `ams_path_sensor_conflict` and the
+`ams_path_sensors_version` counter, arming a one-shot timer when a pending conflict needs to
+cross its window without another frame. The rule (`classify_path_truth()`):
+
+- The tip is drawn no further than just short of the first sensor reading empty downstream of
+  the furthest triggered one, and never short of a triggered one. A disabled or unknown sensor
+  bounds nothing.
+- A conflict is the most downstream sensor whose reading contradicts `expected`:
+  TrackedPastEmpty (expected filament, reads empty) or SeenBeyondTracked (reads filament
+  where none is expected).
+- It is shown once it has lasted 2 s with the system idle for 2 s, or 15 s regardless (a
+  load passes sensors faster than frames report them). The clock restarts whenever the
+  sensor or kind changes, so a flip at 14 s and back never shows.
+
+The detail canvas clamps the tip and marks the bands
+([FILAMENT_PATH_CANVAS.md](FILAMENT_PATH_CANVAS.md)); the device operations page has a
+Sensors row (count, disabled count, amber on a conflict) opening the readout, which a tap on
+the canvas's "!" opens too. A build with `HELIX_HAS_PATH_SENSOR_READOUT=0` (the K-Touch image,
+where `app_srcs_excluded.txt` leaves the readout out for size) still ships the rule and the
+canvas marks; the Sensors row hides (`ams_device_ops_has_path_sensor_readout`) and the "!" tap
+does nothing.
 
 ### Data Flow
 

@@ -191,6 +191,47 @@ double mock_sync_bias(double fallback) {
 }
 } // namespace
 
+void HappyHareSim::add_path_sensors(json& sensors) const {
+    // Where filament_pos puts the filament, as Happy Hare's sensor table reads it: the gate's
+    // shared exit from HOMED_GATE (1), the extruder entry from HOMED_ENTRY (5), the toolhead
+    // sensor from HOMED_TS (8). Happy Hare 4 also publishes v3's mmu_gate under its old name.
+    json path = {{"mmu_shared_exit", filament_pos_ >= 1},
+                 {"extruder", filament_pos_ >= 5},
+                 {"toolhead", filament_pos_ >= 8}};
+    if (gate_ >= 0) {
+        path["mmu_entry"] = gate_ < static_cast<int>(gates_.size()) && gates_[gate_].status > 0;
+    }
+    // HELIX_MOCK_HH_SENSOR_CONFLICT=<name>: that sensor reads the opposite of the position,
+    // as a stuck switch or a jam would. HELIX_MOCK_HH_SENSOR_DISABLED=<name>: it is disabled.
+    if (const char* conflict = std::getenv("HELIX_MOCK_HH_SENSOR_CONFLICT");
+        conflict && path.contains(conflict) && path[conflict].is_boolean()) {
+        path[conflict] = !path[conflict].get<bool>();
+    }
+    if (const char* disabled = std::getenv("HELIX_MOCK_HH_SENSOR_DISABLED");
+        disabled && path.contains(disabled)) {
+        path[disabled] = nullptr;
+    }
+    for (auto& [name, value] : path.items()) {
+        sensors[name] = value;
+    }
+    sensors["mmu_gate"] = sensors["mmu_shared_exit"];
+}
+
+json HappyHareSim::homing_status() const {
+    // HELIX_MOCK_HH_HOMING=<sensor>: a homing move seeking it stands still, for a screenshot.
+    if (const char* forced = std::getenv("HELIX_MOCK_HH_HOMING"); forced && *forced) {
+        return {{"endstops", json::array({forced})}, {"triggered", true}};
+    }
+    // A load homes to the extruder entry from the bowden and to the toolhead sensor past it.
+    if (action_ == "Loading" && filament_pos_ == 3) {
+        return {{"endstops", json::array({"extruder"})}, {"triggered", true}};
+    }
+    if (action_ == "Loading" && filament_pos_ == 7) {
+        return {{"endstops", json::array({"toolhead"})}, {"triggered", true}};
+    }
+    return nullptr;
+}
+
 json HappyHareSim::status() const {
     const size_t n = gates_.size();
     json status = json::array(), rgb = json::array(), color = json::array(),
@@ -216,11 +257,9 @@ json HappyHareSim::status() const {
         const bool feeding = filament_pos_ == kPosLoaded && static_cast<int>(i) == gate_;
         espooler.push_back(feeding ? "assist" : "");
         drying.push_back(drying_ ? "active" : "");
-        sensors["mmu_pre_gate_" + std::to_string(i)] = g.status > 0;
+        sensors["mmu_entry_" + std::to_string(i)] = g.status > 0;
     }
-    sensors["mmu_gate"] = filament_pos_ >= 1;
-    sensors["extruder"] = filament_pos_ >= 7;
-    sensors["toolhead"] = filament_pos_ >= 8;
+    add_path_sensors(sensors);
 
     const char* filament = filament_pos_ == kPosLoaded     ? "Loaded"
                            : filament_pos_ == kPosUnloaded ? "Unloaded"
@@ -306,6 +345,7 @@ json HappyHareSim::status() const {
     if (development_) {
         out["pending_spool_id_timeout"] =
             pending_spool_timeout_ ? json(*pending_spool_timeout_) : json(nullptr);
+        out["homing"] = homing_status();
         // One entry per unit: the running drying cycle, null while not drying.
         json cycle = nullptr;
         if (drying_) {

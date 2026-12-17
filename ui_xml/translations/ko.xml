@@ -43,14 +43,21 @@
   <translation tag="%dm %02ds" ko="%d분 %02d초"/>
   <translation tag="%ds" ko="%d초"/>
   <translation tag="%lu days ago" ko="%lu일 전"/>
+  <translation tag="%lu disabled" ko="%lu개 비활성화"/>
   <translation tag="%lu hours ago" ko="%lu시간 전"/>
   <translation tag="%lu min ago" ko="%lu분 전"/>
+  <translation tag="%lu sensor" ko="센서 %lu개"/>
+  <translation tag="%lu sensors" ko="센서 %lu개"/>
   <translation tag="%s Dryer" ko="%s 건조기"/>
   <translation tag="%s Filament" ko="%s 필라멘트"/>
   <translation tag="%s Humidity" ko="%s 습도"/>
+  <translation tag="%s entry" ko="%s 입구"/>
+  <translation tag="%s exit" ko="%s 출구"/>
   <translation tag="%s has about %.0fg but %s needs about %.0fg. Start anyway?" ko="%s에 약 %.0fg이 남아 있지만 %s에는 약 %.0fg이 필요합니다. 그래도 시작할까요?"/>
   <translation tag="%s has no lane assigned. Pick one before printing." ko="%s에 할당된 레인이 없습니다. 출력 전에 레인을 선택하세요."/>
   <translation tag="%s needs filament in %s, which is empty — this print will run out." ko="%s에는 %s의 필라멘트가 필요하지만 비어 있습니다. 출력 도중 필라멘트가 소진됩니다."/>
+  <translation tag="%s reads empty, but the filament should be past it." ko="%s이(가) 비어 있지만 필라멘트가 이미 지나갔어야 합니다."/>
+  <translation tag="%s sees filament the system does not expect there." ko="%s이(가) 시스템이 예상하지 않은 위치에서 필라멘트를 감지합니다."/>
   <translation tag="%s unsaved" ko="%s 저장되지 않음"/>
   <translation tag="%s uses %s, which has filament but no material set — the printer will not start until you set it." ko="%s에 사용되는 %s에 필라멘트는 있지만 재질이 설정되지 않았습니다. 재질을 설정해야 출력이 시작됩니다."/>
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." ko="%s에 사용되는 %s에 필라멘트는 있지만 재질이 설정되지 않았습니다. 이번 출력의 보정 과정에 재질 정보가 필요합니다."/>
@@ -198,6 +205,7 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." ko="히터가 켜진 상태에서 냉각 팬이 멈춰 펌웨어가 히터를 껐습니다."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." ko="델타 프린터는 Z축 이동 없이 X와 Y축 원점 복귀를 할 수 없어 출력을 재개할 수 없습니다."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." ko="요청한 것과 다른 툴헤드가 캐리지에 장착되어 있습니다."/>
+  <translation tag="A disabled sensor is ignored, and the firmware remembers it." ko="비활성화된 센서는 무시되며 이 설정은 펌웨어에 저장됩니다."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." ko="도크 또는 그랩 센서 값이 잘못되었습니다: 헤드가 도크에 제대로 안착되지 않았거나, 스위치가 오염·고장났거나, 캐리지가 아직 헤드를 잡고 있습니다."/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." ko="인클로저 내부 공기를 필터로 통과시켜 배출하는 팬입니다. 챔버 온도 화면에서 제어하세요."/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." ko="몇 분 정도 소요되며 대부분 가열 시간입니다. 육안으로 판별할 필요가 없습니다."/>
@@ -435,6 +443,7 @@
   <translation tag="Also waiting to be saved: {}. Save and Discard include them." ko="저장 대기 중인 항목: {}. 저장 및 취소 시 함께 처리됩니다."/>
   <translation tag="Always Show Bypass Spool" ko="바이패스 스풀 항상 표시"/>
   <translation tag="Always show Android navigation bar instead of using gestures" ko="제스처 대신 Android 내비게이션 바 항상 표시"/>
+  <translation tag="Amber: the reading disagrees with where the filament should be." ko="호박색: 측정값이 필라멘트의 예상 위치와 다릅니다."/>
   <translation tag="Ambient Transfer" ko="앰비언트 전송"/>
   <translation tag="AmsIdentify" ko="AmsIdentify"/>
   <translation tag="An API key is 32 characters, each 0-9 or a-f." ko="API 키는 0-9 또는 a-f로 이루어진 32자리 문자열입니다."/>
@@ -1537,6 +1546,7 @@
   <translation tag="Disable Bypass" ko="바이패스 비활성화"/>
   <translation tag="Disable Motors?" ko="모터를 비활성화할까요?"/>
   <translation tag="Disable the security PIN" ko="보안 PIN 비활성화"/>
+  <translation tag="Disabled" ko="비활성화됨"/>
   <translation tag="Disabling motors..." ko="모터 비활성화 중..."/>
   <translation tag="Disarmed" ko="해제됨"/>
   <translation tag="Discard" ko="버리기"/>
@@ -1841,6 +1851,7 @@
   <translation tag="Extruder Unload Speed" ko="익스트루더 언로드 속도"/>
   <translation tag="Extruder and CFS disagree on filament state — inspect both sensors" ko="익스트루더와 CFS의 필라멘트 상태가 일치하지 않습니다 — 두 센서를 모두 점검하세요"/>
   <translation tag="Extruder distances and sensor configuration" ko="익스트루더 거리 및 센서 구성"/>
+  <translation tag="Extruder entry" ko="익스트루더 입구"/>
   <translation tag="Extruder heats automatically based on material" ko="재질에 따라 익스트루더가 자동으로 가열됩니다"/>
   <translation tag="Extruder motor calibration" ko="익스트루더 모터 보정"/>
   <translation tag="Extruder motor calibration failed" ko="익스트루더 모터 보정 실패"/>
@@ -2523,6 +2534,7 @@
   <translation tag="Hub &amp; Cutter" ko="허브 및 커터"/>
   <translation tag="Hub Bowden Length" ko="허브 보우덴 길이"/>
   <translation tag="Hub Cutter" ko="허브 커터"/>
+  <translation tag="Hub output" ko="허브 출구"/>
   <translation tag="Hub: clear" ko="허브: 비어 있음"/>
   <translation tag="Hub: filament" ko="허브: 필라멘트 있음"/>
   <translation tag="Hue" ko="색조"/>
@@ -3788,6 +3800,7 @@
   <translation tag="Paste" ko="붙여넣기"/>
   <translation tag="Path A" ko="경로 A"/>
   <translation tag="Path B" ko="경로 B"/>
+  <translation tag="Path Sensors" ko="경로 센서"/>
   <translation tag="Pause" ko="일시정지"/>
   <translation tag="Pause Layer" ko="일시정지 레이어"/>
   <translation tag="Pause at Layer" ko="지정 레이어에서 일시정지"/>
@@ -4568,6 +4581,7 @@
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." ko="SAVE_CONFIG 실패: {}. Z 오프셋이 적용되었으나 저장되지 않았습니다. 수동으로 SAVE_CONFIG를 실행하지 않으면 재시작 시 초기화됩니다."/>
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." ko="SAVE_CONFIG가 [{1}] 섹션에 &apos;{2}&apos; 값을 저장하려 하지만 포함된 구성 파일에 이미 해당 값이 설정되어 있습니다."/>
   <translation tag="SCREEN" ko="화면"/>
+  <translation tag="SENSORS" ko="센서"/>
   <translation tag="SETTINGS" ko="설정"/>
   <translation tag="SHIPPED IMAGES" ko="기본 제공 이미지"/>
   <translation tag="SOFTWARE" ko="소프트웨어"/>
@@ -4783,6 +4797,7 @@
   <translation tag="Sensor Response" ko="센서 응답"/>
   <translation tag="Sensor Source" ko="센서 소스"/>
   <translation tag="Sensor Temperature" ko="센서 온도"/>
+  <translation tag="Sensor change failed" ko="센서 변경 실패"/>
   <translation tag="Sensor fault" ko="센서 오류"/>
   <translation tag="Sensor mismatch — check extruder and CFS sensors" ko="센서 상태 불일치 — 익스트루더 및 CFS 센서를 점검하세요"/>
   <translation tag="Sensor to Nozzle" ko="센서에서 노즐까지"/>
@@ -6038,6 +6053,7 @@
   <translation tag="Toolhead Y" ko="툴헤드 Y"/>
   <translation tag="Toolhead change stopped at {}" ko="{}에서 툴헤드 변경 중지됨"/>
   <translation tag="Toolhead did not return to park: {}" ko="툴헤드가 파킹 위치로 복귀하지 않았습니다: {}"/>
+  <translation tag="Toolhead exit" ko="툴헤드 출구"/>
   <translation tag="Toolhead jam" ko="툴헤드 걸림"/>
   <translation tag="Toolhead lost homing" ko="툴헤드 원점 정보 손실"/>
   <translation tag="Toolhead maintenance due" ko="툴헤드 유지보수 필요"/>
@@ -6404,6 +6420,7 @@
   <translation tag="Welcome to HelixScreen" ko="HelixScreen에 오신 것을 환영합니다"/>
   <translation tag="Went past {} by {:.1f} Hz. Back it off a little." ko="Went past {} by {:.1f} Hz. Back it off a little."/>
   <translation tag="What We Collect" ko="수집하는 데이터 항목"/>
+  <translation tag="What each sensor on the filament path reads now." ko="필라멘트 경로의 각 센서가 지금 읽는 값입니다."/>
   <translation tag="What fills the printer&apos;s disk, and cleanup" ko="프린터 저장 공간 사용 내역 및 정리"/>
   <translation tag="What happens next" ko="다음 진행 단계"/>
   <translation tag="What happens when a print ends" ko="출력이 끝날 때 실행할 동작"/>

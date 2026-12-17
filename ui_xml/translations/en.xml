@@ -43,14 +43,21 @@
   <translation tag="%dm %02ds" en="%dm %02ds"/>
   <translation tag="%ds" en="%ds"/>
   <translation tag="%lu days ago" en="%lu days ago"/>
+  <translation tag="%lu disabled" en="%lu disabled"/>
   <translation tag="%lu hours ago" en="%lu hours ago"/>
   <translation tag="%lu min ago" en="%lu min ago"/>
+  <translation tag="%lu sensor" en="%lu sensor"/>
+  <translation tag="%lu sensors" en="%lu sensors"/>
   <translation tag="%s Dryer" en="%s Dryer"/>
   <translation tag="%s Filament" en="%s Filament"/>
   <translation tag="%s Humidity" en="%s Humidity"/>
+  <translation tag="%s entry" en="%s entry"/>
+  <translation tag="%s exit" en="%s exit"/>
   <translation tag="%s has about %.0fg but %s needs about %.0fg. Start anyway?" en="%s has about %.0fg but %s needs about %.0fg. Start anyway?"/>
   <translation tag="%s has no lane assigned. Pick one before printing." en="%s has no lane assigned. Pick one before printing."/>
   <translation tag="%s needs filament in %s, which is empty — this print will run out." en="%s needs filament in %s, which is empty — this print will run out."/>
+  <translation tag="%s reads empty, but the filament should be past it." en="%s reads empty, but the filament should be past it."/>
+  <translation tag="%s sees filament the system does not expect there." en="%s sees filament the system does not expect there."/>
   <translation tag="%s unsaved" en="%s unsaved"/>
   <translation tag="%s uses %s, which has filament but no material set — the printer will not start until you set it." en="%s uses %s, which has filament but no material set — the printer will not start until you set it."/>
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." en="%s uses %s, which has filament but no material set. A calibration this print runs needs it."/>
@@ -198,6 +205,7 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." en="A cooling fan stopped while its heater was on, so the firmware turned the heater off."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." en="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." en="A different toolhead than the one asked for is on the carriage."/>
+  <translation tag="A disabled sensor is ignored, and the firmware remembers it." en="A disabled sensor is ignored, and the firmware remembers it."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." en="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head."/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." en="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen."/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." en="A few minutes, nearly all of it heating. You judge nothing by eye."/>
@@ -435,6 +443,7 @@
   <translation tag="Also waiting to be saved: {}. Save and Discard include them." en="Also waiting to be saved: {}. Save and Discard include them."/>
   <translation tag="Always Show Bypass Spool" en="Always Show Bypass Spool"/>
   <translation tag="Always show Android navigation bar instead of using gestures" en="Always show Android navigation bar instead of using gestures"/>
+  <translation tag="Amber: the reading disagrees with where the filament should be." en="Amber: the reading disagrees with where the filament should be."/>
   <translation tag="Ambient Transfer" en="Ambient Transfer"/>
   <translation tag="AmsIdentify" en="AmsIdentify"/>
   <translation tag="An API key is 32 characters, each 0-9 or a-f." en="An API key is 32 characters, each 0-9 or a-f."/>
@@ -1537,6 +1546,7 @@
   <translation tag="Disable Bypass" en="Disable Bypass"/>
   <translation tag="Disable Motors?" en="Disable Motors?"/>
   <translation tag="Disable the security PIN" en="Disable the security PIN"/>
+  <translation tag="Disabled" en="Disabled"/>
   <translation tag="Disabling motors..." en="Disabling motors..."/>
   <translation tag="Disarmed" en="Disarmed"/>
   <translation tag="Discard" en="Discard"/>
@@ -1841,6 +1851,7 @@
   <translation tag="Extruder Unload Speed" en="Extruder Unload Speed"/>
   <translation tag="Extruder and CFS disagree on filament state — inspect both sensors" en="Extruder and CFS disagree on filament state — inspect both sensors"/>
   <translation tag="Extruder distances and sensor configuration" en="Extruder distances and sensor configuration"/>
+  <translation tag="Extruder entry" en="Extruder entry"/>
   <translation tag="Extruder heats automatically based on material" en="Extruder heats automatically based on material"/>
   <translation tag="Extruder motor calibration" en="Extruder motor calibration"/>
   <translation tag="Extruder motor calibration failed" en="Extruder motor calibration failed"/>
@@ -2523,6 +2534,7 @@
   <translation tag="Hub &amp; Cutter" en="Hub &amp; Cutter"/>
   <translation tag="Hub Bowden Length" en="Hub Bowden Length"/>
   <translation tag="Hub Cutter" en="Hub Cutter"/>
+  <translation tag="Hub output" en="Hub output"/>
   <translation tag="Hub: clear" en="Hub: clear"/>
   <translation tag="Hub: filament" en="Hub: filament"/>
   <translation tag="Hue" en="Hue"/>
@@ -3788,6 +3800,7 @@
   <translation tag="Paste" en="Paste"/>
   <translation tag="Path A" en="Path A"/>
   <translation tag="Path B" en="Path B"/>
+  <translation tag="Path Sensors" en="Path Sensors"/>
   <translation tag="Pause" en="Pause"/>
   <translation tag="Pause Layer" en="Pause Layer"/>
   <translation tag="Pause at Layer" en="Pause at Layer"/>
@@ -4568,6 +4581,7 @@
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." en="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart."/>
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." en="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it."/>
   <translation tag="SCREEN" en="SCREEN"/>
+  <translation tag="SENSORS" en="SENSORS"/>
   <translation tag="SETTINGS" en="SETTINGS"/>
   <translation tag="SHIPPED IMAGES" en="SHIPPED IMAGES"/>
   <translation tag="SOFTWARE" en="SOFTWARE"/>
@@ -4783,6 +4797,7 @@
   <translation tag="Sensor Response" en="Sensor Response"/>
   <translation tag="Sensor Source" en="Sensor Source"/>
   <translation tag="Sensor Temperature" en="Sensor Temperature"/>
+  <translation tag="Sensor change failed" en="Sensor change failed"/>
   <translation tag="Sensor fault" en="Sensor fault"/>
   <translation tag="Sensor mismatch — check extruder and CFS sensors" en="Sensor mismatch — check extruder and CFS sensors"/>
   <translation tag="Sensor to Nozzle" en="Sensor to Nozzle"/>
@@ -6038,6 +6053,7 @@
   <translation tag="Toolhead Y" en="Toolhead Y"/>
   <translation tag="Toolhead change stopped at {}" en="Toolhead change stopped at {}"/>
   <translation tag="Toolhead did not return to park: {}" en="Toolhead did not return to park: {}"/>
+  <translation tag="Toolhead exit" en="Toolhead exit"/>
   <translation tag="Toolhead jam" en="Toolhead jam"/>
   <translation tag="Toolhead lost homing" en="Toolhead lost homing"/>
   <translation tag="Toolhead maintenance due" en="Toolhead maintenance due"/>
@@ -6404,6 +6420,7 @@
   <translation tag="Welcome to HelixScreen" en="Welcome to HelixScreen"/>
   <translation tag="Went past {} by {:.1f} Hz. Back it off a little." en="Went past {} by {:.1f} Hz. Back it off a little."/>
   <translation tag="What We Collect" en="What We Collect"/>
+  <translation tag="What each sensor on the filament path reads now." en="What each sensor on the filament path reads now."/>
   <translation tag="What fills the printer&apos;s disk, and cleanup" en="What fills the printer&apos;s disk, and cleanup"/>
   <translation tag="What happens next" en="What happens next"/>
   <translation tag="What happens when a print ends" en="What happens when a print ends"/>

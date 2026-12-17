@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Filament path sensors: what each sensor on the path reads now, and a switch per sensor the firmware lets us turn off -->
+<!-- Rows are sensor_row with section="ams_path"; C++ fills the row subjects from the backend's path sensors -->
+<component>
+  <view name="ams_path_sensors_overlay" extends="overlay_panel" title="Path Sensors" bg_color="#screen_bg">
+    <overlay_panel-overlay_content style_pad_top="0"
+                                   style_pad_left="0" style_pad_right="0" style_pad_bottom="#space_md" scrollable="true"
+                                   scroll_elastic="false" flex_flow="column" style_pad_gap="#space_sm">
+      <!-- The contradiction the path drawing marks with "!" -->
+      <lv_obj name="conflict_banner"
+              width="100%" height="content" style_pad_left="#space_lg" style_pad_right="#space_lg"
+              style_pad_top="#space_sm" style_pad_bottom="0" scrollable="false" flex_flow="row"
+              style_flex_cross_place="center" style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0">
+        <bind_flag_if_eq subject="ams_path_sensor_conflict" flag="hidden" ref_value="0"/>
+        <icon src="alert" size="sm" variant="warning"/>
+        <text_small name="conflict_text" flex_grow="1" long_mode="wrap" bind_text="ams_path_sensors_conflict_text">
+          <style name="styles.chip_text_warning"/>
+        </text_small>
+      </lv_obj>
+      <setting_group name="path_sensors_section">
+        <setting_group_header title="SENSORS"
+                              icon="filament_sensor" badge_subject="sensor_ams_path_row_count" hide_badge="false"/>
+        <lv_obj width="100%"
+                height="content" style_pad_left="#space_lg" style_pad_right="#space_lg" style_pad_top="#space_sm"
+                style_pad_bottom="#space_md" scrollable="false" flex_flow="column" style_pad_gap="#space_sm">
+          <text_small width="100%" long_mode="wrap" text="What each sensor on the filament path reads now."/>
+          <text_small width="100%"
+                      long_mode="wrap" text="Amber: the reading disagrees with where the filament should be."/>
+          <text_small width="100%" long_mode="wrap" text="A disabled sensor is ignored, and the firmware remembers it."/>
+          <lv_obj name="path_sensors_list"
+                  width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="column"
+                  style_pad_gap="#space_xs">
+            <repeat count="sensor_ams_path_row_count">
+              <sensor_row section="ams_path" index="${i}" icon="filament_sensor"/>
+            </repeat>
+          </lv_obj>
+        </lv_obj>
+      </setting_group>
+    </overlay_panel-overlay_content>
+  </view>
+</component>

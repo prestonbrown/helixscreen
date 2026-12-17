@@ -636,6 +636,7 @@ void AmsState::sync_from_backend() {
     sync_bypass(backend, info);
     sync_unclaimed_toolhead(backend, info);
     sync_feeder(backend);
+    sync_path_sensors(backend, info);
     const bool presented = info.presents_filament_system();
     lv_subject_set_int(&ams_slot_count_, presented ? info.total_slots : 0);
     warn_if_slots_exceed_subjects(info.total_slots);

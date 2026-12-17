@@ -43,14 +43,21 @@ translations:
   '%dm %02ds': '%d分%02d秒'
   '%ds': '%d秒'
   '%lu days ago': '%lu天前'
+  '%lu disabled': '%lu 个已禁用'
   '%lu hours ago': '%lu小时前'
   '%lu min ago': '%lu分钟前'
+  '%lu sensor': '%lu 个传感器'
+  '%lu sensors': '%lu 个传感器'
   '%s Dryer': '%s 烘干器'
   '%s Filament': '%s 耗材'
   '%s Humidity': '%s 湿度'
+  '%s entry': '%s 入口'
+  '%s exit': '%s 出口'
   '%s has about %.0fg but %s needs about %.0fg. Start anyway?': '%s 约剩 %.0fg，但%s 需要约 %.0fg。仍要开始吗？'
   '%s has no lane assigned. Pick one before printing.': '%s 未分配耗材通道。请在打印前选择一个。'
   '%s needs filament in %s, which is empty — this print will run out.': '%s 需要耗材，但 %s 为空 —— 此次打印将会耗尽耗材。'
+  '%s reads empty, but the filament should be past it.': '%s 显示为空，但耗材应已通过该处。'
+  '%s sees filament the system does not expect there.': '%s 在系统未预期的位置检测到耗材。'
   '%s unsaved': '%s 未保存'
   '%s uses %s, which has filament but no material set — the printer will not start until you set it.': '%s 使用 %s，该位置有耗材但未设置材料 — 设置后打印机才会开始。'
   '%s uses %s, which has filament but no material set. A calibration this print runs needs it.': '%s 使用 %s，该位置有耗材但未设置材料。本次打印的校准需要它。'
@@ -225,6 +232,7 @@ translations:
   A cooling fan stopped while its heater was on, so the firmware turned the heater off.: 加热器工作时其散热风扇停转，固件已关闭该加热器。
   A delta printer can't home X and Y without moving Z, so a print can't be resumed.: "Delta 打印机无法在不移动 Z 轴的情况下将 X 和 Y 轴归零，因此无法恢复打印。"
   A different toolhead than the one asked for is on the carriage.: '滑架上的工具头不是所请求的工具头。'
+  'A disabled sensor is ignored, and the firmware remembers it.': '已禁用的传感器会被忽略，固件会记住此设置。'
   ? 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
   : 停靠或抓取传感器读数错误：工具头未在停靠位就位、开关脏污或损坏，或滑车仍抓着一个工具头。
   A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.: '让腔体内空气经过滤网循环的风扇。在腔体温度界面控制。'
@@ -468,6 +476,7 @@ translations:
   "Also waiting to be saved: {}. Save and Discard include them.": "另有待保存项：{}。保存和丢弃都会包含它们。"
   Always Show Bypass Spool: 始终显示旁路料盘
   Always show Android navigation bar instead of using gestures: 始终显示 Android 导航栏而不使用手势
+  'Amber: the reading disagrees with where the filament should be.': '警告色：读数与耗材应在的位置不符。'
   Ambient Transfer: 环境传热
   AmsIdentify: 识别 AMS
   An earlier install is still finishing...: '之前的安装仍在进行中...'
@@ -1639,6 +1648,7 @@ translations:
   Disable Bypass: 禁用旁路
   Disable Motors?: 关闭电机？
   Disable the security PIN: 禁用安全 PIN
+  'Disabled': '已禁用'
   Disabling motors...: 正在禁用电机...
   Disarmed: '未启用'
   Discard: 丢弃
@@ -1949,6 +1959,7 @@ translations:
   Extruder Unload Speed: '挤出机卸载速度'
   Extruder and CFS disagree on filament state — inspect both sensors: 挤出机与 CFS 对耗材状态的判断不一致。请检查两个传感器
   Extruder distances and sensor configuration: '挤出机距离与传感器配置'
+  'Extruder entry': '挤出机入口'
   Extruder heats automatically based on material: 挤出机根据材料自动加热
   Extruder motor calibration: "挤出机电机校准"
   Extruder motor calibration failed: 挤出机电机校准失败
@@ -2644,6 +2655,7 @@ translations:
   Hub & Cutter: '集线器与切刀'
   Hub Bowden Length: '集线器波顿管长度'
   Hub Cutter: '集线器切刀'
+  'Hub output': '集线器出口'
   'Hub: clear': '集线器: 空闲'
   'Hub: filament': '集线器: 有耗材'
   Hue: 色相
@@ -3932,6 +3944,7 @@ translations:
   Past Y {:.1f} mm, X moves only in {:.1f} mm steps: 超过 Y {:.1f} mm 后，X 轴只能以 {:.1f} mm 步进移动
   Path A: "路径 A"
   Path B: "路径 B"
+  'Path Sensors': '路径传感器'
   Pause: 暂停
   Pause Layer: '暂停层'
   Pause at Layer: '在指定层暂停'
@@ -4723,6 +4736,7 @@ translations:
   : 'SAVE_CONFIG 失败：{}。Z 偏移已应用但未保存。请手动执行 SAVE_CONFIG，否则重启后偏移将丢失。'
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG 要在段 [{1}] 中保存 '{2}'，但某个被包含的配置文件已经设置了它。
   SCREEN: 屏幕
+  'SENSORS': '传感器'
   SETTINGS: 设置
   SHIPPED IMAGES: 内置图片
   SOFTWARE: 软件
@@ -4941,6 +4955,7 @@ translations:
   Sensor Response: 传感器响应
   Sensor Source: 传感器来源
   Sensor Temperature: 传感器温度
+  'Sensor change failed': '更改传感器失败'
   Sensor fault: '传感器故障'
   Sensor mismatch — check extruder and CFS sensors: 传感器不一致。请检查挤出机与 CFS 传感器
   Sensor to Nozzle: '传感器至喷嘴'
@@ -6286,6 +6301,7 @@ translations:
   Toolhead Y: 工具头 Y
   Toolhead change stopped at {}: '工具头切换在 {} 处停止'
   'Toolhead did not return to park: {}': '打印头未返回停放位置：{}'
+  'Toolhead exit': '工具头出口'
   Toolhead jam: 工具头堵塞
   Toolhead lost homing: 工具头已失去归位
   Toolhead maintenance due: '工具头需要维护'
@@ -6642,6 +6658,7 @@ translations:
   Welcome to HelixScreen: 欢迎使用 HelixScreen
   Went past {} by {:.1f} Hz. Back it off a little.: "超过 {} {:.1f} Hz。请稍微回调。"
   What We Collect: 我们收集的内容
+  'What each sensor on the filament path reads now.': '耗材路径上每个传感器当前的读数。'
   What fills the printer's disk, and cleanup: '打印机磁盘占用情况与清理'
   What happens next: '接下来会发生什么'
   What happens when a print ends: '打印结束时的操作'

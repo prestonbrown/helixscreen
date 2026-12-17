@@ -232,6 +232,7 @@ class AmsPanel : public PanelBase {
     ObserverGuard path_segment_observer_;
     ObserverGuard path_topology_observer_;
     ObserverGuard path_lane_motion_observer_;
+    ObserverGuard path_sensors_observer_;
     ObserverGuard buffer_present_observer_;
     ObserverGuard buffer_slider_observer_;
     ObserverGuard buffer_bias_observer_;
@@ -364,6 +365,8 @@ class AmsPanel : public PanelBase {
     void handle_bypass_spool_click();
 
     static void on_buffer_clicked(void* user_data);
+    /// The "!" beside a sensor that contradicts the path: opens the path sensors readout.
+    static void on_sensor_mark_clicked(void* user_data);
     void handle_buffer_click();
 
     // === Spoolman Integration ===

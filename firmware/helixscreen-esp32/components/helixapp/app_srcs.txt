@@ -207,12 +207,14 @@ src/printer/ams_tag_reading.cpp
 src/printer/legacy_spool_import.cpp
 src/printer/tag_spool_link.cpp
 src/printer/tag_spool_pairing.cpp
+src/printer/ams_path_sensors.cpp
 src/printer/ams_state.cpp
 src/printer/ams_state_buffer.cpp
 src/printer/ams_state_clog.cpp
 src/printer/ams_state_dryer.cpp
 src/printer/ams_state_external_spool.cpp
 src/printer/ams_state_legacy_import.cpp
+src/printer/ams_state_path_sensors.cpp
 src/printer/ams_state_subjects.cpp
 src/printer/ams_state_tool_mapping.cpp
 src/printer/buffer_reading.cpp
@@ -861,6 +863,7 @@ src/ui/settings/ui_settings_print_cost.cpp
 src/ui/settings/ui_settings_printing.cpp
 src/ui/settings/ui_settings_safety.cpp
 src/ui/settings/ui_settings_security.cpp
+src/ui/settings/ui_sensor_rows.cpp
 src/ui/settings/ui_settings_sensors.cpp
 src/ui/settings/ui_settings_sound.cpp
 src/ui/settings/ui_settings_toolhead.cpp

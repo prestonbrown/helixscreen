@@ -43,14 +43,21 @@
   <translation tag="%dm %02ds" nl="%dm %02ds"/>
   <translation tag="%ds" nl="%ds"/>
   <translation tag="%lu days ago" nl="%lu dagen geleden"/>
+  <translation tag="%lu disabled" nl="%lu uitgeschakeld"/>
   <translation tag="%lu hours ago" nl="%lu uur geleden"/>
   <translation tag="%lu min ago" nl="%lu min geleden"/>
+  <translation tag="%lu sensor" nl="%lu sensor"/>
+  <translation tag="%lu sensors" nl="%lu sensoren"/>
   <translation tag="%s Dryer" nl="Droger %s"/>
   <translation tag="%s Filament" nl="Filament %s"/>
   <translation tag="%s Humidity" nl="Luchtvochtigheid %s"/>
+  <translation tag="%s entry" nl="%s ingang"/>
+  <translation tag="%s exit" nl="%s uitgang"/>
   <translation tag="%s has about %.0fg but %s needs about %.0fg. Start anyway?" nl="%s heeft nog ca. %.0fg, maar %s heeft ca. %.0fg nodig. Toch starten?"/>
   <translation tag="%s has no lane assigned. Pick one before printing." nl="%s heeft geen baan toegewezen. Kies er een voordat je print."/>
   <translation tag="%s needs filament in %s, which is empty — this print will run out." nl="%s heeft filament nodig in %s, maar die is leeg — deze print raakt zonder filament."/>
+  <translation tag="%s reads empty, but the filament should be past it." nl="%s meldt leeg, maar het filament zou er al voorbij moeten zijn."/>
+  <translation tag="%s sees filament the system does not expect there." nl="%s ziet filament waar het systeem dat niet verwacht."/>
   <translation tag="%s unsaved" nl="%s niet opgeslagen"/>
   <translation tag="%s uses %s, which has filament but no material set — the printer will not start until you set it." nl="%s gebruikt %s, waar filament in zit maar geen materiaal voor is ingesteld — de printer start pas als je dat instelt."/>
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." nl="%s gebruikt %s, waar filament in zit maar geen materiaal voor is ingesteld. Een kalibratie in deze print heeft het nodig."/>
@@ -198,6 +205,7 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." nl="Een koelventilator stopte terwijl de verwarming aan stond, dus de firmware heeft de verwarming uitgeschakeld."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." nl="Een deltaprinter kan X en Y niet homen zonder Z te bewegen, dus een print kan niet worden hervat."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." nl="Er zit een andere printkop op de wagen dan gevraagd."/>
+  <translation tag="A disabled sensor is ignored, and the firmware remembers it." nl="Een uitgeschakelde sensor wordt genegeerd, en de firmware onthoudt dat."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." nl="Een dock- of grijpsensor leest verkeerd: een kop zit niet goed in zijn dock, een vuile of defecte schakelaar, of de wagen houdt nog een kop vast."/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." nl="Een ventilator die de lucht in de behuizing door een filter trekt. Bedien hem op het scherm kamertemperatuur."/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." nl="Een paar minuten, bijna alles opwarmen. Je hoeft niets op het oog te beoordelen."/>
@@ -435,6 +443,7 @@
   <translation tag="Also waiting to be saved: {}. Save and Discard include them." nl="Wacht ook nog op opslaan: {}. Opslaan en Verwerpen gelden ook daarvoor."/>
   <translation tag="Always Show Bypass Spool" nl="Bypass-spoel altijd tonen"/>
   <translation tag="Always show Android navigation bar instead of using gestures" nl="Altijd de Android-navigatiebalk tonen in plaats van gebaren"/>
+  <translation tag="Amber: the reading disagrees with where the filament should be." nl="Amber: de meting klopt niet met waar het filament zou moeten zijn."/>
   <translation tag="Ambient Transfer" nl="Warmteoverdracht omgeving"/>
   <translation tag="AmsIdentify" nl="AmsIdentify"/>
   <translation tag="An API key is 32 characters, each 0-9 or a-f." nl="Een API-sleutel bestaat uit 32 tekens, elk 0-9 of a-f."/>
@@ -1537,6 +1546,7 @@
   <translation tag="Disable Bypass" nl="Bypass uitschakelen"/>
   <translation tag="Disable Motors?" nl="Motoren uitschakelen?"/>
   <translation tag="Disable the security PIN" nl="Beveiligingspincode uitschakelen"/>
+  <translation tag="Disabled" nl="Uitgeschakeld"/>
   <translation tag="Disabling motors..." nl="Motoren uitschakelen..."/>
   <translation tag="Disarmed" nl="Uitgeschakeld"/>
   <translation tag="Discard" nl="Verwerpen"/>
@@ -1841,6 +1851,7 @@
   <translation tag="Extruder Unload Speed" nl="Ontlaadsnelheid extruder"/>
   <translation tag="Extruder and CFS disagree on filament state — inspect both sensors" nl="Extruder en CFS zijn het oneens over de filamentstatus — controleer beide sensoren"/>
   <translation tag="Extruder distances and sensor configuration" nl="Extruderafstanden en sensorconfiguratie"/>
+  <translation tag="Extruder entry" nl="Extruderingang"/>
   <translation tag="Extruder heats automatically based on material" nl="Extruder warmt automatisch op op basis van het materiaal"/>
   <translation tag="Extruder motor calibration" nl="Kalibratie extrudermotor"/>
   <translation tag="Extruder motor calibration failed" nl="Kalibratie extrudermotor mislukt"/>
@@ -2523,6 +2534,7 @@
   <translation tag="Hub &amp; Cutter" nl="Hub &amp; snijder"/>
   <translation tag="Hub Bowden Length" nl="Bowdenlengte hub"/>
   <translation tag="Hub Cutter" nl="Hub-snijder"/>
+  <translation tag="Hub output" nl="Hub-uitgang"/>
   <translation tag="Hub: clear" nl="Hub: vrij"/>
   <translation tag="Hub: filament" nl="Hub: filament"/>
   <translation tag="Hue" nl="Tint"/>
@@ -3788,6 +3800,7 @@
   <translation tag="Paste" nl="Plakken"/>
   <translation tag="Path A" nl="Pad A"/>
   <translation tag="Path B" nl="Pad B"/>
+  <translation tag="Path Sensors" nl="Padsensoren"/>
   <translation tag="Pause" nl="Pauzeren"/>
   <translation tag="Pause Layer" nl="Pauzelaag"/>
   <translation tag="Pause at Layer" nl="Pauzeren bij laag"/>
@@ -4568,6 +4581,7 @@
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." nl="SAVE_CONFIG mislukt: {}. Z-offset is toegepast maar niet opgeslagen. Voer SAVE_CONFIG handmatig uit, anders gaat de offset verloren bij herstart."/>
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." nl="SAVE_CONFIG wil &apos;{2}&apos; opslaan in sectie [{1}], maar een ingesloten configuratiebestand stelt het al in."/>
   <translation tag="SCREEN" nl="SCHERM"/>
+  <translation tag="SENSORS" nl="SENSOREN"/>
   <translation tag="SETTINGS" nl="INSTELLINGEN"/>
   <translation tag="SHIPPED IMAGES" nl="MEEGELEVERDE AFBEELDINGEN"/>
   <translation tag="SOFTWARE" nl="SOFTWARE"/>
@@ -4783,6 +4797,7 @@
   <translation tag="Sensor Response" nl="Sensorrespons"/>
   <translation tag="Sensor Source" nl="Sensorbron"/>
   <translation tag="Sensor Temperature" nl="Sensortemperatuur"/>
+  <translation tag="Sensor change failed" nl="Sensor wijzigen mislukt"/>
   <translation tag="Sensor fault" nl="Sensorstoring"/>
   <translation tag="Sensor mismatch — check extruder and CFS sensors" nl="Sensoren komen niet overeen — controleer extruder- en CFS-sensoren"/>
   <translation tag="Sensor to Nozzle" nl="Sensor tot nozzle"/>
@@ -6038,6 +6053,7 @@
   <translation tag="Toolhead Y" nl="Printkop Y"/>
   <translation tag="Toolhead change stopped at {}" nl="Printkopwissel gestopt bij {}"/>
   <translation tag="Toolhead did not return to park: {}" nl="Printkop niet teruggekeerd naar parkeerpositie: {}"/>
+  <translation tag="Toolhead exit" nl="Printkop-uitgang"/>
   <translation tag="Toolhead jam" nl="Printkop verstopt"/>
   <translation tag="Toolhead lost homing" nl="Printkop heeft homing verloren"/>
   <translation tag="Toolhead maintenance due" nl="Printkop heeft onderhoud nodig"/>
@@ -6404,6 +6420,7 @@
   <translation tag="Welcome to HelixScreen" nl="Welkom bij HelixScreen"/>
   <translation tag="Went past {} by {:.1f} Hz. Back it off a little." nl="{} met {:.1f} Hz voorbij. Draai iets terug."/>
   <translation tag="What We Collect" nl="Wat we verzamelen"/>
+  <translation tag="What each sensor on the filament path reads now." nl="Wat elke sensor op het filamentpad nu meet."/>
   <translation tag="What fills the printer&apos;s disk, and cleanup" nl="Wat de schijf van de printer vult, en opruimen"/>
   <translation tag="What happens next" nl="Wat er nu gebeurt"/>
   <translation tag="What happens when a print ends" nl="Wat er gebeurt als een print eindigt"/>
