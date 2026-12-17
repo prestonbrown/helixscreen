@@ -1539,6 +1539,7 @@
   <translation tag="Discard" tr="Vazgeç"/>
   <translation tag="Discard Changes?" tr="Değişiklikler iptal edilsin mi?"/>
   <translation tag="Discard all" tr="Tümünden vazgeç"/>
+  <translation tag="Discard changes?" tr="Değişiklikler atılsın mı?"/>
   <translation tag="Discard failed: {}" tr="Vazgeçme başarısız: {}"/>
   <translation tag="Disconnected" tr="Bağlantı Kesildi"/>
   <translation tag="Disconnected Time" tr="Bağlantısız kalma süresi"/>
@@ -1717,6 +1718,7 @@
   <translation tag="Endless Spool change failed" tr="Kesintisiz Makara değişimi başarısız"/>
   <translation tag="Endless Spool is configured in its package, not from here" tr="Kesintisiz Makara ayarları buradan değil, kendi paketinden yapılır"/>
   <translation tag="Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout" tr="Kesintisiz Makara açık, ancak eşleşen filament bulunan iki yuva yok. Filament bitince otomatik geçiş yapılamaz"/>
+  <translation tag="Endless Spool is turned off" tr="Kesintisiz Makara kapalı"/>
   <translation tag="Endless Spool is turned off on this MMU" tr="Bu MMU&apos;da Kesintisiz Makara kapalı"/>
   <translation tag="Endless Spool state unknown" tr="Kesintisiz Makara durumu bilinmiyor"/>
   <translation tag="Endstop {1} is stuck triggered" tr="{1} limit anahtarı tetiklenmiş durumda takılı kaldı"/>
@@ -3363,6 +3365,7 @@
   <translation tag="No answer from the printer; it may still be calibrating" tr="Yazıcı yanıt vermedi; kalibrasyon hâlâ sürüyor olabilir"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s Wi-Fi, not mobile data." tr="Yanıt yok. IP adresini ve mobil veri yerine yazıcının Wi-Fi ağına bağlı olduğunuzu kontrol edin."/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." tr="Yanıt yok. IP adresini ve cihazın yazıcıyla aynı ağda olduğunu kontrol edin."/>
+  <translation tag="No backup" tr="Yedek yok"/>
   <translation tag="No buffer data available" tr="Tampon verisi yok"/>
   <translation tag="No camera — use USB barcode scanner" tr="Kamera yok — USB barkod okuyucu kullanın"/>
   <translation tag="No chamber temperature sensor detected" tr="Kabin sıcaklık sensörü algılanmadı"/>
@@ -3633,6 +3636,7 @@
   <translation tag="On" tr="Açık"/>
   <translation tag="On a bed-slinger the Y motor is measured only with an accelerometer on the bed." tr="Hareketli tablalı yazıcılarda Y motoru yalnızca tabla üzerindeki ivmeölçerle ölçülür."/>
   <translation tag="On and Off macros must be different" tr="Açma ve kapatma makroları farklı olmalıdır"/>
+  <translation tag="On its own" tr="Tek başına"/>
   <translation tag="On-screen Alerts" tr="Ekran Uyarıları"/>
   <translation tag="On/Off" tr="Aç/Kapat"/>
   <translation tag="On/Off (state-aware)" tr="Aç/Kapat (duruma duyarlı)"/>
@@ -4289,11 +4293,13 @@
   <translation tag="Release {}&apos;s tensioner, let the spring settle, lock it" tr="{} gergisini serbest bırakın, yayın yerine oturmasını bekleyin ve kilitleyin"/>
   <translation tag="Released" tr="Serbest bırakıldı"/>
   <translation tag="Releases the motors" tr="Motorları serbest bırakır"/>
+  <translation tag="Reload" tr="Yeniden yükle"/>
   <translation tag="Reload the saved bed mesh?" tr="Kayıtlı tabla yüzey haritası yeniden yüklensin mi?"/>
   <translation tag="Remaining" tr="Kalan"/>
   <translation tag="Remaining (g)" tr="Kalan (g)"/>
   <translation tag="Remaining Weight (g)" tr="Kalan Ağırlık (g)"/>
   <translation tag="Remaining weight" tr="Kalan ağırlık"/>
+  <translation tag="Remap tools and Endless Spool backups" tr="Araçları ve Kesintisiz Makara yedeklerini yeniden eşle"/>
   <translation tag="Remember slot spool details across an eject" tr="Çıkarma işleminden sonra yuva ve makara bilgilerini hatırla"/>
   <translation tag="Reminder Intervals" tr="Hatırlatma Aralıkları"/>
   <translation tag="Reminder intervals" tr="Hatırlatma aralıkları"/>
@@ -5012,6 +5018,7 @@
   <translation tag="Spools on the bed!" tr="Tablanın üzerinde makaralar var!"/>
   <translation tag="Spools on the bed: start drying, or confirm none were placed" tr="Tablada makaralar var: kurutmayı başlatın veya hiç makara yerleştirilmediğini onaylayın"/>
   <translation tag="Spools removed" tr="Makaralar kaldırıldı"/>
+  <translation tag="Spools with the same letter take over from each other on runout." tr="Aynı harfli makaralar bittiğinde birbirinin yerini alır."/>
   <translation tag="Sport" tr="Spor"/>
   <translation tag="Square Corner Velocity" tr="Köşe geçiş hızı"/>
   <translation tag="Stable" tr="Kararlı"/>
@@ -5206,6 +5213,7 @@
   <translation tag="Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge" tr="Kurtarmak için Firmware&apos;i Yeniden Başlat&apos;a dokunun — K2&apos;de bu işlem rpi MCU köprüsünü de yeniden başlatır"/>
   <translation tag="Tap Resume to try the load again from {}." tr="Yüklemeyi {} noktasından yeniden denemek için Sürdür&apos;e dokunun."/>
   <translation tag="Tap a slot to load or unload it, pick a spool, or edit its details. Your edits stay in step with the printer and Spoolman." tr="Filament yüklemek/boşaltmak, makara seçmek veya ayrıntılarını düzenlemek için yuvaya dokunun. Değişiklikler yazıcı ve Spoolman ile eşitlenir."/>
+  <translation tag="Tap a tool to pick the filament it uses." tr="Kullanacağı filamenti seçmek için bir araca dokunun."/>
   <translation tag="Tap again to confirm this orientation" tr="Bu yönü onaylamak için tekrar dokunun"/>
   <translation tag="Tap an empty spot inside the enclosure" tr="Kabin içindeki boş bir noktaya dokunun"/>
   <translation tag="Tap any tile to open its full controls or toggle its state." tr="Ayrıntılı kontrollerini açmak veya durumunu değiştirmek için herhangi bir kutucuğa dokunun."/>
@@ -5517,6 +5525,7 @@
   <translation tag="The nozzle temperature asked for is outside the allowed range." tr="İstenen nozul sıcaklığı izin verilen aralığın dışında."/>
   <translation tag="The nozzle temperature reading is out of range: its sensor is loose or damaged." tr="Nozul sıcaklık ölçümü aralık dışında: sensör gevşemiş veya hasar görmüş olabilir."/>
   <translation tag="The nozzle waited too long; start again." tr="Nozul çok uzun süre bekledi; yeniden başlayın."/>
+  <translation tag="The number on each color is its backup on runout." tr="Her rengin üzerindeki numara, bittiğindeki yedeğidir."/>
   <translation tag="The old filament would not purge" tr="Eski filament temizlenemedi"/>
   <translation tag="The part on the bed is too tall to clear. Remove it, then tap Cleared." tr="Tabladaki parça güvenli hareket için çok yüksek. Parçayı çıkarın ve Temizlendi&apos;ye dokunun."/>
   <translation tag="The pass stopped" tr="Deneme durdu"/>
@@ -5654,8 +5663,10 @@
   <translation tag="The printer&apos;s computer fell behind" tr="Yazıcı bilgisayarı işlemlere yetişemedi"/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" tr="Filament bittiğinde geçişin nerede yapılacağını yazıcının ürün yazılımı belirler"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" tr="Bu nozul boyutunu yazıcının ürün yazılımı belirler"/>
+  <translation tag="The printer&apos;s map changed" tr="Yazıcının haritası değişti"/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run." tr="Yazıcının durumu artık okunamadığından kalan adımlar çalıştırılmadı."/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running." tr="Yazıcının durumu henüz bilinmiyor; devam eden bir baskı olabilir."/>
+  <translation tag="The printer&apos;s tools changed. Reopen the Tool Map." tr="Yazıcının araçları değişti. Araç Haritasını yeniden açın."/>
   <translation tag="The probe before the print disagrees with the saved bed mesh: a different plate, a different temperature, or debris on the bed." tr="Baskı öncesi prob ölçümü kaydedilen tabla ağıyla uyuşmuyor: farklı tabla, farklı sıcaklık veya tabla üzerinde kir olabilir."/>
   <translation tag="The probe never touched the plate: the PEI plate is not placed correctly." tr="Prob tablaya hiç dokunmadı: PEI tabla düzgün yerleştirilmemiş."/>
   <translation tag="The probe read as triggered before it started moving: it did not retract, the nozzle is touching the bed, or its signal is inverted." tr="Prob hareket başlamadan önce tetiklenmiş görünüyordu: geri çekilmemiş olabilir, nozul tablaya değiyor olabilir veya sinyal terslenmiş olabilir."/>
@@ -5699,6 +5710,7 @@
   <translation tag="The tool change under way finished, and the tool was not parked" tr="Devam eden kafa değişimi tamamlandı ancak kafa park edilmedi"/>
   <translation tag="The tool change under way finished, and {} was not put back on the carriage" tr="Devam eden kafa değişimi tamamlandı ancak {} taşıyıcıya geri yerleştirilmedi"/>
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." tr="Baskı kafası listesi HelixScreen bağlandığında okunur. Değişikliği uygulamak için şimdi yeniden başlatın."/>
+  <translation tag="The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer&apos;s map." tr="Bunu açtığınızdan beri yazıcıdaki araç haritası değişti. Uygula onu sizinkiyle değiştirir. Yeniden yükle, yazıcınınkinden baştan başlar."/>
   <translation tag="The toolhead drives into the cutter to find its position" tr="Baskı kafası, kesicinin konumunu bulmak için kesiciye doğru hareket eder ve temas eder"/>
   <translation tag="The toolhead drives into the cutter. Unload the filament first." tr="Baskı kafası kesiciye doğru hareket eder ve temas eder. Önce filamenti boşaltın."/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" tr="Baskı kafasında filament var ancak hiçbir AMS yuvası yüklü göstermiyor. Baskıdan önce filamenti elle çıkarın. Yine de başlatılsın mı?"/>
@@ -5975,6 +5987,7 @@
   <translation tag="Tool" tr="Baskı Kafası"/>
   <translation tag="Tool Change Failed" tr="Baskı Kafası Değişimi Başarısız"/>
   <translation tag="Tool Changer" tr="Baskı Kafası Değiştirici"/>
+  <translation tag="Tool Map" tr="Araç Haritası"/>
   <translation tag="Tool Numbers" tr="Baskı Kafası Numaraları"/>
   <translation tag="Tool Offsets" tr="Baskı Kafası Ofsetleri"/>
   <translation tag="Tool Offsets Measured" tr="Baskı Kafası Ofsetleri Ölçüldü"/>
@@ -5988,6 +6001,8 @@
   <translation tag="Tool cycle failed: {}" tr="Kafa değiştirme döngüsü başarısız: {}"/>
   <translation tag="Tool cycle finished" tr="Kafa döngüsü tamamlandı"/>
   <translation tag="Tool is seated" tr="Baskı kafası yerine oturdu"/>
+  <translation tag="Tool map applied" tr="Araç haritası uygulandı"/>
+  <translation tag="Tool map not applied" tr="Araç haritası uygulanmadı"/>
   <translation tag="Tool may be half seated" tr="Baskı kafası tam oturmamış olabilir"/>
   <translation tag="Tool offset calibration complete" tr="Baskı kafası ofset kalibrasyonu tamamlandı"/>
   <translation tag="Tool offsets" tr="Baskı kafası ofsetleri"/>
@@ -6064,6 +6079,7 @@
   <translation tag="Turbo" tr="Turbo"/>
   <translation tag="Turbo Inner" tr="Turbo İç"/>
   <translation tag="Turbo Outer" tr="Turbo Dış"/>
+  <translation tag="Turn Endless Spool on, then edit the backups" tr="Kesintisiz Makarayı açın, ardından yedekleri düzenleyin"/>
   <translation tag="Turn Endless Spool on, then set the Backup Gate" tr="Sonsuz Makara&apos;yı açın, ardından Yedek Geçit&apos;i ayarlayın"/>
   <translation tag="Turn LED off when the print ends" tr="Baskı bitince LED&apos;i kapat"/>
   <translation tag="Turn Off" tr="Kapat"/>
@@ -6503,6 +6519,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." tr="HelixScreen yazılımını yazıcınızın firmware&apos;i yönettiği için HelixPrint eklentisinin firmware ile birlikte sağlanması gerekir. Bu ekrandan yüklenemez."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." tr="Yazıcı yapılandırmasını firmware yönetiyor; bu değerleri oradan ayarlayın."/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." tr="Modelinize uygun parçalar ve yağlayıcı yazıcınızın kullanım kılavuzunda belirtilir."/>
+  <translation tag="Your tool map changes have not been applied." tr="Araç haritası değişiklikleriniz uygulanmadı."/>
   <translation tag="Your usual build plate is on" tr="Her zamanki baskı tablanız takılı"/>
   <translation tag="Your value holds to the top" tr="Değeriniz üst sınıra kadar geçerli"/>
   <translation tag="Your {0} is set up for {1}, but it looks stock." tr="{0}, {1} için yapılandırılmış ancak standart görünüyor."/>
@@ -6824,6 +6841,7 @@
   <translation tag="{} available" tr="{} kullanılabilir"/>
   <translation tag="{} axes homed" tr="{} eksen referanslandı"/>
   <translation tag="{} axis homed" tr="{} ekseni referanslandı"/>
+  <translation tag="{} backup" tr="{} yedeği"/>
   <translation tag="{} bands, {} apart. Prints a {:.0f} mm square, {:.0f} mm tall." tr="{} bant, aralarında {} mesafe. {:.0f} mm kenarlı ve {:.0f} mm yüksekliğinde kare yazdırır."/>
   <translation tag="{} can&apos;t refill automatically" tr="{} otomatik ikmal yapamıyor"/>
   <translation tag="{} cannot be skipped: its name has characters the printer cannot be sent" tr="{} atlanamıyor: adında yazıcıya gönderilemeyen karakterler var"/>
@@ -6861,6 +6879,7 @@
   <translation tag="{} disconnected" tr="{} bağlantısı kesildi"/>
   <translation tag="{} enabled" tr="{} etkin"/>
   <translation tag="{} failed: {}" tr="{} başarısız: {}"/>
+  <translation tag="{} feeds" tr="{} besler"/>
   <translation tag="{} filament" tr="{} filament"/>
   <translation tag="{} filament is tangled" tr="{} filamenti dolaşmış"/>
   <translation tag="{} filament sensors available" tr="{} filament sensörü kullanılabilir"/>
@@ -6952,6 +6971,7 @@
   <translation tag="{} ran out of {}. Pick a loaded toolhead to finish the print. It keeps the temperatures sliced for the original filament." tr="{} için {} tükendi. Baskıyı bitirmek üzere filament yüklü bir kafa seçin. Orijinal filament için dilimlenmiş sıcaklıklar korunur."/>
   <translation tag="{} ran out, and the printer has not said what it was printing." tr="{} bitti fakat yazıcı hangi malzemeyi bastığını bildirmedi."/>
   <translation tag="{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder&apos;s config section." tr="{} doğrusal olmayan bir model kullanıyor; bu nedenle bu değer uygulanmadı: klasik K bunun yalnızca bir kısmını değiştirir. {} değerini linear_advance olarak kullanmak için ekstrüderin yapılandırma bölümüne girin."/>
+  <translation tag="{} runs out into" tr="{} bitince geçer"/>
   <translation tag="{} sensor not found: {}" tr="{} sensörü bulunamadı: {}"/>
   <translation tag="{} serial" tr="{} seri numarası"/>
   <translation tag="{} set to {}" tr="{} şu değere ayarlandı: {}"/>

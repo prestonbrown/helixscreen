@@ -1662,6 +1662,39 @@ what is loaded), and later tools show a `swap_horizontal` icon and are always gr
 `current_remap_block()` returns `NoStrategy` in this mode, so the caret hides and a tap
 does nothing, even on a backend that has a remap strategy but presents no filament system.
 
+### The Tool Map editor (`ui_ams_tool_map_overlay`)
+
+`AmsToolMapOverlay` (`include/ui_ams_tool_map_overlay.h#AmsToolMapOverlay`) edits the
+printer's standing tool-to-lane table and its Endless Spool backups as one draft. It opens
+from the **Tool Map** row in AMS device operations, shown when
+`AmsToolMapOverlay::can_edit()` holds: the backend's `tool_map_tools_editable()` or an
+editable Endless Spool. It is not Filament Mapping, the per-print choice a print start
+offers. `HELIX_HAS_TOOL_MAP_EDITOR=0` (the K-Touch firmware) compiles out the editor, the
+draft and the backend half below.
+
+- **Tools** page: one `ams_tool_map_cell` per tool, painted with the lane it feeds. A ring
+  marks a tool routed away from `tool_map_defaults()` (or from the opened state when the
+  backend states no defaults); a warning marks a tool on an empty lane. **Runout** page: one
+  cell per lane, lettered by Endless Spool group (Happy Hare) or numbered by backup (AFC,
+  the mock).
+- A tap opens `FilamentSlotPicker` on the cell. Every pick is a step in
+  `helix::printer::ToolMapDraft` (`include/tool_map_draft.h`): **Undo** steps back,
+  **Reset** stages `tool_map_defaults()` (hidden when the backend has none, as on AFC),
+  **Back** drops the draft after a confirm.
+- **Apply** compares `tool_map_state()` with the draft's base first. When the printer's map
+  moved while the draft was open, a confirm offers Apply anyway or Reload.
+  `AmsBackend::apply_tool_map()` then validates every change before sending any, and sends
+  the tools half and the Endless Spool half as one batch each:
+  `apply_tool_mapping_batch()` and `apply_endless_spool_batch()`. Happy Hare sends one
+  `MMU_TTG_MAP MAP=` and one `MMU_ENDLESS_SPOOL GROUPS=`; AFC sends a `SET_MAP` per lane
+  whose tool changed and a `SET_RUNOUT` per changed backup; the default sends one
+  `set_tool_mapping_impl()` per changed tool.
+- A remap's shape comes from `BackendTraits::remap_swaps_lanes`: AFC's `SET_MAP` trades the
+  two lanes' tools, so the draft models a swap there and an assignment elsewhere.
+- `EndlessSpoolCapabilities::edits_need_enabled` says the firmware drops a backup edit while
+  Endless Spool is off (Happy Hare 3). The base refuses such an edit, single or batched,
+  rather than send one the printer ignores.
+
 ### The lane spool editor (`ui_ams_edit_overlay`)
 
 `AmsEditOverlay` (`include/ui_ams_edit_overlay.h#AmsEditOverlay`,
@@ -3009,7 +3042,7 @@ slots' relations as a side effect because the transport rewrites the whole parti
 Hare `GROUPS=<csv>`).
 
 `EndlessSpoolRestriction` says **why** editing is restricted, as an enum: `None`,
-`MultiUnit`, `FirmwareManaged`, `NotReady`, `PluginMissing`, `PluginReadOnly`. Display text
+`FirmwareManaged`, `NotReady`, `PluginMissing`, `PluginReadOnly`, `GroupsFollowSlots`. Display text
 comes from `endless_spool_restriction_text()`, which is the only place `lv_tr()` is involved.
 The struct's one free-text field is `provider`, the proper noun of the package implementing
 the feature (`"lessWaste"`, `"bambufy"`), empty when the backend or firmware implements it
@@ -3203,7 +3236,7 @@ whenever auto-refill was off.
 | Backend | Availability | `enabled` derived from | Editability | Restriction | Per-slot relation? |
 |---------|--------------|------------------------|-------------|-------------|--------------------|
 | AFC | `Available` | Hardcoded `On` - a lane either names a runout lane or it does not, so there is no on/off switch to read | `PerSlot` (`SET_RUNOUT LANE= RUNOUT=`) | `None` | Yes - `endless_spool_config_from_edges(slots_.backup_edges())` |
-| Happy Hare | `Available` | `mmu.endless_spool_enabled`; forced to `Unknown` before `slots_` is initialised | `Group` on a single unit, `ReadOnly` otherwise | `None`; `MultiUnit` on a multi-unit rig; `NotReady` before the registry initialises | Yes - `endless_spool_config_from_groups()` over each gate's `endless_spool_group` |
+| Happy Hare | `Available` | `mmu.endless_spool_enabled`; forced to `Unknown` before `slots_` is initialised | `Group` (any unit count); `ReadOnly` with auto groups | `None`; `GroupsFollowSlots` with `endless_spool_auto_groups`; `NotReady` before the registry initialises | Yes - `endless_spool_config_from_groups()` over each gate's `endless_spool_group` |
 | CFS | `Available` | `box.auto_refill` / `box.runout_swap_enabled` | `ReadOnly` | `FirmwareManaged` | **No, deliberately** - see below |
 | AD5X IFS | `Available` in all three modes (stock zMod, bambufy, lessWaste) | stock zMod: always `On` (ANALOG_PRUTOK has no toggle); plugin path: `variable_backup`, with a genuine `Unknown` when it was never read | `ReadOnly` | `FirmwareManaged` on stock zMod; `PluginReadOnly` on the plugin path | No |
 | Snapmaker U1 | `Available` once `print_task_config`'s Auto-Replenish preference is reported (nothing before) | the Auto-Replenish preference | `ReadOnly`, `switchable` (the one Endless Spool switch writes it through `SET_PRINT_PREFERENCES`) | `FirmwareManaged`: the firmware picks the backup head | No. Continuing a runout on a head the user picks is the chooser below |

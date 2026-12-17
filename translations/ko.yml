@@ -1637,6 +1637,7 @@ translations:
   Discard: '버리기'
   Discard Changes?: '변경 사항을 버릴까요?'
   Discard all: '모두 버리기'
+  Discard changes?: "변경 사항을 버릴까요?"
   'Discard failed: {}': '버리기 실패: {}'
   Disconnected: '연결 끊김'
   Disconnected Time: '연결 끊김 시간'
@@ -1815,6 +1816,7 @@ translations:
   Endless Spool change failed: '무한 스풀 변경 실패'
   Endless Spool is configured in its package, not from here: '무한 스풀은 이 화면이 아닌 해당 패키지에서 구성됩니다'
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: '무한 스풀이 켜져 있지만 일치하는 필라멘트가 들어 있는 두 개 이상의 슬롯이 없어 소진 시 전환되지 않습니다'
+  Endless Spool is turned off: "무한 스풀이 꺼져 있습니다"
   Endless Spool is turned off on this MMU: '이 MMU에서는 무한 스풀이 꺼져 있습니다'
   Endless Spool state unknown: '무한 스풀 상태 알 수 없음'
   Endstop {1} is stuck triggered: '엔드스톱 {1}이(가) 트리거된 상태로 고정되었습니다'
@@ -3473,6 +3475,7 @@ translations:
   No answer from the printer; it may still be calibrating: '프린터에서 응답이 없습니다. 아직 보정이 진행 중일 수 있습니다'
   "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data.": '응답 없음: IP 주소와 이 기기가 모바일 데이터가 아닌 프린터와 동일한 WiFi에 연결되어 있는지 확인하세요.'
   "No answer: check the IP address and that this device is on the printer's network.": '응답 없음: IP 주소와 이 기기가 프린터와 동일한 네트워크에 연결되어 있는지 확인하세요.'
+  No backup: "백업 없음"
   No buffer data available: '사용 가능한 버퍼 데이터 없음'
   No camera — use USB barcode scanner: '카메라 없음 — USB 바코드 스캐너를 사용하세요'
   No chamber temperature sensor detected: '감지된 챔버 온도 센서가 없습니다'
@@ -3746,6 +3749,7 @@ translations:
   'On': '켜기'
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: '베드 슬링거(Bed-slinger) 방식에서는 베드에 가속도계를 장착해야만 Y축 모터를 측정할 수 있습니다.'
   On and Off macros must be different: '켜기 매크로와 끄기 매크로는 서로 달라야 합니다'
+  On its own: "단독"
   On-screen Alerts: '화면 알림'
   On/Off: '켜기/끄기'
   On/Off (state-aware): '켜기/끄기 (상태 연동)'
@@ -4410,11 +4414,13 @@ translations:
   Release {}'s tensioner, let the spring settle, lock it: '{}의 텐셔너를 풀고 스프링이 안정되면 다시 잠그세요'
   Released: '해제됨'
   Releases the motors: '모터 잠금 해제'
+  Reload: "다시 불러오기"
   Reload the saved bed mesh?: '저장된 베드 메시를 다시 불러올까요?'
   Remaining: '남은 양'
   Remaining (g): '잔량 (g)'
   Remaining Weight (g): '남은 무게 (g)'
   Remaining weight: '남은 무게'
+  Remap tools and Endless Spool backups: "툴과 무한 스풀 백업 다시 지정"
   Remember slot spool details across an eject: '배출 후에도 슬롯의 스풀 정보 유지'
   Reminder Intervals: '알림 주기'
   Reminder intervals: '알림 주기'
@@ -5145,6 +5151,7 @@ translations:
   Spools on the bed!: '베드 위에 스풀이 있습니다!'
   'Spools on the bed: start drying, or confirm none were placed': '베드 위에 스풀이 있습니다: 건조를 시작하거나 놓인 스풀이 없음을 확인하세요'
   Spools removed: '스풀 제거됨'
+  Spools with the same letter take over from each other on runout.: "같은 글자의 스풀은 소진 시 서로 이어받습니다."
   Sport: '스포츠 모드'
   Square Corner Velocity: '직각 코너 속도 (Square Corner Velocity)'
   Stable: '안정적'
@@ -5341,6 +5348,7 @@ translations:
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: '노즐에서 깨끗한 필라멘트가 나올 때까지 추가 압출을 누른 후 완료를 누르세요.'
   Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge: '복구하려면 펌웨어 재시작을 누르세요 — K2에서는 rpi MCU 브리지도 함께 재시작됩니다'
   Tap Resume to try the load again from {}.: '{}에서 로드를 다시 시도하려면 재개를 누르세요.'
+  Tap a tool to pick the filament it uses.: "툴을 탭하여 사용할 필라멘트를 고르세요."
   Tap again to confirm this orientation: '이 방향을 확정하려면 한 번 더 누르세요'
   Tap an empty spot inside the enclosure: '인클로저 내부의 빈 공간을 누르세요'
   Tap any tile to open its full controls or toggle its state.: '타일을 누르면 전체 제어 화면이 열리거나 상태가 전환됩니다.'
@@ -5681,6 +5689,7 @@ translations:
   The nozzle temperature asked for is outside the allowed range.: '요청한 노즐 온도가 허용 범위를 벗어났습니다.'
   'The nozzle temperature reading is out of range: its sensor is loose or damaged.': '노즐 온도 측정값이 허용 범위를 벗어났습니다: 센서가 헐거워졌거나 손상되었습니다.'
   The nozzle waited too long; start again.: '노즐 대기 시간이 초과되었습니다. 다시 시작하세요.'
+  The number on each color is its backup on runout.: "각 색상의 번호는 소진 시의 백업입니다."
   The old filament would not purge: '기존 필라멘트가 퍼지되지 않았습니다'
   The part on the bed is too tall to clear. Remove it, then tap Cleared.: '베드 위의 출력물이 너무 높아 회피할 수 없습니다. 출력물을 제거한 후 지워짐을 누르세요.'
   The pass stopped: '패스가 중지되었습니다'
@@ -5862,6 +5871,8 @@ translations:
   The tool change under way finished, and the tool was not parked: '진행 중이던 툴 변경이 완료되었으나 툴이 파킹되지 않았습니다'
   The tool change under way finished, and {} was not put back on the carriage: '진행 중이던 툴 변경이 완료되었으나 {}이(가) 캐리지에 다시 장착되지 않았습니다'
   The tool list is read when HelixScreen connects. Restart now to apply the change.: '툴 목록은 HelixScreen이 연결될 때 읽어옵니다. 변경 사항을 적용하려면 지금 재시작하세요.'
+  ? The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer's map.
+  : "연 후에 프린터의 툴 맵이 변경되었습니다. 적용하면 내 것으로 교체합니다. 다시 불러오기는 프린터의 맵에서 다시 시작합니다."
   The toolhead drives into the cutter to find its position: '툴헤드를 커터 위치로 이동시켜 좌표를 찾습니다'
   The toolhead drives into the cutter. Unload the filament first.: '툴헤드가 커터 쪽으로 이동합니다. 먼저 필라멘트를 언로드하세요.'
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: '툴헤드에 필라멘트가 있지만 로드된 것으로 보고된 AMS 슬롯이 없습니다. 출력 전에 손으로 빼내세요. 그래도 시작할까요?'
@@ -5927,6 +5938,7 @@ translations:
   'These tools have no matching filament loaded:': '다음 툴에 일치하는 필라멘트가 로드되어 있지 않습니다:'
   This .3mf has no sliced plate to print.: '이 .3mf 파일에는 출력할 슬라이싱된 플레이트가 없습니다.'
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: '이 .3mf 파일은 대기열에 추가하기 전에 G-code로 변환해야 합니다. 대신 여기에서 바로 출력하세요.'
+  The printer's tools changed. Reopen the Tool Map.: "프린터의 툴이 변경되었습니다. 툴 맵을 다시 여세요."
   ? 'The probe before the print disagrees with the saved bed mesh: a different plate, a different temperature, or debris on the bed.'
   : '출력 전 프로빙 결과가 저장된 베드 메시와 일치하지 않습니다: 다른 플레이트 장착, 온도 차이 또는 베드 위 이물질을 확인하세요.'
   'The probe never touched the plate: the PEI plate is not placed correctly.': '프로브가 플레이트에 닿지 않았습니다: PEI 플레이트가 올바르게 놓여 있지 않습니다.'
@@ -5934,6 +5946,7 @@ translations:
   : '이동을 시작하기 전에 프로브가 이미 트리거된 상태로 감지되었습니다: 핀이 올라가지 않았거나, 노즐이 베드에 닿아 있거나, 신호가 반전되어 있습니다.'
   The probe was already triggered before the move started.: '이동을 시작하기 전에 프로브가 이미 트리거되어 있었습니다.'
   The printer's firmware sets this nozzle size: '프린터 펌웨어에서 이 노즐 크기를 설정합니다'
+  The printer's map changed: "프린터의 맵이 변경되었습니다"
   The printer's state could no longer be read, so the remaining steps did not run.: '프린터 상태를 더 이상 읽을 수 없어 나머지 단계가 실행되지 않았습니다.'
   The printer's status isn't known yet, so a print may be running.: '프린터 상태가 아직 확인되지 않아 출력이 진행 중일 수 있습니다.'
   The probe was used before the printer was homed.: '프린터가 원점 복귀되기 전에 프로브가 사용되었습니다.'
@@ -6183,6 +6196,7 @@ translations:
   Tool: '툴'
   Tool Change Failed: '툴 변경 실패'
   Tool Changer: '툴 체인저'
+  Tool Map: "툴 맵"
   Tool Numbers: '툴 번호'
   Tool Offsets: '툴 오프셋'
   Tool Offsets Measured: '툴 오프셋 측정됨'
@@ -6196,6 +6210,8 @@ translations:
   'Tool cycle failed: {}': '툴 순환 실패: {}'
   Tool cycle finished: '툴 순환 완료'
   Tool is seated: '툴 장착됨'
+  Tool map applied: "툴 맵 적용됨"
+  Tool map not applied: "툴 맵 적용 안 됨"
   Tool may be half seated: '툴이 불완전하게 장착되었을 수 있습니다'
   Tool offset calibration complete: '툴 오프셋 보정 완료'
   Tool offsets: '툴 오프셋'
@@ -6272,6 +6288,7 @@ translations:
   Turbo: '터보 모드'
   Turbo Inner: '터보 (내부)'
   Turbo Outer: '터보 (외부)'
+  Turn Endless Spool on, then edit the backups: "무한 스풀을 켠 다음 백업을 편집하세요"
   Turn Endless Spool on, then set the Backup Gate: '무한 스풀을 켠 후 백업 게이트를 설정하세요'
   'Turn LED off when the print ends': '출력이 끝나면 LED 끄기'
   Turn Off: '끄기'
@@ -6703,6 +6720,7 @@ translations:
   : '프린터 펌웨어가 HelixScreen 소프트웨어를 관리하므로 HelixPrint 플러그인도 펌웨어에서 제공되어야 합니다. 이 화면에서는 설치할 수 없습니다.'
   Your printer's firmware manages its configuration, so set these values there.: '프린터 펌웨어가 구성을 관리하므로 해당 위치에서 이 값을 설정하세요.'
   Your printer's manual has the parts and lubricant for your model.: '사용 중인 모델에 맞는 부품 및 윤활유 정보는 프린터 설명서를 참조하세요.'
+  Your tool map changes have not been applied.: "툴 맵 변경 사항이 적용되지 않았습니다."
   Your usual build plate is on: '기본 빌드 플레이트가 장착됨'
   Your value holds to the top: '설정한 값이 맨 위까지 유지됩니다'
   Your {0} is set up for {1}, but it looks stock.: '{0} 장치가 {1}(으)로 설정되어 있지만 순정 상태로 보입니다.'
@@ -7030,6 +7048,7 @@ translations:
   '{} available': '{} 사용 가능'
   '{} axes homed': '{}개 축 원점 복귀됨'
   '{} axis homed': '{}축 원점 복귀됨'
+  '{} backup': "{} 백업"
   '{} bands, {} apart. Prints a {:.0f} mm square, {:.0f} mm tall.': '{}개 구간, {} 간격. 가로세로 {:.0f} mm, 높이 {:.0f} mm 사각형을 출력합니다.'
   "{} can't refill automatically": '{}에서 자동 리필을 사용할 수 없습니다'
   '{} cannot be skipped: its name has characters the printer cannot be sent': '{}을(를) 건너뛸 수 없습니다: 이름에 프린터로 전송할 수 없는 문자가 포함되어 있습니다'
@@ -7066,6 +7085,7 @@ translations:
   '{} disconnected': '{} 연결 끊김'
   '{} enabled': '{} 활성화됨'
   '{} failed: {}': '{} 실패: {}'
+  '{} feeds': "{} 공급"
   '{} filament': '{} 필라멘트'
   '{} filament is tangled': '{} 필라멘트가 엉켰습니다'
   '{} filament sensors available': '사용 가능한 필라멘트 센서 {}개'
@@ -7157,6 +7177,7 @@ translations:
   '{} ran out, and the printer has not said what it was printing.': '{}이(가) 소진되었으며 프린터에서 출력 중이던 항목이 보고되지 않았습니다.'
   ? "{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder's config section."
   : '{0}은(는) 비선형 모델을 사용하므로 이 값이 적용되지 않았습니다. 일반 K 값을 적용하면 일부 설정만 덮어씌워집니다. {1}을(를) linear_advance로 사용하려면 extruder 구성 섹션에 직접 입력하세요.'
+  '{} runs out into': "{} 소진 후"
   '{} sensor not found: {}': '{} 센서를 찾을 수 없음: {}'
   '{} serial': '{} 시리얼'
   '{} set to {}': '{0}이(가) {1}(으)로 설정됨'

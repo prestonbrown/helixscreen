@@ -358,6 +358,12 @@ enum class UnitObjectKind { Heater, EnvironmentSensor };
 /// hand-written settings carry numeric strings.
 [[nodiscard]] std::optional<float> read_config_number(const nlohmann::json* v);
 
+#if HELIX_HAS_TOOL_MAP_EDITOR
+/// A configfile integer list: Klipper reports a parsed intlist as an array,
+/// and hand-written settings carry "0,1,2". Empty when absent or malformed.
+[[nodiscard]] std::vector<int> read_config_int_list(const nlohmann::json* v);
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
+
 /// One gate's `filament_switch_sensor mmu_entry_<gate>` object. v4's
 /// printer.mmu.sensors covers only the selected gate, so these Klipper objects
 /// are the per-gate source there. Fields are nullopt when the frame omits them.

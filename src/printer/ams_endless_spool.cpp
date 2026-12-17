@@ -23,8 +23,6 @@ std::string endless_spool_restriction_text(EndlessSpoolRestriction restriction) 
     switch (restriction) {
     case EndlessSpoolRestriction::None:
         return {};
-    case EndlessSpoolRestriction::MultiUnit:
-        return lv_tr("Cannot be changed from here on a multi-unit MMU");
     case EndlessSpoolRestriction::FirmwareManaged:
         return lv_tr("The printer's firmware chooses where to switch on runout");
     case EndlessSpoolRestriction::NotReady:

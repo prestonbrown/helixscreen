@@ -81,7 +81,7 @@ Happy Hare's `filament_pos` (0-8) maps to `PathSegment` via `path_segment_from_h
 
 | Feature | Supported | Editable |
 |---------|-----------|----------|
-| Endless Spool | `Available` | `ReadOnly` + `GroupsFollowSlots` when `[mmu_parameters] endless_spool_auto_groups` is on (development builds, 1c178141: groups are rebuilt from gate material and color and `GROUPS=` is ignored; `ENABLE=` still works, so the switch stays); else `Group` on a single-unit MMU; `ReadOnly` + `MultiUnit` on multi-unit, `ReadOnly` + `NotReady` before the gate registry initialises (see [Endless Spool](FILAMENT_MANAGEMENT.md#endless-spool-shared-model)) |
+| Endless Spool | `Available` | `ReadOnly` + `GroupsFollowSlots` when `[mmu_parameters] endless_spool_auto_groups` is on (development builds, 1c178141: groups are rebuilt from gate material and color and `GROUPS=` is ignored; `ENABLE=` still works, so the switch stays); else `Group`, on one unit or several; `ReadOnly` + `NotReady` before the gate registry initialises (see [Endless Spool](FILAMENT_MANAGEMENT.md#endless-spool-shared-model)) |
 | Tool Mapping | Yes | Yes (via `MMU_TTG_MAP`) |
 | Bypass Mode | Yes | Yes (selector position -2), when `[mmu_machine] has_bypass` is set (v4: any unit's `has_bypass`). `has_bypass: 0` hides the UI but `MMU_SELECT_BYPASS` still works - see [the force override](FILAMENT_MANAGEMENT.md#bypass-visibility-and-the-force-override) |
 | Spoolman | Yes | -- (pull mode: the gate map is Spoolman's, and an edit that moves a gate-map field is refused) |
@@ -92,21 +92,29 @@ Happy Hare's `filament_pos` (0-8) maps to `PathSegment` via `path_segment_from_h
 Happy Hare's endless spool is group-based and settable at runtime, not a config-file
 read: `apply_endless_spool_backup()` builds a full `GROUPS=` array (one non-negative group
 id per gate) and sends `MMU_ENDLESS_SPOOL QUIET=1 GROUPS=<csv>`.
-`get_endless_spool_capabilities()` reports `Group` editability only when
-`system_info_.units.size() <= 1`: `MMU_ENDLESS_SPOOL` has no `UNIT=` parameter and acts on
-the currently-selected unit, so a client cannot reliably target one unit's groups on a
-multi-unit (EMU) rig. `get_endless_spool_config()` returns the gate group as one unordered
+`MMU_ENDLESS_SPOOL` is machine-wide: `GROUPS=` takes one id per gate of
+`mmu_machine.num_gates` (every unit's gates) and neither it nor `ENABLE=` names a unit, so a
+multi-unit (EMU) rig edits and switches exactly like one unit. v3 ignores `GROUPS=` while
+endless spool is off, so an edit there is refused until it is on; v4 stores it either way. `get_endless_spool_config()` returns the gate group as one unordered
 `EndlessSpoolGroup` per group id; flattening it to per-slot arrows is the renderer's job
 (see [Endless Spool](FILAMENT_MANAGEMENT.md#endless-spool-shared-model)).
 
-The device-operations Endless Spool switch sends `MMU_ENDLESS_SPOOL ENABLE=0|1 QUIET=1`
-(`apply_endless_spool_enabled()`); it is `switchable` under the same single-unit rule as the
-groups, since the command has no `UNIT=` either.
+**Tool Map editor.** `apply_tool_mapping_batch()` sends the whole draft as one
+`MMU_TTG_MAP MAP=<csv> QUIET=1` (one gate per tool; Happy Hare has as many tools as gates),
+and `apply_endless_spool_batch()` one `MMU_ENDLESS_SPOOL QUIET=1 GROUPS=<csv>`.
+`tool_map_defaults()` reads `default_ttg_map` and `default_endless_spool_groups` from the
+`mmu_parameters` config, falling back to identity and one group per gate when a list is
+missing or the wrong length (see
+[the editor](FILAMENT_MANAGEMENT.md#the-tool-map-editor-ui_ams_tool_map_overlay)).
 
-**`ENABLE=` on edit vs on reset.** An edit sends **no** `ENABLE=`, and
-`apply_endless_spool_backup()` refuses with `WRONG_STATE` when
-`mmu.endless_spool_enabled` is false: `cmd_MMU_ENDLESS_SPOOL` ignores `GROUPS` while the
-feature is off, so the write would fail silently. An unconditional `ENABLE=1` is not the
+The device-operations Endless Spool switch sends `MMU_ENDLESS_SPOOL ENABLE=0|1 QUIET=1`
+(`apply_endless_spool_enabled()`); it is `switchable` on every rig, since the command is
+machine-wide like the groups.
+
+**`ENABLE=` on edit vs on reset.** An edit sends **no** `ENABLE=`. On v3,
+`cmd_MMU_ENDLESS_SPOOL` ignores `GROUPS` while the feature is off, so the backend reports
+`EndlessSpoolCapabilities::edits_need_enabled` there and the base refuses the edit with
+`WRONG_STATE` rather than let it fail silently; v4 stores `GROUPS` either way. An unconditional `ENABLE=1` is not the
 fix - it turns the feature **on**, persistently via `mmu_state_enable_endless_spool`, as a
 side effect of setting one backup gate. `reset_endless_spool()` does keep
 `MMU_ENDLESS_SPOOL ENABLE=1 RESET=1 QUIET=1`, because the handler early-returns before

@@ -1641,6 +1641,7 @@ translations:
   Discard: 破棄
   Discard Changes?: 変更を破棄しますか？
   Discard all: 'すべて破棄'
+  Discard changes?: "変更を破棄しますか？"
   "Discard failed: {}": "破棄に失敗しました: {}"
   Disconnected: 切断
   Disconnected Time: 切断時間
@@ -1826,6 +1827,7 @@ translations:
   Endless Spool change failed: 'エンドレススプールの変更に失敗しました'
   Endless Spool is configured in its package, not from here: エンドレススプールはプラグイン側で設定します
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: エンドレススプールはオンですが、フィラメントが一致するスロットが2つないため、フィラメント切れになっても何も切り替わりません
+  Endless Spool is turned off: "エンドレススプールはオフです"
   Endless Spool is turned off on this MMU: 'この MMU ではエンドレススプールが無効です'
   Endless Spool state unknown: エンドレススプールの状態は不明です
   Endstop {1} is stuck triggered: エンドストップ {1} が反応したままです
@@ -3497,6 +3499,7 @@ translations:
   No answer from the printer; it may still be calibrating: プリンターから応答がありません。まだ校正中の可能性があります
   "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data.": "応答がありません: IPアドレスと、このデバイスがモバイルデータではなくプリンターのWi-Fiに接続されているか確認してください。"
   "No answer: check the IP address and that this device is on the printer's network.": "応答がありません: IPアドレスと、このデバイスがプリンターと同じネットワークにあるか確認してください。"
+  No backup: "予備なし"
   No buffer data available: バッファーデータがありません
   No camera — use USB barcode scanner: カメラなし — USB バーコードスキャナーを使用してください
   No chamber temperature sensor detected: 'チャンバー温度センサーが検出されません'
@@ -3772,6 +3775,7 @@ translations:
   'On': オン
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: 'ベッドが Y 方向に動くプリンターでは、Y モーターはベッド上の加速度センサーでのみ測定されます。'
   On and Off macros must be different: オンとオフのマクロは異なるものにしてください
+  On its own: "単独"
   On-screen Alerts: '画面上の通知'
   On/Off: オン/オフ
   On/Off (state-aware): オン/オフ（状態追跡）
@@ -4437,10 +4441,12 @@ translations:
   Release {}'s tensioner, let the spring settle, lock it: "{}のテンショナーを緩め、バネをなじませてから固定"
   Released: 解放
   Releases the motors: "モーターを解放します"
+  Reload: "再読み込み"
   Reload the saved bed mesh?: 保存されたベッドメッシュを再読み込みしますか？
   Remaining: '残り'
   Remaining (g): 残量 (g)
   Remaining Weight (g): 残量（g）
+  Remap tools and Endless Spool backups: "ツールとエンドレススプールの予備を割り当て直す"
   Remember slot spool details across an eject: 取り出し後もスロットのスプール情報を記憶します
   Reminder Intervals: "リマインダー間隔"
   Reminder intervals: "リマインダー間隔"
@@ -5175,6 +5181,7 @@ translations:
 
   Spools removed: スプールを取り出しました
 
+  Spools with the same letter take over from each other on runout.: "同じ文字のスプールは、フィラメント切れの時に互いに引き継ぎます。"
   Sport: スポーツ
   Square Corner Velocity: 直角コーナー速度
   Stable: 安定版
@@ -5373,6 +5380,7 @@ translations:
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: "ノズルからきれいなフィラメントが出るまで「さらに押し出し」をタップし、「完了」をタップしてください。"
   Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge: 「ファームウェア再起動」をタップして復旧してください。K2 では rpi MCU ブリッジも再起動されます
   Tap Resume to try the load again from {}.: '再開をタップすると、{}からもう一度ロードします。'
+  Tap a tool to pick the filament it uses.: "ツールをタップして使うフィラメントを選びます。"
   Tap again to confirm this orientation: もう一度タップしてこの向きを確定
   Tap an empty spot inside the enclosure: 筐体内の空いている場所をタップ
   Tap any tile to open its full controls or toggle its state.: タイルをタップすると、全機能のコントロールを開いたり、状態を切り替えたりできます。
@@ -5714,6 +5722,7 @@ translations:
   The nozzle temperature asked for is outside the allowed range.: '指定されたノズル温度が許容範囲外です。'
   'The nozzle temperature reading is out of range: its sensor is loose or damaged.': 'ノズル温度の読み取り値が範囲外です: センサーの緩みか損傷です。'
   The nozzle waited too long; start again.: "ノズルの待機時間が長すぎました。やり直してください。"
+  The number on each color is its backup on runout.: "各色の番号は、フィラメント切れ時の予備です。"
   The old filament would not purge: 古いフィラメントをパージできません
   The part on the bed is too tall to clear. Remove it, then tap Cleared.: 'ベッド上の造形物が高すぎて越えられません。取り除いてから「クリア済み」をタップしてください。'
   The pass stopped: 'パスが停止しました'
@@ -5898,6 +5907,8 @@ translations:
   The tool change under way finished, and the tool was not parked: '実行中のツール変更は完了し、ツールは格納されていません'
   The tool change under way finished, and {} was not put back on the carriage: '実行中のツール変更は完了し、{}はキャリッジに戻されていません'
   The tool list is read when HelixScreen connects. Restart now to apply the change.: 'ツールの一覧は HelixScreen の接続時に読み込まれます。今すぐ再起動して変更を適用してください。'
+  ? The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer's map.
+  : "開いた後にプリンターのツールマップが変わりました。適用するとあなたのもので置き換えます。再読み込みするとプリンターのものからやり直します。"
   The toolhead drives into the cutter to find its position: "ツールヘッドがカッターに当たるまで移動して位置を検出します"
   The toolhead drives into the cutter. Unload the filament first.: "ツールヘッドがカッターに当たるまで移動します。先にフィラメントをアンロードしてください。"
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: ツールヘッドにフィラメントがありますが、装填済みと報告しているAMSスロットはありません。印刷前に手動で引き抜いてください。それでも印刷を開始しますか？
@@ -5963,6 +5974,7 @@ translations:
   'These tools have no matching filament loaded:': 'これらのツールに一致するフィラメントが装填されていません:'
   This .3mf has no sliced plate to print.: 'この .3mf には印刷できるスライス済みプレートがありません。'
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: 'この .3mf はキューに追加する前に G-code に変換する必要があります。ここから印刷してください。'
+  The printer's tools changed. Reopen the Tool Map.: "プリンターのツールが変わりました。ツールマップを開き直してください。"
   ? 'The probe before the print disagrees with the saved bed mesh: a different plate, a different temperature, or debris on the bed.'
   : '印刷前のプローブ結果が保存されたベッドメッシュと一致しません: プレートが違う、温度が違う、またはベッドにゴミがあります。'
   'The probe never touched the plate: the PEI plate is not placed correctly.': 'プローブがプレートに触れませんでした: PEIプレートが正しく置かれていません。'
@@ -5970,6 +5982,7 @@ translations:
   : 'プローブが移動を始める前から反応していました: 格納されていない、ノズルがベッドに接触している、または信号が反転しています。'
   The probe was already triggered before the move started.: '移動開始前からプローブが反応していました。'
   The printer's firmware sets this nozzle size: "このノズルサイズはプリンターのファームウェアが設定します"
+  The printer's map changed: "プリンターのマップが変わりました"
   The printer's state could no longer be read, so the remaining steps did not run.: "プリンターの状態を読み取れなくなったため、残りのステップは実行されませんでした。"
   The printer's status isn't known yet, so a print may be running.: 'プリンターの状態がまだわかりません。印刷中の可能性があります。'
   The probe was used before the printer was homed.: プリンターのホーミング前にプローブが使用されました。
@@ -6222,6 +6235,7 @@ translations:
   Tool: ツール
   Tool Change Failed: 'ツール変更に失敗しました'
   Tool Changer: ツールチェンジャー
+  Tool Map: "ツールマップ"
   Tool Numbers: 'ツール番号'
   Tool Offsets: ツールオフセット
   Tool Offsets Measured: 'ツールオフセットを測定しました'
@@ -6235,6 +6249,8 @@ translations:
   'Tool cycle failed: {}': ツールの順次交換に失敗しました：{}
   Tool cycle finished: ツールの順次交換が完了しました
   Tool is seated: ツールは装着済み
+  Tool map applied: "ツールマップを適用しました"
+  Tool map not applied: "ツールマップを適用できませんでした"
   Tool may be half seated: "ツールが半分しか装着されていない可能性があります"
   Tool offset calibration complete: 'ツールオフセットの校正が完了しました'
   Tool offsets: 'ツールオフセット'
@@ -6311,6 +6327,7 @@ translations:
   Turbo: ターボ
   Turbo Inner: ターボ・内側
   Turbo Outer: ターボ・外側
+  Turn Endless Spool on, then edit the backups: "エンドレススプールをオンにしてから予備を編集してください"
   Turn Endless Spool on, then set the Backup Gate: 'エンドレススプールを有効にしてから、バックアップゲートを設定してください'
   'Turn LED off when the print ends': '印刷終了時に LED を消灯'
   Turn Off: オフにする
@@ -6736,6 +6753,7 @@ translations:
   : 'プリンターのファームウェアがHelixScreenのソフトウェアを管理しているため、HelixPrintプラグインはファームウェアから提供される必要があります。この画面からはインストールできません。'
   Your printer's firmware manages its configuration, so set these values there.: 'プリンターの設定はファームウェアが管理しているため、これらの値はファームウェア側で設定してください。'
   Your printer's manual has the parts and lubricant for your model.: "部品と潤滑剤はプリンターのマニュアルで確認できます。"
+  Your tool map changes have not been applied.: "ツールマップの変更は適用されていません。"
   Your usual build plate is on: 'いつものビルドプレートが載っている'
   Your value holds to the top: "あなたの値は最上部まで維持されます"
   Your {0} is set up for {1}, but it looks stock.: 'お使いの{0}は{1}用に設定されていますが、標準状態のようです。'
@@ -7070,6 +7088,7 @@ translations:
   '{} available': '{} が利用可能'
   '{} axes homed': '{} 軸がホーミング済み'
   '{} axis homed': '{} 軸がホーミング済み'
+  '{} backup': "{} の予備"
   '{} bands, {} apart. Prints a {:.0f} mm square, {:.0f} mm tall.': "{} 帯、間隔 {}。{:.0f} mm 角、高さ {:.0f} mm で印刷します。"
   "{} can't refill automatically": '{} は自動補充できません'
   '{} cannot be skipped: its name has characters the printer cannot be sent': '{} は除外できません: 名前にプリンターへ送信できない文字が含まれています'
@@ -7106,6 +7125,7 @@ translations:
   '{} disconnected': '{}が外れました'
   '{} enabled': '{} を有効にしました'
   '{} failed: {}': '{} に失敗しました: {}'
+  '{} feeds': "{} が供給"
   '{} filament': 'フィラメント {}'
   '{} filament is tangled': '{} のフィラメントが絡まっています'
   '{} filament sensors available': '{} 個のフィラメントセンサーが利用可能です'
@@ -7197,6 +7217,7 @@ translations:
   '{} ran out, and the printer has not said what it was printing.': '{}が切れましたが、プリンターは何を印刷していたかを報告していません。'
   ? "{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder's config section."
   : "{}は非線形モデルを使用しているため、この値は適用されませんでした。従来のKでは一部しか置き換えられません。{}をlinear_advanceとして使うには、設定のエクストルーダーセクションに入力してください。"
+  '{} runs out into': "{} の切れた後"
   '{} sensor not found: {}': '{}センサーが見つかりません: {}'
   '{} serial': '{} シリアル番号'
   '{} set to {}': '{} を {} に設定しました'

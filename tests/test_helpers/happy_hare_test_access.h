@@ -96,6 +96,15 @@ class HappyHareTestAccess {
     template <class B> static auto& per_unit_gate_counts(B& b) {
         return b.per_unit_gate_counts_;
     }
+    template <class B> static auto& config_default_ttg_map(B& b) {
+        return b.config_default_ttg_map_;
+    }
+    template <class B> static auto& config_default_es_groups(B& b) {
+        return b.config_default_es_groups_;
+    }
+    template <class B> static auto& machine_layout(B& b) {
+        return b.machine_layout_;
+    }
     template <class B> static auto& active_unit(B& b) {
         return b.active_unit_;
     }

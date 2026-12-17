@@ -1584,6 +1584,7 @@
   <translation tag="Discard" ru="Отменить"/>
   <translation tag="Discard Changes?" ru="Отменить изменения?"/>
   <translation tag="Discard all" ru="Отменить все"/>
+  <translation tag="Discard changes?" ru="Отменить изменения?"/>
   <translation tag="Discard failed: {}" ru="Не удалось отменить: {}"/>
   <translation tag="Disconnected" ru="Отключено"/>
   <translation tag="Disconnected Time" ru="Время отключения"/>
@@ -1762,6 +1763,7 @@
   <translation tag="Endless Spool change failed" ru="Не удалось изменить бесконечную катушку"/>
   <translation tag="Endless Spool is configured in its package, not from here" ru="Бесконечная катушка настраивается в своём плагине, не здесь"/>
   <translation tag="Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout" ru="Бесконечная катушка включена, но нет двух слотов с совпадающим филаментом, поэтому переключение при обрыве не сработает"/>
+  <translation tag="Endless Spool is turned off" ru="Бесконечная катушка выключена"/>
   <translation tag="Endless Spool is turned off on this MMU" ru="Бесконечная катушка отключена на этом MMU"/>
   <translation tag="Endless Spool state unknown" ru="Бесконечная катушка: состояние неизвестно"/>
   <translation tag="Endstop {1} is stuck triggered" ru="Концевик {1} залип в сработавшем состоянии"/>
@@ -3411,6 +3413,7 @@
   <translation tag="No answer from the printer; it may still be calibrating" ru="Принтер не отвечает; возможно, калибровка ещё идёт"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s Wi-Fi, not mobile data." ru="Нет ответа: проверьте IP-адрес и что это устройство в Wi-Fi принтера, а не в мобильной сети."/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." ru="Нет ответа: проверьте IP-адрес и что это устройство в сети принтера."/>
+  <translation tag="No backup" ru="Без резерва"/>
   <translation tag="No buffer data available" ru="Данные буфера недоступны"/>
   <translation tag="No camera — use USB barcode scanner" ru="Нет камеры — используйте USB сканер штрих-кодов"/>
   <translation tag="No chamber temperature sensor detected" ru="Датчик температуры камеры не обнаружен"/>
@@ -3681,6 +3684,7 @@
   <translation tag="On" ru="Вкл"/>
   <translation tag="On a bed-slinger the Y motor is measured only with an accelerometer on the bed." ru="На принтере с подвижным по Y столом мотор Y измеряется только акселерометром, установленным на столе."/>
   <translation tag="On and Off macros must be different" ru="Макросы включения и выключения должны отличаться"/>
+  <translation tag="On its own" ru="Сама по себе"/>
   <translation tag="On-screen Alerts" ru="Экранные оповещения"/>
   <translation tag="On/Off" ru="Вкл/Выкл"/>
   <translation tag="On/Off (state-aware)" ru="Вкл/Выкл (с отслеживанием)"/>
@@ -4349,11 +4353,13 @@
   <translation tag="Release {}&apos;s tensioner, let the spring settle, lock it" ru="Отпустите натяжитель {}, дайте пружине сесть, зафиксируйте"/>
   <translation tag="Released" ru="Отпущена"/>
   <translation tag="Releases the motors" ru="Отпускает моторы"/>
+  <translation tag="Reload" ru="Перезагрузить"/>
   <translation tag="Reload the saved bed mesh?" ru="Перезагрузить сохранённую сетку?"/>
   <translation tag="Remaining" ru="Осталось"/>
   <translation tag="Remaining (g)" ru="Осталось (г)"/>
   <translation tag="Remaining Weight (g)" ru="Оставшийся вес (г)"/>
   <translation tag="Remaining weight" ru="Остаток веса"/>
+  <translation tag="Remap tools and Endless Spool backups" ru="Переназначить инструменты и резервы бесконечной катушки"/>
   <translation tag="Remember slot spool details across an eject" ru="Запоминать данные катушки слота после извлечения"/>
   <translation tag="Reminder Intervals" ru="Интервалы напоминаний"/>
   <translation tag="Reminder intervals" ru="Интервалы напоминаний"/>
@@ -5078,6 +5084,7 @@
   <translation tag="Spools on the bed!" ru="Катушки на столе!"/>
   <translation tag="Spools on the bed: start drying, or confirm none were placed" ru="Катушки на столе: начните сушку или подтвердите, что ничего не положено"/>
   <translation tag="Spools removed" ru="Катушки сняты"/>
+  <translation tag="Spools with the same letter take over from each other on runout." ru="Катушки с одной буквой подменяют друг друга при окончании."/>
   <translation tag="Sport" ru="Спорт"/>
   <translation tag="Square Corner Velocity" ru="Скорость прохождения углов"/>
   <translation tag="Stable" ru="Стабильная"/>
@@ -5272,6 +5279,7 @@
   <translation tag="Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge" ru="Нажмите «Перезапуск прошивки» для восстановления. На K2 это также перезапускает мост MCU rpi"/>
   <translation tag="Tap Resume to try the load again from {}." ru="Нажмите «Продолжить», чтобы повторить загрузку из {}."/>
   <translation tag="Tap a slot to load or unload it, pick a spool, or edit its details. Your edits stay in step with the printer and Spoolman." ru="Нажмите на слот, чтобы загрузить или выгрузить его, выбрать катушку или изменить данные. Ваши правки остаются согласованными с принтером и Spoolman."/>
+  <translation tag="Tap a tool to pick the filament it uses." ru="Нажмите на инструмент, чтобы выбрать его филамент."/>
   <translation tag="Tap again to confirm this orientation" ru="Нажмите ещё раз для подтверждения ориентации"/>
   <translation tag="Tap an empty spot inside the enclosure" ru="Нажмите на пустое место внутри корпуса"/>
   <translation tag="Tap any tile to open its full controls or toggle its state." ru="Нажмите на любую плитку, чтобы открыть её полные элементы управления или переключить состояние."/>
@@ -5583,6 +5591,7 @@
   <translation tag="The nozzle temperature asked for is outside the allowed range." ru="Запрошенная температура сопла вне допустимого диапазона."/>
   <translation tag="The nozzle temperature reading is out of range: its sensor is loose or damaged." ru="Показание температуры сопла вне диапазона: датчик отошёл или повреждён."/>
   <translation tag="The nozzle waited too long; start again." ru="Сопло ждало слишком долго; начните заново."/>
+  <translation tag="The number on each color is its backup on runout." ru="Число на каждом цвете — его резерв при окончании."/>
   <translation tag="The old filament would not purge" ru="Не удалось прочистить от старого филамента"/>
   <translation tag="The part on the bed is too tall to clear. Remove it, then tap Cleared." ru="Деталь на столе слишком высокая, над ней не пройти. Уберите её, затем нажмите «Очищено»."/>
   <translation tag="The pass stopped" ru="Проход остановлен"/>
@@ -5720,8 +5729,10 @@
   <translation tag="The printer&apos;s computer fell behind" ru="Компьютер принтера не успевает"/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" ru="Прошивка принтера сама выбирает, на что переключиться при обрыве"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" ru="Размер этого сопла задаёт прошивка принтера"/>
+  <translation tag="The printer&apos;s map changed" ru="Карта на принтере изменилась"/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run." ru="Состояние принтера больше не удавалось прочитать, поэтому остальные шаги не выполнялись."/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running." ru="Состояние принтера ещё неизвестно, возможно, идёт печать."/>
+  <translation tag="The printer&apos;s tools changed. Reopen the Tool Map." ru="Инструменты принтера изменились. Откройте карту инструментов снова."/>
   <translation tag="The probe before the print disagrees with the saved bed mesh: a different plate, a different temperature, or debris on the bed." ru="Зондирование перед печатью не совпадает с сохранённой сеткой стола: другая пластина, другая температура или мусор на столе."/>
   <translation tag="The probe never touched the plate: the PEI plate is not placed correctly." ru="Зонд так и не коснулся пластины: пластина PEI установлена неправильно."/>
   <translation tag="The probe read as triggered before it started moving: it did not retract, the nozzle is touching the bed, or its signal is inverted." ru="Зонд показал срабатывание ещё до начала движения: он не втянулся, сопло касается стола или его сигнал инвертирован."/>
@@ -5765,6 +5776,7 @@
   <translation tag="The tool change under way finished, and the tool was not parked" ru="Текущая смена инструмента завершена, инструмент не припаркован"/>
   <translation tag="The tool change under way finished, and {} was not put back on the carriage" ru="Текущая смена инструмента завершена, {} не возвращён на каретку"/>
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." ru="Список инструментов читается при подключении HelixScreen. Перезапустите сейчас, чтобы применить изменение."/>
+  <translation tag="The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer&apos;s map." ru="Карта инструментов на принтере изменилась после открытия. «Применить» заменит её вашей. «Перезагрузить» начнёт заново с карты принтера."/>
   <translation tag="The toolhead drives into the cutter to find its position" ru="Печатающая головка упирается в резак, чтобы найти его положение"/>
   <translation tag="The toolhead drives into the cutter. Unload the filament first." ru="Печатающая головка упирается в резак. Сначала выгрузите филамент."/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" ru="В печатающей головке есть филамент, но ни один слот AMS не сообщает о его загрузке. Извлеките его вручную перед печатью. Всё равно начать?"/>
@@ -6041,6 +6053,7 @@
   <translation tag="Tool" ru="Инструмент"/>
   <translation tag="Tool Change Failed" ru="Ошибка смены инструмента"/>
   <translation tag="Tool Changer" ru="Сменщик инструментов"/>
+  <translation tag="Tool Map" ru="Карта инструментов"/>
   <translation tag="Tool Numbers" ru="Номера инструментов"/>
   <translation tag="Tool Offsets" ru="Смещения инструментов"/>
   <translation tag="Tool Offsets Measured" ru="Смещения инструментов измерены"/>
@@ -6054,6 +6067,8 @@
   <translation tag="Tool cycle failed: {}" ru="Ошибка перебора инструментов: {}"/>
   <translation tag="Tool cycle finished" ru="Перебор инструментов завершён"/>
   <translation tag="Tool is seated" ru="Инструмент установлен"/>
+  <translation tag="Tool map applied" ru="Карта инструментов применена"/>
+  <translation tag="Tool map not applied" ru="Карта инструментов не применена"/>
   <translation tag="Tool may be half seated" ru="Инструмент может быть установлен не полностью"/>
   <translation tag="Tool offset calibration complete" ru="Калибровка смещений инструментов завершена"/>
   <translation tag="Tool offsets" ru="Смещения инструментов"/>
@@ -6130,6 +6145,7 @@
   <translation tag="Turbo" ru="Турбо"/>
   <translation tag="Turbo Inner" ru="Турбо (внутренний)"/>
   <translation tag="Turbo Outer" ru="Турбо (внешний)"/>
+  <translation tag="Turn Endless Spool on, then edit the backups" ru="Включите бесконечную катушку, затем измените резервы"/>
   <translation tag="Turn Endless Spool on, then set the Backup Gate" ru="Включите бесконечную катушку, затем задайте резервный шлюз"/>
   <translation tag="Turn LED off when the print ends" ru="Выключать светодиод по окончании печати"/>
   <translation tag="Turn Off" ru="Выключить"/>
@@ -6569,6 +6585,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." ru="Прошивка принтера управляет программным обеспечением HelixScreen, поэтому плагин HelixPrint должен предоставляться прошивкой. Его нельзя установить с этого экрана."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." ru="Конфигурацией принтера управляет его прошивка, поэтому задайте эти значения там."/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." ru="В руководстве указаны детали и смазка для вашей модели."/>
+  <translation tag="Your tool map changes have not been applied." ru="Изменения карты инструментов не применены."/>
   <translation tag="Your usual build plate is on" ru="Установлена ваша обычная печатная пластина"/>
   <translation tag="Your value holds to the top" ru="Ваше значение держится до верха"/>
   <translation tag="Your {0} is set up for {1}, but it looks stock." ru="Ваш {0} настроен для {1}, но выглядит стоковым."/>
@@ -6893,6 +6910,7 @@
   <translation tag="{} available" ru="Доступна версия {}"/>
   <translation tag="{} axes homed" ru="Оси {} запаркованы"/>
   <translation tag="{} axis homed" ru="Ось {} запаркована"/>
+  <translation tag="{} backup" ru="Резерв для {}"/>
   <translation tag="{} bands, {} apart. Prints a {:.0f} mm square, {:.0f} mm tall." ru="{} полос с шагом {}. Печатает квадрат {:.0f} мм высотой {:.0f} мм."/>
   <translation tag="{} can&apos;t refill automatically" ru="{} не может пополняться автоматически"/>
   <translation tag="{} cannot be skipped: its name has characters the printer cannot be sent" ru="{} нельзя исключить: имя содержит символы, которые нельзя отправить на принтер"/>
@@ -6936,6 +6954,7 @@
   <translation tag="{} disconnected" ru="{}: отключено"/>
   <translation tag="{} enabled" ru="{} включено"/>
   <translation tag="{} failed: {}" ru="Ошибка {}: {}"/>
+  <translation tag="{} feeds" ru="{} питает"/>
   <translation tag="{} filament" ru="{} филамента"/>
   <translation tag="{} filament is tangled" ru="{}: филамент запутался"/>
   <translation tag="{} filament sensors available" ru="Доступно датчиков филамента: {}"/>
@@ -7042,6 +7061,7 @@
   <translation tag="{} ran out of {}. Pick a loaded toolhead to finish the print. It keeps the temperatures sliced for the original filament." ru="В {} закончился {}. Выберите заряженную печатающую головку, чтобы завершить печать. Она сохранит температуры, нарезанные для исходного филамента."/>
   <translation tag="{} ran out, and the printer has not said what it was printing." ru="В {} закончился филамент, а принтер не сообщил, чем печатал."/>
   <translation tag="{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder&apos;s config section." ru="{} использует нелинейную модель, поэтому это значение не применено: классический K заменил бы лишь часть параметров. Чтобы использовать {} как linear_advance, введите его в разделе экструдера в конфигурации."/>
+  <translation tag="{} runs out into" ru="{} переходит на"/>
   <translation tag="{} sensor not found: {}" ru="Датчик ({}) не найден: {}"/>
   <translation tag="{} serial" ru="Серийный номер {}"/>
   <translation tag="{} set to {}" ru="{} установлено на {}"/>

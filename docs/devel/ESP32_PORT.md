@@ -68,6 +68,7 @@ cut, it removes:
 |---|---|---|
 | `HELIX_HAS_CONSOLE=0` | The G-code console, its settings overlay and the home Console widget | The Advanced page's G-code Console row hides on `platform_console_supported` (0 on the firmware), and the widget is not in the home catalog |
 | `HELIX_HAS_SNAKE_GAME=0` | The Snake easter egg | Seven taps on the About page's printer name do nothing |
+| `HELIX_HAS_TOOL_MAP_EDITOR=0` | The Tool Map editor, its draft model and the backends' batch apply (`apply_tool_map()`, `tool_map_defaults()`, the batch hooks) | The AMS device operations Tool Map row stays hidden |
 | `HELIX_HAS_SIDE_BAND=0` | The ultrawide side band (`src/ui/ui_side_band.cpp`): Motion beside Controls and the AMS view beside Filament. The K-Touch panel is never ultrawide, so nothing visible goes | None. `excluded_subsystems_stub.cpp` links no-op `SideBand` definitions: the band never shows, `SideBand::take_open_request()` is false so Motion and the AMS views open as overlays, and `controls_side_band`, `filament_side_band`, `motion_in_side_band` and `ams_in_side_band` still register at 0 for the XML that binds them |
 
 Measured with the app-component LTO build (#1916): with the console and Snake gates at 0 the app image went from 6,197,264 to 6,164,992 bytes, saving

@@ -56,6 +56,21 @@ constexpr int kMaxGates = 16;
 constexpr const char* kVersion = "4.2.0";
 constexpr const char* kUnitName = "unit0";
 
+/// "1,0,2" as ints; an entry that is not a number is dropped, so a malformed
+/// list comes back short and the caller's length check refuses it.
+std::vector<int> parse_int_csv(const std::string& csv) {
+    std::vector<int> values;
+    size_t start = 0;
+    while (start <= csv.size()) {
+        const size_t comma = std::min(csv.find(',', start), csv.size());
+        if (const auto v = text_io::parse_leading<int>(csv.substr(start, comma - start))) {
+            values.push_back(*v);
+        }
+        start = comma + 1;
+    }
+    return values;
+}
+
 std::optional<int> int_param(const std::string& gcode, const char* key) {
     const auto v = mock_internal::gcode_param(gcode, key);
     return v ? text_io::parse_leading<int>(*v) : std::nullopt;
@@ -450,15 +465,7 @@ HappyHareReply HappyHareSim::endless_spool(const std::string& gcode) {
         }
     }
     if (const auto csv = mock_internal::gcode_param(gcode, "GROUPS")) {
-        std::vector<int> groups;
-        size_t start = 0;
-        while (start <= csv->size()) {
-            const size_t comma = std::min(csv->find(',', start), csv->size());
-            if (const auto v = text_io::parse_leading<int>(csv->substr(start, comma - start))) {
-                groups.push_back(*v);
-            }
-            start = comma + 1;
-        }
+        std::vector<int> groups = parse_int_csv(*csv);
         if (groups.size() != endless_spool_groups_.size()) {
             return refuse("MMU_ENDLESS_SPOOL: GROUPS needs one group per gate");
         }
@@ -660,6 +667,21 @@ HappyHareReply HappyHareSim::command(const std::string& gcode) {
         if (int_param(gcode, "RESET").value_or(0) != 0) {
             for (size_t i = 0; i < ttg_map_.size(); ++i) {
                 ttg_map_[i] = static_cast<int>(i);
+            }
+            return done();
+        }
+        if (const auto csv = mock_internal::gcode_param(gcode, "MAP")) {
+            std::vector<int> map = parse_int_csv(*csv);
+            if (map.size() != gates_.size() ||
+                std::any_of(map.begin(), map.end(), [&](int gate) { return !valid_gate(gate); })) {
+                return refuse("MMU_TTG_MAP: MAP needs one gate per tool");
+            }
+            ttg_map_ = std::move(map);
+            // Happy Hare 4.3's ensure_ttg_match(): the selected tool follows the
+            // loaded gate.
+            if (gate_ >= 0 && (tool_ < 0 || ttg_map_[static_cast<size_t>(tool_)] != gate_)) {
+                const auto it = std::find(ttg_map_.begin(), ttg_map_.end(), gate_);
+                tool_ = it == ttg_map_.end() ? -1 : static_cast<int>(it - ttg_map_.begin());
             }
             return done();
         }

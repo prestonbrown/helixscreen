@@ -12,6 +12,9 @@
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_ams_lane_pull_out_modal.h"
 #include "ui_ams_recover_state_modal.h"
+#if HELIX_HAS_TOOL_MAP_EDITOR
+#include "ui_ams_tool_map_overlay.h"
+#endif
 #include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
 #include "ui_modal.h"
@@ -98,6 +101,10 @@ void AmsDeviceOperationsOverlay::init_subjects() {
         // EndlessSpoolCapabilities::editable() in update_from_backend().
         UI_MANAGED_SUBJECT_INT(can_reset_endless_spool_subject_, 0,
                                "ams_device_ops_can_reset_endless_spool", subjects_);
+        // "Tool Map" row visibility: AmsToolMapOverlay::can_edit(), set in
+        // update_from_backend().
+        UI_MANAGED_SUBJECT_INT(can_edit_tool_map_subject_, 0, "ams_device_ops_can_edit_tool_map",
+                               subjects_);
         UI_MANAGED_SUBJECT_INT(can_abort_subject_, 0, "ams_device_ops_can_abort", subjects_);
         UI_MANAGED_SUBJECT_INT(can_home_subject_, 0, "ams_device_ops_can_home", subjects_);
         UI_MANAGED_SUBJECT_INT(can_recover_subject_, 0, "ams_device_ops_can_recover", subjects_);
@@ -293,6 +300,12 @@ void AmsDeviceOperationsOverlay::register_callbacks() {
              // drives its own section.
              AmsState::instance().sync_from_backend();
              get_ams_device_operations_overlay().update_from_backend();
+         }},
+        {"on_ams_tool_map_clicked",
+         [](lv_event_t*) {
+#if HELIX_HAS_TOOL_MAP_EDITOR // without the editor the row stays hidden
+             get_ams_tool_map_overlay().show(get_ams_device_operations_overlay().parent_screen_);
+#endif
          }},
         {"on_ams_reset_endless_spool_clicked",
          [](lv_event_t*) {
@@ -700,6 +713,7 @@ void AmsDeviceOperationsOverlay::update_from_backend() {
         lv_subject_set_int(&printer_retains_spool_info_subject_, 0);
         lv_subject_set_int(&firmware_owns_spool_retention_subject_, 0);
         lv_subject_set_int(&can_reset_endless_spool_subject_, 0);
+        lv_subject_set_int(&can_edit_tool_map_subject_, 0);
         lv_subject_set_int(&can_abort_subject_, 0);
         lv_subject_set_int(&can_home_subject_, 0);
         lv_subject_set_int(&can_recover_subject_, 0);
@@ -779,12 +793,15 @@ void AmsDeviceOperationsOverlay::update_from_backend() {
 
     // "Reset Endless Spool" lights up for any backend whose endless-spool
     // mapping the UI may write (editable() = available + not ReadOnly): AFC's
-    // per-slot edges, single-unit Happy Hare's groups, and the mock. CFS and
+    // per-slot edges, Happy Hare's groups, and the mock. CFS and
     // AD5X IFS are read-only, so the row stays hidden there. The base
     // reset_endless_spool() re-checks this and rejects if it moved, so a
     // stale button that won the race just reports the refusal.
     lv_subject_set_int(&can_reset_endless_spool_subject_,
                        backend->get_endless_spool_capabilities().editable() ? 1 : 0);
+#if HELIX_HAS_TOOL_MAP_EDITOR // without the editor the row stays hidden
+    lv_subject_set_int(&can_edit_tool_map_subject_, AmsToolMapOverlay::can_edit(*backend) ? 1 : 0);
+#endif
 
     update_recovery_available();
 

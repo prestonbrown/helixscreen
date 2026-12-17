@@ -1331,10 +1331,10 @@ void AmsBackendHappyHare::apply_mmu_sensors_locked(const happy_hare::MmuStatusDe
         drying_cycles_ = *delta.drying_cycles;
     }
 
-    // The endless-spool ENABLE bit gates apply_endless_spool_backup(), because
-    // cmd_MMU_ENDLESS_SPOOL ignores GROUPS while disabled. A future HH that drops
-    // both keys leaves the flag at its last value rather than silently flipping
-    // to off.
+    // The endless-spool ENABLE bit gates apply_endless_spool_backup() on v3,
+    // whose MMU_ENDLESS_SPOOL ignores GROUPS while disabled. A future HH that
+    // drops both keys leaves the flag at its last value rather than silently
+    // flipping to off.
     if (delta.endless_spool_enabled) {
         system_info_.endless_spool_enabled = *delta.endless_spool_enabled;
     }
@@ -2589,6 +2589,13 @@ void AmsBackendHappyHare::query_config_from_printer() {
                             happy_hare::find_config_param(settings, layout,
                                                           "endless_spool_auto_groups"))
                             .value_or(0.0F) != 0.0F;
+#if HELIX_HAS_TOOL_MAP_EDITOR
+                    config_default_ttg_map_ = happy_hare::read_config_int_list(
+                        happy_hare::find_config_param(settings, layout, "default_ttg_map"));
+                    config_default_es_groups_ =
+                        happy_hare::read_config_int_list(happy_hare::find_config_param(
+                            settings, layout, "default_endless_spool_groups"));
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
                     system_info_.version = layout.version;
                     apply_bypass_support_locked();
                     sync_extras_fields_locked();
@@ -3846,23 +3853,18 @@ AmsBackendHappyHare::get_endless_spool_capabilities() const {
     }
     // endless_spool_auto_groups: Happy Hare rebuilds the groups from the gate
     // map and ignores GROUPS= without saying so. ENABLE= still works.
+    // MMU_ENDLESS_SPOOL is machine-wide: GROUPS= takes one id per gate across
+    // every unit (mmu_machine.num_gates) and ENABLE= has no unit, so a
+    // multi-unit rig edits and switches like a single unit.
+    caps.switchable = true;
+    // v3 ignores GROUPS while the feature is off; v4 stores it either way.
+    caps.edits_need_enabled = !is_v4_locked();
     if (endless_spool_auto_groups_) {
         caps.editability = EndlessSpoolEditability::ReadOnly;
         caps.restriction = EndlessSpoolRestriction::GroupsFollowSlots;
-        caps.switchable = system_info_.units.size() <= 1;
-        return caps;
-    }
-    // MMU_ENDLESS_SPOOL has no UNIT= and acts on the currently-selected unit, so
-    // a client cannot reliably target one unit's groups on an EMU rig.
-    if (system_info_.units.size() > 1) {
-        caps.editability = EndlessSpoolEditability::ReadOnly;
-        caps.restriction = EndlessSpoolRestriction::MultiUnit;
         return caps;
     }
     caps.editability = EndlessSpoolEditability::Group;
-    // ENABLE= goes through the same unit-less command, so the switch is offered
-    // where the groups are editable.
-    caps.switchable = true;
     return caps;
 }
 
@@ -3896,15 +3898,8 @@ AmsError AmsBackendHappyHare::apply_endless_spool_backup(int slot_index, int bac
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        // Availability, editability, ranges and self-backup are settled by
-        // AmsBackend::set_endless_spool_backup(). What is left is Happy Hare's
-        // own precondition: GROUPS is ignored while the feature is off.
-        if (!system_info_.endless_spool_enabled) {
-            return AmsError(AmsResult::WRONG_STATE,
-                            "MMU_ENDLESS_SPOOL ignores GROUPS while endless spool is disabled",
-                            lv_tr("Endless Spool is turned off on this MMU"),
-                            lv_tr("Turn Endless Spool on, then set the Backup Gate"));
-        }
+        // Availability, editability, ranges, self-backup and v3's
+        // feature-off refusal are settled by AmsBackend::set_endless_spool_backup().
 
         const int n = slots_.slot_count();
 
@@ -3960,6 +3955,58 @@ AmsError AmsBackendHappyHare::apply_endless_spool_backup(int slot_index, int bac
     return execute_gcode("MMU_ENDLESS_SPOOL QUIET=1 GROUPS=" + csv);
 }
 
+#if HELIX_HAS_TOOL_MAP_EDITOR
+namespace {
+std::string join_csv(const std::vector<int>& values) {
+    std::string csv;
+    for (size_t i = 0; i < values.size(); ++i) {
+        if (i) {
+            csv += ',';
+        }
+        csv += std::to_string(values[i]);
+    }
+    return csv;
+}
+} // namespace
+
+AmsError AmsBackendHappyHare::apply_tool_mapping_batch(const std::vector<int>& target) {
+    const std::string cmd = "MMU_TTG_MAP MAP=" + join_csv(target) + " QUIET=1";
+    spdlog::info("[AMS HappyHare] Remapping tools: {}", cmd);
+    return execute_gcode(cmd);
+}
+
+AmsError AmsBackendHappyHare::apply_endless_spool_batch(const std::vector<int>& target) {
+    const std::string cmd = "MMU_ENDLESS_SPOOL QUIET=1 GROUPS=" + join_csv(target);
+    spdlog::info("[AMS HappyHare] Setting endless spool groups: {}", cmd);
+    return execute_gcode(cmd);
+}
+
+std::optional<helix::printer::ToolMapState> AmsBackendHappyHare::tool_map_defaults() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const int gates = slots_.slot_count();
+    if (gates <= 0) {
+        return std::nullopt;
+    }
+    helix::printer::ToolMapState defaults;
+    if (static_cast<int>(config_default_ttg_map_.size()) == gates) {
+        defaults.tool_to_slot = config_default_ttg_map_;
+    } else {
+        for (int g = 0; g < gates; ++g) {
+            defaults.tool_to_slot.push_back(g);
+        }
+    }
+    if (static_cast<int>(config_default_es_groups_.size()) == gates) {
+        defaults.endless_spool =
+            helix::printer::canonical_endless_spool_groups(config_default_es_groups_);
+    } else {
+        for (int g = 0; g < gates; ++g) {
+            defaults.endless_spool.push_back(g);
+        }
+    }
+    return defaults;
+}
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
+
 AmsError AmsBackendHappyHare::reset_tool_mappings() {
     spdlog::info("[AMS HappyHare] Resetting tool mappings to 1:1");
 
@@ -3987,10 +4034,10 @@ AmsError AmsBackendHappyHare::reset_tool_mappings() {
 }
 
 AmsError AmsBackendHappyHare::reset_endless_spool() {
-    // ENABLE=1 is required: HH's MMU_ENDLESS_SPOOL handler early-returns (ignoring
-    // RESET) when endless spool is currently disabled. With ENABLE=1, RESET=1 then
-    // restores both the groups and the enabled flag to the config defaults
-    // (_reset_endless_spool overwrites the momentary enable with the config default).
+    // ENABLE=1 is for v3, whose handler returns before RESET while endless spool
+    // is disabled; RESET=1 then restores both the groups and the enabled flag to
+    // the config defaults, overwriting the momentary enable. v4 handles RESET
+    // first and returns, so ENABLE=1 changes nothing there.
     spdlog::info("[AMS HappyHare] Resetting endless spool groups to config defaults");
     return execute_gcode("MMU_ENDLESS_SPOOL ENABLE=1 RESET=1 QUIET=1");
 }

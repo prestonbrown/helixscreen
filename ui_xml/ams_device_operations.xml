@@ -153,6 +153,13 @@
                             callback="on_ams_endless_spool_toggled">
           <bind_flag_if_eq subject="ams_endless_spool_switchable" flag="hidden" ref_value="0"/>
         </setting_toggle_row>
+        <!-- The whole tool map and Endless Spool backups, edited as one draft
+             (AmsToolMapOverlay), where the backend lets either be changed. -->
+        <setting_action_row name="row_tool_map"
+                            label="Tool Map" icon="swap_horizontal" description="Remap tools and Endless Spool backups"
+                            callback="on_ams_tool_map_clicked">
+          <bind_flag_if_eq subject="ams_device_ops_can_edit_tool_map" flag="hidden" ref_value="0"/>
+        </setting_action_row>
         <!-- Reset Endless Spool failover (shown only on backends whose
              endless-spool mapping the UI may write — AFC per-slot edges,
              single-unit Happy Hare groups, and the mock. Read-only systems

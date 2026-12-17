@@ -2316,10 +2316,6 @@ enum class EndlessSpoolEditability : int {
  */
 enum class EndlessSpoolRestriction : int {
     None = 0,
-    /// The write command cannot target a unit (Happy Hare's
-    /// `MMU_ENDLESS_SPOOL` has no `UNIT=` and acts on the selected unit), so it
-    /// is unsafe on a multi-unit rig.
-    MultiUnit,
     /// The firmware chooses the backup itself and exposes nothing to configure
     /// (Creality CFS auto-refill; stock zMod's `ANALOG_PRUTOK`; the AD5X
     /// plugin's type+colour match when backup is on).
@@ -2362,6 +2358,10 @@ struct EndlessSpoolCapabilities {
     /// Independent of editability: a box whose firmware picks the backup itself
     /// can still take an on/off command.
     bool switchable = false;
+
+    /// The firmware drops a backup edit while the feature is off, so edits are
+    /// refused then rather than lost (Happy Hare 3's GROUPS=).
+    bool edits_need_enabled = false;
 
     /// Proper noun of the package implementing the feature ("lessWaste",
     /// "bambufy"); empty when the backend or firmware implements it natively.

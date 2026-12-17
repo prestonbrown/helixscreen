@@ -328,9 +328,8 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     // Group-based and settable at RUNTIME - not a config-file read. `mmu.
     // endless_spool_groups` gives one group id per gate and `MMU_ENDLESS_SPOOL
     // GROUPS=<csv>` rewrites the whole array, so a write is a Group edit that
-    // can move other gates' relations. Editing is refused on a multi-unit rig
-    // because the G-code has no `UNIT=` and acts on the selected unit
-    // (Happy-Hare extras/mmu/mmu.py cmd_MMU_ENDLESS_SPOOL).
+    // can move other gates' relations. The array spans every unit's gates
+    // (mmu_machine.num_gates), so a multi-unit rig edits like one unit.
 
     /// @note Takes `mutex_`; callers must NOT hold it.
     [[nodiscard]] helix::printer::EndlessSpoolCapabilities
@@ -355,15 +354,21 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
      * Overrides the base's clear-every-slot loop because Happy Hare has a real
      * primitive: `MMU_ENDLESS_SPOOL ENABLE=1 RESET=1 QUIET=1`.
      *
-     * `ENABLE=1` is required and is NOT the silent side effect the edit path
-     * had: `cmd_MMU_ENDLESS_SPOOL` early-returns before honouring `RESET` while
-     * endless spool is disabled, and `_reset_endless_spool()` then assigns AND
-     * persists `default_endless_spool_enabled`, so the momentary enable is
-     * overwritten by the config default (mmu.py `_persist_endless_spool`).
+     * `ENABLE=1` is for v3, whose `cmd_MMU_ENDLESS_SPOOL` returns before
+     * honouring `RESET` while endless spool is disabled; the reset then assigns
+     * AND persists `default_endless_spool_enabled`, overwriting the momentary
+     * enable. v4 handles `RESET` first and returns, so `ENABLE=1` is inert there.
      *
      * @note Holds no lock.
      */
     AmsError reset_endless_spool() override;
+
+#if HELIX_HAS_TOOL_MAP_EDITOR
+    /// default_ttg_map and default_endless_spool_groups from the configfile,
+    /// each falling back to Happy Hare's own default (identity, every gate on
+    /// its own) when the config leaves it empty or the wrong length.
+    [[nodiscard]] std::optional<helix::printer::ToolMapState> tool_map_defaults() const override;
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 
     // Dryer support (v4 - KMS/EMU hardware with heaters)
     [[nodiscard]] DryerInfo get_dryer_info(int unit = 0) const override;
@@ -433,20 +438,25 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
      * @p backup_slot's group (or moves it to a fresh standalone group when
      * @p backup_slot is -1).
      *
-     * Refuses when endless spool is switched OFF instead of silently switching
-     * it on. `cmd_MMU_ENDLESS_SPOOL` ignores `GROUPS` while disabled, so only an
-     * unconditional `ENABLE=1` would make the write land - and it would turn the
-     * feature on as a side effect of editing one backup, persisting that through
-     * `mmu_state_enable_endless_spool`. Enabling is a separate
-     * decision the user has to make.
+     * Never sends `ENABLE=`: v3 ignores `GROUPS` while disabled, and the
+     * capability's edits_need_enabled makes the base refuse there rather than
+     * switch the feature on as a side effect. v4 stores `GROUPS` either way.
      *
      * @note Takes `mutex_` to build the CSV, releases it before the G-code send.
      */
     AmsError apply_endless_spool_backup(int slot_index, int backup_slot) override;
 
-    /// MMU_ENDLESS_SPOOL ENABLE=0|1 QUIET=1, on a single unit only (see
-    /// get_endless_spool_capabilities()).
+    /// MMU_ENDLESS_SPOOL ENABLE=0|1 QUIET=1.
     AmsError apply_endless_spool_enabled(bool enabled) override;
+
+#if HELIX_HAS_TOOL_MAP_EDITOR
+    /// One `MMU_TTG_MAP MAP=<gate per tool> QUIET=1`: HH's bulk remap, on 4.2
+    /// and 4.3. It needs exactly one value per gate, which the tool table is.
+    AmsError apply_tool_mapping_batch(const std::vector<int>& target) override;
+
+    /// One `MMU_ENDLESS_SPOOL QUIET=1 GROUPS=<group per gate>`.
+    AmsError apply_endless_spool_batch(const std::vector<int>& target) override;
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 
     // Allow test helper access to private members
     /// Pre-gate sensor record for @p slot_index, or nullptr when the index is
@@ -933,6 +943,12 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// [mmu_parameters] endless_spool_auto_groups: Happy Hare builds the
     /// endless spool groups from the gate map and ignores GROUPS=.
     bool endless_spool_auto_groups_ = false;
+#if HELIX_HAS_TOOL_MAP_EDITOR
+    /// [mmu_parameters] default_ttg_map / default_endless_spool_groups; empty
+    /// when the config gives none.
+    std::vector<int> config_default_ttg_map_;
+    std::vector<int> config_default_es_groups_;
+#endif                             // HELIX_HAS_TOOL_MAP_EDITOR
     std::string reason_for_pause_; ///< Last reason_for_pause from MMU (descriptive error text)
     /// What to do next about reason_for_pause_ (pause_hint, v4.2+); empty
     /// whenever reason_for_pause_ is.

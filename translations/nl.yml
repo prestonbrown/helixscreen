@@ -1641,6 +1641,7 @@ translations:
   Discard: Verwerpen
   Discard Changes?: Wijzigingen verwerpen?
   Discard all: Alles verwerpen
+  Discard changes?: "Wijzigingen verwerpen?"
   'Discard failed: {}': 'Verwerpen mislukt: {}'
   Disconnected: Niet verbonden
   Disconnected Time: Tijd niet verbonden
@@ -1819,6 +1820,7 @@ translations:
   Endless Spool change failed: Wijzigen eindeloze spoel mislukt
   Endless Spool is configured in its package, not from here: Eindeloze spoel wordt in het eigen pakket geconfigureerd, niet hier
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: Eindeloze spoel staat aan, maar geen twee slots bevatten passend filament, dus bij runout wordt niets gewisseld
+  Endless Spool is turned off: "Eindeloze spoel staat uit"
   Endless Spool is turned off on this MMU: Eindeloze spoel staat uit op deze MMU
   Endless Spool state unknown: Status eindeloze spoel onbekend
   Endstop {1} is stuck triggered: Eindschakelaar {1} blijft geactiveerd
@@ -3582,6 +3584,7 @@ translations:
   No answer from the printer; it may still be calibrating: Geen antwoord van de printer; mogelijk is hij nog aan het kalibreren
   'No answer: check the IP address and that this device is on the printer''s Wi-Fi, not mobile data.': 'Geen antwoord: controleer het IP-adres en of dit apparaat op de WiFi van de printer zit, niet op mobiele data.'
   'No answer: check the IP address and that this device is on the printer''s network.': 'Geen antwoord: controleer het IP-adres en of dit apparaat op het netwerk van de printer zit.'
+  No backup: "Geen reserve"
   No buffer data available: Geen bufferdata beschikbaar
   No camera — use USB barcode scanner: Geen camera — gebruik een USB-barcodescanner
   No chamber temperature sensor detected: Geen kamertemperatuursensor gedetecteerd
@@ -3859,6 +3862,7 @@ translations:
   'On': Aan
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: Bij een bed-slinger wordt de Y-motor alleen gemeten met een accelerometer op het bed.
   On and Off macros must be different: Aan- en uit-macro's moeten verschillend zijn
+  On its own: "Op zichzelf"
   On-screen Alerts: Meldingen op scherm
   On/Off: Aan/Uit
   On/Off (state-aware): Aan/Uit (statusbewust)
@@ -4532,11 +4536,13 @@ translations:
   Release {}'s tensioner, let the spring settle, lock it: Ontspan de spanner van {}, laat de veer zich zetten, vergrendel hem
   Released: Losgelaten
   Releases the motors: Geeft de motoren vrij
+  Reload: "Opnieuw laden"
   Reload the saved bed mesh?: Opgeslagen bed mesh opnieuw laden?
   Remaining: Resterend
   Remaining (g): Resterend (g)
   Remaining Weight (g): Restgewicht (g)
   Remaining weight: Restgewicht
+  Remap tools and Endless Spool backups: "Tools en reserves van eindeloze spoel opnieuw toewijzen"
   Remember slot spool details across an eject: Spoelgegevens van slot onthouden na uitwerpen
   Reminder Intervals: Herinneringsintervallen
   Reminder intervals: Herinneringsintervallen
@@ -5267,6 +5273,7 @@ translations:
   Spools on the bed!: Spoelen op het bed!
   'Spools on the bed: start drying, or confirm none were placed': 'Spoelen op het bed: start drogen, of bevestig dat er geen liggen'
   Spools removed: Spoelen verwijderd
+  Spools with the same letter take over from each other on runout.: "Spoelen met dezelfde letter nemen het bij runout van elkaar over."
   Sport: Sport
   Square Corner Velocity: Square corner velocity
   Stable: Stabiel
@@ -5469,6 +5476,7 @@ translations:
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: Tik op Meer extruderen tot er schoon filament uit de nozzle komt en tik dan op Klaar.
   Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge: Tik op Firmware herstarten om te herstellen — op K2 herstart dit ook de rpi-MCU-bridge
   Tap Resume to try the load again from {}.: Tik op Hervatten om het laden opnieuw te proberen vanaf {}.
+  Tap a tool to pick the filament it uses.: "Tik op een tool om het filament te kiezen."
   Tap again to confirm this orientation: Tik nogmaals om deze oriëntatie te bevestigen
   Tap an empty spot inside the enclosure: Tik op een lege plek binnen de behuizing
   Tap any tile to open its full controls or toggle its state.: Tik op een tegel om alle bediening te openen of de status te wisselen.
@@ -5808,6 +5816,7 @@ translations:
   The nozzle temperature asked for is outside the allowed range.: De gevraagde nozzletemperatuur ligt buiten het toegestane bereik.
   'The nozzle temperature reading is out of range: its sensor is loose or damaged.': 'De nozzletemperatuurmeting is buiten bereik: de sensor zit los of is beschadigd.'
   The nozzle waited too long; start again.: De nozzle wachtte te lang; begin opnieuw.
+  The number on each color is its backup on runout.: "Het nummer op elke kleur is de reserve bij runout."
   The old filament would not purge: Het oude filament wilde niet purgen
   The part on the bed is too tall to clear. Remove it, then tap Cleared.: Het onderdeel op het bed is te hoog om over te bewegen. Verwijder het en tik dan op Vrijgemaakt.
   The pass stopped: De doorgang is gestopt
@@ -5989,6 +5998,8 @@ translations:
   The tool change under way finished, and the tool was not parked: De lopende toolwissel is voltooid en de tool is niet geparkeerd
   The tool change under way finished, and {} was not put back on the carriage: De lopende toolwissel is voltooid en {} is niet teruggezet op de wagen
   The tool list is read when HelixScreen connects. Restart now to apply the change.: De toollijst wordt gelezen wanneer HelixScreen verbinding maakt. Herstart nu om de wijziging toe te passen.
+  ? The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer's map.
+  : "De tooltabel op de printer is gewijzigd sinds je dit opende. Toepassen vervangt hem door de jouwe. Opnieuw laden begint opnieuw met die van de printer."
   The toolhead drives into the cutter to find its position: De printkop rijdt tegen de snijder om de positie ervan te bepalen
   The toolhead drives into the cutter. Unload the filament first.: De printkop rijdt tegen de snijder. Ontlaad eerst het filament.
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: De printkop bevat filament, maar geen AMS-slot meldt het als geladen. Trek het er handmatig uit voor het printen. Toch starten?
@@ -6054,6 +6065,7 @@ translations:
   'These tools have no matching filament loaded:': 'Deze tools hebben geen passend filament geladen:'
   This .3mf has no sliced plate to print.: Deze .3mf heeft geen geslicete plaat om te printen.
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: Deze .3mf moet eerst naar G-code worden omgezet voordat hij in de wachtrij kan. Print hem in plaats daarvan vanaf hier.
+  The printer's tools changed. Reopen the Tool Map.: "De tools van de printer zijn gewijzigd. Open de tooltabel opnieuw."
   ? 'The probe before the print disagrees with the saved bed mesh: a different plate, a different temperature, or debris on the bed.'
   : 'De probe vóór de print wijkt af van de opgeslagen bed mesh: een andere plaat, een andere temperatuur of vuil op het bed.'
   'The probe never touched the plate: the PEI plate is not placed correctly.': 'De probe raakte de plaat nooit: de PEI-plaat ligt niet goed.'
@@ -6061,6 +6073,7 @@ translations:
   : 'De probe was al geactiveerd voordat hij bewoog: hij is niet ingetrokken, de nozzle raakt het bed of het signaal is omgekeerd.'
   The probe was already triggered before the move started.: De probe was al geactiveerd voordat de beweging begon.
   The printer's firmware sets this nozzle size: De firmware van de printer bepaalt deze nozzlediameter
+  The printer's map changed: "De tabel op de printer is gewijzigd"
   The printer's state could no longer be read, so the remaining steps did not run.: De status van de printer kon niet meer worden gelezen, dus de overige stappen zijn niet uitgevoerd.
   The printer's status isn't known yet, so a print may be running.: De status van de printer is nog onbekend, dus er kan een print lopen.
   The probe was used before the printer was homed.: De probe werd gebruikt voordat de printer gehomed was.
@@ -6334,6 +6347,7 @@ translations:
   Tool: Tool
   Tool Change Failed: Toolwissel mislukt
   Tool Changer: Toolchanger
+  Tool Map: "Tooltabel"
   Tool Numbers: Toolnummers
   Tool Offsets: Tool-offsets
   Tool Offsets Measured: Tool-offsets gemeten
@@ -6347,6 +6361,8 @@ translations:
   'Tool cycle failed: {}': 'Toolcyclus mislukt: {}'
   Tool cycle finished: Toolcyclus voltooid
   Tool is seated: Tool zit goed
+  Tool map applied: "Tooltabel toegepast"
+  Tool map not applied: "Tooltabel niet toegepast"
   Tool may be half seated: Tool zit mogelijk maar half
   Tool offset calibration complete: Tool-offsetkalibratie voltooid
   Tool offsets: Tool-offsets
@@ -6423,6 +6439,7 @@ translations:
   Turbo: Turbo
   Turbo Inner: Turbo binnen
   Turbo Outer: Turbo buiten
+  Turn Endless Spool on, then edit the backups: "Zet eindeloze spoel aan en bewerk dan de reserves"
   Turn Endless Spool on, then set the Backup Gate: Zet Eindeloze spoel aan en stel dan de reservegate in
   Turn LED off when the print ends: LED uitzetten als de print klaar is
   Turn Off: Uitzetten
@@ -6862,6 +6879,7 @@ translations:
   : De firmware van je printer beheert de software van HelixScreen, dus de HelixPrint-plug-in moet door de firmware worden geleverd. Hij kan niet via dit scherm worden geïnstalleerd.
   Your printer's firmware manages its configuration, so set these values there.: De firmware van je printer beheert zijn configuratie, dus stel deze waarden daar in.
   Your printer's manual has the parts and lubricant for your model.: De handleiding van je printer noemt de onderdelen en het smeermiddel voor jouw model.
+  Your tool map changes have not been applied.: "Je wijzigingen aan de tooltabel zijn niet toegepast."
   Your usual build plate is on: Je gebruikelijke printplaat ligt erop
   Your value holds to the top: Je waarde geldt tot bovenaan
   Your {0} is set up for {1}, but it looks stock.: Je {0} is ingesteld voor {1}, maar lijkt standaard.
@@ -7189,6 +7207,7 @@ translations:
   '{} available': '{} beschikbaar'
   '{} axes homed': '{}-assen gehomed'
   '{} axis homed': '{}-as gehomed'
+  '{} backup': "Reserve van {}"
   '{} bands, {} apart. Prints a {:.0f} mm square, {:.0f} mm tall.': '{} banden, {} uit elkaar. Print een vierkant van {:.0f} mm, {:.0f} mm hoog.'
   '{} can''t refill automatically': '{} kan niet automatisch bijvullen'
   '{} cannot be skipped: its name has characters the printer cannot be sent': '{} kan niet worden overgeslagen: de naam bevat tekens die niet naar de printer kunnen'
@@ -7225,6 +7244,7 @@ translations:
   '{} disconnected': '{} niet verbonden'
   '{} enabled': '{} ingeschakeld'
   '{} failed: {}': '{} mislukt: {}'
+  '{} feeds': "{} voedt"
   '{} filament': '{} filament'
   '{} filament is tangled': '{}: filament zit in de knoop'
   '{} filament sensors available': '{} filamentsensoren beschikbaar'
@@ -7316,6 +7336,7 @@ translations:
   '{} ran out, and the printer has not said what it was printing.': '{} is leeg en de printer heeft niet gemeld waarmee hij printte.'
   ? '{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder''s config section.'
   : '{} gebruikt een niet-lineair model, dus deze waarde is niet toegepast: een klassieke K zou maar een deel ervan vervangen. Om {} als linear_advance te gebruiken, zet het in de configsectie van de extruder.'
+  '{} runs out into': "{} loopt over in"
   '{} sensor not found: {}': '{}-sensor niet gevonden: {}'
   '{} serial': '{}-serienummer'
   '{} set to {}': '{} ingesteld op {}'

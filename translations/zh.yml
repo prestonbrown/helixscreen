@@ -1641,6 +1641,7 @@ translations:
   Discard: 丢弃
   Discard Changes?: 丢弃更改？
   Discard all: '全部丢弃'
+  Discard changes?: "放弃更改？"
   "Discard failed: {}": "丢弃失败：{}"
   Disconnected: 已断开
   Disconnected Time: 已断开时长
@@ -1826,6 +1827,7 @@ translations:
   Endless Spool change failed: '更改无限料盘失败'
   Endless Spool is configured in its package, not from here: 无限料盘在其插件中配置，而非此处
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: 无限料盘已开启，但没有两个槽位装有相同的耗材，因此耗材用尽时不会切换
+  Endless Spool is turned off: "无限料盘已关闭"
   Endless Spool is turned off on this MMU: '此 MMU 上的无限料盘已关闭'
   Endless Spool state unknown: 无限料盘状态未知
   Endstop {1} is stuck triggered: 限位开关 {1} 一直处于触发状态
@@ -3497,6 +3499,7 @@ translations:
   No answer from the printer; it may still be calibrating: 打印机无应答；可能仍在校准
   "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data.": "无响应:请检查 IP 地址,并确认此设备连接的是打印机的 Wi-Fi,而不是移动数据。"
   "No answer: check the IP address and that this device is on the printer's network.": "无响应:请检查 IP 地址,并确认此设备与打印机在同一网络。"
+  No backup: "无备用"
   No buffer data available: 无可用缓冲器数据
   No camera — use USB barcode scanner: 无摄像头 — 请使用 USB 条码扫描器
   No chamber temperature sensor detected: '未检测到腔体温度传感器'
@@ -3772,6 +3775,7 @@ translations:
   'On': 开
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: '在热床沿 Y 移动的打印机上，只有将加速度传感器装在热床上才能测量 Y 电机。'
   On and Off macros must be different: 开和关的宏必须不同
+  On its own: "单独"
   On-screen Alerts: '屏幕提醒'
   On/Off: 开/关
   On/Off (state-aware): 开/关（状态跟踪）
@@ -4437,10 +4441,12 @@ translations:
   Release {}'s tensioner, let the spring settle, lock it: "松开 {} 的张紧器,让弹簧复位,再锁紧"
   Released: 释放
   Releases the motors: "释放电机"
+  Reload: "重新加载"
   Reload the saved bed mesh?: 重新加载已保存的热床网格？
   Remaining: '剩余'
   Remaining (g): 剩余 (g)
   Remaining Weight (g): 剩余重量（克）
+  Remap tools and Endless Spool backups: "重新分配工具和无限料盘备用"
   Remember slot spool details across an eject: 弹出后记住槽位的料盘详情
   Reminder Intervals: "提醒间隔"
   Reminder intervals: "提醒间隔"
@@ -5175,6 +5181,7 @@ translations:
 
   Spools removed: 料盘已取下
 
+  Spools with the same letter take over from each other on runout.: "字母相同的料盘在用尽时互相接替。"
   Sport: 运动
   Square Corner Velocity: 直角转弯速度
   Stable: 稳定版
@@ -5373,6 +5380,7 @@ translations:
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: "点击“继续挤出”直到喷嘴流出干净的耗材，然后点击“完成”。"
   Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge: 点按“重启固件”以恢复。在 K2 上这也会重启 rpi MCU 桥接
   Tap Resume to try the load again from {}.: '点按恢复，从{}重新尝试装载。'
+  Tap a tool to pick the filament it uses.: "点击工具以选择它使用的耗材。"
   Tap again to confirm this orientation: 再次点击确认此方向
   Tap an empty spot inside the enclosure: 点击机箱内的空白处
   Tap any tile to open its full controls or toggle its state.: 点击任意磁贴以打开其完整控制项或切换其状态。
@@ -5714,6 +5722,7 @@ translations:
   The nozzle temperature asked for is outside the allowed range.: '请求的喷嘴温度超出允许范围。'
   'The nozzle temperature reading is out of range: its sensor is loose or damaged.': '喷嘴温度读数超出范围：其传感器松动或损坏。'
   The nozzle waited too long; start again.: "喷嘴等待时间过长;请重新开始。"
+  The number on each color is its backup on runout.: "每种颜色上的数字是它用尽时的备用。"
   The old filament would not purge: 旧耗材无法排出
   The part on the bed is too tall to clear. Remove it, then tap Cleared.: '热床上的打印件太高，无法越过。请将其移除，然后点击“已清空”。'
   The pass stopped: '本轮已停止'
@@ -5898,6 +5907,8 @@ translations:
   The tool change under way finished, and the tool was not parked: '正在进行的换工具已完成，工具未停放'
   The tool change under way finished, and {} was not put back on the carriage: '正在进行的换工具已完成，{}未放回打印头'
   The tool list is read when HelixScreen connects. Restart now to apply the change.: '工具列表在 HelixScreen 连接时读取。立即重启以应用更改。'
+  ? The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer's map.
+  : "打开后打印机上的工具映射已更改。应用会用你的替换它。重新加载会从打印机的映射重新开始。"
   The toolhead drives into the cutter to find its position: "工具头移动到切刀处以确定其位置"
   The toolhead drives into the cutter. Unload the filament first.: "工具头会移动到切刀处。请先退出耗材。"
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: 工具头内有耗材，但没有 AMS 槽位报告已装载。请在打印前手动取出耗材。仍要开始打印吗？
@@ -5963,6 +5974,7 @@ translations:
   'These tools have no matching filament loaded:': 以下工具未加载匹配的耗材：
   This .3mf has no sliced plate to print.: '此 .3mf 中没有可打印的已切片板。'
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: '此 .3mf 需要先转换为 G-code 才能加入队列。请直接从这里打印。'
+  The printer's tools changed. Reopen the Tool Map.: "打印机的工具已更改。请重新打开工具映射。"
   ? 'The probe before the print disagrees with the saved bed mesh: a different plate, a different temperature, or debris on the bed.'
   : 打印前的探测结果与保存的热床网格不符：更换了打印板、温度不同，或热床上有杂物。
   'The probe never touched the plate: the PEI plate is not placed correctly.': '探针始终未接触到打印板：PEI 板未正确放置。'
@@ -5970,6 +5982,7 @@ translations:
   : 探针在开始移动前就已显示为触发：未收回、喷嘴接触热床，或信号反相。
   The probe was already triggered before the move started.: '移动开始前探针已处于触发状态。'
   The printer's firmware sets this nozzle size: "此喷嘴尺寸由打印机固件设定"
+  The printer's map changed: "打印机的映射已更改"
   The printer's state could no longer be read, so the remaining steps did not run.: "无法再读取打印机状态，因此其余步骤没有运行。"
   The printer's status isn't known yet, so a print may be running.: '打印机状态尚未确定，可能正在打印。'
   The probe was used before the printer was homed.: 在打印机归位前使用了探针。
@@ -6222,6 +6235,7 @@ translations:
   Tool: 工具
   Tool Change Failed: '工具切换失败'
   Tool Changer: 换刀器
+  Tool Map: "工具映射"
   Tool Numbers: '工具编号'
   Tool Offsets: 工具偏移
   Tool Offsets Measured: '工具偏移已测量'
@@ -6235,6 +6249,8 @@ translations:
   'Tool cycle failed: {}': 依次更换工具失败：{}
   Tool cycle finished: 依次更换工具完成
   Tool is seated: 工具已装好
+  Tool map applied: "已应用工具映射"
+  Tool map not applied: "未应用工具映射"
   Tool may be half seated: "工具可能未完全安装到位"
   Tool offset calibration complete: '工具偏移校准完成'
   Tool offsets: '工具偏移'
@@ -6311,6 +6327,7 @@ translations:
   Turbo: 极速
   Turbo Inner: 极速内圈
   Turbo Outer: 极速外圈
+  Turn Endless Spool on, then edit the backups: "请打开无限料盘，然后编辑备用"
   Turn Endless Spool on, then set the Backup Gate: '请先开启无限料盘，再设置备用通道'
   'Turn LED off when the print ends': '打印结束时关闭 LED'
   Turn Off: 关闭
@@ -6736,6 +6753,7 @@ translations:
   : '打印机固件管理 HelixScreen 的软件，因此 HelixPrint 插件必须由固件提供，无法在此屏幕上安装。'
   Your printer's firmware manages its configuration, so set these values there.: '打印机的配置由其固件管理，请在固件中设置这些值。'
   Your printer's manual has the parts and lubricant for your model.: "打印机手册列有适合您机型的部件和润滑剂。"
+  Your tool map changes have not been applied.: "你的工具映射更改尚未应用。"
   Your usual build plate is on: '已放上常用的打印板'
   Your value holds to the top: "你的值保持到顶部"
   Your {0} is set up for {1}, but it looks stock.: '您的 {0} 设置为 {1}，但看起来是原厂状态。'
@@ -7070,6 +7088,7 @@ translations:
   '{} available': '{} 可用'
   '{} axes homed': '{} 轴已归位'
   '{} axis homed': '{} 轴已归位'
+  '{} backup': "{} 的备用"
   '{} bands, {} apart. Prints a {:.0f} mm square, {:.0f} mm tall.': "{} 条带，间隔 {}。打印 {:.0f} mm 见方、高 {:.0f} mm 的塔。"
   "{} can't refill automatically": '{} 无法自动续料'
   '{} cannot be skipped: its name has characters the printer cannot be sent': '无法排除 {}：名称包含无法发送到打印机的字符'
@@ -7106,6 +7125,7 @@ translations:
   '{} disconnected': '{}已断开'
   '{} enabled': '已启用{}'
   '{} failed: {}': '{} 失败：{}'
+  '{} feeds': "{} 供料"
   '{} filament': '耗材 {}'
   '{} filament is tangled': '{} 耗材打结'
   '{} filament sensors available': '{} 个耗材传感器可用'
@@ -7197,6 +7217,7 @@ translations:
   '{} ran out, and the printer has not said what it was printing.': '{}已耗尽，打印机未报告其正在打印的耗材。'
   ? "{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder's config section."
   : "{} 使用非线性模型，因此未应用该值：经典 K 值只会替换其中一部分。要将 {} 用作 linear_advance，请在配置的挤出机部分中填写。"
+  '{} runs out into': "{} 用尽后接"
   '{} sensor not found: {}': '未找到{}传感器：{}'
   '{} serial': '{} 序列号'
   '{} set to {}': '{} 已设为 {}'

@@ -369,6 +369,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         BackendTraits t;
         // AFC firmware publishes a bypass sensor whether or not one is wired.
         t.bypass_is_virtual = true;
+        // SET_MAP trades the two lanes' tools.
+        t.remap_swaps_lanes = true;
         // AFC users have a console; the screen passes their command through rather
         // than synthesising a prerequisite operation they never asked for (#1229).
         t.allows_implicit_chaining = false;
@@ -809,6 +811,13 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      *       holds it across neither the injection check nor the G-code send.
      */
     AmsError apply_endless_spool_backup(int slot_index, int backup_slot) override;
+
+#if HELIX_HAS_TOOL_MAP_EDITOR
+    /// The SET_MAP sequence that reaches @p target: lanes in order, each
+    /// handed the tool the target gives it. A swap never disturbs a lane
+    /// already settled, so this takes at most one command per lane but one.
+    AmsError apply_tool_mapping_batch(const std::vector<int>& target) override;
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 
     // Allow test helper access to private members
     /// Lane sensor record for @p lane_name, creating it on first write.

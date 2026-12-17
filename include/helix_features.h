@@ -113,6 +113,12 @@
 #define HELIX_HAS_SNAKE_GAME 1
 #endif
 
+// The Tool Map editor: the whole tool map and Endless Spool backups edited as one draft,
+// with the backends' batch apply behind it.
+#ifndef HELIX_HAS_TOOL_MAP_EDITOR
+#define HELIX_HAS_TOOL_MAP_EDITOR 1
+#endif
+
 // Chinese and Japanese in the language list; a build without a CJK font face drops them.
 #ifndef HELIX_HAS_CJK
 #define HELIX_HAS_CJK 1

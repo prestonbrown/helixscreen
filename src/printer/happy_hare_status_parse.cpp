@@ -186,6 +186,14 @@ constexpr ParamRow kParams[] = {
     // Endless spool groups built from the gate map's material and color. Happy
     // Hare development builds only; MMU_ENDLESS_SPOOL then ignores GROUPS=.
     {"endless_spool_auto_groups", "", "", "endless_spool_auto_groups", ParamScope::Machine},
+#if HELIX_HAS_TOOL_MAP_EDITOR
+    // The TTG map and endless-spool groups MMU_TTG_MAP RESET=1 and
+    // MMU_ENDLESS_SPOOL RESET=1 restore.
+    {"default_ttg_map", "default_ttg_map", "default_ttg_map", "default_ttg_map",
+     ParamScope::Machine},
+    {"default_endless_spool_groups", "default_endless_spool_groups", "default_endless_spool_groups",
+     "default_endless_spool_groups", ParamScope::Machine},
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
     {"heater_max_temp", "heater_max_temp", "heater_max_temp", "heater_max_temp", ParamScope::Unit},
     // The HUMIDITY= target MMU_HEATER applies when a start names none. v4 only.
     {"heater_default_dry_humidity", "", "", "heater_default_dry_humidity", ParamScope::Unit},
@@ -564,6 +572,43 @@ std::optional<float> read_config_number(const nlohmann::json* v) {
     }
     return std::nullopt;
 }
+
+#if HELIX_HAS_TOOL_MAP_EDITOR
+std::vector<int> read_config_int_list(const nlohmann::json* v) {
+    std::vector<int> out;
+    if (!v) {
+        return out;
+    }
+    if (v->is_array()) {
+        for (const auto& item : *v) {
+            const auto n = read_config_number(&item);
+            if (!n) {
+                return {};
+            }
+            out.push_back(static_cast<int>(*n));
+        }
+        return out;
+    }
+    if (!v->is_string()) {
+        return out;
+    }
+    const std::string text = v->get<std::string>();
+    size_t start = 0;
+    while (start <= text.size()) {
+        const size_t comma = std::min(text.find(',', start), text.size());
+        const std::string item = text.substr(start, comma - start);
+        if (item.find_first_not_of(" \t\n") != std::string::npos) {
+            const auto n = tio::parse_leading<int>(item);
+            if (!n) {
+                return {};
+            }
+            out.push_back(*n);
+        }
+        start = comma + 1;
+    }
+    return out;
+}
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 
 std::vector<EntrySensorReading> parse_entry_sensor_objects(const nlohmann::json& params) {
     std::vector<EntrySensorReading> readings;
