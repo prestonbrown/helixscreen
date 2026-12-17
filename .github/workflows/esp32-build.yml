@@ -132,7 +132,7 @@ jobs:
             export CCACHE_DIR=/app/${{ github.repository }}/.ccache-esp32
             ccache -z
             # The recovery app first: the app's flash set includes its image.
-            (cd ../helixscreen-recovery && idf.py build)
+            (cd /app/${{ github.repository }}/firmware/helixscreen-recovery && idf.py build)
             idf.py reconfigure || true
             test -f managed_components/jkent__frogfs/tools/mkfrogfs.py
             python3 -m venv /tmp/esp32imgs-venv
