@@ -1350,19 +1350,34 @@ assert_extracted() {
     grep -q "MALLOC_ARENA_MAX" "$BATS_TEST_TMPDIR/arena_block.sh"
 }
 
-@test "arena cap: applied on a CC1-sized board (114 MB)" {
+@test "arena cap: one arena on a CC1-sized board (114 MB)" {
     result=$(run_arena_block 114656)
     assert_extracted
-    [ "$result" = "2" ]
+    [ "$result" = "1" ]
 }
 
-@test "arena cap: applied on an AD5M-sized board (110 MB)" {
+@test "arena cap: one arena on an AD5M-sized board (110 MB)" {
     result=$(run_arena_block 110404)
     assert_extracted
-    [ "$result" = "2" ]
+    [ "$result" = "1" ]
 }
 
-@test "arena cap: applied on a K2 Plus-sized board (488 MB)" {
+@test "arena cap: one arena on a K1C-sized board (209 MB)" {
+    result=$(run_arena_block 214000)
+    assert_extracted
+    [ "$result" = "1" ]
+}
+
+@test "arena cap: two arenas from 256 MB up" {
+    # The tier line itself: 256 MB exactly is the two-arena tier.
+    result=$(run_arena_block 262144)
+    assert_extracted
+    [ "$result" = "2" ]
+    result=$(run_arena_block 262143)
+    [ "$result" = "1" ]
+}
+
+@test "arena cap: two arenas on a K2 Plus-sized board (488 MB)" {
     # Closest measured device below the threshold — pins the gap, so moving the
     # line down past 488 MB has to be a deliberate edit, not an accident.
     result=$(run_arena_block 499952)

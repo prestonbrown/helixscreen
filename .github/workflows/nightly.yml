@@ -88,6 +88,10 @@ jobs:
   esp32-link:
     name: ESP32 firmware link
     needs: gate
+    # The called workflow's size gate reads Actions, and a caller grants at most its own token.
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/esp32-build.yml
 
   # ===========================================================================
@@ -125,19 +129,15 @@ jobs:
       uses: ./.github/actions/apt-prepare
 
     - name: Install dependencies
-      uses: nick-fields/retry@v4
-      with:
-        timeout_minutes: 20
-        max_attempts: 3
-        command: |
-          sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
-          sudo apt-get update
-          sudo apt-get install -y \
-            libsdl2-dev clang g++-10 make python3 python3-venv npm \
-            libssl-dev pkg-config libfmt-dev libcairo2-dev \
-            libpango1.0-dev libpng-dev libjpeg-dev \
-            libnl-3-dev libnl-genl-3-dev libxml2-utils libusb-1.0-0-dev \
-            libsystemd-dev libbluetooth-dev ccache
+      run: |
+        sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
+        helix-apt update
+        helix-apt install -y \
+          libsdl2-dev clang g++-10 make python3 python3-venv npm \
+          libssl-dev pkg-config libfmt-dev libcairo2-dev \
+          libpango1.0-dev libpng-dev libjpeg-dev \
+          libnl-3-dev libnl-genl-3-dev libxml2-utils libusb-1.0-0-dev \
+          libsystemd-dev libbluetooth-dev ccache
 
     - name: Cache compiled dependencies
       uses: actions/cache@v5
@@ -253,8 +253,8 @@ jobs:
     - name: Install runtime deps
       run: |
         sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
-        sudo apt-get update
-        sudo apt-get install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200
+        helix-apt update
+        helix-apt install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200
 
     - name: Download build
       uses: actions/download-artifact@v8
@@ -345,7 +345,7 @@ jobs:
           file "$core" || true
           # Best-effort backtrace if gdb is available
           if command -v gdb >/dev/null 2>&1; then
-            sudo apt-get install -qq -y gdb >/dev/null 2>&1 || true
+            helix-apt install -qq -y gdb >/dev/null 2>&1 || true
             gdb --batch -ex "bt 40" -ex "thread apply all bt 20" \
                 ./build/bin/helix-tests "$core" 2>&1 | tail -120 || true
           fi
@@ -386,8 +386,8 @@ jobs:
     - name: Install runtime deps
       run: |
         sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
-        sudo apt-get update
-        sudo apt-get install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200
+        helix-apt update
+        helix-apt install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200
 
     - name: Download build
       uses: actions/download-artifact@v8
@@ -432,8 +432,8 @@ jobs:
     - name: Install runtime deps
       run: |
         sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
-        sudo apt-get update
-        sudo apt-get install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200
+        helix-apt update
+        helix-apt install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200
 
     - name: Download build
       uses: actions/download-artifact@v8
@@ -503,8 +503,8 @@ jobs:
     - name: Install runtime deps
       run: |
         sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
-        sudo apt-get update
-        sudo apt-get install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200 valgrind
+        helix-apt update
+        helix-apt install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200 valgrind
 
     - name: Download build
       uses: actions/download-artifact@v8
@@ -621,19 +621,15 @@ jobs:
       uses: ./.github/actions/apt-prepare
 
     - name: Install dependencies
-      uses: nick-fields/retry@v4
-      with:
-        timeout_minutes: 20
-        max_attempts: 3
-        command: |
-          sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
-          sudo apt-get update
-          sudo apt-get install -y \
-            libsdl2-dev clang make python3 python3-venv npm \
-            libssl-dev pkg-config libfmt-dev libcairo2-dev \
-            libpango1.0-dev libpng-dev libjpeg-dev \
-            libnl-3-dev libnl-genl-3-dev libxml2-utils libusb-1.0-0-dev \
-            libsystemd-dev libbluetooth-dev ccache
+      run: |
+        sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
+        helix-apt update
+        helix-apt install -y \
+          libsdl2-dev clang make python3 python3-venv npm \
+          libssl-dev pkg-config libfmt-dev libcairo2-dev \
+          libpango1.0-dev libpng-dev libjpeg-dev \
+          libnl-3-dev libnl-genl-3-dev libxml2-utils libusb-1.0-0-dev \
+          libsystemd-dev libbluetooth-dev ccache
 
     - name: Cache compiled dependencies
       uses: actions/cache@v5
@@ -708,19 +704,15 @@ jobs:
       uses: ./.github/actions/apt-prepare
 
     - name: Install dependencies
-      uses: nick-fields/retry@v4
-      with:
-        timeout_minutes: 20
-        max_attempts: 3
-        command: |
-          sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
-          sudo apt-get update
-          sudo apt-get install -y \
-            libsdl2-dev clang make python3 python3-venv npm \
-            libssl-dev pkg-config libfmt-dev libcairo2-dev \
-            libpango1.0-dev libpng-dev libjpeg-dev \
-            libnl-3-dev libnl-genl-3-dev libxml2-utils libusb-1.0-0-dev \
-            libsystemd-dev libbluetooth-dev ccache
+      run: |
+        sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
+        helix-apt update
+        helix-apt install -y \
+          libsdl2-dev clang make python3 python3-venv npm \
+          libssl-dev pkg-config libfmt-dev libcairo2-dev \
+          libpango1.0-dev libpng-dev libjpeg-dev \
+          libnl-3-dev libnl-genl-3-dev libxml2-utils libusb-1.0-0-dev \
+          libsystemd-dev libbluetooth-dev ccache
 
     - name: Cache compiled dependencies
       uses: actions/cache@v5
@@ -790,13 +782,17 @@ jobs:
       with:
         python-version: '3.11'
 
+    - name: Prepare apt
+      uses: ./.github/actions/apt-prepare
+
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
         pip install pytest
         if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
         # The unit-art bake renders through rsvg-convert; its tests bake a layer.
-        sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends librsvg2-bin
+        helix-apt update -qq
+        helix-apt install -y --no-install-recommends librsvg2-bin
 
     - name: Run Python tests
       run: pytest tests/python/ -n auto -v --tb=short
@@ -839,8 +835,8 @@ jobs:
     - name: Install runtime deps
       run: |
         sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
-        sudo apt-get update
-        sudo apt-get install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200
+        helix-apt update
+        helix-apt install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200
 
     - name: Download build
       uses: actions/download-artifact@v8
@@ -925,8 +921,8 @@ jobs:
     - name: Install runtime deps
       run: |
         sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
-        sudo apt-get update
-        sudo apt-get install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200
+        helix-apt update
+        helix-apt install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200
 
     - name: Download build
       uses: actions/download-artifact@v8
@@ -977,8 +973,8 @@ jobs:
     - name: Install runtime deps
       run: |
         sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
-        sudo apt-get update
-        sudo apt-get install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200
+        helix-apt update
+        helix-apt install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200
 
     - name: Download build
       uses: actions/download-artifact@v8
@@ -1053,8 +1049,8 @@ jobs:
     - name: Install runtime deps
       run: |
         sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
-        sudo apt-get update
-        sudo apt-get install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200
+        helix-apt update
+        helix-apt install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200
 
     - name: Download build
       uses: actions/download-artifact@v8

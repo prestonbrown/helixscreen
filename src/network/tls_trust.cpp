@@ -11,6 +11,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <atomic>
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
@@ -370,34 +371,107 @@ HttpResponsePtr trusted_request(const HttpRequestPtr& req, void* ssl_ctx, Transf
 
 } // namespace detail
 
+namespace detail {
+
+SharedCtx::SharedCtx(Factory build) : build_(std::move(build)) {}
+
+SharedCtx::Lease SharedCtx::acquire() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (auto live = live_.lock())
+        return {live, false};
+    const Built built = build_ ? build_() : Built{};
+    store_seen_ = store_seen_ || built.have_store;
+    void* ctx = built.ctx;
+    if (!ctx)
+        return {nullptr, store_seen_};
+    ++builds_;
+    std::shared_ptr<void> lease(ctx, [](void* c) {
+#ifdef WITH_OPENSSL
+        // Each SSL holds its own reference, so a connection still closing keeps it alive.
+        SSL_CTX_free(static_cast<SSL_CTX*>(c));
+#else
+        (void)c;
+#endif
+    });
+    live_ = lease;
+    return {lease, false};
+}
+
+int SharedCtx::builds() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return builds_;
+}
+
+} // namespace detail
+
 namespace {
 
-void* trusted_ctx() {
-    static void* const ctx = []() -> void* {
+/// The CA bundle parses into several hundred kB of X509 objects, and our servers are
+/// called a few times an hour, so the context lives only while a request holds it.
+detail::SharedCtx& shared_trusted_ctx() {
+    static detail::SharedCtx shared([]() -> detail::SharedCtx::Built {
+        static std::atomic<bool> reported{false};
+        const bool first = !reported.exchange(true);
         const CaStore store = find_ca_store();
         if (store.empty()) {
-            spdlog::warn("[TLS] No CA certificate store found; update and telemetry servers "
-                         "will NOT be verified. Set SSL_CERT_FILE or install ca-certificates.");
-            return nullptr;
+            if (first)
+                spdlog::warn("[TLS] No CA certificate store found; update and telemetry servers "
+                             "will NOT be verified. Set SSL_CERT_FILE or install "
+                             "ca-certificates.");
+            return {};
         }
-        spdlog::info("[TLS] Verifying our servers against {}{}", store.file,
-                     store.dir.empty() ? "" : " + " + store.dir);
-        return make_client_ctx(store);
-    }();
-    return ctx;
+        const std::string where = store.file + (store.dir.empty() ? "" : " + " + store.dir);
+        if (first)
+            spdlog::info("[TLS] Verifying our servers against {}", where);
+        else
+            spdlog::debug("[TLS] Loading CA store {}", where);
+        return {make_client_ctx(store), true};
+    });
+    return shared;
+}
+
+/// Fails a request whose lease was refused, naming the host it was for.
+void refuse_unverified(const std::string& url, TransferFailure* failure) {
+    HttpRequest parsed;
+    parsed.url = url;
+    parsed.ParseUrl();
+    spdlog::error("[TLS] Could not build a verifying context for '{}'; not sending it unverified",
+                  parsed.host);
+    set_failure(failure, FailureKind::TlsHandshake, 0, parsed);
 }
 
 } // namespace
 
+HttpResponsePtr detail::trusted_request(const HttpRequestPtr& req, SharedCtx& shared,
+                                        TransferFailure* failure, size_t max_body_bytes) {
+    const auto lease = shared.acquire();
+    if (lease.refused) {
+        refuse_unverified(req->url, failure);
+        return nullptr;
+    }
+    return trusted_request(req, lease.ctx.get(), failure, max_body_bytes);
+}
+
+TrustSession::TrustSession() : lease_(shared_trusted_ctx().acquire().ctx) {}
+
+int detail::trusted_ctx_builds() {
+    return shared_trusted_ctx().builds();
+}
+
 HttpResponsePtr trusted_request(const HttpRequestPtr& req, TransferFailure* failure,
                                 size_t max_body_bytes) {
-    return detail::trusted_request(req, trusted_ctx(), failure, max_body_bytes);
+    return detail::trusted_request(req, shared_trusted_ctx(), failure, max_body_bytes);
 }
 
 size_t trusted_download(const std::string& url, const std::string& path,
                         const std::function<void(size_t received, size_t total)>& progress,
                         TransferFailure* failure, TransferCancel* cancel) {
-    return detail::trusted_download(url, path, progress, trusted_ctx(), failure,
+    const auto lease = shared_trusted_ctx().acquire();
+    if (lease.refused) {
+        refuse_unverified(url, failure);
+        return 0;
+    }
+    return detail::trusted_download(url, path, progress, lease.ctx.get(), failure,
                                     DEFAULT_HTTP_FAIL_RETRY_DELAY, cancel);
 }
 

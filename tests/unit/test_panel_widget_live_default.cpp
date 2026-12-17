@@ -547,6 +547,44 @@ TEST_CASE_METHOD(LiveDefaultFixture, "live default: Reset after an edit makes it
     check_ams_slot(panel);
 }
 
+TEST_CASE_METHOD(LiveDefaultFixture,
+                 "live default: a READY grid lets go of the default table, and Reset still "
+                 "resolves it",
+                 "[live_default]") {
+    use_geometry(kMedium12x8);
+    pin_capabilities(0);
+    ScopedConfigWriteCounter writes;
+    const std::string panel = fresh_panel("live_default_release");
+    populate(panel);
+    REQUIRE(config(panel).is_unedited_default());
+
+    // Nothing holds the parse once the grid is built: the next load reads the file.
+    const int reads = PanelWidgetConfig::default_table_reads();
+    PanelWidgetConfig::load_default_table();
+    CHECK(PanelWidgetConfig::default_table_reads() == reads + 1);
+
+    // A gate rebuild re-resolves before it repopulates, and lets go there too.
+    PanelWidgetManager::instance().refresh_live_default(panel);
+    const int refreshed = PanelWidgetConfig::default_table_reads();
+    PanelWidgetConfig::load_default_table();
+    CHECK(PanelWidgetConfig::default_table_reads() == refreshed + 1);
+    PanelWidgetConfig::release_cached_tables();
+
+    swap_temperatures(panel);
+    REQUIRE_FALSE(config(panel).is_unedited_default());
+    config(panel).reset_to_defaults();
+    config(panel).save();
+    populate(panel);
+    REQUIRE(config(panel).is_unedited_default());
+    check_env_fil_slot(panel);
+
+    GateObserverScope scope{panel};
+    observe_gates(panel);
+    set("ams_slot_count", 4);
+    run_rebuild();
+    check_ams_slot(panel);
+}
+
 /// True when @p node places @p id on its first page.
 bool node_places(const nlohmann::json& node, const char* id) {
     if (!node.contains("pages") || node["pages"].empty()) {
