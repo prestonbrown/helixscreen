@@ -60,7 +60,9 @@
     <!-- The Bypass row is a button's height, except on a 480x320 column, which
          holds three rows of action buttons under it only when it is compact. -->
     <style name="bypass_row" height="#button_height"/>
-    <style name="bypass_row_compact" height="#button_height_sm"/>
+    <!-- At least a small button high, and never less than the switch with the
+         margins it keeps for its knob. -->
+    <style name="bypass_row_compact" height="content" min_height="#button_height_sm"/>
     <!-- The status line wraps, so whatever rides beside the text drops to a
          line of its own rather than the text breaking mid-word. On a landscape
          column the text is its own width (capped at the line), so the inline
