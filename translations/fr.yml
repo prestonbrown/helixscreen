@@ -707,6 +707,7 @@ translations:
   Beta: Bêta
   'Beta features: OFF': 'Fonctionnalités Beta : OFF'
   'Beta features: ON': 'Fonctionnalités Beta : ON'
+  Big and calm: 'Grand et apaisé'
   Big steps first, then 0.01.: "D'abord de grands pas, puis 0.01."
   Big steps first, then 0.01. Never force the nozzle into the bed.: "D'abord de grands pas, puis 0.01. Ne force jamais la buse contre le plateau."
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: "De grands pas jusqu'à ce que le papier frotte une première fois, puis 0.01. Ne force jamais la buse contre le plateau."
@@ -1890,6 +1891,7 @@ translations:
   Every extruder's temperature at once: Température de chaque extrudeur
   Every toolhead reads as docked.: 'Toutes les têtes d''outil sont détectées comme rangées.'
   Every unit keeps its filament gripped: "Chaque unité garde son filament serré"
+  Everything at hand: 'Tout à portée de main'
   Everything else was saved. Change them in Spoolman.: Tout le reste a été enregistré. Modifiez-les dans Spoolman.
   Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: 'Tout le reste a été enregistré. Renommez le matériau en un seul mot avec des lettres, des chiffres et + - _ . ( ) /'
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: 'Tout le reste a été enregistré. Renommez le matériau en utilisant des lettres, des chiffres, des espaces et + - _ . ( ) /'
@@ -2229,6 +2231,7 @@ translations:
   'File not found: {}': 'Fichier introuvable : {}'
   Filename: Nom du fichier
   Files: Fichiers
+  Fill it yourself: 'À remplir vous-même'
   Filter: "Filtre"
   Filter Fan: 'Ventilateur de filtre'
   Find the print speeds that shake the printer: 'Trouver les vitesses d''impression qui font vibrer l''imprimante'
@@ -2369,6 +2372,7 @@ translations:
   Give a material your slicer sends its own offset: "Donner son propre décalage à un matériau envoyé par votre slicer"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Donnez à chaque fonction sa propre broche et vérifiez son orthographe dans la configuration d'exemple de la carte, puis redémarrez Klipper.
   Give each home screen widget its own card: "Donner à chaque widget de l'écran d'accueil sa propre carte"
+  Glance: 'Coup d''œil'
   Glass: 'Verre'
   Glass Effects: Effets de verre
   Global: Global
@@ -3875,6 +3879,7 @@ translations:
   PRINTING: 'IMPRESSION'
   PROBE SENSORS: CAPTEURS DE PALPAGE
   PTFE tube connection loose: Raccord du tube PTFE desserré
+  Page Layout: 'Disposition de la page'
   Pair: Appairer
   Pair Bluetooth Printer: Appairer une imprimante Bluetooth
   Pair Bluetooth Scanner: Appairer un scanner Bluetooth
@@ -4228,6 +4233,7 @@ translations:
   Prints Trend: Tendance des impressions
   "Prints on its own, about {}": "Imprime seul, environ {}"
   'Private:': 'Privé :'
+  Pro: 'Pro'
   Probe: Sonde
   Probe Accuracy Failed: Échec du test de précision de la sonde
   Probe Accuracy Test: Test de précision de la sonde
@@ -4490,6 +4496,7 @@ translations:
   Replace a worn nozzle or hotend: "Remplacer une buse ou un hotend usé"
   Replace the chamber air filter: "Remplacer le filtre à air de la chambre"
   Replace the filter element.: "Remplacez l'élément filtrant."
+  Replace this page?: 'Remplacer cette page ?'
   Replay Welcome Tour: Rejouer la visite de bienvenue
   Replenish ignores color: 'Le réapprovisionnement ignore la couleur'
   Replenishing filament...: Réapprovisionnement en filament...
@@ -5580,6 +5587,7 @@ translations:
   The dryer is no longer reported by the printer.: 'Le sécheur n''est plus signalé par l''imprimante.'
   'The dryer is not answering. Set up ff-vds: {}': 'Le sécheur ne répond pas. Configurez ff-vds : {}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: L'arrêt d'urgence a été activé sur un écran ou dans une interface web, et l'imprimante s'est arrêtée.
+  The everyday screen: 'L''écran du quotidien'
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : 'Le point d''arrêt exact est introuvable. L''impression reprend au début de la couche suivante et saute le reste de celle-ci.'
   The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend: L'extrudeur n'arrive pas à tirer régulièrement. Vérifiez la bobine (emmêlement ou nœud) et le tube PTFE (coude prononcé)
@@ -6726,6 +6734,7 @@ translations:
   You, about {} min: 'Vous, environ {} min'
   'You: about {} min at the start, then it runs on its own': 'Vous : environ {} min au début, puis tout se déroule seul'
   Your PID values are kept. You can switch back here any time.: Vos valeurs PID sont conservées. Vous pouvez revenir ici à tout moment.
+  Your arrangement on this page is replaced. Widget settings stay.: 'Votre disposition de cette page sera remplacée. Les réglages des widgets sont conservés.'
   Your completed prints will appear here: Vos impressions terminées apparaîtront ici
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : 'Votre fichier demande des parois externes à {0:.0f} mm/s. Lors de sa dernière Vérification des artefacts verticaux, cette imprimante a le plus vibré à {1:.0f}-{2:.0f} mm/s, ce qui peut imprimer de fines lignes verticales sur les parois le long de X ou Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'

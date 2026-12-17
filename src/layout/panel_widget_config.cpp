@@ -1161,6 +1161,19 @@ bool PanelWidgetConfig::template_offered(const std::string& name, UiBreakpoint b
            template_names().end();
 }
 
+bool PanelWidgetConfig::template_available(const std::string& name) {
+    const std::string stored = stored_template_name(name);
+    if (stored.empty()) {
+        return name == kBalancedTemplate;
+    }
+    if (std::find(template_names().begin(), template_names().end(), stored) ==
+        template_names().end()) {
+        return false;
+    }
+    return helix::text_io::file_size(helix::find_readable("layout_templates/" + stored + ".json"))
+        .has_value();
+}
+
 std::shared_ptr<const nlohmann::json>
 PanelWidgetConfig::load_template_overlay(const std::string& name) {
     static const auto none = std::make_shared<const nlohmann::json>();
@@ -1938,6 +1951,21 @@ bool PanelWidgetConfig::apply_template(size_t page_index, const std::string& nam
                  page_index, stored.empty() ? kBalancedTemplate : stored);
     save();
     return true;
+}
+
+std::vector<PanelWidgetEntry> PanelWidgetConfig::template_preview(const std::string& name, int cols,
+                                                                  int rows) const {
+    const std::string stored = stored_template_name(name);
+    if (cols <= 0 || rows <= 0 ||
+        (!stored.empty() && std::find(template_names().begin(), template_names().end(), stored) ==
+                                template_names().end())) {
+        return {};
+    }
+    auto entries = build_default_grid_with_seed(cols, rows, nullptr, stored);
+    entries.erase(std::remove_if(entries.begin(), entries.end(),
+                                 [](const PanelWidgetEntry& e) { return !e.is_placed(); }),
+                  entries.end());
+    return entries;
 }
 
 int PanelWidgetConfig::add_page_from_template(const std::string& name, int position, int cols,

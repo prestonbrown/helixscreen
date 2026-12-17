@@ -711,6 +711,7 @@
   <translation tag="Beta" ru="Бета"/>
   <translation tag="Beta features: OFF" ru="Beta-функции: ВЫКЛ"/>
   <translation tag="Beta features: ON" ru="Beta-функции: ВКЛ"/>
+  <translation tag="Big and calm" ru="Крупно и спокойно"/>
   <translation tag="Big steps first, then 0.01." ru="Сначала крупный шаг, затем 0.01."/>
   <translation tag="Big steps first, then 0.01. Never force the nozzle into the bed." ru="Сначала крупный шаг, затем 0.01. Никогда не вдавливайте сопло в стол."/>
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." ru="Крупный шаг, пока бумага впервые не начнёт цепляться, затем 0.01. Никогда не вдавливайте сопло в стол."/>
@@ -1830,6 +1831,7 @@
   <translation tag="Every tool&apos;s offsets are measured again and replace the current ones. Save afterwards to keep the result." ru="Смещения всех инструментов измеряются заново и заменяют текущие. После этого сохраните, чтобы оставить результат."/>
   <translation tag="Every toolhead reads as docked." ru="Все печатающие головки числятся в доках."/>
   <translation tag="Every unit keeps its filament gripped" ru="Каждый блок держит свой филамент зажатым"/>
+  <translation tag="Everything at hand" ru="Всё под рукой"/>
   <translation tag="Everything else was saved. Change them in Spoolman." ru="Всё остальное сохранено. Измените их в Spoolman."/>
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" ru="Всё остальное сохранено. Переименуйте материал одним словом, используя буквы, цифры и + - _ . ( ) /"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" ru="Всё остальное сохранено. Переименуйте материал, используя буквы, цифры, пробелы и + - _ . ( ) /"/>
@@ -2160,6 +2162,7 @@
   <translation tag="File not found: {}" ru="Файл не найден: {}"/>
   <translation tag="Filename" ru="Имя файла"/>
   <translation tag="Files" ru="Файлы"/>
+  <translation tag="Fill it yourself" ru="Заполните сами"/>
   <translation tag="Filter" ru="Фильтр"/>
   <translation tag="Filter Fan" ru="Вентилятор фильтра"/>
   <translation tag="Find the filament cutter&apos;s position" ru="Определить положение резака филамента"/>
@@ -2302,6 +2305,7 @@
   <translation tag="Give a material your slicer sends its own offset" ru="Задать отдельное смещение для материала, который передаёт слайсер"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." ru="Назначьте каждой функции свой пин и сверьте написание с примером конфигурации платы, затем перезапустите Klipper."/>
   <translation tag="Give each home screen widget its own card" ru="Каждый виджет главного экрана на своей карточке"/>
+  <translation tag="Glance" ru="Обзор"/>
   <translation tag="Glass" ru="Стекло"/>
   <translation tag="Glass Effects" ru="Эффекты стекла"/>
   <translation tag="Global" ru="Общий"/>
@@ -3778,6 +3782,7 @@
   <translation tag="PRINTING" ru="ПЕЧАТЬ"/>
   <translation tag="PROBE SENSORS" ru="ДАТЧИКИ ЗОНДА"/>
   <translation tag="PTFE tube connection loose" ru="Соединение трубки PTFE ослабло"/>
+  <translation tag="Page Layout" ru="Макет страницы"/>
   <translation tag="Pair" ru="Сопряжение"/>
   <translation tag="Pair Bluetooth Printer" ru="Подключить Bluetooth-принтер"/>
   <translation tag="Pair Bluetooth Scanner" ru="Подключить Bluetooth-сканер"/>
@@ -4141,6 +4146,7 @@
   <translation tag="Prints Trend" ru="Тренд печатей"/>
   <translation tag="Prints on its own, about {}" ru="Печатает сам, около {}"/>
   <translation tag="Private:" ru="Закрытая:"/>
+  <translation tag="Pro" ru="Pro"/>
   <translation tag="Probe" ru="Зонд"/>
   <translation tag="Probe Accuracy Failed" ru="Ошибка теста точности зонда"/>
   <translation tag="Probe Accuracy Test" ru="Тест точности датчика"/>
@@ -4399,6 +4405,7 @@
   <translation tag="Replace a worn nozzle or hotend" ru="Заменить изношенное сопло или хотенд"/>
   <translation tag="Replace the chamber air filter" ru="Заменить воздушный фильтр камеры"/>
   <translation tag="Replace the filter element." ru="Замените фильтрующий элемент."/>
+  <translation tag="Replace this page?" ru="Заменить эту страницу?"/>
   <translation tag="Replay Welcome Tour" ru="Повторить приветственный тур"/>
   <translation tag="Replenish ignores color" ru="Пополнение игнорирует цвет"/>
   <translation tag="Replenishing filament..." ru="Пополнение филамента..."/>
@@ -5463,6 +5470,7 @@
   <translation tag="The dryer is not answering. Set up ff-vds: {}" ru="Сушилка не отвечает. Настройте ff-vds: {}"/>
   <translation tag="The dryer&apos;s spools could not be saved" ru="Не удалось сохранить катушки сушилки"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." ru="Аварийная остановка нажата на экране или в веб-интерфейсе, и принтер выключился."/>
+  <translation tag="The everyday screen" ru="Экран на каждый день"/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." ru="Точное место остановки не найдено. Печать продолжится с начала следующего слоя, остаток этого слоя будет пропущен."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" ru="Экструдер не может тянуть равномерно. Проверьте катушку на запутывание или узел, а трубку PTFE на резкий изгиб"/>
   <translation tag="The extruder is pulling but the feeder is not turning: the filament is tangled or stuck between the spool and the head." ru="Экструдер тянет, но фидер не вращается: филамент запутался или застрял между катушкой и головкой."/>
@@ -6560,6 +6568,7 @@
   <translation tag="You, about {} min" ru="Вы, около {} мин"/>
   <translation tag="You: about {} min at the start, then it runs on its own" ru="Вы: около {} мин в начале, затем всё идёт само"/>
   <translation tag="Your PID values are kept. You can switch back here any time." ru="Ваши значения PID сохраняются. Вернуться можно здесь в любой момент."/>
+  <translation tag="Your arrangement on this page is replaced. Widget settings stay." ru="Ваша раскладка этой страницы будет заменена. Настройки виджетов сохранятся."/>
   <translation tag="Your completed prints will appear here" ru="Ваши завершённые печати появятся здесь"/>
   <translation tag="Your filament system" ru="Ваша система филамента"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." ru="В файле внешние стенки печатаются на {0:.0f} mm/s. При последней проверке вертикальных артефактов этот принтер сильнее всего трясло на {1:.0f}-{2:.0f} mm/s, что может оставлять тонкие вертикальные линии на стенках вдоль X или Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>

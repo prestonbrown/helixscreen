@@ -25,6 +25,7 @@
 #include "panel_widget_config.h"
 #include "panel_widget_registry.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -151,6 +152,42 @@ TEST_CASE_METHOD(TemplateFixture,
         CHECK_FALSE(wc.apply_template(0, "nonesuch", kCols, kRows));
         CHECK(wc.page_template(0) == "glance");
     }
+}
+
+TEST_CASE_METHOD(
+    TemplateFixture,
+    "layout templates: a preview shows the tiles a template would place and changes nothing",
+    "[layout_templates]") {
+    write_template(guard, "glance", clock_template(2, 1));
+    PanelWidgetConfig wc("home", config);
+    load_resolved(wc);
+    const auto before = wc.page_entries(0);
+
+    const auto preview = wc.template_preview("glance", kCols, kRows);
+    CHECK(wc.page_entries(0) == before);
+    CHECK(wc.page_template(0).empty());
+    const auto* clock = placed(preview, "clock");
+    REQUIRE(clock != nullptr);
+    CHECK(clock->row == 2);
+    CHECK(placed(preview, "temp_graph") == nullptr);
+    // Only placed tiles: a map has nothing to draw for the rest.
+    CHECK(std::all_of(preview.begin(), preview.end(),
+                      [](const PanelWidgetEntry& e) { return e.is_placed(); }));
+
+    // The same tiles apply_template() then places.
+    REQUIRE(wc.apply_template(0, "glance", kCols, kRows));
+    for (const auto& tile : preview) {
+        CAPTURE(tile.id);
+        const auto* applied = placed(wc.page_entries(0), tile.id);
+        REQUIRE(applied != nullptr);
+        CHECK(applied->col == tile.col);
+        CHECK(applied->row == tile.row);
+        CHECK(applied->colspan == tile.colspan);
+        CHECK(applied->rowspan == tile.rowspan);
+    }
+
+    CHECK(wc.template_preview("nope", kCols, kRows).empty());
+    CHECK(wc.template_preview("glance", 0, kRows).empty());
 }
 
 TEST_CASE_METHOD(TemplateFixture, "layout templates: a changed template file re-resolves its page",

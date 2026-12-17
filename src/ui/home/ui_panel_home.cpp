@@ -138,6 +138,16 @@ void HomePanel::init_subjects() {
         {"on_home_grid_released", on_home_grid_released},
         {"on_home_grid_press_cancelled", on_home_grid_press_cancelled},
         {"on_add_page_clicked", [](lv_event_t*) { get_global_home_panel().add_page_from_slot(); }},
+        {"on_edit_layout_clicked",
+         [](lv_event_t*) { get_global_home_panel().open_layout_picker(/*adding=*/false); }},
+        {"on_home_layout_chosen",
+         [](lv_event_t* e) {
+             if (const auto choice = helix::ui::event_user_int(e)) {
+                 get_global_home_panel().on_layout_chosen(*choice);
+             }
+         }},
+        {"on_home_layout_cancel",
+         [](lv_event_t*) { get_global_home_panel().close_layout_picker(); }},
         {"on_home_arrow_left",
          [](lv_event_t*) {
              auto& panel = get_global_home_panel();
@@ -208,6 +218,13 @@ void HomePanel::init_panel_subjects() {
     UI_MANAGED_SUBJECT_STRING(page_badge_subject_, page_badge_buf_, "", "home_page_badge",
                               panel_subjects_);
     UI_MANAGED_SUBJECT_INT(populated_pages_subject_, 0, "home_populated_pages", panel_subjects_);
+    UI_MANAGED_SUBJECT_INT(layout_templates_shipped_subject_,
+                           helix::PanelWidgetConfig::template_available("glance") ? 1 : 0,
+                           "home_layout_templates_shipped", panel_subjects_);
+    UI_MANAGED_SUBJECT_INT(layout_choice_subject_, -1, "home_layout_choice", panel_subjects_);
+    UI_MANAGED_SUBJECT_INT(layout_pro_offered_subject_, 0, "home_layout_pro_offered",
+                           panel_subjects_);
+    UI_MANAGED_SUBJECT_INT(layout_adding_subject_, 0, "home_layout_adding", panel_subjects_);
 }
 
 void HomePanel::update_page_badge() {
@@ -835,13 +852,24 @@ void HomePanel::delete_edit_page(const std::string& page_id) {
 }
 
 void HomePanel::add_page_from_slot() {
+    if (lv_subject_get_int(&layout_templates_shipped_subject_) == 1) {
+        open_layout_picker(/*adding=*/true);
+        return;
+    }
+    add_page_and_land({}, {});
+}
+
+void HomePanel::add_page_and_land(const std::string& template_name, helix::GridDimensions grid) {
     auto& config = helix::PanelWidgetManager::instance().get_widget_config("home");
     helix::PageSetChange change;
     change.page_count = static_cast<int>(config.page_count());
     change.page_added = true;
     // The slot's tile names the page the + creates, as a drag's landing does.
     change.focus_page = change.page_count;
-    if (config.add_page(config.generate_page_id()) < 0) {
+    const int added = template_name.empty()
+                          ? config.add_page(config.generate_page_id())
+                          : config.add_page_from_template(template_name, -1, grid.cols, grid.rows);
+    if (added < 0) {
         return;
     }
     config.save();
@@ -1443,6 +1471,169 @@ void HomePanel::open_widget_catalog() {
 
 void HomePanel::request_delete_edit_page() {
     grid_edit_mode_.request_delete_page();
+}
+
+namespace {
+
+/// The picker's choices, in its order; Empty is no template.
+constexpr const char* kLayoutChoices[] = {"glance", "balanced", "pro"};
+constexpr int kLayoutChoiceEmpty = 3;
+
+} // namespace
+
+void HomePanel::open_layout_picker(bool adding) {
+    // A backdrop tap or Escape closes the dialog without a callback, so the
+    // one on top is the only one still open.
+    if (layout_picker_ && Modal::get_top() == layout_picker_) {
+        return;
+    }
+    layout_picker_ = nullptr;
+    // Replacing works on the edit session's page; adding, from either mode, on
+    // the page in view, whose grid the new page shares.
+    if (!adding && !grid_edit_mode_.is_active()) {
+        return;
+    }
+    layout_picker_page_ =
+        grid_edit_mode_.is_active() ? grid_edit_mode_.page_index() : active_page_index_;
+    auto& config = helix::PanelWidgetManager::instance().get_widget_config("home");
+    const auto page = static_cast<size_t>(layout_picker_page_);
+    int checked = -1;
+    if (!adding && page < config.page_count() && config.page_is_unedited(page)) {
+        const std::string current = config.page_template(page);
+        const std::string name = current.empty() ? "balanced" : current;
+        for (int i = 0; i < static_cast<int>(std::size(kLayoutChoices)); ++i) {
+            if (name == kLayoutChoices[i]) {
+                checked = i;
+            }
+        }
+    }
+    lv_subject_t* bp = theme_manager_get_breakpoint_subject();
+    const UiBreakpoint breakpoint =
+        bp ? as_breakpoint(lv_subject_get_int(bp)) : UiBreakpoint::Medium;
+    lv_subject_set_int(&layout_choice_subject_, checked);
+    lv_subject_set_int(&layout_adding_subject_, adding ? 1 : 0);
+    lv_subject_set_int(&layout_pro_offered_subject_,
+                       helix::PanelWidgetConfig::template_offered("pro", breakpoint) &&
+                               helix::PanelWidgetConfig::template_available("pro")
+                           ? 1
+                           : 0);
+    layout_picker_ = helix::ui::ComponentModal::show_owned("home_layout_picker_modal");
+    if (layout_picker_) {
+        fill_layout_maps(layout_picker_, static_cast<int>(page));
+    }
+}
+
+void HomePanel::fill_layout_maps(lv_obj_t* dialog, int page) {
+    const helix::GridDimensions grid = page_grid(page);
+    if (grid.cols <= 0 || grid.rows <= 0) {
+        return;
+    }
+    lv_obj_t* container = pages_[static_cast<size_t>(page)].container;
+    const int page_w = lv_obj_get_width(container);
+    const int page_h = lv_obj_get_height(container);
+    if (page_w <= 0 || page_h <= 0) {
+        return;
+    }
+    layout_map_cols_.assign(static_cast<size_t>(grid.cols), LV_GRID_FR(1));
+    layout_map_cols_.push_back(LV_GRID_TEMPLATE_LAST);
+    layout_map_rows_.assign(static_cast<size_t>(grid.rows), LV_GRID_FR(1));
+    layout_map_rows_.push_back(LV_GRID_TEMPLATE_LAST);
+    lv_obj_update_layout(dialog);
+
+    struct Card {
+        const char* obj_name;
+        const char* template_name; ///< nullptr: the Empty card, a blank map
+    };
+    static constexpr Card kCards[] = {{"layout_card_glance", "glance"},
+                                      {"layout_card_balanced", "balanced"},
+                                      {"layout_card_pro", "pro"},
+                                      {"layout_card_empty", nullptr}};
+    const auto& config = helix::PanelWidgetManager::instance().get_widget_config("home");
+    for (const Card& card : kCards) {
+        lv_obj_t* card_obj = lv_obj_find_by_name(dialog, card.obj_name);
+        lv_obj_t* map = card_obj ? lv_obj_find_by_name(card_obj, "layout_map") : nullptr;
+        if (!map || lv_obj_has_flag(card_obj, LV_OBJ_FLAG_HIDDEN)) {
+            continue;
+        }
+        // DECLARATIVE_OK: measured layout; the map takes the page's proportions
+        // and the page's track grid, which only the live page knows.
+        lv_obj_set_height(map, lv_obj_get_content_width(map) * page_h / page_w);
+        lv_obj_set_layout(map, LV_LAYOUT_GRID);
+        lv_obj_set_grid_dsc_array(map, layout_map_cols_.data(), layout_map_rows_.data());
+        if (!card.template_name) {
+            continue;
+        }
+        for (const auto& entry :
+             config.template_preview(card.template_name, grid.cols, grid.rows)) {
+            const helix::PanelWidgetDef* def = helix::find_widget_def(entry.id);
+            const char* attrs[] = {"icon", def && def->icon ? def->icon : "view_dashboard",
+                                   nullptr};
+            auto* tile = static_cast<lv_obj_t*>(lv_xml_create(map, "home_layout_map_tile", attrs));
+            if (tile) {
+                lv_obj_set_grid_cell(tile, LV_GRID_ALIGN_STRETCH, entry.col, entry.colspan,
+                                     LV_GRID_ALIGN_STRETCH, entry.row, entry.rowspan);
+            }
+        }
+    }
+}
+
+void HomePanel::close_layout_picker() {
+    lv_obj_t* dialog = std::exchange(layout_picker_, nullptr);
+    if (dialog && Modal::get_top() == dialog) {
+        Modal::hide(dialog);
+    }
+}
+
+void HomePanel::on_layout_chosen(int choice) {
+    close_layout_picker();
+    if (choice < 0 || choice > kLayoutChoiceEmpty) {
+        return;
+    }
+    auto& config = helix::PanelWidgetManager::instance().get_widget_config("home");
+    const int page = layout_picker_page_;
+    const helix::GridDimensions grid = page_grid(page);
+    const std::string name = choice == kLayoutChoiceEmpty ? std::string{} : kLayoutChoices[choice];
+
+    if (lv_subject_get_int(&layout_adding_subject_) == 1) {
+        add_page_and_land(name, grid);
+        return;
+    }
+
+    if (page < 0 || static_cast<size_t>(page) >= config.page_count() ||
+        !grid_edit_mode_.is_active()) {
+        return;
+    }
+    // A page the user arranged asks first; an untouched or empty one switches.
+    const auto& entries = config.page_entries(static_cast<size_t>(page));
+    const bool has_tiles =
+        std::any_of(entries.begin(), entries.end(),
+                    [](const helix::PanelWidgetEntry& e) { return e.is_placed(); });
+    if (!config.page_is_unedited(static_cast<size_t>(page)) && has_tiles) {
+        helix::ui::ConfirmOptions opts;
+        opts.owner_token = lifetime_.token();
+        helix::ui::modal_confirm(
+            lv_tr("Replace this page?"),
+            lv_tr("Your arrangement on this page is replaced. Widget settings stay."),
+            ModalSeverity::Warning, lv_tr("Replace"),
+            [this, page, name]() { apply_layout_template(page, name); }, opts);
+        return;
+    }
+    apply_layout_template(page, name);
+}
+
+void HomePanel::apply_layout_template(int page, const std::string& name) {
+    if (!grid_edit_mode_.is_active() || grid_edit_mode_.page_index() != page) {
+        return;
+    }
+    auto& config = helix::PanelWidgetManager::instance().get_widget_config("home");
+    const helix::GridDimensions grid = page_grid(page);
+    if (!config.apply_template(static_cast<size_t>(page), name, grid.cols, grid.rows)) {
+        return;
+    }
+    // The page's entries were replaced: leave the session, and its exit
+    // rebuilds every page from the config.
+    config_rebuild_deferred_ = true;
+    exit_grid_edit_mode();
 }
 
 // Global instance

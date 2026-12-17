@@ -669,6 +669,7 @@
   <translation tag="Beta" tr="Beta"/>
   <translation tag="Beta features: OFF" tr="Beta özellikler: KAPALI"/>
   <translation tag="Beta features: ON" tr="Beta özellikler: AÇIK"/>
+  <translation tag="Big and calm" tr="Büyük ve sade"/>
   <translation tag="Big steps first, then 0.01." tr="Önce büyük adımlar, sonra 0,01."/>
   <translation tag="Big steps first, then 0.01. Never force the nozzle into the bed." tr="Önce büyük adımlar, sonra 0,01. Nozulu tablaya zorlamayın."/>
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." tr="Kâğıt hafifçe sürtünene kadar büyük adımlar kullanın, ardından 0,01’e geçin. Nozulu tablaya zorlamayın."/>
@@ -1785,6 +1786,7 @@
   <translation tag="Every tool&apos;s offsets are measured again and replace the current ones. Save afterwards to keep the result." tr="Tüm baskı kafalarının ofsetleri yeniden ölçülerek mevcut değerlerin yerine yazılır. Sonuçları korumak için ardından kaydedin."/>
   <translation tag="Every toolhead reads as docked." tr="Tüm baskı kafaları yuvasında görünüyor."/>
   <translation tag="Every unit keeps its filament gripped" tr="Her ünite filamentini kavramış durumda"/>
+  <translation tag="Everything at hand" tr="Her şey elinizin altında"/>
   <translation tag="Everything else was saved. Change them in Spoolman." tr="Diğer değişiklikler kaydedildi. Bunları Spoolman&apos;da düzenleyin."/>
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" tr="Diğer her şey kaydedildi. Malzeme adını harf, rakam ve + - _ . ( ) / kullanarak tek kelime olarak değiştirin"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" tr="Diğer her şey kaydedildi. Malzeme adında yalnızca harf, rakam, boşluk ve + - _ . ( ) / kullanın."/>
@@ -2115,6 +2117,7 @@
   <translation tag="File not found: {}" tr="Dosya bulunamadı: {}"/>
   <translation tag="Filename" tr="Dosya adı"/>
   <translation tag="Files" tr="Dosyalar"/>
+  <translation tag="Fill it yourself" tr="Kendiniz doldurun"/>
   <translation tag="Filter" tr="Filtre"/>
   <translation tag="Filter Fan" tr="Filtre Fanı"/>
   <translation tag="Find the filament cutter&apos;s position" tr="Filament kesicinin konumunu bul"/>
@@ -2254,6 +2257,7 @@
   <translation tag="Give a material your slicer sends its own offset" tr="Dilimleyicinizin kendi ofsetini gönderdiği bir malzeme tanımlayın"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." tr="Her özelliğe ayrı pin atayın ve pin adlarını kartın örnek yapılandırmasıyla karşılaştırın; ardından Klipper’ı yeniden başlatın."/>
   <translation tag="Give each home screen widget its own card" tr="Her ana ekran widget&apos;ına kendi kartını ver"/>
+  <translation tag="Glance" tr="Bakış"/>
   <translation tag="Glass" tr="Cam"/>
   <translation tag="Glass Effects" tr="Cam Efektleri"/>
   <translation tag="Global" tr="Genel"/>
@@ -3730,6 +3734,7 @@
   <translation tag="PRINTING" tr="YAZDIRILIYOR"/>
   <translation tag="PROBE SENSORS" tr="PROB SENSÖRLERİ"/>
   <translation tag="PTFE tube connection loose" tr="PTFE tüp bağlantısı gevşek"/>
+  <translation tag="Page Layout" tr="Sayfa düzeni"/>
   <translation tag="Pair" tr="Eşleştir"/>
   <translation tag="Pair Bluetooth Printer" tr="Bluetooth Yazıcısını Eşleştir"/>
   <translation tag="Pair Bluetooth Scanner" tr="Bluetooth Tarayıcıyı Eşleştir"/>
@@ -4084,6 +4089,7 @@
   <translation tag="Prints Trend" tr="Baskı Eğilimi"/>
   <translation tag="Prints on its own, about {}" tr="Kendiliğinden yazdırır, yaklaşık {}"/>
   <translation tag="Private:" tr="Özel:"/>
+  <translation tag="Pro" tr="Pro"/>
   <translation tag="Probe" tr="Prob"/>
   <translation tag="Probe Accuracy Failed" tr="Prob Doğruluğu Başarısız"/>
   <translation tag="Probe Accuracy Test" tr="Prob Doğruluk Testi"/>
@@ -4339,6 +4345,7 @@
   <translation tag="Replace a worn nozzle or hotend" tr="Aşınmış nozulu veya sıcak ucu değiştirin"/>
   <translation tag="Replace the chamber air filter" tr="Hazne hava filtresini değiştirin"/>
   <translation tag="Replace the filter element." tr="Filtre elemanını değiştirin."/>
+  <translation tag="Replace this page?" tr="Bu sayfa değiştirilsin mi?"/>
   <translation tag="Replay Welcome Tour" tr="Karşılama Turunu Yeniden Göster"/>
   <translation tag="Replenish ignores color" tr="Otomatik takviye rengi dikkate almaz"/>
   <translation tag="Replenishing filament..." tr="Filament takviyesi yapılıyor..."/>
@@ -5397,6 +5404,7 @@
   <translation tag="The dryer is not answering. Set up ff-vds: {}" tr="Kurutucu yanıt vermiyor. ff-vds yapılandırın: {}"/>
   <translation tag="The dryer&apos;s spools could not be saved" tr="Kurutucunun makaraları kaydedilemedi"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." tr="Ekrandan veya web arayüzünden acil durdurma komutu verildi ve yazıcı kapatıldı."/>
+  <translation tag="The everyday screen" tr="Günlük ekran"/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." tr="Tam durma noktası belirlenemedi. Baskı sonraki katmanın başından devam edecek; mevcut katmanın kalanı atlanacak."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" tr="Ekstrüder filamenti düzgün çekemiyor. Makarada dolaşma veya düğüm, PTFE tüpünde keskin kıvrılma olup olmadığını kontrol edin"/>
   <translation tag="The extruder is pulling but the feeder is not turning: the filament is tangled or stuck between the spool and the head." tr="Ekstrüder çekiyor ancak besleyici dönmüyor: filament makarada dolaşmış veya makara ile kafa arasında sıkışmış olabilir."/>
@@ -6494,6 +6502,7 @@
   <translation tag="You, about {} min" tr="Sizin müdahaleniz: yaklaşık {} dk"/>
   <translation tag="You: about {} min at the start, then it runs on its own" tr="Başlangıçta yaklaşık {} dakika müdahaleniz gerekir, ardından kendi kendine çalışır"/>
   <translation tag="Your PID values are kept. You can switch back here any time." tr="PID değerleriniz korundu. İstediğiniz zaman buradan geri dönebilirsiniz."/>
+  <translation tag="Your arrangement on this page is replaced. Widget settings stay." tr="Bu sayfadaki düzeniniz değiştirilecek. Widget ayarları korunur."/>
   <translation tag="Your completed prints will appear here" tr="Tamamlanan baskılarınız burada görünecek"/>
   <translation tag="Your filament system" tr="Filament sisteminiz"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." tr="Dosyanız dış duvarlar için {0:.0f} mm/sn hız istiyor. Son Dikey İz Kontrolünde bu yazıcının en çok titreştiği hız aralığı {1:.0f}-{2:.0f} mm/sn idi. Bu durum X veya Y yönündeki duvarlarda ince dikey çizgiler oluşturabilir. {3} (Orca: Dış duvar hızı; PrusaSlicer: Dış çevreler)."/>

@@ -707,6 +707,7 @@ translations:
   Beta: Beta
   'Beta features: OFF': 'Betafuncties: UIT'
   'Beta features: ON': 'Betafuncties: AAN'
+  Big and calm: 'Groot en rustig'
   Big steps first, then 0.01.: Eerst grote stappen, dan 0.01.
   Big steps first, then 0.01. Never force the nozzle into the bed.: Eerst grote stappen, dan 0.01. Druk de nozzle nooit in het bed.
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: Grote stappen tot het papier begint te slepen, dan 0.01. Druk de nozzle nooit in het bed.
@@ -1883,6 +1884,7 @@ translations:
   Every extruder's temperature at once: Temperatuur van alle extruders tegelijk
   Every toolhead reads as docked.: Alle printkoppen worden als gedockt gezien.
   Every unit keeps its filament gripped: Elke unit houdt zijn filament vast
+  Everything at hand: 'Alles binnen handbereik'
   Everything else was saved. Change them in Spoolman.: De rest is opgeslagen. Wijzig deze in Spoolman.
   Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: 'De rest is opgeslagen. Hernoem het materiaal tot één woord met letters, cijfers en + - _ . ( ) /'
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: De rest is opgeslagen. Hernoem het materiaal met letters, cijfers, spaties en + - _ . ( ) /
@@ -2237,6 +2239,7 @@ translations:
   'File not found: {}': 'Bestand niet gevonden: {}'
   Filename: Bestandsnaam
   Files: Bestanden
+  Fill it yourself: 'Zelf invullen'
   Filter: Filter
   Filter Fan: Filterventilator
   Find the print speeds that shake the printer: Vind de printsnelheden die de printer laten trillen
@@ -2384,6 +2387,7 @@ translations:
   Give a material your slicer sends its own offset: Geef een materiaal dat je slicer stuurt een eigen offset
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Geef elke functie een eigen pin, controleer de spelling met de voorbeeldconfiguratie van het board en herstart Klipper.
   Give each home screen widget its own card: Geef elke startschermwidget een eigen kaart
+  Glance: 'Overzicht'
   Glass: Glas
   Glass Effects: Glaseffecten
   Global: Globaal
@@ -3961,6 +3965,7 @@ translations:
   PRINTING: PRINTEN
   PROBE SENSORS: PROBESENSOREN
   PTFE tube connection loose: PTFE-slangverbinding los
+  Page Layout: 'Pagina-indeling'
   Pair: Koppelen
   Pair Bluetooth Printer: Bluetooth-printer koppelen
   Pair Bluetooth Scanner: Bluetooth-scanner koppelen
@@ -4319,6 +4324,7 @@ translations:
   Prints Trend: Printtrend
   Prints on its own, about {}: Print zelfstandig, ongeveer {}
   'Private:': 'Privé:'
+  Pro: 'Pro'
   Probe: Probe
   Probe Accuracy Failed: Probe-nauwkeurigheid mislukt
   Probe Accuracy Test: Probe-nauwkeurigheidstest
@@ -4583,6 +4589,7 @@ translations:
   Replace a worn nozzle or hotend: Versleten nozzle of hotend vervangen
   Replace the chamber air filter: Luchtfilter van de kamer vervangen
   Replace the filter element.: Vervang het filterelement.
+  Replace this page?: 'Deze pagina vervangen?'
   Replay Welcome Tour: Rondleiding opnieuw afspelen
   Replenish ignores color: Bijvullen negeert kleur
   Replenishing filament...: Filament bijvullen...
@@ -5674,6 +5681,7 @@ translations:
   'The dryer is not answering. Set up ff-vds: {}': 'De droger reageert niet. Stel ff-vds in: {}'
   The dryer's spools could not be saved: De spoelen van de droger konden niet worden opgeslagen
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: De noodstop is ingedrukt op een scherm of in een webinterface, en de printer is uitgeschakeld.
+  The everyday screen: 'Het dagelijkse scherm'
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : Het exacte stoppunt kon niet worden gevonden. De print hervat aan het begin van de volgende laag en slaat de rest van deze laag over.
   The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend: De extruder kan het niet soepel trekken. Controleer de spoel op een knoop of verwarring, en de PTFE-slang op een scherpe bocht
@@ -6852,6 +6860,7 @@ translations:
   You, about {} min: Jij, ca. {} min
   'You: about {} min at the start, then it runs on its own': 'Jij: ca. {} min aan het begin, daarna loopt het vanzelf'
   Your PID values are kept. You can switch back here any time.: Je PID-waarden blijven bewaard. Je kunt hier altijd terugschakelen.
+  Your arrangement on this page is replaced. Widget settings stay.: 'Je indeling van deze pagina wordt vervangen. Widgetinstellingen blijven behouden.'
   Your completed prints will appear here: Je voltooide prints verschijnen hier
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : 'Je bestand vraagt buitenwanden op {0:.0f} mm/s. Deze printer trilde het hardst op {1:.0f}-{2:.0f} mm/s bij de laatste verticale-artefactencheck, wat fijne verticale lijnen op wanden langs X of Y kan geven. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'

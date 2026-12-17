@@ -356,6 +356,11 @@ class PanelWidgetConfig {
     /// The layout templates in the order a picker offers them.
     static const std::vector<std::string>& template_names();
 
+    /// Whether template @p name ships on this device: Balanced always; any
+    /// other only when its file is readable. A build without the template
+    /// files offers no picker.
+    static bool template_available(const std::string& name);
+
     /// Whether template @p name is offered on @p breakpoint. A dense template
     /// is too small to touch below medium, so there it resolves as the default
     /// table.
@@ -408,6 +413,12 @@ class PanelWidgetConfig {
     /// as copies where the widget already sits on another page. Returns false,
     /// changing nothing, for a bad page index or grid.
     bool apply_template(size_t page_index, const std::string& name, int cols, int rows);
+
+    /// The tiles template @p name (empty: the default table) places on a
+    /// @p cols x @p rows grid, as apply_template() would place them, without
+    /// changing anything. Empty for an unknown name or a bad grid.
+    std::vector<PanelWidgetEntry> template_preview(const std::string& name, int cols,
+                                                   int rows) const;
 
     /// add_page() at @p position, then apply_template() to it. Returns the new
     /// page's index, or -1 when no page could be added.
