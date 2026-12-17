@@ -410,6 +410,10 @@ class FilamentMapper {
     static std::map<int, int> identity_filtered_remap(const std::vector<ToolMapping>& mappings,
                                                       const FirmwareRouting& routing = {});
 
+    /// A slot's name without its material: "Turtle 1 · Slot 2", or "T5" for a
+    /// klipper-toolchanger tool (klipper_tool_label()).
+    static std::string slot_name(const AvailableSlot& slot);
+
     /// Format a slot label: "Turtle 1 · Slot 2: PLA" or "Slot 2: PLA"
     static std::string format_slot_label(const AvailableSlot& slot);
 

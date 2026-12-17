@@ -177,7 +177,6 @@ TEST_CASE("slot_row_label: the dropdown names the unit the chip numbers", "[fila
     CHECK(slot_row_label(two[0], two) != slot_row_label(two[1], two));
 }
 
-// =============================================================================
 TEST_CASE("a klipper-toolchanger's tools are picked by their tool numbers",
           "[filament_chip][2297]") {
     // [tool T0] [tool T1] [tool T2]: the picker beside the file's "T2" must not
@@ -223,6 +222,34 @@ TEST_CASE("a klipper-toolchanger's tools are picked by their tool numbers",
     CHECK(slot_row_label(tools[0], tools) == "Tool 1");
 }
 
+TEST_CASE("a klipper-toolchanger tool goes by its configured number, not its name",
+          "[filament_chip][2297]") {
+    // [tool T0] with tool_number: 5 is selected by T5.
+    auto& ps = get_printer_state();
+    const PrinterDiscovery saved = ps.get_discovery();
+    struct HardwareReset {
+        PrinterState& ps;
+        const PrinterDiscovery& saved;
+        ~HardwareReset() {
+            ps.set_hardware(saved);
+        }
+    } reset{ps, saved};
+
+    PrinterDiscovery hw;
+    hw.parse_objects(nlohmann::json{"toolchanger", "tool T0", "tool T1", "extruder", "extruder1"});
+    hw.parse_configured_tool_numbers(
+        nlohmann::json{{"tool t0", {{"tool_number", 5}}}, {"tool t1", {{"tool_number", 1}}}});
+    ps.set_hardware(hw);
+    std::vector<AvailableSlot> tools = {make_slot(0, 0, "PLA"), make_slot(1, 0, "PLA")};
+    for (auto& t : tools) {
+        t.noun = helix::ui::LaneNoun::Tool;
+    }
+    CHECK(chip_slot_label(tools[0], tools) == "T5");
+    CHECK(slot_row_label(tools[0], tools) == "T5");
+    CHECK(FilamentMapper::slot_name(tools[0]) == "T5");
+}
+
+// =============================================================================
 // rank_slots_for_tool / slot_fit_text
 // =============================================================================
 
