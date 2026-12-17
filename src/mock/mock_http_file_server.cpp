@@ -285,7 +285,7 @@ bool MockHttpFileServer::start() {
 
     impl_->server.registerHttpService(&impl_->router);
     impl_->server.setListenFD(fd);
-    impl_->server.setPort(0); // leave libhv's own Listen() path disabled
+    impl_->server.port = -1; // libhv opens no listener of its own; it serves fd
     impl_->server.setThreadNum(1);
 
     if (impl_->server.start() != 0) {
