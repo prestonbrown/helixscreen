@@ -754,6 +754,20 @@ static bool gradient_series_fit(const ui_temp_graph_t* graph) {
     return count_visible_series(graph) <= 3;
 }
 
+// Frees the gradient buffer of a graph nobody can see. The canvas lets go of it
+// first, and the free waits out any blend of it still in flight.
+static void gradient_release_cache_buf(ui_temp_graph_t* graph) {
+    if (!graph->gradient_cache_buf)
+        return;
+    if (graph->gradient_canvas)
+        lv_image_set_src(graph->gradient_canvas, nullptr);
+    helix::safe_draw_buf_destroy(graph->gradient_cache_buf, "tg_grad");
+    graph->gradient_cache_w = 0;
+    graph->gradient_cache_h = 0;
+    graph->gradient_cache_dirty = true;
+    graph->gradient_cache_sig_valid = false;
+}
+
 // Recompute the cached gradient buffer. lv_canvas_init_layer / finish_layer run a
 // nested synchronous draw dispatch and end with lv_obj_invalidate(canvas), which
 // is ILLEGAL during an active render pass (disp->rendering_in_progress) — doing it
@@ -839,10 +853,18 @@ static void gradient_recompute(ui_temp_graph_t* graph) {
 // A stale cache is rebuilt after layout and before anything draws, so the frame
 // that shows new data blits the gradient once. Left to the draw callback, that
 // frame draws it directly and the recompute it schedules repaints the chart.
+//
+// A graph off screen (its panel left, an overlay closed) gives its cache back; the
+// first frame that shows it again draws directly and rebuilds the cache.
 static void gradient_render_start_cb(lv_event_t* e) {
     auto* graph = static_cast<ui_temp_graph_t*>(lv_event_get_user_data(e));
-    if (graph->chart && graph->gradient_cache_dirty && gradient_series_fit(graph) &&
-        lv_obj_is_visible(graph->chart))
+    if (!graph->chart)
+        return;
+    if (!lv_obj_is_visible(graph->chart)) {
+        gradient_release_cache_buf(graph);
+        return;
+    }
+    if (graph->gradient_cache_dirty && gradient_series_fit(graph))
         gradient_recompute(graph);
 }
 

@@ -1912,6 +1912,9 @@ void PrintSelectPanel::on_activate() {
     // Back from the detail view: its image goes, its card keeps its own.
     release_esp_detail_thumbnail();
 #endif
+    if (card_view_)
+        card_view_->restore_gradient();
+
     // "Print Last" flow: suppress panel flash while detail view is pending/open
     if (return_to_home_on_close_) {
         bool detail_open = detail_view_ && detail_view_->is_visible();
@@ -2053,6 +2056,8 @@ void PrintSelectPanel::on_deactivating(DeactivateReason) {
     // is not leaving.
     if (!NavigationManager::instance().main_panel_deactivated_for_overlay()) {
         cancel_archive_reads();
+        if (card_view_)
+            card_view_->release_gradient();
     }
 
     if (pending_queued_start_ && !pending_queued_start_->start_attempted &&
