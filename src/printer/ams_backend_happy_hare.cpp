@@ -624,9 +624,7 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
             auto& raw = sensor_object_raw_[r.name];
             raw.detected = r.detected.value_or(raw.detected);
             raw.enabled = r.enabled.value_or(raw.enabled);
-            apply_path_sensor_reading_locked(r.name, !raw.enabled   ? PathSensorState::Disabled
-                                                     : raw.detected ? PathSensorState::Triggered
-                                                                    : PathSensorState::Empty);
+            apply_sensor_object_locked(r.name, raw);
         }
     }
 
@@ -1620,6 +1618,13 @@ std::optional<PathSensorKey> path_sensor_key(const std::string& name, const AmsS
 }
 
 } // namespace
+
+void AmsBackendHappyHare::apply_sensor_object_locked(const std::string& name,
+                                                     const SensorObjectRaw& raw) {
+    apply_path_sensor_reading_locked(name, !raw.enabled   ? PathSensorState::Disabled
+                                           : raw.detected ? PathSensorState::Triggered
+                                                          : PathSensorState::Empty);
+}
 
 void AmsBackendHappyHare::apply_path_sensor_reading_locked(const std::string& name,
                                                            PathSensorState state) {
@@ -2640,6 +2645,11 @@ void AmsBackendHappyHare::apply_selector_type_config(const nlohmann::json& setti
             selector_type_ = units[0].selector_type;
         }
         machine_units_ = std::move(units);
+        // A unit-prefixed sensor object read before the unit list placed nowhere, and
+        // Moonraker resends it only when it changes.
+        for (const auto& [name, raw] : sensor_object_raw_) {
+            apply_sensor_object_locked(name, raw);
+        }
         if (slots_.is_initialized()) {
             // The first gate_status frame usually lands before this answer, and
             // the machine's own split is the one to show.
