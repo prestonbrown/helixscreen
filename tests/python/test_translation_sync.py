@@ -19,9 +19,7 @@ sys.path.insert(0, str(scripts_dir))
 FIXTURES_DIR = Path(__file__).parent / "fixtures" / "translation_sync"
 
 
-# =============================================================================
 # Test Fixtures
-# =============================================================================
 
 
 @pytest.fixture
@@ -72,9 +70,7 @@ def sample_xml_content():
     """)
 
 
-# =============================================================================
 # Test: Extractor Module
-# =============================================================================
 
 
 class TestExtractSimpleText:
@@ -538,9 +534,7 @@ class TestExtractHeaderRules:
         assert "Other Status" in result
 
 
-# =============================================================================
 # Test: YAML Manager Module
-# =============================================================================
 
 
 class TestYamlMergeNewKeys:
@@ -995,9 +989,7 @@ class TestYamlDryRun:
         assert (sample_yaml_dir / "en.yml").read_text() == original_en
 
 
-# =============================================================================
 # Test: Coverage Module
-# =============================================================================
 
 
 class TestCoverageStats:
@@ -1050,9 +1042,7 @@ class TestCoverageReport:
         assert any(char.isdigit() for char in report)
 
 
-# =============================================================================
 # Test: Obsolete Detection Module
-# =============================================================================
 
 
 class TestObsoleteDetection:
@@ -1237,9 +1227,7 @@ class TestObsoleteActions:
         assert (yaml_dir / "en.yml").read_text() == original
 
 
-# =============================================================================
 # Test: CLI Interface
-# =============================================================================
 
 
 class TestCliSyncCommand:
@@ -1371,9 +1359,7 @@ class TestCliObsoleteCommand:
         assert result.would_delete > 0
 
 
-# =============================================================================
 # Test: Integration
-# =============================================================================
 
 
 class TestFullWorkflow:
