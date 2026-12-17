@@ -505,7 +505,8 @@ class Resolver {
 
 std::string make_signature(std::string_view tier, int cols, int rows,
                            const std::vector<std::string>& chain, std::string_view preset,
-                           const std::map<std::string, int>& consulted, int table_version = 0) {
+                           const std::map<std::string, int>& consulted, int table_version = 0,
+                           std::string_view template_name = {}, int template_version = 0) {
     std::string sig(tier);
     sig += '|' + std::to_string(cols) + '|' + std::to_string(rows) + '|';
     for (size_t i = 0; i < chain.size(); ++i) {
@@ -521,6 +522,11 @@ std::string make_signature(std::string_view tier, int cols, int rows,
     }
     if (table_version > 0) {
         sig += "|table=" + std::to_string(table_version);
+    }
+    if (!template_name.empty()) {
+        sig += "|template=";
+        sig += template_name;
+        sig += '@' + std::to_string(template_version);
     }
     return sig;
 }
@@ -617,17 +623,28 @@ int effective_tier(const json& list, const json* disabled_owner, int bp, int col
 ResolvedDefault resolve_default_layout(const json& table, const json* overlay,
                                        std::string_view tier, int cols, int rows,
                                        const std::vector<std::string>& variant_chain,
-                                       std::string_view preset, const CapabilitySnapshot& caps) {
+                                       std::string_view preset, const CapabilitySnapshot& caps,
+                                       const json* layout_template,
+                                       std::string_view template_name) {
     ResolvedDefault out;
+    const bool templated = layout_template && layout_template->is_object();
+    if (!templated) {
+        template_name = {};
+    }
+    const int template_version = templated ? ju::safe_int(*layout_template, "version", 0) : 0;
     const int bp = breakpoint_from_name(std::string(tier).c_str());
     if (!table.is_object() || bp < 0) {
-        out.signature = make_signature(tier, cols, rows, variant_chain, preset, {});
+        out.signature = make_signature(tier, cols, rows, variant_chain, preset, {}, 0,
+                                       template_name, template_version);
         return out;
     }
 
     json merged;
     if (overlay && overlay->is_object()) {
         merged = apply_overlay(table, *overlay);
+    }
+    if (templated) {
+        merged = apply_overlay(merged.is_object() ? merged : table, *layout_template);
     }
     const json& doc = merged.is_object() ? merged : table;
 
@@ -692,8 +709,9 @@ ResolvedDefault resolve_default_layout(const json& table, const json* overlay,
     out.disabled = r.disabled();
     std::map<std::string, int> consulted = r.consulted();
     consulted.insert(fit_consulted.begin(), fit_consulted.end());
-    out.signature = make_signature(tier, cols, rows, variant_chain, preset, consulted,
-                                   ju::safe_int(doc, "version", 0));
+    out.signature =
+        make_signature(tier, cols, rows, variant_chain, preset, consulted,
+                       ju::safe_int(doc, "version", 0), template_name, template_version);
     out.ok = !out.placed.empty();
     spdlog::debug("[DefaultLayoutResolver] tier={} grid={}x{} table={} placed={} disabled={} "
                   "signature={}",

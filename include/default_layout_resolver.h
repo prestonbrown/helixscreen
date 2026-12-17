@@ -78,11 +78,17 @@ struct ResolvedDefault {
 /// A table that places nothing at @p tier, even through its fallback chain,
 /// resolves as a whole at the nearest tier it authors whose every placement
 /// fits the grid, the smaller tier on a tie.
+///
+/// @p layout_template, a layout template's overlay, is applied after @p overlay;
+/// its @p template_name and its `version` join the signature, so changing the
+/// template file re-resolves every page built from it.
 ResolvedDefault resolve_default_layout(const nlohmann::json& table,
                                        const nlohmann::json* overlay, // preset seed or nullptr
                                        std::string_view tier, int cols, int rows,
                                        const std::vector<std::string>& variant_chain,
-                                       std::string_view preset, const CapabilitySnapshot& caps);
+                                       std::string_view preset, const CapabilitySnapshot& caps,
+                                       const nlohmann::json* layout_template = nullptr,
+                                       std::string_view template_name = {});
 
 /// Registry gate subjects of every widget id @p table names (base, variants,
 /// slots and candidate lists), every `requires` subject and every subject a

@@ -65,10 +65,28 @@ struct PanelWidgetEntry {
     }
 };
 
+/// The defaults builder's record of a page it arranged. Present only while the
+/// page came from the default table or a layout template; the page stays live
+/// (re-resolved when the table, the template or a capability changes) while its
+/// arrangement still hashes to `hash`.
+struct PageDefault {
+    bool present = false;
+    /// The layout template the page was built from; empty for the default table.
+    std::string template_name;
+    /// What the resolver consulted; empty while the page waits for a measured grid.
+    std::string signature;
+    /// arrangement_hash() of this page alone, as stamped.
+    std::string hash;
+    /// Signature of a pending page's in-memory resolution, shown while the
+    /// printer is not READY. Never persisted.
+    std::string provisional;
+};
+
 /// A single page of widgets in a multi-page home screen
 struct PageConfig {
     std::string id;
     std::vector<PanelWidgetEntry> widgets;
+    PageDefault dflt;
     /// Saved entries whose id has no widget definition (a plugin widget while
     /// its plugin is absent), kept verbatim so the placement is restored when
     /// the definition returns.
@@ -298,9 +316,14 @@ class PanelWidgetConfig {
     ///
     /// @p overlay, a preset seed from load_preset_overlay(), is applied over the
     /// table; null resolves the table alone.
-    static std::vector<PanelWidgetEntry>
-    build_default_grid(int grid_cols = 0, int grid_rows = 0, std::string* signature = nullptr,
-                       const nlohmann::json* overlay = nullptr);
+    ///
+    /// @p template_name names a layout template applied over both; empty for
+    /// the default table alone. A template not offered on this breakpoint
+    /// (template_offered()) resolves as the default table.
+    static std::vector<PanelWidgetEntry> build_default_grid(int grid_cols = 0, int grid_rows = 0,
+                                                            std::string* signature = nullptr,
+                                                            const nlohmann::json* overlay = nullptr,
+                                                            const std::string& template_name = {});
 
     /// Values of every capability subject @p table (and @p overlay, a preset
     /// seed, when given) names, read from the live XML subject registry.
@@ -325,8 +348,22 @@ class PanelWidgetConfig {
     /// Cached the way load_default_table() is. LVGL thread only.
     static std::shared_ptr<const nlohmann::json> load_preset_overlay(const std::string& preset);
 
-    /// Drops the parsed default table and preset seed. The next load reads the
-    /// file again; a tree a caller still holds stays valid. LVGL thread only.
+    /// The overlay of layout template @p name (layout_templates/<name>.json),
+    /// parsed. Null when the name is empty, the file is missing, or it is not a
+    /// JSON object. Cached the way load_default_table() is. LVGL thread only.
+    static std::shared_ptr<const nlohmann::json> load_template_overlay(const std::string& name);
+
+    /// The layout templates in the order a picker offers them.
+    static const std::vector<std::string>& template_names();
+
+    /// Whether template @p name is offered on @p breakpoint. A dense template
+    /// is too small to touch below medium, so there it resolves as the default
+    /// table.
+    static bool template_offered(const std::string& name, UiBreakpoint breakpoint);
+
+    /// Drops the parsed default table, preset seed and template overlay. The
+    /// next load reads the file again; a tree a caller still holds stays valid.
+    /// LVGL thread only.
     static void release_cached_tables();
 
     /// How many times load_default_table() has read the file from disk.
@@ -334,6 +371,9 @@ class PanelWidgetConfig {
 
     /// How many times load_preset_overlay() has read a seed file from disk.
     static int preset_overlay_reads();
+
+    /// How many times load_template_overlay() has read a template file from disk.
+    static int template_overlay_reads();
 
     /// True while a layout edit session has this panel open. A live default
     /// does not re-resolve then: the arrangement under the user's hands stays
@@ -345,14 +385,33 @@ class PanelWidgetConfig {
         return edit_session_open_;
     }
 
-    /// True while the saved pages are exactly the arrangement the resolver
-    /// produced: a default block is stamped and its hash matches
-    /// helix::layout::arrangement_hash() of the current pages. Any change to
-    /// what is placed where, or to the page count, makes the layout the user's.
-    /// Per-widget config is outside the hash. The older `anchors: "pending"`
-    /// tag, which carries no hash, also reads as unedited: it is the builder's
-    /// own placement.
+    /// True while every page is exactly the arrangement the resolver produced
+    /// for it (page_is_unedited()). Adding a page by hand, or any change to what
+    /// is placed where, makes the layout the user's as a whole; the pages that
+    /// are still the builder's keep following their table or template.
     bool is_unedited_default() const;
+
+    /// True while page @p page_index carries a default record and its
+    /// arrangement still hashes to it. Per-widget config is outside the hash.
+    /// A pending record (no signature, no hash) reads as unedited: it is the
+    /// builder's own placement.
+    bool page_is_unedited(size_t page_index) const;
+
+    /// The layout template page @p page_index was built from; empty for the
+    /// default table, or for a page with no default record.
+    std::string page_template(size_t page_index) const;
+
+    /// Rebuild page @p page_index from layout template @p name (empty: the
+    /// default table) for a @p cols x @p rows grid, stamp it as that template's
+    /// and save. Page 0 holds the registry's full entry list, so it is replaced
+    /// as Reset replaces it; on any other page only the placed widgets land,
+    /// as copies where the widget already sits on another page. Returns false,
+    /// changing nothing, for a bad page index or grid.
+    bool apply_template(size_t page_index, const std::string& name, int cols, int rows);
+
+    /// add_page() at @p position, then apply_template() to it. Returns the new
+    /// page's index, or -1 when no page could be added.
+    int add_page_from_template(const std::string& name, int position, int cols, int rows);
 
     /// True when this printer's settings held a panel_widgets node for the
     /// panel when load() first ran, or after reset_to_defaults() ran: someone
@@ -385,14 +444,16 @@ class PanelWidgetConfig {
     /// signature. For placement the populate pass does on the default's behalf
     /// (auto-placing a widget the table left unseated, dropping one the grid
     /// cannot hold), which is not a user edit. No-op without a default block.
+    /// Every page with a record, or only @p page_index.
     void restamp_default_hash();
+    void restamp_default_hash(size_t page_index);
 
     /// Track counts of the active grid, parsed from grid_signature(); {0, 0}
     /// when no grid is stamped.
     std::pair<int, int> stamped_grid() const;
 
-    /// The resolver signature stamped with the default block, or "" when there
-    /// is no block or the block is still pending a measured grid.
+    /// The resolver signature stamped on page 0's default record, or "" when
+    /// there is no record or it is still pending a measured grid.
     std::string default_signature() const;
 
     /// True when @p panel_node places widgets but names no system for the
@@ -428,9 +489,7 @@ class PanelWidgetConfig {
     /// the defaults path, so a layout that predates this or that a user has
     /// since arranged reads as "already placed" and is never overwritten. The
     /// older `anchors: "pending"` key reads the same way.
-    bool has_pending_anchors() const {
-        return has_default_ && default_signature_.empty();
-    }
+    bool has_pending_anchors() const;
 
     /// Grid signature the saved coordinates are expressed in ("6x14"), or ""
     /// when the layout predates per-grid storage and has not been stamped yet.
@@ -551,16 +610,7 @@ class PanelWidgetConfig {
     bool loaded_ = false;
     bool had_saved_layout_ = false;
     bool saved_layout_known_ = false;
-    /// The `default` block: present when the pages came from the defaults
-    /// builder. An empty signature means the anchors still wait for a measured
-    /// grid; the hash is arrangement_hash() of the pages as stamped.
-    bool has_default_ = false;
     bool edit_session_open_ = false;
-    std::string default_signature_;
-    /// Signature of a pending block's in-memory resolution, shown while the
-    /// printer is not READY. Never persisted.
-    std::string provisional_signature_;
-    std::string default_hash_;
     std::string grid_signature_;
     /// Arrangements for grids that are not active, keyed by signature. Each
     /// value has the same shape as the active layout's persisted form.
@@ -589,32 +639,44 @@ class PanelWidgetConfig {
 
     std::vector<PanelWidgetEntry> build_defaults() const;
 
-    /// The resolver's answer for the current tier, variant, preset and
-    /// capabilities on a @p grid_cols x @p grid_rows grid.
+    /// The resolver's answer for the current tier, variant, preset, template
+    /// and capabilities on a @p grid_cols x @p grid_rows grid.
     static helix::layout::ResolvedDefault resolve_default(int grid_cols, int grid_rows,
-                                                          const nlohmann::json* overlay);
+                                                          const nlohmann::json* overlay,
+                                                          const std::string& template_name);
 
-    /// Record the current pages as the defaults builder's output for
-    /// @p signature ("" while no grid has been measured).
-    void stamp_default(std::string signature);
+    /// Record page @p page_index as the defaults builder's output for
+    /// @p signature ("" while no grid has been measured). The page keeps the
+    /// template its record names.
+    void stamp_default(size_t page_index, std::string signature);
 
-    /// Replace page 0 with @p rebuilt, the builder's output for a @p cols x
-    /// @p rows grid, carrying per-widget config across for ids that survive,
-    /// and stamp it with @p signature as that grid's arrangement. Does not save.
-    void install_default(std::vector<PanelWidgetEntry> rebuilt, std::string signature, int cols,
-                         int rows);
+    /// arrangement_hash() of page @p page_index alone.
+    std::string page_hash(size_t page_index) const;
+
+    /// Replace page @p page_index with @p rebuilt, the builder's output for a
+    /// @p cols x @p rows grid, carrying per-widget config across for ids that
+    /// survive, and stamp it with @p signature as that grid's arrangement.
+    /// Page 0 takes the whole list; another page takes only the placed entries,
+    /// each under an id no other page uses. Does not save.
+    void install_default(size_t page_index, std::vector<PanelWidgetEntry> rebuilt,
+                         std::string signature, int cols, int rows);
 
     /// True when the arrangement parked for grid @p signature is one the user
     /// made rather than an unedited default.
     bool parked_layout_is_users(const std::string& signature) const;
 
-    /// Read the `default` block (or the older `anchors: "pending"` key) from a
-    /// serialize_pages() payload or a saved panel node; clears it when absent.
-    void read_default_block(const nlohmann::json& node);
+    /// Read each page's `default` record from a serialize_pages() payload or a
+    /// saved panel node whose pages are already parsed into pages_. A
+    /// panel-level `default` block (or the older `anchors: "pending"` key)
+    /// moves onto page 0 while it still describes the pages.
+    void read_default_records(const nlohmann::json& node);
 
     /// The pages payload as it is persisted. Shared by save() and by
     /// switch_to_grid(), which parks exactly what save() would have written.
     nlohmann::json serialize_pages() const;
+
+    /// One page as serialize_pages() writes it.
+    nlohmann::json serialize_page(size_t page_index) const;
 
     /// Replace pages_ from a payload produced by serialize_pages().
     void restore_pages(const nlohmann::json& payload);
@@ -641,8 +703,9 @@ class PanelWidgetConfig {
     /// build_default_grid() with this config's preset seed overlay applied, so a seeded default
     /// stays seeded across Reset and pending anchors. reresolve_default_if_changed() applies the
     /// same overlay itself, since it resolves the signature before building.
-    std::vector<PanelWidgetEntry> build_default_grid_with_seed(int grid_cols, int grid_rows,
-                                                               std::string* signature) const;
+    std::vector<PanelWidgetEntry>
+    build_default_grid_with_seed(int grid_cols, int grid_rows, std::string* signature,
+                                 const std::string& template_name = {}) const;
 
     /// One-shot migration for installs stuck in the pre-ef580203d state where
     /// the filament widget captured a grid cell before ams_slot_count reported
