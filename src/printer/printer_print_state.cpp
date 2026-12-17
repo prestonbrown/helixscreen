@@ -570,7 +570,8 @@ void PrinterPrintState::recompute_effective_print_filename(const std::string& ra
         // restart or reconnect mid-print, where nothing installed one at all. A
         // firmware's power-loss resume can name the job by a path outside the
         // gcodes root, which is mapped back first.
-        effective_print_filename_ = gcode::resolve_gcode_filename(plr_gcodes_relative_name(raw));
+        effective_print_filename_ =
+            gcode::resolve_gcode_filename(plr_resumed_job_name(raw, plr_job_copy_dir_));
     }
 
     publish_identity_if_changed(before);
