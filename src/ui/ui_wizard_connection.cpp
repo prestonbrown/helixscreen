@@ -154,31 +154,34 @@ void WizardConnectionStep::init_subjects() {
                       connection_ip_buffer_, connection_port_buffer_);
     }
 
-    // The macro snprintf()s initial_value INTO buffer; passing the buffer as
-    // its own initial value aliases source and destination, and glibc yields
-    // an empty string, losing the seed. Seed from a copy.
+    // Every visit re-seeds the subjects below; drop the previous visit's observers
+    // first, since init on a live subject would orphan them.
+    subjects_.deinit_all();
+
+    // The macro copies initial_value INTO buffer; seeding from a copy keeps
+    // source and destination apart.
     const std::string ip_seed = connection_ip_buffer_;
     const std::string port_seed = connection_port_buffer_;
     const std::string key_seed = connection_api_key_buffer_;
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(connection_ip_, connection_ip_buffer_, ip_seed.c_str(),
-                                        "connection_ip");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(connection_port_, connection_port_buffer_,
-                                        port_seed.c_str(), "connection_port");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(connection_status_icon_, connection_status_icon_buffer_, "",
-                                        "connection_status_icon");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(connection_status_text_, connection_status_text_buffer_, "",
-                                        "connection_status_text");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(connection_testing_, 0, "connection_testing");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(connection_discovering_, 0, "connection_discovering");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(connection_api_key_, connection_api_key_buffer_,
-                                        key_seed.c_str(), "connection_api_key");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(connection_login_required_, key_seed.empty() ? 0 : 1,
-                                     "connection_login_required");
+    UI_MANAGED_SUBJECT_STRING(connection_ip_, connection_ip_buffer_, ip_seed.c_str(),
+                              "connection_ip", subjects_);
+    UI_MANAGED_SUBJECT_STRING(connection_port_, connection_port_buffer_, port_seed.c_str(),
+                              "connection_port", subjects_);
+    UI_MANAGED_SUBJECT_STRING(connection_status_icon_, connection_status_icon_buffer_, "",
+                              "connection_status_icon", subjects_);
+    UI_MANAGED_SUBJECT_STRING(connection_status_text_, connection_status_text_buffer_, "",
+                              "connection_status_text", subjects_);
+    UI_MANAGED_SUBJECT_INT(connection_testing_, 0, "connection_testing", subjects_);
+    UI_MANAGED_SUBJECT_INT(connection_discovering_, 0, "connection_discovering", subjects_);
+    UI_MANAGED_SUBJECT_STRING(connection_api_key_, connection_api_key_buffer_, key_seed.c_str(),
+                              "connection_api_key", subjects_);
+    UI_MANAGED_SUBJECT_INT(connection_login_required_, key_seed.empty() ? 0 : 1,
+                           "connection_login_required", subjects_);
 
     // mDNS discovery subjects
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(mdns_status_, mdns_status_buffer_, lv_tr("Scanning..."),
-                                        "mdns_status");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(discovery_active_, 0, "connection_discovery_active");
+    UI_MANAGED_SUBJECT_STRING(mdns_status_, mdns_status_buffer_, lv_tr("Scanning..."),
+                              "mdns_status", subjects_);
+    UI_MANAGED_SUBJECT_INT(discovery_active_, 0, "connection_discovery_active", subjects_);
 
     // Set connection_test_passed to 0 (disabled) for this step
     lv_subject_set_int(&connection_test_passed, 0);

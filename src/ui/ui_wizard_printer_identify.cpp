@@ -179,6 +179,8 @@ void WizardPrinterIdentifyStep::init_subjects() {
         spdlog::info("[{}] Printer URL changed from '{}' to '{}' - forcing re-detection",
                      get_name(), last_detected_url_, current_url);
         subjects_initialized_ = false; // Force re-initialization
+        // The re-initialization seeds them again; drop their observers first.
+        subjects_.deinit_all();
 
         // Invalidate cached list — kinematics filter may differ for new printer
         if (list_cache_container_) {
@@ -265,8 +267,8 @@ void WizardPrinterIdentifyStep::init_subjects() {
     strncpy(printer_name_buffer_, default_name.c_str(), sizeof(printer_name_buffer_) - 1);
     printer_name_buffer_[sizeof(printer_name_buffer_) - 1] = '\0';
 
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(printer_name_, printer_name_buffer_, printer_name_buffer_,
-                                        "printer_name");
+    UI_MANAGED_SUBJECT_STRING(printer_name_, printer_name_buffer_, printer_name_buffer_,
+                              "printer_name", subjects_);
 
     // Always run auto-detection (even when config has a saved type, e.g. re-running wizard)
     PrinterDetectionHint hint = detect_printer_type(detected_kinematics_, saved_type);
@@ -293,14 +295,15 @@ void WizardPrinterIdentifyStep::init_subjects() {
         spdlog::debug("[{}] Auto-detection: no match", get_name());
     }
 
-    UI_SUBJECT_INIT_AND_REGISTER_INT(printer_type_selected_, default_type, "printer_type_selected");
+    UI_MANAGED_SUBJECT_INT(printer_type_selected_, default_type, "printer_type_selected",
+                           subjects_);
 
     // Selector view state: starts at the vendor tile grid; create() re-targets
     // it to the selected machine's bucket when a real machine is selected.
-    UI_SUBJECT_INIT_AND_REGISTER_INT(printer_view_, kViewTiles, "wizard_printer_view");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(vendor_title_, vendor_title_buffer_, "",
-                                        "wizard_printer_vendor_title");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(match_count_, 1, "wizard_printer_match_count");
+    UI_MANAGED_SUBJECT_INT(printer_view_, kViewTiles, "wizard_printer_view", subjects_);
+    UI_MANAGED_SUBJECT_STRING(vendor_title_, vendor_title_buffer_, "",
+                              "wizard_printer_vendor_title", subjects_);
+    UI_MANAGED_SUBJECT_INT(match_count_, 1, "wizard_printer_match_count", subjects_);
 
     // Initialize detection status message
     const char* status_msg;
@@ -320,8 +323,8 @@ void WizardPrinterIdentifyStep::init_subjects() {
         status_msg = "No printer detected - please confirm type";
     }
 
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(printer_detection_status_, printer_detection_status_buffer_,
-                                        status_msg, "printer_detection_status");
+    UI_MANAGED_SUBJECT_STRING(printer_detection_status_, printer_detection_status_buffer_,
+                              status_msg, "printer_detection_status", subjects_);
 
     name_valid_ = (default_name.length() > 0);
     update_validation();

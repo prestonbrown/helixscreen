@@ -4,6 +4,7 @@
 #pragma once
 
 #include "lvgl/lvgl.h"
+#include "subject_managed_panel.h"
 #include "wizard_step.h"
 
 #include <memory>
@@ -148,6 +149,9 @@ class WizardSummaryStep : public helix::wizard::Step {
     lv_subject_t ams_visible_{};
     lv_subject_t input_shaper_{};
     lv_subject_t input_shaper_visible_{};
+    /// Deinits the subjects above (unhooking every widget still bound to them) and
+    /// withdraws their names when this step is destroyed.
+    SubjectManager subjects_;
 
     // String buffers (must be persistent for subject lifetimes)
     char printer_name_buffer_[128];

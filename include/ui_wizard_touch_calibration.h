@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "subject_managed_panel.h"
 #include "touch_calibration_controller.h"
 #include "touch_calibration_layout.h"
 #include "touch_calibration_panel.h"
@@ -148,6 +149,9 @@ class WizardTouchCalibrationStep : public helix::wizard::Step,
     // Subjects for UI state (instruction text uses wizard_subtitle instead)
     lv_subject_t current_step_{}; // 0, 1, 2, 3 (3 = verify)
     lv_subject_t calibration_valid_{};
+    /// Deinits the subjects above (unhooking every widget still bound to them) and
+    /// withdraws their names when this step is destroyed.
+    SubjectManager subjects_;
 
     bool subjects_initialized_ = false;
     bool calibration_failed_ = false; // True after failed attempt, cleared on first point capture

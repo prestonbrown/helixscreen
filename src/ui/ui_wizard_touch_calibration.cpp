@@ -102,12 +102,10 @@ WizardTouchCalibrationStep::WizardTouchCalibrationStep() {
 }
 
 WizardTouchCalibrationStep::~WizardTouchCalibrationStep() {
-    // Deinit subjects before memory is freed — removes observers from LVGL widgets
-    if (subjects_initialized_ && lv_is_initialized()) {
-        lv_subject_deinit(&calibration_valid_);
-        lv_subject_deinit(&current_step_);
-        subjects_initialized_ = false;
-    }
+    // Deinit subjects before memory is freed: removes observers from LVGL widgets and
+    // withdraws their names.
+    subjects_.deinit_all();
+    subjects_initialized_ = false;
     screen_root_ = nullptr;
 }
 
@@ -125,8 +123,8 @@ void WizardTouchCalibrationStep::init_subjects() {
     spdlog::debug("[{}] Initializing subjects", get_name());
 
     // Note: instruction text now uses wizard_subtitle (in header) instead of local subject
-    UI_SUBJECT_INIT_AND_REGISTER_INT(current_step_, 0, "touch_cal_current_step");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(calibration_valid_, 0, "touch_cal_valid");
+    UI_MANAGED_SUBJECT_INT(current_step_, 0, "touch_cal_current_step", subjects_);
+    UI_MANAGED_SUBJECT_INT(calibration_valid_, 0, "touch_cal_valid", subjects_);
 
     subjects_initialized_ = true;
     spdlog::debug("[{}] Subjects initialized", get_name());

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "lvgl/lvgl.h"
+#include "subject_managed_panel.h"
 #include "wizard_step.h"
 
 /**
@@ -56,6 +57,9 @@ class WizardTelemetryStep : public helix::wizard::Step {
 
     // Telemetry info modal text subject
     lv_subject_t telemetry_info_text_{};
+    /// Deinits the subjects above (unhooking every widget still bound to them) and
+    /// withdraws their names when this step is destroyed.
+    SubjectManager subjects_;
     char telemetry_info_text_buffer_[2048];
     bool subjects_initialized_ = false;
 

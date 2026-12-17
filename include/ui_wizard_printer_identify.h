@@ -6,6 +6,7 @@
 #include "ui_selector_model.h"
 
 #include "lvgl/lvgl.h"
+#include "subject_managed_panel.h"
 #include "wizard_step.h"
 
 #include <memory>
@@ -181,6 +182,9 @@ class WizardPrinterIdentifyStep : public helix::wizard::Step {
     lv_subject_t vendor_title_{};
     // Rows currently visible under the active view (0 shows "No printers found")
     lv_subject_t match_count_{};
+    /// Deinits the subjects above (unhooking every widget still bound to them) and
+    /// withdraws their names when this step is destroyed.
+    SubjectManager subjects_;
 
     // String buffers (must be persistent)
     char printer_name_buffer_[128];

@@ -10,6 +10,7 @@
 #include "lvgl/lvgl.h"
 #include "mdns_discovery.h"
 #include "printer_discovery_list.h"
+#include "subject_managed_panel.h"
 #include "utils/network_validation.h"
 #include "wizard_step.h"
 
@@ -366,6 +367,9 @@ class WizardConnectionStep : public helix::wizard::Step {
     // Subjects for mDNS UI
     lv_subject_t mdns_status_{};      ///< "Scanning..." / "Found N printer(s)"
     lv_subject_t discovery_active_{}; ///< 1 while printer discovery runs (shows the section)
+    /// Deinits the subjects above (unhooking every widget still bound to them) and
+    /// withdraws their names when this step is destroyed.
+    SubjectManager subjects_;
     char mdns_status_buffer_[64];
 
     // mDNS callbacks
