@@ -279,11 +279,11 @@ struct PrinterDatabase {
             if (aliases == nullptr || !aliases->is_array()) {
                 continue;
             }
-            for (const auto& alias : *aliases) {
+            helix::json_util::for_each_element(*aliases, [&](const json& alias) {
                 if (alias.is_string()) {
                     name_index.emplace(helix::text_io::to_lower(alias.get<std::string>()), i);
                 }
-            }
+            });
         }
     }
 
@@ -423,11 +423,12 @@ struct PrinterDatabase {
                 data["console_filter_sets"] = json::object();
             }
             auto& incoming = extension_data["console_filter_sets"];
-            for (auto it = incoming.begin(); it != incoming.end(); ++it) {
-                data["console_filter_sets"][it.key()] = it.value();
-                merged_sets = true;
-                spdlog::debug("[PrinterDetector] User console filter set '{}'", it.key());
-            }
+            helix::json_util::for_each_member(
+                incoming, [&](const std::string& set_name, const json& set) {
+                    data["console_filter_sets"][set_name] = set;
+                    merged_sets = true;
+                    spdlog::debug("[PrinterDetector] User console filter set '{}'", set_name);
+                });
         }
 
         // Validate structure. A file that only contributes filter sets is
@@ -1060,7 +1061,7 @@ PrinterDetectionResult PrinterDetector::detect(const PrinterHardwareData& hardwa
     };
     std::vector<ScoredCandidate> candidates;
 
-    for (const auto& printer : *printers) {
+    helix::json_util::for_each_element(*printers, [&](const json& printer) {
         PrinterDetectionResult result = execute_printer_heuristics(printer, hardware);
 
         if (result.confidence > 0) {
@@ -1076,16 +1077,16 @@ PrinterDetectionResult PrinterDetector::detect(const PrinterHardwareData& hardwa
             if (result.confidence > 0) {
                 spdlog::debug("[PrinterDetector]   [excluded from winner - not a real printer]");
             }
-            continue;
+            return;
         }
 
         if (result.confidence <= 0) {
-            continue;
+            return;
         }
 
         candidates.push_back({std::move(result), helix::json_util::safe_string(printer, "preset"),
                               helix::json_util::safe_string(printer, "image")});
-    }
+    });
 
     // Equal on every tiebreaker leaves database order deciding, so the sort
     // has to be stable to keep answering the way the loop that fed it did.
@@ -1265,7 +1266,7 @@ void collect_filter_set(const json* sets, const std::string& set_name,
                      set_name);
         return;
     }
-    for (const auto& spec : *patterns) {
+    helix::json_util::for_each_element(*patterns, [&](const json& spec) {
         if (spec.is_string()) {
             append_unique_spec(out, spec.get<std::string>());
         } else {
@@ -1273,7 +1274,7 @@ void collect_filter_set(const json* sets, const std::string& set_name,
                          "skipping",
                          set_name);
         }
-    }
+    });
 }
 
 } // namespace
@@ -1296,7 +1297,7 @@ PrinterDetector::get_console_filter_patterns(const std::string& printer_name) {
     // overkill, and is what pre-set databases still carry.
     const json* names = helix::json_util::find_member(*printer, "console_filters");
     if (names != nullptr && names->is_array()) {
-        for (const auto& name : *names) {
+        helix::json_util::for_each_element(*names, [&](const json& name) {
             if (name.is_string()) {
                 collect_filter_set(sets, name.get<std::string>(), patterns);
             } else {
@@ -1304,12 +1305,12 @@ PrinterDetector::get_console_filter_patterns(const std::string& printer_name) {
                              "skipping",
                              helix::json_util::safe_string(*printer, "id", "?"));
             }
-        }
+        });
     }
 
     const json* specs = helix::json_util::find_member(*printer, "console_filter_patterns");
     if (specs != nullptr && specs->is_array()) {
-        for (const auto& spec : *specs) {
+        helix::json_util::for_each_element(*specs, [&](const json& spec) {
             if (spec.is_string()) {
                 append_unique_spec(patterns, spec.get<std::string>());
             } else {
@@ -1317,7 +1318,7 @@ PrinterDetector::get_console_filter_patterns(const std::string& printer_name) {
                              "for '{}', skipping",
                              helix::json_util::safe_string(*printer, "id", "?"));
             }
-        }
+        });
     }
     return patterns;
 }
@@ -1843,11 +1844,11 @@ PrinterDetector::get_calibration_step_tiers(const std::string& printer_name) {
     if (steps == nullptr || !steps->is_object()) {
         return out;
     }
-    for (const auto& [id, tier] : steps->items()) {
+    helix::json_util::for_each_member(*steps, [&](const std::string& id, const json& tier) {
         if (tier.is_string()) {
             out.emplace_back(id, tier.get<std::string>());
         }
-    }
+    });
     return out;
 }
 
@@ -1899,21 +1900,22 @@ std::map<std::string, float> PrinterDetector::get_thermal_rates(const std::strin
         return rates;
     }
     const auto& persisted = ThermalRateManager::kPersistedHeaters;
-    for (const auto& [heater, rate] : configured->items()) {
+    helix::json_util::for_each_member(*configured, [&](const std::string& heater,
+                                                       const json& rate) {
         if (std::find(persisted.begin(), persisted.end(), heater) == persisted.end()) {
             spdlog::warn("[PrinterDetector] Ignoring thermal rate for '{}' on '{}': not a heater "
                          "the rate model keeps (extruder, heater_bed)",
                          heater, printer_name);
-            continue;
+            return;
         }
         if (!rate.is_number() || rate.get<float>() <= 0.0f) {
             spdlog::warn("[PrinterDetector] Ignoring thermal rate '{}' for '{}': not a positive "
                          "number",
                          heater, printer_name);
-            continue;
+            return;
         }
         rates[heater] = rate.get<float>();
-    }
+    });
     return rates;
 }
 
