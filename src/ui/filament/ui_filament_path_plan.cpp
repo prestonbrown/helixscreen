@@ -44,9 +44,6 @@ TubePalette tube_palette(const FilamentPathData& data) {
                     t.tube_gauge};
     pal.warning = t.color_warning;
     pal.homing = t.color_accent;
-    if (data.anim.error_pulse_active && data.anim.error_pulse_opa < LV_OPA_COVER) {
-        pal.homing = lv_color_mix(t.color_accent, t.color_bg, data.anim.error_pulse_opa);
-    }
     return pal;
 }
 
@@ -2767,6 +2764,15 @@ void paint_box_bands(lv_layer_t* layer, const PathPlan& plan, const TubePalette&
 }
 
 void paint_sensor_marks(lv_layer_t* layer, const PathPlan& plan, FilamentPathData& data) {
+    // The homing band's pulse is a DRAW_POST ring, so the cached canvas never repaints for it.
+    for (int i = 0; i < plan.band_count; i++) {
+        if (plan.bands[i].state == BandState::Homing) {
+            data.hits.homing_mark = {(int32_t)std::lround(plan.bands[i].at.x),
+                                     (int32_t)std::lround(plan.bands[i].at.y)};
+            data.hits.homing_mark_valid = true;
+            break;
+        }
+    }
     const SensorBand* conflict = nullptr;
     for (int i = 0; i < plan.band_count && !conflict; i++) {
         if (plan.bands[i].state == BandState::Conflict)

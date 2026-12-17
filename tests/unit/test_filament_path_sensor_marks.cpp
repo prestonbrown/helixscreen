@@ -133,7 +133,7 @@ TEST_CASE("FilamentPath sensor marks: the marked lane's bands show what its sens
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "FilamentPath sensor marks: the conflict's \"!\" is a tap target only while drawn",
+                 "FilamentPath sensor marks: the \"!\" and the homing ring exist only while marked",
                  "[filament-path][path-sensors]") {
     lv_obj_t* w = ui_filament_path_canvas_create(test_screen());
     lv_obj_set_size(w, 400, 400);
@@ -159,7 +159,20 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_area_t mark = d->hits.sensor_mark;
     CHECK(lv_area_get_width(&mark) >= 8);
 
+    CHECK_FALSE(d->hits.homing_mark_valid);
+
+    // A homing move's target is ringed by the pulse, which runs only while one is marked.
+    helix::PathSensorMarks homing;
+    homing.homing = PathSegment::TOOLHEAD;
+    helix::ui::filament_path_canvas_set_sensor_marks(w, 1, homing);
+    render();
+    CHECK(get_data(w)->hits.homing_mark_valid);
+    CHECK_FALSE(get_data(w)->hits.sensor_mark_valid);
+    CHECK(get_data(w)->anim.error_pulse_active);
+
     helix::ui::filament_path_canvas_set_sensor_marks(w, 1, {});
     render();
     CHECK_FALSE(get_data(w)->hits.sensor_mark_valid);
+    CHECK_FALSE(get_data(w)->hits.homing_mark_valid);
+    CHECK_FALSE(get_data(w)->anim.error_pulse_active);
 }

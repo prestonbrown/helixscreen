@@ -1013,6 +1013,7 @@ void render_overlay_content(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* 
     lv_obj_get_coords(obj, &coords);
     data->hits.origin = {coords.x1, coords.y1};
     data->hits.sensor_mark_valid = false;
+    data->hits.homing_mark_valid = false;
     if (data->topology == static_cast<int>(PathTopology::MIXED)) {
         render_mixed(obj, layer, data);
     } else if (data->topology == static_cast<int>(PathTopology::PARALLEL)) {
@@ -1035,6 +1036,14 @@ void render_animation_overlay(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData
     } else {
         // MIXED animates only a lane the unit moves on its own.
         draw_lane_motion(obj, layer, *data, false);
+    }
+    if (data->hits.homing_mark_valid && data->anim.error_pulse_active) {
+        lv_area_t coords;
+        lv_obj_get_coords(obj, &coords);
+        draw_glow_rings(layer, data->hits.homing_mark.x + coords.x1 - data->hits.origin.x,
+                        data->hits.homing_mark.y + coords.y1 - data->hits.origin.y,
+                        data->theme.sensor_radius, data->theme.color_accent,
+                        data->anim.error_pulse_opa);
     }
 }
 

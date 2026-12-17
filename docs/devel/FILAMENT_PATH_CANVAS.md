@@ -488,10 +488,11 @@ which lanes show one (none for an empty lane) are the unit view's: FILAMENT_MANA
   sensor whose reading contradicts the backend's own expectation is a conflict once it outlasts
   the settle (2 s idle, 15 s during an operation; the clock restarts whenever the conflict's
   sensor or kind changes). The detail view hands the verdict to the canvas
-  (`ui_filament_path_canvas_set_sensor_marks()`, `path_sensor_marks()`), and
+  (`helix::ui::filament_path_canvas_set_sensor_marks()`, `path_sensor_marks()`), and
   `marked_band_state()` refines `band_state()` per band: an error stays, then Conflict (the
   warning color, with a "!" beside it whose tap target is `HitRects::sensor_mark`), Homing (the
-  accent, pulsed by the error pulse while a homing move seeks that sensor), Disabled (most of the
+  accent, ringed in DRAW_POST by `draw_glow_rings()` at the error pulse's opacity, from
+  `HitRects::homing_mark`, so the cached canvas never repaints for it), Disabled (most of the
   way to the background). The extruder entry and toolhead sensors share the toolhead band; the
   downstream one speaks for it.
 - **Paint.** `coalesce()` joins adjacent painted segments with equal styles into

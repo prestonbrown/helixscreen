@@ -283,6 +283,8 @@ struct HitRects {
     bool offpage_valid[2] = {};
     lv_area_t sensor_mark = {0, 0, 0, 0}; ///< the "!" beside a sensor that contradicts the path
     bool sensor_mark_valid = false;
+    lv_point_t homing_mark = {0, 0}; ///< the band a homing move seeks, ringed by a pulse
+    bool homing_mark_valid = false;
     lv_point_t origin = {0, 0}; ///< Widget's top-left when the rects were recorded
 };
 
@@ -773,6 +775,9 @@ void draw_filament_tip(lv_layer_t* layer, int32_t x, int32_t y, lv_color_t color
 
 /// Pulsing orange glow halo around the nozzle tip while heating.
 void draw_heat_glow(lv_layer_t* layer, int32_t cx, int32_t cy, int32_t radius, lv_opa_t pulse_opa);
+/// A ring of soft halos around a point, at pulse_opa: draw_heat_glow's shape in any color.
+void draw_glow_rings(lv_layer_t* layer, int32_t cx, int32_t cy, int32_t radius, lv_color_t color,
+                     lv_opa_t pulse_opa);
 
 /// Chevron size for this widget's tube gauge.
 pg::ChevronSize flow_chevron_size(const FilamentPathData& data);

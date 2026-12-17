@@ -1340,7 +1340,7 @@ gate, `mmu_shared_exit` (and v3's `mmu_gate`) from `filament_pos` 1, `extruder` 
   amber "!" after 2 s).
 - `HELIX_MOCK_HH_SENSOR_DISABLED=<name>` publishes it as `null` (disabled).
 - `HELIX_MOCK_HH_HOMING=<name>` holds a homing move on it in `printer.mmu.homing`, for a
-  screenshot of the pulsing band; it needs `HELIX_MOCK_HH_DEVELOPMENT=1`, as `homing` is 4.3's.
+  screenshot of the pulsing ring around that sensor's band; it needs `HELIX_MOCK_HH_DEVELOPMENT=1`, as `homing` is 4.3's.
 
 `tests/unit/test_mock_real_ams_backends.cpp` pins all three.
 
