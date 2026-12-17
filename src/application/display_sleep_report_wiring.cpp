@@ -52,6 +52,10 @@ bool SleepReportFeed::follows(PrinterState& state) const {
 }
 
 void SleepReportFeed::on_change() {
+    // A change queued before the session's subjects went away arrives after them.
+    if (!lifetime_ || !*lifetime_) {
+        return;
+    }
     if (printer_takes_gcode(state_)) {
         reporter_.on_printer_ready();
     }
