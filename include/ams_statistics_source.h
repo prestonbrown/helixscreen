@@ -18,6 +18,7 @@
 
 namespace helix {
 
+#if HELIX_HAS_AMS_STATISTICS
 class IAmsStatistics {
   public:
     /// Lifetime statistics as the backend stores them; `available` is false until
@@ -34,6 +35,7 @@ class IAmsStatistics {
   protected:
     ~IAmsStatistics() = default;
 };
+#endif
 
 #if HELIX_HAS_PAUSE_COUNTDOWN
 class IPauseDeadlines {
