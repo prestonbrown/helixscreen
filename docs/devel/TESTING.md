@@ -707,15 +707,26 @@ they arrive in changes.
 **A run is bounded, and any stop leaves the tree as it found it.**
 
 - A run is sized to its change and its measured build, under a hard ceiling of 2 hours.
-  Each run keeps its setup (run start to the first mutant starting) and its per-hunk cost
-  (the median wall seconds one worker spends on a judged hunk, kept once 4 hunks and 2 per
-  worker are judged) in the checkout's `build/mutate-run-cost.json`; the test host's mutate
-  checkout keeps `build/` between runs. The next run prints
-  `projection: ~Xm (setup ~Am + N hunks x Bs / W workers)` before it builds, and a merge-path
-  run whose projection exceeds the ceiling is refused (exit 2): narrow it with `--only` or
-  `--tests-for`, or pass `--release`. With no record it says so and runs. Once enough hunks
-  are judged, one warning line says when the measured pace passes the cap and about how many
-  hunks will be left. A run split into serial groups projects and records nothing.
+  Each run keeps in the checkout's `build/mutate-run-cost.json` its setup (run start to the
+  first mutant starting, not counting time at the `--max-hunks` prompt) and, per kind of hunk
+  (`catch2-filtered`, `catch2-whole`, `bats`, `pytest`, or a mix), the median wall seconds one
+  worker spends on a judged hunk, each with when it was measured and with how many workers. A
+  kind is kept once two of its hunks were judged. A hunk whose baseline was refused is not a
+  sample, and a hunk is timed from when its baseline is in hand; a `[slow]` companion baseline
+  is taken inside the first hunk that needs it, so it stays in that hunk's time. A run cut off
+  before its first mutant keeps its setup as a lower bound, never below what was kept. The test
+  host's mutate checkout keeps `build/` between runs, and a new checkout starts from a copy of
+  another tree's, record included, so the printed age says how old the numbers are.
+- Before it builds, a run prints `projection: ~Xm (setup ~Am + baselines ~Cm + N <kind> x Bs
+  ..., over W workers; measured 3h ago)`: setup, the kept seconds of the per-filter baselines a
+  pooled run still has to establish, and each kind's hunks shared among the workers. A kind with
+  no recorded cost adds nothing and is named. A merge-path run whose projection exceeds the
+  ceiling is refused (exit 2) only when every kind in it has a recorded cost: narrow it with
+  `--only` or `--tests-for`, run it anyway under the cap with `--ignore-projection`, or pass
+  `--release`. With no record it says so and runs. A projection past the `--max-minutes`
+  actually passed prints one warning line. During the run, once enough hunks are judged, one
+  line says when the measured pace passes the cap and about how many hunks will be left. A run
+  split into serial groups projects and records nothing.
 - `--max-minutes N` (default and maximum 120; `--release` lifts the ceiling, and
   only then does `0` mean none) caps the whole run, baseline included. At the
   cap the in-flight hunk is stopped and restored, and it and
