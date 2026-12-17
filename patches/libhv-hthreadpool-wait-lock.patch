@@ -24,9 +24,9 @@ index a2cfb50..fa2071a 100644
      auto commit(Fn&& fn, Args&&... args) -> std::future<decltype(fn(args...))> {
          if (status == STOP) start();
 -        if (idle_thread_num <= taskNum() && cur_thread_num < max_thread_num) {
-+        // PATCH NOTE(helixscreen): size via the locked taskNum() — the bare
-+        // tasks.size() read here raced a worker's pop() under task_mutex
-+        // (ThreadSanitizer via ThumbnailProcessor::process_async).
++        // PATCH NOTE(helixscreen): taskNum() returns size_t and idle_thread_num
++        // is an atomic int; the cast keeps the comparison signed, so a transiently
++        // negative idle count never wraps to a huge unsigned value.
 +        if (idle_thread_num <= (int)taskNum() && cur_thread_num < max_thread_num) {
              createThread();
          }
