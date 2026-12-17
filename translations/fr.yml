@@ -807,7 +807,7 @@ translations:
   CFS motor overloaded: Moteur du CFS en surcharge
   CFS system error: Erreur système du CFS
   CHAMBER AIR: 'AIR DE LA CHAMBRE'
-  CHAMBER LIGHT: ''
+  CHAMBER LIGHT: 'ÉCLAIRAGE DE CHAMBRE'
   CHANGED FROM LAST SESSION: MODIFIÉ DEPUIS LA DERNIÈRE SESSION
   CLOG: BOUCHON
   COLOR SENSORS: CAPTEURS DE COULEUR
@@ -4192,7 +4192,7 @@ translations:
   Printer event: 'Événement d''imprimante'
   Printer events: 'Événements de l''imprimante'
   Printer events need the HelixPrint plugin on this screen: 'Les événements de l''imprimante nécessitent le plugin HelixPrint sur cet écran'
-  Printer firmware switches the chamber light off after this long idle: ''
+  Printer firmware switches the chamber light off after this long idle: 'Le firmware de l''imprimante éteint l''éclairage de la chambre après cette durée d''inactivité'
   Printer hardware detected: Matériel d'imprimante détecté
   Printer image set to auto-detect: Image de l'imprimante en auto-détection
   Printer is busy - {} stays in the queue: 'L''imprimante est occupée – {} reste dans la file'
@@ -6333,7 +6333,7 @@ translations:
   Turn off detection: Désactiver la détection
   Turn off flow calibration for this print, or use a larger nozzle.: 'Désactivez la calibration du débit pour cette impression, ou utilisez une buse plus grande.'
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'Désactivez si la tête d''outil ne peut pas faire le tour du plateau sans risque. Mettez d''abord les courroies en place vous-même, par exemple avec motors-sync.'
-  Turn off when idle: ''
+  Turn off when idle: 'Éteindre en cas d''inactivité'
   Turn on the lights your light buttons control: Allume les lumières que vos boutons lumière contrôlent
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Éteint l''éclairage de la chambre quand l''écran se met en veille et le rallume au réveil. Imprimante inactive seulement.'
   Turn the extruder heater off after a load or unload finishes: Éteindre le chauffage de l'extrudeur après un chargement ou un déchargement

@@ -157,9 +157,7 @@ void LightHoldController::on_lifecycle(PrintState prev, PrintState now) {
         // since a suspend outlives a Moonraker restart or this app's.
         if (now == PrintState::Printing && (firmware_suspended_ || ports_.enabled())) {
             set_firmware_suspended(false);
-            if (const std::string g = ports_.release_gcode(); !g.empty()) {
-                ports_.send_gcode(g);
-            }
+            send_release();
         }
         break;
     case Trigger::None:
@@ -261,6 +259,14 @@ void LightHoldController::release_firmware() {
         return;
     }
     set_firmware_suspended(false);
+    send_release();
+}
+
+void LightHoldController::send_release() {
+    // The resume command re-enables the timer, which would undo a Never the user picked.
+    if (ports_.timer_user_disabled && ports_.timer_user_disabled()) {
+        return;
+    }
     if (const std::string g = ports_.release_gcode(); !g.empty()) {
         ports_.send_gcode(g);
     }

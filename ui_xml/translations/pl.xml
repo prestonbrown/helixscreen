@@ -813,7 +813,7 @@
   <translation tag="CFS motor overloaded" pl="Przeciążony silnik CFS"/>
   <translation tag="CFS system error" pl="Błąd systemu CFS"/>
   <translation tag="CHAMBER AIR" pl="POWIETRZE W KOMORZE"/>
-  <translation tag="CHAMBER LIGHT"/>
+  <translation tag="CHAMBER LIGHT" pl="OŚWIETLENIE KOMORY"/>
   <translation tag="CHANGED FROM LAST SESSION" pl="ZMIENIONE OD OSTATNIEJ SESJI"/>
   <translation tag="CLOG" pl="ZATOR"/>
   <translation tag="COLOR SENSORS" pl="CZUJNIKI KOLORU"/>
@@ -4104,7 +4104,7 @@
   <translation tag="Printer event" pl="Zdarzenie drukarki"/>
   <translation tag="Printer events" pl="Zdarzenia drukarki"/>
   <translation tag="Printer events need the HelixPrint plugin on this screen" pl="Zdarzenia drukarki wymagają wtyczki HelixPrint na tym ekranie"/>
-  <translation tag="Printer firmware switches the chamber light off after this long idle"/>
+  <translation tag="Printer firmware switches the chamber light off after this long idle" pl="Oprogramowanie drukarki wyłącza oświetlenie komory po takim czasie bezczynności"/>
   <translation tag="Printer hardware detected" pl="Wykryto sprzęt drukarki"/>
   <translation tag="Printer image set to auto-detect" pl="Obraz drukarki ustawiony na automatyczne wykrywanie"/>
   <translation tag="Printer is busy - {} stays in the queue" pl="Drukarka zajęta - {} zostaje w kolejce"/>
@@ -6152,7 +6152,7 @@
   <translation tag="Turn off detection" pl="Wyłącz wykrywanie"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." pl="Wyłącz kalibrację przepływu dla tego wydruku albo użyj większej dyszy."/>
   <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." pl="Wyłącz, jeśli głowica nie może bezpiecznie objechać stołu. Najpierw ułóż paski samodzielnie, na przykład przez motors-sync."/>
-  <translation tag="Turn off when idle"/>
+  <translation tag="Turn off when idle" pl="Wyłącz przy bezczynności"/>
   <translation tag="Turn on the lights your light buttons control" pl="Włącz oświetlenie sterowane przyciskami światła"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." pl="Gasi światło komory po uśpieniu ekranu i zapala je po wybudzeniu. Tylko przy bezczynnej drukarce."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" pl="Wyłączaj grzałkę ekstrudera po zakończeniu ładowania lub rozładowania"/>
