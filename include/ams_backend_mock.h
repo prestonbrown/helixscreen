@@ -407,6 +407,10 @@ class AmsBackendMock : public AmsBackend,
      */
     void force_slot_remaining(int slot_index, float remaining_m);
 
+    /// Stage a lane scan (a TD-1 reading): color and transmission distance,
+    /// firmware-derived like remaining_length_m (for testing).
+    void force_slot_scan(int slot_index, uint32_t rgb, float td);
+
     /**
      * @brief Set per-slot error state (for testing error visualization)
      * @param slot_index Slot to modify

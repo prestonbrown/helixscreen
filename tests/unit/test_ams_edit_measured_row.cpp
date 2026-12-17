@@ -53,10 +53,8 @@ SlotInfo spool_lane(AmsBackendMock& backend, int slot) {
 
 TEST_CASE_METHOD(MeasuredRowFixture, "The spool editor offers a lane's TD-1 scan as its color",
                  "[ams_edit_overlay][td1]") {
-    SlotInfo scanned = spool_lane(*backend, 1);
-    scanned.scanned_color_rgb = 0x3FC9B8;
-    scanned.scanned_td = 1.8f;
-    open(1, scanned);
+    backend->force_slot_scan(1, 0x3FC9B8, 1.8f);
+    open(1, spool_lane(*backend, 1));
 
     CHECK(subject_int("ams_edit_measured_shown") == 1);
     CHECK(static_cast<uint32_t>(subject_int("ams_edit_measured_color")) == 0x3FC9B8u);
@@ -72,4 +70,19 @@ TEST_CASE_METHOD(MeasuredRowFixture, "The spool editor offers a lane's TD-1 scan
     open(2, plain);
     CHECK(subject_int("ams_edit_measured_shown") == 0);
     CHECK(subject_text("ams_edit_measured_text").empty());
+}
+
+TEST_CASE_METHOD(MeasuredRowFixture, "A scan that lands while the spool editor is open shows",
+                 "[ams_edit_overlay][td1]") {
+    open(1, spool_lane(*backend, 1));
+    REQUIRE(subject_int("ams_edit_measured_shown") == 0);
+
+    backend->force_slot_scan(1, 0x3FC9B8, 1.8f);
+    AmsState::instance().sync_from_backend();
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+
+    CHECK(subject_int("ams_edit_measured_shown") == 1);
+    CHECK(static_cast<uint32_t>(subject_int("ams_edit_measured_color")) == 0x3FC9B8u);
+    CHECK(subject_text("ams_edit_measured_text") == "TD 1.8");
 }
