@@ -262,6 +262,13 @@
                 width="100%" height="content" style_pad_all="0" flex_flow="column" style_pad_gap="0" scrollable="false">
           <!-- Section rows added dynamically: icon + label + chevron -->
         </lv_obj>
+        <!-- Lifetime statistics and maintenance counters, for a system that keeps them -->
+        <setting_action_row name="row_ams_statistics"
+                            label="Statistics" icon="chart_line" description="Swaps, slot health and service counters"
+                            callback="on_ams_statistics_clicked" badge="ams_counters_over_text"
+                            badge_count="ams_counters_over" badge_variant="danger">
+          <bind_flag_if_eq subject="ams_statistics_available" flag="hidden" ref_value="0"/>
+        </setting_action_row>
       </ui_card>
       <!-- ================================================================== -->
       <!-- No Backend Message (shown when no AMS connected)                   -->

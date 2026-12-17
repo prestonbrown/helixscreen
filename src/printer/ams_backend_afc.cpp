@@ -4500,6 +4500,8 @@ AmsBackendAfc::parse_configfile_topology(const nlohmann::json& response) {
             if (const auto* v = helix::json_util::find_member(it.value(), "form_tip")) {
                 topo.form_tip = helix::json_util::as_bool(*v);
             }
+            topo.tool_cut_threshold =
+                helix::json_util::read_field<int64_t>(it.value(), "tool_cut_threshold");
             continue;
         }
         if (key.rfind(kOpenamsPrefix, 0) == 0 && it.value().is_object()) {
@@ -4550,6 +4552,7 @@ void AmsBackendAfc::apply_configfile_topology(ConfigfileTopology topo) {
         tip_form_values_ = topo.tip_form;
         form_tip_cmd_ = std::move(topo.form_tip_cmd);
         afc_tool_cut_setting_ = topo.tool_cut;
+        tool_cut_threshold_ = topo.tool_cut_threshold.value_or(afc::kDefaultToolCutThreshold);
         afc_form_tip_setting_ = topo.form_tip;
         // What Klipper runs wins over the AFC.cfg copy and any runtime switch before it.
         if (topo.form_tip && tip_config_ && !form_tip_runtime_) {

@@ -234,6 +234,25 @@ reader, `afc::read_lane_identity`, and apply it through one step,
 | `quiet_mode` | bool | Quiet mode state |
 | `led_state` | bool | LED strip on/off |
 
+**Statistics** (Moonraker database namespace `afc_stats`, no push): AFC writes it as it
+works, so `refresh_statistics()` fetches the whole namespace when the backend starts, when the
+Statistics screen opens and after a blade reset. `afc::read_statistics()`
+(`include/afc_statistics.h`) reads:
+
+- per extruder, `<extruder>.cut.cut_total_since_changed`: the blade counter, limit
+  `[AFC] tool_cut_threshold` (default 10000) from `configfile.settings`, approaching from
+  1000 cuts before it and over at it, as AFC warns. **Reset** sends
+  `AFC_CHANGE_BLADE EXTRUDER=<extruder>`;
+- toolchange counts: `extruder.change_count.{total, tool_load, tool_unload}` for the first
+  extruder, `<extruder>.cut.{total, ...}` for the others (AFC_extruder.py files them there),
+  the top-level `cut` / `toolchange_count` on an AFC that has not moved them yet;
+- `error_stats.{changes_without_error, total_load_errors, total_unload_errors}`;
+- `average_time.{tool_load, tool_unload, tool_change}`: running totals averaged over their
+  counts when `new_average_calc` is 1, running averages otherwise;
+- `<lane>.load_count` per lane.
+
+eSpooler motor runtime (`<espooler>.n20_runtime_fwd/rwd`) is not read.
+
 ### Lane identity and edits
 
 AFC holds a lane's spool id, material, color, weight, temps, vendor and name, and writes

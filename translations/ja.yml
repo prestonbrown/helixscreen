@@ -87,6 +87,7 @@ translations:
   "'{}' and '{}' already exist. Replace the stored meshes?": "'{}' と '{}' は既に存在します。保存されたメッシュを置き換えますか？"
   '(Auto: {})': '（自動: {}）'
   (Empty): （空）
+  (best {}): '(最高 {})'
   (different grade): (グレード違い)
   (incompatible): (非対応)
   (multi-tool): (マルチツール)
@@ -349,6 +350,7 @@ translations:
   ASA: "ASA"
   AUTO FANS: 自動ファン
   AUTO STATE: 自動ステータス
+  AVERAGE SWAP TIME: '平均交換時間'
   Abort: 中止
   Abort already in progress: 中止がすでに進行中です
   Abort failed: 中止に失敗
@@ -431,10 +433,12 @@ translations:
   ? 'After backing off, the {1} endstop still reads as triggered: the switch is stuck, its signal is inverted, or the retract distance is too short.'
   : '後退後も {1} のエンドストップが反応したままです: スイッチの固着、信号の反転、または後退距離が短すぎます。'
   After connecting the {}, we recommend recalibrating input shaping to ensure print quality.: '{}を接続した後は、印刷品質のためにインプットシェーピングの再キャリブレーションをお勧めします。'
+  After load: '装填後'
   After parking, the head does not read as docked.: 'ドックに戻した後、ヘッドがドック中として検出されません。'
   After running the commands, tap Check Again below.: コマンド実行後、下の「再確認」をタップしてください。
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   : 'カットと引き戻しの後も、ツールヘッドセンサーがフィラメントを検出しています: カットの失敗、先端がギアに詰まっている、またはセンサーの汚れです。'
+  After unload: '排出後'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: 'その後、このメニューの垂直アーティファクトチェックで効果を確認できます。'
   Air filter: "エアフィルター"
   Alert: アラート
@@ -682,8 +686,10 @@ translations:
   Bed {} / {}: ベッド {} / {}
   Bed {} °C: "ベッド {} °C"
   Before: '前'
+  Before load: '装填前'
   Before starting: '開始前に'
   Before the test: "テストの前に"
+  Before unload: '排出前'
   Before you start: 始める前に
   Below target: 目標より低い
   Belt A: 'ベルト A'
@@ -1541,6 +1547,7 @@ translations:
   Cut the filament end square and push it into this head's feeder until it grabs, then load the head again.: 'フィラメントの先端をまっすぐに切り、このヘッドのフィーダーがつかむまで押し込んでから、再度装填してください。'
   Cut tip: '先端をカット'
   Cutter and purge chute calibration: カッターとパージシュートのキャリブレーション
+  Cutter blade cuts: 'カッター刃の切断回数'
   Cutter blade didn't sever filament: カッターの刃がフィラメントを切断できませんでした
   Cutter calibration completed: カッターのキャリブレーションが完了しました
   'Cutter calibration failed: {}': 'カッターのキャリブレーションに失敗しました: {}'
@@ -1580,6 +1587,7 @@ translations:
   'Default: %s nozzle, %s bed, %s flow': "デフォルト: ノズル %s、ベッド %s、流量 %s"
   Defaults restored: デフォルトを復元しました
   Define macros in your printer.cfg: printer.cfg でマクロを定義してください
+  Degraded: '劣化'
   Delete: 削除
   Delete File?: ファイルを削除しますか？
   Delete Print Record: '印刷記録を削除'
@@ -2380,6 +2388,7 @@ translations:
   Got it: 了解
   Gradient: グラデーション
   Gray: グレー
+  Great: 'とても良好'
   'Green mark: the tension the printer aims for': 'グリーンの印: プリンターが目指す張力'
   Grid: グリッド
   Grip filament: フィラメントを把持
@@ -2459,6 +2468,7 @@ translations:
   Heater connection lost: ヒーター接続が切断されました
   Heater fault: ヒーター異常
   Heater not heating as expected: 'ヒーターが想定どおり加熱しません'
+  Heater off in {}: '{} 後にヒーターオフ'
   Heater offline: ヒーター切断
   Heater over-temperature: ヒーター過昇温
   Heater power: ヒーター出力
@@ -2671,6 +2681,7 @@ translations:
   Identify: "識別"
   'Identify failed: {}': "識別に失敗しました: {}"
   Idle: アイドル
+  Idle timeout in {}: '{} 後にアイドルタイムアウト'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: Moonraker がローカルまたは画面がプリンターに直接接続されている場合、自動的に接続します
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: Moonraker がローカルまたは画面がプリンターに接続されている場合、自動的に接続します
   If the extruder has no tension lever, see your printer's manual.: "エクストルーダーにテンションレバーがない場合は、プリンターのマニュアルを参照してください。"
@@ -2912,6 +2923,7 @@ translations:
   LEFT: '残り'
   LOAD CELLS: 'ロードセル'
   LOADED: 装填済み
+  LOADING HEALTH: '装填の状態'
   LOCKED: ロック中
   LOT-2024-001: LOT-2024-001
   LOUD: '大きな音'
@@ -3063,6 +3075,7 @@ translations:
   'Load canceled: nozzle target dropped': '装填をキャンセル: ノズルの目標温度が下がりました'
   'Load canceled: the active tool changed': 'ロードをキャンセルしました：アクティブなツールが変わりました'
   Load complete: 'ロード完了'
+  Load errors: '装填エラー'
   Load failed: 装填に失敗しました
   Load filament: 'フィラメントをロード'
   Load filament before resuming: 再開する前にフィラメントを装填してください
@@ -3107,6 +3120,7 @@ translations:
   Loading the lane: 'レーンを装填中'
   Loading vendors...: ベンダーを読み込み中...
   Loading...: 読み込み中...
+  Loads: '装填回数'
   "Local network access is off: allow HelixScreen's Nearby devices permission in Android settings.": "ローカルネットワークへのアクセスがオフです：Android の設定で HelixScreen に「付近のデバイス」の権限を許可してください。"
   Locale: ロケール
   'Locale: ': 'ロケール: '
@@ -3168,6 +3182,7 @@ translations:
   MDI Icons: MDI アイコン
   MISSING CONFIGURED: 設定済みが見つかりません
   MMU command failed: MMU コマンドに失敗しました
+  MMU restarts: 'MMU 再起動回数'
   MOTION & LEVELING: '動作とレベリング'
   MOTORS: 'モーター'
   MPC: MPC
@@ -3648,6 +3663,7 @@ translations:
   "Not in use yet. Klipper holds it until a save or a restart.": "まだ使用されていません。保存または再起動まで Klipper が保持します。"
   Not in your spools? Set it up: スプールにない？登録する
   Not loaded by its feeder: 'フィーダーで装填されていません'
+  Not measured: '未測定'
   Not now: 後で
   Not sure: わからない
   Not turned: '未回転'
@@ -3927,6 +3943,7 @@ translations:
   Paused (attention needed): 一時停止（対応が必要）
   Paused by a command: コマンドで一時停止
   'Paused by {}: {}': '{}により一時停止: {}'
+  Pauses: '一時停止回数'
   ? Pauses a print at a chosen layer, for a filament swap or an insert. During a print, set the layer from the preview card on the print status screen.
   : '選んだレイヤーで印刷を一時停止し、フィラメント交換やインサートを行えます。印刷中に印刷状況画面のプレビューカードからレイヤーを設定します。'
   Pauses on runout: 'フィラメント切れで一時停止'
@@ -3938,6 +3955,7 @@ translations:
   'Peak:': 'ピーク:'
   Peaks {} Hz: "ピーク {} Hz"
   Pending spool: '保留中のスプール'
+  Perfect: '完全'
   Performance: パフォーマンス
   Permission denied. Check printer configuration.: 権限がありません。プリンターの設定を確認してください。
   Phomemo (Bluetooth): Phomemo (Bluetooth)
@@ -4003,6 +4021,7 @@ translations:
   Point camera at QR code on spool: スプールの QR コードにカメラを向けてください
   Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0): 'Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)'
   Polymaker: Polymaker
+  Poor: '不良'
   Poor Accuracy: 精度不良
   Poor match: "不十分な一致"
   Port: ポート
@@ -4525,6 +4544,7 @@ translations:
   Reset tags: タグをリセット
   Reset Sync Feedback: "同期フィードバックをリセット"
   Reset Tags: タグをリセット
+  Reset this counter to 0? Do this after servicing the part.: 'このカウンターを0にリセットしますか？部品の整備後に行ってください。'
   Reset to Default: デフォルトにリセット
   Reset to defaults: デフォルトに戻す
   Reset to original values: 元の値にリセット
@@ -4701,6 +4721,7 @@ translations:
   : 'SAVE_CONFIG に失敗しました: {}。Zオフセットは適用されましたが保存されていません。SAVE_CONFIG を手動で実行しないと、再起動時にオフセットが失われます。'
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG がセクション [{1}] に '{2}' を保存しようとしましたが、インクルードされた設定ファイルですでに設定されています。
   SCREEN: 画面
+  SERVICE COUNTERS: 'メンテナンスカウンター'
   SETTINGS: 設定
   SHIPPED IMAGES: 付属画像
   SOFTWARE: ソフトウェア
@@ -4940,6 +4961,7 @@ translations:
   Servo Down: 'サーボを下げる'
   Servo Move: 'サーボを移動'
   Servo Up: 'サーボを上げる'
+  Servo down moves: 'サーボを下げた回数'
   Session Duration: セッション継続時間
   Session Start: セッション開始
   'Set ': '設定 '
@@ -5228,6 +5250,7 @@ translations:
   Static: '固定'
   Station: 'ステーション'
   Station Clock: '駅の時計'
+  Statistics: '統計'
   Status: ステータス
   Status for companion displays: 'コンパニオンディスプレイ用のステータス'
   Status icons: ステータスアイコン
@@ -5305,6 +5328,9 @@ translations:
   Suppress raw debug output from printer firmware modules: プリンターファームウェアモジュールからの生のデバッグ出力を抑制
   Surfaces inherit app background tokens for light and dark modes.: サーフェスはライトモードとダークモードのアプリ背景トークンを継承します。
   Swap to another slot automatically when one runs out: 'スロットのフィラメントが切れたら自動で別のスロットに切り替えます'
+  Swaps: '交換回数'
+  Swaps since a problem: '問題なしの連続交換回数'
+  Swaps, slot health and service counters: '交換、スロットの状態、メンテナンスカウンター'
   Sweep: スイープ
   Sweep belts: 'ベルトをスイープ'
   Switch Printer: プリンターを切り替え
@@ -5356,6 +5382,7 @@ translations:
   THEME COLORS: テーマカラー
   THERMAL & AIR: '温度とエア'
   'TOGGLE: {}': '切り替え: {}'
+  TOTALS: '合計'
   TPU: TPU
   TZ V6 2.0: 'TZ V6 2.0'
   Tab: 'Tab'
@@ -5428,6 +5455,7 @@ translations:
   'Tensioner: {}': "テンショナー: {}"
   Tensioning belts...: "ベルトを調整中..."
   Tensioning the belts: "ベルトを張っています"
+  Terrible: '非常に不良'
   Tertiary: ターシャリ
   Test: テスト
   Test All Lanes: '全レーンをテスト'
@@ -6161,6 +6189,7 @@ translations:
   Time: 時間
   Time Format: 時間形式
   Time offset: "時間オフセット"
+  Time paused: '一時停止時間'
   Time to wait before escalating to emergency stop: 緊急停止にエスカレートするまでの待機時間
   'Time: ': '時刻: '
   Timelapse: タイムラプス
@@ -6268,6 +6297,7 @@ translations:
   Tools Used: 使用したツール
   'Tools: ': 'ツール: '
   Top Cover: 'トップカバー'
+  Total: '合計'
   Total Prints: 総印刷数
   'Total print time: {} h': '総印刷時間: {} 時間'
   Touch & Input: タッチと入力
@@ -6392,6 +6422,7 @@ translations:
   'Unload at end': '終了時に排出'
   Unload before reading the tag: タグを読み取る前に排出してください
   Unload complete. Pull the filament out of {}.: 'アンロード完了。{} からフィラメントを引き抜いてください。'
+  Unload errors: '排出エラー'
   Unload failed: 排出に失敗しました
   Unload filament: 'フィラメントをアンロード'
   Unload filament and power off the printer.: "フィラメントをアンロードし、電源を切ります。"
@@ -6422,6 +6453,7 @@ translations:
   Unloading filament before drying...: '乾燥前にフィラメントを排出中...'
   Unloading filament...: フィラメントを排出中...
   Unloading the other lane: 'もう一方のレーンを排出中'
+  Unloads: '排出回数'
   Unloads After Print: 印刷後にアンロード
   Unloads cut the filament, so no formed tip comes out to tune.: '排出時にフィラメントを切断するため、調整する成形済みの先端が出てきません。'
   Unlock: ロック解除
@@ -7044,6 +7076,7 @@ translations:
   '{:.1f} Hz apart': '{:.1f} Hz の差'
   '{:.1f} Hz left out: far from the other plucks': '{:.1f} Hz を除外: 他の測定から離れています'
   '{:.1f} to {:.1f} mm': "{:.1f} ～ {:.1f} mm"
+  '{:.1f}% slip': 'スリップ {:.1f}%'
   '{:.2f} mm range': '範囲 {:.2f} mm'
   '{} (out of range)': '{}（範囲外）'
   '{} ({})': '{}（{}）'
@@ -7102,6 +7135,7 @@ translations:
   '{} disabled': '{} を無効にしました'
   '{} disconnected': '{}が外れました'
   '{} enabled': '{} を有効にしました'
+  '{} failed': '{} 回失敗'
   '{} failed: {}': '{} に失敗しました: {}'
   '{} filament': 'フィラメント {}'
   '{} filament is tangled': '{} のフィラメントが絡まっています'
@@ -7135,6 +7169,7 @@ translations:
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': '{} はインストールされていますが、エンドレススプールの設定を読み取れませんでした - エンドレススプールを当てにしないでください。'
   '{} is out of the unit.': '{}はユニットから取り出されました。'
   '{} is out of {}.': '{}は{}から取り出されました。'
+  '{} is over its service limit': '{} がメンテナンス上限を超えました'
   '{} is still printing. The print keeps running after you switch.': '{}は印刷中です。切り替えても印刷は続行されます。'
   '{} is looser': "{}の方が緩い"
   '{} is not available on this device. Printing original file.': 'このデバイスでは {} を利用できません。元のファイルを印刷します。'
@@ -7153,6 +7188,7 @@ translations:
   '{} kept changing while saving': "{} が保存中に変更され続けました"
   '{} kept crashing the panel; pick a printer to connect': '{} で画面のクラッシュが繰り返されました。接続するプリンターを選んでください'
   '{} linked to Spoolman spool #{} from its tag': '{} をタグから Spoolman スプール #{} にリンクしました'
+  '{} loads': '装填 {} 回'
   '{} m': '{} m'
   '{} macro not configured': '{} マクロが未設定です'
   '{} maintenance tasks are due': "{} 件のメンテナンスが期限です"
@@ -7181,6 +7217,7 @@ translations:
   "{} of {} steps didn't finish": "{}/{}ステップが未完了"
   '{} of {} steps finished. Review them, then save them all at once.': '{}/{} ステップが完了しました。確認してから、まとめて保存してください。'
   '{} on the linked spool': '{} (リンクされたスプール)'
+  '{} over limit': '{} 件が上限超過'
   '{} packages to update': '更新するパッケージ {} 件'
   '{} plucks agree, {} heard': '{} 回が一致、{} 回検出'
   '{} preset': '{} 個のプリセット'

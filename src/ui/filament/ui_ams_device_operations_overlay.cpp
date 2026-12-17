@@ -12,6 +12,7 @@
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_ams_lane_pull_out_modal.h"
 #include "ui_ams_recover_state_modal.h"
+#include "ui_ams_statistics_overlay.h"
 #include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
 #include "ui_modal.h"
@@ -336,6 +337,10 @@ void AmsDeviceOperationsOverlay::register_callbacks() {
              const auto& section = self.cached_sections_[index];
              get_ams_device_section_detail_overlay().show(self.parent_screen_, section.id,
                                                           section.label);
+         }},
+        {"on_ams_statistics_clicked",
+         [](lv_event_t*) {
+             get_ams_statistics_overlay().show(get_ams_device_operations_overlay().parent_screen_);
          }},
     });
 }

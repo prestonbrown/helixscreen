@@ -69,6 +69,7 @@
       "timelapse",
       "mmu",
       "mmu_machine",
+      "save_variables",
       "cartographer",
       "probe",
       "filament_switch_sensor runout_sensor"

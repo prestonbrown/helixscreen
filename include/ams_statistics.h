@@ -56,13 +56,17 @@ enum class LaneQualityGrade : uint8_t {
     Terrible,
 };
 [[nodiscard]] LaneQualityGrade grade_lane_quality(std::optional<double> quality);
-/// English name of @p grade, for lv_tr().
+/// Untranslated name of @p grade (TR_NOOP), for lv_tr().
 [[nodiscard]] const char* lane_quality_grade_name(LaneQualityGrade grade);
 
 /// A wear counter with an optional service limit (cutter blade, servo, motor time).
 struct MaintenanceCounter {
-    std::string id;    ///< Backend key, e.g. "cutter_blade"; what AmsBackend::reset_counter() takes
-    std::string label; ///< Display name
+    std::string
+        id; ///< Backend key, e.g. "cutter_blade"; what IAmsStatistics::reset_counter() takes
+    std::string label; ///< Display name, untranslated
+    /// What the counter belongs to when the system keeps one per part ("extruder1");
+    /// empty for the only one.
+    std::string scope;
     int64_t count = 0;
     std::optional<int64_t> limit;
     /// Count from which the counter reads as approaching its limit.

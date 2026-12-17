@@ -4,6 +4,7 @@
 #pragma once
 
 #include "afc_config_manager.h"
+#include "afc_statistics.h"
 #include "afc_status_parse.h"
 #include "ams_dryer.h"
 #include "ams_insert_signals.h"
@@ -13,6 +14,7 @@
 #include "ams_load_sensor_place.h"
 #include "ams_narration_matcher.h"
 #include "ams_spool_retention.h"
+#include "ams_statistics_source.h"
 #include "ams_subscription_backend.h"
 #include "ams_tip_forming.h"
 #include "ams_tool_park.h"
@@ -191,7 +193,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
                       public helix::IToolPark,
                       public helix::ILoadSensorPlace,
                       public helix::IInsertSignals,
-                      public helix::ITipForming {
+                      public helix::ITipForming,
+                      public helix::IAmsStatistics {
   public:
     // The namespace is PRIVATE, deliberately NOT the shared "lane_data": AFC's
     // own plugin owns that one, deletes the whole namespace on every Klipper
@@ -236,8 +239,18 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::IInsertSignals>()) {
             return static_cast<helix::IInsertSignals*>(this);
         }
+        if (tag == helix::type_tag<helix::IAmsStatistics>()) {
+            return static_cast<helix::IAmsStatistics*>(this);
+        }
         return AmsSubscriptionBackend::capability(tag);
     }
+
+    // IAmsStatistics: the afc_stats database namespace (ams_backend_afc_statistics.cpp).
+    // AFC pushes none of it, so a fetch follows the backend's start, the screen's
+    // open and a reset.
+    [[nodiscard]] helix::AmsStatistics get_statistics() const override;
+    void refresh_statistics() override;
+    AmsError reset_counter(const std::string& id) override;
 
     // ITipForming: [AFC_form_tip] (ams_backend_afc_tip_forming.cpp).
     [[nodiscard]] std::string tip_forming_unavailable_reason() const override;
@@ -331,6 +344,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         /// [AFC] tool_cut and form_tip as Klipper read them; unset when not reported.
         std::optional<bool> tool_cut;
         std::optional<bool> form_tip;
+        /// [AFC] tool_cut_threshold; unset when not reported.
+        std::optional<int64_t> tool_cut_threshold;
     };
 
     /// Whether a unit's toolhead has a sensor. @p unit_extruders are the
@@ -2014,6 +2029,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// [AFC] tool_cut and form_tip from configfile.settings, which do not need AFC.cfg
     /// to download; unset until it answers.
     std::optional<bool> afc_tool_cut_setting_;
+    /// [AFC] tool_cut_threshold, the blade counter's limit.
+    int64_t tool_cut_threshold_ = helix::afc::kDefaultToolCutThreshold;
+    /// The afc_stats namespace as last fetched, read against the lanes of then.
+    helix::AmsStatistics afc_statistics_;
     std::optional<bool> afc_form_tip_setting_;
     /// form_tip as the screen last switched it at runtime.
     std::optional<bool> form_tip_runtime_;

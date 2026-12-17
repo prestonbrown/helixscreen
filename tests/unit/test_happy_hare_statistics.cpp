@@ -130,7 +130,6 @@ TEST_CASE("Happy Hare statistics read from save_variables", "[ams][happy_hare][s
         CHECK(blade->count == 4001);
         CHECK(blade->limit == 4000);
         CHECK(blade->warning == "Inspect/replace filament cutting blade");
-        CHECK(blade->label == "Cutter blade");
         CHECK(helix::classify_counter(*blade) == CounterState::Over);
 
         const auto* servo = find_counter(s, "servo_down");

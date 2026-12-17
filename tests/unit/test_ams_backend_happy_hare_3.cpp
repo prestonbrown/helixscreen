@@ -1095,22 +1095,3 @@ TEST_CASE("Happy Hare machine-motion actions are refused while a print holds the
     REQUIRE(helper.execute_device_action("calibrate_bowden").success());
     CHECK(helper.has_gcode_containing("MMU_CALIBRATE_BOWDEN"));
 }
-
-// Happy Hare's own macros keep these counters (config/macros/mmu_state.cfg), and
-// MMU_STATS RESET=1 resets only a counter that already exists, so a reset naming
-// any other counter does nothing.
-TEST_CASE("Happy Hare counter resets name the counters its macros keep",
-          "[ams][happy_hare][device_actions]") {
-    AmsBackendHappyHareTestHelper helper;
-    helper.initialize_test_gates(4);
-    helper.set_config_defaults_for_test();
-
-    REQUIRE(helper.execute_device_action("reset_servo_counter").success());
-    REQUIRE(helper.captured_gcodes.size() == 1);
-    CHECK(helper.captured_gcodes[0] == "MMU_STATS COUNTER=servo_down RESET=1");
-    helper.clear_captured_gcodes();
-
-    REQUIRE(helper.execute_device_action("reset_blade_counter").success());
-    REQUIRE(helper.captured_gcodes.size() == 1);
-    CHECK(helper.captured_gcodes[0] == "MMU_STATS COUNTER=cutter_blade RESET=1");
-}

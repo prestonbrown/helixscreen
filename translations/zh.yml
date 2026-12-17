@@ -87,6 +87,7 @@ translations:
   "'{}' and '{}' already exist. Replace the stored meshes?": "'{}' 和 '{}' 已存在。替换已保存的网格？"
   '(Auto: {})': '（自动：{}）'
   (Empty): （空）
+  (best {}): '(最佳 {})'
   (different grade): （等级不同）
   (incompatible): (不兼容)
   (multi-tool): (多工具)
@@ -349,6 +350,7 @@ translations:
   ASA: "ASA"
   AUTO FANS: 自动风扇
   AUTO STATE: 自动状态
+  AVERAGE SWAP TIME: '平均换料时间'
   Abort: 中止
   Abort already in progress: 中止操作正在进行中
   Abort failed: 中止失败
@@ -431,10 +433,12 @@ translations:
   ? 'After backing off, the {1} endstop still reads as triggered: the switch is stuck, its signal is inverted, or the retract distance is too short.'
   : 回退后，{1} 限位开关仍显示为触发：开关卡住、信号反相，或回退距离太短。
   After connecting the {}, we recommend recalibrating input shaping to ensure print quality.: '连接{}后，建议重新校准输入整形，以确保打印质量。'
+  After load: '加载后'
   After parking, the head does not read as docked.: '停放后，工具头未显示为已停靠。'
   After running the commands, tap Check Again below.: 执行命令后，点击下方的重新检查。
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   : 切断并回抽后，工具头传感器仍检测到耗材：切断失败、料头卡在齿轮中，或传感器脏污。
+  After unload: '卸载后'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: '之后，可在此菜单中通过垂直纹路检查查看改善程度。'
   Air filter: "空气滤网"
   Alert: 警报
@@ -682,8 +686,10 @@ translations:
   Bed {} / {}: 热床 {} / {}
   Bed {} °C: "热床 {} °C"
   Before: '之前'
+  Before load: '加载前'
   Before starting: '开始之前'
   Before the test: "测试之前"
+  Before unload: '卸载前'
   Before you start: 开始之前
   Below target: 低于目标
   Belt A: '皮带 A'
@@ -1541,6 +1547,7 @@ translations:
   Cut the filament end square and push it into this head's feeder until it grabs, then load the head again.: '请将耗材端部剪平，推入此工具头的送料器直到被咬住，然后重新装载。'
   Cut tip: '切断尖端'
   Cutter and purge chute calibration: 切刀与排料口校准
+  Cutter blade cuts: '切刀切割次数'
   Cutter blade didn't sever filament: 切刀未能切断耗材
   Cutter calibration completed: 切刀校准完成
   'Cutter calibration failed: {}': 切刀校准失败：{}
@@ -1580,6 +1587,7 @@ translations:
   'Default: %s nozzle, %s bed, %s flow': "默认: 喷嘴 %s,热床 %s,流量 %s"
   Defaults restored: 已恢复默认设置
   Define macros in your printer.cfg: 在 printer.cfg 中定义宏
+  Degraded: '退化'
   Delete: 删除
   Delete File?: 删除文件？
   Delete Print Record: '删除打印记录'
@@ -2380,6 +2388,7 @@ translations:
   Got it: 知道了
   Gradient: 渐变
   Gray: 灰色
+  Great: '很好'
   'Green mark: the tension the printer aims for': '标记线：打印机的目标张力'
   Grid: 网格
   Grip filament: 夹持耗材
@@ -2459,6 +2468,7 @@ translations:
   Heater connection lost: 加热器连接丢失
   Heater fault: 加热器故障
   Heater not heating as expected: '加热器未按预期加热'
+  Heater off in {}: '{} 后关闭加热器'
   Heater offline: 加热器已断开
   Heater over-temperature: 加热器过热
   Heater power: 加热器功率
@@ -2671,6 +2681,7 @@ translations:
   Identify: "识别"
   'Identify failed: {}': "识别失败：{}"
   Idle: 空闲
+  Idle timeout in {}: '{} 后空闲超时'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: 如果 Moonraker 在本地或屏幕直接连接到打印机，将自动连接
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: 如果 Moonraker 在本地或屏幕连接到打印机，将自动连接
   If the extruder has no tension lever, see your printer's manual.: "如果挤出机没有张紧杆,请参阅打印机手册。"
@@ -2912,6 +2923,7 @@ translations:
   LEFT: '剩余'
   LOAD CELLS: '称重传感器'
   LOADED: 已加载
+  LOADING HEALTH: '加载质量'
   LOCKED: 已锁定
   LOT-2024-001: LOT-2024-001
   LOUD: '噪音大'
@@ -3063,6 +3075,7 @@ translations:
   'Load canceled: nozzle target dropped': '加载已取消：喷嘴目标温度已降低'
   'Load canceled: the active tool changed': '加载已取消：活动工具已更改'
   Load complete: '装载完成'
+  Load errors: '加载错误'
   Load failed: 装载失败
   Load filament: '装载耗材'
   Load filament before resuming: 恢复前请先加载耗材
@@ -3107,6 +3120,7 @@ translations:
   Loading the lane: '正在加载耗材通道'
   Loading vendors...: 正在加载供应商…
   Loading...: 正在加载...
+  Loads: '加载次数'
   "Local network access is off: allow HelixScreen's Nearby devices permission in Android settings.": "本地网络访问已关闭：请在 Android 设置中允许 HelixScreen 使用“附近的设备”权限。"
   Locale: 区域设置
   'Locale: ': '区域设置: '
@@ -3168,6 +3182,7 @@ translations:
   MDI Icons: MDI 图标
   MISSING CONFIGURED: 缺少配置
   MMU command failed: MMU 命令失败
+  MMU restarts: 'MMU 重启次数'
   MOTION & LEVELING: '运动与调平'
   MOTORS: '电机'
   MPC: MPC
@@ -3648,6 +3663,7 @@ translations:
   "Not in use yet. Klipper holds it until a save or a restart.": "尚未生效。Klipper 会保留它，直到保存或重启。"
   'Not in your spools? Set it up': 不在您的料盘中？立即设置
   Not loaded by its feeder: '未通过送料器装载'
+  Not measured: '未测量'
   Not now: 暂不
   Not sure: 不确定
   Not turned: '未转动'
@@ -3927,6 +3943,7 @@ translations:
   Paused (attention needed): 已暂停（需要处理）
   Paused by a command: 由命令暂停
   'Paused by {}: {}': '由 {} 暂停：{}'
+  Pauses: '暂停次数'
   ? Pauses a print at a chosen layer, for a filament swap or an insert. During a print, set the layer from the preview card on the print status screen.
   : '在选定的层暂停打印，用于换料或放入嵌件。打印时，在打印状态页面的预览卡片中设置层。'
   Pauses on runout: '用尽时暂停'
@@ -3938,6 +3955,7 @@ translations:
   'Peak:': 峰值：
   Peaks {} Hz: "峰值 {} Hz"
   Pending spool: '待分配料盘'
+  Perfect: '完美'
   Performance: 性能
   Permission denied. Check printer configuration.: 权限被拒绝。请检查打印机配置。
   Phomemo (Bluetooth): Phomemo（蓝牙）
@@ -4003,6 +4021,7 @@ translations:
   Point camera at QR code on spool: 将摄像头对准料盘上的 QR 码
   Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0): 'Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)'
   Polymaker: Polymaker
+  Poor: '差'
   Poor Accuracy: 精度较差
   Poor match: "匹配较差"
   Port: 端口
@@ -4525,6 +4544,7 @@ translations:
   Reset tags: 重置标记
   Reset Sync Feedback: "重置同步反馈"
   Reset Tags: 重置标记
+  Reset this counter to 0? Do this after servicing the part.: '将此计数器重置为 0？请在维护该部件后执行。'
   Reset to Default: 重置为默认
   Reset to defaults: 重置为默认值
   Reset to original values: 重置为原始值
@@ -4701,6 +4721,7 @@ translations:
   : 'SAVE_CONFIG 失败：{}。Z 偏移已应用但未保存。请手动执行 SAVE_CONFIG，否则重启后偏移将丢失。'
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG 要在段 [{1}] 中保存 '{2}'，但某个被包含的配置文件已经设置了它。
   SCREEN: 屏幕
+  SERVICE COUNTERS: '维护计数器'
   SETTINGS: 设置
   SHIPPED IMAGES: 内置图片
   SOFTWARE: 软件
@@ -4940,6 +4961,7 @@ translations:
   Servo Down: '舵机落下'
   Servo Move: '移动舵机'
   Servo Up: '舵机抬起'
+  Servo down moves: '舵机落下次数'
   Session Duration: 会话时长
   Session Start: 会话开始
   'Set ': '设置 '
@@ -5228,6 +5250,7 @@ translations:
   Static: '静态'
   Station: '工位'
   Station Clock: '车站时钟'
+  Statistics: '统计'
   Status: 状态
   Status for companion displays: '配套显示屏的状态'
   Status icons: 状态图标
@@ -5305,6 +5328,9 @@ translations:
   Suppress raw debug output from printer firmware modules: 抑制打印机固件模块的原始调试输出
   Surfaces inherit app background tokens for light and dark modes.: 表面继承应用背景色用于浅色和深色模式。
   Swap to another slot automatically when one runs out: '某个槽位耗尽时自动切换到另一个槽位'
+  Swaps: '换料次数'
+  Swaps since a problem: '无故障连续换料'
+  Swaps, slot health and service counters: '换料、槽位状态和维护计数器'
   Sweep: 扫频
   Sweep belts: '扫频皮带'
   Switch Printer: 切换打印机
@@ -5356,6 +5382,7 @@ translations:
   THEME COLORS: 主题颜色
   THERMAL & AIR: '温控与空气'
   'TOGGLE: {}': '切换: {}'
+  TOTALS: '合计'
   TPU: TPU
   TZ V6 2.0: 'TZ V6 2.0'
   Tab: 'Tab'
@@ -5428,6 +5455,7 @@ translations:
   'Tensioner: {}': "张紧器：{}"
   Tensioning belts...: "正在张紧皮带..."
   Tensioning the belts: "正在张紧皮带"
+  Terrible: '极差'
   Tertiary: 第三
   Test: 测试
   Test All Lanes: '测试所有耗材通道'
@@ -6161,6 +6189,7 @@ translations:
   Time: 时间
   Time Format: 时间格式
   Time offset: "时间偏移"
+  Time paused: '暂停时长'
   Time to wait before escalating to emergency stop: 升级为紧急停止前的等待时间
   'Time: ': '时间: '
   Timelapse: 延时摄影
@@ -6268,6 +6297,7 @@ translations:
   Tools Used: 已使用工具
   'Tools: ': '工具: '
   Top Cover: '顶盖'
+  Total: '合计'
   Total Prints: 总打印数
   'Total print time: {} h': '总打印时间：{} 小时'
   Touch & Input: 触摸和输入
@@ -6392,6 +6422,7 @@ translations:
   'Unload at end': '结束时卸载'
   Unload before reading the tag: 读取标签前请先卸载
   Unload complete. Pull the filament out of {}.: '卸载完成。请从 {} 中抽出耗材。'
+  Unload errors: '卸载错误'
   Unload failed: 卸载失败
   Unload filament: '卸载耗材'
   Unload filament and power off the printer.: "卸载耗材并关闭打印机。"
@@ -6422,6 +6453,7 @@ translations:
   Unloading filament before drying...: '烘干前正在卸载耗材...'
   Unloading filament...: 正在卸载耗材...
   Unloading the other lane: '正在卸载另一个耗材通道'
+  Unloads: '卸载次数'
   Unloads After Print: 打印后卸载
   Unloads cut the filament, so no formed tip comes out to tune.: '卸载时会剪断耗材，因此不会有成型的尖端可供调整。'
   Unlock: 解锁
@@ -7044,6 +7076,7 @@ translations:
   '{:.1f} Hz apart': '相差 {:.1f} Hz'
   '{:.1f} Hz left out: far from the other plucks': '已剔除 {:.1f} Hz：与其他拨弦相差过大'
   '{:.1f} to {:.1f} mm': "{:.1f} 至 {:.1f} mm"
+  '{:.1f}% slip': '打滑 {:.1f}%'
   '{:.2f} mm range': '范围 {:.2f} mm'
   '{} (out of range)': '{}（超出范围）'
   '{} ({})': '{}（{}）'
@@ -7102,6 +7135,7 @@ translations:
   '{} disabled': '已停用{}'
   '{} disconnected': '{}已断开'
   '{} enabled': '已启用{}'
+  '{} failed': '{} 次失败'
   '{} failed: {}': '{} 失败：{}'
   '{} filament': '耗材 {}'
   '{} filament is tangled': '{} 耗材打结'
@@ -7135,6 +7169,7 @@ translations:
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': '{} 已安装，但无法读取其无限料盘设置 - 请勿指望无限料盘。'
   '{} is out of the unit.': '{}已退出单元。'
   '{} is out of {}.': '{}已退出{}。'
+  '{} is over its service limit': '{} 已超过维护上限'
   '{} is still printing. The print keeps running after you switch.': '{} 仍在打印。切换后打印会继续进行。'
   '{} is looser': "{} 更松"
   '{} is not available on this device. Printing original file.': '此设备不支持{}。将打印原始文件。'
@@ -7153,6 +7188,7 @@ translations:
   '{} kept changing while saving': "{} 在保存过程中一直在变化"
   '{} kept crashing the panel; pick a printer to connect': '{} 反复导致屏幕崩溃，请选择要连接的打印机'
   '{} linked to Spoolman spool #{} from its tag': '已通过标签将 {} 关联到 Spoolman 料盘 #{}'
+  '{} loads': '加载 {} 次'
   '{} m': '{} 米'
   '{} macro not configured': '{} 宏未配置'
   '{} maintenance tasks are due': "{} 项维护任务已到期"
@@ -7181,6 +7217,7 @@ translations:
   "{} of {} steps didn't finish": "{}/{} 个步骤未完成"
   '{} of {} steps finished. Review them, then save them all at once.': '已完成 {} 个步骤，共 {} 个。请查看，然后一次性全部保存。'
   '{} on the linked spool': '{} (关联的料盘)'
+  '{} over limit': '{} 项超出上限'
   '{} packages to update': '{} 个软件包待更新'
   '{} plucks agree, {} heard': '{} 次拨弦一致，共听到 {} 次'
   '{} preset': '{} 个预设'

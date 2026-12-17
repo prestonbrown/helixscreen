@@ -3,6 +3,8 @@
 
 #include "ams_statistics.h"
 
+#include "translation_loader.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -32,21 +34,21 @@ LaneQualityGrade grade_lane_quality(std::optional<double> quality) {
 const char* lane_quality_grade_name(LaneQualityGrade grade) {
     switch (grade) {
     case LaneQualityGrade::Unknown:
-        return "Not measured";
+        return TR_NOOP("Not measured");
     case LaneQualityGrade::Perfect:
-        return "Perfect";
+        return TR_NOOP("Perfect");
     case LaneQualityGrade::Great:
-        return "Great";
+        return TR_NOOP("Great");
     case LaneQualityGrade::Good:
-        return "Good";
+        return TR_NOOP("Good");
     case LaneQualityGrade::Marginal:
-        return "Marginal";
+        return TR_NOOP("Marginal");
     case LaneQualityGrade::Degraded:
-        return "Degraded";
+        return TR_NOOP("Degraded");
     case LaneQualityGrade::Poor:
-        return "Poor";
+        return TR_NOOP("Poor");
     case LaneQualityGrade::Terrible:
-        return "Terrible";
+        return TR_NOOP("Terrible");
     }
     return "";
 }

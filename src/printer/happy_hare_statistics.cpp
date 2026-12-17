@@ -4,6 +4,7 @@
 #include "happy_hare_statistics.h"
 
 #include "json_utils.h"
+#include "translation_loader.h"
 
 #include <algorithm>
 #include <cctype>
@@ -30,8 +31,19 @@ constexpr const char* kPhaseKeys[kSwapPhaseCount] = {
     "load",       "purge",    "post_load", "total",
 };
 
-/// "cutter_blade" reads as "Cutter blade".
+/// The counters Happy Hare's own macros keep, by name; any other reads from its
+/// id, "blade_wear" as "Blade wear". Untranslated: the screen translates it.
 std::string counter_label(const std::string& id) {
+    static constexpr std::pair<const char*, const char*> kBuiltIn[] = {
+        {"cutter_blade", TR_NOOP("Cutter blade cuts")},
+        {"servo_down", TR_NOOP("Servo down moves")},
+        {"mmu_restarts", TR_NOOP("MMU restarts")},
+    };
+    for (const auto& [key, label] : kBuiltIn) {
+        if (id == key) {
+            return label;
+        }
+    }
     std::string out = id;
     std::replace(out.begin(), out.end(), '_', ' ');
     if (!out.empty()) {

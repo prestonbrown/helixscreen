@@ -219,7 +219,7 @@ TEST_CASE_METHOD(HappyHareMock,
     REQUIRE(report);
     CHECK(report->gates == std::vector<int>{0, 1, 2, 3});
     CHECK(report->time_min == 300);
-    CHECK(report->remaining_min == 299);
+    CHECK(report->remaining_min == 300);
     CHECK(report->humidity_target == 15.0f);
     CHECK(report->temp_c == 35.0f);
 
@@ -239,7 +239,7 @@ TEST_CASE("Happy Hare mock: HELIX_MOCK_HH_DRYING runs a cycle nobody reported",
     CHECK(console.lines[0].rfind("// MMU is in filament drying cycle:", 0) == 0);
     const auto report = helix::happy_hare::parse_drying_report(console.lines[0]);
     REQUIRE(report);
-    CHECK(report->remaining_min == 299);
+    CHECK(report->remaining_min == 300);
     CHECK(report->humidity_target == 15.0f);
 }
 

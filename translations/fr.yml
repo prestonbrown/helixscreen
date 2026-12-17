@@ -87,6 +87,7 @@ translations:
   "'{}' and '{}' already exist. Replace the stored meshes?": "'{}' et '{}' existent déjà. Remplacer les maillages enregistrés ?"
   '(Auto: {})': '(Auto : {})'
   (Empty): (Vide)
+  (best {}): '(record {})'
   (different grade): (grade différent)
   (incompatible): (incompatible)
   (multi-tool): (multi-outils)
@@ -349,6 +350,7 @@ translations:
   ASA: "ASA"
   AUTO FANS: VENTILATEURS AUTO
   AUTO STATE: ÉTAT AUTO
+  AVERAGE SWAP TIME: 'TEMPS MOYEN DE CHANGEMENT'
   Abort: Abandonner
   Abort already in progress: Annulation déjà en cours
   Abort failed: Échec de l'annulation
@@ -431,10 +433,12 @@ translations:
   ? 'After backing off, the {1} endstop still reads as triggered: the switch is stuck, its signal is inverted, or the retract distance is too short.'
   : 'Après le recul, la butée {1} est toujours déclenchée : le contacteur est bloqué, son signal est inversé, ou la distance de recul est trop courte.'
   After connecting the {}, we recommend recalibrating input shaping to ensure print quality.: 'Après avoir branché {}, nous recommandons de recalibrer l''Input Shaping pour garantir la qualité d''impression.'
+  After load: 'Après chargement'
   After parking, the head does not read as docked.: 'Après le rangement, la tête n''est pas détectée dans son dock.'
   After running the commands, tap Check Again below.: Après avoir exécuté les commandes, appuyez sur Revérifier ci-dessous.
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   : "Après la coupe et la rétraction, le capteur de la tête d'outil détecte toujours du filament : la coupe a échoué, la pointe est coincée dans les engrenages, ou le capteur est sale."
+  After unload: 'Après déchargement'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: 'Ensuite, la Vérification des artefacts verticaux de ce menu indique dans quelle mesure cela a aidé.'
   Air filter: "Filtre à air"
   Alert: Alerte
@@ -682,8 +686,10 @@ translations:
   Bed {} / {}: Plateau {} / {}
   Bed {} °C: "Plateau {} °C"
   Before: 'Avant'
+  Before load: 'Avant chargement'
   Before starting: 'Avant de commencer'
   Before the test: "Avant le test"
+  Before unload: 'Avant déchargement'
   Before you start: Avant de commencer
   Below target: Sous la cible
   Belt A: 'Courroie A'
@@ -1541,6 +1547,7 @@ translations:
   Cut the filament end square and push it into this head's feeder until it grabs, then load the head again.: 'Coupez l''extrémité du filament bien droite et poussez-la dans l''alimentateur de cette tête jusqu''à ce qu''il l''entraîne, puis rechargez la tête.'
   Cut tip: 'Couper la pointe'
   Cutter and purge chute calibration: Calibration du coupeur et de la goulotte de purge
+  Cutter blade cuts: 'Coupes de la lame'
   Cutter blade didn't sever filament: La lame n'a pas sectionné le filament
   Cutter calibration completed: Calibration du coupeur terminée
   'Cutter calibration failed: {}': 'Échec de la calibration du coupeur : {}'
@@ -1580,6 +1587,7 @@ translations:
   'Default: %s nozzle, %s bed, %s flow': "Par défaut : buse %s, plateau %s, débit %s"
   Defaults restored: Valeurs par défaut restaurées
   Define macros in your printer.cfg: Définissez les macros dans votre printer.cfg
+  Degraded: 'Dégradé'
   Delete: Supprimer
   Delete File?: Supprimer le fichier ?
   Delete Print Record: 'Supprimer l''entrée d''impression'
@@ -2380,6 +2388,7 @@ translations:
   Got it: Compris
   Gradient: Dégradé
   Gray: Gris
+  Great: 'Très bon'
   'Green mark: the tension the printer aims for': 'Repère vert : la tension visée par l''imprimante'
   Grid: Grille
   Grip filament: Saisir le filament
@@ -2459,6 +2468,7 @@ translations:
   Heater connection lost: Connexion au chauffage perdue
   Heater fault: Défaut du chauffage
   Heater not heating as expected: 'L''élément chauffant ne chauffe pas comme prévu'
+  Heater off in {}: 'Chauffage coupé dans {}'
   Heater offline: Chauffage déconnecté
   Heater over-temperature: Surchauffe du chauffage
   Heater power: Puissance du chauffage
@@ -2671,6 +2681,7 @@ translations:
   Identify: "Identifier"
   'Identify failed: {}': "Échec de l'identification : {}"
   Idle: Inactif
+  Idle timeout in {}: 'Délai d''inactivité dans {}'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: Si Moonraker est local ou si votre écran est connecté directement à l'imprimante, la connexion sera automatique
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: Si Moonraker est local ou si votre écran est connecté à l'imprimante, la connexion sera automatique
   If the extruder has no tension lever, see your printer's manual.: "Si l'extrudeur n'a pas de levier de tension, consultez le manuel de votre imprimante."
@@ -2912,6 +2923,7 @@ translations:
   LEFT: 'RESTE'
   LOAD CELLS: 'CELLULES DE CHARGE'
   LOADED: CHARGÉ
+  LOADING HEALTH: 'QUALITÉ DE CHARGEMENT'
   LOCKED: VERROUILLÉ
   LOT-2024-001: LOT-2024-001
   LOUD: 'BRUYANT'
@@ -3063,6 +3075,7 @@ translations:
   'Load canceled: nozzle target dropped': 'Chargement annulé : la cible de la buse a baissé'
   'Load canceled: the active tool changed': 'Chargement annulé : l''outil actif a changé'
   Load complete: 'Chargement terminé'
+  Load errors: 'Erreurs de chargement'
   Load failed: Échec du chargement
   Load filament: 'Charger le filament'
   Load filament before resuming: Chargez du filament avant de reprendre
@@ -3107,6 +3120,7 @@ translations:
   Loading the lane: 'Chargement de la voie'
   Loading vendors...: Chargement des fournisseurs...
   Loading...: Chargement...
+  Loads: 'Chargements'
   "Local network access is off: allow HelixScreen's Nearby devices permission in Android settings.": "L'accès au réseau local est désactivé : accordez à HelixScreen l'autorisation « Appareils à proximité » dans les paramètres Android."
   Locale: Langue
   'Locale: ': 'Langue : '
@@ -3168,6 +3182,7 @@ translations:
   MDI Icons: Icônes MDI
   MISSING CONFIGURED: CONFIGURÉ MANQUANT
   MMU command failed: Échec de la commande MMU
+  MMU restarts: 'Redémarrages du MMU'
   MOTION & LEVELING: 'MOUVEMENT & NIVELLEMENT'
   MOTORS: 'MOTEURS'
   MPC: MPC
@@ -3648,6 +3663,7 @@ translations:
   "Not in use yet. Klipper holds it until a save or a restart.": "Pas encore actif. Klipper le garde jusqu'à un enregistrement ou un redémarrage."
   Not in your spools? Set it up: Pas dans vos bobines ? Configurez-la
   Not loaded by its feeder: 'Non chargé par son alimentateur'
+  Not measured: 'Non mesuré'
   Not now: Pas maintenant
   Not sure: Je ne sais pas
   Not turned: 'Pas tourné'
@@ -3927,6 +3943,7 @@ translations:
   Paused (attention needed): En pause (attention requise)
   Paused by a command: Mis en pause par une commande
   'Paused by {}: {}': 'Mis en pause par {} : {}'
+  Pauses: 'Pauses'
   ? Pauses a print at a chosen layer, for a filament swap or an insert. During a print, set the layer from the preview card on the print status screen.
   : 'Met une impression en pause à une couche choisie, pour changer de filament ou poser un insert. Pendant l''impression, choisissez la couche dans la carte d''aperçu de l''écran d''état.'
   Pauses on runout: 'Pause en fin de filament'
@@ -3938,6 +3955,7 @@ translations:
   'Peak:': 'Pic :'
   Peaks {} Hz: "Pics {} Hz"
   Pending spool: 'Bobine en attente'
+  Perfect: 'Parfait'
   Performance: Performance
   Permission denied. Check printer configuration.: Permission refusée. Vérifiez la configuration de l'imprimante.
   Phomemo (Bluetooth): Phomemo (Bluetooth)
@@ -4003,6 +4021,7 @@ translations:
   Point camera at QR code on spool: Pointez la caméra vers le QR code sur la bobine
   Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0): 'Pole Position Nights · son du moteur V10 par Edvvc (CC BY-SA 3.0)'
   Polymaker: Polymaker
+  Poor: 'Mauvais'
   Poor Accuracy: Faible précision
   Poor match: "Mauvaise correspondance"
   Port: Port
@@ -4525,6 +4544,7 @@ translations:
   Reset tags: Réinitialiser les repères
   Reset Sync Feedback: "Réinitialiser le retour de synchronisation"
   Reset Tags: Réinitialiser les repères
+  Reset this counter to 0? Do this after servicing the part.: 'Remettre ce compteur à 0 ? Faites-le après l''entretien de la pièce.'
   Reset to Default: Réinitialiser par défaut
   Reset to defaults: Réinitialiser par défaut
   Reset to original values: Réinitialiser aux valeurs d'origine
@@ -4701,6 +4721,7 @@ translations:
   : 'SAVE_CONFIG a échoué : {}. Le décalage Z a été appliqué mais non enregistré. Lancez SAVE_CONFIG manuellement, sinon il sera perdu au redémarrage.'
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG veut enregistrer '{2}' dans la section [{1}], mais un fichier de configuration inclus le définit déjà.
   SCREEN: ÉCRAN
+  SERVICE COUNTERS: 'COMPTEURS D''ENTRETIEN'
   SETTINGS: PARAMÈTRES
   SHIPPED IMAGES: IMAGES FOURNIES
   SOFTWARE: LOGICIEL
@@ -4940,6 +4961,7 @@ translations:
   Servo Down: 'Servo en bas'
   Servo Move: 'Déplacer le servo'
   Servo Up: 'Servo en haut'
+  Servo down moves: 'Descentes du servo'
   Session Duration: Durée de la session
   Session Start: Début de la session
   'Set ': 'Définir '
@@ -5228,6 +5250,7 @@ translations:
   Static: 'Statique'
   Station: 'Station'
   Station Clock: 'Horloge de gare'
+  Statistics: 'Statistiques'
   Status: État
   Status for companion displays: 'État pour les écrans compagnons'
   Status icons: Icônes d'état
@@ -5305,6 +5328,9 @@ translations:
   Suppress raw debug output from printer firmware modules: Supprimer la sortie de débogage brute des modules du firmware de l'imprimante
   Surfaces inherit app background tokens for light and dark modes.: Les surfaces héritent des jetons d'arrière-plan de l'application pour les modes clair et sombre.
   Swap to another slot automatically when one runs out: 'Passer automatiquement à un autre slot quand l''un est épuisé'
+  Swaps: 'Changements'
+  Swaps since a problem: 'Changements depuis un problème'
+  Swaps, slot health and service counters: 'Changements, état des slots et compteurs d''entretien'
   Sweep: Balayage
   Sweep belts: 'Balayer les courroies'
   Switch Printer: Changer d'imprimante
@@ -5356,6 +5382,7 @@ translations:
   THEME COLORS: COULEURS DU THÈME
   THERMAL & AIR: 'THERMIQUE & AIR'
   'TOGGLE: {}': 'BASCULER : {}'
+  TOTALS: 'TOTAUX'
   TPU: TPU
   TZ V6 2.0: 'TZ V6 2.0'
   Tab: 'Tab'
@@ -5428,6 +5455,7 @@ translations:
   'Tensioner: {}': "Tendeur : {}"
   Tensioning belts...: "Tension des courroies..."
   Tensioning the belts: "Tension des courroies"
+  Terrible: 'Très mauvais'
   Tertiary: Tertiaire
   Test: Tester
   Test All Lanes: 'Tester toutes les voies'
@@ -6161,6 +6189,7 @@ translations:
   Time: Temps
   Time Format: Format de l'heure
   Time offset: "Offset temporel"
+  Time paused: 'Temps en pause'
   Time to wait before escalating to emergency stop: Temps d'attente avant d'escalader vers l'arrêt d'urgence
   'Time: ': 'Heure : '
   Timelapse: Timelapse
@@ -6268,6 +6297,7 @@ translations:
   Tools Used: Outils utilisés
   'Tools: ': 'Outils : '
   Top Cover: 'Capot supérieur'
+  Total: 'Total'
   Total Prints: Total des impressions
   'Total print time: {} h': 'Temps d’impression total : {} h'
   Touch & Input: Tactile et saisie
@@ -6392,6 +6422,7 @@ translations:
   'Unload at end': 'Décharger à la fin'
   Unload before reading the tag: Déchargez avant de lire l'étiquette
   Unload complete. Pull the filament out of {}.: 'Déchargement terminé. Retirez le filament : {}.'
+  Unload errors: 'Erreurs de déchargement'
   Unload failed: Échec du déchargement
   Unload filament: 'Décharger le filament'
   Unload filament and power off the printer.: "Déchargez le filament et éteignez l'imprimante."
@@ -6422,6 +6453,7 @@ translations:
   Unloading filament before drying...: 'Déchargement du filament avant le séchage...'
   Unloading filament...: Déchargement du filament...
   Unloading the other lane: 'Déchargement de l''autre voie'
+  Unloads: 'Déchargements'
   Unloads After Print: Décharge après l'impression
   Unloads cut the filament, so no formed tip comes out to tune.: 'Les déchargements coupent le filament, donc aucune pointe formée ne sort à régler.'
   Unlock: Déverrouiller
@@ -7044,6 +7076,7 @@ translations:
   '{:.1f} Hz apart': '{:.1f} Hz d''écart'
   '{:.1f} Hz left out: far from the other plucks': '{:.1f} Hz écarté : loin des autres pincements'
   '{:.1f} to {:.1f} mm': "{:.1f} à {:.1f} mm"
+  '{:.1f}% slip': '{:.1f}% de glissement'
   '{:.2f} mm range': '{:.2f} mm d''écart'
   '{} (out of range)': '{} (hors plage)'
   '{} ({})': '{} ({})'
@@ -7102,6 +7135,7 @@ translations:
   '{} disabled': '{} désactivé'
   '{} disconnected': '{} débranché'
   '{} enabled': '{} activé'
+  '{} failed': '{} échecs'
   '{} failed: {}': '{} a échoué : {}'
   '{} filament': '{} de filament'
   '{} filament is tangled': '{} : filament emmêlé'
@@ -7135,6 +7169,7 @@ translations:
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': "{} est installé, mais son réglage de bobine infinie n'a pas pu être lu - ne comptez pas sur la bobine infinie."
   '{} is out of the unit.': '{} est sorti de l''unité.'
   '{} is out of {}.': '{} est sorti de {}.'
+  '{} is over its service limit': '{} a dépassé sa limite d''entretien'
   '{} is still printing. The print keeps running after you switch.': '{} imprime encore. L''impression continue après le changement.'
   '{} is looser': "{} est plus lâche"
   '{} is not available on this device. Printing original file.': '{} n''est pas disponible sur cet appareil. Impression du fichier original.'
@@ -7153,6 +7188,7 @@ translations:
   '{} kept changing while saving': "{} a continué de changer pendant l'enregistrement"
   '{} kept crashing the panel; pick a printer to connect': '{} a planté l''écran à plusieurs reprises ; choisissez une imprimante à connecter'
   '{} linked to Spoolman spool #{} from its tag': '{} : liaison à la bobine Spoolman #{} via son étiquette'
+  '{} loads': '{} chargements'
   '{} m': '{} m'
   '{} macro not configured': Macro {} non configurée
   '{} maintenance tasks are due': "{} tâches de maintenance à effectuer"
@@ -7181,6 +7217,7 @@ translations:
   "{} of {} steps didn't finish": "{} étapes sur {} n'ont pas abouti"
   '{} of {} steps finished. Review them, then save them all at once.': '{} étapes sur {} terminées. Vérifiez-les, puis enregistrez-les toutes d''un coup.'
   '{} on the linked spool': '{} sur la bobine liée'
+  '{} over limit': '{} au-delà de la limite'
   '{} packages to update': '{} paquets à mettre à jour'
   '{} plucks agree, {} heard': '{} pincements concordent, {} captés'
   '{} preset': '{} préréglage'
