@@ -108,6 +108,13 @@
 #define HELIX_HAS_PATH_SENSOR_READOUT 1
 #endif
 
+// Filament system statistics: the Statistics screen behind AMS device operations, its
+// service counters and over-limit toast, and the Happy Hare save_variables and AFC afc_stats
+// readers that feed them. The pause countdown does not depend on it.
+#ifndef HELIX_HAS_AMS_STATISTICS
+#define HELIX_HAS_AMS_STATISTICS 1
+#endif
+
 // The Host Terminal: a shell on the machine HelixScreen runs on, behind an opt-in setting
 // in Advanced, with the libvterm emulator it draws through.
 #ifndef HELIX_HAS_HOST_TERMINAL

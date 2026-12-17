@@ -12,6 +12,7 @@
 
 #include "core/http_executor.h"
 #include "core/static_panel_registry.h"
+#include "format_utils.h"
 #include "lv_draw_buf_guard.h"
 #include "system/usage_actions.h"
 #include "ui/ui_widget_helpers.h"
@@ -274,7 +275,7 @@ void TimelapsePlayerOverlay::stop_decoder() {
 void TimelapsePlayerOverlay::on_info(const helix::timelapse::VideoInfo& info) {
     fps_ = helix::timelapse::effective_fps(info.fps);
     duration_s_ = info.duration_s;
-    lv_subject_set_string(&total_subject_, helix::timelapse::format_clock(duration_s_).c_str());
+    lv_subject_set_string(&total_subject_, helix::format::clock(duration_s_).c_str());
     set_state(kPlaying);
     arm_hide_timer();
     // Look for frames at this video's own rate.
@@ -395,7 +396,7 @@ void TimelapsePlayerOverlay::show_position(double seconds) {
     const long second = static_cast<long>(label_s);
     if (second != shown_second_) {
         shown_second_ = second;
-        lv_subject_set_string(&elapsed_subject_, helix::timelapse::format_clock(label_s).c_str());
+        lv_subject_set_string(&elapsed_subject_, helix::format::clock(label_s).c_str());
     }
 }
 

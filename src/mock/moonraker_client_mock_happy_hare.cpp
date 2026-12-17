@@ -74,6 +74,10 @@ std::vector<int> parse_int_csv(const std::string& csv) {
     return values;
 }
 
+/// [mmu_parameters] disable_heater and timeout_pause: Happy Hare's defaults.
+constexpr double kDisableHeaterS = 600.0;
+constexpr double kTimeoutPauseS = 72000.0;
+
 std::optional<int> int_param(const std::string& gcode, const char* key) {
     const auto v = mock_internal::gcode_param(gcode, key);
     return v ? text_io::parse_leading<int>(*v) : std::nullopt;
@@ -139,6 +143,10 @@ HappyHareSim::HappyHareSim(int gates, std::string environment_sensor, bool devel
                            const HappyHareMockUnit& unit)
     : environment_sensor_(std::move(environment_sensor)), development_(development), unit_(unit),
       clock_(steady_seconds) {
+    // Happy Hare's own counters (config/macros/mmu_state.cfg); the blade is past its limit.
+    counters_ = {{"cutter_blade", 4001, 4000, "Inspect/replace filament cutting blade"},
+                 {"servo_down", 1520, 5000, "Inspect servo arm for wear/damage"},
+                 {"mmu_restarts", 9, -1, ""}};
     const int n = std::clamp(gates, 1, kMaxGates);
     for (int i = 0; i < n; ++i) {
         const SampleSpool& s = kSampleSpools[i % kNumSampleSpools];
@@ -166,6 +174,7 @@ void HappyHareSim::prep_runout(int gate) {
     tool_ = tool_for_gate(gate);
     filament_pos_ = 3;
     print_state_ = "pause_locked";
+    paused_at_ = clock_();
     reason_for_pause_ = fmt::format("Runout detected on T{} (gate {}) by mmu_entry_{}\nNo "
                                     "alternative gates available",
                                     tool_, gate, gate);
@@ -357,8 +366,64 @@ json HappyHareSim::status() const {
                      {"rotate", false}};
         }
         out["drying"] = json::array({cycle});
+        // A pause's deadlines on the reactor clock: the heater goes off while the MMU
+        // is locked, and the idle timeout runs for the whole pause.
+        const bool locked = print_state_ == "pause_locked";
+        const bool paused = locked || print_state_ == "paused";
+        out["hotend_off_time"] =
+            locked && paused_at_ ? json(*paused_at_ + kDisableHeaterS) : json(nullptr);
+        out["idle_timeout_time"] =
+            paused && paused_at_ ? json(*paused_at_ + kTimeoutPauseS) : json(nullptr);
     }
     return out;
+}
+
+json HappyHareSim::save_variables() const {
+    // Lifetime totals from a few hundred swaps, and each gate's health, the way
+    // Happy Hare persists them (SaveVariableManager namespaces per unit).
+    json vars = {
+        {"mmu__revision", 1},
+        {"mmu_statistics_swaps",
+         {{"total_swaps", 412},
+          {"swaps_since_pause", 37},
+          {"swaps_since_pause_record", 154},
+          {"total_pauses", 6},
+          {"pause", 2710.0},
+          {"pre_unload", 41.2},
+          {"form_tip", 4120.0},
+          {"unload", 9064.0},
+          {"post_unload", 82.4},
+          {"pre_load", 41.2},
+          {"load", 7828.0},
+          {"purge", 5356.0},
+          {"post_load", 412.0},
+          {"total", 27192.0}}},
+    };
+    json counters = json::object();
+    for (const Counter& c : counters_) {
+        counters[c.id] = {
+            {"count", c.count}, {"limit", c.limit}, {"warning", c.warning}, {"pause", false}};
+    }
+    vars["mmu_statistics_counters"] = counters;
+    // Gate 2 slips and has failed twice; the empty gate 3 has never been measured.
+    static constexpr double kQuality[] = {0.991, 0.972, 0.912, -1.0};
+    for (size_t g = 0; g < gates_.size(); ++g) {
+        const double q = kQuality[g % 4];
+        const bool measured = q >= 0.0;
+        const int loads = measured ? 120 - static_cast<int>(g) * 10 : 0;
+        vars[fmt::format("mmu_{}_statistics_gate_{}", kUnitName, g)] = {
+            {"pauses", g == 2 ? 2 : 0},
+            {"loads", loads},
+            {"load_distance", loads * 650.0},
+            {"load_delta", measured ? loads * 650.0 * (1.0 - q) : 0.0},
+            {"unloads", loads},
+            {"unload_distance", loads * 640.0},
+            {"unload_delta", measured ? loads * 640.0 * (1.0 - q) * 0.8 : 0.0},
+            {"load_failures", g == 2 ? 2 : 0},
+            {"unload_failures", 0},
+            {"quality", q}};
+    }
+    return vars;
 }
 
 json HappyHareSim::machine_status() const {
@@ -748,6 +813,16 @@ HappyHareReply HappyHareSim::command(const std::string& gcode) {
         }
         return done();
     }
+    if (cmd == "MMU_STATS") {
+        // COUNTER=<name> RESET=1 zeroes a counter that exists, as Happy Hare does.
+        const auto counter = mock_internal::gcode_param(gcode, "COUNTER");
+        for (Counter& c : counters_) {
+            if (counter && c.id == *counter && int_param(gcode, "RESET").value_or(0) != 0) {
+                c.count = 0;
+            }
+        }
+        return done();
+    }
     if (cmd == "MMU_GATE_MAP") {
         return gate_map(gcode);
     }
@@ -846,9 +921,11 @@ void MoonrakerClientMock::Impl::init_happy_hare(int gates) {
         real, dryer_sensor ? "temperature_sensor dryer" : "",
         development != nullptr && std::string(development) == "1",
         unit ? *unit : helix::mock::kHappyHareErcf);
-    // Happy Hare stamps its timeouts and drying cycles in reactor time: the
-    // eventtime this mock's status frames carry.
-    hh_sim_->set_clock([this]() { return tick_count_.load() * (kSimulationIntervalMs / 1000.0); });
+    // Happy Hare's deadlines are on Klipper's reactor clock: the clock the mock's
+    // status frames stamp as their eventtime.
+    hh_sim_->set_clock([this] {
+        return static_cast<double>(tick_count_.load()) * kSimulationIntervalMs / 1000.0;
+    });
     // HELIX_MOCK_HH_DRYING="TEMP,MINUTES,HUMIDITY": a cycle already running when HelixScreen
     // connects, started from another console, so no report of it has been printed.
     if (const char* drying = std::getenv("HELIX_MOCK_HH_DRYING"); drying && hh_sim_->has_heater()) {
@@ -886,7 +963,9 @@ json MoonrakerClientMock::Impl::happy_hare_status_json() const {
         return json::object();
     }
     std::lock_guard<std::mutex> lock(hh_mutex_);
-    return {{"mmu", hh_sim_->status()}, {"mmu_machine", hh_sim_->machine_status()}};
+    return {{"mmu", hh_sim_->status()},
+            {"mmu_machine", hh_sim_->machine_status()},
+            {"save_variables", {{"variables", hh_sim_->save_variables()}}}};
 }
 
 json MoonrakerClientMock::Impl::happy_hare_config_sections() const {
@@ -941,7 +1020,12 @@ MoonrakerClientMock::Impl::gcode_happy_hare(const std::string& gcode) {
         dispatch_gcode_response(mock_internal::respond_info_text(message));
     }
     if (reply.steps.empty()) {
-        dispatch_status_update({{"mmu", happy_hare_mmu_status()}});
+        json frame = {{"mmu", happy_hare_mmu_status()}};
+        if (gcode.rfind("MMU_STATS", 0) == 0) {
+            std::lock_guard<std::mutex> lock(hh_mutex_);
+            frame["save_variables"] = {{"variables", hh_sim_->save_variables()}};
+        }
+        dispatch_status_update(frame);
         return 0;
     }
 

@@ -4,6 +4,7 @@
 #include "subject_initializer.h"
 
 #include "ui_ams_dryer_entry.h"
+#include "ui_ams_statistics_watch.h"
 #include "ui_bed_drying_modal.h"
 #include "ui_calibration_hub_overlay.h"
 #include "ui_calibration_routine_overlay.h"
@@ -296,6 +297,8 @@ void SubjectInitializer::init_ams_subjects() {
     helix::AmsState::instance().init_subjects(true);
     // The filament panel's entry to standalone dryers binds subjects the XML needs at parse.
     helix::ui::ams_dryer_entry_init_subjects();
+    // The statistics pill, the over-limit toast and a pause's countdown follow AmsState.
+    helix::ui::ams_statistics_watch_init_subjects();
 
     // The target tool every temperature and filament surface aims at, and the
     // per-head data its tool choosers draw, exist with or without a Home

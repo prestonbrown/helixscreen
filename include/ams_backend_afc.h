@@ -4,6 +4,9 @@
 #pragma once
 
 #include "afc_config_manager.h"
+#if HELIX_HAS_AMS_STATISTICS
+#include "afc_statistics.h"
+#endif
 #include "afc_status_parse.h"
 #include "ams_dryer.h"
 #include "ams_insert_signals.h"
@@ -15,6 +18,7 @@
 #include "ams_next_spool.h"
 #include "ams_path_sensors.h"
 #include "ams_spool_retention.h"
+#include "ams_statistics_source.h"
 #include "ams_subscription_backend.h"
 #include "ams_tip_forming.h"
 #include "ams_tool_park.h"
@@ -195,6 +199,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
                       public helix::IPathSensors,
                       public helix::IInsertSignals,
                       public helix::INextSpoolAssign,
+#if HELIX_HAS_AMS_STATISTICS
+                      public helix::IAmsStatistics,
+#endif
                       public helix::ITipForming {
   public:
     // The namespace is PRIVATE, deliberately NOT the shared "lane_data": AFC's
@@ -246,6 +253,11 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::IPathSensors>()) {
             return static_cast<helix::IPathSensors*>(this);
         }
+#if HELIX_HAS_AMS_STATISTICS
+        if (tag == helix::type_tag<helix::IAmsStatistics>()) {
+            return static_cast<helix::IAmsStatistics*>(this);
+        }
+#endif
         return AmsSubscriptionBackend::capability(tag);
     }
 
@@ -261,6 +273,15 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     // tool_end. Read-only: AFC's position is read from these same sensors.
     [[nodiscard]] std::vector<helix::PathSensor> path_sensors() const override;
     AmsError set_path_sensor_enabled(const std::string& id, bool enabled) override;
+
+#if HELIX_HAS_AMS_STATISTICS
+    // IAmsStatistics: the afc_stats database namespace (ams_backend_afc_statistics.cpp).
+    // AFC pushes none of it, so a fetch follows the backend's start, the screen's
+    // open, a reset and the end of each print.
+    [[nodiscard]] helix::AmsStatistics get_statistics() const override;
+    void refresh_statistics() override;
+    AmsError reset_counter(const std::string& id) override;
+#endif
 
     // ITipForming: [AFC_form_tip] (ams_backend_afc_tip_forming.cpp).
     [[nodiscard]] std::string tip_forming_unavailable_reason() const override;
@@ -354,6 +375,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         /// [AFC] tool_cut and form_tip as Klipper read them; unset when not reported.
         std::optional<bool> tool_cut;
         std::optional<bool> form_tip;
+#if HELIX_HAS_AMS_STATISTICS
+        /// [AFC] tool_cut_threshold; unset when not reported.
+        std::optional<int64_t> tool_cut_threshold;
+#endif
     };
 
     /// Whether a unit's toolhead has a sensor. @p unit_extruders are the
@@ -1449,7 +1474,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// Watch the print lifecycle so a strand a print held back is weighed when it ends. Main
     /// thread; a no-op without an API or LVGL.
     void watch_print_lifecycle();
-    /// The print lifecycle moved: start the hub strand hold if a strand now counts.
+    /// The print lifecycle moved: start the hub strand hold if a strand now counts, and
+    /// fetch the statistics when a print ends.
     void on_print_lifecycle_changed();
     /// The toolhead sensor reads filament no lane owns (toolhead_filament_unaccounted()), under
     /// the same idle conditions as the hub's. Must be called with mutex_ held.
@@ -2046,6 +2072,15 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// [AFC] tool_cut and form_tip from configfile.settings, which do not need AFC.cfg
     /// to download; unset until it answers.
     std::optional<bool> afc_tool_cut_setting_;
+#if HELIX_HAS_AMS_STATISTICS
+    /// [AFC] tool_cut_threshold, the blade counter's limit.
+    int64_t tool_cut_threshold_ = helix::afc::kDefaultToolCutThreshold;
+    /// The afc_stats namespace as last fetched, read against the lanes of then.
+    helix::AmsStatistics afc_statistics_;
+    /// Whether a job held the machine at the last lifecycle change, so the end of a
+    /// print fetches the statistics it changed, once.
+    bool job_was_active_ = false;
+#endif
     std::optional<bool> afc_form_tip_setting_;
     /// form_tip as the screen last switched it at runtime.
     std::optional<bool> form_tip_runtime_;

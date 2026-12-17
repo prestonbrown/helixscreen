@@ -1328,6 +1328,16 @@ read-only, and Happy Hare 4.3's `printer.mmu.homing` (the sensor a load's homing
 the extruder entry from the bowden, the toolhead sensor past it, else `null`). Unset, the mock is Happy Hare 4.2.0 as released, with `gate_remaining_weight` and
 `gate_initial_weight`. `tests/unit/test_mock_real_ams_backends.cpp` pins both. With the
 variable set, a running cycle fills its `drying` entry.
+A pause (`HELIX_MOCK_AMS_FILL=prepfault`) also carries 4.3's `hotend_off_time` (10 minutes
+after the pause, while locked) and `idle_timeout_time` (20 hours), on the mock's reactor
+clock, so the paused print card and the recovery dialog count down.
+
+Either way, the Happy Hare mock publishes `save_variables` with Happy Hare's statistics: swap
+totals and phase times, a health entry per gate (gate 2 slipping, gate 3 unmeasured) and three
+counters, the cutter blade one past its limit. `MMU_STATS COUNTER=<name> RESET=1` zeroes one.
+The AFC rigs (`HELIX_MOCK_AMS=afc` and the multi-unit modes) seed the `afc_stats` database
+namespace: the blade 200 cuts short of AFC's default threshold, toolchange and error counts,
+summed times and each lane's load count. `AFC_CHANGE_BLADE` zeroes the blade.
 
 ### `HELIX_MOCK_HH_SENSOR_CONFLICT`, `HELIX_MOCK_HH_SENSOR_DISABLED`, `HELIX_MOCK_HH_HOMING`
 

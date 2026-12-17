@@ -160,6 +160,8 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     HELIX_HAS_PATH_SENSOR_READOUT=0
     # No pty and no shell on the firmware: the Host Terminal and libvterm stay out.
     HELIX_HAS_HOST_TERMINAL=0
+    # Filament statistics are a management screen, kept off the image for size (#1918).
+    HELIX_HAS_AMS_STATISTICS=0
     HELIX_HAS_GCODE_VIEWER=0
     HELIX_HAS_BED_MESH_3D=0
     HELIX_HAS_LABEL_PRINTER=0

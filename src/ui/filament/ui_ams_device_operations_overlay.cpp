@@ -18,6 +18,9 @@
 #if HELIX_HAS_TOOL_MAP_EDITOR
 #include "ui_ams_tool_map_overlay.h"
 #endif
+#if HELIX_HAS_AMS_STATISTICS
+#include "ui_ams_statistics_overlay.h"
+#endif
 #include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
 #include "ui_modal.h"
@@ -364,6 +367,12 @@ void AmsDeviceOperationsOverlay::register_callbacks() {
              const auto& section = self.cached_sections_[index];
              get_ams_device_section_detail_overlay().show(self.parent_screen_, section.id,
                                                           section.label);
+         }},
+        {"on_ams_statistics_clicked",
+         [](lv_event_t*) {
+#if HELIX_HAS_AMS_STATISTICS // without it the row stays hidden
+             get_ams_statistics_overlay().show(get_ams_device_operations_overlay().parent_screen_);
+#endif
          }},
     });
 }

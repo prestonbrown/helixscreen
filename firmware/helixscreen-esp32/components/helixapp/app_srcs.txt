@@ -219,6 +219,8 @@ src/printer/ams_state_subjects.cpp
 src/printer/ams_state_tool_mapping.cpp
 src/printer/buffer_reading.cpp
 src/printer/ams_subscription_backend.cpp
+src/printer/reactor_clock.cpp
+src/printer/ams_statistics.cpp
 src/printer/batch_feed_reconcile.cpp
 src/printer/cfs_daemon_sync.cpp
 src/printer/cfs_status_parse.cpp
@@ -650,6 +652,7 @@ src/ui/filament/ui_ams_edit_overlay.cpp
 src/ui/filament/ui_ams_lane_settings.cpp
 src/ui/filament/ui_ams_environment_overlay.cpp
 src/ui/filament/ui_ams_dryer_entry.cpp
+src/ui/filament/ui_ams_statistics_watch.cpp
 src/ui/filament/ui_ams_zone_overview_overlay.cpp
 src/ui/printers/ui_printer_events_overlay.cpp
 src/ui/filament/ui_ams_lane_pull_out_modal.cpp

@@ -10,6 +10,7 @@
 #include "ams_gate_selector.h"
 #include "ams_next_spool.h"
 #include "ams_path_sensors.h"
+#include "ams_statistics_source.h"
 #include "ams_subscription_backend.h"
 #include "async_lifetime_guard.h"
 #include "error_event.h"
@@ -86,7 +87,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
                             public helix::IClogDetectionConfig,
                             public helix::INextSpoolAssign,
                             public helix::IFirmwarePromptDedup,
-                            public helix::IPathSensors {
+                            public helix::IPathSensors,
+#if HELIX_HAS_AMS_STATISTICS
+                            public helix::IAmsStatistics,
+#endif
+                            public helix::IPauseDeadlines {
   public:
     // PRIVATE namespace: lane_data belongs to the Happy Hare plugin, same as
     // AFC. See AmsBackendAfc for the full rationale. Listed in
@@ -111,6 +116,14 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::IPathSensors>()) {
             return static_cast<helix::IPathSensors*>(this);
+        }
+#if HELIX_HAS_AMS_STATISTICS
+        if (tag == helix::type_tag<helix::IAmsStatistics>()) {
+            return static_cast<helix::IAmsStatistics*>(this);
+        }
+#endif
+        if (tag == helix::type_tag<helix::IPauseDeadlines>()) {
+            return static_cast<helix::IPauseDeadlines*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
     }
@@ -384,6 +397,13 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// its own) when the config leaves it empty or the wrong length.
     [[nodiscard]] std::optional<helix::printer::ToolMapState> tool_map_defaults() const override;
 #endif // HELIX_HAS_TOOL_MAP_EDITOR
+#if HELIX_HAS_AMS_STATISTICS
+    // Statistics and counters (save_variables)
+    [[nodiscard]] helix::AmsStatistics get_statistics() const override;
+    AmsError reset_counter(const std::string& id) override;
+#endif
+    // Pause deadlines (printer.mmu, 4.3)
+    [[nodiscard]] helix::PauseCountdown get_pause_countdown() const override;
 
     // Dryer support (v4 - KMS/EMU hardware with heaters)
     [[nodiscard]] DryerInfo get_dryer_info(int unit = 0) const override;
@@ -925,16 +945,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     std::vector<int> gate_map_initial_raw_;
     /// Gates whose stored weights migrate_record_weights_locked() has handled.
     std::set<int> weights_migrated_;
-    /// The last frame's Klipper eventtime and the wall clock it arrived at, so a
-    /// reactor-clock end_time reads as seconds left. Eventtime 0 = none yet.
-    double clock_anchor_eventtime_ = 0.0;
-    std::time_t clock_anchor_epoch_ = 0;
     /// Seconds left in @p unit's firmware-reported cycle (any unit's when
     /// negative), or nullopt when Happy Hare does not say.
     [[nodiscard]] std::optional<double> firmware_dry_seconds_left_locked(int unit) const;
-    /// Klipper's reactor clock now, from the last status frame's eventtime;
-    /// nullopt before any frame carried one.
-    [[nodiscard]] std::optional<double> reactor_now_locked() const;
     /// Humidity target of the cycle HelixScreen started, carried across a restart
     std::optional<float> dry_humidity_target_;
     /// Gates still drying in a gate-selected cycle HelixScreen started, so a restart or a
@@ -1007,6 +1020,16 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// What to do next about reason_for_pause_ (pause_hint, v4.2+); empty
     /// whenever reason_for_pause_ is.
     std::string pause_hint_;
+    /// A pause's deadlines on Klipper's reactor clock (4.3); nullopt when not counting.
+    std::optional<double> hotend_off_time_;
+    std::optional<double> idle_timeout_time_;
+#if HELIX_HAS_AMS_STATISTICS
+    /// The statistics entries of save_variables as last published, read against
+    /// machine_units_ when asked, since the units may arrive after them.
+    nlohmann::json statistics_variables_ = nlohmann::json::object();
+    /// Keep save_variables' statistics entries; true when they changed.
+    bool apply_save_variables(const nlohmann::json& status);
+#endif
 
     // --- Config defaults from configfile.settings ---
 

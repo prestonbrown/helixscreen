@@ -69,6 +69,7 @@
       "timelapse",
       "mmu",
       "mmu_machine",
+      "save_variables",
       "cartographer",
       "probe",
       "filament_switch_sensor runout_sensor"
@@ -328,6 +329,8 @@
       "action",
       "reason_for_pause",
       "pause_hint",
+      "hotend_off_time",
+      "idle_timeout_time",
       "filament_pos",
       "gate_status",
       "gate_color_rgb",
@@ -401,6 +404,7 @@
       "z_offset",
       "name"
     ],
+    "save_variables": null,
     "stepper_enable": [
       "steppers"
     ],

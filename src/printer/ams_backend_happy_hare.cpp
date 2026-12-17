@@ -13,6 +13,9 @@
 #include "dryer_request.h"
 #include "fault_path_position.h"
 #include "gcode_response_lines.h"
+#if HELIX_HAS_AMS_STATISTICS
+#include "happy_hare_statistics.h"
+#endif
 #include "happy_hare_status_parse.h"
 #include "hh_defaults.h"
 #include "humidity_sensor_types.h"
@@ -158,6 +161,8 @@ nlohmann::json AmsBackendHappyHare::required_status_objects(const helix::Printer
                                                      "action",
                                                      "reason_for_pause",
                                                      "pause_hint",
+                                                     "hotend_off_time",
+                                                     "idle_timeout_time",
                                                      "filament_pos",
                                                      "gate_status",
                                                      "gate_color_rgb",
@@ -204,6 +209,11 @@ nlohmann::json AmsBackendHappyHare::required_status_objects(const helix::Printer
     // Path sensors: the sensor a homing move seeks (4.3). The sensors' own readings come
     // from `sensors` and the filament_switch_sensor objects every switch sensor subscribes.
     objects["mmu"].push_back("homing");
+#if HELIX_HAS_AMS_STATISTICS
+    // Happy Hare persists its statistics and counters in save_variables and
+    // publishes them nowhere else.
+    objects["save_variables"] = nullptr;
+#endif
     return objects;
 }
 
@@ -577,12 +587,6 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
         std::lock_guard<std::mutex> lock(mutex_);
         entry_sensor_objects_seen_ = true;
     }
-    if (status_eventtime_ > 0.0) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        clock_anchor_eventtime_ = status_eventtime_;
-        clock_anchor_epoch_ = now_fn_();
-    }
-
     const nlohmann::json* mmu = json_util::find_object(params, "mmu");
     const bool mmu_present = mmu != nullptr;
     if (mmu_present) {
@@ -623,6 +627,12 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
         }
     }
 
+#if HELIX_HAS_AMS_STATISTICS
+    const bool statistics_updated = apply_save_variables(params);
+#else
+    const bool statistics_updated = false;
+#endif
+
     // Parse live heater_generic temp/target even when mmu key is absent —
     // Moonraker sends heater updates as sibling keys in the same notification.
     const bool heater_updated = apply_filament_heater_status(params);
@@ -634,12 +644,59 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
     // data; notify_status_update fires for every Klipper object (toolhead, temps,
     // ...), so an unconditional emit here would be a per-frame event storm.
     if (mmu_present || !entry_sensors.empty() || !sensor_objects.empty() || heater_updated ||
-        humidity_updated) {
+        humidity_updated || statistics_updated) {
         emit_event(EVENT_STATE_CHANGED);
     }
     if (mmu_present || heater_updated || humidity_updated) {
         request_dry_report_if_undescribed();
     }
+}
+
+#if HELIX_HAS_AMS_STATISTICS
+bool AmsBackendHappyHare::apply_save_variables(const nlohmann::json& status) {
+    const auto* store = json_util::find_object(status, "save_variables");
+    const auto* variables = store ? json_util::find_object(*store, "variables") : nullptr;
+    if (!variables) {
+        return false; // save_variables is delta-only: no variables member, no news
+    }
+    // Only Happy Hare's statistics entries: the rest of the file (calibration,
+    // gate maps) is not ours to keep a copy of.
+    nlohmann::json kept = nlohmann::json::object();
+    for (const auto& [key, value] : variables->items()) {
+        if (key.rfind("mmu_", 0) == 0 && key.find("statistics") != std::string::npos) {
+            kept[key] = value;
+        }
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (kept == statistics_variables_) {
+        return false;
+    }
+    statistics_variables_ = std::move(kept);
+    return true;
+}
+
+helix::AmsStatistics AmsBackendHappyHare::get_statistics() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return happy_hare::read_statistics(statistics_variables_, machine_units_);
+}
+
+AmsError AmsBackendHappyHare::reset_counter(const std::string& id) {
+    const std::string gcode = happy_hare::counter_reset_gcode(id);
+    if (gcode.empty()) {
+        return AmsErrorHelper::not_supported("Counter reset");
+    }
+    return execute_gcode(gcode);
+}
+
+#endif // HELIX_HAS_AMS_STATISTICS
+
+helix::PauseCountdown AmsBackendHappyHare::get_pause_countdown() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    helix::PauseCountdown out;
+    out.heater_off_s = helix::whole_seconds_left(reactor_seconds_until_locked(hotend_off_time_));
+    out.idle_timeout_s =
+        helix::whole_seconds_left(reactor_seconds_until_locked(idle_timeout_time_));
+    return out;
 }
 
 void AmsBackendHappyHare::apply_mmu_status_locked(const happy_hare::MmuStatusDelta& delta,
@@ -663,6 +720,12 @@ void AmsBackendHappyHare::apply_mmu_status_locked(const happy_hare::MmuStatusDel
     apply_gate_binding_locked(delta);
     apply_mmu_telemetry_locked(delta.telemetry);
     apply_mmu_sensors_locked(delta);
+    if (delta.hotend_off_time) {
+        hotend_off_time_ = *delta.hotend_off_time;
+    }
+    if (delta.idle_timeout_time) {
+        idle_timeout_time_ = *delta.idle_timeout_time;
+    }
     converge_mmu_locked(frame);
     refresh_lane_motion_locked();
 }
@@ -1348,14 +1411,12 @@ void AmsBackendHappyHare::apply_mmu_telemetry_locked(const happy_hare::MmuTeleme
         system_info_.pending_spool_id = *t.pending_spool_id;
         spdlog::trace("[AMS HappyHare] Pending spool ID: {}", system_info_.pending_spool_id);
     }
-    // 4.3 pending_spool_id_timeout is a reactor time; the anchor this frame
-    // set turns it into wall time.
+    // 4.3 pending_spool_id_timeout is a reactor time; the reactor clock turns it
+    // into wall time.
     if (t.pending_spool_id_timeout) {
-        const auto now = reactor_now_locked();
+        const auto left = reactor_seconds_until_locked(t.pending_spool_id_timeout);
         system_info_.pending_spool_expires_at =
-            now ? static_cast<int64_t>(now_fn_()) +
-                      static_cast<int64_t>(std::lround(*t.pending_spool_id_timeout - *now))
-                : 0;
+            left ? static_cast<int64_t>(now_fn_()) + static_cast<int64_t>(std::lround(*left)) : 0;
     } else if (t.pending_spool_id_timeout_null) {
         system_info_.pending_spool_expires_at = 0;
     }
@@ -4411,22 +4472,11 @@ DryerInfo AmsBackendHappyHare::dryer_capabilities_locked(int unit) const {
     return out;
 }
 
-std::optional<double> AmsBackendHappyHare::reactor_now_locked() const {
-    if (clock_anchor_eventtime_ <= 0.0) {
-        return std::nullopt;
-    }
-    return clock_anchor_eventtime_ + static_cast<double>(now_fn_() - clock_anchor_epoch_);
-}
-
 std::optional<double> AmsBackendHappyHare::firmware_dry_seconds_left_locked(int unit) const {
-    const auto now = reactor_now_locked();
-    if (!now) {
-        return std::nullopt;
-    }
     for (int u = 0; u < static_cast<int>(drying_cycles_.size()); ++u) {
         const auto& cycle = drying_cycles_[static_cast<size_t>(u)];
         if ((unit < 0 || u == unit) && cycle && cycle->end_time) {
-            return *cycle->end_time - *now;
+            return reactor_seconds_until_locked(cycle->end_time);
         }
     }
     return std::nullopt;

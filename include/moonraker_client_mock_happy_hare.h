@@ -83,6 +83,8 @@ class HappyHareSim {
     [[nodiscard]] nlohmann::json status() const;
     /// The live mmu_machine object (happy_hare_version and unit_0).
     [[nodiscard]] nlohmann::json machine_status() const;
+    /// save_variables' `variables`: the statistics and counters Happy Hare persists.
+    [[nodiscard]] nlohmann::json save_variables() const;
     /// The configfile.settings sections a v4 install declares.
     [[nodiscard]] nlohmann::json config_sections() const;
 
@@ -172,6 +174,16 @@ class HappyHareSim {
     int fan_mode_ = 2; ///< MMU_FAN FAN_FORCED: 0 off, 1 on, 2 auto
     bool busy_ = false;
     std::optional<HappyHareDryCycle> drying_;
+    /// When the print paused on the clock_ (reactor) time line; nullopt while not paused.
+    std::optional<double> paused_at_;
+    /// MMU_STATS counters, as Happy Hare's own macros keep them.
+    struct Counter {
+        std::string id;
+        int count = 0;
+        int limit = -1; ///< -1: none
+        std::string warning;
+    };
+    std::vector<Counter> counters_;
     std::function<double()> clock_;
 };
 

@@ -94,6 +94,7 @@ translations:
   "'{}' and '{}' already exist. Replace the stored meshes?": "'{}' ve '{}' zaten mevcut. Kayıtlı tabla yüzey haritaları değiştirilsin mi?"
   "(Auto: {})": "(Otomatik: {})"
   "(Empty)": "(Boş)"
+  (best {}): '(rekor {})'
   "(different grade)": "(farklı kalite sınıfı)"
   "(incompatible)": "(uyumsuz)"
   "(multi-tool)": "(çok kafalı)"
@@ -359,6 +360,7 @@ translations:
   "ASA": "ASA"
   "AUTO FANS": "OTOMATİK FANLAR"
   "AUTO STATE": "OTOMATİK DURUM"
+  AVERAGE SWAP TIME: 'ORTALAMA DEĞİŞİM SÜRESİ'
   "Abort": "İptal et"
   "Abort already in progress": "İptal işlemi zaten sürüyor"
   "Abort failed": "İptal işlemi başarısız"
@@ -443,10 +445,12 @@ translations:
   ? "After backing off, the {1} endstop still reads as triggered: the switch is stuck, its signal is inverted, or the retract distance is too short."
   : "Geri çekilmeden sonra {1} limit anahtarı hâlâ tetiklenmiş görünüyor: anahtar sıkışmış, sinyal ters çevrilmiş veya geri çekilme mesafesi çok kısa olabilir."
   "After connecting the {}, we recommend recalibrating input shaping to ensure print quality.": "{} bağlandıktan sonra baskı kalitesi için giriş şekillendirmesini yeniden kalibre etmenizi öneririz."
+  After load: 'Yüklemeden sonra'
   "After parking, the head does not read as docked.": "Park işleminden sonra baskı kafası yuvasında algılanmıyor."
   "After running the commands, tap Check Again below.": "Komutları çalıştırdıktan sonra aşağıdaki Yeniden Kontrol Et düğmesine dokunun."
   ? "After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty."
   : "Kesme ve geri çekmeden sonra baskı kafası sensörü hâlâ filament algılıyor: kesme başarısız, uç dişlilere sıkışmış veya sensör kirli olabilir."
+  After unload: 'Boşaltmadan sonra'
   "Afterwards, Vertical Artifact Check in this menu shows how much it helped.": "Ardından bu menüdeki Dikey İz Kontrolü iyileşmenin ne kadar olduğunu gösterir."
   "Air filter": "Hava filtresi"
   "Alert": "Uyarı"
@@ -691,8 +695,10 @@ translations:
   "Bed {} / {}": "Tabla {} / {}"
   "Bed {} °C": "Tabla {} °C"
   "Before": "Önce"
+  Before load: 'Yüklemeden önce'
   "Before starting": "Başlamadan önce"
   "Before the test": "Testten önce"
+  Before unload: 'Boşaltmadan önce'
   "Before you start": "Başlamadan önce"
   "Below target": "Hedefin altında"
   "Belt A": "Kayış A"
@@ -1544,6 +1550,7 @@ translations:
   "Cut the filament end square and push it into this head's feeder until it grabs, then load the head again.": "Filament ucunu düz kesin ve besleyici tutana kadar içeri itin; ardından kafayı yeniden yükleyin."
   "Cut tip": "Ucu kes"
   "Cutter and purge chute calibration": "Kesici ve atık kanalı kalibrasyonu"
+  Cutter blade cuts: 'Kesici bıçak kesimleri'
   "Cutter blade didn't sever filament": "Kesici bıçak filamenti kesemedi"
   "Cutter calibration completed": "Kesici kalibrasyonu tamamlandı"
   "Cutter calibration failed: {}": "Kesici kalibrasyonu başarısız: {}"
@@ -1583,6 +1590,7 @@ translations:
   "Default: %s nozzle, %s bed, %s flow": "Varsayılan: %s nozzle, %s tabla, %s akış"
   "Defaults restored": "Varsayılanlar geri yüklendi"
   "Define macros in your printer.cfg": "Makroları printer.cfg dosyanızda tanımlayın"
+  Degraded: 'Bozulmuş'
   "Delete": "Sil"
   "Delete File?": "Dosya silinsin mi?"
   "Delete Print Record": "Baskı Kaydını Sil"
@@ -2371,6 +2379,7 @@ translations:
   "Got it": "Anladım"
   "Gradient": "Gradyan"
   "Gray": "Gri"
+  Great: 'Çok iyi'
   "Green mark: the tension the printer aims for": "Yeşil işaret: Yazıcının hedeflediği kayış gerginliği"
   "Grid": "Izgara"
   "Grip filament": "Filamenti Kavrayın"
@@ -2450,6 +2459,7 @@ translations:
   "Heater connection lost": "Isıtıcı bağlantısı kesildi"
   "Heater fault": "Isıtıcı arızası"
   "Heater not heating as expected": "Isıtıcı beklenen şekilde ısınmıyor"
+  Heater off in {}: 'Isıtıcı {} içinde kapanacak'
   "Heater offline": "Isıtıcı çevrimdışı"
   "Heater over-temperature": "Isıtıcıda aşırı sıcaklık"
   "Heater power": "Isıtıcı gücü"
@@ -2660,6 +2670,7 @@ translations:
   "Identify": "Tanımla"
   "Identify failed: {}": "Tanımlama başarısız: {}"
   "Idle": "Boşta"
+  Idle timeout in {}: 'Boşta zaman aşımı {} içinde'
   "If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically": "Moonraker yerelse veya ekran doğrudan yazıcıya bağlıysa otomatik bağlanacağız"
   "If Moonraker is local or your screen is attached to the printer, we'll connect automatically": "Moonraker yerelse veya ekran yazıcıya bağlıysa otomatik bağlanacağız"
   "If the extruder has no tension lever, see your printer's manual.": "Ekstrüderde gerginlik kolu yoksa yazıcının kılavuzuna bakın."
@@ -2896,6 +2907,7 @@ translations:
   "LEFT": "SOL"
   "LOAD CELLS": "YÜK HÜCRELERİ"
   "LOADED": "YÜKLÜ"
+  LOADING HEALTH: 'YÜKLEME KALİTESİ'
   "LOCKED": "KİLİTLİ"
   "LOT-2024-001": "LOT-2024-001"
   "LOUD": "YÜKSEK SES"
@@ -3034,6 +3046,7 @@ translations:
   "Load canceled: nozzle target dropped": "Yükleme iptal edildi: nozul hedef sıcaklığı düşürüldü"
   "Load canceled: the active tool changed": "Yükleme iptal edildi: etkin baskı kafası değişti"
   "Load complete": "Yükleme tamamlandı"
+  Load errors: 'Yükleme hataları'
   "Load failed": "Yükleme başarısız"
   "Load filament": "Filament yükle"
   "Load filament before resuming": "Devam etmeden önce filament yükleyin"
@@ -3078,6 +3091,7 @@ translations:
   "Loading the lane": "Kanal yükleniyor"
   "Loading vendors...": "Üreticiler yükleniyor..."
   "Loading...": "Yükleniyor..."
+  Loads: 'Yüklemeler'
   "Local network access is off: allow HelixScreen's Nearby devices permission in Android settings.": "Yerel ağ erişimi kapalı: Android ayarlarında HelixScreen'e \"Yakındaki cihazlar\" iznini verin."
   "Locale": "Dil ve bölge"
   "Locale: ": "Dil/Bölge: "
@@ -3139,6 +3153,7 @@ translations:
   "MDI Icons": "MDI Icons"
   "MISSING CONFIGURED": "YAPILANDIRILMIŞ AMA EKSİK"
   "MMU command failed": "MMU komutu başarısız oldu"
+  MMU restarts: 'MMU yeniden başlatmaları'
   "MOTION & LEVELING": "HAREKET VE SEVİYELEME"
   "MOTORS": "MOTORLAR"
   "MPC": "MPC"
@@ -3621,6 +3636,7 @@ translations:
   "Not in use yet. Klipper holds it until a save or a restart.": "Henüz kullanılmıyor. Klipper kaydedilene veya yeniden başlatılana kadar değeri bekletir."
   "Not in your spools? Set it up": "Makaralarınızda yok mu? Ekleyin"
   "Not loaded by its feeder": "Besleyicisi tarafından yüklenmedi"
+  Not measured: 'Ölçülmedi'
   "Not now": "Şimdi değil"
   "Not turned": "Döndürülmedi"
   "Not run": "Çalıştırılmadı"
@@ -3900,6 +3916,7 @@ translations:
   "Paused (attention needed)": "Duraklatıldı (müdahale gerekiyor)"
   "Paused by a command": "Komutla duraklatıldı"
   "Paused by {}: {}": "{} tarafından duraklatıldı: {}"
+  Pauses: 'Duraklatmalar'
   ? "Pauses a print at a chosen layer, for a filament swap or an insert. During a print, set the layer from the preview card on the print status screen."
   : "Filament değiştirmek veya parça yerleştirmek için baskıyı seçilen katmanda duraklatır. Baskı sırasında katmanı, baskı durumu ekranındaki önizleme kartından ayarlayın."
   "Pauses on runout": "Filament bitince duraklatır"
@@ -3911,6 +3928,7 @@ translations:
   "Peak:": "Tepe:"
   "Peaks {} Hz": "Tepe noktaları {} Hz"
   "Pending spool": "Bekleyen makara"
+  Perfect: 'Mükemmel'
   "Performance": "Performans"
   "Permission denied. Check printer configuration.": "İzin reddedildi. Yazıcı yapılandırmasını kontrol edin."
   "Phomemo (Bluetooth)": "Phomemo (Bluetooth)"
@@ -3974,6 +3992,7 @@ translations:
   "Point camera at QR code on spool": "Kamerayı makaradaki QR koduna doğrultun"
   "Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)": "Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)"
   "Polymaker": "Polymaker"
+  Poor: 'Kötü'
   "Poor Accuracy": "Düşük Doğruluk"
   "Poor match": "Zayıf eşleşme"
   "Port": "Bağlantı noktası"
@@ -4497,6 +4516,7 @@ translations:
   "Reset tags": "Etiketleri sıfırla"
   "Reset Sync Feedback": "Senkronizasyon Geri Bildirimini Sıfırla"
   "Reset Tags": "Etiketleri Sıfırla"
+  Reset this counter to 0? Do this after servicing the part.: 'Bu sayaç 0''a sıfırlansın mı? Bunu parçanın bakımından sonra yapın.'
   "Reset to Default": "Varsayılana Sıfırla"
   "Reset to defaults": "Varsayılanlara sıfırla"
   "Reset to original values": "İlk değerlere sıfırla"
@@ -4671,6 +4691,7 @@ translations:
   "SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.": "SAVE_CONFIG, [{1}] bölümündeki '{2}' ayarını kaydetmek istiyor; ancak bu ayar dahil edilen bir yapılandırma dosyasında zaten tanımlı."
   "SCREEN": "EKRAN"
   'SENSORS': 'SENSÖRLER'
+  SERVICE COUNTERS: 'BAKIM SAYAÇLARI'
   "SETTINGS": "AYARLAR"
   "SHIPPED IMAGES": "DAĞITIMLA GELEN GÖRSELLER"
   "SOFTWARE": "YAZILIM"
@@ -4909,6 +4930,7 @@ translations:
   "Servo Down": "Servoyu indir"
   "Servo Move": "Servo hareketi"
   "Servo Up": "Servoyu kaldır"
+  Servo down moves: 'Servo indirmeleri'
   "Session Duration": "Oturum süresi"
   "Session Start": "Oturum başlangıcı"
   "Set ": "Ayarla "
@@ -5194,6 +5216,7 @@ translations:
   "Static": "Statik"
   "Station": "İstasyon"
   "Station Clock": "İstasyon saati"
+  Statistics: 'İstatistikler'
   "Status": "Durum"
   "Status icons": "Durum simgeleri"
   "Stays on MPC": "MPC kullanılmaya devam eder"
@@ -5268,6 +5291,9 @@ translations:
   "Suppress raw debug output from printer firmware modules": "Yazıcı firmware modüllerinin ham hata ayıklama çıktısını gizle"
   "Surfaces inherit app background tokens for light and dark modes.": "Yüzeyler açık ve koyu mod için uygulamanın arka plan renk tanımlarını kullanır."
   "Swap to another slot automatically when one runs out": "Bir yuva boşaldığında otomatik olarak başka yuvaya geç"
+  Swaps: 'Değişimler'
+  Swaps since a problem: 'Sorunsuz değişimler'
+  Swaps, slot health and service counters: 'Değişimler, yuva durumu ve bakım sayaçları'
   "Sweep": "Tarama"
   "Sweep belts": "Kayış frekanslarını tara"
   "Switch Printer": "Yazıcı değiştir"
@@ -5320,6 +5346,7 @@ translations:
   "THEME COLORS": "TEMA RENKLERİ"
   "THERMAL & AIR": "SICAKLIK VE HAVA"
   "TOGGLE: {}": "AÇ/KAPAT: {}"
+  TOTALS: 'TOPLAMLAR'
   "TPU": "TPU"
   "TZ V6 2.0": "TZ V6 2.0"
   "Tab": "Sekme"
@@ -5392,6 +5419,7 @@ translations:
   "Tensioner: {}": "Gergi düzeneği: {}"
   "Tensioning belts...": "Kayışlar geriliyor..."
   "Tensioning the belts": "Kayışlar gerdiriliyor"
+  Terrible: 'Berbat'
   "Tertiary": "Üçüncül"
   "Test": "Test"
   "Test All Lanes": "Tüm kanalları test et"
@@ -6103,6 +6131,7 @@ translations:
   "Time": "Saat"
   "Time Format": "Saat Biçimi"
   "Time offset": "Zaman ofseti"
+  Time paused: 'Duraklatılmış süre'
   "Time to wait before escalating to emergency stop": "Acil durdurmaya geçmeden önce beklenecek süre"
   "Time: ": "Saat: "
   "Timelapse": "Hızlandırılmış çekim"
@@ -6209,6 +6238,7 @@ translations:
   "Tools Used": "Kullanılan Kafalar"
   "Tools: ": "Baskı kafaları: "
   "Top Cover": "Üst kapak"
+  Total: 'Toplam'
   "Total Prints": "Toplam Baskı"
   "Total print time: {} h": "Toplam baskı süresi: {} sa"
   "Touch & Input": "Dokunmatik ve Giriş"
@@ -6334,6 +6364,7 @@ translations:
   "Unload at end": "Bitişte Filamenti Boşalt"
   "Unload before reading the tag": "Etiketi okumadan önce boşalt"
   "Unload complete. Pull the filament out of {}.": "Boşaltma tamamlandı. Filamenti {} içinden çekin."
+  Unload errors: 'Boşaltma hataları'
   "Unload failed": "Boşaltma başarısız"
   "Unload filament": "Filamenti boşalt"
   "Unload filament and power off the printer.": "Filamenti boşaltın ve yazıcıyı kapatın."
@@ -6363,6 +6394,7 @@ translations:
   "Unloading filament before drying...": "Kurutmadan önce filament boşaltılıyor..."
   "Unloading filament...": "Filament boşaltılıyor..."
   "Unloading the other lane": "Diğer kanal boşaltılıyor"
+  Unloads: 'Boşaltmalar'
   "Unloads After Print": "Baskı Sonrası Filamenti Boşaltır"
   "Unloads cut the filament, so no formed tip comes out to tune.": "Boşaltma sırasında filament kesildiği için ayarlanabilecek şekillendirilmiş uç çıkmaz."
   "Unlock": "Kilidi aç"
@@ -6982,6 +7014,7 @@ translations:
   "{:.1f} Hz apart": "{:.1f} Hz fark"
   "{:.1f} Hz left out: far from the other plucks": "{:.1f} Hz dışarıda bırakıldı: Diğer ölçümlerden çok farklı"
   "{:.1f} to {:.1f} mm": "{:.1f} ile {:.1f} mm arası"
+  '{:.1f}% slip': '%{:.1f} kayma'
   "{:.2f} mm range": "{:.2f} mm aralığı"
   "{} (out of range)": "{} (aralık dışında)"
   "{} ({})": "{} ({})"
@@ -7041,6 +7074,7 @@ translations:
   "{} disabled": "{} devre dışı"
   "{} disconnected": "{} bağlantısı kesildi"
   "{} enabled": "{} etkin"
+  '{} failed': '{} başarısız'
   "{} failed: {}": "{} başarısız: {}"
   '{} feeds': "{} besler"
   "{} filament": "{} filament"
@@ -7075,6 +7109,7 @@ translations:
   "{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.": "{} kurulu ancak Kesintisiz Makara ayarı okunamadı; otomatik geçiş yapılacağına güvenmeyin."
   "{} is out of the unit.": "{} üniteden çıkarıldı."
   "{} is out of {}.": "{} artık {} dışında."
+  '{} is over its service limit': '{} bakım sınırını aştı'
   "{} is still printing. The print keeps running after you switch.": "{} hâlâ baskı yapıyor. Geçişten sonra da baskı devam eder."
   "{} is looser": "{} daha gevşek"
   "{} is not available on this device. Printing original file.": "{} bu cihazda kullanılamıyor. Özgün dosya yazdırılıyor."
@@ -7093,6 +7128,7 @@ translations:
   "{} kept changing while saving": "{} kaydedilirken sürekli değişti"
   "{} kept crashing the panel; pick a printer to connect": "{} panelin sürekli çökmesine neden oldu; bağlanılacak yazıcıyı seçin"
   "{} linked to Spoolman spool #{} from its tag": "{} etiketinden Spoolman makarası #{} ile eşleştirildi"
+  '{} loads': '{} yükleme'
   "{} m": "{} dk"
   "{} macro not configured": "{} makrosu yapılandırılmadı"
   "{} maintenance tasks are due": "{} bakım görevinin zamanı geldi"
@@ -7121,6 +7157,7 @@ translations:
   "{} of {} steps didn't finish": "{} / {} adım tamamlanmadı"
   "{} of {} steps finished. Review them, then save them all at once.": "{} / {} adım tamamlandı. İnceleyin, sonra hepsini bir kerede kaydedin."
   "{} on the linked spool": "Bağlı makarada {}"
+  '{} over limit': '{} sınırı aştı'
   "{} packages to update": "{} paket güncellenecek"
   "{} plucks agree, {} heard": "{} ölçüm uyuşuyor, {} ölçüm alındı"
   "{} preset": "{} hazır ayar"

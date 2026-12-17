@@ -1795,12 +1795,26 @@ void AmsBackendAfc::watch_print_lifecycle() {
 
 void AmsBackendAfc::on_print_lifecycle_changed() {
     bool arm = false;
+#if HELIX_HAS_AMS_STATISTICS
+    bool print_ended = false;
+#endif
     {
         std::lock_guard<std::mutex> lock(mutex_);
         arm = track_hub_strand_locked();
+#if HELIX_HAS_AMS_STATISTICS
+        const bool active =
+            api_ && job_holds_machine(api_->printer_state().print_state().get_print_lifecycle());
+        print_ended = job_was_active_ && !active;
+        job_was_active_ = active;
+#endif
     }
     if (arm)
         arm_hub_strand_timer();
+#if HELIX_HAS_AMS_STATISTICS
+    // A print's toolchanges and cuts are in afc_stats once it ends.
+    if (print_ended)
+        refresh_statistics();
+#endif
     emit_event(EVENT_STATE_CHANGED);
 }
 
@@ -4568,6 +4582,10 @@ AmsBackendAfc::parse_configfile_topology(const nlohmann::json& response) {
             if (const auto* v = helix::json_util::find_member(it.value(), "form_tip")) {
                 topo.form_tip = helix::json_util::as_bool(*v);
             }
+#if HELIX_HAS_AMS_STATISTICS
+            topo.tool_cut_threshold =
+                helix::json_util::read_field<int64_t>(it.value(), "tool_cut_threshold");
+#endif
             continue;
         }
         if (key.rfind(kOpenamsPrefix, 0) == 0 && it.value().is_object()) {
@@ -4618,6 +4636,9 @@ void AmsBackendAfc::apply_configfile_topology(ConfigfileTopology topo) {
         tip_form_values_ = topo.tip_form;
         form_tip_cmd_ = std::move(topo.form_tip_cmd);
         afc_tool_cut_setting_ = topo.tool_cut;
+#if HELIX_HAS_AMS_STATISTICS
+        tool_cut_threshold_ = topo.tool_cut_threshold.value_or(afc::kDefaultToolCutThreshold);
+#endif
         afc_form_tip_setting_ = topo.form_tip;
         // What Klipper runs wins over the AFC.cfg copy and any runtime switch before it.
         if (topo.form_tip && tip_config_ && !form_tip_runtime_) {
