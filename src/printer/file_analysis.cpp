@@ -60,11 +60,11 @@ FileAnalysisObject object_of(const json& o) {
         out.center = point_of(*c);
     }
     if (const json* poly = json_util::find_member(o, "polygon"); poly && poly->is_array()) {
-        for (const auto& p : *poly) {
+        json_util::for_each_element(*poly, [&](const json& p) {
             if (auto pt = point_of(p)) {
                 out.polygon.push_back(*pt);
             }
-        }
+        });
     }
     return out;
 }
@@ -78,12 +78,12 @@ std::optional<FileAnalysisRecord> record_of(const json& r) {
     rec.file_size = json_util::safe_uint64(r, "file_size", 0);
     rec.file_mtime = json_util::safe_double(r, "file_mtime", 0.0);
     if (const json* tools = json_util::find_member(r, "tools"); tools && tools->is_array()) {
-        for (const auto& t : *tools) {
+        json_util::for_each_element(*tools, [&](const json& t) {
             FileAnalysisTool tool = tool_of(t);
             if (tool.tool >= 0 && tool.tool < kMaxTools) {
                 rec.tools.push_back(std::move(tool));
             }
-        }
+        });
         std::sort(
             rec.tools.begin(), rec.tools.end(),
             [](const FileAnalysisTool& a, const FileAnalysisTool& b) { return a.tool < b.tool; });
@@ -91,12 +91,12 @@ std::optional<FileAnalysisRecord> record_of(const json& r) {
     if (const json* objects = json_util::find_member(r, "objects")) {
         rec.objects_source = json_util::safe_string(*objects, "source", "none");
         if (const json* list = json_util::find_member(*objects, "list"); list && list->is_array()) {
-            for (const auto& o : *list) {
+            json_util::for_each_element(*list, [&](const json& o) {
                 FileAnalysisObject obj = object_of(o);
                 if (!obj.name.empty()) {
                     rec.objects.push_back(std::move(obj));
                 }
-            }
+            });
         }
     }
     if (const json* layers = json_util::find_member(r, "layers")) {
@@ -109,19 +109,19 @@ std::optional<FileAnalysisRecord> record_of(const json& r) {
     }
     if (const json* sent = json_util::find_member(r, "commanded_tools"); sent && sent->is_array()) {
         gcode::ToolsSent read;
-        for (const auto& t : *sent) {
+        json_util::for_each_element(*sent, [&](const json& t) {
             if (t.is_number_integer() && t.get<int64_t>() >= 0 && t.get<int64_t>() < kMaxTools) {
                 read.tools.insert(static_cast<int>(t.get<int64_t>()));
             }
-        }
+        });
         if (const json* named = json_util::find_member(r, "manual_change_tools");
             named && named->is_array()) {
-            for (const auto& t : *named) {
+            json_util::for_each_element(*named, [&](const json& t) {
                 if (t.is_number_integer() && t.get<int64_t>() >= 0 &&
                     t.get<int64_t>() < kMaxTools) {
                     read.manual_change_tools.insert(static_cast<int>(t.get<int64_t>()));
                 }
-            }
+            });
         }
         read.tool_select_macros = json_util::safe_bool(r, "tool_select_macros", false);
         rec.fit.sent = std::move(read);
@@ -140,22 +140,28 @@ std::optional<FileAnalysisRecord> record_of(const json& r) {
         rec.fit.printer_model = json_util::safe_string(*header, "printer_model");
         if (const json* n = json_util::find_member(*header, "nozzle_diameters");
             n && n->is_array()) {
-            for (const auto& d : *n) {
+            json_util::for_each_element(*n, [&](const json& d) {
                 if (d.is_number()) {
                     rec.fit.nozzle_diameters.push_back(json_util::as_double(d));
                 }
-            }
+            });
         }
         // The slicer's spelling; one this check does not know reads as unknown.
         if (const json* t = json_util::find_member(*header, "nozzle_volume_types");
             t && t->is_array()) {
-            for (const auto& v : *t) {
+            json_util::for_each_element(*t, [&](const json& v) {
                 rec.fit.nozzle_volume_types.push_back(
                     v.is_string() ? fit_nozzle_volume_type(v.get_ref<const std::string&>()) : "");
-            }
+            });
         }
     }
     return rec;
+}
+
+json filename_params(const std::string& filename) {
+    json_util::ObjectBuilder params;
+    params.add("filename", filename);
+    return params.build();
 }
 
 /// @p values grown to hold slot @p index.
@@ -227,7 +233,7 @@ void apply_file_analysis(FileStartFacts& facts, const FileAnalysisRecord& record
 void request_file_analysis(IMoonrakerAPI* api, const std::string& filename,
                            std::function<void(FileAnalysisReply)> on_reply) {
     api->get_client().send_jsonrpc(
-        kFileAnalysisRpc, json{{"filename", filename}},
+        kFileAnalysisRpc, filename_params(filename),
         [on_reply](const json& response) {
             const json* result = json_util::find_member(response, "result");
             on_reply(parse_file_analysis_reply(result != nullptr ? *result : json::object()));
