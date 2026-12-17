@@ -4,6 +4,7 @@
 #pragma once
 
 #include "ui_panel_base.h"
+#include "ui_widget_ref.h"
 
 #include "core/observer_guard.h"
 #include "core/subject.h"
@@ -226,7 +227,7 @@ class HomePanel : public PanelBase {
     helix::Subject layout_choice_subject_{};
     helix::Subject layout_pro_offered_subject_{};
     helix::Subject layout_adding_subject_{};
-    lv_obj_t* layout_picker_ = nullptr;
+    helix::ui::WidgetRef layout_picker_;
     /// The page the open picker was opened on: the one it replaces, or the one
     /// whose grid a page it adds takes.
     int layout_picker_page_ = 0;

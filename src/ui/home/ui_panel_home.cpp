@@ -1482,12 +1482,11 @@ constexpr int kLayoutChoiceEmpty = 3;
 } // namespace
 
 void HomePanel::open_layout_picker(bool adding) {
-    // A backdrop tap or Escape closes the dialog without a callback, so the
-    // one on top is the only one still open.
-    if (layout_picker_ && Modal::get_top() == layout_picker_) {
+    // A backdrop tap or Escape closes the dialog without a callback; the
+    // reference clears when it is deleted, and only an open one is on top.
+    if (layout_picker_ && Modal::get_top() == layout_picker_.get()) {
         return;
     }
-    layout_picker_ = nullptr;
     // Replacing works on the edit session's page; adding, from either mode, on
     // the page in view, whose grid the new page shares.
     if (!adding && !grid_edit_mode_.is_active()) {
@@ -1552,7 +1551,7 @@ void HomePanel::fill_layout_maps(lv_obj_t* dialog, int page) {
     for (const Card& card : kCards) {
         lv_obj_t* card_obj = lv_obj_find_by_name(dialog, card.obj_name);
         lv_obj_t* map = card_obj ? lv_obj_find_by_name(card_obj, "layout_map") : nullptr;
-        if (!map || lv_obj_has_flag(card_obj, LV_OBJ_FLAG_HIDDEN)) {
+        if (!map || lv_obj_is_hidden(card_obj)) {
             continue;
         }
         // DECLARATIVE_OK: measured layout; the map takes the page's proportions
@@ -1578,7 +1577,8 @@ void HomePanel::fill_layout_maps(lv_obj_t* dialog, int page) {
 }
 
 void HomePanel::close_layout_picker() {
-    lv_obj_t* dialog = std::exchange(layout_picker_, nullptr);
+    lv_obj_t* dialog = layout_picker_.get();
+    layout_picker_ = nullptr;
     if (dialog && Modal::get_top() == dialog) {
         Modal::hide(dialog);
     }
