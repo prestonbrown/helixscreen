@@ -271,8 +271,11 @@ void SleepReporter::on_printer_ready() {
     }
 }
 
-void SleepReporter::on_printer_changed() {
-    firmware_dark_ = false;
+void SleepReporter::on_printer_changed(const std::string& printer_id) {
+    if (printer_id != printer_id_) {
+        firmware_dark_ = false;
+        printer_id_ = printer_id;
+    }
 }
 
 void SleepReporter::report_wake() {
@@ -280,12 +283,9 @@ void SleepReporter::report_wake() {
         return;
     }
     const std::string gcode = ports_.gcode(false);
-    if (gcode.empty()) {
-        // The printer changed under the sleep: nothing is owed to this one.
-        firmware_dark_ = false;
-        return;
-    }
-    if (ports_.send(gcode)) {
+    // No wake G-code yet: discovery has not named the printer's firmware. The wake
+    // stays owed until it has.
+    if (!gcode.empty() && ports_.send(gcode)) {
         firmware_dark_ = false;
     }
 }

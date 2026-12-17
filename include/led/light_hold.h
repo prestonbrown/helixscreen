@@ -54,7 +54,8 @@ namespace helix::light_hold {
 /// darken the print (and its camera), and a light the user switched off would come
 /// back on at the wake. A wake is reported only to answer a sleep that reached the
 /// printer, since the wake command can switch the light on. A wake that could not go
-/// out stays owed and goes out when the printer can next run G-code with the display awake.
+/// out stays owed and goes out when the printer can next run G-code with the display awake, once
+/// discovery has named its firmware.
 class SleepReporter {
   public:
     struct Ports {
@@ -81,8 +82,10 @@ class SleepReporter {
     /// awake.
     void on_printer_ready();
 
-    /// Another printer replaced the one told of the sleep: nothing is owed to it.
-    void on_printer_changed();
+    /// The session's printer is @p printer_id. A wake owed to another printer is
+    /// dropped; one owed to this printer, as after a reconnect that rebuilt the
+    /// session, is kept.
+    void on_printer_changed(const std::string& printer_id);
 
   private:
     void report_wake();
@@ -91,6 +94,8 @@ class SleepReporter {
     bool display_asleep_ = false;
     /// A sleep report reached the printer and no wake has since.
     bool firmware_dark_ = false;
+    /// The printer the reports go to (Config's printer id).
+    std::string printer_id_;
 };
 
 /// What a print lifecycle transition does to the hold.

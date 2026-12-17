@@ -22,6 +22,7 @@
 #include "../test_helpers/zoffset_calibration_test_access.h"
 #include "app_globals.h"
 #include "async_lifetime_guard.h"
+#include "chamber_light_sleep_wiring.h"
 #include "config.h"
 #include "core/update_queue.h"
 #include "discovery_steps.h"
@@ -165,6 +166,7 @@ TEST_CASE("the tail discovery steps run in this order", "[discovery_steps]") {
         "filament_temperatures",
         "remote_screen_webcam",
         "manual_probe_autoopen",
+        "chamber_light_sleep",
     };
     CHECK(tail == expected);
 }
@@ -530,4 +532,33 @@ TEST_CASE_METHOD(StepFixture,
     CHECK(fans.classify_primary_fans().hotend == "heater_fan hotend_b");
     fans.set_active_tool_fans("", "");
     fans.set_heater_fans({});
+}
+
+TEST_CASE_METHOD(StepFixture, "a discovery points the display's sleep reports at its session",
+                 "[discovery_steps][display_sleep_report]") {
+    helix::PrinterState session;
+    session.init_subjects(false);
+    MoonrakerAPIMock session_api(client, session);
+    auto run_tail = [&] {
+        DiscoveryContext ctx{session_api, client,  session_api.hardware(),
+                             snapshot,    status,  &prompter,
+                             nullptr,     nullptr, 7,
+                             true,        false};
+        for (const DiscoveryStep& step : helix::discovery_tail_steps()) {
+            if (std::string(step.name) == "chamber_light_sleep") {
+                step.run(ctx);
+            }
+        }
+    };
+    REQUIRE_FALSE(helix::chamber_light_sleep_follows(session));
+    run_tail();
+    CHECK(helix::chamber_light_sleep_follows(session));
+
+    // A rebuild makes new subjects; the next discovery follows them.
+    session.deinit_subjects();
+    session.init_subjects(false);
+    CHECK_FALSE(helix::chamber_light_sleep_follows(session));
+    run_tail();
+    CHECK(helix::chamber_light_sleep_follows(session));
+    session.deinit_subjects();
 }

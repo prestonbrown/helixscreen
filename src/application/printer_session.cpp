@@ -28,7 +28,6 @@
 #include "app_globals.h"
 #include "bed_mesh_state.h"
 #include "bed_occupancy_state.h"
-#include "chamber_light_sleep_wiring.h"
 #include "cjk_font_manager.h"
 #include "cli_args.h"
 #include "config.h"
@@ -279,8 +278,6 @@ bool PrinterSession::init_moonraker() {
     m_light_hold_service = std::make_unique<LightHoldService>(get_printer_state());
     m_light_hold_service->init_subjects();
     set_light_hold_service(m_light_hold_service.get());
-    // The firmware's sleep reports follow this session's printer
-    helix::bind_chamber_light_sleep(get_printer_state());
 
     m_job_queue_state = std::make_unique<JobQueueState>(m_moonraker->api(), get_moonraker_client());
     m_job_queue_state->init_subjects();
