@@ -77,6 +77,19 @@ std::string counter_reset_gcode(const std::string& id) {
     return bare_word ? "AFC_CHANGE_BLADE EXTRUDER=" + extruder : std::string();
 }
 
+void hold_pending_resets(AmsStatistics& stats, PendingResets& pending) {
+    for (auto it = pending.begin(); it != pending.end();) {
+        auto counter = std::find_if(stats.counters.begin(), stats.counters.end(),
+                                    [&](const MaintenanceCounter& c) { return c.id == it->first; });
+        if (counter != stats.counters.end() && counter->count >= it->second) {
+            counter->count = 0;
+            ++it;
+        } else {
+            it = pending.erase(it);
+        }
+    }
+}
+
 AmsStatistics read_statistics(const nlohmann::json& afc_stats, const StatisticsContext& context) {
     AmsStatistics out;
     if (!afc_stats.is_object() || afc_stats.empty()) {

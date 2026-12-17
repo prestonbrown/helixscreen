@@ -3507,7 +3507,7 @@ Happy Hare fills it from `save_variables` ([FILAMENT_BACKEND_HAPPY_HARE.md](FILA
 
 ### Pause deadlines
 
-A backend whose firmware publishes when a pause ends things answers `as<IPauseDeadlines>()` with a `PauseCountdown`: seconds until the paused heater goes off and until Klipper's idle timeout. The deadlines are reactor time; `AmsSubscriptionBackend` feeds every frame's eventtime to one `ReactorClock` (`include/reactor_clock.h`), which takes the smallest arrival-minus-eventtime offset seen and rebases when eventtime runs backwards or the offset drifts by more than 10 s. `ams_pause_countdown` ("Heater off in 9:59", then "Idle timeout in 19:59:59"; `src/ui/filament/ui_ams_pause_countdown.cpp`) ticks once a second only while a deadline exists, and shows in the recovery fault dialog, the loading error modal and the paused print card. Happy Hare 4.3 is the only source today.
+A backend whose firmware publishes when a pause ends things answers `as<IPauseDeadlines>()` with a `PauseCountdown`: seconds until the paused heater goes off and until Klipper's idle timeout. The deadlines are reactor time; `AmsSubscriptionBackend` feeds every frame's eventtime to one `ReactorClock` (`include/reactor_clock.h`), which takes the smallest arrival-minus-eventtime offset seen (arrival is stamped on the WebSocket thread, so a slow main thread does not age a frame) and rebases when eventtime runs backwards or the offset drifts by more than 10 s. `ams_pause_countdown` ("Heater off in 9:59", then "Idle timeout in 19:59:59"; `src/ui/filament/ui_ams_pause_countdown.cpp`) ticks once a second only while a deadline exists, and shows in the recovery fault dialog, the loading error modal and the paused print card. Happy Hare 4.3 is the only source today.
 
 ### Unit Type
 

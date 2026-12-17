@@ -2045,6 +2045,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     int64_t tool_cut_threshold_ = helix::afc::kDefaultToolCutThreshold;
     /// The afc_stats namespace as last fetched, read against the lanes of then.
     helix::AmsStatistics afc_statistics_;
+    /// Blade resets AFC has not yet written to afc_stats; held at 0 meanwhile.
+    helix::afc::PendingResets pending_counter_resets_;
     /// Whether a job held the machine at the last lifecycle change, so the end of a
     /// print fetches the statistics it changed, once.
     bool job_was_active_ = false;
