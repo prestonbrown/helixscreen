@@ -21,11 +21,12 @@ The first beta of the 1.2 line, published to the Beta and Dev channels. A beta i
 - **Android and iPhone** - Android TV, kiosk mode, printer power from Android, sharp drawing at native resolution, and the iPhone and iPad app through TestFlight.
 - **Five new languages** - Polish, Turkish, Dutch, Korean and English (UK).
 - **New themes** - Petrol and Bamboo, and themes can style buttons and progress bars.
-- **Light and safety** - hold to fire the lock screen E-Stop, Z jogs that never go below Z 0, a chamber light that follows the screen's sleep, and a Service Mode for working inside the printer.
+- **Light and safety** - hold to fire the lock screen E-Stop, Z jogs that never go below Z 0, a chamber light that follows the screen's sleep, a setting for the K2 community firmware's chamber light idle timer, and a Service Mode for working inside the printer.
 
 ### Added
 
 - **Keep the light on after a failed print** (#2346) - a new setting in **Settings > LED** keeps the chamber light on after a print is paused, fails or is canceled, or Klipper shuts down mid-job, until the next print starts or you switch the light off. It also stops the printer's own idle light timer from turning it off meanwhile. Off by default.
+- **Turn the chamber light off when idle on the K2 community firmware** - **Settings > LED** has a CHAMBER LIGHT group with a **Turn off when idle** picker for the firmware's idle light timer: Never, 1, 5, 10 or 30 minutes. It shows only when the printer has the timer.
 - **Service Mode** (#2347) - **Controls > Calibration & Tools** has a Service Mode tile for working inside the printer. It asks first, then keeps the light on, turns the heaters off and releases the motors. It is refused while a print is running or paused, and until the printer is connected and ready.
 - **Korean** (#2333) - Korean is offered in Settings and in the first-run wizard, with Korean dates and region defaults. The clock defaults to 12-hour time with 오전/오후 before the time.
 - **WonderMaker ZR Ultra** (#2343) - the open-frame ZR Ultra is recognized as its own model, with its own picture and preset, apart from the ZR Ultra S.
@@ -38,7 +39,7 @@ The first beta of the 1.2 line, published to the Beta and Dev channels. A beta i
 
 **QIDI**
 
-- **Chamber light turns off when the screen sleeps on QIDI printers** (#2344) - QIDI's firmware switches the chamber light and status LEDs off only when the screen reports that it is asleep, so under HelixScreen the light stayed on after a print. HelixScreen now reports sleep and wake, only while the printer is idle and the light is on, so a sleeping screen never darkens a print in progress.
+- **Chamber light turns off when the screen sleeps on QIDI printers** (#2344) - QIDI's firmware switches the chamber light and status LEDs off only when the screen reports that it is asleep, so under HelixScreen the light stayed on after a print. HelixScreen now reports sleep and wake, only while the printer is idle and the light is on, so a sleeping screen never darkens a print in progress. A wake that could not be sent goes out once the printer reconnects.
 - **Thumbnail after a QIDI power-loss resume** (#2342) - a print resumed after a power loss on a QIDI printer shows its thumbnail on Print Status again.
 
 **Printing and filament**
@@ -50,7 +51,7 @@ The first beta of the 1.2 line, published to the Beta and Dev channels. A beta i
 **Installer**
 
 - **Klipper starts after a reboot on the WonderMaker ZR Ultra S** (#2336) - its stock screen client is what started Klipper at boot, so once the installer turned that client off, Klipper stayed down. The installer now enables Klipper's service in that case and lists it in its plan, and uninstall puts it back.
-- **Community K2 image keeps its own update entry** (#2257) - on the K2 community image, which updates HelixScreen itself, the installer leaves Moonraker's HelixScreen update entry as the image set it.
+- **Community K2 image keeps its own update entry** (#2257) - on the K2 community image, which updates HelixScreen itself, the installer leaves Moonraker's HelixScreen update entry as the image set it, and still writes the current version file and Moonraker's service allowlist.
 
 **Screens and display**
 
