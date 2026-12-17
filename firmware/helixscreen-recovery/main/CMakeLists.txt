@@ -46,3 +46,10 @@ set_source_files_properties(
     "${REPO_ROOT}/lib/monocypher/monocypher.c"
     "${REPO_ROOT}/lib/monocypher/monocypher-ed25519.c"
     PROPERTIES COMPILE_OPTIONS "-w")
+
+# The plain-TCP transport's object goes into the link directly. As an archive member it is only
+# extracted if the linker meets a reference to it before reaching tcp_transport's archive, whose
+# transport_ssl.c defines the same functions and pulls in the TLS stack; this app's link order
+# reaches esp_http_client's reference first.
+idf_component_get_property(plain_tcp_lib plain_tcp_transport COMPONENT_LIB)
+target_link_libraries(${COMPONENT_LIB} INTERFACE $<TARGET_OBJECTS:${plain_tcp_lib}>)

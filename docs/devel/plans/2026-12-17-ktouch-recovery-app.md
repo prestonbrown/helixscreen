@@ -208,4 +208,6 @@ can come over WiFi.
 - **D2. Recovery is never updated over the air in 1.2.** Recommend not now. The main app could
   rewrite it (it is not running), but a cut mid-write leaves a device whose only fallback is broken;
   revisit if recovery ever needs a fix in the field.
-- **D3. Recovery partition 1.5 MB**, shrunk to 1.25 MB if CI shows the image under ~1 MB.
+- **D3. Recovery partition 1.5 MB.** CI measured the recovery image at 875,184 B and the app at
+  6,705,040 B of its 11,956,224 B budget. Recommend keeping 1.5 MB: the app slot has 5 MB spare,
+  and the layout can only change over USB, so recovery keeps room to grow (TLS alone is ~0.6 MB).
