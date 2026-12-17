@@ -24,6 +24,7 @@
 #include "core/update_queue.h"
 #include "display_manager.h"
 #include "first_run_tour.h"
+#include "helix_features.h"
 #include "input_settings_manager.h"
 #include "lock_manager.h"
 #include "panel_widget_config.h"
@@ -852,7 +853,7 @@ void HomePanel::delete_edit_page(const std::string& page_id) {
 }
 
 void HomePanel::add_page_from_slot() {
-    if (lv_subject_get_int(&layout_templates_shipped_subject_) == 1) {
+    if (HELIX_HAS_LAYOUT_TEMPLATES && lv_subject_get_int(&layout_templates_shipped_subject_) == 1) {
         open_layout_picker(/*adding=*/true);
         return;
     }
@@ -866,7 +867,7 @@ void HomePanel::add_page_and_land(const std::string& template_name, helix::GridD
     change.page_added = true;
     // The slot's tile names the page the + creates, as a drag's landing does.
     change.focus_page = change.page_count;
-    const int added = template_name.empty()
+    const int added = !HELIX_HAS_LAYOUT_TEMPLATES || template_name.empty()
                           ? config.add_page(config.generate_page_id())
                           : config.add_page_from_template(template_name, -1, grid.cols, grid.rows);
     if (added < 0) {
@@ -1473,6 +1474,8 @@ void HomePanel::request_delete_edit_page() {
     grid_edit_mode_.request_delete_page();
 }
 
+#if HELIX_HAS_LAYOUT_TEMPLATES
+
 namespace {
 
 /// The picker's choices, in its order; Empty is no template.
@@ -1641,6 +1644,16 @@ void HomePanel::apply_layout_template(int page, const std::string& name) {
     config_rebuild_deferred_ = true;
     exit_grid_edit_mode();
 }
+
+#else
+
+void HomePanel::open_layout_picker(bool /*adding*/) {}
+
+void HomePanel::close_layout_picker() {}
+
+void HomePanel::on_layout_chosen(int /*choice*/) {}
+
+#endif // HELIX_HAS_LAYOUT_TEMPLATES
 
 // Global instance
 

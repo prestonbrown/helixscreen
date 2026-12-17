@@ -786,8 +786,9 @@ mesh, fans, macros, console, z-offset) are overlays on it in
   below Balanced's tile count on micro, tiny and small screens. Glance places no filler
   widgets; Pro is exempt from that rule.
 - A template file loads through the per-name table cache that `release_cached_tables()` drops,
-  so it is parsed only while a page resolves. The ESP32 stager ships no template, and
-  `template_available()` then hides the picker: the K-Touch shows Balanced only.
+  so it is parsed only while a page resolves. The K-Touch builds with
+  `HELIX_HAS_LAYOUT_TEMPLATES=0`: no template loads or applies, `template_available()` is
+  false for all but Balanced, and the picker compiles out, so it shows Balanced only.
 - `apply_template(page, name, cols, rows)` replaces one page and stamps its record;
   `add_page_from_template()` appends one; `template_preview()` returns the tiles a template
   would place without changing anything. Page 0 holds the registry's full list and takes the
