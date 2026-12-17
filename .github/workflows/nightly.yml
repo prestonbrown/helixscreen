@@ -88,6 +88,10 @@ jobs:
   esp32-link:
     name: ESP32 firmware link
     needs: gate
+    # The called workflow's size gate reads Actions, and a caller grants at most its own token.
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/esp32-build.yml
 
   # ===========================================================================
