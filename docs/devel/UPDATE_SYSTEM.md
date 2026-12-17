@@ -297,7 +297,8 @@ release only while that moves it forward: a stable `1.1.2` goes to a beta manife
 `1.1.1`, and skips one already at `1.2.0-beta.1` while stable still publishes.
 
 Each maintenance line carries its own value, so cutting a release is just tagging
-the right branch (`release/1.0` holds `stable`, `main` holds `dev`).
+the right branch (`release/1.0` holds `stable`; `main` holds `dev` while it ships alphas
+and `beta` while it ships betas and release candidates).
 
 **Why not derive it from the tag.** Routing is a property of the branch, not of the
 version string. Three things break when the tag decides: the `dev` channel cannot
@@ -308,7 +309,7 @@ tested on a prerelease channel while still belonging to the stable line. Declari
 the channel in a tracked file per branch makes cutting a release nothing but tagging
 the right branch. The version string is then free to say only what it means:
 `1.1.0-beta.3` is the third beta of 1.1, and `helix::version::Version` orders it
-below `1.1.0` on precedence. See `RELEASE_PROCESS.md` § "The trunk's alpha line".
+below `1.1.0` on precedence. See `RELEASE_PROCESS.md` § "The trunk's prerelease line".
 
 **Stable does not publish to `dev`.** The `dev` channel follows the devel line, whose
 alphas of the next minor outrank every stable release of the current one.

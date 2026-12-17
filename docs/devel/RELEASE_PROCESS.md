@@ -28,7 +28,7 @@ MAJOR.MINOR.PATCH[-PRERELEASE]
 | **MAJOR** | Breaking changes (config format, API, incompatible UI changes) |
 | **MINOR** | New features, backwards-compatible |
 | **PATCH** | Bug fixes, documentation, minor improvements |
-| **PRERELEASE** | `-alpha.N` from the trunk (dev channel); `-beta.N` and `-rc.N` from a release branch |
+| **PRERELEASE** | `-alpha.N`, `-beta.N` and `-rc.N`, all from the trunk; its `RELEASE_CHANNEL` says which stage it is in |
 
 > ### A prerelease sorts below its release, and the whole scheme rests on that
 >
@@ -59,45 +59,49 @@ and is not used.
 ### Examples
 
 - `v1.0.0` - First stable release
-- `v1.1.0-beta.1` - First beta of the 1.1 line, from `main`
-- `v1.1.0-rc.1` - Release candidate, same line, higher precedence than any beta
-- `v1.1.0` - The 1.1 stable release, from `release/1.1`
-- `v1.1.1` - Bug fix on the 1.1 line
+- `v1.2.0-alpha.1` - First alpha of the 1.2 line, from `main` on the dev channel
+- `v1.2.0-beta.1` - First beta of the 1.2 line, from `main` on the beta channel
+- `v1.2.0-rc.1` - Release candidate, same line, higher precedence than any beta
+- `v1.2.0` - The 1.2 stable release, the commit `release/1.2` is cut from
+- `v1.2.1` - Bug fix on the 1.2 line, from `release/1.2`
 - `v2.0.0` - Breaking changes
 
-### The trunk's alpha line
+### The trunk's prerelease line
 
-The trunk ships alphas of the next minor to the dev channel. A minor's betas and
-release candidates come from its own release branch, which holds the beta
-channel:
+The trunk carries the next minor through every prerelease stage, and its
+`RELEASE_CHANNEL` names the stage. A minor's release branch is cut from the trunk
+when its stable release ships:
+
+| Stage | Trunk versions | Trunk `RELEASE_CHANNEL` | Publishes to |
+|-------|----------------|-------------------------|--------------|
+| Alpha | `1.2.0-alpha.N` | `dev` | dev |
+| Beta | `1.2.0-beta.N` | `beta` | beta + dev |
+| Release candidate | `1.2.0-rc.N` | `beta` | beta + dev |
+| Stable | `1.2.0`, tagged on `release/1.2` as it is cut | `stable` on `release/1.2` | stable + beta |
 
 | Branch | Versions | Channel |
 |--------|----------|---------|
 | `release/1.0` | `1.0.0`, `1.0.1`, `1.0.2` ... | stable + beta |
 | `release/1.1` | `1.1.0`, `1.1.1` ... | stable + beta |
-| `main` | `1.2.0-alpha.1`, `1.2.0-alpha.2` ... | dev |
-| `release/1.2`, once cut | `1.2.0-beta.N`, `1.2.0-rc.N`, then `1.2.0` | beta + dev, then stable + beta |
+| `main` | `1.2.0-beta.N`, then `1.2.0-rc.N` | beta + dev |
+| `release/1.2`, once cut | `1.2.0`, `1.2.1` ... | stable + beta |
 
-The trunk names the release it is heading for, so an alpha install says which
+**What each stage promises.** An alpha is built while features are still going
+in and may be missing pieces. A beta is intended to be usable day to day and may
+have rough edges. Beta has no feature freeze: features keep landing on the trunk
+between betas. The freeze starts at the first release candidate, and from then the
+trunk takes fixes only until the stable cut.
+
+**Where each stage ships.** Alphas go to the dev channel and nowhere else. Betas
+and release candidates also upload to TestFlight (the public link), never to Google
+Play. Play takes stable releases only (`ANDROID_PLAY_STORE.md`).
+
+The trunk names the release it is heading for, so a prerelease install says which
 minor it belongs to. Precedence runs `1.2.0-alpha.N < 1.2.0-beta.N < 1.2.0-rc.N <
 1.2.0`, so each step from dev to beta to stable is a forward move, and a `1.1.x`
-hotfix on the stable line never looks like an upgrade to an alpha. See
-`BRANCHING.md`.
-
---------|----------|---------|
-| `release/1.0` | `1.0.0`, `1.0.1`, `1.0.2` ... | stable + beta |
-| `release/1.1` | `1.1.0-beta.N`, `1.1.0-rc.N`, then `1.1.0`, `1.1.1` ... | beta + dev, then stable + beta |
-| `main` | `1.2.0-beta.1` ... (untagged until `1.1.0` ships) | dev, then beta + dev |
-
-The trunk names the release it is heading for, so a beta install says which minor
-it belongs to and `1.1.0` stays free for the stable cut. A beta at `1.1.0-beta.7`
-is offered `1.1.0` the moment it publishes, and a `1.0.2` hotfix on the stable line
-never looks like an upgrade to it.
-
-While a release branch is still shipping betas, the trunk says `dev` and is not
-tagged: once dev served a `1.2.0-beta.N`, the downgrade guard would leave every later
-`1.1.0-beta.N` off dev, and the dev fleet would stop testing the release in flight.
-See `BRANCHING.md`.
+hotfix on the stable line never looks like an upgrade to a 1.2 prerelease. Once
+`release/1.2` is cut, the trunk moves to the next minor (`1.3.0-alpha.1`) and back
+to `dev`, in the same change. See `BRANCHING.md`.
 
 ---
 
@@ -321,8 +325,8 @@ Tag the branch whose `RELEASE_CHANNEL` already routes where you want it to go. T
 suffix expresses precedence; the branch chooses the audience:
 
 ```bash
-git tag -a v1.1.0-beta.2 -m "Beta: new AMS features"
-git push origin v1.1.0-beta.2
+git tag -a v1.2.0-beta.2 -m "Beta: new AMS features"
+git push origin v1.2.0-beta.2
 ```
 
 ### Pre-release Behavior
@@ -336,7 +340,7 @@ Channels" for the full table and the reason.
 - `RELEASE_CHANNEL=beta` or `dev` -> marked **prerelease**, not shown as "latest"
 - Users must explicitly choose to install a prerelease:
   ```bash
-  curl -sSL .../install.sh | sh -s -- --version v1.1.0-beta.2
+  curl -sSL .../install.sh | sh -s -- --version v1.2.0-beta.2
   ```
 
 **The suffix is not the routing.** A `-beta.N` suffix says where the version sits
@@ -349,26 +353,30 @@ channel regardless of which branch it was cut from.
 
 ### Graduating the beta line
 
-A stable release is not a re-tag of the last beta. On the release branch, edit its
-`RELEASE_CHANNEL` to `stable`, drop the suffix from `VERSION.txt`, and tag there:
+A stable release is not a re-tag of the last release candidate. Cut the minor's
+release branch from the trunk, edit its `RELEASE_CHANNEL` to `stable`, drop the
+suffix from `VERSION.txt`, and tag there:
 
 ```bash
-git switch release/1.1
+git switch -c release/1.2 origin/main
 $EDITOR RELEASE_CHANNEL          # beta -> stable
-printf '1.1.0\n' > VERSION.txt   # was 1.1.0-beta.N
-git commit -m "chore(release): v1.1.0" RELEASE_CHANNEL VERSION.txt CHANGELOG.md
-git tag -a v1.1.0 -m "1.1.0"
-git push origin release/1.1 v1.1.0
+printf '1.2.0\n' > VERSION.txt   # was 1.2.0-rc.N
+git commit -m "chore(release): v1.2.0" -- RELEASE_CHANNEL VERSION.txt CHANGELOG.md
+git tag -a v1.2.0 -m "1.2.0"
+git push origin release/1.2 v1.2.0
 ```
 
-Dropping the suffix is itself the promotion: `1.1.0` outranks every
-`1.1.0-beta.N`, so the beta fleet is offered it as an ordinary forward step. Every
-stable release of the line reaches the beta fleet the same way, and Beta never trails
-Stable: a stable release also publishes to the beta manifest whenever that moves beta
-forward, and the app on Beta reads the stable manifest too and offers the newer
-(`docs/devel/UPDATE_SYSTEM.md` § "Beta reads Stable too"). A stable `1.1.2` cut after
-`1.2.0-beta.1` leaves the beta manifest on the beta.
-`main` stays on `dev` and keeps tagging `-alpha.N` builds of the next minor.
+Dropping the suffix is itself the promotion: `1.2.0` outranks every
+`1.2.0-rc.N` and `1.2.0-beta.N`, so the beta fleet is offered it as an ordinary
+forward step. Every stable release of the line reaches the beta fleet the same way,
+and Beta never trails Stable: a stable release also publishes to the beta manifest
+whenever that moves beta forward, and the app on Beta reads the stable manifest too
+and offers the newer (`docs/devel/UPDATE_SYSTEM.md` § "Beta reads Stable too"). A
+stable `1.1.5` cut after `1.2.0-beta.1` leaves the beta manifest on the beta.
+
+In the same change on `main`, set `RELEASE_CHANNEL` back to `dev` and `VERSION.txt`
+to the next minor's first alpha (`1.3.0-alpha.1`): the trunk is a dev-channel line
+again until that minor's beta phase.
 
 ---
 
