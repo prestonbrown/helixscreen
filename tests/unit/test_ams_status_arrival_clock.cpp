@@ -7,6 +7,7 @@
 
 #include "../test_helpers/backend_harness.h"
 #include "../test_helpers/happy_hare_test_fixtures.h"
+#include "reactor_clock.h"
 
 #include <chrono>
 
