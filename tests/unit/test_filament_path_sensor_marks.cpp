@@ -133,7 +133,7 @@ TEST_CASE("FilamentPath sensor marks: the marked lane's bands show what its sens
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "FilamentPath sensor marks: the \"!\" and the homing ring exist only while marked",
+                 "FilamentPath sensor marks: the \"!\" and the pulse rings exist only while marked",
                  "[filament-path][path-sensors]") {
     lv_obj_t* w = ui_filament_path_canvas_create(test_screen());
     lv_obj_set_size(w, 400, 400);
@@ -159,20 +159,33 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_area_t mark = d->hits.sensor_mark;
     CHECK(lv_area_get_width(&mark) >= 8);
 
-    CHECK_FALSE(d->hits.homing_mark_valid);
+    CHECK(d->hits.pulse_mark_count == 0);
 
     // A homing move's target is ringed by the pulse, which runs only while one is marked.
     helix::PathSensorMarks homing;
     homing.homing = PathSegment::TOOLHEAD;
     helix::ui::filament_path_canvas_set_sensor_marks(w, 1, homing);
     render();
-    CHECK(get_data(w)->hits.homing_mark_valid);
+    REQUIRE(get_data(w)->hits.pulse_mark_count == 1);
+    CHECK_FALSE(get_data(w)->hits.pulse_marks[0].error);
     CHECK_FALSE(get_data(w)->hits.sensor_mark_valid);
     CHECK(get_data(w)->anim.error_pulse_active);
 
     helix::ui::filament_path_canvas_set_sensor_marks(w, 1, {});
     render();
     CHECK_FALSE(get_data(w)->hits.sensor_mark_valid);
-    CHECK_FALSE(get_data(w)->hits.homing_mark_valid);
+    CHECK(get_data(w)->hits.pulse_mark_count == 0);
+    CHECK_FALSE(get_data(w)->anim.error_pulse_active);
+
+    // An error's band is ringed in the error color by the same pulse.
+    ui_filament_path_canvas_set_error_segment(w, static_cast<int>(PathSegment::TOOLHEAD));
+    render();
+    REQUIRE(get_data(w)->hits.pulse_mark_count == 1);
+    CHECK(get_data(w)->hits.pulse_marks[0].error);
+    CHECK(get_data(w)->anim.error_pulse_active);
+
+    ui_filament_path_canvas_set_error_segment(w, 0);
+    render();
+    CHECK(get_data(w)->hits.pulse_mark_count == 0);
     CHECK_FALSE(get_data(w)->anim.error_pulse_active);
 }

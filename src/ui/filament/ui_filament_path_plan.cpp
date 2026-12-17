@@ -25,23 +25,13 @@ namespace helix::ui::fpath {
 
 // Frame
 
-lv_color_t pulsed_error_color(const FilamentPathData& data) {
-    const lv_color_t error = data.theme.color_error;
-    if (!data.anim.error_pulse_active || data.anim.error_pulse_opa >= LV_OPA_COVER)
-        return error;
-    const float blend = (float)(LV_OPA_COVER - data.anim.error_pulse_opa) /
-                        (float)(LV_OPA_COVER - kErrorPulseOpaMin);
-    return ph_blend(error, ph_darken(error, 80), blend);
-}
-
 int32_t tube_gauge_for_spacing(int32_t space_xs) {
     return LV_MAX(3, space_xs - 3) + 2;
 }
 
 TubePalette tube_palette(const FilamentPathData& data) {
     const ThemeCache& t = data.theme;
-    TubePalette pal{t.color_idle, t.color_accent, pulsed_error_color(data), t.color_bg,
-                    t.tube_gauge};
+    TubePalette pal{t.color_idle, t.color_accent, t.color_error, t.color_bg, t.tube_gauge};
     pal.warning = t.color_warning;
     pal.homing = t.color_accent;
     return pal;
@@ -734,7 +724,7 @@ void resolve_frame_state(const FilamentPathData& data, const BaseGeometry& g, Li
     f.active_color = lv_color_hex(data.filament_color);
     f.hub_bg = theme.color_hub_bg;
     f.hub_border = theme.color_hub_border;
-    f.error_color = pulsed_error_color(data);
+    f.error_color = theme.color_error;
 
     f.output_x = f.center_x;
     if (data.topology == static_cast<int>(PathTopology::LINEAR) && data.active_slot >= 0 &&
@@ -2764,14 +2754,17 @@ void paint_box_bands(lv_layer_t* layer, const PathPlan& plan, const TubePalette&
 }
 
 void paint_sensor_marks(lv_layer_t* layer, const PathPlan& plan, FilamentPathData& data) {
-    // The homing band's pulse is a DRAW_POST ring, so the cached canvas never repaints for it.
+    // An error's band and a homing move's target pulse as DRAW_POST rings: this canvas is
+    // cached, and animation ticks never repaint it.
     for (int i = 0; i < plan.band_count; i++) {
-        if (plan.bands[i].state == BandState::Homing) {
-            data.hits.homing_mark = {(int32_t)std::lround(plan.bands[i].at.x),
-                                     (int32_t)std::lround(plan.bands[i].at.y)};
-            data.hits.homing_mark_valid = true;
-            break;
-        }
+        const BandState state = plan.bands[i].state;
+        if ((state != BandState::Error && state != BandState::Homing) ||
+            data.hits.pulse_mark_count >= HitRects::kMaxPulseMarks)
+            continue;
+        HitRects::PulseMark& mark = data.hits.pulse_marks[data.hits.pulse_mark_count++];
+        mark.at = {(int32_t)std::lround(plan.bands[i].at.x),
+                   (int32_t)std::lround(plan.bands[i].at.y)};
+        mark.error = state == BandState::Error;
     }
     const SensorBand* conflict = nullptr;
     for (int i = 0; i < plan.band_count && !conflict; i++) {

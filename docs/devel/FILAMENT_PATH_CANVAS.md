@@ -492,7 +492,7 @@ which lanes show one (none for an empty lane) are the unit view's: FILAMENT_MANA
   `marked_band_state()` refines `band_state()` per band: an error stays, then Conflict (the
   warning color, with a "!" beside it whose tap target is `HitRects::sensor_mark`), Homing (the
   accent, ringed in DRAW_POST by `draw_glow_rings()` at the error pulse's opacity, from
-  `HitRects::homing_mark`, so the cached canvas never repaints for it), Disabled (most of the
+  `HitRects::pulse_marks`, so the cached canvas never repaints for it), Disabled (most of the
   way to the background). The extruder entry and toolhead sensors share the toolhead band; the
   downstream one speaks for it.
 - **Paint.** `coalesce()` joins adjacent painted segments with equal styles into
@@ -635,6 +635,11 @@ transition, error pulse, heat pulse, flow, output-X slide). Each ticks
 (`render_animation_overlay()`) reads `AnimState` and paints on top of the cached
 canvas:
 
+- **Pulse rings**: the error pulse rings each band recorded in `HitRects::pulse_marks` by
+  `paint_sensor_marks()`: an error's band in the error color, a homing move's target in the
+  accent (`draw_glow_rings()`). The tubes and bands themselves stay in the cached canvas at
+  their static colors; a pulse that recolored them would freeze at whatever shade the last
+  repaint caught.
 - **Flow chevrons**: `chevrons_along()` (`filament_path_geometry.h`) placing
   chevrons along the cached `path_cache`, sized from the tube gauge, pointing
   the way the filament travels, at an animated phase. They run during a

@@ -1013,7 +1013,7 @@ void render_overlay_content(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* 
     lv_obj_get_coords(obj, &coords);
     data->hits.origin = {coords.x1, coords.y1};
     data->hits.sensor_mark_valid = false;
-    data->hits.homing_mark_valid = false;
+    data->hits.pulse_mark_count = 0;
     if (data->topology == static_cast<int>(PathTopology::MIXED)) {
         render_mixed(obj, layer, data);
     } else if (data->topology == static_cast<int>(PathTopology::PARALLEL)) {
@@ -1037,13 +1037,16 @@ void render_animation_overlay(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData
         // MIXED animates only a lane the unit moves on its own.
         draw_lane_motion(obj, layer, *data, false);
     }
-    if (data->hits.homing_mark_valid && data->anim.error_pulse_active) {
+    if (data->anim.error_pulse_active && data->hits.pulse_mark_count > 0) {
         lv_area_t coords;
         lv_obj_get_coords(obj, &coords);
-        draw_glow_rings(layer, data->hits.homing_mark.x + coords.x1 - data->hits.origin.x,
-                        data->hits.homing_mark.y + coords.y1 - data->hits.origin.y,
-                        data->theme.sensor_radius, data->theme.color_accent,
-                        data->anim.error_pulse_opa);
+        for (int i = 0; i < data->hits.pulse_mark_count; i++) {
+            const HitRects::PulseMark& mark = data->hits.pulse_marks[i];
+            draw_glow_rings(layer, mark.at.x + coords.x1 - data->hits.origin.x,
+                            mark.at.y + coords.y1 - data->hits.origin.y, data->theme.sensor_radius,
+                            mark.error ? data->theme.color_error : data->theme.color_accent,
+                            data->anim.error_pulse_opa);
+        }
     }
 }
 

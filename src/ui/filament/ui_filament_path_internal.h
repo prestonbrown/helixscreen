@@ -283,8 +283,14 @@ struct HitRects {
     bool offpage_valid[2] = {};
     lv_area_t sensor_mark = {0, 0, 0, 0}; ///< the "!" beside a sensor that contradicts the path
     bool sensor_mark_valid = false;
-    lv_point_t homing_mark = {0, 0}; ///< the band a homing move seeks, ringed by a pulse
-    bool homing_mark_valid = false;
+    /// A band the pulse rings in DRAW_POST: an error's, or the one a homing move seeks.
+    struct PulseMark {
+        lv_point_t at = {0, 0};
+        bool error = false; ///< ringed in the error color, else the accent
+    };
+    static constexpr int kMaxPulseMarks = 4;
+    PulseMark pulse_marks[kMaxPulseMarks] = {};
+    int pulse_mark_count = 0;
     lv_point_t origin = {0, 0}; ///< Widget's top-left when the rects were recorded
 };
 

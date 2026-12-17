@@ -759,11 +759,9 @@ struct TubePalette {
     lv_color_t idle_wall, accent, error, bg;
     int32_t gauge;
     lv_color_t warning = lv_color_make(0, 0, 0); ///< a conflicting sensor's band
-    lv_color_t homing = lv_color_make(0, 0, 0);  ///< the accent, pulsed
+    lv_color_t homing = lv_color_make(0, 0, 0);  ///< the accent; the pulse is a DRAW_POST ring
 };
-/// The error token, blended toward its darker shade with the pulse phase.
-lv_color_t pulsed_error_color(const FilamentPathData& data);
-/// Theme walls, accent, pulsed error, background and gauge.
+/// Theme walls, accent, error, background and gauge.
 TubePalette tube_palette(const FilamentPathData& data);
 /// Halo, walls, bores, then every band not on a box edge.
 void paint_tubes(lv_layer_t* layer, const PathPlan& plan, const TubePalette& pal,
