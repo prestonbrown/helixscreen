@@ -29,6 +29,7 @@
 #include "printer_cache_registry.h"
 #include "printer_state.h"
 #include "runtime_config.h"
+#include "scope_exit.h"
 #include "src/ui/panel_widgets/dryer_model.h"
 #include "src/ui/panel_widgets/tile_sizing.h"
 #include "standalone_dryer.h"
@@ -746,6 +747,12 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
     populating_ = true;
 
     auto& widget_config = get_widget_config(panel_id);
+    // The parsed default table is ~3x its file and is wanted again only when a
+    // capability, the grid or the printer changes; between those it is read back.
+    const ScopeExit release_tables([&widget_config] {
+        if (layout_readiness() == LayoutReadiness::Ready && !widget_config.has_pending_anchors())
+            PanelWidgetConfig::release_cached_tables();
+    });
 
     // Before anything reads the entries: a live default whose capabilities
     // moved is rearranged here, and a rearrangement can keep the same widget
@@ -2177,6 +2184,8 @@ void PanelWidgetManager::setup_gate_observers(const std::string& panel_id,
     const Config* cfg = Config::get_instance();
     const std::vector<std::string> gate_names = gate_subject_names(
         *PanelWidgetConfig::load_preset_overlay(cfg ? cfg->get_preset() : std::string{}));
+    if (layout_readiness() == LayoutReadiness::Ready)
+        PanelWidgetConfig::release_cached_tables();
 
     for (const std::string& name_str : gate_names) {
         const char* name = name_str.c_str();

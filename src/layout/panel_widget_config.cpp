@@ -1026,6 +1026,11 @@ load_cached_json(ParsedFileCache& cache, const std::string& path, Interpret inte
 
 } // namespace
 
+void PanelWidgetConfig::release_cached_tables() {
+    default_table_cache().parsed.reset();
+    preset_overlay_cache().parsed.reset();
+}
+
 int PanelWidgetConfig::default_table_reads() {
     return default_table_cache().reads;
 }
