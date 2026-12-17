@@ -36,7 +36,8 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `ci/homeserver_image.sh` | CI: build the home-server image (the released desktop package), start the container once with no network, and list its tags; `release.yml`'s `homeserver-image` job |
 | `ci/ci_watch.py` | `ci-watch.yml`: rerun main's infrastructure failures once, track real ones in the one `ci-red` issue |
 | `esp32_check_asset_hash.sh` | Fails when the K-Touch app image was not built with the asset image beside it |
-| `esp32_package_release.sh` | Bundles a built K-Touch firmware into the release zip, and its over-the-air app and storage images |
+| `esp32_package_release.sh` | Bundles a built K-Touch firmware (the app and its recovery app) into the release zip, and its over-the-air main and storage images |
+| `esp32_recovery_font.py` | Writes the K-Touch recovery app's text font (`firmware/helixscreen-recovery/main/recovery_font.h`) from LVGL's unscii-8; `--check` fails on a stale header |
 | `distribution_partners.py` | Partner installers and the release assets each fetches; a release step fails on a missing one |
 | `version-compare.sh` | Semver precedence for shell consumers (`A B` prints -1/0/1) |
 | `channel-upload-guard.sh` | Which channel manifests a release may overwrite: never one backward; a following channel already ahead is skipped |

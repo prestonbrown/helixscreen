@@ -65,6 +65,8 @@ If the write fails part way, run the same command again with `-b 115200`. Newer 
 
 ## First boot: WiFi and printer setup
 
+From 1.2, a fresh install starts on a plain **WiFi setup** screen before HelixScreen itself. It works like the hotspot setup below, but asks only for your WiFi network and password: join the `HelixScreen-XXXX` network, open `http://192.168.4.1`, pick your network, enter the password and tap **Join**. The panel then starts HelixScreen on that network, and you enter your printer's address in **Settings > Connection > Host**.
+
 The K-Touch has no setup wizard. When it has no WiFi network saved, it creates its own WiFi hotspot and shows a **Set Up WiFi** message with the hotspot's name (`HelixScreen-` plus four characters, such as `HelixScreen-8CFC`) and a web address.
 
 1. On your phone or computer, join the `HelixScreen-XXXX` network. It has no password.
@@ -92,9 +94,15 @@ This writes the new firmware and keeps your WiFi network and settings. Run it fr
 
 The factory-image command from [From a terminal](#from-a-terminal-esptool) also works for an update, but the panel forgets its WiFi network, so you go through the hotspot setup again. Your other settings are kept either way.
 
+### Moving from 1.1 to 1.2
+
+HelixScreen 1.2 lays out the K-Touch's memory differently: it adds a small recovery program that installs updates and puts the panel back together when an update goes wrong. The new layout can only be written over USB, so the first 1.2 install has to be one of the USB methods above. The `@flash_args` command keeps your WiFi network and settings; the factory image and the browser flasher with **Erase device** ticked forget the WiFi network, and the panel opens the WiFi setup screen on its next start.
+
 ## Recovery
 
-If the panel will not start, or keeps restarting, erase it completely and install fresh:
+From 1.2, when HelixScreen fails to start after an update, the panel starts its recovery program on its own. It shows **Recovery** at the top, downloads the last version that worked (or the newest release) over WiFi, installs it and restarts. Leave the panel on while it shows **Do not power off**; if the power goes off anyway, it starts over on the next power-on.
+
+If the panel will not start at all, or keeps restarting, erase it completely and install fresh:
 
 ```bash
 python3 -m esptool --chip esp32s3 -p PORT erase_flash

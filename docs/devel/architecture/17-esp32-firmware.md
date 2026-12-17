@@ -360,10 +360,11 @@ healthy ten minutes.
 
 ### Image, flash and OTA
 
-`partitions.csv` is the authority: two 6.5MB OTA app slots, the 2.75MB `storage` container, the 128KB `cfg`, `nvs`,
-`otadata` and `phy_init`. `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` makes an image written to the other slot pending
-until `ota_health_confirm()` runs after the shell is built with its assets mounted, so an image that cannot reach
-its UI rolls back. Before mounting, `app_main` hashes `storage` against the asset image the app was built beside;
+`partitions.csv` is the authority: a 1.5MB recovery app in `factory` (`firmware/helixscreen-recovery`), one 11.5MB
+app slot `ota_0`, the 2.75MB `storage` container, the 128KB `cfg`, `nvs`, `otadata` and `phy_init`. The app hands
+every update to the recovery app, which installs it into `ota_0`. `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` keeps a
+newly installed app pending until `ota_health_confirm()` runs after the shell is built with its assets mounted, so
+an image that cannot reach its UI falls back to recovery, which reinstalls a working release. Before mounting, `app_main` hashes `storage` against the asset image the app was built beside;
 on a mismatch the app boots into the asset recovery screen instead of the shell
 (`firmware/helixscreen-esp32/components/helixapp/asset_recovery_esp.h`). Updates arrive over the air from the
 signed channel manifest (`docs/devel/ESP32_PORT.md`, "Over-the-air updates"), over USB, or through the

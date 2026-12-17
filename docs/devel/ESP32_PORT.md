@@ -177,7 +177,9 @@ python -m esptool --chip esp32s3 -p /dev/ttyUSB0 -b 921600 \
     --before default_reset --after hard_reset write_flash @flash_args
 ```
 
-`flash_args` writes the bootloader, partition table, `otadata`, the app at `ota_0` and the asset image. It never
+Build `firmware/helixscreen-recovery` (`idf.py build` there) before the app: the app's `flash_args` then writes
+the bootloader, partition table, `otadata`, the recovery app at `factory`, the app at `ota_0` and the asset image.
+An app build without the recovery image warns, and a board flashed without it cannot update over the air. It never
 touches `nvs` (WiFi credentials) or `cfg` (`settings.json`), so a reflash keeps the printer and the network.
 Changing `partitions.csv` needs this full USB flash; OTA cannot move partitions. The release zip
 (`scripts/esp32_package_release.sh`) carries a merged factory image that stops short of `cfg` and refuses to build
@@ -204,15 +206,29 @@ a release zip with esptool; [`../user/guide/install-esp32.md`](../user/guide/ins
 
 ## Over-the-air updates
 
-The board installs a newer release into its inactive app slot (prestonbrown/helixscreen#2221). The decisions are
-platform-free in `include/system/ota_update.h` with host tests (`[ota_update]`); the board's side is
-`components/helixapp/ota_update_esp.cpp` and `asset_recovery_esp.cpp`.
+The board has one 11.5MB app slot (`ota_0`) and a recovery app in `factory` (`firmware/helixscreen-recovery`,
+prestonbrown/helixscreen#2221). The app cannot write the slot it runs from, so the recovery app installs every
+update. The decisions are platform-free in `include/system/ota_update.h` and `include/system/recovery_plan.h` with
+host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/helixapp/ota_update_esp.cpp`,
+`asset_recovery_esp.cpp`, `components/recovery_handoff/` (shared by both apps) and the recovery project.
 
 - The channel's `manifest.json` and `.minisig` come from the plain-HTTP mirror (`CONFIG_HELIX_OTA_MIRROR_URL`,
   `dl.helixscreen.org`). The signature must verify for that channel (`release_signature`), the tag must be
   `v<version>`, and the version must be newer than the installed one; an older one needs the user's confirmation.
-- The app image (`assets["esp32-ktouch"].app`) streams into the inactive slot through an incremental SHA-256. The
-  slot becomes the boot slot only when the whole image arrived at the manifest's size and hash.
+- When the channel serves a newer release, the app writes an install request (channel, version) to NVS namespace
+  `recovery`, selects `factory` (which erases `otadata`) and restarts. Recovery checks the signed manifest again
+  with the same rules, streams the image (`assets["esp32-ktouch"].main`) into `ota_0` through an incremental
+  SHA-256, and selects `ota_0` only when the whole image arrived at the manifest's size and hash. A power cut
+  anywhere in that boots recovery again, which still holds the request and starts over.
+- The bootloader starts recovery whenever `otadata` is blank or `ota_0` fails: a start that never confirmed
+  (`ota_health_confirm()`), an app that marked itself invalid, or an image that does not verify. Recovery then
+  reinstalls: the last release it installed that confirmed, else the newest release of the saved channel, stable
+  or beta other than the one that failed, else the failed one once more, else it waits an hour and asks again.
+- Recovery joins the WiFi network the app saved (NVS `wifi`, `ssid`/`psk`). With none, it opens the
+  `HelixScreen-XXXX` access point and a form at `http://192.168.4.1`, saves the network the board joins, and the app
+  then starts with it. The first boot after a fresh install does this before the app starts.
+- Its screen is a 1-bit canvas in internal RAM fed from the panel's bounce interrupt, so it stays steady through
+  flash writes; no LVGL, no touch.
 - The asset partition has no twin. The first boot of the new app finds the old assets, shows the recovery screen
   and fetches the asset image its build recorded, writing the partition's header sector last so an interrupted
   write never mounts. Once written, the recovery mounts them and boots the app in the same run (a restart would
