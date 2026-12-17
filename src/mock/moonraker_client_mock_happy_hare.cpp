@@ -13,6 +13,7 @@
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
+#include "runtime_config.h"
 
 #include <spdlog/spdlog.h>
 
@@ -226,8 +227,10 @@ json HappyHareSim::status() const {
         {"action", action_},
         {"bowden_progress", bowden_progress_},
         {"has_bypass", true},
-        {"num_toolchanges", 0},
-        {"slicer_tool_map", {{"total_toolchanges", nullptr}}},
+        {"num_toolchanges", num_toolchanges_},
+        {"slicer_tool_map",
+         {{"total_toolchanges",
+           total_toolchanges_ >= 0 ? nlohmann::json(total_toolchanges_) : nlohmann::json()}}},
         {"ttg_map", ttg_map_},
         {"endless_spool_groups", endless_spool_groups_},
         {"endless_spool_enabled", endless_spool_enabled_},
@@ -403,6 +406,10 @@ void HappyHareSim::apply(const HappyHareStep& step, bool last) {
     action_ = step.action;
     filament_pos_ = step.filament_pos;
     bowden_progress_ = step.bowden_progress;
+    // Happy Hare counts a change once it completes.
+    if (last && next_tool_ >= 0) {
+        ++num_toolchanges_;
+    }
     next_tool_ = step.next_tool;
     gate_ = step.gate;
     tool_ = step.tool;
@@ -423,6 +430,24 @@ void HappyHareSim::load_tool_now(int tool) {
     tool_ = tool;
     filament_pos_ = kPosLoaded;
     action_ = "Idle";
+}
+
+void HappyHareSim::begin_print(int total_toolchanges) {
+    total_toolchanges_ = total_toolchanges;
+    num_toolchanges_ = tool_ >= 0 && filament_pos_ == kPosLoaded ? 1 : 0;
+}
+
+int HappyHareSim::next_print_tool() const {
+    const int tools = static_cast<int>(ttg_map_.size());
+    for (int i = 1; i < tools; ++i) {
+        const int tool = (std::max(tool_, 0) + i) % tools;
+        const int gate = gate_for_tool(tool);
+        if (gate >= 0 && gate < static_cast<int>(gates_.size()) &&
+            gates_[static_cast<size_t>(gate)].status != 0) {
+            return tool;
+        }
+    }
+    return -1;
 }
 
 HappyHareReply HappyHareSim::gate_map(const std::string& gcode) {
@@ -889,6 +914,46 @@ void MoonrakerClientMock::Impl::happy_hare_load_tool_now(int tool) {
         hh_sim_->load_tool_now(tool);
     }
     dispatch_status_update({{"mmu", happy_hare_mmu_frame()}});
+}
+
+namespace {
+/// Tool changes the auto print plays after its first tool, evenly through the print.
+constexpr int kHappyHarePrintChanges = 4;
+} // namespace
+
+void MoonrakerClientMock::Impl::happy_hare_begin_print() {
+    hh_print_changes_issued_.store(-1);
+    if (!happy_hare_drives() || !get_runtime_config()->mock_auto_start_print) {
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lock(hh_mutex_);
+        hh_sim_->begin_print(kHappyHarePrintChanges + 1);
+    }
+    hh_print_changes_issued_.store(0);
+    dispatch_status_update({{"mmu", happy_hare_mmu_frame()}});
+}
+
+void MoonrakerClientMock::Impl::service_happy_hare_toolchanges() {
+    const int issued = hh_print_changes_issued_.load();
+    if (issued < 0 || issued >= kHappyHarePrintChanges ||
+        print_progress_.load() < static_cast<double>(issued + 1) / (kHappyHarePrintChanges + 1)) {
+        return;
+    }
+    int tool = -1;
+    {
+        std::lock_guard<std::mutex> lock(hh_mutex_);
+        if (hh_sim_->busy()) {
+            return;
+        }
+        tool = hh_sim_->next_print_tool();
+    }
+    hh_print_changes_issued_.store(issued + 1);
+    if (tool >= 0) {
+        const std::string command = "T" + std::to_string(tool); // DISPLAY_NUMBERING_OK: G-code
+        hh_print_lifetime_.token().defer("MoonrakerClientMock::happy_hare_print_toolchange",
+                                         [this, command]() { gcode_happy_hare(command); });
+    }
 }
 
 MoonrakerClientMock::Impl::GcodeResult

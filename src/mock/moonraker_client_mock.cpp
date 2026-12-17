@@ -1875,6 +1875,7 @@ bool MoonrakerClientMock::Impl::start_print_internal(const std::string& filename
             happy_hare_load_tool_now(dominant);
         }
     }
+    happy_hare_begin_print();
 
     // Set temperature targets for preheat
     double nozzle_target, bed_target;
@@ -2331,6 +2332,7 @@ void MoonrakerClientMock::Impl::advance_print_progress(double dt_simulated) {
 
 void MoonrakerClientMock::Impl::step_printing(double dt_simulated) {
     advance_print_progress(dt_simulated);
+    service_happy_hare_toolchanges();
     service_pa_tower();
     service_respond_markers();
     if (print_progress_.load() >= 1.0) {

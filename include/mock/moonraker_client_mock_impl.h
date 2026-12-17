@@ -1039,6 +1039,11 @@ class MoonrakerClientMock::Impl {
     [[nodiscard]] nlohmann::json happy_hare_config_sections() const;
     /// A print's starting tool, loaded at once (no-op unless Happy Hare runs).
     void happy_hare_load_tool_now(int tool);
+    /// A print starts: under HELIX_MOCK_AUTO_PRINT the sim expects kHappyHarePrintChanges
+    /// changes after the first tool and plays them through the print (service below).
+    void happy_hare_begin_print();
+    /// Issue the print's next T<n> once progress reaches its share of the print.
+    void service_happy_hare_toolchanges();
     /// HELIX_MOCK_OPENAMS_UNITS=shared: an AMS HT and an AMS 2 Pro on one lane.
     [[nodiscard]] static bool openams_shared_lane_units();
     /// HELIX_MOCK_OPENAMS_UNITS=two_lanes: that pair on lane `fps`, two AMS 2 Pro on `fps2`.
@@ -2246,6 +2251,11 @@ class MoonrakerClientMock::Impl {
 
     bool mmu_enabled_{true};                            ///< MMU available (default true)
     std::unique_ptr<helix::mock::HappyHareSim> hh_sim_; ///< Happy Hare's state, behind hh_mutex_
+    /// The auto print's tool changes issued so far; -1 when this print plays none.
+    std::atomic<int> hh_print_changes_issued_{-1};
+    /// The print's T<n> runs on the main thread (its steps are LVGL timers); a mock
+    /// destroyed first drops it.
+    helix::AsyncLifetimeGuard hh_print_lifetime_;
     mutable std::mutex hh_mutex_;
     /// The move the script being run started. Behind hh_mutex_.
     std::shared_ptr<HappyHareMoveWait> hh_started_move_;

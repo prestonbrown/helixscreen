@@ -1083,3 +1083,24 @@ TEST_CASE("Happy Hare mock: next_tool names the tool for the whole change, then 
     }
     CHECK(sim.status()["tool"] == 2);
 }
+
+TEST_CASE("Happy Hare mock: a print counts its tool changes against the slicer's total",
+          "[ams][mock][happy_hare][toolchange]") {
+    helix::mock::HappyHareSim sim(4, "");
+    REQUIRE(sim.status()["slicer_tool_map"]["total_toolchanges"].is_null());
+    sim.begin_print(5);
+    // The tool already loaded is the print's first change.
+    CHECK(sim.status()["num_toolchanges"] == 1);
+    CHECK(sim.status()["slicer_tool_map"]["total_toolchanges"] == 5);
+
+    // From T2 the next change skips gate 3, which is empty, and wraps to T0.
+    const auto change_to = [&](int tool) {
+        const helix::mock::HappyHareReply reply = sim.command("T" + std::to_string(tool));
+        REQUIRE(reply.error.empty());
+        for (size_t i = 0; i < reply.steps.size(); ++i)
+            sim.apply(reply.steps[i], i + 1 == reply.steps.size());
+    };
+    change_to(2);
+    CHECK(sim.status()["num_toolchanges"] == 2);
+    CHECK(sim.next_print_tool() == 0);
+}

@@ -104,6 +104,12 @@ class HappyHareSim {
     /// The print's starting tool, selected and loaded in one go, the way a print's
     /// first T<n> leaves the MMU before the status reaches the screen.
     void load_tool_now(int tool);
+    /// A print starts with @p total_toolchanges expected (the slicer's count, the first
+    /// tool's load among them): the loaded tool, if any, is change 1.
+    void begin_print(int total_toolchanges);
+    /// The tool a print changes to next: the first after the current one whose gate holds
+    /// filament, -1 when no other does.
+    [[nodiscard]] int next_print_tool() const;
     /// @p gate ran out at its entry sensor mid print with no alternative gate: the print
     /// pauses locked with Happy Hare 4.2's reason, the gate selected and reading empty.
     void prep_runout(int gate);
@@ -176,6 +182,8 @@ class HappyHareSim {
     bool homed_ = true;   ///< is_homed: MMU_MOTORS_OFF loses the selector's position
     int bowden_progress_ = -1;
     int next_tool_ = -1;
+    int num_toolchanges_ = 0;
+    int total_toolchanges_ = -1; ///< -1: the slicer named none (published as null)
     bool sync_feedback_enabled_ = true;
     bool fan_enabled_ = true;
     int fan_mode_ = 2; ///< MMU_FAN FAN_FORCED: 0 off, 1 on, 2 auto
