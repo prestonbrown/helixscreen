@@ -88,14 +88,16 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
                             public helix::IClogDetectionConfig,
                             public helix::INextSpoolAssign,
                             public helix::IFirmwarePromptDedup,
-                            public helix::IUnitLink,
 #if HELIX_HAS_PATH_SENSORS
                             public helix::IPathSensors,
 #endif
 #if HELIX_HAS_AMS_STATISTICS
                             public helix::IAmsStatistics,
 #endif
-                            public helix::IPauseDeadlines {
+#if HELIX_HAS_PAUSE_COUNTDOWN
+                            public helix::IPauseDeadlines,
+#endif
+                            public helix::IUnitLink {
   public:
     // PRIVATE namespace: lane_data belongs to the Happy Hare plugin, same as
     // AFC. See AmsBackendAfc for the full rationale. Listed in
@@ -131,9 +133,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
             return static_cast<helix::IAmsStatistics*>(this);
         }
 #endif
+#if HELIX_HAS_PAUSE_COUNTDOWN
         if (tag == helix::type_tag<helix::IPauseDeadlines>()) {
             return static_cast<helix::IPauseDeadlines*>(this);
         }
+#endif
         return AmsSubscriptionBackend::capability(tag);
     }
 
@@ -418,8 +422,10 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     [[nodiscard]] helix::AmsStatistics get_statistics() const override;
     AmsError reset_counter(const std::string& id) override;
 #endif
+#if HELIX_HAS_PAUSE_COUNTDOWN
     // Pause deadlines (printer.mmu, 4.3)
     [[nodiscard]] helix::PauseCountdown get_pause_countdown() const override;
+#endif
 
     // Dryer support (v4 - KMS/EMU hardware with heaters)
     [[nodiscard]] DryerInfo get_dryer_info(int unit = 0) const override;
@@ -1059,9 +1065,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// What to do next about reason_for_pause_ (pause_hint, v4.2+); empty
     /// whenever reason_for_pause_ is.
     std::string pause_hint_;
+#if HELIX_HAS_PAUSE_COUNTDOWN
     /// A pause's deadlines on Klipper's reactor clock (4.3); nullopt when not counting.
     std::optional<double> hotend_off_time_;
     std::optional<double> idle_timeout_time_;
+#endif
 #if HELIX_HAS_AMS_STATISTICS
     /// The statistics entries of save_variables as last published, read against
     /// machine_units_ when asked, since the units may arrive after them.

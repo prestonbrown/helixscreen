@@ -1,6 +1,9 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#if HELIX_HAS_PAUSE_COUNTDOWN // the whole file: the firmware links a stub that keeps the line
+                              // hidden
+
 #include "ui_ams_pause_countdown.h"
 
 #include "ams_backend.h"
@@ -84,3 +87,5 @@ void ams_pause_countdown_refresh() {
 }
 
 } // namespace helix::ui
+
+#endif // HELIX_HAS_PAUSE_COUNTDOWN

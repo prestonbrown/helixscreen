@@ -114,6 +114,7 @@ struct AmsStatistics {
                                                            const AmsStatistics& now);
 #endif
 
+#if HELIX_HAS_PAUSE_COUNTDOWN
 /// Deadlines a paused filament system holds, as whole seconds left when asked.
 struct PauseCountdown {
     std::optional<int> heater_off_s;   ///< Until the paused extruder's heater goes off
@@ -127,5 +128,6 @@ struct PauseCountdown {
 /// The line a paused print shows: "Heater off in 9:59" while the heater is still
 /// on, then "Idle timeout in 19:50:01"; empty when nothing counts down.
 [[nodiscard]] std::string pause_countdown_text(const PauseCountdown& countdown);
+#endif
 
 } // namespace helix

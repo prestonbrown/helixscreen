@@ -969,12 +969,14 @@ MmuStatusDelta parse_mmu_status(const nlohmann::json& mmu) {
     }
 #endif
 
+#if HELIX_HAS_PAUSE_COUNTDOWN
     for (auto [key, field] : {std::pair{"hotend_off_time", &MmuStatusDelta::hotend_off_time},
                               std::pair{"idle_timeout_time", &MmuStatusDelta::idle_timeout_time}}) {
         if (const auto* v = json_util::find_member(mmu, key)) {
             d.*field = v->is_number() ? std::optional<double>(v->get<double>()) : std::nullopt;
         }
     }
+#endif
 
     if (auto* it = helix::json_util::find_array(mmu, "drying")) {
         std::vector<std::optional<DryingCycle>> cycles;

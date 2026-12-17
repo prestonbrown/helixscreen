@@ -430,3 +430,34 @@ bool gcode_viewer_adopt_handoff(lv_obj_t*, const std::string&, std::string*) {
 void gcode_viewer_discard_handoff() {}
 } // namespace helix::ui
 #endif // !HELIX_HAS_GCODE_VIEWER
+
+// ===========================================================================
+// The pause countdown (HELIX_HAS_PAUSE_COUNTDOWN=0): AMS display polish kept off
+// the image for size. Its two subjects still register, empty and 0, so the
+// pause_countdown_line the paused print card and the fault dialogs carry stays
+// hidden.
+// ===========================================================================
+#if !HELIX_HAS_PAUSE_COUNTDOWN
+#include "ui_ams_pause_countdown.h"
+
+#include "core/subject.h"
+#include "subject_managed_panel.h"
+#include "widget_subjects.h"
+namespace helix::ui {
+namespace {
+helix::Subject s_pause_countdown{};
+char s_pause_countdown_buf[8] = {};
+helix::Subject s_pause_countdown_shown{};
+helix::WidgetSubjects s_pause_countdown_subjects{"AmsPauseCountdownSubjects"};
+} // namespace
+void ams_pause_countdown_init_subjects() {
+    s_pause_countdown_subjects.ensure_init([] {
+        UI_MANAGED_SUBJECT_STRING(s_pause_countdown, s_pause_countdown_buf, "",
+                                  "ams_pause_countdown", s_pause_countdown_subjects);
+        UI_MANAGED_SUBJECT_INT(s_pause_countdown_shown, 0, "ams_pause_countdown_shown",
+                               s_pause_countdown_subjects);
+    });
+}
+void ams_pause_countdown_refresh() {}
+} // namespace helix::ui
+#endif // !HELIX_HAS_PAUSE_COUNTDOWN

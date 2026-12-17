@@ -35,6 +35,7 @@ class IAmsStatistics {
     ~IAmsStatistics() = default;
 };
 
+#if HELIX_HAS_PAUSE_COUNTDOWN
 class IPauseDeadlines {
   public:
     /// Time left on a pause's deadlines, read at the moment of the call; empty
@@ -44,5 +45,6 @@ class IPauseDeadlines {
   protected:
     ~IPauseDeadlines() = default;
 };
+#endif
 
 } // namespace helix
