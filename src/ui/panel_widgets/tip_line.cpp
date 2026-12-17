@@ -193,7 +193,16 @@ void TipLine::fit_title_font() {
     auto* container = lv_obj_get_parent(label_);
     const int32_t pad_v = lv_obj_get_style_pad_top(container, LV_PART_MAIN) +
                           lv_obj_get_style_pad_bottom(container, LV_PART_MAIN);
-    const int32_t max_h = std::max<int32_t>(0, box_h_ - pad_v);
+    // The box is the tile's model of the slot; the slot flex laid out is the
+    // truth, and a title capped to the model overruns a slot that came out shorter.
+    int32_t box_h = box_h_;
+    if (root_) {
+        lv_obj_update_layout(root_);
+        const int32_t laid_out = lv_obj_get_content_height(root_);
+        if (laid_out > 0)
+            box_h = std::min(box_h, laid_out);
+    }
+    const int32_t max_h = std::max<int32_t>(0, box_h - pad_v);
     lv_obj_set_style_max_height(label_, max_h, 0);
     const lv_font_t* font = theme_manager_get_font(compact_ ? "font_body" : "font_heading");
     if (!font)
