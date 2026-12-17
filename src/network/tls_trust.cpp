@@ -406,7 +406,7 @@ namespace {
 
 /// The CA bundle parses into several hundred kB of X509 objects, and our servers are
 /// called a few times an hour, so the context lives only while a request holds it.
-std::shared_ptr<void> trusted_ctx() {
+detail::SharedCtx& shared_trusted_ctx() {
     static detail::SharedCtx shared([]() -> void* {
         static std::atomic<bool> reported{false};
         const bool first = !reported.exchange(true);
@@ -425,10 +425,20 @@ std::shared_ptr<void> trusted_ctx() {
             spdlog::debug("[TLS] Loading CA store {}", where);
         return make_client_ctx(store);
     });
-    return shared.acquire();
+    return shared;
+}
+
+std::shared_ptr<void> trusted_ctx() {
+    return shared_trusted_ctx().acquire();
 }
 
 } // namespace
+
+TrustSession::TrustSession() : lease_(trusted_ctx()) {}
+
+int detail::trusted_ctx_builds() {
+    return shared_trusted_ctx().builds();
+}
 
 HttpResponsePtr trusted_request(const HttpRequestPtr& req, TransferFailure* failure,
                                 size_t max_body_bytes) {

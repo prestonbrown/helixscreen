@@ -94,6 +94,19 @@ constexpr size_t kNoBodyLimit = SIZE_MAX;
 HttpResponsePtr trusted_request(const HttpRequestPtr& req, TransferFailure* failure = nullptr,
                                 size_t max_body_bytes = kNoBodyLimit);
 
+/// Keeps the verifying context alive for a flow of several requests (an update check,
+/// a download with a mirror to fall back on), so the CA store loads once for all of
+/// them instead of once per request. Any thread; the context goes with the last holder.
+class TrustSession {
+  public:
+    TrustSession();
+    TrustSession(const TrustSession&) = delete;
+    TrustSession& operator=(const TrustSession&) = delete;
+
+  private:
+    std::shared_ptr<void> lease_;
+};
+
 /// How long a trusted_download() response may go without a byte before it fails.
 constexpr int kDownloadIdleTimeoutMs = 60 * 1000;
 
@@ -140,6 +153,9 @@ class SharedCtx {
     std::weak_ptr<void> live_;
     int builds_ = 0;
 };
+
+/// How many verifying contexts trusted_request() / trusted_download() have built.
+int trusted_ctx_builds();
 
 /// `location` from a redirect response, resolved against the URL that returned it.
 std::string resolve_location(const std::string& current_url, const std::string& location);

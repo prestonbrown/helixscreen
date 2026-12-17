@@ -373,6 +373,27 @@ TEST_CASE("a shared context is freed between requests and still verifies when re
     CHECK_FALSE(detail::trusted_request(get(evil.url("/payload")), second.get()));
 }
 
+TEST_CASE("a trust session loads the CA store once for every request it spans", "[tls]") {
+    REQUIRE_FALSE(find_ca_store().empty());
+    TestCert self_signed("IP:127.0.0.1");
+    TlsServer server(self_signed,
+                     [](const std::string&, const std::string&) { return ok_response("x"); });
+
+    int before = detail::trusted_ctx_builds();
+    {
+        helix::tls::TrustSession session;
+        for (int i = 0; i < 3; ++i)
+            CHECK_FALSE(helix::tls::trusted_request(get(server.url("/manifest"))));
+    }
+    CHECK(detail::trusted_ctx_builds() == before + 1);
+
+    // Without one, each request loads its own.
+    before = detail::trusted_ctx_builds();
+    CHECK_FALSE(helix::tls::trusted_request(get(server.url("/manifest"))));
+    CHECK_FALSE(helix::tls::trusted_request(get(server.url("/manifest"))));
+    CHECK(detail::trusted_ctx_builds() == before + 2);
+}
+
 TEST_CASE("trusted_download refuses a server the CA store does not trust", "[tls]") {
     REQUIRE_FALSE(find_ca_store().empty());
     TempDir dir;
