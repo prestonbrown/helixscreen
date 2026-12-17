@@ -104,7 +104,11 @@ std::optional<int> whole_seconds_left(std::optional<double> left) {
     if (!left) {
         return std::nullopt;
     }
-    return std::max(0, static_cast<int>(std::ceil(*left)));
+    const int seconds = static_cast<int>(std::ceil(*left));
+    if (seconds <= 0) {
+        return std::nullopt;
+    }
+    return seconds;
 }
 
 std::string pause_countdown_text(const PauseCountdown& countdown) {

@@ -7,6 +7,7 @@
 #include "json_fwd.h"
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -36,5 +37,14 @@ struct StatisticsContext {
 /// The AFC_CHANGE_BLADE command that resets blade counter @p id; empty for an id
 /// that names no extruder AFC can be told about.
 [[nodiscard]] std::string counter_reset_gcode(const std::string& id);
+
+/// Counters reset on the printer whose zeroed count AFC has not yet written to
+/// afc_stats (it queues that write to a background thread): id -> the count cleared.
+using PendingResets = std::map<std::string, int64_t>;
+
+/// Shows each counter in @p pending at 0 while @p stats still reads the count the
+/// reset cleared or more; once it reads less, AFC has written the reset and the
+/// entry is dropped.
+void hold_pending_resets(AmsStatistics& stats, PendingResets& pending);
 
 } // namespace helix::afc

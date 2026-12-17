@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The countdown a paused filament system shows: "Heater off in 4:59", then
+     "Idle timeout in 12:00". Takes no room while no countdown runs. The text and
+     its visibility come from ui_ams_pause_countdown.cpp. -->
+<component>
+  <view extends="text_small" width="100%" bind_text="ams_pause_countdown" style_text_color="#warning" long_mode="wrap">
+    <bind_flag_if_eq subject="ams_pause_countdown_shown" flag="hidden" ref_value="0"/>
+  </view>
+</component>

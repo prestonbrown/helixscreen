@@ -120,7 +120,8 @@ struct PauseCountdown {
     std::optional<int> idle_timeout_s; ///< Until Klipper's idle timeout fires
 };
 
-/// Whole seconds left from seconds-until-deadline @p left, floored at 0; nullopt stays nullopt.
+/// Whole seconds left from seconds-until-deadline @p left, rounded up; nullopt once the
+/// deadline has passed, so a firmware slow to clear it never shows a countdown stuck at 0:00.
 [[nodiscard]] std::optional<int> whole_seconds_left(std::optional<double> left);
 
 /// The line a paused print shows: "Heater off in 9:59" while the heater is still

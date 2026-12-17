@@ -389,6 +389,9 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// fold its tag reader objects into lane_tag(), and hand its status object to
     /// handle_status(). Any other shape is ignored.
     void handle_status_update(const nlohmann::json& notification);
+    /// Same, for a frame that came in at @p arrived on the local monotonic clock.
+    void handle_status_update(const nlohmann::json& notification,
+                              helix::ReactorClock::LocalClock::time_point arrived);
 
     /// The name a tag reader reports @p slot_index's lane by (SPEC.md §2.4:
     /// lanes named as the producer names them); empty when the lane has none.
@@ -406,7 +409,9 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// it arrives, so a deadline Klipper publishes (a dryer's end, a pause's heater
     /// off) counts down between frames. Guarded by mutex_.
     helix::ReactorClock reactor_clock_;
-    /// The local monotonic clock reactor_clock_ reads; replaceable for a test.
+    /// The local monotonic clock reactor_clock_ reads. start() hands a copy to the
+    /// WebSocket callback, which stamps each frame's arrival with it, so a test
+    /// replaces it before start().
     std::function<helix::ReactorClock::LocalClock::time_point()> local_clock_ = [] {
         return helix::ReactorClock::LocalClock::now();
     };

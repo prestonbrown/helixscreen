@@ -242,7 +242,9 @@ Statistics screen opens, after a blade reset and once when each print ends. `afc
 - per extruder, `<extruder>.cut.cut_total_since_changed`: the blade counter, limit
   `[AFC] tool_cut_threshold` (default 10000) from `configfile.settings`, approaching from
   1000 cuts before it and over at it, as AFC warns. **Reset** sends
-  `AFC_CHANGE_BLADE EXTRUDER=<extruder>`;
+  `AFC_CHANGE_BLADE EXTRUDER=<extruder>`. AFC answers before its database writer thread
+  stores the zero, so the counter reads 0 at once and stays there until a fetch reads
+  less than the count it cleared (`afc::hold_pending_resets`);
 - toolchange counts: `extruder.change_count.{total, tool_load, tool_unload}` for the first
   extruder, `<extruder>.cut.{total, ...}` for the others (AFC_extruder.py files them there),
   the top-level `cut` / `toolchange_count` on an AFC that has not moved them yet;

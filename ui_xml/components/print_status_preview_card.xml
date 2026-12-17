@@ -210,12 +210,9 @@
         <bind_flag_if_eq subject="print_pause_reason_visible" flag="hidden" ref_value="0"/>
       </text_small>
       <!-- A filament system's pause deadline: when the paused heater turns off. -->
-      <text_small name="paused_countdown"
-                  width="100%" bind_text="ams_pause_countdown" long_mode="wrap" style_text_align="center"
-                  style_text_color="#warning" style_bg_color="#card_bg" style_bg_opa="180" style_radius="#space_sm"
-                  style_pad_all="#space_xs">
-        <bind_flag_if_eq subject="ams_pause_countdown_shown" flag="hidden" ref_value="0"/>
-      </text_small>
+      <pause_countdown_line name="paused_countdown"
+                            style_text_align="center" style_bg_color="#card_bg" style_bg_opa="180"
+                            style_radius="#space_sm" style_pad_all="#space_xs"/>
     </lv_obj>
 
     <!-- Metadata strip - the second (content-sized) child of thumbnail_section's
