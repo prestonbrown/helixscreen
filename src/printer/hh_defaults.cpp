@@ -69,8 +69,6 @@ constexpr DeviceActionRow kHhActions[] = {
     {.id = "servo_up", .label = TR_NOOP("Servo Up"), .section = "maintenance", .type = ActionType::BUTTON},
     {.id = "servo_move", .label = TR_NOOP("Servo Move"), .section = "maintenance", .type = ActionType::BUTTON},
     {.id = "servo_down", .label = TR_NOOP("Servo Down"), .section = "maintenance", .type = ActionType::BUTTON},
-    {.id = "reset_servo_counter", .label = TR_NOOP("Reset Servo Counter"), .section = "maintenance", .type = ActionType::BUTTON},
-    {.id = "reset_blade_counter", .label = TR_NOOP("Reset Blade Counter"), .section = "maintenance", .type = ActionType::BUTTON},
 };
 // clang-format on
 

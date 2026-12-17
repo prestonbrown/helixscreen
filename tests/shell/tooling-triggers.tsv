@@ -68,7 +68,7 @@ tests/shell/test_double_binds_gate.bats	scripts/scan_double_binds.py scripts/sta
 tests/shell/test_duplicate_xml_names_gate.bats	scripts/check_duplicate_xml_names.py scripts/source_strip.py scripts/staged_content.py
 tests/shell/test_env_file_vars_are_live.bats	scripts/code_lint.sh
 tests/shell/test_esp32_app_srcs_gate.bats	Makefile firmware/helixscreen-esp32/components/helixapp/app_srcs.cmake include/helix_features.h scripts/check_esp32_app_srcs.py scripts/qc/esp32_app_srcs.sh src/printer/ams_backend_mock.cpp
-tests/shell/test_esp32_build_debug_heap.bats	scripts/esp32_build_debug_heap.sh scripts/helix-claim scripts/lib/build_hosts.sh scripts/lib/mem_available.sh scripts/pool-docker.sh
+tests/shell/test_esp32_build_debug_heap.bats	scripts/build-dir-mount.sh scripts/esp32_build_debug_heap.sh scripts/helix-claim scripts/lib/build_hosts.sh scripts/lib/mem_available.sh scripts/pool-docker.sh
 tests/shell/test_esp32_pack_assets_ci.bats	tests/python/test_esp32_pack_assets.py
 tests/shell/test_head_labels_gate.bats	scripts/check_head_labels.py scripts/qc/head_labels.sh scripts/quality-checks.sh scripts/source_strip.py scripts/staged_content.py
 tests/shell/test_mdi_icon_gates.bats	scripts/verify_mdi_codepoints.py scripts/validate_icon_fonts.sh scripts/font_cmap_codepoints.py

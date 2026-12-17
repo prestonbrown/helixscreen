@@ -43,14 +43,21 @@
   <translation tag="%dm %02ds" en="%dm %02ds"/>
   <translation tag="%ds" en="%ds"/>
   <translation tag="%lu days ago" en="%lu days ago"/>
+  <translation tag="%lu disabled" en="%lu disabled"/>
   <translation tag="%lu hours ago" en="%lu hours ago"/>
   <translation tag="%lu min ago" en="%lu min ago"/>
+  <translation tag="%lu sensor" en="%lu sensor"/>
+  <translation tag="%lu sensors" en="%lu sensors"/>
   <translation tag="%s Dryer" en="%s Dryer"/>
   <translation tag="%s Filament" en="%s Filament"/>
   <translation tag="%s Humidity" en="%s Humidity"/>
+  <translation tag="%s entry" en="%s entry"/>
+  <translation tag="%s exit" en="%s exit"/>
   <translation tag="%s has about %.0fg but %s needs about %.0fg. Start anyway?" en="%s has about %.0fg but %s needs about %.0fg. Start anyway?"/>
   <translation tag="%s has no lane assigned. Pick one before printing." en="%s has no lane assigned. Pick one before printing."/>
   <translation tag="%s needs filament in %s, which is empty — this print will run out." en="%s needs filament in %s, which is empty — this print will run out."/>
+  <translation tag="%s reads empty, but the filament should be past it." en="%s reads empty, but the filament should be past it."/>
+  <translation tag="%s sees filament the system does not expect there." en="%s sees filament the system does not expect there."/>
   <translation tag="%s unsaved" en="%s unsaved"/>
   <translation tag="%s uses %s, which has filament but no material set — the printer will not start until you set it." en="%s uses %s, which has filament but no material set — the printer will not start until you set it."/>
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." en="%s uses %s, which has filament but no material set. A calibration this print runs needs it."/>
@@ -62,6 +69,7 @@
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" en="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?"/>
   <translation tag="(Auto: {})" en="(Auto: {})"/>
   <translation tag="(Empty)" en="(Empty)"/>
+  <translation tag="(best {})" en="(best {})"/>
   <translation tag="(different grade)" en="(different grade)"/>
   <translation tag="(incompatible)" en="(incompatible)"/>
   <translation tag="(multi-tool)" en="(multi-tool)"/>
@@ -315,6 +323,7 @@
   <translation tag="ASA" en="ASA"/>
   <translation tag="AUTO FANS" en="AUTO FANS"/>
   <translation tag="AUTO STATE" en="AUTO STATE"/>
+  <translation tag="AVERAGE SWAP TIME" en="AVERAGE SWAP TIME"/>
   <translation tag="Abort" en="Abort"/>
   <translation tag="Abort already in progress" en="Abort already in progress"/>
   <translation tag="Abort failed" en="Abort failed"/>
@@ -399,9 +408,11 @@
   <translation tag="After an error" en="After an error"/>
   <translation tag="After backing off, the {1} endstop still reads as triggered: the switch is stuck, its signal is inverted, or the retract distance is too short." en="After backing off, the {1} endstop still reads as triggered: the switch is stuck, its signal is inverted, or the retract distance is too short."/>
   <translation tag="After connecting the {}, we recommend recalibrating input shaping to ensure print quality." en="After connecting the {}, we recommend recalibrating input shaping to ensure print quality."/>
+  <translation tag="After load" en="After load"/>
   <translation tag="After parking, the head does not read as docked." en="After parking, the head does not read as docked."/>
   <translation tag="After running the commands, tap Check Again below." en="After running the commands, tap Check Again below."/>
   <translation tag="After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty." en="After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty."/>
+  <translation tag="After unload" en="After unload"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." en="Afterwards, Vertical Artifact Check in this menu shows how much it helped."/>
   <translation tag="Air filter" en="Air filter"/>
   <translation tag="Alert" en="Alert"/>
@@ -435,6 +446,7 @@
   <translation tag="Also waiting to be saved: {}. Save and Discard include them." en="Also waiting to be saved: {}. Save and Discard include them."/>
   <translation tag="Always Show Bypass Spool" en="Always Show Bypass Spool"/>
   <translation tag="Always show Android navigation bar instead of using gestures" en="Always show Android navigation bar instead of using gestures"/>
+  <translation tag="Amber: the reading disagrees with where the filament should be." en="Amber: the reading disagrees with where the filament should be."/>
   <translation tag="Ambient Transfer" en="Ambient Transfer"/>
   <translation tag="AmsIdentify" en="AmsIdentify"/>
   <translation tag="An API key is 32 characters, each 0-9 or a-f." en="An API key is 32 characters, each 0-9 or a-f."/>
@@ -510,6 +522,7 @@
   <translation tag="Assign Spool" en="Assign Spool"/>
   <translation tag="Assign a role to enable sensor monitoring" en="Assign a role to enable sensor monitoring"/>
   <translation tag="Assign a slot first" en="Assign a slot first"/>
+  <translation tag="Assign to next load failed" en="Assign to next load failed"/>
   <translation tag="Assigned Tool" en="Assigned Tool"/>
   <translation tag="Assigned {}" en="Assigned {}"/>
   <translation tag="Assisted Retract" en="Assisted Retract"/>
@@ -644,8 +657,10 @@
   <translation tag="Bed {} / {}" en="Bed {} / {}"/>
   <translation tag="Bed {} °C" en="Bed {} °C"/>
   <translation tag="Before" en="Before"/>
+  <translation tag="Before load" en="Before load"/>
   <translation tag="Before starting" en="Before starting"/>
   <translation tag="Before the test" en="Before the test"/>
+  <translation tag="Before unload" en="Before unload"/>
   <translation tag="Before you start" en="Before you start"/>
   <translation tag="Below target" en="Below target"/>
   <translation tag="Belt A" en="Belt A"/>
@@ -883,6 +898,7 @@
   <translation tag="Cancel Print" en="Cancel Print"/>
   <translation tag="Cancel Scheduled Pause" en="Cancel Scheduled Pause"/>
   <translation tag="Cancel macro not configured" en="Cancel macro not configured"/>
+  <translation tag="Cancel next load failed" en="Cancel next load failed"/>
   <translation tag="Cancel print" en="Cancel print"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." en="Cancel sent. The printer finishes its start sequence, then stops before printing."/>
   <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." en="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once."/>
@@ -1145,6 +1161,7 @@
   <translation tag="Clog Auto" en="Clog Auto"/>
   <translation tag="Clog Detection" en="Clog Detection"/>
   <translation tag="Clog Manual" en="Clog Manual"/>
+  <translation tag="Clog Settings" en="Clog Settings"/>
   <translation tag="Clog and flow health while printing" en="Clog and flow health while printing"/>
   <translation tag="Clog detection" en="Clog detection"/>
   <translation tag="Clog in head T{1}" en="Clog in head T{1}"/>
@@ -1441,6 +1458,7 @@
   <translation tag="Cut tip" en="Cut tip"/>
   <translation tag="Cutter Calibration" en="Cutter Calibration"/>
   <translation tag="Cutter and purge chute calibration" en="Cutter and purge chute calibration"/>
+  <translation tag="Cutter blade cuts" en="Cutter blade cuts"/>
   <translation tag="Cutter blade didn&apos;t sever filament" en="Cutter blade didn&apos;t sever filament"/>
   <translation tag="Cutter calibration completed" en="Cutter calibration completed"/>
   <translation tag="Cutter calibration failed: {}" en="Cutter calibration failed: {}"/>
@@ -1480,6 +1498,7 @@
   <translation tag="Default: %s nozzle, %s bed, %s flow" en="Default: %s nozzle, %s bed, %s flow"/>
   <translation tag="Defaults restored" en="Defaults restored"/>
   <translation tag="Define macros in your printer.cfg" en="Define macros in your printer.cfg"/>
+  <translation tag="Degraded" en="Degraded"/>
   <translation tag="Delete" en="Delete"/>
   <translation tag="Delete File?" en="Delete File?"/>
   <translation tag="Delete Print Record" en="Delete Print Record"/>
@@ -1535,11 +1554,13 @@
   <translation tag="Disable Bypass" en="Disable Bypass"/>
   <translation tag="Disable Motors?" en="Disable Motors?"/>
   <translation tag="Disable the security PIN" en="Disable the security PIN"/>
+  <translation tag="Disabled" en="Disabled"/>
   <translation tag="Disabling motors..." en="Disabling motors..."/>
   <translation tag="Disarmed" en="Disarmed"/>
   <translation tag="Discard" en="Discard"/>
   <translation tag="Discard Changes?" en="Discard Changes?"/>
   <translation tag="Discard all" en="Discard all"/>
+  <translation tag="Discard changes?" en="Discard changes?"/>
   <translation tag="Discard failed: {}" en="Discard failed: {}"/>
   <translation tag="Disconnected" en="Disconnected"/>
   <translation tag="Disconnected Time" en="Disconnected Time"/>
@@ -1697,6 +1718,8 @@
   <translation tag="Enable assisted retraction at hub" en="Enable assisted retraction at hub"/>
   <translation tag="Enable audio feedback" en="Enable audio feedback"/>
   <translation tag="Enable brush wipe after purging" en="Enable brush wipe after purging"/>
+  <translation tag="Enable failed" en="Enable failed"/>
+  <translation tag="Enable it to use its lanes." en="Enable it to use its lanes."/>
   <translation tag="Enable or disable the hub cutter" en="Enable or disable the hub cutter"/>
   <translation tag="Enable plugin?" en="Enable plugin?"/>
   <translation tag="Enable purging during tool changes" en="Enable purging during tool changes"/>
@@ -1718,6 +1741,7 @@
   <translation tag="Endless Spool change failed" en="Endless Spool change failed"/>
   <translation tag="Endless Spool is configured in its package, not from here" en="Endless Spool is configured in its package, not from here"/>
   <translation tag="Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout" en="Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout"/>
+  <translation tag="Endless Spool is turned off" en="Endless Spool is turned off"/>
   <translation tag="Endless Spool is turned off on this MMU" en="Endless Spool is turned off on this MMU"/>
   <translation tag="Endless Spool state unknown" en="Endless Spool state unknown"/>
   <translation tag="Endstop {1} is stuck triggered" en="Endstop {1} is stuck triggered"/>
@@ -1838,6 +1862,7 @@
   <translation tag="Extruder Unload Speed" en="Extruder Unload Speed"/>
   <translation tag="Extruder and CFS disagree on filament state — inspect both sensors" en="Extruder and CFS disagree on filament state — inspect both sensors"/>
   <translation tag="Extruder distances and sensor configuration" en="Extruder distances and sensor configuration"/>
+  <translation tag="Extruder entry" en="Extruder entry"/>
   <translation tag="Extruder heats automatically based on material" en="Extruder heats automatically based on material"/>
   <translation tag="Extruder motor calibration" en="Extruder motor calibration"/>
   <translation tag="Extruder motor calibration failed" en="Extruder motor calibration failed"/>
@@ -2102,6 +2127,7 @@
   <translation tag="Filament stuck in the extruder" en="Filament stuck in the extruder"/>
   <translation tag="Filament stuck inside the CFS hub" en="Filament stuck inside the CFS hub"/>
   <translation tag="Filament stuck on the nozzle" en="Filament stuck on the nozzle"/>
+  <translation tag="Filament system disabled" en="Filament system disabled"/>
   <translation tag="Filament system found" en="Filament system found"/>
   <translation tag="Filament system not responding" en="Filament system not responding"/>
   <translation tag="Filament tracking &amp; label printing" en="Filament tracking &amp; label printing"/>
@@ -2176,6 +2202,9 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." en="Flow calibration is on for a filament and nozzle pair that does not allow it."/>
   <translation tag="Flow calibration not allowed for {}" en="Flow calibration not allowed for {}"/>
   <translation tag="Flow type" en="Flow type"/>
+  <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." en="Flow: how much of the gear&apos;s feed the extruder takes."/>
+  <translation tag="FlowGuard" en="FlowGuard"/>
+  <translation tag="FlowGuard tripped" en="FlowGuard tripped"/>
   <translation tag="Flowguard" en="Flowguard"/>
   <translation tag="Flushing Filament..." en="Flushing Filament..."/>
   <translation tag="Flying Toasters" en="Flying Toasters"/>
@@ -2273,6 +2302,7 @@
   <translation tag="Got it" en="Got it"/>
   <translation tag="Gradient" en="Gradient"/>
   <translation tag="Gray" en="Gray"/>
+  <translation tag="Great" en="Great"/>
   <translation tag="Green mark: the tension the printer aims for" en="Green mark: the tension the printer aims for"/>
   <translation tag="Grid" en="Grid"/>
   <translation tag="Grip filament" en="Grip filament"/>
@@ -2298,6 +2328,7 @@
   <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." en="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt."/>
   <translation tag="Hang on, we&apos;ll be right back!" en="Hang on, we&apos;ll be right back!"/>
   <translation tag="Happy Hare MMU" en="Happy Hare MMU"/>
+  <translation tag="Happy Hare&apos;s Spoolman mode is pull" en="Happy Hare&apos;s Spoolman mode is pull"/>
   <translation tag="Hardware" en="Hardware"/>
   <translation tag="Hardware Health" en="Hardware Health"/>
   <translation tag="Hardware Keyboard" en="Hardware Keyboard"/>
@@ -2349,6 +2380,7 @@
   <translation tag="Heater connection lost" en="Heater connection lost"/>
   <translation tag="Heater fault" en="Heater fault"/>
   <translation tag="Heater not heating as expected" en="Heater not heating as expected"/>
+  <translation tag="Heater off in {}" en="Heater off in {}"/>
   <translation tag="Heater offline" en="Heater offline"/>
   <translation tag="Heater over-temperature" en="Heater over-temperature"/>
   <translation tag="Heater power" en="Heater power"/>
@@ -2521,6 +2553,7 @@
   <translation tag="Hub &amp; Cutter" en="Hub &amp; Cutter"/>
   <translation tag="Hub Bowden Length" en="Hub Bowden Length"/>
   <translation tag="Hub Cutter" en="Hub Cutter"/>
+  <translation tag="Hub output" en="Hub output"/>
   <translation tag="Hub: clear" en="Hub: clear"/>
   <translation tag="Hub: filament" en="Hub: filament"/>
   <translation tag="Hue" en="Hue"/>
@@ -2557,6 +2590,7 @@
   <translation tag="Identify" en="Identify"/>
   <translation tag="Identify failed: {}" en="Identify failed: {}"/>
   <translation tag="Idle" en="Idle"/>
+  <translation tag="Idle timeout in {}" en="Idle timeout in {}"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically" en="If Moonraker is local or your screen is attached to the printer directly, we&apos;ll connect automatically"/>
   <translation tag="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically" en="If Moonraker is local or your screen is attached to the printer, we&apos;ll connect automatically"/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." en="If the extruder has no tension lever, see your printer&apos;s manual."/>
@@ -2790,6 +2824,7 @@
   <translation tag="LEFT" en="LEFT"/>
   <translation tag="LOAD CELLS" en="LOAD CELLS"/>
   <translation tag="LOADED" en="LOADED"/>
+  <translation tag="LOADING HEALTH" en="LOADING HEALTH"/>
   <translation tag="LOCKED" en="LOCKED"/>
   <translation tag="LOT-2024-001" en="LOT-2024-001"/>
   <translation tag="LOUD" en="LOUD"/>
@@ -2932,6 +2967,7 @@
   <translation tag="Load canceled: nozzle target dropped" en="Load canceled: nozzle target dropped"/>
   <translation tag="Load canceled: the active tool changed" en="Load canceled: the active tool changed"/>
   <translation tag="Load complete" en="Load complete"/>
+  <translation tag="Load errors" en="Load errors"/>
   <translation tag="Load failed" en="Load failed"/>
   <translation tag="Load filament" en="Load filament"/>
   <translation tag="Load filament before resuming" en="Load filament before resuming"/>
@@ -2979,6 +3015,7 @@
   <translation tag="Loading the lane" en="Loading the lane"/>
   <translation tag="Loading vendors..." en="Loading vendors..."/>
   <translation tag="Loading..." en="Loading..."/>
+  <translation tag="Loads" en="Loads"/>
   <translation tag="Local network access is off: allow HelixScreen&apos;s Nearby devices permission in Android settings." en="Local network access is off: allow HelixScreen&apos;s Nearby devices permission in Android settings."/>
   <translation tag="Locale" en="Locale"/>
   <translation tag="Locale: " en="Locale: "/>
@@ -3042,6 +3079,7 @@
   <translation tag="MDI Icons" en="MDI Icons"/>
   <translation tag="MISSING CONFIGURED" en="MISSING CONFIGURED"/>
   <translation tag="MMU command failed" en="MMU command failed"/>
+  <translation tag="MMU restarts" en="MMU restarts"/>
   <translation tag="MOTION &amp; LEVELING" en="MOTION &amp; LEVELING"/>
   <translation tag="MOTORS" en="MOTORS"/>
   <translation tag="MPC" en="MPC"/>
@@ -3154,6 +3192,7 @@
   <translation tag="Measure this zone first" en="Measure this zone first"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." en="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed."/>
   <translation tag="Measure your own" en="Measure your own"/>
+  <translation tag="Measured" en="Measured"/>
   <translation tag="Measured (shaper off)" en="Measured (shaper off)"/>
   <translation tag="Measured by the HelixPrint plugin" en="Measured by the HelixPrint plugin"/>
   <translation tag="Measured filament diameter" en="Measured filament diameter"/>
@@ -3245,6 +3284,7 @@
   <translation tag="Move selector" en="Move selector"/>
   <translation tag="Move speed multipliers" en="Move speed multipliers"/>
   <translation tag="Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch." en="Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch."/>
+  <translation tag="Move the gear until the buffer rests on its spring" en="Move the gear until the buffer rests on its spring"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand" en="Move the printhead to the middle and the bed to the bottom by hand"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." en="Move the printhead to the middle and the bed to the bottom by hand."/>
   <translation tag="Move the toolhead end to end by hand to spread it." en="Move the toolhead end to end by hand to spread it."/>
@@ -3292,6 +3332,7 @@
   <translation tag="Needs attention" en="Needs attention"/>
   <translation tag="Needs file analysis, which isn&apos;t running." en="Needs file analysis, which isn&apos;t running."/>
   <translation tag="Needs repair from a web interface" en="Needs repair from a web interface"/>
+  <translation tag="Needs sync feedback on, or an encoder" en="Needs sync feedback on, or an encoder"/>
   <translation tag="Needs the {} package to switch spools" en="Needs the {} package to switch spools"/>
   <translation tag="Needs you" en="Needs you"/>
   <translation tag="Needs you, about {}" en="Needs you, about {}"/>
@@ -3330,6 +3371,8 @@
   <translation tag="Next Layer" en="Next Layer"/>
   <translation tag="Next Zone" en="Next Zone"/>
   <translation tag="Next Zone (~{} min)" en="Next Zone (~{} min)"/>
+  <translation tag="Next load: #{}" en="Next load: #{}"/>
+  <translation tag="Next load: #{} ({}:{:02})" en="Next load: #{} ({}:{:02})"/>
   <translation tag="Next strip: {} higher" en="Next strip: {} higher"/>
   <translation tag="Next strip: {} lower" en="Next strip: {} lower"/>
   <translation tag="Next {} in {:.1f} mm" en="Next {} in {:.1f} mm"/>
@@ -3370,6 +3413,7 @@
   <translation tag="No answer from the printer; it may still be calibrating" en="No answer from the printer; it may still be calibrating"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s Wi-Fi, not mobile data." en="No answer: check the IP address and that this device is on the printer&apos;s Wi-Fi, not mobile data."/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." en="No answer: check the IP address and that this device is on the printer&apos;s network."/>
+  <translation tag="No backup" en="No backup"/>
   <translation tag="No buffer data available" en="No buffer data available"/>
   <translation tag="No camera — use USB barcode scanner" en="No camera — use USB barcode scanner"/>
   <translation tag="No chamber temperature sensor detected" en="No chamber temperature sensor detected"/>
@@ -3522,6 +3566,7 @@
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." en="Not in use yet. Klipper holds it until a save or a restart."/>
   <translation tag="Not in your spools? Set it up" en="Not in your spools? Set it up"/>
   <translation tag="Not loaded by its feeder" en="Not loaded by its feeder"/>
+  <translation tag="Not measured" en="Not measured"/>
   <translation tag="Not now" en="Not now"/>
   <translation tag="Not run" en="Not run"/>
   <translation tag="Not saved: {}. Try again." en="Not saved: {}. Try again."/>
@@ -3640,6 +3685,7 @@
   <translation tag="On" en="On"/>
   <translation tag="On a bed-slinger the Y motor is measured only with an accelerometer on the bed." en="On a bed-slinger the Y motor is measured only with an accelerometer on the bed."/>
   <translation tag="On and Off macros must be different" en="On and Off macros must be different"/>
+  <translation tag="On its own" en="On its own"/>
   <translation tag="On-screen Alerts" en="On-screen Alerts"/>
   <translation tag="On/Off" en="On/Off"/>
   <translation tag="On/Off (state-aware)" en="On/Off (state-aware)"/>
@@ -3780,18 +3826,21 @@
   <translation tag="Paste" en="Paste"/>
   <translation tag="Path A" en="Path A"/>
   <translation tag="Path B" en="Path B"/>
+  <translation tag="Path Sensors" en="Path Sensors"/>
   <translation tag="Pause" en="Pause"/>
   <translation tag="Pause Layer" en="Pause Layer"/>
   <translation tag="Pause at Layer" en="Pause at Layer"/>
   <translation tag="Pause macro not configured" en="Pause macro not configured"/>
   <translation tag="Pause on Detection" en="Pause on Detection"/>
   <translation tag="Pause the print first, then load, unload, or change filament" en="Pause the print first, then load, unload, or change filament"/>
+  <translation tag="Pause the print on a clog or tangle" en="Pause the print on a clog or tangle"/>
   <translation tag="Pause the print when a failure is seen (off = warn only)" en="Pause the print when a failure is seen (off = warn only)"/>
   <translation tag="Pause, resume, or stop the print" en="Pause, resume, or stop the print"/>
   <translation tag="Paused" en="Paused"/>
   <translation tag="Paused (attention needed)" en="Paused (attention needed)"/>
   <translation tag="Paused by a command" en="Paused by a command"/>
   <translation tag="Paused by {}: {}" en="Paused by {}: {}"/>
+  <translation tag="Pauses" en="Pauses"/>
   <translation tag="Pauses a print at a chosen layer, for a filament swap or an insert. During a print, set the layer from the preview card on the print status screen." en="Pauses a print at a chosen layer, for a filament swap or an insert. During a print, set the layer from the preview card on the print status screen."/>
   <translation tag="Pauses on runout" en="Pauses on runout"/>
   <translation tag="Pauses on runout (no matching spool)" en="Pauses on runout (no matching spool)"/>
@@ -3802,6 +3851,7 @@
   <translation tag="Peak:" en="Peak:"/>
   <translation tag="Peaks {} Hz" en="Peaks {} Hz"/>
   <translation tag="Pending spool" en="Pending spool"/>
+  <translation tag="Perfect" en="Perfect"/>
   <translation tag="Performance" en="Performance"/>
   <translation tag="Permission denied. Check printer configuration." en="Permission denied. Check printer configuration."/>
   <translation tag="Phomemo (Bluetooth)" en="Phomemo (Bluetooth)"/>
@@ -3865,6 +3915,7 @@
   <translation tag="Point camera at QR code on spool" en="Point camera at QR code on spool"/>
   <translation tag="Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)" en="Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)"/>
   <translation tag="Polymaker" en="Polymaker"/>
+  <translation tag="Poor" en="Poor"/>
   <translation tag="Poor Accuracy" en="Poor Accuracy"/>
   <translation tag="Poor match" en="Poor match"/>
   <translation tag="Port" en="Port"/>
@@ -3913,6 +3964,7 @@
   <translation tag="Preheating and homing..." en="Preheating and homing..."/>
   <translation tag="Preload" en="Preload"/>
   <translation tag="Preload failed" en="Preload failed"/>
+  <translation tag="Preloading" en="Preloading"/>
   <translation tag="Prepare the toolhead" en="Prepare the toolhead"/>
   <translation tag="Prepared" en="Prepared"/>
   <translation tag="Preparing" en="Preparing"/>
@@ -4291,6 +4343,7 @@
   <translation tag="Reinstall it afterwards by following {}." en="Reinstall it afterwards by following {}."/>
   <translation tag="Reinstall it afterwards." en="Reinstall it afterwards."/>
   <translation tag="Relative vibration" en="Relative vibration"/>
+  <translation tag="Release Buffer Spring" en="Release Buffer Spring"/>
   <translation tag="Release all stepper motors. Position will be lost." en="Release all stepper motors. Position will be lost."/>
   <translation tag="Release filament" en="Release filament"/>
   <translation tag="Release or grip the filament by hand" en="Release or grip the filament by hand"/>
@@ -4298,11 +4351,13 @@
   <translation tag="Release {}&apos;s tensioner, let the spring settle, lock it" en="Release {}&apos;s tensioner, let the spring settle, lock it"/>
   <translation tag="Released" en="Released"/>
   <translation tag="Releases the motors" en="Releases the motors"/>
+  <translation tag="Reload" en="Reload"/>
   <translation tag="Reload the saved bed mesh?" en="Reload the saved bed mesh?"/>
   <translation tag="Remaining" en="Remaining"/>
   <translation tag="Remaining (g)" en="Remaining (g)"/>
   <translation tag="Remaining Weight (g)" en="Remaining Weight (g)"/>
   <translation tag="Remaining weight" en="Remaining weight"/>
+  <translation tag="Remap tools and Endless Spool backups" en="Remap tools and Endless Spool backups"/>
   <translation tag="Remember slot spool details across an eject" en="Remember slot spool details across an eject"/>
   <translation tag="Reminder Intervals" en="Reminder Intervals"/>
   <translation tag="Reminder intervals" en="Reminder intervals"/>
@@ -4386,6 +4441,7 @@
   <translation tag="Reset failed" en="Reset failed"/>
   <translation tag="Reset motor run-time counter" en="Reset motor run-time counter"/>
   <translation tag="Reset tags" en="Reset tags"/>
+  <translation tag="Reset this counter to 0? Do this after servicing the part." en="Reset this counter to 0? Do this after servicing the part."/>
   <translation tag="Reset to Default" en="Reset to Default"/>
   <translation tag="Reset to defaults" en="Reset to defaults"/>
   <translation tag="Reset to original values" en="Reset to original values"/>
@@ -4558,6 +4614,8 @@
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." en="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart."/>
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." en="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it."/>
   <translation tag="SCREEN" en="SCREEN"/>
+  <translation tag="SENSORS" en="SENSORS"/>
+  <translation tag="SERVICE COUNTERS" en="SERVICE COUNTERS"/>
   <translation tag="SETTINGS" en="SETTINGS"/>
   <translation tag="SHIPPED IMAGES" en="SHIPPED IMAGES"/>
   <translation tag="SOFTWARE" en="SOFTWARE"/>
@@ -4760,6 +4818,7 @@
   <translation tag="Selecting slot..." en="Selecting slot..."/>
   <translation tag="Selector" en="Selector"/>
   <translation tag="Selector Speed" en="Selector Speed"/>
+  <translation tag="Selector not homed" en="Selector not homed"/>
   <translation tag="Self-Test" en="Self-Test"/>
   <translation tag="Send G-code and read the replies" en="Send G-code and read the replies"/>
   <translation tag="Send Report" en="Send Report"/>
@@ -4773,6 +4832,7 @@
   <translation tag="Sensor Response" en="Sensor Response"/>
   <translation tag="Sensor Source" en="Sensor Source"/>
   <translation tag="Sensor Temperature" en="Sensor Temperature"/>
+  <translation tag="Sensor change failed" en="Sensor change failed"/>
   <translation tag="Sensor fault" en="Sensor fault"/>
   <translation tag="Sensor mismatch — check extruder and CFS sensors" en="Sensor mismatch — check extruder and CFS sensors"/>
   <translation tag="Sensor to Nozzle" en="Sensor to Nozzle"/>
@@ -4794,6 +4854,7 @@
   <translation tag="Servo Down" en="Servo Down"/>
   <translation tag="Servo Move" en="Servo Move"/>
   <translation tag="Servo Up" en="Servo Up"/>
+  <translation tag="Servo down moves" en="Servo down moves"/>
   <translation tag="Session Duration" en="Session Duration"/>
   <translation tag="Session Start" en="Session Start"/>
   <translation tag="Set " en="Set "/>
@@ -4974,6 +5035,7 @@
   <translation tag="Spool" en="Spool"/>
   <translation tag="Spool #" en="Spool #"/>
   <translation tag="Spool #{}" en="Spool #{}"/>
+  <translation tag="Spool #{} goes to the next lane loaded" en="Spool #{} goes to the next lane loaded"/>
   <translation tag="Spool Info" en="Spool Info"/>
   <translation tag="Spool Not Found" en="Spool Not Found"/>
   <translation tag="Spool Size" en="Spool Size"/>
@@ -5022,6 +5084,7 @@
   <translation tag="Spools on the bed!" en="Spools on the bed!"/>
   <translation tag="Spools on the bed: start drying, or confirm none were placed" en="Spools on the bed: start drying, or confirm none were placed"/>
   <translation tag="Spools removed" en="Spools removed"/>
+  <translation tag="Spools with the same letter take over from each other on runout." en="Spools with the same letter take over from each other on runout."/>
   <translation tag="Sport" en="Sport"/>
   <translation tag="Square Corner Velocity" en="Square Corner Velocity"/>
   <translation tag="Stable" en="Stable"/>
@@ -5076,6 +5139,7 @@
   <translation tag="Static" en="Static"/>
   <translation tag="Station" en="Station"/>
   <translation tag="Station Clock" en="Station Clock"/>
+  <translation tag="Statistics" en="Statistics"/>
   <translation tag="Status" en="Status"/>
   <translation tag="Status for companion displays" en="Status for companion displays"/>
   <translation tag="Status icons" en="Status icons"/>
@@ -5151,6 +5215,9 @@
   <translation tag="Suppress raw debug output from printer firmware modules" en="Suppress raw debug output from printer firmware modules"/>
   <translation tag="Surfaces inherit app background tokens for light and dark modes." en="Surfaces inherit app background tokens for light and dark modes."/>
   <translation tag="Swap to another slot automatically when one runs out" en="Swap to another slot automatically when one runs out"/>
+  <translation tag="Swaps" en="Swaps"/>
+  <translation tag="Swaps since a problem" en="Swaps since a problem"/>
+  <translation tag="Swaps, slot health and service counters" en="Swaps, slot health and service counters"/>
   <translation tag="Sweep" en="Sweep"/>
   <translation tag="Sweep belts" en="Sweep belts"/>
   <translation tag="Switch Printer" en="Switch Printer"/>
@@ -5195,11 +5262,13 @@
   <translation tag="System is {}" en="System is {}"/>
   <translation tag="T0, T1, T2" en="T0, T1, T2"/>
   <translation tag="TANGLE" en="TANGLE"/>
+  <translation tag="TD {:.1f}" en="TD {:.1f}"/>
   <translation tag="TD-1 filament color detection" en="TD-1 filament color detection"/>
   <translation tag="TEMPERATURE SENSORS" en="TEMPERATURE SENSORS"/>
   <translation tag="THEME COLORS" en="THEME COLORS"/>
   <translation tag="THERMAL &amp; AIR" en="THERMAL &amp; AIR"/>
   <translation tag="TOGGLE: {}" en="TOGGLE: {}"/>
+  <translation tag="TOTALS" en="TOTALS"/>
   <translation tag="TPU" en="TPU"/>
   <translation tag="TZ V6 2.0" en="TZ V6 2.0"/>
   <translation tag="Tab" en="Tab"/>
@@ -5216,6 +5285,7 @@
   <translation tag="Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge" en="Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge"/>
   <translation tag="Tap Resume to try the load again from {}." en="Tap Resume to try the load again from {}."/>
   <translation tag="Tap a slot to load or unload it, pick a spool, or edit its details. Your edits stay in step with the printer and Spoolman." en="Tap a slot to load or unload it, pick a spool, or edit its details. Your edits stay in step with the printer and Spoolman."/>
+  <translation tag="Tap a tool to pick the filament it uses." en="Tap a tool to pick the filament it uses."/>
   <translation tag="Tap again to confirm this orientation" en="Tap again to confirm this orientation"/>
   <translation tag="Tap an empty spot inside the enclosure" en="Tap an empty spot inside the enclosure"/>
   <translation tag="Tap any tile to open its full controls or toggle its state." en="Tap any tile to open its full controls or toggle its state."/>
@@ -5272,6 +5342,7 @@
   <translation tag="Tensioner: {}" en="Tensioner: {}"/>
   <translation tag="Tensioning belts..." en="Tensioning belts..."/>
   <translation tag="Tensioning the belts" en="Tensioning the belts"/>
+  <translation tag="Terrible" en="Terrible"/>
   <translation tag="Tertiary" en="Tertiary"/>
   <translation tag="Test" en="Test"/>
   <translation tag="Test All Lanes" en="Test All Lanes"/>
@@ -5528,6 +5599,7 @@
   <translation tag="The nozzle temperature asked for is outside the allowed range." en="The nozzle temperature asked for is outside the allowed range."/>
   <translation tag="The nozzle temperature reading is out of range: its sensor is loose or damaged." en="The nozzle temperature reading is out of range: its sensor is loose or damaged."/>
   <translation tag="The nozzle waited too long; start again." en="The nozzle waited too long; start again."/>
+  <translation tag="The number on each color is its backup on runout." en="The number on each color is its backup on runout."/>
   <translation tag="The old filament would not purge" en="The old filament would not purge"/>
   <translation tag="The part on the bed is too tall to clear. Remove it, then tap Cleared." en="The part on the bed is too tall to clear. Remove it, then tap Cleared."/>
   <translation tag="The pass stopped" en="The pass stopped"/>
@@ -5665,8 +5737,10 @@
   <translation tag="The printer&apos;s computer fell behind" en="The printer&apos;s computer fell behind"/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" en="The printer&apos;s firmware chooses where to switch on runout"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" en="The printer&apos;s firmware sets this nozzle size"/>
+  <translation tag="The printer&apos;s map changed" en="The printer&apos;s map changed"/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run." en="The printer&apos;s state could no longer be read, so the remaining steps did not run."/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running." en="The printer&apos;s status isn&apos;t known yet, so a print may be running."/>
+  <translation tag="The printer&apos;s tools changed. Reopen the Tool Map." en="The printer&apos;s tools changed. Reopen the Tool Map."/>
   <translation tag="The probe before the print disagrees with the saved bed mesh: a different plate, a different temperature, or debris on the bed." en="The probe before the print disagrees with the saved bed mesh: a different plate, a different temperature, or debris on the bed."/>
   <translation tag="The probe never touched the plate: the PEI plate is not placed correctly." en="The probe never touched the plate: the PEI plate is not placed correctly."/>
   <translation tag="The probe read as triggered before it started moving: it did not retract, the nozzle is touching the bed, or its signal is inverted." en="The probe read as triggered before it started moving: it did not retract, the nozzle is touching the bed, or its signal is inverted."/>
@@ -5710,6 +5784,7 @@
   <translation tag="The tool change under way finished, and the tool was not parked" en="The tool change under way finished, and the tool was not parked"/>
   <translation tag="The tool change under way finished, and {} was not put back on the carriage" en="The tool change under way finished, and {} was not put back on the carriage"/>
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." en="The tool list is read when HelixScreen connects. Restart now to apply the change."/>
+  <translation tag="The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer&apos;s map." en="The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer&apos;s map."/>
   <translation tag="The toolhead drives into the cutter to find its position" en="The toolhead drives into the cutter to find its position"/>
   <translation tag="The toolhead drives into the cutter. Unload the filament first." en="The toolhead drives into the cutter. Unload the filament first."/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" en="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?"/>
@@ -5926,6 +6001,7 @@
   <translation tag="Time" en="Time"/>
   <translation tag="Time Format" en="Time Format"/>
   <translation tag="Time offset" en="Time offset"/>
+  <translation tag="Time paused" en="Time paused"/>
   <translation tag="Time to wait before escalating to emergency stop" en="Time to wait before escalating to emergency stop"/>
   <translation tag="Time: " en="Time: "/>
   <translation tag="Timelapse" en="Timelapse"/>
@@ -5988,6 +6064,7 @@
   <translation tag="Tool" en="Tool"/>
   <translation tag="Tool Change Failed" en="Tool Change Failed"/>
   <translation tag="Tool Changer" en="Tool Changer"/>
+  <translation tag="Tool Map" en="Tool Map"/>
   <translation tag="Tool Numbers" en="Tool Numbers"/>
   <translation tag="Tool Offsets" en="Tool Offsets"/>
   <translation tag="Tool Offsets Measured" en="Tool Offsets Measured"/>
@@ -6001,6 +6078,8 @@
   <translation tag="Tool cycle failed: {}" en="Tool cycle failed: {}"/>
   <translation tag="Tool cycle finished" en="Tool cycle finished"/>
   <translation tag="Tool is seated" en="Tool is seated"/>
+  <translation tag="Tool map applied" en="Tool map applied"/>
+  <translation tag="Tool map not applied" en="Tool map not applied"/>
   <translation tag="Tool may be half seated" en="Tool may be half seated"/>
   <translation tag="Tool offset calibration complete" en="Tool offset calibration complete"/>
   <translation tag="Tool offsets" en="Tool offsets"/>
@@ -6020,6 +6099,7 @@
   <translation tag="Toolhead Y" en="Toolhead Y"/>
   <translation tag="Toolhead change stopped at {}" en="Toolhead change stopped at {}"/>
   <translation tag="Toolhead did not return to park: {}" en="Toolhead did not return to park: {}"/>
+  <translation tag="Toolhead exit" en="Toolhead exit"/>
   <translation tag="Toolhead jam" en="Toolhead jam"/>
   <translation tag="Toolhead lost homing" en="Toolhead lost homing"/>
   <translation tag="Toolhead maintenance due" en="Toolhead maintenance due"/>
@@ -6036,6 +6116,7 @@
   <translation tag="Tools Used" en="Tools Used"/>
   <translation tag="Tools: " en="Tools: "/>
   <translation tag="Top Cover" en="Top Cover"/>
+  <translation tag="Total" en="Total"/>
   <translation tag="Total Prints" en="Total Prints"/>
   <translation tag="Total print time: {} h" en="Total print time: {} h"/>
   <translation tag="Touch &amp; Input" en="Touch &amp; Input"/>
@@ -6077,6 +6158,7 @@
   <translation tag="Turbo" en="Turbo"/>
   <translation tag="Turbo Inner" en="Turbo Inner"/>
   <translation tag="Turbo Outer" en="Turbo Outer"/>
+  <translation tag="Turn Endless Spool on, then edit the backups" en="Turn Endless Spool on, then edit the backups"/>
   <translation tag="Turn Endless Spool on, then set the Backup Gate" en="Turn Endless Spool on, then set the Backup Gate"/>
   <translation tag="Turn LED off when the print ends" en="Turn LED off when the print ends"/>
   <translation tag="Turn Off" en="Turn Off"/>
@@ -6164,6 +6246,7 @@
   <translation tag="Unload at end" en="Unload at end"/>
   <translation tag="Unload before reading the tag" en="Unload before reading the tag"/>
   <translation tag="Unload complete. Pull the filament out of {}." en="Unload complete. Pull the filament out of {}."/>
+  <translation tag="Unload errors" en="Unload errors"/>
   <translation tag="Unload failed" en="Unload failed"/>
   <translation tag="Unload filament" en="Unload filament"/>
   <translation tag="Unload filament and power off the printer." en="Unload filament and power off the printer."/>
@@ -6194,6 +6277,7 @@
   <translation tag="Unloading filament before drying..." en="Unloading filament before drying..."/>
   <translation tag="Unloading filament..." en="Unloading filament..."/>
   <translation tag="Unloading the other lane" en="Unloading the other lane"/>
+  <translation tag="Unloads" en="Unloads"/>
   <translation tag="Unloads After Print" en="Unloads After Print"/>
   <translation tag="Unloads cut the filament, so no formed tip comes out to tune." en="Unloads cut the filament, so no formed tip comes out to tune."/>
   <translation tag="Unlock" en="Unlock"/>
@@ -6260,6 +6344,7 @@
   <translation tag="Use DHCP" en="Use DHCP"/>
   <translation tag="Use G10/G11 firmware retraction" en="Use G10/G11 firmware retraction"/>
   <translation tag="Use Hyperlapse" en="Use Hyperlapse"/>
+  <translation tag="Use Measured Color" en="Use Measured Color"/>
   <translation tag="Use New Address" en="Use New Address"/>
   <translation tag="Use Scan" en="Use Scan"/>
   <translation tag="Use This Height" en="Use This Height"/>
@@ -6268,6 +6353,7 @@
   <translation tag="Use existing" en="Use existing"/>
   <translation tag="Use existing filament?" en="Use existing filament?"/>
   <translation tag="Use first HID scanner found" en="Use first HID scanner found"/>
+  <translation tag="Use for Next Load" en="Use for Next Load"/>
   <translation tag="Use printer type to select image" en="Use printer type to select image"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" en="Use the home layout set on the printer&apos;s own screen"/>
   <translation tag="Use {:.1f} mm" en="Use {:.1f} mm"/>
@@ -6383,6 +6469,7 @@
   <translation tag="Welcome to HelixScreen" en="Welcome to HelixScreen"/>
   <translation tag="Went past {} by {:.1f} Hz. Back it off a little." en="Went past {} by {:.1f} Hz. Back it off a little."/>
   <translation tag="What We Collect" en="What We Collect"/>
+  <translation tag="What each sensor on the filament path reads now." en="What each sensor on the filament path reads now."/>
   <translation tag="What fills the printer&apos;s disk, and cleanup" en="What fills the printer&apos;s disk, and cleanup"/>
   <translation tag="What happens next" en="What happens next"/>
   <translation tag="What happens when a print ends" en="What happens when a print ends"/>
@@ -6517,6 +6604,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." en="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." en="Your printer&apos;s firmware manages its configuration, so set these values there."/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." en="Your printer&apos;s manual has the parts and lubricant for your model."/>
+  <translation tag="Your tool map changes have not been applied." en="Your tool map changes have not been applied."/>
   <translation tag="Your usual build plate is on" en="Your usual build plate is on"/>
   <translation tag="Your value holds to the top" en="Your value holds to the top"/>
   <translation tag="Your {0} is set up for {1}, but it looks stock." en="Your {0} is set up for {1}, but it looks stock."/>
@@ -6816,9 +6904,11 @@
   <translation tag="{:.1f} Hz apart" en="{:.1f} Hz apart"/>
   <translation tag="{:.1f} Hz left out: far from the other plucks" en="{:.1f} Hz left out: far from the other plucks"/>
   <translation tag="{:.1f} to {:.1f} mm" en="{:.1f} to {:.1f} mm"/>
+  <translation tag="{:.1f}% slip" en="{:.1f}% slip"/>
   <translation tag="{:.2f} mm range" en="{:.2f} mm range"/>
   <translation tag="{} (out of range)" en="{} (out of range)"/>
   <translation tag="{} ({})" en="{} ({})"/>
+  <translation tag="{} / {} mm" en="{} / {} mm"/>
   <translation tag="{} Extruders" en="{} Extruders"/>
   <translation tag="{} Hardware Issues" en="{} Hardware Issues"/>
   <translation tag="{} Issues Detected" en="{} Issues Detected"/>
@@ -6838,6 +6928,7 @@
   <translation tag="{} available" en="{} available"/>
   <translation tag="{} axes homed" en="{} axes homed"/>
   <translation tag="{} axis homed" en="{} axis homed"/>
+  <translation tag="{} backup" en="{} backup"/>
   <translation tag="{} bands, {} apart. Prints a {:.0f} mm square, {:.0f} mm tall." en="{} bands, {} apart. Prints a {:.0f} mm square, {:.0f} mm tall."/>
   <translation tag="{} can&apos;t refill automatically" en="{} can&apos;t refill automatically"/>
   <translation tag="{} cannot be skipped: its name has characters the printer cannot be sent" en="{} cannot be skipped: its name has characters the printer cannot be sent"/>
@@ -6874,7 +6965,9 @@
   <translation tag="{} disabled" en="{} disabled"/>
   <translation tag="{} disconnected" en="{} disconnected"/>
   <translation tag="{} enabled" en="{} enabled"/>
+  <translation tag="{} failed" en="{} failed"/>
   <translation tag="{} failed: {}" en="{} failed: {}"/>
+  <translation tag="{} feeds" en="{} feeds"/>
   <translation tag="{} filament" en="{} filament"/>
   <translation tag="{} filament is tangled" en="{} filament is tangled"/>
   <translation tag="{} filament sensors available" en="{} filament sensors available"/>
@@ -6912,6 +7005,7 @@
   <translation tag="{} is not set up on this printer" en="{} is not set up on this printer"/>
   <translation tag="{} is out of the unit." en="{} is out of the unit."/>
   <translation tag="{} is out of {}." en="{} is out of {}."/>
+  <translation tag="{} is over its service limit" en="{} is over its service limit"/>
   <translation tag="{} is still printing. The print keeps running after you switch." en="{} is still printing. The print keeps running after you switch."/>
   <translation tag="{} is tighter" en="{} is tighter"/>
   <translation tag="{} is too cold to extrude" en="{} is too cold to extrude"/>
@@ -6926,6 +7020,7 @@
   <translation tag="{} left to check" en="{} left to check"/>
   <translation tag="{} lines in helixscreen.env were ignored" en="{} lines in helixscreen.env were ignored"/>
   <translation tag="{} linked to Spoolman spool #{} from its tag" en="{} linked to Spoolman spool #{} from its tag"/>
+  <translation tag="{} loads" en="{} loads"/>
   <translation tag="{} m" en="{} m"/>
   <translation tag="{} macro not configured" en="{} macro not configured"/>
   <translation tag="{} maintenance tasks are due" en="{} maintenance tasks are due"/>
@@ -6954,6 +7049,7 @@
   <translation tag="{} of {} steps didn&apos;t finish" en="{} of {} steps didn&apos;t finish"/>
   <translation tag="{} of {} steps finished. Review them, then save them all at once." en="{} of {} steps finished. Review them, then save them all at once."/>
   <translation tag="{} on the linked spool" en="{} on the linked spool"/>
+  <translation tag="{} over limit" en="{} over limit"/>
   <translation tag="{} packages to update" en="{} packages to update"/>
   <translation tag="{} plucks agree, {} heard" en="{} plucks agree, {} heard"/>
   <translation tag="{} preset" en="{} preset"/>
@@ -6966,6 +7062,7 @@
   <translation tag="{} ran out of {}. Pick a loaded toolhead to finish the print. It keeps the temperatures sliced for the original filament." en="{} ran out of {}. Pick a loaded toolhead to finish the print. It keeps the temperatures sliced for the original filament."/>
   <translation tag="{} ran out, and the printer has not said what it was printing." en="{} ran out, and the printer has not said what it was printing."/>
   <translation tag="{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder&apos;s config section." en="{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder&apos;s config section."/>
+  <translation tag="{} runs out into" en="{} runs out into"/>
   <translation tag="{} sensor not found: {}" en="{} sensor not found: {}"/>
   <translation tag="{} serial" en="{} serial"/>
   <translation tag="{} set to {}" en="{} set to {}"/>
@@ -7008,4 +7105,9 @@
   <translation tag="{}:{:02} elapsed" en="{}:{:02} elapsed"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" en="{}×{} points · saved as &quot;{}&quot;"/>
   <translation tag="~{:.1f} Hz / turn" en="~{:.1f} Hz / turn"/>
+  <translation tag="• Amber: the reading disagrees with where the filament should be." en="• Amber: the reading disagrees with where the filament should be."/>
+  <translation tag="• Below 100%: the extruder pulls less than the gear feeds." en="• Below 100%: the extruder pulls less than the gear feeds."/>
+  <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." en="• Disabled: ignored until switched back on, and the firmware remembers it."/>
+  <translation tag="• Homing: a homing move is seeking this sensor." en="• Homing: a homing move is seeking this sensor."/>
+  <translation tag="• It never means the nozzle over-extrudes." en="• It never means the nozzle over-extrudes."/>
 </translations>

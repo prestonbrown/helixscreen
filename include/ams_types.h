@@ -375,7 +375,8 @@ enum class AmsAction {
     PAUSED = 8,      ///< Operation paused (requires attention)
     ERROR = 9,       ///< Error state
     CUTTING = 10,    ///< Cutting filament before retraction (modern AMS)
-    PURGING = 11     ///< Purging old filament color after load
+    PURGING = 11,    ///< Purging old filament color after load
+    PRELOADING = 12  ///< Feeding a spool just inserted into its gate, short of the path
 };
 
 /**
@@ -408,6 +409,7 @@ inline bool ams_action_is_busy(AmsAction action) {
     case AmsAction::FORMING_TIP:
     case AmsAction::PURGING:
     case AmsAction::SELECTING:
+    case AmsAction::PRELOADING:
         return true;
     default:
         return false;
@@ -496,6 +498,8 @@ inline const char* ams_action_to_string(AmsAction action) {
         return "Error";
     case AmsAction::PURGING:
         return "Purging";
+    case AmsAction::PRELOADING:
+        return "Preloading";
     default:
         return "Unknown";
     }
@@ -584,6 +588,7 @@ inline AmsAction ams_action_from_string(std::string_view action_str,
         {"heating", AmsAction::HEATING},
         {"checking", AmsAction::CHECKING},
         {"purging", AmsAction::PURGING},
+        {"preload", AmsAction::PRELOADING},
         {"paused", AmsAction::PAUSED},
         {"error", AmsAction::ERROR},
     };
@@ -812,43 +817,31 @@ inline const char* path_segment_to_string(PathSegment segment) {
 /**
  * @brief Convert Happy Hare filament_pos to unified PathSegment
  *
- * Happy Hare filament_pos values:
- *   0 = unloaded (at spool)
- *   1 = homed at gate
- *   2 = in gate
- *   3 = in bowden
- *   4 = end of bowden
- *   5 = homed at extruder
- *   6 = extruder entry
- *   7 = in extruder
- *   8 = fully loaded
+ * Happy Hare's filament_pos (mmu_constants.py, the same scale in v3 and v4), and
+ * the furthest sensor of the path each one has read:
+ *   -1 unknown                                    NONE
+ *    0 unloaded, parked in its gate               SPOOL
+ *    1 homed at the gate or MMU exit sensor       OUTPUT (the unit's exit sensor)
+ *    2 start of bowden, 3 in bowden, 4 end        OUTPUT
+ *    5 homed at the extruder entry sensor         TOOLHEAD
+ *    6 at the extruder gears, 7 past them         TOOLHEAD
+ *    8 homed at the toolhead sensor               TOOLHEAD
+ *    9 in the extruder past the toolhead sensor   TOOLHEAD
+ *   10 loaded, homed to the nozzle                NOZZLE
  *
- * @param filament_pos Happy Hare filament_pos value
- * @return Corresponding PathSegment
+ * A path fills each span once the sensor at its far end reads filament, so the
+ * bowden fills only at TOOLHEAD; bowden_progress moves the tip inside it.
  */
 inline PathSegment path_segment_from_happy_hare_pos(int filament_pos) {
-    switch (filament_pos) {
-    case 0:
+    if (filament_pos == 0)
         return PathSegment::SPOOL;
-    case 1:
-    case 2:
-        return PathSegment::PREP; // Gate area
-    case 3:
-        return PathSegment::LANE; // Moving through
-    case 4:
-        return PathSegment::HUB; // At selector
-    case 5:
-        return PathSegment::OUTPUT; // In bowden
-    case 6:
-        return PathSegment::TOOLHEAD; // At extruder
-    case 7:
-    case 8:
-    case 9: // v4: in-nozzle positions
-    case 10:
-        return PathSegment::NOZZLE; // Loaded
-    default:
-        return PathSegment::NONE;
-    }
+    if (filament_pos >= 1 && filament_pos <= 4)
+        return PathSegment::OUTPUT;
+    if (filament_pos >= 5 && filament_pos <= 9)
+        return PathSegment::TOOLHEAD;
+    if (filament_pos == 10)
+        return PathSegment::NOZZLE;
+    return PathSegment::NONE;
 }
 
 /**
@@ -933,6 +926,16 @@ enum class BufferMotion : int {
     Unknown = 0,    ///< Not reported, or a state with no direction (idle, neutral)
     Compressed = 1, ///< Filament arrives faster than the toolhead uses it
     Expanded = 2,   ///< The toolhead pulls filament faster than it arrives
+};
+
+/// A system buffer's feedback control (Happy Hare's sync feedback).
+enum class BufferFeedback : int {
+    None = 0,   ///< No feedback buffer reported
+    Neutral,    ///< Steering, buffer centered
+    Compressed, ///< Steering, buffer compressed
+    Expanded,   ///< Steering, buffer expanded
+    Inactive,   ///< Enabled, but not steering now (not synced to the extruder)
+    Off,        ///< Turned off
 };
 
 /// What a spool motor (Happy Hare's eSpooler) is doing, translated by the
@@ -1759,6 +1762,20 @@ struct AmsSystemInfo {
     /// unknown). Paces the path's simulated filament tip.
     int bowden_move_ms = -1;
 
+    /// How much of the bowden holds filament while a load or unload crosses it: counts
+    /// up on a load, down on an unload. nullopt outside that move, or where the backend
+    /// measures neither the move nor the bowden's length.
+    struct BowdenTravel {
+        int filled_mm = 0;
+        int length_mm = 0;
+    };
+    std::optional<BowdenTravel> bowden_travel;
+
+    /// Whether the selector knows where it stands (Happy Hare `is_homed`). nullopt where
+    /// the backend reports no such thing. An unhomed selector homes before its next gate
+    /// change.
+    std::optional<bool> selector_homed;
+
     /// Whether a toolhead is on the carriage. UNKNOWN on machines without one,
     /// which is every backend except the toolchanger-capable ones — they are
     /// unaffected by this field. See MountState (#1229).
@@ -1767,6 +1784,9 @@ struct AmsSystemInfo {
     int mounted_tool = -1;
 
     int pending_target_slot = -1; ///< Target slot during tool change (-1=none)
+    /// The tool that change is loading, where the firmware names it (-1 = not named:
+    /// the target slot's mapped tool stands in).
+    int pending_target_tool = -1;
     /// Current tool change number: 0-based index, -1 = none yet. Backends
     /// normalize their firmware's own counter into this form (AFC publishes a
     /// 1-based "changes started" count; Happy Hare a completed-change count);
@@ -1878,7 +1898,12 @@ struct AmsSystemInfo {
 
     // Happy Hare v4 extended status fields
     SpoolmanMode spoolman_mode = SpoolmanMode::OFF; ///< Spoolman integration mode
-    int pending_spool_id = -1;                      ///< Pending spool assignment (v4)
+    /// The Spoolman spool the next gate loaded takes (INextSpoolAssign), -1 when
+    /// none is pending or the backend does not report it.
+    int pending_spool_id = -1;
+    /// When the pending assignment lapses (Unix seconds), 0 when it never does or
+    /// the backend does not say.
+    int64_t pending_spool_expires_at = 0;
 
     /// Spoolman base URL the firmware itself is configured against, when it
     /// publishes one (AFC `AFC.spoolman`). Empty = not reported / not configured.
@@ -1896,6 +1921,9 @@ struct AmsSystemInfo {
     /// A buffer serving the whole system (Happy Hare's sync feedback),
     /// translated by the backend; nullopt when there is none or it is disabled.
     std::optional<BufferMotion> system_buffer_motion;
+    /// That buffer's feedback control, translated by the backend: where the buffer
+    /// sits while feedback steers the gear, or why it does not.
+    BufferFeedback buffer_feedback = BufferFeedback::None;
     bool sync_drive = false;      ///< Gear synced to extruder motor
     int clog_detection = 0;       ///< Clog detection: 0=off, 1=manual, 2=auto
     int encoder_flow_rate = -1;   ///< Encoder flow rate (-1=unavailable)
@@ -2316,10 +2344,6 @@ enum class EndlessSpoolEditability : int {
  */
 enum class EndlessSpoolRestriction : int {
     None = 0,
-    /// The write command cannot target a unit (Happy Hare's
-    /// `MMU_ENDLESS_SPOOL` has no `UNIT=` and acts on the selected unit), so it
-    /// is unsafe on a multi-unit rig.
-    MultiUnit,
     /// The firmware chooses the backup itself and exposes nothing to configure
     /// (Creality CFS auto-refill; stock zMod's `ANALOG_PRUTOK`; the AD5X
     /// plugin's type+colour match when backup is on).
@@ -2362,6 +2386,10 @@ struct EndlessSpoolCapabilities {
     /// Independent of editability: a box whose firmware picks the backup itself
     /// can still take an on/off command.
     bool switchable = false;
+
+    /// The firmware drops a backup edit while the feature is off, so edits are
+    /// refused then rather than lost (Happy Hare 3's GROUPS=).
+    bool edits_need_enabled = false;
 
     /// Proper noun of the package implementing the feature ("lessWaste",
     /// "bambufy"); empty when the backend or firmware implements it natively.

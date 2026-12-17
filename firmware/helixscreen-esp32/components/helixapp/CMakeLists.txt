@@ -155,11 +155,23 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     # and the Snake easter egg stay off the 4.3-inch panel.
     HELIX_HAS_CONSOLE=0
     HELIX_HAS_SNAKE_GAME=0
+    # Path sensors as ground truth (the rule, the canvas marks, the readout) are AMS display
+    # polish, kept off the image for size (#1918).
+    HELIX_HAS_PATH_SENSORS=0
     # No pty and no shell on the firmware: the Host Terminal and libvterm stay out.
     HELIX_HAS_HOST_TERMINAL=0
+    # Filament statistics are a management screen, kept off the image for size (#1918).
+    HELIX_HAS_AMS_STATISTICS=0
+    # The pause countdown is AMS display polish, kept off the image for size (#1918).
+    HELIX_HAS_PAUSE_COUNTDOWN=0
+    # Filament system device extras (HH 4.x controls, next-spool, the Measured row, the
+    # Flow help) are AMS polish, kept off the image for size (#1918).
+    HELIX_HAS_AMS_DEVICE_EXTRAS=0
     HELIX_HAS_GCODE_VIEWER=0
     HELIX_HAS_BED_MESH_3D=0
     HELIX_HAS_LABEL_PRINTER=0
+    # The Tool Map editor is a management screen kept off the image for size (#1918).
+    HELIX_HAS_TOOL_MAP_EDITOR=0
     # No CJK font fits the storage partition (~900KB for the faces the panel
     # uses), so zh/ja/ko are left out of the language list and the asset image.
     HELIX_HAS_CJK=0

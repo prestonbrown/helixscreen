@@ -380,6 +380,28 @@ void MoonrakerClientMock::Impl::init(PrinterType type, double speedup_factor) {
                          {"vendor_name", "Polymaker"}});
     }
 
+    // AFC keeps its statistics in the afc_stats namespace: a blade 200 cuts from
+    // its default threshold, and each lane's load count.
+    if (is_mock_afc_rig()) {
+        mock_db_set(
+            "afc_stats", "extruder",
+            json{{"cut", {{"cut_total", 12480}, {"cut_total_since_changed", 9800}}},
+                 {"change_count", {{"total", 1342}, {"tool_load", 1350}, {"tool_unload", 1344}}}});
+        mock_db_set("afc_stats", "error_stats",
+                    json{{"changes_without_error", 211},
+                         {"total_load_errors", 6},
+                         {"total_unload_errors", 2}});
+        mock_db_set("afc_stats", "average_time",
+                    json{{"new_average_calc", 1},
+                         {"tool_load", 1350 * 21.4},
+                         {"tool_unload", 1344 * 12.8},
+                         {"tool_change", 1342 * 48.5}});
+        for (int i = 0; i < 4; ++i) {
+            mock_db_set("afc_stats", "lane" + std::to_string(i + 1),
+                        json{{"load_count", 420 - i * 60}});
+        }
+    }
+
     // Populate hardware immediately (available for wizard without calling discover_printer())
     populate_hardware();
     spdlog::debug(
@@ -1875,6 +1897,7 @@ bool MoonrakerClientMock::Impl::start_print_internal(const std::string& filename
             happy_hare_load_tool_now(dominant);
         }
     }
+    happy_hare_begin_print(get_runtime_config()->mock_auto_start_print);
 
     // Set temperature targets for preheat
     double nozzle_target, bed_target;
@@ -2331,6 +2354,7 @@ void MoonrakerClientMock::Impl::advance_print_progress(double dt_simulated) {
 
 void MoonrakerClientMock::Impl::step_printing(double dt_simulated) {
     advance_print_progress(dt_simulated);
+    service_happy_hare_toolchanges();
     service_pa_tower();
     service_respond_markers();
     if (print_progress_.load() >= 1.0) {

@@ -31,6 +31,8 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "printer_discovery.h"
 #include "test_helpers/ams_sidebar_xml.h"
+#include "test_helpers/happy_hare_test_fixtures.h"
+#include "test_helpers/print_state_test_drivers.h"
 #include "test_helpers/toolchanger_test_helper.h"
 #include "tool_state.h"
 
@@ -467,4 +469,45 @@ TEST_CASE_METHOD(SidebarDirectionGateFixture,
     CHECK(gate_value("ams_sidebar_reset_disabled") == 0);
     CHECK(lv_subject_get_string(lv_xml_get_subject(nullptr, "ams_sidebar_action_reason")) !=
           refusal);
+}
+
+TEST_CASE_METHOD(SidebarDirectionGateFixture,
+                 "Happy Hare switched off: Enable takes Check slots' cell and refuses under a job",
+                 "[ams][sidebar][print_guard][happy_hare]") {
+    // No API behind the backend, so its own refusal stays out of the way and only the
+    // sidebar's can stop the command.
+    auto owned = std::make_unique<AmsBackendHappyHareTestHelper>();
+    AmsBackendHappyHareTestHelper& hh = *owned;
+    hh.initialize_test_gates(4);
+    hh.set_running(true);
+    hh.test_parse_mmu_state({{"enabled", true}, {"is_homed", true}});
+    build(std::move(owned));
+    // The live panel's wiring (attach()): the switch-off and the print move no action or slot.
+    sidebar_->init_observers();
+    REQUIRE(gate_value("ams_sidebar_check_gates_shown") == 1);
+    REQUIRE(gate_value("ams_sidebar_enable_shown") == 0);
+
+    hh.test_parse_mmu_state({{"enabled", false}});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(gate_value("ams_sidebar_enable_shown") == 1);
+    CHECK(gate_value("ams_sidebar_check_gates_shown") == 0);
+    lv_obj_t* enable = button("btn_enable");
+    CHECK_FALSE(lv_obj_has_state(enable, LV_STATE_DISABLED));
+
+    for (auto job : {helix::PrintJobState::PRINTING, helix::PrintJobState::PAUSED}) {
+        CAPTURE(static_cast<int>(job));
+        helix::test::set_wire_state(state(), job);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(lv_obj_has_state(enable, LV_STATE_DISABLED));
+        hh.clear_captured_gcodes();
+        lv_obj_send_event(enable, LV_EVENT_CLICKED, nullptr);
+        CHECK(hh.captured_gcodes.empty());
+    }
+
+    helix::test::set_wire_state(state(), helix::PrintJobState::STANDBY);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK_FALSE(lv_obj_has_state(enable, LV_STATE_DISABLED));
+    hh.clear_captured_gcodes();
+    lv_obj_send_event(enable, LV_EVENT_CLICKED, nullptr);
+    CHECK(hh.captured_gcodes == std::vector<std::string>{"MMU ENABLE=1"});
 }

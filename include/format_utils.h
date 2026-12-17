@@ -206,6 +206,10 @@ size_t duration_to_buffer(char* buf, size_t buf_size, int total_seconds);
  */
 std::string duration_padded(int total_seconds);
 
+/// A clock someone is waiting on: "m:ss", or "h:mm:ss" from an hour up. Negative
+/// times read as 0:00.
+[[nodiscard]] std::string clock(double seconds);
+
 /**
  * @brief Format filament length in mm to human-readable string
  * @param mm Filament length in millimeters

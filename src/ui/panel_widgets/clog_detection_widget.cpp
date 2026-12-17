@@ -44,6 +44,7 @@ ClogDetectionWidget::ClogDetectionWidget(const std::string& instance_id)
     meter_.mode_text = subj.add_string("mode_text", 32, "");
     meter_.danger_pct = subj.add_int("danger_pct", 0);
     meter_.peak_pct = subj.add_int("peak_pct", 0);
+    meter_.peak_lo_pct = subj.add_int("peak_lo_pct", 0);
     meter_.center_text = subj.add_string("center_text", 32, "");
     meter_.label_left = subj.add_string("label_left", 24, "");
     meter_.label_right = subj.add_string("label_right", 24, "");
@@ -67,8 +68,9 @@ void ClogDetectionWidget::attach(lv_obj_t* widget_obj, lv_obj_t* /*parent_screen
         ams.get_subjects_lifetime(), ui::Dispatch::Immediate);
 
     clog_bar_ = std::make_unique<ui::UiClogBar>(
-        widget_obj_, ui::ClogMeterFeed{meter_.mode, meter_.value, meter_.warning, meter_.danger_pct,
-                                       meter_.peak_pct, instance_subjects().lifetime()});
+        widget_obj_,
+        ui::ClogMeterFeed{meter_.mode, meter_.value, meter_.warning, meter_.danger_pct,
+                          meter_.peak_pct, meter_.peak_lo_pct, instance_subjects().lifetime()});
     apply_config();
 }
 

@@ -417,11 +417,15 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/about_settings_overlay.xml",
     "ui_xml/advanced_panel.xml",
     "ui_xml/ams_clear_lane_modal.xml",
+    // A service counter's Reset zeroes a count the firmware keeps; nothing moves.
+    "ui_xml/ams_counter_row.xml",
     "ui_xml/components/ams_edit_multi_color.xml",
     "ui_xml/ams_context_menu.xml",
     "ui_xml/ams_current_tool.xml",
     "ui_xml/ams_edit_overlay.xml",
     "ui_xml/ams_environment_overlay.xml",
+    // The (i) that shows the readout's help; each sensor's switch is a sensor_row toggle.
+    "ui_xml/ams_path_sensors_overlay.xml",
     // What a dryer's spool places hold: a label the user keeps, nothing sent to the printer.
     "ui_xml/components/dryer_spool_row.xml",
     "ui_xml/dryer_spool_place_menu.xml",
@@ -431,6 +435,9 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/ams_recover_state_modal.xml",
     "ui_xml/ams_selector_menu.xml",
     "ui_xml/ams_slot_view.xml",
+    // The tool map routes later tool changes; it moves nothing itself.
+    "ui_xml/ams_tool_map_overlay.xml",
+    "ui_xml/components/ams_tool_map_cell.xml",
     "ui_xml/ams_unit_card.xml",
     "ui_xml/ams_unit_tile.xml",
     "ui_xml/barcode_scanner_settings.xml",

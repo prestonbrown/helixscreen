@@ -11,6 +11,8 @@
     <prop name="description" type="string" default=""/>
     <prop name="description_tag" type="string" default=""/>
     <prop name="bind_description" type="string" default=""/>
+    <!-- An int subject: 1 draws the bound description in the warning style. -->
+    <prop name="status_alert" type="string" default=""/>
     <prop name="callback" type="string" default=""/>
     <!-- The row's position in a generated list, passed to callback as event user_data. -->
     <prop name="index" type="string" default=""/>
@@ -27,6 +29,11 @@
     <prop name="chevron" type="string" default="true"/>
     <!-- The icon's variant, for a row whose icon carries a state. -->
     <prop name="icon_variant" type="string" default="secondary"/>
+    <!-- A status_pill before the chevron: badge names the string subject it shows,
+         badge_count an int subject that hides it at 0, badge_variant its color. -->
+    <prop name="badge" type="string" default=""/>
+    <prop name="badge_count" type="string" default=""/>
+    <prop name="badge_variant" type="string" default="warning"/>
     <!-- Top and bottom padding: #space_sm for a dense list of rows. -->
     <prop name="pad_ver" type="string" default="#space_lg"/>
   </api>
@@ -72,6 +79,7 @@
               clickable="false" event_bubble="true" hidden_if_empty="$bind_description">
         <text_small name="status" width="100%" bind_text="$bind_description" long_mode="wrap" style_pad_top="#space_sm">
           <bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="$description_min_bp"/>
+          <bind_style_if_eq name="styles.chip_text_warning" subject="$status_alert" ref_value="1"/>
         </text_small>
       </lv_obj>
     </lv_obj>
@@ -91,6 +99,11 @@
     <text_muted name="value"
                 text="$value" translation_tag="$value_tag" style_text_align="right" clickable="false"
                 event_bubble="true" hidden_if_empty="$value"/>
+    <status_pill name="badge"
+                 bind_text="$badge" variant="$badge_variant" clickable="false" event_bubble="true"
+                 hidden_if_empty="$badge">
+      <bind_flag_if_eq subject="$badge_count" flag="hidden" ref_value="0"/>
+    </status_pill>
     <icon name="chevron"
           src="chevron_right" size="sm" variant="secondary" clickable="false" event_bubble="true"
           hidden_if_prop_eq="$chevron|false"/>

@@ -3,7 +3,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Print status filament line, shared by the strip and the ultrawide info
      column: the runout glyph without an AMS, the active lane with one, and
-     tool changes done of expected, which micro and tiny leave off so the
+     tool changes done of expected (and, while one is under way, the lane it
+     is loading, even with no total), which micro and tiny leave off so the
      lane's filament name keeps the line. -->
 <component>
   <view name="filament_ams_status_row"
@@ -12,7 +13,7 @@
     <!-- The whole line goes when it would hold only a sensor glyph reading
          loaded: no lane with a named filament, no runout or disabled
          sensor, no tool changes. -->
-    <bind_flag_if cond="(ams_slot_count eq 0 or ams_current_tool lt 0 or ams_current_has_material eq 0) and (filament_sensor_count eq 0 or filament_runout_scoped eq 1 or filament_runout_scoped lt 0) and (toolchange_visible eq 0 or ui_breakpoint le 1)"
+    <bind_flag_if cond="(ams_slot_count eq 0 or ams_current_tool lt 0 or ams_current_has_material eq 0) and (filament_sensor_count eq 0 or filament_runout_scoped eq 1 or filament_runout_scoped lt 0) and ((toolchange_visible eq 0 and toolchange_next_shown eq 0) or ui_breakpoint le 1)"
                   flag="hidden"/>
     <!-- Stands down whenever ams_status_row shows, which carries the same
          glyph beside its lane; otherwise it shows here only while the sensor
@@ -34,9 +35,24 @@
     <lv_obj name="toolchange_status"
             width="content" height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
             style_flex_cross_place="center" style_pad_gap="#space_xs">
-      <bind_flag_if cond="toolchange_visible eq 0 or ui_breakpoint le 1" flag="hidden"/>
-      <icon src="swap_vertical" size="xs" variant="muted"/>
-      <text_small name="toolchange_label" bind_text="toolchange_text" style_text_color="#text_muted"/>
+      <bind_flag_if cond="(toolchange_visible eq 0 and toolchange_next_shown eq 0) or ui_breakpoint le 1" flag="hidden"/>
+      <lv_obj name="toolchange_count"
+              width="content" height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+              style_flex_cross_place="center" style_pad_gap="#space_xs">
+        <bind_flag_if_eq subject="toolchange_visible" flag="hidden" ref_value="0"/>
+        <icon src="swap_vertical" size="xs" variant="muted"/>
+        <text_small name="toolchange_label" bind_text="toolchange_text" style_text_color="#text_muted"/>
+      </lv_obj>
+      <!-- While a change is under way: the lane it is loading, by color and tool, alone where
+           the print names no change total. -->
+      <lv_obj name="toolchange_next"
+              width="content" height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+              style_flex_cross_place="center" style_pad_gap="#space_xs">
+        <bind_flag_if_eq subject="toolchange_next_shown" flag="hidden" ref_value="0"/>
+        <icon src="arrow_right" size="xs" variant="muted"/>
+        <color_dot name="toolchange_next_swatch" color_subject="toolchange_next_color" size="#space_md"/>
+        <text_small name="toolchange_next_label" bind_text="toolchange_next_text" style_text_color="#text_muted"/>
+      </lv_obj>
     </lv_obj>
   </view>
 </component>

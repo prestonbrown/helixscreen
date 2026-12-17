@@ -4,6 +4,7 @@
 // Cases 136 to 170 of test_ams_backend_happy_hare.cpp before it was split, in its order. Mostly
 // [hh_v4], [1199], [dry_gates], [hh_overrides], [gate_weights], and more
 
+#include "ui_ams_detail.h"
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_nav_manager.h"
 #include "ui_utils.h"
@@ -18,6 +19,7 @@
 #include "ams_backend_happy_hare.h"
 #include "ams_state.h"
 #include "ams_types.h"
+#include "ams_unit_link.h"
 #include "buffer_reading.h"
 #include "config.h"
 #include "core/update_queue.h"
@@ -1258,4 +1260,225 @@ TEST_CASE("Happy Hare's gate_name names the gate over gate_filament_name",
     rig.reg->feed_mmu_status({{"gate_filament_name", {"", "", "", ""}}});
     helix::ui::UpdateQueue::instance().drain();
     CHECK(spool_name() == std::optional<std::string>("PETG Clear"));
+}
+
+TEST_CASE("Happy Hare Enable is refused while a job holds the machine",
+          "[ams][happy_hare][unit_link][print_guard]") {
+    // ENABLE=1 reinitializes the MMU and runs its bootup tasks, which home and select.
+    PrintLifecycleFixture fx;
+    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> reg(fx.api.get(),
+                                                                      &fx.mock_client);
+    AmsBackendHappyHareTestHelper& helper = *reg;
+    helper.initialize_test_gates(4);
+    helper.set_running(true);
+    helper.test_parse_mmu_state({{"enabled", false}});
+
+    for (auto job : {helix::PrintJobState::PRINTING, helix::PrintJobState::PAUSED}) {
+        CAPTURE(static_cast<int>(job));
+        helix::test::set_wire_state(fx.state, job);
+        helix::ui::UpdateQueue::instance().drain();
+        helper.clear_captured_gcodes();
+        CHECK_FALSE(helper.as<helix::IUnitLink>()->enable_unit().success());
+        CHECK(helper.captured_gcodes.empty());
+    }
+
+    helix::test::set_wire_state(fx.state, helix::PrintJobState::STANDBY);
+    helix::ui::UpdateQueue::instance().drain();
+    helper.clear_captured_gcodes();
+    CHECK(helper.as<helix::IUnitLink>()->enable_unit().success());
+    CHECK(helper.captured_gcodes == std::vector<std::string>{"MMU ENABLE=1"});
+}
+
+TEST_CASE_METHOD(HhHelperWithClient,
+                 "Happy Hare switched off refuses every lane action and offers MMU ENABLE=1",
+                 "[ams][happy_hare][unit_link]") {
+    helper.initialize_test_gates(4);
+    helper.set_running(true);
+    helper.test_parse_mmu_state({{"enabled", true}, {"is_homed", true}});
+    CHECK(helix::unit_link_refusal(helper).success());
+    CHECK_FALSE(helper.as<helix::IUnitLink>()->unit_enable_offered());
+
+    helper.test_parse_mmu_state({{"enabled", false}});
+    const AmsError refusal = helix::unit_link_refusal(helper);
+    CHECK_FALSE(refusal.success());
+    CHECK_FALSE(refusal.user_msg.empty());
+    REQUIRE(helper.as<helix::IUnitLink>()->unit_enable_offered());
+
+    helper.clear_captured_gcodes();
+    CHECK(helper.as<helix::IUnitLink>()->enable_unit().success());
+    CHECK(helper.captured_gcodes == std::vector<std::string>{"MMU ENABLE=1"});
+
+    // A frame without the field leaves it as it was.
+    helper.test_parse_mmu_state({{"action", "Idle"}});
+    CHECK_FALSE(helix::unit_link_refusal(helper).success());
+    helper.test_parse_mmu_state({{"enabled", true}});
+    CHECK(helix::unit_link_refusal(helper).success());
+}
+
+TEST_CASE_METHOD(HhHelper, "Happy Hare publishes whether its selector is homed",
+                 "[ams][happy_hare]") {
+    helper.initialize_test_gates(4);
+    CHECK_FALSE(helper.get_system_info().selector_homed);
+    helper.test_parse_mmu_state({{"is_homed", false}});
+    CHECK(helper.get_system_info().selector_homed == false);
+    helper.test_parse_mmu_state({{"is_homed", true}});
+    CHECK(helper.get_system_info().selector_homed == true);
+}
+
+TEST_CASE_METHOD(HhHelper, "Happy Hare's next_tool names the gate a change is loading",
+                 "[ams][happy_hare][toolchange]") {
+    helper.initialize_test_gates(4);
+    // T1 lives on gate 3: the target is the mapped gate, not the tool number.
+    helper.test_parse_mmu_state({{"ttg_map", {0, 3, 2, 1}}});
+    CHECK(helper.get_system_info().pending_target_slot == -1);
+
+    helper.test_parse_mmu_state({{"next_tool", 1}, {"action", "Loading"}});
+    CHECK(helper.get_system_info().pending_target_slot == 3);
+    // Later frames that omit next_tool keep the change's target.
+    helper.test_parse_mmu_state({{"filament_pos", 5}});
+    CHECK(helper.get_system_info().pending_target_slot == 3);
+
+    helper.test_parse_mmu_state({{"next_tool", -1}, {"action", "Idle"}});
+    CHECK(helper.get_system_info().pending_target_slot == -1);
+
+    SECTION("a tool past the gate map names no target") {
+        helper.test_parse_mmu_state({{"next_tool", 9}});
+        CHECK(helper.get_system_info().pending_target_slot == -1);
+    }
+
+    SECTION("a marker a failed change leaves behind marks nothing while the MMU is idle") {
+        // Outside a print Happy Hare keeps next_tool after a change fails.
+        helper.test_parse_mmu_state({{"next_tool", 1}, {"action", "Idle"}});
+        CHECK(helper.get_system_info().pending_target_slot == -1);
+        CHECK(helper.get_system_info().pending_target_tool == -1);
+        // A change's steps all count, the gate selection between unload and load included.
+        for (const char* step : {"Unloading", "Selecting", "Loading"}) {
+            CAPTURE(step);
+            helper.test_parse_mmu_state({{"action", step}});
+            CHECK(helper.get_system_info().pending_target_slot == 3);
+        }
+    }
+
+    SECTION("in a print the target stands through the Idle between a change's phases") {
+        // Happy Hare restores Idle around each phase and during the park; in a print it
+        // clears next_tool itself when the change completes.
+        helper.test_parse_mmu_state(
+            {{"print_state", "printing"}, {"next_tool", 1}, {"action", "Unloading"}});
+        REQUIRE(helper.get_system_info().pending_target_slot == 3);
+        helper.test_parse_mmu_state({{"action", "Idle"}});
+        CHECK(helper.get_system_info().pending_target_slot == 3);
+        CHECK(helper.get_system_info().pending_target_tool == 1);
+        // A change that failed into a pause still names where it is headed.
+        helper.test_parse_mmu_state({{"print_state", "pause_locked"}});
+        CHECK(helper.get_system_info().pending_target_slot == 3);
+
+        // Once the print is over, an Idle frame hides a marker left behind.
+        helper.test_parse_mmu_state({{"print_state", "cancelled"}});
+        CHECK(helper.get_system_info().pending_target_slot == -1);
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "the toolchange line names the tool Happy Hare is changing to, not the gate's "
+                 "first tool",
+                 "[ams][happy_hare][toolchange]") {
+    auto& ams = helix::AmsState::instance();
+    ams.init_subjects(true);
+    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> reg;
+    reg->initialize_test_gates(4);
+    // T0 and T2 both print from gate 0.
+    reg->test_parse_mmu_state({{"ttg_map", {0, 1, 0, 3}}});
+    // Whichever of the two the gate's own mapping names, each change shows its own tool.
+    for (const int tool : {0, 2}) {
+        CAPTURE(tool);
+        reg->test_parse_mmu_state({{"next_tool", tool}, {"action", "Loading"}});
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(lv_subject_get_int(ams.get_pending_target_slot_subject()) == 0);
+        CHECK(std::string(lv_subject_get_string(ams.get_toolchange_next_text_subject())) ==
+              "T" + std::to_string(tool));
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "Happy Hare's bowden progress reaches the path within one segment",
+                 "[ams][happy_hare][bowden_travel]") {
+    auto& ams = helix::AmsState::instance();
+    ams.init_subjects(true);
+    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> reg;
+    reg->initialize_test_gates(4);
+    const auto progress_after = [&](const json& mmu) {
+        reg->test_parse_mmu_state(mmu);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        return lv_subject_get_int(ams.get_path_bowden_progress_subject());
+    };
+    CHECK(progress_after(
+              {{"gate", 1}, {"action", "Loading"}, {"filament_pos", 3}, {"bowden_progress", 40}}) ==
+          40);
+    // Same segment, further along: the path still has to hear of it.
+    CHECK(progress_after({{"bowden_progress", 80}}) == 80);
+    CHECK(progress_after({{"filament_pos", 5}, {"bowden_progress", -1}}) == -1);
+}
+
+TEST_CASE("the path's bowden fill is the share holding filament, loading or unloading",
+          "[ams][happy_hare][bowden_travel]") {
+    CHECK(helix::ui::ams_detail_bowden_fill(AmsAction::LOADING, 40) == 40);
+    // Happy Hare counts an unload down: 75 is three quarters still in the tube.
+    CHECK(helix::ui::ams_detail_bowden_fill(AmsAction::UNLOADING, 75) == 75);
+    CHECK(helix::ui::ams_detail_bowden_fill(AmsAction::IDLE, 40) == -1);
+    CHECK(helix::ui::ams_detail_bowden_fill(AmsAction::LOADING, -1) == -1);
+}
+
+TEST_CASE_METHOD(HhHelperWithClient,
+                 "Happy Hare bowden travel: the share of the calibrated bowden mid move",
+                 "[ams][happy_hare][bowden_travel]") {
+    helper.initialize_test_gates(4);
+    nlohmann::json fx = helix::test::load_happy_hare_fixture("happy_hare_v4_single_unit.json");
+    fx["save_variables"] = {{"variables", {{"mmu_unit0_bowden_lengths", {550, 560, -1, 540}}}}};
+    connect_with_fixture(helper, client, fx);
+
+    helper.test_parse_mmu_state(
+        {{"gate", 0}, {"action", "Loading"}, {"filament_pos", 3}, {"bowden_progress", 75}});
+    auto travel = helper.get_system_info().bowden_travel;
+    REQUIRE(travel);
+    CHECK(travel->filled_mm == 413); // 550 * 0.75 = 412.5, rounded
+    CHECK(travel->length_mm == 550);
+
+    // An unload counts the share down, on the selected gate's own length.
+    helper.test_parse_mmu_state({{"gate", 1}, {"action", "Unloading"}, {"bowden_progress", 25}});
+    travel = helper.get_system_info().bowden_travel;
+    REQUIRE(travel);
+    CHECK(travel->filled_mm == 140);
+    CHECK(travel->length_mm == 560);
+
+    SECTION("a recalibration reaches the next move") {
+        // MMU_CALIBRATE_BOWDEN and the automatic adjust rewrite the saved lengths.
+        helper.feed_status(
+            {{"save_variables",
+              {{"variables", {{"mmu_unit0_bowden_lengths", {600, 560, -1, 540}}}}}}});
+        helper.test_parse_mmu_state({{"gate", 0}, {"action", "Loading"}, {"bowden_progress", 50}});
+        travel = helper.get_system_info().bowden_travel;
+        REQUIRE(travel);
+        CHECK(travel->length_mm == 600);
+        CHECK(travel->filled_mm == 300);
+    }
+    SECTION("no reading outside a bowden move") {
+        helper.test_parse_mmu_state({{"bowden_progress", -1}});
+        CHECK_FALSE(helper.get_system_info().bowden_travel);
+    }
+    SECTION("no reading once the move ends") {
+        helper.test_parse_mmu_state({{"action", "Idle"}});
+        CHECK_FALSE(helper.get_system_info().bowden_travel);
+    }
+    SECTION("no reading on a gate never calibrated") {
+        helper.test_parse_mmu_state({{"gate", 2}, {"action", "Loading"}, {"bowden_progress", 50}});
+        CHECK_FALSE(helper.get_system_info().bowden_travel);
+    }
+}
+
+TEST_CASE_METHOD(HhHelper, "Happy Hare preloading a gate is busy, not a load",
+                 "[ams][happy_hare][preload]") {
+    helper.initialize_test_gates(4);
+    helper.test_parse_mmu_state({{"action", "Preload"}});
+    CHECK(helper.get_system_info().action == AmsAction::PRELOADING);
+    CHECK(ams_action_is_busy(AmsAction::PRELOADING));
 }

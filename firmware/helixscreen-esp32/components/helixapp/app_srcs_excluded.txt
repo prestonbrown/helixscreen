@@ -182,6 +182,7 @@ src/printer/spoolman_active_spool_sync.cpp  # scope decision 2026-08-12: unreach
 src/printer/spoolman_manager.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget; until then the UI entry points fail with an error toast
 src/printer/spoolman_types.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget; until then the UI entry points fail with an error toast
 src/printer/timelapse_state.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget
+src/printer/tool_map_draft.cpp  # kept off the K-Touch image for size: a management screen (#1918)
 src/printer/u1_stock_detection_source.cpp  # not in the v1 Core+AMS cut
 src/rendering/bed_mesh_buffer.cpp  # not in the v1 Core+AMS cut
 src/rendering/bed_mesh_coordinate_transform.cpp  # not in the v1 Core+AMS cut
@@ -299,7 +300,11 @@ src/ui/notify/recovery_fault_modal.cpp  # not in the v1 Core+AMS cut
 src/ui/notify/recovery_modal_presenter.cpp  # not in the v1 Core+AMS cut
 src/content/splash_asset_choice.cpp  # not in the v1 Core+AMS cut
 src/ui/splash_screen.cpp  # not in the v1 Core+AMS cut
+src/ui/filament/ui_ams_tool_map_overlay.cpp  # kept off the K-Touch image for size: a management screen (#1918)
 src/ui/filament/ui_ams_tool_text.cpp  # not in the v1 Core+AMS cut
+src/ui/filament/ui_ams_path_sensors_overlay.cpp  # kept off the K-Touch image for size: AMS display polish (#1918)
+src/printer/ams_path_sensors.cpp  # kept off the K-Touch image for size: AMS display polish (#1918)
+src/printer/ams_state_path_sensors.cpp  # kept off the K-Touch image for size: AMS display polish (#1918)
 src/ui/ui_language_refresh.cpp  # not in the v1 Core+AMS cut
 src/ui/notify/ui_crash_report_modal.cpp  # not in the v1 Core+AMS cut
 src/ui/notify/ui_fatal_error.cpp  # not in the v1 Core+AMS cut
@@ -459,3 +464,11 @@ src/ui/calibration/ui_touch_calibration_overlay.cpp  # GT911 needs no calibratio
 src/ui/components/ui_markdown.cpp  # <ui_markdown> appears only in update_notify_modal and telemetry_info_modal, two screens the firmware never opens (scripts/esp32_xml_exempt_screens.txt)
 src/plugin/lua_bind_dryer.cpp  # not in the v1 Core+AMS cut
 src/ui/ui_tap_audit.cpp  # tap telemetry: hashes the build-generated ui_xml name list, and the firmware sends no telemetry
+src/ui/filament/ui_ams_statistics_overlay.cpp  # kept off the K-Touch image for size: a management screen (#1918)
+src/printer/ams_statistics_view.cpp  # kept off the K-Touch image for size: a management screen (#1918)
+src/printer/happy_hare_statistics.cpp  # kept off the K-Touch image for size: a management screen (#1918)
+src/printer/afc_statistics.cpp  # kept off the K-Touch image for size: a management screen (#1918)
+src/printer/ams_backend_afc_statistics.cpp  # kept off the K-Touch image for size: a management screen (#1918)
+src/ui/filament/ui_ams_statistics_watch.cpp  # kept off the K-Touch image for size: a management screen (#1918)
+src/printer/ams_statistics.cpp  # kept off the K-Touch image for size: statistics and the pause countdown, both gated off (#1918)
+src/ui/filament/ui_ams_pause_countdown.cpp  # kept off the K-Touch image for size: AMS display polish; excluded_subsystems_stub.cpp keeps its line hidden (#1918)

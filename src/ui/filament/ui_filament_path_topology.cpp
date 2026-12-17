@@ -116,6 +116,13 @@ SlotRenderStates compute_slot_render_states(const FilamentPathData* data) {
         }
 
         s.has_error = data->slot_has_error[i];
+#if HELIX_HAS_PATH_SENSORS
+        if (i == data->sensor_marks.slot) {
+            s.sensors_disabled = data->sensor_marks.disabled;
+            s.sensor_conflict = data->sensor_marks.conflict;
+            s.sensor_homing = data->sensor_marks.homing;
+        }
+#endif
         s.at_sensor = s.has_filament && (s.segment >= PathSegment::TOOLHEAD);
         s.at_nozzle = s.has_filament && (s.segment >= PathSegment::NOZZLE);
     }
@@ -302,6 +309,7 @@ void render_parallel(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data) {
     paint_tubes(layer, plan, tube_palette(*data));
     for (int i = 0; i < tools; i++)
         draw_parallel_tool(ctx, states, i, rows, ToolPass::Badge);
+    paint_sensor_marks(layer, plan, *data);
     draw_upstream_captions(ctx, rows);
     data->path_cache.origin = {ctx.geo.x_off, ctx.geo.y_off};
     cache_lane_motion(*data, plan, states);
@@ -447,6 +455,7 @@ void render_mixed(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data) {
     }
     paint_box_bands(layer, plan, pal);
     draw_tools(ToolPass::Badge);
+    paint_sensor_marks(layer, plan, *data);
     data->path_cache.origin = {ctx.geo.x_off, ctx.geo.y_off};
     cache_lane_motion(*data, plan, f.states);
 }
@@ -816,6 +825,7 @@ void render_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data)
         record_outlet_buffer_hit(data, f);
     // Bands on the hub/selector edges clamp the tube where it enters the box.
     paint_box_bands(layer, plan, pal);
+    paint_sensor_marks(layer, plan, *data);
     if (feeds && data->show_bypass)
         record_bypass_hit(ctx, f);
 
@@ -1004,6 +1014,10 @@ void render_overlay_content(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* 
     lv_area_t coords;
     lv_obj_get_coords(obj, &coords);
     data->hits.origin = {coords.x1, coords.y1};
+#if HELIX_HAS_PATH_SENSORS
+    data->hits.sensor_mark_valid = false;
+#endif
+    data->hits.pulse_mark_count = 0;
     if (data->topology == static_cast<int>(PathTopology::MIXED)) {
         render_mixed(obj, layer, data);
     } else if (data->topology == static_cast<int>(PathTopology::PARALLEL)) {
@@ -1026,6 +1040,17 @@ void render_animation_overlay(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData
     } else {
         // MIXED animates only a lane the unit moves on its own.
         draw_lane_motion(obj, layer, *data, false);
+    }
+    if (data->anim.error_pulse_active && data->hits.pulse_mark_count > 0) {
+        lv_area_t coords;
+        lv_obj_get_coords(obj, &coords);
+        for (int i = 0; i < data->hits.pulse_mark_count; i++) {
+            const HitRects::PulseMark& mark = data->hits.pulse_marks[i];
+            draw_glow_rings(layer, mark.at.x + coords.x1 - data->hits.origin.x,
+                            mark.at.y + coords.y1 - data->hits.origin.y, data->theme.sensor_radius,
+                            mark.error ? data->theme.color_error : data->theme.color_accent,
+                            data->anim.error_pulse_opa);
+        }
     }
 }
 

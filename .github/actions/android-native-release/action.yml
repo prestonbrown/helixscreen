@@ -52,6 +52,17 @@ runs:
     # this compile has not reached yet. 3G holds a restored generation plus a
     # compile's misses; the Trim ccache step at the end of this action cuts
     # what is saved back to the entries the compile used.
+    # The ccache action installs ccache through a bare apt-get when it is not on
+    # PATH; installing it first leaves it nothing to install.
+    - name: Prepare apt
+      uses: ./.github/actions/apt-prepare
+
+    - name: Install ccache
+      shell: bash
+      run: |
+        helix-apt update
+        helix-apt install -y ccache
+
     - name: Set up ccache
       uses: hendrikmuhs/ccache-action@v1.2.22
       with:

@@ -28,3 +28,22 @@ TEST_CASE_METHOD(PagingFixture, "Unit view: the path streams a lane the unit mov
     settle();
     CHECK(d->anim.lane_motion_slot == 1);
 }
+
+TEST_CASE_METHOD(PagingFixture, "Unit view: the path's tip follows a bowden move's progress",
+                 "[ams][pages][panel][overview][bowden]") {
+    PagedFleet* fleet = install([](PagedFleet& f) { f.loaded_slot = -1; });
+    open_at(0);
+    const auto* d = helix::ui::fpath::get_data(named("detail_path_canvas"));
+    REQUIRE(d);
+    REQUIRE(d->bowden_fill == -1);
+
+    // Only the progress changes: no slot, version or action subject moves with it.
+    fleet->action = AmsAction::LOADING;
+    for (const int progress : {40, 80}) {
+        CAPTURE(progress);
+        fleet->bowden_progress = progress;
+        lv_subject_set_int(AmsState::instance().get_path_bowden_progress_subject(), progress);
+        settle();
+        CHECK(d->bowden_fill == progress);
+    }
+}

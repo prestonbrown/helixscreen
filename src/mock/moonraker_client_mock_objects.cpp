@@ -694,6 +694,12 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     self->impl().lane_tags_json();
             }
             self->impl().merge_mock_ams_hardware_status(status_obj, &objects);
+            if (objects.contains("save_variables")) {
+                const json hh_variables = self->impl().happy_hare_save_variables();
+                for (const auto& [key, value] : hh_variables.items()) {
+                    status_obj["save_variables"]["variables"][key] = value;
+                }
+            }
             // multiACE on a U1: both feeder sides at rest, so the backend's
             // first frame carries each head's channel state and Auto loading, and
             // the ACE units with them, so the backend reports every unit at once.
@@ -1062,6 +1068,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 self->impl().is_mock_lane_status()) {
                 status_obj[MoonrakerClientMock::Impl::kMockLaneTagsObject] =
                     self->impl().lane_tags_json();
+            }
+            if (const json* mmu_fields = helix::json_util::find_member(objects, "mmu")) {
+                self->impl().set_happy_hare_subscribed_fields(*mmu_fields);
             }
             self->impl().merge_mock_ams_hardware_status(status_obj, &objects);
             // multiACE on a U1: both feeder sides at rest, so the backend's

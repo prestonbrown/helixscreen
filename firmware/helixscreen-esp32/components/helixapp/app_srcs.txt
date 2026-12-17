@@ -217,6 +217,7 @@ src/printer/ams_state_subjects.cpp
 src/printer/ams_state_tool_mapping.cpp
 src/printer/buffer_reading.cpp
 src/printer/ams_subscription_backend.cpp
+src/printer/reactor_clock.cpp
 src/printer/batch_feed_reconcile.cpp
 src/printer/cfs_daemon_sync.cpp
 src/printer/cfs_status_parse.cpp
@@ -862,6 +863,7 @@ src/ui/settings/ui_settings_print_cost.cpp
 src/ui/settings/ui_settings_printing.cpp
 src/ui/settings/ui_settings_safety.cpp
 src/ui/settings/ui_settings_security.cpp
+src/ui/settings/ui_sensor_rows.cpp
 src/ui/settings/ui_settings_sensors.cpp
 src/ui/settings/ui_settings_sound.cpp
 src/ui/settings/ui_settings_toolhead.cpp

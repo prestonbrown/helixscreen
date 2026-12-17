@@ -455,6 +455,10 @@ class AmsOperationSidebar {
     void handle_bypass_toggle();
     void handle_reset();
     void handle_check_gates();
+    /// Enable: switches a unit the user disabled back on (IUnitLink::enable_unit()).
+    void handle_enable_unit();
+    /// Whether a job holds the machine, so Enable greys and refuses.
+    [[nodiscard]] bool enable_blocked_by_job() const;
     /// The loaded card's tap: the loaded lane's spool in the editor, or the
     /// spool picker when Spoolman is up and the lane links no spool (#2094).
     void handle_loaded_card_tap();

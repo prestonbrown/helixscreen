@@ -943,7 +943,7 @@ Select the mock AMS topology/type.
 
 | Value | Units | What it simulates |
 |-------|-------|-------------------|
-| *(unset)* | 1 | The persona's default AMS (see **Default**). Where that is Happy Hare it is **mock HARDWARE, real backend**: Happy Hare 4 on one ERCF (`HELIX_AMS_GATES` gates, spools 1-8 of the mock Spoolman in turn, gate 1 loaded, gate 4 empty), publishing `mmu`, `mmu_machine` and the v4 configfile sections and answering `MMU_LOAD` / `MMU_UNLOAD` / `MMU_EJECT` / `MMU_SELECT` / `MMU_SELECT_BYPASS` / `MMU_HOME` / `T<n>` with frame-by-frame `action` and `filament_pos`, plus `MMU_GATE_MAP`, `MMU_TTG_MAP`, `MMU_ENDLESS_SPOOL`, `MMU_PRELOAD`, `MMU_RECOVER`, `MMU_SYNC_FEEDBACK` and `MMU_FAN` (`src/mock/moonraker_client_mock_happy_hare.cpp`), so real discovery builds the production `AmsBackendHappyHare`. Setting any knob only `AmsBackendMock` serves (`helix::mock::kMockBackendKnobs`: `HELIX_MOCK_AMS_STATE` other than `idle`, the `HELIX_MOCK_DRYER*` / `HELIX_MOCK_DRYING` family, `HELIX_MOCK_AMS_ENV`, `HELIX_MOCK_NO_HUMIDITY`, `HELIX_MOCK_REMAP*`, `HELIX_MOCK_BUFFER_STATE`, `HELIX_MOCK_AMS_UNITS`) keeps the default on `AmsBackendMock`'s Happy Hare simulation |
+| *(unset)* | 1 | The persona's default AMS (see **Default**). Where that is Happy Hare it is **mock HARDWARE, real backend**: Happy Hare 4 on one ERCF (`HELIX_AMS_GATES` gates, spools 1-8 of the mock Spoolman in turn, gate 1 loaded, gate 4 empty), publishing `mmu`, `mmu_machine` and the v4 configfile sections and answering `MMU_LOAD` / `MMU_UNLOAD` / `MMU_EJECT` / `MMU_SELECT` / `MMU_SELECT_BYPASS` / `MMU_HOME` / `T<n>` with frame-by-frame `action` and `filament_pos` (and `next_tool` through a `T<n>` change; under `HELIX_MOCK_AUTO_PRINT` a print expects 5 tool changes, the first tool's load among them, and plays a `T<n>` to the next filled gate at each fifth of the print, counting `num_toolchanges`), plus `MMU_GATE_MAP`, `MMU_TTG_MAP`, `MMU_ENDLESS_SPOOL`, `MMU_PRELOAD`, `MMU_RECOVER`, `MMU_SYNC_FEEDBACK` and `MMU_FAN` (`src/mock/moonraker_client_mock_happy_hare.cpp`), so real discovery builds the production `AmsBackendHappyHare`. Setting any knob only `AmsBackendMock` serves (`helix::mock::kMockBackendKnobs`: `HELIX_MOCK_AMS_STATE` other than `idle`, the `HELIX_MOCK_DRYER*` / `HELIX_MOCK_DRYING` family, `HELIX_MOCK_AMS_ENV`, `HELIX_MOCK_NO_HUMIDITY`, `HELIX_MOCK_REMAP*`, `HELIX_MOCK_BUFFER_STATE`, `HELIX_MOCK_AMS_UNITS`) keeps the default on `AmsBackendMock`'s Happy Hare simulation |
 | `happy_hare` / `hh` | 1 | The Happy Hare mock hardware above, whatever scenario knobs are set |
 | `none` | - | No mock AMS at all |
 | `ace` | 1 | **One ACE Pro on the ACEPRO driver - mock HARDWARE, real backend.** Publishes the manager `ace` (and its `ace_state` twin) and `ace_instance_0` in the shape of a live Kobra S1 capture (fw `V1.3.856`, #1069) with no `mmu`, so real discovery builds the production `AmsBackendAce` on its object path. Four slots whatever `HELIX_AMS_GATES` says: a green PLA (seated, feed assist on), a white PETG, a red PETG and an empty bay; dryer off at the unit's 34 °C. `ACE_CHANGE_TOOL TOOL=` walks `target_index`, `toolhead_sensor`, `rdm_sensor` and `current_index` through the captured notify deltas, one every 600 ms (`TOOL=-1` unloads); `ACE_START_DRYING INSTANCE=0 TEMP= DURATION=` counts `dryer_status.remain_time` down with the unit warming toward the target, `ACE_STOP_DRYING` ends it; `ACE_ENABLE_FEED_ASSIST` / `ACE_DISABLE_FEED_ASSIST` and `ACE_SET_SLOT` rewrite the unit (`src/mock/moonraker_client_mock_ace.cpp`). The `HELIX_MOCK_DRYER*` and other `AmsBackendMock` knobs do not apply |
@@ -1324,9 +1324,35 @@ would leave it, so the connect-time "End it now?" prompt shows.
 `1` makes the Happy Hare mock hardware (the default persona's `mmu`) also publish what
 only Happy Hare's development branch has: `printer.mmu.drying` (one `null` per unit) and
 `[mmu_parameters] endless_spool_auto_groups: 1`, which makes the endless spool groups
-read-only. Unset, the mock is Happy Hare 4.2.0 as released, with `gate_remaining_weight` and
+read-only, and Happy Hare 4.3's `printer.mmu.homing` (the sensor a load's homing move seeks:
+the extruder entry from the bowden, the toolhead sensor past it, else `null`). Unset, the mock is Happy Hare 4.2.0 as released, with `gate_remaining_weight` and
 `gate_initial_weight`. `tests/unit/test_mock_real_ams_backends.cpp` pins both. With the
 variable set, a running cycle fills its `drying` entry.
+A pause (`HELIX_MOCK_AMS_FILL=prepfault`) also carries 4.3's `hotend_off_time` (10 minutes
+after the pause, while locked) and `idle_timeout_time` (20 hours), on the mock's reactor
+clock, so the paused print card and the recovery dialog count down.
+
+Either way, the Happy Hare mock publishes `save_variables` with Happy Hare's statistics: swap
+totals and phase times, a health entry per gate (gate 2 slipping, gate 3 unmeasured) and three
+counters, the cutter blade one past its limit. `MMU_STATS COUNTER=<name> RESET=1` zeroes one.
+The AFC rigs (`HELIX_MOCK_AMS=afc` and the multi-unit modes) seed the `afc_stats` database
+namespace: the blade 200 cuts short of AFC's default threshold, toolchange and error counts,
+summed times and each lane's load count. `AFC_CHANGE_BLADE` zeroes the blade.
+
+### `HELIX_MOCK_HH_SENSOR_CONFLICT`, `HELIX_MOCK_HH_SENSOR_DISABLED`, `HELIX_MOCK_HH_HOMING`
+
+The Happy Hare mock's `printer.mmu.sensors` follows its position: `mmu_entry` for the selected
+gate, `mmu_shared_exit` (and v3's `mmu_gate`) from `filament_pos` 1, `extruder` from 5,
+`toolhead` from 8, plus each gate's `mmu_entry_N`.
+
+- `HELIX_MOCK_HH_SENSOR_CONFLICT=<name>` makes that sensor read the opposite of the position
+  (`toolhead` on the loaded default: the tip stops short of the toolhead and its band shows the
+  amber "!" after 2 s).
+- `HELIX_MOCK_HH_SENSOR_DISABLED=<name>` publishes it as `null` (disabled).
+- `HELIX_MOCK_HH_HOMING=<name>` holds a homing move on it in `printer.mmu.homing`, for a
+  screenshot of the pulsing ring around that sensor's band; it needs `HELIX_MOCK_HH_DEVELOPMENT=1`, as `homing` is 4.3's.
+
+`tests/unit/test_mock_real_ams_backends.cpp` pins all three.
 
 ### `HELIX_MOCK_HH_DRYING`
 
@@ -1337,6 +1363,21 @@ the backend asks with a bare `MMU_HEATER` and reads the report that prints. The 
 persona's unit has a filament heater (`mmu_heater`) whenever it has its dryer sensor, and its
 `MMU_HEATER` takes `DRY=1 TEMP= TIMER= HUMIDITY=`, `STOP=1` and the bare status form, printing
 Happy Hare 4's wording to the console. `tests/unit/test_mock_real_ams_backends.cpp` pins it.
+
+### `HELIX_MOCK_HH_DISABLED` / `HELIX_MOCK_HH_UNHOMED`
+
+`1` starts the Happy Hare mock switched off (`enabled` false, as after `MMU ENABLE=0`), or with
+its selector not homed (`is_homed` false). The mock answers `MMU ENABLE=0/1`, refuses every
+other `MMU_*` and `T<n>` while off with Happy Hare's own message, loses the selector's homing
+on `MMU ENABLE=0` and `MMU_MOTORS_OFF`, and gets it back on `MMU_HOME`.
+
+`HELIX_MOCK_HH_FILAMENT_POS=<0-10>` starts with gate 0's filament standing at that Happy Hare
+`filament_pos` (3 in the bowden, 5 at the extruder entry, 8 at the toolhead sensor), as an
+interrupted load leaves it, for looking at the path canvas at one position.
+
+The mock's `mmu` frames carry only the fields the client subscribed (Moonraker's behavior):
+a field the backend reads but does not subscribe is missing in `--test` as it is on a printer.
+Its loads and unloads publish `bowden_progress` while the filament crosses the bowden.
 
 ### `HELIX_MOCK_AMS_STATE`
 

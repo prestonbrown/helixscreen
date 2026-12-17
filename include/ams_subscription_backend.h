@@ -9,6 +9,7 @@
 #include "filament_slot_override_store.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
+#include "reactor_clock.h"
 #include "subscription_guard.h"
 
 #include <spdlog/spdlog.h>
@@ -16,6 +17,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -387,6 +389,9 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// fold its tag reader objects into lane_tag(), and hand its status object to
     /// handle_status(). Any other shape is ignored.
     void handle_status_update(const nlohmann::json& notification);
+    /// Same, for a frame that came in at @p arrived on the local monotonic clock.
+    void handle_status_update(const nlohmann::json& notification,
+                              helix::ReactorClock::LocalClock::time_point arrived);
 
     /// The name a tag reader reports @p slot_index's lane by (SPEC.md §2.4:
     /// lanes named as the producer names them); empty when the lane has none.
@@ -399,6 +404,23 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// is reading; 0 for a frame that carries none, such as the subscription's
     /// first snapshot.
     double status_eventtime_ = 0.0;
+
+    /// Klipper's reactor clock read locally, measured from every frame's eventtime as
+    /// it arrives, so a deadline Klipper publishes (a dryer's end, a pause's heater
+    /// off) counts down between frames. Guarded by mutex_.
+    helix::ReactorClock reactor_clock_;
+    /// The local monotonic clock reactor_clock_ reads. start() hands a copy to the
+    /// WebSocket callback, which stamps each frame's arrival with it, so a test
+    /// replaces it before start().
+    std::function<helix::ReactorClock::LocalClock::time_point()> local_clock_ = [] {
+        return helix::ReactorClock::LocalClock::now();
+    };
+    /// Seconds from now until reactor time @p deadline (negative once passed); caller
+    /// holds mutex_.
+    [[nodiscard]] std::optional<double>
+    reactor_seconds_until_locked(std::optional<double> deadline) const {
+        return reactor_clock_.seconds_until(deadline, local_clock_());
+    }
 
     /// Parse one status object, `{<object_name>: <fields>, ...}`, as a notify
     /// frame or a printer.objects.query result carries it. Runs on the main

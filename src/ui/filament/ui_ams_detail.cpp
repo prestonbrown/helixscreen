@@ -566,6 +566,12 @@ void ams_detail_destroy_slots(AmsDetailWidgets& w, helix::ui::WidgetRef slot_wid
     helix::ui::safe_delete_deferred(condemned);
 }
 
+int helix::ui::ams_detail_bowden_fill(helix::AmsAction action, int progress) {
+    const bool moving =
+        action == helix::AmsAction::LOADING || action == helix::AmsAction::UNLOADING;
+    return moving && progress >= 0 ? std::min(progress, 100) : -1;
+}
+
 bool helix::ui::ams_detail_error_in_view(const helix::AmsSystemInfo& info, int unit_index,
                                          helix::PathSegment error) {
     if (unit_index < 0 || unit_index >= static_cast<int>(info.units.size()))
@@ -1529,19 +1535,30 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
     // Before the segment: the slide it starts flows the operation's way.
     ui_filament_path_canvas_set_action(canvas, static_cast<int>(action));
 
+#if HELIX_HAS_PATH_SENSORS
+    // The path's sensors on the active lane: never draw the tip past one that reads empty, and
+    // mark the bands they speak for.
+    {
+        const helix::AmsState& ams = helix::AmsState::instance();
+        const int judged = ams.path_truth_slot();
+        const int local = unit_index >= 0 ? judged - slot_offset : judged;
+        if (judged >= 0 && local == active_slot && local >= 0 && local < slot_count) {
+            segment = ams.path_truth().drawn;
+            const helix::PathSensorMarks marks =
+                helix::path_sensor_marks(ams.path_truth_route(), ams.path_truth());
+            helix::ui::filament_path_canvas_set_sensor_marks(canvas, local, marks);
+        } else {
+            helix::ui::filament_path_canvas_set_sensor_marks(canvas, -1, {});
+        }
+    }
+#endif
     ui_filament_path_canvas_set_filament_segment(canvas, static_cast<int>(segment));
 
-    // Bowden progress fills the output tube from the hub: as far as a load has
-    // pushed, or what an unload has yet to pull back.
     {
         const helix::IGateSelector* const gates = backend->as<helix::IGateSelector>();
-        const int progress = gates ? gates->get_bowden_progress() : -1;
-        int fill = -1;
-        if (progress >= 0 && action == helix::AmsAction::LOADING)
-            fill = progress;
-        else if (progress >= 0 && action == helix::AmsAction::UNLOADING)
-            fill = 100 - progress;
-        ui_filament_path_canvas_set_bowden_fill(canvas, fill);
+        ui_filament_path_canvas_set_bowden_fill(
+            canvas,
+            helix::ui::ams_detail_bowden_fill(action, gates ? gates->get_bowden_progress() : -1));
         ui_filament_path_canvas_set_bowden_move_ms(canvas, info.bowden_move_ms);
     }
 

@@ -258,13 +258,16 @@ TEST_CASE("clog_bar_geometry: Flowguard shades both ends alike on an odd track",
     }
 }
 
-TEST_CASE("clog_bar_geometry: the Flowguard peak follows the side in fault", "[clog][bar][1017]") {
-    // peak_pct is max(|clog|, |tangle|) — a magnitude with no side of its own,
-    // so it is drawn on the side the current reading leans toward.
-    auto clog = clog_bar_geometry(kMode_Flowguard, 30, 80, 60, kTrack);
-    auto tangle = clog_bar_geometry(kMode_Flowguard, -30, 80, 60, kTrack);
-    CHECK(clog.peak_x > kTrack / 2);
-    CHECK(tangle.peak_x < kTrack / 2);
+TEST_CASE("clog_bar_geometry: each Flowguard end draws its own peak", "[clog][bar][1017]") {
+    // Clog's worst on the right, tangle's on the left, wherever the reading
+    // sits now: a print that tangled and then clogged shows both.
+    for (int value : {30, -30}) {
+        CAPTURE(value);
+        auto g = clog_bar_geometry(kMode_Flowguard, value, 80, /*peak=*/60, kTrack,
+                                   /*peak_lo=*/40);
+        CHECK(g.peak_x == kTrack / 2 + kTrack * 60 / 200 - 1);
+        CHECK(g.peak_lo_x == kTrack / 2 - kTrack * 40 / 200 - 1);
+    }
 }
 
 // Degenerate inputs

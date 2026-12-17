@@ -1029,12 +1029,27 @@ class MoonrakerClientMock::Impl {
     bool is_mock_happy_hare() const;
     /// The Happy Hare `mmu` frame: a v4 ERCF unit whose state follows the MMU_* commands.
     [[nodiscard]] nlohmann::json happy_hare_mmu_status() const;
+    /// The `mmu` object as Moonraker delivers it: only the fields @p fields names,
+    /// by default those the client's printer.objects.subscribe named; the whole
+    /// object when the list is null or not a list.
+    [[nodiscard]] nlohmann::json happy_hare_mmu_frame(const nlohmann::json* fields = nullptr) const;
+    /// The `mmu` field list a printer.objects.subscribe asked for; null or a
+    /// non-list subscribes every field.
+    void set_happy_hare_subscribed_fields(const nlohmann::json& fields);
     /// `mmu` and `mmu_machine` while Happy Hare runs, else {}.
     [[nodiscard]] nlohmann::json happy_hare_status_json() const;
+    /// Happy Hare's save_variables entries (bowden lengths) while it runs, else {}.
+    [[nodiscard]] nlohmann::json happy_hare_save_variables() const;
     /// The configfile.settings sections Happy Hare declares, else {}.
     [[nodiscard]] nlohmann::json happy_hare_config_sections() const;
     /// A print's starting tool, loaded at once (no-op unless Happy Hare runs).
     void happy_hare_load_tool_now(int tool);
+    /// A print starts. With @p play_toolchanges (HELIX_MOCK_AUTO_PRINT) the sim expects
+    /// kHappyHarePrintChanges changes after the first tool and plays them through the
+    /// print (service below).
+    void happy_hare_begin_print(bool play_toolchanges);
+    /// Issue the print's next T<n> once progress reaches its share of the print.
+    void service_happy_hare_toolchanges();
     /// HELIX_MOCK_OPENAMS_UNITS=shared: an AMS HT and an AMS 2 Pro on one lane.
     [[nodiscard]] static bool openams_shared_lane_units();
     /// HELIX_MOCK_OPENAMS_UNITS=two_lanes: that pair on lane `fps`, two AMS 2 Pro on `fps2`.
@@ -2244,9 +2259,18 @@ class MoonrakerClientMock::Impl {
 
     bool mmu_enabled_{true};                            ///< MMU available (default true)
     std::unique_ptr<helix::mock::HappyHareSim> hh_sim_; ///< Happy Hare's state, behind hh_mutex_
+    /// The auto print's tool changes issued so far; -1 when this print plays none.
+    std::atomic<int> hh_print_changes_issued_{-1};
+    /// A change's T<n> is queued for the main thread and has not run yet.
+    std::atomic<bool> hh_print_change_queued_{false};
+    /// The print's T<n> runs on the main thread (its steps are LVGL timers); a mock
+    /// destroyed first drops it.
+    helix::AsyncLifetimeGuard hh_print_lifetime_;
     mutable std::mutex hh_mutex_;
     /// The move the script being run started. Behind hh_mutex_.
     std::shared_ptr<HappyHareMoveWait> hh_started_move_;
+    /// The `mmu` fields the client subscribed; null for all. Behind hh_mutex_.
+    nlohmann::json hh_subscribed_fields_;
     void init_happy_hare(int gates);       ///< @p gates is HELIX_AMS_GATES
     bool happy_hare_drives() const;        ///< The sim answers G-code: production Happy Hare runs
     std::atomic<int> toolchanger_tool_{0}; ///< toolchanger.tool_number (plain toolchanger mode)

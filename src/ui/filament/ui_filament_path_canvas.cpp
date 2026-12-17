@@ -18,6 +18,9 @@
 #include "ui_settings_toolhead.h"
 #include "ui_utils.h"
 
+#if HELIX_HAS_PATH_SENSORS
+#include "ams_path_sensors.h"
+#endif
 #include "clog_meter_geometry.h"
 #include "display_numbering.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -344,6 +347,16 @@ static void filament_path_click_cb(lv_event_t* e) {
             return;
         }
     }
+
+#if HELIX_HAS_PATH_SENSORS
+    // The "!" beside a sensor that contradicts the path opens the sensor readout.
+    if (data->sensor_mark_callback && data->hits.sensor_mark_valid &&
+        widget_takes(data->hits.sensor_mark, 4)) {
+        spdlog::debug("[FilamentPath] Sensor conflict mark clicked");
+        data->sensor_mark_callback(data->sensor_mark_user_data);
+        return;
+    }
+#endif
 
     // An off-page chip pages to the units it stands for.
     for (int side = 0; side < 2 && data->offpage_callback; ++side) {
@@ -844,20 +857,38 @@ void ui_filament_path_canvas_set_error_segment(lv_obj_t* obj, int segment) {
         return;
 
     data->error_segment = new_error;
-
-    // Start or stop error pulse animation
-    if (new_error > 0 && old_error == 0) {
-        // Error appeared - start pulsing
-        start_error_pulse(obj, data);
-        spdlog::debug("[FilamentPath] Error at segment {} - starting pulse", new_error);
-    } else if (new_error == 0 && old_error > 0) {
-        // Error cleared - stop pulsing
-        stop_error_pulse(obj, data);
-        spdlog::debug("[FilamentPath] Error cleared - stopping pulse");
-    }
-
+    spdlog::debug("[FilamentPath] Error segment {} -> {}", old_error, new_error);
+    sync_pulse(obj, data);
     layered_mark_dirty(obj);
 }
+
+#if HELIX_HAS_PATH_SENSORS
+namespace helix::ui {
+
+void filament_path_canvas_set_sensor_marks(lv_obj_t* obj, int slot,
+                                           const helix::PathSensorMarks& in) {
+    auto* data = get_data(obj);
+    if (!data)
+        return;
+    const SlotSensorMarks marks{slot, in.disabled, in.conflict, in.homing};
+    if (marks == data->sensor_marks)
+        return;
+    data->sensor_marks = marks;
+    sync_pulse(obj, data);
+    layered_mark_dirty(obj);
+}
+
+void filament_path_canvas_set_sensor_mark_callback(lv_obj_t* obj, filament_path_buffer_cb_t cb,
+                                                   void* user_data) {
+    auto* data = get_data(obj);
+    if (data) {
+        data->sensor_mark_callback = cb;
+        data->sensor_mark_user_data = user_data;
+    }
+}
+
+} // namespace helix::ui
+#endif // HELIX_HAS_PATH_SENSORS
 
 void ui_filament_path_canvas_set_anim_progress(lv_obj_t* obj, int progress) {
     auto* data = get_data(obj);

@@ -36,6 +36,10 @@ translations:
     one: '%lu dzień temu'
     few: '%lu dni temu'
     many: '%lu dni temu'
+  '%lu sensors':
+    one: '%lu czujnik'
+    few: '%lu czujniki'
+    many: '%lu czujników'
   '%u layers':
     one: '%u warstwa'
     few: '%u warstwy'

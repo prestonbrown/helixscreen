@@ -20,11 +20,11 @@
     by the meter prop.
 
     UiClogBar owns only what has to be measured: the fill, the value marker,
-    the peak tick and the danger shading, all positioned inside clog_bar_track.
+    the peak ticks and the danger shading, all positioned inside clog_bar_track.
     It finds them by name, so it works under any parent that contains this.
 
     Named objects UiClogBar expects: clog_bar, clog_bar_track, clog_bar_fill,
-    clog_bar_marker, clog_bar_peak, clog_bar_danger_lo, clog_bar_danger_hi,
+    clog_bar_marker, clog_bar_peak, clog_bar_peak_lo, clog_bar_danger_lo, clog_bar_danger_hi,
     clog_bar_threshold_lo, clog_bar_threshold_hi.
   -->
   <view name="clog_bar_body"
@@ -120,6 +120,10 @@
           <lv_obj name="clog_bar_peak"
                   width="2" height="100%" y="0" style_pad_all="0" style_bg_color="#text_muted" style_bg_opa="255"
                   style_radius="0" style_border_width="0" scrollable="false" clickable="false" event_bubble="true"/>
+          <lv_obj name="clog_bar_peak_lo"
+                  width="0" height="100%" y="0" hidden="true" style_pad_all="0" style_bg_color="#text_muted"
+                  style_bg_opa="255" style_radius="0" style_border_width="0" scrollable="false" clickable="false"
+                  event_bubble="true"/>
           <lv_obj name="clog_bar_marker"
                   width="2" height="100%" y="0" style_pad_all="0" style_bg_color="#text" style_bg_opa="255"
                   style_radius="0" style_border_width="0" scrollable="false" clickable="false" event_bubble="true"/>

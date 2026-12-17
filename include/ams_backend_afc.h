@@ -4,6 +4,9 @@
 #pragma once
 
 #include "afc_config_manager.h"
+#if HELIX_HAS_AMS_STATISTICS
+#include "afc_statistics.h"
+#endif
 #include "afc_status_parse.h"
 #include "ams_dryer.h"
 #include "ams_insert_signals.h"
@@ -12,7 +15,10 @@
 #include "ams_lane_recovery.h"
 #include "ams_load_sensor_place.h"
 #include "ams_narration_matcher.h"
+#include "ams_next_spool.h"
+#include "ams_path_sensors.h"
 #include "ams_spool_retention.h"
+#include "ams_statistics_source.h"
 #include "ams_subscription_backend.h"
 #include "ams_tip_forming.h"
 #include "ams_tool_park.h"
@@ -190,7 +196,16 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
                       public helix::ILaneFaults,
                       public helix::IToolPark,
                       public helix::ILoadSensorPlace,
+#if HELIX_HAS_PATH_SENSORS
+                      public helix::IPathSensors,
+#endif
                       public helix::IInsertSignals,
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+                      public helix::INextSpoolAssign,
+#endif
+#if HELIX_HAS_AMS_STATISTICS
+                      public helix::IAmsStatistics,
+#endif
                       public helix::ITipForming {
   public:
     // The namespace is PRIVATE, deliberately NOT the shared "lane_data": AFC's
@@ -233,11 +248,52 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::ITipForming>()) {
             return static_cast<helix::ITipForming*>(this);
         }
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+        if (tag == helix::type_tag<helix::INextSpoolAssign>()) {
+            return static_cast<helix::INextSpoolAssign*>(this);
+        }
+#endif
         if (tag == helix::type_tag<helix::IInsertSignals>()) {
             return static_cast<helix::IInsertSignals*>(this);
         }
+#if HELIX_HAS_PATH_SENSORS
+        if (tag == helix::type_tag<helix::IPathSensors>()) {
+            return static_cast<helix::IPathSensors*>(this);
+        }
+#endif
+#if HELIX_HAS_AMS_STATISTICS
+        if (tag == helix::type_tag<helix::IAmsStatistics>()) {
+            return static_cast<helix::IAmsStatistics*>(this);
+        }
+#endif
         return AmsSubscriptionBackend::capability(tag);
     }
+
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+    // INextSpoolAssign: SET_NEXT_SPOOL_ID (AFC_spool.py), applied on the next lane
+    // load only when AFC has Spoolman configured. AFC does not publish the pending id.
+    [[nodiscard]] const char* next_spool_refusal() const override;
+    AmsError assign_next_spool(int spool_id) override;
+    [[nodiscard]] bool reports_pending_next_spool() const override {
+        return false;
+    }
+#endif
+
+#if HELIX_HAS_PATH_SENSORS
+    // IPathSensors: each lane's prep and load, each unit's hub, each head's tool_start and
+    // tool_end. Read-only: AFC's position is read from these same sensors.
+    [[nodiscard]] std::vector<helix::PathSensor> path_sensors() const override;
+    AmsError set_path_sensor_enabled(const std::string& id, bool enabled) override;
+#endif
+
+#if HELIX_HAS_AMS_STATISTICS
+    // IAmsStatistics: the afc_stats database namespace (ams_backend_afc_statistics.cpp).
+    // AFC pushes none of it, so a fetch follows the backend's start, the screen's
+    // open, a reset and the end of each print.
+    [[nodiscard]] helix::AmsStatistics get_statistics() const override;
+    void refresh_statistics() override;
+    AmsError reset_counter(const std::string& id) override;
+#endif
 
     // ITipForming: [AFC_form_tip] (ams_backend_afc_tip_forming.cpp).
     [[nodiscard]] std::string tip_forming_unavailable_reason() const override;
@@ -331,6 +387,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         /// [AFC] tool_cut and form_tip as Klipper read them; unset when not reported.
         std::optional<bool> tool_cut;
         std::optional<bool> form_tip;
+#if HELIX_HAS_AMS_STATISTICS
+        /// [AFC] tool_cut_threshold; unset when not reported.
+        std::optional<int64_t> tool_cut_threshold;
+#endif
     };
 
     /// Whether a unit's toolhead has a sensor. @p unit_extruders are the
@@ -369,6 +429,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         BackendTraits t;
         // AFC firmware publishes a bypass sensor whether or not one is wired.
         t.bypass_is_virtual = true;
+        // SET_MAP trades the two lanes' tools.
+        t.remap_swaps_lanes = true;
         // AFC users have a console; the screen passes their command through rather
         // than synthesising a prerequisite operation they never asked for (#1229).
         t.allows_implicit_chaining = false;
@@ -809,6 +871,13 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      *       holds it across neither the injection check nor the G-code send.
      */
     AmsError apply_endless_spool_backup(int slot_index, int backup_slot) override;
+
+#if HELIX_HAS_TOOL_MAP_EDITOR
+    /// The SET_MAP sequence that reaches @p target: lanes in order, each
+    /// handed the tool the target gives it. A swap never disturbs a lane
+    /// already settled, so this takes at most one command per lane but one.
+    AmsError apply_tool_mapping_batch(const std::vector<int>& target) override;
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 
     // Allow test helper access to private members
     /// Lane sensor record for @p lane_name, creating it on first write.
@@ -1417,7 +1486,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// Watch the print lifecycle so a strand a print held back is weighed when it ends. Main
     /// thread; a no-op without an API or LVGL.
     void watch_print_lifecycle();
-    /// The print lifecycle moved: start the hub strand hold if a strand now counts.
+    /// The print lifecycle moved: start the hub strand hold if a strand now counts, and
+    /// fetch the statistics when a print ends.
     void on_print_lifecycle_changed();
     /// The toolhead sensor reads filament no lane owns (toolhead_filament_unaccounted()), under
     /// the same idle conditions as the hub's. Must be called with mutex_ held.
@@ -2014,6 +2084,17 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// [AFC] tool_cut and form_tip from configfile.settings, which do not need AFC.cfg
     /// to download; unset until it answers.
     std::optional<bool> afc_tool_cut_setting_;
+#if HELIX_HAS_AMS_STATISTICS
+    /// [AFC] tool_cut_threshold, the blade counter's limit.
+    int64_t tool_cut_threshold_ = helix::afc::kDefaultToolCutThreshold;
+    /// The afc_stats namespace as last fetched, read against the lanes of then.
+    helix::AmsStatistics afc_statistics_;
+    /// Blade resets AFC has not yet written to afc_stats; held at 0 meanwhile.
+    helix::afc::PendingResets pending_counter_resets_;
+    /// Whether a job held the machine at the last lifecycle change, so the end of a
+    /// print fetches the statistics it changed, once.
+    bool job_was_active_ = false;
+#endif
     std::optional<bool> afc_form_tip_setting_;
     /// form_tip as the screen last switched it at runtime.
     std::optional<bool> form_tip_runtime_;

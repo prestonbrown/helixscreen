@@ -211,6 +211,19 @@ AmsError endless_spool_self_backup_error(int slot_index) {
                     "A slot cannot back itself up", "Select a different backup slot", slot_index);
 }
 
+/// The one refusal of an edit the firmware would drop while the feature is off.
+AmsError endless_spool_off_error() {
+    return AmsError(AmsResult::WRONG_STATE,
+                    "The firmware ignores endless spool edits while the feature is off",
+                    lv_tr("Endless Spool is turned off"),
+                    lv_tr("Turn Endless Spool on, then edit the backups"));
+}
+
+/// Whether @p caps refuses an edit right now because the feature is off.
+bool endless_spool_edit_needs_enabling(const helix::printer::EndlessSpoolCapabilities& caps) {
+    return caps.edits_need_enabled && caps.enabled != helix::printer::EndlessSpoolEnabled::On;
+}
+
 /// The one read-only rejection, carrying the backend's translated reason.
 AmsError endless_spool_read_only_error(helix::printer::EndlessSpoolRestriction restriction) {
     std::string reason = helix::printer::endless_spool_restriction_text(restriction);
@@ -262,6 +275,9 @@ AmsError AmsBackend::set_endless_spool_backup(int slot_index, int backup_slot) {
             return endless_spool_self_backup_error(slot_index);
         }
     }
+    if (endless_spool_edit_needs_enabling(caps)) {
+        return endless_spool_off_error();
+    }
 
     return apply_endless_spool_backup(slot_index, backup_slot);
 }
@@ -312,6 +328,133 @@ AmsError AmsBackend::reset_endless_spool() {
     }
     return first_error;
 }
+
+#if HELIX_HAS_TOOL_MAP_EDITOR
+// ============================================================================
+// Whole-map editing
+// ============================================================================
+
+bool AmsBackend::tool_map_tools_editable() const {
+    if (!owns_tool_mapping_table()) {
+        return false;
+    }
+    const std::vector<int> mapping = get_tool_mapping();
+    if (mapping.empty()) {
+        return false;
+    }
+    return can_set_tool_mapping(0, std::max(0, mapping[0])).success();
+}
+
+helix::printer::ToolMapState AmsBackend::tool_map_state() const {
+    helix::printer::ToolMapState state;
+    state.tool_to_slot = get_tool_mapping();
+    const auto caps = get_endless_spool_capabilities();
+    if (caps.editable()) {
+        state.endless_spool = helix::printer::endless_spool_draft_vector(
+            get_endless_spool_config(), caps.editability, endless_spool_slot_count());
+    }
+    return state;
+}
+
+AmsError AmsBackend::apply_tool_map(const helix::printer::ToolMapState& target) {
+    const helix::printer::ToolMapState live = tool_map_state();
+    const bool tools_change = target.tool_to_slot != live.tool_to_slot;
+    const bool endless_change = target.endless_spool != live.endless_spool;
+
+    if (tools_change) {
+        if (target.tool_to_slot.size() != live.tool_to_slot.size()) {
+            return AmsError(AmsResult::WRONG_STATE, "Tool count changed under the edit",
+                            lv_tr("The printer's tools changed. Reopen the Tool Map."), "");
+        }
+        for (size_t tool = 0; tool < target.tool_to_slot.size(); ++tool) {
+            if (target.tool_to_slot[tool] == live.tool_to_slot[tool]) {
+                continue;
+            }
+            AmsError err = can_set_tool_mapping(static_cast<int>(tool), target.tool_to_slot[tool]);
+            if (!err.success()) {
+                return err;
+            }
+        }
+    }
+    if (endless_change) {
+        const auto caps = get_endless_spool_capabilities();
+        if (!caps.editable()) {
+            return caps.available() ? endless_spool_read_only_error(caps.restriction)
+                                    : AmsErrorHelper::not_supported("Endless spool");
+        }
+        if (endless_spool_edit_needs_enabling(caps)) {
+            return endless_spool_off_error();
+        }
+        const int slot_count = endless_spool_slot_count();
+        if (slot_count <= 0 || target.endless_spool.size() != static_cast<size_t>(slot_count)) {
+            return endless_spool_read_only_error(helix::printer::EndlessSpoolRestriction::NotReady);
+        }
+        for (int slot = 0; slot < slot_count; ++slot) {
+            const int value = target.endless_spool[static_cast<size_t>(slot)];
+            if (caps.editability == helix::printer::EndlessSpoolEditability::Group) {
+                if (value < 0) {
+                    return AmsErrorHelper::invalid_slot(lane_noun(), slot, slot_count - 1);
+                }
+            } else if (value == slot) {
+                return endless_spool_self_backup_error(slot);
+            } else if (value < -1 || value >= slot_count) {
+                return AmsErrorHelper::invalid_slot(lane_noun(), value, slot_count - 1);
+            }
+        }
+    }
+
+    if (tools_change) {
+        spdlog::info("[AMS Backend] Applying tool map edit");
+        AmsError result = apply_tool_mapping_batch(target.tool_to_slot);
+        if (!result.success()) {
+            return result;
+        }
+        std::lock_guard<std::mutex> lock(authored_mappings_mutex_);
+        for (size_t tool = 0; tool < target.tool_to_slot.size(); ++tool) {
+            if (target.tool_to_slot[tool] != live.tool_to_slot[tool]) {
+                authored_mappings_[static_cast<int>(tool)] = target.tool_to_slot[tool];
+            }
+        }
+    }
+    if (endless_change) {
+        spdlog::info("[AMS Backend] Applying endless spool edit");
+        return apply_endless_spool_batch(target.endless_spool);
+    }
+    return AmsErrorHelper::success();
+}
+
+AmsError AmsBackend::apply_tool_mapping_batch(const std::vector<int>& target) {
+    const std::vector<int> live = get_tool_mapping();
+    for (size_t tool = 0; tool < target.size() && tool < live.size(); ++tool) {
+        if (target[tool] == live[tool]) {
+            continue;
+        }
+        AmsError result = set_tool_mapping_impl(static_cast<int>(tool), target[tool]);
+        if (!result.success()) {
+            return result;
+        }
+    }
+    return AmsErrorHelper::success();
+}
+
+AmsError AmsBackend::apply_endless_spool_batch(const std::vector<int>& target) {
+    const auto caps = get_endless_spool_capabilities();
+    if (caps.editability != helix::printer::EndlessSpoolEditability::PerSlot) {
+        return AmsErrorHelper::not_supported("Endless spool group edit");
+    }
+    const std::vector<int> live = tool_map_state().endless_spool;
+    for (size_t slot = 0; slot < target.size() && slot < live.size(); ++slot) {
+        if (target[slot] == live[slot]) {
+            continue;
+        }
+        AmsError result = apply_endless_spool_backup(static_cast<int>(slot), target[slot]);
+        if (!result.success()) {
+            return result;
+        }
+    }
+    return AmsErrorHelper::success();
+}
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 
 helix::printer::BackupEligibility
 AmsBackend::endless_spool_backup_eligibility(int slot_index, int backup_slot) const {
