@@ -272,12 +272,14 @@ std::string lane_label(LaneNoun noun, int index);
  * @brief lane_label() for a lane that may be a tool.
  *
  * A position named Tool or Toolhead is the tool itself, so in Gcode style it is
- * the tool's G-code name ("T0"), as the nozzle badge spells it. Every other
- * lane, and every lane in Physical style, is lane_label().
+ * the tool's G-code name ("T0"), as the nozzle badge spells it: T<@p tool_number>,
+ * the number the tool owns (IOwnToolNumbers), or T<@p index>
+ * where it owns none. Every other lane, and every lane in Physical style, is
+ * lane_label().
  *
  * @return empty when @p index is negative
  */
-std::string tool_lane_label(LaneNoun noun, ToolNumberStyle style, int index);
+std::string tool_lane_label(LaneNoun noun, ToolNumberStyle style, int index, int tool_number = -1);
 
 /**
  * @brief tool_lane_label() scoped to its unit when @p unit_display_name names one.
@@ -285,7 +287,7 @@ std::string tool_lane_label(LaneNoun noun, ToolNumberStyle style, int index);
  * lane_label(noun, unit_display_name, index) for a lane that may be a tool.
  */
 std::string tool_lane_label(LaneNoun noun, ToolNumberStyle style,
-                            std::string_view unit_display_name, int index);
+                            std::string_view unit_display_name, int index, int tool_number = -1);
 
 /**
  * @brief tool_lane_label()'s number alone, for a chip: "T0" for a tool in Gcode
@@ -293,7 +295,8 @@ std::string tool_lane_label(LaneNoun noun, ToolNumberStyle style,
  *
  * @return empty when @p index is negative
  */
-std::string tool_lane_number_text(LaneNoun noun, ToolNumberStyle style, int index);
+std::string tool_lane_number_text(LaneNoun noun, ToolNumberStyle style, int index,
+                                  int tool_number = -1);
 
 /**
  * @brief The refusal a Clear Spool shows when the lane feeds the active print.
@@ -429,13 +432,14 @@ ToolNumberStyle active_tool_number_style();
  */
 ToolNumberStyle tool_number_style_with_setting(ToolNumberStyle backend_hint);
 
-/// @brief tool_lane_label() under active_tool_number_style(): a lane label on a screen.
+/// @brief tool_lane_label() under active_tool_number_style(), with the number the
+/// active backend's lane owns: a lane label on a screen.
 std::string active_tool_lane_label(LaneNoun noun, int index);
 
-/// @brief tool_lane_label() with a unit name, under active_tool_number_style().
+/// @brief active_tool_lane_label() with a unit name.
 std::string active_tool_lane_label(LaneNoun noun, std::string_view unit_display_name, int index);
 
-/// @brief tool_lane_number_text() under active_tool_number_style(): a chip's number.
+/// @brief tool_lane_number_text() as active_tool_lane_label() spells it: a chip's number.
 std::string active_tool_lane_number_text(LaneNoun noun, int index);
 
 /// @brief tool_badge_label() under active_tool_number_style(): the nozzle badge text.

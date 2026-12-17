@@ -1628,6 +1628,26 @@ int AmsBackendToolChanger::slot_for_tool_number_locked(int tool_number) const {
     return slot >= 0 ? slot : tool_number;
 }
 
+int AmsBackendToolChanger::lane_own_tool_number(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return own_tool_number_locked(slot_index);
+}
+
+int AmsBackendToolChanger::own_tool_number_locked(int slot_index) const {
+    if (slot_index < 0 || slot_index >= static_cast<int>(tool_names_.size())) {
+        return -1;
+    }
+    const auto& name = tool_names_[static_cast<size_t>(slot_index)];
+    if (const auto configured = configured_tool_numbers_.find(helix::text_io::to_lower(name));
+        configured != configured_tool_numbers_.end()) {
+        return configured->second;
+    }
+    if (const auto first = home_tool_numbers_.find(name); first != home_tool_numbers_.end()) {
+        return first->second;
+    }
+    return -1;
+}
+
 int AmsBackendToolChanger::listed_number_for_slot_locked(int slot_index) const {
     if (slot_index < 0 || slot_index >= static_cast<int>(tool_names_.size()) ||
         listed_tool_numbers_.size() != listed_tool_names_.size()) {
@@ -3460,17 +3480,7 @@ AmsError AmsBackendToolChanger::reset_tool_mappings() {
         const bool listed = !home_tool_numbers_.empty();
         for (int i = 0; i < tool_count; ++i) {
             const auto& name = tool_names_[static_cast<size_t>(i)];
-            int home = -1;
-            if (!listed) {
-                home = i;
-            } else if (const auto configured =
-                           configured_tool_numbers_.find(helix::text_io::to_lower(name));
-                       configured != configured_tool_numbers_.end()) {
-                home = configured->second;
-            } else if (const auto first = home_tool_numbers_.find(name);
-                       first != home_tool_numbers_.end()) {
-                home = first->second;
-            }
+            const int home = listed ? own_tool_number_locked(i) : i;
             if (home < 0 || (listed && listed_number_for_slot_locked(i) == home)) {
                 continue;
             }

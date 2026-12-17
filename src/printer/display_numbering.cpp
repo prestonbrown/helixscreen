@@ -5,6 +5,7 @@
 
 #include "ams_backend.h"
 #include "ams_lane_nouns.h"
+#include "ams_own_tool_numbers.h"
 #include "ams_shared_spool_lanes.h"
 #include "ams_state.h"
 #include "klipper_extruder_naming.h"
@@ -232,23 +233,30 @@ bool lane_is_gcode_tool(LaneNoun noun, ToolNumberStyle style) {
 }
 } // namespace
 
-std::string tool_lane_label(LaneNoun noun, ToolNumberStyle style, int index) {
+std::string tool_lane_label(LaneNoun noun, ToolNumberStyle style, int index, int tool_number) {
+    if (index < 0)
+        return {};
     if (lane_is_gcode_tool(noun, style))
-        return tool_label(index); // HEAD_LABEL_OK: a lane that is a tool, named, never mounted
+        // HEAD_LABEL_OK: a lane that is a tool, named, never mounted
+        return tool_label(tool_number >= 0 ? tool_number : index);
     return lane_label(noun, index);
 }
 
 std::string tool_lane_label(LaneNoun noun, ToolNumberStyle style,
-                            std::string_view unit_display_name, int index) {
-    const std::string body = tool_lane_label(noun, style, index);
+                            std::string_view unit_display_name, int index, int tool_number) {
+    const std::string body = tool_lane_label(noun, style, index, tool_number);
     if (unit_display_name.empty() || body.empty())
         return body;
     return unit_scoped_label(unit_display_name, body);
 }
 
-std::string tool_lane_number_text(LaneNoun noun, ToolNumberStyle style, int index) {
+std::string tool_lane_number_text(LaneNoun noun, ToolNumberStyle style, int index,
+                                  int tool_number) {
+    if (index < 0)
+        return {};
     if (lane_is_gcode_tool(noun, style))
-        return tool_label(index); // HEAD_LABEL_OK: a lane that is a tool, named, never mounted
+        // HEAD_LABEL_OK: a lane that is a tool, named, never mounted
+        return tool_label(tool_number >= 0 ? tool_number : index);
     return lane_number_text(index);
 }
 
@@ -356,16 +364,28 @@ ToolNumberStyle active_tool_number_style() {
                                                   : ToolNumberStyle::Physical);
 }
 
+namespace {
+/// The number the active backend's lane @p index owns, or -1.
+int active_lane_own_tool_number(int index) {
+    const auto* backend = AmsState::instance().get_backend();
+    const auto* numbers = backend ? backend->as<IOwnToolNumbers>() : nullptr;
+    return numbers ? numbers->lane_own_tool_number(index) : -1;
+}
+} // namespace
+
 std::string active_tool_lane_label(LaneNoun noun, int index) {
-    return tool_lane_label(noun, active_tool_number_style(), index);
+    return tool_lane_label(noun, active_tool_number_style(), index,
+                           active_lane_own_tool_number(index));
 }
 
 std::string active_tool_lane_label(LaneNoun noun, std::string_view unit_display_name, int index) {
-    return tool_lane_label(noun, active_tool_number_style(), unit_display_name, index);
+    return tool_lane_label(noun, active_tool_number_style(), unit_display_name, index,
+                           active_lane_own_tool_number(index));
 }
 
 std::string active_tool_lane_number_text(LaneNoun noun, int index) {
-    return tool_lane_number_text(noun, active_tool_number_style(), index);
+    return tool_lane_number_text(noun, active_tool_number_style(), index,
+                                 active_lane_own_tool_number(index));
 }
 
 std::string active_tool_badge_label(std::string_view name, int index) {
