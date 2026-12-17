@@ -8,8 +8,12 @@
  * Run with: ./build/bin/helix-tests "[filament_chip]"
  */
 
+#include "app_globals.h"
 #include "filament_chip_model.h"
+#include "printer_discovery.h"
+#include "printer_state.h"
 #include "test_helpers/zero_lane_numbering.h"
+#include "toolchanger_addon.h"
 
 #include <optional>
 #include <set>
@@ -174,6 +178,51 @@ TEST_CASE("slot_row_label: the dropdown names the unit the chip numbers", "[fila
 }
 
 // =============================================================================
+TEST_CASE("a klipper-toolchanger's tools are picked by their tool numbers",
+          "[filament_chip][2297]") {
+    // [tool T0] [tool T1] [tool T2]: the picker beside the file's "T2" must not
+    // offer the tool numbered 0 as "1".
+    std::vector<AvailableSlot> tools = {make_slot(0, 0, "PLA"), make_slot(1, 0, "PLA"),
+                                        make_slot(2, 0, "PLA")};
+    for (auto& t : tools) {
+        t.noun = helix::ui::LaneNoun::Tool;
+    }
+    auto& ps = get_printer_state();
+    const PrinterDiscovery saved = ps.get_discovery();
+    struct HardwareReset {
+        PrinterState& ps;
+        const PrinterDiscovery& saved;
+        ~HardwareReset() {
+            ps.set_hardware(saved);
+        }
+    } reset{ps, saved};
+
+    PrinterDiscovery hw;
+    hw.parse_objects(nlohmann::json{"toolchanger", "tool T0", "tool T1", "tool T2", "extruder",
+                                    "extruder1", "extruder2"});
+    hw.parse_configured_tool_numbers(nlohmann::json{{"tool t0", {{"tool_number", 0}}},
+                                                    {"tool t1", {{"tool_number", 1}}},
+                                                    {"tool t2", {{"tool_number", 2}}}});
+    ps.set_hardware(hw);
+    CHECK(chip_slot_label(tools[0], tools) == "T0");
+    CHECK(slot_row_label(tools[0], tools) == "T0");
+    CHECK(FilamentMapper::format_slot_label(tools[0]) == "T0: PLA");
+
+    // A lane of a filament system keeps its own numbering.
+    const auto lane = make_slot(0, 0, "PLA");
+    CHECK(chip_slot_label(lane, {lane}) == "1");
+    CHECK(slot_row_label(lane, {lane}) == "Slot 1");
+
+    // Tools an add-on swaps keep their positions.
+    PrinterDiscovery medusa;
+    medusa.parse_objects(
+        nlohmann::json{"toolchanger", "tool T0", "tool T1", "tool T2", "pin_watch"});
+    REQUIRE(toolchanger_addon::present(medusa));
+    ps.set_hardware(medusa);
+    CHECK(chip_slot_label(tools[0], tools) == "1");
+    CHECK(slot_row_label(tools[0], tools) == "Tool 1");
+}
+
 // rank_slots_for_tool / slot_fit_text
 // =============================================================================
 

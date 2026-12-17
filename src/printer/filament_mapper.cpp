@@ -2,10 +2,15 @@
 
 #include "filament_mapper.h"
 
+#include "app_globals.h"
 #include "display_numbering.h"
 #include "filament_database.h"
 #include "filament_variants.h"
 #include "lvgl/src/others/translation/lv_translation.h"
+#include "printer_discovery.h"
+#include "printer_state.h"
+#include "text_io.h"
+#include "toolchanger_addon.h"
 
 #include <algorithm>
 #include <cctype>
@@ -13,9 +18,40 @@
 
 namespace helix {
 
+std::string FilamentMapper::klipper_tool_label(const AvailableSlot& slot) {
+    if (slot.noun != helix::ui::LaneNoun::Tool) {
+        return {};
+    }
+    const PrinterDiscovery& hw = get_printer_state().get_discovery();
+    if (!hw.has_tool_changer() || toolchanger_addon::present(hw)) {
+        return {};
+    }
+    const auto& names = hw.tool_names();
+    const int index = slot.local_slot_index;
+    if (index < 0 || index >= static_cast<int>(names.size()) ||
+        !std::all_of(names.begin(), names.end(), helix::ui::is_generated_tool_name)) {
+        return {};
+    }
+    // The tool's own number: an ASSIGN_TOOL remap moves the number a T<n>
+    // selects, never the one its [tool] section configures.
+    const auto& configured = hw.configured_tool_numbers();
+    if (const auto it =
+            configured.find(helix::text_io::to_lower(names[static_cast<size_t>(index)]));
+        it != configured.end() && it->second >= 0) {
+        return helix::ui::tool_label(it->second);
+    }
+    const std::vector<int> listed = hw.tool_numbers();
+    if (index < static_cast<int>(listed.size()) && listed[static_cast<size_t>(index)] >= 0) {
+        return helix::ui::tool_label(listed[static_cast<size_t>(index)]);
+    }
+    return names[static_cast<size_t>(index)];
+}
+
 std::string FilamentMapper::format_slot_label(const AvailableSlot& slot) {
-    std::string label =
-        helix::ui::lane_label(slot.noun, slot.unit_display_name, slot.local_slot_index);
+    const std::string tool = klipper_tool_label(slot);
+    std::string label = !tool.empty() ? tool
+                                      : helix::ui::lane_label(slot.noun, slot.unit_display_name,
+                                                              slot.local_slot_index);
 
     const char* material_str = nullptr;
     if (slot.is_empty) {

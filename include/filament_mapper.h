@@ -413,6 +413,11 @@ class FilamentMapper {
     /// Format a slot label: "Turtle 1 · Slot 2: PLA" or "Slot 2: PLA"
     static std::string format_slot_label(const AvailableSlot& slot);
 
+    /// A klipper-toolchanger tool's G-code name ("T5" for the tool numbered 5),
+    /// the way the file names it. Empty for every other lane, including tools an
+    /// add-on swaps and tools with a chosen name.
+    static std::string klipper_tool_label(const AvailableSlot& slot);
+
     /// The lane number to print on a mapped chip, 1-based, or -1 when the tool
     /// is unmapped or points at a lane that is no longer present.
     ///
