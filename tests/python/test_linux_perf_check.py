@@ -176,3 +176,14 @@ def test_the_nightly_job_drops_debug_info_before_measuring():
     strip = next(i for i, r in enumerate(runs) if "objcopy --strip-debug build/bin/helix-screen" in r)
     measure = next(i for i, r in enumerate(runs) if "linux_perf_check.py" in r)
     assert strip < measure
+
+
+def test_app_root_finds_the_tree_behind_a_symlinked_build_dir(tmp_path):
+    tree = tmp_path / "worktree"
+    (tree / "ui_xml").mkdir(parents=True)
+    scratch = tmp_path / "scratch" / "worktree"
+    (scratch / "bin").mkdir(parents=True)
+    (scratch / "bin" / "helix-screen").write_text("")
+    (tree / "build").symlink_to(scratch)
+
+    assert lpc.app_root(str(tree / "build" / "bin" / "helix-screen"), None) == tree
