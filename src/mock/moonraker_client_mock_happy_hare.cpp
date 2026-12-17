@@ -784,6 +784,9 @@ void MoonrakerClientMock::Impl::init_happy_hare(int gates) {
         real, dryer_sensor ? "temperature_sensor dryer" : "",
         development != nullptr && std::string(development) == "1",
         unit ? *unit : helix::mock::kHappyHareErcf);
+    // Happy Hare stamps its timeouts and drying cycles in reactor time: the
+    // eventtime this mock's status frames carry.
+    hh_sim_->set_clock([this]() { return tick_count_.load() * (kSimulationIntervalMs / 1000.0); });
     // HELIX_MOCK_HH_DRYING="TEMP,MINUTES,HUMIDITY": a cycle already running when HelixScreen
     // connects, started from another console, so no report of it has been printed.
     if (const char* drying = std::getenv("HELIX_MOCK_HH_DRYING"); drying && hh_sim_->has_heater()) {

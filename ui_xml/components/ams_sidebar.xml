@@ -112,11 +112,12 @@
       <!-- While idle with a spool assigned to the next load, that assignment
            stands in place of the idle status, with its own cancel. -->
       <lv_obj name="next_load_row"
-              width="content" height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
+              width="100%" height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
               style_pad_gap="#space_xs" scrollable="false" hidden="true">
         <bind_flag_if cond="ams_next_load_spool eq 0 or ams_action ne 0" flag="hidden"/>
         <icon src="download" size="sm" variant="accent"/>
-        <text_body name="next_load_label" bind_text="ams_next_load_text"/>
+        <text_body name="next_load_label"
+                   flex_grow="1" bind_text="ams_next_load_text" long_mode="wrap" style_text_align="center"/>
         <lv_obj name="btn_next_load_cancel"
                 width="content" height="content" style_pad_all="2" style_bg_opa="0" style_border_width="0"
                 ext_click_area="#space_md" clickable="true" event_bubble="false" scrollable="false">

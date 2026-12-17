@@ -7009,6 +7009,6 @@
   <translation tag="{}:{:02} elapsed" ja="経過 {}:{:02}"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" ja="{}×{} 点 · 「{}」として保存"/>
   <translation tag="~{:.1f} Hz / turn" ja="約{:.1f} Hz / 回転"/>
-  <translation tag="• Below 100%: the extruder pulls less than the gear feeds." ja="• 100% 未満: エクストルーダーの引き込みがギアの送りより少ない。"/>
-  <translation tag="• It never means the nozzle over-extrudes." ja="• ノズルの過剰押出を意味することはありません。"/>
+  <translation tag="• Below 100%: the extruder pulls less than the gear feeds." ja="• 100% より下: エクストルーダーの引き込みがギアの送りより少ない。"/>
+  <translation tag="• It never means the nozzle over-extrudes." ja="• ノズルの押し出し過多を意味することはありません。"/>
 </translations>

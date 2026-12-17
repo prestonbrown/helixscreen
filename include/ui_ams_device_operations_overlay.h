@@ -63,9 +63,10 @@ bool unit_colors_editable(const AmsSystemInfo& info, int unit_index);
 bool open_unit_colors(int unit_index);
 
 /// Opens one Multi-Filament System Management section (@p section_id, as the
-/// backend's get_device_sections() names it) straight to its controls. False,
-/// opening nothing, when the connected backend has no such section.
-bool open_device_section(const std::string& section_id);
+/// backend's get_device_sections() names it) straight to its controls, with
+/// the row of action @p focus_action in view when it has one. False, opening
+/// nothing, when the connected backend has no such section.
+bool open_device_section(const std::string& section_id, const std::string& focus_action = {});
 
 /**
  * @class AmsDeviceOperationsOverlay

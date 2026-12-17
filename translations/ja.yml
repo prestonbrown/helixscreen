@@ -7284,5 +7284,5 @@ translations:
   RUNNING: "動作中"
   NOT AVAILABLE HERE: "この環境では利用不可"
   The plugin didn't say why.: "プラグインは理由を示していません。"
-  '• Below 100%: the extruder pulls less than the gear feeds.': '• 100% 未満: エクストルーダーの引き込みがギアの送りより少ない。'
-  • It never means the nozzle over-extrudes.: '• ノズルの過剰押出を意味することはありません。'
+  '• Below 100%: the extruder pulls less than the gear feeds.': '• 100% より下: エクストルーダーの引き込みがギアの送りより少ない。'
+  • It never means the nozzle over-extrudes.: '• ノズルの押し出し過多を意味することはありません。'

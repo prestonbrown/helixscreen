@@ -296,7 +296,7 @@ bar's ends). The clog bar draws one peak tick per end, `clog_meter_peak_pct` for
 `clog_meter_peak_lo_pct` for tangle. A clog or tangle FlowGuard raised carries
 `\nFlowGuard trip reason: <why>` in its pause reason (mmu_controller.py); the recovery
 popup puts that on a line of its own and offers Clog Settings
-(`helix::kClogSettingsFlowId`), which opens the Accessories section.
+(`helix::kClogSettingsFlowId`), which opens the Accessories section with the FlowGuard switch in view.
 
 ### Sync feedback and fan controls
 

@@ -51,9 +51,9 @@ void register_recovery_flows() {
                                                              lane, /*target_is_loaded=*/true,
                                                              "[RecoveryFlow]");
                                  }});
-    register_guided_device_flow(kClogSettingsFlowId, {nullptr, [](const std::string&) {
-                                                          open_device_section("accessories");
-                                                      }});
+    register_guided_device_flow(
+        kClogSettingsFlowId,
+        {nullptr, [](const std::string&) { open_device_section("accessories", "flowguard"); }});
     register_guided_device_flow(kCancelPrintFlowId, {nullptr, [](const std::string&) {
                                                          dispatch_cancel_print(get_moonraker_api(),
                                                                                "[RecoveryFlow]");

@@ -518,17 +518,25 @@ bool open_unit_colors(int unit_index) {
         lv_screen_active(), ams_unit_identity(info->units[static_cast<size_t>(unit_index)]));
 }
 
-bool open_device_section(const std::string& section_id) {
+bool open_device_section(const std::string& section_id, const std::string& focus_action) {
     AmsBackend* backend = AmsState::instance().get_backend();
     if (!backend) {
         return false;
     }
     for (const auto& section : backend->get_device_sections()) {
-        if (section.id == section_id) {
-            get_ams_device_section_detail_overlay().show(lv_screen_active(), section.id,
-                                                         section.label);
-            return true;
+        if (section.id != section_id) {
+            continue;
         }
+        auto& overlay = get_ams_device_section_detail_overlay();
+        overlay.show(lv_screen_active(), section.id, section.label);
+        lv_obj_t* root = overlay.get_root();
+        if (lv_obj_t* row = root && !focus_action.empty()
+                                ? lv_obj_find_by_name(root, focus_action.c_str())
+                                : nullptr) {
+            lv_obj_update_layout(root);
+            lv_obj_scroll_to_view_recursive(row, LV_ANIM_OFF);
+        }
+        return true;
     }
     spdlog::warn("[AMS Device Operations] No section '{}' to open", section_id);
     return false;
