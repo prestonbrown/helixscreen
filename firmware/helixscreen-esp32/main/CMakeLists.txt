@@ -116,30 +116,3 @@ target_include_directories(${COMPONENT_LIB} SYSTEM PRIVATE
 target_compile_options(${COMPONENT_LIB} PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++17>
     $<$<COMPILE_LANGUAGE:CXX>:-Wno-format>)
-
-# The recovery app (firmware/helixscreen-recovery) in the `factory` partition. It is a separate
-# IDF project built first; `idf.py flash` and the release's flash_args write it with this app, so
-# a board is never flashed without the app that installs its updates. HELIX_RECOVERY_BIN names
-# the image (default: that project's build directory). It is copied into this build directory
-# because flash_args lists its images relative to it.
-if(DEFINED ENV{HELIX_RECOVERY_BIN})
-    set(RECOVERY_SOURCE_IMAGE $ENV{HELIX_RECOVERY_BIN})
-else()
-    set(RECOVERY_SOURCE_IMAGE ${CMAKE_CURRENT_LIST_DIR}/../../helixscreen-recovery/build/helixscreen_recovery.bin)
-endif()
-partition_table_get_partition_info(recovery_offset "--partition-type app --partition-subtype factory" "offset")
-if(NOT recovery_offset)
-    message(FATAL_ERROR "partitions.csv has no factory partition for the recovery app")
-endif()
-if(EXISTS ${RECOVERY_SOURCE_IMAGE})
-    set(RECOVERY_IMAGE ${CMAKE_BINARY_DIR}/recovery/helixscreen_recovery.bin)
-    # configure_file reconfigures when the recovery image changes.
-    configure_file(${RECOVERY_SOURCE_IMAGE} ${RECOVERY_IMAGE} COPYONLY)
-    esptool_py_flash_target_image(flash "recovery" "${recovery_offset}" "${RECOVERY_IMAGE}")
-elseif(NOT "$ENV{HELIX_RELEASE_TAG}" STREQUAL "")
-    message(FATAL_ERROR "No recovery app image at ${RECOVERY_SOURCE_IMAGE}: build "
-                        "firmware/helixscreen-recovery first (a release ships both)")
-else()
-    message(WARNING "No recovery app image at ${RECOVERY_SOURCE_IMAGE}: `idf.py flash` writes "
-                    "this app without one, and the board cannot install updates over the air")
-endif()

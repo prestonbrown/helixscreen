@@ -27,7 +27,7 @@ setup() {
         > "$BUILD/helixscreen_esp32.bin"
     echo table > "$BUILD/partition_table/partition-table.bin"
     echo '{"format": 1, "tokens": {"0": "boot {}"}}' > "$BUILD/helixscreen_esp32.logtok.json"
-    printf 'nvs,      data, nvs,     0x9000,   0x6000,\nrecovery, app,  factory, 0x20000,  0x180000,\ncfg,      data, spiffs,  0x1000,   0x20000,\n' \
+    printf 'nvs,      data, nvs,     0x9000,   0x6000,\nfactory,  app,  factory, 0x20000,  0x180000,\ncfg,      data, spiffs,  0x1000,   0x20000,\n' \
         > "$FW/partitions.csv"
 
     FAKE_PY="$BATS_TEST_TMPDIR/fakepy"
@@ -101,6 +101,13 @@ EOF
     [ "$status" -ne 0 ] || fail "packaged a release with no recovery app: $output"
     [[ "$output" == *"no recovery app"* ]] || fail "$output"
     [ ! -e "$OUT/helixscreen-esp32-ktouch-v1.2.3.zip" ] || fail "zip written anyway"
+}
+
+@test "a flash set with two images at one offset is refused" {
+    echo '0x20000 app.bin' >> "$BUILD/flash_args"
+    PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"
+    [ "$status" -ne 0 ] || fail "packaged two images at one offset: $output"
+    [[ "$output" == *"two images at 0x20000"* ]] || fail "$output"
 }
 
 @test "a build without its token database is refused" {

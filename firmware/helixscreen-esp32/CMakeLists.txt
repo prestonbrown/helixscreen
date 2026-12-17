@@ -62,6 +62,7 @@ message(STATUS "HelixScreen release build: ${HELIX_IS_RELEASE_BUILD} (tag '$ENV{
                "version ${HELIX_VERSION}, tree changes: '${HELIX_TREE_CHANGES}')")
 idf_build_set_property(HELIX_IS_RELEASE_BUILD ${HELIX_IS_RELEASE_BUILD})
 project(helixscreen_esp32)
+include(${CMAKE_CURRENT_LIST_DIR}/flash_images.cmake)
 # What the packaging step checks: 1 for a release build, 0 otherwise.
 file(WRITE ${CMAKE_BINARY_DIR}/helix_release_build "${HELIX_IS_RELEASE_BUILD}\n")
 # A build the release workflow packages carries none of the bench switches, whether or not its tag

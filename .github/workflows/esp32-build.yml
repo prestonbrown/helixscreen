@@ -223,6 +223,18 @@ jobs:
             --message /tmp/size-base/messages.txt \
             --write-size /tmp/esp32-size.json
 
+      # ESP-IDF puts the app at the factory partition by default; flash_images.cmake moves it to
+      # ota_0 and puts the recovery app there instead. Each image once, each at its partition.
+      - name: The flash set writes the recovery app and the app at their partitions
+        run: |
+          f=firmware/helixscreen-esp32/build/flash_args
+          cat "$f"
+          grep -qx '0x20000 recovery/helixscreen_recovery.bin' "$f"
+          grep -qx '0x1a0000 helixscreen_esp32.bin' "$f"
+          if tail -n +2 "$f" | awk 'NF { print $1 }' | sort | uniq -d | grep .; then
+            echo "::error::flash_args writes two images at one offset"; exit 1
+          fi
+
       # The recovery app fills the factory partition the app's flash set writes it to.
       - name: Recovery app size budget gate
         run: |

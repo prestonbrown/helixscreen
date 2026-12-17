@@ -15,7 +15,7 @@
 nvs,      data, nvs,     0x9000,   0x6000,
 otadata,  data, ota,     0xf000,   0x2000,
 phy_init, data, phy,     0x11000,  0x1000,
-recovery, app,  factory, 0x20000,  0x180000,
+factory,  app,  factory, 0x20000,  0x180000,
 ota_0,    app,  ota_0,   0x1a0000, 0xb80000,
 storage,  data, spiffs,  0xd20000, 0x2c0000,
 cfg,      data, spiffs,  0xfe0000, 0x20000,

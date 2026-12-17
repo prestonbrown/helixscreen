@@ -52,6 +52,10 @@ if [ -f "$VERSION_FILE" ] && [ "$TAG" = "v$(head -n1 "$VERSION_FILE" | tr -d '[:
     echo "error: $TAG is this tree's version but $BUILD_DIR was not built as a release (helix_release_build)" >&2
     exit 1
 fi
+# Two images at one offset: one silently replaces the other on the board.
+dup_offset=$(tail -n +2 "$BUILD_DIR/flash_args" | awk 'NF { print $1 }' | sort | uniq -d | head -n1)
+[ -z "$dup_offset" ] ||
+    { echo "error: $BUILD_DIR/flash_args writes two images at $dup_offset" >&2; exit 1; }
 # The board updates through the recovery app in the factory partition; a flash set without it
 # leaves a board that can never install an update over the air.
 recovery_offset=$(awk -F, '$3 ~ /factory/ { gsub(/ /, "", $4); print $4 }' "$PARTITIONS")
