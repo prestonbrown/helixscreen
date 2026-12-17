@@ -804,6 +804,19 @@ TEST_CASE("Happy Hare status parse reads the tool a change is loading",
     CHECK_FALSE(happy_hare::parse_core(json::object()).next_tool);
 }
 
+TEST_CASE("Happy Hare status parse reads whether a print holds the MMU",
+          "[happy_hare][status_parse]") {
+    for (const char* state : {"started", "printing", "pause_locked", "paused"}) {
+        CAPTURE(state);
+        CHECK(happy_hare::parse_core(json{{"print_state", state}}).in_print == true);
+    }
+    for (const char* state : {"ready", "standby", "idle", "complete", "cancelled", "error"}) {
+        CAPTURE(state);
+        CHECK(happy_hare::parse_core(json{{"print_state", state}}).in_print == false);
+    }
+    CHECK_FALSE(happy_hare::parse_core(json::object()).in_print);
+}
+
 TEST_CASE("Happy Hare bowden lengths: v4 per unit by global gate, v3 as one list",
           "[happy_hare][status_parse][hh_multi_unit]") {
     const json fx = test::load_happy_hare_fixture("happy_hare_v4_two_unit.json");

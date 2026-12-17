@@ -788,6 +788,10 @@ MmuCoreDelta parse_core(const nlohmann::json& mmu) {
     d.enabled = ams::read_field<bool>(mmu, "enabled");
     d.is_homed = ams::read_field<bool>(mmu, "is_homed");
     d.next_tool = ams::read_integer_field(mmu, "next_tool");
+    if (const auto state = ams::read_field<std::string>(mmu, "print_state")) {
+        d.in_print = *state == "started" || *state == "printing" || *state == "pause_locked" ||
+                     *state == "paused";
+    }
     return d;
 }
 

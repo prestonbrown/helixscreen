@@ -48,6 +48,9 @@ struct MmuCoreDelta {
     std::optional<bool> is_homed;
     /// `next_tool`: the tool the change under way is loading, -1 between changes.
     std::optional<int> next_tool;
+    /// `print_state` names a job Happy Hare is running or holding paused ("started",
+    /// "printing", "pause_locked", "paused"). Its own print start clears next_tool.
+    std::optional<bool> in_print;
 };
 
 /// How many gates there are and how they split across units.

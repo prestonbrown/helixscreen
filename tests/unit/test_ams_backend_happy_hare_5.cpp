@@ -1358,6 +1358,24 @@ TEST_CASE_METHOD(HhHelper, "Happy Hare's next_tool names the gate a change is lo
             CHECK(helper.get_system_info().pending_target_slot == 3);
         }
     }
+
+    SECTION("in a print the target stands through the Idle between a change's phases") {
+        // Happy Hare restores Idle around each phase and during the park; in a print it
+        // clears next_tool itself when the change completes.
+        helper.test_parse_mmu_state(
+            {{"print_state", "printing"}, {"next_tool", 1}, {"action", "Unloading"}});
+        REQUIRE(helper.get_system_info().pending_target_slot == 3);
+        helper.test_parse_mmu_state({{"action", "Idle"}});
+        CHECK(helper.get_system_info().pending_target_slot == 3);
+        CHECK(helper.get_system_info().pending_target_tool == 1);
+        // A change that failed into a pause still names where it is headed.
+        helper.test_parse_mmu_state({{"print_state", "pause_locked"}});
+        CHECK(helper.get_system_info().pending_target_slot == 3);
+
+        // Once the print is over, an Idle frame hides a marker left behind.
+        helper.test_parse_mmu_state({{"print_state", "cancelled"}});
+        CHECK(helper.get_system_info().pending_target_slot == -1);
+    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

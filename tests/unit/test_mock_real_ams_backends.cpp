@@ -880,9 +880,7 @@ TEST_CASE("Happy Hare mock: every field it publishes reaches a subscribed client
     (void)subscribe_like_discovery(*hh.mock);
     const json full = hh.mmu();
     const json delivered = hh.mock->impl().happy_hare_mmu_frame();
-    // Published by Happy Hare and deliberately not read: the pause comes from
-    // reason_for_pause.
-    const std::vector<std::string> not_read = {"print_state"};
+    const std::vector<std::string> not_read = {};
     std::vector<std::string> dropped;
     for (const auto& [key, value] : full.items()) {
         if (!delivered.contains(key)) {

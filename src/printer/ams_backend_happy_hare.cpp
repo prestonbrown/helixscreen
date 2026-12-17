@@ -169,9 +169,10 @@ nlohmann::json AmsBackendHappyHare::required_status_objects(const helix::Printer
          "leds",
          // Gate weights (4.2+), each unit's drying
          // cycle (4.3), MMU_ENABLE, selector homing
-         // and the tool a change is loading.
+         // the tool a change is loading, and whether
+         // a print holds it.
          "gate_remaining_weight", "gate_initial_weight", "drying", "enabled", "is_homed",
-         "next_tool"});
+         "next_tool", "print_state"});
     // Path sensors: the sensor a homing move seeks (4.3). The sensors' own readings come
     // from `sensors` and the filament_switch_sensor objects every switch sensor subscribes.
     objects["mmu"].push_back("homing");
@@ -711,14 +712,16 @@ void AmsBackendHappyHare::apply_mmu_status_locked(const happy_hare::MmuStatusDel
     converge_mmu_locked(frame);
     refresh_lane_motion_locked();
     refresh_bowden_travel_locked();
-    // next_tool names the change under way; its gate is where that load is headed. Happy
-    // Hare clears it only once a change completes or a print starts, so after a change
-    // fails outside a print it lingers while the MMU sits idle: the target shows only
-    // while the firmware is moving filament or selecting a gate.
+    // next_tool names the change under way; its gate is where that load is headed. In a
+    // print Happy Hare clears it when the change completes and at the print's start, so it
+    // stands through the park and the Idle between a change's phases. Outside a print a
+    // failed change leaves it set while the MMU sits idle, so there the target shows only
+    // while the firmware moves filament or selects a gate.
     const std::vector<int>& ttg = system_info_.tool_to_slot_map;
     const bool moving = ams_action_is_filament_operation(firmware_action_) ||
                         firmware_action_ == AmsAction::SELECTING;
-    const bool changing = moving && next_tool_ >= 0 && next_tool_ < static_cast<int>(ttg.size());
+    const bool changing =
+        (hh_in_print_ || moving) && next_tool_ >= 0 && next_tool_ < static_cast<int>(ttg.size());
     system_info_.pending_target_slot = changing ? ttg[static_cast<size_t>(next_tool_)] : -1;
     system_info_.pending_target_tool = changing ? next_tool_ : -1;
 }
@@ -814,6 +817,9 @@ void AmsBackendHappyHare::apply_mmu_selector_locked(const happy_hare::MmuCoreDel
     }
     if (core.next_tool) {
         next_tool_ = *core.next_tool;
+    }
+    if (core.in_print) {
+        hh_in_print_ = *core.in_print;
     }
 
     // printer.mmu.filament: "Loaded" or "Unloaded"

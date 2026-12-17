@@ -431,6 +431,7 @@
       "enabled",
       "is_homed",
       "next_tool",
+      "print_state",
       "homing"
     ],
     "motion_report": [

@@ -960,7 +960,8 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// Re-read bowden_lengths_ from a frame's save_variables, which Happy Hare rewrites on
     /// MMU_CALIBRATE_BOWDEN and its automatic adjust; true when they changed.
     bool apply_bowden_lengths(const nlohmann::json& status);
-    int next_tool_ = -1; ///< printer.mmu.next_tool: the change under way, -1 between changes
+    int next_tool_ = -1;       ///< printer.mmu.next_tool: the change under way, -1 between changes
+    bool hh_in_print_ = false; ///< printer.mmu.print_state names a running or paused job
     std::time_t dry_end_epoch_ = 0; ///< HelixScreen-initiated drying end (epoch s), 0 = none
     /// printer.mmu.drying per unit: the cycle Happy Hare is running, whoever
     /// started it. Empty on a Happy Hare that does not publish it.
