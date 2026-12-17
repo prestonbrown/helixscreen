@@ -419,6 +419,7 @@ typedef void (*filament_path_buffer_cb_t)(void* user_data);
 void ui_filament_path_canvas_set_buffer_callback(lv_obj_t* obj, filament_path_buffer_cb_t cb,
                                                  void* user_data);
 
+#if HELIX_HAS_PATH_SENSORS
 /**
  * @brief What the path sensors say about one lane, beyond how far its filament reached
  *
@@ -439,6 +440,7 @@ void filament_path_canvas_set_sensor_marks(lv_obj_t* obj, int slot,
 void filament_path_canvas_set_sensor_mark_callback(lv_obj_t* obj, filament_path_buffer_cb_t cb,
                                                    void* user_data);
 } // namespace helix::ui
+#endif // HELIX_HAS_PATH_SENSORS
 
 /**
  * @brief Set the units of this unit's hub that sit on other pages of a paging screen

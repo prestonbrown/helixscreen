@@ -602,10 +602,12 @@ inline SpanStyle span_style(PathSegment span, PathSegment reached, bool on_activ
 }
 BandState band_state(PathSegment sensor, PathSegment reached, bool on_active_route,
                      PathSegment error_seg);
+#if HELIX_HAS_PATH_SENSORS
 /// @p base with the path sensors' own word on the band at @p sensor: an error stays, then a
 /// conflict, a homing target, a disabled sensor.
 BandState marked_band_state(BandState base, PathSegment sensor, uint8_t disabled,
                             PathSegment conflict, PathSegment homing);
+#endif
 /// The error a lane shows: the system's on the active route, else the lane's
 /// own at the point its filament reached (its spool when none did), else none.
 /// span_style()/band_state() mark the span and band at the error they are given.
@@ -626,6 +628,7 @@ struct Lane {
     SpanStyle style(PathSegment tag, PathSegment until) const {
         return span_style(tag, until, reached, on, error, color, bg);
     }
+#if HELIX_HAS_PATH_SENSORS
     uint8_t sensors_disabled = 0; // bit (1 << segment): that sensor is switched off
     PathSegment sensor_conflict = PathSegment::NONE;
     PathSegment sensor_homing = PathSegment::NONE;
@@ -633,13 +636,20 @@ struct Lane {
         return marked_band_state(band_state(tag, reached, on, error), tag, sensors_disabled,
                                  sensor_conflict, sensor_homing);
     }
+#else
+    BandState band(PathSegment tag) const {
+        return band_state(tag, reached, on, error);
+    }
+#endif
 };
 
-/// @p lane with @p s's path sensor marks.
-inline Lane with_sensor_marks(Lane lane, const SlotRenderState& s) {
+/// @p lane with @p s's path sensor marks; @p lane as it is without path sensors.
+inline Lane with_sensor_marks(Lane lane, [[maybe_unused]] const SlotRenderState& s) {
+#if HELIX_HAS_PATH_SENSORS
     lane.sensors_disabled = s.sensors_disabled;
     lane.sensor_conflict = s.sensor_conflict;
     lane.sensor_homing = s.sensor_homing;
+#endif
     return lane;
 }
 

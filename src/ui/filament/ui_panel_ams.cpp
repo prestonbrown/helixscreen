@@ -7,7 +7,7 @@
 #include "ui_ams_device_operations_overlay.h"
 #include "ui_ams_dryer_entry.h"
 #include "ui_ams_environment_overlay.h"
-#if HELIX_HAS_PATH_SENSOR_READOUT
+#if HELIX_HAS_PATH_SENSORS
 #include "ui_ams_path_sensors_overlay.h"
 #endif
 #include "ui_ams_sidebar.h"
@@ -355,10 +355,12 @@ void AmsPanel::init_subjects() {
     path_bowden_progress_observer_ =
         observe<int>(AmsState::instance().get_path_bowden_progress_subject(), this, path_handler,
                      AmsState::instance().get_subjects_lifetime());
+#if HELIX_HAS_PATH_SENSORS
     // The path's sensors clamp the drawn tip and mark their bands.
     path_sensors_observer_ =
         observe<int>(AmsState::instance().get_path_sensors_version_subject(), this, path_handler,
                      AmsState::instance().get_subjects_lifetime());
+#endif
 
     // The path canvas's buffer control follows the buffer reading while the panel is open.
     auto& ams_state = AmsState::instance();
@@ -751,7 +753,9 @@ void AmsPanel::clear_panel_reference() {
     path_topology_observer_.reset();
     path_lane_motion_observer_.reset();
     path_bowden_progress_observer_.reset();
+#if HELIX_HAS_PATH_SENSORS
     path_sensors_observer_.reset();
+#endif
     buffer_present_observer_.reset();
     buffer_slider_observer_.reset();
     buffer_bias_observer_.reset();
@@ -893,8 +897,8 @@ void AmsPanel::setup_path_canvas() {
     // Set bypass spool click callback (opens edit modal for external spool)
     ui_filament_path_canvas_set_bypass_callback(path_canvas_, on_bypass_spool_clicked, this);
     ui_filament_path_canvas_set_buffer_callback(path_canvas_, on_buffer_clicked, this);
-#if HELIX_HAS_PATH_SENSOR_READOUT
-    // Without the readout no callback is set, so a tap on the "!" reaches what lies beneath.
+#if HELIX_HAS_PATH_SENSORS
+    // The "!" beside a sensor that contradicts the path opens the readout.
     helix::ui::filament_path_canvas_set_sensor_mark_callback(path_canvas_, on_sensor_mark_clicked,
                                                              this);
 #endif
@@ -1162,7 +1166,7 @@ void AmsPanel::on_buffer_clicked(void* user_data) {
     }
 }
 
-#if HELIX_HAS_PATH_SENSOR_READOUT
+#if HELIX_HAS_PATH_SENSORS
 void AmsPanel::on_sensor_mark_clicked(void* user_data) {
     auto* self = static_cast<AmsPanel*>(user_data);
     if (self && self->parent_screen_) {

@@ -116,11 +116,13 @@ SlotRenderStates compute_slot_render_states(const FilamentPathData* data) {
         }
 
         s.has_error = data->slot_has_error[i];
+#if HELIX_HAS_PATH_SENSORS
         if (i == data->sensor_marks.slot) {
             s.sensors_disabled = data->sensor_marks.disabled;
             s.sensor_conflict = data->sensor_marks.conflict;
             s.sensor_homing = data->sensor_marks.homing;
         }
+#endif
         s.at_sensor = s.has_filament && (s.segment >= PathSegment::TOOLHEAD);
         s.at_nozzle = s.has_filament && (s.segment >= PathSegment::NOZZLE);
     }
@@ -1012,7 +1014,9 @@ void render_overlay_content(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* 
     lv_area_t coords;
     lv_obj_get_coords(obj, &coords);
     data->hits.origin = {coords.x1, coords.y1};
+#if HELIX_HAS_PATH_SENSORS
     data->hits.sensor_mark_valid = false;
+#endif
     data->hits.pulse_mark_count = 0;
     if (data->topology == static_cast<int>(PathTopology::MIXED)) {
         render_mixed(obj, layer, data);

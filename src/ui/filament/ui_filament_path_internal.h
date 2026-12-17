@@ -281,8 +281,10 @@ struct HitRects {
     bool bypass_valid = false;
     lv_area_t offpage[2] = {}; ///< the off-page chips: [0] earlier pages, [1] later
     bool offpage_valid[2] = {};
+#if HELIX_HAS_PATH_SENSORS
     lv_area_t sensor_mark = {0, 0, 0, 0}; ///< the "!" beside a sensor that contradicts the path
     bool sensor_mark_valid = false;
+#endif
     /// A band the pulse rings in DRAW_POST: an error's, or the one a homing move seeks.
     struct PulseMark {
         lv_point_t at = {0, 0};
@@ -386,6 +388,7 @@ inline constexpr uint64_t kShearKeySeed = 14695981039346656037ull;
 // All per-widget state. Plain fields are the widget's CONFIG (pushed in via
 // the public setters / XML attributes); the named sub-structs hold derived or
 // subsystem-owned state.
+#if HELIX_HAS_PATH_SENSORS
 /// What the path's sensors say about one lane, beyond how far its filament reached: which of
 /// its sensors are disabled, which one contradicts the tracked position, and which one a
 /// homing move seeks. Masks are keyed by PathSegment (bit 1 << segment).
@@ -399,6 +402,7 @@ struct SlotSensorMarks {
                homing == o.homing;
     }
 };
+#endif // HELIX_HAS_PATH_SENSORS
 
 struct FilamentPathData {
     // --- Configuration ---
@@ -548,9 +552,11 @@ struct FilamentPathData {
     void* bypass_user_data = nullptr;
     filament_path_buffer_cb_t buffer_callback = nullptr;
     void* buffer_user_data = nullptr;
+#if HELIX_HAS_PATH_SENSORS
     filament_path_buffer_cb_t sensor_mark_callback = nullptr;
     void* sensor_mark_user_data = nullptr;
     SlotSensorMarks sensor_marks;
+#endif
     hub_callback_t hub_callback = nullptr;
     offpage_callback_t offpage_callback = nullptr;
     void* offpage_user_data = nullptr;
@@ -655,12 +661,14 @@ struct SlotRenderState {
     lv_color_t color = lv_color_make(0, 0, 0); // valid only when has_filament
     bool has_filament = false;
     bool is_mounted = false;
-    bool at_sensor = false;       // segment >= TOOLHEAD (consumed by PARALLEL/MIXED)
-    bool at_nozzle = false;       // segment >= NOZZLE
-    bool has_error = false;       // the slot reports an error of its own
+    bool at_sensor = false; // segment >= TOOLHEAD (consumed by PARALLEL/MIXED)
+    bool at_nozzle = false; // segment >= NOZZLE
+    bool has_error = false; // the slot reports an error of its own
+#if HELIX_HAS_PATH_SENSORS
     uint8_t sensors_disabled = 0; // SlotSensorMarks::disabled
     PathSegment sensor_conflict = PathSegment::NONE;
     PathSegment sensor_homing = PathSegment::NONE;
+#endif
 };
 
 using SlotRenderStates = std::array<SlotRenderState, FilamentPathData::kMaxSlots>;

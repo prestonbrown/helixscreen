@@ -102,10 +102,11 @@
 #define HELIX_HAS_CONSOLE 1
 #endif
 
-// The path sensors readout: the AMS management page's Sensors row and the screen it and the
-// canvas's "!" open. The sensor rule and the canvas marks ship either way.
-#ifndef HELIX_HAS_PATH_SENSOR_READOUT
-#define HELIX_HAS_PATH_SENSOR_READOUT 1
+// Path sensors as ground truth for the drawn filament: the backends' IPathSensors, the rule
+// that clamps the tip at an empty sensor, the canvas's sensor marks and "!", and the Sensors
+// readout with its Device Ops row. Without it the canvas draws the tracked position alone.
+#ifndef HELIX_HAS_PATH_SENSORS
+#define HELIX_HAS_PATH_SENSORS 1
 #endif
 
 // Filament system statistics: the Statistics screen behind AMS device operations, its

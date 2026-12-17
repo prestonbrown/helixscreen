@@ -913,6 +913,7 @@ bool AmsBackendAfc::load_sensor_at_hub(int slot_index) const {
     return false;
 }
 
+#if HELIX_HAS_PATH_SENSORS
 std::vector<PathSensor> AmsBackendAfc::path_sensors() const {
     std::lock_guard<std::mutex> lock(mutex_);
     std::vector<PathSensor> out;
@@ -982,6 +983,7 @@ std::vector<PathSensor> AmsBackendAfc::path_sensors() const {
 AmsError AmsBackendAfc::set_path_sensor_enabled(const std::string& /*id*/, bool /*enabled*/) {
     return AmsErrorHelper::not_supported("sensor enable");
 }
+#endif // HELIX_HAS_PATH_SENSORS
 
 bool AmsBackendAfc::names_extruder_unlocked(const std::string& lane_extruder,
                                             const std::string& section) const {

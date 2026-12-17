@@ -180,11 +180,14 @@ struct MmuSensorsDelta {
     /// the dict carries their key whenever they are fitted, null when disabled.
     bool has_toolhead_sensor = false;
     bool has_extruder_sensor = false;
+#if HELIX_HAS_PATH_SENSORS
     /// Every entry as published, in object order: nullopt where Happy Hare sent null (the
     /// sensor is disabled). Read onto the path with classify_sensor_name().
     std::vector<std::pair<std::string, std::optional<bool>>> readings;
+#endif
 };
 
+#if HELIX_HAS_PATH_SENSORS
 /// A Happy Hare sensor name read as a place on the filament path.
 struct PathSensorName {
     PathSensorPlace place = PathSensorPlace::LaneEntry;
@@ -207,6 +210,7 @@ struct HomingDelta {
     std::vector<std::string> endstops;
     bool triggered = true; ///< homing toward the sensor triggering (false: until it clears)
 };
+#endif // HELIX_HAS_PATH_SENSORS
 
 struct DryingObjectDelta {
     std::optional<bool> active;
@@ -271,8 +275,10 @@ struct MmuStatusDelta {
     GateIdentityDelta identity;
     MmuTelemetryDelta telemetry;
     std::optional<MmuSensorsDelta> sensors;
+#if HELIX_HAS_PATH_SENSORS
     /// `homing`, when the frame carries it (null reads as no homing move).
     std::optional<HomingDelta> homing;
+#endif
     std::optional<DryingDelta> drying;
     /// `drying`: per unit in unit order, nullopt for a unit not drying.
     std::optional<std::vector<std::optional<DryingCycle>>> drying_cycles;
@@ -447,6 +453,7 @@ struct EntrySensorReading {
 [[nodiscard]] std::vector<EntrySensorReading>
 parse_entry_sensor_objects(const nlohmann::json& params);
 
+#if HELIX_HAS_PATH_SENSORS
 /// One `filament_switch_sensor <name>` object Happy Hare registers for a path sensor.
 struct SensorObjectReading {
     std::string name; ///< the object's sensor name, e.g. "mmu_exit_2", "unit0:mmu_shared_exit"
@@ -458,6 +465,7 @@ struct SensorObjectReading {
 /// classify_sensor_name() places on the path, in object order.
 [[nodiscard]] std::vector<SensorObjectReading>
 parse_path_sensor_objects(const nlohmann::json& params);
+#endif // HELIX_HAS_PATH_SENSORS
 
 [[nodiscard]] MmuCoreDelta parse_core(const nlohmann::json& mmu);
 [[nodiscard]] MmuTopologyDelta parse_topology(const nlohmann::json& mmu);

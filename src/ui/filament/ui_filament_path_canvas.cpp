@@ -18,7 +18,9 @@
 #include "ui_settings_toolhead.h"
 #include "ui_utils.h"
 
+#if HELIX_HAS_PATH_SENSORS
 #include "ams_path_sensors.h"
+#endif
 #include "clog_meter_geometry.h"
 #include "display_numbering.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -346,6 +348,7 @@ static void filament_path_click_cb(lv_event_t* e) {
         }
     }
 
+#if HELIX_HAS_PATH_SENSORS
     // The "!" beside a sensor that contradicts the path opens the sensor readout.
     if (data->sensor_mark_callback && data->hits.sensor_mark_valid &&
         widget_takes(data->hits.sensor_mark, 4)) {
@@ -353,6 +356,7 @@ static void filament_path_click_cb(lv_event_t* e) {
         data->sensor_mark_callback(data->sensor_mark_user_data);
         return;
     }
+#endif
 
     // An off-page chip pages to the units it stands for.
     for (int side = 0; side < 2 && data->offpage_callback; ++side) {
@@ -858,6 +862,7 @@ void ui_filament_path_canvas_set_error_segment(lv_obj_t* obj, int segment) {
     layered_mark_dirty(obj);
 }
 
+#if HELIX_HAS_PATH_SENSORS
 namespace helix::ui {
 
 void filament_path_canvas_set_sensor_marks(lv_obj_t* obj, int slot,
@@ -883,6 +888,7 @@ void filament_path_canvas_set_sensor_mark_callback(lv_obj_t* obj, filament_path_
 }
 
 } // namespace helix::ui
+#endif // HELIX_HAS_PATH_SENSORS
 
 void ui_filament_path_canvas_set_anim_progress(lv_obj_t* obj, int progress) {
     auto* data = get_data(obj);
