@@ -1,6 +1,8 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#if HELIX_HAS_AMS_STATISTICS // the whole file: kept off builds without statistics
+
 #include "ui_ams_statistics_overlay.h"
 
 #include "ui_callback_helpers.h"
@@ -206,3 +208,5 @@ void AmsStatisticsOverlay::confirm_reset(size_t index) {
 }
 
 } // namespace helix::ui
+
+#endif // HELIX_HAS_AMS_STATISTICS

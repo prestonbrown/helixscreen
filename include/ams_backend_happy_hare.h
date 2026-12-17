@@ -84,7 +84,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
                             public helix::IDryer,
                             public helix::IClogDetectionConfig,
                             public helix::IFirmwarePromptDedup,
+#if HELIX_HAS_AMS_STATISTICS
                             public helix::IAmsStatistics,
+#endif
                             public helix::IPauseDeadlines {
   public:
     // PRIVATE namespace: lane_data belongs to the Happy Hare plugin, same as
@@ -105,9 +107,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::IFirmwarePromptDedup>()) {
             return static_cast<helix::IFirmwarePromptDedup*>(this);
         }
+#if HELIX_HAS_AMS_STATISTICS
         if (tag == helix::type_tag<helix::IAmsStatistics>()) {
             return static_cast<helix::IAmsStatistics*>(this);
         }
+#endif
         if (tag == helix::type_tag<helix::IPauseDeadlines>()) {
             return static_cast<helix::IPauseDeadlines*>(this);
         }
@@ -374,9 +378,12 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
      */
     AmsError reset_endless_spool() override;
 
-    // Statistics, counters and pause deadlines (save_variables; printer.mmu 4.3)
+#if HELIX_HAS_AMS_STATISTICS
+    // Statistics and counters (save_variables)
     [[nodiscard]] helix::AmsStatistics get_statistics() const override;
     AmsError reset_counter(const std::string& id) override;
+#endif
+    // Pause deadlines (printer.mmu, 4.3)
     [[nodiscard]] helix::PauseCountdown get_pause_countdown() const override;
 
     // Dryer support (v4 - KMS/EMU hardware with heaters)
@@ -950,11 +957,13 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// A pause's deadlines on Klipper's reactor clock (4.3); nullopt when not counting.
     std::optional<double> hotend_off_time_;
     std::optional<double> idle_timeout_time_;
+#if HELIX_HAS_AMS_STATISTICS
     /// The statistics entries of save_variables as last published, read against
     /// machine_units_ when asked, since the units may arrive after them.
     nlohmann::json statistics_variables_ = nlohmann::json::object();
     /// Keep save_variables' statistics entries; true when they changed.
     bool apply_save_variables(const nlohmann::json& status);
+#endif
 
     // --- Config defaults from configfile.settings ---
 

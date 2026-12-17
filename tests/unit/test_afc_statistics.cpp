@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../lvgl_test_fixture.h"
+#include "../test_helpers/afc_test_access.h"
+#include "../test_helpers/afc_test_fixtures.h"
+#include "../test_helpers/print_state_test_drivers.h"
 #include "afc_statistics.h"
+#include "ams_statistics_source.h"
+#include "core/update_queue.h"
+#include "moonraker_api_mock.h"
+#include "moonraker_client_mock.h"
+#include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -106,4 +115,43 @@ TEST_CASE("AFC blade resets name the extruder, and nothing else", "[statistics][
           "AFC_CHANGE_BLADE EXTRUDER=extruder1");
     CHECK(helix::afc::counter_reset_gcode("blade:extruder; FIRMWARE_RESTART").empty());
     CHECK(helix::afc::counter_reset_gcode("cutter_blade").empty());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "AFC fetches its statistics once when a print ends",
+                 "[statistics][afc]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPIMock api(client, state);
+    helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
+    client.mock_db_set("afc_stats", "error_stats", {{"changes_without_error", 7}});
+    AmsBackendAfcTestHelper helper(&api, &client);
+    AfcTestAccess::watch_print_lifecycle(helper);
+    const auto* stats = helper.as<helix::IAmsStatistics>();
+    REQUIRE(stats != nullptr);
+    const auto settle = [this] {
+        process_lvgl(10);
+        helix::ui::UpdateQueue::instance().drain();
+    };
+
+    helix::test::set_wire_state(state, helix::PrintJobState::PRINTING);
+    settle();
+    CHECK_FALSE(stats->get_statistics().available);
+
+    helix::test::set_wire_state(state, helix::PrintJobState::COMPLETE);
+    settle();
+    CHECK(stats->get_statistics().swaps_since_incident == 7);
+
+    // Idle to idle is no print ending: no second fetch.
+    client.mock_db_set("afc_stats", "error_stats", {{"changes_without_error", 8}});
+    helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
+    settle();
+    CHECK(stats->get_statistics().swaps_since_incident == 7);
+
+    helix::test::set_wire_state(state, helix::PrintJobState::PRINTING);
+    settle();
+    helix::test::set_wire_state(state, helix::PrintJobState::CANCELLED);
+    settle();
+    CHECK(stats->get_statistics().swaps_since_incident == 8);
+    helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
 }

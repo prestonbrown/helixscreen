@@ -21,8 +21,6 @@ namespace helix {
 /// A counter's translated name, with its scope when it has one: "Cutter blade cuts (extruder1)".
 [[nodiscard]] std::string counter_label_text(const MaintenanceCounter& counter);
 
-#if !defined(                                                                                      \
-    HELIX_PLATFORM_ESP32) // the Statistics screen is kept off the K-Touch image for size (#1918)
 /// One labeled figure.
 struct StatisticLine {
     std::string label;
@@ -46,7 +44,6 @@ struct StatisticLine {
 /// The status_pill variant a counter's value shows in: danger over its limit,
 /// warning approaching it, muted otherwise.
 [[nodiscard]] const char* counter_pill_variant(CounterState state);
-#endif // !HELIX_PLATFORM_ESP32
 
 /// "1 over limit", "2 over limit"; empty at 0.
 [[nodiscard]] std::string counters_over_text(int over);
@@ -54,9 +51,5 @@ struct StatisticLine {
 /// The toast for counter @p counter crossing its limit: its label, then the
 /// backend's advice when it gives one.
 [[nodiscard]] std::string counter_over_message(const MaintenanceCounter& counter);
-
-/// The line a paused print shows: "Heater off in 9:59" while the heater is still
-/// on, then "Idle timeout in 19:50:01"; empty when nothing counts down.
-[[nodiscard]] std::string pause_countdown_text(const PauseCountdown& countdown);
 
 } // namespace helix

@@ -4,6 +4,8 @@
 // AFC's lifetime statistics: the afc_stats Moonraker database namespace AFC writes
 // as it works, fetched on request (AFC pushes none of it), and the blade reset.
 
+#if HELIX_HAS_AMS_STATISTICS // the whole file: kept off builds without statistics
+
 #include "afc_statistics.h"
 #include "afc_status_parse.h"
 #include "ams_backend_afc.h"
@@ -15,11 +17,13 @@
 
 namespace helix {
 
+// ESP32_STUB_OK: declared only with HELIX_HAS_AMS_STATISTICS, which the firmware sets to 0
 AmsStatistics AmsBackendAfc::get_statistics() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return afc_statistics_;
 }
 
+// ESP32_STUB_OK: declared only with HELIX_HAS_AMS_STATISTICS, which the firmware sets to 0
 void AmsBackendAfc::refresh_statistics() {
     if (!client_) {
         return;
@@ -48,6 +52,7 @@ void AmsBackendAfc::refresh_statistics() {
         0, true);
 }
 
+// ESP32_STUB_OK: declared only with HELIX_HAS_AMS_STATISTICS, which the firmware sets to 0
 AmsError AmsBackendAfc::reset_counter(const std::string& id) {
     const std::string gcode = afc::counter_reset_gcode(id);
     if (gcode.empty()) {
@@ -58,3 +63,5 @@ AmsError AmsBackendAfc::reset_counter(const std::string& id) {
 }
 
 } // namespace helix
+
+#endif // HELIX_HAS_AMS_STATISTICS

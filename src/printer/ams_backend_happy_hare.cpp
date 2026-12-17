@@ -13,7 +13,9 @@
 #include "dryer_request.h"
 #include "fault_path_position.h"
 #include "gcode_response_lines.h"
+#if HELIX_HAS_AMS_STATISTICS
 #include "happy_hare_statistics.h"
+#endif
 #include "happy_hare_status_parse.h"
 #include "hh_defaults.h"
 #include "humidity_sensor_types.h"
@@ -136,9 +138,11 @@ nlohmann::json AmsBackendHappyHare::required_status_objects(const helix::Printer
          "sync_drive", "spoolman_support", "pending_spool_id", "espooler_active", "espooler",
          "tangle_prevention", "num_toolchanges", "slicer_tool_map", "toolchange_purge_volume",
          "leds"});
+#if HELIX_HAS_AMS_STATISTICS
     // Happy Hare persists its statistics and counters in save_variables and
     // publishes them nowhere else.
     objects["save_variables"] = nullptr;
+#endif
     return objects;
 }
 
@@ -537,7 +541,11 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
         apply_entry_sensor_objects_locked(entry_sensors);
     }
 
+#if HELIX_HAS_AMS_STATISTICS
     const bool statistics_updated = apply_save_variables(params);
+#else
+    const bool statistics_updated = false;
+#endif
 
     // Parse live heater_generic temp/target even when mmu key is absent —
     // Moonraker sends heater updates as sibling keys in the same notification.
@@ -558,6 +566,7 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
     }
 }
 
+#if HELIX_HAS_AMS_STATISTICS
 bool AmsBackendHappyHare::apply_save_variables(const nlohmann::json& status) {
     const auto* store = json_util::find_object(status, "save_variables");
     const auto* variables = store ? json_util::find_object(*store, "variables") : nullptr;
@@ -592,6 +601,8 @@ AmsError AmsBackendHappyHare::reset_counter(const std::string& id) {
     }
     return execute_gcode(gcode);
 }
+
+#endif // HELIX_HAS_AMS_STATISTICS
 
 helix::PauseCountdown AmsBackendHappyHare::get_pause_countdown() const {
     std::lock_guard<std::mutex> lock(mutex_);

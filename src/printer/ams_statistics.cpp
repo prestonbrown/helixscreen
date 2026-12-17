@@ -3,13 +3,18 @@
 
 #include "ams_statistics.h"
 
+#include "format_utils.h"
+#include "lvgl.h"
 #include "translation_loader.h"
+
+#include <spdlog/fmt/fmt.h>
 
 #include <algorithm>
 #include <cmath>
 
 namespace helix {
 
+#if HELIX_HAS_AMS_STATISTICS
 LaneQualityGrade grade_lane_quality(std::optional<double> quality) {
     if (!quality || *quality < 0.0) {
         return LaneQualityGrade::Unknown;
@@ -93,11 +98,25 @@ std::vector<std::string> counters_newly_over(const AmsStatistics& before,
     return out;
 }
 
+#endif // HELIX_HAS_AMS_STATISTICS
+
 std::optional<int> whole_seconds_left(std::optional<double> left) {
     if (!left) {
         return std::nullopt;
     }
     return std::max(0, static_cast<int>(std::ceil(*left)));
+}
+
+std::string pause_countdown_text(const PauseCountdown& countdown) {
+    if (countdown.heater_off_s) {
+        return fmt::format(fmt::runtime(lv_tr("Heater off in {}")),
+                           format::clock(*countdown.heater_off_s));
+    }
+    if (countdown.idle_timeout_s) {
+        return fmt::format(fmt::runtime(lv_tr("Idle timeout in {}")),
+                           format::clock(*countdown.idle_timeout_s));
+    }
+    return {};
 }
 
 } // namespace helix

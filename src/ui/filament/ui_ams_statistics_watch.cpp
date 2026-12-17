@@ -6,7 +6,9 @@
 #include "ams_backend.h"
 #include "ams_state.h"
 #include "ams_statistics_source.h"
+#if HELIX_HAS_AMS_STATISTICS
 #include "ams_statistics_view.h"
+#endif
 #include "core/error_reporting.h"
 #include "core/observer_factory.h"
 #include "core/subject.h"
@@ -34,10 +36,12 @@ helix::Subject s_countdown_shown{};
 helix::WidgetSubjects s_subjects{"AmsStatisticsWatchSubjects"};
 std::vector<ObserverGuard> s_observers;
 LvglTimerGuard s_tick;
+#if HELIX_HAS_AMS_STATISTICS
 // The statistics last seen from the backend of s_generation, to tell a live crossing
 // from a counter that was already over.
 AmsStatistics s_seen;
 uint64_t s_generation = UINT64_MAX;
+#endif
 // The observers' owner argument; the handlers use no instance state.
 int s_anchor = 0;
 
@@ -76,6 +80,7 @@ void update_countdown() {
     }
 }
 
+#if HELIX_HAS_AMS_STATISTICS
 void update_statistics() {
     auto& ams = AmsState::instance();
     AmsBackend* backend = ams.get_backend();
@@ -97,15 +102,14 @@ void update_statistics() {
     }
     s_seen = now;
     const int over = counters_over_limit(now);
-#if defined(HELIX_PLATFORM_ESP32)
-    // The Statistics screen is kept off the K-Touch image for size (#1918): its row stays hidden.
-    set_int(s_available, 0);
-#else
     set_int(s_available, now.available ? 1 : 0);
-#endif
     set_int(s_over, over);
     set_text(s_over_text, counters_over_text(over));
 }
+#else
+// Without statistics the subjects keep their empty values: the Device Ops row stays hidden.
+void update_statistics() {}
+#endif
 
 void on_change(int*, int) {
     ams_statistics_watch_refresh();
@@ -127,8 +131,10 @@ void ams_statistics_watch_init_subjects() {
         [] {
             s_observers.clear();
             s_tick.reset();
+#if HELIX_HAS_AMS_STATISTICS
             s_seen = {};
             s_generation = UINT64_MAX;
+#endif
         });
     s_observers.clear();
     auto& ams = AmsState::instance();

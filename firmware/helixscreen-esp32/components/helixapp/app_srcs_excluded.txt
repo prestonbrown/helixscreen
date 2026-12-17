@@ -460,3 +460,7 @@ src/ui/components/ui_markdown.cpp  # <ui_markdown> appears only in update_notify
 src/plugin/lua_bind_dryer.cpp  # not in the v1 Core+AMS cut
 src/ui/ui_tap_audit.cpp  # tap telemetry: hashes the build-generated ui_xml name list, and the firmware sends no telemetry
 src/ui/filament/ui_ams_statistics_overlay.cpp  # kept off the K-Touch image for size: a management screen (#1918)
+src/printer/ams_statistics_view.cpp  # kept off the K-Touch image for size: a management screen (#1918)
+src/printer/happy_hare_statistics.cpp  # kept off the K-Touch image for size: a management screen (#1918)
+src/printer/afc_statistics.cpp  # kept off the K-Touch image for size: a management screen (#1918)
+src/printer/ams_backend_afc_statistics.cpp  # kept off the K-Touch image for size: a management screen (#1918)

@@ -8,8 +8,7 @@
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_ams_edit_overlay.h"
 #include "ui_ams_mini_status.h"
-#if !defined(                                                                                      \
-    HELIX_PLATFORM_ESP32) // the Statistics screen is kept off the K-Touch image for size (#1918)
+#if HELIX_HAS_AMS_STATISTICS
 #include "ui_ams_statistics_overlay.h"
 #endif
 #include "ui_bed_drying_modal.h"
@@ -476,7 +475,7 @@ void register_xml_components() {
     // AMS Device Operations (accessed from Settings > AMS)
     helix::ui::get_ams_device_operations_overlay().register_callbacks();
     helix::ui::get_ams_device_section_detail_overlay().register_callbacks();
-#if !defined(HELIX_PLATFORM_ESP32)
+#if HELIX_HAS_AMS_STATISTICS
     helix::ui::get_ams_statistics_overlay().register_callbacks();
 #endif
 

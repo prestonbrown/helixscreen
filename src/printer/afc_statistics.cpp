@@ -1,6 +1,8 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#if HELIX_HAS_AMS_STATISTICS // the whole file: kept off builds without statistics
+
 #include "afc_statistics.h"
 
 #include "json_utils.h"
@@ -169,3 +171,5 @@ AmsStatistics read_statistics(const nlohmann::json& afc_stats, const StatisticsC
 }
 
 } // namespace helix::afc
+
+#endif // HELIX_HAS_AMS_STATISTICS

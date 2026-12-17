@@ -55,9 +55,11 @@ enum class LaneQualityGrade : uint8_t {
     Poor,
     Terrible,
 };
+#if HELIX_HAS_AMS_STATISTICS
 [[nodiscard]] LaneQualityGrade grade_lane_quality(std::optional<double> quality);
 /// Untranslated name of @p grade (TR_NOOP), for lv_tr().
 [[nodiscard]] const char* lane_quality_grade_name(LaneQualityGrade grade);
+#endif
 
 /// A wear counter with an optional service limit (cutter blade, servo, motor time).
 struct MaintenanceCounter {
@@ -80,7 +82,9 @@ struct MaintenanceCounter {
 };
 
 enum class CounterState : uint8_t { NoLimit, Ok, Approaching, Over };
+#if HELIX_HAS_AMS_STATISTICS
 [[nodiscard]] CounterState classify_counter(const MaintenanceCounter& counter);
+#endif
 
 /// The filament system's lifetime statistics as its backend stores them.
 struct AmsStatistics {
@@ -99,6 +103,7 @@ struct AmsStatistics {
     std::vector<MaintenanceCounter> counters;
 };
 
+#if HELIX_HAS_AMS_STATISTICS
 /// How many of @p stats' counters are over their limit.
 [[nodiscard]] int counters_over_limit(const AmsStatistics& stats);
 
@@ -107,6 +112,7 @@ struct AmsStatistics {
 /// as on connect, where a counter already over is no crossing.
 [[nodiscard]] std::vector<std::string> counters_newly_over(const AmsStatistics& before,
                                                            const AmsStatistics& now);
+#endif
 
 /// Deadlines a paused filament system holds, as whole seconds left when asked.
 struct PauseCountdown {
@@ -116,5 +122,9 @@ struct PauseCountdown {
 
 /// Whole seconds left from seconds-until-deadline @p left, floored at 0; nullopt stays nullopt.
 [[nodiscard]] std::optional<int> whole_seconds_left(std::optional<double> left);
+
+/// The line a paused print shows: "Heater off in 9:59" while the heater is still
+/// on, then "Idle timeout in 19:50:01"; empty when nothing counts down.
+[[nodiscard]] std::string pause_countdown_text(const PauseCountdown& countdown);
 
 } // namespace helix

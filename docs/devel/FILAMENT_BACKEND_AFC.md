@@ -236,7 +236,7 @@ reader, `afc::read_lane_identity`, and apply it through one step,
 
 **Statistics** (Moonraker database namespace `afc_stats`, no push): AFC writes it as it
 works, so `refresh_statistics()` fetches the whole namespace when the backend starts, when the
-Statistics screen opens and after a blade reset. `afc::read_statistics()`
+Statistics screen opens, after a blade reset and once when each print ends. `afc::read_statistics()`
 (`include/afc_statistics.h`) reads:
 
 - per extruder, `<extruder>.cut.cut_total_since_changed`: the blade counter, limit

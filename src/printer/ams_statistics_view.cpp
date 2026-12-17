@@ -1,6 +1,8 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#if HELIX_HAS_AMS_STATISTICS // the whole file: kept off builds without statistics
+
 #include "ams_statistics_view.h"
 
 #include "format_utils.h"
@@ -18,8 +20,6 @@ std::string counter_label_text(const MaintenanceCounter& counter) {
     return out;
 }
 
-#if !defined(                                                                                      \
-    HELIX_PLATFORM_ESP32) // the Statistics screen is kept off the K-Touch image for size (#1918)
 namespace {
 
 std::string count_text(int64_t n) {
@@ -140,7 +140,6 @@ const char* counter_pill_variant(CounterState state) {
     }
     return "muted";
 }
-#endif // !HELIX_PLATFORM_ESP32
 
 std::string counters_over_text(int over) {
     if (over <= 0) {
@@ -158,16 +157,6 @@ std::string counter_over_message(const MaintenanceCounter& counter) {
     return out;
 }
 
-std::string pause_countdown_text(const PauseCountdown& countdown) {
-    if (countdown.heater_off_s) {
-        return fmt::format(fmt::runtime(lv_tr("Heater off in {}")),
-                           format::clock(*countdown.heater_off_s));
-    }
-    if (countdown.idle_timeout_s) {
-        return fmt::format(fmt::runtime(lv_tr("Idle timeout in {}")),
-                           format::clock(*countdown.idle_timeout_s));
-    }
-    return {};
-}
-
 } // namespace helix
+
+#endif // HELIX_HAS_AMS_STATISTICS

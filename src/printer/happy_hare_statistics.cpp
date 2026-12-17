@@ -1,6 +1,8 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#if HELIX_HAS_AMS_STATISTICS // the whole file: kept off builds without statistics
+
 #include "happy_hare_statistics.h"
 
 #include "json_utils.h"
@@ -161,3 +163,5 @@ AmsStatistics read_statistics(const nlohmann::json& variables,
 }
 
 } // namespace helix::happy_hare
+
+#endif // HELIX_HAS_AMS_STATISTICS

@@ -178,7 +178,6 @@ src/printer/zmod_direct_feed.cpp
 src/printer/ams_backend_afc.cpp
 src/printer/ams_backend_afc_config_files.cpp
 src/printer/ams_backend_afc_tip_forming.cpp
-src/printer/ams_backend_afc_statistics.cpp
 src/printer/afc_status_parse.cpp
 src/printer/ams_backend_cfs.cpp
 src/printer/ams_backend_cfs_calibration.cpp
@@ -219,8 +218,6 @@ src/printer/buffer_reading.cpp
 src/printer/ams_subscription_backend.cpp
 src/printer/reactor_clock.cpp
 src/printer/ams_statistics.cpp
-src/printer/ams_statistics_view.cpp
-src/printer/afc_statistics.cpp
 src/printer/batch_feed_reconcile.cpp
 src/printer/cfs_daemon_sync.cpp
 src/printer/cfs_status_parse.cpp
@@ -262,7 +259,6 @@ src/printer/hardware_object_table.cpp
 src/printer/hardware_inventory.cpp
 src/printer/hardware_role_registry.cpp
 src/printer/hardware_validator.cpp
-src/printer/happy_hare_statistics.cpp
 src/printer/happy_hare_status_parse.cpp
 src/printer/hh_defaults.cpp
 src/printer/indx_contract.cpp
