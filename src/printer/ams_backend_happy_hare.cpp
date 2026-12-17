@@ -304,10 +304,13 @@ AmsSystemInfo AmsBackendHappyHare::get_system_info() const {
     std::lock_guard<std::mutex> lock(mutex_);
 
     if (!slots_.is_initialized()) {
-        return system_info_;
+        AmsSystemInfo bare = system_info_;
+        bare.pending_spool_expires_at = pending_spool_expires_at_locked();
+        return bare;
     }
 
     auto info = slots_.build_system_info(system_info_);
+    info.pending_spool_expires_at = pending_spool_expires_at_locked();
 
     // drying_state is one entry per gate across every unit; a short list leaves the
     // gates past its end Idle.
@@ -1329,20 +1332,22 @@ void AmsBackendHappyHare::apply_mmu_telemetry_locked(const happy_hare::MmuTeleme
         system_info_.pending_spool_id = *t.pending_spool_id;
         spdlog::trace("[AMS HappyHare] Pending spool ID: {}", system_info_.pending_spool_id);
     }
-    // 4.3 pending_spool_id_timeout is a reactor time; the anchor this frame
-    // set turns it into wall time.
+    // 4.3 pending_spool_id_timeout is a reactor time, sent once; it turns
+    // into wall time when read, once some frame has carried the clock.
     if (t.pending_spool_id_timeout) {
-        const auto now = reactor_now_locked();
-        system_info_.pending_spool_expires_at =
-            now ? static_cast<int64_t>(now_fn_()) +
-                      static_cast<int64_t>(std::lround(*t.pending_spool_id_timeout - *now))
-                : 0;
+        pending_spool_deadline_ = *t.pending_spool_id_timeout;
     } else if (t.pending_spool_id_timeout_null) {
-        system_info_.pending_spool_expires_at = 0;
+        pending_spool_deadline_.reset();
     }
-    if (system_info_.pending_spool_id <= 0) {
-        system_info_.pending_spool_expires_at = 0;
+}
+
+int64_t AmsBackendHappyHare::pending_spool_expires_at_locked() const {
+    const auto now = reactor_now_locked();
+    if (system_info_.pending_spool_id <= 0 || !pending_spool_deadline_ || !now) {
+        return 0;
     }
+    return static_cast<int64_t>(now_fn_()) +
+           static_cast<int64_t>(std::lround(*pending_spool_deadline_ - *now));
 }
 
 void AmsBackendHappyHare::apply_mmu_sensors_locked(const happy_hare::MmuStatusDelta& delta) {

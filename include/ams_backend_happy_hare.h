@@ -888,6 +888,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// Klipper's reactor clock now, from the last status frame's eventtime;
     /// nullopt before any frame carried one.
     [[nodiscard]] std::optional<double> reactor_now_locked() const;
+    /// Happy Hare's pending-spool timeout in reactor time; nullopt when none.
+    std::optional<double> pending_spool_deadline_;
+    /// The pending spool's lapse in wall time, 0 when it has none or the
+    /// reactor clock is not known yet.
+    [[nodiscard]] int64_t pending_spool_expires_at_locked() const;
     /// Humidity target of the cycle HelixScreen started, carried across a restart
     std::optional<float> dry_humidity_target_;
     /// Gates still drying in a gate-selected cycle HelixScreen started, so a restart or a
