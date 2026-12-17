@@ -218,13 +218,13 @@ FitMachine fit_machine_from_settings(const json& settings) {
 
     std::map<int, const json*> extruders;
     int tool_macros = 0;
-    for (const auto& [name, value] : settings.items()) {
+    json_util::for_each_member(settings, [&](const std::string& name, const json& value) {
         if (auto n = numbered(name, "extruder", true); n && value.is_object()) {
             extruders[*n] = &value;
         } else if (auto t = numbered(name, "gcode_macro t", false)) {
             tool_macros = std::max(tool_macros, *t + 1);
         }
-    }
+    });
     for (const auto& [n, sec] : extruders) {
         if (auto t = option(sec, "max_temp")) {
             raise(m.max_extruder_temp, *t);
@@ -508,64 +508,77 @@ std::optional<FitBox> fit_box_from_json(const json& j) {
     return box;
 }
 
+namespace {
+
+template <typename T>
+void add_optional(json_util::ObjectBuilder& out, const char* key, const std::optional<T>& v) {
+    if (v) {
+        out.add(key, *v);
+    } else {
+        out.add(key, nullptr);
+    }
+}
+
+} // namespace
+
 json fit_machine_json(const FitMachine& m) {
     json nozzles = json::array();
     for (double d : m.nozzle_diameters) {
         nozzles.push_back(d);
     }
-    json types = json::array();
-    for (const std::string& t : m.nozzle_volume_types) {
-        types.push_back(t);
-    }
-    auto opt = [](const auto& v) { return v ? json(*v) : json(nullptr); };
-    return json{{"kinematics", m.kinematics},
-                {"axis_min", axes_json(m.axis_min)},
-                {"axis_max", axes_json(m.axis_max)},
-                {"print_radius", opt(m.print_radius)},
-                {"max_extruder_temp", opt(m.max_extruder_temp)},
-                {"max_bed_temp", opt(m.max_bed_temp)},
-                {"tool_count", opt(m.tool_count)},
-                {"tool_count_confirmed", m.tool_count_confirmed},
-                {"nozzle_diameters", nozzles},
-                {"nozzle_volume_types", types},
-                {"model", m.model}};
+    json_util::ObjectBuilder out;
+    out.add("kinematics", m.kinematics)
+        .add("axis_min", axes_json(m.axis_min))
+        .add("axis_max", axes_json(m.axis_max));
+    add_optional(out, "print_radius", m.print_radius);
+    add_optional(out, "max_extruder_temp", m.max_extruder_temp);
+    add_optional(out, "max_bed_temp", m.max_bed_temp);
+    add_optional(out, "tool_count", m.tool_count);
+    out.add("tool_count_confirmed", m.tool_count_confirmed)
+        .add("nozzle_diameters", std::move(nozzles))
+        .add_strings("nozzle_volume_types", m.nozzle_volume_types)
+        .add("model", m.model);
+    return out.build();
 }
 
 json fit_finding_json(const FitFinding& f) {
-    json detail;
+    json_util::ObjectBuilder detail;
     const char* kind = "";
     switch (f.kind) {
     case FitKind::OutOfBounds:
         kind = "out_of_bounds";
-        detail = {{"axis", f.axis}, {"side", f.side}, {"value", f.value}, {"limit", f.limit}};
+        detail.add("axis", f.axis).add("side", f.side).add("value", f.value).add("limit", f.limit);
         break;
     case FitKind::TempOverMax:
         kind = "temp_over_max";
-        detail = {{"heater", f.heater}, {"value", f.value}, {"limit", f.limit}};
+        detail.add("heater", f.heater).add("value", f.value).add("limit", f.limit);
         break;
     case FitKind::TooManyTools:
         kind = "too_many_tools";
-        detail = {{"tool", f.tool}, {"limit", static_cast<int>(f.limit)}};
+        detail.add("tool", f.tool).add("limit", static_cast<int>(f.limit));
         break;
     case FitKind::NozzleMismatch:
         kind = "nozzle_mismatch";
-        detail = {{"tool", f.tool}, {"file", f.value}, {"printer", f.limit}};
+        detail.add("tool", f.tool).add("file", f.value).add("printer", f.limit);
         break;
     case FitKind::NozzleFlowMismatch:
         kind = "nozzle_flow_mismatch";
-        detail = {
-            {"tool", f.tool}, {"file", f.file_volume_type}, {"printer", f.printer_volume_type}};
+        detail.add("tool", f.tool)
+            .add("file", f.file_volume_type)
+            .add("printer", f.printer_volume_type);
         break;
     case FitKind::PrinterModelMismatch:
         kind = "printer_model_mismatch";
-        detail = {{"file", f.file_model}, {"printer", f.printer_model}};
+        detail.add("file", f.file_model).add("printer", f.printer_model);
         break;
     }
-    return json{{"kind", kind},
-                {"severity", f.severity == FitSeverity::Block  ? "block"
-                             : f.severity == FitSeverity::Warn ? "warn"
-                                                               : "note"},
-                {"detail", detail}};
+    json_util::ObjectBuilder out;
+    out.add("kind", kind)
+        .add("severity", f.severity == FitSeverity::Block  ? "block"
+                         : f.severity == FitSeverity::Warn ? "warn"
+                                                           : "note")
+        .add("detail", detail.build());
+    return out.build();
 }
 
 std::string fit_finding_text(const FitFinding& f) {

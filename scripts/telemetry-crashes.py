@@ -30,9 +30,7 @@ from pathlib import Path
 from typing import Optional
 
 
-# ---------------------------------------------------------------------------
 # Symbol table
-# ---------------------------------------------------------------------------
 
 class SymbolTable:
     """Parsed nm -nC output with binary-search lookup."""
@@ -126,9 +124,7 @@ class SymbolTable:
         return f"{name}+0x{offset:x}"
 
 
-# ---------------------------------------------------------------------------
 # Symbol cache
-# ---------------------------------------------------------------------------
 
 CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "helixscreen" / "symbols"
 R2_BASE_URL = os.environ.get("HELIX_R2_URL", "https://releases.helixscreen.org") + "/symbols"
@@ -341,9 +337,7 @@ class SymbolCache:
         return False
 
 
-# ---------------------------------------------------------------------------
 # ASLR resolution
-# ---------------------------------------------------------------------------
 
 def symbols_are_absolute(symbols: Optional["SymbolTable"], load_base: int) -> bool:
     """Whether the symbol map already carries runtime addresses.
@@ -380,9 +374,7 @@ def is_static_platform(platform: str) -> bool:
     return platform in ("armv7", "ad5m", "ad5x", "mips", "cc1")
 
 
-# ---------------------------------------------------------------------------
 # memory_map parsing: handle binaries with multiple PT_LOAD r-xp segments
-# ---------------------------------------------------------------------------
 # A single `load_base` value can't resolve frames in binaries that mmap the
 # .text section at a file offset other than 0, or that have more than one
 # executable PT_LOAD segment (the snapmaker-u1 build, for example, maps
@@ -690,9 +682,7 @@ def resolve_backtrace(
     return frames
 
 
-# ---------------------------------------------------------------------------
 # Stack signature
-# ---------------------------------------------------------------------------
 
 def compute_signature(frames: list[dict]) -> str:
     """Hash resolved function names (no offsets) to group identical crashes.
@@ -750,9 +740,7 @@ def compute_signature(frames: list[dict]) -> str:
     return hashlib.sha256(sig_str.encode()).hexdigest()[:8]
 
 
-# ---------------------------------------------------------------------------
 # Event loading (reuses patterns from telemetry-analyze.py)
-# ---------------------------------------------------------------------------
 
 def find_project_root() -> Path:
     path = Path(__file__).resolve().parent
@@ -846,9 +834,7 @@ def load_events(
     return crashes, sessions, anomalies
 
 
-# ---------------------------------------------------------------------------
 # Platform resolution
-# ---------------------------------------------------------------------------
 
 def build_device_platform_map(sessions: list[dict]) -> dict[str, str]:
     """Map device_id → platform from session events."""
@@ -902,9 +888,7 @@ def get_platform(
     return detect_platform_from_addrs(addrs)
 
 
-# ---------------------------------------------------------------------------
 # Analysis
-# ---------------------------------------------------------------------------
 
 def analyze_crashes(
     crashes: list[dict],
@@ -1019,9 +1003,7 @@ def analyze_crashes(
     }
 
 
-# ---------------------------------------------------------------------------
 # Anomaly events (error_encountered with code=bg_tok_expired_check, etc.)
-# ---------------------------------------------------------------------------
 
 import re as _re
 _LR_RE = _re.compile(r"\blr=0x([0-9a-fA-F]+)")
@@ -1369,9 +1351,7 @@ def format_anomalies_terminal(result: dict, detail: bool = False) -> str:
     return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
 # Output formatting
-# ---------------------------------------------------------------------------
 
 def format_frame(frame: dict, index: int) -> str:
     """Format a single backtrace frame."""
@@ -1480,9 +1460,7 @@ def _fmt_duration(seconds) -> str:
     return f"{seconds / 3600:.1f}hr"
 
 
-# ---------------------------------------------------------------------------
 # CLI
-# ---------------------------------------------------------------------------
 
 def main():
     parser = argparse.ArgumentParser(

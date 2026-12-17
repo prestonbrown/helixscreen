@@ -23,9 +23,7 @@ setup() {
     mkdir -p "$INSTALL_DIR/config" "$INSTALL_DIR/bin"
 }
 
-# =============================================================================
 # file_sudo() — core logic
-# =============================================================================
 
 @test "file_sudo: returns empty for user-writable existing file" {
     local testfile="$BATS_TEST_TMPDIR/writable_file"
@@ -81,9 +79,7 @@ setup() {
     [ "$result" = "" ]
 }
 
-# =============================================================================
 # file_sudo() used in moonraker.sh operations
-# =============================================================================
 
 @test "moonraker add_update_manager_section: uses file_sudo for user-writable conf" {
     . "$WORKTREE_ROOT/scripts/lib/installer/moonraker.sh"
@@ -196,9 +192,7 @@ SEDWRAP
     grep -q '^\[server\]' "$conf"
 }
 
-# =============================================================================
 # file_sudo() used in platform.sh symlink operations
-# =============================================================================
 
 @test "setup_config_symlink: creates config directory without sudo in user-writable dir" {
     . "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
@@ -235,9 +229,7 @@ SEDWRAP
     [ ! -L "$KLIPPER_HOME/printer_data/config/helixscreen" ]
 }
 
-# =============================================================================
 # Bundled installer parity
-# =============================================================================
 
 @test "bundled install.sh contains file_sudo function" {
     grep -q 'file_sudo()' "$INSTALL_BUNDLE"

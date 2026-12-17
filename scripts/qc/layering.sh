@@ -6,9 +6,7 @@
 # qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Layering bans: an include a refactor emptied stays gone (#1946)
-# ====================================================================
 # CLEARED_PAIRS in scripts/check_layering.py names (includer directory, header)
 # pairs a refactor removed everywhere; one coming back anywhere at HEAD fails.
 # `--base HEAD` asks only that. A new upward include in general is the layering

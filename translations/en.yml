@@ -812,6 +812,7 @@ translations:
   CFS motor overloaded: CFS motor overloaded
   CFS system error: CFS system error
   CHAMBER AIR: CHAMBER AIR
+  CHAMBER LIGHT: CHAMBER LIGHT
   CHANGED FROM LAST SESSION: CHANGED FROM LAST SESSION
   CLOG: CLOG
   COLOR SENSORS: COLOR SENSORS
@@ -4168,6 +4169,7 @@ translations:
   Printer event: Printer event
   Printer events: Printer events
   Printer events need the HelixPrint plugin on this screen: Printer events need the HelixPrint plugin on this screen
+  Printer firmware switches the chamber light off after this long idle: Printer firmware switches the chamber light off after this long idle
   Printer hardware detected: Printer hardware detected
   Printer image set to auto-detect: Printer image set to auto-detect
   Printer is busy - {} stays in the queue: Printer is busy - {} stays in the queue
@@ -6293,6 +6295,7 @@ translations:
   Turn off detection: Turn off detection
   Turn off flow calibration for this print, or use a larger nozzle.: Turn off flow calibration for this print, or use a larger nozzle.
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.
+  Turn off when idle: Turn off when idle
   Turn on the lights your light buttons control: Turn on the lights your light buttons control
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.
   Turn the extruder heater off after a load or unload finishes: Turn the extruder heater off after a load or unload finishes

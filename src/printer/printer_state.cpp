@@ -26,6 +26,7 @@
 #include "heater_type.h"
 #include "i_moonraker_client.h" // for helix::kCachedSnapshotMarker
 #include "json_utils.h"
+#include "led/light_hold.h"
 #include "lvgl.h"
 #include "lvgl/src/display/lv_display_private.h" // For rendering_in_progress check
 #include "lvgl_debug_invalidate.h"
@@ -41,6 +42,7 @@
 #include "printer_excluded_objects_state.h"
 #include "printer_fan_state.h"
 #include "printer_hardware_validation_state.h"
+#include "printer_light_idle_state.h"
 #include "printer_motion_state.h"
 #include "printer_network_state.h"
 #include "printer_plugin_status_state.h"
@@ -136,6 +138,7 @@ PrinterState::PrinterState()
       moonraker_locality_{static_cast<int>(helix::MoonrakerLocality::Unknown)},
       versions_state_(std::make_unique<helix::PrinterVersionsState>()),
       excluded_objects_state_(std::make_unique<helix::PrinterExcludedObjectsState>()),
+      light_idle_state_(std::make_unique<helix::PrinterLightIdleState>()),
       profile_state_(std::make_unique<helix::PrinterProfileState>()),
       discovery_(std::make_unique<helix::PrinterDiscovery>()) {
     capability_overrides_.load_from_config();
@@ -251,6 +254,7 @@ void PrinterState::deinit_subjects() {
     network_state().deinit_subjects();
     versions_state().deinit_subjects();
     excluded_objects_state().deinit_subjects();
+    light_idle_state().deinit_subjects();
     profile_state().deinit_subjects();
 
     // Deinit PrinterState's own subjects (multi-printer)
@@ -268,6 +272,7 @@ void PrinterState::clear_printer_data() {
     temperature_state().set_chamber_cooling_fan_name("");
 
     excluded_objects_state().clear_data();
+    light_idle_state().clear_data();
     motion_state().clear_data();
     capabilities_state().clear_data();
     calibration_state().clear_data();
@@ -334,6 +339,9 @@ void PrinterState::init_subjects(bool register_xml) {
 
     // Excluded objects state component (excluded_objects_version, excluded_objects set)
     excluded_objects_state().init_subjects(register_xml);
+
+    // The firmware's idle light timer (the Chamber Light picker)
+    light_idle_state().init_subjects(register_xml);
 
     // Plugin status subjects - delegated to plugin_status_state_ component
     plugin_status_state().init_subjects(register_xml);
@@ -502,6 +510,7 @@ void PrinterState::update_from_status(const json& state, double eventtime,
     fan_state().update_from_status(state);
 
     excluded_objects_state().update_from_status(state);
+    light_idle_state().update_from_status(state);
     print_state().set_excluded_work_share(excluded_objects_state().excluded_work_share());
 
     // Klippy state from webhooks (shutdown/error detection), gated on freshness.
@@ -684,6 +693,10 @@ void PrinterState::set_hardware(helix::PrinterDiscovery hardware) {
     chamber_air_state_.set_hardware(discovery());
     versions_state().set_firmware_name_internal(discovery().firmware_name());
     print_state().set_layer_pause_state_object(helix::layer_pause::state_object(discovery()));
+    {
+        const auto idle_timer = helix::light_hold::idle_timer(discovery());
+        light_idle_state().set_status_object(idle_timer ? idle_timer->status_object : "");
+    }
 
     // PLR resume-macro capability comes from the same snapshot, ahead of the
     // initial status dispatch that carries the interrupted flag; the offer

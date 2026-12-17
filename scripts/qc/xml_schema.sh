@@ -7,9 +7,7 @@
 # refreshes the same snapshot through qc_xml_schema_refresh.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # The XML linter's schema snapshot (tools/xml-linter/schema/schema.json)
-# ====================================================================
 # The linter resolves every #const reference against a committed snapshot. A
 # commit whose staged diff adds or removes an input of that snapshot refreshes
 # it here and stages it with them: a new <px> committed beside a stale snapshot

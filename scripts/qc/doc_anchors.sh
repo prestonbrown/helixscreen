@@ -4,7 +4,6 @@
 # Sourced by scripts/quality-checks.sh, which owns the run state this reads.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Citation anchors: every `path#scope` citation in the docs a change touches
 # resolves in the code (scripts/doc_anchors.py --check on those docs).
 #
@@ -20,7 +19,6 @@
 # (`make check-doc-anchors` runs the same sweep, advisory). A selection that
 # cannot run fails the gate. QC_DOC_ANCHORS_PATHS (space-separated) overrides
 # the selection; QC_DOC_ANCHORS_STRICT=0 reports without failing.
-# ====================================================================
 QC_DOC_ANCHORS_STRICT_DEFAULT=1
 
 # The changed files, deletions and both sides of a rename included.

@@ -1462,6 +1462,7 @@ int MoonrakerClientMock::Impl::gcode_script_body(const std::string& raw_gcode) {
 
     gcode_skip_wrappers(g);
     gcode_layer_pause(g);
+    gcode_led_idle(g);
     if (is_mock_ifs_module() &&
         (r = gcode_each_command(g, &MoonrakerClientMock::Impl::apply_ifs_module_gcode))) {
         return *r;

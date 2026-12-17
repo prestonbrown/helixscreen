@@ -808,6 +808,7 @@ translations:
   CFS motor overloaded: CFS-motor overbelast
   CFS system error: CFS-systeemfout
   CHAMBER AIR: KAMERLUCHT
+  CHAMBER LIGHT: 'KAMERVERLICHTING'
   CHANGED FROM LAST SESSION: GEWIJZIGD SINDS VORIGE SESSIE
   CLOG: VERSTOPPING
   COLOR SENSORS: KLEURSENSOREN
@@ -4282,6 +4283,7 @@ translations:
   Printer event: Printergebeurtenis
   Printer events: Printergebeurtenissen
   Printer events need the HelixPrint plugin on this screen: Printergebeurtenissen vereisen de HelixPrint-plug-in op dit scherm
+  Printer firmware switches the chamber light off after this long idle: 'De printerfirmware schakelt de kamerverlichting uit na zo lang inactiviteit'
   Printer hardware detected: Printerhardware gedetecteerd
   Printer image set to auto-detect: Printerafbeelding ingesteld op automatisch detecteren
   Printer is busy - {} stays in the queue: Printer is bezet - {} blijft in de wachtrij
@@ -6443,6 +6445,7 @@ translations:
   Turn off detection: Detectie uitzetten
   Turn off flow calibration for this print, or use a larger nozzle.: Zet flowkalibratie uit voor deze print, of gebruik een grotere nozzle.
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: Zet uit als de printkop niet veilig over het bed kan. Laat de riemen dan eerst zelf inlopen, bijvoorbeeld met motors-sync.
+  Turn off when idle: 'Uitschakelen bij inactiviteit'
   Turn on the lights your light buttons control: Zet de lampen aan die je lichtknoppen bedienen
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: Zet de kamerverlichting uit als het scherm slaapt en weer aan bij ontwaken. Alleen bij inactieve printer.
   Turn the extruder heater off after a load or unload finishes: Zet de extruderverwarming uit na laden of ontladen

@@ -311,7 +311,6 @@ def patch_side(line):
 # than each reporting it as a different kind of debt.
 UNTESTABLE_LIST = 'scripts/untestable_paths.txt'
 
-# ---------------------------------------------------------------------------
 # STRATEGIES
 #
 # `build` is whether the mutant needs `make test-build` before a suite can see
@@ -324,7 +323,6 @@ UNTESTABLE_LIST = 'scripts/untestable_paths.txt'
 # `suites` names which suites can see this kind of file. A hunk pays only for
 # the suites its own strategy lists, and the baseline is established only for
 # the suites some hunk will actually use.
-# ---------------------------------------------------------------------------
 STRATEGIES = {
     'cxx':     {'build': True,  'suites': ('catch2',)},
     'data':    {'build': False, 'suites': ('catch2',)},
@@ -562,7 +560,6 @@ def filter_scope(key, default_key, is_compiled):
     return SCOPE_WHOLE_CATCH2 if filt == default_filter else SCOPE_NARROW
 
 
-# ---------------------------------------------------------------------------
 # PER-FILE TEST FILTERS
 #
 # One filter for the whole run makes every hunk pay for the union of every
@@ -574,7 +571,6 @@ def filter_scope(key, default_key, is_compiled):
 # carrying a tag those files own (owned_tags). Else --tests. Hunks sharing a
 # filter run together, as one child run each, so each filter gets the baseline
 # its shard timings are measured from.
-# ---------------------------------------------------------------------------
 # A stem more test files name than this is a common word, not a file's own tests.
 AUTO_TESTS_MAX_FILES = 12
 # The tests reaching a class through its header or name: a class's own state
@@ -1058,13 +1054,11 @@ def in_place_header(hdr_lines):
             else ln for ln in out]
 
 
-# ---------------------------------------------------------------------------
 # Comment classification
 #
 # Every dialect resolves ambiguity toward CODE. Being wrong that way costs one
 # wasted mutant; being wrong the other way silently drops a behavioural change,
 # which is the whole failure this gate exists to prevent.
-# ---------------------------------------------------------------------------
 COMMENT_SYNTAX = {
     'c':    {'line': ('//',), 'block': ('/*', '*/'),    'raw': True,  'quotes': '"\''},
     'hash': {'line': ('#',),  'block': None,            'raw': False, 'quotes': '"\''},
@@ -1282,7 +1276,6 @@ def hunk_is_comment_only(root, base, h, cache):
     return [pre[i].strip() for i in removed] == [post[i].strip() for i in added]
 
 
-# ---------------------------------------------------------------------------
 # DECLARATION-ONLY
 #
 # A hunk qualifies when every changed code line, on both sides, belongs only to
@@ -1321,7 +1314,6 @@ def hunk_is_comment_only(root, base, h, cache):
 # functions and operators (found by ADL), explicit specialisations and
 # instantiations, initialisers, default arguments, `= default`, inline bodies,
 # enumerators and every other preprocessor line.
-# ---------------------------------------------------------------------------
 _PP_DECL = re.compile(r'^#\s*pragma\s+once\s*$')
 _ACCESS = ('public', 'private', 'protected')
 _FUNC_SPECS = frozenset(('virtual', 'explicit', 'static', 'constexpr', 'consteval', 'inline'))
@@ -1668,7 +1660,6 @@ def apply_reverse(root, patch_text):
     return rc == 0, out
 
 
-# ---------------------------------------------------------------------------
 # WHAT A SUITE RUN ESTABLISHES
 #
 # A process exit code cannot say whether a test failed. A shard whose filter
@@ -1684,7 +1675,6 @@ def apply_reverse(root, patch_text):
 #   INCONCLUSIVE  the suite exited non-zero and named none; it judged nothing
 #                 (not a Catch2 shard whose every case was skipped: Catch2
 #                 reports that and exits 4, and it is green)
-# ---------------------------------------------------------------------------
 DETECTED, GREEN, INCONCLUSIVE = 'detected', 'green', 'inconclusive'
 
 # The reason that marks a detection-by-hang: the suite was killed at its
@@ -1912,7 +1902,6 @@ def build(root, jobs, log, make=None, mutant=False):
     return rc == 0, time.time() - t
 
 
-# ---------------------------------------------------------------------------
 # THE JOB BUDGET
 #
 # A run is one consumer of the machine's job budget however many hunks it has
@@ -1930,7 +1919,6 @@ def build(root, jobs, log, make=None, mutant=False):
 # With no jobserver, a serial run sizes itself as it always has (--jobs for the
 # build, --shards for the suite). A parallel run makes its own jobserver of
 # --jobs slots, so its workers share that budget instead of each taking it.
-# ---------------------------------------------------------------------------
 JOBSERVER_AUTH = re.compile(r'\s*--jobserver-(?:auth|fds)=(?:(\d+),(\d+)|fifo:(\S+))')
 
 OWN_SLOT = object()        # the run's implicit slot, not a token
@@ -3016,7 +3004,6 @@ class FilterBaselines:
         return slow
 
 
-# ---------------------------------------------------------------------------
 # THE TREE AND THE BINARY A VERDICT IS ABOUT
 #
 # A mutant's verdict is only about that mutant if the suite ran against a tree
@@ -3025,7 +3012,6 @@ class FilterBaselines:
 # that does not land leaves the previous reversion in a source file, and a build
 # that reports success without relinking leaves the previous mutant's binary in
 # place. Neither is visible in the verdict, so each is checked directly.
-# ---------------------------------------------------------------------------
 UNBUILT_MUTANT = ('the build reported success and left the test binary '
                   'untouched, so the suite ran a binary this mutant is not in')
 # A source file gone from the tree does not make the binary out of date, so make
@@ -3148,9 +3134,7 @@ class TreeGuard:
         return written
 
 
-# ---------------------------------------------------------------------------
 # THE PROVEN-COMMIT RECORD (see "THE DELTA SINCE A PROVEN COMMIT")
-# ---------------------------------------------------------------------------
 PROOF_REF = 'refs/notes/mutate-proven'
 
 
@@ -3227,7 +3211,6 @@ def record_proof(root, message, head):
     return True, ''
 
 
-# ---------------------------------------------------------------------------
 # EXTRACTIONS
 #
 # A refactor that moves code into a new file reverts badly. Each hunk that swaps
@@ -3238,7 +3221,6 @@ def record_proof(root, message, head):
 # introduces a name an added file declares (one the file's pre-image does not
 # have), grouped by the added file, with that file's hunks no revert could judge
 # and the --inside run that mutates its added lines instead.
-# ---------------------------------------------------------------------------
 _IDENT = re.compile(r'[A-Za-z_]\w*')
 _DECLARED_FUNC = re.compile(
     r'^\s*(?!(?:return|else|new|delete|throw|co_return|case|goto)\b)[\w:<>,]+'
@@ -3483,7 +3465,6 @@ def resolve_run_base(root, args):
                    True, carried=proof_uncovered(root, proven))
 
 
-# ---------------------------------------------------------------------------
 # INSIDE MUTANTS
 #
 # Over a long range most hunks of a busy file cannot be reverted alone: one adds
@@ -3499,7 +3480,6 @@ def resolve_run_base(root, args):
 # to one line is not the question a revert asks. Each mutant is reported on its
 # own line, and a survivor fails the run like any other survivor. Headers are
 # left out, since a mutant there costs every includer's rebuild.
-# ---------------------------------------------------------------------------
 INSIDE_MAX_TRIES = 6
 # Nothing a test should pin (logging) or nothing a token edit can compile into a
 # different program (compile-time code, declarations of operators).
@@ -3707,9 +3687,7 @@ def inside_report(hunks):
     return lines, survived
 
 
-# ---------------------------------------------------------------------------
 # ONE HUNK
-# ---------------------------------------------------------------------------
 def build_and_judge(root, suites, rel, plan, args, log):
     """(verdict, note, built) for the mutant now in `root`.
 
@@ -3808,7 +3786,6 @@ def mutate_hunk(root, guard, suites, h, plan, args, log):
     return verdict, note_, built_any
 
 
-# ---------------------------------------------------------------------------
 # PARALLEL WORKERS
 #
 # --workers N mutates N hunks at once, each worker in its own copy of the tree:
@@ -3830,7 +3807,6 @@ def mutate_hunk(root, guard, suites, h, plan, args, log):
 # same suites judge each mutant, and the deadline, a stop signal or the
 # parent exiting reach every worker. Only the order in which verdicts arrive
 # changes; the report lists them in hunk order.
-# ---------------------------------------------------------------------------
 WORKER_MARK = '.mutate-diff-worker'
 # Left out of a copy: other worktrees, and object trees test-build never reads.
 WORKER_SKIP_TOP = ('.worktrees', 'build')
@@ -4207,7 +4183,7 @@ def main():
     print(base_line(root, base, base_why), flush=True)
     print(f'diff {len(hunks)} hunk(s) across {len(files)} file(s)')
 
-    # ---- classify the whole change -------------------------------------
+    # classify the whole change
     verdict_of = {}       # path -> ('mutate', strategy) | ('inert'|'uncovered', reason)
     for path, is_gitlink in files:
         verdict_of[path] = classify(path, is_gitlink, root)
@@ -4398,7 +4374,7 @@ def main():
         for h in mutable:
             print(f'  {h["file"]}:{h["line"]}  [{verdict_of[h["file"]][1]}]')
 
-    # ---- per-file filters: one child run per filter, or one pool --------
+    # per-file filters: one child run per filter, or one pool
     pool = False
     if not args.group_child:
         groups = group_by_filter([h['file'] for h in mutable], key_of)

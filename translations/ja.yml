@@ -807,6 +807,7 @@ translations:
   CFS motor overloaded: CFS モーターが過負荷です
   CFS system error: CFS システムエラー
   CHAMBER AIR: 'チャンバー空気'
+  CHAMBER LIGHT: 'チャンバーライト'
   CHANGED FROM LAST SESSION: 前回のセッションから変更
   CLOG: 詰まり
   COLOR SENSORS: カラーセンサー
@@ -4191,6 +4192,7 @@ translations:
   Printer event: プリンターイベント
   Printer events: 'プリンターのイベント'
   Printer events need the HelixPrint plugin on this screen: 'この画面でプリンターのイベントを表示するにはHelixPrintプラグインが必要です'
+  Printer firmware switches the chamber light off after this long idle: 'プリンターのファームウェアが、この時間アイドル状態が続くとチャンバーライトを消灯します'
   Printer hardware detected: プリンターのハードウェアを検出
   Printer image set to auto-detect: プリンター画像を自動検出に設定しました
   Printer is busy - {} stays in the queue: 'プリンターは使用中です – {} はキューに残ります'
@@ -6331,6 +6333,7 @@ translations:
   Turn off detection: 検出をオフにする
   Turn off flow calibration for this print, or use a larger nozzle.: 'この印刷のフローキャリブレーションをオフにするか、より大きいノズルを使ってください。'
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'ツールヘッドが安全にベッドを周回できない場合はオフにします。先にmotors-syncなどで自分でベルトをなじませてください。'
+  Turn off when idle: 'アイドル時に消灯'
   Turn on the lights your light buttons control: ライトボタンが操作するライトを点灯します
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: '画面がスリープするとチャンバーライトを消し、復帰時に再び点灯します。プリンターがアイドル時のみ。'
   Turn the extruder heater off after a load or unload finishes: 装填または排出の完了後にエクストルーダーヒーターをオフにします

@@ -34,7 +34,7 @@ run_gate() {
     run python3 $GATE "$FIXTURE_DIR/$name.xml"
 }
 
-# ---------------------------------------------------------------- must catch
+# must catch
 
 @test "flags an overlay_panel hand-picking the destination width" {
     run_gate dest '<component>
@@ -71,7 +71,7 @@ run_gate() {
     [ "$status" -eq 1 ]
 }
 
-# ---------------------------------------------------------------- must ignore
+# must ignore
 
 @test "silent on an overlay_panel with no width attribute" {
     run_gate clean '<component>

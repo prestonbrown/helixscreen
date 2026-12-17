@@ -4,8 +4,8 @@
 # Tests that the Sovol SV06 Ace stock touchscreen UI service `mksclient`
 # is detected and disabled by stop_competing_uis() (GitHub #986).
 #
-# Before the fix, `mksclient` was missing from the COMPETING_UIS list, so the
-# installer reported "No competing UIs found" on Sovol SV06 Ace hardware.
+# `mksclient` must be in the COMPETING_UIS list; without it the installer
+# reports "No competing UIs found" on Sovol SV06 Ace hardware.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 

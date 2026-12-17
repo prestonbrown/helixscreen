@@ -21,9 +21,7 @@ scripts_dir = Path(__file__).parent.parent.parent / "scripts"
 sys.path.insert(0, str(scripts_dir))
 
 
-# =============================================================================
 # Test Fixtures
-# =============================================================================
 
 @pytest.fixture
 def simple_yaml_en():
@@ -141,9 +139,7 @@ def sample_translations_dict():
     }
 
 
-# =============================================================================
 # Test: YAML Parsing
-# =============================================================================
 
 class TestParseYamlSimpleStrings:
     """Test parsing simple key:value translations from YAML."""
@@ -224,11 +220,8 @@ class TestParseYamlPluralForms:
         assert file_count["many"] == "%d файлов"
         assert file_count["other"] == "%d файлов"
 
-# =============================================================================
 # Test: XML Generation
-# =============================================================================
 # Test: Validation and Warnings
-# =============================================================================
 
 class TestMissingTranslationWarning:
     """Test warning generation for missing translations."""
@@ -325,9 +318,7 @@ class TestAllLanguagesHaveSameKeys:
         assert len(issues) == 0
 
 
-# =============================================================================
 # Test: File Operations
-# =============================================================================
 
 class TestFileOperations:
     """Test file reading and writing operations."""
@@ -418,9 +409,7 @@ class TestAtomicWrites:
         assert sorted(p.name for p in tmp_path.iterdir()) == ["en.xml", "translations.xml"]
 
 
-# =============================================================================
 # Test: Integration / End-to-End
-# =============================================================================
 
 class TestIntegration:
     """Integration tests for the full translation generation pipeline."""
@@ -627,9 +616,7 @@ class TestPluralVariantTags:
         assert any("'%d gadgets'" in e and "other" in e for e in result.errors)
 
 
-# =============================================================================
 # Per-Locale XML Output (for runtime lazy loading)
-# =============================================================================
 
 
 class TestPerLocaleXmlOutput:
@@ -721,9 +708,7 @@ class TestPerLocaleXmlOutput:
         assert (xml_dir / "de.xml").exists()
 
 
-# =============================================================================
 # Language Whitelist (HELIX_LANG filter)
-# =============================================================================
 
 
 class TestLanguageWhitelist:

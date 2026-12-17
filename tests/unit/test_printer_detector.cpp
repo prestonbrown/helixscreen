@@ -3193,6 +3193,70 @@ TEST_CASE("PrinterDetector: lookups resolve names, ids and former names in datab
     fs::remove_all(temp_root);
 }
 
+TEST_CASE("PrinterDetector: list-valued database members keep their valid entries",
+          "[printer][db_shape][json]") {
+    namespace fs = std::filesystem;
+    auto temp_root =
+        fs::temp_directory_path() / ("test_printer_detector_lists_" + std::to_string(getpid()));
+    struct RestoreDatabase {
+        fs::path root;
+        ~RestoreDatabase() {
+            PrinterDetector::reload();
+            fs::remove_all(root);
+        }
+    } restore{temp_root};
+
+    {
+        helix::ScopedEnv data_g("HELIX_DATA_DIR", nullptr);
+        helix::ScopedEnv config_g("HELIX_CONFIG_DIR", nullptr);
+        CwdGuard cwd_g;
+
+        fs::remove_all(temp_root);
+        fs::create_directories(temp_root / "assets" / "config");
+        fs::create_directories(temp_root / "config_dir" / "printer_database.d");
+        std::ofstream(temp_root / "assets" / "config" / "printer_database.json") << R"({
+                "console_filter_sets": {
+                    "noise": { "patterns": ["a", 5, "b"] },
+                    "dup": { "patterns": ["b", "c"] }
+                },
+                "printers": [
+                    { "id": "p1", "name": "Alpha", "preset": "pa",
+                      "aliases": ["Old Alpha", 7, "Older Alpha"],
+                      "console_filters": ["noise", 3, "missing", "dup"],
+                      "console_filter_patterns": ["z", 9, "a"],
+                      "calibration": { "steps": { "bed_mesh": "auto", "screws": 7,
+                                                  "z_offset": "manual" } },
+                      "thermal_rates": { "extruder": 2.5, "bed": 1.0, "heater_bed": -1 } }
+                ]
+            })";
+        setenv("HELIX_DATA_DIR", temp_root.c_str(), 1);
+        setenv("HELIX_CONFIG_DIR", (temp_root / "config_dir").c_str(), 1);
+        REQUIRE(chdir(temp_root.c_str()) == 0);
+        PrinterDetector::reload();
+        REQUIRE(PrinterDetector::get_load_status().total_printers == 1);
+
+        CHECK(PrinterDetector::get_preset_for_name("old alpha") == "pa");
+        CHECK(PrinterDetector::get_preset_for_name("OLDER ALPHA") == "pa");
+        CHECK(PrinterDetector::canonical_type_name("Older Alpha") == "Alpha");
+        CHECK(PrinterDetector::get_console_filter_patterns("Alpha") ==
+              std::vector<std::string>{"a", "b", "c", "z"});
+        CHECK(PrinterDetector::get_calibration_step_tiers("Alpha") ==
+              std::vector<std::pair<std::string, std::string>>{{"bed_mesh", "auto"},
+                                                               {"z_offset", "manual"}});
+        const auto rates = PrinterDetector::get_thermal_rates("Alpha");
+        CHECK(rates == std::map<std::string, float>{{"extruder", 2.5f}});
+
+        // An extension's filter set replaces the bundled one of the same name.
+        std::ofstream(temp_root / "config_dir" / "printer_database.d" / "ext.json") << R"({
+                "console_filter_sets": { "noise": { "patterns": ["x"] },
+                                         "extra": { "patterns": ["e"] } }
+            })";
+        PrinterDetector::reload();
+        CHECK(PrinterDetector::get_console_filter_patterns("Alpha") ==
+              std::vector<std::string>{"x", "b", "c", "z", "a"});
+    }
+}
+
 TEST_CASE("PrinterDetector: preset_default survives database array order, not just position",
           "[printer][seed_resolution][preset]") {
     namespace fs = std::filesystem;

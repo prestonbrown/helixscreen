@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Base-locale key identity (raw-key rendering in English UI)
-# ====================================================================
 qc_base_locale() {
   local EXIT_CODE=0
 # English loads no translation pack (see src/core/translation_loader.cpp),

@@ -93,9 +93,7 @@ assert_escalated() {
 ${bad}"
 }
 
-# =============================================================================
 # Negative invariant: no unguarded escalation anywhere in the swap path
-# =============================================================================
 
 @test "release.sh: swap path never escalates without trying unescalated first" {
     run undocumented_bare_sudo "$RELEASE_SH"
@@ -111,9 +109,7 @@ ${output}"
 ${output}"
 }
 
-# =============================================================================
 # Positive invariants: the load-bearing swap operations are escalation-aware
-# =============================================================================
 
 @test "release.sh: moving the old install aside goes through path_sudo" {
     assert_escalated "$RELEASE_SH" extract_release \
@@ -163,9 +159,7 @@ ${output}"
         mv "the rollback mv of INSTALL_BACKUP back to INSTALL_DIR"
 }
 
-# =============================================================================
 # The helpers above are only as good as the functions they can find
-# =============================================================================
 
 @test "every swap function this file guards still exists in both scripts" {
     local f fn

@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Phase 1: Critical Checks
-# ====================================================================
 qc_phase1() {
   local EXIT_CODE=0
 

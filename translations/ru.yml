@@ -807,6 +807,7 @@ translations:
   CFS motor overloaded: Двигатель CFS перегружен
   CFS system error: Системная ошибка CFS
   CHAMBER AIR: 'ВОЗДУХ КАМЕРЫ'
+  CHAMBER LIGHT: 'ПОДСВЕТКА КАМЕРЫ'
   CHANGED FROM LAST SESSION: ИЗМЕНЕНО С ПРОШЛОЙ СЕССИИ
   CLOG: ЗАСОР
   COLOR SENSORS: ДАТЧИКИ ЦВЕТА
@@ -4191,6 +4192,7 @@ translations:
   Printer event: Событие принтера
   Printer events: 'События принтера'
   Printer events need the HelixPrint plugin on this screen: 'Для событий принтера на этом экране нужен плагин HelixPrint'
+  Printer firmware switches the chamber light off after this long idle: 'Прошивка принтера выключает подсветку камеры после такого простоя'
   Printer hardware detected: Обнаружено оборудование принтера
   Printer image set to auto-detect: Изображение принтера — автоопределение
   Printer is busy - {} stays in the queue: 'Принтер занят – {} остаётся в очереди'
@@ -6331,6 +6333,7 @@ translations:
   Turn off detection: Отключить обнаружение
   Turn off flow calibration for this print, or use a larger nozzle.: 'Выключите калибровку потока для этой печати или используйте сопло побольше.'
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'Отключите, если печатающая головка не может безопасно обойти стол. Сначала приработайте ремни сами, например с помощью motors-sync.'
+  Turn off when idle: 'Выключать при простое'
   Turn on the lights your light buttons control: Включает свет, которым управляют кнопки света
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Выключает свет камеры, когда экран засыпает, и включает при пробуждении. Только при простое принтера.'
   Turn the extruder heater off after a load or unload finishes: Выключать нагреватель экструдера после загрузки или выгрузки

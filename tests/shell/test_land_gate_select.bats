@@ -84,9 +84,7 @@ row() { # <status> <step>: the table row for step has that status
     printf '%s\n' "$output" | grep -Eq "^  $1 +$2 "
 }
 
-# --------------------------------------------------------------------------
 # The gate acts on the plan
-# --------------------------------------------------------------------------
 
 @test "a docs-only change builds nothing, runs the doc gates alone, and passes" {
     change docs/devel/BUILD_SYSTEM.md README.md
@@ -195,9 +193,7 @@ row() { # <status> <step>: the table row for step has that status
     grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=without BATS_ALL=1" "$CALLS"
 }
 
-# --------------------------------------------------------------------------
 # The plan
-# --------------------------------------------------------------------------
 
 plan_of() { # <stage> <changed path>...: "<verdict> <why>" for the stage
     local stage=$1
@@ -422,9 +418,7 @@ SELECTOR
     [[ "$(python3 "$SELECT" --root "$repo" plan --changed docs/x.md | awk -F'\t' '$1 == "ci-shards" { print $2 " " $3 }')" == "full the branch is release/9.9" ]] || fail "verdict differs"
 }
 
-# --------------------------------------------------------------------------
 # The C++ selection, on a fixture build: dependency files and a test binary
-# --------------------------------------------------------------------------
 
 # A tree of ten test units. test_a includes a.h, test_b b.h, and every unit
 # includes core.h; src/a.cpp implements a.h and src/a_extra.cpp extends it.
@@ -576,9 +570,7 @@ cxx() { # <root> <filter> <changed,...>: run the selector; the input file is $ro
     [ "${lines[0]}" = "NONE 1 changed path(s), none reached by a test unit" ]
 }
 
-# --------------------------------------------------------------------------
 # mk/tests.mk's select_cases
-# --------------------------------------------------------------------------
 
 # A scratch Makefile with select_cases and a target that prints what it set,
 # beside a stub selector that records its arguments and answers $FAKE_VERDICT.
@@ -633,12 +625,10 @@ PY
     lacks "verdict=" "$output"
 }
 
-# --------------------------------------------------------------------------
 # mk/tests.mk's selected sweep, on a scratch Makefile: tests.mk's shard runner
 # and select_cases, the real unit-sweep and test-slow recipes, a stub selector,
 # a stub test binary and a live (stub) jobpool, which runs each batch of
 # shards in a fresh bash that sees only exported variables.
-# --------------------------------------------------------------------------
 
 sweep_makefile() {
     local dir="$BATS_TEST_TMPDIR/sweep"
@@ -744,9 +734,7 @@ SH
     contains "ran 4 of 4 selected case(s)" "$output"
 }
 
-# --------------------------------------------------------------------------
 # Release gates, reruns and stamps
-# --------------------------------------------------------------------------
 
 @test "valve: a release-prep branch runs everything" {
     local repo="$BATS_TEST_TMPDIR/relprep"
@@ -813,9 +801,7 @@ gate_clone() {
     [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$sha" ]
 }
 
-# --------------------------------------------------------------------------
 # Docs-only quality and python triggers
-# --------------------------------------------------------------------------
 
 @test "a docs-only change's quality sweep gets the changed paths, so every gate a .md wakes runs" {
     change docs/devel/BUILD_SYSTEM.md

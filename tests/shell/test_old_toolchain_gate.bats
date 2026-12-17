@@ -48,7 +48,7 @@ gate() {
         "$BIN" "$WORK" "$REPO_ROOT/scripts/check_old_toolchain.py" --compiler oldcc --jobs 2 "$@"
 }
 
-# ------------------------------------------------ shapes that must be CAUGHT
+# shapes that must be CAUGHT
 
 @test "a unit the old headers reject fails the run and is named" {
     printf '#include <charconv>\nauto f = &std::from_chars<float>;\n' > "$WORK/src/bad.cpp"
@@ -89,7 +89,7 @@ gate() {
     contains "corpus is empty" "$output"
 }
 
-# ------------------------------------------------ idioms that must stay QUIET
+# idioms that must stay QUIET
 
 @test "clean units pass, each run with its own flags as a syntax-only check" {
     ccj src/good.cpp > "$WORK/compile_commands.json"

@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Subscription Null-Safety Check
-# ====================================================================
 qc_null_safety() {
   local EXIT_CODE=0
 # Background: Moonraker delivers JSON null for subscribed fields the underlying

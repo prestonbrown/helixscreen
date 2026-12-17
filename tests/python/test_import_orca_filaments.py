@@ -272,9 +272,6 @@ def test_build_catalog_guards_against_id_collisions():
     # actually guards against is two different (brand, name) pairs that slug to the
     # same string. Here "Polymaker-ABS"/"Pro" and Orca's "Polymaker"/"ABS Pro" both
     # slug to "polymaker-abs-pro", and the differing brand means they do not merge.
-    #
-    # (This test previously asserted a collision that could not occur, and passed
-    # nothing but its first two assertions for months because nothing ran it.)
     colliding_id = imp._slug("Polymaker", "ABS Pro")
     assert imp._slug("Polymaker-ABS", "Pro") == colliding_id
     seed = [{"id": "whatever-gets-recomputed", "brand": "Polymaker-ABS", "name": "Pro",
@@ -286,9 +283,7 @@ def test_build_catalog_guards_against_id_collisions():
     assert f"{colliding_id}-2" in ids
 
 
-# ---------------------------------------------------------------------------
 # Degenerate nozzle ranges (the generic-eva defect)
-# ---------------------------------------------------------------------------
 
 def test_build_product_discards_degenerate_orca_range():
     # The exact shape that shipped generic-eva as "200-200": Orca sets
@@ -343,9 +338,7 @@ def test_assert_no_degenerate_ranges_rejects_any_source():
         assert bad[0]["id"] in str(exc.value)
 
 
-# ---------------------------------------------------------------------------
 # Seed merge (the duplicate Generic/PETG-CF defect)
-# ---------------------------------------------------------------------------
 
 def test_merge_seed_folds_into_orca_despite_type_disagreement():
     # Orca labels their Generic PETG-CF profile with filament_type "PETG". The seed
@@ -418,9 +411,7 @@ def test_merge_seed_does_not_fold_plus_variant_into_base():
     assert by_id["generic-pla-plus"]["codes"]["cfs"] == "10001"
 
 
-# ---------------------------------------------------------------------------
 # Orca library type tables (the silent-PLA-fallback fix)
-# ---------------------------------------------------------------------------
 
 def test_build_catalog_returns_raw_library_types():
     # The allowlist must carry Orca's RAW filament_type, not map_type()'s
@@ -528,7 +519,7 @@ def test_main_refuses_an_output_without_a_types_table(tmp_path):
     assert json.loads(out.read_text()) == {"filaments": []}
 
 
-# --- Ids from a second Orca tag, and the refusal to change it silently (#2026) ---
+# Ids from a second Orca tag, and the refusal to change it silently (#2026)
 
 def _orca_tree(root, profiles):
     """A minimal resources/profiles root: one library profile per (name, id) pair."""

@@ -32,9 +32,7 @@ setup() {
     load helpers
 }
 
-# ---------------------------------------------------------------------------
 # resolve_platform_hook_key: the flavor dispatch
-# ---------------------------------------------------------------------------
 
 @test "resolve_platform_hook_key: ad5m + forge_x selects the forgex hook" {
     AD5M_FIRMWARE="forge_x"
@@ -75,9 +73,7 @@ setup() {
     [ "$output" = "" ]
 }
 
-# ---------------------------------------------------------------------------
 # resolve_platform_hook_key: the platform dispatch and the probe override
-# ---------------------------------------------------------------------------
 
 @test "resolve_platform_hook_key: platform dispatch outranks the flavor dispatch" {
     # An AD5X reports flavor=forge_x too; the platform case must win so it does
@@ -131,9 +127,7 @@ setup() {
     [ "$output" = "" ]
 }
 
-# ---------------------------------------------------------------------------
 # install_platform_hooks still consumes the resolver
-# ---------------------------------------------------------------------------
 
 @test "install_platform_hooks delegates to resolve_platform_hook_key" {
     # install_platform_hooks must not re-derive the key. Stub the resolver and
@@ -164,9 +158,7 @@ setup() {
     [ "$output" = "" ]
 }
 
-# ---------------------------------------------------------------------------
 # scripts/device-profile.sh
-# ---------------------------------------------------------------------------
 
 @test "device-profile --emit produces a syntactically valid POSIX program" {
     run "$WORKTREE_ROOT/scripts/device-profile.sh" --emit
@@ -236,9 +228,7 @@ setup() {
     [ "$status" -eq 0 ]
 }
 
-# ---------------------------------------------------------------------------
-# mk/cross.mk no longer keeps its own copy
-# ---------------------------------------------------------------------------
+# mk/cross.mk keeps no copy of the detection
 
 @test "cross.mk asks device-profile.sh instead of hand-rolling detection" {
     run grep -c 'device-profile.sh' "$WORKTREE_ROOT/mk/cross.mk"

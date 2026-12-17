@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Patch Drift
-# ====================================================================
 # mk/patches.mk guards every apply with "is this file already dirty?", never
 # with "is it dirty with the CURRENT revision of this patch". So the first
 # revision to reach a checkout is the one that stays: editing a patch afterwards

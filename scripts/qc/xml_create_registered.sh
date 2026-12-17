@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Every component src/ creates by name through lv_xml_create is registered
-# ====================================================================
 qc_xml_create_registered() {
   local EXIT_CODE=0
 SECTION_START=$(date +%s)

@@ -303,7 +303,7 @@ EOF
     grep -q 'permissions \\"r\\" is not writable' /tmp/last-spec.txt
 }
 
-# --------------------------------------------------------- the report and the budget
+# the report and the budget
 
 # What the host offers the gate for a run's report: a memfd.
 can_stage() { python3 -c 'import os; os.memfd_create("r")' 2>/dev/null; }

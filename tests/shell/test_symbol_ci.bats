@@ -79,7 +79,7 @@ CI_EXEMPT=''
 }
 
 @test "release.yml uploads symbol maps to R2" {
-    # Assert the upload COMMAND, not the path. `symbols/v.*\.sym` used to match
+    # Assert the upload COMMAND, not the path. `symbols/v.*\.sym` would match
     # the prose comment at the top of the file that describes the R2 layout, so
     # the real aws-s3 step could have been deleted outright and this stayed green.
     yml_code \

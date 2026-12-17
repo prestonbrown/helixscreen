@@ -771,6 +771,7 @@
   <translation tag="CFS motor overloaded" nl="CFS-motor overbelast"/>
   <translation tag="CFS system error" nl="CFS-systeemfout"/>
   <translation tag="CHAMBER AIR" nl="KAMERLUCHT"/>
+  <translation tag="CHAMBER LIGHT" nl="KAMERVERLICHTING"/>
   <translation tag="CHANGED FROM LAST SESSION" nl="GEWIJZIGD SINDS VORIGE SESSIE"/>
   <translation tag="CLOG" nl="VERSTOPPING"/>
   <translation tag="COLOR SENSORS" nl="KLEURSENSOREN"/>
@@ -4046,6 +4047,7 @@
   <translation tag="Printer event" nl="Printergebeurtenis"/>
   <translation tag="Printer events" nl="Printergebeurtenissen"/>
   <translation tag="Printer events need the HelixPrint plugin on this screen" nl="Printergebeurtenissen vereisen de HelixPrint-plug-in op dit scherm"/>
+  <translation tag="Printer firmware switches the chamber light off after this long idle" nl="De printerfirmware schakelt de kamerverlichting uit na zo lang inactiviteit"/>
   <translation tag="Printer hardware detected" nl="Printerhardware gedetecteerd"/>
   <translation tag="Printer image set to auto-detect" nl="Printerafbeelding ingesteld op automatisch detecteren"/>
   <translation tag="Printer is busy - {} stays in the queue" nl="Printer is bezet - {} blijft in de wachtrij"/>
@@ -6084,6 +6086,7 @@
   <translation tag="Turn off detection" nl="Detectie uitzetten"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." nl="Zet flowkalibratie uit voor deze print, of gebruik een grotere nozzle."/>
   <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." nl="Zet uit als de printkop niet veilig over het bed kan. Laat de riemen dan eerst zelf inlopen, bijvoorbeeld met motors-sync."/>
+  <translation tag="Turn off when idle" nl="Uitschakelen bij inactiviteit"/>
   <translation tag="Turn on the lights your light buttons control" nl="Zet de lampen aan die je lichtknoppen bedienen"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." nl="Zet de kamerverlichting uit als het scherm slaapt en weer aan bij ontwaken. Alleen bij inactieve printer."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" nl="Zet de extruderverwarming uit na laden of ontladen"/>

@@ -61,7 +61,7 @@ EOF
 taut() { (cd "$WORK" && python3 scripts/check_test_tautology.py --list); }
 mirror() { (cd "$WORK" && python3 scripts/check_test_mirrors.py --list); }
 
-# ------------------------------------------------- tautology: catch half
+# tautology: catch half
 
 @test "set-then-assert through a trivial accessor pair is flagged" {
     cat > "$WORK/tests/unit/test_a.cpp" <<'EOF'
@@ -88,7 +88,7 @@ EOF
     [[ "$output" == *"self-fulfilling"* ]]
 }
 
-# ------------------------------------------------- tautology: quiet half
+# tautology: quiet half
 
 @test "set-then-assert is NOT flagged when the setter does something" {
     # set_target() clamps and notifies, so the round-trip is the behaviour.
@@ -144,7 +144,7 @@ EOF
     [[ "$output" != *"set-then-assert"* ]]
 }
 
-# ------------------------------------------------- mirror signal 3: catch
+# mirror signal 3: catch
 
 @test "a test redefining a shipped free function it asserts on is flagged" {
     cat > "$WORK/tests/unit/test_g.cpp" <<'EOF'
@@ -159,7 +159,7 @@ EOF
     [[ "$output" == *"strip_version_prefix"* ]]
 }
 
-# ------------------------------------------------- mirror signal 3: quiet
+# mirror signal 3: quiet
 
 @test "an indented helper inside a fixture is NOT flagged" {
     cat > "$WORK/tests/unit/test_h.cpp" <<'EOF'
@@ -205,7 +205,7 @@ EOF
     [[ "$output" != *"redefined-symbol"* ]]
 }
 
-# ------------------------------------------------- mirror signal 4: stub-logic
+# mirror signal 4: stub-logic
 
 stub_fixture() {
     mkdir -p "$WORK/mk" "$WORK/src/ui" "$WORK/src/ui/notify"

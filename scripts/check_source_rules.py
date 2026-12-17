@@ -91,9 +91,7 @@ SCRIPT_ROOT = Path(__file__).resolve().parent.parent
 Files = Optional[list[Path]]
 
 
-# ====================================================================
 # Shared helpers
-# ====================================================================
 @dataclass(frozen=True)
 class Scope:
     """The files a file-set rule scans when it is given no FILE arguments."""
@@ -254,9 +252,7 @@ def report_sites(hits: list[str], max_allowed: int) -> int:
     return 1
 
 
-# ====================================================================
 # print-state-cast
-# ====================================================================
 # lv_subject_get_int() returns int, so `static_cast<PrintState>(...)` compiles
 # against WHICHEVER subject the author happened to name. The two print enums do
 # not share numbering past index 0:
@@ -344,9 +340,7 @@ def print_state_cast(root: Path, files: Files, max_allowed: int) -> int:
     return 0
 
 
-# ====================================================================
 # json-dump-utf8
-# ====================================================================
 # nlohmann's default error handler is error_handler_t::strict, so dump() raises
 # json::type_error.316 for any string holding bytes UTF-8 cannot decode. The
 # strings that reach a save path are the ones nothing validates (SSIDs, printer
@@ -408,9 +402,7 @@ def json_dump_utf8(root: Path, files: Files, max_allowed: int) -> int:
     return 0
 
 
-# ====================================================================
 # nss-lookup
-# ====================================================================
 # The armv7 build (AD5M, CC1) links glibc statically. A getaddrinfo() of a name, a
 # getpwuid() or any other NSS lookup then dlopens the HOST's libnss_*.so, which
 # loads the host's own libc beside the static one; on a host glibc that differs
@@ -457,9 +449,7 @@ def nss_lookup(root: Path, files: Files, max_allowed: int) -> int:
     return 0
 
 
-# ====================================================================
 # raw-print-state
-# ====================================================================
 # `helix::PrintJobState` is what `print_stats.state` said. It cannot express a
 # job the app has committed to but the printer has not reported yet, so a
 # semantic question asked of it ("does a job own the toolhead right now?") is
@@ -552,9 +542,7 @@ def raw_print_state(root: Path, files: Files, max_allowed: int) -> int:
     return 0
 
 
-# ====================================================================
 # xml-create-then-hide
-# ====================================================================
 # The tree is visible while lv_xml_create() builds it, so a widget that runs a
 # layout pass during the build (a dropdown with a selection does) queues the
 # root's whole area for redraw even though the caller hides it on return: a
@@ -611,9 +599,7 @@ def xml_create_then_hide(root: Path, files: Files, max_allowed: int) -> int:
     return 1
 
 
-# ====================================================================
 # section-returns
-# ====================================================================
 # Catch2 finds sections lazily: each run of a test case enters one section it
 # has not finished, and the SECTION macros the run passes on its way are what
 # tell Catch the others exist. A `return` inside a section ends the run before
@@ -757,9 +743,7 @@ def section_returns(root: Path, files: Files, max_allowed: int) -> int:
     return report_sites(hits, max_allowed)
 
 
-# ====================================================================
 # init-list-ternary
-# ====================================================================
 # An initializer_list is a view of a temporary array that dies with the full
 # expression that makes it. One picked by a ternary and then stored (a variable,
 # a return value) is a view of freed stack, and whether that crashes depends on
@@ -883,9 +867,7 @@ def init_list_ternary(root: Path, files: Files, max_allowed: int) -> int:
     return report_sites(hits, max_allowed)
 
 
-# ====================================================================
 # getenv-setenv
-# ====================================================================
 # setenv() may reallocate the environ block and the strings it points at, so a
 # `const char*` captured from getenv() and dereferenced after any later
 # setenv()/unsetenv() reads whatever bytes live at that address now: a
@@ -1137,9 +1119,7 @@ def getenv_setenv(root: Path, files: Files, max_allowed: int) -> int:
     return report_sites(hits, max_allowed) | (1 if missing else 0)
 
 
-# ====================================================================
 # xml-create-registered
-# ====================================================================
 # lv_xml_create(parent, "name", attrs) on an unknown name logs an error and
 # returns NULL, so the row or card it was meant to build is silently missing.
 #
@@ -1204,9 +1184,7 @@ def xml_create_registered(root: Path, files: Files, max_allowed: int) -> int:
     return 0
 
 
-# ====================================================================
 # lvgl-subject-api
-# ====================================================================
 # An LVGL subject is owned by helix::Subject (include/core/subject.h), never held
 # by value and never set up through the subject API LVGL 9.6 deprecates. A subject
 # held by value is torn down with lv_subject_deinit() and re-initialized in place;
@@ -1319,9 +1297,7 @@ def lvgl_subject_api(root: Path, files: Files, max_allowed: int) -> int:
     return 1 if len(hits) > max_allowed else 0
 
 
-# ====================================================================
 # touch-rotation-source
-# ====================================================================
 # A touch range solved on a rotated panel folds the rotation into
 # (min,max,swap) and double-applies it at runtime (prestonbrown/helixscreen#1394).
 # Both display backends therefore refuse a stored range when the panel is
@@ -1405,9 +1381,7 @@ def touch_rotation_source(root: Path, files: Files, max_allowed: int) -> int:
     return 0
 
 
-# ====================================================================
 # grid-metrics-single-source
-# ====================================================================
 # GridEditMode::current_metrics() is the one place allowed to ask GridLayout for
 # the grid's dimensions; every other path takes a CellMetrics from it instead of
 # calling GridLayout directly, so gutter handling and int-vs-float rounding
@@ -1454,9 +1428,7 @@ def grid_metrics_single_source(root: Path, files: Files, max_allowed: int) -> in
     return 0
 
 
-# ====================================================================
 # filament-ops-neutral
-# ====================================================================
 # Wall: the filament-op surfaces never ask which backend they are on. They ask
 # capability questions (AmsBackend::head_filament_ops() and the rest), so a
 # `get_type()` call or an `AmsType::` name in one of them fails, with no
@@ -1520,9 +1492,7 @@ def filament_ops_neutral(root: Path, files: Files, max_allowed: int) -> int:
     return 0
 
 
-# ====================================================================
 # The table
-# ====================================================================
 @dataclass(frozen=True)
 class Rule:
     check: Callable[[Path, Files, int], int]

@@ -807,6 +807,7 @@ translations:
   CFS motor overloaded: CFS 电机过载
   CFS system error: CFS 系统错误
   CHAMBER AIR: '腔体空气'
+  CHAMBER LIGHT: '腔体灯'
   CHANGED FROM LAST SESSION: 与上次会话相比有更改
   CLOG: 堵料
   COLOR SENSORS: 颜色传感器
@@ -4191,6 +4192,7 @@ translations:
   Printer event: 打印机事件
   Printer events: '打印机事件'
   Printer events need the HelixPrint plugin on this screen: '在此屏幕上查看打印机事件需要 HelixPrint 插件'
+  Printer firmware switches the chamber light off after this long idle: '打印机固件在空闲这么久后关闭腔体灯'
   Printer hardware detected: 检测到打印机硬件
   Printer image set to auto-detect: 打印机图片已设为自动检测
   Printer is busy - {} stays in the queue: '打印机忙碌中 – {} 保留在队列中'
@@ -6331,6 +6333,7 @@ translations:
   Turn off detection: 关闭检测
   Turn off flow calibration for this print, or use a larger nozzle.: '请为本次打印关闭流量校准，或使用更大的喷嘴。'
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: '如果工具头无法安全地绕热床移动，请关闭。请先自行磨合皮带，例如使用 motors-sync。'
+  Turn off when idle: '空闲时关闭'
   Turn on the lights your light buttons control: 开启灯光按钮所控制的灯光
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: '屏幕休眠时关闭腔室灯，唤醒时重新打开。仅限打印机空闲时。'
   Turn the extruder heater off after a load or unload finishes: 加载或卸载完成后关闭挤出机加热器

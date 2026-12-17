@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Translation format-specifier parity (crash #1073)
-# ====================================================================
 qc_translation_fmt() {
   local EXIT_CODE=0
 # Background: format strings passed to snprintf/fmt::format via lv_tr() are

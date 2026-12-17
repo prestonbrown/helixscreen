@@ -32,7 +32,7 @@ write_yml() {
     run python3 "$GATE" --file "$FIXTURE_DIR/en.yml"
 }
 
-# ---------------------------------------------------------------- must catch
+# must catch
 
 @test "flags a semantic key whose value differs" {
     write_yml 'locale: en
@@ -65,7 +65,7 @@ translations:
     [[ "$output" == *"a.key.two"* ]]
 }
 
-# ------------------------------------------------------------- must stay quiet
+# must stay quiet
 
 @test "accepts a pure-identity en.yml" {
     # Quoting mirrors the real translations/en.yml: bare apostrophe inside an
@@ -88,7 +88,7 @@ translations:
     [ "$status" -eq 0 ]
 }
 
-# ------------------------------------------------------------ malformed inputs
+# malformed inputs
 
 @test "fails on a file that is not the en master" {
     printf '%s\n' 'locale: de
@@ -105,4 +105,4 @@ translations:
     [[ "$output" == *"error:"* ]]
 }
 
-# ------------------------------------------------------- the repo's own state
+# the repo's own state

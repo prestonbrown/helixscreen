@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Translation packs match the YAML they are generated from
-# ====================================================================
 qc_translation_packs_fresh() {
   local out="$QC_TMP/translation_packs_fresh.out"
   SECTION_START=$(date +%s)

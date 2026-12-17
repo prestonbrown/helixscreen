@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # ESP32 firmware app_srcs manifest and link boundary
-# ====================================================================
 qc_esp32_app_srcs() {
   local EXIT_CODE=0
 # ESP32 firmware app_srcs manifest drift. The manifest is a hand-maintained

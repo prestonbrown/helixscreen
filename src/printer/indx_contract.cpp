@@ -94,23 +94,23 @@ bool read_save_variables(const json& vars, Reading& r) {
         saw = true;
     }
     // t<n>_spool: the spool INDX_SET_SPOOL recorded for tool n, 0 for none.
-    for (const auto& [key, value] : vars.items()) {
+    helix::json_util::for_each_member(vars, [&](const std::string& key, const json& value) {
         if (key.size() < 8 || key[0] != 't' || key.compare(key.size() - 6, 6, "_spool") != 0) {
-            continue;
+            return;
         }
         const std::string_view digits = std::string_view(key).substr(1, key.size() - 7);
         if (digits.empty() || !std::all_of(digits.begin(), digits.end(),
                                            [](char c) { return c >= '0' && c <= '9'; })) {
-            continue;
+            return;
         }
         const auto tool = helix::text_io::parse_leading<int>(digits);
         if (!tool || *tool >= kMaxTools || !value.is_number_integer()) {
-            continue;
+            return;
         }
         const int id = value.get<int>();
         r.tool_spool_ids[*tool] = id > 0 ? id : 0;
         saw = true;
-    }
+    });
     return saw;
 }
 
@@ -123,11 +123,11 @@ bool read_tool_positions(const json& obj, Reading& r) {
     auto* nh = helix::json_util::find_array(obj, "no_heat_tools");
     if (nh != nullptr) {
         std::set<int> tools;
-        for (const auto& t : *nh) {
+        helix::json_util::for_each_element(*nh, [&tools](const json& t) {
             if (t.is_number_integer()) {
                 tools.insert(t.get<int>());
             }
-        }
+        });
         r.no_heat_tools = std::move(tools);
         saw = true;
     }
@@ -153,16 +153,16 @@ bool read_presets(const json& obj, Reading& r) {
         return false;
     }
     std::map<std::string, FilamentPreset> presets;
-    for (const auto& [name, preset] : it->items()) {
+    helix::json_util::for_each_member(*it, [&presets](const std::string& name, const json& preset) {
         if (!preset.is_object()) {
-            continue;
+            return;
         }
         FilamentPreset p;
         p.temp_c = json_util::safe_float(preset, "temp");
         p.density = json_util::safe_float(preset, "density");
         p.heat_capacity = json_util::safe_float(preset, "hc");
         presets[name] = p;
-    }
+    });
     r.presets = std::move(presets);
     return true;
 }
@@ -184,19 +184,19 @@ std::optional<ScreenAction> read_action(const json& obj) {
     a.confirmed = helix::json_util::read_field<std::string>(obj, "confirmed");
     a.hint = read_hint(obj);
     if (auto* tools = helix::json_util::find_object(obj, "tools")) {
-        for (const auto& [key, value] : tools->items()) {
+        helix::json_util::for_each_member(*tools, [&a](const std::string& key, const json& value) {
             const auto tool = helix::text_io::parse_leading<int>(key);
             if (tool && *tool >= 0 && value.is_object()) {
                 a.tools[*tool] = read_hint(value);
             }
-        }
+        });
     }
     if (auto* modes = helix::json_util::find_object(obj, "modes")) {
-        for (const auto& [key, value] : modes->items()) {
+        helix::json_util::for_each_member(*modes, [&a](const std::string& key, const json& value) {
             if (value.is_object()) {
                 a.modes[helix::text_io::to_lower(key)] = read_hint(value);
             }
-        }
+        });
     }
     return a;
 }
@@ -294,24 +294,25 @@ bool read_screen(const json& screen, Reading& r) {
     }
     if (auto* modes = helix::json_util::find_array(screen, "speed_modes")) {
         std::vector<std::string> names;
-        for (const auto& m : *modes) {
+        helix::json_util::for_each_element(*modes, [&names](const json& m) {
             if (m.is_string()) {
                 names.push_back(helix::text_io::to_lower(m.get<std::string>()));
             }
-        }
+        });
         r.speed_modes = std::move(names);
         saw = true;
     }
     if (auto* actions = helix::json_util::find_object(screen, "actions")) {
         std::map<std::string, ScreenAction> read;
-        for (const auto& [name, value] : actions->items()) {
-            if (!value.is_object()) {
-                continue;
-            }
-            if (auto a = read_action(value)) {
-                read[name] = std::move(*a);
-            }
-        }
+        helix::json_util::for_each_member(*actions,
+                                          [&read](const std::string& name, const json& value) {
+                                              if (!value.is_object()) {
+                                                  return;
+                                              }
+                                              if (auto a = read_action(value)) {
+                                                  read[name] = std::move(*a);
+                                              }
+                                          });
         r.actions = std::move(read);
         saw = true;
     }
@@ -436,9 +437,9 @@ std::optional<Reading> read_status(const nlohmann::json& status) {
     Reading r;
     bool saw = false;
     const json* screen = nullptr;
-    for (const auto& [key, value] : status.items()) {
+    helix::json_util::for_each_member(status, [&](const std::string& key, const json& value) {
         if (!value.is_object()) {
-            continue;
+            return;
         }
         if (key == kSuiteApi) {
             if (auto v = strict_int(value, "api")) {
@@ -455,14 +456,14 @@ std::optional<Reading> read_status(const nlohmann::json& status) {
             r.last_park = read_tool_check(value, "last_park");
             saw |= r.tools || r.stop || r.last_pickup || r.last_park;
             screen = helix::json_util::find_object(value, "screen");
-            continue;
+            return;
         }
         if (key == "save_variables") {
             auto* vars = helix::json_util::find_object(value, "variables");
             if (vars != nullptr) {
                 saw |= read_save_variables(*vars, r);
             }
-            continue;
+            return;
         }
         const std::string macro = macro_of(key);
         if (macro == kToolPositions) {
@@ -481,7 +482,7 @@ std::optional<Reading> read_status(const nlohmann::json& status) {
                 saw = true;
             }
         }
-    }
+    });
     if (screen != nullptr) {
         saw |= read_screen(*screen, r);
     }

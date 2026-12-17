@@ -24,9 +24,7 @@ from translations.locale_variants import resolve_variants
 from translations.plural_forms import PLURAL_CATEGORIES, load_plural_forms, with_plural_forms
 
 
-# =============================================================================
 # YAML Parsing
-# =============================================================================
 
 
 def parse_yaml_content(yaml_string: str) -> dict[str, Any]:
@@ -108,9 +106,7 @@ def expand_plural_entries(
     return flat, errors
 
 
-# =============================================================================
 # XML Generation
-# =============================================================================
 
 
 def escape_xml_attr(text: str) -> str:
@@ -178,9 +174,7 @@ def generate_lvgl_xml(translations_dict: dict[str, dict[str, str]]) -> str:
     return "\n".join(lines) + "\n"
 
 
-# =============================================================================
 # Validation and Warnings
-# =============================================================================
 
 
 def find_missing_translations(
@@ -278,9 +272,7 @@ def validate_key_consistency(
     return issues
 
 
-# =============================================================================
 # File Operations
-# =============================================================================
 
 
 def load_translations_from_directory(path: Path) -> dict[str, dict[str, Any]]:
@@ -375,9 +367,7 @@ def write_per_locale_xml(
     return written
 
 
-# =============================================================================
 # Full Pipeline
-# =============================================================================
 
 
 @dataclass
@@ -473,9 +463,7 @@ def generate_all(
     return result
 
 
-# =============================================================================
 # CLI Entry Point
-# =============================================================================
 
 
 def main():

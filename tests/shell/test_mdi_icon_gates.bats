@@ -80,7 +80,7 @@ verify() { run python3 "$ROOT/scripts/verify_mdi_codepoints.py"; }
     [ "$status" -eq 2 ]
 }
 
-# ---------------------------------------------------------------- validate_icon_fonts.sh
+# validate_icon_fonts.sh
 
 # font <path> <codepoint>...: a generated font whose header lists its glyph range.
 font() {

@@ -201,20 +201,28 @@ std::optional<JournalEntry> journal_entry_from_json(const nlohmann::json& j) {
 }
 
 nlohmann::json journal_entry_to_json(const JournalEntry& e) {
-    nlohmann::json j = {{"id", e.id},     {"time", e.time},          {"kind", e.kind},
-                        {"text", e.text}, {"class", e.cls},          {"detail", e.detail},
-                        {"job", nullptr}, {"recovered", e.recovered}};
+    json_util::ObjectBuilder j;
+    j.add("id", e.id)
+        .add("time", e.time)
+        .add("kind", e.kind)
+        .add("text", e.text)
+        .add("class", e.cls)
+        .add("detail", e.detail)
+        .add("recovered", e.recovered);
     if (!e.job_id.empty() || !e.filename.empty()) {
-        j["job"] = {{"job_id", e.job_id}, {"filename", e.filename}};
+        json_util::ObjectBuilder job;
+        job.add("job_id", e.job_id).add("filename", e.filename);
+        j.add("job", job.build());
+    } else {
+        j.add("job", nullptr);
     }
     if (!e.exception_json.empty()) {
-        j["exception"] = nlohmann::json::parse(e.exception_json, nullptr, false);
+        j.add("exception", nlohmann::json::parse(e.exception_json, nullptr, false));
     }
     if (e.count > 1) {
-        j["count"] = e.count;
-        j["last_time"] = latest_occurrence(e);
+        j.add("count", e.count).add("last_time", latest_occurrence(e));
     }
-    return j;
+    return j.build();
 }
 
 std::vector<JournalEntry> parse_journal_result(const nlohmann::json& result) {
@@ -223,11 +231,11 @@ std::vector<JournalEntry> parse_journal_result(const nlohmann::json& result) {
     if (entries == nullptr || !entries->is_array()) {
         return out;
     }
-    for (const auto& item : *entries) {
+    json_util::for_each_element(*entries, [&](const nlohmann::json& item) {
         if (auto e = journal_entry_from_json(item)) {
             out.push_back(std::move(*e));
         }
-    }
+    });
     return out;
 }
 
@@ -237,10 +245,13 @@ nlohmann::json build_event_journal_section(JournalSource source,
     for (const auto& e : entries) {
         list.push_back(journal_entry_to_json(e));
     }
-    return {{"source", source == JournalSource::Plugin   ? "plugin"
+    json_util::ObjectBuilder section;
+    section
+        .add("source", source == JournalSource::Plugin   ? "plugin"
                        : source == JournalSource::Screen ? "screen"
-                                                         : "none"},
-            {"entries", std::move(list)}};
+                                                         : "none")
+        .add("entries", std::move(list));
+    return section.build();
 }
 
 // Backfill
@@ -269,11 +280,11 @@ std::vector<JournalEntry> backfill_from_history(const nlohmann::json& result, do
     if (jobs == nullptr || !jobs->is_array()) {
         return out;
     }
-    for (const auto& job : *jobs) {
+    for_each_element(*jobs, [&](const nlohmann::json& job) {
         const std::string status = safe_string(job, "status");
         const double end_time = safe_double(job, "end_time");
         if (status.empty() || status == "in_progress" || end_time <= since) {
-            continue;
+            return;
         }
         JournalEntry e;
         e.time = end_time;
@@ -284,7 +295,7 @@ std::vector<JournalEntry> backfill_from_history(const nlohmann::json& result, do
         }
         e.filename = safe_string(job, "filename");
         out.push_back(std::move(e));
-    }
+    });
     std::sort(out.begin(), out.end(),
               [](const JournalEntry& a, const JournalEntry& b) { return a.time < b.time; });
     return out;
@@ -442,7 +453,9 @@ nlohmann::json LocalEventJournal::to_json() const {
     for (const auto& e : entries_) {
         list.push_back(journal_entry_to_json(e));
     }
-    return {{"entries", std::move(list)}};
+    json_util::ObjectBuilder out;
+    out.add("entries", std::move(list));
+    return out.build();
 }
 
 bool LocalEventJournal::load_json(const nlohmann::json& j, double now) {
@@ -452,11 +465,11 @@ bool LocalEventJournal::load_json(const nlohmann::json& j, double now) {
     }
     std::lock_guard<std::mutex> lock(mutex_);
     entries_.clear();
-    for (const auto& item : *list) {
+    json_util::for_each_element(*list, [&](const nlohmann::json& item) {
         if (auto e = journal_entry_from_json(item)) {
             insert_sorted_locked(std::move(*e));
         }
-    }
+    });
     prune_locked(now);
     ++version_;
     return true;

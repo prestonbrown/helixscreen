@@ -108,14 +108,12 @@ teardown() {
     [[ "$output" == *"empty"* ]]
 }
 
-# =============================================================================
 # --issue mode
 #
 # The worker emits the backtrace in two shapes: a table when symbols resolved
 # server-side, and a bare code block when they didn't (#1240). Register values
 # live in their own tables and are NOT code addresses — resolving SP or r0-r12
 # as if they were frames invents symbols that were never on the stack.
-# =============================================================================
 
 # Stub `gh issue view` so --issue mode reads a fixture instead of the network.
 stub_gh_issue() {
@@ -254,7 +252,6 @@ UNRESOLVED_ISSUE='## Crash Summary
     [[ "$output" != *"0x7fd4f57890"* ]]
 }
 
-# =============================================================================
 # Local-binary targeting and addr2line batching
 #
 # build/bin/helix-screen is a native desktop build, so it may only be offered
@@ -267,7 +264,6 @@ UNRESOLVED_ISSUE='## Crash Summary
 # Each test stubs addr2line as the cross-prefixed name find_addr2line() picks
 # for the platform under test, logging its argv so invocation count and
 # target can be asserted on.
-# =============================================================================
 
 @test "a pi request never resolves against the native build/bin/helix-screen" {
     export HELIX_SYM_FILE="$TEST_DIR/test.sym"

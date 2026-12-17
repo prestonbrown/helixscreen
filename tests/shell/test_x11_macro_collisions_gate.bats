@@ -26,7 +26,7 @@ gate() {
     run python3 "$REPO_ROOT/$GATE" --repo-root "$WORK" --list "$@"
 }
 
-# ------------------------------------------------ shapes that must be CAUGHT
+# shapes that must be CAUGHT
 
 @test "flags a qualified None after an SDL include in the same unit" {
     cat > "$WORK/src/render.cpp" <<'EOF'
@@ -65,7 +65,7 @@ EOF
     contains "include/kind.h:2: [qualified] \`Success\`" "$output"
 }
 
-# ------------------------------------------------ idioms that must stay QUIET
+# idioms that must stay QUIET
 
 @test "the same name before the SDL include is correct code" {
     cat > "$WORK/src/render.cpp" <<'EOF'

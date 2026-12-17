@@ -170,7 +170,7 @@ make_remote_worktree() {
     contains "that is the main tree" "$output"
 }
 
-# ---------------------------------------------------------- submodule pointers
+# submodule pointers
 #
 # .git/modules/<name> is common to every worktree, so initializing a submodule
 # inside one aims that shared core.worktree at it. Teardown has to aim it back

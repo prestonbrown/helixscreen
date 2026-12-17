@@ -88,13 +88,17 @@ std::string feed_signal_key(const json& value) {
 namespace {
 
 json feed_json(const FeedEntry& feed) {
-    json j = {{"tool", feed.tool},
-              {"lane", feed.lane},
-              {"spool_id", feed.spool_id > 0 ? json(feed.spool_id) : json(nullptr)}};
-    if (feed.grams_per_mm > 0.0f) {
-        j["grams_per_mm"] = feed.grams_per_mm;
+    json_util::ObjectBuilder j;
+    j.add("tool", feed.tool).add("lane", feed.lane);
+    if (feed.spool_id > 0) {
+        j.add("spool_id", feed.spool_id);
+    } else {
+        j.add("spool_id", nullptr);
     }
-    return j;
+    if (feed.grams_per_mm > 0.0f) {
+        j.add("grams_per_mm", feed.grams_per_mm);
+    }
+    return j.build();
 }
 
 } // namespace
@@ -107,17 +111,21 @@ json filament_spools_record(bool manages_active_spool, bool printer_switches_act
                             bool macros_set_active_spool, const std::vector<FeedSignal>& signals) {
     json list = json::array();
     for (const FeedSignal& sig : signals) {
-        json values = json::object();
+        json_util::ObjectBuilder values;
         for (const auto& [key, feed] : sig.values) {
-            values[key] = feed_json(feed);
+            values.add(key.c_str(), feed_json(feed));
         }
-        list.push_back({{"object", sig.object}, {"path", sig.path}, {"values", values}});
+        json_util::ObjectBuilder item;
+        item.add("object", sig.object).add_strings("path", sig.path).add("values", values.build());
+        list.push_back(item.build());
     }
-    return {{"version", kFilamentSpoolsVersion},
-            {"manages_active_spool", manages_active_spool},
-            {"printer_switches_active_spool", printer_switches_active_spool},
-            {"macros_set_active_spool", macros_set_active_spool},
-            {"signals", list}};
+    json_util::ObjectBuilder record;
+    record.add("version", kFilamentSpoolsVersion)
+        .add("manages_active_spool", manages_active_spool)
+        .add("printer_switches_active_spool", printer_switches_active_spool)
+        .add("macros_set_active_spool", macros_set_active_spool)
+        .add("signals", std::move(list));
+    return record.build();
 }
 
 std::optional<FeedSignal> extruder_feed_signal(const std::vector<std::string>& tool_extruders,
@@ -209,9 +217,9 @@ std::vector<SpoolUsage> parse_filament_usage(const json& reply) {
     if (spools == nullptr || !spools->is_array()) {
         return out;
     }
-    for (const json& s : *spools) {
+    json_util::for_each_element(*spools, [&](const json& s) {
         if (!s.is_object()) {
-            continue;
+            return;
         }
         SpoolUsage u;
         u.tool = json_util::safe_int(s, "tool", -1);
@@ -222,7 +230,7 @@ std::vector<SpoolUsage> parse_filament_usage(const json& reply) {
             u.grams = g->get<double>();
         }
         out.push_back(u);
-    }
+    });
     return out;
 }
 

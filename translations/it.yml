@@ -807,6 +807,7 @@ translations:
   CFS motor overloaded: Motore CFS sovraccarico
   CFS system error: Errore di sistema CFS
   CHAMBER AIR: 'ARIA CAMERA'
+  CHAMBER LIGHT: 'LUCE DELLA CAMERA'
   CHANGED FROM LAST SESSION: MODIFICATO DALLA SESSIONE PRECEDENTE
   CLOG: INTASAMENTO
   COLOR SENSORS: SENSORI DI COLORE
@@ -4191,6 +4192,7 @@ translations:
   Printer event: Evento della stampante
   Printer events: 'Eventi della stampante'
   Printer events need the HelixPrint plugin on this screen: 'Gli eventi della stampante richiedono il plugin HelixPrint su questo schermo'
+  Printer firmware switches the chamber light off after this long idle: 'Il firmware della stampante spegne la luce della camera dopo questo tempo di inattività'
   Printer hardware detected: Hardware stampante rilevato
   Printer image set to auto-detect: Immagine stampante impostata su rilevamento auto
   Printer is busy - {} stays in the queue: 'La stampante è occupata – {} resta in coda'
@@ -6331,6 +6333,7 @@ translations:
   Turn off detection: Disattiva rilevamento
   Turn off flow calibration for this print, or use a larger nozzle.: 'Disattiva la calibrazione del flusso per questa stampa, oppure usa un ugello più grande.'
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'Disattiva se la testina non può girare intorno al piano in sicurezza. Assesta prima le cinghie da solo, per esempio con motors-sync.'
+  Turn off when idle: 'Spegni da inattiva'
   Turn on the lights your light buttons control: Accende le luci controllate dai pulsanti luce
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Spegne la luce della camera quando lo schermo va in standby e la riaccende al risveglio. Solo con stampante inattiva.'
   Turn the extruder heater off after a load or unload finishes: Spegni il riscaldatore dell'estrusore al termine di un caricamento o scaricamento

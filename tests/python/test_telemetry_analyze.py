@@ -29,9 +29,7 @@ NOZZLE_TEMP_BUCKETS = telemetry_analyze.NOZZLE_TEMP_BUCKETS
 BED_TEMP_BUCKETS = telemetry_analyze.BED_TEMP_BUCKETS
 
 
-# =============================================================================
 # Helpers
-# =============================================================================
 
 
 def make_session_event(
@@ -131,9 +129,7 @@ def write_event_file(tmp_path, events, year="2026", month="02", day="09", name="
     return fpath
 
 
-# =============================================================================
 # Test: bucket_value helper
-# =============================================================================
 
 
 class TestBucketValue:
@@ -177,9 +173,7 @@ class TestBucketValue:
         assert bucket_value(60, BED_TEMP_BUCKETS) == "60-80C"
 
 
-# =============================================================================
 # Test: Event Loading
-# =============================================================================
 
 
 class TestLoadEvents:
@@ -332,9 +326,7 @@ class TestLoadEvents:
         assert "auto_update" in feat
 
 
-# =============================================================================
 # Test: Adoption Metrics
-# =============================================================================
 
 
 class TestAdoptionMetrics:
@@ -496,9 +488,7 @@ class TestAdoptionMetrics:
         assert result["host_arch_distribution"]["x86_64"] == 1
 
 
-# =============================================================================
 # Test: Print Metrics
-# =============================================================================
 
 
 class TestPrintMetrics:
@@ -677,9 +667,7 @@ class TestPrintMetrics:
         assert by_kin["cartesian"]["rate"] == 0.0
 
 
-# =============================================================================
 # Test: Crash Metrics
-# =============================================================================
 
 
 class TestCrashMetrics:
@@ -819,9 +807,7 @@ class TestCrashMetrics:
         assert by_ver["1.1.0"] == 1
 
 
-# =============================================================================
 # Test: Edge Cases
-# =============================================================================
 
 
 class TestEdgeCases:
@@ -878,9 +864,7 @@ class TestEdgeCases:
 
 
 
-# =============================================================================
 # Test: Output Formatters
-# =============================================================================
 
 
 class TestOutputFormatters:
@@ -968,9 +952,7 @@ class TestOutputFormatters:
         assert TelemetryAnalyzer._fmt_duration(7200) == "2.0hr"
 
 
-# =============================================================================
 # Test: Screen time and feature actions
-# =============================================================================
 
 
 def make_panel_usage_event(device_id, **fields):

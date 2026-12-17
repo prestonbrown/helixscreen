@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # XML event callbacks against their C++ registrations
-# ====================================================================
 qc_orphan_callbacks() {
   local out="$QC_TMP/orphan_callbacks.out" root=. rc=0
   SECTION_START=$(date +%s)

@@ -570,8 +570,8 @@ restore_previous_ui_platform() {
         fi
         unset _sib _cc1_upper _cc1_lower _cc1_stale
         # Revert screen_ui ONLY if it holds the legacy invalid 'helixscreen'
-        # value (written by pre-3-sibling installs). We no longer write that —
-        # we point screen_ui at a real sibling — and after this uninstall all
+        # value (written by installs that predate the sibling split). Installs now
+        # point screen_ui at a real sibling, and after this uninstall all
         # three siblings are restored to stock, so any sibling value is valid
         # and we must respect the operator's choice rather than clobber it.
         if [ -f /etc/klipper/config/cosmos.conf ] && \

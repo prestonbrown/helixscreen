@@ -94,9 +94,7 @@ run_main_from() { # dir args...
     run main "$@"
 }
 
-# ---------------------------------------------------------------------------
 # An archive on the command line
-# ---------------------------------------------------------------------------
 
 # A release archive for an ARM build: ASSET names it in its release_info.json
 # (default helixscreen-pi.zip), its binary has ELF class $1 and machine $2, and
@@ -322,9 +320,7 @@ survived" ] || fail "$sh: $output"
     if reached_out; then fail "the --local run reached out: $(calls)"; fi
 }
 
-# ---------------------------------------------------------------------------
 # The package the installer was unpacked with
-# ---------------------------------------------------------------------------
 
 @test "the installer installs the package it sits in, without the network" {
     make_payload "$DL/helixscreen" helixscreen-x86-desktop.zip
@@ -417,9 +413,7 @@ survived" ] || fail "$sh: $output"
     [ -z "$package_dir" ]
 }
 
-# ---------------------------------------------------------------------------
 # A version with no build for this platform
-# ---------------------------------------------------------------------------
 
 manifest() { # version assets...
     local v=$1 a
@@ -501,9 +495,7 @@ stub_channels() {
     [ -z "$package_dir" ]
 }
 
-# ---------------------------------------------------------------------------
 # The channel a handed-over package puts the install on
-# ---------------------------------------------------------------------------
 
 @test "a prerelease package beside the installer puts a fresh install on beta" {
     make_payload "$DL/helixscreen" helixscreen-x86-desktop.zip 1.2.3-beta.4
@@ -553,9 +545,7 @@ for r,_,fs in os.walk("."):
     contains "local (stable)" "$output"
 }
 
-# ---------------------------------------------------------------------------
 # What is and is not a package
-# ---------------------------------------------------------------------------
 
 @test "a flat zip unpacked among other files is not a package" {
     # The release zip has no top-level directory: unzipped in place, its
@@ -600,9 +590,7 @@ for r,_,fs in os.walk("."):
     [ ! -e "$DESK" ]
 }
 
-# ---------------------------------------------------------------------------
 # A channel named in the environment
-# ---------------------------------------------------------------------------
 
 env_channel() { R2_CHANNEL=$1; _R2_CHANNEL_FROM_ENV=yes; }
 
@@ -647,9 +635,7 @@ env_channel() { R2_CHANNEL=$1; _R2_CHANNEL_FROM_ENV=yes; }
     [ -z "${_R2_CHANNEL_TO_SEED:-}" ]
 }
 
-# ---------------------------------------------------------------------------
 # A desktop install of a beta records the beta channel, whichever way it came
-# ---------------------------------------------------------------------------
 
 desk_channel() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["update"]["channel"])' "$DESK/config/settings.json"; }
 

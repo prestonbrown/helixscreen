@@ -807,6 +807,7 @@ translations:
   CFS motor overloaded: CFS-Motor überlastet
   CFS system error: CFS-Systemfehler
   CHAMBER AIR: 'KAMMERLUFT'
+  CHAMBER LIGHT: 'KAMMERLICHT'
   CHANGED FROM LAST SESSION: SEIT LETZTER SITZUNG GEÄNDERT
   CLOG: VERSTOPFUNG
   COLOR SENSORS: FARBSENSOREN
@@ -4191,6 +4192,7 @@ translations:
   Printer event: Druckerereignis
   Printer events: 'Druckerereignisse'
   Printer events need the HelixPrint plugin on this screen: 'Druckerereignisse benötigen auf diesem Bildschirm das HelixPrint-Plugin'
+  Printer firmware switches the chamber light off after this long idle: 'Die Drucker-Firmware schaltet das Kammerlicht nach dieser Leerlaufzeit aus'
   Printer hardware detected: Druckerhardware erkannt
   Printer image set to auto-detect: Druckerbild auf Auto-Erkennung gesetzt
   Printer is busy - {} stays in the queue: 'Drucker ist beschäftigt – {} bleibt in der Warteschlange'
@@ -6331,6 +6333,7 @@ translations:
   Turn off detection: Erkennung ausschalten
   Turn off flow calibration for this print, or use a larger nozzle.: 'Flusskalibrierung für diesen Druck ausschalten oder eine größere Düse verwenden.'
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'Ausschalten, wenn der Werkzeugkopf das Bett nicht sicher umrunden kann. Riemen vorher selbst setzen lassen, zum Beispiel mit motors-sync.'
+  Turn off when idle: 'Bei Inaktivität ausschalten'
   Turn on the lights your light buttons control: Schaltet die Lichter ein, die Ihre Lichttasten steuern
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Kammerlicht ausschalten, wenn der Bildschirm schläft, und beim Aufwachen wieder einschalten. Nur bei untätigem Drucker.'
   Turn the extruder heater off after a load or unload finishes: Extruder-Heizung nach Laden oder Entladen ausschalten

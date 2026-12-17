@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # The ui_xml rules: six properties of ui_xml/ that load without a word
-# ====================================================================
 qc_xml_rules() {
   local EXIT_CODE=0
   # One process lists ui_xml/ once, opens each file at most once and runs

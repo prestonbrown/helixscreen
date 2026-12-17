@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # No /tmp path in tests that another test process can name too
-# ====================================================================
 # A commit scans the staged test sources; pre-push and land-gate scan them all.
 qc_test_tmp_paths() {
   local EXIT_CODE=0 out="$QC_TMP/test_tmp_paths.out" args=""

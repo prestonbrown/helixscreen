@@ -31,7 +31,7 @@ corpus() {
         | grep -v '^$'
 }
 
-# ------------------------------------------------------------------ mechanics
+# mechanics
 
 @test "version-compare.sh passes shellcheck" {
     if ! command -v shellcheck &>/dev/null; then
@@ -65,7 +65,7 @@ corpus() {
     [ "$output" = "-1" ]
 }
 
-# --------------------------------------------------------------- the corpus
+# the corpus
 
 @test "the corpus is non-empty and exercises prereleases" {
     # Guards every corpus-driven test below: an empty corpus, or one carrying no
@@ -135,7 +135,7 @@ ${v[$i]} vs ${v[$j]}: want $want, got $got"
     [ -z "$problems" ] || fail "pairs that disagree with $CORPUS:$problems"
 }
 
-# ------------------------------------------------------- named precedence rules
+# named precedence rules
 
 @test "a prerelease ranks below its own release" {
     # Rule 2, and the reason this script exists rather than a `sort -V` pipeline:
@@ -202,7 +202,7 @@ ${v[$i]} vs ${v[$j]}: want $want, got $got"
     [ "$output" = "1" ]
 }
 
-# -------------------------------------------------------------- build metadata
+# build metadata
 
 @test "build metadata does not affect precedence" {
     # Rule 5. These cases cannot live in the corpus, which is a strict ordering.
@@ -245,7 +245,7 @@ ${v[$i]} vs ${v[$j]}: want $want, got $got"
     [ "$output" = "0" ]
 }
 
-# ----------------------------------------------------------- malformed input
+# malformed input
 
 @test "a malformed version exits 1 with the reason on stderr and no verdict" {
     run bash -c '"$1" 1.0.x 1.1.0 2>/dev/null' _ "$SCRIPT"
@@ -302,7 +302,7 @@ second='$bad' answered '$out'"
     contains "unknown option" "$output"
 }
 
-# --------------------------------------------------------------- CI wiring
+# CI wiring
 
 @test "the release workflow's channel guard calls the comparator" {
     # A guard that reached for `sort -V` would report a prerelease as a downgrade
@@ -345,7 +345,7 @@ PY2
     [ "$status" -eq 0 ]
 }
 
-# ------------------------------------------------- the guard's behaviour
+# the guard's behaviour
 #
 # scripts/channel-upload-guard.sh, with curl stubbed to serve a chosen manifest
 # version per channel.
@@ -567,13 +567,11 @@ require_jq() {
     shellcheck "$GUARD"
 }
 
-# ---------------------------------------------------------------------------
 # --sort
 #
 # The ordering cases still are not written here. A shuffle of the corpus has to
 # come back in the corpus's own order, so --sort is asserted against the same
 # ladder as the pairwise mode and cannot drift from it.
-# ---------------------------------------------------------------------------
 
 corpus_versions() {
     sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$CORPUS" | grep -v '^$'

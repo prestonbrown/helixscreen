@@ -7,9 +7,7 @@
 # qc_xml_schema_refresh regenerates the snapshot here.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # helix-xml-linter (mirrors the "XML Lint" CI gate)
-# ====================================================================
 qc_xml_linter() {
   local EXIT_CODE=0
 # The linter resolves every #const reference against a committed snapshot,

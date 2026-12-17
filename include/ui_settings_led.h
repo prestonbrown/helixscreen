@@ -19,9 +19,11 @@
 
 #pragma once
 
+#include "core/observer_guard.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "helix/xml/indexed_subject_pool.h"
+#include "led/idle_timer_picker.h"
 #include "led/led_auto_state.h"
 #include "lvgl/lvgl.h"
 #include "overlay_base.h"
@@ -138,6 +140,8 @@ class LedSettingsOverlay : public OverlayBase {
     void handle_edit_macro_device(int index);
     void handle_delete_macro_device(int index);
     void handle_save_macro_device(int index);
+    /// The "Turn off when idle" dropdown picked row @p index.
+    void handle_idle_timer_changed(int index);
 
   private:
     //
@@ -147,6 +151,8 @@ class LedSettingsOverlay : public OverlayBase {
     void init_led_on_at_start_toggle();
     void init_keep_light_toggle();
     void init_auto_state_toggle();
+    /// Shows the firmware's idle light timer in its row: hidden until the printer reports one.
+    void sync_idle_timer_row();
     void discard_unsaved_macro_entry();
     void populate_macro_devices();
     void populate_macro_devices_impl();
@@ -184,6 +190,12 @@ class LedSettingsOverlay : public OverlayBase {
     helix::Subject led_on_at_start_subject_{};
     helix::Subject startup_brightness_subject_{}; ///< percent, the slider row's readout
     helix::Subject keep_light_subject_{};
+    helix::Subject idle_timer_visible_{};
+    helix::Subject idle_timer_options_{};
+    char idle_timer_options_buf_[256]{};
+    helix::Subject idle_timer_selected_{};
+    helix::light_hold::IdlePicker idle_picker_;
+    ObserverGuard idle_timer_observer_;
     helix::Subject print_macros_drive_leds_subject_{};
     /// The colour presets every auto-state row's swatches show
     /// (led_auto_color_swatches.xml), and which one each row has picked.

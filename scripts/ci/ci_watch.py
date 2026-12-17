@@ -432,9 +432,7 @@ def report_body(run: dict, jobs: list[JobReport], repo: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-# ---------------------------------------------------------------------------
 # GitHub side
-# ---------------------------------------------------------------------------
 
 
 class GitHub:

@@ -4,10 +4,8 @@
 # Sourced by scripts/quality-checks.sh, which owns the run state this reads.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Doc images: every image a user-facing page shows has a recipe in
 # docs/images/doc-screenshots.yml, every entry's file exists, none is dead
-# ====================================================================
 qc_doc_images() {
   local EXIT_CODE=0
 SECTION_START=$(date +%s)

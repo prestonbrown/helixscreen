@@ -771,6 +771,7 @@
   <translation tag="CFS motor overloaded" ja="CFS モーターが過負荷です"/>
   <translation tag="CFS system error" ja="CFS システムエラー"/>
   <translation tag="CHAMBER AIR" ja="チャンバー空気"/>
+  <translation tag="CHAMBER LIGHT" ja="チャンバーライト"/>
   <translation tag="CHANGED FROM LAST SESSION" ja="前回のセッションから変更"/>
   <translation tag="CLOG" ja="詰まり"/>
   <translation tag="COLOR SENSORS" ja="カラーセンサー"/>
@@ -4046,6 +4047,7 @@
   <translation tag="Printer event" ja="プリンターイベント"/>
   <translation tag="Printer events" ja="プリンターのイベント"/>
   <translation tag="Printer events need the HelixPrint plugin on this screen" ja="この画面でプリンターのイベントを表示するにはHelixPrintプラグインが必要です"/>
+  <translation tag="Printer firmware switches the chamber light off after this long idle" ja="プリンターのファームウェアが、この時間アイドル状態が続くとチャンバーライトを消灯します"/>
   <translation tag="Printer hardware detected" ja="プリンターのハードウェアを検出"/>
   <translation tag="Printer image set to auto-detect" ja="プリンター画像を自動検出に設定しました"/>
   <translation tag="Printer is busy - {} stays in the queue" ja="プリンターは使用中です – {} はキューに残ります"/>
@@ -6084,6 +6086,7 @@
   <translation tag="Turn off detection" ja="検出をオフにする"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." ja="この印刷のフローキャリブレーションをオフにするか、より大きいノズルを使ってください。"/>
   <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." ja="ツールヘッドが安全にベッドを周回できない場合はオフにします。先にmotors-syncなどで自分でベルトをなじませてください。"/>
+  <translation tag="Turn off when idle" ja="アイドル時に消灯"/>
   <translation tag="Turn on the lights your light buttons control" ja="ライトボタンが操作するライトを点灯します"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." ja="画面がスリープするとチャンバーライトを消し、復帰時に再び点灯します。プリンターがアイドル時のみ。"/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ja="装填または排出の完了後にエクストルーダーヒーターをオフにします"/>

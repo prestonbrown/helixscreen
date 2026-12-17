@@ -28,6 +28,7 @@
 #include "klipper_extruder_naming.h"
 #include "layer_pause.h"
 #include "led/led_controller.h"
+#include "led/light_hold.h"
 #include "macro_executor.h"
 #include "macro_fan_analyzer.h"
 #include "macro_manager.h"
@@ -1847,6 +1848,11 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
     if (hw.has_firmware_retraction()) {
         subscription_objects["firmware_retraction"] = json::array(
             {"retract_length", "retract_speed", "unretract_extra_length", "unretract_speed"});
+    }
+
+    // The firmware's idle light timer: the two fields the Chamber Light picker shows.
+    if (const auto idle_timer = helix::light_hold::idle_timer(hw)) {
+        subscription_objects[idle_timer->status_object] = json::array({"enabled", "timeout"});
     }
 
     // Print start macros — only the boolean flags PrintStartCollector reads.

@@ -658,8 +658,8 @@ exit 0'
     fake_sanitizer_host
     run "$SCRIPT" --commit tsan '[ams]'
     [ "$status" -eq 0 ]
-    # make is told where to write: a file carrying this job's tag, never the
-    # one file every job used to share.
+    # make is told where to write: a file carrying this job's tag, never one
+    # file shared by every job.
     grep -qE 'TSAN_REPORT_FILE=/tmp/tsan_output-helix-test-host-run\.job-[0-9A-Za-z.-]+\.[0-9]+\.txt' "$MOCK_DOCKER_LOG"
     refute_grep 'TSAN_REPORT_FILE=/tmp/tsan_output\.txt' "$MOCK_DOCKER_LOG"
     # The report sits beside the job's log and the run names it ...

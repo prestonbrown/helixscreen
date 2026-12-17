@@ -104,9 +104,7 @@ esac
 exit 0"
 }
 
-# ===========================================================================
 # Platform filtering
-# ===========================================================================
 
 @test "check_klipper_ecosystem: skips on pi platform" {
     run check_klipper_ecosystem "pi"
@@ -120,9 +118,7 @@ exit 0"
     [ -z "$output" ]
 }
 
-# ===========================================================================
 # Happy path: both services running and responsive
-# ===========================================================================
 
 @test "check_klipper_ecosystem: passes when both klipper and moonraker running" {
     local ps_file="$BATS_TEST_TMPDIR/ps_output"
@@ -150,9 +146,7 @@ EOF
     [[ "$output" == *"Klipper and Moonraker are running"* ]]
 }
 
-# ===========================================================================
 # Warning cases (non-interactive continues with warning)
-# ===========================================================================
 
 @test "check_klipper_ecosystem: warns when klipper not running" {
     local ps_file="$BATS_TEST_TMPDIR/ps_output"
@@ -207,10 +201,8 @@ EOF
     contains "Continuing installation" "$output"
 }
 
-# ===========================================================================
 # The prompt reads the terminal device (tty_confirm); with none, it continues.
 # test_installer_plan.bats drives the device and the dry-run skip.
-# ===========================================================================
 
 @test "check_klipper_ecosystem: with no terminal to ask, continues with warning" {
     local ps_file="$BATS_TEST_TMPDIR/ps_output"
@@ -254,9 +246,7 @@ EOF
     grep -q -- '-T 5 .*server/info' "$log" || fail "probe: $(cat "$log")"
 }
 
-# ===========================================================================
 # Hosts whose bare ps does not list every process
-# ===========================================================================
 
 @test "check_klipper_ecosystem: procps ps hiding other sessions, systemd units active -> running" {
     mock_command_script ps "printf '  PID TTY          TIME CMD\\n 9001 pts/0    00:00:00 sh\\n'"
@@ -341,9 +331,7 @@ EOF2
     contains "Klipper and Moonraker are running" "$output"
 }
 
-# ===========================================================================
 # Processes that only name Klipper or Moonraker are neither
-# ===========================================================================
 
 @test "check_klipper_ecosystem: a klippy.log tail, an editor, KlipperScreen and moonraker-obico in /proc -> warns about both" {
     mock_command_script ps "echo '  PID USER COMMAND'"
@@ -391,9 +379,7 @@ EOF2
     contains "Moonraker does not appear to be running" "$output"
 }
 
-# ===========================================================================
 # The HTTP probe follows the process probes
-# ===========================================================================
 
 @test "check_klipper_ecosystem: Moonraker in /proc, bare ps showing nothing, not answering -> not responding" {
     mock_command_script ps "printf '  PID TTY          TIME CMD\\n 9001 pts/0    00:00:00 sh\\n'"

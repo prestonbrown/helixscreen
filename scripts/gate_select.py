@@ -127,10 +127,8 @@ XML_FIXTURES = ('tests/lvgl_test_fixture.h', 'tests/lvgl_ui_test_fixture.h')
 
 DOC_FILES = ('LICENSE', 'COPYRIGHT', 'THANKS.md', 'CONTRIBUTING.md')
 
-# --------------------------------------------------------------------------
 # Stage triggers. A stage runs when a changed path matches one of its
 # patterns (a segment glob over the repo-relative path, see glob_re; a trailing / is a directory).
-# --------------------------------------------------------------------------
 
 # The build inputs of the desktop app: what tests/ui drives and no-mocks scans.
 APP_INPUTS = (
@@ -283,9 +281,7 @@ def cxx_path_verdict(changed):
     return 'select', f'{len(relevant)} changed path(s) reach C++ tests'
 
 
-# --------------------------------------------------------------------------
 # Dependency files
-# --------------------------------------------------------------------------
 
 def norm(p):
     return os.path.normpath(p)
@@ -526,9 +522,7 @@ def text_words(root, rel):
     return _WORDS[rel]
 
 
-# --------------------------------------------------------------------------
 # Test cases
-# --------------------------------------------------------------------------
 
 def list_cases(test_bin, spec):
     """[(name, source file)] for the cases matching a Catch2 test spec."""
@@ -546,9 +540,7 @@ def list_cases(test_bin, spec):
     return out
 
 
-# --------------------------------------------------------------------------
 # tests/ui: which pytest files a change reaches
-# --------------------------------------------------------------------------
 #
 # Every tests/ui file boots the built app and drives it through ctl. When the
 # ui step runs at all (an app input changed), these run:
@@ -767,9 +759,7 @@ def splash_link_verdict(root, changed):
     return 'skip', 'no changed path reaches a splash or watchdog source'
 
 
-# --------------------------------------------------------------------------
 # Stage plan
-# --------------------------------------------------------------------------
 
 def plan(root, changed):
     """(mode, [(stage, verdict, why, arg)]) for the gate.
@@ -840,9 +830,7 @@ def plan(root, changed):
     return mode, rows
 
 
-# --------------------------------------------------------------------------
 # CLI
-# --------------------------------------------------------------------------
 
 def read_changed(root, args):
     if args.changed_from:

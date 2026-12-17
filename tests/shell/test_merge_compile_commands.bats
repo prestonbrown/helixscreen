@@ -88,7 +88,7 @@ write_fragment() { # $1 fragment path, $2 source file
     [ -z "$(compgen -G "$TMP_DIR/db.json*.tmp")" ]
 }
 
-# ------------------------------------------------------- unreadable fragments
+# unreadable fragments
 #
 # `emit-compile-command` writes a fragment with a shell redirect, so one can be
 # read half-written: a build killed mid-compile leaves its in-flight fragments
@@ -154,7 +154,7 @@ write_truncated() { # $1 fragment path
     contains "1 of 3" "$output"
 }
 
-# --------------------------------------------------------- the make callers
+# the make callers
 #
 # Both recipes in mk/rules.mk capture the merge's stdout into a summary line, so
 # stderr is the only place a refusal can be read. A green build with no

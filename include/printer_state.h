@@ -39,6 +39,7 @@ class PrinterCapabilitiesState;
 class PrinterCompositeVisibilityState;
 class PrinterDiscovery;
 class PrinterExcludedObjectsState;
+class PrinterLightIdleState;
 class PrinterFanState;
 class PrinterHardwareValidationState;
 class PrinterMotionState;
@@ -301,6 +302,9 @@ class PrinterState {
     }
     const helix::PrinterVersionsState& versions_state() const {
         return *versions_state_;
+    }
+    helix::PrinterLightIdleState& light_idle_state() {
+        return *light_idle_state_;
     }
     helix::PrinterExcludedObjectsState& excluded_objects_state() {
         return *excluded_objects_state_;
@@ -911,6 +915,7 @@ class PrinterState {
 
     /// Excluded objects state component (excluded_objects_version, excluded_objects set)
     std::unique_ptr<helix::PrinterExcludedObjectsState> excluded_objects_state_;
+    std::unique_ptr<helix::PrinterLightIdleState> light_idle_state_;
 
     /// Printer type, its pre-print option set and z-offset calibration strategy
     std::unique_ptr<helix::PrinterProfileState> profile_state_;

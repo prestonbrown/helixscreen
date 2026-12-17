@@ -122,9 +122,7 @@ if [[ ${#STALE_SCRIPTS[@]} -gt 0 ]]; then
 fi
 echo "✓ All defined icons are present in compiled fonts"
 
-# =============================================================================
 # REVERSE CHECK: XML icon="" → codepoints.h
-# =============================================================================
 echo ""
 echo "Validating XML icon references..."
 
@@ -191,9 +189,7 @@ else
     echo "✓ All XML icon references are defined"
 fi
 
-# =============================================================================
 # SORTED CHECK: kIconMap must be alphabetically sorted for binary search
-# =============================================================================
 echo ""
 echo "Validating kIconMap sort order..."
 

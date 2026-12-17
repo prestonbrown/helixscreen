@@ -30,7 +30,7 @@ db() {
     run python3 "$WORK/scripts/check_printer_images.py"
 }
 
-# ------------------------------------------------ shapes that must be CAUGHT
+# shapes that must be CAUGHT
 
 @test "flags an entry whose image is not on disk" {
     db '{"printers": [{"id": "voron_2", "image": "voron-2.png"},
@@ -55,7 +55,7 @@ db() {
     contains "$KNOWN" "$output"
 }
 
-# ------------------------------------------------ idioms that must stay QUIET
+# idioms that must stay QUIET
 
 @test "every reference resolving passes" {
     db '{"printers": [{"id": "voron_2", "image": "voron-2.png",

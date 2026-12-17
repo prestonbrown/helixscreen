@@ -47,7 +47,7 @@ run_gate() {
     run python3 $GATE --root "$ROOT"
 }
 
-# ------------------------------------------------------------- the quiet half
+# the quiet half
 
 @test "passes when both backends ask the display" {
     run_gate
@@ -70,7 +70,7 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
-# ------------------------------------------------------------- the catch half
+# the catch half
 #
 # The two ways the gate can be defeated. Both must be red.
 

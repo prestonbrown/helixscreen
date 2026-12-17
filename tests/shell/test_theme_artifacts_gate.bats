@@ -200,9 +200,7 @@ BASE_TOKENS='<px name="space_md" value="6"/>
     [ "$status" -eq 0 ]
 }
 
-# ---------------------------------------------------------------------------
 # --write-table: the render the commit hook asks for and stages
-# ---------------------------------------------------------------------------
 
 @test "--write-table writes the table the staged tokens render, and passes" {
     # A value the golden records as <unset>, so the golden stays valid and the
