@@ -11,6 +11,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <atomic>
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
@@ -370,34 +371,76 @@ HttpResponsePtr trusted_request(const HttpRequestPtr& req, void* ssl_ctx, Transf
 
 } // namespace detail
 
+namespace detail {
+
+SharedCtx::SharedCtx(Factory build) : build_(std::move(build)) {}
+
+std::shared_ptr<void> SharedCtx::acquire() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (auto live = live_.lock())
+        return live;
+    void* ctx = build_ ? build_() : nullptr;
+    if (!ctx)
+        return {};
+    ++builds_;
+    std::shared_ptr<void> lease(ctx, [](void* c) {
+#ifdef WITH_OPENSSL
+        // Each SSL holds its own reference, so a connection still closing keeps it alive.
+        SSL_CTX_free(static_cast<SSL_CTX*>(c));
+#else
+        (void)c;
+#endif
+    });
+    live_ = lease;
+    return lease;
+}
+
+int SharedCtx::builds() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return builds_;
+}
+
+} // namespace detail
+
 namespace {
 
-void* trusted_ctx() {
-    static void* const ctx = []() -> void* {
+/// The CA bundle parses into several hundred kB of X509 objects, and our servers are
+/// called a few times an hour, so the context lives only while a request holds it.
+std::shared_ptr<void> trusted_ctx() {
+    static detail::SharedCtx shared([]() -> void* {
+        static std::atomic<bool> reported{false};
+        const bool first = !reported.exchange(true);
         const CaStore store = find_ca_store();
         if (store.empty()) {
-            spdlog::warn("[TLS] No CA certificate store found; update and telemetry servers "
-                         "will NOT be verified. Set SSL_CERT_FILE or install ca-certificates.");
+            if (first)
+                spdlog::warn("[TLS] No CA certificate store found; update and telemetry servers "
+                             "will NOT be verified. Set SSL_CERT_FILE or install "
+                             "ca-certificates.");
             return nullptr;
         }
-        spdlog::info("[TLS] Verifying our servers against {}{}", store.file,
-                     store.dir.empty() ? "" : " + " + store.dir);
+        const std::string where = store.file + (store.dir.empty() ? "" : " + " + store.dir);
+        if (first)
+            spdlog::info("[TLS] Verifying our servers against {}", where);
+        else
+            spdlog::debug("[TLS] Loading CA store {}", where);
         return make_client_ctx(store);
-    }();
-    return ctx;
+    });
+    return shared.acquire();
 }
 
 } // namespace
 
 HttpResponsePtr trusted_request(const HttpRequestPtr& req, TransferFailure* failure,
                                 size_t max_body_bytes) {
-    return detail::trusted_request(req, trusted_ctx(), failure, max_body_bytes);
+    const auto ctx = trusted_ctx();
+    return detail::trusted_request(req, ctx.get(), failure, max_body_bytes);
 }
 
 size_t trusted_download(const std::string& url, const std::string& path,
                         const std::function<void(size_t received, size_t total)>& progress,
                         TransferFailure* failure, TransferCancel* cancel) {
-    return detail::trusted_download(url, path, progress, trusted_ctx(), failure,
+    const auto ctx = trusted_ctx();
+    return detail::trusted_download(url, path, progress, ctx.get(), failure,
                                     DEFAULT_HTTP_FAIL_RETRY_DELAY, cancel);
 }
 

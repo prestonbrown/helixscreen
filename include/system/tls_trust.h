@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -121,6 +122,25 @@ size_t trusted_download(const std::string& url, const std::string& path,
                         TransferFailure* failure = nullptr, TransferCancel* cancel = nullptr);
 
 namespace detail {
+/// One verifying context shared by the requests in flight, freed when the last of them
+/// drops its lease and built again by the next acquire(). Safe from any thread.
+class SharedCtx {
+  public:
+    using Factory = std::function<void*()>;
+    explicit SharedCtx(Factory build);
+
+    /// The live context, or a new one from the factory. Null when the factory gives null.
+    std::shared_ptr<void> acquire();
+    /// How many contexts the factory has built.
+    int builds() const;
+
+  private:
+    mutable std::mutex mutex_;
+    Factory build_;
+    std::weak_ptr<void> live_;
+    int builds_ = 0;
+};
+
 /// `location` from a redirect response, resolved against the URL that returned it.
 std::string resolve_location(const std::string& current_url, const std::string& location);
 
