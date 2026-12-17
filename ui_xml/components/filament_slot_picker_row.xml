@@ -4,47 +4,43 @@
 <component>
   <!-- One slot row in the filament slot picker, bound to the
        filament_picker_row_<index>_* subjects FilamentSlotPicker publishes: the
-       slot's colour (or a warning ring when it is empty), its label, its
-       material, a muted reason when the picker ranks the rows, and a warning
+       slot's colour, its label, its material, a muted reason when the picker ranks the rows, and a warning
        when the material differs from the file's. A tap reports the row index
        through filament_picker_row_cb. -->
   <api>
     <prop name="index" type="string" default="0"/>
   </api>
-  <styles>
-    <!-- An empty bay stays selectable (mapping a tool to a bay about to be
-         loaded is legitimate) but reads as clearly not ready. -->
-    <style name="row_empty" opa="30%"/>
-    <!-- A ghost (filament_picker_row_<index>_empty is 2) shows the spool its bay
-         remembers, dimmed less than an empty bay. -->
-    <style name="row_ghost" opa="55%"/>
-  </styles>
   <view extends="lv_obj"
         width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="#space_md"
         style_pad_gap="#space_md" style_radius="#space_sm" scrollable="false" clickable="true">
     <style name="styles.picker_row_base"/>
     <style name="styles.press_wash" selector="pressed"/>
     <bind_style_if_eq name="styles.picker_row_selected" subject="filament_picker_row_${index}_selected" ref_value="1"/>
-    <bind_style_if_eq name="row_empty" subject="filament_picker_row_${index}_empty" ref_value="1"/>
-    <bind_style_if_eq name="row_ghost" subject="filament_picker_row_${index}_empty" ref_value="2"/>
     <color_dot name="swatch"
                size="#space_2xl" color_subject="filament_picker_row_${index}_color"
                colors_subject="filament_picker_row_${index}_colors" finish_subject="filament_picker_row_${index}_finish"
                translucent_subject="filament_picker_row_${index}_translucent">
-      <bind_flag_if_eq subject="filament_picker_row_${index}_empty" flag="hidden" ref_value="1"/>
+      <!-- _lane is the slot's helix::ui::LaneState: 0 present, 1 ghosted, 2 empty. A ghost
+           shows the spool its bay remembers, dimmed as the slot view dims it. -->
+      <bind_flag_if_eq subject="filament_picker_row_${index}_lane" flag="hidden" ref_value="2"/>
+      <bind_style_if_eq name="styles.ghosted_graphic" subject="filament_picker_row_${index}_lane" ref_value="1"/>
     </color_dot>
+    <!-- An empty bay stays selectable: mapping a tool to a bay about
+         to be loaded is legitimate. -->
     <lv_obj name="empty_ring"
-            width="#space_2xl" height="#space_2xl" style_radius="9999" style_bg_opa="0" style_border_width="2"
-            style_border_color="#warning" style_border_opa="255" scrollable="false" clickable="false"
+            width="#space_2xl" height="#space_2xl" style_radius="9999" scrollable="false" clickable="false"
             event_bubble="true">
-      <bind_flag_if_not_eq subject="filament_picker_row_${index}_empty" flag="hidden" ref_value="1"/>
+      <style name="styles.swatch_empty"/>
+      <bind_flag_if_not_eq subject="filament_picker_row_${index}_lane" flag="hidden" ref_value="2"/>
     </lv_obj>
     <!-- The position ("Lane 3", "Turtle 2 · Lane 1"). -->
     <text_body name="slot_label"
                flex_grow="1" bind_text="filament_picker_row_${index}_label" long_mode="dots" clickable="false"
                event_bubble="true"/>
     <text_body name="slot_material"
-               bind_text="filament_picker_row_${index}_material" clickable="false" event_bubble="true"/>
+               bind_text="filament_picker_row_${index}_material" clickable="false" event_bubble="true">
+      <bind_style_if_eq name="styles.ghosted" subject="filament_picker_row_${index}_lane" ref_value="1"/>
+    </text_body>
     <text_small name="slot_reason"
                 bind_text="filament_picker_row_${index}_reason" style_text_color="#text_muted" clickable="false"
                 event_bubble="true">

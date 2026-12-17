@@ -22,8 +22,6 @@
     <prop name="active" type="string" default="0"/>
     <!-- "1": routes to an empty or unknown gate -->
     <prop name="warn" type="string" default="0"/>
-    <!-- "1": the swatch shows no filament -->
-    <prop name="empty" type="string" default="0"/>
   </api>
   <view name="tool_map_cell"
         extends="lv_obj" width="#touch_target_min" height="#touch_target_min" flex_flow="column"
@@ -35,14 +33,19 @@
     <text_small name="cell_title"
                 width="100%" text="$title" style_text_align="center" long_mode="clip" clickable="false"
                 event_bubble="true"/>
+    <!-- The lane look every AMS view shares: a ghost (user_1) dims the spool its
+         bay remembers, an empty bay (user_2) shows only a faint outline. -->
     <swatch_paint name="cell_swatch"
                   width="100%" flex_grow="1" style_radius="#border_radius_small" style_border_width="1"
                   style_border_color="#text_muted" style_border_opa="60" clickable="false" event_bubble="true">
+      <style name="styles.ghosted_graphic" selector="user_1"/>
+      <style name="styles.swatch_empty" selector="user_2"/>
       <text_body name="cell_badge" text="$badge" align="center" clickable="false" event_bubble="true"/>
     </swatch_paint>
     <text_small name="cell_caption"
                 width="100%" text="$caption" style_text_align="center" style_text_color="#text_muted" long_mode="dots"
                 clickable="false" event_bubble="true">
+      <style name="styles.ghosted" selector="user_1"/>
       <bind_flag_if_le subject="ui_breakpoint" flag="hidden" ref_value="1"/>
     </text_small>
     <!-- Rings drawn over the cell; the active ring outranks the changed one. -->
