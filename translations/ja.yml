@@ -549,7 +549,6 @@ translations:
   Assign Spool: スプールを割り当て
   Assign a role to enable sensor monitoring: センサー監視を有効にするには役割を割り当ててください
   Assign a slot first: '先にスロットを割り当ててください'
-  Assign to Next Load: '次の装填に割り当て'
   Assign to next load failed: '次の装填への割り当てに失敗しました'
   Assigned Tool: 割り当てツール
   Assigned {}: '割り当て {}'
@@ -6510,6 +6509,7 @@ translations:
   Use existing: "既存を使用"
   Use existing filament?: "既存のフィラメントを使用しますか？"
   Use first HID scanner found: '最初に見つかった HID スキャナーを使用'
+  Use for Next Load: '次の装填に使用'
   Use printer type to select image: プリンタータイプで画像を選択
   Use Scan: スキャンを使用
   Use the home layout set on the printer's own screen: "プリンター本体の画面で設定したホームレイアウトを使用"

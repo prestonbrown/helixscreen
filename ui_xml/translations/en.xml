@@ -510,7 +510,6 @@
   <translation tag="Assign Spool" en="Assign Spool"/>
   <translation tag="Assign a role to enable sensor monitoring" en="Assign a role to enable sensor monitoring"/>
   <translation tag="Assign a slot first" en="Assign a slot first"/>
-  <translation tag="Assign to Next Load" en="Assign to Next Load"/>
   <translation tag="Assign to next load failed" en="Assign to next load failed"/>
   <translation tag="Assigned Tool" en="Assigned Tool"/>
   <translation tag="Assigned {}" en="Assigned {}"/>
@@ -6270,6 +6269,7 @@
   <translation tag="Use existing" en="Use existing"/>
   <translation tag="Use existing filament?" en="Use existing filament?"/>
   <translation tag="Use first HID scanner found" en="Use first HID scanner found"/>
+  <translation tag="Use for Next Load" en="Use for Next Load"/>
   <translation tag="Use printer type to select image" en="Use printer type to select image"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" en="Use the home layout set on the printer&apos;s own screen"/>
   <translation tag="Use {:.1f} mm" en="Use {:.1f} mm"/>

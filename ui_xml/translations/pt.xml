@@ -510,7 +510,6 @@
   <translation tag="Assign Spool" pt="Atribuir Carretel"/>
   <translation tag="Assign a role to enable sensor monitoring" pt="Atribua uma função para habilitar o monitoramento do sensor"/>
   <translation tag="Assign a slot first" pt="Atribua um slot primeiro"/>
-  <translation tag="Assign to Next Load" pt="Atribuir ao próximo carregamento"/>
   <translation tag="Assign to next load failed" pt="Falha ao atribuir ao próximo carregamento"/>
   <translation tag="Assigned Tool" pt="Ferramenta atribuída"/>
   <translation tag="Assigned {}" pt="Atribuída {}"/>
@@ -6270,6 +6269,7 @@
   <translation tag="Use existing" pt="Usar existente"/>
   <translation tag="Use existing filament?" pt="Usar um filamento existente?"/>
   <translation tag="Use first HID scanner found" pt="Usar o primeiro leitor HID encontrado"/>
+  <translation tag="Use for Next Load" pt="Para o próximo carregamento"/>
   <translation tag="Use printer type to select image" pt="Usar tipo de impressora para selecionar imagem"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" pt="Usar o layout inicial definido na tela da impressora"/>
   <translation tag="Use {:.1f} mm" pt="Usar {:.1f} mm"/>

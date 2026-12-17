@@ -546,7 +546,6 @@
   <translation tag="Assign Spool" pl="Przypisz szpulę"/>
   <translation tag="Assign a role to enable sensor monitoring" pl="Przypisz rolę, aby włączyć monitorowanie czujnika"/>
   <translation tag="Assign a slot first" pl="Najpierw przypisz slot"/>
-  <translation tag="Assign to Next Load" pl="Przypisz do następnego ładowania"/>
   <translation tag="Assign to next load failed" pl="Nie udało się przypisać do następnego ładowania"/>
   <translation tag="Assigned Tool" pl="Przypisane narzędzie"/>
   <translation tag="Assigned {}" pl="Przypisano {}"/>
@@ -6336,6 +6335,7 @@
   <translation tag="Use existing" pl="Użyj istniejącego"/>
   <translation tag="Use existing filament?" pl="Użyć istniejącego filamentu?"/>
   <translation tag="Use first HID scanner found" pl="Użyj pierwszego znalezionego skanera HID"/>
+  <translation tag="Use for Next Load" pl="Do następnego ładowania"/>
   <translation tag="Use printer type to select image" pl="Dobierz obraz według typu drukarki"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" pl="Użyj układu ekranu głównego ustawionego na własnym ekranie drukarki"/>
   <translation tag="Use {:.1f} mm" pl="Użyj {:.1f} mm"/>

@@ -11,6 +11,7 @@
 #include "ui_ams_loading_error_modal.h"
 #include "ui_dialog.h"
 #include "ui_error_reporting.h"
+#include "ui_guided_device_flow.h"
 #include "ui_guided_load_modal.h"
 #include "ui_lock_screen.h"
 #include "ui_modal.h"
@@ -374,6 +375,20 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
             return true;
         }
         auto modal = std::make_unique<helix::ui::RecoveryFaultModal>();
+        // Clog Settings opens its flow after the dialog closes, as the presenter
+        // does; the gcode buttons send nothing.
+        modal->set_action_callback([](const helix::RecoveryAction& action) {
+            if (action.guided_flow.empty()) {
+                return;
+            }
+            helix::ui::queue_update("demo_guided_flow",
+                                    [id = action.guided_flow, label = action.label]() {
+                                        const auto* flow = helix::ui::find_guided_device_flow(id);
+                                        if (flow && flow->start) {
+                                            flow->start(label);
+                                        }
+                                    });
+        });
         // The stack frees the demo instance when the dialog closes.
         if (modal->show_fault(screen, e->title, e->detail, e->recovery_actions)) {
             lv_obj_t* backdrop = modal->backdrop();

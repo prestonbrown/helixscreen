@@ -42,7 +42,7 @@ HELIX_PSRAM_BSS helix::Subject s_archive_shown_subject;
 HELIX_PSRAM_BSS helix::Subject s_price_subject;
 HELIX_PSRAM_BSS char s_price_buf[64];
 HELIX_PSRAM_BSS helix::Subject s_price_shown_subject;
-// Assign to Next Load: 0 hidden (no filament system takes it), 1 offered,
+// Use for Next Load: 0 hidden (no filament system takes it), 1 offered,
 // 2 refused right now, with the reason under it.
 HELIX_PSRAM_BSS helix::Subject s_next_load_subject;
 HELIX_PSRAM_BSS helix::Subject s_next_load_reason_subject;

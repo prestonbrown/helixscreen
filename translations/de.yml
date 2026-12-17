@@ -549,7 +549,6 @@ translations:
   Assign Spool: Spule zuweisen
   Assign a role to enable sensor monitoring: Rolle zuweisen, um Sensorüberwachung zu aktivieren
   Assign a slot first: 'Zuerst einen Slot zuweisen'
-  Assign to Next Load: 'Der nächsten Ladung zuweisen'
   Assign to next load failed: 'Zuweisung zur nächsten Ladung fehlgeschlagen'
   Assigned Tool: Zugewiesenes Werkzeug
   Assigned {}: 'Zugewiesen {}'
@@ -6510,6 +6509,7 @@ translations:
   Use existing: "Vorhandenes verwenden"
   Use existing filament?: "Vorhandenes Filament verwenden?"
   Use first HID scanner found: 'Ersten gefundenen HID-Scanner verwenden'
+  Use for Next Load: 'Für nächste Ladung'
   Use printer type to select image: Druckertyp zur Bildauswahl verwenden
   Use Scan: Scan verwenden
   Use the home layout set on the printer's own screen: "Das Startbildschirm-Layout vom Bildschirm des Druckers verwenden"

@@ -549,7 +549,6 @@ translations:
   Assign Spool: 分配料盘
   Assign a role to enable sensor monitoring: 分配角色以启用传感器监控
   Assign a slot first: '请先分配槽位'
-  Assign to Next Load: '分配给下次加载'
   Assign to next load failed: '分配给下次加载失败'
   Assigned Tool: 已分配工具
   Assigned {}: '已分配 {}'
@@ -6510,6 +6509,7 @@ translations:
   Use existing: "使用现有"
   Use existing filament?: "使用现有耗材？"
   Use first HID scanner found: '使用找到的第一个 HID 扫描器'
+  Use for Next Load: '用于下次加载'
   Use printer type to select image: 使用打印机类型选择图片
   Use Scan: 使用扫描
   Use the home layout set on the printer's own screen: "使用打印机自身屏幕上设置的主屏幕布局"

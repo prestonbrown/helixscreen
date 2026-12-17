@@ -510,7 +510,6 @@
   <translation tag="Assign Spool" ko="스풀 할당"/>
   <translation tag="Assign a role to enable sensor monitoring" ko="센서 모니터링을 활성화하려면 역할을 할당하세요"/>
   <translation tag="Assign a slot first" ko="먼저 슬롯을 할당하세요"/>
-  <translation tag="Assign to Next Load" ko="다음 로드에 할당"/>
   <translation tag="Assign to next load failed" ko="다음 로드 할당 실패"/>
   <translation tag="Assigned Tool" ko="할당된 툴"/>
   <translation tag="Assigned {}" ko="{} 할당됨"/>
@@ -6270,6 +6269,7 @@
   <translation tag="Use existing" ko="기존 항목 사용"/>
   <translation tag="Use existing filament?" ko="기존 필라멘트를 사용할까요?"/>
   <translation tag="Use first HID scanner found" ko="처음 감지된 HID 스캐너 사용"/>
+  <translation tag="Use for Next Load" ko="다음 로드에 사용"/>
   <translation tag="Use printer type to select image" ko="프린터 유형에 따라 이미지 자동 선택"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" ko="프린터 자체 화면에 설정된 홈 레이아웃 사용"/>
   <translation tag="Use {:.1f} mm" ko="Use {:.1f} mm"/>

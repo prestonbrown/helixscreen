@@ -366,8 +366,9 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
         spdlog::error("[AmsEditOverlay] Failed to push overlay for slot {}", slot_index);
         return false;
     }
-    // After show(): the first one initialises the subjects this writes.
+    // After show(): the first one initialises the subjects these write.
     load_lane_settings();
+    update_measured_row(initial_info);
 
     open_lane_page(initial_info, open_on_picker);
     observe_lane();
@@ -395,7 +396,6 @@ void AmsEditOverlay::start_lane_session(const SlotInfo& info) {
     identity_reset_ = false;
     reset_color_draft();
     tag_.reset();
-    update_measured_row(info);
     linked_fetch_pending_ = false;
     reseed_details_for_spool();
     // Assign Spool on a lane that reads a weight keeps that weight; a spool
@@ -493,6 +493,7 @@ void AmsEditOverlay::follow_lane() {
                  follow == spool_assign::LaneFollow::ToSummary ? "summary" : "empty");
     start_lane_session(fresh);
     load_lane_settings();
+    update_measured_row(fresh);
     open_lane_page(fresh, false);
     update_ui();
     update_sync_button_state();

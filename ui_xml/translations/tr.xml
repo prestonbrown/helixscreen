@@ -510,7 +510,6 @@
   <translation tag="Assign Spool" tr="Makara Ata"/>
   <translation tag="Assign a role to enable sensor monitoring" tr="Sensör izlemeyi etkinleştirmek için rol ata"/>
   <translation tag="Assign a slot first" tr="Önce bir yuva ata"/>
-  <translation tag="Assign to Next Load" tr="Sonraki yüklemeye ata"/>
   <translation tag="Assign to next load failed" tr="Sonraki yüklemeye atama başarısız"/>
   <translation tag="Assigned Tool" tr="Atanan Baskı Kafası"/>
   <translation tag="Assigned {}" tr="Atanan: {}"/>
@@ -6270,6 +6269,7 @@
   <translation tag="Use existing" tr="Mevcut olanı kullan"/>
   <translation tag="Use existing filament?" tr="Mevcut filament kullanılsın mı?"/>
   <translation tag="Use first HID scanner found" tr="Bulunan ilk HID tarayıcıyı kullan"/>
+  <translation tag="Use for Next Load" tr="Sonraki yüklemede kullan"/>
   <translation tag="Use printer type to select image" tr="Görseli yazıcı türüne göre seç"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" tr="Yazıcının kendi ekranındaki ana sayfa düzenini kullan"/>
   <translation tag="Use {:.1f} mm" tr="{:.1f} mm kullan"/>

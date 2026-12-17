@@ -551,7 +551,6 @@ translations:
   "Assign Spool": "Makara Ata"
   "Assign a role to enable sensor monitoring": "Sensör izlemeyi etkinleştirmek için rol ata"
   "Assign a slot first": "Önce bir yuva ata"
-  Assign to Next Load: 'Sonraki yüklemeye ata'
   Assign to next load failed: 'Sonraki yüklemeye atama başarısız'
   "Assigned Tool": "Atanan Baskı Kafası"
   "Assigned {}": "Atanan: {}"
@@ -6403,6 +6402,7 @@ translations:
   "Use existing": "Mevcut olanı kullan"
   "Use existing filament?": "Mevcut filament kullanılsın mı?"
   "Use first HID scanner found": "Bulunan ilk HID tarayıcıyı kullan"
+  Use for Next Load: 'Sonraki yüklemede kullan'
   "Use printer type to select image": "Görseli yazıcı türüne göre seç"
   "Use Scan": "Taramayı Kullan"
   "Use the home layout set on the printer's own screen": "Yazıcının kendi ekranındaki ana sayfa düzenini kullan"

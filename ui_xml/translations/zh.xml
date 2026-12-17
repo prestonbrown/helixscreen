@@ -510,7 +510,6 @@
   <translation tag="Assign Spool" zh="分配料盘"/>
   <translation tag="Assign a role to enable sensor monitoring" zh="分配角色以启用传感器监控"/>
   <translation tag="Assign a slot first" zh="请先分配槽位"/>
-  <translation tag="Assign to Next Load" zh="分配给下次加载"/>
   <translation tag="Assign to next load failed" zh="分配给下次加载失败"/>
   <translation tag="Assigned Tool" zh="已分配工具"/>
   <translation tag="Assigned {}" zh="已分配 {}"/>
@@ -6270,6 +6269,7 @@
   <translation tag="Use existing" zh="使用现有"/>
   <translation tag="Use existing filament?" zh="使用现有耗材？"/>
   <translation tag="Use first HID scanner found" zh="使用找到的第一个 HID 扫描器"/>
+  <translation tag="Use for Next Load" zh="用于下次加载"/>
   <translation tag="Use printer type to select image" zh="使用打印机类型选择图片"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" zh="使用打印机自身屏幕上设置的主屏幕布局"/>
   <translation tag="Use {:.1f} mm" zh="使用 {:.1f} mm"/>

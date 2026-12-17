@@ -549,7 +549,6 @@ translations:
   Assign Spool: Назначить катушку
   Assign a role to enable sensor monitoring: Назначьте роль для мониторинга датчика
   Assign a slot first: 'Сначала назначьте слот'
-  Assign to Next Load: 'Назначить следующей загрузке'
   Assign to next load failed: 'Не удалось назначить следующей загрузке'
   Assigned Tool: Назначенный инструмент
   Assigned {}: 'Назначен {}'
@@ -6510,6 +6509,7 @@ translations:
   Use existing: "Использовать имеющийся"
   Use existing filament?: "Использовать имеющийся филамент?"
   Use first HID scanner found: 'Использовать первый найденный HID-сканер'
+  Use for Next Load: 'Для следующей загрузки'
   Use printer type to select image: Использовать тип принтера для выбора изображения
   Use Scan: Взять скан
   Use the home layout set on the printer's own screen: "Использовать раскладку главного экрана, заданную на экране принтера"

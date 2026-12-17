@@ -510,7 +510,6 @@
   <translation tag="Assign Spool" ja="スプールを割り当て"/>
   <translation tag="Assign a role to enable sensor monitoring" ja="センサー監視を有効にするには役割を割り当ててください"/>
   <translation tag="Assign a slot first" ja="先にスロットを割り当ててください"/>
-  <translation tag="Assign to Next Load" ja="次の装填に割り当て"/>
   <translation tag="Assign to next load failed" ja="次の装填への割り当てに失敗しました"/>
   <translation tag="Assigned Tool" ja="割り当てツール"/>
   <translation tag="Assigned {}" ja="割り当て {}"/>
@@ -6270,6 +6269,7 @@
   <translation tag="Use existing" ja="既存を使用"/>
   <translation tag="Use existing filament?" ja="既存のフィラメントを使用しますか？"/>
   <translation tag="Use first HID scanner found" ja="最初に見つかった HID スキャナーを使用"/>
+  <translation tag="Use for Next Load" ja="次の装填に使用"/>
   <translation tag="Use printer type to select image" ja="プリンタータイプで画像を選択"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" ja="プリンター本体の画面で設定したホームレイアウトを使用"/>
   <translation tag="Use {:.1f} mm" ja="{:.1f} mm を使用"/>

@@ -550,7 +550,6 @@ translations:
   Assign Spool: 스풀 할당
   Assign a role to enable sensor monitoring: 센서 모니터링을 활성화하려면 역할을 할당하세요
   Assign a slot first: 먼저 슬롯을 할당하세요
-  Assign to Next Load: '다음 로드에 할당'
   Assign to next load failed: '다음 로드 할당 실패'
   Assigned Tool: 할당된 툴
   Assigned {}: '{} 할당됨'
@@ -6476,6 +6475,7 @@ translations:
   Use existing: '기존 항목 사용'
   Use existing filament?: '기존 필라멘트를 사용할까요?'
   Use first HID scanner found: '처음 감지된 HID 스캐너 사용'
+  Use for Next Load: '다음 로드에 사용'
   Use printer type to select image: '프린터 유형에 따라 이미지 자동 선택'
   Use Scan: '스캔 사용'
   Use the home layout set on the printer's own screen: '프린터 자체 화면에 설정된 홈 레이아웃 사용'

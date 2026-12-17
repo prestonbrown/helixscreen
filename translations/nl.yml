@@ -550,7 +550,6 @@ translations:
   Assign Spool: Spoel toewijzen
   Assign a role to enable sensor monitoring: Wijs een rol toe om sensorbewaking in te schakelen
   Assign a slot first: Wijs eerst een slot toe
-  Assign to Next Load: 'Toewijzen aan volgende lading'
   Assign to next load failed: 'Toewijzen aan volgende lading mislukt'
   Assigned Tool: Toegewezen tool
   Assigned {}: '{} toegewezen'
@@ -6627,6 +6626,7 @@ translations:
   Use existing: Bestaande gebruiken
   Use existing filament?: Bestaand filament gebruiken?
   Use first HID scanner found: Eerste gevonden HID-scanner gebruiken
+  Use for Next Load: 'Voor volgende lading'
   Use printer type to select image: Printertype gebruiken om afbeelding te kiezen
   Use Scan: Scan gebruiken
   Use the home layout set on the printer's own screen: Gebruik de startindeling van het scherm van de printer zelf

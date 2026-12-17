@@ -554,7 +554,6 @@ translations:
   Assign Spool: Assign Spool
   Assign a role to enable sensor monitoring: Assign a role to enable sensor monitoring
   Assign a slot first: Assign a slot first
-  Assign to Next Load: Assign to Next Load
   Assign to next load failed: Assign to next load failed
   Assigned Tool: Assigned Tool
   Assigned {}: Assigned {}
@@ -6477,6 +6476,7 @@ translations:
   Use existing: Use existing
   Use existing filament?: Use existing filament?
   Use first HID scanner found: Use first HID scanner found
+  Use for Next Load: Use for Next Load
   Use printer type to select image: Use printer type to select image
   Use Scan: Use Scan
   Use the home layout set on the printer's own screen: Use the home layout set on the printer's own screen

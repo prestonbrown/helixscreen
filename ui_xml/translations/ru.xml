@@ -546,7 +546,6 @@
   <translation tag="Assign Spool" ru="Назначить катушку"/>
   <translation tag="Assign a role to enable sensor monitoring" ru="Назначьте роль для мониторинга датчика"/>
   <translation tag="Assign a slot first" ru="Сначала назначьте слот"/>
-  <translation tag="Assign to Next Load" ru="Назначить следующей загрузке"/>
   <translation tag="Assign to next load failed" ru="Не удалось назначить следующей загрузке"/>
   <translation tag="Assigned Tool" ru="Назначенный инструмент"/>
   <translation tag="Assigned {}" ru="Назначен {}"/>
@@ -6336,6 +6335,7 @@
   <translation tag="Use existing" ru="Использовать имеющийся"/>
   <translation tag="Use existing filament?" ru="Использовать имеющийся филамент?"/>
   <translation tag="Use first HID scanner found" ru="Использовать первый найденный HID-сканер"/>
+  <translation tag="Use for Next Load" ru="Для следующей загрузки"/>
   <translation tag="Use printer type to select image" ru="Использовать тип принтера для выбора изображения"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" ru="Использовать раскладку главного экрана, заданную на экране принтера"/>
   <translation tag="Use {:.1f} mm" ru="Использовать {:.1f} mm"/>

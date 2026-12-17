@@ -510,7 +510,6 @@
   <translation tag="Assign Spool" nl="Spoel toewijzen"/>
   <translation tag="Assign a role to enable sensor monitoring" nl="Wijs een rol toe om sensorbewaking in te schakelen"/>
   <translation tag="Assign a slot first" nl="Wijs eerst een slot toe"/>
-  <translation tag="Assign to Next Load" nl="Toewijzen aan volgende lading"/>
   <translation tag="Assign to next load failed" nl="Toewijzen aan volgende lading mislukt"/>
   <translation tag="Assigned Tool" nl="Toegewezen tool"/>
   <translation tag="Assigned {}" nl="{} toegewezen"/>
@@ -6270,6 +6269,7 @@
   <translation tag="Use existing" nl="Bestaande gebruiken"/>
   <translation tag="Use existing filament?" nl="Bestaand filament gebruiken?"/>
   <translation tag="Use first HID scanner found" nl="Eerste gevonden HID-scanner gebruiken"/>
+  <translation tag="Use for Next Load" nl="Voor volgende lading"/>
   <translation tag="Use printer type to select image" nl="Printertype gebruiken om afbeelding te kiezen"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" nl="Gebruik de startindeling van het scherm van de printer zelf"/>
   <translation tag="Use {:.1f} mm" nl="{:.1f} mm gebruiken"/>

@@ -380,7 +380,7 @@ Part of the filament system - see [FILAMENT_MANAGEMENT.md](FILAMENT_MANAGEMENT.m
 
 `MMU_GATE_MAP NEXT_SPOOLID=<id>` assigns a Spoolman spool to whichever gate loads next;
 `NEXT_SPOOLID=0` cancels it. Happy Hare refuses it in Spoolman pull mode, so the Spoolman
-menu's Assign to Next Load is disabled there with that reason (`next_spool_refusal()`).
+menu's Use for Next Load is disabled there with that reason (`next_spool_refusal()`).
 `pending_spool_id` is the spool waiting; 4.3 adds `pending_spool_id_timeout`, the reactor
 time it lapses, which the clock anchor turns into `AmsSystemInfo::pending_spool_expires_at`
 for the sidebar's countdown. Both go through `helix::INextSpoolAssign`
