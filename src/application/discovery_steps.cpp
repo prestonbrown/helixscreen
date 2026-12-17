@@ -15,6 +15,7 @@
 
 #include "app_globals.h"
 #include "config.h"
+#include "display_sleep_report_wiring.h"
 #include "filament_temperature_source.h"
 #include "hardware_setup_prompter.h"
 #include "power_device_state.h"
@@ -173,6 +174,13 @@ void remote_screen_webcam_step(DiscoveryContext&) {
     RemoteScreenService::instance().apply_settings();
 }
 
+// Point the display's sleep reports at this session's printer, now that its firmware is
+// known, and send a wake owed to it from before the reconnect (#2344).
+void display_sleep_report_step(DiscoveryContext& ctx) {
+    bind_display_sleep_report(ctx.api.printer_state(),
+                              Config::get_instance()->get_active_printer_id());
+}
+
 constexpr DiscoveryStep kTailSteps[] = {
     {"update_checker_connected", false, update_checker_connected_step, nullptr},
     {"about_print_hours", false, about_print_hours_step, nullptr},
@@ -189,6 +197,7 @@ constexpr DiscoveryStep kTailSteps[] = {
     {"filament_temperatures", false, filament_temperatures_step, nullptr},
     {"remote_screen_webcam", false, remote_screen_webcam_step, nullptr},
     {"manual_probe_autoopen", false, manual_probe_autoopen_step, nullptr},
+    {"display_sleep_report", false, display_sleep_report_step, nullptr},
 };
 
 } // namespace

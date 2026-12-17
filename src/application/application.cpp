@@ -236,6 +236,7 @@
 #include "plugin_host.h"
 #include "plugin_source_app.h"
 #endif
+#include "display_sleep_report_wiring.h"
 #include "platform_table.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
@@ -1470,6 +1471,10 @@ bool Application::init_display() {
         }
     });
 #endif
+
+    // Report sleep and wake to firmware that switches its own lights with the screen
+    // (#2344). Once per process: init_display() runs once.
+    helix::wire_display_sleep_report(*m_display);
 
     // Register LVGL log handler AFTER lv_init() (called inside display->init())
     // Must be after lv_init() because it resets global state and clears callbacks

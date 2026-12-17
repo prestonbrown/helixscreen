@@ -25,6 +25,7 @@
 #include "async_lifetime_guard.h"
 #include "config.h"
 #include "discovery_steps.h"
+#include "display_sleep_report_wiring.h"
 #include "filament_sensor_manager.h"
 #include "filament_temperature_source.h"
 #include "hardware_setup_prompter.h"
@@ -156,6 +157,7 @@ TEST_CASE("the tail discovery steps run in this order", "[discovery_steps]") {
         "filament_temperatures",
         "remote_screen_webcam",
         "manual_probe_autoopen",
+        "display_sleep_report",
     };
     CHECK(tail == expected);
 }
@@ -483,4 +485,33 @@ TEST_CASE_METHOD(StepFixture, "set_hardware hands the tachometer map to the fan 
     }
     CHECK(part == std::optional<int>(6857));
     CHECK_FALSE(pin2.has_value());
+}
+
+TEST_CASE_METHOD(StepFixture, "a discovery points the display's sleep reports at its session",
+                 "[discovery_steps][display_sleep_report]") {
+    helix::PrinterState session;
+    session.init_subjects(false);
+    MoonrakerAPIMock session_api(client, session);
+    auto run_tail = [&] {
+        DiscoveryContext ctx{session_api, client,  session_api.hardware(),
+                             snapshot,    status,  &prompter,
+                             nullptr,     nullptr, 7,
+                             true,        false};
+        for (const DiscoveryStep& step : helix::discovery_tail_steps()) {
+            if (std::string(step.name) == "display_sleep_report") {
+                step.run(ctx);
+            }
+        }
+    };
+    REQUIRE_FALSE(helix::display_sleep_report_follows(session));
+    run_tail();
+    CHECK(helix::display_sleep_report_follows(session));
+
+    // A rebuild makes new subjects; the next discovery follows them.
+    session.deinit_subjects();
+    session.init_subjects(false);
+    CHECK_FALSE(helix::display_sleep_report_follows(session));
+    run_tail();
+    CHECK(helix::display_sleep_report_follows(session));
+    session.deinit_subjects();
 }
