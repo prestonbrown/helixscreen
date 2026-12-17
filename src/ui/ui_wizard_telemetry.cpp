@@ -42,6 +42,10 @@ void WizardTelemetryStep::init_subjects() {
 }
 
 void WizardTelemetryStep::init_info_text_subject() {
+    // Both this step and the summary step seed the text; drop the previous seed's
+    // observers first so the re-init never lands on a live subject.
+    subjects_.deinit_all();
+
     static const char* telemetry_info_md =
         "**HelixScreen is a free, open-source project** built by a tiny team. "
         "Anonymous telemetry helps us understand how the app is actually used "
