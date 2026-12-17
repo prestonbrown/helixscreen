@@ -342,6 +342,58 @@ TEST_CASE("trusted_request verifies every hop of a redirect", "[tls]") {
     SSL_CTX_free(static_cast<SSL_CTX*>(ctx));
 }
 
+TEST_CASE("a shared context is freed between requests and still verifies when rebuilt", "[tls]") {
+    TempDir dir;
+    TestCert trusted("IP:127.0.0.1");
+    TestCert untrusted("IP:127.0.0.1");
+    TlsServer ours(trusted,
+                   [](const std::string&, const std::string&) { return ok_response("ok"); });
+    TlsServer evil(untrusted,
+                   [](const std::string&, const std::string&) { return ok_response("evil"); });
+    const std::string pem = trusted.write_pem(dir.path);
+    detail::SharedCtx shared([&] { return make_client_ctx({pem, {}}); });
+
+    {
+        auto first = shared.acquire();
+        auto overlapping = shared.acquire();
+        CHECK(first.get() == overlapping.get());
+        auto resp = detail::trusted_request(get(ours.url("/ok")), first.get());
+        REQUIRE(resp);
+        CHECK(resp->body == "ok");
+    }
+    REQUIRE(shared.builds() == 1);
+
+    // Every lease dropped: the next request builds a fresh context.
+    auto second = shared.acquire();
+    REQUIRE(second);
+    CHECK(shared.builds() == 2);
+    auto again = detail::trusted_request(get(ours.url("/ok")), second.get());
+    REQUIRE(again);
+    CHECK(again->body == "ok");
+    CHECK_FALSE(detail::trusted_request(get(evil.url("/payload")), second.get()));
+}
+
+TEST_CASE("a trust session loads the CA store once for every request it spans", "[tls]") {
+    REQUIRE_FALSE(find_ca_store().empty());
+    TestCert self_signed("IP:127.0.0.1");
+    TlsServer server(self_signed,
+                     [](const std::string&, const std::string&) { return ok_response("x"); });
+
+    int before = detail::trusted_ctx_builds();
+    {
+        helix::tls::TrustSession session;
+        for (int i = 0; i < 3; ++i)
+            CHECK_FALSE(helix::tls::trusted_request(get(server.url("/manifest"))));
+    }
+    CHECK(detail::trusted_ctx_builds() == before + 1);
+
+    // Without one, each request loads its own.
+    before = detail::trusted_ctx_builds();
+    CHECK_FALSE(helix::tls::trusted_request(get(server.url("/manifest"))));
+    CHECK_FALSE(helix::tls::trusted_request(get(server.url("/manifest"))));
+    CHECK(detail::trusted_ctx_builds() == before + 2);
+}
+
 TEST_CASE("trusted_download refuses a server the CA store does not trust", "[tls]") {
     REQUIRE_FALSE(find_ca_store().empty());
     TempDir dir;

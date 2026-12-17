@@ -1543,6 +1543,35 @@ TEST_CASE_METHOD(LVGLTestFixture, "ui_temp_graph: a frame rebuilds a stale gradi
     ui_temp_graph_destroy(graph);
 }
 
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "ui_temp_graph: a hidden graph frees its gradient cache and rebuilds it when shown",
+    "[temp_graph][gradient_cache]") {
+    lv_obj_t* holder = lv_obj_create(test_screen());
+    lv_obj_set_size(holder, 420, 220);
+    ui_temp_graph_t* graph = ui_temp_graph_create(holder);
+    REQUIRE(graph != nullptr);
+    lv_obj_set_size(ui_temp_graph_get_chart(graph), 400, 200);
+    SeriesId s = ui_temp_graph_add_series(graph, "Nozzle", lv_color_hex(0xFF4444));
+    REQUIRE(s != SeriesId::None);
+    for (float t : {20.0f, 60.0f, 120.0f, 180.0f})
+        ui_temp_graph_update_series(graph, s, t);
+    lv_refr_now(nullptr);
+    REQUIRE(graph->gradient_cache_buf != nullptr);
+
+    lv_obj_set_hidden(holder, true);
+    lv_refr_now(nullptr);
+    CHECK(graph->gradient_cache_buf == nullptr);
+    CHECK(lv_image_get_src(graph->gradient_canvas) == nullptr);
+
+    lv_obj_set_hidden(holder, false);
+    lv_refr_now(nullptr);
+    REQUIRE(graph->gradient_cache_buf != nullptr);
+    CHECK(lv_image_get_src(graph->gradient_canvas) == graph->gradient_cache_buf);
+    CHECK_FALSE(ui_temp_graph_gradient_cache_is_dirty(graph));
+    ui_temp_graph_destroy(graph);
+}
+
 namespace {
 int g_invalid_image_src_logs = 0;
 void count_invalid_image_src(lv_log_level_t level, const char* buf) {

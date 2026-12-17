@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -93,6 +94,19 @@ constexpr size_t kNoBodyLimit = SIZE_MAX;
 HttpResponsePtr trusted_request(const HttpRequestPtr& req, TransferFailure* failure = nullptr,
                                 size_t max_body_bytes = kNoBodyLimit);
 
+/// Keeps the verifying context alive for a flow of several requests (an update check,
+/// a download with a mirror to fall back on), so the CA store loads once for all of
+/// them instead of once per request. Any thread; the context goes with the last holder.
+class TrustSession {
+  public:
+    TrustSession();
+    TrustSession(const TrustSession&) = delete;
+    TrustSession& operator=(const TrustSession&) = delete;
+
+  private:
+    std::shared_ptr<void> lease_;
+};
+
 /// How long a trusted_download() response may go without a byte before it fails.
 constexpr int kDownloadIdleTimeoutMs = 60 * 1000;
 
@@ -121,6 +135,28 @@ size_t trusted_download(const std::string& url, const std::string& path,
                         TransferFailure* failure = nullptr, TransferCancel* cancel = nullptr);
 
 namespace detail {
+/// One verifying context shared by the requests in flight, freed when the last of them
+/// drops its lease and built again by the next acquire(). Safe from any thread.
+class SharedCtx {
+  public:
+    using Factory = std::function<void*()>;
+    explicit SharedCtx(Factory build);
+
+    /// The live context, or a new one from the factory. Null when the factory gives null.
+    std::shared_ptr<void> acquire();
+    /// How many contexts the factory has built.
+    int builds() const;
+
+  private:
+    mutable std::mutex mutex_;
+    Factory build_;
+    std::weak_ptr<void> live_;
+    int builds_ = 0;
+};
+
+/// How many verifying contexts trusted_request() / trusted_download() have built.
+int trusted_ctx_builds();
+
 /// `location` from a redirect response, resolved against the URL that returned it.
 std::string resolve_location(const std::string& current_url, const std::string& location);
 
