@@ -47,11 +47,16 @@ std::string FilamentMapper::klipper_tool_label(const AvailableSlot& slot) {
     return names[static_cast<size_t>(index)];
 }
 
+std::string FilamentMapper::slot_name(const AvailableSlot& slot) {
+    std::string tool = klipper_tool_label(slot);
+    if (!tool.empty()) {
+        return tool;
+    }
+    return helix::ui::lane_label(slot.noun, slot.unit_display_name, slot.local_slot_index);
+}
+
 std::string FilamentMapper::format_slot_label(const AvailableSlot& slot) {
-    const std::string tool = klipper_tool_label(slot);
-    std::string label = !tool.empty() ? tool
-                                      : helix::ui::lane_label(slot.noun, slot.unit_display_name,
-                                                              slot.local_slot_index);
+    std::string label = slot_name(slot);
 
     const char* material_str = nullptr;
     if (slot.is_empty) {

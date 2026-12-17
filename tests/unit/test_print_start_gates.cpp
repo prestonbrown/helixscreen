@@ -8,10 +8,13 @@
 
 #include "../lvgl_test_fixture.h"
 #include "ams_types.h"
+#include "app_globals.h"
 #include "filament_mapper.h"
 #include "lvgl/src/others/translation/lv_translation.h"
 #include "moonraker_types.h"
 #include "print_start_checks.h"
+#include "printer_discovery.h"
+#include "printer_state.h"
 #include "translation_loader.h"
 
 #include <algorithm>
@@ -1223,6 +1226,31 @@ TEST_CASE("insufficient_lane_weights_in: warns when the mapped lane is short",
     CHECK(shortfalls[0].mapped_slot == 1);
     CHECK(shortfalls[0].remaining_g == 65.0f);
     CHECK(shortfalls[0].needed_g > 860.0f);
+}
+
+TEST_CASE(
+    "insufficient_lane_weights_in: a klipper-toolchanger tool is named as the picker names it",
+    "[print-start][gate-pipeline][2297]") {
+    auto& ps = get_printer_state();
+    const PrinterDiscovery saved = ps.get_discovery();
+    struct HardwareReset {
+        PrinterState& ps;
+        const PrinterDiscovery& saved;
+        ~HardwareReset() {
+            ps.set_hardware(saved);
+        }
+    } reset{ps, saved};
+    PrinterDiscovery hw;
+    hw.parse_objects(nlohmann::json{"toolchanger", "tool T0", "tool T2", "extruder", "extruder1"});
+    hw.parse_configured_tool_numbers(
+        nlohmann::json{{"tool t0", {{"tool_number", 0}}}, {"tool t2", {{"tool_number", 2}}}});
+    ps.set_hardware(hw);
+
+    auto ctx = orca_ctx(/*slot=*/1, /*remaining=*/65.0f);
+    ctx.available_slots[0].noun = helix::ui::LaneNoun::Tool;
+    const auto shortfalls = insufficient_lane_weights_in(ctx);
+    REQUIRE(shortfalls.size() == 1);
+    CHECK(shortfalls[0].lane_name == "T2");
 }
 
 TEST_CASE("insufficient_lane_weights_in: silent once remapped to a full lane",
