@@ -82,6 +82,10 @@ Watch its log for `: FAIL in|: TIMEOUT in` and report a failed stage the moment 
 step: `make land-gate STAGES=<step>` reruns just it on the same clean HEAD. Stages and stamps:
 `tests/CLAUDE.md`, `scripts/CLAUDE.md`.
 
+Before `land-main` on a train, read the train's esp32-build "Size budget gate" log (it runs on
+`train/**` pushes): the `esp32 size delta` line and any WARNING. +16 KB fails the job unless a
+commit in the batch carries a `Size: <reason>` trailer.
+
 ## Sharing the tree with other sessions
 
 The manual behind these rules (helix-claim, the hooks, reading a tree mid-merge):
