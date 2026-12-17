@@ -2876,14 +2876,98 @@ def test_a_filter_asked_for_that_matches_no_case_is_still_refused(tmp_path):
 # A run is sized to its change and its measured build
 
 RUN_COST_RECORD = Path("build/mutate-run-cost.json")
+DEFAULT_KEY = ("~[.]~[slow]", "", "")
 
 
-def test_a_projection_is_setup_plus_the_hunks_shared_among_the_workers():
-    # 600s + 10 hunks x 180s / 2 workers = 1500s
-    assert md.projection_secs(600, 10, 180, 2) == 1500
-    assert md.projection_secs(300, 7, 90, 3) == 510
-    assert md.format_projection(600, 10, 180, 2) == \
-        "projection: ~25m (setup ~10m + 10 hunks x 180s / 2 workers)"
+def _entry(secs, at=1000.0, workers=2):
+    return {"secs": secs, "at": at, "workers": workers}
+
+
+def _record(setup=None, kinds=None):
+    return {"setup": setup, "kinds": kinds or {}}
+
+
+def test_a_hunk_costs_like_the_suites_and_filter_that_judge_it():
+    kind = lambda suites, key: md.hunk_kind(suites, key, DEFAULT_KEY)  # noqa: E731
+    assert kind(("catch2",), ("[feat]", "", "")) == "catch2-filtered"
+    assert kind(("catch2",), DEFAULT_KEY) == "catch2-whole"
+    assert kind(("bats", "pytest"), (DEFAULT_KEY[0], "tests/shell/a.bats", "")) == "bats"
+    assert kind(("bats", "pytest"), (DEFAULT_KEY[0], "", "tests/python/test_a.py")) == "pytest"
+    assert kind(("bats", "pytest"), (DEFAULT_KEY[0], "", "")) == "bats+pytest"
+    assert kind(("bats", "pytest"), (DEFAULT_KEY[0], "a.bats", "test_a.py")) == "bats+pytest"
+
+
+def test_a_projection_is_setup_baselines_and_each_kind_shared_among_the_workers():
+    record = _record(_entry(600, at=5000), {"catch2-filtered": _entry(120, at=2000),
+                                            "bats": _entry(30, at=4000)})
+    counts = {"catch2-filtered": 6, "bats": 4}
+    # 600 setup + 6 x 120 / 2 + 4 x 30 / 2 = 1020s
+    assert md.project_run(record, counts, 2)["total"] == 1020
+    p = md.project_run(record, counts, 2, baseline_secs=120)
+    assert p["total"] == 1140 and p["oldest"] == 2000
+    assert md.format_projection(p, 2, now=2000 + 3 * 3600) == (
+        "projection: ~19m (setup ~10m + baselines ~2m + 4 bats x 30s + "
+        "6 catch2-filtered x 120s, over 2 workers; measured 3h ago)")
+
+
+def test_a_kind_with_no_recorded_cost_is_named_and_adds_nothing():
+    record = _record(_entry(600), {"bats": _entry(30)})
+    p = md.project_run(record, {"bats": 4, "pytest": 2}, 2)
+    assert p["total"] == 660 and p["unmeasured"] == {"pytest": 2}
+    text = md.format_projection(p, 2, now=1000.0)
+    assert text.startswith("projection: ~11m at least (")
+    assert text.endswith("; no cost recorded yet for pytest (2 hunk(s))")
+
+
+def test_a_run_is_refused_only_when_every_kind_in_it_has_a_cost_and_the_total_is_over():
+    covered = _record(_entry(600), {"catch2-whole": _entry(7200)})
+    over = md.project_run(covered, {"catch2-whole": 1}, 1)            # 7800s
+    assert "over the 120-minute ceiling" in md.start_refusal(over, 1, 120)
+    for flag in ("--only", "--tests-for", "--ignore-projection", "--release"):
+        assert flag in md.start_refusal(over, 1, 120)
+    assert md.start_refusal(md.project_run(covered, {"catch2-whole": 1, "bats": 3}, 1), 1, 120) == ""
+    assert md.start_refusal(md.project_run(covered, {"catch2-whole": 1}, 4), 4, 240) == ""
+    assert md.start_refusal(md.project_run(_record(_entry(7200)), {}, 1), 1, 120) == ""
+
+
+def test_a_projection_just_over_the_ceiling_never_reads_as_the_ceiling():
+    p = md.project_run(_record(_entry(7200.6)), {}, 1)
+    assert md.projection_minutes(p) == 121
+    assert "~121m" in md.start_refusal(p, 1, 120)
+    assert md.projection_minutes(md.project_run(_record(_entry(7200)), {}, 1)) == 120
+
+
+def test_the_run_cost_record_keeps_each_entry_with_when_and_how_many_workers(tmp_path):
+    (tmp_path / "build").mkdir()
+    assert md.read_run_cost(tmp_path) == {"setup": None, "kinds": {}}
+    md.write_run_cost(tmp_path, 3, setup_secs=120.04, kind_secs={"bats": 30.0}, now=500.0)
+    assert md.read_run_cost(tmp_path) == {
+        "setup": _entry(120.0, 500.0, 3), "kinds": {"bats": _entry(30.0, 500.0, 3)}}
+    md.write_run_cost(tmp_path, 1, kind_secs={"pytest": 9.0}, now=900.0)
+    kept = md.read_run_cost(tmp_path)
+    assert kept["setup"] == _entry(120.0, 500.0, 3)
+    assert kept["kinds"] == {"bats": _entry(30.0, 500.0, 3), "pytest": _entry(9.0, 900.0, 1)}
+    assert not (tmp_path / "build" / "mutate-run-cost.json.tmp").exists()
+
+
+def test_a_setup_measured_as_a_lower_bound_never_lowers_the_kept_one(tmp_path):
+    (tmp_path / "build").mkdir()
+    md.write_run_cost(tmp_path, 1, setup_secs=900.0, now=1.0)
+    md.write_run_cost(tmp_path, 1, setup_secs=40.0, at_least=True, now=2.0)
+    assert md.read_run_cost(tmp_path)["setup"]["secs"] == 900.0
+    md.write_run_cost(tmp_path, 1, setup_secs=2000.0, at_least=True, now=3.0)
+    assert md.read_run_cost(tmp_path)["setup"] == _entry(2000.0, 3.0, 1)
+    md.write_run_cost(tmp_path, 1, setup_secs=40.0, now=4.0)      # a finished run replaces it
+    assert md.read_run_cost(tmp_path)["setup"]["secs"] == 40.0
+
+
+def test_a_kinds_pace_is_its_own_median_then_the_kept_cost_then_the_overall_median():
+    kept = _record(None, {"bats": _entry(33.0)})
+    samples = {"catch2-whole": [10.0, 30.0, 20.0], "pytest": [99.0]}
+    assert md.pace_cost("catch2-whole", samples, kept, 5.0) == 20.0
+    assert md.pace_cost("bats", samples, kept, 5.0) == 33.0
+    assert md.pace_cost("pytest", samples, kept, 5.0) == 5.0
+    assert md.pace_cost("other", samples, kept, 5.0) == 5.0
 
 
 def test_the_hunks_a_cap_leaves_out_follow_the_measured_pace():
@@ -2897,36 +2981,53 @@ def test_a_median_is_trusted_after_two_hunks_a_worker_and_never_under_four():
     assert [md.trusted_hunk_count(w) for w in (1, 2, 3, 6)] == [4, 4, 6, 12]
 
 
-def test_the_run_cost_record_round_trips_and_keeps_a_field_a_run_did_not_measure(tmp_path):
-    (tmp_path / "build").mkdir()
-    assert md.read_run_cost(tmp_path) == {}
-    md.write_run_cost(tmp_path, setup_secs=120.04, hunk_secs=30.0)
-    assert md.read_run_cost(tmp_path) == {"setup_secs": 120.0, "hunk_secs": 30.0}
-    md.write_run_cost(tmp_path, setup_secs=90.0)
-    assert md.read_run_cost(tmp_path) == {"setup_secs": 90.0, "hunk_secs": 30.0}
-    assert not (tmp_path / "build" / "mutate-run-cost.json.tmp").exists()
+def test_an_age_reads_in_the_largest_whole_unit():
+    assert [md.format_age(s) for s in (90, 7200, 3 * 86400)] == ["2m", "2h", "3d"]
 
 
-def _seed_run_cost(work, setup_secs, hunk_secs):
-    (work / RUN_COST_RECORD).write_text(json.dumps({"setup_secs": setup_secs, "hunk_secs": hunk_secs}))
+def _seed_run_cost(work, setup=None, kinds=None):
+    (work / RUN_COST_RECORD).write_text(json.dumps({
+        "setup": setup, "kinds": kinds or {}}))
+
+
+def _kept(work):
+    return json.loads((work / RUN_COST_RECORD).read_text())
 
 
 def test_a_run_whose_projection_passes_the_ceiling_is_refused_before_it_builds(tmp_path):
     work = _fixture(tmp_path)
-    _seed_run_cost(work, 600, 7200)     # 600s + 1 hunk x 7200s = 130m, over 120m
+    _seed_run_cost(work, _entry(600), {"catch2-whole": _entry(7200)})   # 130m
     r = _mutate(work, "--base", "main", "--no-record")
     assert r.returncode == 2, r.stdout
-    assert "projection: ~130m (setup ~10m + 1 hunks x 7200s / 1 workers)" in r.stdout
-    assert "--release" in r.stdout and "--only" in r.stdout
+    assert "projection: ~130m (setup ~10m + 1 catch2-whole x 7200s, over 1 workers; measured" in r.stdout
+    assert "--ignore-projection" in r.stdout and "--only" in r.stdout
     assert "baseline: build" not in r.stdout
+
+
+def test_ignoring_the_projection_runs_it_under_the_cap(tmp_path):
+    work = _fixture(tmp_path)
+    _seed_run_cost(work, _entry(600), {"catch2-whole": _entry(7200)})
+    r = _mutate(work, "--base", "main", "--no-record", "--ignore-projection")
+    assert r.returncode == 0, r.stdout
+    assert "projection: ~130m" in r.stdout
+    assert "past --max-minutes 120" in r.stdout
 
 
 def test_a_release_run_is_not_refused_for_its_projection(tmp_path):
     work = _fixture(tmp_path)
-    _seed_run_cost(work, 600, 7200)
+    _seed_run_cost(work, _entry(600), {"catch2-whole": _entry(7200)})
     r = _mutate(work, "--base", "main", "--no-record", "--release", "--max-minutes", "0")
     assert r.returncode == 0, r.stdout
     assert "projection: ~130m" in r.stdout
+
+
+def test_a_record_that_misses_a_kind_in_the_run_projects_in_part_and_runs(tmp_path):
+    work = _fixture(tmp_path)
+    _seed_run_cost(work, _entry(600), {"bats": _entry(99999)})
+    r = _mutate(work, "--base", "main", "--no-record")
+    assert r.returncode == 0, r.stdout
+    assert "projection: ~10m at least" in r.stdout
+    assert "no cost recorded yet for catch2-whole (1 hunk(s))" in r.stdout
 
 
 def test_a_run_with_no_record_says_so_and_runs(tmp_path):
@@ -2936,18 +3037,52 @@ def test_a_run_with_no_record_says_so_and_runs(tmp_path):
     assert "projection: none yet" in r.stdout
 
 
-def test_a_projection_under_the_ceiling_prints_and_runs(tmp_path):
+def test_a_projection_past_the_runs_own_cap_but_under_the_ceiling_warns_once(tmp_path):
     work = _fixture(tmp_path)
-    _seed_run_cost(work, 600, 3000)     # 600s + 3000s = 60m
-    r = _mutate(work, "--base", "main", "--no-record")
+    _seed_run_cost(work, _entry(0), {"catch2-whole": _entry(3000)})     # 50m
+    r = _mutate(work, "--base", "main", "--no-record", "--max-minutes", "30")
     assert r.returncode == 0, r.stdout
-    assert "projection: ~60m (setup ~10m + 1 hunks x 3000s / 1 workers)" in r.stdout
+    assert r.stdout.count("warning: the projection (~50m) is past --max-minutes 30") == 1
+    quiet = _mutate(work, "--base", "main", "--no-record", "--max-minutes", "60")
+    assert "warning: the projection" not in quiet.stdout
 
 
-def test_a_run_keeps_its_setup_and_leaves_a_median_it_cannot_trust_unset(tmp_path):
+def test_a_run_keeps_its_setup_and_a_kind_only_once_two_hunks_of_it_were_judged(tmp_path):
     work = _fixture(tmp_path)
     r = _mutate(work, "--base", "main", "--no-record")
     assert r.returncode == 0, r.stdout
-    kept = json.loads((work / RUN_COST_RECORD).read_text())
-    assert 0 <= kept["setup_secs"] < 60, kept
-    assert "hunk_secs" not in kept, kept     # one judged hunk is under the four needed
+    kept = _kept(work)
+    assert 0 <= kept["setup"]["secs"] < 60 and kept["setup"]["workers"] == 1, kept
+    assert kept["kinds"] == {}, kept         # one judged hunk is under the two needed
+
+
+@linux_only
+def test_two_judged_hunks_of_a_kind_are_kept_as_that_kinds_cost(tmp_path):
+    work, base = _two_hunk_fixture(tmp_path, FAST_MAKEFILE)
+    r = _pool(work, "--base", base, "--tests-for", "src/*=[feat]", "--no-record")
+    assert "2 hunk(s) mutated" in r.stdout, r.stdout     # one is killed, one survives: both judged
+    kept = _kept(work)
+    assert list(kept["kinds"]) == ["catch2-filtered"], kept
+    assert 0 < kept["kinds"]["catch2-filtered"]["secs"] < 60 and kept["kinds"]["catch2-filtered"]["workers"] == 2
+
+
+@linux_only
+def test_hunks_whose_baseline_was_refused_never_enter_the_kept_cost(tmp_path):
+    work, base = _two_hunk_fixture(tmp_path, FAST_MAKEFILE)
+    _seed_baseline(work, key="catch2 shards=1 [feat]")
+    r = _pool(work, "--base", base, "--tests-for", "src/*=[feat]", "--no-record")
+    assert r.returncode == 3, r.stdout
+    assert len(re.findall("INCONCLUSIVE  <--", r.stdout)) == 2, r.stdout
+    assert _kept(work)["kinds"] == {}
+
+
+def test_a_run_cut_off_in_its_baseline_keeps_its_setup_as_a_lower_bound(tmp_path):
+    work = _fixture(tmp_path)
+    (work / "build" / "bin" / "helix-tests").write_text(SLOW_BASELINE_SUITE)
+    first = _mutate(work, "--base", "main", "--max-minutes", "0.05")
+    assert first.returncode == 3 and "during the baseline" in first.stdout, first.stdout
+    assert _kept(work)["setup"]["secs"] > 0
+    _seed_run_cost(work, _entry(9999.0))
+    again = _mutate(work, "--base", "main", "--max-minutes", "0.05")
+    assert again.returncode == 3, again.stdout
+    assert _kept(work)["setup"]["secs"] == 9999.0

@@ -196,16 +196,29 @@
 # BOUNDS
 #
 # A run is sized to its change and its measured build, under a hard ceiling of
-# MERGE_MAX_MINUTES (2 hours). Each run keeps its setup (run start to the first
-# mutant starting) and its per-hunk cost (the median wall seconds one worker
-# spends on a judged hunk) in build/mutate-run-cost.json. With that record the
-# next run prints `projection: ~Xm (setup ~Am + N hunks x Bs / W workers)` before
-# it builds, and a merge-path run whose projection exceeds the ceiling is refused
-# (exit 2) with the fix: narrow it, or --release. During the run, once
-# max(4, 2 per worker) hunks are judged, one warning line says when the measured
-# pace will pass the cap and about how many hunks will be left. A run split into
-# serial groups projects and records nothing; each group child is capped by what
-# is left.
+# MERGE_MAX_MINUTES (2 hours). Each run keeps, in build/mutate-run-cost.json, its
+# setup (run start to the first mutant starting; time at the --max-hunks prompt is
+# not setup) and, per kind of hunk (catch2-filtered, catch2-whole, bats, pytest, or
+# a mix), the median wall seconds one worker spent on a judged hunk, each with when
+# it was measured and how many workers ran. A kind is kept once two of its hunks
+# were judged. A hunk that never ran its suites (its baseline was refused) is not a
+# sample, and a hunk is timed from the moment its baseline is in hand; a [slow]
+# companion baseline is taken inside the first hunk that needs it, so it stays in
+# that hunk's time. A run cut off before its first mutant keeps its setup as a
+# lower bound, never below what was kept.
+#
+# Before it builds, a run prints `projection: ~Xm (setup + baselines + each kind's
+# hunks x seconds, over W workers; measured <age> ago)`: the kept setup, the kept
+# seconds of the per-filter baselines a pooled run still has to establish, and each
+# kind's hunks shared among the workers. A kind with no recorded cost adds nothing
+# and is named. A merge-path run whose projection exceeds the ceiling is refused
+# (exit 2) only when every kind in it has a recorded cost: narrow it (--only,
+# --tests-for), run it anyway under the cap with --ignore-projection, or lift the
+# ceiling with --release. A projection past the --max-minutes actually passed prints
+# one warning line. During the run, once max(4, 2 per worker) hunks are judged, one
+# line says when the measured pace passes the cap and about how many hunks will be
+# left. A run split into serial groups projects and records nothing; each group
+# child is capped by what is left.
 #
 # --max-minutes (default 120, the most the merge path accepts; 0 for none, with
 # --release) caps the whole run, baseline included.
@@ -253,6 +266,7 @@ import contextlib
 import copy
 import io
 import json
+import math
 import os
 import re
 import select
@@ -1846,52 +1860,140 @@ def write_baseline_record(root, key, secs, at_least=False):
 
 
 RUN_COST_RECORD = 'build/mutate-run-cost.json'
-# Judged hunks needed before a median per-hunk cost is trusted, whether to keep it
-# in the record or to project a finish from it mid-run: at least this many, and at
-# least TRUST_PER_WORKER for each worker.
+# Judged hunks of one kind a run needs before it keeps that kind's cost.
+KIND_MIN_SAMPLES = 2
+# Judged hunks needed before a run projects its own finish from them: at least
+# this many, and at least TRUST_PER_WORKER for each worker.
 TRUST_MIN_HUNKS = 4
 TRUST_PER_WORKER = 2
 
 
+def hunk_kind(suites, key, default_key):
+    """What a hunk costs like: the suites that judge it, and for Catch2 whether its
+    filter is the whole suite. `key` is its (Catch2 filter, bats, pytest) key."""
+    parts = []
+    if 'catch2' in suites:
+        parts.append('catch2-whole' if key[0] == default_key[0] else 'catch2-filtered')
+    if 'bats' in suites and (key[1] or not key[2]):
+        parts.append('bats')
+    if 'pytest' in suites and (key[2] or not key[1]):
+        parts.append('pytest')
+    return '+'.join(parts)
+
+
+def _cost_entry(v):
+    if (isinstance(v, dict) and isinstance(v.get('secs'), (int, float)) and v['secs'] >= 0
+            and isinstance(v.get('at'), (int, float))):
+        return {'secs': float(v['secs']), 'at': float(v['at']),
+                'workers': int(v['workers']) if isinstance(v.get('workers'), int) else 1}
+    return None
+
+
 def read_run_cost(root):
-    """{'setup_secs': float, 'hunk_secs': float} kept by earlier runs in this
-    checkout; a field no run has measured is absent."""
+    """{'setup': entry or None, 'kinds': {kind: entry}} kept by earlier runs in this
+    checkout; an entry is {'secs', 'at' (epoch), 'workers'}: what was measured, when,
+    and with how many workers at once."""
+    out = {'setup': None, 'kinds': {}}
     try:
         data = json.loads((root / RUN_COST_RECORD).read_text())
     except (OSError, ValueError):
-        return {}
+        return out
     if not isinstance(data, dict):
-        return {}
-    return {k: float(data[k]) for k in ('setup_secs', 'hunk_secs')
-            if isinstance(data.get(k), (int, float)) and data[k] >= 0}
+        return out
+    out['setup'] = _cost_entry(data.get('setup'))
+    kinds = data.get('kinds')
+    for k, v in (kinds.items() if isinstance(kinds, dict) else ()):
+        if _cost_entry(v):
+            out['kinds'][k] = _cost_entry(v)
+    return out
 
 
-def write_run_cost(root, setup_secs=None, hunk_secs=None):
+def write_run_cost(root, workers, setup_secs=None, kind_secs=None, at_least=False, now=None):
     """Keep what a run measured: its setup (run start to the first mutant starting)
-    and its per-hunk cost (the median wall seconds one worker spent on a judged
-    hunk). A field the run did not measure keeps its earlier value."""
-    data = read_run_cost(root)
-    for key, value in (('setup_secs', setup_secs), ('hunk_secs', hunk_secs)):
-        if value is not None:
-            data[key] = round(value, 1)
-    _write_json_atomic(root / RUN_COST_RECORD, data)
+    and each kind's per-hunk cost (the median wall seconds one worker spent on a
+    judged hunk). What the run did not measure keeps its earlier entry. `at_least`:
+    `setup_secs` is a lower bound, which never lowers the kept time."""
+    now = time.time() if now is None else now
+    with _RUN_COST_LOCK:
+        data = read_run_cost(root)
+        if setup_secs is not None:
+            kept = data['setup']['secs'] if data['setup'] else 0
+            secs = max(kept, setup_secs) if at_least else setup_secs
+            data['setup'] = {'secs': round(secs, 1), 'at': now, 'workers': workers}
+        for kind, secs in (kind_secs or {}).items():
+            data['kinds'][kind] = {'secs': round(secs, 1), 'at': now, 'workers': workers}
+        _write_json_atomic(root / RUN_COST_RECORD, data)
 
 
 def trusted_hunk_count(workers):
-    """How many judged hunks make their median worth projecting from."""
+    """How many judged hunks make a run's own pace worth projecting from."""
     return max(TRUST_MIN_HUNKS, TRUST_PER_WORKER * workers)
 
 
-def projection_secs(setup_secs, hunks, hunk_secs, workers):
-    """Wall seconds a run takes: its setup, then `hunks` at `hunk_secs` each, `workers` at once."""
-    return setup_secs + hunks * hunk_secs / max(workers, 1)
+def format_age(secs):
+    """'5m', '3h' or '2d': how long ago a cost was measured."""
+    secs = max(secs, 0)
+    if secs < 3600:
+        return f'{secs / 60:.0f}m'
+    if secs < 86400:
+        return f'{secs / 3600:.0f}h'
+    return f'{secs / 86400:.0f}d'
 
 
-def format_projection(setup_secs, hunks, hunk_secs, workers):
+def project_run(record, counts, workers, baseline_secs=0.0):
+    """The projection of a run with `counts` hunks of each kind, `workers` at once:
+    {'total' (wall seconds), 'setup', 'baselines', 'parts': [(kind, n, secs)],
+    'unmeasured': {kind: n}, 'oldest' (epoch of the oldest cost used, or None)}.
+    Kinds with no recorded cost add nothing and are named in 'unmeasured'."""
+    setup = record['setup']['secs'] if record['setup'] else 0.0
+    parts, unmeasured, stamps = [], {}, [record['setup']['at']] if record['setup'] else []
+    hunk_total = 0.0
+    for kind in sorted(counts):
+        entry = record['kinds'].get(kind)
+        if entry is None:
+            unmeasured[kind] = counts[kind]
+            continue
+        parts.append((kind, counts[kind], entry['secs']))
+        stamps.append(entry['at'])
+        hunk_total += counts[kind] * entry['secs'] / max(workers, 1)
+    return {'total': setup + baseline_secs + hunk_total, 'setup': setup,
+            'baselines': baseline_secs, 'parts': parts, 'unmeasured': unmeasured,
+            'oldest': min(stamps) if stamps else None}
+
+
+def projection_minutes(projection):
+    """Whole minutes, rounded up, so a run over the ceiling never reads as at it."""
+    return math.ceil(projection['total'] / 60 - 1e-9)
+
+
+def format_projection(projection, workers, now=None):
     """The line printed before a run builds anything."""
-    total = projection_secs(setup_secs, hunks, hunk_secs, workers)
-    return (f'projection: ~{total / 60:.0f}m (setup ~{setup_secs / 60:.0f}m + '
-            f'{hunks} hunks x {hunk_secs:.0f}s / {workers} workers)')
+    now = time.time() if now is None else now
+    pieces = [f'setup ~{projection["setup"] / 60:.0f}m']
+    if projection['baselines'] >= 30:
+        pieces.append(f'baselines ~{projection["baselines"] / 60:.0f}m')
+    pieces += [f'{n} {kind} x {secs:.0f}s' for kind, n, secs in projection['parts']]
+    tail = f' over {workers} workers'
+    if projection['oldest'] is not None:
+        tail += f'; measured {format_age(now - projection["oldest"])} ago'
+    partial = projection['unmeasured']
+    text = (f'projection: ~{projection_minutes(projection)}m'
+            f'{" at least" if partial else ""} ({" + ".join(pieces)},{tail})')
+    if partial:
+        text += ('; no cost recorded yet for ' +
+                 ', '.join(f'{kind} ({n} hunk(s))' for kind, n in sorted(partial.items())))
+    return text
+
+
+def start_refusal(projection, workers, ceiling_minutes, now=None):
+    """The text refusing a run whose projection exceeds the ceiling, or '' when it
+    fits or the record does not cover every kind of hunk in the run."""
+    if projection['unmeasured'] or projection['total'] <= ceiling_minutes * 60:
+        return ''
+    return (f'{format_projection(projection, workers, now)} is over the '
+            f'{ceiling_minutes:g}-minute ceiling of a merge-path run. Narrow it (--only, '
+            f'--tests-for), pass --ignore-projection to run it anyway under the cap, or '
+            f'--release for a release check.')
 
 
 def hunks_left_at_cap(elapsed_secs, remaining, hunk_secs, workers, cap_secs):
@@ -1902,30 +2004,45 @@ def hunks_left_at_cap(elapsed_secs, remaining, hunk_secs, workers, cap_secs):
     return max(remaining - reachable, 0)
 
 
-def start_refusal(root, hunks, workers, ceiling_minutes):
-    """The text refusing a run whose projection from the kept cost exceeds the
-    ceiling, or '' when it fits or no run has measured both costs yet."""
-    kept = read_run_cost(root)
-    if 'setup_secs' not in kept or 'hunk_secs' not in kept:
-        return ''
-    total = projection_secs(kept['setup_secs'], hunks, kept['hunk_secs'], workers)
-    if total <= ceiling_minutes * 60:
-        return ''
-    return (f'{format_projection(kept["setup_secs"], hunks, kept["hunk_secs"], workers)} '
-            f'is over the {ceiling_minutes:g}-minute ceiling of a merge-path run. Narrow it '
-            f'(--only, --tests-for), or pass --release for a release check.')
+def pace_cost(kind, samples, kept, overall):
+    """Per-hunk seconds to project a kind of hunk by mid-run: this run's median for
+    it, else the kept cost, else the median of everything judged so far."""
+    own = samples.get(kind, ())
+    if len(own) >= KIND_MIN_SAMPLES:
+        return statistics.median(own)
+    if kind in kept['kinds']:
+        return kept['kinds'][kind]['secs']
+    return overall
+
+
+def baseline_secs_to_establish(root, args, needed):
+    """Seconds an earlier run here kept for each baseline in `needed`, {(Catch2
+    filter, bats, pytest): suites}, that this run still has to establish."""
+    kept = read_baseline_record(root)
+    total = 0.0
+    for (filt, shell, python), suites in needed.items():
+        probe = copy.copy(args)
+        probe.tests, probe.shell_tests, probe.python_tests = filt, shell, python
+        total += sum(kept.get(baseline_record_key(suite, probe), {}).get('secs', 0.0)
+                     for suite in suites)
+    return total
 
 
 def record_run_cost(root, started, workers):
-    """Keep this run's setup and, once enough hunks were judged to trust their
-    median, its per-hunk cost (wall seconds one worker spent on a hunk)."""
+    """Keep this run's setup and, for each kind with enough judged hunks, its median."""
     with _RUN_COST_LOCK:
-        began, sample = RUN_STATE.first_mutant_at, list(RUN_STATE.hunk_secs)
+        began = RUN_STATE.first_mutant_at
+        samples = {k: list(v) for k, v in RUN_STATE.hunk_secs.items()}
     if began is None:
         return
-    trusted = len(sample) >= trusted_hunk_count(workers)
-    write_run_cost(root, setup_secs=began - started,
-                   hunk_secs=statistics.median(sample) if trusted else None)
+    write_run_cost(root, workers, setup_secs=began - started,
+                   kind_secs={k: statistics.median(v) for k, v in samples.items()
+                              if len(v) >= KIND_MIN_SAMPLES})
+
+
+def record_setup_floor(root, started, workers):
+    """A run cut off before its first mutant: what it spent is a lower bound on setup."""
+    write_run_cost(root, workers, setup_secs=time.monotonic() - started, at_least=True)
 
 
 def check_baseline_affordable(root, suite, args):
@@ -2229,8 +2346,11 @@ class _RunState:
     stopping = False
     # time.monotonic() when the first mutant began, and each judged hunk's wall seconds.
     first_mutant_at = None
-    hunk_secs = []
     projection_warned = False
+
+    def __init__(self):
+        # Per kind of hunk: each judged hunk's wall seconds.
+        self.hunk_secs = {}
     # Assertions this run stopped trusting; a group child leaves them in a file too.
     flaky_sites = set()
     flaky_file = None
@@ -2247,9 +2367,9 @@ def note_mutant_started():
             RUN_STATE.first_mutant_at = time.monotonic()
 
 
-def note_hunk_judged(secs):
+def note_hunk_judged(kind, secs):
     with _RUN_COST_LOCK:
-        RUN_STATE.hunk_secs.append(secs)
+        RUN_STATE.hunk_secs.setdefault(kind, []).append(secs)
 
 
 def set_flaky_aside(plan, sites):
@@ -4073,10 +4193,13 @@ def remove_worker_trees(trees):
 
 
 def run_parallel(trees, mutable, verdict_of, args, log, pristine, stop_why, progress,
-                 baselines=None):
+                 baselines=None, kind_of=None):
     """(results, unexamined, stop_reason, judged_by), one worker per tree.
 
     `baselines` (FilterBaselines) gives each hunk the suites of its own filter.
+    `kind_of(hunk)` names what a hunk costs like; only a hunk that ran its suites
+    has its wall time kept, counted from the moment its baseline is in hand (a
+    [slow] companion baseline, taken inside the hunk, is part of it).
     """
     lock = threading.Lock()
     queue = list(enumerate(mutable))
@@ -4103,7 +4226,7 @@ def run_parallel(trees, mutable, verdict_of, args, log, pristine, stop_why, prog
                 tok = None
                 buf = io.StringIO()
                 note_mutant_started()
-                hunk_began = time.monotonic()
+                hunk_began, ran = None, False
                 _thread_state.notes = []
                 try:
                     tok = JOBS.take_base(halted)
@@ -4113,8 +4236,10 @@ def run_parallel(trees, mutable, verdict_of, args, log, pristine, stop_why, prog
                             tree.suites.wider = baselines.wider_for(h, plan, tree.root, buf)
                             tree.suites.slow = baselines.slow_for(h, plan)
                         tree.suites.log = buf
+                        hunk_began = time.monotonic()
                         verdict, note_, _built = mutate_hunk(
                             tree.root, tree.guard, tree.suites, h, plan, args, buf)
+                        ran = True
                     except BaselineRefused as e:
                         verdict, note_ = 'inconclusive', f'no baseline to judge it by: {e}'
                     if RUN_STATE.out_of_time or not verdict:
@@ -4129,7 +4254,8 @@ def run_parallel(trees, mutable, verdict_of, args, log, pristine, stop_why, prog
                     return
                 finally:
                     JOBS.give(tok)
-                note_hunk_judged(time.monotonic() - hunk_began)
+                if ran:
+                    note_hunk_judged(kind_of(h) if kind_of else '', time.monotonic() - hunk_began)
                 with lock:
                     del in_flight[idx]
                     done[idx] = (label, verdict, note_, plan['suites'])
@@ -4191,6 +4317,9 @@ def main():
                          'run here exceeds that is refused before it builds')
     ap.add_argument('--release', action='store_true',
                     help=f'a release check: lifts the {MERGE_MAX_MINUTES:g}-minute ceiling')
+    ap.add_argument('--ignore-projection', action='store_true',
+                    help='run although the projection from the last runs here exceeds the '
+                         f'{MERGE_MAX_MINUTES:g}-minute ceiling; --max-minutes still caps it')
     ap.add_argument('--allow-orphan', action='store_true',
                     help='keep going when the parent process exits (default: stop before '
                          'the next hunk)')
@@ -4577,7 +4706,10 @@ def main():
             print('FAIL: refusing to spend a build per hunk on an unconfirmed base.',
                   file=sys.stderr)
             return 4
-        if input('  Continue anyway? [y/N] ').strip().lower() not in ('y', 'yes'):
+        asked = time.monotonic()
+        answer = input('  Continue anyway? [y/N] ').strip().lower()
+        started += time.monotonic() - asked      # a person's wait is not setup
+        if answer not in ('y', 'yes'):
             return 4
 
     needs_build = any(STRATEGIES[verdict_of[h['file']][1]]['build'] for h in mutable)
@@ -4596,19 +4728,48 @@ def main():
                               uncovered, deferred)
 
     run_workers = max(min(workers, len(mutable)), 1)
+
+    def kind_of(h):
+        path = h['file']
+        return hunk_kind(STRATEGIES[verdict_of[path][1]]['suites'], key_of[path], default_key)
+
+    kind_by_label = {f'{h["file"]}:{h["line"]}': kind_of(h) for h in mutable}
+    kind_counts = {}
+    for kind in kind_by_label.values():
+        kind_counts[kind] = kind_counts.get(kind, 0) + 1
+    kept_costs = read_run_cost(root)
     if not args.group_child:
-        kept = read_run_cost(root)
-        if 'setup_secs' in kept and 'hunk_secs' in kept:
-            print(format_projection(kept['setup_secs'], len(mutable), kept['hunk_secs'],
-                                    run_workers), flush=True)
+        to_establish = {}
+        if pool:
+            # Per-filter baselines are taken inside the run, after the first mutant
+            # starts, so setup does not hold them; the whole suite's is taken first.
+            upfront = (args.tests, '', '')
+            for h in mutable:
+                key = key_of[h['file']]
+                if key != upfront:
+                    to_establish.setdefault(key, set()).update(
+                        STRATEGIES[verdict_of[h['file']][1]]['suites'])
+        projection = project_run(kept_costs, kind_counts, run_workers,
+                                 baseline_secs_to_establish(root, args, to_establish))
+        if kept_costs['setup'] or kept_costs['kinds']:
+            print(format_projection(projection, run_workers), flush=True)
         else:
             print('projection: none yet (no earlier run in this checkout measured its '
-                  'setup and per-hunk cost)', flush=True)
-        if not args.release:
-            refusal = start_refusal(root, len(mutable), run_workers, MERGE_MAX_MINUTES)
-            if refusal:
-                print(f'FAIL: {refusal}', file=sys.stderr)
-                return 2
+                  'setup and per-hunk costs)', flush=True)
+        refusal = '' if args.release or args.ignore_projection else \
+            start_refusal(projection, run_workers, MERGE_MAX_MINUTES)
+        if refusal:
+            print(f'FAIL: {refusal}', file=sys.stderr)
+            return 2
+        cap_secs = args.max_minutes * 60
+        if cap_secs > 0 and projection['total'] > cap_secs:
+            short = hunks_left_at_cap(
+                projection['setup'] + projection['baselines'], len(mutable),
+                sum(n * c for _, n, c in projection['parts']) / max(
+                    sum(n for _, n, _ in projection['parts']), 1), run_workers, cap_secs)
+            print(f'warning: the projection (~{projection_minutes(projection)}m) is past '
+                  f'--max-minutes {args.max_minutes:g}; about {short} of {len(mutable)} '
+                  f'hunk(s) will likely be left UNEXAMINED', flush=True)
 
     if args.max_minutes > 0:
         arm_deadline(args.max_minutes * 60 - (time.monotonic() - started))
@@ -4668,6 +4829,7 @@ def main():
                   f'({trees[0].root.parent}, {time.monotonic() - t0:.0f}s)')
     except BaselineUnaffordable as e:
         disarm_deadline()
+        record_setup_floor(root, started, run_workers)
         print(f'\nbaseline not started: {e}')
         for h in mutable:
             print(f'  UNEXAMINED    {h["file"]}:{h["line"]}')
@@ -4679,6 +4841,7 @@ def main():
         print(f'FAIL: {e}', file=sys.stderr)
         return 2
     except OutOfTime:
+        record_setup_floor(root, started, run_workers)
         out_of_time_report(mutable)
         print(report_incomplete(uncovered, deferred, unexamined=len(mutable),
                                 stop_reason=f'--max-minutes {args.max_minutes:g} reached '
@@ -4705,26 +4868,36 @@ def main():
         eta = f', ~{left / 60:.0f}m left' if done < len(mutable) and left >= 60 else ''
         line = (f'{notes}{verdict_line(verdict, note_)}{where}  '
                 f'[{spent / 60:.0f}m elapsed{eta}{cap_note}]')
-        warning = cap_warning(spent, len(mutable) - done, run_workers, args.max_minutes * 60)
+        warning = cap_warning(spent, label, run_workers, args.max_minutes * 60)
         return f'{line}\n{warning}' if warning else line
 
-    def cap_warning(spent, remaining, workers_, cap_secs):
+    finished = {}                  # kind -> hunks done; progress() calls arrive one at a time
+
+    def cap_warning(spent, label, workers_, cap_secs):
         """The one line saying the measured pace will not finish under the cap, or ''."""
-        if cap_secs <= 0 or RUN_STATE.projection_warned or remaining <= 0:
+        kind = kind_by_label.get(label, '')
+        finished[kind] = finished.get(kind, 0) + 1
+        if cap_secs <= 0 or RUN_STATE.projection_warned:
             return ''
         with _RUN_COST_LOCK:
-            sample = list(RUN_STATE.hunk_secs)
-        if len(sample) < trusted_hunk_count(workers_):
+            samples = {k: list(v) for k, v in RUN_STATE.hunk_secs.items()}
+        judged = [x for v in samples.values() for x in v]
+        if len(judged) < trusted_hunk_count(workers_):
             return ''
-        per_hunk = statistics.median(sample)
-        finish = spent + remaining * per_hunk / workers_
-        if finish <= cap_secs:
+        overall = statistics.median(judged)
+        left = {k: n - finished.get(k, 0) for k, n in kind_counts.items()
+                if n - finished.get(k, 0) > 0}
+        remaining = sum(left.values())
+        pace = {k: pace_cost(k, samples, kept_costs, overall) for k in left}
+        finish = spent + sum(n * pace[k] for k, n in left.items()) / workers_
+        if remaining == 0 or finish <= cap_secs:
             return ''
         RUN_STATE.projection_warned = True
-        short = hunks_left_at_cap(spent, remaining, per_hunk, workers_, cap_secs)
-        return (f'  warning: at {per_hunk:.0f}s per hunk per worker this run finishes at '
-                f'~{finish / 60:.0f}m, past the {cap_secs / 60:g}m cap; about {short} of the '
-                f'{remaining} remaining hunk(s) will likely be left UNEXAMINED')
+        mean = sum(n * pace[k] for k, n in left.items()) / remaining
+        short = hunks_left_at_cap(spent, remaining, mean, workers_, cap_secs)
+        return (f'  warning: at the measured pace this run finishes at '
+                f'~{math.ceil(finish / 60)}m, past the {cap_secs / 60:g}m cap; about {short} of '
+                f'the {remaining} remaining hunk(s) will likely be left UNEXAMINED')
 
     results, judged_by = [], set()
     unexamined, stop_reason, mutated_build = [], '', False
@@ -4732,7 +4905,7 @@ def main():
         if workers > 1:
             results, unexamined, stop_reason, judged_by = run_parallel(
                 trees, mutable, verdict_of, args, log, pristine, stop_why, progress,
-                baselines=baselines)
+                baselines=baselines, kind_of=kind_of)
         else:
             for n, h in enumerate(mutable, 1):
                 stop_reason = stop_why()
@@ -4752,7 +4925,7 @@ def main():
                     print('stopped (--max-minutes)')
                     unexamined, stop_reason = mutable[n - 1:], stop_why()
                     break
-                note_hunk_judged(time.monotonic() - hunk_began)
+                note_hunk_judged(kind_of(h), time.monotonic() - hunk_began)
                 judged_by.update(plan['suites'])
                 verify_pristine(root, pristine, f'after restoring {label}')
                 print(progress(n, label, verdict, note_))
