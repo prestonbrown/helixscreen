@@ -1780,6 +1780,10 @@ void PanelWidgetConfig::install_default(size_t page_index, std::vector<PanelWidg
     // one placed on another page lands as a copy, or not at all when the
     // widget allows no copies.
     std::vector<std::string> kept_ids;
+    // Page 0 keeps an entry under every widget's own id; one it places as a
+    // copy keeps that entry too, unplaced and off, or a reload hands the id
+    // back to the registry enabled and the widget is placed a second time.
+    std::vector<PanelWidgetEntry> own_entries;
     for (auto it = rebuilt.begin(); it != rebuilt.end();) {
         if (!it->is_placed()) {
             ++it;
@@ -1809,6 +1813,11 @@ void PanelWidgetConfig::install_default(size_t page_index, std::vector<PanelWidg
         } else {
             const auto* def = find_widget_def(type);
             if (def && def->multi_instance) {
+                if (registry_page) {
+                    PanelWidgetEntry own = *it;
+                    own.disable_and_unplace();
+                    own_entries.push_back(std::move(own));
+                }
                 it->id = mint_instance_id(type);
             } else if (registry_page) {
                 it->disable_and_unplace();
@@ -1822,6 +1831,8 @@ void PanelWidgetConfig::install_default(size_t page_index, std::vector<PanelWidg
         kept_ids.push_back(it->id);
         ++it;
     }
+    rebuilt.insert(rebuilt.end(), std::make_move_iterator(own_entries.begin()),
+                   std::make_move_iterator(own_entries.end()));
 
     // Per-widget config (an LED strip, a print_status style) is outside the
     // arrangement, so it belongs to the widget and survives a re-resolve. The

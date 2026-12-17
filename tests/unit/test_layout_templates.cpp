@@ -190,6 +190,41 @@ TEST_CASE_METHOD(
     CHECK(wc.template_preview("glance", 0, kRows).empty());
 }
 
+TEST_CASE_METHOD(TemplateFixture,
+                 "layout templates: page 0 placing a copy keeps the widget's own entry, unplaced",
+                 "[layout_templates]") {
+    // A Glance without Fan Speeds moves it off page 0; a Balanced page 1 then
+    // places it, so Balanced back on page 0 places a copy there.
+    write_template(guard, "glance",
+                   {{"version", 1},
+                    {"anchors", {{{"id", "fan_stack"}, {"remove", true}}}},
+                    {"disabled", {{"medium", {"fan_stack"}}}}});
+    PanelWidgetConfig wc("home", config);
+    load_resolved(wc);
+    REQUIRE(wc.apply_template(0, "glance", kCols, kRows));
+    REQUIRE(placed(wc.page_entries(0), "fan_stack") == nullptr);
+    REQUIRE(wc.add_page_from_template("balanced", -1, kCols, kRows) == 1);
+    REQUIRE(placed(wc.page_entries(1), "fan_stack") != nullptr);
+    REQUIRE(placed(wc.page_entries(1), "fan_stack")->id == "fan_stack");
+    REQUIRE(wc.apply_template(0, "balanced", kCols, kRows));
+    REQUIRE(placed(wc.page_entries(0), "fan_stack") != nullptr);
+    CHECK(placed(wc.page_entries(0), "fan_stack")->id != "fan_stack");
+
+    // The widget's own id stays in page 0's list, unplaced and off, so a reload
+    // does not hand it back to the registry enabled, to be placed a second time.
+    PanelWidgetConfig reloaded("home", config);
+    reloaded.load();
+    int enabled_on_page_0 = 0;
+    for (const auto& e : reloaded.page_entries(0)) {
+        if (widget_type_id(e.id) == "fan_stack" && e.enabled) {
+            ++enabled_on_page_0;
+        }
+    }
+    CHECK(enabled_on_page_0 == 1);
+    CHECK(reloaded.page_is_unedited(0));
+    CHECK(ids_placed_twice(reloaded).empty());
+}
+
 TEST_CASE_METHOD(TemplateFixture, "layout templates: a changed template file re-resolves its page",
                  "[layout_templates]") {
     write_template(guard, "glance", clock_template(2, 1));
