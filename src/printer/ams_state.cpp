@@ -17,6 +17,7 @@
 #include "ams_bypass_policy.h"
 #include "ams_dryer.h"
 #include "ams_feeder_control.h"
+#include "ams_gate_selector.h"
 #include "ams_lane_empty_settle.h"
 #include "ams_lane_faults.h"
 #include "ams_lane_nouns.h"
@@ -523,6 +524,7 @@ void AmsState::reset_backend_subjects() {
     lv_subject_set_int(&path_topology_, static_cast<int>(PathTopology::HUB));
     lv_subject_set_int(&path_filament_segment_, static_cast<int>(PathSegment::NONE));
     lv_subject_set_int(&path_lane_motion_, -1);
+    lv_subject_set_int(&path_bowden_progress_, -1);
 
     lv_subject_set_int(&all_units_disconnected_, 0);
     lv_subject_set_int(&viewed_unit_disconnected_, 0);
@@ -669,6 +671,8 @@ void AmsState::sync_from_backend() {
     int new_filament_seg = static_cast<int>(backend->get_filament_segment());
     lv_subject_set_int(&path_filament_segment_, new_filament_seg);
     lv_subject_set_int(&path_lane_motion_, path_lane_motion_value(info));
+    const IGateSelector* const gates = backend->as<IGateSelector>();
+    set_int_if_changed(&path_bowden_progress_, gates ? gates->get_bowden_progress() : -1);
 
     // Update per-slot subjects, only firing when values actually change
     bool any_slot_changed = false;
@@ -830,7 +834,10 @@ void AmsState::sync_system_subjects(const AmsSystemInfo& info) {
 
     const SlotInfo* next =
         info.pending_target_slot >= 0 ? info.get_slot_global(info.pending_target_slot) : nullptr;
-    const std::string next_tool = next ? helix::ui::tool_label(next->mapped_tool) : std::string();
+    const int tool = info.pending_target_tool >= 0 ? info.pending_target_tool
+                     : next                        ? next->mapped_tool
+                                                   : -1;
+    const std::string next_tool = next ? helix::ui::tool_label(tool) : std::string();
     if (next_tool != lv_subject_get_string(&toolchange_next_text_)) {
         lv_subject_set_string(&toolchange_next_text_, next_tool.c_str());
     }

@@ -585,9 +585,9 @@ void AmsBackendHappyHare::apply_mmu_status_locked(const happy_hare::MmuStatusDel
     refresh_bowden_travel_locked();
     // next_tool names the change under way; its gate is where that load is headed.
     const std::vector<int>& ttg = system_info_.tool_to_slot_map;
-    system_info_.pending_target_slot = next_tool_ >= 0 && next_tool_ < static_cast<int>(ttg.size())
-                                           ? ttg[static_cast<size_t>(next_tool_)]
-                                           : -1;
+    const bool changing = next_tool_ >= 0 && next_tool_ < static_cast<int>(ttg.size());
+    system_info_.pending_target_slot = changing ? ttg[static_cast<size_t>(next_tool_)] : -1;
+    system_info_.pending_target_tool = changing ? next_tool_ : -1;
 }
 
 void AmsBackendHappyHare::refresh_bowden_travel_locked() {

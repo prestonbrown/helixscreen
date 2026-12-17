@@ -212,6 +212,7 @@ void AmsState::init_subjects(bool register_xml) {
     INIT_SUBJECT_INT(path_filament_segment, static_cast<int>(PathSegment::NONE), subjects_,
                      register_xml);
     INIT_SUBJECT_INT(path_lane_motion, -1, subjects_, register_xml);
+    INIT_SUBJECT_INT(path_bowden_progress, -1, subjects_, false);
 
     // Dryer subjects (for AMS systems with integrated drying)
     INIT_SUBJECT_INT(dryer_supported, 0, subjects_, register_xml);

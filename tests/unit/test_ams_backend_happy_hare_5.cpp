@@ -4,6 +4,7 @@
 // Cases 136 to 170 of test_ams_backend_happy_hare.cpp before it was split, in its order. Mostly
 // [hh_v4], [1199], [dry_gates], [hh_overrides], [gate_weights], and more
 
+#include "ui_ams_detail.h"
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_nav_manager.h"
 #include "ui_utils.h"
@@ -1317,6 +1318,56 @@ TEST_CASE_METHOD(HhHelper, "Happy Hare's next_tool names the gate a change is lo
         helper.test_parse_mmu_state({{"next_tool", 9}});
         CHECK(helper.get_system_info().pending_target_slot == -1);
     }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "the toolchange line names the tool Happy Hare is changing to, not the gate's "
+                 "first tool",
+                 "[ams][happy_hare][toolchange]") {
+    auto& ams = helix::AmsState::instance();
+    ams.init_subjects(true);
+    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> reg;
+    reg->initialize_test_gates(4);
+    // T0 and T2 both print from gate 0.
+    reg->test_parse_mmu_state({{"ttg_map", {0, 1, 0, 3}}});
+    // Whichever of the two the gate's own mapping names, each change shows its own tool.
+    for (const int tool : {0, 2}) {
+        CAPTURE(tool);
+        reg->test_parse_mmu_state({{"next_tool", tool}, {"action", "Loading"}});
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(lv_subject_get_int(ams.get_pending_target_slot_subject()) == 0);
+        CHECK(std::string(lv_subject_get_string(ams.get_toolchange_next_text_subject())) ==
+              "T" + std::to_string(tool));
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "Happy Hare's bowden progress reaches the path within one segment",
+                 "[ams][happy_hare][bowden_travel]") {
+    auto& ams = helix::AmsState::instance();
+    ams.init_subjects(true);
+    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> reg;
+    reg->initialize_test_gates(4);
+    const auto progress_after = [&](const json& mmu) {
+        reg->test_parse_mmu_state(mmu);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        return lv_subject_get_int(ams.get_path_bowden_progress_subject());
+    };
+    CHECK(progress_after(
+              {{"gate", 1}, {"action", "Loading"}, {"filament_pos", 3}, {"bowden_progress", 40}}) ==
+          40);
+    // Same segment, further along: the path still has to hear of it.
+    CHECK(progress_after({{"bowden_progress", 80}}) == 80);
+    CHECK(progress_after({{"filament_pos", 5}, {"bowden_progress", -1}}) == -1);
+}
+
+TEST_CASE("the path's bowden fill is the share holding filament, loading or unloading",
+          "[ams][happy_hare][bowden_travel]") {
+    CHECK(helix::ui::ams_detail_bowden_fill(AmsAction::LOADING, 40) == 40);
+    // Happy Hare counts an unload down: 75 is three quarters still in the tube.
+    CHECK(helix::ui::ams_detail_bowden_fill(AmsAction::UNLOADING, 75) == 75);
+    CHECK(helix::ui::ams_detail_bowden_fill(AmsAction::IDLE, 40) == -1);
+    CHECK(helix::ui::ams_detail_bowden_fill(AmsAction::LOADING, -1) == -1);
 }
 
 TEST_CASE_METHOD(HhHelperWithClient,

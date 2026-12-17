@@ -1105,7 +1105,8 @@ class AmsState {
     lv_subject_t* get_toolchange_text_subject() {
         return &toolchange_text_;
     }
-    /// The tool ("T3") of the lane a change under way is loading; "" when none.
+    /// The tool ("T3") a change under way is loading: the one the firmware names, else the
+    /// target lane's mapped tool; "" when none.
     lv_subject_t* get_toolchange_next_text_subject() {
         return &toolchange_next_text_;
     }
@@ -1303,6 +1304,12 @@ class AmsState {
      */
     lv_subject_t* get_path_lane_motion_subject() {
         return &path_lane_motion_;
+    }
+
+    /// The firmware's bowden progress (IGateSelector::get_bowden_progress()): 0-100 share of
+    /// the bowden holding filament during a bowden move, -1 otherwise.
+    lv_subject_t* get_path_bowden_progress_subject() {
+        return &path_bowden_progress_;
     }
 
     /// The first lane of @p info that moves on its own, as `global_index * 3 + LaneMotion`; -1
@@ -2937,7 +2944,7 @@ class AmsState {
     helix::Subject toolchange_text_{};           // "2 / 5" formatted display
     char toolchange_text_buf_[32]{};
     // The lane the change under way is loading (pending_target_slot): its tool and color.
-    helix::Subject toolchange_next_text_{}; // "T3", "" when that lane maps no tool
+    helix::Subject toolchange_next_text_{}; // "T3", "" when no tool is named or mapped
     char toolchange_next_text_buf_[16]{};
     helix::Subject toolchange_next_color_{}; // 0xRRGGBB
 
@@ -2945,6 +2952,7 @@ class AmsState {
     helix::Subject path_topology_{};
     helix::Subject path_filament_segment_{};
     helix::Subject path_lane_motion_{};
+    helix::Subject path_bowden_progress_{};
 
     // Dryer subjects (for AMS systems with integrated drying)
     helix::Subject dryer_supported_{};

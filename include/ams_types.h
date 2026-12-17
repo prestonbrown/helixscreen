@@ -1774,6 +1774,9 @@ struct AmsSystemInfo {
     int mounted_tool = -1;
 
     int pending_target_slot = -1; ///< Target slot during tool change (-1=none)
+    /// The tool that change is loading, where the firmware names it (-1 = not named:
+    /// the target slot's mapped tool stands in).
+    int pending_target_tool = -1;
     /// Current tool change number: 0-based index, -1 = none yet. Backends
     /// normalize their firmware's own counter into this form (AFC publishes a
     /// 1-based "changes started" count; Happy Hare a completed-change count);
