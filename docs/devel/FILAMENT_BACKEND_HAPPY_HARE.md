@@ -296,8 +296,15 @@ gates fitted with one, so it is read per gate only when it covers every gate).
 The clog config modal asks `IClogDetectionConfig::clog_detection_mode_gcode()` (`include/ams_clog_detection.h`) for its command and
 pre-fills its length from `clog_detection_length_setting()`: the configured
 `flowguard_encoder_max_motion` from 3.42 on, else the live encoder length. Save sends the
-length only when the user moved it. `MMU_FLOWGUARD ENABLE=` switches buffer FlowGuard as a whole; no HelixScreen control
-sends it. Golden payloads: `tests/fixtures/happy_hare_v4_*.json`.
+length only when the user moved it. Golden payloads: `tests/fixtures/happy_hare_v4_*.json`.
+
+FlowGuard reports `max_clog` and `max_tangle`, the furthest the level has reached toward
+each end since it was last reset: high-water marks, not trip points (it trips at ±1.0, the
+bar's ends). The clog bar draws one peak tick per end, `clog_meter_peak_pct` for clog and
+`clog_meter_peak_lo_pct` for tangle. A clog or tangle FlowGuard raised carries
+`\nFlowGuard trip reason: <why>` in its pause reason (mmu_controller.py); the recovery
+popup puts that on a line of its own and offers Clog Settings
+(`helix::kClogSettingsFlowId`), which opens the Accessories section with the FlowGuard switch in view.
 
 ### Sync feedback and fan controls
 
@@ -314,7 +321,18 @@ says the hardware is there, so a printer without it lists nothing and the base r
   moves the gear motor, needs filament loaded, and is `moves_machine` (refused during a print).
   `AUTOTUNE` is not in the status: the row shows the last value sent, else
   `[mmu_unit_parameters] autotune_rotation_distance`, and forgets the sent value when the
-  configfile is read again after a Klipper restart. `RELEASE=1` (4.1+) has no control.
+  configfile is read again after a Klipper restart. Release Buffer Spring sends `RELEASE=1`
+  (4.1+) and shows only when the unit's buffer can take it: `[mmu_unit <name>] buffer:` names
+  an `[mmu_buffer <name>]` section with an `analog_pin` (a proportional sensor) and a
+  `buffer_spring_state` other than `none`. It moves the gear and needs filament loaded.
+- **FlowGuard** shows while `printer.mmu.sync_feedback.flowguard` is an object and sends
+  `MMU_FLOWGUARD ENABLE=` with the unit's `UNIT=`. Happy Hare refuses it unless sync feedback
+  is on or the unit has an encoder (`flowguard.encoder_mode` present), so the row is disabled
+  then. The value is `flowguard.enabled`.
+- **Sync feedback state** (`sync_feedback_state`) is shown in the Buffer Status modal in the
+  buffer words the other backends use (`helix::BufferFeedback`, `buffer_feedback_text()`):
+  `tension` reads Expanded, `compressed` Compressed, `neutral` Neutral, `inactive` (enabled,
+  not synced to the extruder) Inactive, `disabled` Off, and `unavailable` hides the row.
 - **Fans** come from `printer.mmu.fans` (4.1+, extras/mmu/unit/mmu_fan_manager.py `get_status`):
   one `{unit, first_gate, per_gate, enabled, modes}` per unit with managed fans. Fan Control sends
   `ENABLE=`; Fan Mode sends `FAN_FORCED=` for every fan of the unit, and shows unknown when
@@ -365,3 +383,18 @@ action away.
 ---
 
 Part of the filament system - see [FILAMENT_MANAGEMENT.md](FILAMENT_MANAGEMENT.md) for the shared architecture, slot metadata, and endless spool model.
+
+### Next spool and TD-1
+
+`MMU_GATE_MAP NEXT_SPOOLID=<id>` assigns a Spoolman spool to whichever gate loads next;
+`NEXT_SPOOLID=0` cancels it. Happy Hare refuses it in Spoolman pull mode, so the Spoolman
+menu's Use for Next Load is disabled there with that reason (`next_spool_refusal()`).
+`pending_spool_id` is the spool waiting; 4.3 adds `pending_spool_id_timeout`, the reactor
+time it lapses, which the clock anchor turns into `AmsSystemInfo::pending_spool_expires_at`
+for the sidebar's countdown. Both go through `helix::INextSpoolAssign`
+(`include/ams_next_spool.h`), which AFC also implements.
+
+`gate_td` (float or null) and `gate_td1_color` (`RRGGBB`, `""` when unmeasured) are a TD-1
+scan per gate. They fill `SlotInfo::scanned_td` and `scanned_color_rgb`, never `color_rgb`;
+the spool editor's Measured row shows them and stages the color on a tap. `MMU_TD1 GATE=n
+SET_COLOR=1` is Happy Hare's own adopt command and is not sent.

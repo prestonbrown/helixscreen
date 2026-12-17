@@ -546,6 +546,7 @@
   <translation tag="Assign Spool" pl="Przypisz szpulę"/>
   <translation tag="Assign a role to enable sensor monitoring" pl="Przypisz rolę, aby włączyć monitorowanie czujnika"/>
   <translation tag="Assign a slot first" pl="Najpierw przypisz slot"/>
+  <translation tag="Assign to next load failed" pl="Nie udało się przypisać do następnego ładowania"/>
   <translation tag="Assigned Tool" pl="Przypisane narzędzie"/>
   <translation tag="Assigned {}" pl="Przypisano {}"/>
   <translation tag="Assisted Retract" pl="Wspomagane cofanie"/>
@@ -924,6 +925,7 @@
   <translation tag="Cancel Print" pl="Anuluj druk"/>
   <translation tag="Cancel Scheduled Pause" pl="Anuluj zaplanowaną pauzę"/>
   <translation tag="Cancel macro not configured" pl="Makro anulowania nie jest skonfigurowane"/>
+  <translation tag="Cancel next load failed" pl="Nie udało się anulować następnego ładowania"/>
   <translation tag="Cancel print" pl="Anuluj druk"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." pl="Wysłano anulowanie. Drukarka dokończy sekwencję startową, a potem zatrzyma się przed drukiem."/>
   <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." pl="Anuluj przestaje nasłuchiwać; głowica najpierw kończy swoje okrążenie. Zatrzymanie awaryjne zatrzymuje ją od razu."/>
@@ -1186,6 +1188,7 @@
   <translation tag="Clog Auto" pl="Zator auto"/>
   <translation tag="Clog Detection" pl="Wykrywanie zatorów"/>
   <translation tag="Clog Manual" pl="Zator ręcznie"/>
+  <translation tag="Clog Settings" pl="Ustawienia zatorów"/>
   <translation tag="Clog and flow health while printing" pl="Zatory i przepływ podczas druku"/>
   <translation tag="Clog detection" pl="Wykrywanie zatorów"/>
   <translation tag="Clog in head T{1}" pl="Zator w głowicy T{1}"/>
@@ -2220,6 +2223,9 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." pl="Kalibracja przepływu jest włączona dla pary filament–dysza, która na to nie pozwala."/>
   <translation tag="Flow calibration not allowed for {}" pl="Kalibracja przepływu niedozwolona dla {}"/>
   <translation tag="Flow type" pl="Typ przepływu"/>
+  <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." pl="Przepływ: ile z podawania koła pobiera ekstruder."/>
+  <translation tag="FlowGuard" pl="FlowGuard"/>
+  <translation tag="FlowGuard tripped" pl="FlowGuard zadziałał"/>
   <translation tag="Flowguard" pl="Flowguard"/>
   <translation tag="Flushing Filament..." pl="Płukanie filamentu..."/>
   <translation tag="Flying Toasters" pl="Latające tostery"/>
@@ -2341,6 +2347,7 @@
   <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." pl="Nie dotykaj drukarki. Każde szarpnięcie jest oceniane względem tej ciszy, więc stały szum wentylatora nigdy nie zostanie wzięty za pasek."/>
   <translation tag="Hang on, we&apos;ll be right back!" pl="Chwileczkę, zaraz wracamy!"/>
   <translation tag="Happy Hare MMU" pl="Happy Hare MMU"/>
+  <translation tag="Happy Hare&apos;s Spoolman mode is pull" pl="Tryb Spoolman w Happy Hare to pull"/>
   <translation tag="Hardware" pl="Sprzęt"/>
   <translation tag="Hardware Health" pl="Stan sprzętu"/>
   <translation tag="Hardware Keyboard" pl="Klawiatura sprzętowa"/>
@@ -3197,6 +3204,7 @@
   <translation tag="Measure this zone first" pl="Najpierw zmierz tę strefę"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." pl="Mierz od płyty w górę. Ostre narożniki bez wybrzuszeń i szczelin oznaczają właściwe K. Każdy wiersz to zakres wysokości i K zgłaszane przez drukarkę w trakcie druku."/>
   <translation tag="Measure your own" pl="Zmierz własny"/>
+  <translation tag="Measured" pl="Zmierzono"/>
   <translation tag="Measured (shaper off)" pl="Zmierzone (shaper wył.)"/>
   <translation tag="Measured by the HelixPrint plugin" pl="Zmierzone przez wtyczkę HelixPrint"/>
   <translation tag="Measured filament diameter" pl="Zmierzona średnica filamentu"/>
@@ -3288,6 +3296,7 @@
   <translation tag="Move selector" pl="Przesuń selektor"/>
   <translation tag="Move speed multipliers" pl="Mnożniki prędkości ruchu"/>
   <translation tag="Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch." pl="Odsuń oś od przełącznika i uruchom QUERY_ENDSTOPS. Jeśli nadal pokazuje TRIGGERED, odwróć pin albo wymień przełącznik."/>
+  <translation tag="Move the gear until the buffer rests on its spring" pl="Obracaj koło, aż bufor oprze się na sprężynie"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand" pl="Przesuń ręcznie głowicę na środek, a stół na sam dół"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." pl="Przesuń ręcznie głowicę na środek, a stół na sam dół."/>
   <translation tag="Move the toolhead end to end by hand to spread it." pl="Przesuń głowicę ręcznie od końca do końca, aby go rozprowadzić."/>
@@ -3335,6 +3344,7 @@
   <translation tag="Needs attention" pl="Wymaga uwagi"/>
   <translation tag="Needs file analysis, which isn&apos;t running." pl="Wymaga analizy plików, która nie działa."/>
   <translation tag="Needs repair from a web interface" pl="Wymaga naprawy z interfejsu WWW"/>
+  <translation tag="Needs sync feedback on, or an encoder" pl="Wymaga włączonego sprzężenia synchronizacji lub enkodera"/>
   <translation tag="Needs the {} package to switch spools" pl="Do zmiany szpul potrzebny jest pakiet {}"/>
   <translation tag="Needs you" pl="Wymaga Ciebie"/>
   <translation tag="Needs you, about {}" pl="Wymaga twojej obecności, ok. {}"/>
@@ -3373,6 +3383,8 @@
   <translation tag="Next Layer" pl="Następna warstwa"/>
   <translation tag="Next Zone" pl="Następna strefa"/>
   <translation tag="Next Zone (~{} min)" pl="Następna strefa (~{} min)"/>
+  <translation tag="Next load: #{}" pl="Następne ładowanie: #{}"/>
+  <translation tag="Next load: #{} ({}:{:02})" pl="Następne ładowanie: #{} ({}:{:02})"/>
   <translation tag="Next strip: {} higher" pl="Następny pasek: {} wyżej"/>
   <translation tag="Next strip: {} lower" pl="Następny pasek: {} niżej"/>
   <translation tag="Next {} in {:.1f} mm" pl="Następne {} za {:.1f} mm"/>
@@ -3830,6 +3842,7 @@
   <translation tag="Pause macro not configured" pl="Makro pauzy nie jest skonfigurowane"/>
   <translation tag="Pause on Detection" pl="Pauza po wykryciu"/>
   <translation tag="Pause the print first, then load, unload, or change filament" pl="Najpierw wstrzymaj druk, potem ładuj, rozładowuj lub zmieniaj filament"/>
+  <translation tag="Pause the print on a clog or tangle" pl="Wstrzymaj wydruk przy zatorze lub splątaniu"/>
   <translation tag="Pause the print when a failure is seen (off = warn only)" pl="Wstrzymaj druk po wykryciu awarii (wył. = tylko ostrzeżenie)"/>
   <translation tag="Pause, resume, or stop the print" pl="Wstrzymaj, wznów lub zatrzymaj druk"/>
   <translation tag="Paused" pl="Wstrzymany"/>
@@ -4346,6 +4359,7 @@
   <translation tag="Reinstall it afterwards by following {}." pl="Potem zainstaluj ją ponownie zgodnie z {}."/>
   <translation tag="Reinstall it afterwards." pl="Potem zainstaluj ją ponownie."/>
   <translation tag="Relative vibration" pl="Względne drgania"/>
+  <translation tag="Release Buffer Spring" pl="Zwolnij sprężynę bufora"/>
   <translation tag="Release all stepper motors. Position will be lost." pl="Zwolnij wszystkie silniki krokowe. Pozycja zostanie utracona."/>
   <translation tag="Release filament" pl="Zwolnij filament"/>
   <translation tag="Release or grip the filament by hand" pl="Zwolnij lub chwyć filament ręcznie"/>
@@ -5030,6 +5044,7 @@
   <translation tag="Spool" pl="Szpula"/>
   <translation tag="Spool #" pl="Szpula #"/>
   <translation tag="Spool #{}" pl="Szpula #{}"/>
+  <translation tag="Spool #{} goes to the next lane loaded" pl="Szpula #{} trafi do następnego załadowanego toru"/>
   <translation tag="Spool Info" pl="Informacje o szpuli"/>
   <translation tag="Spool Not Found" pl="Nie znaleziono szpuli"/>
   <translation tag="Spool Size" pl="Rozmiar szpuli"/>
@@ -5258,6 +5273,7 @@
   <translation tag="System is {}" pl="System: {}"/>
   <translation tag="T0, T1, T2" pl="T0, T1, T2"/>
   <translation tag="TANGLE" pl="SPLĄTANIE"/>
+  <translation tag="TD {:.1f}" pl="TD {:.1f}"/>
   <translation tag="TD-1 filament color detection" pl="Wykrywanie koloru filamentu TD-1"/>
   <translation tag="TEMPERATURE SENSORS" pl="CZUJNIKI TEMPERATURY"/>
   <translation tag="THEME COLORS" pl="KOLORY MOTYWU"/>
@@ -6329,6 +6345,7 @@
   <translation tag="Use DHCP" pl="Użyj DHCP"/>
   <translation tag="Use G10/G11 firmware retraction" pl="Używaj retrakcji firmware G10/G11"/>
   <translation tag="Use Hyperlapse" pl="Użyj Hyperlapse"/>
+  <translation tag="Use Measured Color" pl="Użyj zmierzonego koloru"/>
   <translation tag="Use New Address" pl="Użyj nowego adresu"/>
   <translation tag="Use Scan" pl="Użyj skanu"/>
   <translation tag="Use This Height" pl="Użyj tej wysokości"/>
@@ -6337,6 +6354,7 @@
   <translation tag="Use existing" pl="Użyj istniejącego"/>
   <translation tag="Use existing filament?" pl="Użyć istniejącego filamentu?"/>
   <translation tag="Use first HID scanner found" pl="Użyj pierwszego znalezionego skanera HID"/>
+  <translation tag="Use for Next Load" pl="Do następnego ładowania"/>
   <translation tag="Use printer type to select image" pl="Dobierz obraz według typu drukarki"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" pl="Użyj układu ekranu głównego ustawionego na własnym ekranie drukarki"/>
   <translation tag="Use {:.1f} mm" pl="Użyj {:.1f} mm"/>
@@ -7107,4 +7125,6 @@
   <translation tag="{}:{:02} elapsed" pl="Upłynęło {}:{:02}"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" pl="{}×{} punktów · zapisano jako „{}”"/>
   <translation tag="~{:.1f} Hz / turn" pl="~{:.1f} Hz / obrót"/>
+  <translation tag="• Below 100%: the extruder pulls less than the gear feeds." pl="• Poniżej 100%: ekstruder ciągnie mniej, niż podaje koło."/>
+  <translation tag="• It never means the nozzle over-extrudes." pl="• Nigdy nie oznacza nadmiernej ekstruzji dyszy."/>
 </translations>

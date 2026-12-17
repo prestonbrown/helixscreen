@@ -8,6 +8,7 @@
 #include "ams_environment_zone.h"
 #include "ams_firmware_prompt_dedup.h"
 #include "ams_gate_selector.h"
+#include "ams_next_spool.h"
 #include "ams_subscription_backend.h"
 #include "async_lifetime_guard.h"
 #include "error_event.h"
@@ -82,6 +83,7 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
                             public helix::IGateSelector,
                             public helix::IDryer,
                             public helix::IClogDetectionConfig,
+                            public helix::INextSpoolAssign,
                             public helix::IFirmwarePromptDedup {
   public:
     // PRIVATE namespace: lane_data belongs to the Happy Hare plugin, same as
@@ -101,6 +103,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::IFirmwarePromptDedup>()) {
             return static_cast<helix::IFirmwarePromptDedup*>(this);
+        }
+        if (tag == helix::type_tag<helix::INextSpoolAssign>()) {
+            return static_cast<helix::INextSpoolAssign*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
     }
@@ -425,6 +430,14 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// length is the calibrated one the encoder reports live.
     [[nodiscard]] std::optional<float> clog_detection_length_setting() const override;
 
+    // INextSpoolAssign: MMU_GATE_MAP NEXT_SPOOLID=, which Happy Hare refuses in
+    // Spoolman pull mode. printer.mmu.pending_spool_id reports the pending one.
+    [[nodiscard]] const char* next_spool_refusal() const override;
+    AmsError assign_next_spool(int spool_id) override;
+    [[nodiscard]] bool reports_pending_next_spool() const override {
+        return true;
+    }
+
     // Device Management
     [[nodiscard]] std::vector<helix::printer::DeviceSection> get_device_sections() const override;
     [[nodiscard]] std::vector<helix::printer::DeviceAction> get_device_actions() const override;
@@ -602,9 +615,10 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     // (the base declares that contract; mutex_ is non-recursive, so this must not
     // lock).
     [[nodiscard]] std::vector<helix::RecoveryAction> build_recovery_actions() const override;
-    /// The one HH recovery list. Resume only while a print is paused.
+    /// The one HH recovery list for a fault whose reason is @p reason. Resume
+    /// only while a print is paused; Clog Settings only for a FlowGuard trip.
     [[nodiscard]] std::vector<helix::RecoveryAction>
-    recovery_actions_locked(bool print_paused) const;
+    recovery_actions_locked(bool print_paused, const std::string& reason) const;
 
     // Synthesize a toolchange step index from the current AmsAction and push it
     // to AmsState's step subject (deferred to the main thread). Happy Hare emits
@@ -881,6 +895,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// Seconds left in @p unit's firmware-reported cycle (any unit's when
     /// negative), or nullopt when Happy Hare does not say.
     [[nodiscard]] std::optional<double> firmware_dry_seconds_left_locked(int unit) const;
+    /// Klipper's reactor clock now, from the last status frame's eventtime;
+    /// nullopt before any frame carried one.
+    [[nodiscard]] std::optional<double> reactor_now_locked() const;
     /// Humidity target of the cycle HelixScreen started, carried across a restart
     std::optional<float> dry_humidity_target_;
     /// Gates still drying in a gate-selected cycle HelixScreen started, so a restart or a
@@ -1012,6 +1029,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// v4 `sync_feedback_enabled`; nullopt while the selected unit has no buffer, and
     /// always on v3, which has no MMU_SYNC_FEEDBACK ENABLE=.
     std::optional<bool> sync_feedback_enabled_;
+    /// v4 `flowguard.enabled`, the MMU_FLOWGUARD setting of the selected unit,
+    /// buffer or encoder alike; nullopt while that unit has neither.
+    std::optional<bool> flowguard_setting_;
+    /// The selected unit's `flowguard` carries `encoder_mode`: it has an encoder.
+    bool flowguard_has_encoder_ = false;
     /// The AUTOTUNE= last sent: Happy Hare does not report it. Cleared when the
     /// configfile is read again, since a Klipper restart drops it.
     std::optional<bool> sync_feedback_autotune_sent_;

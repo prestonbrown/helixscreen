@@ -549,6 +549,7 @@ translations:
   Assign Spool: 分配料盘
   Assign a role to enable sensor monitoring: 分配角色以启用传感器监控
   Assign a slot first: '请先分配槽位'
+  Assign to next load failed: '分配给下次加载失败'
   Assigned Tool: 已分配工具
   Assigned {}: '已分配 {}'
   Assisted Retract: '辅助回抽'
@@ -922,6 +923,7 @@ translations:
   Cancel Print: 取消打印
   Cancel Scheduled Pause: '取消已设置的暂停'
   Cancel macro not configured: 取消宏未配置
+  Cancel next load failed: '取消下次加载失败'
   Cancel print: '取消打印'
   Cancel sent. The printer finishes its start sequence, then stops before printing.: '已发送取消。打印机会先完成启动流程，然后在打印前停止。'
   Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: '取消会停止监听，但打印头会先走完这一圈。急停会立即停止它。'
@@ -1198,6 +1200,7 @@ translations:
   Clog Auto: 自动堵料
   Clog Detection: 堵料检测
   Clog Manual: 手动堵料
+  Clog Settings: '堵料设置'
   Clog and flow health while printing: 打印时的堵料与流量状况
   Clog detection: 堵料检测
   Clog in head T{1}: 工具头 T{1} 堵料
@@ -2289,6 +2292,9 @@ translations:
   Flow calibration is on for a filament and nozzle pair that does not allow it.: '已为不允许流量校准的耗材与喷嘴组合开启了流量校准。'
   Flow calibration not allowed for {}: '{} 不允许流量校准'
   Flow type: "流量类型"
+  "Flow: how much of the gear's feed the extruder takes.": '流量：挤出机吸入的量占齿轮送料量的比例。'
+  FlowGuard: 'FlowGuard'
+  FlowGuard tripped: 'FlowGuard 触发'
   Flowguard: 流量保护
   Flushing Filament...: 正在冲洗耗材...
   Flying Toasters: 飞行烤面包机
@@ -2409,6 +2415,7 @@ translations:
   Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.: '请勿触碰打印机。每次拨弦都会与这段安静做对比，因此风扇的持续嗡鸣不会被误判为皮带。'
   Hang on, we'll be right back!: 请稍候，马上回来！
   Happy Hare MMU: Happy Hare MMU
+  Happy Hare's Spoolman mode is pull: 'Happy Hare 的 Spoolman 模式为 pull'
   Hardware: 硬件
   Hardware Health: 硬件状态
   Hardware Keyboard: 硬件键盘
@@ -3289,6 +3296,7 @@ translations:
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : 从热床开始测量高度。边角干净、没有多余也没有缺口的位置对应正确的K值。每一行是一个高度范围,以及打印时打印机报告的K值。
   Measure your own: '自行测量'
+  Measured: '实测'
   Measured (shaper off): 实测（关闭整形）
   Measured by the HelixPrint plugin: '由 HelixPrint 插件测量'
   Measured filament diameter: 测量的耗材直径
@@ -3377,6 +3385,7 @@ translations:
   Move speed multipliers: '移动速度倍率'
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : 请将该轴移离开关并运行 QUERY_ENDSTOPS。如果仍显示 TRIGGERED，请反转引脚或更换开关。
+  Move the gear until the buffer rests on its spring: '转动齿轮，直到缓冲器落在弹簧上'
   Move the printhead to the middle and the bed to the bottom by hand: "用手将工具头移到中间，并将热床移到最低处"
   Move the printhead to the middle and the bed to the bottom by hand.: "用手将工具头移到中间，并将热床移到最低处。"
   Move the toolhead end to end by hand to spread it.: "用手将工具头从一端移到另一端，使其分布均匀。"
@@ -3424,6 +3433,7 @@ translations:
   : '指定模型风扇后,MPC 可以计入其冷却效果。Klipper 重启后将校准此加热器。在工作温度下需要几分钟。'
   Needs attention: 需要处理
   Needs repair from a web interface: '需要通过网页界面修复'
+  Needs sync feedback on, or an encoder: '需要开启同步反馈，或配备编码器'
   Needs the {} package to switch spools: '切换料盘需要 {} 插件'
   Needs you: "需要你操作"
   "Needs you, about {}": "需要你操作，约 {}"
@@ -3460,6 +3470,8 @@ translations:
   Next Zone: "下一区间"
   Next Zone (~{} min): "下一区间(约 {} 分钟)"
   Next Layer: '下一层'
+  'Next load: #{}': '下次加载：#{}'
+  'Next load: #{} ({}:{:02})': '下次加载：#{}（{}:{:02}）'
   'Next strip: {} higher': 下一条：高 {}
   'Next strip: {} lower': 下一条：低 {}
   Next {} in {:.1f} mm: "下一个 {}：{:.1f} mm 后"
@@ -3926,6 +3938,7 @@ translations:
   Pause macro not configured: 暂停宏未配置
   Pause on Detection: 检测到故障时暂停
   Pause the print first, then load, unload, or change filament: 请先暂停打印，然后再加载、卸载或更换耗材
+  Pause the print on a clog or tangle: '堵料或打结时暂停打印'
   Pause the print when a failure is seen (off = warn only): 发现故障时暂停打印（关闭 = 仅提醒）
   Pause, resume, or stop the print: 暂停、恢复或停止打印
   Paused: 已暂停
@@ -4434,6 +4447,7 @@ translations:
   Relative vibration: 相对振动
   Refresh Spoolman: '刷新 Spoolman'
   Reheating...: 正在重新加热...
+  Release Buffer Spring: '释放缓冲器弹簧'
   Release all stepper motors. Position will be lost.: 释放所有步进电机。位置信息将丢失。
   Release filament: 松开耗材
   Release or grip the filament by hand: 手动松开或夹持耗材
@@ -5131,6 +5145,7 @@ translations:
   Spool: 料盘
   'Spool #': '线轴 #'
   'Spool #{}': '线轴 #{}'
+  'Spool #{} goes to the next lane loaded': '线轴 #{} 将分配给下一个加载的耗材通道'
   Spool Info: 料盘信息
   Spool Not Found: '找不到料盘'
   Spool Size: 料盘尺寸
@@ -5360,6 +5375,7 @@ translations:
   System is {}: '系统状态: {}'
   T0, T1, T2: 'T0, T1, T2'
   TANGLE: 打结
+  TD {:.1f}: 'TD {:.1f}'
   TD-1 filament color detection: TD-1 耗材颜色检测
   TEMPERATURE SENSORS: 温度传感器
   THEME COLORS: 主题颜色
@@ -6505,6 +6521,7 @@ translations:
   Use DHCP: '使用 DHCP'
   Use G10/G11 firmware retraction: 使用 G10/G11 固件回抽
   Use Hyperlapse: '使用超延时'
+  Use Measured Color: '使用实测颜色'
   Use New Address: '使用新地址'
   Use This Height: "使用此高度"
   Use Unload before Eject: '请先使用“卸载”，再使用“弹出”'
@@ -6512,6 +6529,7 @@ translations:
   Use existing: "使用现有"
   Use existing filament?: "使用现有耗材？"
   Use first HID scanner found: '使用找到的第一个 HID 扫描器'
+  Use for Next Load: '用于下次加载'
   Use printer type to select image: 使用打印机类型选择图片
   Use Scan: 使用扫描
   Use the home layout set on the printer's own screen: "使用打印机自身屏幕上设置的主屏幕布局"
@@ -7290,3 +7308,5 @@ translations:
   RUNNING: "运行中"
   NOT AVAILABLE HERE: "此处不可用"
   The plugin didn't say why.: "插件未说明原因。"
+  '• Below 100%: the extruder pulls less than the gear feeds.': '• 低于 100%：挤出机拉入的少于齿轮送出的。'
+  • It never means the nozzle over-extrudes.: '• 这从不表示喷嘴挤出过量。'

@@ -293,6 +293,14 @@ MachineUnit read_machine_unit(const nlohmann::json& settings, const nlohmann::js
     const nlohmann::json* cfg = name.empty() ? nullptr : find_member(settings, "mmu_unit " + name);
     if (cfg) {
         u.has_encoder = !read_string_member(*cfg, "encoder").empty();
+        const std::string buffer = tio::to_lower(read_string_member(*cfg, "buffer"));
+        if (const auto* buf =
+                buffer.empty() ? nullptr : find_member(settings, "mmu_buffer " + buffer)) {
+            const std::string spring =
+                tio::to_lower(read_string_member(*buf, "buffer_spring_state"));
+            u.buffer_can_release = !read_string_member(*buf, "analog_pin").empty() &&
+                                   !spring.empty() && spring != "none";
+        }
     }
     const nlohmann::json* gear_turns = cfg ? find_member(*cfg, "gear_rotates_spool") : nullptr;
     if (gear_turns && gear_turns->is_boolean()) {
@@ -708,6 +716,8 @@ GateIdentityDelta parse_gate_identity(const nlohmann::json& mmu) {
     d.endless_spool_group = ams::read_array<int>(mmu, "endless_spool_groups", ams::read_integer);
     d.remaining_weight = ams::read_array<int>(mmu, "gate_remaining_weight", read_number_as_int);
     d.initial_weight = ams::read_array<int>(mmu, "gate_initial_weight", read_number_as_int);
+    d.td = ams::read_array<float>(mmu, "gate_td");
+    d.td1_color = ams::read_array<ams::ColorReading>(mmu, "gate_td1_color", read_gate_color);
     return d;
 }
 
@@ -787,6 +797,7 @@ MmuTelemetryDelta parse_telemetry(const nlohmann::json& mmu) {
         d.spoolman_mode = spoolman_mode_from_string(*mode);
     }
     d.pending_spool_id = ams::read_integer_field(mmu, "pending_spool_id");
+    d.pending_spool_id_timeout = ams::read_field<double>(mmu, "pending_spool_id_timeout");
 
     auto is_null = [&mmu](const char* key) {
         const auto* it = json_util::find_member(mmu, key);
@@ -797,6 +808,7 @@ MmuTelemetryDelta parse_telemetry(const nlohmann::json& mmu) {
     d.sync_feedback_enabled_null = is_null("sync_feedback_enabled");
     d.flowguard_null = is_null("flowguard");
     d.encoder_null = is_null("encoder");
+    d.pending_spool_id_timeout_null = is_null("pending_spool_id_timeout");
     d.v4_marker = json_util::has_member(mmu, "tangle_prevention");
     return d;
 }
@@ -892,6 +904,26 @@ std::optional<BufferMotion> sync_feedback_motion(const std::string& state) {
         return BufferMotion::Expanded;
     }
     return BufferMotion::Unknown;
+}
+
+BufferFeedback sync_feedback_control(const std::string& state) {
+    // extras/mmu/unit/mmu_sync_feedback.py#get_sync_feedback_string
+    if (state == "compressed") {
+        return BufferFeedback::Compressed;
+    }
+    if (state == "tension") {
+        return BufferFeedback::Expanded;
+    }
+    if (state == "neutral") {
+        return BufferFeedback::Neutral;
+    }
+    if (state == "inactive") {
+        return BufferFeedback::Inactive;
+    }
+    if (state == "disabled") {
+        return BufferFeedback::Off;
+    }
+    return BufferFeedback::None;
 }
 
 namespace {

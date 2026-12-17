@@ -549,6 +549,7 @@ translations:
   Assign Spool: スプールを割り当て
   Assign a role to enable sensor monitoring: センサー監視を有効にするには役割を割り当ててください
   Assign a slot first: '先にスロットを割り当ててください'
+  Assign to next load failed: '次の装填への割り当てに失敗しました'
   Assigned Tool: 割り当てツール
   Assigned {}: '割り当て {}'
   Assisted Retract: 'アシスト付き引き戻し'
@@ -922,6 +923,7 @@ translations:
   Cancel Print: 印刷をキャンセル
   Cancel Scheduled Pause: '予約した一時停止を取り消す'
   Cancel macro not configured: キャンセルマクロが未設定です
+  Cancel next load failed: '次の装填の取り消しに失敗しました'
   Cancel print: '印刷をキャンセル'
   Cancel sent. The printer finishes its start sequence, then stops before printing.: 'キャンセルを送信しました。プリンターは開始シーケンスを終えてから、印刷前に停止します。'
   Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: 'キャンセルすると聞き取りを止めますが、ヘッドは一周を終えるまで動きます。緊急停止ならすぐに止まります。'
@@ -1198,6 +1200,7 @@ translations:
   Clog Auto: '詰まり: 自動'
   Clog Detection: 詰まり検出
   Clog Manual: '詰まり: 手動'
+  Clog Settings: '詰まり設定'
   Clog and flow health while printing: 印刷中の詰まりとフローの状態
   Clog detection: 詰まり検出
   Clog in head T{1}: ヘッド T{1} の詰まり
@@ -2289,6 +2292,9 @@ translations:
   Flow calibration is on for a filament and nozzle pair that does not allow it.: '対応していないフィラメントとノズルの組み合わせでフローキャリブレーションがオンになっています。'
   Flow calibration not allowed for {}: '{} はフローキャリブレーションできません'
   Flow type: "フロータイプ"
+  "Flow: how much of the gear's feed the extruder takes.": 'フロー: ギアの送り量のうちエクストルーダーが引き込む割合。'
+  FlowGuard: 'FlowGuard'
+  FlowGuard tripped: 'FlowGuard 作動'
   Flowguard: フローガード
   Flushing Filament...: フィラメントをフラッシュ中...
   Flying Toasters: フライングトースター
@@ -2409,6 +2415,7 @@ translations:
   Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.: 'プリンターに触れないでください。弾くたびにこの静けさと比べて判定するので、ファンの一定のうなりがベルトと誤認されることはありません。'
   Hang on, we'll be right back!: しばらくお待ちください。すぐに戻ります！
   Happy Hare MMU: Happy Hare MMU
+  Happy Hare's Spoolman mode is pull: 'Happy Hare の Spoolman モードが pull です'
   Hardware: ハードウェア
   Hardware Health: ハードウェア状態
   Hardware Keyboard: ハードウェアキーボード
@@ -3289,6 +3296,7 @@ translations:
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : ベッドから高さを測ってください。膨らみもすき間もないきれいな角が正しいKです。各行は高さの範囲と、その印刷中にプリンターが報告したKです。
   Measure your own: '自分で測定'
+  Measured: '測定値'
   Measured (shaper off): 測定値（シェーパーオフ時）
   Measured by the HelixPrint plugin: 'HelixPrintプラグインによる測定'
   Measured filament diameter: 測定したフィラメント直径
@@ -3377,6 +3385,7 @@ translations:
   Move speed multipliers: '移動速度の倍率'
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : 軸をスイッチから離して QUERY_ENDSTOPS を実行してください。それでも TRIGGERED の場合は、ピンを反転するかスイッチを交換してください。
+  Move the gear until the buffer rests on its spring: 'バッファーがばねで静止するまでギアを動かす'
   Move the printhead to the middle and the bed to the bottom by hand: "手でツールヘッドを中央に、ベッドを一番下に動かします"
   Move the printhead to the middle and the bed to the bottom by hand.: "手でツールヘッドを中央に、ベッドを一番下に動かしてください。"
   Move the toolhead end to end by hand to spread it.: "ツールヘッドを手で端から端まで動かしてなじませます。"
@@ -3424,6 +3433,7 @@ translations:
   : 'パーツファンを指定すると、MPCがその冷却を考慮できます。Klipperの再起動後、このヒーターをキャリブレートします。加熱した状態で数分かかります。'
   Needs attention: 対応が必要
   Needs repair from a web interface: 'Webインターフェースからの修復が必要です'
+  Needs sync feedback on, or an encoder: '同期フィードバックの有効化かエンコーダーが必要です'
   Needs the {} package to switch spools: 'スプール切り替えには {} プラグインが必要です'
   Needs you: "操作が必要"
   "Needs you, about {}": "操作が必要、約 {}"
@@ -3460,6 +3470,8 @@ translations:
   Next Zone: "次のゾーン"
   Next Zone (~{} min): "次のゾーン(約{}分)"
   Next Layer: '次のレイヤー'
+  'Next load: #{}': '次の装填: #{}'
+  'Next load: #{} ({}:{:02})': '次の装填: #{} ({}:{:02})'
   'Next strip: {} higher': '次のストリップ: {} 高く'
   'Next strip: {} lower': '次のストリップ: {} 低く'
   Next {} in {:.1f} mm: "次は {}、{:.1f} mm 先"
@@ -3926,6 +3938,7 @@ translations:
   Pause macro not configured: 一時停止マクロが未設定です
   Pause on Detection: 検出時に一時停止
   Pause the print first, then load, unload, or change filament: 先に印刷を一時停止してから、装填・排出・フィラメント交換を行ってください
+  Pause the print on a clog or tangle: '詰まりや絡みで印刷を一時停止'
   Pause the print when a failure is seen (off = warn only): 失敗を検出したら印刷を一時停止します（オフ = 警告のみ）
   Pause, resume, or stop the print: 印刷の一時停止、再開、停止
   Paused: 一時停止
@@ -4434,6 +4447,7 @@ translations:
   Relative vibration: 相対振動
   Refresh Spoolman: 'Spoolmanを再読み込み'
   Reheating...: 再加熱中...
+  Release Buffer Spring: 'バッファーのばねを解放'
   Release all stepper motors. Position will be lost.: すべてのステッピングモーターを解放します。位置情報は失われます。
   Release filament: フィラメントを解放
   Release or grip the filament by hand: 手でフィラメントを解放または把持
@@ -5131,6 +5145,7 @@ translations:
   Spool: スプール
   'Spool #': 'スプール #'
   'Spool #{}': 'スプール #{}'
+  'Spool #{} goes to the next lane loaded': 'スプール #{} は次に装填されるレーンに割り当てられます'
   Spool Info: スプール情報
   Spool Not Found: 'スプールが見つかりません'
   Spool Size: スプールサイズ
@@ -5360,6 +5375,7 @@ translations:
   System is {}: 'システムの状態: {}'
   T0, T1, T2: 'T0, T1, T2'
   TANGLE: 絡み
+  TD {:.1f}: 'TD {:.1f}'
   TD-1 filament color detection: TD-1 フィラメント色検出
   TEMPERATURE SENSORS: 温度センサー
   THEME COLORS: テーマカラー
@@ -6505,6 +6521,7 @@ translations:
   Use DHCP: 'DHCPを使用'
   Use G10/G11 firmware retraction: G10/G11 ファームウェアリトラクションを使用
   Use Hyperlapse: 'ハイパーラプスを使う'
+  Use Measured Color: '測定した色を使用'
   Use New Address: '新しいアドレスを使用'
   Use This Height: "この高さを使用"
   Use Unload before Eject: '先に「アンロード」してから「排出」してください'
@@ -6512,6 +6529,7 @@ translations:
   Use existing: "既存を使用"
   Use existing filament?: "既存のフィラメントを使用しますか？"
   Use first HID scanner found: '最初に見つかった HID スキャナーを使用'
+  Use for Next Load: '次の装填に使用'
   Use printer type to select image: プリンタータイプで画像を選択
   Use Scan: スキャンを使用
   Use the home layout set on the printer's own screen: "プリンター本体の画面で設定したホームレイアウトを使用"
@@ -7290,3 +7308,5 @@ translations:
   RUNNING: "動作中"
   NOT AVAILABLE HERE: "この環境では利用不可"
   The plugin didn't say why.: "プラグインは理由を示していません。"
+  '• Below 100%: the extruder pulls less than the gear feeds.': '• 100% より下: エクストルーダーの引き込みがギアの送りより少ない。'
+  • It never means the nozzle over-extrudes.: '• ノズルの押し出し過多を意味することはありません。'

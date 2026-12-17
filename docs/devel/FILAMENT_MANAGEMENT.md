@@ -2222,7 +2222,9 @@ still in its constructor.
 `clog_meter_mode_text` names only the source, `clog_meter_center_text` is the one
 number, `clog_meter_label_{left,right}` are the axis ends and are **empty in the
 linear modes** (only Flowguard's two directions mean different faults).
-`clog_meter_status` is an int driving a glyph, not a status word.
+`clog_meter_status` is an int driving a glyph, not a status word. The peak is
+`clog_meter_peak_pct`, and in the symmetrical mode that is the high (clog) end's while
+`clog_meter_peak_lo_pct` is the low (tangle) end's: each end draws its own tick.
 
 > `clog_meter_mode_text` is drawn in `ams_loaded_card.xml` under the arc, in a
 > content-sized meter column, from the medium breakpoint up (hidden below it).
@@ -2357,7 +2359,7 @@ with no history yet is a dotted baseline.
 | **Filament Buffer** home widget (`filament_buffer`, `src/ui/panel_widgets/filament_buffer_widget.cpp`) | 1x1: the slider beside a big status-coloured number over its label. 2x1: the number with "target N%", the trace, then the label and the lean in words ("Running tight", "Running loose", "Balanced"; a compression-only fill reads "At target", "Above target" or "Below target"). No set point: 1x1 keeps the number over the label, 2x1 says "Pressure: N%". Tap opens the modal. Padding is the `buffer_tile_pad` token, so the tile keeps its padding at 480x320 |
 | Loaded strip (`ams_loaded_card.xml`) | Under the strip's two lines, while idle, for every backend with a buffer. From the medium breakpoint up a small slider (`buffer_mini_h`) over the short number and the FPS/Sync/Buffer label; below medium the `swap_vertical` icon beside the short number, slider and label hidden. Hidden during any operation. A tap on the meter opens the modal. The colour bar is `loaded_swatch_narrow_w` wide |
 | Path canvas tension control (`ams_detail_buffer_box()`, `draw_buffer_tension()`) | A capsule across the tube on the trunk's final vertical drop, the tube passing through it, with a thumb at `buffer_position()`: centered at neutral, toward the left (compressed) end or the right (expanded) end, which carry inward and outward chevrons. The thumb is the accent, a lighter tint off center, and the warning or danger token only by the color rule. The detail button, a spring, sits in the capsule's right end; a tap anywhere on it opens the modal on the buffer feeding the toolhead. Where the trunk has no room for it, the hub's or selector's outlet band carries the reading and the tap |
-| Buffer Status modal (`BufferStatusModal::show_for`, `buffer_status_modal.xml`) | The clog bar (hidden with no detector), then the tall slider with the reading, target and lean in words beside it, the trace and its caption ("last 60 s"), and the backend's own rows (Happy Hare spool motor, gear sync, flow; AFC state, distance to fault). Live while open; closes only with its X |
+| Buffer Status modal (`BufferStatusModal::show_for`, `buffer_status_modal.xml`) | The clog bar (hidden with no detector), then the tall slider with the reading, target and lean in words beside it, the trace and its caption ("last 60 s"), and the backend's own rows (Happy Hare spool motor, gear sync, flow and the feedback buffer's state two to a line; AFC state, distance to fault). The sync-feedback Flow figure has an (i) that shows what it means in the trace's place, so the dialog never grows. Live while open; closes only with its X |
 
 A fill reading's tall gauge in the modal and the mini gauge on the card and widget share the slider's footprint; the modal's trace caption becomes "last 60 s · pressure, target dashed".
 

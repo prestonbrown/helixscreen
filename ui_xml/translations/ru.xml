@@ -546,6 +546,7 @@
   <translation tag="Assign Spool" ru="Назначить катушку"/>
   <translation tag="Assign a role to enable sensor monitoring" ru="Назначьте роль для мониторинга датчика"/>
   <translation tag="Assign a slot first" ru="Сначала назначьте слот"/>
+  <translation tag="Assign to next load failed" ru="Не удалось назначить следующей загрузке"/>
   <translation tag="Assigned Tool" ru="Назначенный инструмент"/>
   <translation tag="Assigned {}" ru="Назначен {}"/>
   <translation tag="Assisted Retract" ru="Ретракция с поддержкой"/>
@@ -924,6 +925,7 @@
   <translation tag="Cancel Print" ru="Отменить печать"/>
   <translation tag="Cancel Scheduled Pause" ru="Отменить запланированную паузу"/>
   <translation tag="Cancel macro not configured" ru="Макрос отмены не настроен"/>
+  <translation tag="Cancel next load failed" ru="Не удалось отменить следующую загрузку"/>
   <translation tag="Cancel print" ru="Отменить печать"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." ru="Отмена отправлена. Принтер завершит стартовую последовательность и остановится до начала печати."/>
   <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." ru="«Отмена» прекращает прослушивание; голова сначала закончит круг. Аварийная остановка остановит её сразу."/>
@@ -1186,6 +1188,7 @@
   <translation tag="Clog Auto" ru="Засор: авто"/>
   <translation tag="Clog Detection" ru="Обнаружение засора"/>
   <translation tag="Clog Manual" ru="Засор: вручную"/>
+  <translation tag="Clog Settings" ru="Настройки засора"/>
   <translation tag="Clog and flow health while printing" ru="Засоры и поток во время печати"/>
   <translation tag="Clog detection" ru="Обнаружение засора"/>
   <translation tag="Clog in head T{1}" ru="Засор в головке T{1}"/>
@@ -2220,6 +2223,9 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." ru="Калибровка потока включена для пары филамента и сопла, где она недоступна."/>
   <translation tag="Flow calibration not allowed for {}" ru="Калибровка потока недоступна: {}"/>
   <translation tag="Flow type" ru="Тип потока"/>
+  <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." ru="Поток: какую долю подачи шестерни забирает экструдер."/>
+  <translation tag="FlowGuard" ru="FlowGuard"/>
+  <translation tag="FlowGuard tripped" ru="Сработал FlowGuard"/>
   <translation tag="Flowguard" ru="Flowguard"/>
   <translation tag="Flushing Filament..." ru="Прочистка филамента..."/>
   <translation tag="Flying Toasters" ru="Летающие тостеры"/>
@@ -2341,6 +2347,7 @@
   <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." ru="Не трогайте принтер. Каждый щипок оценивается на фоне этой тишины, поэтому ровный гул вентилятора никогда не примут за ремень."/>
   <translation tag="Hang on, we&apos;ll be right back!" ru="Подождите, мы скоро вернёмся!"/>
   <translation tag="Happy Hare MMU" ru="Happy Hare MMU"/>
+  <translation tag="Happy Hare&apos;s Spoolman mode is pull" ru="Режим Spoolman в Happy Hare: pull"/>
   <translation tag="Hardware" ru="Оборудование"/>
   <translation tag="Hardware Health" ru="Состояние оборудования"/>
   <translation tag="Hardware Keyboard" ru="Аппаратная клавиатура"/>
@@ -3197,6 +3204,7 @@
   <translation tag="Measure this zone first" ru="Сначала измерьте эту зону"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." ru="Отсчитывайте высоту от стола. Острые углы без наплывов и пропусков означают верный K. Каждая строка - диапазон высот и K, который принтер сообщал во время его печати."/>
   <translation tag="Measure your own" ru="Измерить свой"/>
+  <translation tag="Measured" ru="Измерено"/>
   <translation tag="Measured (shaper off)" ru="Измерено (шейпер выключен)"/>
   <translation tag="Measured by the HelixPrint plugin" ru="Измерено плагином HelixPrint"/>
   <translation tag="Measured filament diameter" ru="Измеренный диаметр филамента"/>
@@ -3288,6 +3296,7 @@
   <translation tag="Move selector" ru="Двигать селектор"/>
   <translation tag="Move speed multipliers" ru="Множители скорости перемещения"/>
   <translation tag="Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch." ru="Отведите ось от переключателя и выполните QUERY_ENDSTOPS. Если он всё ещё показывает TRIGGERED, инвертируйте пин или замените переключатель."/>
+  <translation tag="Move the gear until the buffer rests on its spring" ru="Вращать шестерню, пока буфер не встанет на пружину"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand" ru="Вручную переместите печатающую головку в центр, а стол в самый низ"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." ru="Вручную переместите печатающую головку в центр, а стол в самый низ."/>
   <translation tag="Move the toolhead end to end by hand to spread it." ru="Подвигайте головку вручную от края до края, чтобы распределить."/>
@@ -3335,6 +3344,7 @@
   <translation tag="Needs attention" ru="Требует внимания"/>
   <translation tag="Needs file analysis, which isn&apos;t running." ru="Нужен анализ файлов, который не запущен."/>
   <translation tag="Needs repair from a web interface" ru="Требуется восстановление через веб-интерфейс"/>
+  <translation tag="Needs sync feedback on, or an encoder" ru="Нужна включённая обратная связь синхронизации или энкодер"/>
   <translation tag="Needs the {} package to switch spools" ru="Для смены катушки нужен плагин {}"/>
   <translation tag="Needs you" ru="Нужны вы"/>
   <translation tag="Needs you, about {}" ru="Нужны вы, около {}"/>
@@ -3373,6 +3383,8 @@
   <translation tag="Next Layer" ru="Следующий слой"/>
   <translation tag="Next Zone" ru="Следующая зона"/>
   <translation tag="Next Zone (~{} min)" ru="След. зона (~{} мин)"/>
+  <translation tag="Next load: #{}" ru="Следующая загрузка: #{}"/>
+  <translation tag="Next load: #{} ({}:{:02})" ru="Следующая загрузка: #{} ({}:{:02})"/>
   <translation tag="Next strip: {} higher" ru="Следующая полоска: на {} выше"/>
   <translation tag="Next strip: {} lower" ru="Следующая полоска: на {} ниже"/>
   <translation tag="Next {} in {:.1f} mm" ru="Далее {} через {:.1f} mm"/>
@@ -3830,6 +3842,7 @@
   <translation tag="Pause macro not configured" ru="Макрос паузы не настроен"/>
   <translation tag="Pause on Detection" ru="Пауза при обнаружении"/>
   <translation tag="Pause the print first, then load, unload, or change filament" ru="Сначала приостановите печать, затем загружайте, выгружайте или меняйте филамент"/>
+  <translation tag="Pause the print on a clog or tangle" ru="Приостанавливать печать при засоре или спутывании"/>
   <translation tag="Pause the print when a failure is seen (off = warn only)" ru="Приостанавливает печать при обнаружении сбоя (выкл. = только предупреждать)"/>
   <translation tag="Pause, resume, or stop the print" ru="Пауза, продолжение или остановка"/>
   <translation tag="Paused" ru="Приостановлено"/>
@@ -4346,6 +4359,7 @@
   <translation tag="Reinstall it afterwards by following {}." ru="Затем установите его заново по инструкции {}."/>
   <translation tag="Reinstall it afterwards." ru="Затем установите его заново."/>
   <translation tag="Relative vibration" ru="Относительная вибрация"/>
+  <translation tag="Release Buffer Spring" ru="Отпустить пружину буфера"/>
   <translation tag="Release all stepper motors. Position will be lost." ru="Отпустить все шаговые моторы. Позиция будет потеряна."/>
   <translation tag="Release filament" ru="Отпустить филамент"/>
   <translation tag="Release or grip the filament by hand" ru="Отпустите или зажмите филамент вручную"/>
@@ -5030,6 +5044,7 @@
   <translation tag="Spool" ru="Катушка"/>
   <translation tag="Spool #" ru="Катушка №"/>
   <translation tag="Spool #{}" ru="Катушка #{}"/>
+  <translation tag="Spool #{} goes to the next lane loaded" ru="Катушка #{} будет назначена следующему загруженному каналу"/>
   <translation tag="Spool Info" ru="Информация о катушке"/>
   <translation tag="Spool Not Found" ru="Катушка не найдена"/>
   <translation tag="Spool Size" ru="Размер катушки"/>
@@ -5258,6 +5273,7 @@
   <translation tag="System is {}" ru="Состояние системы: {}"/>
   <translation tag="T0, T1, T2" ru="T0, T1, T2"/>
   <translation tag="TANGLE" ru="СПУТЫВАНИЕ"/>
+  <translation tag="TD {:.1f}" ru="TD {:.1f}"/>
   <translation tag="TD-1 filament color detection" ru="Определение цвета филамента TD-1"/>
   <translation tag="TEMPERATURE SENSORS" ru="ДАТЧИКИ ТЕМПЕРАТУРЫ"/>
   <translation tag="THEME COLORS" ru="ЦВЕТА ТЕМЫ"/>
@@ -6329,6 +6345,7 @@
   <translation tag="Use DHCP" ru="Использовать DHCP"/>
   <translation tag="Use G10/G11 firmware retraction" ru="Использовать аппаратный ретракт G10/G11"/>
   <translation tag="Use Hyperlapse" ru="Гиперлапс"/>
+  <translation tag="Use Measured Color" ru="Использовать измеренный цвет"/>
   <translation tag="Use New Address" ru="Использовать новый адрес"/>
   <translation tag="Use Scan" ru="Взять скан"/>
   <translation tag="Use This Height" ru="Использовать эту высоту"/>
@@ -6337,6 +6354,7 @@
   <translation tag="Use existing" ru="Использовать имеющийся"/>
   <translation tag="Use existing filament?" ru="Использовать имеющийся филамент?"/>
   <translation tag="Use first HID scanner found" ru="Использовать первый найденный HID-сканер"/>
+  <translation tag="Use for Next Load" ru="Для следующей загрузки"/>
   <translation tag="Use printer type to select image" ru="Использовать тип принтера для выбора изображения"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" ru="Использовать раскладку главного экрана, заданную на экране принтера"/>
   <translation tag="Use {:.1f} mm" ru="Использовать {:.1f} mm"/>
@@ -7107,4 +7125,6 @@
   <translation tag="{}:{:02} elapsed" ru="прошло {}:{:02}"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" ru="{}×{} точек · сохраняется как «{}»"/>
   <translation tag="~{:.1f} Hz / turn" ru="~{:.1f} Гц / оборот"/>
+  <translation tag="• Below 100%: the extruder pulls less than the gear feeds." ru="• Ниже 100%: экструдер тянет меньше, чем подаёт шестерня."/>
+  <translation tag="• It never means the nozzle over-extrudes." ru="• Это никогда не означает переэкструзию сопла."/>
 </translations>

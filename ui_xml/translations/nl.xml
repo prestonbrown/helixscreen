@@ -510,6 +510,7 @@
   <translation tag="Assign Spool" nl="Spoel toewijzen"/>
   <translation tag="Assign a role to enable sensor monitoring" nl="Wijs een rol toe om sensorbewaking in te schakelen"/>
   <translation tag="Assign a slot first" nl="Wijs eerst een slot toe"/>
+  <translation tag="Assign to next load failed" nl="Toewijzen aan volgende lading mislukt"/>
   <translation tag="Assigned Tool" nl="Toegewezen tool"/>
   <translation tag="Assigned {}" nl="{} toegewezen"/>
   <translation tag="Assisted Retract" nl="Ondersteunde retractie"/>
@@ -882,6 +883,7 @@
   <translation tag="Cancel Print" nl="Print annuleren"/>
   <translation tag="Cancel Scheduled Pause" nl="Geplande pauze annuleren"/>
   <translation tag="Cancel macro not configured" nl="Annuleermacro niet geconfigureerd"/>
+  <translation tag="Cancel next load failed" nl="Annuleren van volgende lading mislukt"/>
   <translation tag="Cancel print" nl="Print annuleren"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." nl="Annuleren verzonden. De printer voltooit zijn startreeks en stopt dan voor het printen."/>
   <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." nl="Annuleren stopt het luisteren; de printkop maakt eerst zijn ronde af. De noodstop stopt hem direct."/>
@@ -1144,6 +1146,7 @@
   <translation tag="Clog Auto" nl="Verstopping auto"/>
   <translation tag="Clog Detection" nl="Verstoppingsdetectie"/>
   <translation tag="Clog Manual" nl="Verstopping handmatig"/>
+  <translation tag="Clog Settings" nl="Verstoppingsinstellingen"/>
   <translation tag="Clog and flow health while printing" nl="Verstopping en flow tijdens het printen"/>
   <translation tag="Clog detection" nl="Verstoppingsdetectie"/>
   <translation tag="Clog in head T{1}" nl="Verstopping in kop T{1}"/>
@@ -2175,6 +2178,9 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." nl="Flowkalibratie staat aan voor een filament-nozzlecombinatie die dat niet toestaat."/>
   <translation tag="Flow calibration not allowed for {}" nl="Flowkalibratie niet toegestaan voor {}"/>
   <translation tag="Flow type" nl="Flowtype"/>
+  <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." nl="Flow: hoeveel van de toevoer van het tandwiel de extruder afneemt."/>
+  <translation tag="FlowGuard" nl="FlowGuard"/>
+  <translation tag="FlowGuard tripped" nl="FlowGuard geactiveerd"/>
   <translation tag="Flowguard" nl="Flowguard"/>
   <translation tag="Flushing Filament..." nl="Filament doorspoelen..."/>
   <translation tag="Flying Toasters" nl="Vliegende broodroosters"/>
@@ -2293,6 +2299,7 @@
   <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." nl="Handen van de printer. Elke tokkel wordt afgezet tegen deze stilte, zodat het constante gezoem van een ventilator nooit als riem wordt gezien."/>
   <translation tag="Hang on, we&apos;ll be right back!" nl="Even geduld, we zijn zo terug!"/>
   <translation tag="Happy Hare MMU" nl="Happy Hare MMU"/>
+  <translation tag="Happy Hare&apos;s Spoolman mode is pull" nl="De Spoolman-modus van Happy Hare is pull"/>
   <translation tag="Hardware" nl="Hardware"/>
   <translation tag="Hardware Health" nl="Hardwarestatus"/>
   <translation tag="Hardware Keyboard" nl="Hardwaretoetsenbord"/>
@@ -3149,6 +3156,7 @@
   <translation tag="Measure this zone first" nl="Meet eerst deze zone"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." nl="Meet vanaf de plaat omhoog. Scherpe hoeken zonder bolling en zonder gat geven de juiste K aan. Elke rij is een hoogtebereik met de K die de printer tijdens het printen meldde."/>
   <translation tag="Measure your own" nl="Zelf meten"/>
+  <translation tag="Measured" nl="Gemeten"/>
   <translation tag="Measured (shaper off)" nl="Gemeten (shaper uit)"/>
   <translation tag="Measured by the HelixPrint plugin" nl="Gemeten door de HelixPrint-plug-in"/>
   <translation tag="Measured filament diameter" nl="Gemeten filamentdiameter"/>
@@ -3240,6 +3248,7 @@
   <translation tag="Move selector" nl="Selector bewegen"/>
   <translation tag="Move speed multipliers" nl="Vermenigvuldigers bewegingssnelheid"/>
   <translation tag="Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch." nl="Beweeg de as weg van de schakelaar en voer QUERY_ENDSTOPS uit. Staat er nog steeds TRIGGERED, keer dan de pin om of vervang de schakelaar."/>
+  <translation tag="Move the gear until the buffer rests on its spring" nl="Beweeg het tandwiel tot de buffer op zijn veer rust"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand" nl="Beweeg de printkop met de hand naar het midden en het bed naar beneden"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." nl="Beweeg de printkop met de hand naar het midden en het bed naar beneden."/>
   <translation tag="Move the toolhead end to end by hand to spread it." nl="Beweeg de printkop met de hand van uiterste naar uiterste om het te verdelen."/>
@@ -3287,6 +3296,7 @@
   <translation tag="Needs attention" nl="Aandacht nodig"/>
   <translation tag="Needs file analysis, which isn&apos;t running." nl="Vereist bestandsanalyse, die niet draait."/>
   <translation tag="Needs repair from a web interface" nl="Moet worden hersteld via een webinterface"/>
+  <translation tag="Needs sync feedback on, or an encoder" nl="Vereist sync-feedback aan, of een encoder"/>
   <translation tag="Needs the {} package to switch spools" nl="Vereist het pakket {} om spoelen te wisselen"/>
   <translation tag="Needs you" nl="Actie nodig"/>
   <translation tag="Needs you, about {}" nl="Actie nodig, over ongeveer {}"/>
@@ -3325,6 +3335,8 @@
   <translation tag="Next Layer" nl="Volgende laag"/>
   <translation tag="Next Zone" nl="Volgende zone"/>
   <translation tag="Next Zone (~{} min)" nl="Volgende zone (~{} min)"/>
+  <translation tag="Next load: #{}" nl="Volgende lading: #{}"/>
+  <translation tag="Next load: #{} ({}:{:02})" nl="Volgende lading: #{} ({}:{:02})"/>
   <translation tag="Next strip: {} higher" nl="Volgende strook: {} hoger"/>
   <translation tag="Next strip: {} lower" nl="Volgende strook: {} lager"/>
   <translation tag="Next {} in {:.1f} mm" nl="Volgende {} over {:.1f} mm"/>
@@ -3782,6 +3794,7 @@
   <translation tag="Pause macro not configured" nl="Pauzemacro niet geconfigureerd"/>
   <translation tag="Pause on Detection" nl="Pauzeren bij detectie"/>
   <translation tag="Pause the print first, then load, unload, or change filament" nl="Pauzeer eerst de print en laad, ontlaad of wissel dan filament"/>
+  <translation tag="Pause the print on a clog or tangle" nl="Print pauzeren bij een verstopping of knoop"/>
   <translation tag="Pause the print when a failure is seen (off = warn only)" nl="Pauzeer de print als er een fout wordt gezien (uit = alleen waarschuwen)"/>
   <translation tag="Pause, resume, or stop the print" nl="De print pauzeren, hervatten of stoppen"/>
   <translation tag="Paused" nl="Gepauzeerd"/>
@@ -4286,6 +4299,7 @@
   <translation tag="Reinstall it afterwards by following {}." nl="Installeer het daarna opnieuw via {}."/>
   <translation tag="Reinstall it afterwards." nl="Installeer het daarna opnieuw."/>
   <translation tag="Relative vibration" nl="Relatieve trilling"/>
+  <translation tag="Release Buffer Spring" nl="Bufferveer ontspannen"/>
   <translation tag="Release all stepper motors. Position will be lost." nl="Alle stappenmotoren vrijgeven. Positie gaat verloren."/>
   <translation tag="Release filament" nl="Filament vrijgeven"/>
   <translation tag="Release or grip the filament by hand" nl="Filament handmatig vrijgeven of vastklemmen"/>
@@ -4970,6 +4984,7 @@
   <translation tag="Spool" nl="Spoel"/>
   <translation tag="Spool #" nl="Spoel #"/>
   <translation tag="Spool #{}" nl="Spoel #{}"/>
+  <translation tag="Spool #{} goes to the next lane loaded" nl="Spoel #{} gaat naar de volgende geladen baan"/>
   <translation tag="Spool Info" nl="Spoelinfo"/>
   <translation tag="Spool Not Found" nl="Spoel niet gevonden"/>
   <translation tag="Spool Size" nl="Spoelgrootte"/>
@@ -5192,6 +5207,7 @@
   <translation tag="System is {}" nl="Systeem is {}"/>
   <translation tag="T0, T1, T2" nl="T0, T1, T2"/>
   <translation tag="TANGLE" nl="KNOOP"/>
+  <translation tag="TD {:.1f}" nl="TD {:.1f}"/>
   <translation tag="TD-1 filament color detection" nl="TD-1-filamentkleurdetectie"/>
   <translation tag="TEMPERATURE SENSORS" nl="TEMPERATUURSENSOREN"/>
   <translation tag="THEME COLORS" nl="THEMAKLEUREN"/>
@@ -6263,6 +6279,7 @@
   <translation tag="Use DHCP" nl="DHCP gebruiken"/>
   <translation tag="Use G10/G11 firmware retraction" nl="G10/G11-firmwareretractie gebruiken"/>
   <translation tag="Use Hyperlapse" nl="Hyperlapse gebruiken"/>
+  <translation tag="Use Measured Color" nl="Gemeten kleur gebruiken"/>
   <translation tag="Use New Address" nl="Nieuw adres gebruiken"/>
   <translation tag="Use Scan" nl="Scan gebruiken"/>
   <translation tag="Use This Height" nl="Deze hoogte gebruiken"/>
@@ -6271,6 +6288,7 @@
   <translation tag="Use existing" nl="Bestaande gebruiken"/>
   <translation tag="Use existing filament?" nl="Bestaand filament gebruiken?"/>
   <translation tag="Use first HID scanner found" nl="Eerste gevonden HID-scanner gebruiken"/>
+  <translation tag="Use for Next Load" nl="Voor volgende lading"/>
   <translation tag="Use printer type to select image" nl="Printertype gebruiken om afbeelding te kiezen"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" nl="Gebruik de startindeling van het scherm van de printer zelf"/>
   <translation tag="Use {:.1f} mm" nl="{:.1f} mm gebruiken"/>
@@ -7014,4 +7032,6 @@
   <translation tag="{}:{:02} elapsed" nl="{}:{:02} verstreken"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" nl="{}×{} punten · opgeslagen als &quot;{}&quot;"/>
   <translation tag="~{:.1f} Hz / turn" nl="~{:.1f} Hz / slag"/>
+  <translation tag="• Below 100%: the extruder pulls less than the gear feeds." nl="• Onder 100%: de extruder trekt minder dan het tandwiel toevoert."/>
+  <translation tag="• It never means the nozzle over-extrudes." nl="• Het betekent nooit dat de nozzle overextrudeert."/>
 </translations>

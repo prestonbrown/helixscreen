@@ -32,6 +32,8 @@ struct HappyHareGate {
     int temperature = 0;
     int remaining_weight = -1; ///< gate_remaining_weight (4.2): net grams, -1 unknown
     int initial_weight = -1;   ///< gate_initial_weight (4.2)
+    double td = -1;            ///< gate_td: the TD-1 measurement, < 0 unmeasured
+    std::string td1_color;     ///< gate_td1_color: RRGGBB, "" unmeasured
 };
 
 /// One frame of an operation in progress: what printer.mmu reads while it runs.
@@ -157,6 +159,11 @@ class HappyHareSim {
     std::string reason_for_pause_;
     bool endless_spool_enabled_ = true;
     bool sync_feedback_enabled_ = true;
+    bool flowguard_enabled_ = true; ///< MMU_FLOWGUARD ENABLE=
+    /// MMU_GATE_MAP NEXT_SPOOLID=: the spool the next load takes, -1 none, and
+    /// (development) the clock time it lapses at.
+    int pending_spool_id_ = -1;
+    std::optional<double> pending_spool_timeout_;
     bool fan_enabled_ = true;
     int fan_mode_ = 2; ///< MMU_FAN FAN_FORCED: 0 off, 1 on, 2 auto
     bool busy_ = false;

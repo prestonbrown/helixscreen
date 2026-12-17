@@ -549,6 +549,7 @@ translations:
   Assign Spool: Asignar bobina
   Assign a role to enable sensor monitoring: Asigne un rol para habilitar el monitoreo del sensor
   Assign a slot first: 'Asigna primero una ranura'
+  Assign to next load failed: 'Error al asignar a la próxima carga'
   Assigned Tool: Herramienta asignada
   Assigned {}: 'Asignada {}'
   Assisted Retract: 'Retracción asistida'
@@ -922,6 +923,7 @@ translations:
   Cancel Print: Cancelar Impresión
   Cancel Scheduled Pause: 'Cancelar pausa programada'
   Cancel macro not configured: Macro de cancelar no configurado
+  Cancel next load failed: 'Error al cancelar la próxima carga'
   Cancel print: 'Cancelar impresión'
   Cancel sent. The printer finishes its start sequence, then stops before printing.: 'Cancelación enviada. La impresora termina su secuencia de inicio y se detiene antes de imprimir.'
   Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: 'Cancelar deja de escuchar; el cabezal termina antes su vuelta. La parada de emergencia lo detiene al instante.'
@@ -1198,6 +1200,7 @@ translations:
   Clog Auto: Obstrucción automática
   Clog Detection: Detección de obstrucción
   Clog Manual: Obstrucción manual
+  Clog Settings: 'Ajustes de obstrucción'
   Clog and flow health while printing: Obstrucción y flujo durante la impresión
   Clog detection: Detección de obstrucción
   Clog in head T{1}: Obstrucción en el cabezal T{1}
@@ -2289,6 +2292,9 @@ translations:
   Flow calibration is on for a filament and nozzle pair that does not allow it.: 'La calibración de flujo está activada para una combinación de filamento y boquilla que no la permite.'
   Flow calibration not allowed for {}: 'Calibración de flujo no permitida para {}'
   Flow type: "Tipo de flujo"
+  "Flow: how much of the gear's feed the extruder takes.": 'Flujo: cuánto de lo que alimenta el engranaje toma el extrusor.'
+  FlowGuard: 'FlowGuard'
+  FlowGuard tripped: 'FlowGuard se activó'
   Flowguard: Flowguard
   Flushing Filament...: Purgando Filamento...
   Flying Toasters: Flying Toasters
@@ -2409,6 +2415,7 @@ translations:
   Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.: 'No toque la impresora. Cada pulsación se juzga frente a este silencio, así el zumbido constante de un ventilador nunca se toma por una correa.'
   Hang on, we'll be right back!: ¡Un momento, ya volvemos!
   Happy Hare MMU: Happy Hare MMU
+  Happy Hare's Spoolman mode is pull: 'El modo Spoolman de Happy Hare es «pull»'
   Hardware: Hardware
   Hardware Health: Estado del Hardware
   Hardware Keyboard: Teclado Físico
@@ -3289,6 +3296,7 @@ translations:
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Mide desde la cama. Esquinas nítidas sin abultamiento ni huecos indican el K correcto. Cada fila es un rango de altura y el K que informó la impresora mientras se imprimía.
   Measure your own: 'Medir el propio'
+  Measured: 'Medido'
   Measured (shaper off): Medición (moldeador desactivado)
   Measured by the HelixPrint plugin: 'Medido por el plugin HelixPrint'
   Measured filament diameter: Diámetro medido del filamento
@@ -3377,6 +3385,7 @@ translations:
   Move speed multipliers: 'Multiplicadores de velocidad de movimiento'
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : Aleja el eje del interruptor y ejecuta QUERY_ENDSTOPS. Si sigue leyendo TRIGGERED, invierte el pin o cambia el interruptor.
+  Move the gear until the buffer rests on its spring: 'Mover el engranaje hasta que el búfer descanse sobre su resorte'
   Move the printhead to the middle and the bed to the bottom by hand: "Mueve a mano el cabezal al centro y la cama hasta abajo"
   Move the printhead to the middle and the bed to the bottom by hand.: "Mueve a mano el cabezal al centro y la cama hasta abajo."
   Move the toolhead end to end by hand to spread it.: "Mueve el cabezal a mano de extremo a extremo para repartirlo."
@@ -3424,6 +3433,7 @@ translations:
   : 'Indicar el ventilador de pieza permite a MPC tener en cuenta su refrigeración. Klipper se reinicia y después se calibra este calentador. Tarda varios minutos a temperatura.'
   Needs attention: Requiere atención
   Needs repair from a web interface: 'Necesita reparación desde una interfaz web'
+  Needs sync feedback on, or an encoder: 'Requiere la retroalimentación de sincronización activa o un encoder'
   Needs the {} package to switch spools: 'Necesita el plugin {} para cambiar de bobina'
   Needs you: "Te necesita"
   "Needs you, about {}": "Te necesita, unos {}"
@@ -3460,6 +3470,8 @@ translations:
   Next Zone: "Siguiente zona"
   Next Zone (~{} min): "Sig. zona (~{} min)"
   Next Layer: 'Siguiente capa'
+  'Next load: #{}': 'Próxima carga: n.º {}'
+  'Next load: #{} ({}:{:02})': 'Próxima carga: n.º {} ({}:{:02})'
   'Next strip: {} higher': 'Siguiente tira: {} más alta'
   'Next strip: {} lower': 'Siguiente tira: {} más baja'
   Next {} in {:.1f} mm: "Siguiente {} en {:.1f} mm"
@@ -3926,6 +3938,7 @@ translations:
   Pause macro not configured: Macro de pausa no configurado
   Pause on Detection: Pausar al detectar
   Pause the print first, then load, unload, or change filament: Pause primero la impresión y luego cargue, descargue o cambie el filamento
+  Pause the print on a clog or tangle: 'Pausar la impresión ante una obstrucción o un enredo'
   Pause the print when a failure is seen (off = warn only): Pausa la impresión cuando se detecta un fallo (desactivado = solo avisar)
   Pause, resume, or stop the print: Pausar, reanudar o detener la impresión
   Paused: Pausado
@@ -4434,6 +4447,7 @@ translations:
   Relative vibration: Vibración relativa
   Refresh Spoolman: 'Actualizar Spoolman'
   Reheating...: Recalentando...
+  Release Buffer Spring: 'Liberar resorte del búfer'
   Release all stepper motors. Position will be lost.: Liberar todos los motores paso a paso. Se perderá la posición.
   Release filament: Liberar filamento
   Release or grip the filament by hand: Liberar o agarrar el filamento a mano
@@ -5131,6 +5145,7 @@ translations:
   Spool: Bobina
   'Spool #': Bobina n.º
   'Spool #{}': Bobina n.º {}
+  'Spool #{} goes to the next lane loaded': 'La bobina n.º {} irá al próximo carril cargado'
   Spool Info: Info de bobina
   Spool Not Found: 'Bobina no encontrada'
   Spool Size: Tamaño de bobina
@@ -5360,6 +5375,7 @@ translations:
   System is {}: 'El sistema está: {}'
   T0, T1, T2: 'T0, T1, T2'
   TANGLE: ENREDO
+  TD {:.1f}: 'TD {:.1f}'
   TD-1 filament color detection: Detección de color de filamento TD-1
   TEMPERATURE SENSORS: SENSORES DE TEMPERATURA
   THEME COLORS: COLORES DEL TEMA
@@ -6505,6 +6521,7 @@ translations:
   Use DHCP: 'Usar DHCP'
   Use G10/G11 firmware retraction: Usar retracción de firmware G10/G11
   Use Hyperlapse: 'Usar Hyperlapse'
+  Use Measured Color: 'Usar color medido'
   Use New Address: 'Usar nueva dirección'
   Use This Height: "Usar esta altura"
   Use Unload before Eject: 'Use Descargar antes de Expulsar'
@@ -6512,6 +6529,7 @@ translations:
   Use existing: "Usar existente"
   Use existing filament?: "¿Usar un filamento existente?"
   Use first HID scanner found: 'Usar el primer escáner HID encontrado'
+  Use for Next Load: 'Para la próxima carga'
   Use printer type to select image: Usar tipo de impresora para seleccionar imagen
   Use Scan: Usar escaneo
   Use the home layout set on the printer's own screen: "Usar el diseño de inicio definido en la pantalla de la impresora"
@@ -7290,3 +7308,5 @@ translations:
   RUNNING: "EN MARCHA"
   NOT AVAILABLE HERE: "NO DISPONIBLE AQUÍ"
   The plugin didn't say why.: "El plugin no indicó el motivo."
+  '• Below 100%: the extruder pulls less than the gear feeds.': '• Por debajo del 100 %: el extrusor tira menos de lo que alimenta el engranaje.'
+  • It never means the nozzle over-extrudes.: '• Nunca significa que la boquilla sobreextruya.'

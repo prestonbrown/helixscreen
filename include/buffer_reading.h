@@ -109,6 +109,10 @@ struct BufferReading {
 /// gauge, for a Fill reading with no set point, and for a switched buffer.
 [[nodiscard]] const char* buffer_lean_text(const BufferReading& r);
 
+/// A feedback buffer's control state in words, in the vocabulary the buffer
+/// readings use ("Compressed", "Expanded", "Neutral"); "" for None.
+[[nodiscard]] const char* buffer_feedback_text(BufferFeedback feedback);
+
 /// The line under the trace that says what its axis is: "last 60 s · LOOSE up,
 /// TIGHT down" for a Bias reading, "last 60 s · pressure, target dashed" for a
 /// Fill reading.

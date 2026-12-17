@@ -1048,7 +1048,8 @@ inline std::map<std::string, helix::printer::DeviceAction>
 v4_control_rows(const AmsBackendHappyHareTestHelper& helper) {
     std::map<std::string, helix::printer::DeviceAction> rows;
     for (auto& a : helper.get_device_actions()) {
-        if (a.id.rfind("sync_feedback", 0) == 0 || a.id.rfind("mmu_fan_", 0) == 0) {
+        if (a.id.rfind("sync_feedback", 0) == 0 || a.id.rfind("mmu_fan_", 0) == 0 ||
+            a.id == "flowguard") {
             rows.emplace(a.id, a);
         }
     }

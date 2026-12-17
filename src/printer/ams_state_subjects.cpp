@@ -203,6 +203,9 @@ void AmsState::init_subjects(bool register_xml) {
     INIT_SUBJECT_INT(ams_current_toolchange, -1, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_number_of_toolchanges, 0, subjects_, register_xml);
     INIT_SUBJECT_STRING(toolchange_text, "", subjects_, register_xml);
+    INIT_SUBJECT_INT(ams_next_load_spool, 0, subjects_, register_xml);
+    INIT_SUBJECT_STRING(ams_next_load_text, "", subjects_, register_xml);
+    INIT_SUBJECT_STRING(ams_next_load_text_short, "", subjects_, register_xml);
 
     // Filament path visualization subjects
     INIT_SUBJECT_INT(path_topology, static_cast<int>(PathTopology::HUB), subjects_, register_xml);
@@ -287,6 +290,9 @@ void AmsState::init_subjects(bool register_xml) {
         register_xml); // SUBJECT_OK: ClogMeterModel observes it via clog_meter_subjects()
     INIT_SUBJECT_INT(
         clog_meter_peak_pct, 0, subjects_,
+        register_xml); // SUBJECT_OK: ClogMeterModel observes it via clog_meter_subjects()
+    INIT_SUBJECT_INT(
+        clog_meter_peak_lo_pct, 0, subjects_,
         register_xml); // SUBJECT_OK: ClogMeterModel observes it via clog_meter_subjects()
     INIT_SUBJECT_STRING(clog_meter_center_text, "", subjects_, register_xml);
     INIT_SUBJECT_STRING(clog_meter_label_left, "", subjects_, register_xml);
@@ -849,6 +855,10 @@ void AmsState::register_xml_subject_names() {
     helix::xml::register_subject_in_current_scope("ams_number_of_toolchanges",
                                                   &ams_number_of_toolchanges_);
     helix::xml::register_subject_in_current_scope("toolchange_text", &toolchange_text_);
+    helix::xml::register_subject_in_current_scope("ams_next_load_spool", &ams_next_load_spool_);
+    helix::xml::register_subject_in_current_scope("ams_next_load_text", &ams_next_load_text_);
+    helix::xml::register_subject_in_current_scope("ams_next_load_text_short",
+                                                  &ams_next_load_text_short_);
 
     // Filament path visualization subjects
     helix::xml::register_subject_in_current_scope("path_topology", &path_topology_);
@@ -903,6 +913,10 @@ void AmsState::register_xml_subject_names() {
     helix::xml::register_subject_in_current_scope(
         "clog_meter_peak_pct",
         &clog_meter_peak_pct_); // SUBJECT_OK: ClogMeterModel observes it via clog_meter_subjects()
+    helix::xml::register_subject_in_current_scope(
+        "clog_meter_peak_lo_pct",
+        &clog_meter_peak_lo_pct_); // SUBJECT_OK: ClogMeterModel observes it via
+                                   // clog_meter_subjects()
     helix::xml::register_subject_in_current_scope("clog_meter_center_text",
                                                   &clog_meter_center_text_);
     helix::xml::register_subject_in_current_scope("clog_meter_label_left", &clog_meter_label_left_);
@@ -1075,6 +1089,8 @@ void AmsState::deinit_subjects() {
     // clear_backends() writes subjects (reset_backend_subjects()), so it runs
     // while they are still alive.
     clear_backends();
+    // Its tick writes ams_next_load_text, which deinit_all() frees.
+    next_load_tick_.reset();
 
     subjects_.deinit_all();
 

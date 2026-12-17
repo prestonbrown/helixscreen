@@ -510,6 +510,7 @@
   <translation tag="Assign Spool" zh="分配料盘"/>
   <translation tag="Assign a role to enable sensor monitoring" zh="分配角色以启用传感器监控"/>
   <translation tag="Assign a slot first" zh="请先分配槽位"/>
+  <translation tag="Assign to next load failed" zh="分配给下次加载失败"/>
   <translation tag="Assigned Tool" zh="已分配工具"/>
   <translation tag="Assigned {}" zh="已分配 {}"/>
   <translation tag="Assisted Retract" zh="辅助回抽"/>
@@ -882,6 +883,7 @@
   <translation tag="Cancel Print" zh="取消打印"/>
   <translation tag="Cancel Scheduled Pause" zh="取消已设置的暂停"/>
   <translation tag="Cancel macro not configured" zh="取消宏未配置"/>
+  <translation tag="Cancel next load failed" zh="取消下次加载失败"/>
   <translation tag="Cancel print" zh="取消打印"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." zh="已发送取消。打印机会先完成启动流程，然后在打印前停止。"/>
   <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." zh="取消会停止监听，但打印头会先走完这一圈。急停会立即停止它。"/>
@@ -1144,6 +1146,7 @@
   <translation tag="Clog Auto" zh="自动堵料"/>
   <translation tag="Clog Detection" zh="堵料检测"/>
   <translation tag="Clog Manual" zh="手动堵料"/>
+  <translation tag="Clog Settings" zh="堵料设置"/>
   <translation tag="Clog and flow health while printing" zh="打印时的堵料与流量状况"/>
   <translation tag="Clog detection" zh="堵料检测"/>
   <translation tag="Clog in head T{1}" zh="工具头 T{1} 堵料"/>
@@ -2175,6 +2178,9 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." zh="已为不允许流量校准的耗材与喷嘴组合开启了流量校准。"/>
   <translation tag="Flow calibration not allowed for {}" zh="{} 不允许流量校准"/>
   <translation tag="Flow type" zh="流量类型"/>
+  <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." zh="流量：挤出机吸入的量占齿轮送料量的比例。"/>
+  <translation tag="FlowGuard" zh="FlowGuard"/>
+  <translation tag="FlowGuard tripped" zh="FlowGuard 触发"/>
   <translation tag="Flowguard" zh="流量保护"/>
   <translation tag="Flushing Filament..." zh="正在冲洗耗材..."/>
   <translation tag="Flying Toasters" zh="飞行烤面包机"/>
@@ -2293,6 +2299,7 @@
   <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." zh="请勿触碰打印机。每次拨弦都会与这段安静做对比，因此风扇的持续嗡鸣不会被误判为皮带。"/>
   <translation tag="Hang on, we&apos;ll be right back!" zh="请稍候，马上回来！"/>
   <translation tag="Happy Hare MMU" zh="Happy Hare MMU"/>
+  <translation tag="Happy Hare&apos;s Spoolman mode is pull" zh="Happy Hare 的 Spoolman 模式为 pull"/>
   <translation tag="Hardware" zh="硬件"/>
   <translation tag="Hardware Health" zh="硬件状态"/>
   <translation tag="Hardware Keyboard" zh="硬件键盘"/>
@@ -3149,6 +3156,7 @@
   <translation tag="Measure this zone first" zh="请先测量此区间"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." zh="从热床开始测量高度。边角干净、没有多余也没有缺口的位置对应正确的K值。每一行是一个高度范围,以及打印时打印机报告的K值。"/>
   <translation tag="Measure your own" zh="自行测量"/>
+  <translation tag="Measured" zh="实测"/>
   <translation tag="Measured (shaper off)" zh="实测（关闭整形）"/>
   <translation tag="Measured by the HelixPrint plugin" zh="由 HelixPrint 插件测量"/>
   <translation tag="Measured filament diameter" zh="测量的耗材直径"/>
@@ -3240,6 +3248,7 @@
   <translation tag="Move selector" zh="移动选择器"/>
   <translation tag="Move speed multipliers" zh="移动速度倍率"/>
   <translation tag="Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch." zh="请将该轴移离开关并运行 QUERY_ENDSTOPS。如果仍显示 TRIGGERED，请反转引脚或更换开关。"/>
+  <translation tag="Move the gear until the buffer rests on its spring" zh="转动齿轮，直到缓冲器落在弹簧上"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand" zh="用手将工具头移到中间，并将热床移到最低处"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." zh="用手将工具头移到中间，并将热床移到最低处。"/>
   <translation tag="Move the toolhead end to end by hand to spread it." zh="用手将工具头从一端移到另一端，使其分布均匀。"/>
@@ -3287,6 +3296,7 @@
   <translation tag="Needs attention" zh="需要处理"/>
   <translation tag="Needs file analysis, which isn&apos;t running." zh="需要文件分析，但它未在运行。"/>
   <translation tag="Needs repair from a web interface" zh="需要通过网页界面修复"/>
+  <translation tag="Needs sync feedback on, or an encoder" zh="需要开启同步反馈，或配备编码器"/>
   <translation tag="Needs the {} package to switch spools" zh="切换料盘需要 {} 插件"/>
   <translation tag="Needs you" zh="需要你操作"/>
   <translation tag="Needs you, about {}" zh="需要你操作，约 {}"/>
@@ -3325,6 +3335,8 @@
   <translation tag="Next Layer" zh="下一层"/>
   <translation tag="Next Zone" zh="下一区间"/>
   <translation tag="Next Zone (~{} min)" zh="下一区间(约 {} 分钟)"/>
+  <translation tag="Next load: #{}" zh="下次加载：#{}"/>
+  <translation tag="Next load: #{} ({}:{:02})" zh="下次加载：#{}（{}:{:02}）"/>
   <translation tag="Next strip: {} higher" zh="下一条：高 {}"/>
   <translation tag="Next strip: {} lower" zh="下一条：低 {}"/>
   <translation tag="Next {} in {:.1f} mm" zh="下一个 {}：{:.1f} mm 后"/>
@@ -3782,6 +3794,7 @@
   <translation tag="Pause macro not configured" zh="暂停宏未配置"/>
   <translation tag="Pause on Detection" zh="检测到故障时暂停"/>
   <translation tag="Pause the print first, then load, unload, or change filament" zh="请先暂停打印，然后再加载、卸载或更换耗材"/>
+  <translation tag="Pause the print on a clog or tangle" zh="堵料或打结时暂停打印"/>
   <translation tag="Pause the print when a failure is seen (off = warn only)" zh="发现故障时暂停打印（关闭 = 仅提醒）"/>
   <translation tag="Pause, resume, or stop the print" zh="暂停、恢复或停止打印"/>
   <translation tag="Paused" zh="已暂停"/>
@@ -4286,6 +4299,7 @@
   <translation tag="Reinstall it afterwards by following {}." zh="更新后请按照 {} 重新安装。"/>
   <translation tag="Reinstall it afterwards." zh="更新后请重新安装。"/>
   <translation tag="Relative vibration" zh="相对振动"/>
+  <translation tag="Release Buffer Spring" zh="释放缓冲器弹簧"/>
   <translation tag="Release all stepper motors. Position will be lost." zh="释放所有步进电机。位置信息将丢失。"/>
   <translation tag="Release filament" zh="松开耗材"/>
   <translation tag="Release or grip the filament by hand" zh="手动松开或夹持耗材"/>
@@ -4970,6 +4984,7 @@
   <translation tag="Spool" zh="料盘"/>
   <translation tag="Spool #" zh="线轴 #"/>
   <translation tag="Spool #{}" zh="线轴 #{}"/>
+  <translation tag="Spool #{} goes to the next lane loaded" zh="线轴 #{} 将分配给下一个加载的耗材通道"/>
   <translation tag="Spool Info" zh="料盘信息"/>
   <translation tag="Spool Not Found" zh="找不到料盘"/>
   <translation tag="Spool Size" zh="料盘尺寸"/>
@@ -5192,6 +5207,7 @@
   <translation tag="System is {}" zh="系统状态: {}"/>
   <translation tag="T0, T1, T2" zh="T0, T1, T2"/>
   <translation tag="TANGLE" zh="打结"/>
+  <translation tag="TD {:.1f}" zh="TD {:.1f}"/>
   <translation tag="TD-1 filament color detection" zh="TD-1 耗材颜色检测"/>
   <translation tag="TEMPERATURE SENSORS" zh="温度传感器"/>
   <translation tag="THEME COLORS" zh="主题颜色"/>
@@ -6263,6 +6279,7 @@
   <translation tag="Use DHCP" zh="使用 DHCP"/>
   <translation tag="Use G10/G11 firmware retraction" zh="使用 G10/G11 固件回抽"/>
   <translation tag="Use Hyperlapse" zh="使用超延时"/>
+  <translation tag="Use Measured Color" zh="使用实测颜色"/>
   <translation tag="Use New Address" zh="使用新地址"/>
   <translation tag="Use Scan" zh="使用扫描"/>
   <translation tag="Use This Height" zh="使用此高度"/>
@@ -6271,6 +6288,7 @@
   <translation tag="Use existing" zh="使用现有"/>
   <translation tag="Use existing filament?" zh="使用现有耗材？"/>
   <translation tag="Use first HID scanner found" zh="使用找到的第一个 HID 扫描器"/>
+  <translation tag="Use for Next Load" zh="用于下次加载"/>
   <translation tag="Use printer type to select image" zh="使用打印机类型选择图片"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" zh="使用打印机自身屏幕上设置的主屏幕布局"/>
   <translation tag="Use {:.1f} mm" zh="使用 {:.1f} mm"/>
@@ -7014,4 +7032,6 @@
   <translation tag="{}:{:02} elapsed" zh="已用时 {}:{:02}"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" zh="{}×{} 点 · 保存为“{}”"/>
   <translation tag="~{:.1f} Hz / turn" zh="约 {:.1f} Hz / 圈"/>
+  <translation tag="• Below 100%: the extruder pulls less than the gear feeds." zh="• 低于 100%：挤出机拉入的少于齿轮送出的。"/>
+  <translation tag="• It never means the nozzle over-extrudes." zh="• 这从不表示喷嘴挤出过量。"/>
 </translations>

@@ -48,7 +48,8 @@ class SpoolmanContextMenu : public ContextMenu {
         PRINT_LABEL, ///< Print a label for this spool
         DUPLICATE,   ///< Create a fresh copy of this spool
         ARCHIVE,     ///< Archive this spool (hide it from the list)
-        DELETE       ///< Delete this spool
+        DELETE,      ///< Delete this spool
+        NEXT_LOAD    ///< Assign this spool to whichever lane is loaded next
     };
 
     using ActionCallback = std::function<void(MenuAction action, int spool_id)>;
@@ -109,6 +110,7 @@ class SpoolmanContextMenu : public ContextMenu {
 
     // === Event Handlers ===
     void handle_set_active();
+    void handle_next_load();
     void handle_edit();
     void handle_print_label();
     void handle_duplicate();
@@ -124,11 +126,17 @@ class SpoolmanContextMenu : public ContextMenu {
     /// ContextMenu::active_as() that also logs the unexpected empty case.
     static SpoolmanContextMenu* get_active_instance();
     static void on_set_active_cb(lv_event_t* e);
+    static void on_next_load_cb(lv_event_t* e);
     static void on_edit_cb(lv_event_t* e);
     static void on_print_label_cb(lv_event_t* e);
     static void on_duplicate_cb(lv_event_t* e);
     static void on_archive_cb(lv_event_t* e);
     static void on_delete_cb(lv_event_t* e);
 };
+
+/// Assigns Spoolman spool @p spool_id to whichever lane the filament system
+/// loads next (0 cancels a pending one), through its INextSpoolAssign. Says
+/// what happened in a toast; false when nothing was sent.
+bool assign_next_load(int spool_id);
 
 } // namespace helix::ui

@@ -551,6 +551,7 @@ translations:
   "Assign Spool": "Makara Ata"
   "Assign a role to enable sensor monitoring": "Sensör izlemeyi etkinleştirmek için rol ata"
   "Assign a slot first": "Önce bir yuva ata"
+  Assign to next load failed: 'Sonraki yüklemeye atama başarısız'
   "Assigned Tool": "Atanan Baskı Kafası"
   "Assigned {}": "Atanan: {}"
   "Assisted Retract": "Destekli Geri Çekme"
@@ -921,6 +922,7 @@ translations:
   "Cancel Print": "Baskıyı İptal Et"
   "Cancel Scheduled Pause": "Planlı Duraklamayı İptal Et"
   "Cancel macro not configured": "İptal makrosu yapılandırılmadı"
+  Cancel next load failed: 'Sonraki yüklemeyi iptal etme başarısız'
   "Cancel print": "Baskıyı iptal et"
   "Cancel sent. The printer finishes its start sequence, then stops before printing.": "İptal komutu gönderildi. Yazıcı başlangıç işlemlerini bitirip baskıya başlamadan duracak."
   "Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.": "İptal, dinlemeyi durdurur; baskı kafası önce turunu tamamlar. Acil durdurma ise anında durdurur."
@@ -1192,6 +1194,7 @@ translations:
   "Clog Auto": "Otomatik tıkanma algılama"
   "Clog Detection": "Tıkanıklık Algılama"
   "Clog Manual": "Elle tıkanma kontrolü"
+  Clog Settings: 'Tıkanıklık Ayarları'
   "Clog and flow health while printing": "Baskı sırasında tıkanma ve akış durumu"
   "Clog detection": "Tıkanıklık algılama"
   "Clog in head T{1}": "T{1} kafasında tıkanıklık"
@@ -2260,6 +2263,9 @@ translations:
   "Flow calibration is on for a filament and nozzle pair that does not allow it.": "Akış kalibrasyonu desteklemeyen bir filament ve nozul çifti için etkinleştirilmiş."
   "Flow calibration not allowed for {}": "{} için akış kalibrasyonuna izin verilmiyor"
   "Flow type": "Akış türü"
+  "Flow: how much of the gear's feed the extruder takes.": 'Akış: dişlinin beslediğinin ne kadarını ekstrüderin aldığı.'
+  FlowGuard: 'FlowGuard'
+  FlowGuard tripped: 'FlowGuard tetiklendi'
   "Flowguard": "Flowguard"
   "Flushing Filament...": "Filament Akıtılıyor..."
   "Flying Toasters": "Flying Toasters"
@@ -2379,6 +2385,7 @@ translations:
   "Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.": "Yazıcıya dokunmayın. Her kayış titreşimi bu sessiz ortamla karşılaştırılır; böylece fan uğultusu kayışla karıştırılmaz."
   "Hang on, we'll be right back!": "Birazdan geri döneceğiz!"
   "Happy Hare MMU": "Happy Hare MMU"
+  Happy Hare's Spoolman mode is pull: 'Happy Hare''in Spoolman modu pull'
   "Hardware": "Donanım"
   "Hardware Health": "Donanım Durumu"
   "Hardware Keyboard": "Fiziksel Klavye"
@@ -3236,6 +3243,7 @@ translations:
   ? "Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed."
   : "Tabladan yukarı doğru ölçün. Şişkinliksiz ve boşluksuz keskin köşeler doğru K değerini gösterir. Her satır bir yükseklik aralığına ve yazıcının baskı sırasında bildirdiği K değerine karşılık gelir."
   "Measure your own": "Kendiniz ölçün"
+  Measured: 'Ölçülen'
   "Measured (shaper off)": "Ölçüldü (titreşim filtresi kapalı)"
   "Measured by the HelixPrint plugin": "HelixPrint eklentisi tarafından ölçüldü"
   "Measured filament diameter": "Ölçülen filament çapı"
@@ -3329,6 +3337,7 @@ translations:
   "Move speed multipliers": "Hareket hızı çarpanları"
   ? "Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch."
   : "Ekseni anahtardan uzaklaştırıp QUERY_ENDSTOPS komutunu çalıştırın. Hâlâ TRIGGERED görünüyorsa pin mantığını ters çevirin veya anahtarı değiştirin."
+  Move the gear until the buffer rests on its spring: 'Tampon yayına oturana kadar dişliyi döndür'
   "Move the printhead to the middle and the bed to the bottom by hand": "Baskı kafasını elle ortaya, tablayı en alta getirin"
   "Move the printhead to the middle and the bed to the bottom by hand.": "Baskı kafasını elle ortaya, tablayı en alta getirin."
   "Move the toolhead end to end by hand to spread it.": "Eşit dağıtmak için baskı kafasını elle bir uçtan diğerine hareket ettirin."
@@ -3375,6 +3384,7 @@ translations:
   : "Parça fanının adlandırılması, MPC’nin soğutma etkisini hesaba katmasını sağlar. Klipper yeniden başlar ve ardından bu ısıtıcı kalibre edilir. İşlem çalışma sıcaklığında birkaç dakika sürer."
   "Needs attention": "Müdahale gerekiyor"
   "Needs repair from a web interface": "Web arayüzünden onarım gerekiyor"
+  Needs sync feedback on, or an encoder: 'Senkronizasyon geri bildirimi açık olmalı ya da bir enkoder gerekir'
   "Needs the {} package to switch spools": "Makara değiştirmek için {} paketi gerekiyor"
   "Needs you": "Müdahaleniz gerekiyor"
   "Needs you, about {}": "Yaklaşık {} içinde müdahaleniz gerekiyor"
@@ -3870,6 +3880,7 @@ translations:
   "Pause macro not configured": "Duraklatma makrosu yapılandırılmamış"
   "Pause on Detection": "Algılandığında Duraklat"
   "Pause the print first, then load, unload, or change filament": "Filament yüklemeden, boşaltmadan veya değiştirmeden önce baskıyı duraklatın"
+  Pause the print on a clog or tangle: 'Tıkanma ya da dolaşmada baskıyı duraklat'
   "Pause the print when a failure is seen (off = warn only)": "Hata algılanınca baskıyı duraklat (kapalıysa yalnızca uyar)"
   "Pause, resume, or stop the print": "Baskıyı duraklatın, sürdürün veya durdurun"
   "Paused": "Duraklatıldı"
@@ -4375,6 +4386,7 @@ translations:
   "Reinstall it afterwards by following {}.": "Daha sonra {} yönergelerini izleyerek yeniden yükleyin."
   "Reinstall it afterwards.": "Daha sonra yeniden yükleyin."
   "Relative vibration": "Bağıl titreşim"
+  Release Buffer Spring: 'Tampon yayını serbest bırak'
   "Release all stepper motors. Position will be lost.": "Tüm adım motorlarını serbest bırak. Konum bilgisi kaybolacak."
   "Release filament": "Filamenti serbest bırak"
   "Release or grip the filament by hand": "Filamenti elle serbest bırakın veya kavrayın"
@@ -5066,6 +5078,7 @@ translations:
   "Spool": "Makara"
   "Spool #": "Makara #"
   "Spool #{}": "Makara #{}"
+  'Spool #{} goes to the next lane loaded': 'Makara #{} yüklenen sonraki kanala atanacak'
   "Spool Info": "Makara Bilgisi"
   "Spool Not Found": "Makara Bulunamadı"
   "Spool Size": "Makara Boyutu"
@@ -5287,6 +5300,7 @@ translations:
   "System is {}": "Sistem durumu: {}"
   "T0, T1, T2": "T0, T1, T2"
   "TANGLE": "DOLAŞMA"
+  TD {:.1f}: 'TD {:.1f}'
   "TD-1 filament color detection": "TD-1 filament color detection"
   "TEMPERATURE SENSORS": "SICAKLIK SENSÖRLERİ"
   "THEME COLORS": "TEMA RENKLERİ"
@@ -6400,6 +6414,7 @@ translations:
   "Use DHCP": "DHCP kullan"
   "Use G10/G11 firmware retraction": "G10/G11 firmware geri çekmesini kullan"
   "Use Hyperlapse": "Hyperlapse kullan"
+  Use Measured Color: 'Ölçülen rengi kullan'
   "Use New Address": "Yeni Adresi Kullan"
   "Use This Height": "Bu Yüksekliği Kullan"
   "Use Unload before Eject": "Çıkarmadan önce Boşalt'ı kullan"
@@ -6407,6 +6422,7 @@ translations:
   "Use existing": "Mevcut olanı kullan"
   "Use existing filament?": "Mevcut filament kullanılsın mı?"
   "Use first HID scanner found": "Bulunan ilk HID tarayıcıyı kullan"
+  Use for Next Load: 'Sonraki yüklemede kullan'
   "Use printer type to select image": "Görseli yazıcı türüne göre seç"
   "Use Scan": "Taramayı Kullan"
   "Use the home layout set on the printer's own screen": "Yazıcının kendi ekranındaki ana sayfa düzenini kullan"
@@ -7179,6 +7195,8 @@ translations:
   "Keep dry change failed": "Kuru tutma ayarı değiştirilemedi"
   Last seen {}: 'Son görülme {}'
   "Last strip": "Son şerit"
+  'Next load: #{}': 'Sonraki yükleme: #{}'
+  'Next load: #{} ({}:{:02})': 'Sonraki yükleme: #{} ({}:{:02})'
   "Next strip: {} higher": "Sonraki şerit: {} daha yüksek"
   "Next strip: {} lower": "Sonraki şerit: {} daha düşük"
   "Not sure": "Emin değilim"
@@ -7226,3 +7244,5 @@ translations:
   "Z offset now": "Mevcut Z ofseti"
   "watch each strip, then judge": "her şeridi izleyin, ardından değerlendirin"
   "{} is no longer connected. A cycle already running continues on the dryer.": "{} artık bağlı değil. Başlatılmış kurutma döngüsü cihazda devam eder."
+  '• Below 100%: the extruder pulls less than the gear feeds.': '• %100''ün altı: ekstrüder dişlinin beslediğinden az çekiyor.'
+  • It never means the nozzle over-extrudes.: '• Asla nozülün fazla ekstrüzyon yaptığı anlamına gelmez.'

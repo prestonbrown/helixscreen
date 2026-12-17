@@ -510,6 +510,7 @@
   <translation tag="Assign Spool" en="Assign Spool"/>
   <translation tag="Assign a role to enable sensor monitoring" en="Assign a role to enable sensor monitoring"/>
   <translation tag="Assign a slot first" en="Assign a slot first"/>
+  <translation tag="Assign to next load failed" en="Assign to next load failed"/>
   <translation tag="Assigned Tool" en="Assigned Tool"/>
   <translation tag="Assigned {}" en="Assigned {}"/>
   <translation tag="Assisted Retract" en="Assisted Retract"/>
@@ -882,6 +883,7 @@
   <translation tag="Cancel Print" en="Cancel Print"/>
   <translation tag="Cancel Scheduled Pause" en="Cancel Scheduled Pause"/>
   <translation tag="Cancel macro not configured" en="Cancel macro not configured"/>
+  <translation tag="Cancel next load failed" en="Cancel next load failed"/>
   <translation tag="Cancel print" en="Cancel print"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." en="Cancel sent. The printer finishes its start sequence, then stops before printing."/>
   <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." en="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once."/>
@@ -1144,6 +1146,7 @@
   <translation tag="Clog Auto" en="Clog Auto"/>
   <translation tag="Clog Detection" en="Clog Detection"/>
   <translation tag="Clog Manual" en="Clog Manual"/>
+  <translation tag="Clog Settings" en="Clog Settings"/>
   <translation tag="Clog and flow health while printing" en="Clog and flow health while printing"/>
   <translation tag="Clog detection" en="Clog detection"/>
   <translation tag="Clog in head T{1}" en="Clog in head T{1}"/>
@@ -2175,6 +2178,9 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." en="Flow calibration is on for a filament and nozzle pair that does not allow it."/>
   <translation tag="Flow calibration not allowed for {}" en="Flow calibration not allowed for {}"/>
   <translation tag="Flow type" en="Flow type"/>
+  <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." en="Flow: how much of the gear&apos;s feed the extruder takes."/>
+  <translation tag="FlowGuard" en="FlowGuard"/>
+  <translation tag="FlowGuard tripped" en="FlowGuard tripped"/>
   <translation tag="Flowguard" en="Flowguard"/>
   <translation tag="Flushing Filament..." en="Flushing Filament..."/>
   <translation tag="Flying Toasters" en="Flying Toasters"/>
@@ -2293,6 +2299,7 @@
   <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." en="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt."/>
   <translation tag="Hang on, we&apos;ll be right back!" en="Hang on, we&apos;ll be right back!"/>
   <translation tag="Happy Hare MMU" en="Happy Hare MMU"/>
+  <translation tag="Happy Hare&apos;s Spoolman mode is pull" en="Happy Hare&apos;s Spoolman mode is pull"/>
   <translation tag="Hardware" en="Hardware"/>
   <translation tag="Hardware Health" en="Hardware Health"/>
   <translation tag="Hardware Keyboard" en="Hardware Keyboard"/>
@@ -3149,6 +3156,7 @@
   <translation tag="Measure this zone first" en="Measure this zone first"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." en="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed."/>
   <translation tag="Measure your own" en="Measure your own"/>
+  <translation tag="Measured" en="Measured"/>
   <translation tag="Measured (shaper off)" en="Measured (shaper off)"/>
   <translation tag="Measured by the HelixPrint plugin" en="Measured by the HelixPrint plugin"/>
   <translation tag="Measured filament diameter" en="Measured filament diameter"/>
@@ -3240,6 +3248,7 @@
   <translation tag="Move selector" en="Move selector"/>
   <translation tag="Move speed multipliers" en="Move speed multipliers"/>
   <translation tag="Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch." en="Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch."/>
+  <translation tag="Move the gear until the buffer rests on its spring" en="Move the gear until the buffer rests on its spring"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand" en="Move the printhead to the middle and the bed to the bottom by hand"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." en="Move the printhead to the middle and the bed to the bottom by hand."/>
   <translation tag="Move the toolhead end to end by hand to spread it." en="Move the toolhead end to end by hand to spread it."/>
@@ -3287,6 +3296,7 @@
   <translation tag="Needs attention" en="Needs attention"/>
   <translation tag="Needs file analysis, which isn&apos;t running." en="Needs file analysis, which isn&apos;t running."/>
   <translation tag="Needs repair from a web interface" en="Needs repair from a web interface"/>
+  <translation tag="Needs sync feedback on, or an encoder" en="Needs sync feedback on, or an encoder"/>
   <translation tag="Needs the {} package to switch spools" en="Needs the {} package to switch spools"/>
   <translation tag="Needs you" en="Needs you"/>
   <translation tag="Needs you, about {}" en="Needs you, about {}"/>
@@ -3325,6 +3335,8 @@
   <translation tag="Next Layer" en="Next Layer"/>
   <translation tag="Next Zone" en="Next Zone"/>
   <translation tag="Next Zone (~{} min)" en="Next Zone (~{} min)"/>
+  <translation tag="Next load: #{}" en="Next load: #{}"/>
+  <translation tag="Next load: #{} ({}:{:02})" en="Next load: #{} ({}:{:02})"/>
   <translation tag="Next strip: {} higher" en="Next strip: {} higher"/>
   <translation tag="Next strip: {} lower" en="Next strip: {} lower"/>
   <translation tag="Next {} in {:.1f} mm" en="Next {} in {:.1f} mm"/>
@@ -3782,6 +3794,7 @@
   <translation tag="Pause macro not configured" en="Pause macro not configured"/>
   <translation tag="Pause on Detection" en="Pause on Detection"/>
   <translation tag="Pause the print first, then load, unload, or change filament" en="Pause the print first, then load, unload, or change filament"/>
+  <translation tag="Pause the print on a clog or tangle" en="Pause the print on a clog or tangle"/>
   <translation tag="Pause the print when a failure is seen (off = warn only)" en="Pause the print when a failure is seen (off = warn only)"/>
   <translation tag="Pause, resume, or stop the print" en="Pause, resume, or stop the print"/>
   <translation tag="Paused" en="Paused"/>
@@ -4286,6 +4299,7 @@
   <translation tag="Reinstall it afterwards by following {}." en="Reinstall it afterwards by following {}."/>
   <translation tag="Reinstall it afterwards." en="Reinstall it afterwards."/>
   <translation tag="Relative vibration" en="Relative vibration"/>
+  <translation tag="Release Buffer Spring" en="Release Buffer Spring"/>
   <translation tag="Release all stepper motors. Position will be lost." en="Release all stepper motors. Position will be lost."/>
   <translation tag="Release filament" en="Release filament"/>
   <translation tag="Release or grip the filament by hand" en="Release or grip the filament by hand"/>
@@ -4970,6 +4984,7 @@
   <translation tag="Spool" en="Spool"/>
   <translation tag="Spool #" en="Spool #"/>
   <translation tag="Spool #{}" en="Spool #{}"/>
+  <translation tag="Spool #{} goes to the next lane loaded" en="Spool #{} goes to the next lane loaded"/>
   <translation tag="Spool Info" en="Spool Info"/>
   <translation tag="Spool Not Found" en="Spool Not Found"/>
   <translation tag="Spool Size" en="Spool Size"/>
@@ -5192,6 +5207,7 @@
   <translation tag="System is {}" en="System is {}"/>
   <translation tag="T0, T1, T2" en="T0, T1, T2"/>
   <translation tag="TANGLE" en="TANGLE"/>
+  <translation tag="TD {:.1f}" en="TD {:.1f}"/>
   <translation tag="TD-1 filament color detection" en="TD-1 filament color detection"/>
   <translation tag="TEMPERATURE SENSORS" en="TEMPERATURE SENSORS"/>
   <translation tag="THEME COLORS" en="THEME COLORS"/>
@@ -6263,6 +6279,7 @@
   <translation tag="Use DHCP" en="Use DHCP"/>
   <translation tag="Use G10/G11 firmware retraction" en="Use G10/G11 firmware retraction"/>
   <translation tag="Use Hyperlapse" en="Use Hyperlapse"/>
+  <translation tag="Use Measured Color" en="Use Measured Color"/>
   <translation tag="Use New Address" en="Use New Address"/>
   <translation tag="Use Scan" en="Use Scan"/>
   <translation tag="Use This Height" en="Use This Height"/>
@@ -6271,6 +6288,7 @@
   <translation tag="Use existing" en="Use existing"/>
   <translation tag="Use existing filament?" en="Use existing filament?"/>
   <translation tag="Use first HID scanner found" en="Use first HID scanner found"/>
+  <translation tag="Use for Next Load" en="Use for Next Load"/>
   <translation tag="Use printer type to select image" en="Use printer type to select image"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" en="Use the home layout set on the printer&apos;s own screen"/>
   <translation tag="Use {:.1f} mm" en="Use {:.1f} mm"/>
@@ -7014,4 +7032,6 @@
   <translation tag="{}:{:02} elapsed" en="{}:{:02} elapsed"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" en="{}×{} points · saved as &quot;{}&quot;"/>
   <translation tag="~{:.1f} Hz / turn" en="~{:.1f} Hz / turn"/>
+  <translation tag="• Below 100%: the extruder pulls less than the gear feeds." en="• Below 100%: the extruder pulls less than the gear feeds."/>
+  <translation tag="• It never means the nozzle over-extrudes." en="• It never means the nozzle over-extrudes."/>
 </translations>

@@ -11,8 +11,9 @@ namespace helix::ui {
 ClogMeterFeed ams_clog_meter_feed() {
     auto& ams = AmsState::instance();
     const auto subjects = ams.clog_meter_subjects();
-    return {subjects.mode,       subjects.value,    subjects.warning,
-            subjects.danger_pct, subjects.peak_pct, ams.get_subjects_lifetime()};
+    return {
+        subjects.mode,     subjects.value,       subjects.warning,           subjects.danger_pct,
+        subjects.peak_pct, subjects.peak_lo_pct, ams.get_subjects_lifetime()};
 }
 
 ClogMeterModel::ClogMeterModel(Callback on_change, ClogMeterFeed feed)
@@ -41,6 +42,9 @@ ClogMeterModel::ClogMeterModel(Callback on_change, ClogMeterFeed feed)
     warning_obs_ = field(&ClogMeterSample::warning, feed.warning);
     danger_obs_ = field(&ClogMeterSample::danger_pct, feed.danger_pct);
     peak_obs_ = field(&ClogMeterSample::peak_pct, feed.peak_pct);
+    if (feed.peak_lo_pct) {
+        peak_lo_obs_ = field(&ClogMeterSample::peak_lo_pct, feed.peak_lo_pct);
+    }
 
     ready_ = true;
 }
@@ -52,6 +56,7 @@ ClogMeterModel::~ClogMeterModel() {
     warning_obs_.reset();
     danger_obs_.reset();
     peak_obs_.reset();
+    peak_lo_obs_.reset();
 }
 
 void ClogMeterModel::publish() {

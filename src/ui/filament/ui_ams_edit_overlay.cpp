@@ -366,8 +366,9 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
         spdlog::error("[AmsEditOverlay] Failed to push overlay for slot {}", slot_index);
         return false;
     }
-    // After show(): the first one initialises the subjects this writes.
+    // After show(): the first one initializes the subjects these write.
     load_lane_settings();
+    update_measured_row(initial_info);
 
     open_lane_page(initial_info, open_on_picker);
     observe_lane();
@@ -492,6 +493,7 @@ void AmsEditOverlay::follow_lane() {
                  follow == spool_assign::LaneFollow::ToSummary ? "summary" : "empty");
     start_lane_session(fresh);
     load_lane_settings();
+    update_measured_row(fresh);
     open_lane_page(fresh, false);
     update_ui();
     update_sync_button_state();
@@ -843,6 +845,10 @@ void AmsEditOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(tag_product_subject_, 0, "ams_edit_tag_product", subjects_);
         UI_MANAGED_SUBJECT_INT(tag_color_subject_, 0, "ams_edit_tag_color", subjects_);
         UI_MANAGED_SUBJECT_INT(tag_temps_subject_, 0, "ams_edit_tag_temps", subjects_);
+        UI_MANAGED_SUBJECT_INT(measured_shown_subject_, 0, "ams_edit_measured_shown", subjects_);
+        UI_MANAGED_SUBJECT_INT(measured_color_subject_, 0, "ams_edit_measured_color", subjects_);
+        UI_MANAGED_SUBJECT_STRING(measured_text_subject_, measured_text_buf_, "",
+                                  "ams_edit_measured_text", subjects_);
         UI_MANAGED_SUBJECT_STRING(temp_text_subject_, temp_buf_, "", "ams_edit_temp_text",
                                   subjects_);
         UI_MANAGED_SUBJECT_STRING(weight_text_subject_, weight_buf_, "", "ams_edit_weight_text",
@@ -3075,6 +3081,26 @@ void AmsEditOverlay::handle_color_mode(int mode_index) {
     set_draft_colors(colors);
 }
 
+void AmsEditOverlay::update_measured_row(const SlotInfo& info) {
+    if (!subjects_initialized_) {
+        return;
+    }
+    lv_subject_set_int(&measured_shown_subject_, info.has_scan() ? 1 : 0);
+    measured_rgb_ = info.scanned_color_rgb.value_or(0);
+    lv_subject_set_int(&measured_color_subject_, static_cast<int>(measured_rgb_));
+    const std::string td = info.scanned_td >= 0.0f
+                               ? fmt::format(fmt::runtime(lv_tr("TD {:.1f}")), info.scanned_td)
+                               : std::string{};
+    lv_subject_set_string(&measured_text_subject_, td.c_str());
+}
+
+void AmsEditOverlay::use_measured_color() {
+    if (lv_subject_get_int(&measured_shown_subject_) == 0) {
+        return;
+    }
+    set_draft_colors({measured_rgb_});
+}
+
 void AmsEditOverlay::handle_recent_color(int index) {
     if (index < 0 || static_cast<size_t>(index) >= color_row_.size()) {
         return;
@@ -4722,6 +4748,8 @@ void AmsEditOverlay::register_callbacks() {
              }
          }},
         {"ams_edit_color_page_cb", [](lv_event_t*) { get_ams_edit_overlay().open_color_page(); }},
+        {"ams_edit_use_measured_cb",
+         [](lv_event_t*) { get_ams_edit_overlay().use_measured_color(); }},
         {"ams_edit_seg_cb",
          [](lv_event_t* e) {
              if (const auto i = helix::ui::event_user_int(e)) {

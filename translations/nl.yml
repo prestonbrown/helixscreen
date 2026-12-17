@@ -550,6 +550,7 @@ translations:
   Assign Spool: Spoel toewijzen
   Assign a role to enable sensor monitoring: Wijs een rol toe om sensorbewaking in te schakelen
   Assign a slot first: Wijs eerst een slot toe
+  Assign to next load failed: 'Toewijzen aan volgende lading mislukt'
   Assigned Tool: Toegewezen tool
   Assigned {}: '{} toegewezen'
   Assisted Retract: Ondersteunde retractie
@@ -923,6 +924,7 @@ translations:
   Cancel Print: Print annuleren
   Cancel Scheduled Pause: Geplande pauze annuleren
   Cancel macro not configured: Annuleermacro niet geconfigureerd
+  Cancel next load failed: 'Annuleren van volgende lading mislukt'
   Cancel print: Print annuleren
   Cancel sent. The printer finishes its start sequence, then stops before printing.: Annuleren verzonden. De printer voltooit zijn startreeks en stopt dan voor het printen.
   Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: Annuleren stopt het luisteren; de printkop maakt eerst zijn ronde af. De noodstop stopt hem direct.
@@ -1197,6 +1199,7 @@ translations:
   Clog Auto: Verstopping auto
   Clog Detection: Verstoppingsdetectie
   Clog Manual: Verstopping handmatig
+  Clog Settings: 'Verstoppingsinstellingen'
   Clog and flow health while printing: Verstopping en flow tijdens het printen
   Clog detection: Verstoppingsdetectie
   Clog in head T{1}: Verstopping in kop T{1}
@@ -2296,6 +2299,9 @@ translations:
   Flow calibration is on for a filament and nozzle pair that does not allow it.: Flowkalibratie staat aan voor een filament-nozzlecombinatie die dat niet toestaat.
   Flow calibration not allowed for {}: Flowkalibratie niet toegestaan voor {}
   Flow type: Flowtype
+  "Flow: how much of the gear's feed the extruder takes.": 'Flow: hoeveel van de toevoer van het tandwiel de extruder afneemt.'
+  FlowGuard: 'FlowGuard'
+  FlowGuard tripped: 'FlowGuard geactiveerd'
   Flowguard: Flowguard
   Flushing Filament...: Filament doorspoelen...
   Flying Toasters: Vliegende broodroosters
@@ -2423,6 +2429,7 @@ translations:
   Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.: Handen van de printer. Elke tokkel wordt afgezet tegen deze stilte, zodat het constante gezoem van een ventilator nooit als riem wordt gezien.
   Hang on, we'll be right back!: Even geduld, we zijn zo terug!
   Happy Hare MMU: Happy Hare MMU
+  Happy Hare's Spoolman mode is pull: 'De Spoolman-modus van Happy Hare is pull'
   Hardware: Hardware
   Hardware Health: Hardwarestatus
   Hardware Keyboard: Hardwaretoetsenbord
@@ -3358,6 +3365,7 @@ translations:
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Meet vanaf de plaat omhoog. Scherpe hoeken zonder bolling en zonder gat geven de juiste K aan. Elke rij is een hoogtebereik met de K die de printer tijdens het printen meldde.
   Measure your own: Zelf meten
+  Measured: 'Gemeten'
   Measured (shaper off): Gemeten (shaper uit)
   Measured by the HelixPrint plugin: Gemeten door de HelixPrint-plug-in
   Measured filament diameter: Gemeten filamentdiameter
@@ -3455,6 +3463,7 @@ translations:
   Move speed multipliers: Vermenigvuldigers bewegingssnelheid
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : Beweeg de as weg van de schakelaar en voer QUERY_ENDSTOPS uit. Staat er nog steeds TRIGGERED, keer dan de pin om of vervang de schakelaar.
+  Move the gear until the buffer rests on its spring: 'Beweeg het tandwiel tot de buffer op zijn veer rust'
   Move the printhead to the middle and the bed to the bottom by hand: Beweeg de printkop met de hand naar het midden en het bed naar beneden
   Move the printhead to the middle and the bed to the bottom by hand.: Beweeg de printkop met de hand naar het midden en het bed naar beneden.
   Move the toolhead end to end by hand to spread it.: Beweeg de printkop met de hand van uiterste naar uiterste om het te verdelen.
@@ -3509,6 +3518,7 @@ translations:
   : Door de printventilator te benoemen kan MPC rekening houden met de koeling. Klipper herstart, daarna wordt deze verwarming gekalibreerd. Dat duurt enkele minuten op temperatuur.
   Needs attention: Aandacht nodig
   Needs repair from a web interface: Moet worden hersteld via een webinterface
+  Needs sync feedback on, or an encoder: 'Vereist sync-feedback aan, of een encoder'
   Needs the {} package to switch spools: Vereist het pakket {} om spoelen te wisselen
   Needs you: Actie nodig
   Needs you, about {}: Actie nodig, over ongeveer {}
@@ -3545,6 +3555,8 @@ translations:
   Next Zone: Volgende zone
   Next Zone (~{} min): Volgende zone (~{} min)
   Next Layer: Volgende laag
+  'Next load: #{}': 'Volgende lading: #{}'
+  'Next load: #{} ({}:{:02})': 'Volgende lading: #{} ({}:{:02})'
   'Next strip: {} higher': 'Volgende strook: {} hoger'
   'Next strip: {} lower': 'Volgende strook: {} lager'
   Next {} in {:.1f} mm: Volgende {} over {:.1f} mm
@@ -4012,6 +4024,7 @@ translations:
   Pause macro not configured: Pauzemacro niet geconfigureerd
   Pause on Detection: Pauzeren bij detectie
   Pause the print first, then load, unload, or change filament: Pauzeer eerst de print en laad, ontlaad of wissel dan filament
+  Pause the print on a clog or tangle: 'Print pauzeren bij een verstopping of knoop'
   Pause the print when a failure is seen (off = warn only): Pauzeer de print als er een fout wordt gezien (uit = alleen waarschuwen)
   Pause, resume, or stop the print: De print pauzeren, hervatten of stoppen
   Paused: Gepauzeerd
@@ -4529,6 +4542,7 @@ translations:
   Reinstall it afterwards by following {}.: Installeer het daarna opnieuw via {}.
   Reinstall it afterwards.: Installeer het daarna opnieuw.
   Relative vibration: Relatieve trilling
+  Release Buffer Spring: 'Bufferveer ontspannen'
   Release all stepper motors. Position will be lost.: Alle stappenmotoren vrijgeven. Positie gaat verloren.
   Release filament: Filament vrijgeven
   Release or grip the filament by hand: Filament handmatig vrijgeven of vastklemmen
@@ -5225,6 +5239,7 @@ translations:
   Spool: Spoel
   'Spool #': 'Spoel #'
   'Spool #{}': 'Spoel #{}'
+  'Spool #{} goes to the next lane loaded': 'Spoel #{} gaat naar de volgende geladen baan'
   Spool Info: Spoelinfo
   Spool Not Found: Spoel niet gevonden
   Spool Size: Spoelgrootte
@@ -5456,6 +5471,7 @@ translations:
   System is {}: Systeem is {}
   T0, T1, T2: T0, T1, T2
   TANGLE: KNOOP
+  TD {:.1f}: 'TD {:.1f}'
   TD-1 filament color detection: TD-1-filamentkleurdetectie
   TEMPERATURE SENSORS: TEMPERATUURSENSOREN
   THEME COLORS: THEMAKLEUREN
@@ -6622,6 +6638,7 @@ translations:
   Use DHCP: DHCP gebruiken
   Use G10/G11 firmware retraction: G10/G11-firmwareretractie gebruiken
   Use Hyperlapse: Hyperlapse gebruiken
+  Use Measured Color: 'Gemeten kleur gebruiken'
   Use New Address: Nieuw adres gebruiken
   Use This Height: Deze hoogte gebruiken
   Use Unload before Eject: Ontladen vóór uitwerpen gebruiken
@@ -6629,6 +6646,7 @@ translations:
   Use existing: Bestaande gebruiken
   Use existing filament?: Bestaand filament gebruiken?
   Use first HID scanner found: Eerste gevonden HID-scanner gebruiken
+  Use for Next Load: 'Voor volgende lading'
   Use printer type to select image: Printertype gebruiken om afbeelding te kiezen
   Use Scan: Scan gebruiken
   Use the home layout set on the printer's own screen: Gebruik de startindeling van het scherm van de printer zelf
@@ -7388,3 +7406,5 @@ translations:
   RUNNING: BEZIG
   NOT AVAILABLE HERE: HIER NIET BESCHIKBAAR
   The plugin didn't say why.: De plug-in gaf geen reden.
+  '• Below 100%: the extruder pulls less than the gear feeds.': '• Onder 100%: de extruder trekt minder dan het tandwiel toevoert.'
+  • It never means the nozzle over-extrudes.: '• Het betekent nooit dat de nozzle overextrudeert.'

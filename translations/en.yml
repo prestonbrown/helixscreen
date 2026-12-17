@@ -554,6 +554,7 @@ translations:
   Assign Spool: Assign Spool
   Assign a role to enable sensor monitoring: Assign a role to enable sensor monitoring
   Assign a slot first: Assign a slot first
+  Assign to next load failed: Assign to next load failed
   Assigned Tool: Assigned Tool
   Assigned {}: Assigned {}
   Assisted Retract: Assisted Retract
@@ -927,6 +928,7 @@ translations:
   Cancel Print: Cancel Print
   Cancel Scheduled Pause: Cancel Scheduled Pause
   Cancel macro not configured: Cancel macro not configured
+  Cancel next load failed: Cancel next load failed
   Cancel print: Cancel print
   Cancel sent. The printer finishes its start sequence, then stops before printing.: Cancel sent. The printer finishes its start sequence, then stops before printing.
   Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.
@@ -1201,6 +1203,7 @@ translations:
   Clog Auto: Clog Auto
   Clog Detection: Clog Detection
   Clog Manual: Clog Manual
+  Clog Settings: Clog Settings
   Clog and flow health while printing: Clog and flow health while printing
   Clog detection: Clog detection
   Clog in head T{1}: Clog in head T{1}
@@ -2280,6 +2283,9 @@ translations:
   Flow calibration is on for a filament and nozzle pair that does not allow it.: Flow calibration is on for a filament and nozzle pair that does not allow it.
   Flow calibration not allowed for {}: Flow calibration not allowed for {}
   Flow type: Flow type
+  "Flow: how much of the gear's feed the extruder takes.": "Flow: how much of the gear's feed the extruder takes."
+  FlowGuard: FlowGuard
+  FlowGuard tripped: FlowGuard tripped
   Flowguard: Flowguard
   'Flushing Filament...': 'Flushing Filament...'
   Flying Toasters: Flying Toasters
@@ -2399,6 +2405,7 @@ translations:
   Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.: Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.
   Hang on, we'll be right back!: Hang on, we'll be right back!
   Happy Hare MMU: Happy Hare MMU
+  Happy Hare's Spoolman mode is pull: Happy Hare's Spoolman mode is pull
   Hardware: Hardware
   Hardware Health: Hardware Health
   Hardware Keyboard: Hardware Keyboard
@@ -3264,6 +3271,7 @@ translations:
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   Measure your own: Measure your own
+  Measured: Measured
   Measured (shaper off): Measured (shaper off)
   Measured by the HelixPrint plugin: Measured by the HelixPrint plugin
   Measured filament diameter: Measured filament diameter
@@ -3357,6 +3365,7 @@ translations:
   Move speed multipliers: Move speed multipliers
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
+  Move the gear until the buffer rests on its spring: Move the gear until the buffer rests on its spring
   Move the printhead to the middle and the bed to the bottom by hand: Move the printhead to the middle and the bed to the bottom by hand
   Move the printhead to the middle and the bed to the bottom by hand.: Move the printhead to the middle and the bed to the bottom by hand.
   Move the toolhead end to end by hand to spread it.: Move the toolhead end to end by hand to spread it.
@@ -3403,6 +3412,7 @@ translations:
   : Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   Needs attention: Needs attention
   Needs repair from a web interface: Needs repair from a web interface
+  Needs sync feedback on, or an encoder: Needs sync feedback on, or an encoder
   Needs the {} package to switch spools: Needs the {} package to switch spools
   Needs you: Needs you
   Needs you, about {}: Needs you, about {}
@@ -3439,6 +3449,8 @@ translations:
   Next Zone: Next Zone
   Next Zone (~{} min): Next Zone (~{} min)
   Next Layer: Next Layer
+  'Next load: #{}': 'Next load: #{}'
+  'Next load: #{} ({}:{:02})': 'Next load: #{} ({}:{:02})'
   'Next strip: {} higher': 'Next strip: {} higher'
   'Next strip: {} lower': 'Next strip: {} lower'
   Next {} in {:.1f} mm: Next {} in {:.1f} mm
@@ -3902,6 +3914,7 @@ translations:
   Pause macro not configured: Pause macro not configured
   Pause on Detection: Pause on Detection
   Pause the print first, then load, unload, or change filament: Pause the print first, then load, unload, or change filament
+  Pause the print on a clog or tangle: Pause the print on a clog or tangle
   Pause the print when a failure is seen (off = warn only): Pause the print when a failure is seen (off = warn only)
   Pause, resume, or stop the print: Pause, resume, or stop the print
   Paused: Paused
@@ -4410,6 +4423,7 @@ translations:
   Reinstall it afterwards by following {}.: Reinstall it afterwards by following {}.
   Reinstall it afterwards.: Reinstall it afterwards.
   Relative vibration: Relative vibration
+  Release Buffer Spring: Release Buffer Spring
   Release all stepper motors. Position will be lost.: Release all stepper motors. Position will be lost.
   Release filament: Release filament
   Release or grip the filament by hand: Release or grip the filament by hand
@@ -5106,6 +5120,7 @@ translations:
   Spool: Spool
   'Spool #': 'Spool #'
   'Spool #{}': 'Spool #{}'
+  'Spool #{} goes to the next lane loaded': 'Spool #{} goes to the next lane loaded'
   Spool Info: Spool Info
   Spool Not Found: Spool Not Found
   Spool Size: Spool Size
@@ -5330,6 +5345,7 @@ translations:
   System is {}: System is {}
   T0, T1, T2: T0, T1, T2
   TANGLE: TANGLE
+  TD {:.1f}: TD {:.1f}
   TD-1 filament color detection: TD-1 filament color detection
   TEMPERATURE SENSORS: TEMPERATURE SENSORS
   THEME COLORS: THEME COLORS
@@ -6472,6 +6488,7 @@ translations:
   Use DHCP: Use DHCP
   Use G10/G11 firmware retraction: Use G10/G11 firmware retraction
   Use Hyperlapse: Use Hyperlapse
+  Use Measured Color: Use Measured Color
   Use New Address: Use New Address
   Use This Height: Use This Height
   Use Unload before Eject: Use Unload before Eject
@@ -6479,6 +6496,7 @@ translations:
   Use existing: Use existing
   Use existing filament?: Use existing filament?
   Use first HID scanner found: Use first HID scanner found
+  Use for Next Load: Use for Next Load
   Use printer type to select image: Use printer type to select image
   Use Scan: Use Scan
   Use the home layout set on the printer's own screen: Use the home layout set on the printer's own screen
@@ -7230,3 +7248,5 @@ translations:
   RUNNING: "RUNNING"
   NOT AVAILABLE HERE: "NOT AVAILABLE HERE"
   The plugin didn't say why.: "The plugin didn't say why."
+  '• Below 100%: the extruder pulls less than the gear feeds.': '• Below 100%: the extruder pulls less than the gear feeds.'
+  • It never means the nozzle over-extrudes.: • It never means the nozzle over-extrudes.

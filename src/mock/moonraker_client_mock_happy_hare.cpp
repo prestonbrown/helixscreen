@@ -55,6 +55,9 @@ constexpr int kNumSampleSpools = sizeof(kSampleSpools) / sizeof(kSampleSpools[0]
 constexpr int kMaxGates = 16;
 constexpr const char* kVersion = "4.2.0";
 constexpr const char* kUnitName = "unit0";
+constexpr const char* kBufferName = "buffer0";
+/// How long a NEXT_SPOOLID stays pending on 4.3 before Happy Hare drops it.
+constexpr double kPendingSpoolSeconds = 300.0;
 
 /// "1,0,2" as ints; an entry that is not a number is dropped, so a malformed
 /// list comes back short and the caller's length check refuses it.
@@ -148,6 +151,11 @@ HappyHareSim::HappyHareSim(int gates, std::string environment_sensor, bool devel
     if (n > 3) {
         gates_[3].status = 0;
     }
+    // A TD-1 scan on gate 1, a shade off its spool's color.
+    if (n > 1) {
+        gates_[1].td = 1.8;
+        gates_[1].td1_color = "3fc9b8";
+    }
 }
 
 void HappyHareSim::prep_runout(int gate) {
@@ -188,7 +196,8 @@ json HappyHareSim::status() const {
     json status = json::array(), rgb = json::array(), color = json::array(),
          material = json::array(), vendor = json::array(), name = json::array(),
          spool_id = json::array(), temperature = json::array(), espooler = json::array(),
-         drying = json::array(), remaining = json::array(), initial = json::array();
+         drying = json::array(), remaining = json::array(), initial = json::array(),
+         td = json::array(), td1_color = json::array();
     json sensors = json::object();
     for (size_t i = 0; i < n; ++i) {
         const HappyHareGate& g = gates_[i];
@@ -202,6 +211,8 @@ json HappyHareSim::status() const {
         temperature.push_back(g.temperature);
         remaining.push_back(g.remaining_weight);
         initial.push_back(g.initial_weight);
+        td.push_back(g.td >= 0 ? json(g.td) : json(nullptr));
+        td1_color.push_back(g.td1_color);
         const bool feeding = filament_pos_ == kPosLoaded && static_cast<int>(i) == gate_;
         espooler.push_back(feeding ? "assist" : "");
         drying.push_back(drying_ ? "active" : "");
@@ -244,7 +255,9 @@ json HappyHareSim::status() const {
         {"gate_spool_id", spool_id},
         {"gate_temperature", temperature},
         {"spoolman_support", "off"},
-        {"pending_spool_id", -1},
+        {"pending_spool_id", pending_spool_id_},
+        {"gate_td", td},
+        {"gate_td1_color", td1_color},
         {"sensors", sensors},
         {"clog_detection_enabled", 2},
         {"encoder",
@@ -269,9 +282,18 @@ json HappyHareSim::status() const {
         {"espooler_active", feeding ? "assist" : ""},
         {"espooler", espooler},
         {"drying_state", drying},
-        // The encoder's clog detection: an encoder-only unit has no buffer FlowGuard
-        // readings.
-        {"flowguard", {{"enabled", true}, {"active", feeding}, {"encoder_mode", 2}}},
+        // The unit has a proportional buffer and an encoder, so FlowGuard reports
+        // the buffer's readings beside the encoder's mode. The high-water marks
+        // stand at a past near-clog and a smaller tangle.
+        {"flowguard",
+         {{"trigger", ""},
+          {"reason", ""},
+          {"level", feeding ? 0.15 : 0.0},
+          {"max_clog", 0.42},
+          {"max_tangle", -0.27},
+          {"active", feeding},
+          {"enabled", flowguard_enabled_},
+          {"encoder_mode", 2}}},
         {"tangle_prevention",
          {{"enabled", true},
           {"active", false},
@@ -282,6 +304,8 @@ json HappyHareSim::status() const {
         {"gate_initial_weight", initial},
     };
     if (development_) {
+        out["pending_spool_id_timeout"] =
+            pending_spool_timeout_ ? json(*pending_spool_timeout_) : json(nullptr);
         // One entry per unit: the running drying cycle, null while not drying.
         json cycle = nullptr;
         if (drying_) {
@@ -329,6 +353,7 @@ json HappyHareSim::config_sections() const {
                  {"display_name", std::string(unit_.display_name)},
                  {"selector_type", std::string(unit_.selector_type)},
                  {"encoder", !type_b},
+                 {"buffer", kBufferName},
                  {"toolhead", "default"}};
     if (const size_t sp = environment_sensor_.find(' '); sp != std::string::npos) {
         unit["environment_sensor"] = environment_sensor_.substr(sp + 1);
@@ -342,6 +367,8 @@ json HappyHareSim::config_sections() const {
                        {"extruder_load_speed", 15.0},
                        {"extruder_unload_speed", 20.0}}},
                      {std::string("mmu_unit ") + kUnitName, unit},
+                     {std::string("mmu_buffer ") + kBufferName,
+                      {{"analog_pin", "PA3"}, {"buffer_spring_state", "tension"}}},
                      {std::string("mmu_unit_parameters ") + kUnitName,
                       {{"gear_load_speed", 150.0},
                        {"gear_from_filament_buffer_speed", 150.0},
@@ -400,6 +427,13 @@ void HappyHareSim::apply(const HappyHareStep& step, bool last) {
     }
     if (last) {
         busy_ = false;
+        // A load hands the pending spool to the gate it loaded.
+        if (filament_pos_ == kPosLoaded && pending_spool_id_ > 0 && gate_ >= 0 &&
+            gate_ < static_cast<int>(gates_.size())) {
+            gates_[static_cast<size_t>(gate_)].spool_id = pending_spool_id_;
+            pending_spool_id_ = -1;
+            pending_spool_timeout_.reset();
+        }
     }
 }
 
@@ -415,6 +449,20 @@ void HappyHareSim::load_tool_now(int tool) {
 }
 
 HappyHareReply HappyHareSim::gate_map(const std::string& gcode) {
+    // NEXT_SPOOLID stages a spool for whichever gate loads next; 0 cancels. 4.3
+    // drops it after a while (pending_spool_id_timeout).
+    if (const auto next = int_param(gcode, "NEXT_SPOOLID")) {
+        if (*next > 0) {
+            pending_spool_id_ = *next;
+            if (development_) {
+                pending_spool_timeout_ = clock_() + kPendingSpoolSeconds;
+            }
+        } else {
+            pending_spool_id_ = -1;
+            pending_spool_timeout_.reset();
+        }
+        return done();
+    }
     const auto gate = int_param(gcode, "GATE");
     if (!gate || *gate < 0 || *gate >= static_cast<int>(gates_.size())) {
         return refuse("MMU_GATE_MAP: GATE must name a gate");
@@ -711,6 +759,12 @@ HappyHareReply HappyHareSim::command(const std::string& gcode) {
         }
         return done();
     }
+    if (cmd == "MMU_FLOWGUARD") {
+        if (const auto enable = int_param(gcode, "ENABLE")) {
+            flowguard_enabled_ = *enable != 0;
+        }
+        return done();
+    }
     if (cmd == "MMU_FAN") {
         if (const auto enable = int_param(gcode, "ENABLE")) {
             fan_enabled_ = *enable != 0;
@@ -752,6 +806,9 @@ void MoonrakerClientMock::Impl::init_happy_hare(int gates) {
         real, dryer_sensor ? "temperature_sensor dryer" : "",
         development != nullptr && std::string(development) == "1",
         unit ? *unit : helix::mock::kHappyHareErcf);
+    // Happy Hare stamps its timeouts and drying cycles in reactor time: the
+    // eventtime this mock's status frames carry.
+    hh_sim_->set_clock([this]() { return tick_count_.load() * (kSimulationIntervalMs / 1000.0); });
     // HELIX_MOCK_HH_DRYING="TEMP,MINUTES,HUMIDITY": a cycle already running when HelixScreen
     // connects, started from another console, so no report of it has been printed.
     if (const char* drying = std::getenv("HELIX_MOCK_HH_DRYING"); drying && hh_sim_->has_heater()) {
