@@ -131,6 +131,12 @@
 #define HELIX_HAS_AMS_DEVICE_EXTRAS 1
 #endif
 
+// Home page layout templates (Glance, Pro) and the picker that applies them. Without
+// it every page follows the default table and the + adds an empty page.
+#ifndef HELIX_HAS_LAYOUT_TEMPLATES
+#define HELIX_HAS_LAYOUT_TEMPLATES 1
+#endif
+
 // The Host Terminal: a shell on the machine HelixScreen runs on, behind an opt-in setting
 // in Advanced, with the libvterm emulator it draws through.
 #ifndef HELIX_HAS_HOST_TERMINAL

@@ -11,6 +11,7 @@
 #include "core/timer_guard.h"
 #include "default_layout_resolver.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "helix_features.h"
 #include "helix_fs.h"
 #include "helix_psram_attr.h"
 #include "home_layout_share.h"
@@ -1166,6 +1167,9 @@ bool PanelWidgetConfig::template_available(const std::string& name) {
     if (stored.empty()) {
         return name == kBalancedTemplate;
     }
+    if (!HELIX_HAS_LAYOUT_TEMPLATES) {
+        return false;
+    }
     if (std::find(template_names().begin(), template_names().end(), stored) ==
         template_names().end()) {
         return false;
@@ -1178,7 +1182,8 @@ std::shared_ptr<const nlohmann::json>
 PanelWidgetConfig::load_template_overlay(const std::string& name) {
     static const auto none = std::make_shared<const nlohmann::json>();
     const std::string stored = stored_template_name(name);
-    if (stored.empty() || stored.find_first_of("/\\.") != std::string::npos) {
+    if (!HELIX_HAS_LAYOUT_TEMPLATES || stored.empty() ||
+        stored.find_first_of("/\\.") != std::string::npos) {
         return none;
     }
     const std::string path = helix::find_readable("layout_templates/" + stored + ".json");
@@ -1304,7 +1309,8 @@ PanelWidgetConfig::resolve_default(int grid_cols, int grid_rows, const nlohmann:
     const std::string applied =
         template_offered(template_name, current_breakpoint()) ? template_name : std::string{};
     const auto tmpl = load_template_overlay(applied);
-    const nlohmann::json* tmpl_json = tmpl->is_object() ? tmpl.get() : nullptr;
+    const nlohmann::json* tmpl_json =
+        HELIX_HAS_LAYOUT_TEMPLATES && tmpl->is_object() ? tmpl.get() : nullptr;
     auto caps = snapshot_capabilities(layout, overlay);
     if (tmpl_json) {
         const auto more = snapshot_capabilities(*tmpl_json, nullptr);
@@ -1943,8 +1949,9 @@ bool PanelWidgetConfig::apply_template(size_t page_index, const std::string& nam
         return false;
     }
     const std::string stored = stored_template_name(name);
-    if (!stored.empty() && std::find(template_names().begin(), template_names().end(), stored) ==
-                               template_names().end()) {
+    if (!stored.empty() &&
+        (!HELIX_HAS_LAYOUT_TEMPLATES || std::find(template_names().begin(), template_names().end(),
+                                                  stored) == template_names().end())) {
         spdlog::warn("[PanelWidgetConfig] '{}': no layout template '{}'", panel_id_, name);
         return false;
     }
@@ -1967,7 +1974,7 @@ bool PanelWidgetConfig::apply_template(size_t page_index, const std::string& nam
 std::vector<PanelWidgetEntry> PanelWidgetConfig::template_preview(const std::string& name, int cols,
                                                                   int rows) const {
     const std::string stored = stored_template_name(name);
-    if (cols <= 0 || rows <= 0 ||
+    if (!HELIX_HAS_LAYOUT_TEMPLATES || cols <= 0 || rows <= 0 ||
         (!stored.empty() && std::find(template_names().begin(), template_names().end(), stored) ==
                                 template_names().end())) {
         return {};
