@@ -618,6 +618,7 @@ void PrinterState::set_hardware(helix::PrinterDiscovery hardware) {
     print_domain_.set_plr_saved_file_gates_offer(helix::plr_saved_file_gates_offer(discovery_));
     print_domain_.set_plr_firmware_prompts_recovery(
         helix::plr_firmware_prompts_recovery(discovery_));
+    print_domain_.set_plr_job_copy_dir(helix::plr_job_copy_dir(discovery_));
 
     // Fold the helper-macro install status in with the same snapshot.
     plugin_status_state_.set_helix_macros_base_status(MacroManager::evaluate_status(discovery_));

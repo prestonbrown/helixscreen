@@ -1252,8 +1252,11 @@ void PrinterPrintState::recompute_effective_print_filename(const std::string& ra
     } else {
         // No override: a rewritten path still has to resolve, because a print we
         // prepared can be reported by a process that never committed it - a
-        // restart or reconnect mid-print, where nothing installed one at all.
-        effective_print_filename_ = gcode::resolve_gcode_filename(raw);
+        // restart or reconnect mid-print, where nothing installed one at all. A
+        // firmware's power-loss resume can name the job by a path outside the
+        // gcodes root, which is mapped back first.
+        effective_print_filename_ =
+            gcode::resolve_gcode_filename(plr_resumed_job_name(raw, plr_job_copy_dir_));
     }
 
     publish_identity_if_changed(before);
