@@ -1494,6 +1494,11 @@ void HomePanel::open_layout_picker(bool adding) {
     }
     layout_picker_page_ =
         grid_edit_mode_.is_active() ? grid_edit_mode_.page_index() : active_page_index_;
+    // A session resting on the next-page slot has no grid of its own: a page
+    // added from there takes the last page's.
+    if (adding && !pages_.empty()) {
+        layout_picker_page_ = std::min(layout_picker_page_, static_cast<int>(pages_.size()) - 1);
+    }
     auto& config = helix::PanelWidgetManager::instance().get_widget_config("home");
     const auto page = static_cast<size_t>(layout_picker_page_);
     int checked = -1;
@@ -1524,7 +1529,8 @@ void HomePanel::open_layout_picker(bool adding) {
 
 void HomePanel::fill_layout_maps(lv_obj_t* dialog, int page) {
     const helix::GridDimensions grid = page_grid(page);
-    if (grid.cols <= 0 || grid.rows <= 0) {
+    if (grid.cols <= 0 || grid.rows <= 0 || grid.cols > helix::GridLayout::kMaxTracks ||
+        grid.rows > helix::GridLayout::kMaxTracks) {
         return;
     }
     lv_obj_t* container = pages_[static_cast<size_t>(page)].container;
@@ -1533,10 +1539,10 @@ void HomePanel::fill_layout_maps(lv_obj_t* dialog, int page) {
     if (page_w <= 0 || page_h <= 0) {
         return;
     }
-    layout_map_cols_.assign(static_cast<size_t>(grid.cols), LV_GRID_FR(1));
-    layout_map_cols_.push_back(LV_GRID_TEMPLATE_LAST);
-    layout_map_rows_.assign(static_cast<size_t>(grid.rows), LV_GRID_FR(1));
-    layout_map_rows_.push_back(LV_GRID_TEMPLATE_LAST);
+    std::fill_n(layout_map_cols_.begin(), grid.cols, LV_GRID_FR(1));
+    layout_map_cols_[static_cast<size_t>(grid.cols)] = LV_GRID_TEMPLATE_LAST;
+    std::fill_n(layout_map_rows_.begin(), grid.rows, LV_GRID_FR(1));
+    layout_map_rows_[static_cast<size_t>(grid.rows)] = LV_GRID_TEMPLATE_LAST;
     lv_obj_update_layout(dialog);
 
     struct Card {

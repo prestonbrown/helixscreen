@@ -9,9 +9,11 @@
 #include "core/observer_guard.h"
 #include "core/subject.h"
 #include "grid_edit_mode.h"
+#include "grid_layout.h"
 #include "panel_widget.h"
 #include "subject_managed_panel.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -241,9 +243,11 @@ class HomePanel : public PanelBase {
     /// Replace page @p page with template @p name and leave edit mode, if the
     /// session is still on that page.
     void apply_layout_template(int page, const std::string& name);
-    /// The track templates the picker's maps lay out on; LVGL keeps pointers.
-    std::vector<int32_t> layout_map_cols_;
-    std::vector<int32_t> layout_map_rows_;
+    /// The track templates the picker's maps lay out on. LVGL keeps pointers,
+    /// and a closing dialog may still read them while the next one opens, so
+    /// they are fixed arrays that never move.
+    std::array<int32_t, helix::GridLayout::kMaxTracks + 1> layout_map_cols_{};
+    std::array<int32_t, helix::GridLayout::kMaxTracks + 1> layout_map_rows_{};
     void update_page_badge();
     void update_populated_pages_subject();
 
