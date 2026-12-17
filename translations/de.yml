@@ -1640,6 +1640,7 @@ translations:
   Discard: Verwerfen
   Discard Changes?: Änderungen verwerfen?
   Discard all: 'Alle verwerfen'
+  Discard changes?: "Änderungen verwerfen?"
   "Discard failed: {}": "Verwerfen fehlgeschlagen: {}"
   Disconnected: Getrennt
   Disconnected Time: Getrennte Zeit
@@ -1825,6 +1826,7 @@ translations:
   Endless Spool change failed: 'Ändern der Endlosspule fehlgeschlagen'
   Endless Spool is configured in its package, not from here: Die Endlosspule wird im zugehörigen Plugin konfiguriert, nicht hier
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: Die Endlosspule ist an, aber es gibt keine zwei Slots mit passendem Filament, daher wird bei Filamentende nichts gewechselt
+  Endless Spool is turned off: "Endlosspule ist ausgeschaltet"
   Endless Spool is turned off on this MMU: 'Die Endlosspule ist auf diesem MMU deaktiviert'
   Endless Spool state unknown: 'Endlosspule: Status unbekannt'
   Endstop {1} is stuck triggered: Endschalter {1} bleibt ausgelöst
@@ -3496,6 +3498,7 @@ translations:
   No answer from the printer; it may still be calibrating: Keine Antwort vom Drucker; die Kalibrierung läuft möglicherweise noch
   "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data.": "Keine Antwort: Prüfe die IP-Adresse und ob dieses Gerät im WLAN des Druckers ist, nicht in mobilen Daten."
   "No answer: check the IP address and that this device is on the printer's network.": "Keine Antwort: Prüfe die IP-Adresse und ob dieses Gerät im Netzwerk des Druckers ist."
+  No backup: "Kein Ersatz"
   No buffer data available: Keine Pufferdaten verfügbar
   No camera — use USB barcode scanner: Keine Kamera — USB-Barcode-Scanner verwenden
   No chamber temperature sensor detected: 'Kein Kammertemperatursensor erkannt'
@@ -3771,6 +3774,7 @@ translations:
   'On': Ein
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: 'Bei einem Bed-Slinger wird der Y-Motor nur mit einem Beschleunigungssensor auf dem Heizbett gemessen.'
   On and Off macros must be different: Ein- und Aus-Makros müssen unterschiedlich sein
+  On its own: "Eigenständig"
   On-screen Alerts: 'Bildschirmhinweise'
   On/Off: Ein/Aus
   On/Off (state-aware): Ein/Aus (zustandsbewusst)
@@ -4435,10 +4439,12 @@ translations:
   Release {}'s tensioner, let the spring settle, lock it: "Spanner von {} lösen, Feder setzen lassen, feststellen"
   Released: Losgelassen
   Releases the motors: "Gibt die Motoren frei"
+  Reload: "Neu laden"
   Reload the saved bed mesh?: Gespeichertes Bettnetz neu laden?
   Remaining: 'Verbleibend'
   Remaining (g): Verbleibend (g)
   Remaining Weight (g): Restgewicht (g)
+  Remap tools and Endless Spool backups: "Werkzeuge und Endlosspulen-Ersatz neu zuordnen"
   Remember slot spool details across an eject: Spulendetails des Slots über ein Auswerfen hinweg merken
   Reminder Intervals: "Erinnerungsintervalle"
   Reminder intervals: "Erinnerungsintervalle"
@@ -5173,6 +5179,7 @@ translations:
 
   Spools removed: Spulen entnommen
 
+  Spools with the same letter take over from each other on runout.: "Spulen mit demselben Buchstaben übernehmen beim Auslauf füreinander."
   Sport: Sport
   Square Corner Velocity: Eckgeschwindigkeit
   Stable: Stabil
@@ -5371,6 +5378,7 @@ translations:
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: "Tippe auf Weiter extrudieren, bis sauberes Filament aus der Düse kommt, dann auf Fertig."
   Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge: Zum Wiederherstellen auf Firmware-Neustart tippen. Beim K2 wird dabei auch die rpi-MCU-Bridge neu gestartet
   Tap Resume to try the load again from {}.: 'Tippen Sie auf Fortsetzen, um das Laden aus {} erneut zu versuchen.'
+  Tap a tool to pick the filament it uses.: "Tippe auf ein Werkzeug, um sein Filament zu wählen."
   Tap again to confirm this orientation: Erneut tippen, um diese Ausrichtung zu bestätigen
   Tap an empty spot inside the enclosure: Auf eine freie Stelle im Gehäuse tippen
   Tap any tile to open its full controls or toggle its state.: 'Tippen Sie auf eine Kachel, um die vollständige Steuerung zu öffnen oder ihren Zustand umzuschalten.'
@@ -5712,6 +5720,7 @@ translations:
   The nozzle temperature asked for is outside the allowed range.: 'Die angeforderte Düsentemperatur liegt außerhalb des erlaubten Bereichs.'
   'The nozzle temperature reading is out of range: its sensor is loose or damaged.': 'Der Düsentemperaturwert liegt außerhalb des Bereichs: der Sensor ist lose oder beschädigt.'
   The nozzle waited too long; start again.: "Die Düse hat zu lange gewartet; bitte neu starten."
+  The number on each color is its backup on runout.: "Die Zahl auf jeder Farbe ist ihr Ersatz beim Auslauf."
   The old filament would not purge: Das alte Filament ließ sich nicht spülen
   The part on the bed is too tall to clear. Remove it, then tap Cleared.: 'Das Teil auf dem Bett ist zu hoch, um es zu überfahren. Entferne es und tippe dann auf „Geräumt“.'
   The pass stopped: 'Der Durchgang wurde angehalten'
@@ -5896,6 +5905,8 @@ translations:
   The tool change under way finished, and the tool was not parked: 'Der laufende Werkzeugwechsel wurde abgeschlossen, und das Werkzeug wurde nicht geparkt'
   The tool change under way finished, and {} was not put back on the carriage: 'Der laufende Werkzeugwechsel wurde abgeschlossen, und {} wurde nicht wieder auf den Wagen gesetzt'
   The tool list is read when HelixScreen connects. Restart now to apply the change.: 'Die Werkzeugliste wird beim Verbinden von HelixScreen gelesen. Jetzt neu starten, um die Änderung zu übernehmen.'
+  ? The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer's map.
+  : "Die Werkzeugzuordnung am Drucker hat sich geändert, seit du dies geöffnet hast. Anwenden ersetzt sie durch deine. Neu laden beginnt neu mit der des Druckers."
   The toolhead drives into the cutter to find its position: "Der Werkzeugkopf fährt gegen den Schneider, um dessen Position zu ermitteln"
   The toolhead drives into the cutter. Unload the filament first.: "Der Werkzeugkopf fährt gegen den Schneider. Entladen Sie zuerst das Filament."
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: Im Werkzeugkopf befindet sich Filament, aber kein AMS-Slot meldet es als geladen. Ziehen Sie es vor dem Drucken manuell heraus. Trotzdem starten?
@@ -5961,6 +5972,7 @@ translations:
   'These tools have no matching filament loaded:': 'Diese Werkzeuge haben kein passendes Filament geladen:'
   This .3mf has no sliced plate to print.: 'Diese .3mf-Datei enthält keine geslicte Platte zum Drucken.'
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: 'Diese .3mf-Datei muss erst in G-code umgewandelt werden, bevor sie in die Warteschlange kann. Drucke sie stattdessen von hier.'
+  The printer's tools changed. Reopen the Tool Map.: "Die Werkzeuge des Druckers haben sich geändert. Öffne die Werkzeugzuordnung erneut."
   ? 'The probe before the print disagrees with the saved bed mesh: a different plate, a different temperature, or debris on the bed.'
   : 'Die Messung vor dem Druck weicht vom gespeicherten Bettnetz ab: eine andere Platte, eine andere Temperatur oder Schmutz auf dem Bett.'
   'The probe never touched the plate: the PEI plate is not placed correctly.': 'Der Taster hat die Platte nie berührt: die PEI-Platte liegt nicht richtig.'
@@ -5968,6 +5980,7 @@ translations:
   : 'Der Taster meldete ausgelöst, bevor er sich bewegte: Er ist nicht eingefahren, die Düse berührt das Bett oder sein Signal ist invertiert.'
   The probe was already triggered before the move started.: 'Der Taster war schon vor Beginn der Bewegung ausgelöst.'
   The printer's firmware sets this nozzle size: "Die Firmware des Druckers legt diese Düsengröße fest"
+  The printer's map changed: "Die Zuordnung am Drucker hat sich geändert"
   The printer's state could no longer be read, so the remaining steps did not run.: "Der Zustand des Druckers ließ sich nicht mehr lesen, daher liefen die übrigen Schritte nicht."
   The printer's status isn't known yet, so a print may be running.: 'Der Druckerstatus ist noch nicht bekannt, daher könnte ein Druck laufen.'
   The probe was used before the printer was homed.: Der Taster wurde verwendet, bevor der Drucker referenziert war.
@@ -6220,6 +6233,7 @@ translations:
   Tool: Werkzeug
   Tool Change Failed: 'Werkzeugwechsel fehlgeschlagen'
   Tool Changer: Werkzeugwechsler
+  Tool Map: "Werkzeugzuordnung"
   Tool Numbers: 'Werkzeugnummern'
   Tool Offsets: Werkzeug-Offsets
   Tool Offsets Measured: 'Werkzeug-Offsets gemessen'
@@ -6233,6 +6247,8 @@ translations:
   'Tool cycle failed: {}': 'Werkzeugwechsel-Durchlauf fehlgeschlagen: {}'
   Tool cycle finished: Werkzeugwechsel-Durchlauf abgeschlossen
   Tool is seated: Werkzeug sitzt
+  Tool map applied: "Werkzeugzuordnung angewendet"
+  Tool map not applied: "Werkzeugzuordnung nicht angewendet"
   Tool may be half seated: "Werkzeug sitzt möglicherweise nur halb"
   Tool offset calibration complete: 'Werkzeug-Offset-Kalibrierung abgeschlossen'
   Tool offsets: 'Werkzeug-Offsets'
@@ -6309,6 +6325,7 @@ translations:
   Turbo: Turbo
   Turbo Inner: Turbo Innen
   Turbo Outer: Turbo Außen
+  Turn Endless Spool on, then edit the backups: "Schalte die Endlosspule ein und bearbeite dann den Ersatz"
   Turn Endless Spool on, then set the Backup Gate: 'Aktivieren Sie die Endlosspule und legen Sie dann das Backup-Gate fest'
   'Turn LED off when the print ends': 'LED am Druckende ausschalten'
   Turn Off: Ausschalten
@@ -6733,6 +6750,7 @@ translations:
   : 'Die Firmware Ihres Druckers verwaltet die Software von HelixScreen, daher muss das HelixPrint-Plugin von der Firmware bereitgestellt werden. Es kann nicht über diesen Bildschirm installiert werden.'
   Your printer's firmware manages its configuration, so set these values there.: 'Die Firmware deines Druckers verwaltet seine Konfiguration, stelle diese Werte also dort ein.'
   Your printer's manual has the parts and lubricant for your model.: "Im Druckerhandbuch stehen Teile und Schmiermittel für dieses Modell."
+  Your tool map changes have not been applied.: "Deine Änderungen an der Werkzeugzuordnung wurden nicht angewendet."
   Your usual build plate is on: 'Deine übliche Druckplatte liegt auf'
   Your value holds to the top: "Dein Wert gilt bis nach oben"
   Your {0} is set up for {1}, but it looks stock.: 'Ihr {0} ist für {1} eingerichtet, wirkt aber wie Serienzustand.'
@@ -7067,6 +7085,7 @@ translations:
   '{} available': '{} verfügbar'
   '{} axes homed': '{}-Achsen referenziert'
   '{} axis homed': '{}-Achse referenziert'
+  '{} backup': "Ersatz für {}"
   '{} bands, {} apart. Prints a {:.0f} mm square, {:.0f} mm tall.': "{} Bänder im Abstand von {}. Druckt ein Quadrat von {:.0f} mm, {:.0f} mm hoch."
   "{} can't refill automatically": '{} kann nicht automatisch nachfüllen'
   '{} cannot be skipped: its name has characters the printer cannot be sent': '{} kann nicht ausgeschlossen werden: Der Name enthält Zeichen, die nicht an den Drucker gesendet werden können'
@@ -7103,6 +7122,7 @@ translations:
   '{} disconnected': '{} getrennt'
   '{} enabled': '{} aktiviert'
   '{} failed: {}': '{} fehlgeschlagen: {}'
+  '{} feeds': "{} speist"
   '{} filament': '{} Filament'
   '{} filament is tangled': '{}: Filament ist verheddert'
   '{} filament sensors available': '{} Filamentsensoren verfügbar'
@@ -7194,6 +7214,7 @@ translations:
   '{} ran out, and the printer has not said what it was printing.': '{} ist leer, und der Drucker hat nicht gemeldet, womit er gedruckt hat.'
   ? "{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder's config section."
   : "{} nutzt ein nichtlineares Modell, daher wurde dieser Wert nicht angewendet: Ein klassischer K-Wert würde nur einen Teil davon ersetzen. Um {} als linear_advance zu verwenden, trage ihn im Extruder-Abschnitt der Konfiguration ein."
+  '{} runs out into': "{} läuft aus in"
   '{} sensor not found: {}': '{}-Sensor nicht gefunden: {}'
   '{} serial': '{} Seriennummer'
   '{} set to {}': '{} auf {} gesetzt'

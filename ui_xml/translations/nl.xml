@@ -1538,6 +1538,7 @@
   <translation tag="Discard" nl="Verwerpen"/>
   <translation tag="Discard Changes?" nl="Wijzigingen verwerpen?"/>
   <translation tag="Discard all" nl="Alles verwerpen"/>
+  <translation tag="Discard changes?" nl="Wijzigingen verwerpen?"/>
   <translation tag="Discard failed: {}" nl="Verwerpen mislukt: {}"/>
   <translation tag="Disconnected" nl="Niet verbonden"/>
   <translation tag="Disconnected Time" nl="Tijd niet verbonden"/>
@@ -1716,6 +1717,7 @@
   <translation tag="Endless Spool change failed" nl="Wijzigen eindeloze spoel mislukt"/>
   <translation tag="Endless Spool is configured in its package, not from here" nl="Eindeloze spoel wordt in het eigen pakket geconfigureerd, niet hier"/>
   <translation tag="Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout" nl="Eindeloze spoel staat aan, maar geen twee slots bevatten passend filament, dus bij runout wordt niets gewisseld"/>
+  <translation tag="Endless Spool is turned off" nl="Eindeloze spoel staat uit"/>
   <translation tag="Endless Spool is turned off on this MMU" nl="Eindeloze spoel staat uit op deze MMU"/>
   <translation tag="Endless Spool state unknown" nl="Status eindeloze spoel onbekend"/>
   <translation tag="Endstop {1} is stuck triggered" nl="Eindschakelaar {1} blijft geactiveerd"/>
@@ -3362,6 +3364,7 @@
   <translation tag="No answer from the printer; it may still be calibrating" nl="Geen antwoord van de printer; mogelijk is hij nog aan het kalibreren"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s Wi-Fi, not mobile data." nl="Geen antwoord: controleer het IP-adres en of dit apparaat op de WiFi van de printer zit, niet op mobiele data."/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." nl="Geen antwoord: controleer het IP-adres en of dit apparaat op het netwerk van de printer zit."/>
+  <translation tag="No backup" nl="Geen reserve"/>
   <translation tag="No buffer data available" nl="Geen bufferdata beschikbaar"/>
   <translation tag="No camera — use USB barcode scanner" nl="Geen camera — gebruik een USB-barcodescanner"/>
   <translation tag="No chamber temperature sensor detected" nl="Geen kamertemperatuursensor gedetecteerd"/>
@@ -3632,6 +3635,7 @@
   <translation tag="On" nl="Aan"/>
   <translation tag="On a bed-slinger the Y motor is measured only with an accelerometer on the bed." nl="Bij een bed-slinger wordt de Y-motor alleen gemeten met een accelerometer op het bed."/>
   <translation tag="On and Off macros must be different" nl="Aan- en uit-macro&apos;s moeten verschillend zijn"/>
+  <translation tag="On its own" nl="Op zichzelf"/>
   <translation tag="On-screen Alerts" nl="Meldingen op scherm"/>
   <translation tag="On/Off" nl="Aan/Uit"/>
   <translation tag="On/Off (state-aware)" nl="Aan/Uit (statusbewust)"/>
@@ -4287,11 +4291,13 @@
   <translation tag="Release {}&apos;s tensioner, let the spring settle, lock it" nl="Ontspan de spanner van {}, laat de veer zich zetten, vergrendel hem"/>
   <translation tag="Released" nl="Losgelaten"/>
   <translation tag="Releases the motors" nl="Geeft de motoren vrij"/>
+  <translation tag="Reload" nl="Opnieuw laden"/>
   <translation tag="Reload the saved bed mesh?" nl="Opgeslagen bed mesh opnieuw laden?"/>
   <translation tag="Remaining" nl="Resterend"/>
   <translation tag="Remaining (g)" nl="Resterend (g)"/>
   <translation tag="Remaining Weight (g)" nl="Restgewicht (g)"/>
   <translation tag="Remaining weight" nl="Restgewicht"/>
+  <translation tag="Remap tools and Endless Spool backups" nl="Tools en reserves van eindeloze spoel opnieuw toewijzen"/>
   <translation tag="Remember slot spool details across an eject" nl="Spoelgegevens van slot onthouden na uitwerpen"/>
   <translation tag="Reminder Intervals" nl="Herinneringsintervallen"/>
   <translation tag="Reminder intervals" nl="Herinneringsintervallen"/>
@@ -5010,6 +5016,7 @@
   <translation tag="Spools on the bed!" nl="Spoelen op het bed!"/>
   <translation tag="Spools on the bed: start drying, or confirm none were placed" nl="Spoelen op het bed: start drogen, of bevestig dat er geen liggen"/>
   <translation tag="Spools removed" nl="Spoelen verwijderd"/>
+  <translation tag="Spools with the same letter take over from each other on runout." nl="Spoelen met dezelfde letter nemen het bij runout van elkaar over."/>
   <translation tag="Sport" nl="Sport"/>
   <translation tag="Square Corner Velocity" nl="Square corner velocity"/>
   <translation tag="Stable" nl="Stabiel"/>
@@ -5204,6 +5211,7 @@
   <translation tag="Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge" nl="Tik op Firmware herstarten om te herstellen — op K2 herstart dit ook de rpi-MCU-bridge"/>
   <translation tag="Tap Resume to try the load again from {}." nl="Tik op Hervatten om het laden opnieuw te proberen vanaf {}."/>
   <translation tag="Tap a slot to load or unload it, pick a spool, or edit its details. Your edits stay in step with the printer and Spoolman." nl="Tik op een slot om het te laden of ontladen, een spoel te kiezen of de details te bewerken. Je wijzigingen blijven gelijk met de printer en Spoolman."/>
+  <translation tag="Tap a tool to pick the filament it uses." nl="Tik op een tool om het filament te kiezen."/>
   <translation tag="Tap again to confirm this orientation" nl="Tik nogmaals om deze oriëntatie te bevestigen"/>
   <translation tag="Tap an empty spot inside the enclosure" nl="Tik op een lege plek binnen de behuizing"/>
   <translation tag="Tap any tile to open its full controls or toggle its state." nl="Tik op een tegel om alle bediening te openen of de status te wisselen."/>
@@ -5515,6 +5523,7 @@
   <translation tag="The nozzle temperature asked for is outside the allowed range." nl="De gevraagde nozzletemperatuur ligt buiten het toegestane bereik."/>
   <translation tag="The nozzle temperature reading is out of range: its sensor is loose or damaged." nl="De nozzletemperatuurmeting is buiten bereik: de sensor zit los of is beschadigd."/>
   <translation tag="The nozzle waited too long; start again." nl="De nozzle wachtte te lang; begin opnieuw."/>
+  <translation tag="The number on each color is its backup on runout." nl="Het nummer op elke kleur is de reserve bij runout."/>
   <translation tag="The old filament would not purge" nl="Het oude filament wilde niet purgen"/>
   <translation tag="The part on the bed is too tall to clear. Remove it, then tap Cleared." nl="Het onderdeel op het bed is te hoog om over te bewegen. Verwijder het en tik dan op Vrijgemaakt."/>
   <translation tag="The pass stopped" nl="De doorgang is gestopt"/>
@@ -5652,8 +5661,10 @@
   <translation tag="The printer&apos;s computer fell behind" nl="De computer van de printer liep achter"/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" nl="De firmware van de printer kiest waarheen bij runout gewisseld wordt"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" nl="De firmware van de printer bepaalt deze nozzlediameter"/>
+  <translation tag="The printer&apos;s map changed" nl="De tabel op de printer is gewijzigd"/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run." nl="De status van de printer kon niet meer worden gelezen, dus de overige stappen zijn niet uitgevoerd."/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running." nl="De status van de printer is nog onbekend, dus er kan een print lopen."/>
+  <translation tag="The printer&apos;s tools changed. Reopen the Tool Map." nl="De tools van de printer zijn gewijzigd. Open de tooltabel opnieuw."/>
   <translation tag="The probe before the print disagrees with the saved bed mesh: a different plate, a different temperature, or debris on the bed." nl="De probe vóór de print wijkt af van de opgeslagen bed mesh: een andere plaat, een andere temperatuur of vuil op het bed."/>
   <translation tag="The probe never touched the plate: the PEI plate is not placed correctly." nl="De probe raakte de plaat nooit: de PEI-plaat ligt niet goed."/>
   <translation tag="The probe read as triggered before it started moving: it did not retract, the nozzle is touching the bed, or its signal is inverted." nl="De probe was al geactiveerd voordat hij bewoog: hij is niet ingetrokken, de nozzle raakt het bed of het signaal is omgekeerd."/>
@@ -5697,6 +5708,7 @@
   <translation tag="The tool change under way finished, and the tool was not parked" nl="De lopende toolwissel is voltooid en de tool is niet geparkeerd"/>
   <translation tag="The tool change under way finished, and {} was not put back on the carriage" nl="De lopende toolwissel is voltooid en {} is niet teruggezet op de wagen"/>
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." nl="De toollijst wordt gelezen wanneer HelixScreen verbinding maakt. Herstart nu om de wijziging toe te passen."/>
+  <translation tag="The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer&apos;s map." nl="De tooltabel op de printer is gewijzigd sinds je dit opende. Toepassen vervangt hem door de jouwe. Opnieuw laden begint opnieuw met die van de printer."/>
   <translation tag="The toolhead drives into the cutter to find its position" nl="De printkop rijdt tegen de snijder om de positie ervan te bepalen"/>
   <translation tag="The toolhead drives into the cutter. Unload the filament first." nl="De printkop rijdt tegen de snijder. Ontlaad eerst het filament."/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" nl="De printkop bevat filament, maar geen AMS-slot meldt het als geladen. Trek het er handmatig uit voor het printen. Toch starten?"/>
@@ -5973,6 +5985,7 @@
   <translation tag="Tool" nl="Tool"/>
   <translation tag="Tool Change Failed" nl="Toolwissel mislukt"/>
   <translation tag="Tool Changer" nl="Toolchanger"/>
+  <translation tag="Tool Map" nl="Tooltabel"/>
   <translation tag="Tool Numbers" nl="Toolnummers"/>
   <translation tag="Tool Offsets" nl="Tool-offsets"/>
   <translation tag="Tool Offsets Measured" nl="Tool-offsets gemeten"/>
@@ -5986,6 +5999,8 @@
   <translation tag="Tool cycle failed: {}" nl="Toolcyclus mislukt: {}"/>
   <translation tag="Tool cycle finished" nl="Toolcyclus voltooid"/>
   <translation tag="Tool is seated" nl="Tool zit goed"/>
+  <translation tag="Tool map applied" nl="Tooltabel toegepast"/>
+  <translation tag="Tool map not applied" nl="Tooltabel niet toegepast"/>
   <translation tag="Tool may be half seated" nl="Tool zit mogelijk maar half"/>
   <translation tag="Tool offset calibration complete" nl="Tool-offsetkalibratie voltooid"/>
   <translation tag="Tool offsets" nl="Tool-offsets"/>
@@ -6062,6 +6077,7 @@
   <translation tag="Turbo" nl="Turbo"/>
   <translation tag="Turbo Inner" nl="Turbo binnen"/>
   <translation tag="Turbo Outer" nl="Turbo buiten"/>
+  <translation tag="Turn Endless Spool on, then edit the backups" nl="Zet eindeloze spoel aan en bewerk dan de reserves"/>
   <translation tag="Turn Endless Spool on, then set the Backup Gate" nl="Zet Eindeloze spoel aan en stel dan de reservegate in"/>
   <translation tag="Turn LED off when the print ends" nl="LED uitzetten als de print klaar is"/>
   <translation tag="Turn Off" nl="Uitzetten"/>
@@ -6500,6 +6516,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." nl="De firmware van je printer beheert de software van HelixScreen, dus de HelixPrint-plug-in moet door de firmware worden geleverd. Hij kan niet via dit scherm worden geïnstalleerd."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." nl="De firmware van je printer beheert zijn configuratie, dus stel deze waarden daar in."/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." nl="De handleiding van je printer noemt de onderdelen en het smeermiddel voor jouw model."/>
+  <translation tag="Your tool map changes have not been applied." nl="Je wijzigingen aan de tooltabel zijn niet toegepast."/>
   <translation tag="Your usual build plate is on" nl="Je gebruikelijke printplaat ligt erop"/>
   <translation tag="Your value holds to the top" nl="Je waarde geldt tot bovenaan"/>
   <translation tag="Your {0} is set up for {1}, but it looks stock." nl="Je {0} is ingesteld voor {1}, maar lijkt standaard."/>
@@ -6821,6 +6838,7 @@
   <translation tag="{} available" nl="{} beschikbaar"/>
   <translation tag="{} axes homed" nl="{}-assen gehomed"/>
   <translation tag="{} axis homed" nl="{}-as gehomed"/>
+  <translation tag="{} backup" nl="Reserve van {}"/>
   <translation tag="{} bands, {} apart. Prints a {:.0f} mm square, {:.0f} mm tall." nl="{} banden, {} uit elkaar. Print een vierkant van {:.0f} mm, {:.0f} mm hoog."/>
   <translation tag="{} can&apos;t refill automatically" nl="{} kan niet automatisch bijvullen"/>
   <translation tag="{} cannot be skipped: its name has characters the printer cannot be sent" nl="{} kan niet worden overgeslagen: de naam bevat tekens die niet naar de printer kunnen"/>
@@ -6858,6 +6876,7 @@
   <translation tag="{} disconnected" nl="{} niet verbonden"/>
   <translation tag="{} enabled" nl="{} ingeschakeld"/>
   <translation tag="{} failed: {}" nl="{} mislukt: {}"/>
+  <translation tag="{} feeds" nl="{} voedt"/>
   <translation tag="{} filament" nl="{} filament"/>
   <translation tag="{} filament is tangled" nl="{}: filament zit in de knoop"/>
   <translation tag="{} filament sensors available" nl="{} filamentsensoren beschikbaar"/>
@@ -6949,6 +6968,7 @@
   <translation tag="{} ran out of {}. Pick a loaded toolhead to finish the print. It keeps the temperatures sliced for the original filament." nl="{} heeft geen {} meer. Kies een geladen printkop om de print af te maken. Die houdt de temperaturen aan die voor het oorspronkelijke filament zijn gesliced."/>
   <translation tag="{} ran out, and the printer has not said what it was printing." nl="{} is leeg en de printer heeft niet gemeld waarmee hij printte."/>
   <translation tag="{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder&apos;s config section." nl="{} gebruikt een niet-lineair model, dus deze waarde is niet toegepast: een klassieke K zou maar een deel ervan vervangen. Om {} als linear_advance te gebruiken, zet het in de configsectie van de extruder."/>
+  <translation tag="{} runs out into" nl="{} loopt over in"/>
   <translation tag="{} sensor not found: {}" nl="{}-sensor niet gevonden: {}"/>
   <translation tag="{} serial" nl="{}-serienummer"/>
   <translation tag="{} set to {}" nl="{} ingesteld op {}"/>

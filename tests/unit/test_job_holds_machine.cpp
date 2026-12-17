@@ -431,6 +431,9 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/ams_recover_state_modal.xml",
     "ui_xml/ams_selector_menu.xml",
     "ui_xml/ams_slot_view.xml",
+    // The tool map routes later tool changes; it moves nothing itself.
+    "ui_xml/ams_tool_map_overlay.xml",
+    "ui_xml/components/ams_tool_map_cell.xml",
     "ui_xml/ams_unit_card.xml",
     "ui_xml/ams_unit_tile.xml",
     "ui_xml/barcode_scanner_settings.xml",

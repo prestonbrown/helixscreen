@@ -99,14 +99,22 @@ endless spool is off, so an edit there is refused until it is on; v4 stores it e
 `EndlessSpoolGroup` per group id; flattening it to per-slot arrows is the renderer's job
 (see [Endless Spool](FILAMENT_MANAGEMENT.md#endless-spool-shared-model)).
 
-The device-operations Endless Spool switch sends `MMU_ENDLESS_SPOOL ENABLE=0|1 QUIET=1`
-(`apply_endless_spool_enabled()`); it is `switchable` under the same single-unit rule as the
-groups, since the command has no `UNIT=` either.
+**Tool Map editor.** `apply_tool_mapping_batch()` sends the whole draft as one
+`MMU_TTG_MAP MAP=<csv> QUIET=1` (one gate per tool; Happy Hare has as many tools as gates),
+and `apply_endless_spool_batch()` one `MMU_ENDLESS_SPOOL QUIET=1 GROUPS=<csv>`.
+`tool_map_defaults()` reads `default_ttg_map` and `default_endless_spool_groups` from the
+`mmu_parameters` config, falling back to identity and one group per gate when a list is
+missing or the wrong length (see
+[the editor](FILAMENT_MANAGEMENT.md#the-tool-map-editor-ui_ams_tool_map_overlay)).
 
-**`ENABLE=` on edit vs on reset.** An edit sends **no** `ENABLE=`, and
-`apply_endless_spool_backup()` refuses with `WRONG_STATE` when
-`mmu.endless_spool_enabled` is false: `cmd_MMU_ENDLESS_SPOOL` ignores `GROUPS` while the
-feature is off, so the write would fail silently. An unconditional `ENABLE=1` is not the
+The device-operations Endless Spool switch sends `MMU_ENDLESS_SPOOL ENABLE=0|1 QUIET=1`
+(`apply_endless_spool_enabled()`); it is `switchable` on every rig, since the command is
+machine-wide like the groups.
+
+**`ENABLE=` on edit vs on reset.** An edit sends **no** `ENABLE=`. On v3,
+`cmd_MMU_ENDLESS_SPOOL` ignores `GROUPS` while the feature is off, so the backend reports
+`EndlessSpoolCapabilities::edits_need_enabled` there and the base refuses the edit with
+`WRONG_STATE` rather than let it fail silently; v4 stores `GROUPS` either way. An unconditional `ENABLE=1` is not the
 fix - it turns the feature **on**, persistently via `mmu_state_enable_endless_spool`, as a
 side effect of setting one backup gate. `reset_endless_spool()` does keep
 `MMU_ENDLESS_SPOOL ENABLE=1 RESET=1 QUIET=1`, because the handler early-returns before

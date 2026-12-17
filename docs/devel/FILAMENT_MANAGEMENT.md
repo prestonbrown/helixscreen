@@ -1662,6 +1662,38 @@ what is loaded), and later tools show a `swap_horizontal` icon and are always gr
 `current_remap_block()` returns `NoStrategy` in this mode, so the caret hides and a tap
 does nothing, even on a backend that has a remap strategy but presents no filament system.
 
+### The Tool Map editor (`ui_ams_tool_map_overlay`)
+
+`AmsToolMapOverlay` (`include/ui_ams_tool_map_overlay.h#AmsToolMapOverlay`) edits the
+printer's standing tool-to-lane table and its Endless Spool backups as one draft. It opens
+from the **Tool Map** row in AMS device operations, shown when
+`AmsToolMapOverlay::can_edit()` holds: the backend's `tool_map_tools_editable()` or an
+editable Endless Spool. It is not Filament Mapping, the per-print choice a print start
+offers.
+
+- **Tools** page: one `ams_tool_map_cell` per tool, painted with the lane it feeds. A ring
+  marks a tool routed away from `tool_map_defaults()` (or from the opened state when the
+  backend states no defaults); a warning marks a tool on an empty lane. **Runout** page: one
+  cell per lane, lettered by Endless Spool group (Happy Hare) or numbered by backup (AFC,
+  the mock).
+- A tap opens `FilamentSlotPicker` on the cell. Every pick is a step in
+  `helix::printer::ToolMapDraft` (`include/tool_map_draft.h`): **Undo** steps back,
+  **Reset** stages `tool_map_defaults()` (hidden when the backend has none, as on AFC),
+  **Back** drops the draft after a confirm.
+- **Apply** compares `tool_map_state()` with the draft's base first. When the printer's map
+  moved while the draft was open, a confirm offers Apply anyway or Reload.
+  `AmsBackend::apply_tool_map()` then validates every change before sending any, and sends
+  the tools half and the Endless Spool half as one batch each:
+  `apply_tool_mapping_batch()` and `apply_endless_spool_batch()`. Happy Hare sends one
+  `MMU_TTG_MAP MAP=` and one `MMU_ENDLESS_SPOOL GROUPS=`; AFC sends a `SET_MAP` per lane
+  whose tool changed and a `SET_RUNOUT` per changed backup; the default sends one
+  `set_tool_mapping_impl()` per changed tool.
+- A remap's shape comes from `BackendTraits::remap_swaps_lanes`: AFC's `SET_MAP` trades the
+  two lanes' tools, so the draft models a swap there and an assignment elsewhere.
+- `EndlessSpoolCapabilities::edits_need_enabled` says the firmware drops a backup edit while
+  Endless Spool is off (Happy Hare 3). The base refuses such an edit, single or batched,
+  rather than send one the printer ignores.
+
 ### The lane spool editor (`ui_ams_edit_overlay`)
 
 `AmsEditOverlay` (`include/ui_ams_edit_overlay.h#AmsEditOverlay`,

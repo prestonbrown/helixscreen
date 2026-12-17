@@ -243,6 +243,7 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     /// edges), single-unit Happy Hare (groups) and the mock — and stays hidden
     /// for read-only systems (CFS, AD5X IFS) and backends with no endless spool.
     helix::Subject can_reset_endless_spool_subject_{};
+    helix::Subject can_edit_tool_map_subject_{};
 
     /// Subject enabling Abort (0=disabled, 1=enabled): ams_cancel_reach() is
     /// not None, on refresh and on every AMS action, can-cancel or
