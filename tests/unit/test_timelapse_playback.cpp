@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "format_utils.h"
 #include "timelapse_playback.h"
 
 #include <algorithm>
@@ -356,11 +357,11 @@ TEST_CASE("Clock: the elapsed label follows the finger while scrubbing",
 
 TEST_CASE("Clock: elapsed and total read m:ss, h:mm:ss from an hour",
           "[timelapse][player][scrub]") {
-    CHECK(format_clock(0.0) == "0:00");
-    CHECK(format_clock(9.9) == "0:09");
-    CHECK(format_clock(65.0) == "1:05");
-    CHECK(format_clock(3725.0) == "1:02:05");
-    CHECK(format_clock(-3.0) == "0:00");
+    CHECK(helix::format::clock(0.0) == "0:00");
+    CHECK(helix::format::clock(9.9) == "0:09");
+    CHECK(helix::format::clock(65.0) == "1:05");
+    CHECK(helix::format::clock(3725.0) == "1:02:05");
+    CHECK(helix::format::clock(-3.0) == "0:00");
 }
 
 // --- Pacing ---

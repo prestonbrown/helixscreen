@@ -139,9 +139,6 @@ struct FrameSize {
 [[nodiscard]] double elapsed_label_seconds(bool scrubbing, int scrub_permille, double presented_s,
                                            double duration_s);
 
-/// "m:ss", or "h:mm:ss" from an hour up. Negative times read as 0:00.
-[[nodiscard]] std::string format_clock(double seconds);
-
 // --- Pacing and presentation ---
 
 struct PaceDecision {

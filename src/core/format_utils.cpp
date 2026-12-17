@@ -152,6 +152,20 @@ size_t duration_to_buffer(char* buf, size_t buf_size, int total_seconds) {
     return written > 0 ? static_cast<size_t>(written) : 0;
 }
 
+std::string clock(double seconds) {
+    const long total = seconds > 0 ? static_cast<long>(seconds) : 0;
+    const long h = total / 3600;
+    const long m = (total / 60) % 60;
+    const long sec = total % 60;
+    char buf[32];
+    if (h > 0) {
+        std::snprintf(buf, sizeof(buf), "%ld:%02ld:%02ld", h, m, sec);
+    } else {
+        std::snprintf(buf, sizeof(buf), "%ld:%02ld", m, sec);
+    }
+    return buf;
+}
+
 std::string duration_padded(int total_seconds) {
     const int clamped = total_seconds > 0 ? total_seconds : 0;
     const int hours = clamped / 3600;
