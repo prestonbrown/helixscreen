@@ -341,7 +341,7 @@ jobs:
           file "$core" || true
           # Best-effort backtrace if gdb is available
           if command -v gdb >/dev/null 2>&1; then
-            sudo apt-get install -qq -y gdb >/dev/null 2>&1 || true
+            helix-apt install -qq -y gdb >/dev/null 2>&1 || true
             gdb --batch -ex "bt 40" -ex "thread apply all bt 20" \
                 ./build/bin/helix-tests "$core" 2>&1 | tail -120 || true
           fi
