@@ -45,7 +45,7 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 
 - **Customizable dashboard** — Multi-page grid with drag-to-reposition, edge resize, and 40+ widgets including temperature graphs, fan arcs, and power toggles
 - **Every feature at your fingertips** — 30+ panels, 20+ overlays, 20+ modals, 300+ XML layouts
-- **~15MB RAM on embedded targets, ~75MB disk** — sips memory on a Creality K1 or Flashforge AD5M; a few times more on 64-bit Pi, still well under what other touchscreen UIs need. Your printer's onboard SoC or an older Pi is plenty — no need to buy new hardware.
+- **About 15MB of RAM once running, ~75MB disk:** measured on printers like the Elegoo Centauri Carbon, Flashforge AD5M and Creality K1. It uses up to about 21MB in the first minutes after it starts, and about 6MB of the total is its own working memory; the rest is program code the system can reclaim when it needs room. A 64-bit Pi uses several times more. Your printer's onboard SoC or an older Pi is plenty, so there is no need to buy new hardware.
 - **Over 100 printers in the database** — Auto-detects your hardware and configures itself
 - **Multi-material ready** — 11 filament systems: AFC, Happy Hare, ACE, AD5X IFS, CFS, Snapmaker U1, QIDI Box, OpenAMS, Bondtech INDX (early support), any system publishing the Lane Status Surface (Lane Status), and tool changers including MedusaHC hotend changers, all with Spoolman
 - **Exclude objects** — Tap-to-exclude overhead map view with object outlines during prints
@@ -60,7 +60,7 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 |---------|-------------|-------------|---------------|
 | UI Framework | LVGL 9 XML | LVGL 8 C | GTK 3 (Python) |
 | Declarative UI | Full XML with reactive bindings | C only | Python only |
-| RAM Usage | ~15MB (32-bit) | ~15-20MB | ~50MB |
+| RAM Usage | ~15MB once running, up to ~21MB at start (32-bit printers) | Not measured (its fork GrumpyScreen: ~7-8MB on a CC1) | Not measured |
 | Disk Size | ~75-115MB | ~60-80MB | ~50MB |
 | Multi-Material | 11 filament systems | Limited | Basic |
 | Printer Database | 100+ models | — | Manual config |
@@ -68,6 +68,8 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 | Internationalization | 9 languages | — | 40+ languages |
 | Status | Pre-1.0, actively developed | Inactive | Mature (maintenance) |
 | Language | C++17 | C | Python 3 |
+
+RAM is resident memory measured on an Elegoo Centauri Carbon in December 2026, plus the median our telemetry reports across the AD5M, CC1 and K1. We have not measured GuppyScreen or KlipperScreen ourselves. The method and raw numbers are in [docs/devel/PERFORMANCE.md](docs/devel/PERFORMANCE.md#memory-measured-on-the-cc1-2026-12-17).
 
 </details>
 
@@ -229,7 +231,7 @@ For the daily-workflow reference (run flags, logging, config, IDE setup), see [d
 ## FAQ
 
 **How is this different from GuppyScreen/KlipperScreen?**
-More features, far lower RAM use (~15MB on embedded targets vs ~50MB for KlipperScreen), and actively developed. The lighter footprint means the printer you have or a Pi you've owned for years is plenty — no need to chase new SBC hardware. See the [comparison table](#why-helixscreen).
+More features, about 15MB of RAM once running on 32-bit printers with no X11 or Wayland, and actively developed. The lighter footprint means the printer you have or a Pi you've owned for years is plenty — no need to chase new SBC hardware. See the [comparison table](#why-helixscreen).
 
 **Can I run HelixScreen on a separate device instead of on my printer?**
 Yes. Install it on any supported Linux device — a spare Pi, a mini PC, even your desktop — and enter your printer's IP in the wizard's Moonraker step. This is ideal when the printer is on the floor and you want the screen at your desk. Point it at Moonraker (port `7125`), not Mainsail/Fluidd. See [Remote screen setup](docs/user/INSTALL.md#remote-screen-setup-run-on-a-separate-device).

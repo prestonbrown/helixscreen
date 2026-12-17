@@ -261,7 +261,8 @@ in "Open costs".
 ### For comparison
 
 GrumpyScreen, as its users quote it: about 5% at idle and 0.7% with the screen off, 5 MB
-of RAM. Whether that is one core or the whole machine is not stated.
+of RAM. Whether that is one core or the whole machine is not stated. Measured on a CC1,
+its RAM is 7-8 MB (see "Memory, measured on the CC1").
 
 ## Does the UI cause "Timer too close"? (Creator 5 Pro, 2026-11-06)
 
@@ -329,6 +330,73 @@ whose Klipper build and process priorities may differ.
   "mesh on every print" setting.
 - A generated test file must re-send the layer Z after every `T<n>`: Z-Mod's tool change
   leaves the head wherever it docked.
+
+## Memory, measured on the CC1 (2026-12-17)
+
+These are the numbers behind the RAM figures in the README, the user FAQ and the website.
+In plain terms: HelixScreen holds about 15 MB of RAM once it has been running a while on a
+32-bit printer, and up to about 21 MB in its first minutes. About 6 MB of that is its own
+working memory (heap, stacks, swap). The rest is its program code, which the kernel can drop
+and read back from flash, so most of the difference between those figures is code the
+kernel has not reclaimed yet.
+
+**Method.** Same board, same day, one UI at a time, idle on Home with Klipper and Moonraker
+up and no print running.
+
+- Start each UI from the board's own init (`gui-switcher start`, or `start-stop-daemon` for
+  GrumpyScreen) and leave it idle 5 minutes.
+- **Fresh:** read `/proc/<pid>/status` (`VmRSS`, `RssAnon`, `RssFile`, `VmSwap`, `VmHWM`),
+  `/proc/<pid>/smaps_rollup` (`Pss`) and `MemAvailable`.
+- **Steady:** what stays resident once the kernel reclaims startup code. `MADV_PAGEOUT` the
+  binary's r-x segment with `process_madvise`, idle 120 s, and read the same fields. The
+  idle loop faults back the code it uses, with 64 kB fault-around.
+- **Own working memory** is `RssAnon + VmSwap`: memory nothing but this process can free.
+
+Board: Elegoo Centauri Carbon, armv7 (2 cores), 112 MB RAM with 230 MB zram swap, COSMOS
+26.10.1, 480x272 at 32 bpp. Taken right after a 92-minute print finished. HelixScreen main
+`3e88cf1bd1` was built release-style (`ENABLE_REMOTE_CONTROL=no`, no mocks) and run with
+the installed 1.2.0-alpha.8 launcher, so its `MALLOC_ARENA_MAX` was still 2.
+
+| kB | main, run 1 | main, run 2 | 1.2.0-alpha.8 dev build | GrumpyScreen 2.0.0 |
+|---|---:|---:|---:|---:|
+| `VmRSS`, fresh | 17,240 | 16,872 | 17,056 | 8,056 |
+| `RssAnon` | 4,640 | 4,876 | 4,416 | 3,124 |
+| `RssFile` | 12,088 | 11,484 | 12,128 | 4,420 |
+| `VmSwap` | 1,644 | 1,404 | 1,880 | 0 |
+| Own working memory (`RssAnon + VmSwap`) | 6,284 | 6,280 | 6,296 | 3,124 |
+| `Pss` | 17,232 | 16,864 | 17,044 | 7,040 |
+| `VmHWM` | 21,892 | 20,760 | 20,932 | 8,056 |
+| Threads | 12 | 12 | 13 | 2 |
+| System `MemAvailable` | 35,968 | 34,948 | 36,552 | 37,312 |
+| `VmRSS`, steady | 15,732 | 15,720 | 15,700 | 5,252 |
+| Binary text resident, steady | 11,332 | 11,284 | 10,832 | 1,656 |
+
+- **Main and alpha.8 are the same at idle**, within 0.1 MB of own working memory.
+- **GrumpyScreen uses about half:** 8 against 17 MB fresh, 3 against 6 MB of its own.
+  - It links libc and libstdc++ dynamically; those pages are shared, which is why its `Pss`
+    is 1 MB under its `VmRSS`. The pageout touched only its own 1.9 MB binary.
+  - Ours is one static binary of 17.7 MB of text.
+- **The board's state moves the fresh figure by 4 MB.** On 2026-12-16, with no print before
+  it, the 1.2.0-alpha.12 release read 20.9 MB fresh and GrumpyScreen 6.9 MB. After this
+  print, the page cache was already under pressure, so less startup code stayed mapped.
+  Compare UIs only within one session.
+- **After hours of uptime and a print** the alpha.8 build sat at 12.2 MB resident:
+  4.4 MB anonymous, 7.4 MB code, 4.6 MB in swap. The telemetry medians below (CC1 13 MB,
+  AD5M 15 MB) are this settled state.
+- **Steady code is about 11 MB** because the idle loop touches about 3.4 MB of code spread
+  across the binary, and fault-around maps each touched 64 kB window whole.
+
+**Other boards, read-only, as found:**
+
+| Board | Build | Uptime | `VmRSS` | Anonymous | Code and files | Notes |
+|---|---|---:|---:|---:|---:|---|
+| Creality K1C (MIPS, 214 MB, 800x480) | 1.1.4 release | 10 h | 31.8 MB | 7.3 MB | 24.5 MB | 137 MB available, no swap used: nothing reclaims the code. Kernel 4.4 has no `smaps_rollup`, so this sums `/proc/<pid>/smaps` |
+| Raspberry Pi 4 (aarch64, 3.6 GB, 800x480) | 1.2.0-alpha.8 dev | 21 h | 94.5 MB | 29.6 MB | 64.9 MB | 64-bit, GPU driver libraries mapped |
+| BTT CB1 (aarch64, 1 GB, 800x480) | 1.2.0-alpha.8 dev | 20 h | 124.1 MB | 35.3 MB | 88.9 MB | 64-bit, GPU driver libraries mapped |
+
+On a board with free memory the kernel never reclaims the binary, so `VmRSS` there reads
+close to the full text size. That is why the K1C's 31.8 MB is far over the K1 fleet median
+of 17 MB below. KlipperScreen and GuppyScreen were not measured.
 
 ## Memory, from telemetry
 
