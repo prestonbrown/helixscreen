@@ -2047,8 +2047,8 @@ jobs:
 
     - name: Install minisign
       run: |
-        sudo apt-get update -qq
-        sudo apt-get install -y -qq minisign
+        helix-apt update -qq
+        helix-apt install -y -qq minisign
         minisign -v
 
     # Each channel's manifest is generated, checked and signed here, before

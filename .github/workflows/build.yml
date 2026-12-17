@@ -120,41 +120,30 @@ jobs:
       uses: ./.github/actions/apt-prepare
 
     - name: Install dependencies
-      uses: nick-fields/retry@v4
-      with:
-        # The window is a backstop, not the fix. When apt wedges on a bad
-        # mirror, retry@v4 cannot rescue it: apt runs under sudo, so the
-        # timeout's process.kill returns EPERM and the step dies with
-        # "Error: kill EPERM" instead of retrying. Widening the cap only moves
-        # the failure later -- Compile hit the ceiling at 10 minutes and then
-        # again at 20. The Prepare apt step above is what actually prevents the
-        # hang, by dropping the azure mirror and capping apt's own timeouts.
-        timeout_minutes: 20
-        max_attempts: 3
-        command: |
-          sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
-          sudo apt-get update
-          sudo apt-get install -y \
-            libsdl2-dev \
-            clang \
-            make \
-            python3 \
-            python3-venv \
-            npm \
-            libssl-dev \
-            pkg-config \
-            libfmt-dev \
-            libcairo2-dev \
-            libpango1.0-dev \
-            libpng-dev \
-            libjpeg-dev \
-            libnl-3-dev \
-            libnl-genl-3-dev \
-            libxml2-utils \
-            libusb-1.0-0-dev \
-            libsystemd-dev \
-            libbluetooth-dev \
-            ccache
+      run: |
+        sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
+        helix-apt update
+        helix-apt install -y \
+          libsdl2-dev \
+          clang \
+          make \
+          python3 \
+          python3-venv \
+          npm \
+          libssl-dev \
+          pkg-config \
+          libfmt-dev \
+          libcairo2-dev \
+          libpango1.0-dev \
+          libpng-dev \
+          libjpeg-dev \
+          libnl-3-dev \
+          libnl-genl-3-dev \
+          libxml2-utils \
+          libusb-1.0-0-dev \
+          libsystemd-dev \
+          libbluetooth-dev \
+          ccache
 
     - name: Cache compiled dependencies
       uses: actions/cache@v5
@@ -825,29 +814,24 @@ jobs:
       uses: ./.github/actions/apt-prepare
 
     - name: Install dependencies
-      uses: nick-fields/retry@v4
-      with:
-        # See the note on the first Install dependencies step above.
-        timeout_minutes: 20
-        max_attempts: 3
-        command: |
-          sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
-          sudo apt-get update
-          sudo apt-get install -y \
-            clang \
-            make \
-            python3 \
-            python3-venv \
-            npm \
-            libssl-dev \
-            pkg-config \
-            libfmt-dev \
-            libnl-3-dev \
-            libnl-genl-3-dev \
-            libusb-1.0-0-dev \
-            libsystemd-dev \
-            libbluetooth-dev \
-            ccache
+      run: |
+        sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
+        helix-apt update
+        helix-apt install -y \
+          clang \
+          make \
+          python3 \
+          python3-venv \
+          npm \
+          libssl-dev \
+          pkg-config \
+          libfmt-dev \
+          libnl-3-dev \
+          libnl-genl-3-dev \
+          libusb-1.0-0-dev \
+          libsystemd-dev \
+          libbluetooth-dev \
+          ccache
 
     - name: Cache ccache
       uses: actions/cache@v5
