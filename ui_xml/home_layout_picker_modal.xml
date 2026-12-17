@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The home page layout picker, from the edit-mode Layout button (replace the
+     edited page's arrangement) or the Add page + (start a new page). Each card
+     maps its template on this screen; a tap applies it and closes the dialog.
+     Pro shows only on screens that offer it, Empty only when adding a page.
+     Created by HomePanel::open_layout_picker(). -->
+<component>
+  <view name="home_layout_picker_modal"
+        extends="dialog_frame" width="92%" title="Page Layout" icon="view_dashboard" hide_close="false"
+        close_callback="on_home_layout_cancel">
+    <dialog_frame-body style_pad_gap="#space_sm">
+      <lv_obj name="layout_cards"
+              width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+              style_border_width="0" scrollable="false">
+        <home_layout_card name="layout_card_empty"
+                          value="3" label="Empty" label_tag="Empty" description="Fill it yourself"
+                          description_tag="Fill it yourself">
+          <bind_flag_if_eq subject="home_layout_adding" flag="hidden" ref_value="0"/>
+        </home_layout_card>
+        <home_layout_card name="layout_card_glance"
+                          value="0" label="Glance" label_tag="Glance" description="Big and calm"
+                          description_tag="Big and calm"/>
+        <home_layout_card name="layout_card_balanced"
+                          value="1" label="Balanced" label_tag="Balanced" description="The everyday screen"
+                          description_tag="The everyday screen"/>
+        <home_layout_card name="layout_card_pro"
+                          value="2" label="Pro" label_tag="Pro" description="Everything at hand"
+                          description_tag="Everything at hand">
+          <bind_flag_if_eq subject="home_layout_pro_offered" flag="hidden" ref_value="0"/>
+        </home_layout_card>
+      </lv_obj>
+    </dialog_frame-body>
+  </view>
+</component>

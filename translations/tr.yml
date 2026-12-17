@@ -721,6 +721,7 @@ translations:
   "Beta": "Beta"
   "Beta features: OFF": "Beta özellikler: KAPALI"
   "Beta features: ON": "Beta özellikler: AÇIK"
+  Big and calm: 'Büyük ve sade'
   "Big steps first, then 0.01.": "Önce büyük adımlar, sonra 0,01."
   "Big steps first, then 0.01. Never force the nozzle into the bed.": "Önce büyük adımlar, sonra 0,01. Nozulu tablaya zorlamayın."
   "Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.": "Kâğıt hafifçe sürtünene kadar büyük adımlar kullanın, ardından 0,01’e geçin. Nozulu tablaya zorlamayın."
@@ -1894,6 +1895,7 @@ translations:
   "Every extruder's temperature at once": "Tüm ekstrüderlerin sıcaklıkları bir arada"
   "Every toolhead reads as docked.": "Tüm baskı kafaları yuvasında görünüyor."
   "Every unit keeps its filament gripped": "Her ünite filamentini kavramış durumda"
+  Everything at hand: 'Her şey elinizin altında'
   "Everything else was saved. Change them in Spoolman.": "Diğer değişiklikler kaydedildi. Bunları Spoolman'da düzenleyin."
   Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: 'Diğer her şey kaydedildi. Malzeme adını harf, rakam ve + - _ . ( ) / kullanarak tek kelime olarak değiştirin'
   "Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /": "Diğer her şey kaydedildi. Malzeme adında yalnızca harf, rakam, boşluk ve + - _ . ( ) / kullanın."
@@ -2234,6 +2236,7 @@ translations:
   "File not found: {}": "Dosya bulunamadı: {}"
   "Filename": "Dosya adı"
   Files: Dosyalar
+  Fill it yourself: 'Kendiniz doldurun'
   "Filter": "Filtre"
   "Filter Fan": "Filtre Fanı"
   "Find the print speeds that shake the printer": "Yazıcıda titreşim oluşturan baskı hızlarını belirle"
@@ -2369,6 +2372,7 @@ translations:
   "Give a material your slicer sends its own offset": "Dilimleyicinizin kendi ofsetini gönderdiği bir malzeme tanımlayın"
   "Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.": "Her özelliğe ayrı pin atayın ve pin adlarını kartın örnek yapılandırmasıyla karşılaştırın; ardından Klipper’ı yeniden başlatın."
   Give each home screen widget its own card: "Her ana ekran widget'ına kendi kartını ver"
+  Glance: 'Bakış'
   Glass: 'Cam'
   "Glass Effects": "Cam Efektleri"
   "Global": "Genel"
@@ -3863,6 +3867,7 @@ translations:
   "PRINTING": "YAZDIRILIYOR"
   "PROBE SENSORS": "PROB SENSÖRLERİ"
   "PTFE tube connection loose": "PTFE tüp bağlantısı gevşek"
+  Page Layout: 'Sayfa düzeni'
   "Pair": "Eşleştir"
   "Pair Bluetooth Printer": "Bluetooth Yazıcısını Eşleştir"
   "Pair Bluetooth Scanner": "Bluetooth Tarayıcıyı Eşleştir"
@@ -4221,6 +4226,7 @@ translations:
   "Prints Trend": "Baskı Eğilimi"
   "Prints on its own, about {}": "Kendiliğinden yazdırır, yaklaşık {}"
   "Private:": "Özel:"
+  Pro: 'Pro'
   "Probe": "Prob"
   "Probe Accuracy Failed": "Prob Doğruluğu Başarısız"
   "Probe Accuracy Test": "Prob Doğruluk Testi"
@@ -4482,6 +4488,7 @@ translations:
   "Replace a worn nozzle or hotend": "Aşınmış nozulu veya sıcak ucu değiştirin"
   "Replace the chamber air filter": "Hazne hava filtresini değiştirin"
   "Replace the filter element.": "Filtre elemanını değiştirin."
+  Replace this page?: 'Bu sayfa değiştirilsin mi?'
   "Replay Welcome Tour": "Karşılama Turunu Yeniden Göster"
   "Replenish ignores color": "Otomatik takviye rengi dikkate almaz"
   "Replenishing filament...": "Filament takviyesi yapılıyor..."
@@ -5566,6 +5573,7 @@ translations:
   ? "The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose."
   : "Kontrol kartı çalışmaya devam ederken {1} sürücüsünün motor beslemesi kesildi veya sıfırlandı: motor güç kaynağı kapalı, acil durdurma rölesi açık ya da güç bağlantısı gevşek olabilir."
   "The emergency stop was pressed on a screen or in a web interface, and the printer shut down.": "Ekrandan veya web arayüzünden acil durdurma komutu verildi ve yazıcı kapatıldı."
+  The everyday screen: 'Günlük ekran'
   ? "The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one."
   : "Tam durma noktası belirlenemedi. Baskı sonraki katmanın başından devam edecek; mevcut katmanın kalanı atlanacak."
   "The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend": "Ekstrüder filamenti düzgün çekemiyor. Makarada dolaşma veya düğüm, PTFE tüpünde keskin kıvrılma olup olmadığını kontrol edin"
@@ -6706,6 +6714,7 @@ translations:
   "You, about {} min": "Sizin müdahaleniz: yaklaşık {} dk"
   "You: about {} min at the start, then it runs on its own": "Başlangıçta yaklaşık {} dakika müdahaleniz gerekir, ardından kendi kendine çalışır"
   "Your PID values are kept. You can switch back here any time.": "PID değerleriniz korundu. İstediğiniz zaman buradan geri dönebilirsiniz."
+  Your arrangement on this page is replaced. Widget settings stay.: 'Bu sayfadaki düzeniniz değiştirilecek. Widget ayarları korunur.'
   "Your completed prints will appear here": "Tamamlanan baskılarınız burada görünecek"
   ? "Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."
   : "Dosyanız dış duvarlar için {0:.0f} mm/sn hız istiyor. Son Dikey İz Kontrolünde bu yazıcının en çok titreştiği hız aralığı {1:.0f}-{2:.0f} mm/sn idi. Bu durum X veya Y yönündeki duvarlarda ince dikey çizgiler oluşturabilir. {3} (Orca: Dış duvar hızı; PrusaSlicer: Dış çevreler)."

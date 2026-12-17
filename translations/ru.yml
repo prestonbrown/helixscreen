@@ -722,6 +722,7 @@ translations:
   Beta: Бета
   'Beta features: OFF': 'Beta-функции: ВЫКЛ'
   'Beta features: ON': 'Beta-функции: ВКЛ'
+  Big and calm: 'Крупно и спокойно'
   Big steps first, then 0.01.: "Сначала крупный шаг, затем 0.01."
   Big steps first, then 0.01. Never force the nozzle into the bed.: "Сначала крупный шаг, затем 0.01. Никогда не вдавливайте сопло в стол."
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: "Крупный шаг, пока бумага впервые не начнёт цепляться, затем 0.01. Никогда не вдавливайте сопло в стол."
@@ -1914,6 +1915,7 @@ translations:
   Every extruder's temperature at once: Температура всех экструдеров
   Every toolhead reads as docked.: 'Все печатающие головки числятся в доках.'
   Every unit keeps its filament gripped: "Каждый блок держит свой филамент зажатым"
+  Everything at hand: 'Всё под рукой'
   Everything else was saved. Change them in Spoolman.: Всё остальное сохранено. Измените их в Spoolman.
   Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: 'Всё остальное сохранено. Переименуйте материал одним словом, используя буквы, цифры и + - _ . ( ) /'
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: 'Всё остальное сохранено. Переименуйте материал, используя буквы, цифры, пробелы и + - _ . ( ) /'
@@ -2255,6 +2257,7 @@ translations:
   'File not found: {}': 'Файл не найден: {}'
   Filename: Имя файла
   Files: Файлы
+  Fill it yourself: 'Заполните сами'
   Filter: "Фильтр"
   Filter Fan: 'Вентилятор фильтра'
   Find the print speeds that shake the printer: 'Найти скорости печати, на которых принтер трясёт'
@@ -2398,6 +2401,7 @@ translations:
   Give a material your slicer sends its own offset: "Задать отдельное смещение для материала, который передаёт слайсер"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Назначьте каждой функции свой пин и сверьте написание с примером конфигурации платы, затем перезапустите Klipper.
   Give each home screen widget its own card: Каждый виджет главного экрана на своей карточке
+  Glance: 'Обзор'
   Glass: 'Стекло'
   Glass Effects: Эффекты стекла
   Global: Общий
@@ -3921,6 +3925,7 @@ translations:
   PRINTING: 'ПЕЧАТЬ'
   PROBE SENSORS: ДАТЧИКИ ЗОНДА
   PTFE tube connection loose: Соединение трубки PTFE ослабло
+  Page Layout: 'Макет страницы'
   Pair: Сопряжение
   Pair Bluetooth Printer: Подключить Bluetooth-принтер
   Pair Bluetooth Scanner: Подключить Bluetooth-сканер
@@ -4280,6 +4285,7 @@ translations:
   Prints Trend: Тренд печатей
   "Prints on its own, about {}": "Печатает сам, около {}"
   'Private:': 'Закрытая:'
+  Pro: 'Pro'
   Probe: Зонд
   Probe Accuracy Failed: Ошибка теста точности зонда
   Probe Accuracy Test: Тест точности датчика
@@ -4545,6 +4551,7 @@ translations:
   Replace a worn nozzle or hotend: "Заменить изношенное сопло или хотенд"
   Replace the chamber air filter: "Заменить воздушный фильтр камеры"
   Replace the filter element.: "Замените фильтрующий элемент."
+  Replace this page?: 'Заменить эту страницу?'
   Replay Welcome Tour: Повторить приветственный тур
   Replenish ignores color: 'Пополнение игнорирует цвет'
   Replenishing filament...: Пополнение филамента...
@@ -5651,6 +5658,7 @@ translations:
   The dryer is no longer reported by the printer.: 'Принтер больше не сообщает об этой сушилке.'
   'The dryer is not answering. Set up ff-vds: {}': 'Сушилка не отвечает. Настройте ff-vds: {}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: Аварийная остановка нажата на экране или в веб-интерфейсе, и принтер выключился.
+  The everyday screen: 'Экран на каждый день'
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : Точное место остановки не найдено. Печать продолжится с начала следующего слоя, остаток этого слоя будет пропущен.
   The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend: Экструдер не может тянуть равномерно. Проверьте катушку на запутывание или узел, а трубку PTFE на резкий изгиб
@@ -6814,6 +6822,7 @@ translations:
   You, about {} min: 'Вы, около {} мин'
   'You: about {} min at the start, then it runs on its own': 'Вы: около {} мин в начале, затем всё идёт само'
   Your PID values are kept. You can switch back here any time.: Ваши значения PID сохраняются. Вернуться можно здесь в любой момент.
+  Your arrangement on this page is replaced. Widget settings stay.: 'Ваша раскладка этой страницы будет заменена. Настройки виджетов сохранятся.'
   Your completed prints will appear here: Ваши завершённые печати появятся здесь
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : 'В файле внешние стенки печатаются на {0:.0f} mm/s. При последней проверке вертикальных артефактов этот принтер сильнее всего трясло на {1:.0f}-{2:.0f} mm/s, что может оставлять тонкие вертикальные линии на стенках вдоль X или Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'

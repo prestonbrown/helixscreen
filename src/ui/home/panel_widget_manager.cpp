@@ -985,9 +985,10 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
     }
 
     // Placement below may seat what the table left unseated, or drop what the
-    // grid cannot hold. Neither is the user's edit, so a default that is live
-    // here stays live.
-    const bool default_live = widget_config.is_unedited_default();
+    // grid cannot hold. Neither is the user's edit, so a page that is the
+    // builder's here stays the builder's.
+    const auto record_page = static_cast<size_t>(page_index);
+    const bool default_live = widget_config.page_is_unedited(record_page);
 
     // Build grid placement tracker to compute positions
     GridLayout grid(breakpoint, grid_dims);
@@ -1515,7 +1516,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
             }
         }
         if (default_live) {
-            widget_config.restamp_default_hash();
+            widget_config.restamp_default_hash(record_page);
         }
         // `evicted_position` is the other reason to save: a widget that lost its
         // cell this pass changed nothing about the widgets that WERE placed, so
@@ -1525,7 +1526,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
             widget_config.save();
         }
     } else if (default_live) {
-        widget_config.restamp_default_hash();
+        widget_config.restamp_default_hash(record_page);
     }
 
     // Row track count comes from the grid, exactly like the column count. The

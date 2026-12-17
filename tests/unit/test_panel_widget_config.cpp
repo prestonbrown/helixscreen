@@ -3,6 +3,7 @@
 
 #include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/page_default_record.h"
 #include "../test_helpers/scoped_breakpoint.h"
 #include "../test_helpers/scoped_runtime_config.h"
 #include "config.h"
@@ -22,6 +23,10 @@
 #include <utility>
 
 #include "../catch_amalgamated.hpp"
+
+using helix::test::has_page_default;
+using helix::test::page_arrangement_hash;
+using helix::test::page_default;
 #include "hv/json.hpp"
 
 using namespace helix;
@@ -760,7 +765,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     wc.save();
     const json saved = get_printer_data()["panel_widgets"]["home"];
     REQUIRE(saved.is_object());
-    CHECK(saved.contains("default"));
+    CHECK(has_page_default(saved));
 }
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
@@ -1786,8 +1791,8 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     CHECK(wc.is_unedited_default());
     wc.save();
     const json saved = get_printer_data()["panel_widgets"]["home"];
-    REQUIRE(saved.contains("default"));
-    CHECK(saved["default"].contains("hash"));
+    REQUIRE(has_page_default(saved));
+    CHECK(page_default(saved).contains("hash"));
 
     const json widgets = get_saved_page0_widgets();
     CHECK(find_placed_widget(widgets, "temp_graph") == nullptr);
@@ -2084,8 +2089,8 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     wc.save();
     auto root = get_saved_root();
     REQUIRE(root.is_object());
-    REQUIRE(root.contains("default"));
-    CHECK(root["default"].value("signature", "x").empty());
+    REQUIRE(has_page_default(root));
+    CHECK(page_default(root).value("signature", "x").empty());
     CHECK_FALSE(root.contains("anchors"));
     bool found = false;
     for (const auto& w : get_saved_page0_widgets()) {
@@ -2289,8 +2294,8 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     REQUIRE(first.reresolve_default_if_changed(12, 8, /*persist=*/true));
     first.flush_pending_save();
     const json saved = get_printer_data()["panel_widgets"]["home"];
-    REQUIRE(saved.contains("default"));
-    REQUIRE_FALSE(saved["default"].value("signature", "").empty());
+    REQUIRE(has_page_default(saved));
+    REQUIRE_FALSE(page_default(saved).value("signature", "").empty());
     REQUIRE(saved.contains("grid"));
 
     CHECK_FALSE(PanelWidgetConfig::has_uninterpretable_coordinates(saved, 30));
@@ -2432,9 +2437,9 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
 
     wc.save();
     const json saved = get_saved_root();
-    REQUIRE(saved.contains("default"));
-    REQUIRE(saved["default"].is_object());
-    CHECK(saved["default"].value("hash", "") == helix::layout::arrangement_hash(saved));
+    REQUIRE(has_page_default(saved));
+    REQUIRE(page_default(saved).is_object());
+    CHECK(page_default(saved).value("hash", "") == page_arrangement_hash(saved));
     CHECK_FALSE(saved.contains("anchors"));
 }
 
@@ -2489,8 +2494,8 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     wc.save();
     const json saved = get_saved_root();
     CHECK_FALSE(saved.contains("anchors"));
-    REQUIRE(saved.contains("default"));
-    CHECK(saved["default"].value("signature", "x").empty());
+    REQUIRE(has_page_default(saved));
+    CHECK(page_default(saved).value("signature", "x").empty());
 }
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
@@ -2516,7 +2521,8 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
 }
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
-                 "PanelWidgetConfig: switching grids parks the default block and seeds none",
+                 "PanelWidgetConfig: switching grids parks the default and leaves the new grid's "
+                 "page pending",
                  "[panel_widget_config][default_block]") {
     setup_empty_config();
     PanelWidgetConfig wc("home", config);
@@ -2525,16 +2531,17 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     const std::string sig = wc.default_signature();
     REQUIRE_FALSE(sig.empty());
 
-    // The new grid carries no default block of its own; the old one is parked
-    // with its grid.
+    // The builder's page resolves for the new grid rather than keeping a port;
+    // the old arrangement is parked with its grid.
     wc.switch_to_grid(10, 8);
     CHECK(wc.default_signature().empty());
-    CHECK_FALSE(wc.has_pending_anchors());
-    CHECK_FALSE(wc.is_unedited_default());
-    CHECK_FALSE(get_saved_root().contains("default"));
+    CHECK(wc.has_pending_anchors());
+    CHECK(wc.is_unedited_default());
+    REQUIRE(has_page_default(get_saved_root()));
+    CHECK(page_default(get_saved_root()).value("signature", "x").empty());
     const json parked = get_saved_root()["parked_grids"]["12x8"];
-    REQUIRE(parked.contains("default"));
-    CHECK(parked["default"].value("signature", "") == sig);
+    REQUIRE(has_page_default(parked));
+    CHECK(page_default(parked).value("signature", "") == sig);
 
     // Switching back restores it.
     wc.switch_to_grid(12, 8);
@@ -2717,7 +2724,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture, "import_layout: the import is the use
     CHECK_FALSE(wc.has_pending_anchors());
     CHECK(wc.default_signature().empty());
     CHECK_FALSE(wc.reresolve_default_if_changed(cols, rows));
-    CHECK_FALSE(get_saved_root().contains("default"));
+    CHECK_FALSE(has_page_default(get_saved_root()));
 }
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture, "import_layout: parked grids are cleared",

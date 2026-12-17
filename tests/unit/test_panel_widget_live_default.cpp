@@ -20,6 +20,7 @@
 #include "../test_helpers/breadcrumb_capture.h"
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/home_panel_test_access.h"
+#include "../test_helpers/page_default_record.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/scoped_config_write_counter.h"
 #include "../test_helpers/scoped_int_subject.h"
@@ -55,6 +56,10 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+
+using helix::test::has_page_default;
+using helix::test::page_arrangement_hash;
+using helix::test::page_default;
 
 using namespace helix;
 using helix::test::ScopedIntSubject;
@@ -412,7 +417,7 @@ TEST_CASE_METHOD(LiveDefaultFixture,
     Config* cfg = Config::get_instance();
     const std::string path = cfg->df() + "panel_widgets/" + panel;
     nlohmann::json node = saved_node(panel);
-    REQUIRE(node.contains("default"));
+    REQUIRE(has_page_default(node));
     for (auto& w : node["pages"][0]["widgets"]) {
         if (w["id"] == "notifications") {
             w["row"] = w["row"].get<int>() + 2;
@@ -623,7 +628,7 @@ TEST_CASE_METHOD(LiveDefaultFixture,
     config(panel).flush_pending_save();
     const std::string path_a = cfg->df() + "panel_widgets/" + panel;
     const nlohmann::json node_a = cfg->get<nlohmann::json>(path_a, nlohmann::json());
-    REQUIRE(node_a.contains("default"));
+    REQUIRE(has_page_default(node_a));
     REQUIRE(node_places(node_a, "ams"));
 
     // The retarget: the link drops and every cached layout reloads from the new
@@ -649,7 +654,7 @@ TEST_CASE_METHOD(LiveDefaultFixture,
         // now could carry A's capability values.
         const nlohmann::json node_b = cfg->get<nlohmann::json>(path_b, nlohmann::json());
         INFO(node_b.dump());
-        CHECK_FALSE(node_b.contains("default"));
+        CHECK_FALSE(has_page_default(node_b));
         CHECK_FALSE(node_b.contains("pages"));
     }
 
@@ -670,10 +675,10 @@ TEST_CASE_METHOD(LiveDefaultFixture,
 
     CHECK(cfg->get<nlohmann::json>(path_a, nlohmann::json()) == node_a);
     const nlohmann::json node_b = cfg->get<nlohmann::json>(path_b, nlohmann::json());
-    REQUIRE(node_b.contains("default"));
-    const std::string sig_b = node_b["default"]["signature"];
+    REQUIRE(has_page_default(node_b));
+    const std::string sig_b = page_default(node_b)["signature"];
     CHECK(sig_b.find("ams_slot_count=0") != std::string::npos);
-    CHECK(sig_b != node_a["default"]["signature"]);
+    CHECK(sig_b != page_default(node_a)["signature"]);
     CHECK_FALSE(node_places(node_b, "ams"));
 }
 
@@ -720,7 +725,8 @@ TEST_CASE_METHOD(LiveDefaultFixture,
 
 TEST_CASE_METHOD(
     LiveDefaultFixture,
-    "live default: a new page or an added widget freezes it and retained entries survive",
+    "live default: an added widget freezes the page, a new page leaves it live, and retained "
+    "entries survive",
     "[live_default]") {
     use_geometry(kMedium12x8);
     pin_capabilities(0);
@@ -731,11 +737,16 @@ TEST_CASE_METHOD(
     auto& mgr = PanelWidgetManager::instance();
 
     SECTION("a new page") {
+        // The layout as a whole is the user's now, but page 0 is still the
+        // table's arrangement and keeps following it.
         REQUIRE(config(panel).add_page() == 1);
         CHECK_FALSE(config(panel).is_unedited_default());
+        CHECK(config(panel).page_is_unedited(0));
+        CHECK_FALSE(config(panel).page_is_unedited(1));
         set("ams_slot_count", 4);
-        CHECK_FALSE(mgr.refresh_live_default(panel));
-        CHECK_FALSE(entry(panel, "ams")->is_placed());
+        CHECK(mgr.refresh_live_default(panel));
+        CHECK(entry(panel, "ams")->is_placed());
+        CHECK(config(panel).page_entries(1).empty());
     }
     SECTION("a plugin widget placed from the catalog") {
         RuntimeWidgetDef def;
@@ -866,8 +877,8 @@ TEST_CASE_METHOD(LiveDefaultFixture,
     config(panel).flush_pending_save();
     {
         const nlohmann::json node = saved_node(panel);
-        REQUIRE(node.contains("default"));
-        CHECK(node["default"]["hash"] == helix::layout::arrangement_hash(node));
+        REQUIRE(has_page_default(node));
+        CHECK(page_default(node)["hash"] == page_arrangement_hash(node));
     }
 
     GateObserverScope scope{panel};
@@ -1042,9 +1053,9 @@ TEST_CASE_METHOD(LiveDefaultFixture,
     populate(panel);
     config(panel).flush_pending_save();
     const nlohmann::json node_12 = saved_node(panel);
-    REQUIRE(node_12.contains("default"));
+    REQUIRE(has_page_default(node_12));
     nlohmann::json parked_12 = nlohmann::json::object();
-    for (const char* key : {"pages", "main_page_index", "next_page_id", "default"}) {
+    for (const char* key : {"pages", "main_page_index", "next_page_id"}) {
         parked_12[key] = node_12[key];
     }
 
@@ -1213,8 +1224,8 @@ TEST_CASE_METHOD(LiveDefaultFixture,
     populate(panel);
     config(panel).flush_pending_save();
     nlohmann::json node = saved_node(panel);
-    REQUIRE(node.contains("default"));
-    const std::string signature = node["default"]["signature"];
+    REQUIRE(has_page_default(node));
+    const std::string signature = page_default(node)["signature"];
     const std::string old_signature = signature.substr(0, signature.find("|table="));
 
     const std::map<std::string, std::array<int, 4>> old_arrangement = {
@@ -1232,10 +1243,10 @@ TEST_CASE_METHOD(LiveDefaultFixture,
             w["rowspan"] = it->second[3];
         }
     }
-    node["default"]["signature"] = old_signature;
+    page_default(node)["signature"] = old_signature;
     const bool edited = GENERATE(false, true);
     if (!edited) {
-        node["default"]["hash"] = helix::layout::arrangement_hash(node);
+        page_default(node)["hash"] = page_arrangement_hash(node);
     }
     Config* cfg = Config::get_instance();
     cfg->set<nlohmann::json>(cfg->df() + "panel_widgets/" + panel, node);

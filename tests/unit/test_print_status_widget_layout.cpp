@@ -254,12 +254,41 @@ TEST_CASE("print status tile: idle tips, then the last print, then the greeting"
 
 TEST_CASE("print status tile: the tip takes the height a Cell gave the picture",
           "[print_status_widget][layout]") {
-    const auto v = decide_print_status_widget_layout(idle_tips(200, 300));
+    // Every row (180) leaves 60, short of a picture as big as Wide's side one (80).
+    const auto v = decide_print_status_widget_layout(idle_tips(200, 240));
     CHECK(v.show_tip);
     CHECK_FALSE(v.show_thumb);
-    CHECK(v.used_h == 300);
+    CHECK_FALSE(v.tall);
+    CHECK(v.tip_h == 50 + 60);
+    CHECK(v.used_h == 240);
     // Without tips that height is the picture's.
-    CHECK(decide_print_status_widget_layout(idle(200, 300)).show_thumb);
+    CHECK(decide_print_status_widget_layout(idle(200, 240)).show_thumb);
+}
+
+TEST_CASE("print status tile: a tall idle tile puts the picture on top and keeps the tip's height",
+          "[print_status_widget][layout]") {
+    // Every row (180) leaves 80: a picture as big as Wide's side one.
+    auto v = decide_print_status_widget_layout(idle_tips(200, 260));
+    CHECK(v.tall);
+    CHECK(v.rung == SizeRung::Cell);
+    CHECK(v.show_thumb);
+    CHECK(v.tip_h == 50);
+    CHECK(v.used_h == 260);
+    // A Wide tile stacks too once its spare height outgrows the side picture
+    // (400 - 400 * 6 / 10 = 160).
+    v = decide_print_status_widget_layout(idle_tips(400, 339));
+    CHECK(v.rung == SizeRung::Wide);
+    CHECK_FALSE(v.tall);
+    v = decide_print_status_widget_layout(idle_tips(400, 340));
+    CHECK(v.rung == SizeRung::Cell);
+    CHECK(v.tall);
+    CHECK(v.show_detail);
+    CHECK(v.show_greeting);
+    CHECK(v.show_up_next);
+    // Printing never stacks for the tip.
+    auto printing_tall = idle_tips(400, 400);
+    printing_tall.active = true;
+    CHECK_FALSE(decide_print_status_widget_layout(printing_tall).tall);
 }
 
 TEST_CASE("print status tile: printing shows no tip", "[print_status_widget][layout]") {

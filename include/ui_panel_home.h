@@ -4,13 +4,16 @@
 #pragma once
 
 #include "ui_panel_base.h"
+#include "ui_widget_ref.h"
 
 #include "core/observer_guard.h"
 #include "core/subject.h"
 #include "grid_edit_mode.h"
+#include "grid_layout.h"
 #include "panel_widget.h"
 #include "subject_managed_panel.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -125,6 +128,10 @@ class HomePanel : public PanelBase {
     /// button)
     void request_delete_edit_page();
 
+    /// Open the layout picker: for the edit session's page (the navbar Layout
+    /// button), or, with @p adding, for a page to add past the last one.
+    void open_layout_picker(bool adding);
+
     /// Track counts page @p page is laid out with; {0, 0} for a page with no
     /// grid container.
     helix::GridDimensions page_grid(int page) const;
@@ -215,7 +222,32 @@ class HomePanel : public PanelBase {
     helix::Subject page_badge_subject_{};
     char page_badge_buf_[16]{};
     helix::Subject populated_pages_subject_{};
+    /// The layout picker: whether template files ship (the navbar Layout
+    /// button), the checked choice, whether Pro is offered on this screen, and
+    /// whether the picker adds a page.
+    helix::Subject layout_templates_shipped_subject_{};
+    helix::Subject layout_choice_subject_{};
+    helix::Subject layout_pro_offered_subject_{};
+    helix::Subject layout_adding_subject_{};
+    helix::ui::WidgetRef layout_picker_;
+    /// The page the open picker was opened on: the one it replaces, or the one
+    /// whose grid a page it adds takes.
+    int layout_picker_page_ = 0;
     void init_panel_subjects();
+    /// The picker's choice @p choice (0 Glance, 1 Balanced, 2 Pro, 3 Empty).
+    void on_layout_chosen(int choice);
+    void close_layout_picker();
+    /// Draw each card's map: its template's tiles on edit page @p page's grid,
+    /// in the page's proportions.
+    void fill_layout_maps(lv_obj_t* dialog, int page);
+    /// Replace page @p page with template @p name and leave edit mode, if the
+    /// session is still on that page.
+    void apply_layout_template(int page, const std::string& name);
+    /// The track templates the picker's maps lay out on. LVGL keeps pointers,
+    /// and a closing dialog may still read them while the next one opens, so
+    /// they are fixed arrays that never move.
+    std::array<int32_t, helix::GridLayout::kMaxTracks + 1> layout_map_cols_{};
+    std::array<int32_t, helix::GridLayout::kMaxTracks + 1> layout_map_rows_{};
     void update_page_badge();
     void update_populated_pages_subject();
 
@@ -268,6 +300,9 @@ class HomePanel : public PanelBase {
     /// PanelWidgetConfig::add_page() a drag's drop creates with, and land on it
     /// through the same on_edit_pages_changed() rebuild, on the next tick.
     void add_page_from_slot();
+    /// Append a page, empty or from template @p template_name on @p grid, save,
+    /// and land on it through on_edit_pages_changed() on the next tick.
+    void add_page_and_land(const std::string& template_name, helix::GridDimensions grid);
     void update_arrow_visibility(int page);
     /// Build page @p page_index's widgets. False when queued work run by its
     /// drain rebuilt the carousel (every page is refilled on the next tick) or
