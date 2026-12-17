@@ -3,6 +3,7 @@
 
 #include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/page_default_record.h"
 #include "../test_helpers/scoped_breakpoint.h"
 #include "../test_helpers/scoped_runtime_config.h"
 #include "config.h"
@@ -22,6 +23,10 @@
 #include <utility>
 
 #include "../catch_amalgamated.hpp"
+
+using helix::test::has_page_default;
+using helix::test::page_arrangement_hash;
+using helix::test::page_default;
 #include "hv/json.hpp"
 
 using namespace helix;
@@ -760,7 +765,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     wc.save();
     const json saved = get_printer_data()["panel_widgets"]["home"];
     REQUIRE(saved.is_object());
-    CHECK(saved.contains("default"));
+    CHECK(has_page_default(saved));
 }
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
@@ -1749,14 +1754,14 @@ const json* find_placed_widget(const json& widgets, const std::string& id) {
     return nullptr;
 }
 
-/// A seed that removes tips and replaces the spool slot's large placement.
+/// A seed that removes the temperature graph and replaces the spool slot's large placement.
 const json kOverlaySeed = {
     {"anchors",
-     {{{"id", "tips"}, {"remove", true}},
+     {{{"id", "temp_graph"}, {"remove", true}},
       {{"slot", "spool_env"},
        {"placements", {{"large", {{"col", 8}, {"row", 0}, {"colspan", 4}, {"rowspan", 2}}}}},
        {"alternatives", {{{"cells", {{{"candidates", {"clock"}}, {"at", {0, 0, 4, 2}}}}}}}}}}},
-    {"disabled", {{"large", {"tips"}}}}};
+    {"disabled", {{"large", {"temp_graph"}}}}};
 
 } // namespace
 
@@ -1766,13 +1771,13 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     ConfigDirGuard guard("preset-overlay");
     helix::test::ScopedBreakpoint bp(UiBreakpoint::Large);
 
-    // Without a seed the large table places tips and no clock.
+    // Without a seed the large table places the temperature graph and no clock.
     setup_empty_config();
     PanelWidgetConfig plain("home", config);
     plain.load();
     plain.save();
     const json base = get_saved_page0_widgets();
-    REQUIRE(find_placed_widget(base, "tips") != nullptr);
+    REQUIRE(find_placed_widget(base, "temp_graph") != nullptr);
     REQUIRE(find_placed_widget(base, "clock") == nullptr);
 
     write_seed(guard, "testp", kOverlaySeed);
@@ -1786,11 +1791,11 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     CHECK(wc.is_unedited_default());
     wc.save();
     const json saved = get_printer_data()["panel_widgets"]["home"];
-    REQUIRE(saved.contains("default"));
-    CHECK(saved["default"].contains("hash"));
+    REQUIRE(has_page_default(saved));
+    CHECK(page_default(saved).contains("hash"));
 
     const json widgets = get_saved_page0_widgets();
-    CHECK(find_placed_widget(widgets, "tips") == nullptr);
+    CHECK(find_placed_widget(widgets, "temp_graph") == nullptr);
     const json* clock = find_placed_widget(widgets, "clock");
     REQUIRE(clock != nullptr);
     CHECK((*clock)["col"] == 8);
@@ -1805,7 +1810,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
 TEST_CASE_METHOD(PanelWidgetConfigFixture, "a preset seed is parsed once per file stamp",
                  "[panel_widget_config][preset]") {
     ConfigDirGuard guard("preset-overlay-cache");
-    write_seed(guard, "testp", json{{"anchors", {{{"id", "tips"}, {"remove", true}}}}});
+    write_seed(guard, "testp", json{{"anchors", {{{"id", "temp_graph"}, {"remove", true}}}}});
     const auto path = guard.dir / "panel_widgets" / "testp" / "home.json";
 
     const auto first = PanelWidgetConfig::load_preset_overlay("testp");
@@ -1823,7 +1828,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture, "a preset seed is parsed once per fil
     CHECK(PanelWidgetConfig::preset_overlay_reads() == reads + 1);
     CHECK(*reloaded == changed);
     // A tree a caller still holds survives the reload.
-    CHECK((*first)["anchors"][0]["id"] == "tips");
+    CHECK((*first)["anchors"][0]["id"] == "temp_graph");
     PanelWidgetConfig::load_preset_overlay("testp");
     CHECK(PanelWidgetConfig::preset_overlay_reads() == reads + 1);
 }
@@ -1889,7 +1894,7 @@ SeedAudit audit_seed_dir(const std::filesystem::path& root) {
 TEST_CASE_METHOD(PanelWidgetConfigFixture, "preset seeds: the seed audit examines and can fail",
                  "[panel_widget_config][preset]") {
     ConfigDirGuard guard("preset-audit");
-    write_seed(guard, "good", json{{"anchors", {{{"id", "tips"}, {"remove", true}}}}});
+    write_seed(guard, "good", json{{"anchors", {{{"id", "temp_graph"}, {"remove", true}}}}});
     write_seed(guard, "paged", json{{"pages", json::array()}});
     write_seed(guard, "banned", json{{"anchors", {{{"id", "toolhead"}}}}});
 
@@ -1932,7 +1937,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     };
     auto expect_overlay = [&](const PanelWidgetConfig& wc) {
         const auto placed = page_entries(wc);
-        CHECK_FALSE(has(placed, "tips"));
+        CHECK_FALSE(has(placed, "temp_graph"));
         REQUIRE(has(placed, "clock"));
         const auto it = std::find_if(placed.begin(), placed.end(),
                                      [](const PanelWidgetEntry& e) { return e.id == "clock"; });
@@ -1940,7 +1945,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
         CHECK(it->colspan == 4);
     };
 
-    // The same steps without a seed: tips is placed and the clock is not, so
+    // The same steps without a seed: the graph is placed and the clock is not, so
     // the overlay assertions below cannot pass on an empty layout.
     {
         setup_empty_config();
@@ -1948,7 +1953,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
         plain.load();
         plain.apply_pending_anchors(24, 12);
         const auto placed = page_entries(plain);
-        REQUIRE(has(placed, "tips"));
+        REQUIRE(has(placed, "temp_graph"));
         REQUIRE_FALSE(has(placed, "clock"));
     }
 
@@ -1972,7 +1977,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
         wc.apply_pending_anchors(24, 12);
         REQUIRE(wc.reresolve_default_if_changed(20, 12));
         CHECK(wc.is_unedited_default());
-        CHECK_FALSE(has(page_entries(wc), "tips"));
+        CHECK_FALSE(has(page_entries(wc), "temp_graph"));
     }
 
     SECTION("reset_to_defaults") {
@@ -2084,8 +2089,8 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     wc.save();
     auto root = get_saved_root();
     REQUIRE(root.is_object());
-    REQUIRE(root.contains("default"));
-    CHECK(root["default"].value("signature", "x").empty());
+    REQUIRE(has_page_default(root));
+    CHECK(page_default(root).value("signature", "x").empty());
     CHECK_FALSE(root.contains("anchors"));
     bool found = false;
     for (const auto& w : get_saved_page0_widgets()) {
@@ -2289,8 +2294,8 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     REQUIRE(first.reresolve_default_if_changed(12, 8, /*persist=*/true));
     first.flush_pending_save();
     const json saved = get_printer_data()["panel_widgets"]["home"];
-    REQUIRE(saved.contains("default"));
-    REQUIRE_FALSE(saved["default"].value("signature", "").empty());
+    REQUIRE(has_page_default(saved));
+    REQUIRE_FALSE(page_default(saved).value("signature", "").empty());
     REQUIRE(saved.contains("grid"));
 
     CHECK_FALSE(PanelWidgetConfig::has_uninterpretable_coordinates(saved, 30));
@@ -2432,9 +2437,9 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
 
     wc.save();
     const json saved = get_saved_root();
-    REQUIRE(saved.contains("default"));
-    REQUIRE(saved["default"].is_object());
-    CHECK(saved["default"].value("hash", "") == helix::layout::arrangement_hash(saved));
+    REQUIRE(has_page_default(saved));
+    REQUIRE(page_default(saved).is_object());
+    CHECK(page_default(saved).value("hash", "") == page_arrangement_hash(saved));
     CHECK_FALSE(saved.contains("anchors"));
 }
 
@@ -2489,8 +2494,8 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     wc.save();
     const json saved = get_saved_root();
     CHECK_FALSE(saved.contains("anchors"));
-    REQUIRE(saved.contains("default"));
-    CHECK(saved["default"].value("signature", "x").empty());
+    REQUIRE(has_page_default(saved));
+    CHECK(page_default(saved).value("signature", "x").empty());
 }
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
@@ -2516,7 +2521,8 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
 }
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture,
-                 "PanelWidgetConfig: switching grids parks the default block and seeds none",
+                 "PanelWidgetConfig: switching grids parks the default and leaves the new grid's "
+                 "page pending",
                  "[panel_widget_config][default_block]") {
     setup_empty_config();
     PanelWidgetConfig wc("home", config);
@@ -2525,16 +2531,17 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     const std::string sig = wc.default_signature();
     REQUIRE_FALSE(sig.empty());
 
-    // The new grid carries no default block of its own; the old one is parked
-    // with its grid.
+    // The builder's page resolves for the new grid rather than keeping a port;
+    // the old arrangement is parked with its grid.
     wc.switch_to_grid(10, 8);
     CHECK(wc.default_signature().empty());
-    CHECK_FALSE(wc.has_pending_anchors());
-    CHECK_FALSE(wc.is_unedited_default());
-    CHECK_FALSE(get_saved_root().contains("default"));
+    CHECK(wc.has_pending_anchors());
+    CHECK(wc.is_unedited_default());
+    REQUIRE(has_page_default(get_saved_root()));
+    CHECK(page_default(get_saved_root()).value("signature", "x").empty());
     const json parked = get_saved_root()["parked_grids"]["12x8"];
-    REQUIRE(parked.contains("default"));
-    CHECK(parked["default"].value("signature", "") == sig);
+    REQUIRE(has_page_default(parked));
+    CHECK(page_default(parked).value("signature", "") == sig);
 
     // Switching back restores it.
     wc.switch_to_grid(12, 8);
@@ -2717,7 +2724,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture, "import_layout: the import is the use
     CHECK_FALSE(wc.has_pending_anchors());
     CHECK(wc.default_signature().empty());
     CHECK_FALSE(wc.reresolve_default_if_changed(cols, rows));
-    CHECK_FALSE(get_saved_root().contains("default"));
+    CHECK_FALSE(has_page_default(get_saved_root()));
 }
 
 TEST_CASE_METHOD(PanelWidgetConfigFixture, "import_layout: parked grids are cleared",

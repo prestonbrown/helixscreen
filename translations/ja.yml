@@ -722,6 +722,7 @@ translations:
   Beta: ベータ
   'Beta features: OFF': 'ベータ機能: OFF'
   'Beta features: ON': 'ベータ機能: ON'
+  Big and calm: '大きく、すっきり'
   Big steps first, then 0.01.: "まず大きなステップ、その後 0.01。"
   Big steps first, then 0.01. Never force the nozzle into the bed.: "まず大きなステップ、その後 0.01。ノズルをベッドに押し付けないでください。"
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: "紙が最初に引っかかるまでは大きなステップ、その後 0.01。ノズルをベッドに押し付けないでください。"
@@ -1914,6 +1915,7 @@ translations:
   Every extruder's temperature at once: 全エクストルーダーの温度を一覧表示
   Every toolhead reads as docked.: 'すべてのツールヘッドがドック中として検出されています。'
   Every unit keeps its filament gripped: "すべてのユニットがフィラメントを保持したままです"
+  Everything at hand: 'すべてを手元に'
   Everything else was saved. Change them in Spoolman.: その他はすべて保存されました。変更は Spoolman で行ってください。
   Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: 'その他はすべて保存されました。材料名は英字・数字・+ - _ . ( ) / のみで、スペースを含まない一語に変更してください'
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: 'その他はすべて保存されました。材料名は英字・数字・スペース・+ - _ . ( ) / で構成される名前に変更してください'
@@ -2255,6 +2257,7 @@ translations:
   'File not found: {}': 'ファイルが見つかりません: {}'
   Filename: ファイル名
   Files: ファイル
+  Fill it yourself: '自分で配置'
   Filter: "フィルター"
   Filter Fan: 'フィルターファン'
   Find the print speeds that shake the printer: 'プリンターを揺らす印刷速度を見つけます'
@@ -2398,6 +2401,7 @@ translations:
   Give a material your slicer sends its own offset: "スライサーが送る素材に専用のオフセットを設定します"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: 機能ごとに別のピンを割り当て、ボードのサンプル設定と綴りを照らし合わせてから、Klipper を再起動してください。
   Give each home screen widget its own card: ホーム画面の各ウィジェットに個別のカードを付ける
+  Glance: 'ひと目'
   Glass: 'ガラス'
   Glass Effects: ガラス効果
   Global: グローバル
@@ -2406,7 +2410,10 @@ translations:
   Good: 良好
   Good Accuracy: 良好な精度
   Good Enough: "これで十分"
+  Good afternoon: "こんにちは"
+  Good evening: "こんばんは"
   Good match: "良好な一致"
+  Good morning: "おはようございます"
   Got it: 了解
   Gradient: グラデーション
   Gray: グレー
@@ -3918,6 +3925,7 @@ translations:
   PRINTING: '印刷'
   PROBE SENSORS: プローブセンサー
   PTFE tube connection loose: PTFE チューブの接続が緩んでいます
+  Page Layout: 'ページレイアウト'
   Pair: ペアリング
   Pair Bluetooth Printer: Bluetooth プリンターをペアリング
   Pair Bluetooth Scanner: Bluetooth スキャナーをペアリング
@@ -4277,6 +4285,7 @@ translations:
   Prints Trend: 印刷傾向
   "Prints on its own, about {}": "自動で印刷、約 {}"
   'Private:': 'プライベート:'
+  Pro: 'Pro'
   Probe: プローブ
   Probe Accuracy Failed: プローブ精度テスト失敗
   Probe Accuracy Test: プローブ精度テスト
@@ -4542,6 +4551,7 @@ translations:
   Replace a worn nozzle or hotend: "劣化したノズルまたはホットエンドを交換"
   Replace the chamber air filter: "チャンバーのエアフィルターを交換"
   Replace the filter element.: "フィルターエレメントを交換します。"
+  Replace this page?: 'このページを置き換えますか？'
   Replay Welcome Tour: ウェルカムツアーを再生
   Replenish ignores color: '補充時に色を無視'
   Replenishing filament...: フィラメントを補充中...
@@ -5648,6 +5658,7 @@ translations:
   The dryer is no longer reported by the printer.: 'このドライヤーはプリンターから報告されなくなりました。'
   'The dryer is not answering. Set up ff-vds: {}': 'ドライヤーが応答しません。ff-vds を設定してください: {}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: 画面またはウェブインターフェースで緊急停止が押され、プリンターが停止しました。
+  The everyday screen: '普段使いの画面'
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : 正確な停止位置が見つかりませんでした。次のレイヤーの最初から再開し、このレイヤーの残りはスキップします。
   The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend: エクストルーダーがスムーズに引き込めません。スプールの絡まりや結び目、PTFE チューブの急な曲がりを確認してください
@@ -6268,6 +6279,8 @@ translations:
   Tips: 'ヒント'
   Tips database format error: ヒントデータベースの形式エラー
   Tips database not found: ヒントデータベースが見つかりません
+  Tips hidden while idle: "アイドル中はヒントを非表示"
+  Tips show while idle: "アイドル中にヒントを表示"
   Title: タイトル
   'To make videos, run this on your printer via SSH:': '動画を作成するには、SSHでプリンター上で次を実行してください:'
   ? To map filament, HelixScreen rewrites the job file before printing it. This printer's Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally.
@@ -6809,6 +6822,7 @@ translations:
   You, about {} min: 'あなたの操作、約{}分'
   'You: about {} min at the start, then it runs on its own': '最初の約{}分だけ操作が必要で、その後は自動で進みます'
   Your PID values are kept. You can switch back here any time.: PID の値は保持されます。いつでもここで元に戻せます。
+  Your arrangement on this page is replaced. Widget settings stay.: 'このページの配置は置き換えられます。ウィジェットの設定は保持されます。'
   Your completed prints will appear here: 完了した印刷がここに表示されます
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : 'このファイルは外壁を {0:.0f} mm/s で印刷します。このプリンターは前回の垂直アーティファクトチェックで {1:.0f}-{2:.0f} mm/s で最も強く揺れました。これは X または Y に沿った壁に細い縦線を生じさせることがあります。{3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)。'

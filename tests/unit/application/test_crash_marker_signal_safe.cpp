@@ -5,11 +5,12 @@
  * @file test_crash_marker_signal_safe.cpp
  * @brief Tests for the async-signal-safe crash-restart marker clear.
  *
- * Application::run() appends a timestamp to .crash_restart_count on every start
- * and refuses to boot once three of them land inside 120s. It is cleared by
+ * Application::run() appends its kernel boot id and seconds since boot to
+ * .crash_restart_count on every start and boots in safe mode once three starts
+ * from the same boot land inside 120s. It is cleared by
  * Application::shutdown() — which the SIGTERM handler deliberately skips, since
  * it does a bare _exit(0). Without its own clear, every supervisor stop would
- * leave its timestamp behind.
+ * leave its start behind.
  *
  * On the Elegoo CC1, COSMOS's resonance-calibration macro stops and starts the
  * UI through gui-switcher (SIGTERM by pidfile). Three cycles inside the window
@@ -28,14 +29,19 @@
 
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <unistd.h>
+#include <vector>
 
 #include "../../catch_amalgamated.hpp"
 
 namespace fs = std::filesystem;
 
 namespace {
+
+constexpr const char* kBoot = "0b5c8a7e-2f41-4c55-9d3a-61e2a8f0c901";
+constexpr const char* kOtherBoot = "7d19e2c4-88a0-4b6f-a1e3-0c5f9b2d4e17";
 
 /// A unique scratch marker path under the system temp dir.
 std::string temp_marker_path(const char* tag) {
@@ -121,13 +127,13 @@ TEST_CASE("a start after three recent ones is a crash loop and clears the marker
     ScopedRuntimeConfig scoped_config; // a detected loop arms safe mode globally
     const std::string path = temp_marker_path("loop");
     fs::remove(path);
-    constexpr long long kNow = 1770000000;
+    constexpr long long kNow = 40;
 
-    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kNow));
-    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kNow + 10));
-    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kNow + 20));
+    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, kNow));
+    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, kNow + 10));
+    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, kNow + 20));
     REQUIRE(fs::exists(path));
-    CHECK(helix::record_start_and_check_crash_loop(path, kNow + 30));
+    CHECK(helix::record_start_and_check_crash_loop(path, kBoot, kNow + 30));
     CHECK_FALSE(fs::exists(path));
 }
 
@@ -135,13 +141,13 @@ TEST_CASE("starts older than the window do not count toward a crash loop",
           "[application][crash_loop]") {
     const std::string path = temp_marker_path("window");
     fs::remove(path);
-    constexpr long long kNow = 1770000000;
+    constexpr long long kNow = 40;
 
-    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kNow));
-    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kNow + 10));
-    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kNow + 20));
-    // 200s later all three have aged out of the 120s window.
-    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kNow + 200));
+    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, kNow));
+    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, kNow + 10));
+    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, kNow + 20));
+    // 200s later in the same boot all three have aged out of the 120s window.
+    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, kNow + 200));
     fs::remove(path);
 }
 
@@ -150,20 +156,20 @@ TEST_CASE("a crash loop boots this run in safe mode", "[application][crash_loop]
     get_runtime_config()->crash_loop_safe_mode = false;
     const std::string path = temp_marker_path("safe_mode");
     fs::remove(path);
-    constexpr long long kNow = 1770000000;
+    constexpr long long kNow = 40;
 
-    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kNow));
-    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kNow + 10));
-    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kNow + 20));
+    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, kNow));
+    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, kNow + 10));
+    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, kNow + 20));
     CHECK_FALSE(get_runtime_config()->crash_loop_safe_mode);
 
-    REQUIRE(helix::record_start_and_check_crash_loop(path, kNow + 30));
+    REQUIRE(helix::record_start_and_check_crash_loop(path, kBoot, kNow + 30));
     CHECK(get_runtime_config()->crash_loop_safe_mode);
 
     // The flag lives only in this process. The next start sees an empty
     // marker, so a fresh process stays in normal mode.
     get_runtime_config()->crash_loop_safe_mode = false;
-    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kNow + 40));
+    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, kNow + 40));
     CHECK_FALSE(get_runtime_config()->crash_loop_safe_mode);
     fs::remove(path);
 }
@@ -185,7 +191,7 @@ struct UnremovableMarker {
         fs::remove_all(dir, ec);
         fs::create_directories(dir);
         path = (dir / ".crash_restart_count").string();
-        std::ofstream(path) << "1770000000\n1770000010\n1770000020\n";
+        std::ofstream(path) << kBoot << " 0\n" << kBoot << " 10\n" << kBoot << " 20\n";
         fs::permissions(dir, fs::perms::owner_read | fs::perms::owner_exec);
     }
     ~UnremovableMarker() {
@@ -221,6 +227,72 @@ TEST_CASE("a crash loop whose marker cannot be removed still boots in safe mode"
         SKIP("running as root: directory permissions do not stop unlink");
     }
     bool loop = false;
-    REQUIRE_NOTHROW(loop = helix::record_start_and_check_crash_loop(marker.path, 1770000030));
+    REQUIRE_NOTHROW(loop = helix::record_start_and_check_crash_loop(marker.path, kBoot, 30));
     CHECK(loop);
+}
+
+TEST_CASE("starts from an earlier boot never count toward a crash loop",
+          "[application][crash_loop]") {
+    ScopedRuntimeConfig scoped_config;
+    const std::string path = temp_marker_path("other_boot");
+    fs::remove(path);
+
+    // A board without an RTC starts every boot at the same uptime and the same
+    // wall-clock date. Three power-on starts, each in its own boot, at 15s.
+    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kOtherBoot, 15));
+    CHECK_FALSE(
+        helix::record_start_and_check_crash_loop(path, "3a7f0d2e-5b19-4c8e-b6a4-9e01d7c3f258", 15));
+    CHECK_FALSE(
+        helix::record_start_and_check_crash_loop(path, "c2e4a9b1-7d3f-4e60-8a15-f4b0c6d2e389", 15));
+    REQUIRE(fs::exists(path));
+    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, 15));
+    CHECK_FALSE(get_runtime_config()->crash_loop_safe_mode);
+    fs::remove(path);
+}
+
+namespace {
+
+std::vector<long long> recent_seconds(const std::string& marker, long long now) {
+    std::vector<long long> out;
+    for (const auto& start : helix::recent_starts_this_boot(marker, kBoot, now)) {
+        CHECK(start.boot_id == kBoot);
+        out.push_back(start.since_boot);
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("only this boot's starts inside the window are recent", "[application][crash_loop]") {
+    const std::string boot(kBoot);
+    const std::string marker =
+        boot + " 100\n" + kOtherBoot + " 100\n" + boot + " 30\n" + boot + " 29\n" + boot + " 60\n";
+
+    // At 149s: 100, 30 (119s ago) and 60 count; 29 is 120s ago, the window's edge.
+    CHECK(recent_seconds(marker, 149) == std::vector<long long>{100, 30, 60});
+}
+
+TEST_CASE("a start later than now is not recent", "[application][crash_loop]") {
+    const std::string marker = std::string(kBoot) + " 150\n" + kBoot + " 140\n";
+    CHECK(recent_seconds(marker, 145) == std::vector<long long>{140});
+}
+
+TEST_CASE("junk and old-format marker lines are ignored", "[application][crash_loop]") {
+    const std::string boot(kBoot);
+    // The old format held one wall-clock epoch per line.
+    const std::string marker = "1770000000\n1770000010\n" + boot + " ten\n" + boot +
+                               " 10 extra\n\n" + boot + "\n" + boot + " 12\n";
+    CHECK(recent_seconds(marker, 20) == std::vector<long long>{12});
+}
+
+TEST_CASE("an old-format marker does not trip and is replaced", "[application][crash_loop]") {
+    ScopedRuntimeConfig scoped_config;
+    const std::string path = temp_marker_path("old_format");
+    std::ofstream(path, std::ios::trunc) << "1770000000\n1770000010\n1770000020\n";
+
+    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, 15));
+    std::ifstream in(path);
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    CHECK(text == std::string(kBoot) + " 15\n");
+    fs::remove(path);
 }

@@ -167,6 +167,8 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     # Filament system device extras (HH 4.x controls, next-spool, the Measured row, the
     # Flow help) are AMS polish, kept off the image for size (#1918).
     HELIX_HAS_AMS_DEVICE_EXTRAS=0
+    # Layout templates and their picker: the K-Touch ships the default arrangement only.
+    HELIX_HAS_LAYOUT_TEMPLATES=0
     HELIX_HAS_GCODE_VIEWER=0
     HELIX_HAS_BED_MESH_3D=0
     HELIX_HAS_LABEL_PRINTER=0

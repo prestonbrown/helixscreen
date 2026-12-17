@@ -3536,9 +3536,10 @@ TEST_CASE_METHOD(EditHomeFixture,
     check_session_on_screen();
 }
 
-TEST_CASE_METHOD(EditHomeFixture,
-                 "a tap on the + the next-page slot carries adds a page and lands on it",
-                 "[1638][edit-swipe][home][grid_edit]") {
+TEST_CASE_METHOD(
+    EditHomeFixture,
+    "a tap on the + the next-page slot carries asks for a layout, adds the page and lands on it",
+    "[1638][edit-swipe][home][grid_edit]") {
     build_home(); // two pages, below the page cap
     show_page(1);
 
@@ -3552,6 +3553,16 @@ TEST_CASE_METHOD(EditHomeFixture,
     const PageSetChange change = watch_page_set_change();
     indev.press(c.x, c.y);
     indev.release(c.x, c.y);
+    // The + asks which layout the page starts from; Empty adds a blank page.
+    settle();
+    REQUIRE(config().page_count() == 2);
+    lv_obj_t* picker = Modal::get_top();
+    REQUIRE(picker != nullptr);
+    lv_obj_t* empty_card = lv_obj_find_by_name(picker, "layout_card_empty");
+    REQUIRE(empty_card != nullptr);
+    const lv_point_t card = center_of(empty_card);
+    indev.press(card.x, card.y);
+    indev.release(card.x, card.y);
     REQUIRE(config().page_count() == 3);
 
     // The tap went through the same landing every page-set change takes: the
@@ -3570,7 +3581,8 @@ TEST_CASE_METHOD(EditHomeFixture,
 }
 
 TEST_CASE_METHOD(EditHomeFixture,
-                 "a tap on the + in edit mode adds a page and re-scopes the session onto it",
+                 "a tap on the + in edit mode asks for a layout, adds the page and re-scopes the "
+                 "session onto it",
                  "[1638][edit-swipe][home][grid_edit]") {
     build_home();
     enter_edit_mode(1);
@@ -3587,6 +3599,16 @@ TEST_CASE_METHOD(EditHomeFixture,
     const PageSetChange change = watch_page_set_change();
     indev.press(c.x, c.y);
     indev.release(c.x, c.y);
+    // The + asks which layout the page starts from; Empty adds a blank page.
+    settle();
+    REQUIRE(config().page_count() == 2);
+    lv_obj_t* picker = Modal::get_top();
+    REQUIRE(picker != nullptr);
+    lv_obj_t* empty_card = lv_obj_find_by_name(picker, "layout_card_empty");
+    REQUIRE(empty_card != nullptr);
+    const lv_point_t card = center_of(empty_card);
+    indev.press(card.x, card.y);
+    indev.release(card.x, card.y);
     REQUIRE(config().page_count() == 3);
 
     run_page_set_rebuild(change, 2);

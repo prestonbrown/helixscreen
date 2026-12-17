@@ -536,6 +536,7 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/components/heater_row.xml",
     "ui_xml/components/heater_rows.xml",
     "ui_xml/components/home_action_tile.xml",
+    "ui_xml/components/home_layout_card.xml",
     "ui_xml/components/home_next_page_slot.xml",
     "ui_xml/components/home_page_container.xml",
     "ui_xml/components/icon_picker_cell.xml",
@@ -671,6 +672,7 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/history_detail_overlay.xml",
     "ui_xml/history_list_panel.xml",
     "ui_xml/history_list_row.xml",
+    "ui_xml/home_layout_picker_modal.xml",
     "ui_xml/home_panel.xml",
     // A shell on the host: nothing here commands the printer through Klipper.
     "ui_xml/host_terminal_panel.xml",

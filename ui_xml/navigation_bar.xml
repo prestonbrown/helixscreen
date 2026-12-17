@@ -130,6 +130,17 @@
       <icon src="plus" size="#icon_size" variant="primary" clickable="false" event_bubble="true"/>
       <event_cb trigger="clicked" callback="on_edit_add_widget_clicked"/>
     </ui_button>
+    <!-- Layout button: replace the page's arrangement with a layout template,
+         where the template files ship -->
+    <ui_button name="nav_btn_edit_layout"
+               height="100%" variant="ghost" flex_flow="column" style_flex_main_place="center"
+               style_flex_cross_place="center" style_border_width="0" hidden="true">
+      <bind_style_if_eq name="nav_btn_edit_add_portrait" subject="ui_is_portrait" ref_value="1"/>
+      <bind_style_if_not_eq name="nav_btn_edit_add_landscape" subject="ui_is_portrait" ref_value="1"/>
+      <bind_flag_if cond="home_edit_mode eq 1 and home_layout_templates_shipped eq 1" flag="hidden" invert="true"/>
+      <icon src="view_dashboard" size="#icon_size" variant="primary" clickable="false" event_bubble="true"/>
+      <event_cb trigger="clicked" callback="on_edit_layout_clicked"/>
+    </ui_button>
     <!-- Delete Page button: on a page edit mode may delete -->
     <ui_button name="nav_btn_edit_delete_page"
                height="100%" variant="ghost" flex_flow="column" style_flex_main_place="center"

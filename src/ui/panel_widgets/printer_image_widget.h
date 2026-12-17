@@ -44,11 +44,10 @@ enum class PrinterImageChange {
 PrinterImageChange classify_printer_image_change(const PrinterImageStamp& shown,
                                                  const PrinterImageStamp& next);
 
-/// Pure: the printer container's padding for a widget of `colspan` x `rowspan`
-/// grid tracks. `base_px` up to the default two-cell square, then one `step_px`
-/// more for each whole cell the shorter side grows past it, so a picture that
-/// fills half the screen keeps a margin in proportion.
-int printer_image_padding_px(int colspan, int rowspan, int base_px, int step_px);
+/// Pure: the printer container's padding for a tile of `width_px` x `height_px`:
+/// a share of the shorter side, never under `base_px`, so a picture that fills
+/// half a large screen keeps a margin in proportion.
+int printer_image_padding_px(int width_px, int height_px, int base_px);
 
 } // namespace ui
 

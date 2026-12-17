@@ -148,6 +148,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print status tile draws inside its card at 
                 if (!where.empty()) {
                     overrun = std::string(c.name) + " " + std::to_string(cols) + "x" +
                               std::to_string(rows) + " tracks: " + where;
+                    // The rotating tip is drawn at random: name the one that overran.
+                    if (lv_obj_t* tip = lv_obj_find_by_name(comp, "status_text_label"))
+                        overrun += std::string(" (tip \"") + lv_label_get_text(tip) + "\")";
                 }
             }
         }

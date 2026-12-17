@@ -173,8 +173,7 @@ TEST_CASE("default_layout: the layout file's anchors, and the fallback when it h
     };
     // The built-in anchors every unusable file falls back to.
     const std::vector<Expect> fallback = {{"printer_image", true, 0, 0, 4, 4},
-                                          {"print_status", true, 0, 4, 4, 4},
-                                          {"tips", true, 4, 0, 4, 4}};
+                                          {"print_status", true, 0, 4, 4, 4}};
     const Row rows[] = {
         {"valid tiny placements",
          R"({"anchors": [
@@ -457,7 +456,7 @@ constexpr const char* kVariantLayout = R"({
             "placements": { "micro": { "col": 4, "row": 0, "colspan": 2, "rowspan": 2 } }
         },
         {
-            "id": "tips",
+            "id": "notifications",
             "placements": { "micro": { "col": 0, "row": 0, "colspan": 4, "rowspan": 2 } }
         }
     ],
@@ -499,20 +498,20 @@ TEST_CASE("default_layout: the anchor table follows the layout variant chain",
         std::vector<Expect> expect;
     };
     const Row rows[] = {
-        // tips is absent from the portrait variant, so it must not inherit the
+        // notifications is absent from the portrait variant, so it must not inherit the
         // base 4-wide anchor: a 4-column widget cannot exist on a portrait grid.
         {"portrait uses the portrait variant",
          480,
          800,
          helix::LayoutType::PORTRAIT,
          kVariantLayout,
-         {{"printer_image", 0, -2, -2, 3}, {"tips", -1, -1, -2, -2}}},
+         {{"printer_image", 0, -2, -2, 3}, {"notifications", -1, -1, -2, -2}}},
         {"landscape ignores it",
          800,
          480,
          helix::LayoutType::STANDARD,
          kVariantLayout,
-         {{"printer_image", 4, -2, -2, 2}, {"tips", 0, -2, 4, -2}}},
+         {{"printer_image", 4, -2, -2, 2}, {"notifications", 0, -2, 4, -2}}},
         // TINY_PORTRAIT's chain is {tiny_portrait, portrait}, as for ui_xml/
         // overrides: with no tiny_portrait table it reaches portrait, not the base.
         {"a portrait sub-class inherits the shared portrait variant",
@@ -550,12 +549,12 @@ TEST_CASE("default_layout: the anchor table follows the layout variant chain",
                 check(e->colspan, x.colspan);
                 check(e->rowspan, x.rowspan);
             }
-            // Every portrait tier has at least 8 tracks, so tips (authored 8 wide,
-            // minimum 4) stays on in both orientations.
+            // A default-on widget with no portrait anchor stays on, waiting for
+            // auto-placement, in both orientations.
             if (row.json == kVariantLayout) {
-                const auto* tips = find_entry(entries, "tips");
-                REQUIRE(tips != nullptr);
-                CHECK(tips->enabled);
+                const auto* notifications = find_entry(entries, "notifications");
+                REQUIRE(notifications != nullptr);
+                CHECK(notifications->enabled);
             }
         }
     }
@@ -1668,6 +1667,8 @@ TEST_CASE("default_layout: no shipped table places a generic filler or an exclud
         INFO("widget " << id);
         CHECK(placed.count(id) == 0);
     }
+    // The idle Print Status tile carries the tip, so a Tips tile beside it repeats it.
+    CHECK(placed.count("tips") == 0);
     // Anywhere in the file: no widget a default may never place.
     std::set<std::string> anywhere;
     walk(layout, anywhere);
@@ -1927,8 +1928,7 @@ const std::vector<Persona> kPersonas = {
       {"filament_sensor_count", 1}},
      {{"printer_image", 0, 0, 6, 6}, {"print_status", 6, 0, 10, 6}, {"fan_stack", 20, 0, 2, 2},
       {"notifications", 22, 0, 2, 2}, {"ams", 16, 2, 4, 2}, {"filament", 20, 2, 2, 2},
-      {"led", 22, 2, 2, 2}, {"tool_switcher", 16, 8, 8, 2}, {"temp_graph", 0, 6, 16, 6},
-      {"tips", 0, 12, 16, 2}},
+      {"led", 22, 2, 2, 2}, {"tool_switcher", 16, 8, 8, 2}, {"temp_graph", 0, 6, 16, 8}},
      {"toolhead", "bed_mesh_tile", "temperature", "bed_temperature"}},
     {"voron_24 large: one readout band beside the image, the mesh and fans under it", "large", 16,
      10, {},
@@ -1962,7 +1962,7 @@ const std::vector<Persona> kPersonas = {
       {"bed_temperature", 18, 0, 2, 2}, {"fan_stack", 20, 0, 2, 2},
       {"notifications", 22, 0, 2, 2}, {"filament", 16, 2, 2, 2},
       {"led", 18, 2, 2, 2}, {"chamber_temperature", 20, 2, 2, 2},
-      {"bed_mesh_tile", 16, 4, 8, 4}, {"temp_graph", 0, 6, 16, 6}, {"tips", 0, 12, 16, 2}},
+      {"bed_mesh_tile", 16, 4, 8, 4}, {"temp_graph", 0, 6, 16, 8}},
      {"ams", "clock", "print_stats", "z_offset", "toolhead", "host_health", "exclude_map"}},
     {"voron_24 xxlarge without a bed mesh: the mesh region stays empty", "xxlarge", 24, 14, {},
      {{"printer_has_chamber", 1}, {"printer_is_enclosed", 1}, {"led_controllable", 1},
@@ -1971,13 +1971,13 @@ const std::vector<Persona> kPersonas = {
       {"bed_temperature", 18, 0, 2, 2}, {"fan_stack", 20, 0, 2, 2},
       {"notifications", 22, 0, 2, 2}, {"filament", 16, 2, 2, 2},
       {"led", 18, 2, 2, 2}, {"chamber_temperature", 20, 2, 2, 2},
-      {"temp_graph", 0, 6, 16, 6}, {"tips", 0, 12, 16, 2}},
+      {"temp_graph", 0, 6, 16, 8}},
      {"bed_mesh_tile", "job_queue"}},
     {"k1 portrait medium: filament and LED beside the graph", "medium", 8, 12, {"portrait"},
      {{"led_controllable", 1}, {"filament_sensor_count", 1}},
      {{"printer_image", 0, 0, 4, 4}, {"temperature", 4, 0, 2, 2}, {"notifications", 6, 0, 2, 2},
-      {"bed_temperature", 4, 2, 2, 2}, {"fan_stack", 6, 2, 2, 2}, {"tips", 0, 4, 8, 2},
-      {"print_status", 0, 6, 8, 4}, {"temp_graph", 0, 10, 4, 2}, {"filament", 4, 10, 2, 2},
+      {"bed_temperature", 4, 2, 2, 2}, {"fan_stack", 6, 2, 2, 2},
+      {"print_status", 0, 4, 8, 6}, {"temp_graph", 0, 10, 4, 2}, {"filament", 4, 10, 2, 2},
       {"led", 6, 10, 2, 2}},
      {"ams", "clock"}},
     {"ultrawide 1920x440: image, empty span, readout cluster; print status beside the graph",
@@ -2006,7 +2006,7 @@ const std::vector<Persona> kPersonas = {
      {{"led_controllable", 1}, {"filament_sensor_count", 1}, {"printer_has_bed_mesh", 1}},
      {{"printer_image", 0, 0, 6, 6}, {"temperature", 6, 0, 2, 2}, {"notifications", 8, 0, 2, 2},
       {"bed_temperature", 6, 2, 2, 2}, {"fan_stack", 8, 2, 2, 2}, {"filament", 6, 4, 2, 2},
-      {"led", 8, 4, 2, 2}, {"tips", 0, 6, 10, 2}, {"print_status", 0, 8, 10, 6},
+      {"led", 8, 4, 2, 2}, {"print_status", 0, 6, 10, 8},
       {"temp_graph", 0, 14, 10, 8}, {"bed_mesh_tile", 0, 22, 8, 6}},
      {"ams", "gcode_console", "clock"}},
 };
@@ -2155,8 +2155,8 @@ std::string describe(const TrackSet& tracks) {
 
 } // namespace
 
-TEST_CASE("default_layout: every measured grid is covered or declared empty",
-          "[default_layout][shipped][coverage]") {
+TEST_CASE("default_layout: every measured grid is covered or declared empty, in every template",
+          "[default_layout][shipped][coverage][layout_templates]") {
     helix::test::SampleChecks samples;
     // The resolver's own output, with nothing left to auto-placement. Every
     // track belongs to at most one tile, at a span its widget can take, and
@@ -2168,6 +2168,27 @@ TEST_CASE("default_layout: every measured grid is covered or declared empty",
     // that is not a tool changer leaves the switcher-only slots empty, so it is
     // held to the closed rule.
     const auto layout = load_shipped_layout();
+    // Balanced is the table itself; each other template is resolved over it on
+    // every grid of a tier that offers it, and held to the same rules.
+    struct Arrangement {
+        std::string name;
+        nlohmann::json overlay;
+        nlohmann::json doc;
+    };
+    std::vector<Arrangement> arrangements{{"balanced", nullptr, layout}};
+    for (const std::string& name : PanelWidgetConfig::template_names()) {
+        std::ifstream in(helix::find_readable("layout_templates/" + name + ".json"));
+        if (name == "balanced") {
+            REQUIRE_FALSE(in.is_open());
+            continue;
+        }
+        REQUIRE(in.is_open());
+        auto overlay = nlohmann::json::parse(in);
+        auto doc = helix::layout::overlaid_table(layout, overlay);
+        arrangements.push_back({name, std::move(overlay), std::move(doc)});
+    }
+    REQUIRE(arrangements.size() == PanelWidgetConfig::template_names().size());
+
     CapabilitySnapshot closed = all_closed(layout);
     CapabilitySnapshot open = closed;
     for (auto& [subject, value] : open.subjects) {
@@ -2179,94 +2200,105 @@ TEST_CASE("default_layout: every measured grid is covered or declared empty",
     open_no_tool_changer.subjects["ams_is_tool_changer"] = 0;
 
     size_t probe = 0;
-    for (const auto& g : helix::test::kMeasuredGrids) {
-        LayoutTypeGuard layout_type(g.panel_w, g.panel_h);
-        const std::vector<std::string> chain = helix::LayoutManager::instance().variant_chain();
-        const int bp = static_cast<int>(breakpoint_for(std::min(g.panel_w, g.panel_h)));
-        const auto& table = active_table(layout, chain);
+    size_t expected_probes = 0;
+    for (const auto& arr : arrangements)
+        for (const auto& g : helix::test::kMeasuredGrids) {
+            LayoutTypeGuard layout_type(g.panel_w, g.panel_h);
+            const std::vector<std::string> chain = helix::LayoutManager::instance().variant_chain();
+            const int bp = static_cast<int>(breakpoint_for(std::min(g.panel_w, g.panel_h)));
+            if (!PanelWidgetConfig::template_offered(arr.name, static_cast<UiBreakpoint>(bp))) {
+                continue;
+            }
+            expected_probes += 4;
+            const auto& table = active_table(arr.doc, chain);
+            const nlohmann::json* tmpl = arr.overlay.is_object() ? &arr.overlay : nullptr;
 
-        for (const CapabilitySnapshot* caps :
-             {&open, &open_no_ams, &open_no_tool_changer, &closed}) {
-            probe++;
-            const char* gates = caps == &open                   ? "open"
-                                : caps == &open_no_ams          ? "open, no AMS"
-                                : caps == &open_no_tool_changer ? "open, not a tool changer"
-                                                                : "closed";
-            const TrackSet gaps = declared_gaps(table, bp, g.cols, g.rows, *caps);
-            const TrackSet slots = slot_regions(table, bp, g.cols, g.rows, *caps);
-            INFO(g.name << " (" << kBpNames[bp] << " " << g.cols << "x" << g.rows
-                        << " tracks), gates " << gates);
-            const ResolvedDefault r = helix::layout::resolve_default_layout(
-                layout, nullptr, kBpNames[bp], g.cols, g.rows, chain, "", *caps);
-            SAMPLE_REQUIRE(samples, r.ok, probe);
+            for (const CapabilitySnapshot* caps :
+                 {&open, &open_no_ams, &open_no_tool_changer, &closed}) {
+                probe++;
+                const char* gates = caps == &open                   ? "open"
+                                    : caps == &open_no_ams          ? "open, no AMS"
+                                    : caps == &open_no_tool_changer ? "open, not a tool changer"
+                                                                    : "closed";
+                const TrackSet gaps = declared_gaps(table, bp, g.cols, g.rows, *caps);
+                const TrackSet slots = slot_regions(table, bp, g.cols, g.rows, *caps);
+                INFO(arr.name << ": " << g.name << " (" << kBpNames[bp] << " " << g.cols << "x"
+                              << g.rows << " tracks), gates " << gates);
+                const ResolvedDefault r = helix::layout::resolve_default_layout(
+                    layout, nullptr, kBpNames[bp], g.cols, g.rows, chain, "", *caps, tmpl,
+                    tmpl ? arr.name : std::string{});
+                SAMPLE_REQUIRE(samples, r.ok, probe);
 
-            std::vector<std::vector<std::string>> owner(
-                static_cast<size_t>(g.rows), std::vector<std::string>(static_cast<size_t>(g.cols)));
-            for (const auto& p : r.placed) {
-                const auto* def = helix::find_widget_def(p.id);
-                INFO("widget " << p.id << " at (" << p.col << "," << p.row << ") " << p.colspan
-                               << "x" << p.rowspan);
-                SAMPLE_REQUIRE(samples, def != nullptr, probe);
-                SAMPLE_CHECK(samples, p.colspan >= def->effective_min_colspan(), probe);
-                SAMPLE_CHECK(samples, p.colspan <= def->effective_max_colspan(), probe);
-                SAMPLE_CHECK(samples, p.rowspan >= def->effective_min_rowspan(), probe);
-                SAMPLE_CHECK(samples, p.rowspan <= def->effective_max_rowspan(), probe);
-                SAMPLE_CHECK(samples, (p.colspan % 2 == 0 || def->supports_half_col), probe);
-                SAMPLE_CHECK(samples, (p.rowspan % 2 == 0 || def->supports_half_row), probe);
-                const bool on_grid = p.col >= 0 && p.row >= 0 && p.col + p.colspan <= g.cols &&
-                                     p.row + p.rowspan <= g.rows;
-                SAMPLE_CHECK(samples, on_grid, probe);
-                if (!on_grid) {
-                    continue;
-                }
-                for (int row = p.row; row < p.row + p.rowspan; ++row) {
-                    for (int col = p.col; col < p.col + p.colspan; ++col) {
-                        auto& cell = owner[static_cast<size_t>(row)][static_cast<size_t>(col)];
-                        INFO("track (" << col << "," << row << ") already holds " << cell);
-                        SAMPLE_CHECK(samples, cell.empty(), probe);
-                        cell = p.id;
+                std::vector<std::vector<std::string>> owner(
+                    static_cast<size_t>(g.rows),
+                    std::vector<std::string>(static_cast<size_t>(g.cols)));
+                for (const auto& p : r.placed) {
+                    const auto* def = helix::find_widget_def(p.id);
+                    INFO("widget " << p.id << " at (" << p.col << "," << p.row << ") " << p.colspan
+                                   << "x" << p.rowspan);
+                    SAMPLE_REQUIRE(samples, def != nullptr, probe);
+                    SAMPLE_CHECK(samples, p.colspan >= def->effective_min_colspan(), probe);
+                    SAMPLE_CHECK(samples, p.colspan <= def->effective_max_colspan(), probe);
+                    SAMPLE_CHECK(samples, p.rowspan >= def->effective_min_rowspan(), probe);
+                    SAMPLE_CHECK(samples, p.rowspan <= def->effective_max_rowspan(), probe);
+                    SAMPLE_CHECK(samples, (p.colspan % 2 == 0 || def->supports_half_col), probe);
+                    SAMPLE_CHECK(samples, (p.rowspan % 2 == 0 || def->supports_half_row), probe);
+                    const bool on_grid = p.col >= 0 && p.row >= 0 && p.col + p.colspan <= g.cols &&
+                                         p.row + p.rowspan <= g.rows;
+                    SAMPLE_CHECK(samples, on_grid, probe);
+                    if (!on_grid) {
+                        continue;
+                    }
+                    for (int row = p.row; row < p.row + p.rowspan; ++row) {
+                        for (int col = p.col; col < p.col + p.colspan; ++col) {
+                            auto& cell = owner[static_cast<size_t>(row)][static_cast<size_t>(col)];
+                            INFO("track (" << col << "," << row << ") already holds " << cell);
+                            SAMPLE_CHECK(samples, cell.empty(), probe);
+                            cell = p.id;
+                        }
                     }
                 }
-            }
 
-            TrackSet holes;
-            for (int row = 0; row < g.rows; ++row) {
-                for (int col = 0; col < g.cols; ++col) {
-                    if (owner[static_cast<size_t>(row)][static_cast<size_t>(col)].empty()) {
-                        holes.insert({col, row});
+                TrackSet holes;
+                for (int row = 0; row < g.rows; ++row) {
+                    for (int col = 0; col < g.cols; ++col) {
+                        if (owner[static_cast<size_t>(row)][static_cast<size_t>(col)].empty()) {
+                            holes.insert({col, row});
+                        }
                     }
                 }
-            }
-            if (caps == &closed || caps == &open_no_tool_changer) {
-                TrackSet undeclared;
-                for (const auto& t : holes) {
-                    if (!gaps.count(t) && !slots.count(t)) {
-                        undeclared.insert(t);
+                if (caps == &closed || caps == &open_no_tool_changer) {
+                    TrackSet undeclared;
+                    for (const auto& t : holes) {
+                        if (!gaps.count(t) && !slots.count(t)) {
+                            undeclared.insert(t);
+                        }
                     }
+                    INFO("empty tracks neither a declared gap nor a slot cell:"
+                         << describe(undeclared));
+                    SAMPLE_CHECK(samples, undeclared.empty(), probe);
+                } else {
+                    INFO("empty tracks:" << describe(holes));
+                    INFO("declared gaps:" << describe(gaps));
+                    SAMPLE_CHECK(samples, holes == gaps, probe);
                 }
-                INFO(
-                    "empty tracks neither a declared gap nor a slot cell:" << describe(undeclared));
-                SAMPLE_CHECK(samples, undeclared.empty(), probe);
-            } else {
-                INFO("empty tracks:" << describe(holes));
-                INFO("declared gaps:" << describe(gaps));
-                SAMPLE_CHECK(samples, holes == gaps, probe);
-            }
 
-            SAMPLE_CHECK(samples, placed_widget(r, "print_status") != nullptr, probe);
-            for (const auto& def : helix::get_all_widget_defs()) {
-                if (def.default_enabled) {
-                    INFO("default-enabled widget " << def.id << " neither placed nor disabled");
-                    SAMPLE_CHECK(
-                        samples,
-                        (placed_widget(r, def.id) != nullptr || resolved_disabled(r, def.id)),
-                        probe);
+                SAMPLE_CHECK(samples, placed_widget(r, "print_status") != nullptr, probe);
+                for (const auto& def : helix::get_all_widget_defs()) {
+                    if (def.default_enabled) {
+                        INFO("default-enabled widget " << def.id << " neither placed nor disabled");
+                        SAMPLE_CHECK(
+                            samples,
+                            (placed_widget(r, def.id) != nullptr || resolved_disabled(r, def.id)),
+                            probe);
+                    }
                 }
             }
         }
-    }
-    // Every measured grid under each of the four capability sets was probed.
-    CHECK(probe == helix::test::kMeasuredGrids.size() * 4);
+    // Every measured grid of every arrangement offered there, under each of the
+    // four capability sets, was probed.
+    CHECK(probe == expected_probes);
+    CHECK(probe > helix::test::kMeasuredGrids.size() * 4 * 2);
 }
 
 TEST_CASE("default_layout: every declared gap is whole cells on its grid",

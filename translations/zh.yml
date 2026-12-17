@@ -722,6 +722,7 @@ translations:
   Beta: 测试版
   'Beta features: OFF': '测试版功能: 关'
   'Beta features: ON': '测试版功能: 开'
+  Big and calm: '大而简洁'
   Big steps first, then 0.01.: "先用大步进，再用 0.01。"
   Big steps first, then 0.01. Never force the nozzle into the bed.: "先用大步进，再用 0.01。切勿把喷嘴压向热床。"
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: "用大步进直到纸张开始有阻力，再用 0.01。切勿把喷嘴压向热床。"
@@ -1914,6 +1915,7 @@ translations:
   Every extruder's temperature at once: 同时查看所有挤出机温度
   Every toolhead reads as docked.: '所有工具头都显示为已停靠。'
   Every unit keeps its filament gripped: "每个单元都保持夹紧耗材"
+  Everything at hand: '一切触手可及'
   Everything else was saved. Change them in Spoolman.: 其他内容均已保存。请在 Spoolman 中修改。
   Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: '其他内容均已保存。请使用字母、数字以及 + - _ . ( ) / 将材料重命名为不含空格的名称'
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: '其他内容均已保存。请使用字母、数字、空格以及 + - _ . ( ) / 重命名材料'
@@ -2255,6 +2257,7 @@ translations:
   'File not found: {}': '未找到文件: {}'
   Filename: 文件名
   Files: 文件
+  Fill it yourself: '自行添加'
   Filter: "滤网"
   Filter Fan: '过滤风扇'
   Find the print speeds that shake the printer: '找出使打印机抖动的打印速度'
@@ -2398,6 +2401,7 @@ translations:
   Give a material your slicer sends its own offset: "为切片软件发送的材料设置单独的偏移"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: 请为每个功能分配独立的引脚，并对照主板的示例配置检查拼写，然后重启 Klipper。
   Give each home screen widget its own card: 为每个主屏小组件提供独立卡片
+  Glance: '一览'
   Glass: '玻璃'
   Glass Effects: 玻璃效果
   Global: 全局
@@ -2406,7 +2410,10 @@ translations:
   Good: 良好
   Good Accuracy: 精度良好
   Good Enough: "足够了"
+  Good afternoon: "下午好"
+  Good evening: "晚上好"
   Good match: "匹配良好"
+  Good morning: "早上好"
   Got it: 知道了
   Gradient: 渐变
   Gray: 灰色
@@ -3918,6 +3925,7 @@ translations:
   PRINTING: '打印'
   PROBE SENSORS: 探针传感器
   PTFE tube connection loose: PTFE 管接头松动
+  Page Layout: '页面布局'
   Pair: 配对
   Pair Bluetooth Printer: 配对蓝牙打印机
   Pair Bluetooth Scanner: 配对蓝牙扫描器
@@ -4277,6 +4285,7 @@ translations:
   Prints Trend: 打印趋势
   "Prints on its own, about {}": "自动打印，约 {}"
   'Private:': 私有：
+  Pro: 'Pro'
   Probe: 探针
   Probe Accuracy Failed: 探针精度测试失败
   Probe Accuracy Test: 探针精度测试
@@ -4542,6 +4551,7 @@ translations:
   Replace a worn nozzle or hotend: "更换磨损的喷嘴或热端"
   Replace the chamber air filter: "更换腔室空气滤网"
   Replace the filter element.: "更换滤芯。"
+  Replace this page?: '替换此页面？'
   Replay Welcome Tour: 重播欢迎漫游
   Replenish ignores color: '补充时忽略颜色'
   Replenishing filament...: 正在补充耗材...
@@ -5648,6 +5658,7 @@ translations:
   The dryer is no longer reported by the printer.: '打印机不再报告此干燥器。'
   'The dryer is not answering. Set up ff-vds: {}': '干燥器无响应。请设置 ff-vds：{}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: 在屏幕或网页界面中按下了紧急停止，打印机已关机。
+  The everyday screen: '日常界面'
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : 未找到确切的停止点。打印将从下一层开头恢复，并跳过本层剩余部分。
   The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend: 挤出机无法顺畅拉动。请检查料盘是否缠绕或打结，以及 PTFE 管是否严重弯折
@@ -6268,6 +6279,8 @@ translations:
   Tips: '提示'
   Tips database format error: 提示数据库格式错误
   Tips database not found: 未找到提示数据库
+  Tips hidden while idle: "空闲时隐藏提示"
+  Tips show while idle: "空闲时显示提示"
   Title: 标题
   'To make videos, run this on your printer via SSH:': '要生成视频，请通过 SSH 在打印机上运行：'
   ? To map filament, HelixScreen rewrites the job file before printing it. This printer's Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally.
@@ -6809,6 +6822,7 @@ translations:
   You, about {} min: '需要您约 {} 分钟'
   'You: about {} min at the start, then it runs on its own': '开始时需要您约 {} 分钟，之后自动运行'
   Your PID values are kept. You can switch back here any time.: 您的 PID 值会保留。随时可以在这里切换回来。
+  Your arrangement on this page is replaced. Widget settings stay.: '此页面上的布局将被替换。小部件设置会保留。'
   Your completed prints will appear here: 您完成的打印将显示在此处
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : '您的文件要求外墙速度为 {0:.0f} mm/s。此打印机在上次垂直纹路检查中于 {1:.0f}-{2:.0f} mm/s 抖动最强，这可能会在沿 X 或 Y 的墙面上印出细小的竖线。{3}（Orca: Outer wall speed; PrusaSlicer: External perimeters）。'

@@ -9,6 +9,7 @@
 
 #include "ams_backend.h"
 #include "ams_error.h"
+#include "ams_lane_state.h"
 #include "ams_state.h"
 #include "core/data_root_resolver.h"
 #include "core/error_reporting.h"
@@ -18,6 +19,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl.h"
 #include "theme_manager.h"
+#include "ui/ams_drawing_utils.h"
 
 #include <spdlog/spdlog.h>
 
@@ -274,16 +276,19 @@ void AmsToolMapOverlay::rebuild_grid() {
         }
         const std::string title = tools ? tool_label(i) : active_lane_label(slot);
         const std::string badge = tools ? lane_number_text(slot) : runout_badge(slot);
-        const std::string caption = fed ? fed->material : std::string();
-        const bool empty = !fed || fed->is_empty;
-        const char* attrs[] = {"title",   title.c_str(),
-                               "badge",   badge.c_str(),
-                               "caption", caption.c_str(),
-                               "changed", changed ? "1" : "0",
-                               "active",  tools && i == shown_active_tool_ ? "1" : "0",
-                               "warn",    tools && empty ? "1" : "0",
-                               "empty",   empty ? "1" : "0",
-                               nullptr};
+        const helix::ui::LaneState lane =
+            fed ? helix::ui::lane_state_of(fed->is_empty, fed->ghost) : helix::ui::LaneState::Empty;
+        const bool empty = lane == helix::ui::LaneState::Empty;
+        const bool ghost = lane == helix::ui::LaneState::Ghosted;
+        const std::string caption = empty ? std::string(lv_tr("Empty")) : fed->material;
+        const char* attrs[] = {
+            "title",   title.c_str(),
+            "badge",   badge.c_str(),
+            "caption", caption.c_str(),
+            "changed", changed ? "1" : "0",
+            "active",  tools && i == shown_active_tool_ ? "1" : "0",
+            "warn",    tools && lane != helix::ui::LaneState::Present ? "1" : "0",
+            nullptr};
         auto* cell = static_cast<lv_obj_t*>(lv_xml_create(grid, "ams_tool_map_cell", attrs));
         if (!cell) {
             continue;
@@ -292,16 +297,32 @@ void AmsToolMapOverlay::rebuild_grid() {
         lv_obj_set_user_data(cell, reinterpret_cast<void*>(static_cast<intptr_t>(i)));
         lv_obj_t* swatch = lv_obj_find_by_name(cell, "cell_swatch");
         lv_obj_t* badge_label = lv_obj_find_by_name(cell, "cell_badge");
-        if (swatch && fed && !fed->is_empty) {
+        lv_obj_t* caption_label = lv_obj_find_by_name(cell, "cell_caption");
+        if (swatch) {
+            // DECLARATIVE_OK: the ghost and empty looks are the cell's user_1 / user_2 styles.
+            lv_obj_set_state(swatch, LV_STATE_USER_1, ghost);
+            lv_obj_set_state(swatch, LV_STATE_USER_2, empty);
+        }
+        if (caption_label) {
+            // DECLARATIVE_OK: the ghost look is the caption's user_1 style.
+            lv_obj_set_state(caption_label, LV_STATE_USER_1, ghost);
+        }
+        if (swatch && fed && !empty) {
             apply_swatch_color(swatch, fed->color_rgb, fed->multi_color_hexes,
                                swatch_finish(fed->finish), fed->translucent);
             if (badge_label) {
+                // A ghost's swatch is drawn at kGhostOpa over the cell, so its badge
+                // contrasts with that blend, not the full filament color.
+                const lv_color_t fill = lv_color_hex(fed->color_rgb);
+                const lv_color_t under =
+                    ghost ? lv_color_mix(fill, theme_manager_get_color("elevated_bg"),
+                                         ams_draw::kGhostOpa)
+                          : fill;
                 // DECLARATIVE_OK: contrast against this cell's own filament color.
-                lv_obj_set_style_text_color(
-                    badge_label,
-                    theme_manager_get_contrast_adjusted_text(theme_manager_get_color("text"),
-                                                             lv_color_hex(fed->color_rgb)),
-                    0);
+                lv_obj_set_style_text_color(badge_label,
+                                            theme_manager_get_contrast_adjusted_text(
+                                                theme_manager_get_color("text"), under),
+                                            0);
             }
         } else if (swatch) {
             clear_swatch_color(swatch);

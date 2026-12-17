@@ -722,6 +722,7 @@ translations:
   Beta: Beta
   'Beta features: OFF': 'Recursos Beta: OFF'
   'Beta features: ON': 'Recursos Beta: ON'
+  Big and calm: 'Grande e tranquilo'
   Big steps first, then 0.01.: "Primeiro passos grandes, depois 0.01."
   Big steps first, then 0.01. Never force the nozzle into the bed.: "Primeiro passos grandes, depois 0.01. Nunca force o bico contra a mesa."
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: "Passos grandes até o papel começar a arrastar, depois 0.01. Nunca force o bico contra a mesa."
@@ -1914,6 +1915,7 @@ translations:
   Every extruder's temperature at once: A temperatura de todos os extrusores
   Every toolhead reads as docked.: 'Todos os cabeçotes aparecem na doca.'
   Every unit keeps its filament gripped: "Cada unidade mantém o filamento preso"
+  Everything at hand: 'Tudo à mão'
   Everything else was saved. Change them in Spoolman.: Todo o resto foi salvo. Altere-os no Spoolman.
   Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: 'Todo o resto foi salvo. Renomeie o material com uma única palavra usando letras, dígitos e + - _ . ( ) /'
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: 'Todo o resto foi salvo. Renomeie o material usando letras, dígitos, espaços e + - _ . ( ) /'
@@ -2255,6 +2257,7 @@ translations:
   'File not found: {}': 'Arquivo não encontrado: {}'
   Filename: Nome do Arquivo
   Files: Arquivos
+  Fill it yourself: 'Preencha você mesmo'
   Filter: "Filtro"
   Filter Fan: 'Ventilador do filtro'
   Find the print speeds that shake the printer: 'Encontre as velocidades de impressão que fazem a impressora vibrar'
@@ -2398,6 +2401,7 @@ translations:
   Give a material your slicer sends its own offset: "Dê um offset próprio a um material que o seu slicer envia"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Dê a cada recurso o seu próprio pino e confira a grafia com a configuração de exemplo da placa, e reinicie o Klipper.
   Give each home screen widget its own card: Dar a cada widget da tela inicial seu próprio cartão
+  Glance: 'Visão rápida'
   Glass: 'Vidro'
   Glass Effects: Efeitos de Vidro
   Global: Global
@@ -2406,7 +2410,10 @@ translations:
   Good: Bom
   Good Accuracy: Boa Precisão
   Good Enough: "Bom o suficiente"
+  Good afternoon: "Boa tarde"
+  Good evening: "Boa noite"
   Good match: "Boa correspondência"
+  Good morning: "Bom dia"
   Got it: Entendi
   Gradient: Gradiente
   Gray: Cinza
@@ -3918,6 +3925,7 @@ translations:
   PRINTING: 'IMPRESSÃO'
   PROBE SENSORS: SENSORES DE SONDA
   PTFE tube connection loose: Conexão do tubo PTFE solta
+  Page Layout: 'Layout da página'
   Pair: Parear
   Pair Bluetooth Printer: Parear Impressora Bluetooth
   Pair Bluetooth Scanner: Parear Leitor Bluetooth
@@ -4277,6 +4285,7 @@ translations:
   Prints Trend: Tendência de Impressões
   "Prints on its own, about {}": "Imprime sozinha, cerca de {}"
   'Private:': 'Privado:'
+  Pro: 'Pro'
   Probe: Sonda
   Probe Accuracy Failed: Precisão da Sonda Falhou
   Probe Accuracy Test: Teste de Precisão da Sonda
@@ -4542,6 +4551,7 @@ translations:
   Replace a worn nozzle or hotend: "Trocar bico ou hotend gasto"
   Replace the chamber air filter: "Trocar o filtro de ar da câmara"
   Replace the filter element.: "Troque o elemento filtrante."
+  Replace this page?: 'Substituir esta página?'
   Replay Welcome Tour: Repetir Tour de Boas-Vindas
   Replenish ignores color: 'O reabastecimento ignora a cor'
   Replenishing filament...: Reabastecendo filamento...
@@ -5648,6 +5658,7 @@ translations:
   The dryer is no longer reported by the printer.: 'O secador não é mais informado pela impressora.'
   'The dryer is not answering. Set up ff-vds: {}': 'O secador não responde. Configure o ff-vds: {}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: A parada de emergência foi acionada em uma tela ou em uma interface web, e a impressora desligou.
+  The everyday screen: 'A tela do dia a dia'
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : O ponto exato de parada não foi encontrado. A impressão é retomada no início da próxima camada e pula o restante desta.
   The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend: O extrusor não consegue puxar com suavidade. Verifique se o carretel está embaraçado ou com nós, e se o tubo PTFE tem uma curva acentuada
@@ -6268,6 +6279,8 @@ translations:
   Tips: 'Dicas'
   Tips database format error: Erro de formato do banco de dados de dicas
   Tips database not found: Banco de dados de dicas não encontrado
+  Tips hidden while idle: "Dicas ocultas quando ocioso"
+  Tips show while idle: "Dicas visíveis quando ocioso"
   Title: Título
   'To make videos, run this on your printer via SSH:': 'Para criar vídeos, execute isto na sua impressora via SSH:'
   ? To map filament, HelixScreen rewrites the job file before printing it. This printer's Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally.
@@ -6809,6 +6822,7 @@ translations:
   You, about {} min: 'Você, cerca de {} min'
   'You: about {} min at the start, then it runs on its own': 'Você: cerca de {} min no início, depois roda sozinho'
   Your PID values are kept. You can switch back here any time.: Os seus valores PID são mantidos. Pode voltar aqui a qualquer momento.
+  Your arrangement on this page is replaced. Widget settings stay.: 'Sua organização desta página será substituída. As configurações dos widgets são mantidas.'
   Your completed prints will appear here: Suas impressões concluídas aparecerão aqui
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : 'Seu arquivo pede paredes externas a {0:.0f} mm/s. Esta impressora vibrou mais a {1:.0f}-{2:.0f} mm/s na última Verificação de artefatos verticais, o que pode imprimir finas linhas verticais nas paredes ao longo de X ou Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'

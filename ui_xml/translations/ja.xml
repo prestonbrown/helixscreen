@@ -684,6 +684,7 @@
   <translation tag="Beta" ja="ベータ"/>
   <translation tag="Beta features: OFF" ja="ベータ機能: OFF"/>
   <translation tag="Beta features: ON" ja="ベータ機能: ON"/>
+  <translation tag="Big and calm" ja="大きく、すっきり"/>
   <translation tag="Big steps first, then 0.01." ja="まず大きなステップ、その後 0.01。"/>
   <translation tag="Big steps first, then 0.01. Never force the nozzle into the bed." ja="まず大きなステップ、その後 0.01。ノズルをベッドに押し付けないでください。"/>
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." ja="紙が最初に引っかかるまでは大きなステップ、その後 0.01。ノズルをベッドに押し付けないでください。"/>
@@ -1809,6 +1810,7 @@
   <translation tag="Every tool&apos;s offsets are measured again and replace the current ones. Save afterwards to keep the result." ja="すべてのツールのオフセットを再測定し、現在の値を置き換えます。結果を保持するには、その後保存してください。"/>
   <translation tag="Every toolhead reads as docked." ja="すべてのツールヘッドがドック中として検出されています。"/>
   <translation tag="Every unit keeps its filament gripped" ja="すべてのユニットがフィラメントを保持したままです"/>
+  <translation tag="Everything at hand" ja="すべてを手元に"/>
   <translation tag="Everything else was saved. Change them in Spoolman." ja="その他はすべて保存されました。変更は Spoolman で行ってください。"/>
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" ja="その他はすべて保存されました。材料名は英字・数字・+ - _ . ( ) / のみで、スペースを含まない一語に変更してください"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" ja="その他はすべて保存されました。材料名は英字・数字・スペース・+ - _ . ( ) / で構成される名前に変更してください"/>
@@ -2141,6 +2143,7 @@
   <translation tag="File not found: {}" ja="ファイルが見つかりません: {}"/>
   <translation tag="Filename" ja="ファイル名"/>
   <translation tag="Files" ja="ファイル"/>
+  <translation tag="Fill it yourself" ja="自分で配置"/>
   <translation tag="Filter" ja="フィルター"/>
   <translation tag="Filter Fan" ja="フィルターファン"/>
   <translation tag="Find the filament cutter&apos;s position" ja="フィラメントカッターの位置を検出します"/>
@@ -2283,6 +2286,7 @@
   <translation tag="Give a material your slicer sends its own offset" ja="スライサーが送る素材に専用のオフセットを設定します"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." ja="機能ごとに別のピンを割り当て、ボードのサンプル設定と綴りを照らし合わせてから、Klipper を再起動してください。"/>
   <translation tag="Give each home screen widget its own card" ja="ホーム画面の各ウィジェットに個別のカードを付ける"/>
+  <translation tag="Glance" ja="ひと目"/>
   <translation tag="Glass" ja="ガラス"/>
   <translation tag="Glass Effects" ja="ガラス効果"/>
   <translation tag="Global" ja="グローバル"/>
@@ -2291,7 +2295,10 @@
   <translation tag="Good" ja="良好"/>
   <translation tag="Good Accuracy" ja="良好な精度"/>
   <translation tag="Good Enough" ja="これで十分"/>
+  <translation tag="Good afternoon" ja="こんにちは"/>
+  <translation tag="Good evening" ja="こんばんは"/>
   <translation tag="Good match" ja="良好な一致"/>
+  <translation tag="Good morning" ja="おはようございます"/>
   <translation tag="Got it" ja="了解"/>
   <translation tag="Gradient" ja="グラデーション"/>
   <translation tag="Gray" ja="グレー"/>
@@ -3773,6 +3780,7 @@
   <translation tag="PRINTING" ja="印刷"/>
   <translation tag="PROBE SENSORS" ja="プローブセンサー"/>
   <translation tag="PTFE tube connection loose" ja="PTFE チューブの接続が緩んでいます"/>
+  <translation tag="Page Layout" ja="ページレイアウト"/>
   <translation tag="Pair" ja="ペアリング"/>
   <translation tag="Pair Bluetooth Printer" ja="Bluetooth プリンターをペアリング"/>
   <translation tag="Pair Bluetooth Scanner" ja="Bluetooth スキャナーをペアリング"/>
@@ -4133,6 +4141,7 @@
   <translation tag="Prints Trend" ja="印刷傾向"/>
   <translation tag="Prints on its own, about {}" ja="自動で印刷、約 {}"/>
   <translation tag="Private:" ja="プライベート:"/>
+  <translation tag="Pro" ja="Pro"/>
   <translation tag="Probe" ja="プローブ"/>
   <translation tag="Probe Accuracy Failed" ja="プローブ精度テスト失敗"/>
   <translation tag="Probe Accuracy Test" ja="プローブ精度テスト"/>
@@ -4391,6 +4400,7 @@
   <translation tag="Replace a worn nozzle or hotend" ja="劣化したノズルまたはホットエンドを交換"/>
   <translation tag="Replace the chamber air filter" ja="チャンバーのエアフィルターを交換"/>
   <translation tag="Replace the filter element." ja="フィルターエレメントを交換します。"/>
+  <translation tag="Replace this page?" ja="このページを置き換えますか？"/>
   <translation tag="Replay Welcome Tour" ja="ウェルカムツアーを再生"/>
   <translation tag="Replenish ignores color" ja="補充時に色を無視"/>
   <translation tag="Replenishing filament..." ja="フィラメントを補充中..."/>
@@ -5465,6 +5475,7 @@
   <translation tag="The dryer is not answering. Set up ff-vds: {}" ja="ドライヤーが応答しません。ff-vds を設定してください: {}"/>
   <translation tag="The dryer&apos;s spools could not be saved" ja="ドライヤーのスプールを保存できませんでした"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." ja="画面またはウェブインターフェースで緊急停止が押され、プリンターが停止しました。"/>
+  <translation tag="The everyday screen" ja="普段使いの画面"/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." ja="正確な停止位置が見つかりませんでした。次のレイヤーの最初から再開し、このレイヤーの残りはスキップします。"/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" ja="エクストルーダーがスムーズに引き込めません。スプールの絡まりや結び目、PTFE チューブの急な曲がりを確認してください"/>
   <translation tag="The extruder is pulling but the feeder is not turning: the filament is tangled or stuck between the spool and the head." ja="エクストルーダーは引き込んでいますが、フィーダーが回っていません: スプールとヘッドの間でフィラメントが絡まっているか詰まっています。"/>
@@ -6023,6 +6034,8 @@
   <translation tag="Tips" ja="ヒント"/>
   <translation tag="Tips database format error" ja="ヒントデータベースの形式エラー"/>
   <translation tag="Tips database not found" ja="ヒントデータベースが見つかりません"/>
+  <translation tag="Tips hidden while idle" ja="アイドル中はヒントを非表示"/>
+  <translation tag="Tips show while idle" ja="アイドル中にヒントを表示"/>
   <translation tag="Title" ja="タイトル"/>
   <translation tag="To make videos, run this on your printer via SSH:" ja="動画を作成するには、SSHでプリンター上で次を実行してください:"/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." ja="フィラメントをマッピングするため、HelixScreenは印刷前にジョブファイルを書き換えます。このプリンターのMoonrakerは旧バージョンのため、HelixPrintプラグインが後から元のファイル名を復元できず、完了したジョブは書き換え後の名前で表示されます。フィラメントマッピング自体は正常に動作します。"/>
@@ -6576,6 +6589,7 @@
   <translation tag="You, about {} min" ja="あなたの操作、約{}分"/>
   <translation tag="You: about {} min at the start, then it runs on its own" ja="最初の約{}分だけ操作が必要で、その後は自動で進みます"/>
   <translation tag="Your PID values are kept. You can switch back here any time." ja="PID の値は保持されます。いつでもここで元に戻せます。"/>
+  <translation tag="Your arrangement on this page is replaced. Widget settings stay." ja="このページの配置は置き換えられます。ウィジェットの設定は保持されます。"/>
   <translation tag="Your completed prints will appear here" ja="完了した印刷がここに表示されます"/>
   <translation tag="Your filament system" ja="フィラメントシステム"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." ja="このファイルは外壁を {0:.0f} mm/s で印刷します。このプリンターは前回の垂直アーティファクトチェックで {1:.0f}-{2:.0f} mm/s で最も強く揺れました。これは X または Y に沿った壁に細い縦線を生じさせることがあります。{3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)。"/>

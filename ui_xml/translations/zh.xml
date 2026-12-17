@@ -684,6 +684,7 @@
   <translation tag="Beta" zh="测试版"/>
   <translation tag="Beta features: OFF" zh="测试版功能: 关"/>
   <translation tag="Beta features: ON" zh="测试版功能: 开"/>
+  <translation tag="Big and calm" zh="大而简洁"/>
   <translation tag="Big steps first, then 0.01." zh="先用大步进，再用 0.01。"/>
   <translation tag="Big steps first, then 0.01. Never force the nozzle into the bed." zh="先用大步进，再用 0.01。切勿把喷嘴压向热床。"/>
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." zh="用大步进直到纸张开始有阻力，再用 0.01。切勿把喷嘴压向热床。"/>
@@ -1809,6 +1810,7 @@
   <translation tag="Every tool&apos;s offsets are measured again and replace the current ones. Save afterwards to keep the result." zh="所有工具的偏移将重新测量并替换当前值。之后请保存以保留结果。"/>
   <translation tag="Every toolhead reads as docked." zh="所有工具头都显示为已停靠。"/>
   <translation tag="Every unit keeps its filament gripped" zh="每个单元都保持夹紧耗材"/>
+  <translation tag="Everything at hand" zh="一切触手可及"/>
   <translation tag="Everything else was saved. Change them in Spoolman." zh="其他内容均已保存。请在 Spoolman 中修改。"/>
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" zh="其他内容均已保存。请使用字母、数字以及 + - _ . ( ) / 将材料重命名为不含空格的名称"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" zh="其他内容均已保存。请使用字母、数字、空格以及 + - _ . ( ) / 重命名材料"/>
@@ -2141,6 +2143,7 @@
   <translation tag="File not found: {}" zh="未找到文件: {}"/>
   <translation tag="Filename" zh="文件名"/>
   <translation tag="Files" zh="文件"/>
+  <translation tag="Fill it yourself" zh="自行添加"/>
   <translation tag="Filter" zh="滤网"/>
   <translation tag="Filter Fan" zh="过滤风扇"/>
   <translation tag="Find the filament cutter&apos;s position" zh="确定耗材切刀的位置"/>
@@ -2283,6 +2286,7 @@
   <translation tag="Give a material your slicer sends its own offset" zh="为切片软件发送的材料设置单独的偏移"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." zh="请为每个功能分配独立的引脚，并对照主板的示例配置检查拼写，然后重启 Klipper。"/>
   <translation tag="Give each home screen widget its own card" zh="为每个主屏小组件提供独立卡片"/>
+  <translation tag="Glance" zh="一览"/>
   <translation tag="Glass" zh="玻璃"/>
   <translation tag="Glass Effects" zh="玻璃效果"/>
   <translation tag="Global" zh="全局"/>
@@ -2291,7 +2295,10 @@
   <translation tag="Good" zh="良好"/>
   <translation tag="Good Accuracy" zh="精度良好"/>
   <translation tag="Good Enough" zh="足够了"/>
+  <translation tag="Good afternoon" zh="下午好"/>
+  <translation tag="Good evening" zh="晚上好"/>
   <translation tag="Good match" zh="匹配良好"/>
+  <translation tag="Good morning" zh="早上好"/>
   <translation tag="Got it" zh="知道了"/>
   <translation tag="Gradient" zh="渐变"/>
   <translation tag="Gray" zh="灰色"/>
@@ -3773,6 +3780,7 @@
   <translation tag="PRINTING" zh="打印"/>
   <translation tag="PROBE SENSORS" zh="探针传感器"/>
   <translation tag="PTFE tube connection loose" zh="PTFE 管接头松动"/>
+  <translation tag="Page Layout" zh="页面布局"/>
   <translation tag="Pair" zh="配对"/>
   <translation tag="Pair Bluetooth Printer" zh="配对蓝牙打印机"/>
   <translation tag="Pair Bluetooth Scanner" zh="配对蓝牙扫描器"/>
@@ -4133,6 +4141,7 @@
   <translation tag="Prints Trend" zh="打印趋势"/>
   <translation tag="Prints on its own, about {}" zh="自动打印，约 {}"/>
   <translation tag="Private:" zh="私有："/>
+  <translation tag="Pro" zh="Pro"/>
   <translation tag="Probe" zh="探针"/>
   <translation tag="Probe Accuracy Failed" zh="探针精度测试失败"/>
   <translation tag="Probe Accuracy Test" zh="探针精度测试"/>
@@ -4391,6 +4400,7 @@
   <translation tag="Replace a worn nozzle or hotend" zh="更换磨损的喷嘴或热端"/>
   <translation tag="Replace the chamber air filter" zh="更换腔室空气滤网"/>
   <translation tag="Replace the filter element." zh="更换滤芯。"/>
+  <translation tag="Replace this page?" zh="替换此页面？"/>
   <translation tag="Replay Welcome Tour" zh="重播欢迎漫游"/>
   <translation tag="Replenish ignores color" zh="补充时忽略颜色"/>
   <translation tag="Replenishing filament..." zh="正在补充耗材..."/>
@@ -5465,6 +5475,7 @@
   <translation tag="The dryer is not answering. Set up ff-vds: {}" zh="干燥器无响应。请设置 ff-vds：{}"/>
   <translation tag="The dryer&apos;s spools could not be saved" zh="无法保存烘干机的料盘"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." zh="在屏幕或网页界面中按下了紧急停止，打印机已关机。"/>
+  <translation tag="The everyday screen" zh="日常界面"/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." zh="未找到确切的停止点。打印将从下一层开头恢复，并跳过本层剩余部分。"/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" zh="挤出机无法顺畅拉动。请检查料盘是否缠绕或打结，以及 PTFE 管是否严重弯折"/>
   <translation tag="The extruder is pulling but the feeder is not turning: the filament is tangled or stuck between the spool and the head." zh="挤出机在拉料但送料器不转：耗材在料盘与工具头之间打结或卡住。"/>
@@ -6023,6 +6034,8 @@
   <translation tag="Tips" zh="提示"/>
   <translation tag="Tips database format error" zh="提示数据库格式错误"/>
   <translation tag="Tips database not found" zh="未找到提示数据库"/>
+  <translation tag="Tips hidden while idle" zh="空闲时隐藏提示"/>
+  <translation tag="Tips show while idle" zh="空闲时显示提示"/>
   <translation tag="Title" zh="标题"/>
   <translation tag="To make videos, run this on your printer via SSH:" zh="要生成视频，请通过 SSH 在打印机上运行："/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." zh="为了映射耗材，HelixScreen 会在打印前改写任务文件。此打印机的 Moonraker 版本过旧，HelixPrint 插件无法在之后恢复原始文件名，因此完成的任务将以改写后的名称显示。耗材映射本身可正常工作。"/>
@@ -6576,6 +6589,7 @@
   <translation tag="You, about {} min" zh="需要您约 {} 分钟"/>
   <translation tag="You: about {} min at the start, then it runs on its own" zh="开始时需要您约 {} 分钟，之后自动运行"/>
   <translation tag="Your PID values are kept. You can switch back here any time." zh="您的 PID 值会保留。随时可以在这里切换回来。"/>
+  <translation tag="Your arrangement on this page is replaced. Widget settings stay." zh="此页面上的布局将被替换。小部件设置会保留。"/>
   <translation tag="Your completed prints will appear here" zh="您完成的打印将显示在此处"/>
   <translation tag="Your filament system" zh="您的耗材系统"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." zh="您的文件要求外墙速度为 {0:.0f} mm/s。此打印机在上次垂直纹路检查中于 {1:.0f}-{2:.0f} mm/s 抖动最强，这可能会在沿 X 或 Y 的墙面上印出细小的竖线。{3}（Orca: Outer wall speed; PrusaSlicer: External perimeters）。"/>

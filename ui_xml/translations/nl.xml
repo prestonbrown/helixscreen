@@ -684,6 +684,7 @@
   <translation tag="Beta" nl="Beta"/>
   <translation tag="Beta features: OFF" nl="Betafuncties: UIT"/>
   <translation tag="Beta features: ON" nl="Betafuncties: AAN"/>
+  <translation tag="Big and calm" nl="Groot en rustig"/>
   <translation tag="Big steps first, then 0.01." nl="Eerst grote stappen, dan 0.01."/>
   <translation tag="Big steps first, then 0.01. Never force the nozzle into the bed." nl="Eerst grote stappen, dan 0.01. Druk de nozzle nooit in het bed."/>
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." nl="Grote stappen tot het papier begint te slepen, dan 0.01. Druk de nozzle nooit in het bed."/>
@@ -1809,6 +1810,7 @@
   <translation tag="Every tool&apos;s offsets are measured again and replace the current ones. Save afterwards to keep the result." nl="De offsets van elke tool worden opnieuw gemeten en vervangen de huidige. Sla daarna op om het resultaat te bewaren."/>
   <translation tag="Every toolhead reads as docked." nl="Alle printkoppen worden als gedockt gezien."/>
   <translation tag="Every unit keeps its filament gripped" nl="Elke unit houdt zijn filament vast"/>
+  <translation tag="Everything at hand" nl="Alles binnen handbereik"/>
   <translation tag="Everything else was saved. Change them in Spoolman." nl="De rest is opgeslagen. Wijzig deze in Spoolman."/>
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" nl="De rest is opgeslagen. Hernoem het materiaal tot één woord met letters, cijfers en + - _ . ( ) /"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" nl="De rest is opgeslagen. Hernoem het materiaal met letters, cijfers, spaties en + - _ . ( ) /"/>
@@ -2141,6 +2143,7 @@
   <translation tag="File not found: {}" nl="Bestand niet gevonden: {}"/>
   <translation tag="Filename" nl="Bestandsnaam"/>
   <translation tag="Files" nl="Bestanden"/>
+  <translation tag="Fill it yourself" nl="Zelf invullen"/>
   <translation tag="Filter" nl="Filter"/>
   <translation tag="Filter Fan" nl="Filterventilator"/>
   <translation tag="Find the filament cutter&apos;s position" nl="Positie van de filamentsnijder bepalen"/>
@@ -2283,6 +2286,7 @@
   <translation tag="Give a material your slicer sends its own offset" nl="Geef een materiaal dat je slicer stuurt een eigen offset"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." nl="Geef elke functie een eigen pin, controleer de spelling met de voorbeeldconfiguratie van het board en herstart Klipper."/>
   <translation tag="Give each home screen widget its own card" nl="Geef elke startschermwidget een eigen kaart"/>
+  <translation tag="Glance" nl="Overzicht"/>
   <translation tag="Glass" nl="Glas"/>
   <translation tag="Glass Effects" nl="Glaseffecten"/>
   <translation tag="Global" nl="Globaal"/>
@@ -2291,7 +2295,10 @@
   <translation tag="Good" nl="Goed"/>
   <translation tag="Good Accuracy" nl="Goede nauwkeurigheid"/>
   <translation tag="Good Enough" nl="Goed genoeg"/>
+  <translation tag="Good afternoon" nl="Goedemiddag"/>
+  <translation tag="Good evening" nl="Goedenavond"/>
   <translation tag="Good match" nl="Goede match"/>
+  <translation tag="Good morning" nl="Goedemorgen"/>
   <translation tag="Got it" nl="Begrepen"/>
   <translation tag="Gradient" nl="Verloop"/>
   <translation tag="Gray" nl="Grijs"/>
@@ -3773,6 +3780,7 @@
   <translation tag="PRINTING" nl="PRINTEN"/>
   <translation tag="PROBE SENSORS" nl="PROBESENSOREN"/>
   <translation tag="PTFE tube connection loose" nl="PTFE-slangverbinding los"/>
+  <translation tag="Page Layout" nl="Pagina-indeling"/>
   <translation tag="Pair" nl="Koppelen"/>
   <translation tag="Pair Bluetooth Printer" nl="Bluetooth-printer koppelen"/>
   <translation tag="Pair Bluetooth Scanner" nl="Bluetooth-scanner koppelen"/>
@@ -4133,6 +4141,7 @@
   <translation tag="Prints Trend" nl="Printtrend"/>
   <translation tag="Prints on its own, about {}" nl="Print zelfstandig, ongeveer {}"/>
   <translation tag="Private:" nl="Privé:"/>
+  <translation tag="Pro" nl="Pro"/>
   <translation tag="Probe" nl="Probe"/>
   <translation tag="Probe Accuracy Failed" nl="Probe-nauwkeurigheid mislukt"/>
   <translation tag="Probe Accuracy Test" nl="Probe-nauwkeurigheidstest"/>
@@ -4391,6 +4400,7 @@
   <translation tag="Replace a worn nozzle or hotend" nl="Versleten nozzle of hotend vervangen"/>
   <translation tag="Replace the chamber air filter" nl="Luchtfilter van de kamer vervangen"/>
   <translation tag="Replace the filter element." nl="Vervang het filterelement."/>
+  <translation tag="Replace this page?" nl="Deze pagina vervangen?"/>
   <translation tag="Replay Welcome Tour" nl="Rondleiding opnieuw afspelen"/>
   <translation tag="Replenish ignores color" nl="Bijvullen negeert kleur"/>
   <translation tag="Replenishing filament..." nl="Filament bijvullen..."/>
@@ -5465,6 +5475,7 @@
   <translation tag="The dryer is not answering. Set up ff-vds: {}" nl="De droger reageert niet. Stel ff-vds in: {}"/>
   <translation tag="The dryer&apos;s spools could not be saved" nl="De spoelen van de droger konden niet worden opgeslagen"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." nl="De noodstop is ingedrukt op een scherm of in een webinterface, en de printer is uitgeschakeld."/>
+  <translation tag="The everyday screen" nl="Het dagelijkse scherm"/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." nl="Het exacte stoppunt kon niet worden gevonden. De print hervat aan het begin van de volgende laag en slaat de rest van deze laag over."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" nl="De extruder kan het niet soepel trekken. Controleer de spoel op een knoop of verwarring, en de PTFE-slang op een scherpe bocht"/>
   <translation tag="The extruder is pulling but the feeder is not turning: the filament is tangled or stuck between the spool and the head." nl="De extruder trekt maar de toevoer draait niet: het filament zit in de knoop of vast tussen de spoel en de kop."/>
@@ -6023,6 +6034,8 @@
   <translation tag="Tips" nl="Tips"/>
   <translation tag="Tips database format error" nl="Formaatfout in tipsdatabase"/>
   <translation tag="Tips database not found" nl="Tipsdatabase niet gevonden"/>
+  <translation tag="Tips hidden while idle" nl="Tips verborgen wanneer inactief"/>
+  <translation tag="Tips show while idle" nl="Tips zichtbaar wanneer inactief"/>
   <translation tag="Title" nl="Titel"/>
   <translation tag="To make videos, run this on your printer via SSH:" nl="Voer dit via SSH op je printer uit om video&apos;s te maken:"/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." nl="Om filament toe te wijzen, herschrijft HelixScreen het printbestand vóór het printen. De Moonraker van deze printer is te oud voor de HelixPrint-plug-in om daarna de oorspronkelijke bestandsnaam te herstellen, dus de voltooide print staat onder de herschreven naam. Filamenttoewijzing zelf werkt normaal."/>
@@ -6576,6 +6589,7 @@
   <translation tag="You, about {} min" nl="Jij, ca. {} min"/>
   <translation tag="You: about {} min at the start, then it runs on its own" nl="Jij: ca. {} min aan het begin, daarna loopt het vanzelf"/>
   <translation tag="Your PID values are kept. You can switch back here any time." nl="Je PID-waarden blijven bewaard. Je kunt hier altijd terugschakelen."/>
+  <translation tag="Your arrangement on this page is replaced. Widget settings stay." nl="Je indeling van deze pagina wordt vervangen. Widgetinstellingen blijven behouden."/>
   <translation tag="Your completed prints will appear here" nl="Je voltooide prints verschijnen hier"/>
   <translation tag="Your filament system" nl="Je filamentsysteem"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." nl="Je bestand vraagt buitenwanden op {0:.0f} mm/s. Deze printer trilde het hardst op {1:.0f}-{2:.0f} mm/s bij de laatste verticale-artefactencheck, wat fijne verticale lijnen op wanden langs X of Y kan geven. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>

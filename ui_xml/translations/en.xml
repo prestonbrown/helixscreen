@@ -684,6 +684,7 @@
   <translation tag="Beta" en="Beta"/>
   <translation tag="Beta features: OFF" en="Beta features: OFF"/>
   <translation tag="Beta features: ON" en="Beta features: ON"/>
+  <translation tag="Big and calm" en="Big and calm"/>
   <translation tag="Big steps first, then 0.01." en="Big steps first, then 0.01."/>
   <translation tag="Big steps first, then 0.01. Never force the nozzle into the bed." en="Big steps first, then 0.01. Never force the nozzle into the bed."/>
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." en="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed."/>
@@ -1809,6 +1810,7 @@
   <translation tag="Every tool&apos;s offsets are measured again and replace the current ones. Save afterwards to keep the result." en="Every tool&apos;s offsets are measured again and replace the current ones. Save afterwards to keep the result."/>
   <translation tag="Every toolhead reads as docked." en="Every toolhead reads as docked."/>
   <translation tag="Every unit keeps its filament gripped" en="Every unit keeps its filament gripped"/>
+  <translation tag="Everything at hand" en="Everything at hand"/>
   <translation tag="Everything else was saved. Change them in Spoolman." en="Everything else was saved. Change them in Spoolman."/>
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" en="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" en="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /"/>
@@ -2141,6 +2143,7 @@
   <translation tag="File not found: {}" en="File not found: {}"/>
   <translation tag="Filename" en="Filename"/>
   <translation tag="Files" en="Files"/>
+  <translation tag="Fill it yourself" en="Fill it yourself"/>
   <translation tag="Filter" en="Filter"/>
   <translation tag="Filter Fan" en="Filter Fan"/>
   <translation tag="Find the filament cutter&apos;s position" en="Find the filament cutter&apos;s position"/>
@@ -2283,6 +2286,7 @@
   <translation tag="Give a material your slicer sends its own offset" en="Give a material your slicer sends its own offset"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." en="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper."/>
   <translation tag="Give each home screen widget its own card" en="Give each home screen widget its own card"/>
+  <translation tag="Glance" en="Glance"/>
   <translation tag="Glass" en="Glass"/>
   <translation tag="Glass Effects" en="Glass Effects"/>
   <translation tag="Global" en="Global"/>
@@ -2291,7 +2295,10 @@
   <translation tag="Good" en="Good"/>
   <translation tag="Good Accuracy" en="Good Accuracy"/>
   <translation tag="Good Enough" en="Good Enough"/>
+  <translation tag="Good afternoon" en="Good afternoon"/>
+  <translation tag="Good evening" en="Good evening"/>
   <translation tag="Good match" en="Good match"/>
+  <translation tag="Good morning" en="Good morning"/>
   <translation tag="Got it" en="Got it"/>
   <translation tag="Gradient" en="Gradient"/>
   <translation tag="Gray" en="Gray"/>
@@ -3773,6 +3780,7 @@
   <translation tag="PRINTING" en="PRINTING"/>
   <translation tag="PROBE SENSORS" en="PROBE SENSORS"/>
   <translation tag="PTFE tube connection loose" en="PTFE tube connection loose"/>
+  <translation tag="Page Layout" en="Page Layout"/>
   <translation tag="Pair" en="Pair"/>
   <translation tag="Pair Bluetooth Printer" en="Pair Bluetooth Printer"/>
   <translation tag="Pair Bluetooth Scanner" en="Pair Bluetooth Scanner"/>
@@ -4133,6 +4141,7 @@
   <translation tag="Prints Trend" en="Prints Trend"/>
   <translation tag="Prints on its own, about {}" en="Prints on its own, about {}"/>
   <translation tag="Private:" en="Private:"/>
+  <translation tag="Pro" en="Pro"/>
   <translation tag="Probe" en="Probe"/>
   <translation tag="Probe Accuracy Failed" en="Probe Accuracy Failed"/>
   <translation tag="Probe Accuracy Test" en="Probe Accuracy Test"/>
@@ -4391,6 +4400,7 @@
   <translation tag="Replace a worn nozzle or hotend" en="Replace a worn nozzle or hotend"/>
   <translation tag="Replace the chamber air filter" en="Replace the chamber air filter"/>
   <translation tag="Replace the filter element." en="Replace the filter element."/>
+  <translation tag="Replace this page?" en="Replace this page?"/>
   <translation tag="Replay Welcome Tour" en="Replay Welcome Tour"/>
   <translation tag="Replenish ignores color" en="Replenish ignores color"/>
   <translation tag="Replenishing filament..." en="Replenishing filament..."/>
@@ -5465,6 +5475,7 @@
   <translation tag="The dryer is not answering. Set up ff-vds: {}" en="The dryer is not answering. Set up ff-vds: {}"/>
   <translation tag="The dryer&apos;s spools could not be saved" en="The dryer&apos;s spools could not be saved"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." en="The emergency stop was pressed on a screen or in a web interface, and the printer shut down."/>
+  <translation tag="The everyday screen" en="The everyday screen"/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." en="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" en="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend"/>
   <translation tag="The extruder is pulling but the feeder is not turning: the filament is tangled or stuck between the spool and the head." en="The extruder is pulling but the feeder is not turning: the filament is tangled or stuck between the spool and the head."/>
@@ -6023,6 +6034,8 @@
   <translation tag="Tips" en="Tips"/>
   <translation tag="Tips database format error" en="Tips database format error"/>
   <translation tag="Tips database not found" en="Tips database not found"/>
+  <translation tag="Tips hidden while idle" en="Tips hidden while idle"/>
+  <translation tag="Tips show while idle" en="Tips show while idle"/>
   <translation tag="Title" en="Title"/>
   <translation tag="To make videos, run this on your printer via SSH:" en="To make videos, run this on your printer via SSH:"/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." en="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally."/>
@@ -6576,6 +6589,7 @@
   <translation tag="You, about {} min" en="You, about {} min"/>
   <translation tag="You: about {} min at the start, then it runs on its own" en="You: about {} min at the start, then it runs on its own"/>
   <translation tag="Your PID values are kept. You can switch back here any time." en="Your PID values are kept. You can switch back here any time."/>
+  <translation tag="Your arrangement on this page is replaced. Widget settings stay." en="Your arrangement on this page is replaced. Widget settings stay."/>
   <translation tag="Your completed prints will appear here" en="Your completed prints will appear here"/>
   <translation tag="Your filament system" en="Your filament system"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." en="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>

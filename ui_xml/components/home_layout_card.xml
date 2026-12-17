@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- One choice in the home layout picker: a map of the template's tiles as
+     they land on this screen, its name and a line about it. The whole card is
+     the tap target; it is checked while home_layout_choice equals `value`.
+     HomePanel fills `layout_map` with one home_layout_map_tile per tile. -->
+<component>
+  <api>
+    <prop name="value" type="string" default="0"/>
+    <prop name="label" type="string" default=""/>
+    <prop name="label_tag" type="string" default=""/>
+    <prop name="description" type="string" default=""/>
+    <prop name="description_tag" type="string" default=""/>
+  </api>
+  <view extends="lv_obj"
+        width="0" height="content" flex_grow="1" flex_flow="column" style_flex_cross_place="center"
+        style_pad_all="#space_sm" style_pad_gap="#space_xs" style_radius="#border_radius" state_trickle="true"
+        scrollable="false">
+    <style name="styles.chip_idle"/>
+    <style name="styles.chip_active" selector="checked"/>
+    <style name="styles.press_dim" selector="pressed"/>
+    <event_cb trigger="clicked" callback="on_home_layout_chosen" user_data="$value"/>
+    <lv_obj name="layout_map"
+            width="100%" height="content" style_pad_all="0" style_pad_row="#space_xxs" style_pad_column="#space_xxs"
+            style_bg_opa="0" style_border_width="0" scrollable="false" clickable="false" event_bubble="true"/>
+    <text_body name="layout_card_name"
+               width="100%" text="$label" translation_tag="$label_tag" style_text_align="center" long_mode="dots"
+               clickable="false" event_bubble="true"/>
+    <text_small name="layout_card_line"
+                width="100%" text="$description" translation_tag="$description_tag" style_text_align="center"
+                style_text_color="#text_muted" style_text_color-checked="#text" long_mode="wrap" clickable="false"
+                event_bubble="true"/>
+    <bind_state_if_eq subject="home_layout_choice" state="checked" ref_value="$value"/>
+  </view>
+</component>

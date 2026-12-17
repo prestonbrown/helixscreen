@@ -684,6 +684,7 @@
   <translation tag="Beta" es="Beta"/>
   <translation tag="Beta features: OFF" es="Funciones Beta: OFF"/>
   <translation tag="Beta features: ON" es="Funciones Beta: ON"/>
+  <translation tag="Big and calm" es="Grande y tranquilo"/>
   <translation tag="Big steps first, then 0.01." es="Primero pasos grandes, luego 0.01."/>
   <translation tag="Big steps first, then 0.01. Never force the nozzle into the bed." es="Primero pasos grandes, luego 0.01. Nunca fuerces la boquilla contra la cama."/>
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." es="Pasos grandes hasta que el papel roce por primera vez, luego 0.01. Nunca fuerces la boquilla contra la cama."/>
@@ -1809,6 +1810,7 @@
   <translation tag="Every tool&apos;s offsets are measured again and replace the current ones. Save afterwards to keep the result." es="Los offsets de todas las herramientas se miden de nuevo y reemplazan a los actuales. Guarda después para conservar el resultado."/>
   <translation tag="Every toolhead reads as docked." es="Todos los cabezales figuran en su base."/>
   <translation tag="Every unit keeps its filament gripped" es="Cada unidad mantiene sujeto su filamento"/>
+  <translation tag="Everything at hand" es="Todo a mano"/>
   <translation tag="Everything else was saved. Change them in Spoolman." es="Todo lo demás se guardó. Cámbielos en Spoolman."/>
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" es="Todo lo demás se guardó. Renombre el material con una sola palabra usando letras, dígitos y + - _ . ( ) /"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" es="Todo lo demás se guardó. Renombre el material usando letras, dígitos, espacios y + - _ . ( ) /"/>
@@ -2141,6 +2143,7 @@
   <translation tag="File not found: {}" es="Archivo no encontrado: {}"/>
   <translation tag="Filename" es="Nombre de Archivo"/>
   <translation tag="Files" es="Archivos"/>
+  <translation tag="Fill it yourself" es="Llénala tú"/>
   <translation tag="Filter" es="Filtro"/>
   <translation tag="Filter Fan" es="Ventilador de filtro"/>
   <translation tag="Find the filament cutter&apos;s position" es="Localiza la posición del cortador de filamento"/>
@@ -2283,6 +2286,7 @@
   <translation tag="Give a material your slicer sends its own offset" es="Da su propio offset a un material que envía tu slicer"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." es="Asigna a cada función su propio pin y comprueba su ortografía con la configuración de ejemplo de la placa, y reinicia Klipper."/>
   <translation tag="Give each home screen widget its own card" es="Dar a cada widget de la pantalla de inicio su propia tarjeta"/>
+  <translation tag="Glance" es="Vistazo"/>
   <translation tag="Glass" es="Cristal"/>
   <translation tag="Glass Effects" es="Efectos de Cristal"/>
   <translation tag="Global" es="Global"/>
@@ -2291,7 +2295,10 @@
   <translation tag="Good" es="Bueno"/>
   <translation tag="Good Accuracy" es="Buena Precisión"/>
   <translation tag="Good Enough" es="Suficiente"/>
+  <translation tag="Good afternoon" es="Buenas tardes"/>
+  <translation tag="Good evening" es="Buenas noches"/>
   <translation tag="Good match" es="Buena coincidencia"/>
+  <translation tag="Good morning" es="Buenos días"/>
   <translation tag="Got it" es="Entendido"/>
   <translation tag="Gradient" es="Degradado"/>
   <translation tag="Gray" es="Gris"/>
@@ -3773,6 +3780,7 @@
   <translation tag="PRINTING" es="IMPRESIÓN"/>
   <translation tag="PROBE SENSORS" es="SENSORES DE SONDA"/>
   <translation tag="PTFE tube connection loose" es="La conexión del tubo PTFE está floja"/>
+  <translation tag="Page Layout" es="Diseño de página"/>
   <translation tag="Pair" es="Emparejar"/>
   <translation tag="Pair Bluetooth Printer" es="Emparejar Impresora Bluetooth"/>
   <translation tag="Pair Bluetooth Scanner" es="Emparejar Escáner Bluetooth"/>
@@ -4133,6 +4141,7 @@
   <translation tag="Prints Trend" es="Tendencia de Impresiones"/>
   <translation tag="Prints on its own, about {}" es="Imprime solo, unos {}"/>
   <translation tag="Private:" es="Privado:"/>
+  <translation tag="Pro" es="Pro"/>
   <translation tag="Probe" es="Sonda"/>
   <translation tag="Probe Accuracy Failed" es="Prueba de Precisión de Sonda Fallida"/>
   <translation tag="Probe Accuracy Test" es="Prueba de Precisión de Sonda"/>
@@ -4391,6 +4400,7 @@
   <translation tag="Replace a worn nozzle or hotend" es="Cambiar boquilla o hotend gastado"/>
   <translation tag="Replace the chamber air filter" es="Cambiar el filtro de aire de la cámara"/>
   <translation tag="Replace the filter element." es="Cambia el elemento filtrante."/>
+  <translation tag="Replace this page?" es="¿Reemplazar esta página?"/>
   <translation tag="Replay Welcome Tour" es="Repetir Tour de Bienvenida"/>
   <translation tag="Replenish ignores color" es="El rellenado ignora el color"/>
   <translation tag="Replenishing filament..." es="Rellenando filamento..."/>
@@ -5465,6 +5475,7 @@
   <translation tag="The dryer is not answering. Set up ff-vds: {}" es="El secador no responde. Configura ff-vds: {}"/>
   <translation tag="The dryer&apos;s spools could not be saved" es="No se pudieron guardar las bobinas del secador"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." es="Se pulsó la parada de emergencia en una pantalla o en una interfaz web, y la impresora se apagó."/>
+  <translation tag="The everyday screen" es="La pantalla de cada día"/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." es="No se encontró el punto exacto de parada. La impresión se reanuda al inicio de la siguiente capa y omite el resto de esta."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" es="El extrusor no puede tirar con suavidad. Revise la bobina por si hay enredos o nudos, y el tubo PTFE por si tiene una curva pronunciada"/>
   <translation tag="The extruder is pulling but the feeder is not turning: the filament is tangled or stuck between the spool and the head." es="El extrusor tira pero el alimentador no gira: el filamento está enredado o atascado entre la bobina y el cabezal."/>
@@ -6023,6 +6034,8 @@
   <translation tag="Tips" es="Consejos"/>
   <translation tag="Tips database format error" es="Error de formato de la base de datos de consejos"/>
   <translation tag="Tips database not found" es="Base de datos de consejos no encontrada"/>
+  <translation tag="Tips hidden while idle" es="Consejos ocultos en inactivo"/>
+  <translation tag="Tips show while idle" es="Consejos visibles en inactivo"/>
   <translation tag="Title" es="Título"/>
   <translation tag="To make videos, run this on your printer via SSH:" es="Para crear vídeos, ejecuta esto en tu impresora por SSH:"/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." es="Para mapear el filamento, HelixScreen reescribe el archivo de impresión antes de imprimirlo. El Moonraker de esta impresora es demasiado antiguo para que el plugin HelixPrint restaure después el nombre de archivo original, por lo que el trabajo terminado aparece con el nombre reescrito. El mapeo de filamento en sí funciona con normalidad."/>
@@ -6576,6 +6589,7 @@
   <translation tag="You, about {} min" es="Tú, unos {} min"/>
   <translation tag="You: about {} min at the start, then it runs on its own" es="Tú: unos {} min al principio, luego se ejecuta solo"/>
   <translation tag="Your PID values are kept. You can switch back here any time." es="Tus valores PID se conservan. Puedes volver aquí cuando quieras."/>
+  <translation tag="Your arrangement on this page is replaced. Widget settings stay." es="Se reemplaza tu disposición de esta página. Los ajustes de los widgets se conservan."/>
   <translation tag="Your completed prints will appear here" es="Sus impresiones completadas aparecerán aquí"/>
   <translation tag="Your filament system" es="Tu sistema de filamento"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." es="Tu archivo pide paredes exteriores a {0:.0f} mm/s. Esta impresora vibró más a {1:.0f}-{2:.0f} mm/s en su última Comprobación de artefactos verticales, lo que puede marcar finas líneas verticales en las paredes a lo largo de X o Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>

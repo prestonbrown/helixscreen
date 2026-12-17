@@ -95,11 +95,9 @@ PrinterImageChange classify_printer_image_change(const PrinterImageStamp& shown,
     return PrinterImageChange::None;
 }
 
-int printer_image_padding_px(int colspan, int rowspan, int base_px, int step_px) {
-    constexpr int kUnpaddedCells = 2;
-    const int extra_cells =
-        std::max(0, std::min(colspan, rowspan) / GridLayout::TRACKS_PER_CELL - kUnpaddedCells);
-    return base_px + extra_cells * step_px;
+int printer_image_padding_px(int width_px, int height_px, int base_px) {
+    constexpr int kMarginPercent = 6;
+    return std::max(base_px, std::min(width_px, height_px) * kMarginPercent / 100);
 }
 
 } // namespace ui
@@ -800,14 +798,12 @@ void PrinterImageWidget::update_callouts() {
         schedule_callout_layout();
 }
 
-void PrinterImageWidget::on_size_changed(int colspan, int rowspan, int /*width_px*/,
-                                         int /*height_px*/) {
+void PrinterImageWidget::on_size_changed(int colspan, int rowspan, int width_px, int height_px) {
     callout_colspan_ = colspan;
     callout_rowspan_ = rowspan;
     if (lv_obj_t* container =
             widget_obj_ ? lv_obj_find_by_name(widget_obj_, "printer_container") : nullptr) {
-        const int pad = helix::ui::printer_image_padding_px(colspan, rowspan,
-                                                            theme_manager_get_spacing("space_sm"),
+        const int pad = helix::ui::printer_image_padding_px(width_px, height_px,
                                                             theme_manager_get_spacing("space_md"));
         // DECLARATIVE_OK: padding computed from the granted span
         lv_obj_set_style_pad_all(container, pad, LV_PART_MAIN);

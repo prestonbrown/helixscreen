@@ -684,6 +684,7 @@
   <translation tag="Beta" ko="베타"/>
   <translation tag="Beta features: OFF" ko="베타 기능: 꺼짐"/>
   <translation tag="Beta features: ON" ko="베타 기능: 켜짐"/>
+  <translation tag="Big and calm" ko="크고 차분하게"/>
   <translation tag="Big steps first, then 0.01." ko="처음에는 큰 단위로, 그다음 0.01 단위로 조절하세요."/>
   <translation tag="Big steps first, then 0.01. Never force the nozzle into the bed." ko="처음에는 큰 단위로, 그다음 0.01 단위로 조절하세요. 노즐이 베드에 강하게 닿지 않도록 주의하세요."/>
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." ko="종이가 처음 긁힐 때까지 큰 단위로 이동한 후 0.01 단위로 조절하세요. 노즐이 베드에 강하게 닿지 않도록 주의하세요."/>
@@ -1809,6 +1810,7 @@
   <translation tag="Every tool&apos;s offsets are measured again and replace the current ones. Save afterwards to keep the result." ko="모든 툴의 오프셋을 다시 측정하여 현재 값을 대체합니다. 결과를 유지하려면 완료 후 저장하세요."/>
   <translation tag="Every toolhead reads as docked." ko="모든 툴헤드가 도킹된 것으로 인식됩니다."/>
   <translation tag="Every unit keeps its filament gripped" ko="모든 유닛이 필라멘트를 고정 상태로 유지합니다"/>
+  <translation tag="Everything at hand" ko="모든 것을 한곳에"/>
   <translation tag="Everything else was saved. Change them in Spoolman." ko="나머지 항목은 저장되었습니다. 해당 항목은 Spoolman에서 변경하세요."/>
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" ko="나머지 항목은 저장되었습니다. 공백 없이 영문자, 숫자 및 + - _ . ( ) / 만 사용하여 재질 이름을 한 단어로 변경하세요"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" ko="나머지 항목은 저장되었습니다. 영문자, 숫자, 공백 및 + - _ . ( ) / 만 사용하여 재질 이름을 변경하세요"/>
@@ -2141,6 +2143,7 @@
   <translation tag="File not found: {}" ko="파일을 찾을 수 없음: {}"/>
   <translation tag="Filename" ko="파일 이름"/>
   <translation tag="Files" ko="파일"/>
+  <translation tag="Fill it yourself" ko="직접 채우기"/>
   <translation tag="Filter" ko="필터"/>
   <translation tag="Filter Fan" ko="필터 팬"/>
   <translation tag="Find the filament cutter&apos;s position" ko="필라멘트 커터 위치 찾기"/>
@@ -2283,6 +2286,7 @@
   <translation tag="Give a material your slicer sends its own offset" ko="슬라이서에서 전송하는 재질별로 개별 오프셋 지정"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." ko="각 기능에 고유한 핀을 지정하고 보드의 샘플 구성과 철자가 일치하는지 확인한 후 Klipper를 재시작하세요."/>
   <translation tag="Give each home screen widget its own card" ko="각 홈 화면 위젯을 개별 카드로 표시"/>
+  <translation tag="Glance" ko="한눈에"/>
   <translation tag="Glass" ko="글래스"/>
   <translation tag="Glass Effects" ko="글래스 효과"/>
   <translation tag="Global" ko="전역"/>
@@ -2291,7 +2295,10 @@
   <translation tag="Good" ko="양호"/>
   <translation tag="Good Accuracy" ko="양호한 정확도"/>
   <translation tag="Good Enough" ko="적정 수준"/>
+  <translation tag="Good afternoon" ko="좋은 오후입니다"/>
+  <translation tag="Good evening" ko="좋은 저녁입니다"/>
   <translation tag="Good match" ko="양호한 일치"/>
+  <translation tag="Good morning" ko="좋은 아침입니다"/>
   <translation tag="Got it" ko="확인"/>
   <translation tag="Gradient" ko="그라데이션"/>
   <translation tag="Gray" ko="회색"/>
@@ -3773,6 +3780,7 @@
   <translation tag="PRINTING" ko="출력 중"/>
   <translation tag="PROBE SENSORS" ko="프로브 센서"/>
   <translation tag="PTFE tube connection loose" ko="PTFE 튜브 연결이 헐거워졌습니다"/>
+  <translation tag="Page Layout" ko="페이지 레이아웃"/>
   <translation tag="Pair" ko="페어링"/>
   <translation tag="Pair Bluetooth Printer" ko="Bluetooth 프린터 페어링"/>
   <translation tag="Pair Bluetooth Scanner" ko="Bluetooth 스캐너 페어링"/>
@@ -4133,6 +4141,7 @@
   <translation tag="Prints Trend" ko="출력 추이"/>
   <translation tag="Prints on its own, about {}" ko="자동으로 출력됩니다 (약 {})"/>
   <translation tag="Private:" ko="비공개:"/>
+  <translation tag="Pro" ko="Pro"/>
   <translation tag="Probe" ko="프로브"/>
   <translation tag="Probe Accuracy Failed" ko="프로브 정확도 테스트 실패"/>
   <translation tag="Probe Accuracy Test" ko="프로브 정확도 테스트"/>
@@ -4391,6 +4400,7 @@
   <translation tag="Replace a worn nozzle or hotend" ko="마모된 노즐 또는 핫엔드 교체"/>
   <translation tag="Replace the chamber air filter" ko="챔버 공기 필터 교체"/>
   <translation tag="Replace the filter element." ko="필터 엘리먼트를 교체하세요."/>
+  <translation tag="Replace this page?" ko="이 페이지를 바꿀까요?"/>
   <translation tag="Replay Welcome Tour" ko="환영 둘러보기 다시 보기"/>
   <translation tag="Replenish ignores color" ko="자동 보충 시 색상 무시"/>
   <translation tag="Replenishing filament..." ko="필라멘트 보충 중..."/>
@@ -5465,6 +5475,7 @@
   <translation tag="The dryer is not answering. Set up ff-vds: {}" ko="건조기가 응답하지 않습니다. ff-vds를 설정하세요: {}"/>
   <translation tag="The dryer&apos;s spools could not be saved" ko="건조기의 스풀을 저장하지 못했습니다"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." ko="화면 또는 웹 인터페이스에서 비상 정지가 눌려 프린터가 셧다운되었습니다."/>
+  <translation tag="The everyday screen" ko="일상용 화면"/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." ko="정확한 중단 지점을 찾을 수 없습니다. 현재 레이어의 나머지 부분을 건너뛰고 다음 레이어 시작 지점에서 출력을 재개합니다."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" ko="익스트루더가 필라멘트를 원활하게 당기지 못합니다. 스풀 엉킴이나 매듭, PTFE 튜브의 심한 꺾임을 확인하세요"/>
   <translation tag="The extruder is pulling but the feeder is not turning: the filament is tangled or stuck between the spool and the head." ko="익스트루더는 당기고 있지만 피더가 회전하지 않습니다: 스풀과 헤드 사이에서 필라멘트가 엉켰거나 걸렸습니다."/>
@@ -6023,6 +6034,8 @@
   <translation tag="Tips" ko="팁"/>
   <translation tag="Tips database format error" ko="팁 데이터베이스 형식 오류"/>
   <translation tag="Tips database not found" ko="팁 데이터베이스를 찾을 수 없음"/>
+  <translation tag="Tips hidden while idle" ko="대기 중 팁 숨김"/>
+  <translation tag="Tips show while idle" ko="대기 중 팁 표시"/>
   <translation tag="Title" ko="제목"/>
   <translation tag="To make videos, run this on your printer via SSH:" ko="동영상을 생성하려면 프린터에서 SSH로 다음 명령을 실행하세요:"/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." ko="필라멘트 매핑을 적용하기 위해 HelixScreen이 출력 전 작업 파일을 다시 씁니다. 이 프린터의 Moonraker 버전이 오래되어 HelixPrint 플러그인이 완료 후 원래 파일 이름을 복원할 수 없으므로 완료된 작업이 변경된 이름으로 표시됩니다. 필라멘트 매핑 기능 자체는 정상 작동합니다."/>
@@ -6576,6 +6589,7 @@
   <translation tag="You, about {} min" ko="사용자 조작 약 {}분"/>
   <translation tag="You: about {} min at the start, then it runs on its own" ko="사용자 조작: 시작 시 약 {}분, 이후 자동 진행"/>
   <translation tag="Your PID values are kept. You can switch back here any time." ko="기존 PID 값은 유지되며 언제든지 여기에서 다시 전환할 수 있습니다."/>
+  <translation tag="Your arrangement on this page is replaced. Widget settings stay." ko="이 페이지의 배치가 바뀝니다. 위젯 설정은 유지됩니다."/>
   <translation tag="Your completed prints will appear here" ko="완료된 출력물이 여기에 표시됩니다"/>
   <translation tag="Your filament system" ko="필라멘트 시스템"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." ko="파일의 외벽 속도가 {0:.0f} mm/s로 설정되어 있습니다. 최근 세로 줄무늬(VFA) 점검에서 이 프린터는 {1:.0f}~{2:.0f} mm/s 구간에서 진동이 가장 심했으며, 이로 인해 X 또는 Y축 벽면에 미세한 세로 줄무늬가 생길 수 있습니다. {3} (Orca: 외벽 속도, PrusaSlicer: 외부 외곽선)."/>

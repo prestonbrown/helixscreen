@@ -20,6 +20,7 @@
 #include "lvgl/lvgl.h"
 #include "lvgl/src/core/lv_obj_private.h"       // obj->styles: LVGL has no style iterator
 #include "lvgl/src/core/lv_obj_style_private.h" // _lv_obj_style_t fields
+#include "panel_widget_size.h"
 #include "sound_manager.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
@@ -871,11 +872,47 @@ StyleRole button_variant_role(const char* variant, bool solid) {
  * @param attrs XML attributes
  * @return Created button object
  */
+namespace {
+
+/**
+ * The theme's button padding (LVGL's PAD_SMALL, about 9px a side at 480x272) leaves a
+ * 24-26px micro button too little room for its 18px icon, so at the micro breakpoint every
+ * ui_button takes micro_button_pad_ver instead. It is a shared style added when the button
+ * is created, ahead of its XML styles, so a <style> or style_pad_* on the button still
+ * wins; at every other breakpoint it is empty and the theme's padding stands.
+ */
+lv_style_t* micro_button_pad_style() {
+    static lv_style_t style;
+    static bool initialized = false;
+    if (!initialized) {
+        lv_style_init(&style);
+        initialized = true;
+    }
+    const bool micro = helix::widget_size::current_breakpoint() == UiBreakpoint::Micro;
+    lv_style_value_t current{};
+    const bool has = lv_style_get_prop(&style, LV_STYLE_PAD_TOP, &current) == LV_STYLE_RES_FOUND;
+    if (micro) {
+        const auto pad = static_cast<int32_t>(theme_manager_get_spacing("micro_button_pad_ver"));
+        if (!has || current.num != pad) {
+            lv_style_set_pad_ver(&style, pad);
+            lv_obj_report_style_change(&style);
+        }
+    } else if (has) {
+        lv_style_remove_prop(&style, LV_STYLE_PAD_TOP);
+        lv_style_remove_prop(&style, LV_STYLE_PAD_BOTTOM);
+        lv_obj_report_style_change(&style);
+    }
+    return &style;
+}
+
+} // namespace
+
 void* ui_button_create(lv_xml_parser_state_t* state, const char** attrs) {
     lv_obj_t* parent = static_cast<lv_obj_t*>(lv_xml_state_get_parent(state));
 
     lv_obj_t* btn = lv_button_create(parent);
     lv_obj_set_height(btn, theme_manager_get_spacing("button_height"));
+    lv_obj_add_style(btn, micro_button_pad_style(), LV_PART_MAIN);
 
     // If focusable="false", remove from default input group
     // This prevents keyboard Tab navigation focus (and focus ring)

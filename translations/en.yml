@@ -726,6 +726,7 @@ translations:
   Beta: Beta
   'Beta features: OFF': 'Beta features: OFF'
   'Beta features: ON': 'Beta features: ON'
+  Big and calm: Big and calm
   Big steps first, then 0.01.: Big steps first, then 0.01.
   Big steps first, then 0.01. Never force the nozzle into the bed.: Big steps first, then 0.01. Never force the nozzle into the bed.
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.
@@ -1907,6 +1908,7 @@ translations:
   Every extruder's temperature at once: Every extruder's temperature at once
   Every toolhead reads as docked.: Every toolhead reads as docked.
   Every unit keeps its filament gripped: Every unit keeps its filament gripped
+  Everything at hand: Everything at hand
   Everything else was saved. Change them in Spoolman.: Everything else was saved. Change them in Spoolman.
   Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /
@@ -2247,6 +2249,7 @@ translations:
   'File not found: {}': 'File not found: {}'
   Filename: Filename
   Files: Files
+  Fill it yourself: Fill it yourself
   Filter: Filter
   Filter Fan: Filter Fan
   Find the print speeds that shake the printer: Find the print speeds that shake the printer
@@ -2389,6 +2392,7 @@ translations:
   Give a material your slicer sends its own offset: Give a material your slicer sends its own offset
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.
   Give each home screen widget its own card: Give each home screen widget its own card
+  Glance: Glance
   Glass: Glass
   Glass Effects: Glass Effects
   Global: Global
@@ -2397,7 +2401,10 @@ translations:
   Good: Good
   Good Accuracy: Good Accuracy
   Good Enough: Good Enough
+  Good afternoon: Good afternoon
+  Good evening: Good evening
   Good match: Good match
+  Good morning: Good morning
   Got it: Got it
   Gradient: Gradient
   Gray: Gray
@@ -3894,6 +3901,7 @@ translations:
   PRINTING: PRINTING
   PROBE SENSORS: PROBE SENSORS
   PTFE tube connection loose: PTFE tube connection loose
+  Page Layout: Page Layout
   Pair: Pair
   Pair Bluetooth Printer: Pair Bluetooth Printer
   Pair Bluetooth Scanner: Pair Bluetooth Scanner
@@ -4254,6 +4262,7 @@ translations:
   Prints Trend: Prints Trend
   Prints on its own, about {}: Prints on its own, about {}
   'Private:': 'Private:'
+  Pro: Pro
   Probe: Probe
   Probe Accuracy Failed: Probe Accuracy Failed
   Probe Accuracy Test: Probe Accuracy Test
@@ -4516,6 +4525,7 @@ translations:
   Replace a worn nozzle or hotend: Replace a worn nozzle or hotend
   Replace the chamber air filter: Replace the chamber air filter
   Replace the filter element.: Replace the filter element.
+  Replace this page?: Replace this page?
   Replay Welcome Tour: Replay Welcome Tour
   Replenish ignores color: Replenish ignores color
   'Replenishing filament...': 'Replenishing filament...'
@@ -5616,6 +5626,7 @@ translations:
   The dryer is no longer reported by the printer.: The dryer is no longer reported by the printer.
   'The dryer is not answering. Set up ff-vds: {}': 'The dryer is not answering. Set up ff-vds: {}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: The emergency stop was pressed on a screen or in a web interface, and the printer shut down.
+  The everyday screen: The everyday screen
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend: The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend
@@ -6230,6 +6241,8 @@ translations:
   Tips: Tips
   Tips database format error: Tips database format error
   Tips database not found: Tips database not found
+  Tips hidden while idle: Tips hidden while idle
+  Tips show while idle: Tips show while idle
   Title: Title
   'To make videos, run this on your printer via SSH:': 'To make videos, run this on your printer via SSH:'
   ? To map filament, HelixScreen rewrites the job file before printing it. This printer's Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally.
@@ -6777,6 +6790,7 @@ translations:
   You, about {} min: You, about {} min
   'You: about {} min at the start, then it runs on its own': 'You: about {} min at the start, then it runs on its own'
   Your PID values are kept. You can switch back here any time.: Your PID values are kept. You can switch back here any time.
+  Your arrangement on this page is replaced. Widget settings stay.: Your arrangement on this page is replaced. Widget settings stay.
   Your completed prints will appear here: Your completed prints will appear here
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
