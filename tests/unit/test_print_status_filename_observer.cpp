@@ -29,6 +29,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/print_status_panel_test_access.h"
 #include "../test_helpers/update_queue_test_access.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 
 #include <memory>
@@ -162,4 +163,16 @@ TEST_CASE_METHOD(FilenameObserverFixture,
     state().print_state().set_print_thumbnail("Cube_PLA_4m42s.gcode.3mf", kThumbB);
     drain();
     CHECK(Access::displayed_src(panel()) == kThumbB);
+}
+
+TEST_CASE_METHOD(FilenameObserverFixture,
+                 "Filename observer: a QIDI resume named relative to printer_data shows the "
+                 "gcodes file's thumbnail",
+                 "[print_status][thumbnail][2342]") {
+    helix::PrinterDiscovery qidi;
+    qidi.parse_objects(json::array({"gcode_macro DETECT_INTERRUPTION", "save_variables"}));
+    state().set_hardware(qidi);
+    report_filename(".cache/Disc PETG.gcode");
+
+    CHECK(state().print_state().get_effective_print_filename() == "Disc PETG.gcode");
 }

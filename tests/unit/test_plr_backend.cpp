@@ -305,14 +305,81 @@ TEST_CASE("plr_gcodes_relative_name: keeps subdirectories", "[plr][backend]") {
             "gcodes/a.gcode");
 }
 
-TEST_CASE("plr_gcodes_relative_name: a QIDI cache copy names its gcodes file",
-          "[plr][backend][2342]") {
+namespace {
+
+helix::PrinterDiscovery qidi_q2_hw() {
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(json::array({"gcode_macro DETECT_INTERRUPTION", "save_variables"}));
+    return hw;
+}
+
+helix::PrinterDiscovery plain_hw() {
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(json::array({"gcode_macro START_PRINT", "virtual_sdcard"}));
+    return hw;
+}
+
+} // namespace
+
+TEST_CASE("plr_resumed_job_name: a QIDI job copy names its gcodes file", "[plr][backend][2342]") {
+    const std::string qidi = helix::plr_job_copy_dir(qidi_q2_hw());
     // QIDI's resume reopens its job copy by absolute path, and print_stats names it.
-    REQUIRE(helix::plr_gcodes_relative_name(
-                "/home/qidi/printer_data/.cache/Cube_PLA_4m42s.gcode.3mf") ==
-            "Cube_PLA_4m42s.gcode.3mf");
-    // A print started through QIDI's Moonraker names the copy relative to printer_data.
-    REQUIRE(helix::plr_gcodes_relative_name(".cache/Disc PETG.gcode") == "Disc PETG.gcode");
+    CHECK(helix::plr_resumed_job_name("/home/qidi/printer_data/.cache/Cube_PLA_4m42s.gcode.3mf",
+                                      qidi) == "Cube_PLA_4m42s.gcode.3mf");
+    // Older QIDI firmware names the copy relative to printer_data.
+    CHECK(helix::plr_resumed_job_name(".cache/Disc PETG.gcode", qidi) == "Disc PETG.gcode");
+    // Everything else maps as a gcodes path.
+    CHECK(helix::plr_resumed_job_name("/home/qidi/printer_data/gcodes/sub/a.gcode", qidi) ==
+          "sub/a.gcode");
+}
+
+TEST_CASE("plr_resumed_job_name: a .cache folder on another printer is an ordinary job",
+          "[plr][backend][2342]") {
+    const std::string plain = helix::plr_job_copy_dir(plain_hw());
+    CHECK(helix::plr_resumed_job_name(".cache/a.gcode", plain) == ".cache/a.gcode");
+    // QIDI's absolute copy directory names nothing else, so it maps on any printer.
+    CHECK(helix::plr_resumed_job_name("/home/qidi/printer_data/.cache/a.gcode", plain) ==
+          "a.gcode");
+}
+
+TEST_CASE("plr_resumed_job_name: a copy path that names no file comes back unchanged",
+          "[plr][backend][2342]") {
+    const std::string qidi = helix::plr_job_copy_dir(qidi_q2_hw());
+    for (const char* path :
+         {".cache/", ".cache/x/", ".cache/..", ".cache/.", "/home/qidi/printer_data/.cache/",
+          "/home/qidi/printer_data/.cache/.."}) {
+        CAPTURE(path);
+        CHECK(helix::plr_resumed_job_name(path, qidi) == path);
+    }
+}
+
+TEST_CASE("plr_resumed_job_name: a job resumed from a subfolder names the root file",
+          "[plr][backend][2342]") {
+    // The copy of "sub/part.gcode" is .cache/part.gcode: nothing in it says where it
+    // came from, so a resumed subfolder job takes a same-named root file's identity
+    // (POWER_LOSS_RECOVERY.md).
+    CHECK(helix::plr_resumed_job_name("/home/qidi/printer_data/.cache/part.gcode",
+                                      helix::plr_job_copy_dir(qidi_q2_hw())) == "part.gcode");
+}
+
+TEST_CASE("plr_build_plan: a CREALITY sidecar path never maps as a QIDI job copy",
+          "[plr][backend][creality][2342]") {
+    // The resumed file's name is compared back against the sidecar's file_path, so
+    // the Creality plan sends the sidecar's own gcodes-relative name.
+    CHECK(helix::plr_build_plan(PlrBackendType::CREALITY,
+                                "/usr/data/printer_data/gcodes/.cache/benchy.gcode",
+                                confirmed_detect())
+              .resume_gcode ==
+          "SDCARD_PRINT_FILE FILENAME=\".cache/benchy.gcode\" ISCONTINUEPRINT=1");
+    CHECK(helix::plr_build_plan(PlrBackendType::CREALITY, ".cache/benchy.gcode", confirmed_detect())
+              .resume_gcode ==
+          "SDCARD_PRINT_FILE FILENAME=\".cache/benchy.gcode\" ISCONTINUEPRINT=1");
+}
+
+TEST_CASE("plr_job_copy_dir: only a QIDI printer keeps a relative job copy",
+          "[plr][backend][2342]") {
+    CHECK(helix::plr_job_copy_dir(qidi_q2_hw()) == ".cache/");
+    CHECK(helix::plr_job_copy_dir(plain_hw()).empty());
 }
 
 TEST_CASE("plr_gcodes_relative_name: relative input passes through", "[plr][backend]") {

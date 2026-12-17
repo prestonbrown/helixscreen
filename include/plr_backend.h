@@ -207,21 +207,28 @@ PlrRecoveryPlan plr_build_plan(PlrBackendType backend, const std::string& recove
 /// quote and escape characters), comment/terminator characters and `=` are not.
 bool plr_is_safe_recovery_filename(const std::string& name);
 
-/// The gcodes-relative name of a job that a firmware's power-loss recovery names
-/// by another path. Two shapes reach here:
-/// - Creality's recovery sidecar holds an ABSOLUTE `file_path`, and
-///   `SDCARD_PRINT_FILE` needs it relative to the virtual_sdcard root. Klipper
-///   matches FILENAME against a file list built relative to that root (an
-///   absolute path merely loses its leading `/` and then misses), and on the
-///   resume path the reopened file's absolute name is compared back against the
-///   sidecar's `file_path`: a mismatch discards the recovery data and restarts
-///   the print.
-/// - QIDI resumes from its own copy of the job in printer_data/.cache, so
-///   print_stats names that copy for the rest of the job; the copy keeps the
-///   original's basename (prestonbrown/helixscreen#2342).
-/// An already-relative name, and an absolute path with no recognizable root, is
-/// returned unchanged.
+/// Convert an ABSOLUTE path under the virtual_sdcard root into the name
+/// `SDCARD_PRINT_FILE` expects: relative to that root. Creality's recovery sidecar
+/// holds an absolute `file_path`; Klipper matches FILENAME against a file list
+/// built relative to the root (an absolute path merely loses its leading `/` and
+/// then misses), and on the resume path the reopened file's absolute name is
+/// compared back against the sidecar's `file_path`: a mismatch discards the
+/// recovery data and restarts the print. An already-relative name, and an absolute
+/// path with no recognizable root, is returned unchanged.
 std::string plr_gcodes_relative_name(const std::string& path);
+
+/// Where the detected firmware keeps the copy it resumes a power-loss job from,
+/// relative to printer_data; empty when it keeps none. Pass it to
+/// plr_resumed_job_name().
+std::string plr_job_copy_dir(const PrinterDiscovery& hw);
+
+/// The gcodes-relative name of the job print_stats names, which after a firmware's
+/// power-loss resume can be the firmware's own copy of it (QIDI's printer_data/.cache,
+/// prestonbrown/helixscreen#2342). A copy maps to its basename, so a job resumed
+/// from a subfolder names the root file of the same name. A copy path that names no
+/// file, and anything else plr_gcodes_relative_name() does not map, comes back
+/// unchanged. @p job_copy_dir is plr_job_copy_dir() for the connected printer.
+std::string plr_resumed_job_name(const std::string& path, const std::string& job_copy_dir);
 
 /// Extract `file_path` from the Creality recovery sidecar JSON. Returns an
 /// empty string for malformed input or a missing/non-string key.

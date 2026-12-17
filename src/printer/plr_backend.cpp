@@ -31,12 +31,25 @@ constexpr const char* kGcodeParamBreakers = "\n\r;#*=\"\\";
 /// Path segment that ends the virtual_sdcard root in every Creality image.
 constexpr const char* kGcodesDirMarker = "/gcodes/";
 
-/// Where QIDI's Moonraker copies each job before printing it, as an absolute path and
-/// relative to printer_data. The copy keeps the file's basename
-/// (klippy_apis.py#start_print), and QIDI's power-loss resume reopens it by absolute
-/// path (virtual_sdcard.py#cmd_SDCARD_POWER_OFF_CONTINUES_PINT_FILE).
-constexpr std::array<const char*, 2> kQidiCacheDirs = {"/home/qidi/printer_data/.cache/",
-                                                       ".cache/"};
+/// A firmware that resumes a power-loss job from its own copy of it, so print_stats
+/// names the copy for the rest of the job. The copy keeps the original's basename.
+/// The absolute directory names only that firmware's copy and maps on any printer;
+/// the relative one is too generic to map unless the printer is detected.
+struct PlrJobCopyProvider {
+    const char* name;
+    bool (*detect)(const PrinterDiscovery& hw);
+    const char* absolute_dir;
+    const char* relative_dir;
+};
+
+/// QIDI's Moonraker copies each job into printer_data/.cache before printing it
+/// (klippy_apis.py#start_print), and its power-loss resume reopens that copy by
+/// absolute path (virtual_sdcard.py#cmd_SDCARD_POWER_OFF_CONTINUES_PINT_FILE).
+/// Older firmware names the copy relative to printer_data.
+constexpr std::array<PlrJobCopyProvider, 1> kJobCopyProviders = {{
+    {"QIDI .cache", [](const PrinterDiscovery& hw) { return plr_resume_macro_present(hw); },
+     "/home/qidi/printer_data/.cache/", ".cache/"},
+}};
 
 using json = nlohmann::json;
 
@@ -186,17 +199,44 @@ const PlrProvider* select_provider(const PlrCapabilitySignals& caps) {
 
 } // namespace
 
-std::string plr_gcodes_relative_name(const std::string& path) {
-    // QIDI's job copy: the original sits in the gcodes root under the same name. The
-    // copy flattens folders, so a job from a subfolder maps to a root name that may
-    // not exist; nothing in the copy says where it came from.
-    for (const char* cache : kQidiCacheDirs) {
-        if (path.rfind(cache, 0) == 0) {
-            const std::string rest = path.substr(std::string(cache).size());
-            const size_t slash = rest.rfind('/');
-            return slash == std::string::npos ? rest : rest.substr(slash + 1);
+std::string plr_job_copy_dir(const PrinterDiscovery& hw) {
+    for (const auto& p : kJobCopyProviders) {
+        if (p.detect(hw)) {
+            return p.relative_dir;
         }
     }
+    return {};
+}
+
+namespace {
+
+/// The job a copy in a job-copy directory stands for: its basename, or nothing when
+/// the path names no file.
+std::string job_copy_original(const std::string& path) {
+    // The copy flattens folders, so a job from a subfolder maps to a root name that
+    // may be another file; nothing in the copy says where it came from.
+    const std::string base = path.substr(path.rfind('/') + 1);
+    return base == "." || base == ".." ? std::string() : base;
+}
+
+} // namespace
+
+std::string plr_resumed_job_name(const std::string& path, const std::string& job_copy_dir) {
+    auto in_dir = [&path](const std::string& dir) {
+        return !dir.empty() && path.rfind(dir, 0) == 0;
+    };
+    bool in_copy = in_dir(job_copy_dir);
+    for (const auto& p : kJobCopyProviders) {
+        in_copy = in_copy || in_dir(p.absolute_dir);
+    }
+    if (!in_copy) {
+        return plr_gcodes_relative_name(path);
+    }
+    const std::string original = job_copy_original(path);
+    return original.empty() ? path : original;
+}
+
+std::string plr_gcodes_relative_name(const std::string& path) {
     if (path.empty() || path.front() != '/') {
         return path; // already relative — nothing to strip
     }

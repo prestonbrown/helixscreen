@@ -837,8 +837,12 @@ skips the purge and the mesh, which QIDI's sequence does itself.
 - **The resumed job's name.** QIDI opens `glob(".cache/*")[0]` and passes that path on, so
   history records `/home/qidi/printer_data/.cache/<name>`; the marker is keyed on that
   path. print_stats names the same path for the rest of the job, so the print's identity
-  (thumbnail, metadata) goes through `plr_gcodes_relative_name()`, which maps the copy to
-  `<name>` in the gcodes root.
+  (thumbnail, metadata) goes through `plr_resumed_job_name()`, which maps the copy to
+  `<name>` in the gcodes root. Older firmware names it `.cache/<name>`, mapped only on a
+  printer detected as QIDI (`plr_job_copy_dir()`).
+- **A resumed subfolder job may show the wrong file's details.** The copy keeps only the
+  basename, so a job resumed from `sub/<name>` shows the thumbnail and metadata of a
+  root file also called `<name>`, if there is one.
 
 ### Testing
 
