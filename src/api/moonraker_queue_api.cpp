@@ -23,14 +23,14 @@ helix::JobQueueStatus parse_queue_status(const json& response) {
     status.queue_state = helix::json_util::safe_string(*result, "queue_state", "ready");
     const json* queued_jobs = helix::json_util::find_member(*result, "queued_jobs");
     if (queued_jobs && queued_jobs->is_array()) {
-        for (const auto& job : *queued_jobs) {
+        helix::json_util::for_each_element(*queued_jobs, [&status](const json& job) {
             helix::JobQueueEntry entry;
             entry.job_id = helix::json_util::safe_string(job, "job_id", "");
             entry.filename = helix::json_util::safe_string(job, "filename", "");
             entry.time_added = helix::json_util::safe_double(job, "time_added", 0.0);
             entry.time_in_queue = helix::json_util::safe_double(job, "time_in_queue", 0.0);
             status.queued_jobs.push_back(std::move(entry));
-        }
+        });
     }
     return status;
 }
@@ -47,7 +47,7 @@ void MoonrakerQueueAPI::get_queue_status(StatusCallback on_success, ErrorCallbac
     spdlog::debug("[Moonraker API] Querying job queue status");
 
     client_.send_jsonrpc(
-        "server.job_queue.status", json::object(),
+        "server.job_queue.status", helix::json_util::ObjectBuilder().build(),
         [on_success](const json& response) {
             helix::JobQueueStatus status = parse_queue_status(response);
             spdlog::debug("[Moonraker API] Job queue: state={}, {} jobs", status.queue_state,
@@ -64,7 +64,7 @@ void MoonrakerQueueAPI::start_queue(SuccessCallback on_success, ErrorCallback on
     spdlog::info("[Moonraker API] Starting job queue");
 
     client_.send_jsonrpc(
-        "server.job_queue.start", json::object(),
+        "server.job_queue.start", helix::json_util::ObjectBuilder().build(),
         [on_success](json) {
             spdlog::info("[Moonraker API] Job queue started");
             on_success();
@@ -76,7 +76,7 @@ void MoonrakerQueueAPI::pause_queue(SuccessCallback on_success, ErrorCallback on
     spdlog::info("[Moonraker API] Pausing job queue");
 
     client_.send_jsonrpc(
-        "server.job_queue.pause", json::object(),
+        "server.job_queue.pause", helix::json_util::ObjectBuilder().build(),
         [on_success](json) {
             spdlog::info("[Moonraker API] Job queue paused");
             on_success();
@@ -86,8 +86,9 @@ void MoonrakerQueueAPI::pause_queue(SuccessCallback on_success, ErrorCallback on
 
 void MoonrakerQueueAPI::add_job(const std::string& filename, StatusCallback on_success,
                                 ErrorCallback on_error) {
-    json params;
-    params["filenames"] = json::array({filename});
+    const json params = helix::json_util::ObjectBuilder()
+                            .add("filenames", helix::json_util::string_array({filename.c_str()}))
+                            .build();
 
     spdlog::info("[Moonraker API] Adding job to queue: {}", filename);
 
@@ -104,8 +105,7 @@ void MoonrakerQueueAPI::add_job(const std::string& filename, StatusCallback on_s
 
 void MoonrakerQueueAPI::remove_jobs(const std::vector<std::string>& job_ids,
                                     SuccessCallback on_success, ErrorCallback on_error) {
-    json params;
-    params["job_ids"] = job_ids;
+    const json params = helix::json_util::ObjectBuilder().add_strings("job_ids", job_ids).build();
 
     spdlog::info("[Moonraker API] Removing {} jobs from queue", job_ids.size());
 
