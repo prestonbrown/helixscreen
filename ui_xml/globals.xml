@@ -692,6 +692,19 @@
     <px name="button_height_xlarge" value="80"/>
     <px name="button_height_xxlarge" value="96"/>
 
+    <!-- button_pad_ver: a ui_button's top and bottom padding. Its content is
+         centered, so on a fixed-height button this only sets how tall the content
+         may be before it spills: micro leaves an 18px icon room in a 24px
+         (button_height_sm) button with its 1px border. Larger sizes keep LVGL's
+         own button padding. -->
+    <px name="button_pad_ver_micro" value="2"/>
+    <px name="button_pad_ver_tiny" value="8"/>
+    <px name="button_pad_ver_small" value="10"/>
+    <px name="button_pad_ver_medium" value="10"/>
+    <px name="button_pad_ver_large" value="12"/>
+    <px name="button_pad_ver_xlarge" value="12"/>
+    <px name="button_pad_ver_xxlarge" value="12"/>
+
     <!-- disc_icon_size: the icon in a round button as tall as button_height
          (the navbar E-stop and drying discs, the camera and timelapse E-stops).
          It keeps the glyph's ink near half the disc at every breakpoint; the

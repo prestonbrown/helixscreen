@@ -876,6 +876,7 @@ void* ui_button_create(lv_xml_parser_state_t* state, const char** attrs) {
 
     lv_obj_t* btn = lv_button_create(parent);
     lv_obj_set_height(btn, theme_manager_get_spacing("button_height"));
+    lv_obj_set_style_pad_ver(btn, theme_manager_get_spacing("button_pad_ver"), LV_PART_MAIN);
 
     // If focusable="false", remove from default input group
     // This prevents keyboard Tab navigation focus (and focus ring)
