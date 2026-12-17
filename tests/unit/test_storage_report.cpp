@@ -336,7 +336,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "The fallback lists the known roots and sums t
 
     // gcodes root: one file, two folders; the volume rides along.
     auto root = take_call(client, "server.files.get_directory");
-    CHECK(root.params["path"] == "gcodes");
+    CHECK(root.params == json{{"path", "gcodes"}});
     json root_reply = listing(json::array({{{"filename", "benchy.gcode"}, {"size", 1000}}}),
                               json::array({{{"dirname", ".helix_temp"}}, {{"dirname", "sub"}}}));
     root_reply["result"]["disk_usage"] = {{"total", 9000}, {"free", 4000}};
@@ -344,29 +344,29 @@ TEST_CASE_METHOD(LVGLTestFixture, "The fallback lists the known roots and sums t
     pump();
 
     auto timelapse = take_call(client, "server.files.get_directory");
-    CHECK(timelapse.params["path"] == "timelapse");
+    CHECK(timelapse.params == json{{"path", "timelapse"}});
     timelapse.error_cb(MoonrakerError::unknown("Not Found", "server.files.get_directory"));
     pump();
 
     auto logs = take_call(client, "server.files.get_directory");
-    CHECK(logs.params["path"] == "logs");
+    CHECK(logs.params == json{{"path", "logs"}});
     logs.success_cb(listing(json::array({{{"filename", "klippy.log"}, {"size", 50}},
                                          {{"filename", "klippy.log.1"}, {"size", 5}}})));
     pump();
 
     auto temp = take_call(client, "server.files.get_directory");
-    CHECK(temp.params["path"] == "gcodes/.helix_temp");
+    CHECK(temp.params == json{{"path", "gcodes/.helix_temp"}});
     temp.success_cb(listing(json::array({{{"filename", "mod.gcode"}, {"size", 300}}})));
     pump();
 
     auto sub = take_call(client, "server.files.get_directory");
-    CHECK(sub.params["path"] == "gcodes/sub");
+    CHECK(sub.params == json{{"path", "gcodes/sub"}});
     sub.success_cb(listing(json::array({{{"filename", "part.gcode"}, {"size", 20}}}),
                            json::array({{{"dirname", ".thumbs"}}})));
     pump();
 
     auto thumbs = take_call(client, "server.files.get_directory");
-    CHECK(thumbs.params["path"] == "gcodes/sub/.thumbs");
+    CHECK(thumbs.params == json{{"path", "gcodes/sub/.thumbs"}});
     thumbs.success_cb(listing(json::array({{{"filename", "part-32x32.png"}, {"size", 2}}})));
     pump();
 
@@ -426,7 +426,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "The fallback cleanup deletes only old timelap
     service.cleanup(ReportSource::FileApi, consumer_at("timelapse"),
                     [&](const CleanupOutcome& o) { outcome = o; });
     auto del = take_call(client, "server.files.delete_file");
-    CHECK(del.params["path"] == "timelapse/benchy.mp4");
+    CHECK(del.params == json{{"path", "timelapse/benchy.mp4"}});
     CHECK(del.timeout_ms == kCleanupRpcTimeoutMs);
     del.success_cb(json{{"result", json::object()}});
     pump();
@@ -560,7 +560,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "An upload check reads the gcodes volume", "[p
                        [&](UploadSpace s) { verdict = s; });
     // The target directory, not the whole gcodes root: disk use is per volume.
     auto call = take_call(client, "server.files.get_directory");
-    CHECK(call.params["path"] == "gcodes/.helix_temp");
+    CHECK(call.params == json{{"path", "gcodes/.helix_temp"}});
     json reply = listing(json::array());
     reply["result"]["disk_usage"] = {{"total", 10 * kFreeSpaceFloorBytes},
                                      {"free", kFreeSpaceFloorBytes + 49}};
@@ -580,7 +580,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "An upload check falls back to the root for a 
         .error_cb(MoonrakerError::unknown("Not Found", "server.files.get_directory"));
     helix::ui::UpdateQueue::instance().drain();
     auto root = take_call(client, "server.files.get_directory");
-    CHECK(root.params["path"] == "gcodes");
+    CHECK(root.params == json{{"path", "gcodes"}});
     json reply = listing(json::array());
     reply["result"]["disk_usage"] = {{"total", 10 * kFreeSpaceFloorBytes},
                                      {"free", 5 * kFreeSpaceFloorBytes}};

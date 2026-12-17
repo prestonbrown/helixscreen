@@ -6,9 +6,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <set>
+#include <sstream>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 namespace {
 using CacheDirGuard = helix::test::ScopedCacheDir;
@@ -138,4 +141,53 @@ TEST_CASE("the shared tools-used cache reads the directory it is pointed at",
     helix::ToolsUsedCache writer;
     writer.store("written.gcode", {3, 3}, {2});
     CHECK(helix::tools_used_cache().lookup("written.gcode", {3, 3}).has_value());
+}
+
+TEST_CASE("ToolsUsedCache writes and reads its file as documented", "[tools_used_cache][json]") {
+    CacheDirGuard guard;
+    const std::filesystem::path file = guard.dir / "tools_used" / "cache.json";
+
+    helix::gcode::ToolsSent sent;
+    sent.tools = {0, 2};
+    sent.manual_change_tools = {1};
+    sent.tool_select_macros = true;
+    {
+        helix::ToolsUsedCache writer;
+        writer.store("a.gcode", {10, 20}, {0, 1}, sent);
+        writer.store("b.gcode", {30, 40}, {2});
+    }
+    std::ifstream in(file);
+    REQUIRE(in.good());
+    std::stringstream text;
+    text << in.rdbuf();
+    CHECK(
+        nlohmann::json::parse(text.str(), nullptr, false) ==
+        nlohmann::json{
+            {"v", 2},
+            {"entries",
+             {{"a.gcode",
+               {{"size", 10},
+                {"mtime", 20},
+                {"tools", {0, 1}},
+                {"sent",
+                 {{"tools", {0, 2}}, {"manual_change_tools", {1}}, {"tool_select_macros", true}}}}},
+              {"b.gcode", {{"size", 30}, {"mtime", 40}, {"tools", {2}}}}}}});
+
+    // A malformed entry is dropped and the rest are kept.
+    {
+        std::ofstream out(file, std::ios::trunc);
+        out << R"({"v":2,"entries":{
+            "bad.gcode":{"size":1,"mtime":2,"tools":[-1]},
+            "nosize.gcode":{"mtime":2,"tools":[0]},
+            "good.gcode":{"size":5,"mtime":6,"tools":[3,1],
+                          "sent":{"tools":[1],"manual_change_tools":[3],"tool_select_macros":false}}}})";
+    }
+    helix::ToolsUsedCache reader;
+    CHECK(reader.lookup("bad.gcode", {1, 2}) == std::nullopt);
+    CHECK(reader.lookup("nosize.gcode", {0, 2}) == std::nullopt);
+    CHECK(reader.lookup("good.gcode", {5, 6}) == std::set<int>{1, 3});
+    helix::gcode::ToolsSent expected;
+    expected.tools = {1};
+    expected.manual_change_tools = {3};
+    CHECK(reader.lookup_sent("good.gcode", {5, 6}) == expected);
 }

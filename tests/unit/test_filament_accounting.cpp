@@ -225,6 +225,51 @@ TEST_CASE("filament accounting: the spool map record", "[plugin_filament]") {
     CHECK_FALSE(writes_filament_spools_record(FallbackSenderRole::Sender, {}));
 }
 
+TEST_CASE("filament accounting: the spool map record, whole", "[plugin_filament][json]") {
+    FeedSignal sig{"save_variables",
+                   {"variables", "active_tool"},
+                   {{"0", feed(0, 0, 21, 0.25f)}, {"1", feed(1, 1, 0)}}};
+    FeedSignal bare{"toolhead", {"extruder"}, {}};
+
+    const json first_values = {
+        {"0", {{"tool", 0}, {"lane", 0}, {"spool_id", 21}, {"grams_per_mm", 0.25}}},
+        {"1", {{"tool", 1}, {"lane", 1}, {"spool_id", nullptr}}}};
+    const json first = {{"object", "save_variables"},
+                        {"path", json::array({"variables", "active_tool"})},
+                        {"values", first_values}};
+    const json second = {
+        {"object", "toolhead"}, {"path", json::array({"extruder"})}, {"values", json::object()}};
+    CHECK(filament_spools_record(false, true, true, {sig, bare}) ==
+          json{{"version", kFilamentSpoolsVersion},
+               {"manages_active_spool", false},
+               {"printer_switches_active_spool", true},
+               {"macros_set_active_spool", true},
+               {"signals", json::array({first, second})}});
+    CHECK(filament_spools_record(true, false, false, {}) ==
+          json{{"version", kFilamentSpoolsVersion},
+               {"manages_active_spool", true},
+               {"printer_switches_active_spool", false},
+               {"macros_set_active_spool", false},
+               {"signals", json::array()}});
+}
+
+TEST_CASE("filament accounting: a usage reply keeps its object entries",
+          "[plugin_filament][json]") {
+    const json spools = json::array(
+        {7, json{{"tool", 1}, {"lane", 2}, {"spool_id", 9}, {"mm", 12.5}, {"grams", 0.5}},
+         json{{"tool", 3}}});
+    const auto usage = parse_filament_usage(json{{"record", {{"spools", spools}}}});
+    REQUIRE(usage.size() == 2);
+    CHECK(usage[0].tool == 1);
+    CHECK(usage[0].lane == 2);
+    CHECK(usage[0].spool_id == 9);
+    CHECK(usage[0].mm == Catch::Approx(12.5));
+    CHECK(usage[0].grams == std::optional<double>(0.5));
+    CHECK(usage[1].tool == 3);
+    CHECK(usage[1].lane == -1);
+    CHECK_FALSE(usage[1].grams.has_value());
+}
+
 TEST_CASE("filament accounting: SpoolLink firmware switches the spool itself",
           "[plugin_filament]") {
     PrinterDiscovery stock;
