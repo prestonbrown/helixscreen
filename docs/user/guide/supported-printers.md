@@ -194,7 +194,7 @@ For screen sharing on other printers, see [Screen Sharing](screen-sharing.md).
 
 ### WonderMaker ZR Ultra-S
 
-An enclosed four-head tool changer with a chamber heater. HelixScreen runs on the printer's built-in 800x480 screen in place of the stock screen program. Needs HelixScreen 1.2.0-alpha.12 or newer.
+An enclosed four-head tool changer with a chamber heater. HelixScreen runs on the printer's built-in 800x480 screen in place of the stock screen program. Needs HelixScreen 1.2.0-beta.1 or newer, from the Beta channel until 1.2 is released.
 
 **What works:**
 - **Four toolheads**: pick up and park a head from the screen, and see which head is mounted, which are docked and which have filament

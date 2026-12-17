@@ -40,7 +40,7 @@ expr_elem() {  # $1 type, $2 original, $3 expanded
     echo "    </Expression>"
 }
 
-# ---------------------------------------------------------------- catch half
+# catch half
 
 @test "flags a test case that executed zero assertions" {
     report a.xml <<EOF
@@ -88,7 +88,7 @@ EOF
     [ "$status" -eq 0 ]
 }
 
-# ---------------------------------------------------------------- quiet half
+# quiet half
 
 @test "REQUIRE_NOTHROW is NOT a tautology even though it never expands" {
     report e.xml <<EOF

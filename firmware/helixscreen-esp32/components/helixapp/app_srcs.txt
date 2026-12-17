@@ -108,6 +108,7 @@ src/core/format_utils.cpp
 src/core/json_utils.cpp
 src/layout/layout_manager.cpp
 src/led/chamber_light_sleep.cpp
+src/led/idle_timer_picker.cpp
 src/led/light_hold.cpp
 src/led/led_auto_state.cpp
 src/led/led_controller.cpp
@@ -206,16 +207,20 @@ src/printer/ams_tag_reading.cpp
 src/printer/legacy_spool_import.cpp
 src/printer/tag_spool_link.cpp
 src/printer/tag_spool_pairing.cpp
+src/printer/ams_path_sensors.cpp
 src/printer/ams_state.cpp
 src/printer/ams_state_buffer.cpp
 src/printer/ams_state_clog.cpp
 src/printer/ams_state_dryer.cpp
 src/printer/ams_state_external_spool.cpp
 src/printer/ams_state_legacy_import.cpp
+src/printer/ams_state_path_sensors.cpp
 src/printer/ams_state_subjects.cpp
 src/printer/ams_state_tool_mapping.cpp
 src/printer/buffer_reading.cpp
 src/printer/ams_subscription_backend.cpp
+src/printer/reactor_clock.cpp
+src/printer/ams_statistics.cpp
 src/printer/batch_feed_reconcile.cpp
 src/printer/cfs_daemon_sync.cpp
 src/printer/cfs_status_parse.cpp
@@ -295,6 +300,7 @@ src/printer/printer_excluded_objects_state.cpp
 src/printer/printer_fan_state.cpp
 src/printer/printer_hardware.cpp
 src/printer/printer_hardware_validation_state.cpp
+src/printer/printer_light_idle_state.cpp
 src/printer/printer_image_variants.cpp
 src/printer/printer_motion_state.cpp
 src/printer/printer_network_state.cpp
@@ -646,6 +652,7 @@ src/ui/filament/ui_ams_edit_overlay.cpp
 src/ui/filament/ui_ams_lane_settings.cpp
 src/ui/filament/ui_ams_environment_overlay.cpp
 src/ui/filament/ui_ams_dryer_entry.cpp
+src/ui/filament/ui_ams_pause_countdown.cpp
 src/ui/filament/ui_ams_zone_overview_overlay.cpp
 src/ui/printers/ui_printer_events_overlay.cpp
 src/ui/filament/ui_ams_lane_pull_out_modal.cpp
@@ -859,6 +866,7 @@ src/ui/settings/ui_settings_print_cost.cpp
 src/ui/settings/ui_settings_printing.cpp
 src/ui/settings/ui_settings_safety.cpp
 src/ui/settings/ui_settings_security.cpp
+src/ui/settings/ui_sensor_rows.cpp
 src/ui/settings/ui_settings_sensors.cpp
 src/ui/settings/ui_settings_sound.cpp
 src/ui/settings/ui_settings_toolhead.cpp

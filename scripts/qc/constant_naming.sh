@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Constant naming: kCamelCase constants, UPPER_SNAKE only for macros
-# ====================================================================
 # Reads added lines only: the pre-commit run checks the index, the full run the
 # branch's committed work since its fork point. A macro ignores scope, so a
 # constant spelled like one is silently rewritten by any same-named #define.

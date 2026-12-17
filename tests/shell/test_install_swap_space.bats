@@ -29,9 +29,7 @@ setup() {
     log_success() { echo "OK: $*"; }
 }
 
-# ---------------------------------------------------------------------------
 # _fs_id — same-filesystem detection
-# ---------------------------------------------------------------------------
 
 @test "_fs_id: two dirs on the same filesystem report the same id" {
     mkdir -p "$BATS_TEST_TMPDIR/a" "$BATS_TEST_TMPDIR/b"
@@ -85,9 +83,7 @@ $hits"
     [ "$a" != "$b" ]
 }
 
-# ---------------------------------------------------------------------------
 # _tree_size_mb — must never fabricate a zero
-# ---------------------------------------------------------------------------
 
 @test "_tree_size_mb: measures a real tree" {
     local d="$BATS_TEST_TMPDIR/tree"
@@ -119,9 +115,7 @@ $hits"
     [ -z "$(_fs_free_mb "$BATS_TEST_TMPDIR/no/such/dir")" ]
 }
 
-# ---------------------------------------------------------------------------
 # _check_swap_space — the decision itself
-# ---------------------------------------------------------------------------
 
 @test "_check_swap_space: same filesystem proceeds without measuring" {
     # A rename consumes nothing, so the size/free helpers must not even be
@@ -225,9 +219,7 @@ $hits"
     [ "$check_line" -lt "$mv_line" ]
 }
 
-# ---------------------------------------------------------------------------
 # _restore_install_backup
-# ---------------------------------------------------------------------------
 
 @test "_restore_install_backup: puts the previous install back" {
     export INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
@@ -282,7 +274,6 @@ $hits"
     [ -f "$HELIX_OFFSITE_ROLLBACK_DIR/printer_data/printer.cfg" ]
 }
 
-# ---------------------------------------------------------------------------
 # Numeric hardening
 #
 # The installer runs under `set -eu`. dash aborts on `$(( garbage + 10 ))`
@@ -290,7 +281,6 @@ $hits"
 # install is already moved aside and the new one is not yet in place — leaving
 # the printer with nothing. An empty value fails the other way: `$(( "" + 10 ))`
 # is 10, so the guard silently degrades to `free < 10`.
-# ---------------------------------------------------------------------------
 
 @test "_check_swap_space: a non-numeric size cannot abort the run" {
     _fs_id()        { echo "fs-$1"; }

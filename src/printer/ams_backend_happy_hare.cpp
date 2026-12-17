@@ -13,6 +13,9 @@
 #include "dryer_request.h"
 #include "fault_path_position.h"
 #include "gcode_response_lines.h"
+#if HELIX_HAS_AMS_STATISTICS
+#include "happy_hare_statistics.h"
+#endif
 #include "happy_hare_status_parse.h"
 #include "hh_defaults.h"
 #include "humidity_sensor_types.h"
@@ -69,6 +72,36 @@ std::string display_reason(std::string reason) {
     return reason;
 }
 
+/// The line HH appends to a clog or tangle reason when FlowGuard raised it
+/// (extras/mmu/mmu_controller.py, the clog/tangle handler).
+constexpr std::string_view kFlowguardTripLine = "\nFlowGuard trip reason: ";
+
+/// Why FlowGuard tripped, from a fault reason; "" when FlowGuard did not raise it.
+std::string flowguard_trip(const std::string& reason) {
+    const auto at = reason.find(kFlowguardTripLine);
+    if (at == std::string::npos) {
+        return {};
+    }
+    std::string trip = reason.substr(at + kFlowguardTripLine.size());
+    if (const auto end = trip.find('\n'); end != std::string::npos) {
+        trip.resize(end);
+    }
+    return trip;
+}
+
+/// A fault reason for the recovery popup: one line, with FlowGuard's own
+/// account of the trip on a line of its own under it.
+std::string fault_detail(const std::string& reason) {
+    const std::string trip = flowguard_trip(reason);
+    if (trip.empty()) {
+        return display_reason(reason);
+    }
+    std::string rest = reason;
+    const auto at = rest.find(kFlowguardTripLine);
+    rest.erase(at, kFlowguardTripLine.size() + trip.size());
+    return fmt::format("{}\n{}: {}", display_reason(rest), lv_tr("FlowGuard tripped"), trip);
+}
+
 /// Shared empty object so the resolver can be handed a missing source without
 /// every caller minting its own temporary.
 const nlohmann::json& hh_empty_object() {
@@ -123,20 +156,30 @@ nlohmann::json AmsBackendHappyHare::required_status_objects(const helix::Printer
     // ignores a GROUPS= write while it is 0, so an edit sent without reading it first
     // fails silently.
     objects["mmu"] = helix::json_util::string_array(
-        {"gate", "tool", "filament", "action", "reason_for_pause", "pause_hint", "filament_pos",
-         "gate_status", "gate_color_rgb", "gate_color", "gate_material", "gate_name", "gate_vendor",
-         "gate_filament_name", "gate_spool_id", "gate_temperature", "has_bypass", "num_units",
-         "num_gates", "unit_gate_counts", "unit", "ttg_map", "endless_spool_groups",
-         "endless_spool_enabled", "sensors", "bowden_progress", "clog_detection_enabled", "encoder",
-         "flowguard", "drying_state", "sync_feedback_state", "sync_feedback_bias_modelled",
-         "sync_feedback_bias_raw", "sync_feedback_flow_rate", "sync_feedback_enabled", "fans",
-         "sync_drive", "spoolman_support", "pending_spool_id", "espooler_active", "espooler",
+        {"gate", "tool", "filament", "action", "reason_for_pause", "pause_hint", "hotend_off_time",
+         "idle_timeout_time", "filament_pos", "gate_status", "gate_color_rgb", "gate_color",
+         "gate_material", "gate_name", "gate_vendor", "gate_filament_name", "gate_spool_id",
+         "gate_temperature", "has_bypass", "num_units", "num_gates", "unit_gate_counts", "unit",
+         "ttg_map", "endless_spool_groups", "endless_spool_enabled", "sensors", "bowden_progress",
+         "clog_detection_enabled", "encoder", "flowguard", "drying_state", "sync_feedback_state",
+         "sync_feedback_bias_modelled", "sync_feedback_bias_raw", "sync_feedback_flow_rate",
+         "sync_feedback_enabled", "fans", "sync_drive", "spoolman_support", "pending_spool_id",
+         "pending_spool_id_timeout", "gate_td", "gate_td1_color", "espooler_active", "espooler",
          "tangle_prevention", "num_toolchanges", "slicer_tool_map", "toolchange_purge_volume",
          "leds",
          // Gate weights (4.2+), each unit's drying
-         // cycle (4.3), MMU_ENABLE, selector homing and the tool a change is loading.
+         // cycle (4.3), MMU_ENABLE, selector homing
+         // and the tool a change is loading.
          "gate_remaining_weight", "gate_initial_weight", "drying", "enabled", "is_homed",
          "next_tool"});
+    // Path sensors: the sensor a homing move seeks (4.3). The sensors' own readings come
+    // from `sensors` and the filament_switch_sensor objects every switch sensor subscribes.
+    objects["mmu"].push_back("homing");
+#if HELIX_HAS_AMS_STATISTICS
+    // Happy Hare persists its statistics and counters in save_variables and
+    // publishes them nowhere else.
+    objects["save_variables"] = nullptr;
+#endif
     return objects;
 }
 
@@ -510,12 +553,6 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
         std::lock_guard<std::mutex> lock(mutex_);
         entry_sensor_objects_seen_ = true;
     }
-    if (status_eventtime_ > 0.0) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        clock_anchor_eventtime_ = status_eventtime_;
-        clock_anchor_epoch_ = now_fn_();
-    }
-
     const nlohmann::json* mmu = json_util::find_object(params, "mmu");
     const bool mmu_present = mmu != nullptr;
     if (mmu_present) {
@@ -540,6 +577,27 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
         std::lock_guard<std::mutex> lock(mutex_);
         apply_entry_sensor_objects_locked(entry_sensors);
     }
+    // Every path sensor's own object, after printer.mmu so a bare name reads against the
+    // gate this frame selected.
+    const auto sensor_objects = happy_hare::parse_path_sensor_objects(params);
+    if (!sensor_objects.empty()) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const auto& r : sensor_objects) {
+            // A frame names only the fields that changed: the other is the object's last.
+            auto& raw = sensor_object_raw_[r.name];
+            raw.detected = r.detected.value_or(raw.detected);
+            raw.enabled = r.enabled.value_or(raw.enabled);
+            apply_path_sensor_reading_locked(r.name, !raw.enabled   ? PathSensorState::Disabled
+                                                     : raw.detected ? PathSensorState::Triggered
+                                                                    : PathSensorState::Empty);
+        }
+    }
+
+#if HELIX_HAS_AMS_STATISTICS
+    const bool statistics_updated = apply_save_variables(params);
+#else
+    const bool statistics_updated = false;
+#endif
 
     // Parse live heater_generic temp/target even when mmu key is absent —
     // Moonraker sends heater updates as sibling keys in the same notification.
@@ -551,12 +609,60 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
     // Only re-pump downstream sync when this frame actually carried AMS-relevant
     // data; notify_status_update fires for every Klipper object (toolhead, temps,
     // ...), so an unconditional emit here would be a per-frame event storm.
-    if (mmu_present || !entry_sensors.empty() || heater_updated || humidity_updated) {
+    if (mmu_present || !entry_sensors.empty() || !sensor_objects.empty() || heater_updated ||
+        humidity_updated || statistics_updated) {
         emit_event(EVENT_STATE_CHANGED);
     }
     if (mmu_present || heater_updated || humidity_updated) {
         request_dry_report_if_undescribed();
     }
+}
+
+#if HELIX_HAS_AMS_STATISTICS
+bool AmsBackendHappyHare::apply_save_variables(const nlohmann::json& status) {
+    const auto* store = json_util::find_object(status, "save_variables");
+    const auto* variables = store ? json_util::find_object(*store, "variables") : nullptr;
+    if (!variables) {
+        return false; // save_variables is delta-only: no variables member, no news
+    }
+    // Only Happy Hare's statistics entries: the rest of the file (calibration,
+    // gate maps) is not ours to keep a copy of.
+    nlohmann::json kept = nlohmann::json::object();
+    for (const auto& [key, value] : variables->items()) {
+        if (key.rfind("mmu_", 0) == 0 && key.find("statistics") != std::string::npos) {
+            kept[key] = value;
+        }
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (kept == statistics_variables_) {
+        return false;
+    }
+    statistics_variables_ = std::move(kept);
+    return true;
+}
+
+helix::AmsStatistics AmsBackendHappyHare::get_statistics() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return happy_hare::read_statistics(statistics_variables_, machine_units_);
+}
+
+AmsError AmsBackendHappyHare::reset_counter(const std::string& id) {
+    const std::string gcode = happy_hare::counter_reset_gcode(id);
+    if (gcode.empty()) {
+        return AmsErrorHelper::not_supported("Counter reset");
+    }
+    return execute_gcode(gcode);
+}
+
+#endif // HELIX_HAS_AMS_STATISTICS
+
+helix::PauseCountdown AmsBackendHappyHare::get_pause_countdown() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    helix::PauseCountdown out;
+    out.heater_off_s = helix::whole_seconds_left(reactor_seconds_until_locked(hotend_off_time_));
+    out.idle_timeout_s =
+        helix::whole_seconds_left(reactor_seconds_until_locked(idle_timeout_time_));
+    return out;
 }
 
 void AmsBackendHappyHare::apply_mmu_status_locked(const happy_hare::MmuStatusDelta& delta,
@@ -580,6 +686,12 @@ void AmsBackendHappyHare::apply_mmu_status_locked(const happy_hare::MmuStatusDel
     apply_gate_binding_locked(delta);
     apply_mmu_telemetry_locked(delta.telemetry);
     apply_mmu_sensors_locked(delta);
+    if (delta.hotend_off_time) {
+        hotend_off_time_ = *delta.hotend_off_time;
+    }
+    if (delta.idle_timeout_time) {
+        idle_timeout_time_ = *delta.idle_timeout_time;
+    }
     converge_mmu_locked(frame);
     refresh_lane_motion_locked();
     refresh_bowden_travel_locked();
@@ -1006,6 +1118,30 @@ void AmsBackendHappyHare::apply_gate_binding_locked(const happy_hare::MmuStatusD
         spdlog::trace("[AMS HappyHare] Parsed gate_temperature for {} gates", gate_temps.size());
     }
 
+    // gate_td / gate_td1_color: the TD-1 scanner's measurement, advisory only.
+    if (identity.td1_color) {
+        const auto& colors = *identity.td1_color;
+        for (size_t i = 0; i < colors.size(); ++i) {
+            auto* entry = slots_.get_mut(static_cast<int>(i));
+            if (!entry || !colors[i]) {
+                continue;
+            }
+            if (colors[i]->kind == ams::ColorReadingKind::Observed) {
+                entry->info.scanned_color_rgb = colors[i]->rgb;
+            } else if (colors[i]->kind == ams::ColorReadingKind::Cleared) {
+                entry->info.scanned_color_rgb.reset();
+            }
+        }
+    }
+    if (identity.td) {
+        const auto& tds = *identity.td;
+        for (size_t i = 0; i < tds.size(); ++i) {
+            if (auto* entry = slots_.get_mut(static_cast<int>(i))) {
+                entry->info.scanned_td = tds[i].value_or(-1.0f);
+            }
+        }
+    }
+
     // gate_name and gate_filament_name (EMU and 4.x publish only the latter)
     // name a gate together: its gate_name where that is set, else its
     // gate_filament_name, an empty one clearing it. Each key's last word per
@@ -1104,6 +1240,8 @@ void AmsBackendHappyHare::apply_mmu_telemetry_locked(const happy_hare::MmuTeleme
         system_info_.sync_feedback_state = *t.sync_feedback_state;
         system_info_.system_buffer_motion =
             happy_hare::sync_feedback_motion(system_info_.sync_feedback_state);
+        system_info_.buffer_feedback =
+            happy_hare::sync_feedback_control(system_info_.sync_feedback_state);
         spdlog::trace("[AMS HappyHare] Sync feedback: {}", system_info_.sync_feedback_state);
     }
 
@@ -1217,6 +1355,10 @@ void AmsBackendHappyHare::apply_mmu_telemetry_locked(const happy_hare::MmuTeleme
         if (fg.encoder_mode) {
             flowguard_encoder_mode_ = *fg.encoder_mode;
         }
+        if (fg.enabled) {
+            flowguard_setting_ = *fg.enabled;
+        }
+        flowguard_has_encoder_ = fg.encoder_mode.has_value();
         spdlog::trace("[AMS HappyHare] Flowguard: enabled={} active={} trigger={} level={:.2f}",
                       info.enabled, info.active, info.trigger, info.level);
     }
@@ -1239,6 +1381,8 @@ void AmsBackendHappyHare::apply_mmu_telemetry_locked(const happy_hare::MmuTeleme
     // clog meter picks its source on these flags.
     if (t.flowguard_null) {
         system_info_.flowguard_info.enabled = false;
+        flowguard_setting_.reset();
+        flowguard_has_encoder_ = false;
     }
     if (t.encoder_null) {
         system_info_.encoder_info.enabled = false;
@@ -1283,6 +1427,18 @@ void AmsBackendHappyHare::apply_mmu_telemetry_locked(const happy_hare::MmuTeleme
     if (t.pending_spool_id) {
         system_info_.pending_spool_id = *t.pending_spool_id;
         spdlog::trace("[AMS HappyHare] Pending spool ID: {}", system_info_.pending_spool_id);
+    }
+    // 4.3 pending_spool_id_timeout is a reactor time; the reactor clock turns it
+    // into wall time.
+    if (t.pending_spool_id_timeout) {
+        const auto left = reactor_seconds_until_locked(t.pending_spool_id_timeout);
+        system_info_.pending_spool_expires_at =
+            left ? static_cast<int64_t>(now_fn_()) + static_cast<int64_t>(std::lround(*left)) : 0;
+    } else if (t.pending_spool_id_timeout_null) {
+        system_info_.pending_spool_expires_at = 0;
+    }
+    if (system_info_.pending_spool_id <= 0) {
+        system_info_.pending_spool_expires_at = 0;
     }
 }
 
@@ -1342,6 +1498,15 @@ void AmsBackendHappyHare::apply_mmu_sensors_locked(const happy_hare::MmuStatusDe
             unit.has_slot_sensors = any_sensor || entry_sensor_objects_seen_;
             unit.has_toolhead_sensor = sensors.has_toolhead_sensor;
         }
+
+        for (const auto& [name, value] : sensors.readings) {
+            apply_path_sensor_reading_locked(name, !value   ? PathSensorState::Disabled
+                                                   : *value ? PathSensorState::Triggered
+                                                            : PathSensorState::Empty);
+        }
+    }
+    if (delta.homing) {
+        homing_endstops_ = delta.homing->endstops;
     }
 
     if (delta.drying) {
@@ -1351,10 +1516,10 @@ void AmsBackendHappyHare::apply_mmu_sensors_locked(const happy_hare::MmuStatusDe
         drying_cycles_ = *delta.drying_cycles;
     }
 
-    // The endless-spool ENABLE bit gates apply_endless_spool_backup(), because
-    // cmd_MMU_ENDLESS_SPOOL ignores GROUPS while disabled. A future HH that drops
-    // both keys leaves the flag at its last value rather than silently flipping
-    // to off.
+    // The endless-spool ENABLE bit gates apply_endless_spool_backup() on v3,
+    // whose MMU_ENDLESS_SPOOL ignores GROUPS while disabled. A future HH that
+    // drops both keys leaves the flag at its last value rather than silently
+    // flipping to off.
     if (delta.endless_spool_enabled) {
         system_info_.endless_spool_enabled = *delta.endless_spool_enabled;
     }
@@ -1386,6 +1551,191 @@ void AmsBackendHappyHare::apply_entry_sensor_objects_locked(
             unit.has_slot_sensors = true;
         }
     }
+}
+
+// Path sensors (IPathSensors)
+
+namespace {
+
+/// Happy Hare's own expectation of a sensor at each filament_pos (mmu_sensor_manager's
+/// _get_sensors()): the gate's shared exit reads from HOMED_GATE, the extruder entry from
+/// HOMED_ENTRY, the toolhead sensor from HOMED_TS.
+constexpr int kPosHomedGate = 1;
+constexpr int kPosHomedEntry = 5;
+constexpr int kPosHomedToolheadSensor = 8;
+
+/// A path sensor's key and where it stands, for any Happy Hare spelling of its name. A bare
+/// per-gate name is @p selected_gate's; a unit's shared exit belongs to the unit its prefix
+/// names ("unit<N>") or else the selected gate's unit.
+struct PathSensorKey {
+    std::string id;
+    PathSensorPlace place = PathSensorPlace::LaneEntry;
+    int gate = -1;
+    int unit = -1;
+};
+
+std::optional<PathSensorKey> path_sensor_key(const std::string& name, const AmsSystemInfo& info,
+                                             int selected_gate, int active_unit) {
+    const auto parsed = happy_hare::classify_sensor_name(name);
+    if (!parsed) {
+        return std::nullopt;
+    }
+    PathSensorKey key;
+    key.place = parsed->place;
+    switch (parsed->place) {
+    case PathSensorPlace::LaneEntry:
+    case PathSensorPlace::LaneExit: {
+        key.gate = parsed->gate >= 0 ? parsed->gate : selected_gate;
+        if (key.gate < 0) {
+            return std::nullopt;
+        }
+        key.unit = unit_index_for_gate(info, key.gate);
+        key.id = fmt::format("{}_{}",
+                             parsed->place == PathSensorPlace::LaneEntry ? "mmu_entry" : "mmu_exit",
+                             key.gate);
+        return key;
+    }
+    case PathSensorPlace::HubOutput: {
+        int unit = -1;
+        if (parsed->prefix.rfind("unit", 0) == 0) {
+            unit = tio::parse_leading<int>(parsed->prefix.substr(4)).value_or(-1);
+        }
+        if (unit < 0 || unit >= static_cast<int>(info.units.size())) {
+            unit = unit_index_for_gate(info, selected_gate);
+        }
+        if (unit < 0) {
+            unit = std::max(active_unit, 0);
+        }
+        key.unit = unit;
+        key.id =
+            unit == 0 ? std::string("mmu_shared_exit") : fmt::format("mmu_shared_exit@{}", unit);
+        return key;
+    }
+    case PathSensorPlace::ExtruderEntry:
+        key.id = "extruder";
+        return key;
+    case PathSensorPlace::Toolhead:
+        key.id = "toolhead";
+        return key;
+    case PathSensorPlace::ToolEnd:
+        break;
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+void AmsBackendHappyHare::apply_path_sensor_reading_locked(const std::string& name,
+                                                           PathSensorState state) {
+    const auto key = path_sensor_key(name, system_info_, system_info_.current_slot, active_unit_);
+    if (!key) {
+        return;
+    }
+    PathSensorRecord& rec = path_sensor_records_[key->id];
+    rec.place = key->place;
+    rec.gate = key->gate;
+    rec.unit = key->unit;
+    rec.state = state;
+}
+
+std::optional<bool> AmsBackendHappyHare::path_sensor_expected_locked(PathSensorPlace place) const {
+    if (filament_pos_ < 0) {
+        return std::nullopt;
+    }
+    switch (place) {
+    case PathSensorPlace::HubOutput:
+        return filament_pos_ >= kPosHomedGate;
+    case PathSensorPlace::ExtruderEntry:
+        return filament_pos_ >= kPosHomedEntry;
+    case PathSensorPlace::Toolhead:
+        return filament_pos_ >= kPosHomedToolheadSensor;
+    default:
+        // A parked gate's position says nothing about its own entry and exit sensors.
+        return std::nullopt;
+    }
+}
+
+std::vector<PathSensor> AmsBackendHappyHare::path_sensors() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<std::string> homing_ids;
+    for (const auto& endstop : homing_endstops_) {
+        if (const auto key =
+                path_sensor_key(endstop, system_info_, system_info_.current_slot, active_unit_)) {
+            homing_ids.push_back(key->id);
+        }
+    }
+    // The selected gate's sensors are the active route's; others carry no expectation.
+    const int gate = system_info_.current_slot;
+    std::vector<PathSensor> out;
+    for (const auto& [id, rec] : path_sensor_records_) {
+        if (rec.gate >= slots_.slot_count()) {
+            continue;
+        }
+        PathSensor s;
+        s.id = id;
+        s.place = rec.place;
+        s.slot = rec.gate;
+        s.unit = rec.unit;
+        s.state = rec.state;
+        const bool on_route = rec.gate < 0 || rec.gate == gate;
+        if (on_route && gate >= 0) {
+            s.expected = path_sensor_expected_locked(rec.place);
+        }
+        s.can_toggle = is_v4_locked();
+        s.homing_target = std::find(homing_ids.begin(), homing_ids.end(), id) != homing_ids.end();
+        out.push_back(std::move(s));
+    }
+    // Lanes in gate order, then the shared sensors, each in path order.
+    std::stable_sort(out.begin(), out.end(), [](const PathSensor& a, const PathSensor& b) {
+        const bool a_shared = a.slot < 0;
+        const bool b_shared = b.slot < 0;
+        if (a_shared != b_shared) {
+            return b_shared;
+        }
+        if (a.slot != b.slot) {
+            return a.slot < b.slot;
+        }
+        if (a.place != b.place) {
+            return a.place < b.place;
+        }
+        return a.unit < b.unit;
+    });
+    return out;
+}
+
+AmsError AmsBackendHappyHare::set_path_sensor_enabled(const std::string& id, bool enabled) {
+    std::string cmd;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto it = path_sensor_records_.find(id);
+        if (it == path_sensor_records_.end()) {
+            return AmsErrorHelper::invalid_parameter("unknown sensor " + id);
+        }
+        if (!is_v4_locked()) {
+            return AmsErrorHelper::not_supported("sensor enable");
+        }
+        const PathSensorRecord& rec = it->second;
+        // MMU_SENSORS resolves a gate's sensor by its suffixed name, and a unit or toolhead
+        // sensor by its bare name within the UNIT it names.
+        switch (rec.place) {
+        case PathSensorPlace::LaneEntry:
+        case PathSensorPlace::LaneExit:
+            cmd = fmt::format("MMU_SENSORS SENSOR={} ENABLE={}", id, enabled ? 1 : 0);
+            break;
+        case PathSensorPlace::HubOutput:
+            cmd = fmt::format("MMU_SENSORS SENSOR=mmu_shared_exit UNIT={} ENABLE={}",
+                              std::max(rec.unit, 0), enabled ? 1 : 0);
+            break;
+        default: {
+            const int unit = std::max(unit_index_for_gate(system_info_, system_info_.current_slot),
+                                      std::max(active_unit_, 0));
+            cmd = fmt::format("MMU_SENSORS SENSOR={} UNIT={} ENABLE={}", id, unit, enabled ? 1 : 0);
+            break;
+        }
+        }
+    }
+    spdlog::info("[AMS HappyHare] {} sensor {}", enabled ? "Enabling" : "Disabling", id);
+    return execute_gcode(cmd);
 }
 
 void AmsBackendHappyHare::apply_mmu_drying_locked(const happy_hare::DryingDelta& drying) {
@@ -1802,11 +2152,11 @@ void AmsBackendHappyHare::refresh_gate_statuses_locked() {
 // Error Classification
 
 std::vector<helix::RecoveryAction> AmsBackendHappyHare::build_recovery_actions() const {
-    return recovery_actions_locked(/*print_paused=*/true);
+    return recovery_actions_locked(/*print_paused=*/true, reason_for_pause_);
 }
 
 std::vector<helix::RecoveryAction>
-AmsBackendHappyHare::recovery_actions_locked(bool print_paused) const {
+AmsBackendHappyHare::recovery_actions_locked(bool print_paused, const std::string& reason) const {
     // Caller holds mutex_.
     std::vector<helix::RecoveryAction> actions;
 
@@ -1831,6 +2181,14 @@ AmsBackendHappyHare::recovery_actions_locked(bool print_paused) const {
     if (loaded) {
         actions.push_back({lv_tr("Unload"), "MMU_UNLOAD", "hh::unload", "",
                            /*needs_hot_nozzle=*/true});
+    }
+
+    // A FlowGuard trip names the setting that tripped it; its sensitivity
+    // lives with the clog detection settings.
+    if (!flowguard_trip(reason).empty()) {
+        helix::RecoveryAction settings{lv_tr("Clog Settings"), "", "hh::clog_settings", ""};
+        settings.guided_flow = helix::kClogSettingsFlowId;
+        actions.push_back(std::move(settings));
     }
 
     // Force-clear the MMU pause lock (last resort). Lock state only, no motion.
@@ -1896,12 +2254,12 @@ AmsBackendHappyHare::classify_error(const std::string& raw_line,
         return std::nullopt;
     }
 
-    const std::string detail = display_reason(reason);
+    const std::string detail = fault_detail(reason);
     auto ev = helix::make_ams_fault_event(helix::ErrorSource::HAPPY_HARE,
                                           helix::text_io::contains_ignore_case(detail, "runout")
                                               ? lv_tr("Filament runout")
                                               : lv_tr("Filament System Error"),
-                                          detail, recovery_actions_locked(ctx.is_paused));
+                                          detail, recovery_actions_locked(ctx.is_paused, reason));
     // HH's own dialog shows the hint under the reason, and the recovery popup
     // closes that dialog, so the hint goes here. It belongs to the first
     // reason only: a later fault while paused names a reason of its own.
@@ -2611,6 +2969,13 @@ void AmsBackendHappyHare::query_config_from_printer() {
                             happy_hare::find_config_param(settings, layout,
                                                           "endless_spool_auto_groups"))
                             .value_or(0.0F) != 0.0F;
+#if HELIX_HAS_TOOL_MAP_EDITOR
+                    config_default_ttg_map_ = happy_hare::read_config_int_list(
+                        happy_hare::find_config_param(settings, layout, "default_ttg_map"));
+                    config_default_es_groups_ =
+                        happy_hare::read_config_int_list(happy_hare::find_config_param(
+                            settings, layout, "default_endless_spool_groups"));
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
                     system_info_.version = layout.version;
                     apply_bypass_support_locked();
                     sync_extras_fields_locked();
@@ -3875,23 +4240,18 @@ AmsBackendHappyHare::get_endless_spool_capabilities() const {
     }
     // endless_spool_auto_groups: Happy Hare rebuilds the groups from the gate
     // map and ignores GROUPS= without saying so. ENABLE= still works.
+    // MMU_ENDLESS_SPOOL is machine-wide: GROUPS= takes one id per gate across
+    // every unit (mmu_machine.num_gates) and ENABLE= has no unit, so a
+    // multi-unit rig edits and switches like a single unit.
+    caps.switchable = true;
+    // v3 ignores GROUPS while the feature is off; v4 stores it either way.
+    caps.edits_need_enabled = !is_v4_locked();
     if (endless_spool_auto_groups_) {
         caps.editability = EndlessSpoolEditability::ReadOnly;
         caps.restriction = EndlessSpoolRestriction::GroupsFollowSlots;
-        caps.switchable = system_info_.units.size() <= 1;
-        return caps;
-    }
-    // MMU_ENDLESS_SPOOL has no UNIT= and acts on the currently-selected unit, so
-    // a client cannot reliably target one unit's groups on an EMU rig.
-    if (system_info_.units.size() > 1) {
-        caps.editability = EndlessSpoolEditability::ReadOnly;
-        caps.restriction = EndlessSpoolRestriction::MultiUnit;
         return caps;
     }
     caps.editability = EndlessSpoolEditability::Group;
-    // ENABLE= goes through the same unit-less command, so the switch is offered
-    // where the groups are editable.
-    caps.switchable = true;
     return caps;
 }
 
@@ -3925,15 +4285,8 @@ AmsError AmsBackendHappyHare::apply_endless_spool_backup(int slot_index, int bac
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        // Availability, editability, ranges and self-backup are settled by
-        // AmsBackend::set_endless_spool_backup(). What is left is Happy Hare's
-        // own precondition: GROUPS is ignored while the feature is off.
-        if (!system_info_.endless_spool_enabled) {
-            return AmsError(AmsResult::WRONG_STATE,
-                            "MMU_ENDLESS_SPOOL ignores GROUPS while endless spool is disabled",
-                            lv_tr("Endless Spool is turned off on this MMU"),
-                            lv_tr("Turn Endless Spool on, then set the Backup Gate"));
-        }
+        // Availability, editability, ranges, self-backup and v3's
+        // feature-off refusal are settled by AmsBackend::set_endless_spool_backup().
 
         const int n = slots_.slot_count();
 
@@ -3989,6 +4342,58 @@ AmsError AmsBackendHappyHare::apply_endless_spool_backup(int slot_index, int bac
     return execute_gcode("MMU_ENDLESS_SPOOL QUIET=1 GROUPS=" + csv);
 }
 
+#if HELIX_HAS_TOOL_MAP_EDITOR
+namespace {
+std::string join_csv(const std::vector<int>& values) {
+    std::string csv;
+    for (size_t i = 0; i < values.size(); ++i) {
+        if (i) {
+            csv += ',';
+        }
+        csv += std::to_string(values[i]);
+    }
+    return csv;
+}
+} // namespace
+
+AmsError AmsBackendHappyHare::apply_tool_mapping_batch(const std::vector<int>& target) {
+    const std::string cmd = "MMU_TTG_MAP MAP=" + join_csv(target) + " QUIET=1";
+    spdlog::info("[AMS HappyHare] Remapping tools: {}", cmd);
+    return execute_gcode(cmd);
+}
+
+AmsError AmsBackendHappyHare::apply_endless_spool_batch(const std::vector<int>& target) {
+    const std::string cmd = "MMU_ENDLESS_SPOOL QUIET=1 GROUPS=" + join_csv(target);
+    spdlog::info("[AMS HappyHare] Setting endless spool groups: {}", cmd);
+    return execute_gcode(cmd);
+}
+
+std::optional<helix::printer::ToolMapState> AmsBackendHappyHare::tool_map_defaults() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const int gates = slots_.slot_count();
+    if (gates <= 0) {
+        return std::nullopt;
+    }
+    helix::printer::ToolMapState defaults;
+    if (static_cast<int>(config_default_ttg_map_.size()) == gates) {
+        defaults.tool_to_slot = config_default_ttg_map_;
+    } else {
+        for (int g = 0; g < gates; ++g) {
+            defaults.tool_to_slot.push_back(g);
+        }
+    }
+    if (static_cast<int>(config_default_es_groups_.size()) == gates) {
+        defaults.endless_spool =
+            helix::printer::canonical_endless_spool_groups(config_default_es_groups_);
+    } else {
+        for (int g = 0; g < gates; ++g) {
+            defaults.endless_spool.push_back(g);
+        }
+    }
+    return defaults;
+}
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
+
 AmsError AmsBackendHappyHare::reset_tool_mappings() {
     spdlog::info("[AMS HappyHare] Resetting tool mappings to 1:1");
 
@@ -4016,10 +4421,10 @@ AmsError AmsBackendHappyHare::reset_tool_mappings() {
 }
 
 AmsError AmsBackendHappyHare::reset_endless_spool() {
-    // ENABLE=1 is required: HH's MMU_ENDLESS_SPOOL handler early-returns (ignoring
-    // RESET) when endless spool is currently disabled. With ENABLE=1, RESET=1 then
-    // restores both the groups and the enabled flag to the config defaults
-    // (_reset_endless_spool overwrites the momentary enable with the config default).
+    // ENABLE=1 is for v3, whose handler returns before RESET while endless spool
+    // is disabled; RESET=1 then restores both the groups and the enabled flag to
+    // the config defaults, overwriting the momentary enable. v4 handles RESET
+    // first and returns, so ENABLE=1 changes nothing there.
     spdlog::info("[AMS HappyHare] Resetting endless spool groups to config defaults");
     return execute_gcode("MMU_ENDLESS_SPOOL ENABLE=1 RESET=1 QUIET=1");
 }
@@ -4094,18 +4499,33 @@ DryerInfo AmsBackendHappyHare::dryer_capabilities_locked(int unit) const {
 }
 
 std::optional<double> AmsBackendHappyHare::firmware_dry_seconds_left_locked(int unit) const {
-    if (clock_anchor_eventtime_ <= 0.0) {
-        return std::nullopt;
-    }
     for (int u = 0; u < static_cast<int>(drying_cycles_.size()); ++u) {
         const auto& cycle = drying_cycles_[static_cast<size_t>(u)];
         if ((unit < 0 || u == unit) && cycle && cycle->end_time) {
-            const double now =
-                clock_anchor_eventtime_ + static_cast<double>(now_fn_() - clock_anchor_epoch_);
-            return *cycle->end_time - now;
+            return reactor_seconds_until_locked(cycle->end_time);
         }
     }
     return std::nullopt;
+}
+
+const char* AmsBackendHappyHare::next_spool_refusal() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (system_info_.spoolman_mode == SpoolmanMode::PULL) {
+        return TR_NOOP("Happy Hare's Spoolman mode is pull");
+    }
+    return nullptr;
+}
+
+AmsError AmsBackendHappyHare::assign_next_spool(int spool_id) {
+    if (spool_id < 0) {
+        return AmsErrorHelper::not_supported("Spool id " + std::to_string(spool_id));
+    }
+    if (spool_id > 0) {
+        if (const char* refusal = next_spool_refusal()) {
+            return AmsErrorHelper::not_supported(refusal);
+        }
+    }
+    return execute_gcode(fmt::format("MMU_GATE_MAP NEXT_SPOOLID={}", spool_id));
 }
 
 DryerInfo AmsBackendHappyHare::get_dryer_info(int unit) const {

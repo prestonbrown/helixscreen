@@ -101,9 +101,7 @@ in_sync() {
     write_stamp
 }
 
-# ---------------------------------------------------------------------------
 # The quiet half: states that are NOT drift must stay silent.
-# ---------------------------------------------------------------------------
 
 @test "applied and stamped is not drift" {
     in_sync
@@ -156,9 +154,7 @@ in_sync() {
     [ "$status" -eq 0 ]
 }
 
-# ---------------------------------------------------------------------------
 # The catch half.
-# ---------------------------------------------------------------------------
 
 @test "editing an applied patch is drift" {
     in_sync
@@ -303,9 +299,7 @@ init_root_repo() {
     lacks "stale-stamp-entry" "$output"
 }
 
-# ---------------------------------------------------------------------------
 # --pre-apply: the mode mk/patches.mk runs BEFORE the apply blocks.
-# ---------------------------------------------------------------------------
 
 @test "--pre-apply still fails an edited patch" {
     in_sync
@@ -343,9 +337,7 @@ init_root_repo() {
     [ "$status" -eq 1 ]
 }
 
-# ---------------------------------------------------------------------------
 # --list
-# ---------------------------------------------------------------------------
 
 @test "--list prints one bare finding per line" {
     in_sync
@@ -369,9 +361,7 @@ init_root_repo() {
     [ -z "$output" ]
 }
 
-# ---------------------------------------------------------------------------
 # The stamp itself
-# ---------------------------------------------------------------------------
 
 @test "the stamp lives in the submodule git dir, not its working tree" {
     in_sync
@@ -439,7 +429,6 @@ print('ok')
     [[ "$output" == *"patch-edited"* ]]
 }
 
-# ---------------------------------------------------------------------------
 # Reachability. The gate above is only worth what the build actually runs, and
 # mk/patches.mk runs it from the $(PATCHES_STAMP) recipe - which is skipped
 # whenever that stamp is up to date. The stamp is per-worktree; lib/ and the
@@ -497,12 +486,10 @@ print('ok')
         || { echo "mk/patches.mk does not end a path with $name"; false; }
 }
 
-# ---------------------------------------------------------------------------
 # Which remedy gets printed. `make reapply-patches` repairs whatever checkout
 # the submodule path resolves to, so the advice is only safe when that path is
 # this tree's own. A tree sharing another's checkout is also the tree most
 # likely to be reported, since patches/ is per-branch.
-# ---------------------------------------------------------------------------
 
 # Move the fixture submodule outside the repo and leave a symlink behind: the
 # shape of a worktree whose lib/ entry points into another tree's checkout.
@@ -569,7 +556,7 @@ edit_an_applied_patch() {
     esac
 }
 
-# --- where the pre-push hook asks the question (prestonbrown/helixscreen#1471) ---
+# where the pre-push hook asks the question (prestonbrown/helixscreen#1471)
 #
 # The hook's throwaway checkout symlinks lib/ back to the primary tree, so its
 # submodules carry the primary branch's applied patches. Running the gate there
@@ -607,7 +594,7 @@ edit_an_applied_patch() {
     grep -q 'Patch drift is in YOUR WORKING TREE' .githooks/lib/push-range.sh
 }
 
-# --- the clang gate has the same borrowed-tree problem ---
+# the clang gate has the same borrowed-tree problem
 #
 # check_clang_diagnostics.py derives its repo root from its own path and needs a
 # compile database there. The isolated checkout is never built, so the gate
@@ -658,7 +645,7 @@ edit_an_applied_patch() {
     [[ "$output" == *"gate would run"* ]]
 }
 
-# --- --pending-since: drift the pushed commits explain ---
+# --pending-since: drift the pushed commits explain
 #
 # A landing that adds or edits a patch is pushed from a tree that has not built
 # it yet. Drift confined to patches the pushed range changed is that tree being
@@ -876,7 +863,7 @@ commit_edited_alpha_patch() {
     [ "$status" -eq 0 ]
 }
 
-# --- the pre-push hook, end to end against the fixture ---
+# the pre-push hook, end to end against the fixture
 #
 # The fixture gets its own copy of the gate and a stand-in quality-checks.sh
 # that reports whether the hook deferred drift to its own follow-up.
@@ -974,7 +961,7 @@ run_hook() {
     contains "never applied" "$output"
 }
 
-# --- push_base: where the pushed range starts ---
+# push_base: where the pushed range starts
 
 PUSH_RANGE_LIB="$BATS_TEST_DIRNAME/../../.githooks/lib/push-range.sh"
 

@@ -5,6 +5,7 @@
 
 #include "ams_backend.h"
 #include "ams_backend_registry.h"
+#include "ams_path_sensors.h"
 #include "ams_runout_grace.h"
 #include "ams_step_operation.h"
 #include "ams_types.h"
@@ -32,6 +33,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -1102,6 +1104,20 @@ class AmsState {
      * already normalized its firmware counter to a 0-based index (-1 = none yet).
      * Empty string when not applicable.
      */
+    lv_subject_t* get_next_load_text_subject() {
+        return &ams_next_load_text_;
+    }
+    lv_subject_t* get_next_load_spool_subject() {
+        return &ams_next_load_spool_;
+    }
+
+    /// The status line for a spool pending the next load: "Next load: #12 PLA",
+    /// the material only when @p material names one, with the time left as m:ss
+    /// when the assignment expires at @p expires_at (wall-clock seconds, 0 for
+    /// never), read at @p now.
+    [[nodiscard]] static std::string next_load_text(int spool_id, std::string_view material,
+                                                    int64_t expires_at, int64_t now);
+
     lv_subject_t* get_toolchange_text_subject() {
         return &toolchange_text_;
     }
@@ -1180,6 +1196,41 @@ class AmsState {
     lv_subject_t* get_feeder_open_subject() {
         return &ams_feeder_open_;
     }
+
+    /**
+     * @brief The sensors on the filament path and what they say about the active lane
+     *
+     * Read from the backend's IPathSensors on every sync. `ams_path_sensor_count` is how many
+     * there are (0 without the capability), `ams_path_sensor_conflict` is 1 while
+     * path_truth() shows a conflict, and `ams_path_sensors_version` moves whenever either
+     * list or verdict changes. Main thread.
+     */
+    [[nodiscard]] const std::vector<PathSensor>& path_sensors() const {
+        return path_sensors_;
+    }
+    /// The active lane's verdict (classify_path_truth()); drawn is NONE with no active lane.
+    [[nodiscard]] const PathTruth& path_truth() const {
+        return path_truth_;
+    }
+    /// The active lane's route, in path order: what path_truth().conflict_sensor indexes.
+    [[nodiscard]] const std::vector<PathSensor>& path_truth_route() const {
+        return path_truth_route_;
+    }
+    /// The global slot path_truth() judged, -1 for none.
+    [[nodiscard]] int path_truth_slot() const {
+        return path_truth_slot_;
+    }
+    lv_subject_t* get_path_sensor_count_subject() {
+        return &ams_path_sensor_count_;
+    }
+    lv_subject_t* get_path_sensor_conflict_subject() {
+        return &ams_path_sensor_conflict_;
+    }
+    lv_subject_t* get_path_sensors_version_subject() {
+        return &ams_path_sensors_version_;
+    }
+    /// Enable or disable one path sensor through the backend that publishes it.
+    AmsError set_path_sensor_enabled(const std::string& id, bool enabled);
 
     /**
      * @brief Get slot count subject
@@ -1509,6 +1560,7 @@ class AmsState {
         lv_subject_t* mode_text;
         lv_subject_t* danger_pct;
         lv_subject_t* peak_pct;
+        lv_subject_t* peak_lo_pct;
         lv_subject_t* center_text;
         lv_subject_t* label_left;
         lv_subject_t* label_right;
@@ -2450,6 +2502,10 @@ class AmsState {
     /// Every backend-derived subject back to its init_subjects() value.
     void reset_backend_subjects();
     void sync_system_subjects(const AmsSystemInfo& info);
+    /// The spool assigned to the next load (AmsSystemInfo::pending_spool_id),
+    /// and its countdown while the firmware holds it for a limited time.
+    void sync_next_load(const AmsSystemInfo& info);
+    void refresh_next_load_text();
     /// Push or drop the AMS tool topology in ToolState.
     void sync_tool_topology(AmsBackend* backend, const AmsSystemInfo& info);
     /// Heat-blocked and can-cancel subjects, and the swap preheat latch on a
@@ -2464,6 +2520,9 @@ class AmsState {
     void sync_bypass(AmsBackend* backend, const AmsSystemInfo& info);
     /// ams_feeder_open from the backend's frame-side feeder, 0 without one.
     void sync_feeder(AmsBackend* backend);
+    /// path_sensors(), path_truth() and their subjects; arms the recheck a pending conflict
+    /// needs to cross its window without another status frame.
+    void sync_path_sensors(AmsBackend* backend, const AmsSystemInfo& info);
     /// Bump tool_map_version when the physical or applied routing moved.
     void sync_tool_routing(AmsBackend* backend, const AmsSystemInfo& info);
     /// On a backend whose lane record is a lane's only identity, tell it when
@@ -2688,6 +2747,15 @@ class AmsState {
     helix::Subject ams_cards_compact_{};
     helix::Subject ams_cards_env_line_{};
     helix::Subject ams_feeder_open_{};
+    helix::Subject ams_path_sensor_count_{};
+    helix::Subject ams_path_sensor_conflict_{};
+    helix::Subject ams_path_sensors_version_{};
+    std::vector<PathSensor> path_sensors_;
+    std::vector<PathSensor> path_truth_route_;
+    PathTruth path_truth_;
+    int path_truth_slot_ = -1;
+    PathTruthTracker path_truth_tracker_;
+    helix::ui::LvglTimerGuard path_truth_recheck_timer_;
     helix::Subject slots_version_{};
     helix::Subject tool_map_version_{};
     /// First-gate (port) filament-present flag for the ACTIVE tool (#991).
@@ -2947,6 +3015,15 @@ class AmsState {
     helix::Subject toolchange_next_text_{}; // "T3", "" when no tool is named or mapped
     char toolchange_next_text_buf_[16]{};
     helix::Subject toolchange_next_color_{}; // 0xRRGGBB
+    helix::Subject ams_next_load_spool_{};   // Spoolman id the next load takes, 0 for none
+    helix::Subject ams_next_load_text_{};    // "Next load: #12 PLA (4:32)"
+    // Translated, with a Spoolman material: ru "Следующая загрузка: #12345 PLA+ Silk
+    // (14:59)" is 61 bytes.
+    char ams_next_load_text_buf_[96]{};
+    helix::Subject ams_next_load_text_short_{}; // The same line without the material
+    char ams_next_load_text_short_buf_[64]{};
+    int64_t next_load_expires_at_ = 0; // Wall-clock seconds; 0 when it does not expire
+    helix::ui::LvglTimerGuard next_load_tick_;
 
     // Filament path visualization subjects
     helix::Subject path_topology_{};
@@ -3015,6 +3092,7 @@ class AmsState {
     char clog_meter_mode_text_buf_[32]{};
     helix::Subject clog_meter_danger_pct_{};  // 0-100, where danger zone starts
     helix::Subject clog_meter_peak_pct_{};    // 0-100, peak-hold marker position
+    helix::Subject clog_meter_peak_lo_pct_{}; // 0-100, the symmetrical mode's low-end peak
     helix::Subject clog_meter_center_text_{}; // Enhanced center display
     char clog_meter_center_text_buf_[32]{};
     helix::Subject clog_meter_label_left_{}; // Left endpoint label

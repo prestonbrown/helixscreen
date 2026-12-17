@@ -32,6 +32,8 @@ struct HappyHareGate {
     int temperature = 0;
     int remaining_weight = -1; ///< gate_remaining_weight (4.2): net grams, -1 unknown
     int initial_weight = -1;   ///< gate_initial_weight (4.2)
+    double td = -1;            ///< gate_td: the TD-1 measurement, < 0 unmeasured
+    std::string td1_color;     ///< gate_td1_color: RRGGBB, "" unmeasured
 };
 
 /// One frame of an operation in progress: what printer.mmu reads while it runs.
@@ -83,11 +85,11 @@ class HappyHareSim {
     [[nodiscard]] nlohmann::json status() const;
     /// The live mmu_machine object (happy_hare_version and unit_0).
     [[nodiscard]] nlohmann::json machine_status() const;
+    /// save_variables' `variables`: the statistics and counters Happy Hare persists,
+    /// and each unit's calibrated bowden lengths.
+    [[nodiscard]] nlohmann::json save_variables() const;
     /// The configfile.settings sections a v4 install declares.
     [[nodiscard]] nlohmann::json config_sections() const;
-    /// What Happy Hare keeps in save_variables that the client reads: each unit's
-    /// calibrated bowden lengths.
-    [[nodiscard]] nlohmann::json save_variables() const;
 
     /// Handle one G-code line. A move comes back as steps to play; anything else has
     /// already changed the state.
@@ -162,6 +164,10 @@ class HappyHareSim {
     HappyHareReply gate_map(const std::string& gcode);
     HappyHareReply endless_spool(const std::string& gcode);
     HappyHareReply heater(const std::string& gcode);
+    /// The path sensors the position puts filament at, in Happy Hare 4's names.
+    void add_path_sensors(nlohmann::json& sensors) const;
+    /// `homing` (Happy Hare 4.3): the sensor a load's homing move seeks, or null.
+    [[nodiscard]] nlohmann::json homing_status() const;
     /// MMU_HEATER's status block for the running cycle, under @p header.
     [[nodiscard]] std::string drying_report(const char* header) const;
 
@@ -185,10 +191,25 @@ class HappyHareSim {
     int num_toolchanges_ = 0;
     int total_toolchanges_ = -1; ///< -1: the slicer named none (published as null)
     bool sync_feedback_enabled_ = true;
+    bool flowguard_enabled_ = true; ///< MMU_FLOWGUARD ENABLE=
+    /// MMU_GATE_MAP NEXT_SPOOLID=: the spool the next load takes, -1 none, and
+    /// (development) the clock time it lapses at.
+    int pending_spool_id_ = -1;
+    std::optional<double> pending_spool_timeout_;
     bool fan_enabled_ = true;
     int fan_mode_ = 2; ///< MMU_FAN FAN_FORCED: 0 off, 1 on, 2 auto
     bool busy_ = false;
     std::optional<HappyHareDryCycle> drying_;
+    /// When the print paused on the clock_ (reactor) time line; nullopt while not paused.
+    std::optional<double> paused_at_;
+    /// MMU_STATS counters, as Happy Hare's own macros keep them.
+    struct Counter {
+        std::string id;
+        int count = 0;
+        int limit = -1; ///< -1: none
+        std::string warning;
+    };
+    std::vector<Counter> counters_;
     std::function<double()> clock_;
 };
 

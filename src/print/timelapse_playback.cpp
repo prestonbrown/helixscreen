@@ -326,20 +326,6 @@ double elapsed_label_seconds(bool scrubbing, int scrub_permille, double presente
     return duration_s * std::min(scrub_permille, 1000) / 1000.0;
 }
 
-std::string format_clock(double seconds) {
-    const long total = seconds > 0 ? static_cast<long>(seconds) : 0;
-    const long h = total / 3600;
-    const long m = (total / 60) % 60;
-    const long s = total % 60;
-    char buf[32];
-    if (h > 0) {
-        std::snprintf(buf, sizeof(buf), "%ld:%02ld:%02ld", h, m, s);
-    } else {
-        std::snprintf(buf, sizeof(buf), "%ld:%02ld", m, s);
-    }
-    return buf;
-}
-
 // --- Pacing and presentation ---
 
 PaceDecision pace_frame(int64_t index, double fps, double elapsed_s, double lead_s,

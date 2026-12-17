@@ -18,7 +18,7 @@ setup() {
     FILE="${BATS_TEST_TMPDIR:-$(mktemp -d)}/demo.h"
 }
 
-# ------------------------------------------------------------ counted shapes
+# counted shapes
 
 @test "a raw member initialised to nullptr is counted" {
     printf '    lv_obj_t* label_ = nullptr;\n' > "$FILE"
@@ -75,7 +75,7 @@ EOF
     contains "ratchet it down" "$output"
 }
 
-# ------------------------------------------------------------ quiet shapes
+# quiet shapes
 
 @test "locals, parameters, comments and WidgetRef members are not counted" {
     cat > "$FILE" <<'EOF'

@@ -519,6 +519,14 @@ void SpoolmanPanel::handle_context_action(helix::ui::SpoolmanContextMenu::MenuAc
         show_edit_modal(spool_id);
         break;
 
+    case MenuAction::NEXT_LOAD:
+        // The record in hand names the spool in the next-load line.
+        if (const SpoolInfo* spool = find_cached_spool(spool_id)) {
+            SpoolmanManager::cache_identity(*spool);
+        }
+        helix::ui::assign_next_load(spool_id);
+        break;
+
 #if HELIX_HAS_LABEL_PRINTER
     case MenuAction::PRINT_LABEL:
         print_label_for_spool(spool_id);

@@ -31,9 +31,7 @@ _extract_fn() {
     ' "$src"
 }
 
-# ---------------------------------------------------------------------------
 # hooks-cc1.sh: platform_stop_competing_uis
-# ---------------------------------------------------------------------------
 
 @test "cc1 hook: no settle sleep when no competing UI is running" {
     local hook="$WORKTREE_ROOT/assets/config/platform/hooks-cc1.sh"
@@ -83,9 +81,7 @@ EOF
     [ "$output" = "1" ]
 }
 
-# ---------------------------------------------------------------------------
 # helixscreen.init: start-path pacing
-# ---------------------------------------------------------------------------
 
 @test "init: start confirms a live supervisor without any fixed sleep" {
     # Model the post-fork confirmation block: PIDFILE holds a live PID, so the
@@ -197,9 +193,7 @@ EOF
     [ "$output" -ge 3 ]
 }
 
-# ---------------------------------------------------------------------------
 # helixscreen.init: stop pacing
-# ---------------------------------------------------------------------------
 
 @test "init: stop signals the watchdog before waiting on the PID file" {
     # The PID file holds the launcher shell, which is blocked in a foreground

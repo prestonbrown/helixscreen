@@ -42,6 +42,8 @@ struct FakeRig {
     std::string release_cmd = "LED_IDLE_MANAGER_ON";
     std::vector<std::string> gcode;   ///< every G-code sent, in order
     std::vector<std::string> on_sent; ///< lights switched on
+    bool user_disabled = false;       ///< the idle timer's picker is on Never
+    std::vector<bool> suspends;       ///< each suspend (true) and give-back (false), in order
 
     LightHoldController ctrl{{
         [this] { return enabled; },
@@ -52,6 +54,8 @@ struct FakeRig {
         [this](const std::string& g) { gcode.push_back(g); },
         [this] { return hold; },
         [this] { return release_cmd; },
+        [this](bool suspended) { suspends.push_back(suspended); },
+        [this] { return user_disabled; },
     }};
 
     /// The light's status catches up with a command, as a Moonraker frame would.
@@ -343,4 +347,38 @@ TEST_CASE("light hold: a session ending mid-hold gives the firmware timer back",
 
     rig.ctrl.before_disconnect();
     CHECK(rig.gcode.size() == 2);
+}
+
+TEST_CASE("light hold: the timer's suspend and give-back are reported as they are sent",
+          "[light_hold][idle_timer]") {
+    FakeRig rig;
+    rig.fail_print();
+    CHECK(rig.suspends == std::vector<bool>{true});
+
+    rig.ctrl.before_disconnect();
+    CHECK(rig.suspends == std::vector<bool>{true, false});
+}
+
+TEST_CASE("light hold: a printer with no timer commands reports no suspend",
+          "[light_hold][idle_timer]") {
+    FakeRig rig;
+    rig.hold.clear();
+    rig.fail_print();
+    CHECK(rig.suspends.empty());
+}
+
+TEST_CASE("light hold: giving the timer back leaves a timer the user turned off alone",
+          "[light_hold][idle_timer]") {
+    FakeRig rig;
+    rig.user_disabled = true;
+    rig.fail_print();
+    rig.ctrl.on_lifecycle(PrintState::Error, PrintState::Printing);
+    CHECK(rig.gcode == std::vector<std::string>{"LED_IDLE_MANAGER_OFF"});
+    CHECK(rig.suspends == std::vector<bool>{true, false});
+
+    FakeRig held;
+    held.user_disabled = true;
+    held.fail_print();
+    held.ctrl.before_disconnect();
+    CHECK(held.gcode == std::vector<std::string>{"LED_IDLE_MANAGER_OFF"});
 }

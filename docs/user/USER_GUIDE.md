@@ -50,7 +50,7 @@ The guide follows how you use a printer day to day: your home screen, starting a
 
 - **[Getting Started](guide/getting-started.md)**: navigation, touch gestures, connection status, the first-run setup wizard, WiFi, and the on-screen keyboard.
 - **[Supported Printers](guide/supported-printers.md)**: which printers get model-specific integration and what works on each.
-- **[Installation](INSTALL.md)**: installing HelixScreen on your printer or a Klipper host. To try it without touching the printer, [run it in a window on a Linux desktop](guide/install-linux-desktop.md).
+- **[Installation](INSTALL.md)**: installing HelixScreen on your printer, a Klipper host, an Android or iPhone app, a K-Touch or a home server. To try it without touching the printer, [run it in a window on a Linux desktop](guide/install-linux-desktop.md).
 
 ![Setup Wizard](../images/user/wizard-wifi.png)
 
@@ -122,7 +122,7 @@ The home screen is yours to build: pick the widgets, size them, and spread them 
 ### More
 
 - **[Tips & Best Practices](guide/tips.md)**: shortcuts, quick troubleshooting, and which panel to use for what.
-- **[Beta Features](guide/beta-features.md)**: turning on beta features and choosing an update channel.
+- **[Beta Releases and Beta Features](guide/beta-features.md)**: what a beta is, trying one, going back to stable, and the hidden beta features switch.
 - **[Troubleshooting](TROUBLESHOOTING.md)**, **[FAQ](FAQ.md)**, **[Configuration](CONFIGURATION.md)**, and **[Upgrading](UPGRADING.md)**.
 - **[Creality K1C Setup](guide/creality-k1c-setup.md)**: rooting, community firmware, and installing HelixScreen on a K1, K1C or K1 Max.
 

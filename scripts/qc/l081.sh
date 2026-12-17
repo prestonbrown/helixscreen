@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # L081 Mechanism C anti-pattern (cluster:pstat-async-delete)
-# ====================================================================
 qc_l081() {
   local EXIT_CODE=0
 # Background: bg-thread `tok.expired()` followed by `this->`/`api_->` member

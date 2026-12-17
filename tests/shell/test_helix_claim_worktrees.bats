@@ -144,14 +144,12 @@ setup() {
     contains "FREE" "$(cat "$out")"
 }
 
-# ---------------------------------------------------------------------------
 # build: and worktree: name the same tree
 #
 # Two prefixes, one directory. Storing them under separate files let one
 # session hold build: while editing and another take worktree: and read FREE -
 # the fail-open this tool exists to prevent, with only git's own "local changes
 # would be overwritten" left to catch it.
-# ---------------------------------------------------------------------------
 
 @test "worktree: is refused while another session builds the same tree" {
     "$CLAIM" take build:mainrepo "peer build" --pid "$OWNER" >/dev/null

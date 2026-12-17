@@ -19,7 +19,7 @@ The language for everything on screen. The list shows each language in its own n
 3. Time Format.
 4. Date Format.
 
-The BTT K-Touch has no Chinese or Japanese, because its firmware has no room for those fonts.
+The BTT K-Touch has no Chinese, Japanese, Korean or Turkish, because its firmware has no room for them.
 
 Print filenames written in Chinese or Japanese characters show correctly whatever language you pick. HelixScreen loads the extra characters only when it first has to show such a filename.
 

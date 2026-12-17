@@ -928,6 +928,13 @@ class PrinterPrintState {
         plr_firmware_prompts_recovery_ = prompts;
     }
 
+    /// Where the printer's firmware keeps the job copy it resumes from
+    /// (plr_job_copy_dir()), for mapping the copy print_stats names back to the
+    /// job. Set by PrinterState::set_hardware.
+    void set_plr_job_copy_dir(std::string dir) {
+        plr_job_copy_dir_ = std::move(dir);
+    }
+
     /// The active recovery probe's capability marker (plr_parse_power_loss_signal
     /// owns the key and the presence rule). 1 once a status payload has carried
     /// it; Moonraker's explicit null for a subscribed-but-unpopulated field does
@@ -1625,6 +1632,7 @@ class PrinterPrintState {
     std::optional<std::string> plr_saved_file_;
     bool plr_saved_file_gates_offer_ = false;
     bool plr_firmware_prompts_recovery_ = false;
+    std::string plr_job_copy_dir_;
 
     // Active recovery probe capability marker (plr_parse_power_loss_signal).
     // Integer: 1 once the key has been seen (presence, not value).

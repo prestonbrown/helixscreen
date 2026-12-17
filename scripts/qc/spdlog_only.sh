@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # spdlog only: no printf/cout/cerr/LV_LOG_ outside CLI subcommands
-# ====================================================================
 qc_spdlog_only() {
   local EXIT_CODE=0
 SECTION_START=$(date +%s)

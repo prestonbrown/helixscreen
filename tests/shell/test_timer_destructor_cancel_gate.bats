@@ -22,7 +22,7 @@ run_gate() {
     run python3 "$GATE" --list "$FIX/$1.cpp"
 }
 
-# ------------------------------------------------ shapes that must be CAUGHT
+# shapes that must be CAUGHT
 
 @test "flags a timer cancelled only in cleanup()" {
     run_gate stop_only '
@@ -63,7 +63,7 @@ Foo::~Foo() {
     [ "$status" -eq 1 ]
 }
 
-# ------------------------------------------------ idioms that must stay QUIET
+# idioms that must stay QUIET
 
 @test "a destructor that cancels directly passes" {
     run_gate direct '

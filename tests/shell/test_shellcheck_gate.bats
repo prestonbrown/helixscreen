@@ -3,10 +3,9 @@
 #
 # Meta-tests for the shellcheck gate, scripts/qc/shellcheck.sh.
 #
-# The gate used to cover config/platform/*.sh and config/helixscreen.init and
-# nothing else, so every script under scripts/ — the installer modules, the
-# launcher, the release tooling, all of which ship to devices — went unlinted.
-# The symptom was silent: staging scripts/helix-launcher.sh printed "No shell
+# The gate must cover scripts/ as well as config/platform/*.sh and
+# config/helixscreen.init: the installer modules, the launcher and the release
+# tooling all ship to devices. Without it the failure is silent: staging scripts/helix-launcher.sh printed "No shell
 # scripts staged for commit" and the commit sailed through.
 #
 # scripts/ carries pre-existing findings, so it is a ratchet rather than a hard
@@ -82,7 +81,7 @@ gate_scripts() {
     git ls-files 'scripts/*.sh' 'scripts/**/*.sh' 2>/dev/null | sort -u
 }
 
-# ------------------------------------------------------- scope (the actual bug)
+# scope (the actual bug)
 
 @test "the gate's path filter is extractable" {
     # Guards every scope test below: if extraction breaks they would all pass
@@ -93,8 +92,7 @@ gate_scripts() {
 }
 
 @test "a staged scripts/*.sh is selected by the gate's file filter" {
-    # This is the regression. Before the fix this path matched nothing and the
-    # gate reported "No shell scripts staged for commit".
+    # A filter that matches nothing here makes the gate report "No shell scripts staged for commit".
     filter_selects scripts/helix-launcher.sh
 }
 
@@ -115,7 +113,7 @@ gate_scripts() {
     ! filter_selects ui_xml/globals.xml
 }
 
-# ------------------------------------------------------------ ratchet honesty
+# ratchet honesty
 
 @test "the gate's filter selects by grep and by the shell alike" {
     # The path filter is one regular expression, read by grep in these tests
@@ -196,7 +194,7 @@ gate_scripts() {
     done <<< "$baseline"
 }
 
-# --------------------------------------------------------- severity behaviour
+# severity behaviour
 
 @test "SC3043 (local in POSIX sh) is not fatal" {
     # The installer and launcher target BusyBox ash, which implements local.

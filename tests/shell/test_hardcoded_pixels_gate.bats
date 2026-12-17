@@ -31,7 +31,7 @@ run_gate() {
     run python3 "$GATE" --list "$FIXTURE_DIR/$name"
 }
 
-# ---------------------------------------------------------------- must catch
+# must catch
 
 @test "flags a literal style_pad_all in XML" {
     run_gate pad.xml '<component><view>
@@ -143,7 +143,7 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
-# --------------------------------------------------------------- must ignore
+# must ignore
 
 @test "silent on a pixel value quoted inside an XML comment" {
     # The good comments in this tree document a fix by quoting the attribute
@@ -218,7 +218,7 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
-# --------------------------------------------------------------------- opt-out
+# opt-out
 
 @test "SIZE_OK on the same line suppresses" {
     run_gate same.cpp 'void f() {
@@ -255,7 +255,7 @@ run_gate() {
     [[ "$output" == *"[xml-pad]"* ]]
 }
 
-# --------------------------------------------------------------------- ratchet
+# ratchet
 
 @test "--max-allowed at the exact count passes and says so" {
     printf '%s\n' '<component><view>
@@ -284,7 +284,7 @@ run_gate() {
     [[ "$output" == *'exceeds baseline'* ]]
 }
 
-# ------------------------------------------------------------- the real tree
+# the real tree
 
 # Current violation count for the committed tree.
 tree_count() {
@@ -308,7 +308,7 @@ tree_count() {
     [ "$status" -eq 0 ]
 }
 
-# ----------------------------------------------------- post-commit tree (--staged-only)
+# post-commit tree (--staged-only)
 #
 # --staged-only is NOT "only staged files" — it scans the tree the commit WILL
 # create (index applied over HEAD via `git write-tree`). The pre-commit hook

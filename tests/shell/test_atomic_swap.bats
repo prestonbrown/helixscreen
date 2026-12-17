@@ -86,9 +86,7 @@ mock_has_privs() {
     _has_no_new_privs() { return 1; }
 }
 
-# =============================================================================
 # Atomic swap when parent dir is writable
-# =============================================================================
 
 @test "self-update: uses atomic swap when parent dir is writable" {
     setup_existing_install
@@ -131,9 +129,7 @@ mock_has_privs() {
     [ -f "${INSTALL_DIR}.old/ui_xml/old.xml" ]
 }
 
-# =============================================================================
 # In-place fallback when parent dir is read-only
-# =============================================================================
 
 @test "self-update: falls back to in-place when parent dir is read-only" {
     setup_existing_install
@@ -185,9 +181,7 @@ mock_has_privs() {
     [ ! -f "$INSTALL_DIR/ui_xml/old.xml" ]
 }
 
-# =============================================================================
 # In-place: new config defaults are merged
-# =============================================================================
 
 @test "self-update: in-place merges new config defaults" {
     setup_existing_install
@@ -215,9 +209,7 @@ mock_has_privs() {
     grep -q '"old"' "$INSTALL_DIR/config/settings.json"
 }
 
-# =============================================================================
 # INSTALL_DIR not writable under NoNewPrivileges
-# =============================================================================
 
 @test "self-update: fails gracefully when INSTALL_DIR is read-only" {
     setup_existing_install
@@ -236,9 +228,7 @@ mock_has_privs() {
     [[ "$output" == *"Cannot write to"* ]]
 }
 
-# =============================================================================
 # Without NoNewPrivileges (SSH install) — always uses atomic swap
-# =============================================================================
 
 @test "SSH install: uses atomic swap regardless of parent writability" {
     setup_existing_install
@@ -256,9 +246,7 @@ mock_has_privs() {
     [[ "$output" != *"parent read-only"* ]]
 }
 
-# =============================================================================
 # Service template substitution for @@INSTALL_PARENT@@
-# =============================================================================
 
 @test "install_service_systemd: substitutes @@INSTALL_PARENT@@" {
     # Source service.sh module
@@ -320,9 +308,7 @@ SUDOEOF
     ! grep -q '@@INSTALL_PARENT@@' "$dest"
 }
 
-# =============================================================================
 # The swap mark the failure report reads (INSTALL_SWAPPED)
-# =============================================================================
 
 # extract_release, then print the mark whether it returned or exited.
 _extract_reporting_swap() {
@@ -377,9 +363,7 @@ _extract_reporting_swap() {
     lacks "SWAPPED=in-place" "$output"
 }
 
-# =============================================================================
 # Automatic install: keep the previous version for rollback (#1304)
-# =============================================================================
 
 @test "keep previous: an atomic-swap update keeps the old tree and records it" {
     setup_existing_install

@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # A head is named and mounted through the head identity, never a tool number
-# ====================================================================
 qc_head_labels() {
   local EXIT_CODE=0 out="$QC_TMP/head_labels.out" args=""
   SECTION_START=$(date +%s)

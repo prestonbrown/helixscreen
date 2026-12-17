@@ -565,6 +565,11 @@ class MoonrakerClientMock::Impl {
     /// CANCEL_PRINT clears both schedules, as client.cfg's does.
     void reset_layer_pause();
 
+    /// The Kalico K2 Plus persona carries led_idle_manager with its `enabled` and `timeout`.
+    [[nodiscard]] bool led_idle_manager_loaded() const;
+    /// `led_idle_manager`'s status; empty on every other persona.
+    [[nodiscard]] json led_idle_status() const;
+
     /// HELIX_MOCK_PLR with HELIX_MOCK_HELIX_PLUGIN: the plugin's `plr`
     /// feature entry for server.helix.status; null when the knob is off.
     /// `enabled` follows a written `helix-screen` / `plr_user`, on by default.
@@ -1933,6 +1938,8 @@ class MoonrakerClientMock::Impl {
     std::atomic<int> layer_pause_next_armed_at_{0}; ///< layer the request arrived on
     std::atomic<bool> layer_pause_at_enable_{false};
     std::atomic<int> layer_pause_at_layer_{0};
+    std::atomic<bool> led_idle_enabled_{true};
+    std::atomic<double> led_idle_timeout_{300.0};
     std::atomic<int> speed_factor_{100}; // Percentage
     std::atomic<int> flow_factor_{100};  // Percentage
     std::atomic<int> fan_speed_{0};      // 0-255
@@ -2663,6 +2670,7 @@ class MoonrakerClientMock::Impl {
     using GcodeResult = std::optional<int>;
     GcodeResult gcode_skip_wrappers(const std::string& gcode);
     GcodeResult gcode_layer_pause(const std::string& gcode);
+    GcodeResult gcode_led_idle(const std::string& gcode);
     /// Hand each line's command token to @p apply (an IFS mock's
     /// apply_*_gcode); 0 when any line was one of its commands.
     GcodeResult gcode_each_command(const std::string& gcode,

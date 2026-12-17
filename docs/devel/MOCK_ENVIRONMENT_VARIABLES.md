@@ -1324,9 +1324,35 @@ would leave it, so the connect-time "End it now?" prompt shows.
 `1` makes the Happy Hare mock hardware (the default persona's `mmu`) also publish what
 only Happy Hare's development branch has: `printer.mmu.drying` (one `null` per unit) and
 `[mmu_parameters] endless_spool_auto_groups: 1`, which makes the endless spool groups
-read-only. Unset, the mock is Happy Hare 4.2.0 as released, with `gate_remaining_weight` and
+read-only, and Happy Hare 4.3's `printer.mmu.homing` (the sensor a load's homing move seeks:
+the extruder entry from the bowden, the toolhead sensor past it, else `null`). Unset, the mock is Happy Hare 4.2.0 as released, with `gate_remaining_weight` and
 `gate_initial_weight`. `tests/unit/test_mock_real_ams_backends.cpp` pins both. With the
 variable set, a running cycle fills its `drying` entry.
+A pause (`HELIX_MOCK_AMS_FILL=prepfault`) also carries 4.3's `hotend_off_time` (10 minutes
+after the pause, while locked) and `idle_timeout_time` (20 hours), on the mock's reactor
+clock, so the paused print card and the recovery dialog count down.
+
+Either way, the Happy Hare mock publishes `save_variables` with Happy Hare's statistics: swap
+totals and phase times, a health entry per gate (gate 2 slipping, gate 3 unmeasured) and three
+counters, the cutter blade one past its limit. `MMU_STATS COUNTER=<name> RESET=1` zeroes one.
+The AFC rigs (`HELIX_MOCK_AMS=afc` and the multi-unit modes) seed the `afc_stats` database
+namespace: the blade 200 cuts short of AFC's default threshold, toolchange and error counts,
+summed times and each lane's load count. `AFC_CHANGE_BLADE` zeroes the blade.
+
+### `HELIX_MOCK_HH_SENSOR_CONFLICT`, `HELIX_MOCK_HH_SENSOR_DISABLED`, `HELIX_MOCK_HH_HOMING`
+
+The Happy Hare mock's `printer.mmu.sensors` follows its position: `mmu_entry` for the selected
+gate, `mmu_shared_exit` (and v3's `mmu_gate`) from `filament_pos` 1, `extruder` from 5,
+`toolhead` from 8, plus each gate's `mmu_entry_N`.
+
+- `HELIX_MOCK_HH_SENSOR_CONFLICT=<name>` makes that sensor read the opposite of the position
+  (`toolhead` on the loaded default: the tip stops short of the toolhead and its band shows the
+  amber "!" after 2 s).
+- `HELIX_MOCK_HH_SENSOR_DISABLED=<name>` publishes it as `null` (disabled).
+- `HELIX_MOCK_HH_HOMING=<name>` holds a homing move on it in `printer.mmu.homing`, for a
+  screenshot of the pulsing ring around that sensor's band; it needs `HELIX_MOCK_HH_DEVELOPMENT=1`, as `homing` is 4.3's.
+
+`tests/unit/test_mock_real_ams_backends.cpp` pins all three.
 
 ### `HELIX_MOCK_HH_DRYING`
 

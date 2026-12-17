@@ -43,14 +43,21 @@ translations:
   '%dm %02ds': '%dm %02ds'
   '%ds': '%ds'
   '%lu days ago': '%lu dagen geleden'
+  '%lu disabled': '%lu uitgeschakeld'
   '%lu hours ago': '%lu uur geleden'
   '%lu min ago': '%lu min geleden'
+  '%lu sensor': '%lu sensor'
+  '%lu sensors': '%lu sensoren'
   '%s Dryer': Droger %s
   '%s Filament': Filament %s
   '%s Humidity': Luchtvochtigheid %s
+  '%s entry': '%s ingang'
+  '%s exit': '%s uitgang'
   '%s has about %.0fg but %s needs about %.0fg. Start anyway?': '%s heeft nog ca. %.0fg, maar %s heeft ca. %.0fg nodig. Toch starten?'
   '%s has no lane assigned. Pick one before printing.': '%s heeft geen baan toegewezen. Kies er een voordat je print.'
   '%s needs filament in %s, which is empty — this print will run out.': '%s heeft filament nodig in %s, maar die is leeg — deze print raakt zonder filament.'
+  '%s reads empty, but the filament should be past it.': '%s meldt leeg, maar het filament zou er al voorbij moeten zijn.'
+  '%s sees filament the system does not expect there.': '%s ziet filament waar het systeem dat niet verwacht.'
   '%s unsaved': '%s niet opgeslagen'
   '%s uses %s, which has filament but no material set — the printer will not start until you set it.': '%s gebruikt %s, waar filament in zit maar geen materiaal voor is ingesteld — de printer start pas als je dat instelt.'
   '%s uses %s, which has filament but no material set. A calibration this print runs needs it.': '%s gebruikt %s, waar filament in zit maar geen materiaal voor is ingesteld. Een kalibratie in deze print heeft het nodig.'
@@ -84,6 +91,7 @@ translations:
   '''{}'' and ''{}'' already exist. Replace the stored meshes?': '''{}'' en ''{}'' bestaan al. Opgeslagen meshes vervangen?'
   '(Auto: {})': '(Auto: {})'
   (Empty): (Leeg)
+  (best {}): '(record {})'
   (different grade): (andere kwaliteit)
   (incompatible): (niet compatibel)
   (multi-tool): (multi-tool)
@@ -220,6 +228,7 @@ translations:
   A cooling fan stopped while its heater was on, so the firmware turned the heater off.: Een koelventilator stopte terwijl de verwarming aan stond, dus de firmware heeft de verwarming uitgeschakeld.
   A delta printer can't home X and Y without moving Z, so a print can't be resumed.: Een deltaprinter kan X en Y niet homen zonder Z te bewegen, dus een print kan niet worden hervat.
   A different toolhead than the one asked for is on the carriage.: Er zit een andere printkop op de wagen dan gevraagd.
+  'A disabled sensor is ignored, and the firmware remembers it.': 'Een uitgeschakelde sensor wordt genegeerd, en de firmware onthoudt dat.'
   ? 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
   : 'Een dock- of grijpsensor leest verkeerd: een kop zit niet goed in zijn dock, een vuile of defecte schakelaar, of de wagen houdt nog een kop vast.'
   A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.: Een ventilator die de lucht in de behuizing door een filter trekt. Bedien hem op het scherm kamertemperatuur.
@@ -348,6 +357,7 @@ translations:
   ASA: ASA
   AUTO FANS: AUTO-VENTILATOREN
   AUTO STATE: AUTO-STATUS
+  AVERAGE SWAP TIME: 'GEMIDDELDE WISSELTIJD'
   Abort: Afbreken
   Abort already in progress: Afbreken is al bezig
   Abort failed: Afbreken mislukt
@@ -433,10 +443,12 @@ translations:
   ? 'After backing off, the {1} endstop still reads as triggered: the switch is stuck, its signal is inverted, or the retract distance is too short.'
   : 'Na het terugtrekken leest de {1}-endstop nog steeds als geactiveerd: de schakelaar hangt, het signaal is omgekeerd of de terugtrekafstand is te kort.'
   After connecting the {}, we recommend recalibrating input shaping to ensure print quality.: Na het aansluiten van de {} raden we aan input shaping opnieuw te kalibreren voor goede printkwaliteit.
+  After load: 'Na laden'
   After parking, the head does not read as docked.: Na het parkeren leest de kop niet als gedockt.
   After running the commands, tap Check Again below.: Tik na het uitvoeren van de commando's hieronder op Opnieuw controleren.
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   : 'Na het snijden en retracten ziet de printkopsensor nog filament: het snijden mislukte, de punt zit vast in de tandwielen of de sensor is vuil.'
+  After unload: 'Na ontladen'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: Daarna laat Verticale artefacten controleren in dit menu zien hoeveel het hielp.
   Air filter: Luchtfilter
   Alert: Melding
@@ -470,6 +482,7 @@ translations:
   'Also waiting to be saved: {}. Save and Discard include them.': 'Wacht ook nog op opslaan: {}. Opslaan en Verwerpen gelden ook daarvoor.'
   Always Show Bypass Spool: Bypass-spoel altijd tonen
   Always show Android navigation bar instead of using gestures: Altijd de Android-navigatiebalk tonen in plaats van gebaren
+  'Amber: the reading disagrees with where the filament should be.': 'Amber: de meting klopt niet met waar het filament zou moeten zijn.'
   Ambient Transfer: Warmteoverdracht omgeving
   AmsIdentify: AmsIdentify
   An earlier install is still finishing...: Een eerdere installatie wordt nog afgerond...
@@ -550,6 +563,7 @@ translations:
   Assign Spool: Spoel toewijzen
   Assign a role to enable sensor monitoring: Wijs een rol toe om sensorbewaking in te schakelen
   Assign a slot first: Wijs eerst een slot toe
+  Assign to next load failed: 'Toewijzen aan volgende lading mislukt'
   Assigned Tool: Toegewezen tool
   Assigned {}: '{} toegewezen'
   Assisted Retract: Ondersteunde retractie
@@ -682,8 +696,10 @@ translations:
   Bed {} / {}: Bed {} / {}
   Bed {} °C: Bed {} °C
   Before: Voor
+  Before load: 'Voor laden'
   Before starting: Voor het starten
   Before the test: Voor de test
+  Before unload: 'Voor ontladen'
   Before you start: Voordat je begint
   Below target: Onder doel
   Belt A: Riem A
@@ -808,6 +824,7 @@ translations:
   CFS motor overloaded: CFS-motor overbelast
   CFS system error: CFS-systeemfout
   CHAMBER AIR: KAMERLUCHT
+  CHAMBER LIGHT: 'KAMERVERLICHTING'
   CHANGED FROM LAST SESSION: GEWIJZIGD SINDS VORIGE SESSIE
   CLOG: VERSTOPPING
   COLOR SENSORS: KLEURSENSOREN
@@ -922,6 +939,7 @@ translations:
   Cancel Print: Print annuleren
   Cancel Scheduled Pause: Geplande pauze annuleren
   Cancel macro not configured: Annuleermacro niet geconfigureerd
+  Cancel next load failed: 'Annuleren van volgende lading mislukt'
   Cancel print: Print annuleren
   Cancel sent. The printer finishes its start sequence, then stops before printing.: Annuleren verzonden. De printer voltooit zijn startreeks en stopt dan voor het printen.
   Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: Annuleren stopt het luisteren; de printkop maakt eerst zijn ronde af. De noodstop stopt hem direct.
@@ -1196,6 +1214,7 @@ translations:
   Clog Auto: Verstopping auto
   Clog Detection: Verstoppingsdetectie
   Clog Manual: Verstopping handmatig
+  Clog Settings: 'Verstoppingsinstellingen'
   Clog and flow health while printing: Verstopping en flow tijdens het printen
   Clog detection: Verstoppingsdetectie
   Clog in head T{1}: Verstopping in kop T{1}
@@ -1541,6 +1560,7 @@ translations:
   Cut the filament end square and push it into this head's feeder until it grabs, then load the head again.: Knip het filamentuiteinde recht af en duw het in de toevoer van deze kop tot het grijpt, laad de kop daarna opnieuw.
   Cut tip: Punt afsnijden
   Cutter and purge chute calibration: Kalibratie snijder en purgegoot
+  Cutter blade cuts: 'Sneden van het mes'
   Cutter blade didn't sever filament: Snijmes heeft filament niet doorgesneden
   Cutter calibration completed: Snijderkalibratie voltooid
   'Cutter calibration failed: {}': 'Snijderkalibratie mislukt: {}'
@@ -1580,6 +1600,7 @@ translations:
   'Default: %s nozzle, %s bed, %s flow': 'Standaard: %s nozzle, %s bed, %s flow'
   Defaults restored: Standaardwaarden hersteld
   Define macros in your printer.cfg: Definieer macro's in je printer.cfg
+  Degraded: 'Verslechterd'
   Delete: Verwijderen
   Delete File?: Bestand verwijderen?
   Delete Print Record: Printrecord verwijderen
@@ -1635,11 +1656,13 @@ translations:
   Disable Bypass: Bypass uitschakelen
   Disable Motors?: Motoren uitschakelen?
   Disable the security PIN: Beveiligingspincode uitschakelen
+  'Disabled': 'Uitgeschakeld'
   Disabling motors...: Motoren uitschakelen...
   Disarmed: Uitgeschakeld
   Discard: Verwerpen
   Discard Changes?: Wijzigingen verwerpen?
   Discard all: Alles verwerpen
+  Discard changes?: "Wijzigingen verwerpen?"
   'Discard failed: {}': 'Verwerpen mislukt: {}'
   Disconnected: Niet verbonden
   Disconnected Time: Tijd niet verbonden
@@ -1820,6 +1843,7 @@ translations:
   Endless Spool change failed: Wijzigen eindeloze spoel mislukt
   Endless Spool is configured in its package, not from here: Eindeloze spoel wordt in het eigen pakket geconfigureerd, niet hier
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: Eindeloze spoel staat aan, maar geen twee slots bevatten passend filament, dus bij runout wordt niets gewisseld
+  Endless Spool is turned off: "Eindeloze spoel staat uit"
   Endless Spool is turned off on this MMU: Eindeloze spoel staat uit op deze MMU
   Endless Spool state unknown: Status eindeloze spoel onbekend
   Endstop {1} is stuck triggered: Eindschakelaar {1} blijft geactiveerd
@@ -1938,6 +1962,7 @@ translations:
   Extruder Unload Speed: Ontlaadsnelheid extruder
   Extruder and CFS disagree on filament state — inspect both sensors: Extruder en CFS zijn het oneens over de filamentstatus — controleer beide sensoren
   Extruder distances and sensor configuration: Extruderafstanden en sensorconfiguratie
+  'Extruder entry': 'Extruderingang'
   Extruder heats automatically based on material: Extruder warmt automatisch op op basis van het materiaal
   Extruder motor calibration: Kalibratie extrudermotor
   Extruder motor calibration failed: Kalibratie extrudermotor mislukt
@@ -2296,6 +2321,9 @@ translations:
   Flow calibration is on for a filament and nozzle pair that does not allow it.: Flowkalibratie staat aan voor een filament-nozzlecombinatie die dat niet toestaat.
   Flow calibration not allowed for {}: Flowkalibratie niet toegestaan voor {}
   Flow type: Flowtype
+  "Flow: how much of the gear's feed the extruder takes.": 'Flow: hoeveel van de toevoer van het tandwiel de extruder afneemt.'
+  FlowGuard: 'FlowGuard'
+  FlowGuard tripped: 'FlowGuard geactiveerd'
   Flowguard: Flowguard
   Flushing Filament...: Filament doorspoelen...
   Flying Toasters: Vliegende broodroosters
@@ -2398,6 +2426,7 @@ translations:
   Got it: Begrepen
   Gradient: Verloop
   Gray: Grijs
+  Great: 'Zeer goed'
   'Green mark: the tension the printer aims for': 'Groene markering: de spanning waar de printer naar streeft'
   Grid: Raster
   Grip filament: Filament grijpen
@@ -2423,6 +2452,7 @@ translations:
   Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.: Handen van de printer. Elke tokkel wordt afgezet tegen deze stilte, zodat het constante gezoem van een ventilator nooit als riem wordt gezien.
   Hang on, we'll be right back!: Even geduld, we zijn zo terug!
   Happy Hare MMU: Happy Hare MMU
+  Happy Hare's Spoolman mode is pull: 'De Spoolman-modus van Happy Hare is pull'
   Hardware: Hardware
   Hardware Health: Hardwarestatus
   Hardware Keyboard: Hardwaretoetsenbord
@@ -2476,6 +2506,7 @@ translations:
   Heater connection lost: Verbinding met verwarming verloren
   Heater fault: Verwarmingsfout
   Heater not heating as expected: Verwarming warmt niet op zoals verwacht
+  Heater off in {}: 'Verwarming uit over {}'
   Heater offline: Verwarming offline
   Heater over-temperature: Verwarming te heet
   Heater power: Verwarmingsvermogen
@@ -2651,6 +2682,7 @@ translations:
   Hub & Cutter: Hub & snijder
   Hub Bowden Length: Bowdenlengte hub
   Hub Cutter: Hub-snijder
+  'Hub output': 'Hub-uitgang'
   'Hub: clear': 'Hub: vrij'
   'Hub: filament': 'Hub: filament'
   Hue: Tint
@@ -2687,6 +2719,7 @@ translations:
   Identify: Identificeren
   'Identify failed: {}': 'Identificeren mislukt: {}'
   Idle: Inactief
+  Idle timeout in {}: 'Inactiviteitstime-out over {}'
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: Als Moonraker lokaal draait of je scherm direct op de printer is aangesloten, maken we automatisch verbinding
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: Als Moonraker lokaal draait of je scherm op de printer is aangesloten, maken we automatisch verbinding
   If the extruder has no tension lever, see your printer's manual.: Heeft de extruder geen spanhendel, zie dan de handleiding van je printer.
@@ -2930,6 +2963,7 @@ translations:
   LEFT: RESTEREND
   LOAD CELLS: WEEGCELLEN
   LOADED: GELADEN
+  LOADING HEALTH: 'LAADKWALITEIT'
   LOCKED: VERGRENDELD
   LOT-2024-001: LOT-2024-001
   LOUD: LUID
@@ -3109,6 +3143,7 @@ translations:
   'Load canceled: nozzle target dropped': 'Laden geannuleerd: nozzledoel verlaagd'
   'Load canceled: the active tool changed': 'Laden geannuleerd: de actieve tool is gewisseld'
   Load complete: Laden voltooid
+  Load errors: 'Laadfouten'
   Load failed: Laden mislukt
   Load filament: Filament laden
   Load filament before resuming: Laad filament voordat je hervat
@@ -3153,6 +3188,7 @@ translations:
   Loading the lane: Baan laden
   Loading vendors...: Fabrikanten laden...
   Loading...: Laden...
+  Loads: 'Laadbeurten'
   "Local network access is off: allow HelixScreen's Nearby devices permission in Android settings.": 'Toegang tot het lokale netwerk staat uit: geef HelixScreen de machtiging "Apparaten in de buurt" in de Android-instellingen.'
   Locale: Landinstelling
   'Locale: ': 'Landinstelling: '
@@ -3214,6 +3250,7 @@ translations:
   MDI Icons: MDI-pictogrammen
   MISSING CONFIGURED: GECONFIGUREERD ONTBREEKT
   MMU command failed: MMU-commando mislukt
+  MMU restarts: 'MMU-herstarts'
   MOTION & LEVELING: BEWEGING & LEVELING
   MOTORS: MOTOREN
   MPC: MPC
@@ -3358,6 +3395,7 @@ translations:
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Meet vanaf de plaat omhoog. Scherpe hoeken zonder bolling en zonder gat geven de juiste K aan. Elke rij is een hoogtebereik met de K die de printer tijdens het printen meldde.
   Measure your own: Zelf meten
+  Measured: 'Gemeten'
   Measured (shaper off): Gemeten (shaper uit)
   Measured by the HelixPrint plugin: Gemeten door de HelixPrint-plug-in
   Measured filament diameter: Gemeten filamentdiameter
@@ -3455,6 +3493,7 @@ translations:
   Move speed multipliers: Vermenigvuldigers bewegingssnelheid
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : Beweeg de as weg van de schakelaar en voer QUERY_ENDSTOPS uit. Staat er nog steeds TRIGGERED, keer dan de pin om of vervang de schakelaar.
+  Move the gear until the buffer rests on its spring: 'Beweeg het tandwiel tot de buffer op zijn veer rust'
   Move the printhead to the middle and the bed to the bottom by hand: Beweeg de printkop met de hand naar het midden en het bed naar beneden
   Move the printhead to the middle and the bed to the bottom by hand.: Beweeg de printkop met de hand naar het midden en het bed naar beneden.
   Move the toolhead end to end by hand to spread it.: Beweeg de printkop met de hand van uiterste naar uiterste om het te verdelen.
@@ -3509,6 +3548,7 @@ translations:
   : Door de printventilator te benoemen kan MPC rekening houden met de koeling. Klipper herstart, daarna wordt deze verwarming gekalibreerd. Dat duurt enkele minuten op temperatuur.
   Needs attention: Aandacht nodig
   Needs repair from a web interface: Moet worden hersteld via een webinterface
+  Needs sync feedback on, or an encoder: 'Vereist sync-feedback aan, of een encoder'
   Needs the {} package to switch spools: Vereist het pakket {} om spoelen te wisselen
   Needs you: Actie nodig
   Needs you, about {}: Actie nodig, over ongeveer {}
@@ -3545,6 +3585,8 @@ translations:
   Next Zone: Volgende zone
   Next Zone (~{} min): Volgende zone (~{} min)
   Next Layer: Volgende laag
+  'Next load: #{}': 'Volgende lading: #{}'
+  'Next load: #{} ({}:{:02})': 'Volgende lading: #{} ({}:{:02})'
   'Next strip: {} higher': 'Volgende strook: {} hoger'
   'Next strip: {} lower': 'Volgende strook: {} lager'
   Next {} in {:.1f} mm: Volgende {} over {:.1f} mm
@@ -3584,6 +3626,7 @@ translations:
   No answer from the printer; it may still be calibrating: Geen antwoord van de printer; mogelijk is hij nog aan het kalibreren
   'No answer: check the IP address and that this device is on the printer''s Wi-Fi, not mobile data.': 'Geen antwoord: controleer het IP-adres en of dit apparaat op de WiFi van de printer zit, niet op mobiele data.'
   'No answer: check the IP address and that this device is on the printer''s network.': 'Geen antwoord: controleer het IP-adres en of dit apparaat op het netwerk van de printer zit.'
+  No backup: "Geen reserve"
   No buffer data available: Geen bufferdata beschikbaar
   No camera — use USB barcode scanner: Geen camera — gebruik een USB-barcodescanner
   No chamber temperature sensor detected: Geen kamertemperatuursensor gedetecteerd
@@ -3738,6 +3781,7 @@ translations:
   Not in use yet. Klipper holds it until a save or a restart.: Nog niet in gebruik. Klipper bewaart het tot een opslag of herstart.
   Not in your spools? Set it up: Niet bij je spoelen? Stel hem in
   Not loaded by its feeder: Niet geladen door de eigen toevoer
+  Not measured: 'Niet gemeten'
   Not now: Niet nu
   Not sure: Weet niet
   Not turned: Niet gedraaid
@@ -3861,6 +3905,7 @@ translations:
   'On': Aan
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: Bij een bed-slinger wordt de Y-motor alleen gemeten met een accelerometer op het bed.
   On and Off macros must be different: Aan- en uit-macro's moeten verschillend zijn
+  On its own: "Op zichzelf"
   On-screen Alerts: Meldingen op scherm
   On/Off: Aan/Uit
   On/Off (state-aware): Aan/Uit (statusbewust)
@@ -4004,18 +4049,21 @@ translations:
   Past Y {:.1f} mm, X moves only in {:.1f} mm steps: Voorbij Y {:.1f} mm beweegt X alleen in stappen van {:.1f} mm
   Path A: Pad A
   Path B: Pad B
+  'Path Sensors': 'Padsensoren'
   Pause: Pauzeren
   Pause Layer: Pauzelaag
   Pause at Layer: Pauzeren bij laag
   Pause macro not configured: Pauzemacro niet geconfigureerd
   Pause on Detection: Pauzeren bij detectie
   Pause the print first, then load, unload, or change filament: Pauzeer eerst de print en laad, ontlaad of wissel dan filament
+  Pause the print on a clog or tangle: 'Print pauzeren bij een verstopping of knoop'
   Pause the print when a failure is seen (off = warn only): Pauzeer de print als er een fout wordt gezien (uit = alleen waarschuwen)
   Pause, resume, or stop the print: De print pauzeren, hervatten of stoppen
   Paused: Gepauzeerd
   Paused (attention needed): Gepauzeerd (actie nodig)
   Paused by a command: Gepauzeerd door een commando
   'Paused by {}: {}': 'Gepauzeerd door {}: {}'
+  Pauses: 'Pauzes'
   ? Pauses a print at a chosen layer, for a filament swap or an insert. During a print, set the layer from the preview card on the print status screen.
   : Pauzeert een print bij een gekozen laag, voor een filamentwissel of een inlegdeel. Stel tijdens een print de laag in via de voorbeeldkaart op het printstatusscherm.
   Pauses on runout: Pauzeert bij runout
@@ -4027,6 +4075,7 @@ translations:
   'Peak:': 'Piek:'
   Peaks {} Hz: Pieken {} Hz
   Pending spool: Spoel in afwachting
+  Perfect: 'Perfect'
   Performance: Prestaties
   Permission denied. Check printer configuration.: Toegang geweigerd. Controleer de printerconfiguratie.
   Phomemo (Bluetooth): Phomemo (Bluetooth)
@@ -4095,6 +4144,7 @@ translations:
   Point camera at QR code on spool: Richt de camera op de QR-code op de spoel
   Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0): Pole Position Nights · V10-motorgeluid door Edvvc (CC BY-SA 3.0)
   Polymaker: Polymaker
+  Poor: 'Slecht'
   Poor Accuracy: Slechte nauwkeurigheid
   Poor match: Slechte match
   Port: Poort
@@ -4286,6 +4336,7 @@ translations:
   Printer event: Printergebeurtenis
   Printer events: Printergebeurtenissen
   Printer events need the HelixPrint plugin on this screen: Printergebeurtenissen vereisen de HelixPrint-plug-in op dit scherm
+  Printer firmware switches the chamber light off after this long idle: 'De printerfirmware schakelt de kamerverlichting uit na zo lang inactiviteit'
   Printer hardware detected: Printerhardware gedetecteerd
   Printer image set to auto-detect: Printerafbeelding ingesteld op automatisch detecteren
   Printer is busy - {} stays in the queue: Printer is bezet - {} blijft in de wachtrij
@@ -4527,6 +4578,7 @@ translations:
   Reinstall it afterwards by following {}.: Installeer het daarna opnieuw via {}.
   Reinstall it afterwards.: Installeer het daarna opnieuw.
   Relative vibration: Relatieve trilling
+  Release Buffer Spring: 'Bufferveer ontspannen'
   Release all stepper motors. Position will be lost.: Alle stappenmotoren vrijgeven. Positie gaat verloren.
   Release filament: Filament vrijgeven
   Release or grip the filament by hand: Filament handmatig vrijgeven of vastklemmen
@@ -4534,11 +4586,13 @@ translations:
   Release {}'s tensioner, let the spring settle, lock it: Ontspan de spanner van {}, laat de veer zich zetten, vergrendel hem
   Released: Losgelaten
   Releases the motors: Geeft de motoren vrij
+  Reload: "Opnieuw laden"
   Reload the saved bed mesh?: Opgeslagen bed mesh opnieuw laden?
   Remaining: Resterend
   Remaining (g): Resterend (g)
   Remaining Weight (g): Restgewicht (g)
   Remaining weight: Restgewicht
+  Remap tools and Endless Spool backups: "Tools en reserves van eindeloze spoel opnieuw toewijzen"
   Remember slot spool details across an eject: Spoelgegevens van slot onthouden na uitwerpen
   Reminder Intervals: Herinneringsintervallen
   Reminder intervals: Herinneringsintervallen
@@ -4622,6 +4676,7 @@ translations:
   Reset tags: Tags resetten
   Reset Sync Feedback: Sync-feedback resetten
   Reset Tags: Tags resetten
+  Reset this counter to 0? Do this after servicing the part.: 'Deze teller op 0 zetten? Doe dit na onderhoud aan het onderdeel.'
   Reset to Default: Standaard herstellen
   Reset to defaults: Standaardwaarden herstellen
   Reset to original values: Originele waarden herstellen
@@ -4798,6 +4853,8 @@ translations:
   : 'SAVE_CONFIG mislukt: {}. Z-offset is toegepast maar niet opgeslagen. Voer SAVE_CONFIG handmatig uit, anders gaat de offset verloren bij herstart.'
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG wil '{2}' opslaan in sectie [{1}], maar een ingesloten configuratiebestand stelt het al in.
   SCREEN: SCHERM
+  'SENSORS': 'SENSOREN'
+  SERVICE COUNTERS: 'ONDERHOUDSTELLERS'
   SETTINGS: INSTELLINGEN
   SHIPPED IMAGES: MEEGELEVERDE AFBEELDINGEN
   SOFTWARE: SOFTWARE
@@ -5018,6 +5075,7 @@ translations:
   Sensor Response: Sensorrespons
   Sensor Source: Sensorbron
   Sensor Temperature: Sensortemperatuur
+  'Sensor change failed': 'Sensor wijzigen mislukt'
   Sensor fault: Sensorstoring
   Sensor mismatch — check extruder and CFS sensors: Sensoren komen niet overeen — controleer extruder- en CFS-sensoren
   Sensor to Nozzle: Sensor tot nozzle
@@ -5039,6 +5097,7 @@ translations:
   Servo Down: Servo omlaag
   Servo Move: Servo bewegen
   Servo Up: Servo omhoog
+  Servo down moves: 'Servo-omlaagbewegingen'
   Session Duration: Sessieduur
   Session Start: Sessiestart
   'Set ': 'Instellen '
@@ -5222,6 +5281,7 @@ translations:
   Spool: Spoel
   'Spool #': 'Spoel #'
   'Spool #{}': 'Spoel #{}'
+  'Spool #{} goes to the next lane loaded': 'Spoel #{} gaat naar de volgende geladen baan'
   Spool Info: Spoelinfo
   Spool Not Found: Spoel niet gevonden
   Spool Size: Spoelgrootte
@@ -5270,6 +5330,7 @@ translations:
   Spools on the bed!: Spoelen op het bed!
   'Spools on the bed: start drying, or confirm none were placed': 'Spoelen op het bed: start drogen, of bevestig dat er geen liggen'
   Spools removed: Spoelen verwijderd
+  Spools with the same letter take over from each other on runout.: "Spoelen met dezelfde letter nemen het bij runout van elkaar over."
   Sport: Sport
   Square Corner Velocity: Square corner velocity
   Stable: Stabiel
@@ -5324,6 +5385,7 @@ translations:
   Static: Statisch
   Station: Station
   Station Clock: Stationsklok
+  Statistics: 'Statistieken'
   Status: Status
   Status for companion displays: Status voor extra schermen
   Status icons: Statusiconen
@@ -5406,6 +5468,9 @@ translations:
   Suppress raw debug output from printer firmware modules: Ruwe debuguitvoer van firmwaremodules onderdrukken
   Surfaces inherit app background tokens for light and dark modes.: Vlakken nemen de achtergrondtokens van de app over voor lichte en donkere modus.
   Swap to another slot automatically when one runs out: Automatisch naar een ander slot wisselen als er een leeg raakt
+  Swaps: 'Wissels'
+  Swaps since a problem: 'Wissels sinds een probleem'
+  Swaps, slot health and service counters: 'Wissels, slotstatus en onderhoudstellers'
   Sweep: Sweep
   Sweep belts: Riemen sweepen
   Switch Printer: Printer wisselen
@@ -5452,11 +5517,13 @@ translations:
   System is {}: Systeem is {}
   T0, T1, T2: T0, T1, T2
   TANGLE: KNOOP
+  TD {:.1f}: 'TD {:.1f}'
   TD-1 filament color detection: TD-1-filamentkleurdetectie
   TEMPERATURE SENSORS: TEMPERATUURSENSOREN
   THEME COLORS: THEMAKLEUREN
   THERMAL & AIR: WARMTE & LUCHT
   'TOGGLE: {}': 'SCHAKELEN: {}'
+  TOTALS: 'TOTALEN'
   TPU: TPU
   TZ V6 2.0: TZ V6 2.0
   Tab: Tab
@@ -5472,6 +5539,7 @@ translations:
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: Tik op Meer extruderen tot er schoon filament uit de nozzle komt en tik dan op Klaar.
   Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge: Tik op Firmware herstarten om te herstellen — op K2 herstart dit ook de rpi-MCU-bridge
   Tap Resume to try the load again from {}.: Tik op Hervatten om het laden opnieuw te proberen vanaf {}.
+  Tap a tool to pick the filament it uses.: "Tik op een tool om het filament te kiezen."
   Tap again to confirm this orientation: Tik nogmaals om deze oriëntatie te bevestigen
   Tap an empty spot inside the enclosure: Tik op een lege plek binnen de behuizing
   Tap any tile to open its full controls or toggle its state.: Tik op een tegel om alle bediening te openen of de status te wisselen.
@@ -5528,6 +5596,7 @@ translations:
   'Tensioner: {}': 'Spanner: {}'
   Tensioning belts...: Riemen spannen...
   Tensioning the belts: De riemen worden gespannen
+  Terrible: 'Zeer slecht'
   Tertiary: Tertiair
   Test: Test
   Test All Lanes: Alle banen testen
@@ -5811,6 +5880,7 @@ translations:
   The nozzle temperature asked for is outside the allowed range.: De gevraagde nozzletemperatuur ligt buiten het toegestane bereik.
   'The nozzle temperature reading is out of range: its sensor is loose or damaged.': 'De nozzletemperatuurmeting is buiten bereik: de sensor zit los of is beschadigd.'
   The nozzle waited too long; start again.: De nozzle wachtte te lang; begin opnieuw.
+  The number on each color is its backup on runout.: "Het nummer op elke kleur is de reserve bij runout."
   The old filament would not purge: Het oude filament wilde niet purgen
   The part on the bed is too tall to clear. Remove it, then tap Cleared.: Het onderdeel op het bed is te hoog om over te bewegen. Verwijder het en tik dan op Vrijgemaakt.
   The pass stopped: De doorgang is gestopt
@@ -5992,6 +6062,8 @@ translations:
   The tool change under way finished, and the tool was not parked: De lopende toolwissel is voltooid en de tool is niet geparkeerd
   The tool change under way finished, and {} was not put back on the carriage: De lopende toolwissel is voltooid en {} is niet teruggezet op de wagen
   The tool list is read when HelixScreen connects. Restart now to apply the change.: De toollijst wordt gelezen wanneer HelixScreen verbinding maakt. Herstart nu om de wijziging toe te passen.
+  ? The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer's map.
+  : "De tooltabel op de printer is gewijzigd sinds je dit opende. Toepassen vervangt hem door de jouwe. Opnieuw laden begint opnieuw met die van de printer."
   The toolhead drives into the cutter to find its position: De printkop rijdt tegen de snijder om de positie ervan te bepalen
   The toolhead drives into the cutter. Unload the filament first.: De printkop rijdt tegen de snijder. Ontlaad eerst het filament.
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: De printkop bevat filament, maar geen AMS-slot meldt het als geladen. Trek het er handmatig uit voor het printen. Toch starten?
@@ -6057,6 +6129,7 @@ translations:
   'These tools have no matching filament loaded:': 'Deze tools hebben geen passend filament geladen:'
   This .3mf has no sliced plate to print.: Deze .3mf heeft geen geslicete plaat om te printen.
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: Deze .3mf moet eerst naar G-code worden omgezet voordat hij in de wachtrij kan. Print hem in plaats daarvan vanaf hier.
+  The printer's tools changed. Reopen the Tool Map.: "De tools van de printer zijn gewijzigd. Open de tooltabel opnieuw."
   ? 'The probe before the print disagrees with the saved bed mesh: a different plate, a different temperature, or debris on the bed.'
   : 'De probe vóór de print wijkt af van de opgeslagen bed mesh: een andere plaat, een andere temperatuur of vuil op het bed.'
   'The probe never touched the plate: the PEI plate is not placed correctly.': 'De probe raakte de plaat nooit: de PEI-plaat ligt niet goed.'
@@ -6064,6 +6137,7 @@ translations:
   : 'De probe was al geactiveerd voordat hij bewoog: hij is niet ingetrokken, de nozzle raakt het bed of het signaal is omgekeerd.'
   The probe was already triggered before the move started.: De probe was al geactiveerd voordat de beweging begon.
   The printer's firmware sets this nozzle size: De firmware van de printer bepaalt deze nozzlediameter
+  The printer's map changed: "De tabel op de printer is gewijzigd"
   The printer's state could no longer be read, so the remaining steps did not run.: De status van de printer kon niet meer worden gelezen, dus de overige stappen zijn niet uitgevoerd.
   The printer's status isn't known yet, so a print may be running.: De status van de printer is nog onbekend, dus er kan een print lopen.
   The probe was used before the printer was homed.: De probe werd gebruikt voordat de printer gehomed was.
@@ -6268,6 +6342,7 @@ translations:
   Time: Tijd
   Time Format: Tijdnotatie
   Time offset: Tijdverschil
+  Time paused: 'Tijd gepauzeerd'
   Time to wait before escalating to emergency stop: Wachttijd voordat er een noodstop volgt
   'Time: ': 'Tijd: '
   Timelapse: Timelapse
@@ -6337,6 +6412,7 @@ translations:
   Tool: Tool
   Tool Change Failed: Toolwissel mislukt
   Tool Changer: Toolchanger
+  Tool Map: "Tooltabel"
   Tool Numbers: Toolnummers
   Tool Offsets: Tool-offsets
   Tool Offsets Measured: Tool-offsets gemeten
@@ -6350,6 +6426,8 @@ translations:
   'Tool cycle failed: {}': 'Toolcyclus mislukt: {}'
   Tool cycle finished: Toolcyclus voltooid
   Tool is seated: Tool zit goed
+  Tool map applied: "Tooltabel toegepast"
+  Tool map not applied: "Tooltabel niet toegepast"
   Tool may be half seated: Tool zit mogelijk maar half
   Tool offset calibration complete: Tool-offsetkalibratie voltooid
   Tool offsets: Tool-offsets
@@ -6369,6 +6447,7 @@ translations:
   Toolhead Y: Printkop Y
   Toolhead change stopped at {}: Printkopwissel gestopt bij {}
   'Toolhead did not return to park: {}': 'Printkop niet teruggekeerd naar parkeerpositie: {}'
+  'Toolhead exit': 'Printkop-uitgang'
   Toolhead jam: Printkop verstopt
   Toolhead lost homing: Printkop heeft homing verloren
   Toolhead maintenance due: Printkop heeft onderhoud nodig
@@ -6385,6 +6464,7 @@ translations:
   Tools Used: Gebruikte tools
   'Tools: ': 'Tools: '
   Top Cover: Bovenklep
+  Total: 'Totaal'
   Total Prints: Totaal aantal prints
   'Total print time: {} h': 'Totale printtijd: {} u'
   Touch & Input: Aanraking & invoer
@@ -6426,6 +6506,7 @@ translations:
   Turbo: Turbo
   Turbo Inner: Turbo binnen
   Turbo Outer: Turbo buiten
+  Turn Endless Spool on, then edit the backups: "Zet eindeloze spoel aan en bewerk dan de reserves"
   Turn Endless Spool on, then set the Backup Gate: Zet Eindeloze spoel aan en stel dan de reservegate in
   Turn LED off when the print ends: LED uitzetten als de print klaar is
   Turn Off: Uitzetten
@@ -6448,6 +6529,7 @@ translations:
   Turn off detection: Detectie uitzetten
   Turn off flow calibration for this print, or use a larger nozzle.: Zet flowkalibratie uit voor deze print, of gebruik een grotere nozzle.
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: Zet uit als de printkop niet veilig over het bed kan. Laat de riemen dan eerst zelf inlopen, bijvoorbeeld met motors-sync.
+  Turn off when idle: 'Uitschakelen bij inactiviteit'
   Turn on the lights your light buttons control: Zet de lampen aan die je lichtknoppen bedienen
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: Zet de kamerverlichting uit als het scherm slaapt en weer aan bij ontwaken. Alleen bij inactieve printer.
   Turn the extruder heater off after a load or unload finishes: Zet de extruderverwarming uit na laden of ontladen
@@ -6512,6 +6594,7 @@ translations:
   Unload at end: Ontladen aan het einde
   Unload before reading the tag: Ontlaad vóór het lezen van de tag
   Unload complete. Pull the filament out of {}.: Ontladen voltooid. Trek het filament uit {}.
+  Unload errors: 'Ontlaadfouten'
   Unload failed: Ontladen mislukt
   Unload filament: Filament ontladen
   Unload filament and power off the printer.: Filament ontladen en de printer uitzetten.
@@ -6541,6 +6624,7 @@ translations:
   Unloading filament before drying...: Filament ontladen vóór het drogen...
   Unloading filament...: Filament ontladen...
   Unloading the other lane: Andere baan wordt ontladen
+  Unloads: 'Ontlaadbeurten'
   Unloads After Print: Ontlaadt na print
   Unloads cut the filament, so no formed tip comes out to tune.: Bij ontladen wordt het filament geknipt, dus er komt geen gevormde tip uit om af te stellen.
   Unlock: Ontgrendelen
@@ -6607,6 +6691,7 @@ translations:
   Use DHCP: DHCP gebruiken
   Use G10/G11 firmware retraction: G10/G11-firmwareretractie gebruiken
   Use Hyperlapse: Hyperlapse gebruiken
+  Use Measured Color: 'Gemeten kleur gebruiken'
   Use New Address: Nieuw adres gebruiken
   Use This Height: Deze hoogte gebruiken
   Use Unload before Eject: Ontladen vóór uitwerpen gebruiken
@@ -6614,6 +6699,7 @@ translations:
   Use existing: Bestaande gebruiken
   Use existing filament?: Bestaand filament gebruiken?
   Use first HID scanner found: Eerste gevonden HID-scanner gebruiken
+  Use for Next Load: 'Voor volgende lading'
   Use printer type to select image: Printertype gebruiken om afbeelding te kiezen
   Use Scan: Scan gebruiken
   Use the home layout set on the printer's own screen: Gebruik de startindeling van het scherm van de printer zelf
@@ -6727,6 +6813,7 @@ translations:
   Welcome to HelixScreen: Welkom bij HelixScreen
   Went past {} by {:.1f} Hz. Back it off a little.: '{} met {:.1f} Hz voorbij. Draai iets terug.'
   What We Collect: Wat we verzamelen
+  'What each sensor on the filament path reads now.': 'Wat elke sensor op het filamentpad nu meet.'
   What fills the printer's disk, and cleanup: Wat de schijf van de printer vult, en opruimen
   What happens next: Wat er nu gebeurt
   What happens when a print ends: Wat er gebeurt als een print eindigt
@@ -6864,6 +6951,7 @@ translations:
   : De firmware van je printer beheert de software van HelixScreen, dus de HelixPrint-plug-in moet door de firmware worden geleverd. Hij kan niet via dit scherm worden geïnstalleerd.
   Your printer's firmware manages its configuration, so set these values there.: De firmware van je printer beheert zijn configuratie, dus stel deze waarden daar in.
   Your printer's manual has the parts and lubricant for your model.: De handleiding van je printer noemt de onderdelen en het smeermiddel voor jouw model.
+  Your tool map changes have not been applied.: "Je wijzigingen aan de tooltabel zijn niet toegepast."
   Your usual build plate is on: Je gebruikelijke printplaat ligt erop
   Your value holds to the top: Je waarde geldt tot bovenaan
   Your {0} is set up for {1}, but it looks stock.: Je {0} is ingesteld voor {1}, maar lijkt standaard.
@@ -7168,6 +7256,7 @@ translations:
   '{:.1f} Hz apart': '{:.1f} Hz verschil'
   '{:.1f} Hz left out: far from the other plucks': '{:.1f} Hz weggelaten: ver van de andere tokkels'
   '{:.1f} to {:.1f} mm': '{:.1f} tot {:.1f} mm'
+  '{:.1f}% slip': '{:.1f}% slip'
   '{:.2f} mm range': '{:.2f} mm bereik'
   '{} (out of range)': '{} (buiten bereik)'
   '{} ({})': '{} ({})'
@@ -7191,6 +7280,7 @@ translations:
   '{} available': '{} beschikbaar'
   '{} axes homed': '{}-assen gehomed'
   '{} axis homed': '{}-as gehomed'
+  '{} backup': "Reserve van {}"
   '{} bands, {} apart. Prints a {:.0f} mm square, {:.0f} mm tall.': '{} banden, {} uit elkaar. Print een vierkant van {:.0f} mm, {:.0f} mm hoog.'
   '{} can''t refill automatically': '{} kan niet automatisch bijvullen'
   '{} cannot be skipped: its name has characters the printer cannot be sent': '{} kan niet worden overgeslagen: de naam bevat tekens die niet naar de printer kunnen'
@@ -7226,7 +7316,9 @@ translations:
   '{} disabled': '{} uitgeschakeld'
   '{} disconnected': '{} niet verbonden'
   '{} enabled': '{} ingeschakeld'
+  '{} failed': '{} mislukt'
   '{} failed: {}': '{} mislukt: {}'
+  '{} feeds': "{} voedt"
   '{} filament': '{} filament'
   '{} filament is tangled': '{}: filament zit in de knoop'
   '{} filament sensors available': '{} filamentsensoren beschikbaar'
@@ -7259,6 +7351,7 @@ translations:
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': '{} is geïnstalleerd, maar de instelling Eindeloze spoel kon niet worden gelezen - reken niet op Eindeloze spoel.'
   '{} is out of the unit.': '{} is uit de unit.'
   '{} is out of {}.': '{} is uit {}.'
+  '{} is over its service limit': '{} is over zijn onderhoudslimiet'
   '{} is still printing. The print keeps running after you switch.': '{} print nog. De print loopt door nadat je wisselt.'
   '{} is looser': '{} is losser'
   '{} is not available on this device. Printing original file.': '{} is niet beschikbaar op dit apparaat. Origineel bestand wordt geprint.'
@@ -7277,6 +7370,7 @@ translations:
   '{} kept changing while saving': '{} bleef veranderen tijdens het opslaan'
   '{} kept crashing the panel; pick a printer to connect': '{} liet het scherm steeds crashen; kies een printer om te verbinden'
   '{} linked to Spoolman spool #{} from its tag': '{} via zijn tag gekoppeld aan Spoolman-spoel #{}'
+  '{} loads': '{} laadbeurten'
   '{} m': '{} m'
   '{} macro not configured': '{}-macro niet geconfigureerd'
   '{} maintenance tasks are due': '{} onderhoudstaken aan de beurt'
@@ -7305,6 +7399,7 @@ translations:
   '{} of {} steps didn''t finish': '{} van {} stappen niet voltooid'
   '{} of {} steps finished. Review them, then save them all at once.': '{} van {} stappen voltooid. Bekijk ze en sla ze dan allemaal tegelijk op.'
   '{} on the linked spool': '{} op de gekoppelde spoel'
+  '{} over limit': '{} over limiet'
   '{} packages to update': '{} pakketten bij te werken'
   '{} plucks agree, {} heard': '{} tokkels kloppen, {} gehoord'
   '{} preset': '{}-preset'
@@ -7318,6 +7413,7 @@ translations:
   '{} ran out, and the printer has not said what it was printing.': '{} is leeg en de printer heeft niet gemeld waarmee hij printte.'
   ? '{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder''s config section.'
   : '{} gebruikt een niet-lineair model, dus deze waarde is niet toegepast: een klassieke K zou maar een deel ervan vervangen. Om {} als linear_advance te gebruiken, zet het in de configsectie van de extruder.'
+  '{} runs out into': "{} loopt over in"
   '{} sensor not found: {}': '{}-sensor niet gevonden: {}'
   '{} serial': '{}-serienummer'
   '{} set to {}': '{} ingesteld op {}'
@@ -7369,3 +7465,5 @@ translations:
   RUNNING: BEZIG
   NOT AVAILABLE HERE: HIER NIET BESCHIKBAAR
   The plugin didn't say why.: De plug-in gaf geen reden.
+  '• Below 100%: the extruder pulls less than the gear feeds.': '• Onder 100%: de extruder trekt minder dan het tandwiel toevoert.'
+  • It never means the nozzle over-extrudes.: '• Het betekent nooit dat de nozzle overextrudeert.'

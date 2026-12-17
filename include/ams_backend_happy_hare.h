@@ -8,6 +8,9 @@
 #include "ams_environment_zone.h"
 #include "ams_firmware_prompt_dedup.h"
 #include "ams_gate_selector.h"
+#include "ams_next_spool.h"
+#include "ams_path_sensors.h"
+#include "ams_statistics_source.h"
 #include "ams_subscription_backend.h"
 #include "ams_unit_link.h"
 #include "async_lifetime_guard.h"
@@ -83,8 +86,14 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
                             public helix::IGateSelector,
                             public helix::IDryer,
                             public helix::IClogDetectionConfig,
+                            public helix::INextSpoolAssign,
                             public helix::IFirmwarePromptDedup,
-                            public helix::IUnitLink {
+                            public helix::IUnitLink,
+                            public helix::IPathSensors,
+#if HELIX_HAS_AMS_STATISTICS
+                            public helix::IAmsStatistics,
+#endif
+                            public helix::IPauseDeadlines {
   public:
     // PRIVATE namespace: lane_data belongs to the Happy Hare plugin, same as
     // AFC. See AmsBackendAfc for the full rationale. Listed in
@@ -106,6 +115,20 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::IUnitLink>()) {
             return static_cast<helix::IUnitLink*>(this);
+        }
+        if (tag == helix::type_tag<helix::INextSpoolAssign>()) {
+            return static_cast<helix::INextSpoolAssign*>(this);
+        }
+        if (tag == helix::type_tag<helix::IPathSensors>()) {
+            return static_cast<helix::IPathSensors*>(this);
+        }
+#if HELIX_HAS_AMS_STATISTICS
+        if (tag == helix::type_tag<helix::IAmsStatistics>()) {
+            return static_cast<helix::IAmsStatistics*>(this);
+        }
+#endif
+        if (tag == helix::type_tag<helix::IPauseDeadlines>()) {
+            return static_cast<helix::IPauseDeadlines*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
     }
@@ -164,6 +187,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     [[nodiscard]] PathSegment get_slot_filament_segment(int slot_index) const override;
     [[nodiscard]] PathSegment infer_error_segment() const override;
     [[nodiscard]] bool slot_has_prep_sensor(int slot_index) const override;
+
+    // Path sensors (IPathSensors): every sensor the `sensors` dict and Happy Hare's
+    // `filament_switch_sensor` objects report, keyed by its v4 name.
+    [[nodiscard]] std::vector<helix::PathSensor> path_sensors() const override;
+    AmsError set_path_sensor_enabled(const std::string& id, bool enabled) override;
 
   protected:
     // Operations. Gated by AmsSubscriptionBackend's NVI wrapper.
@@ -338,9 +366,8 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     // Group-based and settable at RUNTIME - not a config-file read. `mmu.
     // endless_spool_groups` gives one group id per gate and `MMU_ENDLESS_SPOOL
     // GROUPS=<csv>` rewrites the whole array, so a write is a Group edit that
-    // can move other gates' relations. Editing is refused on a multi-unit rig
-    // because the G-code has no `UNIT=` and acts on the selected unit
-    // (Happy-Hare extras/mmu/mmu.py cmd_MMU_ENDLESS_SPOOL).
+    // can move other gates' relations. The array spans every unit's gates
+    // (mmu_machine.num_gates), so a multi-unit rig edits like one unit.
 
     /// @note Takes `mutex_`; callers must NOT hold it.
     [[nodiscard]] helix::printer::EndlessSpoolCapabilities
@@ -365,15 +392,28 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
      * Overrides the base's clear-every-slot loop because Happy Hare has a real
      * primitive: `MMU_ENDLESS_SPOOL ENABLE=1 RESET=1 QUIET=1`.
      *
-     * `ENABLE=1` is required and is NOT the silent side effect the edit path
-     * had: `cmd_MMU_ENDLESS_SPOOL` early-returns before honouring `RESET` while
-     * endless spool is disabled, and `_reset_endless_spool()` then assigns AND
-     * persists `default_endless_spool_enabled`, so the momentary enable is
-     * overwritten by the config default (mmu.py `_persist_endless_spool`).
+     * `ENABLE=1` is for v3, whose `cmd_MMU_ENDLESS_SPOOL` returns before
+     * honouring `RESET` while endless spool is disabled; the reset then assigns
+     * AND persists `default_endless_spool_enabled`, overwriting the momentary
+     * enable. v4 handles `RESET` first and returns, so `ENABLE=1` is inert there.
      *
      * @note Holds no lock.
      */
     AmsError reset_endless_spool() override;
+
+#if HELIX_HAS_TOOL_MAP_EDITOR
+    /// default_ttg_map and default_endless_spool_groups from the configfile,
+    /// each falling back to Happy Hare's own default (identity, every gate on
+    /// its own) when the config leaves it empty or the wrong length.
+    [[nodiscard]] std::optional<helix::printer::ToolMapState> tool_map_defaults() const override;
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
+#if HELIX_HAS_AMS_STATISTICS
+    // Statistics and counters (save_variables)
+    [[nodiscard]] helix::AmsStatistics get_statistics() const override;
+    AmsError reset_counter(const std::string& id) override;
+#endif
+    // Pause deadlines (printer.mmu, 4.3)
+    [[nodiscard]] helix::PauseCountdown get_pause_countdown() const override;
 
     // Dryer support (v4 - KMS/EMU hardware with heaters)
     [[nodiscard]] DryerInfo get_dryer_info(int unit = 0) const override;
@@ -430,6 +470,14 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// length is the calibrated one the encoder reports live.
     [[nodiscard]] std::optional<float> clog_detection_length_setting() const override;
 
+    // INextSpoolAssign: MMU_GATE_MAP NEXT_SPOOLID=, which Happy Hare refuses in
+    // Spoolman pull mode. printer.mmu.pending_spool_id reports the pending one.
+    [[nodiscard]] const char* next_spool_refusal() const override;
+    AmsError assign_next_spool(int spool_id) override;
+    [[nodiscard]] bool reports_pending_next_spool() const override {
+        return true;
+    }
+
     // Device Management
     [[nodiscard]] std::vector<helix::printer::DeviceSection> get_device_sections() const override;
     [[nodiscard]] std::vector<helix::printer::DeviceAction> get_device_actions() const override;
@@ -443,20 +491,25 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
      * @p backup_slot's group (or moves it to a fresh standalone group when
      * @p backup_slot is -1).
      *
-     * Refuses when endless spool is switched OFF instead of silently switching
-     * it on. `cmd_MMU_ENDLESS_SPOOL` ignores `GROUPS` while disabled, so only an
-     * unconditional `ENABLE=1` would make the write land - and it would turn the
-     * feature on as a side effect of editing one backup, persisting that through
-     * `mmu_state_enable_endless_spool`. Enabling is a separate
-     * decision the user has to make.
+     * Never sends `ENABLE=`: v3 ignores `GROUPS` while disabled, and the
+     * capability's edits_need_enabled makes the base refuse there rather than
+     * switch the feature on as a side effect. v4 stores `GROUPS` either way.
      *
      * @note Takes `mutex_` to build the CSV, releases it before the G-code send.
      */
     AmsError apply_endless_spool_backup(int slot_index, int backup_slot) override;
 
-    /// MMU_ENDLESS_SPOOL ENABLE=0|1 QUIET=1, on a single unit only (see
-    /// get_endless_spool_capabilities()).
+    /// MMU_ENDLESS_SPOOL ENABLE=0|1 QUIET=1.
     AmsError apply_endless_spool_enabled(bool enabled) override;
+
+#if HELIX_HAS_TOOL_MAP_EDITOR
+    /// One `MMU_TTG_MAP MAP=<gate per tool> QUIET=1`: HH's bulk remap, on 4.2
+    /// and 4.3. It needs exactly one value per gate, which the tool table is.
+    AmsError apply_tool_mapping_batch(const std::vector<int>& target) override;
+
+    /// One `MMU_ENDLESS_SPOOL QUIET=1 GROUPS=<group per gate>`.
+    AmsError apply_endless_spool_batch(const std::vector<int>& target) override;
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 
     // Allow test helper access to private members
     /// Pre-gate sensor record for @p slot_index, or nullptr when the index is
@@ -602,9 +655,10 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     // (the base declares that contract; mutex_ is non-recursive, so this must not
     // lock).
     [[nodiscard]] std::vector<helix::RecoveryAction> build_recovery_actions() const override;
-    /// The one HH recovery list. Resume only while a print is paused.
+    /// The one HH recovery list for a fault whose reason is @p reason. Resume
+    /// only while a print is paused; Clog Settings only for a FlowGuard trip.
     [[nodiscard]] std::vector<helix::RecoveryAction>
-    recovery_actions_locked(bool print_paused) const;
+    recovery_actions_locked(bool print_paused, const std::string& reason) const;
 
     // Synthesize a toolchange step index from the current AmsAction and push it
     // to AmsState's step subject (deferred to the main thread). Happy Hare emits
@@ -825,6 +879,33 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     std::optional<bool> toolhead_sensor_fitted_;
     std::optional<bool> extruder_sensor_fitted_;
 
+    /// One path sensor as last read, from the `sensors` dict (the selected gate's and the
+    /// unit's) or its own `filament_switch_sensor` object (any gate's).
+    struct PathSensorRecord {
+        helix::PathSensorPlace place = helix::PathSensorPlace::LaneEntry;
+        int gate = -1; ///< per-lane sensors only
+        int unit = -1;
+        helix::PathSensorState state = helix::PathSensorState::Unknown;
+    };
+    /// Keyed by the sensor's v4 name ("mmu_entry_2", "toolhead"); a unit's shared exit as
+    /// "mmu_shared_exit" with "@<unit>" appended past the first unit.
+    std::map<std::string, PathSensorRecord> path_sensor_records_;
+    /// Each path sensor object's last filament_detected / enabled, which arrive apart.
+    struct SensorObjectRaw {
+        bool detected = false;
+        bool enabled = true;
+    };
+    std::map<std::string, SensorObjectRaw> sensor_object_raw_;
+    /// `homing` endstops (4.3), as published; empty when no homing move runs.
+    std::vector<std::string> homing_endstops_;
+    /// Record one reading of @p name (any Happy Hare spelling) against the selected gate.
+    /// Caller holds mutex_.
+    void apply_path_sensor_reading_locked(const std::string& name, helix::PathSensorState state);
+    /// What filament_pos_ says @p place should read; nullopt where it says nothing.
+    /// Caller holds mutex_.
+    [[nodiscard]] std::optional<bool>
+    path_sensor_expected_locked(helix::PathSensorPlace place) const;
+
     /// What Happy Hare's gate map says about each gate's identity, keyed by
     /// global gate index and accumulated across frames. Moonraker names only
     /// the keys that changed, so one frame is never the whole map and a record
@@ -883,10 +964,6 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     std::vector<int> gate_map_initial_raw_;
     /// Gates whose stored weights migrate_record_weights_locked() has handled.
     std::set<int> weights_migrated_;
-    /// The last frame's Klipper eventtime and the wall clock it arrived at, so a
-    /// reactor-clock end_time reads as seconds left. Eventtime 0 = none yet.
-    double clock_anchor_eventtime_ = 0.0;
-    std::time_t clock_anchor_epoch_ = 0;
     /// Seconds left in @p unit's firmware-reported cycle (any unit's when
     /// negative), or nullopt when Happy Hare does not say.
     [[nodiscard]] std::optional<double> firmware_dry_seconds_left_locked(int unit) const;
@@ -952,10 +1029,26 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// [mmu_parameters] endless_spool_auto_groups: Happy Hare builds the
     /// endless spool groups from the gate map and ignores GROUPS=.
     bool endless_spool_auto_groups_ = false;
+#if HELIX_HAS_TOOL_MAP_EDITOR
+    /// [mmu_parameters] default_ttg_map / default_endless_spool_groups; empty
+    /// when the config gives none.
+    std::vector<int> config_default_ttg_map_;
+    std::vector<int> config_default_es_groups_;
+#endif                             // HELIX_HAS_TOOL_MAP_EDITOR
     std::string reason_for_pause_; ///< Last reason_for_pause from MMU (descriptive error text)
     /// What to do next about reason_for_pause_ (pause_hint, v4.2+); empty
     /// whenever reason_for_pause_ is.
     std::string pause_hint_;
+    /// A pause's deadlines on Klipper's reactor clock (4.3); nullopt when not counting.
+    std::optional<double> hotend_off_time_;
+    std::optional<double> idle_timeout_time_;
+#if HELIX_HAS_AMS_STATISTICS
+    /// The statistics entries of save_variables as last published, read against
+    /// machine_units_ when asked, since the units may arrive after them.
+    nlohmann::json statistics_variables_ = nlohmann::json::object();
+    /// Keep save_variables' statistics entries; true when they changed.
+    bool apply_save_variables(const nlohmann::json& status);
+#endif
 
     // --- Config defaults from configfile.settings ---
 
@@ -1015,6 +1108,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// v4 `sync_feedback_enabled`; nullopt while the selected unit has no buffer, and
     /// always on v3, which has no MMU_SYNC_FEEDBACK ENABLE=.
     std::optional<bool> sync_feedback_enabled_;
+    /// v4 `flowguard.enabled`, the MMU_FLOWGUARD setting of the selected unit,
+    /// buffer or encoder alike; nullopt while that unit has neither.
+    std::optional<bool> flowguard_setting_;
+    /// The selected unit's `flowguard` carries `encoder_mode`: it has an encoder.
+    bool flowguard_has_encoder_ = false;
     /// The AUTOTUNE= last sent: Happy Hare does not report it. Cleared when the
     /// configfile is read again, since a Klipper restart drops it.
     std::optional<bool> sync_feedback_autotune_sent_;

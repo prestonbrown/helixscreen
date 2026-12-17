@@ -817,6 +817,11 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     status_obj[name] = status;
                 }
             }
+            for (const auto& [name, status] : self->impl().led_idle_status().items()) {
+                if (objects.contains(name)) {
+                    status_obj[name] = status;
+                }
+            }
 
             if (self->impl().get_printer_type() ==
                     MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS &&
@@ -1319,6 +1324,11 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             }
             const json layer_pause_status = self->impl().layer_pause_status();
             for (const auto& [name, status] : layer_pause_status.items()) {
+                if (objects.contains(name)) {
+                    status_obj[name] = status;
+                }
+            }
+            for (const auto& [name, status] : self->impl().led_idle_status().items()) {
                 if (objects.contains(name)) {
                     status_obj[name] = status;
                 }

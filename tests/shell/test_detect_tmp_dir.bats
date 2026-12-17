@@ -29,9 +29,7 @@ setup() {
     export -f log_info log_warn log_error log_success
 }
 
-# ===========================================================================
 # detect_tmp_dir
-# ===========================================================================
 
 @test "detect_tmp_dir: respects user-set TMP_DIR" {
     # Must still be a name validate_tmp_dir recognises as ours: TMP_DIR is
@@ -102,10 +100,8 @@ echo "tmpfs       10240     0  10240       0% /tmp"
     [[ "$TMP_DIR" == *"helixscreen-install" ]]
 }
 
-# ===========================================================================
 # Runtime handoff contract: app passes its already-validated staging dir via
 # TMP_DIR. When set, detect_tmp_dir must NOT probe at all (df must not run).
-# ===========================================================================
 
 @test "detect_tmp_dir: honors preset TMP_DIR without probing (no df call)" {
     # Marker file that df writes to if it is ever invoked. Its absence proves
@@ -126,11 +122,9 @@ echo '/dev/sda1   1048576  0  512000  0% /'
     [ ! -f "$marker" ]
 }
 
-# ===========================================================================
 # Fresh curl|sh install on a read-only-/tmp box: an install-dir SIBLING
 # candidate is probed FIRST and selected ahead of /tmp — but NEVER a dir
 # inside INSTALL_DIR (the installer rm -rf's / mv's INSTALL_DIR on --update).
-# ===========================================================================
 
 @test "detect_tmp_dir: selects a SIBLING of INSTALL_DIR, never a dir inside it" {
     # Real writable parent with an install subdir under it. The parent stands
@@ -160,13 +154,11 @@ echo '/dev/sda1   1048576  0  512000  0% /'
     [[ "$TMP_DIR" != "/tmp/helixscreen-install" ]]
 }
 
-# ===========================================================================
-# End-to-end against a GENUINELY read-only /tmp (bundle W9Q93WXM repro + fix).
+# End-to-end against a GENUINELY read-only /tmp.
 # Runs inside a user+mount namespace so it can mount a real read-only tmpfs
 # over /tmp/var/tmp without root and without touching the host. Proves both
 # that the failure condition is real (mkdir dies on the read-only fs) and that
 # the fix routes a real extraction to the writable sibling staging dir.
-# ===========================================================================
 
 @test "read-only /tmp: repro + fix via sibling staging dir (unshare E2E)" {
     command -v unshare >/dev/null 2>&1 || skip "unshare not available"
@@ -201,7 +193,6 @@ echo '/dev/sda1   1048576  0  512000  0% /'
     [[ "$output" == *"FIX_OK"* ]]     # sibling staging dir + real extraction succeeded
 }
 
-# ===========================================================================
 # TMP_DIR_PREFERRED — platform-declared staging root
 #
 # On the K2 both /opt (INSTALL_DIR's parent) and /usr/data sit on a 240MB
@@ -209,7 +200,6 @@ echo '/dev/sda1   1048576  0  512000  0% /'
 # 60MB archive on the overlay is what filled it. set_install_paths declares the
 # right root for the platform; detect_tmp_dir must honour it ahead of the
 # generic sibling candidate.
-# ===========================================================================
 
 @test "detect_tmp_dir: TMP_DIR_PREFERRED wins over the INSTALL_DIR sibling" {
     local big parent fake_install

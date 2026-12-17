@@ -102,6 +102,25 @@ TEST_CASE_METHOD(LVGLTestFixture, "clog meter: a buffer reading alone is not clo
     }
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "clog meter: FlowGuard keeps each end's worst reading apart",
+                 "[ams][clog][sources][flowguard]") {
+    get_printer_state().init_subjects(false);
+    auto& ams = AmsState::instance();
+    ams.init_subjects(false);
+    ResetMeter reset{ams};
+
+    AmsSystemInfo info;
+    info.flowguard_info.enabled = true;
+    info.flowguard_info.level = 0.1f;
+    info.flowguard_info.max_clog = 0.25f;
+    info.flowguard_info.max_tangle = -0.75f;
+    AmsStateTestAccess::sync_clog_meter(ams, info);
+
+    const auto subjects = ams.clog_meter_subjects();
+    CHECK(lv_subject_get_int(subjects.peak_pct) == 25);
+    CHECK(lv_subject_get_int(subjects.peak_lo_pct) == 75);
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "clog meter: a buffer fault counter is named by its system",
                  "[ams][clog][sources]") {
     get_printer_state().init_subjects(false);

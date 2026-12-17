@@ -132,6 +132,26 @@ MmuSensorsDelta read_sensors(const nlohmann::json& sensors) {
     if (const auto* pre_gate = json_util::find_member(sensors, "mmu_pre_gate")) {
         d.aggregate_pre_gate = pre_gate->is_boolean() && pre_gate->get<bool>();
     }
+    json_util::for_each_member(sensors, [&](const std::string& key, const nlohmann::json& value) {
+        d.readings.emplace_back(key, value.is_boolean() ? std::optional<bool>(value.get<bool>())
+                                                        : std::nullopt);
+    });
+    return d;
+}
+
+std::optional<HomingDelta> read_homing(const nlohmann::json& homing) {
+    HomingDelta d;
+    if (!homing.is_object()) {
+        return d; // null: no homing move runs
+    }
+    if (const auto* endstops = json_util::find_array(homing, "endstops")) {
+        for (const auto& e : *endstops) {
+            if (e.is_string()) {
+                d.endstops.push_back(e.get<std::string>());
+            }
+        }
+    }
+    d.triggered = ams::read_field<bool>(homing, "triggered").value_or(true);
     return d;
 }
 
@@ -186,6 +206,14 @@ constexpr ParamRow kParams[] = {
     // Endless spool groups built from the gate map's material and color. Happy
     // Hare development builds only; MMU_ENDLESS_SPOOL then ignores GROUPS=.
     {"endless_spool_auto_groups", "", "", "endless_spool_auto_groups", ParamScope::Machine},
+#if HELIX_HAS_TOOL_MAP_EDITOR
+    // The TTG map and endless-spool groups MMU_TTG_MAP RESET=1 and
+    // MMU_ENDLESS_SPOOL RESET=1 restore.
+    {"default_ttg_map", "default_ttg_map", "default_ttg_map", "default_ttg_map",
+     ParamScope::Machine},
+    {"default_endless_spool_groups", "default_endless_spool_groups", "default_endless_spool_groups",
+     "default_endless_spool_groups", ParamScope::Machine},
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
     {"heater_max_temp", "heater_max_temp", "heater_max_temp", "heater_max_temp", ParamScope::Unit},
     // The HUMIDITY= target MMU_HEATER applies when a start names none. v4 only.
     {"heater_default_dry_humidity", "", "", "heater_default_dry_humidity", ParamScope::Unit},
@@ -281,11 +309,19 @@ MachineUnit read_machine_unit(const nlohmann::json& settings, const nlohmann::js
     }
     // v4 names the unit's encoder on its own [mmu_unit <name>] section; Klipper
     // lowercases section names in configfile.settings.
-    u.name = tio::to_lower(read_string_member(fields, "name"));
-    const std::string& name = u.name;
+    const std::string name = tio::to_lower(read_string_member(fields, "name"));
+    u.name = name;
     const nlohmann::json* cfg = name.empty() ? nullptr : find_member(settings, "mmu_unit " + name);
     if (cfg) {
         u.has_encoder = !read_string_member(*cfg, "encoder").empty();
+        const std::string buffer = tio::to_lower(read_string_member(*cfg, "buffer"));
+        if (const auto* buf =
+                buffer.empty() ? nullptr : find_member(settings, "mmu_buffer " + buffer)) {
+            const std::string spring =
+                tio::to_lower(read_string_member(*buf, "buffer_spring_state"));
+            u.buffer_can_release = !read_string_member(*buf, "analog_pin").empty() &&
+                                   !spring.empty() && spring != "none";
+        }
     }
     const nlohmann::json* gear_turns = cfg ? find_member(*cfg, "gear_rotates_spool") : nullptr;
     if (gear_turns && gear_turns->is_boolean()) {
@@ -595,6 +631,115 @@ std::optional<float> read_config_number(const nlohmann::json* v) {
     return std::nullopt;
 }
 
+#if HELIX_HAS_TOOL_MAP_EDITOR
+std::vector<int> read_config_int_list(const nlohmann::json* v) {
+    std::vector<int> out;
+    if (!v) {
+        return out;
+    }
+    if (v->is_array()) {
+        for (const auto& item : *v) {
+            const auto n = read_config_number(&item);
+            if (!n) {
+                return {};
+            }
+            out.push_back(static_cast<int>(*n));
+        }
+        return out;
+    }
+    if (!v->is_string()) {
+        return out;
+    }
+    const std::string text = v->get<std::string>();
+    size_t start = 0;
+    while (start <= text.size()) {
+        const size_t comma = std::min(text.find(',', start), text.size());
+        const std::string item = text.substr(start, comma - start);
+        if (item.find_first_not_of(" \t\n") != std::string::npos) {
+            const auto n = tio::parse_leading<int>(item);
+            if (!n) {
+                return {};
+            }
+            out.push_back(*n);
+        }
+        start = comma + 1;
+    }
+    return out;
+}
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
+
+std::optional<PathSensorName> classify_sensor_name(std::string_view name) {
+    PathSensorName out;
+    if (const auto colon = name.find(':'); colon != std::string_view::npos) {
+        out.prefix = std::string(name.substr(0, colon));
+        name.remove_prefix(colon + 1);
+    }
+    struct Base {
+        std::string_view name;
+        PathSensorPlace place;
+        bool per_gate;
+    };
+    // v4 names first; v3's mmu_pre_gate / mmu_gear / mmu_gate are the same sensors.
+    static constexpr Base kBases[] = {
+        {"mmu_entry", PathSensorPlace::LaneEntry, true},
+        {"mmu_pre_gate", PathSensorPlace::LaneEntry, true},
+        {"mmu_exit", PathSensorPlace::LaneExit, true},
+        {"mmu_gear", PathSensorPlace::LaneExit, true},
+        {"mmu_shared_exit", PathSensorPlace::HubOutput, false},
+        {"mmu_gate", PathSensorPlace::HubOutput, false},
+        {"extruder", PathSensorPlace::ExtruderEntry, false},
+        {"toolhead", PathSensorPlace::Toolhead, false},
+    };
+    for (const Base& base : kBases) {
+        if (name == base.name) {
+            out.place = base.place;
+            return out;
+        }
+        if (!base.per_gate || name.size() <= base.name.size() + 1 ||
+            name.substr(0, base.name.size()) != base.name || name[base.name.size()] != '_') {
+            continue;
+        }
+        const std::string_view suffix = name.substr(base.name.size() + 1);
+        if (!std::all_of(suffix.begin(), suffix.end(),
+                         [](char c) { return c >= '0' && c <= '9'; })) {
+            continue;
+        }
+        const auto gate = tio::parse_leading<int>(std::string(suffix));
+        if (!gate || *gate < 0) {
+            return std::nullopt;
+        }
+        out.place = base.place;
+        out.gate = *gate;
+        return out;
+    }
+    return std::nullopt;
+}
+
+std::vector<SensorObjectReading> parse_path_sensor_objects(const nlohmann::json& params) {
+    std::vector<SensorObjectReading> readings;
+    if (!params.is_object()) {
+        return readings;
+    }
+    constexpr std::string_view prefix = "filament_switch_sensor ";
+    json_util::for_each_member(params, [&](const std::string& key, const nlohmann::json& value) {
+        if (key.rfind(prefix, 0) != 0 || !value.is_object()) {
+            return;
+        }
+        const std::string name = key.substr(prefix.size());
+        if (!classify_sensor_name(name)) {
+            return;
+        }
+        SensorObjectReading r;
+        r.name = name;
+        r.detected = ams::read_field<bool>(value, "filament_detected");
+        r.enabled = ams::read_field<bool>(value, "enabled");
+        if (r.detected || r.enabled) {
+            readings.push_back(std::move(r));
+        }
+    });
+    return readings;
+}
+
 std::vector<EntrySensorReading> parse_entry_sensor_objects(const nlohmann::json& params) {
     std::vector<EntrySensorReading> readings;
     if (!params.is_object()) {
@@ -696,6 +841,8 @@ GateIdentityDelta parse_gate_identity(const nlohmann::json& mmu) {
     d.endless_spool_group = ams::read_array<int>(mmu, "endless_spool_groups", ams::read_integer);
     d.remaining_weight = ams::read_array<int>(mmu, "gate_remaining_weight", read_number_as_int);
     d.initial_weight = ams::read_array<int>(mmu, "gate_initial_weight", read_number_as_int);
+    d.td = ams::read_array<float>(mmu, "gate_td");
+    d.td1_color = ams::read_array<ams::ColorReading>(mmu, "gate_td1_color", read_gate_color);
     return d;
 }
 
@@ -775,6 +922,7 @@ MmuTelemetryDelta parse_telemetry(const nlohmann::json& mmu) {
         d.spoolman_mode = spoolman_mode_from_string(*mode);
     }
     d.pending_spool_id = ams::read_integer_field(mmu, "pending_spool_id");
+    d.pending_spool_id_timeout = ams::read_field<double>(mmu, "pending_spool_id_timeout");
 
     auto is_null = [&mmu](const char* key) {
         const auto* it = json_util::find_member(mmu, key);
@@ -785,6 +933,7 @@ MmuTelemetryDelta parse_telemetry(const nlohmann::json& mmu) {
     d.sync_feedback_enabled_null = is_null("sync_feedback_enabled");
     d.flowguard_null = is_null("flowguard");
     d.encoder_null = is_null("encoder");
+    d.pending_spool_id_timeout_null = is_null("pending_spool_id_timeout");
     d.v4_marker = json_util::has_member(mmu, "tangle_prevention");
     return d;
 }
@@ -798,6 +947,16 @@ MmuStatusDelta parse_mmu_status(const nlohmann::json& mmu) {
 
     if (const auto* sensors = json_util::find_object(mmu, "sensors")) {
         d.sensors = read_sensors(*sensors);
+    }
+    if (const auto* homing = json_util::find_member(mmu, "homing")) {
+        d.homing = read_homing(*homing);
+    }
+
+    for (auto [key, field] : {std::pair{"hotend_off_time", &MmuStatusDelta::hotend_off_time},
+                              std::pair{"idle_timeout_time", &MmuStatusDelta::idle_timeout_time}}) {
+        if (const auto* v = json_util::find_member(mmu, key)) {
+            d.*field = v->is_number() ? std::optional<double>(v->get<double>()) : std::nullopt;
+        }
     }
 
     if (auto* it = helix::json_util::find_array(mmu, "drying")) {
@@ -880,6 +1039,26 @@ std::optional<BufferMotion> sync_feedback_motion(const std::string& state) {
         return BufferMotion::Expanded;
     }
     return BufferMotion::Unknown;
+}
+
+BufferFeedback sync_feedback_control(const std::string& state) {
+    // extras/mmu/unit/mmu_sync_feedback.py#get_sync_feedback_string
+    if (state == "compressed") {
+        return BufferFeedback::Compressed;
+    }
+    if (state == "tension") {
+        return BufferFeedback::Expanded;
+    }
+    if (state == "neutral") {
+        return BufferFeedback::Neutral;
+    }
+    if (state == "inactive") {
+        return BufferFeedback::Inactive;
+    }
+    if (state == "disabled") {
+        return BufferFeedback::Off;
+    }
+    return BufferFeedback::None;
 }
 
 namespace {

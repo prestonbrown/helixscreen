@@ -89,9 +89,7 @@ ui filaments_android_mirror
 EOF
 }
 
-# ====================================================================
 # Shared helpers
-# ====================================================================
 
 # The one source file under src/ or include/ matching an ERE only a symbol's
 # definition matches, so a check follows the code when it moves between files
@@ -215,9 +213,7 @@ code_offenders() {
     ' "$@"
 }
 
-# ====================================================================
 # No _for_testing methods in production code
-# ====================================================================
 # Test-only methods belong in test files via a friend TestAccess class.
 # *_mock.h files are excluded: mocks ARE test infrastructure, gated by
 # HELIX_ENABLE_MOCKS and never in a production build.
@@ -236,9 +232,7 @@ lint_busyclock_advance_for_test() {
         grep -v '^include/idle_timeout_busy.h:.*static void advance_for_test(')"
 }
 
-# ====================================================================
 # Temperature sends and conversions
-# ====================================================================
 # These view files delegate temperature commands to helix::TemperatureController.
 # A direct send is either `api_->set_temperature(` or any `->set_temperature(`
 # whose receiver is not a `controller`.
@@ -322,9 +316,7 @@ lint_inline_decidegrees() {
     none_found "$(inline_decidegree_offenders $INLINE_DECIDEGREE_FILES)"
 }
 
-# ====================================================================
 # Concrete Moonraker types stay inside the network layer
-# ====================================================================
 # Consumers depend on the interfaces (helix::IMoonrakerClient,
 # helix::IMoonrakerAPI and the ten sub-API interfaces in
 # include/i_moonraker_sub_apis.h). The concretes live behind MoonrakerManager,
@@ -368,9 +360,7 @@ lint_moonraker_concrete_types() {
     return 1
 }
 
-# ====================================================================
 # switch_printer invalidates every per-printer cache before teardown
-# ====================================================================
 # Per-printer state lives under /printers/<id>/ and is reached via
 # Config::df(). Any component that memoizes a df()-derived value serves the
 # PREVIOUS printer's data after a switch (#804). Components self-register with
@@ -421,9 +411,7 @@ lint_switch_printer_clears_caches() {
     check_switch_printer_clears_caches "$file"
 }
 
-# ====================================================================
 # No RTTI code shapes (the firmware builds -fno-rtti)
-# ====================================================================
 # dynamic_cast, typeid, std::type_index and std::function::target_type() do not
 # compile in the ESP32 firmware at all. This lint is for the DESKTOP side: a
 # desktop-only file can reintroduce a shape that silently blocks the next file
@@ -494,9 +482,7 @@ lint_any_type_rtti() {
     return 1
 }
 
-# ====================================================================
 # std::regex, bare <fmt/...>, raw threads
-# ====================================================================
 # libstdc++'s std::regex backtracks by recursion, one frame per input character,
 # so a long enough input overflows a thread stack. musl builds give every thread
 # a small default stack and the Moonraker callbacks run on one of them.
@@ -604,9 +590,7 @@ lint_raw_threads() {
     return 1
 }
 
-# ====================================================================
 # WiFiManager is built only by get_wifi_manager()
-# ====================================================================
 # ~WiFiManager waits, unbounded, for the WiFi control call in progress: the lane
 # worker dereferences the manager for the whole call, so a bounded wait would
 # free it under the worker. That wait is safe only because no production code
@@ -629,9 +613,7 @@ lint_wifi_manager_owner() {
     return 1
 }
 
-# ====================================================================
 # lv_subject_t declarations are value-initialized (#1423)
-# ====================================================================
 # A subject that has not been through lv_subject_init_*() must read as
 # LV_SUBJECT_TYPE_INVALID with an empty subscriber list, so a publish that
 # arrives first is LVGL's warned no-op. Without `{}` a member or local holds
@@ -667,9 +649,7 @@ lint_subjects_value_initialized() {
     return 1
 }
 
-# ====================================================================
 # One way to defer to the main thread per job
-# ====================================================================
 # UpdateQueue work bound to an object goes through AsyncLifetimeGuard::defer or
 # bg_cb, unowned work through queue_update(tag, fn), and work that needs LVGL's
 # own async list through run_next_tick (include/ui_next_tick.h). A raw
@@ -738,9 +718,7 @@ lint_old_observer_names() {
     return 1
 }
 
-# ====================================================================
 # History lazy loads use ensure_loaded(), never fetch()
-# ====================================================================
 # PrintHistoryManager::fetch() is the INVALIDATION entry point: with a request
 # already out it arms one re-issue, because a response issued before a delete
 # cannot describe that delete. ensure_loaded() is the LAZY-LOAD entry point and
@@ -757,9 +735,7 @@ lint_history_lazy_fetch() {
     none_found "$(history_lazy_fetch_offenders src)"
 }
 
-# ====================================================================
 # SubjectManager::deinit_all() must not log
-# ====================================================================
 # A SubjectManager owned by a static reaches deinit_all() through the C++
 # atexit chain. spdlog's registry is a lazily constructed function-local
 # static, so it is torn down before objects built during dynamic
@@ -796,9 +772,7 @@ lint_deinit_all_does_not_log() {
     check_deinit_all_does_not_log "$file"
 }
 
-# ====================================================================
 # ObserverGuard's move paths clear the moved-from cleanup (#1446)
-# ====================================================================
 # A moved-from std::function is valid but UNSPECIFIED. libc++ keeps the target
 # when the callable fits its small-object buffer, and ObserverGuard's cleanup
 # does, so a source that kept it frees the observer's context from its own
@@ -832,9 +806,7 @@ lint_observer_guard_move() {
     check_observer_guard_move_clears_cleanup "$file"
 }
 
-# ====================================================================
 # A friend list is a fixed, reviewable set
-# ====================================================================
 # AmsBackendAfc and AmsBackendHappyHare each expose internals to tests through
 # a single XTestAccess shim; LaneSourceStore names its two writer funnels.
 # Widening what a header befriends is a review-worthy edit, so this compares
@@ -876,9 +848,7 @@ lint_backend_friend_lists() {
     return $rc
 }
 
-# ====================================================================
 # No on_deactivate() overrides on panels and overlays
-# ====================================================================
 # ViewLifecycleBase makes on_deactivate(DeactivateReason) final and dispatches
 # to on_deactivating(reason), so a subclass re-declaring the no-argument
 # spelling overrides nothing: it compiles, it is never called, and the work it
@@ -908,9 +878,7 @@ lint_on_deactivate_overrides() {
     check_no_on_deactivate_overrides src include
 }
 
-# ====================================================================
 # An OverlayBase cleanup() override must reach the base
-# ====================================================================
 # OverlayBase::cleanup() is the only thing that invalidates object_lifetime_,
 # the guard whose whole point is surviving deactivation. A subclass that
 # overrides cleanup() and never calls the base leaves that guard live for the
@@ -975,9 +943,7 @@ lint_overlay_cleanup_calls_base() {
     check_overlay_cleanup_calls_base src include
 }
 
-# ====================================================================
 # The Z-offset save-availability rule has ONE definition
-# ====================================================================
 # "Is there an offset worth saving" is helix::zoffset::save_available(),
 # published to XML as the z_offset_save_available subject. An inline cond= that
 # re-derives it from a tool-dirty subject is a second copy, and copies agree by
@@ -1046,9 +1012,7 @@ lint_zoffset_publisher_wiring() {
     none_found "$(zoffset_publisher_wiring)"
 }
 
-# ====================================================================
 # The Spoolman weight poll files a lane observation, never a whole SlotInfo
-# ====================================================================
 # The poll states what the server said by filing the lane's Spoolman source
 # (helix::ams::ingest), and the resolver decides what the slot shows. Handing a
 # backend a whole SlotInfo lets it re-derive state from fields the poll never
@@ -1072,9 +1036,7 @@ lint_weight_poll_is_weight_only() {
     check_weight_poll_is_weight_only "$file"
 }
 
-# ====================================================================
 # The lane source store has exactly one mutable entry point
-# ====================================================================
 # LaneSourceStore::write() is private, so ingest() and file_pending() are
 # the only code that can reach a lane's records; a third friend line, of any
 # kind, would be a third writer. Every entry in this list is a grant some code
@@ -1150,9 +1112,7 @@ lint_lane_store_encapsulation() {
     return $rc
 }
 
-# ====================================================================
 # Small single-rule lints
-# ====================================================================
 
 # Tool labels and lane/slot display numbers go through display_numbering.h.
 lint_tool_labels() {
@@ -1427,9 +1387,7 @@ lint_remove_event_sweep() {
     return 1
 }
 
-# ====================================================================
 # Test-tree lints
-# ====================================================================
 
 # A friend accessor defined in two test TUs is an ODR violation: the linker
 # keeps one copy of each inline member, so a test can silently run another
@@ -1559,9 +1517,7 @@ lint_app_skip_require_app() {
         { echo "no shell test calls require_app"; return 1; }
 }
 
-# ====================================================================
 # ui_xml lints
-# ====================================================================
 
 # The raw `chamber_target` subject is the heater target only: it reads 0 during
 # M141 "maintain" (cooling-ceiling) mode, so a display bound to it shows
@@ -1638,9 +1594,7 @@ lint_filaments_android_mirror() {
     return 1
 }
 
-# ====================================================================
 # Tree-wide verdicts on shipped data and ordered teardown
-# ====================================================================
 
 # config/helixscreen.env ships to every device and is the file users edit. An
 # uncommented VAR=value line reads as authoritative, so a variable nothing reads
@@ -1783,9 +1737,7 @@ lint_stripped_assets_unreferenced() {
     return $rc
 }
 
-# ====================================================================
 # tests/ lints over the shell suite and forked children
-# ====================================================================
 
 # A Catch2 assertion between fork() and the child's branch runs in BOTH
 # processes, and one inside the child block runs in the child. The XML reporter
@@ -1887,9 +1839,7 @@ lint_bats_real_tree_make() {
     none_found "$(real_tree_make_offenders tests/shell/*.bats tests/shell/helpers.bash)"
 }
 
-# ====================================================================
 # Driver
-# ====================================================================
 
 # Runs the named lints, printing each failure under its name. Exit 1 if any failed.
 # Every lint is a scan of its own, so they run at once and report in order:

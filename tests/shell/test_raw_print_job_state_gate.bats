@@ -23,7 +23,7 @@ run_gate() {
     run python3 "$GATE" $RULE "$FIX/$1.cpp"
 }
 
-# ------------------------------------------------ shapes that must be CAUGHT
+# shapes that must be CAUGHT
 
 @test "flags an unmarked comparison against a pre-print-blind state" {
     run_gate cmp '
@@ -71,7 +71,7 @@ bool c = s == PrintJobState::PAUSED;'
     contains "Raw print-state reads with no stated reason: 2 > 0" "$output"
 }
 
-# ------------------------------------------------ idioms that must stay QUIET
+# idioms that must stay QUIET
 
 @test "a marked read passes" {
     run_gate marked '

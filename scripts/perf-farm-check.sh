@@ -24,9 +24,7 @@
 #   1  a device over budget
 #   2  a device produced no usable sample - NOT a pass
 #
-# ---------------------------------------------------------------------------
 # Why there is a print-active phase, and why it is the important one
-# ---------------------------------------------------------------------------
 # An idle-only gate would have passed a machine exhibiting #1440. Measured on a
 # K1C: idle 6.5%, active print with a short filename 12.5%, active print with a
 # 58-character filename 26.4%. The cost lives in the print path, and specifically
@@ -46,9 +44,7 @@
 # is not currently printing - which the script verifies before it touches
 # anything.
 #
-# ---------------------------------------------------------------------------
 # Constraints worth knowing before editing
-# ---------------------------------------------------------------------------
 # * Which binary a phase measures: idle cost is measured on release binaries,
 #   which are what users run; print-load cost on dev cross builds, because a
 #   HELIX_PACKAGING=1 release leaves the mock backends out and cannot drive the

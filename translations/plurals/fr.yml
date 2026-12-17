@@ -12,3 +12,5 @@ translations:
     one: '%d tête d''outil'
   '%d tools':
     one: '%d outil'
+  '%lu sensors':
+    one: '%lu capteur'

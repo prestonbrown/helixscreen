@@ -424,7 +424,7 @@ clears the colour name and a catalog pick the tag's identity no longer matches.
 | CFS | the box's latched record plus the catalog temps for its code; a Spoolman id from the stock record's serial | `keep_tag_reading()`; the id is re-read each frame |
 | QIDI Box | the saved RFID ids resolved through the Box tables, plus the profile temps | `keep_tag_reading()` |
 | ACE | a frame whose `rfid` says identified | per bay, until a read finds no tag or the bay empties |
-| AFC | the lane's `td1_color` scan | `SlotInfo::scanned_color_rgb` |
+| AFC (ACE, CFS units) | the unit's tag on the lane | the firmware keeps it |
 
 `helix::ams::keep_tag_reading()` (`src/printer/ams_tag_reading.cpp#keep_tag_reading`)
 keeps what one frame of a box's tag reader states as that slot's reading, with

@@ -49,9 +49,7 @@ context() {
     printf '%s' "$output" | jq -r '.hookSpecificOutput.additionalContext'
 }
 
-# ---------------------------------------------------------------------------
 # Silence and speed on ordinary commands
-# ---------------------------------------------------------------------------
 
 @test "an ordinary command gets no output and never reads the box" {
     advise "git status --short"
@@ -75,9 +73,7 @@ context() {
     [ -z "$output" ]
 }
 
-# ---------------------------------------------------------------------------
 # Always on the test host, however quiet thelio is
-# ---------------------------------------------------------------------------
 
 @test "addr2line against helix-tests is sent to the test host on a roomy box" {
     advise "addr2line -f -C -e build/bin/helix-tests 0x69125f5"
@@ -167,9 +163,7 @@ host_modes() {
     contains "test-host-run.sh mutate" "$(context)"
 }
 
-# ---------------------------------------------------------------------------
 # Only when thelio is tight
-# ---------------------------------------------------------------------------
 
 @test "an explicit -j above the box's -j is flagged" {
     narrow_share
@@ -214,9 +208,7 @@ host_modes() {
     contains "12GB" "$(context)"
 }
 
-# ---------------------------------------------------------------------------
 # Contract with Claude Code and with helix-claim
-# ---------------------------------------------------------------------------
 
 @test "a suggestion is a PreToolUse context block that does not decide permission" {
     advise "make mutate-diff"
@@ -285,9 +277,7 @@ host_modes() {
     contains "above the -j6 this box takes" "$(context)"
 }
 
-# ---------------------------------------------------------------------------
 # Boundaries
-# ---------------------------------------------------------------------------
 
 @test "-j equal to the share is fine and one above is flagged" {
     narrow_share
@@ -322,9 +312,7 @@ host_modes() {
     [ ! -e "$JOBS_CALLED" ]
 }
 
-# ---------------------------------------------------------------------------
 # Mentions are not invocations
-# ---------------------------------------------------------------------------
 
 @test "a commit message naming heavy commands is silent" {
     tight_memory
@@ -349,9 +337,7 @@ host_modes() {
     contains "test-host-run.sh mutate" "$(context)"
 }
 
-# ---------------------------------------------------------------------------
 # Spellings of the real offenders
-# ---------------------------------------------------------------------------
 
 @test "a symbolizer by full path or eu- prefix is sent to the test host" {
     advise "/usr/bin/addr2line -e build/bin/helix-tests 0x1"
@@ -421,9 +407,7 @@ host_modes() {
     [ $((SECONDS - start)) -lt 5 ] || fail "took $((SECONDS - start))s"
 }
 
-# ---------------------------------------------------------------------------
 # With a jobpool: the make shim strips -j, and tightness is the pool's free tokens
-# ---------------------------------------------------------------------------
 
 stub_pool() {
     local target="$1" free="$2" avail="$3"
@@ -504,9 +488,7 @@ EOF
     contains "-j9999 is above the -j" "$(context)"
 }
 
-# ---------------------------------------------------------------------------
 # `helix-claim jobs` is make's -j, never a size for other runners
-# ---------------------------------------------------------------------------
 
 @test "a non-make runner sized from helix-claim jobs is pointed at hold" {
     for c in \

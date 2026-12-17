@@ -57,7 +57,7 @@ run_gate() {
         --src-root "$ROOT/src" --firmware-root "$ROOT/fw" "$@"
 }
 
-# ----------------------------------------------------------- the catch half
+# the catch half
 
 @test "flags a virtual the stub's vtable names and only the excluded file defines" {
     stub 'Api::Api() {}
@@ -92,7 +92,7 @@ void Api::fetch() {}'
     contains "Api::Api  (constructed in" "$output"
 }
 
-# ----------------------------------------------------------- the quiet half
+# the quiet half
 
 @test "passes once every virtual has a stub" {
     stub 'Api::Api() {}
@@ -140,7 +140,7 @@ void Api::fetch() {}'
     done
 }
 
-# ----------------------------------------------------------- the wiring
+# the wiring
 
 @test "the commit trigger takes headers, sources and the firmware tree, not docs" {
     re="$(qc_trigger esp32_stub_coverage)"

@@ -30,7 +30,7 @@ run_gate() {
     run python3 "$GATE" --repo-root "$ROOT" --list
 }
 
-# ------------------------------------------------------ false negatives (the point)
+# false negatives (the point)
 
 @test "a subject nothing reads is reported" {
     cat > "$ROOT/src/demo.cpp" <<'EOF'
@@ -103,7 +103,7 @@ EOF
     contains "1 of 2 registered" "$output"
 }
 
-# ------------------------------------------------------ false positives (must stay fixed)
+# false positives (must stay fixed)
 
 @test "a subject fetched by name and read through the pointer is not an orphan" {
     # The literal sits on the lv_xml_get_subject() line and the read is the next
@@ -211,7 +211,7 @@ EOF
     contains "2 of 3 registered" "$output"
 }
 
-# ------------------------------------------------------ the registering macros
+# the registering macros
 #
 # Most of the population never spells a quoted name at a raw registration call:
 # it goes through INIT_SUBJECT_*, UI_MANAGED_SUBJECT_* or
@@ -339,7 +339,7 @@ EOF
     contains "1 of 1 registered" "$output"
 }
 
-# ------------------------------------------- an accessor is not its own reader
+# an accessor is not its own reader
 
 @test "an out-of-line accessor definition does not vouch for its own subject" {
     # `Class::get_x_subject()` is the house spelling for a PrinterState or
@@ -518,7 +518,7 @@ EOF
     contains "1 of 2 registered" "$output"
 }
 
-# ------------------------------------------------------ the accepted-debt list
+# the accepted-debt list
 #
 # The gate keys on NAMES, not on a count, so it also catches a swap: one orphan
 # removed while another arrives leaves the count unchanged.

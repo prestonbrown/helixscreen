@@ -16,12 +16,15 @@
 #include "ui_utils.h"
 
 #include "app_globals.h"
+#include "core/observer_factory.h"
 #include "core/update_queue.h"
+#include "i_moonraker_api.h"
 #include "led/led_auto_state.h"
 #include "led/led_controller.h"
 #include "light_hold_service.h"
 #include "lvgl.h"
 #include "printer_discovery.h"
+#include "printer_light_idle_state.h"
 #include "printer_state.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
@@ -219,6 +222,7 @@ void LedSettingsOverlay::refresh() {
     populate_led_chips();
     init_led_on_at_start_toggle();
     init_keep_light_toggle();
+    sync_idle_timer_row();
     init_auto_state_toggle();
     populate_auto_state_rows();
     populate_macro_devices();
@@ -233,6 +237,10 @@ void LedSettingsOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_INT(led_on_at_start_subject_, 0, "led_on_at_start_enabled", subjects_);
     UI_MANAGED_SUBJECT_INT(startup_brightness_subject_, 0, "led_startup_brightness", subjects_);
     UI_MANAGED_SUBJECT_INT(keep_light_subject_, 0, "led_keep_light_after_failure", subjects_);
+    UI_MANAGED_SUBJECT_INT(idle_timer_visible_, 0, "led_idle_timer_visible", subjects_);
+    UI_MANAGED_SUBJECT_STRING(idle_timer_options_, idle_timer_options_buf_, "",
+                              "led_idle_timer_options", subjects_);
+    UI_MANAGED_SUBJECT_INT(idle_timer_selected_, 0, "led_idle_timer_selected", subjects_);
     UI_MANAGED_SUBJECT_INT(print_macros_drive_leds_subject_, 0, "led_print_macros_drive_leds",
                            subjects_);
     UI_MANAGED_SUBJECT_INT(auto_preset_count_, 0, "led_auto_preset_count", subjects_);
@@ -296,6 +304,11 @@ void LedSettingsOverlay::register_callbacks() {
                        "paused meanwhile, where HelixScreen knows it.\n- Needs a chamber light "
                        "HelixScreen can switch."),
                  ModalSeverity::Info);
+         }},
+        {"on_led_idle_timer_changed",
+         [](lv_event_t* e) {
+             get_led_settings_overlay().handle_idle_timer_changed(
+                 static_cast<int>(lv_dropdown_get_selected(lv_event_get_current_target_obj(e))));
          }},
         {"on_startup_brightness_changed",
          [](lv_event_t* e) {
@@ -403,12 +416,18 @@ void LedSettingsOverlay::on_activate() {
     populate_led_chips();
     init_led_on_at_start_toggle();
     init_keep_light_toggle();
+    sync_idle_timer_row();
+    idle_timer_observer_ = helix::ui::observe<int>(
+        get_printer_state().light_idle_state().get_version_subject(), this,
+        [](LedSettingsOverlay* self, int) { self->sync_idle_timer_row(); },
+        get_printer_state().get_subjects_lifetime());
     init_auto_state_toggle();
     populate_auto_state_rows();
     populate_macro_devices();
 }
 
 void LedSettingsOverlay::on_dismissed() {
+    idle_timer_observer_.reset();
     discard_unsaved_macro_entry();
     editing_macro_index_ = -1;
 }
@@ -433,6 +452,57 @@ void LedSettingsOverlay::init_led_on_at_start_toggle() {
             lv_slider_set_value(slider, ctrl.get_startup_brightness(), LV_ANIM_OFF);
         }
     }
+}
+
+namespace {
+
+std::string idle_timer_label(int seconds) {
+    char buf[48];
+    if (seconds <= 0) {
+        return lv_tr("Never");
+    }
+    if (seconds % 60 == 0) {
+        std::snprintf(buf, sizeof(buf), lv_tr("%d min"), seconds / 60);
+    } else {
+        std::snprintf(buf, sizeof(buf), lv_tr("%ds"), seconds);
+    }
+    return buf;
+}
+
+} // namespace
+
+void LedSettingsOverlay::sync_idle_timer_row() {
+    const auto& reading = get_printer_state().light_idle_state().reading();
+    const bool shown = reading.known();
+    lv_subject_set_int(&idle_timer_visible_, shown ? 1 : 0);
+    if (!shown) {
+        return;
+    }
+    idle_picker_ = helix::light_hold::build_picker(reading);
+    std::string options;
+    for (size_t i = 0; i < idle_picker_.seconds.size(); ++i) {
+        options += (i == 0 ? "" : "\n") + idle_timer_label(idle_picker_.seconds[i]);
+    }
+    // Options before the selection: a selection applied to a list not yet filled is lost.
+    lv_subject_set_string(&idle_timer_options_, options.c_str());
+    lv_subject_set_int(&idle_timer_selected_, idle_picker_.selected);
+}
+
+void LedSettingsOverlay::handle_idle_timer_changed(int index) {
+    IMoonrakerAPI* api = get_moonraker_api();
+    const auto timer = api != nullptr ? helix::light_hold::idle_timer(api->hardware())
+                                      : std::optional<helix::light_hold::IdleTimer>{};
+    if (!timer || index < 0 || index >= static_cast<int>(idle_picker_.seconds.size())) {
+        return;
+    }
+    auto& state = get_printer_state().light_idle_state();
+    const int seconds = idle_picker_.seconds[static_cast<size_t>(index)];
+    for (const std::string& gcode :
+         helix::light_hold::pick_gcodes(*timer, seconds, state.reading())) {
+        spdlog::info("[{}] Idle light timer pick {}s: {}", get_name(), seconds, gcode);
+        api->execute_gcode(gcode, nullptr, nullptr);
+    }
+    state.note_pick(seconds);
 }
 
 void LedSettingsOverlay::init_auto_state_toggle() {

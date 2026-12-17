@@ -123,7 +123,7 @@ _mock_pi_detect_platform() {
     [ "$output" = "pi" ]
 }
 
-# --- AD5X platform detection tests ---
+# AD5X platform detection tests
 
 # Mock detect_platform for AD5X: checks temp dir for AD5X indicators
 _mock_ad5x_detect_platform() {
@@ -196,7 +196,7 @@ _mock_ad5x_detect_platform() {
     [ "$PREVIOUS_UI_SCRIPT" = "" ]
 }
 
-# --- Creator 5 / Creator 5 Pro board naming (issue 1714) ---
+# Creator 5 / Creator 5 Pro board naming (issue 1714)
 #
 # The Creator 5 boards are MIPS FlashForge machines with the AD5X's exact
 # layout, payload and Z-Mod install shape, so detect_platform keeps returning
@@ -371,7 +371,7 @@ _write_ff_os_release() {
         || fail "refusal names the wrong board: $output"
 }
 
-# --- AD5X Forge-X (mod-probed) detection tests ---
+# AD5X Forge-X (mod-probed) detection tests
 #
 # A Forge-X AD5X carries none of the stock markers: no /ZMOD, no /usr/prog.
 # The host profile's probe (env-overridable candidate roots, same convention
@@ -449,7 +449,7 @@ _setup_zmod_ad5x_sandbox() {
     [ "$status" -eq 0 ]
 }
 
-# --- Mod-host install root ---------------------------------------------------
+# Mod-host install root
 #
 # On a probed mod host the install IS the mod's payload tree: the mod owns the
 # service and its OTA, so the per-platform roots (/srv on a stock AD5X) are
@@ -539,7 +539,7 @@ _setup_zmod_ad5x_sandbox() {
     [ "$ad5x_line" -lt "$k1_line" ]
 }
 
-# --- Source code regression tests ---
+# Source code regression tests
 
 @test "platform.sh uses getconf LONG_BIT for userspace detection" {
     grep -q 'getconf LONG_BIT' "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
@@ -561,7 +561,7 @@ _setup_zmod_ad5x_sandbox() {
     grep -q '/usr/prog' "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
 }
 
-# --- AD5M ZMOD firmware detection tests ---
+# AD5M ZMOD firmware detection tests
 
 # Mock detect_ad5m_firmware using temp dir paths
 _mock_detect_ad5m_firmware() {
@@ -680,7 +680,7 @@ _mock_detect_ad5m_firmware() {
     [ "$zmod_line" -lt "$forge_x_line" ]
 }
 
-# --- One mod-flavor detector, called for ad5x too ---
+# One mod-flavor detector, called for ad5x too
 
 @test "main.sh runs the mod-flavor detector for ad5m AND ad5x" {
     local main_sh="$WORKTREE_ROOT/scripts/lib/installer/main.sh"
@@ -712,7 +712,7 @@ _mock_detect_ad5m_firmware() {
     grep -q '^ad5x_check_chroot_context()' "$uninst"
 }
 
-# --- Creality K2 platform detection tests ---
+# Creality K2 platform detection tests
 
 # Mock detect_platform for K2 vs AD5M disambiguation (armv7l, kernel 5.4.61)
 _mock_k2_detect_platform() {
@@ -877,7 +877,7 @@ _mock_k2_detect_platform() {
     [ "$KLIPPER_HOME" = "/root" ]
 }
 
-# --- Snapmaker U1 platform detection tests ---
+# Snapmaker U1 platform detection tests
 
 # Mock detect_platform for U1: uses filesystem markers in temp dir
 _mock_u1_detect_platform() {
@@ -956,13 +956,11 @@ _mock_u1_detect_platform() {
     grep -q '/home/lava' "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
 }
 
-# ============================================================================
 # Artillery M1 detection must NOT collide with QIDI Q2 (#1027).
 # The M1 fingerprint is algo_app.service (Artillery's proprietary AI service).
 # makerbase-client.services is the generic MKS-board LCD client shipped by
 # other MakerBase-class SBCs too (QIDI Q2: hostname linaro-alip, user mks),
 # so it must NOT be treated as a standalone M1 marker.
-# ============================================================================
 
 @test "platform.sh keys M1 detection on algo_app.service" {
     grep -q 'algo_app\.service' "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
@@ -980,12 +978,10 @@ _mock_u1_detect_platform() {
     ! grep -qE 'list-unit-files.*makerbase-client' "$INSTALL_BUNDLE"
 }
 
-# ============================================================================
 # #1027 reopened: algo_app.service is NOT exclusive to the M1 — the QIDI Q2
 # ships it too (field-confirmed: algo_app present, makerbase-client absent on a
 # Q2). So M1 detection must be vetoed by the QIDI-class fingerprint (hostname
 # linaro-alip + /home/mks) or the Q2 is still misdetected as m1.
-# ============================================================================
 
 # Mirror of the real M1 gate in detect_platform(); the algo_app probe and the
 # QIDI veto are injected so we can exercise the branch logic without touching
@@ -1049,12 +1045,10 @@ _mock_m1_gate() {
     grep -qE '/home/mks.*\|\|.*/home/qidi' "$INSTALL_BUNDLE"
 }
 
-# ============================================================================
 # get_download_platform() — maps platforms without dedicated release artifacts
 # to a donor platform whose binary is ABI-compatible. Regression coverage for
 # prestonbrown/helixscreen#970 + #971 (Artillery M1 had no helixscreen-m1.zip,
 # so installer/updater hit 404s on every URL candidate).
-# ============================================================================
 
 @test "get_download_platform: pi → pi (identity)" {
     run get_download_platform "pi"
@@ -1162,9 +1156,7 @@ _mock_m1_gate() {
     grep -q '^[[:space:]]*m1)' "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
 }
 
-# ---------------------------------------------------------------------------
 # platform_hint: what an in-app update names for a host detection cannot
-# ---------------------------------------------------------------------------
 
 @test "app platform: the running app's pi build is taken on aarch64" {
     unset HELIX_SELF_UPDATE

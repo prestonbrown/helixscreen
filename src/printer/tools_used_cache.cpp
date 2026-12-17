@@ -90,41 +90,46 @@ bool ToolsUsedCache::load_from_disk() {
     if (it == nullptr) {
         return false;
     }
-    for (auto entry = it->begin(); entry != it->end(); ++entry) {
-        const auto& e = entry.value();
+    helix::json_util::for_each_member(*it, [&](const std::string& key, const nlohmann::json& e) {
         const auto size = helix::json_util::read_field<uint64_t>(e, "size");
         const auto mtime = helix::json_util::read_field<int64_t>(e, "mtime");
         const nlohmann::json* tools_arr = helix::json_util::find_array(e, "tools");
         if (!size || !mtime || !tools_arr) {
-            continue; // drop malformed entry, keep the rest
+            return; // drop malformed entry, keep the rest
         }
         const FileVersion version{*size, static_cast<time_t>(*mtime)};
         auto tools = tool_set_of(*tools_arr);
         if (!tools) {
-            continue;
+            return;
         }
         Entry stored{std::move(*tools), std::nullopt};
         if (const nlohmann::json* sent = helix::json_util::find_object(e, "sent")) {
             stored.sent = sent_of(*sent);
         }
-        entries_.put(entry.key(), version, std::move(stored));
-    }
+        entries_.put(key, version, std::move(stored));
+    });
     return true;
 }
 
 void ToolsUsedCache::save_to_disk() {
-    nlohmann::json j = {{"v", kCacheFileVersion}, {"entries", nlohmann::json::object()}};
+    helix::json_util::ObjectBuilder entries;
     for (const auto& [key, e] : entries_.entries()) {
-        nlohmann::json out = {{"size", e.version.size_bytes},
-                              {"mtime", static_cast<int64_t>(e.version.modified)},
-                              {"tools", json_of(e.value.tools)}};
+        helix::json_util::ObjectBuilder out;
+        out.add("size", static_cast<long long>(e.version.size_bytes))
+            .add("mtime", static_cast<long long>(e.version.modified))
+            .add("tools", json_of(e.value.tools));
         if (const auto& sent = e.value.sent) {
-            out["sent"] = {{"tools", json_of(sent->tools)},
-                           {"manual_change_tools", json_of(sent->manual_change_tools)},
-                           {"tool_select_macros", sent->tool_select_macros}};
+            helix::json_util::ObjectBuilder sent_json;
+            sent_json.add("tools", json_of(sent->tools))
+                .add("manual_change_tools", json_of(sent->manual_change_tools))
+                .add("tool_select_macros", sent->tool_select_macros);
+            out.add("sent", sent_json.build());
         }
-        j["entries"][key] = std::move(out);
+        entries.add(key.c_str(), out.build());
     }
+    helix::json_util::ObjectBuilder file;
+    file.add("v", kCacheFileVersion).add("entries", entries.build());
+    const nlohmann::json j = file.build();
     const std::string path = cache_file_path();
     FILE* f = std::fopen(path.c_str(), "wb");
     if (!f) {

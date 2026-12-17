@@ -29,9 +29,7 @@ setup() {
     export HELIX_STATE_ROOT_HOME="$BATS_TEST_TMPDIR/root/.helixscreen"
 }
 
-# ============================================================================
 # Sentinel helpers
-# ============================================================================
 
 @test "_uninstalling_sentinel_paths is defined" {
     type _uninstalling_sentinel_paths >/dev/null 2>&1
@@ -90,9 +88,7 @@ setup() {
     [ -f "$parent/.helixscreen/.uninstalling" ]
 }
 
-# ============================================================================
 # Order-of-operations: moonraker section gone BEFORE install dir
-# ============================================================================
 
 @test "bundle main(): _drop_uninstalling_sentinel runs before remove_installation" {
     # Source-level assertion: the sentinel drop must precede the install-dir
@@ -159,9 +155,7 @@ setup() {
     [ "$sentinel_line" -lt "$rm_line" ]
 }
 
-# ============================================================================
 # Sentinel-aware update.service template
-# ============================================================================
 
 @test "helixscreen-update.service template has .uninstalling guard" {
     grep -q "/var/lib/helixscreen/.uninstalling" \
@@ -170,9 +164,7 @@ setup() {
         "$WORKTREE_ROOT/config/helixscreen-update.service"
 }
 
-# ============================================================================
 # Self-delete guards
-# ============================================================================
 
 @test "uninstall.sh defines guard_self_delete" {
     type guard_self_delete >/dev/null 2>&1
@@ -231,9 +223,7 @@ setup() {
     echo "$output" | grep -qi "Refusing to run"
 }
 
-# ============================================================================
 # Sentinel sweep — file is actually removed, not just the parent dir
-# ============================================================================
 
 @test "_sweep_uninstalling_sentinel removes the sentinel file" {
     local parent="$BATS_TEST_TMPDIR/opt"
@@ -259,9 +249,7 @@ setup() {
     echo "$output" | grep -q "^$BATS_TEST_TMPDIR/var/lib/helixscreen/.uninstalling$"
 }
 
-# ============================================================================
 # Determinism: every consumer builds its own bundle, and they must agree byte for byte
-# ============================================================================
 
 @test "bundle-uninstaller.sh regenerates identical output (idempotent)" {
     local regen="$BATS_TEST_TMPDIR/uninstall-regen.sh"

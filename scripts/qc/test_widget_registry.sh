@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # No production XML widget name may be served by test code
-# ====================================================================
 qc_test_widget_registry() {
   local EXIT_CODE=0
 SECTION_START=$(date +%s)

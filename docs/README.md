@@ -162,7 +162,7 @@ docs/
 │
 ├── user/                     # END-USER DOCUMENTATION
 │   ├── CLAUDE.md             # Style guide for user docs
-│   ├── INSTALL.md            # Installation: router + generic Linux/Pi path
+│   ├── INSTALL.md            # Installation chooser: which guide for which setup
 │   ├── USER_GUIDE.md         # How to use HelixScreen
 │   ├── CONFIGURATION.md      # Settings reference
 │   ├── TROUBLESHOOTING.md    # Common problems

@@ -4,7 +4,7 @@
 
 The ZR Ultra-S is a four-toolhead printer with a built-in 800x480 touchscreen. HelixScreen replaces the printer's own screen program and starts at boot. Some jobs that program does in the background stop with it, so read the next section before you install.
 
-> **Which version?** The ZR Ultra-S needs HelixScreen **1.2.0-alpha.12 or newer**. Version 1.1 runs on it too, but takes it for another printer and can't load or unload filament per toolhead. Until 1.2 is released, it is on the **Dev** update channel only, and Dev builds have rough edges.
+> **Which version?** The ZR Ultra-S needs HelixScreen **1.2.0-beta.1 or newer**. Version 1.1 runs on it too, but takes it for another printer and can't load or unload filament per toolhead. Until 1.2 is released, install it from the **Beta** update channel. See [Beta Releases](beta-features.md) for what a beta means.
 
 ## Read This First: What the Stock Screen Does in the Background
 
@@ -37,12 +37,12 @@ If you don't install the fixes, run `PRINT_END` yourself after every print, from
    ssh t13dp@<printer-ip>
    # password: TM88888
    ```
-2. Run the installer, from the Dev channel until 1.2 is released:
+2. Run the installer, from the Beta channel until 1.2 is released:
    ```bash
-   curl -sSL https://releases.helixscreen.org/install.sh | R2_CHANNEL=dev sh
+   curl -sSL https://releases.helixscreen.org/install.sh | R2_CHANNEL=beta sh
    ```
 3. It shows what it will install and change, and asks `Continue? [Y/n]`. The plan should list `makerbase-client` under **Disable**: that is the stock screen program. The install takes several minutes.
-4. HelixScreen appears on the screen. Follow the [setup wizard](../INSTALL.md#first-boot--setup-wizard) and check that the printer is recognized as a WonderMaker ZR Ultra-S.
+4. HelixScreen appears on the screen. Follow the [setup wizard](getting-started.md#first-time-setup) and check that the printer is recognized as a WonderMaker ZR Ultra-S.
 
 Do the next step before you restart the printer.
 
@@ -75,7 +75,7 @@ The installer's log is `helixscreen-install.log` in the printer's logs folder, s
 
 ## Updating HelixScreen
 
-On the screen, use **Settings > Updates**. Fluidd doesn't list HelixScreen for updates, because the printer's Moonraker is too old for it. From a terminal, see [Updating HelixScreen](../INSTALL.md#updating-helixscreen).
+On the screen, use **Settings > Updates**. Fluidd doesn't list HelixScreen for updates, because the printer's Moonraker is too old for it. From a terminal, see [Updating HelixScreen](../UPGRADING.md).
 
 ## Updating the Printer's Firmware
 

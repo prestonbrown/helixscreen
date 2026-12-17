@@ -165,11 +165,40 @@ The Printer Manager always has a **Manage Printers** button in its top bar (a pr
 
 ### The printer switcher in the navigation bar
 
-Turn on **Show Printer Switcher** on the Manage Printers screen and a printer icon appears in the navigation bar, with a small dot showing the connection state. Tap it to open the **Switch Printer** menu, which lists your printers, and tap one to switch to it. The menu also has a **+ Add Printer** button. The icon is hidden while you edit the home screen.
+Turn on **Show Printer Switcher** on the Manage Printers screen and a printer icon appears in the navigation bar, with a small dot showing the connection state. Tap it to open the [Printers dashboard](#the-printers-dashboard). The icon is hidden while you edit the home screen.
+
+On the BTT K-Touch the icon opens a compact **Switch Printer** menu instead, because the screen has no room for a dashboard. The menu lists your printers, and tapping one switches to it. It also has a **+ Add Printer** button.
+
+### The Printers dashboard
+
+The **Printers** screen shows every printer you have set up at a glance, so you can see which ones are printing and which need you.
+
+**Open it:**
+- Tap the printer icon in the navigation bar (needs **Show Printer Switcher**). It works with a single printer too, showing one tile.
+- Turn on **Start on Printers** in **Settings > Connection > Printers** to open it when HelixScreen starts. It only acts when more than one printer is set up.
+
+**What each printer shows:**
+- Its name, a pill with its state (such as **Printing** or **Paused**) where the tile has room, and a state color: blue while printing, orange when paused or when Klipper is not ready, green when done, red when a job failed.
+- A headline. While printing or paused it is the time left, or the percent if no time estimate exists. Otherwise it reads **Ready**, **Done**, **Canceled**, **Failed**, **Offline**, **Connecting...**, or **Shutdown**, **Starting** or **Klipper Error** when Klipper is not ready.
+- A progress bar and the job name with its percent while printing or paused.
+- Nozzle and bed temperatures, with the target after a slash while a heater is on. Larger tiles also show the layer count.
+- An offline printer is dimmed and says when it was last seen.
+
+The picture on a tile is the printer's live camera frame when it has a camera. Without one, the tile shows the printer's picture from its [Printer Manager](#changing-the-printer-image). Smaller tiles leave out the details that do not fit. The printer you are connected to has a blue outline.
+
+**Order:** printers that need attention come first: a paused or failed job, or Klipper not ready. Otherwise they keep the order of your printer list.
+
+**What tapping does:**
+- Tap another printer to switch to it. The Printers screen closes and the usual switch to that printer starts.
+- Tap the printer you are already connected to to close the dashboard.
+
+**Header buttons:**
+- The list or grid icon swaps between camera tiles and a compact list with one row per printer and no camera. HelixScreen remembers the choice.
+- **Manage** opens **Manage Printers**.
 
 ### Adding a printer
 
-1. Open **Settings > Connection > Printers** and tap **+ Add Printer**, or tap **+ Add Printer** in the Switch Printer menu.
+1. Open **Settings > Connection > Printers** and tap **+ Add Printer**. On the K-Touch you can also tap **+ Add Printer** in the Switch Printer menu.
 2. The setup wizard starts. Enter the new printer's address, pick its hardware and finish the wizard.
 3. When the wizard ends you are connected to the new printer. If you cancel the wizard, you go back to the printer you were using.
 
@@ -179,7 +208,7 @@ On the BTT K-Touch, **+ Add Printer** opens an **Add Printer** dialog instead of
 
 ### Switching printers
 
-Tap the printer in the Switch Printer menu, or tap it in **Settings > Connection > Printers**. The active printer is marked with a check and a connection dot. HelixScreen shows a **Switching to** card with "Loading..." and then "Connecting..." while it reloads, then lands on the new printer's home screen. If the printer you are leaving is printing, HelixScreen asks first: "[name] is still printing. The print keeps running after you switch." Tap **Switch Printer** to continue. The print is not affected.
+Tap the printer on the Printers dashboard (or in the K-Touch's Switch Printer menu), or tap it in **Settings > Connection > Printers**. The active printer is marked with a check and a connection dot. HelixScreen shows a **Switching to** card with "Loading..." and then "Connecting..." while it reloads, then lands on the new printer's home screen. If the printer you are leaving is printing, HelixScreen asks first: "[name] is still printing. The print keeps running after you switch." Tap **Switch Printer** to continue. The print is not affected.
 
 ### Removing a printer
 

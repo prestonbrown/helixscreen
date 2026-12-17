@@ -86,7 +86,7 @@ main() {
 MAIN_EOF
 }
 
-# ----------------------------------------------------------- the catch half
+# the catch half
 
 @test "flags a step function with no call site (the #1343 case)" {
     run_gate
@@ -120,7 +120,7 @@ MAIN_EOF
     [[ "$output" != *"no production call site"* ]]
 }
 
-# ----------------------------------------------------------- the quiet half
+# the quiet half
 
 @test "wiring the orphans in turns the gate green" {
     wire_everything
@@ -167,7 +167,7 @@ MAIN_EOF
     [[ "$output" == *"step_annotated"* ]]
 }
 
-# ----------------------------------------------------------- the real tree
+# the real tree
 
 @test "gate is wired into quality-checks.sh" {
     run grep -q "check_installer_step_reachability.py" scripts/qc/installer_reachability.sh

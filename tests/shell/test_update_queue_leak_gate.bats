@@ -237,9 +237,8 @@ run_gate() { run python3 "$GATE" --baseline "$BASE" "$LOG"; }
     # The ceiling is the half of the contract the key set cannot express, so its
     # presence is load-bearing however few keys remain.
     #
-    # This deliberately does NOT require a non-empty key set. It used to, back
-    # when 272 keys made "at least one of each" a free assertion. The debt is now
-    # worked down to zero: every leaking test was a TEST_CASE with no fixture (or
+    # This deliberately does NOT require a non-empty key set. The debt is
+    # worked down to zero, so "at least one of each" would fail: every leaking test was a TEST_CASE with no fixture (or
     # a hand-rolled one), so none of them drained, and putting them on
     # HelixTestFixture emptied the list. A ratchet that cannot represent its own
     # goal state would have to be loosened the moment the goal is reached.

@@ -6,10 +6,8 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Agent-facing docs: references resolve, doc index is complete, and the
 # public docs state shipped counts truthfully
-# ====================================================================
 qc_doc_refs() {
   local EXIT_CODE=0
 SECTION_START=$(date +%s)

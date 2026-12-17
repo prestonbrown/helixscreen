@@ -134,9 +134,7 @@ esac
 '
 }
 
-# =============================================================================
 # Case 1: tight + roomy alternate -> succeeds off-partition
-# =============================================================================
 
 @test "tight + roomy alternate: relocates old install off-partition and succeeds" {
     setup_existing_install
@@ -252,9 +250,7 @@ esac
     [ ! -d "$roomy/helixscreen-rollback" ]
 }
 
-# =============================================================================
 # Case 2: tight + no roomy alternate -> fails early, install untouched
-# =============================================================================
 
 @test "tight + no roomy alternate: fails early and leaves install intact" {
     setup_existing_install
@@ -483,9 +479,7 @@ esac
     [ -f "${INSTALL_DIR}.old/stale-marker" ]
 }
 
-# =============================================================================
 # Case 3: cleanup_old_install refuses a non-helixscreen-rollback path
-# =============================================================================
 
 @test "cleanup_old_install: refuses to remove a non-helixscreen-rollback path" {
     mkdir -p "$INSTALL_DIR/config"
@@ -503,10 +497,8 @@ esac
     [[ "$output" == *"Refusing"* ]]
 }
 
-# =============================================================================
 # Sizes do not trust allocated blocks: ZFS counts a file written seconds ago as
 # about one block until its transaction group commits.
-# =============================================================================
 
 @test "the extract pre-flight sizes the archive by its length, not its allocated blocks" {
     mock_command_script "du" 'echo "1	stub"'
@@ -552,9 +544,7 @@ esac
     [ -f "$INSTALL_DIR/bin/helix-screen" ]
 }
 
-# =============================================================================
 # The removal guard: only a helixscreen-rollback dir below a named parent.
-# =============================================================================
 
 @test "_is_rollback_dir_path: a rollback dir directly under /, however / is spelled, is refused" {
     local p

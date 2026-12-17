@@ -317,9 +317,7 @@ def save_yaml_file(yaml_path: Path, data: Dict[str, Any]) -> None:
             pyyaml.dump(data, f, allow_unicode=True, sort_keys=True)
 
 
-# ---------------------------------------------------------------------------
 # Surgical line-based editing helpers
-# ---------------------------------------------------------------------------
 
 
 def _render_entry_lines(key: str, value: str) -> List[str]:

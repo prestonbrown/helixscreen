@@ -6,10 +6,8 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Translation catalog coverage (user-facing strings with no key, or an empty
 # value in a locale)
-# ====================================================================
 qc_translation_coverage() {
   local EXIT_CODE=0
 # A user-facing string that never reached translations/*.yml fails silently at

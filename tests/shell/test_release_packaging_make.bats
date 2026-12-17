@@ -12,9 +12,7 @@ setup_file() {
     make_db > "$MAKE_DB_CACHE" || true
 }
 
-# ============================================================================
 # Deploy asset exclude patterns
-# ============================================================================
 
 @test "DEPLOY_ASSET_EXCLUDES excludes .c font files" {
     local excludes
@@ -48,9 +46,7 @@ setup_file() {
     [[ "$tar_excludes" == *"*.icns"* ]]
 }
 
-# ============================================================================
 # Release clean-assets function
-# ============================================================================
 
 @test "release-clean-assets is defined in cross.mk" {
     grep -q 'define release-clean-assets' mk/cross.mk

@@ -35,6 +35,11 @@
                  width="100%" bind_text="recovery_hub_clear_text" style_text_align="left" long_mode="wrap">
         <bind_flag_if_not_eq subject="recovery_hub_state" flag="hidden" ref_value="2"/>
       </text_body>
+      <!-- While the MMU holds the pause: when the paused heater turns off. -->
+      <text_small name="pause_countdown"
+                  width="100%" bind_text="ams_pause_countdown" style_text_color="#warning" long_mode="wrap">
+        <bind_flag_if_eq subject="ams_pause_countdown_shown" flag="hidden" ref_value="0"/>
+      </text_small>
       <!-- The lane in the hub: who it is, what the hub sensor reads now, and a jog to
            clear it. The jog row needs a known lane; the pill only a hub reading. -->
       <ui_card name="hub_lane_card"

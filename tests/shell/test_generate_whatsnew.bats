@@ -44,9 +44,7 @@ gen() {
     run bash "$REPO/scripts/generate-whatsnew.sh" "$@"
 }
 
-# ---------------------------------------------------------------------------
 # Script hygiene
-# ---------------------------------------------------------------------------
 
 @test "generate-whatsnew.sh has valid bash syntax" {
     bash -n "$SCRIPT"
@@ -87,9 +85,7 @@ gen() {
     shellcheck -S warning -e SC3043,SC1091 "$SCRIPT"
 }
 
-# ---------------------------------------------------------------------------
 # android/whatsnew/<version>.txt
-# ---------------------------------------------------------------------------
 
 @test "the whatsnew file is emitted verbatim and the changelog is not read" {
     stable
@@ -275,9 +271,7 @@ EOF
     refute_grep 'aside' "$OUT"
 }
 
-# ---------------------------------------------------------------------------
 # Fallback: markdown-stripped section, truncated on a boundary
-# ---------------------------------------------------------------------------
 
 @test "wrapped prose is cut at a sentence end, not mid-clause" {
     # Bugs 1 and 3 together. In this fixture the last period inside the first
@@ -452,9 +446,7 @@ EOF
     fi
 }
 
-# ---------------------------------------------------------------------------
 # Section selection
-# ---------------------------------------------------------------------------
 
 @test "a missing CHANGELOG entry for the version exits non-zero" {
     cat > "$REPO/CHANGELOG.md" <<'EOF'
@@ -513,9 +505,7 @@ EOF
     refute_grep 'ancient history' "$OUT"
 }
 
-# ---------------------------------------------------------------------------
 # Output path
-# ---------------------------------------------------------------------------
 
 @test "the positional argument sets the output path" {
     cat > "$REPO/CHANGELOG.md" <<'EOF'
@@ -580,9 +570,7 @@ EOF
     [ "$(cat "$OUT")" = "- Resolved from BASH_SOURCE." ]
 }
 
-# ---------------------------------------------------------------------------
 # The real repo
-# ---------------------------------------------------------------------------
 
 @test "the repo's own CHANGELOG.md generates without error" {
     # The release runs this for real. A section that trips the over-length

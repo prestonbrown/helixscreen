@@ -93,7 +93,7 @@ _run_abnormal_exit() {
     mkdir -p "$tmpdir"
     echo payload > "$tmpdir/helixscreen.zip"
 
-    # Same shape, ERR trap only — the pre-fix behaviour.
+    # Same shape, ERR trap only.
     dash -c '
         TMP_DIR="$1"
         cleanup_on_success() { rm -rf "$TMP_DIR"; }

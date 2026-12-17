@@ -70,9 +70,7 @@ skip_if_real_klipper_sockets() {
     fi
 }
 
-# =============================================================================
 # Static structure: the launcher contains the expected logic
-# =============================================================================
 
 @test "launcher defines helix_klipper_co_hosted function" {
     grep -q '^helix_klipper_co_hosted()' "$LAUNCHER"
@@ -137,9 +135,7 @@ skip_if_real_klipper_sockets() {
     [ "$renice_line" -gt "$pre_start_line" ]
 }
 
-# =============================================================================
 # Static structure: OOM score handoff
-# =============================================================================
 
 @test "HELIX_OOM_SCORE_ADJ export is gated on helix_klipper_co_hosted" {
     awk '
@@ -208,9 +204,7 @@ run_default_oom_adj() {
     ! grep -qE '>[[:space:]]*/proc/(self|\$\$)/oom_score_adj' "$LAUNCHER"
 }
 
-# =============================================================================
 # Behavioral: the extracted predicate against a fake /proc
-# =============================================================================
 
 @test "co-host detection: finds klippy.py with no pgrep on PATH" {
     make_proc_entry 101 /opt/Python-3.7.11/bin/python3.7 /opt/klipper/klippy/klippy.py \

@@ -75,6 +75,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <optional>
 #include <unordered_map>
 #include <vector>
@@ -641,6 +642,7 @@ void AmsState::sync_from_backend() {
     sync_bypass(backend, info);
     sync_unclaimed_toolhead(backend, info);
     sync_feeder(backend);
+    sync_path_sensors(backend, info);
     const bool presented = info.presents_filament_system();
     lv_subject_set_int(&ams_slot_count_, presented ? info.total_slots : 0);
     warn_if_slots_exceed_subjects(info.total_slots);
@@ -728,6 +730,51 @@ void AmsState::sync_from_backend() {
                   path_segment_to_string(backend->get_filament_segment()));
 }
 
+std::string AmsState::next_load_text(int spool_id, std::string_view material, int64_t expires_at,
+                                     int64_t now) {
+    if (spool_id <= 0) {
+        return {};
+    }
+    // The material rides in the id's place, so a locale's own "#" stays put.
+    const std::string spool =
+        material.empty() ? std::to_string(spool_id) : fmt::format("{} {}", spool_id, material);
+    if (expires_at <= 0) {
+        return fmt::format(fmt::runtime(lv_tr("Next load: #{}")), spool);
+    }
+    const int64_t left = std::max<int64_t>(0, expires_at - now);
+    return fmt::format(fmt::runtime(lv_tr("Next load: #{} ({}:{:02})")), spool, left / 60,
+                       left % 60);
+}
+
+void AmsState::sync_next_load(const AmsSystemInfo& info) {
+    const int spool = info.pending_spool_id > 0 ? info.pending_spool_id : 0;
+    next_load_expires_at_ = spool > 0 ? info.pending_spool_expires_at : 0;
+    lv_subject_set_int(&ams_next_load_spool_, spool);
+    refresh_next_load_text();
+    if (next_load_expires_at_ > 0 && !next_load_tick_ && lv_is_initialized()) {
+        next_load_tick_.reset(lv_timer_create(
+            [](lv_timer_t*) { AmsState::instance().refresh_next_load_text(); }, 1000, nullptr));
+    } else if (next_load_expires_at_ <= 0) {
+        next_load_tick_.reset();
+    }
+}
+
+void AmsState::refresh_next_load_text() {
+    // Only what Spoolman already told us: naming the spool never costs a fetch.
+    const int spool_id = lv_subject_get_int(&ams_next_load_spool_);
+    const std::optional<helix::SpoolIdentity> identity = SpoolmanManager::find_identity(spool_id);
+    const auto now = static_cast<int64_t>(std::time(nullptr));
+    const std::string text = next_load_text(
+        spool_id, identity ? std::string_view(identity->material) : "", next_load_expires_at_, now);
+    if (text != lv_subject_get_string(&ams_next_load_text_)) {
+        lv_subject_set_string(&ams_next_load_text_, text.c_str());
+    }
+    const std::string short_text = next_load_text(spool_id, "", next_load_expires_at_, now);
+    if (short_text != lv_subject_get_string(&ams_next_load_text_short_)) {
+        lv_subject_set_string(&ams_next_load_text_short_, short_text.c_str());
+    }
+}
+
 void AmsState::sync_system_subjects(const AmsSystemInfo& info) {
     // A backend presenting no filament system publishes the type of none, so
     // every surface keyed on the type reads the printer as single-spool. Its
@@ -736,6 +783,7 @@ void AmsState::sync_system_subjects(const AmsSystemInfo& info) {
     const AmsType presented = info.presents_filament_system() ? info.type : AmsType::NONE;
     int new_type = static_cast<int>(presented);
     lv_subject_set_int(&ams_type_, new_type);
+    sync_next_load(info);
     // Published from the predicate, not the enum value, so a new tool-changer
     // type is picked up by XML without touching a binding.
     int new_tool_changer = is_tool_changer(presented) ? 1 : 0;

@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Spacing and sizing go through design tokens, not raw pixel literals
-# ====================================================================
 qc_design_pixels() {
   local EXIT_CODE=0
 # HelixScreen ships on 480x272 through 1440p. A literal style_pad_all="12" is

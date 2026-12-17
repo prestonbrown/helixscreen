@@ -3,7 +3,7 @@
 #
 # The STANDALONE uninstaller's --mod-payload arm.
 #
-# bundle-uninstaller.sh's main() used to have no way to undo a payload-contract
+# bundle-uninstaller.sh's main() must be able to undo a payload-contract
 # install: its sweeps refuse mod-owned paths by design, so an operator who
 # installed with the (auto-detected) payload contract could not uninstall --
 # the shipped uninstaller exited at the mod-owned refusal and left the payload
@@ -158,9 +158,8 @@ EOF
 #
 # The armed uninstall stacks THREE uninstall_forgex callers on a forge_x host:
 # the payload arm, restore_previous_ui_platform, and reenable_previous_ui's
-# own forge_x branch. The second call used to find the restore record already
-# consumed, fall back to GUPPY, and rewrite a still-HEADLESS rig to GUPPY --
-# the HEADLESS-arrival defect reintroduced on the armed path.
+# own forge_x branch. A second call finds the restore record already consumed
+# and must not fall back to GUPPY, which would rewrite a still-HEADLESS rig.
 
 @test "an armed uninstall restores the display exactly once across the stacked callers" {
     # HEADLESS arrival: record says HEADLESS, cfg says HEADLESS. The damaging
@@ -341,9 +340,9 @@ _bundle_main_body() {
 
 @test "bundle main() detects the mod flavor for ad5x, like the installer does" {
     # main.sh runs the unified flavor detector for BOTH Adventurer platforms
-    # (a Forge-X AD5X is no longer misread as the ZMOD layout). The bundle
-    # used to run it for ad5m only, which left AD5M_FIRMWARE empty on the
-    # AD5X rig -- every forge_x branch in the uninstaller, including the
+    # (a Forge-X AD5X is not misread as the ZMOD layout). The bundle
+    # must run it for ad5x too: otherwise AD5M_FIRMWARE stays empty on the
+    # AD5X rig and every forge_x branch in the uninstaller, including the
     # payload arm's display restore, was dead there.
     local body
     body=$(_bundle_main_body)
@@ -366,7 +365,7 @@ _bundle_main_body() {
 
 # --- R2b: a root that is not recognisably ours is refused, never removed ---
 #
-# The arm's resolved root used to get none of install's name gating, so
+# The arm's resolved root gets install's name gating; without it
 # --payload-root /usr/data (or a corrupted record — the tee write is
 # non-atomic) could rm -rf an arbitrary existing directory. Every tier of the
 # resolution now passes the same last-component-helixscreen gate install

@@ -43,7 +43,7 @@ run_gate() {
     run python3 $GATE --root "$FIXTURE"
 }
 
-# ------------------------------------------------ the shapes that ship broken
+# the shapes that ship broken
 
 @test "flags an unregistered name on a direct <icon src>" {
     write_xml panel '<component><view><icon src="alert_triangle" size="lg"/></view></component>'
@@ -74,7 +74,7 @@ run_gate() {
     echo "$output" | grep -q "bogus_name" || fail "missed the instance site: $output"
 }
 
-# ------------------------------------------------------------ must stay quiet
+# must stay quiet
 
 @test "passes when every name is registered" {
     write_xml panel '<component><view>
@@ -93,7 +93,7 @@ run_gate() {
     [ "$status" -eq 0 ] || fail "unresolvable forms must not be reported: $output"
 }
 
-# -------------------------------------------- the corpus assertion (drift)
+# the corpus assertion (drift)
 #
 # Once the tree is clean this gate finds nothing forever, at which point a
 # drifted matcher and a healthy tree produce identical output. The corpus count

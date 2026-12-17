@@ -12,8 +12,10 @@ on:
   pull_request:
     branches-ignore: ["release/1.0"]
     paths-ignore: ["docs/**", "**/*.md"]
+  # train/** runs the build before land-main, so a train's image size is known
+  # before it reaches main (trains land by ff push, with no PR).
   push:
-    branches: [main, "release/**", "!release/1.0"]
+    branches: [main, "train/**", "release/**", "!release/1.0"]
     paths-ignore: ["docs/**", "**/*.md"]
   # release.yml calls this to ship the firmware. A non-empty release_tag adds a
   # packaging step and uploads the zip as release-esp32-ktouch, which the
@@ -47,6 +49,10 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # actions: read lets the size gate find main's last green run and its size artifact.
+    permissions:
+      contents: read
+      actions: read
     # The build itself runs ~25 min; the ceiling is for a hung idf.py/docker
     # pull, which would otherwise hold a runner for the 6h default.
     timeout-minutes: 60
@@ -170,14 +176,56 @@ jobs:
           /tmp/frogfs-test-venv/bin/pip install --quiet pytest pyyaml
           /tmp/frogfs-test-venv/bin/python -m pytest tests/python/test_esp32_pack_assets.py -v --tb=short
 
+      # The baseline for the size delta: the image size of main's latest successful run, and
+      # the messages of the commits since, where a `Size: <reason>` trailer is looked for. A
+      # missing run, artifact or API answer leaves the files empty, which the gate reads as
+      # "no baseline".
+      - name: Last green main size
+        if: inputs.release_tag == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p /tmp/size-base
+          : > /tmp/size-base/messages.txt
+          run_json=$(gh run list --workflow esp32-build.yml --branch main --status success \
+                       --limit 1 --json databaseId,headSha 2>/dev/null || true)
+          run_id=$(echo "$run_json" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d[0]["databaseId"] if d else "")' 2>/dev/null || true)
+          base_sha=$(echo "$run_json" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d[0]["headSha"] if d else "")' 2>/dev/null || true)
+          if [ -n "$run_id" ]; then
+            gh run download "$run_id" --name esp32-size --dir /tmp/size-base || true
+          fi
+          head_sha="${{ github.event.pull_request.head.sha || github.sha }}"
+          if [ -n "$base_sha" ]; then
+            gh api "repos/$GH_REPO/compare/$base_sha...$head_sha" \
+              --jq '.commits[].commit.message' > /tmp/size-base/messages.txt || true
+          fi
+          if [ ! -s /tmp/size-base/messages.txt ]; then
+            gh api "repos/$GH_REPO/commits/$head_sha" --jq '.commit.message' \
+              > /tmp/size-base/messages.txt || true
+          fi
+
       - name: Size budget gate
         # The map argument also fails the job if the link pulled libstdc++'s
-        # std::locale machinery back in, naming the object that did.
+        # std::locale machinery back in, naming the object that did. The delta against
+        # main's last green image warns at +4 KB and fails at +16 KB without a Size: trailer.
         run: |
           python3 scripts/check_esp32_size.py \
             firmware/helixscreen-esp32/build/helixscreen_esp32.bin \
             firmware/helixscreen-esp32/size_budget.json \
-            firmware/helixscreen-esp32/build/helixscreen_esp32.map
+            firmware/helixscreen-esp32/build/helixscreen_esp32.map \
+            --baseline /tmp/size-base/esp32-size.json \
+            --message /tmp/size-base/messages.txt \
+            --write-size /tmp/esp32-size.json
+
+      # A few bytes of JSON that the next run's gate reads as its baseline.
+      - name: Upload image size
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && inputs.release_tag == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: esp32-size
+          path: /tmp/esp32-size.json
+          retention-days: 90
 
       # The map is what a flash trim reads to find what the image spends its bytes on;
       # nothing else keeps it once the runner is gone. A release build skips it: the
@@ -189,7 +237,8 @@ jobs:
           name: esp32-linker-map
           path: firmware/helixscreen-esp32/build/helixscreen_esp32.map
           if-no-files-found: ignore
-          retention-days: 3
+          # main's maps are what a growth census reads days later.
+          retention-days: ${{ github.ref == 'refs/heads/main' && 14 || 3 }}
 
       # The app checks the storage partition against the asset image it was built beside; a
       # build where the two disagree would reject its own assets on every board.

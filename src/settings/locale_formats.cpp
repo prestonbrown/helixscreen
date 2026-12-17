@@ -54,6 +54,17 @@ static const std::unordered_map<std::string, std::array<const char*, 7>> k_day_a
     {"ko", {{u8"일", u8"월", u8"화", u8"수", u8"목", u8"금", u8"토"}}},
 };
 
+// AM/PM markers and which side of the time they sit on. A language missing here uses English.
+struct MeridiemRow {
+    const char* am;
+    const char* pm;
+    bool before_time;
+};
+static const std::unordered_map<std::string, MeridiemRow> k_meridiem = {
+    {"en", {"AM", "PM", false}},
+    {"ko", {u8"오전", u8"오후", true}},
+};
+
 // Month abbreviations indexed by tm_mon (0 = January)
 static const std::unordered_map<std::string, std::array<const char*, 12>> k_month_abbr = {
     {"en", {{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}}},
@@ -226,6 +237,17 @@ localized_name(const struct tm* tm_info, const char* format,
     return it->second[static_cast<size_t>(index)];
 }
 
+static const MeridiemRow& meridiem_row() {
+    auto it = k_meridiem.find(s_current_lang);
+    if (it == k_meridiem.end()) {
+        it = k_meridiem.find(std::string(locale_base_language(s_current_lang)));
+    }
+    if (it == k_meridiem.end()) {
+        it = k_meridiem.find("en");
+    }
+    return it->second;
+}
+
 static std::string get_day_name(const struct tm* tm_info) {
     return localized_name(tm_info, "%a", k_day_abbr, tm_info->tm_wday);
 }
@@ -327,6 +349,26 @@ void locale_set_language(const std::string& lang_code) {
     apply_locale(lang_code);
     for (auto& [id, fn] : language_listeners())
         fn(lang_code);
+}
+
+std::string format_localized_meridiem(bool pm) {
+    if (s_use_system_locale) {
+        struct tm tm_info = {};
+        tm_info.tm_hour = pm ? 12 : 0;
+        char buf[64];
+        strftime(buf, sizeof(buf), "%p", &tm_info);
+        return buf;
+    }
+    const MeridiemRow& row = meridiem_row();
+    return pm ? row.pm : row.am;
+}
+
+std::string format_localized_12h_time(const std::string& time, bool pm) {
+    const std::string marker = format_localized_meridiem(pm);
+    if (marker.empty()) {
+        return time;
+    }
+    return meridiem_row().before_time ? marker + " " + time : time + " " + marker;
 }
 
 std::string format_localized_weekday_abbr(const struct tm* tm_info) {

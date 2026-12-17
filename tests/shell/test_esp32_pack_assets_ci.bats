@@ -9,8 +9,8 @@
 # checkout with no ESP-IDF, so the module can only skip there, and a skip means
 # every assertion in it is silently discarded.
 #
-# It used to key its hard-fail on $CI, which failed the nightly Python job on a
-# gap that job has no way to close. The coverage now lives in esp32-build.yml,
+# The hard-fail is keyed on HELIX_FROGFS_REQUIRED, not $CI: the nightly Python
+# job cannot close that gap. The coverage lives in esp32-build.yml,
 # which vendors the component as a side effect of packing the storage image and
 # runs the module with HELIX_FROGFS_REQUIRED=1. That is a two-part contract --
 # the workflow sets the variable, the module fails on it -- and nothing else

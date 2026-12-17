@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Toolhead-safety census (the [job_holds_machine] classification test)
-# ====================================================================
 # A ui_xml file that declares a control must be classified in
 # tests/unit/test_job_holds_machine.cpp. The test only runs in the unit sweep;
 # this answers the same question from the same tables in ~0.2s.

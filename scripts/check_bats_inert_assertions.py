@@ -30,7 +30,6 @@
 # or keeping the condition and appending `|| fail "..."` for anything else.
 #
 # Two body parsers, and the answer is the union
-# ---------------------------------------------
 # Deciding "is this the last statement of its @test body" needs the body's
 # extent, and a single rule gets it wrong in a way that hides sites:
 #

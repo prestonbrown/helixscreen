@@ -115,14 +115,12 @@ _logging_kill() {
         "$INSTALL_BUNDLE"
 }
 
-# ============================================================================
 # Stock-UI guards are keyed on the stock UI's own files, not the mod flavor.
 #
-# The forge_x-flavored default used to carry these two along implicitly; with
+# The forge_x flavor carries these two implicitly; with
 # the honest `stock` flavor a mod-less AD5M must STILL kill and disable the
 # stock FlashForge UI when its files are present - that UI fights us for the
 # framebuffer whatever firmware is on the box.
-# ============================================================================
 
 # Source configure_platform (main.sh) with forgex.sh's stock-UI file paths
 # redirected at MOCK_ROOT. main.sh's source-time traps (ERR/EXIT) are stripped

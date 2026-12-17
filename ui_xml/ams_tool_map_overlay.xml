@@ -1,0 +1,58 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+  Tool Map: the printer's standing tool-to-gate routing and its Endless Spool
+  backups, edited as one draft and sent with Apply.
+
+  Tools page: one cell per tool, showing the gate it feeds. Runout page: one
+  cell per gate, showing its endless-spool group or backup. A tap opens the
+  gate picker for that cell. Undo steps back one edit, Reset stages the
+  printer's configured defaults, Apply sends the draft; Back drops it.
+  The grid never scrolls: ToolMapOverlay sizes the cells to fit.
+-->
+<component>
+  <view name="ams_tool_map_overlay"
+        extends="overlay_panel" z_offset_save_subject="" title="Tool Map" back_button_callback="on_tool_map_back"
+        bg_color="#screen_bg">
+    <overlay_panel-actions>
+      <header_action name="btn_tool_map_undo" icon="undo" text="Undo" callback="on_tool_map_undo">
+        <bind_state_if_eq subject="tool_map_can_undo" state="disabled" ref_value="0"/>
+      </header_action>
+      <header_action name="btn_tool_map_reset" icon="restart" text="Reset" callback="on_tool_map_reset">
+        <bind_flag_if_eq subject="tool_map_can_reset" flag="hidden" ref_value="0"/>
+      </header_action>
+      <header_action name="btn_tool_map_apply" icon="check" text="Apply" role="primary" callback="on_tool_map_apply">
+        <bind_state_if_eq subject="tool_map_dirty" state="disabled" ref_value="0"/>
+      </header_action>
+    </overlay_panel-actions>
+    <overlay_panel-overlay_content style_pad_left="#space_md"
+                                   style_pad_right="#space_md" style_pad_top="0" style_pad_bottom="#space_sm"
+                                   flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
+      <lv_obj name="tool_map_mode_row"
+              width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
+              style_pad_gap="#space_md" scrollable="false">
+        <button_group name="tool_map_modes" height="#touch_target_min">
+          <bind_flag_if cond="tool_map_tools_editable eq 0 or tool_map_runout_shown eq 0" flag="hidden"/>
+          <button_group_item name="btn_tool_map_tools" text="Tools" variant="secondary" style_border_width="0">
+            <bind_style_if_eq name="styles.choice_fill_selected" subject="tool_map_mode" ref_value="0"/>
+            <bind_style_if_eq name="styles.choice_fill_idle" subject="tool_map_mode" ref_value="1"/>
+            <event_cb trigger="clicked" callback="on_tool_map_mode_clicked" user_data="0"/>
+          </button_group_item>
+          <button_group_item name="btn_tool_map_runout" text="Runout" variant="secondary">
+            <bind_style_if_eq name="styles.choice_fill_selected" subject="tool_map_mode" ref_value="1"/>
+            <bind_style_if_eq name="styles.choice_fill_idle" subject="tool_map_mode" ref_value="0"/>
+            <event_cb trigger="clicked" callback="on_tool_map_mode_clicked" user_data="1"/>
+          </button_group_item>
+        </button_group>
+        <!-- What the page shows, or why it cannot be edited. -->
+        <text_small name="tool_map_note"
+                    flex_grow="1" bind_text="tool_map_note" style_text_color="#text_muted" long_mode="wrap"/>
+      </lv_obj>
+      <!-- One ams_tool_map_cell per tool or gate, created and sized by C++. -->
+      <lv_obj name="tool_map_grid"
+              width="100%" flex_grow="1" flex_flow="row_wrap" style_flex_main_place="start"
+              style_flex_track_place="start" style_pad_all="0" style_pad_gap="#space_xs" scrollable="false"/>
+    </overlay_panel-overlay_content>
+  </view>
+</component>

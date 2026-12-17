@@ -31,7 +31,7 @@ setup() {
     mkdir -p "$GFIX" "$DFIX/patches" "$DFIX/mk"
 }
 
-# ============================================================== gcode reader
+# gcode reader
 
 # Good source: assert present, no file-scope define.
 write_good_source() {
@@ -50,7 +50,7 @@ write_rules() {
 
 GOOD_RULES='$(OBJ_DIR)/rendering/gcode_data_source.o: CXXFLAGS += -D_FILE_OFFSET_BITS=64'
 
-# --- the regression this gate exists for --------------------------------------
+# the regression this gate exists for
 
 @test "fails when the mk/rules.mk override is removed" {
     write_good_source
@@ -84,7 +84,7 @@ GOOD_RULES='$(OBJ_DIR)/rendering/gcode_data_source.o: CXXFLAGS += -D_FILE_OFFSET
     [[ "$output" == *"no target-specific"* ]]
 }
 
-# --- the source-side backstops ------------------------------------------------
+# the source-side backstops
 
 @test "fails when the static_assert backstop is removed" {
     write_rules "$GOOD_RULES"
@@ -130,7 +130,7 @@ EOF
     [[ "$output" == *"does nothing here"* ]]
 }
 
-# --- both sides broken at once ------------------------------------------------
+# both sides broken at once
 
 @test "reports the rule and the source together" {
     write_rules '# nothing here'
@@ -143,7 +143,7 @@ EOF
     [[ "$output" == *"backstop is gone"* ]]
 }
 
-# --- a correct fixture must pass, or the failures above prove nothing ---------
+# a correct fixture must pass, or the failures above prove nothing
 
 @test "passes on a correct rules + source pair" {
     write_good_source
@@ -152,7 +152,7 @@ EOF
     [ "$status" -eq 0 ]
 }
 
-# ========================================================== DRM dumb buffer
+# DRM dumb buffer
 
 # A repo-root fixture whose patch and patches.mk are copies of the real ones.
 make_repo() {
@@ -160,7 +160,7 @@ make_repo() {
     cp "mk/patches.mk" "$DFIX/mk/"
 }
 
-# --- patch-level regressions -------------------------------------------------
+# patch-level regressions
 
 @test "fails when the patch is deleted" {
     make_repo
@@ -207,7 +207,7 @@ make_repo() {
     [[ "$output" == *"_FILE_OFFSET_BITS"* ]]
 }
 
-# --- source-level regressions in an already-patched tree ---------------------
+# source-level regressions in an already-patched tree
 
 # Minimal stand-in for a patched lv_linux_drm.c: the two things that matter are
 # where the define sits and whether the assertion survived.
@@ -272,7 +272,7 @@ static int drm_allocate_dumb(void)
     [[ "$output" == *"_Static_assert"* ]]
 }
 
-# --- states that are legitimate, not failures --------------------------------
+# states that are legitimate, not failures
 
 @test "an unpatched submodule is reported, not failed" {
     write_source '/**
@@ -295,7 +295,7 @@ static int drm_allocate_dumb(void)
     [[ "$output" == *"not present"* ]]
 }
 
-# ============================================================ every site
+# every site
 
 @test "a default run checks every site: a broken gcode rule fails beside a sound DRM patch" {
     make_repo

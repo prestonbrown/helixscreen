@@ -553,9 +553,10 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
             // tensioners, the BELT_TENSION macro, and motor_control's Python
             // CALIBRATE_CUT_POS, which is no gcode_macro. `box` rides on
             // is_mock_cfs() (HELIX_MOCK_AMS=cfs); the cutter calibration needs it.
-            for (const char* obj : {"motor_control", "fan_feedback", "temperature_sensor mcu_temp",
-                                    "chamber_heater_circulation_fan chamber_heater_fan",
-                                    "belt_mdl x", "belt_mdl y", "gcode_macro BELT_TENSION"}) {
+            for (const char* obj :
+                 {"motor_control", "fan_feedback", "temperature_sensor mcu_temp",
+                  "chamber_heater_circulation_fan chamber_heater_fan", "belt_mdl x", "belt_mdl y",
+                  "gcode_macro BELT_TENSION", "led_idle_manager"}) {
                 mock_objects.push_back(obj);
             }
             break;
@@ -689,6 +690,11 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
     if (is_mock_happy_hare()) {
         mock_objects.push_back("mmu");
         mock_objects.push_back("mmu_machine");
+        // Happy Hare persists its statistics and counters in save_variables.
+        if (std::find(mock_objects.begin(), mock_objects.end(), "save_variables") ==
+            mock_objects.end()) {
+            mock_objects.push_back("save_variables");
+        }
     }
 
     // Probe objects: HELIX_MOCK_PROBE_TYPE, else the persona's own probe

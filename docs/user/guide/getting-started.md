@@ -93,7 +93,7 @@ These are the steps in the order they appear. Each one is shown only when its co
 | **Printer Setup: Language** | No language other than English has been chosen on this screen yet. |
 | **Appearance & Region** | The first printer only, right after Language. Sets the timezone, time format, date format, theme, dark mode, speed and flow units and temperature unit. Rows left alone follow your language and timezone, and you can change all of them later in Settings. |
 | **Screen & Power** | The first printer only, right after Appearance & Region. Sets the brightness, the screensaver, when the screen dims and sleeps, and the interface size, described below. |
-| **Printer Setup: Network** | Always on the first printer, except in the Android app. |
+| **Printer Setup: Network** | Always on the first printer, except in the Android and iPhone apps. |
 | **Printer Setup: Connection** | Always. |
 | **Printer Setup: Identity** | Your printer has no ready-made profile (see [Preset Setup](#preset-setup)). |
 | **Printer Setup: Heaters** | Your printer has no ready-made profile. |

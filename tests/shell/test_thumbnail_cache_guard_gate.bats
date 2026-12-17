@@ -42,7 +42,7 @@ run_gate_at() {
     run python3 "$GATE" "$FIXTURE_DIR/$rel"
 }
 
-# --- the shapes that reintroduce the stale-write bug ------------------------
+# the shapes that reintroduce the stale-write bug
 
 @test "flags the legacy fetch(api, path, ...) overload" {
     run_gate legacy_fetch '
@@ -131,7 +131,7 @@ void Panel::load() {
     [[ "$output" == *"THUMB_LEGACY_OK"* ]]
 }
 
-# --- the idioms it must stay quiet about ------------------------------------
+# the idioms it must stay quiet about
 
 @test "stays quiet on the guarded request+context fetch" {
     run_gate guarded_fetch '
@@ -248,7 +248,7 @@ void Panel::load() {
     [ -z "$output" ]
 }
 
-# --- the tree itself --------------------------------------------------------
+# the tree itself
 
 @test "the gate is wired into quality-checks.sh" {
     # A gate nothing runs is not a gate.
@@ -257,7 +257,7 @@ void Panel::load() {
     [ "$output" -ge 1 ]
 }
 
-# --- the gate can actually fail ---------------------------------------------
+# the gate can actually fail
 
 @test "the gate reports nothing when its matcher is broken" {
     # Meta-meta: prove the positive tests above are load-bearing. Neuter the
@@ -286,7 +286,7 @@ void Panel::load() {
     [ "$status" -eq 0 ]
 }
 
-# ------------------------------------------------------- --staged-only content
+# --staged-only content
 #
 # --staged-only picks its file SET from `git diff --cached`, but must read
 # each file's STAGED content (the index blob), not the working tree. Stage a

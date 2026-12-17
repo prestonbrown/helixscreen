@@ -14,7 +14,7 @@ How to put HelixScreen on the built-in screen of a Creality K1, K1C or K1 Max: g
 
 ## Two Ways to Install
 
-- **The [HelixScreen easy installer](https://helixscreen.org/installer/)**, a desktop app. Today it installs on a K1 that already runs Simple AF or is rooted with Moonraker, and it updates an existing install. The stock-firmware path (it turns on root access and installs Simple AF for you) is coming; until it ships, use the steps on this page. See [With the Easy Installer](#with-the-easy-installer).
+- **The [HelixScreen easy installer](https://helixscreen.org/installer/)**, a desktop app coming with HelixScreen 1.2. It will install on a K1 that already runs Simple AF or is rooted with Moonraker, and update an existing install; the stock-firmware path comes later. Until then, use the steps on this page. See [With the Easy Installer](#with-the-easy-installer).
 - **By hand over SSH**, Steps 1 to 4 below. This works on every K1.
 
 ---
@@ -105,6 +105,8 @@ The installer warns if Moonraker does not seem to be running. If you see that wa
 ---
 
 ## With the Easy Installer
+
+> **Coming with HelixScreen 1.2:** the easy installer is not released yet. Until it is, install from the command line as this page describes.
 
 The [easy installer](https://helixscreen.org/installer/) recognizes the model by the name the printer reports (`CR-K1`, `K1C` or `CR-K1 Max`) and stops on anything else. It signs in as `root` with the password `creality_2023` (if you changed it, type yours when asked) and picks a path:
 

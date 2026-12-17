@@ -41,7 +41,7 @@ run_gate() {
     run python3 $GATE "$FIXTURE_DIR/ui_xml/$subdir/$name.xml"
 }
 
-# ------------------------------------------------- the shape that breaks the UI
+# the shape that breaks the UI
 
 @test "flags a <px> responsive token declared in ui_xml/components/" {
     run_gate components card '<component>
@@ -109,7 +109,7 @@ run_gate() {
     [[ "$output" == *"top-level"* ]]
 }
 
-# ---------------------------------------------- idioms that must stay silent
+# idioms that must stay silent
 
 @test "silent on a responsive token at the top level of ui_xml/" {
     # This is where they belong — globals.xml and the per-feature token files
@@ -187,7 +187,7 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
-# ------------------------------------------------------------- the real tree
+# the real tree
 
 @test "a whole-tree run from a root under .worktrees/ scans it; a nested .worktrees/ is not" {
     local root gate bad='<component>

@@ -28,6 +28,10 @@ These docs are **end-user facing**. They must be written for people who are NOT 
 | `guide/install-u1.md` | Snapmaker U1 setup: SSH paths, install, firmware upgrades, blank-screen recovery, uninstall |
 | `guide/install-zr-ultra-s.md` | WonderMaker ZR Ultra-S setup: what the stock screen does in the background, macro fixes, install, Klipper at boot, firmware updates, uninstall |
 | `guide/install-linux-desktop.md` | x86_64 Linux desktop package: the app in a window, per-user install with `--desktop`, connecting to a remote printer, window size, updating, uninstall, running from the tarball |
+| `guide/install-generic.md` | Raspberry Pi and other Klipper hosts: getting started, what you need, the command-line install, the easy installer (sign-in, sudo, updating), service control, display configuration (HDMI, DSI, SPI, rotation, DRM/fbdev, Pi 5), updating, uninstalling |
+| `guide/install-android.md` | Android phone, tablet and TV app: Google Play vs APK, which APK, first run, Nearby devices permission, updating, kiosk mode |
+| `guide/install-ios.md` | iPhone and iPad app through TestFlight: what you need, installing, the Local Network prompt, updates |
+| `guide/installer-reference.md` | Every install.sh option, R2_CHANNEL and INSTALL_DIR, the installer log, installing a downloaded package, Moonraker's update manager entry, uninstalling by hand, preinstalling into SD card images |
 | `guide/install-esp32.md` | BigTreeTech K-Touch (ESP32-S3) beta firmware: browser flasher, esptool install, first-boot hotspot setup, updating, recovery, other ESP32-S3 panels |
 | `guide/home-panel.md` | Home dashboard, printer manager, custom images |
 | `guide/home-widgets.md` | Widget catalog: every Home Panel widget by group, sizes and hardware needs |
@@ -85,9 +89,9 @@ These docs are **end-user facing**. They must be written for people who are NOT 
 | `guide/advanced.md` | Console, Host Terminal, macros, power, history, timelapse |
 | `guide/timelapse.md` | Timelapse recording modes (Layer vs Hyperlapse), the TIMELAPSE_TAKE_FRAME slicer line per slicer, parking, the No Timelapse Frames warning and its choices, on/off controls, gotchas |
 | `guide/helixprint-plugin.md` | The HelixPrint plugin: installing it, what each feature does with and without it, what its "Requires…" labels mean |
-| `guide/beta-features.md` | Beta activation, feature list, update channels |
+| `guide/beta-features.md` | What a beta release is, trying the beta per platform, going back to stable, update channels, the hidden beta features switch, ESP32 firmware status |
 | `guide/tips.md` | Workflow tips, troubleshooting, panel reference |
-| `INSTALL.md` | Installation guide for all platforms |
+| `INSTALL.md` | The install chooser: where HelixScreen will run, quick start (easy installer, one-line command), the per-printer table, remote screen setup, uninstalling |
 | `CONFIGURATION.md` | All settings explained with examples |
 | `configuration/*.md` | One page per config area (display, input, appearance, home panel, printer, filament, LEDs, sound, safety and alerts, label printer, network, system, environment variables, the settings file); `CONFIGURATION.md` is their index |
 | `TROUBLESHOOTING.md` | Common problems and solutions |
@@ -102,6 +106,6 @@ These docs are **end-user facing**. They must be written for people who are NOT 
 
 - New features: Add to the appropriate `guide/*.md` sub-page
 - New settings: Add to appropriate `guide/settings/*.md` sub-page and the matching `configuration/*.md` page
-- New platforms: give them their own `guide/install-*.md`; universal install methods go in `INSTALL.md`
+- New platforms: give them their own `guide/install-*.md` and a row in `INSTALL.md` (the chooser); installer options and other details every install shares go in `guide/installer-reference.md`
 - Known issues: Add to the matching `troubleshooting/*.md` page
 - After every release: Review all user docs for accuracy

@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # the source-tree code lints (scripts/code_lint.sh --group src)
-# ====================================================================
 qc_code_lint() {
   local EXIT_CODE=0 out="$QC_TMP/code_lint.out"
   SECTION_START=$(date +%s)

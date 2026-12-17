@@ -87,7 +87,7 @@ def log(msg: str) -> None:
     print(f"{time.strftime('%H:%M:%S')} {msg}", file=sys.stderr, flush=True)
 
 
-# --------------------------------------------------------------------------- counters
+# counters
 
 class PerfCounters:
     """User-space instruction counters on every current thread of one process."""
@@ -172,7 +172,7 @@ def callgrind_thread_totals(files: list[str]) -> dict[int, int]:
     return out
 
 
-# --------------------------------------------------------------------------- the app
+# the app
 
 def ctl(binary: str, sock: str, *args: str, timeout: float = 30) -> str:
     try:
@@ -431,7 +431,7 @@ def text_data_bytes(binary: str) -> int:
     return total
 
 
-# --------------------------------------------------------------------------- the verdict
+# the verdict
 
 def compare(results: dict, baseline: dict) -> list[dict]:
     """Each measured number against its baseline: status ok, over or unbaselined."""

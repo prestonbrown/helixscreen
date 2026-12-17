@@ -187,11 +187,7 @@ std::string clock_meridiem_text(ClockMeridiem meridiem) {
     if (meridiem == ClockMeridiem::NONE) {
         return {};
     }
-    // The C library's AM/PM, which is what format_time() shows elsewhere in the app.
-    struct tm tm_info = tm_at_minute(meridiem == ClockMeridiem::AM ? 0 : 12 * 60);
-    char buf[16] = {};
-    strftime(buf, sizeof(buf), "%p", &tm_info);
-    return buf;
+    return helix::locale::format_localized_meridiem(meridiem == ClockMeridiem::PM);
 }
 
 const lv_font_t* clock_font_fitting(int32_t height, int32_t width, const char* text, bool display) {

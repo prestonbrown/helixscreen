@@ -63,9 +63,7 @@ sandbox_candidates() {
     export HELIX_MOD_CHROOT_CANDIDATES="$SANDBOX/usr/data/.mod/.forge-x"
 }
 
-# ===========================================================================
 # host_profile_probe
-# ===========================================================================
 
 @test "host_profile_probe: finds the mod tree and answers outside the chroot" {
     sandbox_candidates
@@ -234,9 +232,7 @@ ad5m_sandbox() {
         || fail "HOST_LEGACY_INSTALL_ROOT='$HOST_LEGACY_INSTALL_ROOT' on an AD5X rig"
 }
 
-# ===========================================================================
 # host_path_is_mod_owned
-# ===========================================================================
 
 @test "host_path_is_mod_owned: true under the mod tree and the .mod chroot, false elsewhere" {
     HOST_MOD_ROOT="$SANDBOX/usr/data/config/mod"
@@ -371,9 +367,7 @@ RESOLVER
     [ "$status" -eq 0 ] || fail "a path under /data/.mod is not owned: $output"
 }
 
-# ===========================================================================
 # The install-dir gate - set_install_paths' final validate (platform.sh)
-# ===========================================================================
 #
 # The mod-owned refusal lives at set_install_paths' final gate, one layer
 # above common.sh's name validator: common.sh is the bundle's first module
@@ -450,9 +444,7 @@ RESOLVER
         || fail "refused a --mod-payload scratch dir (TMP_DIR='$TMP_DIR')"
 }
 
-# ===========================================================================
 # Module separation - common.sh stays free of later-module calls (S2)
-# ===========================================================================
 
 @test "common.sh never reaches into host_profile.sh (bundle position 1 stays host-free)" {
     # Structural pin (the arch review's S2, resolved by the guard hoist):
@@ -485,9 +477,7 @@ RESOLVER
     done < <(sed -n 's/^\([a-z_][a-z0-9_]*\)().*/\1/p' "$profile")
 }
 
-# ===========================================================================
 # release.sh — the update-path destructive sites
-# ===========================================================================
 
 @test "release.sh update backup refuses to mv a mod-owned root" {
     HOST_MOD_ROOT="$SANDBOX/usr/data/config/mod"
@@ -518,9 +508,7 @@ RESOLVER
     [ ! -f "${INSTALL_DIR}.old/stale-marker" ]   # stale .old was cleared
 }
 
-# ===========================================================================
 # moonraker.sh — the NetDeploy-arming stanza write
-# ===========================================================================
 
 @test "add_update_manager_section refuses to arm NetDeploy at a mod-owned install" {
     # [update_manager helixscreen] type: web makes Moonraker's NetDeploy own
@@ -550,9 +538,7 @@ RESOLVER
     grep -q "^path: $INSTALL_DIR\$" "$conf"
 }
 
-# ===========================================================================
 # uninstall.sh sweeps — mod-owned entries are skipped, not rm -rf'd
-# ===========================================================================
 
 @test "every HELIX_INSTALL_DIRS sweep skips mod-owned paths" {
     # The sweeps live inline inside uninstall() / clean_old_installation() and
@@ -600,9 +586,7 @@ RESOLVER
     [ "$status" -eq 0 ]
 }
 
-# ===========================================================================
 # Z-Mod's AD5X layout: the git tree at /usr/data/zmod/zmod
-# ===========================================================================
 #
 # Z-Mod moved its tree out of /usr/data/config/mod (its own fix_config.sh
 # migrates old installs) to /usr/data/zmod/zmod, the path of Moonraker's

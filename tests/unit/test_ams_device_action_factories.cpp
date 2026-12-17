@@ -117,7 +117,7 @@ TEST_CASE("AFC default actions keep their shipped field values", "[ams][afc][dev
 TEST_CASE("Happy Hare default actions keep their shipped field values",
           "[ams][happy_hare][device_actions]") {
     const auto actions = hh_default_actions();
-    CHECK(actions.size() == 32);
+    CHECK(actions.size() == 30);
 
     const auto& speed = by_id(actions, "gear_from_buffer_speed");
     CHECK(speed.type == ActionType::SLIDER);

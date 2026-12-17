@@ -11,9 +11,7 @@ setup() {
     load helpers
 }
 
-# =============================================================================
 # HOME environment variable
-# =============================================================================
 
 @test "init script sets HOME when unset" {
     # Extract the HOME-setting block and verify it defaults to /root
@@ -29,9 +27,7 @@ setup() {
     grep -q '${HOME:=' "$INIT_SCRIPT"
 }
 
-# =============================================================================
 # Backup directory creation
-# =============================================================================
 
 @test "init script creates /var/lib/helixscreen backup directory" {
     grep -q 'mkdir.*-p.*/var/lib/helixscreen' "$INIT_SCRIPT"
@@ -49,9 +45,7 @@ setup() {
     echo "$line" | grep -qE '\|\|.*true|2>/dev/null'
 }
 
-# =============================================================================
 # Pid file directory
-# =============================================================================
 
 # The whole script, run as `start` from a sandboxed install dir. /var/run is
 # rewritten to $1; PATH hardening is dropped so the pidof mock resolves.
@@ -97,9 +91,7 @@ _kill_started() {
     [ -s "$BATS_TEST_TMPDIR/tmp/helixscreen.pid" ] || fail "no pid file in TMPDIR"
 }
 
-# =============================================================================
 # Launcher log location
-# =============================================================================
 
 # Runs `start` with the install at $S/usr/data/helixscreen, /var/log absent
 # (the K1's tmpfs case) and /usr/data remapped under $S. The launcher stand-in
@@ -150,9 +142,7 @@ _run_init_start_k1() { # sandbox-root
     [ ! -e "$S/usr/data/helixscreen/logs" ] || fail "install tree grew a logs dir"
 }
 
-# =============================================================================
 # Without pidof (Z-Mod's chroot ships none)
-# =============================================================================
 
 # The script with no pidof to call: the mock answers as the shell does for a
 # missing command. Processes are found through a fake /proc whose entries name
@@ -232,9 +222,7 @@ _stop_without_pidof() { # mode
     [ "$status" -eq 0 ] || fail "status said not running: $output"
 }
 
-# =============================================================================
 # PATH
-# =============================================================================
 
 # The init's PATH line, evaluated with the given inherited PATH.
 _init_path() { # inherited PATH
@@ -260,9 +248,7 @@ _init_path() { # inherited PATH
     [ "${p%%:/mnt/UDISK/bin*}" = "/usr/sbin:/usr/bin:/sbin:/bin" ]
 }
 
-# =============================================================================
 # Service placement (prestonbrown/helixscreen#2326)
-# =============================================================================
 
 # A placement made by platform_place_service is inherited like a cgroup only if
 # it happens in the init script's own shell before anything forks. The hook

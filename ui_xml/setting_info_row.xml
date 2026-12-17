@@ -34,7 +34,7 @@
         style_pad_right="#space_lg" style_pad_top="#space_md" style_pad_bottom="#space_md" style_pad_gap="#space_sm"
         scrollable="false">
     <!-- Left side: Optional icon -->
-    <icon name="row_icon" src="$icon" size="sm" variant="secondary"/>
+    <icon name="row_icon" src="$icon" size="sm" variant="secondary" hidden_if_empty="$icon"/>
     <!-- Middle: Label -->
     <text_body name="label" text="$label" translation_tag="$label_tag" bind_text="$bind_label"/>
     <!-- Right side: Value (secondary color) -->
@@ -53,7 +53,7 @@
               width="100%" height="content" flex_flow="row" style_flex_cross_place="start" style_pad_all="0"
               style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false">
         <bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="$description_min_bp"/>
-        <icon name="description_indent" src="$icon" size="sm" variant="secondary" style_opa="0"/>
+        <icon name="description_indent" src="$icon" size="sm" variant="secondary" style_opa="0" hidden_if_empty="$icon"/>
         <text_small name="description"
                     width="0" flex_grow="1" text="$description" translation_tag="$description_tag" long_mode="wrap"/>
       </lv_obj>

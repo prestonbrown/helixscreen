@@ -62,6 +62,7 @@
       "timelapse",
       "mmu",
       "mmu_machine",
+      "save_variables",
       "cartographer",
       "probe",
       "filament_switch_sensor runout_sensor"
@@ -301,6 +302,8 @@
       "action",
       "reason_for_pause",
       "pause_hint",
+      "hotend_off_time",
+      "idle_timeout_time",
       "filament_pos",
       "gate_status",
       "gate_color_rgb",
@@ -334,6 +337,9 @@
       "sync_drive",
       "spoolman_support",
       "pending_spool_id",
+      "pending_spool_id_timeout",
+      "gate_td",
+      "gate_td1_color",
       "espooler_active",
       "espooler",
       "tangle_prevention",
@@ -346,7 +352,8 @@
       "drying",
       "enabled",
       "is_homed",
-      "next_tool"
+      "next_tool",
+      "homing"
     ],
     "motion_report": [
       "live_position",
@@ -373,6 +380,7 @@
       "z_offset",
       "name"
     ],
+    "save_variables": null,
     "stepper_enable": [
       "steppers"
     ],

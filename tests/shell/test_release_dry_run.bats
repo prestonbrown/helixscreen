@@ -14,7 +14,7 @@ setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1
 }
 
-# ------------------------------------------------------------- guard lint
+# guard lint
 
 @test "RELEASE_MODE is publish only for a tag push" {
     run python3 - "$YML" <<'PY'
@@ -174,7 +174,7 @@ PY
     [[ "$output" != *"Planted altool validate:"* ]] || fail "$output"
 }
 
-# ------------------------------------------------------------- verifier
+# verifier
 
 VERSION=0.0.0-dryrun.42
 BASE=https://cdn.example.invalid/dry-run/42/
@@ -307,7 +307,7 @@ verify() {
     [[ "$output" == *"x86 zip in $REL missing"* ]] || fail "$output"
 }
 
-# ------------------------------------------------------- symbol flattening
+# symbol flattening
 
 # upload-symbols' "Flatten symbol files" step, run against a download laid out
 # the way actions/download-artifact leaves it.

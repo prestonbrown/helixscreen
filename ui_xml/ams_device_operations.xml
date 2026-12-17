@@ -17,6 +17,14 @@
                             label="Toolhead settings" icon="nozzle" bind_description="toolhead_settings_summary"
                             description_min_bp="0" callback="on_ams_device_ops_toolhead_settings"/>
       </setting_group>
+      <!-- The filament path's sensors: their count, how many are off, amber when one contradicts the path -->
+      <setting_group name="path_sensors_group">
+        <bind_flag_if cond="ams_path_sensor_count eq 0 or ams_device_ops_has_path_sensor_readout eq 0" flag="hidden"/>
+        <setting_action_row name="row_path_sensors"
+                            label="Sensors" icon="filament_sensor" bind_description="ams_path_sensors_summary"
+                            status_alert="ams_path_sensor_conflict" description_min_bp="0"
+                            callback="on_ams_device_ops_path_sensors"/>
+      </setting_group>
       <!-- ================================================================== -->
       <!-- Card 1: Quick Actions & Behavior                                    -->
       <!-- ================================================================== -->
@@ -153,6 +161,13 @@
                             callback="on_ams_endless_spool_toggled">
           <bind_flag_if_eq subject="ams_endless_spool_switchable" flag="hidden" ref_value="0"/>
         </setting_toggle_row>
+        <!-- The whole tool map and Endless Spool backups, edited as one draft
+             (AmsToolMapOverlay), where the backend lets either be changed. -->
+        <setting_action_row name="row_tool_map"
+                            label="Tool Map" icon="swap_horizontal" description="Remap tools and Endless Spool backups"
+                            callback="on_ams_tool_map_clicked">
+          <bind_flag_if_eq subject="ams_device_ops_can_edit_tool_map" flag="hidden" ref_value="0"/>
+        </setting_action_row>
         <!-- Reset Endless Spool failover (shown only on backends whose
              endless-spool mapping the UI may write — AFC per-slot edges,
              single-unit Happy Hare groups, and the mock. Read-only systems
@@ -262,6 +277,13 @@
                 width="100%" height="content" style_pad_all="0" flex_flow="column" style_pad_gap="0" scrollable="false">
           <!-- Section rows added dynamically: icon + label + chevron -->
         </lv_obj>
+        <!-- Lifetime statistics and maintenance counters, for a system that keeps them -->
+        <setting_action_row name="row_ams_statistics"
+                            label="Statistics" icon="chart_line" description="Swaps, slot health and service counters"
+                            callback="on_ams_statistics_clicked" badge="ams_device_ops_counters_over_text"
+                            badge_count="ams_device_ops_counters_over" badge_variant="danger">
+          <bind_flag_if_eq subject="ams_device_ops_has_statistics" flag="hidden" ref_value="0"/>
+        </setting_action_row>
       </ui_card>
       <!-- ================================================================== -->
       <!-- No Backend Message (shown when no AMS connected)                   -->

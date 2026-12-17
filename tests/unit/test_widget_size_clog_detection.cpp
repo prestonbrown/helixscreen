@@ -58,7 +58,7 @@ int piece_w(lv_obj_t* track, const char* name) {
 }
 
 /// Push one sample through the subjects the first copy's bar observes.
-void publish(int mode, int value, int danger, int peak, int warning = 0) {
+void publish(int mode, int value, int danger, int peak, int warning = 0, int peak_lo = 0) {
     auto set = [](const char* name, int v) {
         lv_subject_t* s = lv_xml_get_subject(nullptr, name);
         REQUIRE(s != nullptr);
@@ -68,6 +68,7 @@ void publish(int mode, int value, int danger, int peak, int warning = 0) {
     set("clog_detection_value", value);
     set("clog_detection_danger_pct", danger);
     set("clog_detection_peak_pct", peak);
+    set("clog_detection_peak_lo_pct", peak_lo);
     set("clog_detection_warning", warning);
 }
 } // namespace
@@ -147,10 +148,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection lays the bar out from the me
 
     SECTION("Flowguard grows out from the centre and shades both ends") {
         const int mode = static_cast<int>(ui::ClogMeterMode::Flowguard);
-        publish(mode, /*value=*/-45, /*danger=*/80, /*peak=*/62);
+        publish(mode, /*value=*/-45, /*danger=*/80, /*peak=*/62, /*warning=*/0, /*peak_lo=*/30);
         const int track_w = measure();
 
-        const auto g = ui::clog_bar_geometry(mode, -45, 80, 62, track_w);
+        const auto g = ui::clog_bar_geometry(mode, -45, 80, 62, track_w, 30);
         // Fill ends at the centre and runs back toward the tangle end.
         CHECK(piece_x(track, "clog_bar_fill") == g.fill_x);
         CHECK(piece_x(track, "clog_bar_fill") + piece_w(track, "clog_bar_fill") == track_w / 2);
@@ -160,8 +161,11 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection lays the bar out from the me
         CHECK(piece_w(track, "clog_bar_danger_hi") == g.danger_hi_w);
         CHECK(piece_w(track, "clog_bar_danger_lo") == piece_w(track, "clog_bar_danger_hi"));
 
-        // The peak went to the side the reading is leaning toward.
-        CHECK(piece_x(track, "clog_bar_peak") < track_w / 2);
+        // Each end carries its own worst reading.
+        CHECK(piece_x(track, "clog_bar_peak") == g.peak_x);
+        CHECK(piece_x(track, "clog_bar_peak") > track_w / 2);
+        CHECK(piece_x(track, "clog_bar_peak_lo") == g.peak_lo_x);
+        CHECK(piece_x(track, "clog_bar_peak_lo") < track_w / 2);
 
         // A symmetrical mode marks both thresholds, each on the inside edge of
         // its shading — the rule has to sit inside the zone it opens, or it
@@ -173,12 +177,13 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection lays the bar out from the me
 
     SECTION("nothing to report draws no fill and no peak") {
         publish(static_cast<int>(ui::ClogMeterMode::Buffer), /*value=*/0, /*danger=*/75,
-                /*peak=*/0);
+                /*peak=*/0, /*warning=*/0, /*peak_lo=*/50);
         measure();
 
         CHECK(piece_w(track, "clog_bar_fill") == 0);
-        CHECK(piece_x(track, "clog_bar_marker") == -1); // no fill to lead
-        CHECK(piece_x(track, "clog_bar_peak") == -1);   // no worst case recorded
+        CHECK(piece_x(track, "clog_bar_marker") == -1);  // no fill to lead
+        CHECK(piece_x(track, "clog_bar_peak") == -1);    // no worst case recorded
+        CHECK(piece_x(track, "clog_bar_peak_lo") == -1); // a linear mode has no low end
     }
 }
 

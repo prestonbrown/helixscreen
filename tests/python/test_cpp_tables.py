@@ -22,9 +22,7 @@ sys.path.insert(0, str(scripts_dir))
 from translations.cpp_tables import extract_table_strings  # noqa: E402
 
 
-# =============================================================================
 # Toolchange phase templates
-# =============================================================================
 
 
 PHASE_TABLE = dedent("""\
@@ -63,9 +61,7 @@ def test_phase_rows_survive_the_switch_nesting():
     assert not [s for s in found if s.startswith(("cut", "heat", "kick", "load"))]
 
 
-# =============================================================================
 # DeviceSection / DeviceAction
-# =============================================================================
 
 
 def test_device_section_rows_yield_label_and_description():
@@ -148,9 +144,7 @@ def test_positional_device_action_yields_label_and_description():
     assert "filament_control" not in found
 
 
-# =============================================================================
 # Builder-lambda helpers
-# =============================================================================
 
 
 def test_device_action_factory_calls_yield_label_and_description():
@@ -220,9 +214,7 @@ def test_a_validation_helper_named_label_is_not_a_row_builder():
     assert found == set()
 
 
-# =============================================================================
 # Files with none of these shapes
-# =============================================================================
 
 
 def test_an_unrelated_file_yields_nothing():

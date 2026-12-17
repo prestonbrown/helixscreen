@@ -88,8 +88,8 @@ TIMELAPSE_PIN_MARKER="# helixscreen: on-printer snapshot for timelapse"
 # The stock K2 access log fed by that proxy.
 _nginx_access_log_path() { echo "${HELIX_NGINX_ACCESS_LOG:-/var/log/nginx/fluidd-access.log}"; }
 
-# Marker recording that we edited the block. Name kept as-is for compatibility
-# with installs made before proxy_buffering was added to the same edit.
+# Marker recording that we edited the block. The name is fixed: uninstall looks
+# for the marker an earlier install wrote.
 _nginx_accesslog_marker_file() { _ledger_path .nginx_webcam_accesslog; }
 
 # Tag embedded in every line we insert, making both the idempotency check and

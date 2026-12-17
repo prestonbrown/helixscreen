@@ -4,7 +4,7 @@
 # Tests for R2 CDN integration in scripts/lib/installer/release.sh
 # Verifies manifest parsing and config defaults. The helpers themselves are
 # exercised in test_download_validation, test_arch_validation and
-# test_extract_release; this file no longer restates that they exist, which
+# test_extract_release; this file does not restate that they exist, which
 # `setup()` guarantees by construction the moment it sources release.sh.
 
 RELEASE_SH="scripts/lib/installer/release.sh"

@@ -102,6 +102,19 @@
 #define HELIX_HAS_CONSOLE 1
 #endif
 
+// The path sensors readout: the AMS management page's Sensors row and the screen it and the
+// canvas's "!" open. The sensor rule and the canvas marks ship either way.
+#ifndef HELIX_HAS_PATH_SENSOR_READOUT
+#define HELIX_HAS_PATH_SENSOR_READOUT 1
+#endif
+
+// Filament system statistics: the Statistics screen behind AMS device operations, its
+// service counters and over-limit toast, and the Happy Hare save_variables and AFC afc_stats
+// readers that feed them. The pause countdown does not depend on it.
+#ifndef HELIX_HAS_AMS_STATISTICS
+#define HELIX_HAS_AMS_STATISTICS 1
+#endif
+
 // The Host Terminal: a shell on the machine HelixScreen runs on, behind an opt-in setting
 // in Advanced, with the libvterm emulator it draws through.
 #ifndef HELIX_HAS_HOST_TERMINAL
@@ -111,6 +124,12 @@
 // The Snake easter egg behind seven taps on the About page's printer name.
 #ifndef HELIX_HAS_SNAKE_GAME
 #define HELIX_HAS_SNAKE_GAME 1
+#endif
+
+// The Tool Map editor: the whole tool map and Endless Spool backups edited as one draft,
+// with the backends' batch apply behind it.
+#ifndef HELIX_HAS_TOOL_MAP_EDITOR
+#define HELIX_HAS_TOOL_MAP_EDITOR 1
 #endif
 
 // Chinese and Japanese in the language list; a build without a CJK font face drops them.
