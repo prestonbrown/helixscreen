@@ -562,6 +562,12 @@ TEST_CASE_METHOD(LiveDefaultFixture,
     const int reads = PanelWidgetConfig::default_table_reads();
     PanelWidgetConfig::load_default_table();
     CHECK(PanelWidgetConfig::default_table_reads() == reads + 1);
+
+    // A gate rebuild re-resolves before it repopulates, and lets go there too.
+    PanelWidgetManager::instance().refresh_live_default(panel);
+    const int refreshed = PanelWidgetConfig::default_table_reads();
+    PanelWidgetConfig::load_default_table();
+    CHECK(PanelWidgetConfig::default_table_reads() == refreshed + 1);
     PanelWidgetConfig::release_cached_tables();
 
     swap_temperatures(panel);

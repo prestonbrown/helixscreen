@@ -710,6 +710,14 @@ LayoutReadiness layout_readiness() {
                ? LayoutReadiness::Ready
                : LayoutReadiness::Starting;
 }
+
+/// The parsed default table is ~3x its file and is wanted again only when a
+/// capability, the grid or the printer changes; once a READY layout has
+/// resolved, it is read back from the file on the next of those.
+void release_tables_if_settled(const PanelWidgetConfig& widget_config) {
+    if (layout_readiness() == LayoutReadiness::Ready && !widget_config.has_pending_anchors())
+        PanelWidgetConfig::release_cached_tables();
+}
 } // namespace
 
 bool PanelWidgetManager::refresh_live_default(const std::string& panel_id) {
@@ -718,6 +726,7 @@ bool PanelWidgetManager::refresh_live_default(const std::string& panel_id) {
         return false;
     }
     auto& widget_config = get_widget_config(panel_id);
+    const ScopeExit release_tables([&widget_config] { release_tables_if_settled(widget_config); });
     const auto [cols, rows] = widget_config.stamped_grid();
     const bool ready = readiness == LayoutReadiness::Ready;
     // A pending default shown on a stamped grid resolves for good here, at the
@@ -747,12 +756,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
     populating_ = true;
 
     auto& widget_config = get_widget_config(panel_id);
-    // The parsed default table is ~3x its file and is wanted again only when a
-    // capability, the grid or the printer changes; between those it is read back.
-    const ScopeExit release_tables([&widget_config] {
-        if (layout_readiness() == LayoutReadiness::Ready && !widget_config.has_pending_anchors())
-            PanelWidgetConfig::release_cached_tables();
-    });
+    const ScopeExit release_tables([&widget_config] { release_tables_if_settled(widget_config); });
 
     // Before anything reads the entries: a live default whose capabilities
     // moved is rearranged here, and a rearrangement can keep the same widget
