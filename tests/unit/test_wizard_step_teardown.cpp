@@ -5,6 +5,7 @@
 #include "ui_wizard.h"
 #include "ui_wizard_connection.h"
 #include "ui_wizard_printer_identify.h"
+#include "ui_wizard_telemetry.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../mocks/mock_mdns_discovery.h"
@@ -77,4 +78,29 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     CHECK(lv_xml_get_subject(nullptr, "connection_discovery_active") != discovery_active);
     lv_obj_delete(root);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "a telemetry text re-seed and teardown leave no widget on the freed subject",
+                 "[wizard][teardown]") {
+    ScopedRuntimeConfig runtime_config;
+    get_runtime_config()->test_mode = true;
+
+    WizardTelemetryStep* step = get_wizard_telemetry_step();
+    step->init_subjects();
+    lv_obj_t* label = lv_label_create(test_screen());
+    lv_label_bind_text(label, step->info_text_subject(), nullptr);
+    const lv_subject_t* info_text = lv_xml_get_subject(nullptr, "telemetry_info_text");
+    REQUIRE(info_text == step->info_text_subject());
+
+    // The summary step seeds the same text again while the label is still bound.
+    step->init_info_text_subject();
+
+    for (lv_obj_t* orphan : StaticPanelRegistry::instance().destroy_all()) {
+        lv_obj_delete(orphan);
+    }
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(lv_xml_get_subject(nullptr, "telemetry_info_text") != info_text);
+    lv_obj_delete(label);
 }
