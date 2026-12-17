@@ -16,20 +16,29 @@ if(NOT helix_factory_offset OR NOT helix_ota0_offset)
     message(FATAL_ERROR "partitions.csv needs a factory partition (recovery app) and ota_0 (app)")
 endif()
 
-# Drops every entry for ${file} from a flash target's image lists.
-function(helix_drop_flash_image target file)
+# Drops a flash target's image at ${offset}. Matched by offset, as literal text: the app's file
+# name is a generator expression, full of regex metacharacters.
+function(helix_drop_flash_offset target offset)
     foreach(prop IMAGES FLASH_FILE FLASH_ENTRY)
         get_property(entries TARGET ${target} PROPERTY ${prop})
-        list(FILTER entries EXCLUDE REGEX "${file}")
-        set_property(TARGET ${target} PROPERTY ${prop} "${entries}")
+        set(kept "")
+        foreach(entry IN LISTS entries)
+            string(FIND "${entry}" "${offset} " at_images)
+            string(FIND "${entry}" "\"${offset}\" :" at_file)
+            string(FIND "${entry}" "\"offset\" : \"${offset}\"" at_entry)
+            if(NOT at_images EQUAL 0 AND NOT at_file EQUAL 0 AND at_entry EQUAL -1)
+                list(APPEND kept "${entry}")
+            endif()
+        endforeach()
+        set_property(TARGET ${target} PROPERTY ${prop} "${kept}")
     endforeach()
 endfunction()
 
 idf_build_get_property(helix_build_dir BUILD_DIR)
-set(helix_app_image "${helix_build_dir}/${PROJECT_BIN}")
-foreach(target flash app-flash)
-    helix_drop_flash_image(${target} "${PROJECT_BIN}")
-    esptool_py_flash_target_image(${target} app "${helix_ota0_offset}" "${helix_app_image}")
+foreach(flash_target flash app-flash)
+    helix_drop_flash_offset(${flash_target} "${helix_factory_offset}")
+    esptool_py_flash_target_image(${flash_target} app "${helix_ota0_offset}"
+                                  "${helix_build_dir}/${PROJECT_BIN}")
 endforeach()
 
 # HELIX_RECOVERY_BIN names the recovery image (default: that project's build directory). It is
