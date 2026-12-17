@@ -38,6 +38,7 @@
 #include "detection_source_table.h"
 #include "discovery_steps.h"
 #include "display_manager.h"
+#include "display_sleep_report_wiring.h"
 #include "filament_consumption_tracker.h"
 #include "filament_op_heater.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -278,6 +279,9 @@ bool PrinterSession::init_moonraker() {
         std::make_unique<BedOccupancyState>(get_printer_state(), m_history_manager.get());
     m_bed_occupancy_state->init_subjects();
     set_bed_occupancy_state(m_bed_occupancy_state.get());
+
+    // Sleep reports follow this session's printer
+    helix::bind_display_sleep_report(get_printer_state());
 
     // Create job queue state manager
     m_job_queue_state = std::make_unique<JobQueueState>(m_moonraker->api(), get_moonraker_client());

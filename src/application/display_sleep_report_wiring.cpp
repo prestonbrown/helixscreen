@@ -19,16 +19,38 @@
 
 #include <spdlog/spdlog.h>
 
+#include <optional>
 #include <string>
 
 namespace helix {
 
-namespace {
-
-bool klippy_ready() {
-    return lv_subject_get_int(get_printer_state().network_state().get_klippy_state_subject()) ==
-           static_cast<int>(KlippyState::READY);
+bool printer_takes_gcode(PrinterState& state) {
+    auto& net = state.network_state();
+    return lv_subject_get_int(net.get_printer_connection_state_subject()) ==
+               static_cast<int>(ConnectionState::CONNECTED) &&
+           lv_subject_get_int(net.get_klippy_state_subject()) ==
+               static_cast<int>(KlippyState::READY);
 }
+
+SleepReportFeed::SleepReportFeed(display_report::SleepReporter& reporter, PrinterState& state)
+    : reporter_(reporter), state_(state) {
+    reporter_.on_printer_changed();
+    auto& net = state.network_state();
+    klippy_observer_ = ui::observe<int>(
+        net.get_klippy_state_subject(), this, [](SleepReportFeed* self, int) { self->on_change(); },
+        state.get_subjects_lifetime());
+    connection_observer_ = ui::observe<int>(
+        net.get_printer_connection_state_subject(), this,
+        [](SleepReportFeed* self, int) { self->on_change(); }, state.get_subjects_lifetime());
+}
+
+void SleepReportFeed::on_change() {
+    if (printer_takes_gcode(state_)) {
+        reporter_.on_printer_ready();
+    }
+}
+
+namespace {
 
 class DisplaySleepReportWiring {
   public:
@@ -37,15 +59,11 @@ class DisplaySleepReportWiring {
     void attach(::DisplayManager& display) {
         display.register_sleep_callback(
             [this](bool sleeping) { reporter_.on_display_sleep(sleeping); });
-        auto& ps = get_printer_state();
-        klippy_observer_ = ui::observe<int>(
-            ps.network_state().get_klippy_state_subject(), this,
-            [](DisplaySleepReportWiring* self, int state) {
-                if (state == static_cast<int>(KlippyState::READY)) {
-                    self->reporter_.on_klippy_ready();
-                }
-            },
-            ps.get_subjects_lifetime());
+    }
+
+    void bind(PrinterState& state) {
+        feed_.reset();
+        feed_.emplace(reporter_, state);
     }
 
   private:
@@ -71,7 +89,7 @@ class DisplaySleepReportWiring {
                 const std::string light = leds.chamber_light();
                 return !light.empty() && leds.device_state(light).power == led::PowerState::Off;
             },
-            [] { return klippy_ready(); },
+            [] { return printer_takes_gcode(get_printer_state()); },
             [](const std::string& gcode) {
                 IMoonrakerAPI* api = get_moonraker_api();
                 IMoonrakerClient* client = get_moonraker_client();
@@ -95,15 +113,23 @@ class DisplaySleepReportWiring {
     }
 
     display_report::SleepReporter reporter_;
-    ObserverGuard klippy_observer_;
+    std::optional<SleepReportFeed> feed_;
 };
+
+/// Lives for the process: the display's callback list reaches it.
+DisplaySleepReportWiring& wiring() {
+    static DisplaySleepReportWiring instance;
+    return instance;
+}
 
 } // namespace
 
 void wire_display_sleep_report(::DisplayManager& display) {
-    // Lives for the process: the display's callback list reaches it.
-    static DisplaySleepReportWiring wiring;
-    wiring.attach(display);
+    wiring().attach(display);
+}
+
+void bind_display_sleep_report(PrinterState& state) {
+    wiring().bind(state);
 }
 
 } // namespace helix

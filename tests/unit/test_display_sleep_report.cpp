@@ -8,15 +8,27 @@
  * these tests reach a firmware only through a printer's objects list.
  */
 
-#include "display_sleep_report.h"
-#include "printer_discovery.h"
+#include "ui_update_queue.h"
 
+#include "../lvgl_test_fixture.h"
+#include "../test_helpers/update_queue_test_access.h"
+#include "connection_state.h"
+#include "display_sleep_report.h"
+#include "display_sleep_report_wiring.h"
+#include "klippy_state.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_state.h"
+
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
+using helix::ConnectionState;
+using helix::KlippyState;
 using helix::PrinterDiscovery;
 using helix::display_report::SleepReporter;
 using nlohmann::json;
@@ -181,50 +193,129 @@ TEST_CASE("display sleep report: a light switched on during sleep is still woken
     CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
 }
 
+namespace {
+
+/// A reporter fed by a real PrinterState's connection and Klipper subjects, as the
+/// app wires it, recording what it sends.
+struct LiveHarness {
+    LVGLTestFixture lvgl;
+    helix::PrinterState state;
+    bool connected = true; ///< whether a send reaches the socket
+    std::vector<std::string> sent;
+    SleepReporter reporter{{
+        [](bool sleeping) { return std::string(sleeping ? "SLEEP" : "WAKE"); },
+        [] { return false; },
+        [] { return false; },
+        [this] { return helix::printer_takes_gcode(state); },
+        [this](const std::string& gcode) {
+            if (!connected) {
+                return false;
+            }
+            sent.push_back(gcode);
+            return true;
+        },
+    }};
+    std::optional<helix::SleepReportFeed> feed;
+
+    LiveHarness() {
+        state.init_subjects(false);
+        set_socket(ConnectionState::CONNECTED);
+        set_klippy(KlippyState::READY);
+        feed.emplace(reporter, state);
+        settle();
+    }
+    ~LiveHarness() {
+        settle();
+    }
+
+    void settle() {
+        helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+    }
+    void set_socket(ConnectionState c) {
+        state.network_state().set_printer_connection_state_internal(static_cast<int>(c), "");
+        connected = c == ConnectionState::CONNECTED;
+        settle();
+    }
+    void set_klippy(KlippyState k) {
+        state.network_state().set_klippy_state_internal(k);
+        settle();
+    }
+};
+
+} // namespace
+
 TEST_CASE("display sleep report: a sleep while Klipper is not ready gets no wake",
           "[display_sleep_report]") {
     // Klipper refuses G-code while shut down; a wake after the restart would switch
     // the light on with nothing to answer.
-    Harness h;
-    h.sleep_cmd = "SLEEP";
-    h.wake_cmd = "WAKE";
-    h.ready = false;
+    LiveHarness h;
+    h.set_klippy(KlippyState::SHUTDOWN);
     h.reporter.on_display_sleep(true);
-    h.ready = true;
-    h.reporter.on_klippy_ready();
+    h.set_klippy(KlippyState::READY);
     h.reporter.on_display_sleep(false);
     CHECK(h.sent.empty());
 }
 
-TEST_CASE("display sleep report: a wake that could not go out is sent when Klipper is next ready",
+TEST_CASE("display sleep report: a wake owed across a Klipper restart goes out when it is ready",
           "[display_sleep_report]") {
-    Harness h;
-    h.sleep_cmd = "SLEEP";
-    h.wake_cmd = "WAKE";
+    LiveHarness h;
     h.reporter.on_display_sleep(true);
-    h.connected = false;
+    h.set_klippy(KlippyState::STARTUP);
     h.reporter.on_display_sleep(false);
     REQUIRE(h.sent == std::vector<std::string>{"SLEEP"});
 
-    h.connected = true;
-    h.reporter.on_klippy_ready();
+    h.set_klippy(KlippyState::READY);
     CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
-    h.reporter.on_klippy_ready();
-    CHECK(h.sent.size() == 2);
+}
+
+TEST_CASE("display sleep report: a wake owed across a socket drop goes out on reconnect",
+          "[display_sleep_report]") {
+    // Moonraker restarts with Klipper ready throughout, so Klipper's state never
+    // changes: only the reconnect can pay the wake.
+    LiveHarness h;
+    h.reporter.on_display_sleep(true);
+    h.set_socket(ConnectionState::RECONNECTING);
+    h.reporter.on_display_sleep(false);
+    REQUIRE(h.sent == std::vector<std::string>{"SLEEP"});
+
+    h.set_socket(ConnectionState::CONNECTED);
+    CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
 }
 
 TEST_CASE("display sleep report: an owed wake waits while the display sleeps again",
           "[display_sleep_report]") {
-    Harness h;
-    h.sleep_cmd = "SLEEP";
-    h.wake_cmd = "WAKE";
+    LiveHarness h;
     h.reporter.on_display_sleep(true);
-    h.connected = false;
+    h.set_socket(ConnectionState::RECONNECTING);
     h.reporter.on_display_sleep(false);
-    h.connected = true;
     h.reporter.on_display_sleep(true); // the firmware still has the screen dark
-    h.reporter.on_klippy_ready();
+    h.set_socket(ConnectionState::CONNECTED);
     REQUIRE(h.sent == std::vector<std::string>{"SLEEP"});
     h.reporter.on_display_sleep(false);
     CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
+}
+
+TEST_CASE("display sleep report: a wake owed to one printer is not sent to the next",
+          "[display_sleep_report]") {
+    LiveHarness h;
+    h.reporter.on_display_sleep(true);
+    h.set_socket(ConnectionState::RECONNECTING);
+    h.reporter.on_display_sleep(false);
+    REQUIRE(h.sent == std::vector<std::string>{"SLEEP"});
+
+    // The next printer's session starts its own feed.
+    h.feed.emplace(h.reporter, h.state);
+    h.set_socket(ConnectionState::CONNECTED);
+    h.reporter.on_display_sleep(true);
+    h.reporter.on_display_sleep(false);
+    CHECK(h.sent == std::vector<std::string>{"SLEEP", "SLEEP", "WAKE"});
+}
+
+TEST_CASE(
+    "display sleep report: Klipper's last state is not read as ready while the socket is down",
+    "[display_sleep_report]") {
+    LiveHarness h;
+    REQUIRE(helix::printer_takes_gcode(h.state));
+    h.set_socket(ConnectionState::RECONNECTING);
+    CHECK_FALSE(helix::printer_takes_gcode(h.state));
 }

@@ -83,10 +83,14 @@ void SleepReporter::on_display_sleep(bool sleeping) {
     }
 }
 
-void SleepReporter::on_klippy_ready() {
+void SleepReporter::on_printer_ready() {
     if (!display_asleep_) {
         report_wake();
     }
+}
+
+void SleepReporter::on_printer_changed() {
+    firmware_dark_ = false;
 }
 
 void SleepReporter::report_wake() {

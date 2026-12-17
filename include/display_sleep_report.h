@@ -36,7 +36,7 @@ namespace helix::display_report {
 /// (and its camera), and a light the user switched off would come back on at the wake.
 /// A wake is reported only to answer a sleep that reached the printer, since the wake
 /// command can switch the light on. A wake that could not go out stays owed and goes
-/// out when Klipper is next ready with the display awake.
+/// out when the printer can next run G-code with the display awake.
 class SleepReporter {
   public:
     struct Ports {
@@ -46,7 +46,7 @@ class SleepReporter {
         std::function<bool()> printer_busy;
         /// The chamber light is known to be off.
         std::function<bool()> light_off;
-        /// Klipper is ready to run G-code.
+        /// The printer can run G-code now: connected, with Klipper ready.
         std::function<bool()> klippy_ready;
         /// Hands @p gcode to the printer. False when it could not go out.
         std::function<bool(const std::string& gcode)> send;
@@ -57,8 +57,12 @@ class SleepReporter {
     /// The display went to sleep (true) or woke (false).
     void on_display_sleep(bool sleeping);
 
-    /// Klipper became ready: an owed wake goes out if the display is awake.
-    void on_klippy_ready();
+    /// The printer became able to run G-code: an owed wake goes out if the display is
+    /// awake.
+    void on_printer_ready();
+
+    /// Another printer replaced the one told of the sleep: nothing is owed to it.
+    void on_printer_changed();
 
   private:
     void report_wake();
