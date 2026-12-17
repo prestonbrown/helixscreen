@@ -85,7 +85,8 @@ constexpr size_t kNoBodyLimit = SIZE_MAX;
 /// requests::request() for one of our own endpoints: the server certificate is
 /// verified, and redirects are followed on the same verifying context. Null on any
 /// transport or verification failure, with the reason in `failure` when given. With
-/// no CA store on the device it logs one warning and sends unverified.
+/// no CA store on the device it logs one warning and sends unverified; once a store
+/// has been found, a context that cannot be built fails the request instead.
 ///
 /// A response body over `max_body_bytes` is never held: a Content-Length or chunk size
 /// that declares more is refused before its body is read, and a body that grows past
@@ -139,11 +140,24 @@ namespace detail {
 /// drops its lease and built again by the next acquire(). Safe from any thread.
 class SharedCtx {
   public:
-    using Factory = std::function<void*()>;
+    /// What the factory made: the context, null on failure, and whether it found a
+    /// CA store to build it from.
+    struct Built {
+        void* ctx = nullptr;
+        bool have_store = false;
+    };
+    using Factory = std::function<Built()>;
     explicit SharedCtx(Factory build);
 
-    /// The live context, or a new one from the factory. Null when the factory gives null.
-    std::shared_ptr<void> acquire();
+    struct Lease {
+        std::shared_ptr<void> ctx;
+        /// No context, though a CA store has been found before: a request must fail
+        /// rather than go out unverified.
+        bool refused = false;
+    };
+
+    /// The live context, or a new one from the factory.
+    Lease acquire();
     /// How many contexts the factory has built.
     int builds() const;
 
@@ -152,7 +166,14 @@ class SharedCtx {
     Factory build_;
     std::weak_ptr<void> live_;
     int builds_ = 0;
+    bool store_seen_ = false;
 };
+
+/// trusted_request() on a context from @p shared. A refused lease fails the request as
+/// FailureKind::TlsHandshake without sending it.
+HttpResponsePtr trusted_request(const HttpRequestPtr& req, SharedCtx& shared,
+                                TransferFailure* failure = nullptr,
+                                size_t max_body_bytes = kNoBodyLimit);
 
 /// How many verifying contexts trusted_request() / trusted_download() have built.
 int trusted_ctx_builds();
