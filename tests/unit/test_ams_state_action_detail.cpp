@@ -19,6 +19,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "ams_state.h"
+#include "ams_status_line.h"
 #include "ams_types.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
@@ -130,4 +131,20 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState::ams_action_detail priority",
     set_print_state(PrintJobState::STANDBY);
     ams.set_action(AmsAction::IDLE);
     ams.set_action_detail("");
+}
+
+TEST_CASE("status line: a refusing unit, then an unhomed selector, when nothing runs",
+          "[ams][ams_state][action_detail]") {
+    CHECK(helix::idle_system_note("Filament system disabled", false) == "Filament system disabled");
+    CHECK(helix::idle_system_note("", false) == "Selector not homed");
+    CHECK(helix::idle_system_note("", true).empty());
+    // A backend that publishes no homing says nothing about it.
+    CHECK(helix::idle_system_note("", std::nullopt).empty());
+}
+
+TEST_CASE("status line: a bowden move shows the filament's travel after the action",
+          "[ams][ams_state][action_detail]") {
+    CHECK(helix::with_bowden_travel("Loading", AmsSystemInfo::BowdenTravel{412, 550}) ==
+          "Loading  412 / 550 mm");
+    CHECK(helix::with_bowden_travel("Unloading", std::nullopt) == "Unloading");
 }

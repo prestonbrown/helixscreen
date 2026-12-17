@@ -1802,6 +1802,8 @@ translations:
   Enable assisted retraction at hub: '在集线器启用辅助回抽'
   Enable audio feedback: 启用声音反馈
   Enable brush wipe after purging: '排料后启用刷子擦拭'
+  Enable failed: '启用失败'
+  Enable it to use its lanes.: '启用后才能使用其耗材通道。'
   Enable or disable the hub cutter: '启用或停用集线器切刀'
   Enable plugin?: '启用插件？'
   Enable purging during tool changes: '在换工具时启用排料'
@@ -2213,6 +2215,7 @@ translations:
   Filament stuck in the extruder: 耗材卡在挤出机中
   Filament stuck inside the CFS hub: 耗材卡在 CFS 集线器内
   Filament stuck on the nozzle: '耗材粘在喷嘴上'
+  Filament system disabled: '耗材系统已禁用'
   Filament system found: '发现耗材系统'
   Filament system not responding: "耗材系统无响应"
   Filament tracking & label printing: 耗材跟踪和标签打印
@@ -4054,6 +4057,7 @@ translations:
   Preheating and homing...: 正在预热并归零...
   Preload: '预装载'
   Preload failed: 预装载失败
+  Preloading: '预装载中'
   Prepare the toolhead: "准备工具头"
   Prepared: 已就绪
   Preparing: 准备中
@@ -4905,6 +4909,7 @@ translations:
   Selecting slot...: 正在选择槽位...
   Selector: 选择器
   Selector Speed: '选择器速度'
+  Selector not homed: '选择器未归位'
   Self-Test: 自检
   Send G-code and read the replies: 发送 G-code 并查看回复
   Send Report: 发送报告

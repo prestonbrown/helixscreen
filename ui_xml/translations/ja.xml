@@ -1695,6 +1695,8 @@
   <translation tag="Enable assisted retraction at hub" ja="ハブでのアシスト付き引き戻しを有効化"/>
   <translation tag="Enable audio feedback" ja="音声フィードバックを有効化"/>
   <translation tag="Enable brush wipe after purging" ja="パージ後のブラシワイプを有効化"/>
+  <translation tag="Enable failed" ja="有効化に失敗しました"/>
+  <translation tag="Enable it to use its lanes." ja="レーンを使うには有効化してください。"/>
   <translation tag="Enable or disable the hub cutter" ja="ハブカッターの有効／無効"/>
   <translation tag="Enable plugin?" ja="プラグインを有効化しますか？"/>
   <translation tag="Enable purging during tool changes" ja="ツール交換時のパージを有効化"/>
@@ -2099,6 +2101,7 @@
   <translation tag="Filament stuck in the extruder" ja="フィラメントがエクストルーダーに詰まっています"/>
   <translation tag="Filament stuck inside the CFS hub" ja="CFS ハブ内でフィラメントが詰まっています"/>
   <translation tag="Filament stuck on the nozzle" ja="ノズルにフィラメントが付着しています"/>
+  <translation tag="Filament system disabled" ja="フィラメントシステムは無効です"/>
   <translation tag="Filament system found" ja="フィラメントシステムが見つかりました"/>
   <translation tag="Filament system not responding" ja="フィラメントシステムが応答しません"/>
   <translation tag="Filament tracking &amp; label printing" ja="フィラメント追跡とラベル印刷"/>
@@ -3904,6 +3907,7 @@
   <translation tag="Preheating and homing..." ja="予熱とホーミング中..."/>
   <translation tag="Preload" ja="事前装填"/>
   <translation tag="Preload failed" ja="事前装填に失敗しました"/>
+  <translation tag="Preloading" ja="事前装填中"/>
   <translation tag="Prepare the toolhead" ja="ツールヘッドの準備"/>
   <translation tag="Prepared" ja="準備済み"/>
   <translation tag="Preparing" ja="準備中"/>
@@ -4748,6 +4752,7 @@
   <translation tag="Selecting slot..." ja="スロットを選択中..."/>
   <translation tag="Selector" ja="セレクター"/>
   <translation tag="Selector Speed" ja="セレクター速度"/>
+  <translation tag="Selector not homed" ja="セレクター未ホーミング"/>
   <translation tag="Self-Test" ja="セルフテスト"/>
   <translation tag="Send G-code and read the replies" ja="G-code を送信して応答を確認"/>
   <translation tag="Send Report" ja="レポートを送信"/>

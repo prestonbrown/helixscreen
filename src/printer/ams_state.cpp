@@ -26,8 +26,10 @@
 #include "ams_runout_grace.h"
 #include "ams_standing_fault.h"
 #include "ams_state_internal.h"
+#include "ams_status_line.h"
 #include "ams_step_model.h"
 #include "ams_tool_topology.h"
+#include "ams_unit_link.h"
 #include "app_globals.h"
 #include "color_utils.h"
 #include "connection_state.h"
@@ -655,6 +657,10 @@ void AmsState::sync_from_backend() {
     // Cache the backend-supplied operation_detail so the print-state observer
     // can recompute the displayed string later without re-querying the backend.
     last_operation_detail_ = info.operation_detail;
+    const AmsError refusal = unit_link_refusal(*backend);
+    last_unit_refusal_ = refusal.success() ? std::string() : refusal.user_msg;
+    last_selector_homed_ = info.selector_homed;
+    last_bowden_travel_ = info.bowden_travel;
     recompute_action_detail();
 
     int new_topology = static_cast<int>(backend->get_topology());
@@ -1896,6 +1902,7 @@ void AmsState::set_action_detail(const std::string& detail) {
     (void)lv_tr("Selecting"); (void)lv_tr("Resetting"); (void)lv_tr("Forming Tip");
     (void)lv_tr("Heating"); (void)lv_tr("Checking"); (void)lv_tr("Paused");
     (void)lv_tr("Error"); (void)lv_tr("Cutting"); (void)lv_tr("Purging");
+    (void)lv_tr("Preloading");
     // SlotStatus values
     (void)lv_tr("Empty"); (void)lv_tr("Available"); (void)lv_tr("Loaded");
     (void)lv_tr("From Buffer"); (void)lv_tr("Blocked"); (void)lv_tr("Unknown");
@@ -1998,6 +2005,7 @@ void AmsState::recompute_action_detail() {
     // the AmsAction strings are user-visible — translate at this UI binding
     // site, not in ams_action_to_string() which is also used for logs.
     const char* new_detail = "";
+    std::string composed;
     if (!last_narration_label_.empty()) {
         // Live toolchange narration phase ("Brush nozzle") — finer-grained than
         // the AmsAction enum; wins until the operation ends (IDLE clears it).
@@ -2012,7 +2020,12 @@ void AmsState::recompute_action_detail() {
         // back unchanged.
         new_detail = lv_tr(last_operation_detail_.c_str());
     } else if (action != AmsAction::IDLE) {
-        new_detail = lv_tr(ams_action_to_string(action));
+        composed =
+            helix::with_bowden_travel(lv_tr(ams_action_to_string(action)), last_bowden_travel_);
+        new_detail = composed.c_str();
+    } else if (composed = helix::idle_system_note(last_unit_refusal_, last_selector_homed_);
+               !composed.empty()) {
+        new_detail = composed.c_str();
     } else {
         // RAW_PRINT_STATE_OK: a label for what the printer reports. A
         // "Preparing" arm would read better during a pre-print block, but there

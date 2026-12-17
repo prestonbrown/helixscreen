@@ -31,15 +31,18 @@ Klipper object `mmu` in `printer.objects.list` sets `AmsType::HAPPY_HARE`.
 | `printer.mmu.gate` | int | Current gate (-1=none, -2=bypass) |
 | `printer.mmu.tool` | int | Current tool number |
 | `printer.mmu.filament` | string | "Loaded" or "Unloaded" |
-| `printer.mmu.action` | string | "Idle", "Loading", "Unloading", "Forming Tip", etc. "Preload" and "Checking" drive the selected gate toward the gate sensor on their own: `SlotInfo::motion` of that gate, toward the hub, when it is not empty |
+| `printer.mmu.action` | string | "Idle", "Loading", "Unloading", "Forming Tip", etc. (`happy_hare_action_from_string()` knows every word `_get_action_string()` publishes; "Preload" is `AmsAction::PRELOADING`, busy but no load step bar). "Preload" and "Checking" drive the selected gate toward the gate sensor on their own: `SlotInfo::motion` of that gate, toward the hub, when it is not empty |
 | `printer.mmu.gate_status` | int[] | Per-gate: -1=unknown, 0=empty, 1=available, 2=from_buffer |
 | `printer.mmu.gate_color_rgb` | int[] | Per-gate RGB colors (0xRRGGBB) |
 | `printer.mmu.gate_material` | string[] | Per-gate material names |
-| `printer.mmu.filament_pos` | int | 0-8 filament position for path visualization |
+| `printer.mmu.filament_pos` | int | Happy Hare's 0-10 path state (-1 unknown); the path canvas reads it through `path_segment_from_happy_hare_pos()`, below |
+| `printer.mmu.bowden_progress` | int | 0-100 share of the bowden holding filament during a bowden move, else -1; counts down on an unload. With the gate's calibrated bowden length it gives `AmsSystemInfo::bowden_travel` ("Loading  412 / 550 mm" on the status line) |
+| `printer.mmu.enabled` | bool | `MMU ENABLE=0` turns the MMU off and Happy Hare refuses nearly every command. The backend's `IUnitLink::link_refusal()` then answers "Filament system disabled", which greys every lane action, and `unit_enable_offered()` shows the sidebar's **Enable** (`MMU ENABLE=1`) |
+| `printer.mmu.is_homed` | bool | Selector homed. `AmsSystemInfo::selector_homed`; false puts "Selector not homed" on the idle status line. Selecting a gate homes it on its own, so nothing is refused. A VirtualSelector always reads homed |
 | `printer.mmu.drying` | (dict \| null)[] | Development builds (798f83a6): per unit, the running cycle `{temp, time, humidity_target, start_time, end_time}` or null. Times are Klipper's reactor clock; `get_dryer_info()` reads the time left as `end_time` minus the last frame's eventtime (`AmsSubscriptionBackend::status_eventtime_`) advanced by the wall clock since, and falls back to the end HelixScreen computed at its own start when the field is absent, the unit's entry is null or `end_time` is null (a queued gate) |
 | `printer.mmu.drying_state` | string[] | Per gate: `"active"`, `"queued"`, `"complete"`, `"cancelled"` or `""`. Every released version (3.x, 4.x) publishes this and nothing else about a drying cycle |
 | MMU_HEATER console report | text | Released Happy Hare states a cycle's length, time left, temperature and humidity target only in `MMU_HEATER`'s report ("Cycle time: 5 hours (remaining: 4 hours 59 minutes)", "Target humidity: 15.0%", "Drying temp: 35.0°C"; per-gate heaters print one "Gate N: ..., 2 hours remaining" line each). It reaches every client whoever ran the command, so `happy_hare::parse_drying_report()` reads it from `notify_gcode_response`. Only the exact wording is read; any other wording leaves that value unknown. A cycle that shows up in `drying_state` with no report (started before HelixScreen connected) gets one bare `MMU_HEATER` to print it: with no `STOP`, `TEMP` or `DRY` the command only reports, on 3.x and 4.x. It goes to each unit drying undescribed (with that unit's `UNIT=` or `GATES=` target, still read-only), once per cycle with one retry if the send fails, never while a print job holds the machine (it waits for the print to end), and never on a Happy Hare that publishes `drying`. A value a report lacks falls back to the cycle HelixScreen started, if it did; a report with nothing readable past its opening line describes nothing. `get_dryer_info()` takes `drying` first, then the report, then the end HelixScreen computed at its own start. A cycle's values are forgotten on Happy Hare's end-of-cycle lines (`happy_hare::parse_drying_cycle_ended()`: "Cancelled drying cycle", "Drying cycle terminated because humidity goal ...", "Drying cycle complete ...", "Filament drying stopped", "Drying cycle stopped (all selected gates cancelled)") and once `drying_state` shows its gates done. An end line names no unit: with one unit drying it ends that cycle; with several it forgets every report and asks again about the units still drying once `drying_state` has moved on. For 10 seconds after HelixScreen starts a cycle (its own stop-and-start), end lines and the frame between the two commands are not taken as the new cycle ending |
-| `printer.mmu.gate_remaining_weight` / `gate_initial_weight` | int[] | 4.2+: per-gate net grams, -1 unknown. Filed as the lane's `Firmware` weights (see [Lane identity and edits](#lane-identity-and-edits)) |
+| `printer.mmu.gate_remaining_weight` / `gate_initial_weight` | int[] | 4.2+: per-gate net grams, -1 unknown. Subscribed by name, as is `drying`. Filed as the lane's `Firmware` weights (see [Lane identity and edits](#lane-identity-and-edits)) |
 | `printer.mmu.sync_feedback_bias_modelled` | float | -1 (tight) to +1 (loose); `AmsSystemInfo::sync_feedback_bias`, the one buffer reading Happy Hare gives (`sync_feedback_bias_raw` is the raw sensor value). `helix::buffer_reading()` draws it as the "Sync" buffer on every buffer surface |
 
 Happy Hare has both a buffer reading (sync feedback, above) and clog detection: the
@@ -75,7 +78,24 @@ encoder (`clog_detection` 1 or 2) and FlowGuard (`flowguard.enabled`) feed the
 
 `PathTopology::LINEAR` -- Selector picks one input from multiple gates. Filament path: `SPOOL -> PREP -> LANE -> HUB (selector) -> OUTPUT (bowden) -> TOOLHEAD -> NOZZLE`.
 
-Happy Hare's `filament_pos` (0-8) maps to `PathSegment` via `path_segment_from_happy_hare_pos()`.
+Happy Hare's `filament_pos` maps to `PathSegment` via `path_segment_from_happy_hare_pos()`
+(the same scale in v3 and v4, Happy Hare's mmu_constants.py). A canvas span fills once the sensor at its
+far end reads filament, so each segment names the furthest point the filament has reached:
+
+| `filament_pos` | Happy Hare's name | `PathSegment` |
+|---|---|---|
+| 0 | `FILAMENT_POS_UNLOADED` (parked at the gate) | `SPOOL` |
+| 1 | `HOMED_GATE` (past the gate / MMU exit) | `OUTPUT` |
+| 2, 3, 4 | `START_BOWDEN`, `IN_BOWDEN`, `END_BOWDEN` | `OUTPUT` (the bowden tip moves with `bowden_progress`) |
+| 5, 6, 7 | `HOMED_ENTRY`, `HOMED_EXTRUDER`, `EXTRUDER_ENTRY` | `TOOLHEAD` |
+| 8, 9 | `HOMED_TS` (toolhead sensor), `IN_EXTRUDER` | `TOOLHEAD` |
+| 10 | `FILAMENT_POS_LOADED` | `NOZZLE` |
+| -1, anything else | unknown | `NONE` |
+
+The calibrated bowden lengths come from `save_variables` at connect
+(`happy_hare::read_bowden_lengths()`): v4 keeps `mmu_<unit>_bowden_lengths` per unit, indexed
+by the unit's own gates; v3 keeps one `mmu_calibration_bowden_lengths`. A gate never
+calibrated reads -1 and gets no travel readout.
 
 ### Capabilities
 

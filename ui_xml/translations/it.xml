@@ -1695,6 +1695,8 @@
   <translation tag="Enable assisted retraction at hub" it="Abilita la retrazione assistita all&apos;hub"/>
   <translation tag="Enable audio feedback" it="Abilita feedback audio"/>
   <translation tag="Enable brush wipe after purging" it="Abilita la pulizia con spazzola dopo lo spurgo"/>
+  <translation tag="Enable failed" it="Abilitazione non riuscita"/>
+  <translation tag="Enable it to use its lanes." it="Abilitalo per usare le sue corsie."/>
   <translation tag="Enable or disable the hub cutter" it="Abilita o disabilita la taglierina dell&apos;hub"/>
   <translation tag="Enable plugin?" it="Abilitare il plugin?"/>
   <translation tag="Enable purging during tool changes" it="Abilita lo spurgo durante i cambi utensile"/>
@@ -2099,6 +2101,7 @@
   <translation tag="Filament stuck in the extruder" it="Filamento bloccato nell&apos;estrusore"/>
   <translation tag="Filament stuck inside the CFS hub" it="Filamento bloccato nell&apos;hub CFS"/>
   <translation tag="Filament stuck on the nozzle" it="Filamento attaccato all&apos;ugello"/>
+  <translation tag="Filament system disabled" it="Sistema filamento disabilitato"/>
   <translation tag="Filament system found" it="Sistema filamento trovato"/>
   <translation tag="Filament system not responding" it="Il sistema filamento non risponde"/>
   <translation tag="Filament tracking &amp; label printing" it="Tracciamento filamento e stampa etichette"/>
@@ -3904,6 +3907,7 @@
   <translation tag="Preheating and homing..." it="Preriscaldamento e homing..."/>
   <translation tag="Preload" it="Precarica"/>
   <translation tag="Preload failed" it="Precaricamento non riuscito"/>
+  <translation tag="Preloading" it="Precaricamento"/>
   <translation tag="Prepare the toolhead" it="Preparare la testina"/>
   <translation tag="Prepared" it="Preparato"/>
   <translation tag="Preparing" it="Preparazione"/>
@@ -4748,6 +4752,7 @@
   <translation tag="Selecting slot..." it="Selezione slot..."/>
   <translation tag="Selector" it="Selettore"/>
   <translation tag="Selector Speed" it="Velocità del selettore"/>
+  <translation tag="Selector not homed" it="Selettore senza homing"/>
   <translation tag="Self-Test" it="Auto-test"/>
   <translation tag="Send G-code and read the replies" it="Invia G-code e leggi le risposte"/>
   <translation tag="Send Report" it="Invia report"/>

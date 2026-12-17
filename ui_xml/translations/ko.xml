@@ -1695,6 +1695,8 @@
   <translation tag="Enable assisted retraction at hub" ko="허브에서 보조 리트랙션 활성화"/>
   <translation tag="Enable audio feedback" ko="오디오 피드백 활성화"/>
   <translation tag="Enable brush wipe after purging" ko="퍼지 후 브러시 닦기 활성화"/>
+  <translation tag="Enable failed" ko="활성화 실패"/>
+  <translation tag="Enable it to use its lanes." ko="레인을 사용하려면 활성화하세요."/>
   <translation tag="Enable or disable the hub cutter" ko="허브 커터 활성화 또는 비활성화"/>
   <translation tag="Enable plugin?" ko="플러그인을 활성화할까요?"/>
   <translation tag="Enable purging during tool changes" ko="툴 변경 중 퍼지 활성화"/>
@@ -2099,6 +2101,7 @@
   <translation tag="Filament stuck in the extruder" ko="익스트루더 내부에 필라멘트가 걸렸습니다"/>
   <translation tag="Filament stuck inside the CFS hub" ko="CFS 허브 내부에 필라멘트가 걸렸습니다"/>
   <translation tag="Filament stuck on the nozzle" ko="노즐에 필라멘트가 달라붙었습니다"/>
+  <translation tag="Filament system disabled" ko="필라멘트 시스템 비활성화됨"/>
   <translation tag="Filament system found" ko="필라멘트 시스템 발견됨"/>
   <translation tag="Filament system not responding" ko="필라멘트 시스템이 응답하지 않음"/>
   <translation tag="Filament tracking &amp; label printing" ko="필라멘트 추적 및 라벨 인쇄"/>
@@ -3904,6 +3907,7 @@
   <translation tag="Preheating and homing..." ko="예열 및 원점 복귀 중..."/>
   <translation tag="Preload" ko="프리로드"/>
   <translation tag="Preload failed" ko="프리로드 실패"/>
+  <translation tag="Preloading" ko="프리로드 중"/>
   <translation tag="Prepare the toolhead" ko="툴헤드 준비"/>
   <translation tag="Prepared" ko="준비됨"/>
   <translation tag="Preparing" ko="준비 중"/>
@@ -4748,6 +4752,7 @@
   <translation tag="Selecting slot..." ko="슬롯 선택 중..."/>
   <translation tag="Selector" ko="셀렉터"/>
   <translation tag="Selector Speed" ko="셀렉터 속도"/>
+  <translation tag="Selector not homed" ko="셀렉터 원점 복귀 안 됨"/>
   <translation tag="Self-Test" ko="자가 진단"/>
   <translation tag="Send G-code and read the replies" ko="G-code 명령 전송 및 응답 확인"/>
   <translation tag="Send Report" ko="보고서 전송"/>

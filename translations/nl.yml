@@ -1797,6 +1797,8 @@ translations:
   Enable assisted retraction at hub: Ondersteunde retractie bij hub inschakelen
   Enable audio feedback: Geluidsfeedback inschakelen
   Enable brush wipe after purging: Borstelreiniging na purgen inschakelen
+  Enable failed: 'Inschakelen mislukt'
+  Enable it to use its lanes.: 'Schakel het in om de banen te gebruiken.'
   Enable or disable the hub cutter: Hub-snijder in- of uitschakelen
   Enable plugin?: Plug-in inschakelen?
   Enable purging during tool changes: Purgen tijdens toolwissels inschakelen
@@ -2221,6 +2223,7 @@ translations:
   Filament stuck in the extruder: Filament vast in de extruder
   Filament stuck inside the CFS hub: Filament vast in de CFS-hub
   Filament stuck on the nozzle: Filament vast aan de nozzle
+  Filament system disabled: 'Filamentsysteem uitgeschakeld'
   Filament system found: Filamentsysteem gevonden
   Filament system not responding: Filamentsysteem reageert niet
   Filament tracking & label printing: Filament bijhouden & labels printen
@@ -4143,6 +4146,7 @@ translations:
   Preheating and homing...: Voorverwarmen en homen...
   Preload: Voorladen
   Preload failed: Voorladen mislukt
+  Preloading: 'Voorladen'
   Prepare the toolhead: Printkop voorbereiden
   Prepared: Voorbereid
   Preparing: Voorbereiden
@@ -4999,6 +5003,7 @@ translations:
   Selecting slot...: Slot selecteren...
   Selector: Selector
   Selector Speed: Selectorsnelheid
+  Selector not homed: 'Selector niet gehomed'
   Self-Test: Zelftest
   Send G-code and read the replies: G-code sturen en antwoorden lezen
   Send Report: Rapport versturen

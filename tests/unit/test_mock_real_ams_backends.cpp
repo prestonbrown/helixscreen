@@ -7,13 +7,16 @@
 #include "../lvgl_test_fixture.h"
 #include "ams_backend.h"
 #include "ams_dryer.h"
+#include "ams_state.h"
 #include "ams_types.h"
+#include "core/update_queue.h"
 #include "gcode_response_lines.h"
 #include "happy_hare_status_parse.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_discovery_sequence.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "test_helpers/scoped_env.h"
@@ -789,6 +792,73 @@ TEST_CASE_METHOD(ProductionOverMock,
     CHECK(info.current_slot == 2);
     CHECK(info.filament_loaded);
     CHECK(mock->impl().happy_hare_mmu_status()["gate"] == 2);
+}
+
+namespace {
+/// Subscribes the way the discovery sequence does, so the mock answers with the fields
+/// named, and returns the reply's snapshot.
+json subscribe_like_discovery(MoonrakerClientMock& mock) {
+    const json objects =
+        helix::MoonrakerDiscoverySequence::build_subscription_objects(mock.hardware());
+    json snapshot;
+    mock.send_jsonrpc(
+        "printer.objects.subscribe", json{{"objects", objects}},
+        [&snapshot](const json& reply) { snapshot = reply["result"]["status"]; },
+        [](const MoonrakerError&) {});
+    return snapshot;
+}
+} // namespace
+
+TEST_CASE("Happy Hare mock: every field it publishes reaches a subscribed client",
+          "[ams][mock][happy_hare][subscription]") {
+    // The mock publishes what the production backend reads. Moonraker sends a client only
+    // the fields it subscribed, so a field published here but missing from the
+    // subscription never reaches a real printer's backend.
+    helix::ScopedEnv development{"HELIX_MOCK_HH_DEVELOPMENT", "1"};
+    HappyHareMock hh;
+    (void)subscribe_like_discovery(*hh.mock);
+    const json full = hh.mmu();
+    const json delivered = hh.mock->impl().happy_hare_mmu_frame();
+    // Published by Happy Hare and deliberately not read: the pause comes from
+    // reason_for_pause.
+    const std::vector<std::string> not_read = {"print_state"};
+    std::vector<std::string> dropped;
+    for (const auto& [key, value] : full.items()) {
+        if (!delivered.contains(key)) {
+            dropped.push_back(key);
+        }
+    }
+    CHECK(dropped == not_read);
+}
+
+TEST_CASE_METHOD(ProductionOverMock,
+                 "Happy Hare: gate weights reach the production backend through its subscription",
+                 "[ams][mock][happy_hare][real_backend][subscription]") {
+    helix::ScopedEnv ams{"HELIX_MOCK_AMS", "happy_hare"};
+    helix::ScopedEnv printer{"HELIX_MOCK_PRINTER", nullptr};
+    build(helix::AmsType::HAPPY_HARE);
+    // Lane records file only for a backend AmsState has stamped an index onto.
+    helix::AmsBackend* const hh = backend.get();
+    helix::AmsState::instance().set_backend(std::move(backend));
+    struct Unregister {
+        helix::AmsBackend* hh;
+        ~Unregister() {
+            hh->stop();
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+            helix::AmsState::instance().clear_backends();
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+        }
+    } unregister{hh};
+    const json snapshot = subscribe_like_discovery(*mock);
+    REQUIRE(snapshot.contains("mmu"));
+    mock->dispatch_status_update(snapshot);
+    settle(500);
+    REQUIRE(mock->gcode_script("MMU_GATE_MAP GATE=1 WEIGHT=420 INITIAL_WEIGHT=750 QUIET=1") == 0);
+    settle(500);
+
+    const helix::SlotInfo slot = hh->get_slot_info(1);
+    CHECK(slot.remaining_weight_g == Catch::Approx(420.0f));
+    CHECK(slot.total_weight_g == Catch::Approx(750.0f));
 }
 
 TEST_CASE_METHOD(ProductionOverMock,

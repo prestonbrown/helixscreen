@@ -1695,6 +1695,8 @@
   <translation tag="Enable assisted retraction at hub" tr="Dağıtıcıda destekli geri çekmeyi etkinleştir"/>
   <translation tag="Enable audio feedback" tr="Sesli geri bildirimi etkinleştir"/>
   <translation tag="Enable brush wipe after purging" tr="Filament temizleme sonrasında fırçayla silmeyi etkinleştir"/>
+  <translation tag="Enable failed" tr="Etkinleştirme başarısız"/>
+  <translation tag="Enable it to use its lanes." tr="Kanallarını kullanmak için etkinleştirin."/>
   <translation tag="Enable or disable the hub cutter" tr="Dağıtıcı kesicisini etkinleştir veya devre dışı bırak"/>
   <translation tag="Enable plugin?" tr="Eklenti etkinleştirilsin mi?"/>
   <translation tag="Enable purging during tool changes" tr="Kafa değişimlerinde filament temizlemeyi etkinleştir"/>
@@ -2099,6 +2101,7 @@
   <translation tag="Filament stuck in the extruder" tr="Filament ekstrüderde sıkıştı"/>
   <translation tag="Filament stuck inside the CFS hub" tr="Filament CFS dağıtıcısında sıkıştı"/>
   <translation tag="Filament stuck on the nozzle" tr="Filament nozula yapıştı"/>
+  <translation tag="Filament system disabled" tr="Filament sistemi devre dışı"/>
   <translation tag="Filament system found" tr="Filament sistemi bulundu"/>
   <translation tag="Filament system not responding" tr="Filament sistemi yanıt vermiyor"/>
   <translation tag="Filament tracking &amp; label printing" tr="Filament takibi ve etiket yazdırma"/>
@@ -3904,6 +3907,7 @@
   <translation tag="Preheating and homing..." tr="Ön ısıtma ve referanslama yapılıyor..."/>
   <translation tag="Preload" tr="Ön Yükleme"/>
   <translation tag="Preload failed" tr="Ön yükleme başarısız"/>
+  <translation tag="Preloading" tr="Ön yükleniyor"/>
   <translation tag="Prepare the toolhead" tr="Baskı kafasını hazırla"/>
   <translation tag="Prepared" tr="Hazırlandı"/>
   <translation tag="Preparing" tr="Hazırlanıyor"/>
@@ -4748,6 +4752,7 @@
   <translation tag="Selecting slot..." tr="Yuva seçiliyor..."/>
   <translation tag="Selector" tr="Seçici"/>
   <translation tag="Selector Speed" tr="Seçici hızı"/>
+  <translation tag="Selector not homed" tr="Seçici referanslanmadı"/>
   <translation tag="Self-Test" tr="Öz test"/>
   <translation tag="Send G-code and read the replies" tr="G-code gönder ve yanıtları oku"/>
   <translation tag="Send Report" tr="Rapor gönder"/>

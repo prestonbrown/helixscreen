@@ -18,6 +18,7 @@
 #include "ams_backend_happy_hare.h"
 #include "ams_state.h"
 #include "ams_types.h"
+#include "ams_unit_link.h"
 #include "buffer_reading.h"
 #include "config.h"
 #include "core/update_queue.h"
@@ -1258,4 +1259,84 @@ TEST_CASE("Happy Hare's gate_name names the gate over gate_filament_name",
     rig.reg->feed_mmu_status({{"gate_filament_name", {"", "", "", ""}}});
     helix::ui::UpdateQueue::instance().drain();
     CHECK(spool_name() == std::optional<std::string>("PETG Clear"));
+}
+
+TEST_CASE_METHOD(HhHelperWithClient,
+                 "Happy Hare switched off refuses every lane action and offers MMU ENABLE=1",
+                 "[ams][happy_hare][unit_link]") {
+    helper.initialize_test_gates(4);
+    helper.set_running(true);
+    helper.test_parse_mmu_state({{"enabled", true}, {"is_homed", true}});
+    CHECK(helix::unit_link_refusal(helper).success());
+    CHECK_FALSE(helper.as<helix::IUnitLink>()->unit_enable_offered());
+
+    helper.test_parse_mmu_state({{"enabled", false}});
+    const AmsError refusal = helix::unit_link_refusal(helper);
+    CHECK_FALSE(refusal.success());
+    CHECK_FALSE(refusal.user_msg.empty());
+    REQUIRE(helper.as<helix::IUnitLink>()->unit_enable_offered());
+
+    helper.clear_captured_gcodes();
+    CHECK(helper.as<helix::IUnitLink>()->enable_unit().success());
+    CHECK(helper.captured_gcodes == std::vector<std::string>{"MMU ENABLE=1"});
+
+    // A frame without the field leaves it as it was.
+    helper.test_parse_mmu_state({{"action", "Idle"}});
+    CHECK_FALSE(helix::unit_link_refusal(helper).success());
+    helper.test_parse_mmu_state({{"enabled", true}});
+    CHECK(helix::unit_link_refusal(helper).success());
+}
+
+TEST_CASE_METHOD(HhHelper, "Happy Hare publishes whether its selector is homed",
+                 "[ams][happy_hare]") {
+    helper.initialize_test_gates(4);
+    CHECK_FALSE(helper.get_system_info().selector_homed);
+    helper.test_parse_mmu_state({{"is_homed", false}});
+    CHECK(helper.get_system_info().selector_homed == false);
+    helper.test_parse_mmu_state({{"is_homed", true}});
+    CHECK(helper.get_system_info().selector_homed == true);
+}
+
+TEST_CASE_METHOD(HhHelperWithClient,
+                 "Happy Hare bowden travel: the share of the calibrated bowden mid move",
+                 "[ams][happy_hare][bowden_travel]") {
+    helper.initialize_test_gates(4);
+    nlohmann::json fx = helix::test::load_happy_hare_fixture("happy_hare_v4_single_unit.json");
+    fx["save_variables"] = {{"variables", {{"mmu_unit0_bowden_lengths", {550, 560, -1, 540}}}}};
+    connect_with_fixture(helper, client, fx);
+
+    helper.test_parse_mmu_state(
+        {{"gate", 0}, {"action", "Loading"}, {"filament_pos", 3}, {"bowden_progress", 75}});
+    auto travel = helper.get_system_info().bowden_travel;
+    REQUIRE(travel);
+    CHECK(travel->filled_mm == 413); // 550 * 0.75 = 412.5, rounded
+    CHECK(travel->length_mm == 550);
+
+    // An unload counts the share down, on the selected gate's own length.
+    helper.test_parse_mmu_state({{"gate", 1}, {"action", "Unloading"}, {"bowden_progress", 25}});
+    travel = helper.get_system_info().bowden_travel;
+    REQUIRE(travel);
+    CHECK(travel->filled_mm == 140);
+    CHECK(travel->length_mm == 560);
+
+    SECTION("no reading outside a bowden move") {
+        helper.test_parse_mmu_state({{"bowden_progress", -1}});
+        CHECK_FALSE(helper.get_system_info().bowden_travel);
+    }
+    SECTION("no reading once the move ends") {
+        helper.test_parse_mmu_state({{"action", "Idle"}});
+        CHECK_FALSE(helper.get_system_info().bowden_travel);
+    }
+    SECTION("no reading on a gate never calibrated") {
+        helper.test_parse_mmu_state({{"gate", 2}, {"action", "Loading"}, {"bowden_progress", 50}});
+        CHECK_FALSE(helper.get_system_info().bowden_travel);
+    }
+}
+
+TEST_CASE_METHOD(HhHelper, "Happy Hare preloading a gate is busy, not a load",
+                 "[ams][happy_hare][preload]") {
+    helper.initialize_test_gates(4);
+    helper.test_parse_mmu_state({{"action", "Preload"}});
+    CHECK(helper.get_system_info().action == AmsAction::PRELOADING);
+    CHECK(ams_action_is_busy(AmsAction::PRELOADING));
 }

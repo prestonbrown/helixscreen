@@ -340,7 +340,12 @@
       "num_toolchanges",
       "slicer_tool_map",
       "toolchange_purge_volume",
-      "leds"
+      "leds",
+      "gate_remaining_weight",
+      "gate_initial_weight",
+      "drying",
+      "enabled",
+      "is_homed"
     ],
     "motion_report": [
       "live_position",

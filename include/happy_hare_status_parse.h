@@ -40,6 +40,11 @@ struct MmuCoreDelta {
     std::optional<int> filament_pos;
     std::optional<int> bowden_progress; ///< clamped to [-1, 100]
     std::optional<bool> has_bypass;
+    /// `enabled`: false after MMU ENABLE=0, when Happy Hare refuses every MMU command.
+    std::optional<bool> enabled;
+    /// `is_homed`: every unit's selector knows its position. A unit without a
+    /// moving selector always reads homed.
+    std::optional<bool> is_homed;
 };
 
 /// How many gates there are and how they split across units.
@@ -270,6 +275,7 @@ inline constexpr double kGateWeightsSince = 4.2; ///< gate_*_weight, MMU_GATE_MA
 /// `mmu_machine` object as `unit_0`, `unit_1`, ...; an older v3 has them only on
 /// configfile's `[mmu_machine]`, read as a single unit.
 struct MachineUnit {
+    std::string name;         ///< the unit's name, lowercased; empty when not published
     std::string display_name; ///< v4 `display_name`; empty when not published
     std::string vendor;       ///< hardware family, e.g. "ERCF"; empty when not published
     /// The hardware a unit Happy Hare runs as "Other" is, read off what the printer's config
@@ -357,6 +363,13 @@ enum class UnitObjectKind { Heater, EnvironmentSensor };
 /// A configfile number: Klipper reports parsed settings as numbers, and
 /// hand-written settings carry numeric strings.
 [[nodiscard]] std::optional<float> read_config_number(const nlohmann::json* v);
+
+/// Each gate's calibrated bowden length in mm, in global gate order, from
+/// save_variables' `variables`; -1 for a gate not calibrated or not saved. v4 keeps
+/// one list per unit, `mmu_<unit>_bowden_lengths`, indexed by the unit's own gates;
+/// v3 one list, `mmu_calibration_bowden_lengths`. Empty when neither is saved.
+[[nodiscard]] std::vector<float> read_bowden_lengths(const nlohmann::json& variables,
+                                                     const std::vector<MachineUnit>& units);
 
 /// One gate's `filament_switch_sensor mmu_entry_<gate>` object. v4's
 /// printer.mmu.sensors covers only the selected gate, so these Klipper objects

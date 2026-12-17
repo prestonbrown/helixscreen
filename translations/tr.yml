@@ -1784,6 +1784,8 @@ translations:
   "Enable assisted retraction at hub": "Dağıtıcıda destekli geri çekmeyi etkinleştir"
   "Enable audio feedback": "Sesli geri bildirimi etkinleştir"
   "Enable brush wipe after purging": "Filament temizleme sonrasında fırçayla silmeyi etkinleştir"
+  Enable failed: 'Etkinleştirme başarısız'
+  Enable it to use its lanes.: 'Kanallarını kullanmak için etkinleştirin.'
   "Enable or disable the hub cutter": "Dağıtıcı kesicisini etkinleştir veya devre dışı bırak"
   "Enable plugin?": "Eklenti etkinleştirilsin mi?"
   "Enable purging during tool changes": "Kafa değişimlerinde filament temizlemeyi etkinleştir"
@@ -2192,6 +2194,7 @@ translations:
   "Filament stuck in the extruder": "Filament ekstrüderde sıkıştı"
   "Filament stuck inside the CFS hub": "Filament CFS dağıtıcısında sıkıştı"
   "Filament stuck on the nozzle": "Filament nozula yapıştı"
+  Filament system disabled: 'Filament sistemi devre dışı'
   "Filament system found": "Filament sistemi bulundu"
   "Filament system not responding": "Filament sistemi yanıt vermiyor"
   "Filament tracking & label printing": "Filament takibi ve etiket yazdırma"
@@ -3996,6 +3999,7 @@ translations:
   "Preheating and homing...": "Ön ısıtma ve referanslama yapılıyor..."
   "Preload": "Ön Yükleme"
   "Preload failed": "Ön yükleme başarısız"
+  Preloading: 'Ön yükleniyor'
   "Prepare the toolhead": "Baskı kafasını hazırla"
   "Prepared": "Hazırlandı"
   "Preparing": "Hazırlanıyor"
@@ -4841,6 +4845,7 @@ translations:
   "Selecting slot...": "Yuva seçiliyor..."
   "Selector": "Seçici"
   "Selector Speed": "Seçici hızı"
+  Selector not homed: 'Seçici referanslanmadı'
   "Self-Test": "Öz test"
   "Send G-code and read the replies": "G-code gönder ve yanıtları oku"
   "Send Report": "Rapor gönder"

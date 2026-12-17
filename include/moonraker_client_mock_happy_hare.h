@@ -40,7 +40,8 @@ struct HappyHareStep {
     int filament_pos = 0;
     int gate = -1;
     int tool = -1;
-    int emptied_gate = -1; ///< MMU_EJECT: the gate that reads empty from this step on
+    int emptied_gate = -1;    ///< MMU_EJECT: the gate that reads empty from this step on
+    int bowden_progress = -1; ///< Share of the bowden holding filament mid bowden move, else -1
 };
 
 /// What a command did.
@@ -83,6 +84,9 @@ class HappyHareSim {
     [[nodiscard]] nlohmann::json machine_status() const;
     /// The configfile.settings sections a v4 install declares.
     [[nodiscard]] nlohmann::json config_sections() const;
+    /// What Happy Hare keeps in save_variables that the client reads: each unit's
+    /// calibrated bowden lengths.
+    [[nodiscard]] nlohmann::json save_variables() const;
 
     /// Handle one G-code line. A move comes back as steps to play; anything else has
     /// already changed the state.
@@ -102,6 +106,17 @@ class HappyHareSim {
     /// @p gate ran out at its entry sensor mid print with no alternative gate: the print
     /// pauses locked with Happy Hare 4.2's reason, the gate selected and reading empty.
     void prep_runout(int gate);
+    /// HELIX_MOCK_HH_DISABLED / HELIX_MOCK_HH_UNHOMED: the MMU starts switched off, or
+    /// with its selector not homed.
+    void set_enabled(bool enabled) {
+        enabled_ = enabled;
+    }
+    void set_homed(bool homed) {
+        homed_ = homed;
+    }
+    /// HELIX_MOCK_HH_FILAMENT_POS: filament from @p gate standing at Happy Hare's
+    /// @p filament_pos, as an interrupted load leaves it.
+    void place_filament(int gate, int filament_pos);
     /// A drying cycle started without HelixScreen seeing its command: from another
     /// client's console or a macro before HelixScreen connected. Nothing is printed;
     /// drying_state shows every gate drying, as Happy Hare's status does.
@@ -156,6 +171,9 @@ class HappyHareSim {
     std::string print_state_ = "idle";
     std::string reason_for_pause_;
     bool endless_spool_enabled_ = true;
+    bool enabled_ = true; ///< MMU ENABLE=0 turns it off; every other command is refused then
+    bool homed_ = true;   ///< is_homed: MMU_MOTORS_OFF loses the selector's position
+    int bowden_progress_ = -1;
     bool sync_feedback_enabled_ = true;
     bool fan_enabled_ = true;
     int fan_mode_ = 2; ///< MMU_FAN FAN_FORCED: 0 off, 1 on, 2 auto

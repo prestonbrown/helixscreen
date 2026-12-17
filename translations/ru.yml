@@ -1802,6 +1802,8 @@ translations:
   Enable assisted retraction at hub: 'Включить ретракцию с поддержкой на хабе'
   Enable audio feedback: Включить звуковую обратную связь
   Enable brush wipe after purging: 'Включить очистку щёткой после прочистки'
+  Enable failed: 'Не удалось включить'
+  Enable it to use its lanes.: 'Включите её, чтобы использовать каналы.'
   Enable or disable the hub cutter: 'Включить или выключить резак хаба'
   Enable plugin?: 'Включить плагин?'
   Enable purging during tool changes: 'Включить прочистку при смене инструмента'
@@ -2213,6 +2215,7 @@ translations:
   Filament stuck in the extruder: Филамент застрял в экструдере
   Filament stuck inside the CFS hub: Филамент застрял внутри хаба CFS
   Filament stuck on the nozzle: 'Филамент налип на сопло'
+  Filament system disabled: 'Система филамента отключена'
   Filament system found: 'Найдена система филамента'
   Filament system not responding: "Система филамента не отвечает"
   Filament tracking & label printing: Учёт филамента и печать этикеток
@@ -4054,6 +4057,7 @@ translations:
   Preheating and homing...: Преднагрев и парковка осей...
   Preload: 'Предзагрузка'
   Preload failed: Ошибка предварительной загрузки
+  Preloading: 'Предзагрузка'
   Prepare the toolhead: "Подготовьте головку"
   Prepared: Готово
   Preparing: Подготовка
@@ -4905,6 +4909,7 @@ translations:
   Selecting slot...: Выбор слота...
   Selector: Селектор
   Selector Speed: 'Скорость селектора'
+  Selector not homed: 'Селектор не запаркован'
   Self-Test: Самотестирование
   Send G-code and read the replies: Отправка G-code и чтение ответов
   Send Report: Отправить отчёт

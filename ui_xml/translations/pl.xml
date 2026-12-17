@@ -1740,6 +1740,8 @@
   <translation tag="Enable assisted retraction at hub" pl="Włącz wspomaganą retrakcję w hubie"/>
   <translation tag="Enable audio feedback" pl="Włącz dźwięki"/>
   <translation tag="Enable brush wipe after purging" pl="Włącz wycieranie szczotką po płukaniu"/>
+  <translation tag="Enable failed" pl="Włączenie nieudane"/>
+  <translation tag="Enable it to use its lanes." pl="Włącz go, aby używać jego torów."/>
   <translation tag="Enable or disable the hub cutter" pl="Włącz lub wyłącz obcinak w hubie"/>
   <translation tag="Enable plugin?" pl="Włączyć wtyczkę?"/>
   <translation tag="Enable purging during tool changes" pl="Włącz płukanie przy zmianach narzędzi"/>
@@ -2144,6 +2146,7 @@
   <translation tag="Filament stuck in the extruder" pl="Filament utknął w ekstruderze"/>
   <translation tag="Filament stuck inside the CFS hub" pl="Filament utknął w hubie CFS"/>
   <translation tag="Filament stuck on the nozzle" pl="Filament przykleił się do dyszy"/>
+  <translation tag="Filament system disabled" pl="System filamentu wyłączony"/>
   <translation tag="Filament system found" pl="Znaleziono system filamentu"/>
   <translation tag="Filament system not responding" pl="System filamentu nie odpowiada"/>
   <translation tag="Filament tracking &amp; label printing" pl="Śledzenie filamentu i drukowanie etykiet"/>
@@ -3958,6 +3961,7 @@
   <translation tag="Preheating and homing..." pl="Podgrzewanie i bazowanie..."/>
   <translation tag="Preload" pl="Wstępne ładowanie"/>
   <translation tag="Preload failed" pl="Wstępne ładowanie nieudane"/>
+  <translation tag="Preloading" pl="Wstępne ładowanie"/>
   <translation tag="Prepare the toolhead" pl="Przygotuj głowicę"/>
   <translation tag="Prepared" pl="Przygotowano"/>
   <translation tag="Preparing" pl="Przygotowanie"/>
@@ -4808,6 +4812,7 @@
   <translation tag="Selecting slot..." pl="Wybieranie slotu..."/>
   <translation tag="Selector" pl="Selektor"/>
   <translation tag="Selector Speed" pl="Prędkość selektora"/>
+  <translation tag="Selector not homed" pl="Selektor nie zbazowany"/>
   <translation tag="Self-Test" pl="Autotest"/>
   <translation tag="Send G-code and read the replies" pl="Wysyłaj G-code i czytaj odpowiedzi"/>
   <translation tag="Send Report" pl="Wyślij raport"/>

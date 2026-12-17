@@ -1024,8 +1024,17 @@ class MoonrakerClientMock::Impl {
     bool is_mock_happy_hare() const;
     /// The Happy Hare `mmu` frame: a v4 ERCF unit whose state follows the MMU_* commands.
     [[nodiscard]] nlohmann::json happy_hare_mmu_status() const;
+    /// The `mmu` object as Moonraker delivers it: only the fields @p fields names,
+    /// by default those the client's printer.objects.subscribe named; the whole
+    /// object when the list is null or not a list.
+    [[nodiscard]] nlohmann::json happy_hare_mmu_frame(const nlohmann::json* fields = nullptr) const;
+    /// The `mmu` field list a printer.objects.subscribe asked for; null or a
+    /// non-list subscribes every field.
+    void set_happy_hare_subscribed_fields(const nlohmann::json& fields);
     /// `mmu` and `mmu_machine` while Happy Hare runs, else {}.
     [[nodiscard]] nlohmann::json happy_hare_status_json() const;
+    /// Happy Hare's save_variables entries (bowden lengths) while it runs, else {}.
+    [[nodiscard]] nlohmann::json happy_hare_save_variables() const;
     /// The configfile.settings sections Happy Hare declares, else {}.
     [[nodiscard]] nlohmann::json happy_hare_config_sections() const;
     /// A print's starting tool, loaded at once (no-op unless Happy Hare runs).
@@ -2240,6 +2249,8 @@ class MoonrakerClientMock::Impl {
     mutable std::mutex hh_mutex_;
     /// The move the script being run started. Behind hh_mutex_.
     std::shared_ptr<HappyHareMoveWait> hh_started_move_;
+    /// The `mmu` fields the client subscribed; null for all. Behind hh_mutex_.
+    nlohmann::json hh_subscribed_fields_;
     void init_happy_hare(int gates);       ///< @p gates is HELIX_AMS_GATES
     bool happy_hare_drives() const;        ///< The sim answers G-code: production Happy Hare runs
     std::atomic<int> toolchanger_tool_{0}; ///< toolchanger.tool_number (plain toolchanger mode)

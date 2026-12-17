@@ -1338,6 +1338,21 @@ persona's unit has a filament heater (`mmu_heater`) whenever it has its dryer se
 `MMU_HEATER` takes `DRY=1 TEMP= TIMER= HUMIDITY=`, `STOP=1` and the bare status form, printing
 Happy Hare 4's wording to the console. `tests/unit/test_mock_real_ams_backends.cpp` pins it.
 
+### `HELIX_MOCK_HH_DISABLED` / `HELIX_MOCK_HH_UNHOMED`
+
+`1` starts the Happy Hare mock switched off (`enabled` false, as after `MMU ENABLE=0`), or with
+its selector not homed (`is_homed` false). The mock answers `MMU ENABLE=0/1`, refuses every
+other `MMU_*` and `T<n>` while off with Happy Hare's own message, loses the selector's homing
+on `MMU ENABLE=0` and `MMU_MOTORS_OFF`, and gets it back on `MMU_HOME`.
+
+`HELIX_MOCK_HH_FILAMENT_POS=<0-10>` starts with gate 0's filament standing at that Happy Hare
+`filament_pos` (3 in the bowden, 5 at the extruder entry, 8 at the toolhead sensor), as an
+interrupted load leaves it, for looking at the path canvas at one position.
+
+The mock's `mmu` frames carry only the fields the client subscribed (Moonraker's behavior):
+a field the backend reads but does not subscribe is missing in `--test` as it is on a printer.
+Its loads and unloads publish `bowden_progress` while the filament crosses the bowden.
+
 ### `HELIX_MOCK_AMS_STATE`
 
 Select the mock AMS visual scenario.

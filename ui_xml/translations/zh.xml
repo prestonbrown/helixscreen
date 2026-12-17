@@ -1695,6 +1695,8 @@
   <translation tag="Enable assisted retraction at hub" zh="在集线器启用辅助回抽"/>
   <translation tag="Enable audio feedback" zh="启用声音反馈"/>
   <translation tag="Enable brush wipe after purging" zh="排料后启用刷子擦拭"/>
+  <translation tag="Enable failed" zh="启用失败"/>
+  <translation tag="Enable it to use its lanes." zh="启用后才能使用其耗材通道。"/>
   <translation tag="Enable or disable the hub cutter" zh="启用或停用集线器切刀"/>
   <translation tag="Enable plugin?" zh="启用插件？"/>
   <translation tag="Enable purging during tool changes" zh="在换工具时启用排料"/>
@@ -2099,6 +2101,7 @@
   <translation tag="Filament stuck in the extruder" zh="耗材卡在挤出机中"/>
   <translation tag="Filament stuck inside the CFS hub" zh="耗材卡在 CFS 集线器内"/>
   <translation tag="Filament stuck on the nozzle" zh="耗材粘在喷嘴上"/>
+  <translation tag="Filament system disabled" zh="耗材系统已禁用"/>
   <translation tag="Filament system found" zh="发现耗材系统"/>
   <translation tag="Filament system not responding" zh="耗材系统无响应"/>
   <translation tag="Filament tracking &amp; label printing" zh="耗材跟踪和标签打印"/>
@@ -3904,6 +3907,7 @@
   <translation tag="Preheating and homing..." zh="正在预热并归零..."/>
   <translation tag="Preload" zh="预装载"/>
   <translation tag="Preload failed" zh="预装载失败"/>
+  <translation tag="Preloading" zh="预装载中"/>
   <translation tag="Prepare the toolhead" zh="准备工具头"/>
   <translation tag="Prepared" zh="已就绪"/>
   <translation tag="Preparing" zh="准备中"/>
@@ -4748,6 +4752,7 @@
   <translation tag="Selecting slot..." zh="正在选择槽位..."/>
   <translation tag="Selector" zh="选择器"/>
   <translation tag="Selector Speed" zh="选择器速度"/>
+  <translation tag="Selector not homed" zh="选择器未归位"/>
   <translation tag="Self-Test" zh="自检"/>
   <translation tag="Send G-code and read the replies" zh="发送 G-code 并查看回复"/>
   <translation tag="Send Report" zh="发送报告"/>
