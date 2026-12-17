@@ -173,8 +173,7 @@ TEST_CASE("default_layout: the layout file's anchors, and the fallback when it h
     };
     // The built-in anchors every unusable file falls back to.
     const std::vector<Expect> fallback = {{"printer_image", true, 0, 0, 4, 4},
-                                          {"print_status", true, 0, 4, 4, 4},
-                                          {"tips", true, 4, 0, 4, 4}};
+                                          {"print_status", true, 0, 4, 4, 4}};
     const Row rows[] = {
         {"valid tiny placements",
          R"({"anchors": [
@@ -457,7 +456,7 @@ constexpr const char* kVariantLayout = R"({
             "placements": { "micro": { "col": 4, "row": 0, "colspan": 2, "rowspan": 2 } }
         },
         {
-            "id": "tips",
+            "id": "notifications",
             "placements": { "micro": { "col": 0, "row": 0, "colspan": 4, "rowspan": 2 } }
         }
     ],
@@ -499,20 +498,20 @@ TEST_CASE("default_layout: the anchor table follows the layout variant chain",
         std::vector<Expect> expect;
     };
     const Row rows[] = {
-        // tips is absent from the portrait variant, so it must not inherit the
+        // notifications is absent from the portrait variant, so it must not inherit the
         // base 4-wide anchor: a 4-column widget cannot exist on a portrait grid.
         {"portrait uses the portrait variant",
          480,
          800,
          helix::LayoutType::PORTRAIT,
          kVariantLayout,
-         {{"printer_image", 0, -2, -2, 3}, {"tips", -1, -1, -2, -2}}},
+         {{"printer_image", 0, -2, -2, 3}, {"notifications", -1, -1, -2, -2}}},
         {"landscape ignores it",
          800,
          480,
          helix::LayoutType::STANDARD,
          kVariantLayout,
-         {{"printer_image", 4, -2, -2, 2}, {"tips", 0, -2, 4, -2}}},
+         {{"printer_image", 4, -2, -2, 2}, {"notifications", 0, -2, 4, -2}}},
         // TINY_PORTRAIT's chain is {tiny_portrait, portrait}, as for ui_xml/
         // overrides: with no tiny_portrait table it reaches portrait, not the base.
         {"a portrait sub-class inherits the shared portrait variant",
@@ -550,12 +549,12 @@ TEST_CASE("default_layout: the anchor table follows the layout variant chain",
                 check(e->colspan, x.colspan);
                 check(e->rowspan, x.rowspan);
             }
-            // Every portrait tier has at least 8 tracks, so tips (authored 8 wide,
-            // minimum 4) stays on in both orientations.
+            // A default-on widget with no portrait anchor stays on, waiting for
+            // auto-placement, in both orientations.
             if (row.json == kVariantLayout) {
-                const auto* tips = find_entry(entries, "tips");
-                REQUIRE(tips != nullptr);
-                CHECK(tips->enabled);
+                const auto* notifications = find_entry(entries, "notifications");
+                REQUIRE(notifications != nullptr);
+                CHECK(notifications->enabled);
             }
         }
     }
@@ -1668,6 +1667,8 @@ TEST_CASE("default_layout: no shipped table places a generic filler or an exclud
         INFO("widget " << id);
         CHECK(placed.count(id) == 0);
     }
+    // The idle Print Status tile carries the tip, so a Tips tile beside it repeats it.
+    CHECK(placed.count("tips") == 0);
     // Anywhere in the file: no widget a default may never place.
     std::set<std::string> anywhere;
     walk(layout, anywhere);
@@ -1927,8 +1928,7 @@ const std::vector<Persona> kPersonas = {
       {"filament_sensor_count", 1}},
      {{"printer_image", 0, 0, 6, 6}, {"print_status", 6, 0, 10, 6}, {"fan_stack", 20, 0, 2, 2},
       {"notifications", 22, 0, 2, 2}, {"ams", 16, 2, 4, 2}, {"filament", 20, 2, 2, 2},
-      {"led", 22, 2, 2, 2}, {"tool_switcher", 16, 8, 8, 2}, {"temp_graph", 0, 6, 16, 6},
-      {"tips", 0, 12, 16, 2}},
+      {"led", 22, 2, 2, 2}, {"tool_switcher", 16, 8, 8, 2}, {"temp_graph", 0, 6, 16, 8}},
      {"toolhead", "bed_mesh_tile", "temperature", "bed_temperature"}},
     {"voron_24 large: one readout band beside the image, the mesh and fans under it", "large", 16,
      10, {},
@@ -1962,7 +1962,7 @@ const std::vector<Persona> kPersonas = {
       {"bed_temperature", 18, 0, 2, 2}, {"fan_stack", 20, 0, 2, 2},
       {"notifications", 22, 0, 2, 2}, {"filament", 16, 2, 2, 2},
       {"led", 18, 2, 2, 2}, {"chamber_temperature", 20, 2, 2, 2},
-      {"bed_mesh_tile", 16, 4, 8, 4}, {"temp_graph", 0, 6, 16, 6}, {"tips", 0, 12, 16, 2}},
+      {"bed_mesh_tile", 16, 4, 8, 4}, {"temp_graph", 0, 6, 16, 8}},
      {"ams", "clock", "print_stats", "z_offset", "toolhead", "host_health", "exclude_map"}},
     {"voron_24 xxlarge without a bed mesh: the mesh region stays empty", "xxlarge", 24, 14, {},
      {{"printer_has_chamber", 1}, {"printer_is_enclosed", 1}, {"led_controllable", 1},
@@ -1971,13 +1971,13 @@ const std::vector<Persona> kPersonas = {
       {"bed_temperature", 18, 0, 2, 2}, {"fan_stack", 20, 0, 2, 2},
       {"notifications", 22, 0, 2, 2}, {"filament", 16, 2, 2, 2},
       {"led", 18, 2, 2, 2}, {"chamber_temperature", 20, 2, 2, 2},
-      {"temp_graph", 0, 6, 16, 6}, {"tips", 0, 12, 16, 2}},
+      {"temp_graph", 0, 6, 16, 8}},
      {"bed_mesh_tile", "job_queue"}},
     {"k1 portrait medium: filament and LED beside the graph", "medium", 8, 12, {"portrait"},
      {{"led_controllable", 1}, {"filament_sensor_count", 1}},
      {{"printer_image", 0, 0, 4, 4}, {"temperature", 4, 0, 2, 2}, {"notifications", 6, 0, 2, 2},
-      {"bed_temperature", 4, 2, 2, 2}, {"fan_stack", 6, 2, 2, 2}, {"tips", 0, 4, 8, 2},
-      {"print_status", 0, 6, 8, 4}, {"temp_graph", 0, 10, 4, 2}, {"filament", 4, 10, 2, 2},
+      {"bed_temperature", 4, 2, 2, 2}, {"fan_stack", 6, 2, 2, 2},
+      {"print_status", 0, 4, 8, 6}, {"temp_graph", 0, 10, 4, 2}, {"filament", 4, 10, 2, 2},
       {"led", 6, 10, 2, 2}},
      {"ams", "clock"}},
     {"ultrawide 1920x440: image, empty span, readout cluster; print status beside the graph",
@@ -2006,7 +2006,7 @@ const std::vector<Persona> kPersonas = {
      {{"led_controllable", 1}, {"filament_sensor_count", 1}, {"printer_has_bed_mesh", 1}},
      {{"printer_image", 0, 0, 6, 6}, {"temperature", 6, 0, 2, 2}, {"notifications", 8, 0, 2, 2},
       {"bed_temperature", 6, 2, 2, 2}, {"fan_stack", 8, 2, 2, 2}, {"filament", 6, 4, 2, 2},
-      {"led", 8, 4, 2, 2}, {"tips", 0, 6, 10, 2}, {"print_status", 0, 8, 10, 6},
+      {"led", 8, 4, 2, 2}, {"print_status", 0, 6, 10, 8},
       {"temp_graph", 0, 14, 10, 8}, {"bed_mesh_tile", 0, 22, 8, 6}},
      {"ams", "gcode_console", "clock"}},
 };

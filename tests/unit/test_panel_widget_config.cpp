@@ -1749,14 +1749,14 @@ const json* find_placed_widget(const json& widgets, const std::string& id) {
     return nullptr;
 }
 
-/// A seed that removes tips and replaces the spool slot's large placement.
+/// A seed that removes the temperature graph and replaces the spool slot's large placement.
 const json kOverlaySeed = {
     {"anchors",
-     {{{"id", "tips"}, {"remove", true}},
+     {{{"id", "temp_graph"}, {"remove", true}},
       {{"slot", "spool_env"},
        {"placements", {{"large", {{"col", 8}, {"row", 0}, {"colspan", 4}, {"rowspan", 2}}}}},
        {"alternatives", {{{"cells", {{{"candidates", {"clock"}}, {"at", {0, 0, 4, 2}}}}}}}}}}},
-    {"disabled", {{"large", {"tips"}}}}};
+    {"disabled", {{"large", {"temp_graph"}}}}};
 
 } // namespace
 
@@ -1766,13 +1766,13 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     ConfigDirGuard guard("preset-overlay");
     helix::test::ScopedBreakpoint bp(UiBreakpoint::Large);
 
-    // Without a seed the large table places tips and no clock.
+    // Without a seed the large table places the temperature graph and no clock.
     setup_empty_config();
     PanelWidgetConfig plain("home", config);
     plain.load();
     plain.save();
     const json base = get_saved_page0_widgets();
-    REQUIRE(find_placed_widget(base, "tips") != nullptr);
+    REQUIRE(find_placed_widget(base, "temp_graph") != nullptr);
     REQUIRE(find_placed_widget(base, "clock") == nullptr);
 
     write_seed(guard, "testp", kOverlaySeed);
@@ -1790,7 +1790,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     CHECK(saved["default"].contains("hash"));
 
     const json widgets = get_saved_page0_widgets();
-    CHECK(find_placed_widget(widgets, "tips") == nullptr);
+    CHECK(find_placed_widget(widgets, "temp_graph") == nullptr);
     const json* clock = find_placed_widget(widgets, "clock");
     REQUIRE(clock != nullptr);
     CHECK((*clock)["col"] == 8);
@@ -1805,7 +1805,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
 TEST_CASE_METHOD(PanelWidgetConfigFixture, "a preset seed is parsed once per file stamp",
                  "[panel_widget_config][preset]") {
     ConfigDirGuard guard("preset-overlay-cache");
-    write_seed(guard, "testp", json{{"anchors", {{{"id", "tips"}, {"remove", true}}}}});
+    write_seed(guard, "testp", json{{"anchors", {{{"id", "temp_graph"}, {"remove", true}}}}});
     const auto path = guard.dir / "panel_widgets" / "testp" / "home.json";
 
     const auto first = PanelWidgetConfig::load_preset_overlay("testp");
@@ -1823,7 +1823,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture, "a preset seed is parsed once per fil
     CHECK(PanelWidgetConfig::preset_overlay_reads() == reads + 1);
     CHECK(*reloaded == changed);
     // A tree a caller still holds survives the reload.
-    CHECK((*first)["anchors"][0]["id"] == "tips");
+    CHECK((*first)["anchors"][0]["id"] == "temp_graph");
     PanelWidgetConfig::load_preset_overlay("testp");
     CHECK(PanelWidgetConfig::preset_overlay_reads() == reads + 1);
 }
@@ -1889,7 +1889,7 @@ SeedAudit audit_seed_dir(const std::filesystem::path& root) {
 TEST_CASE_METHOD(PanelWidgetConfigFixture, "preset seeds: the seed audit examines and can fail",
                  "[panel_widget_config][preset]") {
     ConfigDirGuard guard("preset-audit");
-    write_seed(guard, "good", json{{"anchors", {{{"id", "tips"}, {"remove", true}}}}});
+    write_seed(guard, "good", json{{"anchors", {{{"id", "temp_graph"}, {"remove", true}}}}});
     write_seed(guard, "paged", json{{"pages", json::array()}});
     write_seed(guard, "banned", json{{"anchors", {{{"id", "toolhead"}}}}});
 
@@ -1932,7 +1932,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
     };
     auto expect_overlay = [&](const PanelWidgetConfig& wc) {
         const auto placed = page_entries(wc);
-        CHECK_FALSE(has(placed, "tips"));
+        CHECK_FALSE(has(placed, "temp_graph"));
         REQUIRE(has(placed, "clock"));
         const auto it = std::find_if(placed.begin(), placed.end(),
                                      [](const PanelWidgetEntry& e) { return e.id == "clock"; });
@@ -1940,7 +1940,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
         CHECK(it->colspan == 4);
     };
 
-    // The same steps without a seed: tips is placed and the clock is not, so
+    // The same steps without a seed: the graph is placed and the clock is not, so
     // the overlay assertions below cannot pass on an empty layout.
     {
         setup_empty_config();
@@ -1948,7 +1948,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
         plain.load();
         plain.apply_pending_anchors(24, 12);
         const auto placed = page_entries(plain);
-        REQUIRE(has(placed, "tips"));
+        REQUIRE(has(placed, "temp_graph"));
         REQUIRE_FALSE(has(placed, "clock"));
     }
 
@@ -1972,7 +1972,7 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
         wc.apply_pending_anchors(24, 12);
         REQUIRE(wc.reresolve_default_if_changed(20, 12));
         CHECK(wc.is_unedited_default());
-        CHECK_FALSE(has(page_entries(wc), "tips"));
+        CHECK_FALSE(has(page_entries(wc), "temp_graph"));
     }
 
     SECTION("reset_to_defaults") {
