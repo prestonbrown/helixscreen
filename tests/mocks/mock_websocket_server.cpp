@@ -35,7 +35,7 @@ void MockWebSocketServer::setup_callbacks() {
         auto loop = server_->loop();
         std::lock_guard<std::mutex> lock(channels_mutex_);
         last_upgrade_headers_ = req->headers;
-        channels_.push_back({channel, std::move(loop)});
+        channels_.push_back({channel, std::move(loop), channel->peeraddr()});
     };
 
     ws_service_->onmessage = [this](const WebSocketChannelPtr& channel, const std::string& msg) {
