@@ -331,8 +331,8 @@ jobs:
     - name: Install runtime dependencies
       run: |
         sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
-        sudo apt-get update
-        sudo apt-get install -y libsdl2-2.0-0 libgles2 libfmt-dev libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libpng16-16 libjpeg8
+        helix-apt update
+        helix-apt install -y libsdl2-2.0-0 libgles2 libfmt-dev libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libpng16-16 libjpeg8
 
     - name: Download build artifacts
       uses: actions/download-artifact@v8
@@ -716,7 +716,7 @@ jobs:
       uses: ./.github/actions/apt-prepare
 
     - name: Refresh the apt index
-      run: sudo apt-get update
+      run: helix-apt update
 
     # The action restores ccache-android-debug-ubuntu-22.04-* and never saves:
     # its save is a post step, which trims after a failed build too (see
