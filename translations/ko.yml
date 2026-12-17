@@ -550,6 +550,8 @@ translations:
   Assign Spool: 스풀 할당
   Assign a role to enable sensor monitoring: 센서 모니터링을 활성화하려면 역할을 할당하세요
   Assign a slot first: 먼저 슬롯을 할당하세요
+  Assign to Next Load: '다음 로드에 할당'
+  Assign to next load failed: '다음 로드 할당 실패'
   Assigned Tool: 할당된 툴
   Assigned {}: '{} 할당됨'
   Assisted Retract: 보조 리트랙션
@@ -922,6 +924,7 @@ translations:
   Cancel Print: 출력 취소
   Cancel Scheduled Pause: 예약된 일시정지 취소
   Cancel macro not configured: 취소 매크로가 설정되지 않음
+  Cancel next load failed: '다음 로드 취소 실패'
   Cancel print: 출력 취소
   Cancel sent. The printer finishes its start sequence, then stops before printing.: 취소 명령이 전송되었습니다. 프린터가 시작 시퀀스를 마친 후 출력을 시작하지 않고 정지합니다.
   Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: 취소를 누르면 측정을 중단하고 툴헤드가 현재 구간을 마친 후 정지합니다. 비상 정지(E-stop)는 즉시 정지합니다.
@@ -1196,6 +1199,7 @@ translations:
   Clog Auto: '자동 막힘 감지'
   Clog Detection: '막힘 감지'
   Clog Manual: '수동 막힘 감지'
+  Clog Settings: '막힘 설정'
   Clog and flow health while printing: '출력 중 막힘 및 흐름 상태'
   Clog detection: '막힘 감지'
   Clog in head T{1}: '헤드 T{1} 막힘'
@@ -2273,6 +2277,9 @@ translations:
   Flow calibration is on for a filament and nozzle pair that does not allow it.: '유량 보정이 허용되지 않는 필라멘트 및 노즐 조합에 대해 유량 보정이 켜져 있습니다.'
   Flow calibration not allowed for {}: '{}에는 유량 보정이 허용되지 않습니다'
   Flow type: '유량 유형'
+  "Flow: how much of the gear's feed the extruder takes.": '유량: 기어가 공급하는 양 중 익스트루더가 가져가는 비율.'
+  FlowGuard: 'FlowGuard'
+  FlowGuard tripped: 'FlowGuard 작동'
   Flowguard: 'Flowguard'
   'Flushing Filament...': '필라멘트 배출(플러싱) 중...'
   Flying Toasters: '날아다니는 토스터'
@@ -2392,6 +2399,7 @@ translations:
   Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.: '프린터에서 손을 떼세요. 배경 소음을 기준으로 튕김 신호를 판별하므로 팬의 일정한 소음이 벨트 진동으로 오인되지 않도록 합니다.'
   Hang on, we'll be right back!: '잠시만 기다려 주세요. 곧 돌아옵니다!'
   Happy Hare MMU: 'Happy Hare MMU'
+  Happy Hare's Spoolman mode is pull: 'Happy Hare의 Spoolman 모드가 pull입니다'
   Hardware: '하드웨어'
   Hardware Health: '하드웨어 상태'
   Hardware Keyboard: '하드웨어 키보드'
@@ -3258,6 +3266,7 @@ translations:
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : '플레이트에서 위쪽으로 높이를 측정하세요. 부풀어 오르거나 벌어짐 없이 모서리가 날카로운 지점이 적정 K 값입니다. 각 행은 높이 범위와 출력 중 프린터가 보고한 K 값입니다.'
   Measure your own: '직접 측정하기'
+  Measured: '측정값'
   Measured (shaper off): '측정값 (셰이퍼 꺼짐)'
   Measured by the HelixPrint plugin: 'HelixPrint 플러그인으로 측정됨'
   Measured filament diameter: '측정된 필라멘트 직경'
@@ -3351,6 +3360,7 @@ translations:
   Move speed multipliers: '이동 속도 배율'
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : '축을 스위치에서 멀리 이동한 후 QUERY_ENDSTOPS를 실행하세요. 여전히 TRIGGERED로 표시되면 핀 설정을 반전하거나 스위치를 교체하세요.'
+  Move the gear until the buffer rests on its spring: '버퍼가 스프링에 놓일 때까지 기어를 움직입니다'
   Move the printhead to the middle and the bed to the bottom by hand: '손으로 프린트헤드를 중앙으로, 베드를 맨 아래로 이동하세요'
   Move the printhead to the middle and the bed to the bottom by hand.: '손으로 프린트헤드를 중앙으로, 베드를 맨 아래로 이동하세요.'
   Move the toolhead end to end by hand to spread it.: '손으로 툴헤드를 끝에서 끝까지 왕복 이동시켜 도포하세요.'
@@ -3397,6 +3407,7 @@ translations:
   : '파트 쿨링 팬을 지정하면 MPC가 팬의 냉각 효과를 반영할 수 있습니다. Klipper가 재시작된 후 목표 온도에서 몇 분간 히터 보정이 진행됩니다.'
   Needs attention: '확인 필요'
   Needs repair from a web interface: '웹 인터페이스에서 복구 필요'
+  Needs sync feedback on, or an encoder: '동기화 피드백을 켜거나 엔코더가 필요합니다'
   Needs the {} package to switch spools: '스풀을 전환하려면 {} 패키지가 필요합니다'
   Needs you: '사용자 확인 필요'
   Needs you, about {}: '사용자 확인 필요 (약 {})'
@@ -3433,6 +3444,8 @@ translations:
   Next Zone: '다음 영역'
   Next Zone (~{} min): '다음 영역 (약 {}분)'
   Next Layer: '다음 레이어'
+  'Next load: #{}': '다음 로드: #{}'
+  'Next load: #{} ({}:{:02})': '다음 로드: #{} ({}:{:02})'
   'Next strip: {} higher': '다음 스트립: {} 더 높게'
   'Next strip: {} lower': '다음 스트립: {} 더 낮게'
   Next {} in {:.1f} mm: Next {} in {:.1f} mm
@@ -3894,6 +3907,7 @@ translations:
   Pause macro not configured: '일시정지 매크로가 구성되지 않음'
   Pause on Detection: '감지 시 일시정지'
   Pause the print first, then load, unload, or change filament: '먼저 출력을 일시정지한 후 필라멘트를 로드, 언로드 또는 교체하세요'
+  Pause the print on a clog or tangle: '막힘이나 엉킴 시 출력 일시 정지'
   Pause the print when a failure is seen (off = warn only): '실패가 감지되면 출력 일시정지 (끄기 = 경고만 표시)'
   Pause, resume, or stop the print: '출력 일시정지, 재개 또는 중지'
   Paused: '일시정지됨'
@@ -4401,6 +4415,7 @@ translations:
   Reinstall it afterwards by following {}.: '이후 {} 안내에 따라 다시 설치하세요.'
   Reinstall it afterwards.: '이후 다시 설치하세요.'
   Relative vibration: '상대 진동'
+  Release Buffer Spring: '버퍼 스프링 해제'
   Release all stepper motors. Position will be lost.: '모든 스테퍼 모터의 고정을 해제합니다. 현재 위치 정보가 초기화됩니다.'
   Release filament: '필라멘트 해제'
   Release or grip the filament by hand: '손으로 필라멘트를 놓거나 잡으세요'
@@ -5095,6 +5110,7 @@ translations:
   Spool: '스풀'
   'Spool #': '스풀 #'
   'Spool #{}': '스풀 #{}'
+  'Spool #{} goes to the next lane loaded': '스풀 #{}은(는) 다음에 로드되는 레인에 할당됩니다'
   Spool Info: '스풀 정보'
   Spool Not Found: '스풀을 찾을 수 없음'
   Spool Size: '스풀 크기'
@@ -5319,6 +5335,7 @@ translations:
   System is {}: '시스템 상태: {}'
   T0, T1, T2: 'T0, T1, T2'
   TANGLE: '엉킴'
+  TD {:.1f}: 'TD {:.1f}'
   TD-1 filament color detection: 'TD-1 필라멘트 색상 감지'
   TEMPERATURE SENSORS: '온도 센서'
   THEME COLORS: '테마 색상'
@@ -6451,6 +6468,7 @@ translations:
   Use DHCP: 'DHCP 사용'
   Use G10/G11 firmware retraction: 'G10/G11 펌웨어 리트랙션 사용'
   Use Hyperlapse: '하이퍼랩스 사용'
+  Use Measured Color: '측정한 색상 사용'
   Use New Address: '새 주소 사용'
   Use This Height: '이 높이 사용'
   Use Unload before Eject: '배출 전 언로드 사용'
@@ -7205,3 +7223,5 @@ translations:
   RUNNING: '실행 중'
   NOT AVAILABLE HERE: '여기에서 사용 불가'
   The plugin didn't say why.: '플러그인에서 사유를 보고하지 않았습니다.'
+  '• Below 100%: the extruder pulls less than the gear feeds.': '• 100% 미만: 익스트루더가 기어 공급량보다 적게 당깁니다.'
+  • It never means the nozzle over-extrudes.: '• 노즐 과압출을 뜻하지는 않습니다.'

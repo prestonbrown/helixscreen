@@ -61,14 +61,12 @@
                   width="100%" height="content" flex_flow="column" style_pad_all="0" style_pad_gap="0"
                   scrollable="false" hidden="true">
             <bind_flag_if_eq subject="buf_flow_help_open" flag="hidden" ref_value="0"/>
-            <text_small width="100%" text="Flow: what the extruder takes, against what the gate feeds." long_mode="wrap"/>
+            <text_small width="100%" text="Flow: how much of the gear's feed the extruder takes." long_mode="wrap"/>
             <text_tiny width="100%"
-                       text="• Below 100%: the extruder pulls less than the gate feeds." long_mode="wrap"
+                       text="• Below 100%: the extruder pulls less than the gear feeds." long_mode="wrap"
                        style_text_color="#text_muted"/>
             <text_tiny width="100%"
-                       text="• Above 100%: gear slip or spool drag." long_mode="wrap" style_text_color="#text_muted"/>
-            <text_tiny width="100%"
-                       text="• Neither means the nozzle over-extrudes." long_mode="wrap" style_text_color="#text_muted"/>
+                       text="• It never means the nozzle over-extrudes." long_mode="wrap" style_text_color="#text_muted"/>
           </lv_obj>
 
           <!-- ============ Unsupported system ============ -->

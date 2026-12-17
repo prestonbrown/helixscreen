@@ -549,6 +549,8 @@ translations:
   Assign Spool: Назначить катушку
   Assign a role to enable sensor monitoring: Назначьте роль для мониторинга датчика
   Assign a slot first: 'Сначала назначьте слот'
+  Assign to Next Load: 'Назначить следующей загрузке'
+  Assign to next load failed: 'Не удалось назначить следующей загрузке'
   Assigned Tool: Назначенный инструмент
   Assigned {}: 'Назначен {}'
   Assisted Retract: 'Ретракция с поддержкой'
@@ -921,6 +923,7 @@ translations:
   Cancel Print: Отменить печать
   Cancel Scheduled Pause: 'Отменить запланированную паузу'
   Cancel macro not configured: Макрос отмены не настроен
+  Cancel next load failed: 'Не удалось отменить следующую загрузку'
   Cancel print: 'Отменить печать'
   Cancel sent. The printer finishes its start sequence, then stops before printing.: 'Отмена отправлена. Принтер завершит стартовую последовательность и остановится до начала печати.'
   Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: '«Отмена» прекращает прослушивание; голова сначала закончит круг. Аварийная остановка остановит её сразу.'
@@ -1197,6 +1200,7 @@ translations:
   Clog Auto: 'Засор: авто'
   Clog Detection: Обнаружение засора
   Clog Manual: 'Засор: вручную'
+  Clog Settings: 'Настройки засора'
   Clog and flow health while printing: Засоры и поток во время печати
   Clog detection: Обнаружение засора
   Clog in head T{1}: Засор в головке T{1}
@@ -2286,6 +2290,9 @@ translations:
   Flow calibration is on for a filament and nozzle pair that does not allow it.: 'Калибровка потока включена для пары филамента и сопла, где она недоступна.'
   Flow calibration not allowed for {}: 'Калибровка потока недоступна: {}'
   Flow type: "Тип потока"
+  "Flow: how much of the gear's feed the extruder takes.": 'Поток: какую долю подачи шестерни забирает экструдер.'
+  FlowGuard: 'FlowGuard'
+  FlowGuard tripped: 'Сработал FlowGuard'
   Flowguard: Flowguard
   Flushing Filament...: Прочистка филамента...
   Flying Toasters: Летающие тостеры
@@ -2406,6 +2413,7 @@ translations:
   Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.: 'Не трогайте принтер. Каждый щипок оценивается на фоне этой тишины, поэтому ровный гул вентилятора никогда не примут за ремень.'
   Hang on, we'll be right back!: Подождите, мы скоро вернёмся!
   Happy Hare MMU: Happy Hare MMU
+  Happy Hare's Spoolman mode is pull: 'Режим Spoolman в Happy Hare: pull'
   Hardware: Оборудование
   Hardware Health: Состояние оборудования
   Hardware Keyboard: Аппаратная клавиатура
@@ -3286,6 +3294,7 @@ translations:
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Отсчитывайте высоту от стола. Острые углы без наплывов и пропусков означают верный K. Каждая строка - диапазон высот и K, который принтер сообщал во время его печати.
   Measure your own: 'Измерить свой'
+  Measured: 'Измерено'
   Measured (shaper off): Измерено (шейпер выключен)
   Measured by the HelixPrint plugin: 'Измерено плагином HelixPrint'
   Measured filament diameter: Измеренный диаметр филамента
@@ -3374,6 +3383,7 @@ translations:
   Move speed multipliers: 'Множители скорости перемещения'
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : Отведите ось от переключателя и выполните QUERY_ENDSTOPS. Если он всё ещё показывает TRIGGERED, инвертируйте пин или замените переключатель.
+  Move the gear until the buffer rests on its spring: 'Вращать шестерню, пока буфер не встанет на пружину'
   Move the printhead to the middle and the bed to the bottom by hand: "Вручную переместите печатающую головку в центр, а стол в самый низ"
   Move the printhead to the middle and the bed to the bottom by hand.: "Вручную переместите печатающую головку в центр, а стол в самый низ."
   Move the toolhead end to end by hand to spread it.: "Подвигайте головку вручную от края до края, чтобы распределить."
@@ -3421,6 +3431,7 @@ translations:
   : 'Указание вентилятора детали позволяет MPC учитывать его охлаждение. Klipper перезапустится, затем этот нагреватель будет откалиброван. Это займёт несколько минут при рабочей температуре.'
   Needs attention: Требует внимания
   Needs repair from a web interface: 'Требуется восстановление через веб-интерфейс'
+  Needs sync feedback on, or an encoder: 'Нужна включённая обратная связь синхронизации или энкодер'
   Needs the {} package to switch spools: 'Для смены катушки нужен плагин {}'
   Needs you: "Нужны вы"
   "Needs you, about {}": "Нужны вы, около {}"
@@ -3457,6 +3468,8 @@ translations:
   Next Zone: "Следующая зона"
   Next Zone (~{} min): "След. зона (~{} мин)"
   Next Layer: 'Следующий слой'
+  'Next load: #{}': 'Следующая загрузка: #{}'
+  'Next load: #{} ({}:{:02})': 'Следующая загрузка: #{} ({}:{:02})'
   'Next strip: {} higher': 'Следующая полоска: на {} выше'
   'Next strip: {} lower': 'Следующая полоска: на {} ниже'
   Next {} in {:.1f} mm: "Далее {} через {:.1f} mm"
@@ -3921,6 +3934,7 @@ translations:
   Pause macro not configured: Макрос паузы не настроен
   Pause on Detection: Пауза при обнаружении
   Pause the print first, then load, unload, or change filament: Сначала приостановите печать, затем загружайте, выгружайте или меняйте филамент
+  Pause the print on a clog or tangle: 'Приостанавливать печать при засоре или спутывании'
   Pause the print when a failure is seen (off = warn only): Приостанавливает печать при обнаружении сбоя (выкл. = только предупреждать)
   Pause, resume, or stop the print: Пауза, продолжение или остановка
   Paused: Приостановлено
@@ -4428,6 +4442,7 @@ translations:
   Relative vibration: Относительная вибрация
   Refresh Spoolman: 'Обновить Spoolman'
   Reheating...: Разогрев...
+  Release Buffer Spring: 'Отпустить пружину буфера'
   Release all stepper motors. Position will be lost.: Отпустить все шаговые моторы. Позиция будет потеряна.
   Release filament: Отпустить филамент
   Release or grip the filament by hand: Отпустите или зажмите филамент вручную
@@ -5123,6 +5138,7 @@ translations:
   Spool: Катушка
   'Spool #': Катушка №
   'Spool #{}': 'Катушка #{}'
+  'Spool #{} goes to the next lane loaded': 'Катушка #{} будет назначена следующему загруженному каналу'
   Spool Info: Информация о катушке
   Spool Not Found: 'Катушка не найдена'
   Spool Size: Размер катушки
@@ -5351,6 +5367,7 @@ translations:
   System is {}: 'Состояние системы: {}'
   T0, T1, T2: 'T0, T1, T2'
   TANGLE: СПУТЫВАНИЕ
+  TD {:.1f}: 'TD {:.1f}'
   TD-1 filament color detection: Определение цвета филамента TD-1
   TEMPERATURE SENSORS: ДАТЧИКИ ТЕМПЕРАТУРЫ
   THEME COLORS: ЦВЕТА ТЕМЫ
@@ -6485,6 +6502,7 @@ translations:
   Use DHCP: 'Использовать DHCP'
   Use G10/G11 firmware retraction: Использовать аппаратный ретракт G10/G11
   Use Hyperlapse: 'Гиперлапс'
+  Use Measured Color: 'Использовать измеренный цвет'
   Use New Address: 'Использовать новый адрес'
   Use This Height: "Использовать эту высоту"
   Use Unload before Eject: 'Используйте «Выгрузить» перед «Извлечь»'
@@ -7266,3 +7284,5 @@ translations:
   RUNNING: "РАБОТАЕТ"
   NOT AVAILABLE HERE: "ЗДЕСЬ НЕДОСТУПНО"
   The plugin didn't say why.: "Плагин не указал причину."
+  '• Below 100%: the extruder pulls less than the gear feeds.': '• Ниже 100%: экструдер тянет меньше, чем подаёт шестерня.'
+  • It never means the nozzle over-extrudes.: '• Это никогда не означает переэкструзию сопла.'

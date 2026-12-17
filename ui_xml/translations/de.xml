@@ -510,6 +510,8 @@
   <translation tag="Assign Spool" de="Spule zuweisen"/>
   <translation tag="Assign a role to enable sensor monitoring" de="Rolle zuweisen, um Sensorüberwachung zu aktivieren"/>
   <translation tag="Assign a slot first" de="Zuerst einen Slot zuweisen"/>
+  <translation tag="Assign to Next Load" de="Der nächsten Ladung zuweisen"/>
+  <translation tag="Assign to next load failed" de="Zuweisung zur nächsten Ladung fehlgeschlagen"/>
   <translation tag="Assigned Tool" de="Zugewiesenes Werkzeug"/>
   <translation tag="Assigned {}" de="Zugewiesen {}"/>
   <translation tag="Assisted Retract" de="Unterstützter Einzug"/>
@@ -881,6 +883,7 @@
   <translation tag="Cancel Print" de="Druck abbrechen"/>
   <translation tag="Cancel Scheduled Pause" de="Geplante Pause abbrechen"/>
   <translation tag="Cancel macro not configured" de="Abbruch-Makro nicht konfiguriert"/>
+  <translation tag="Cancel next load failed" de="Abbrechen der nächsten Ladung fehlgeschlagen"/>
   <translation tag="Cancel print" de="Druck abbrechen"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." de="Abbruch gesendet. Der Drucker beendet seine Startsequenz und hält dann vor dem Drucken an."/>
   <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." de="Abbrechen beendet das Zuhören; der Druckkopf fährt seine Runde noch zu Ende. Der Not-Aus stoppt ihn sofort."/>
@@ -1143,6 +1146,7 @@
   <translation tag="Clog Auto" de="Verstopfung Automatisch"/>
   <translation tag="Clog Detection" de="Verstopfungserkennung"/>
   <translation tag="Clog Manual" de="Verstopfung Manuell"/>
+  <translation tag="Clog Settings" de="Verstopfungseinstellungen"/>
   <translation tag="Clog and flow health while printing" de="Verstopfung und Fluss beim Drucken"/>
   <translation tag="Clog detection" de="Verstopfungserkennung"/>
   <translation tag="Clog in head T{1}" de="Verstopfung in Kopf T{1}"/>
@@ -2172,6 +2176,9 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." de="Flusskalibrierung ist für eine Kombination aus Filament und Düse aktiv, die sie nicht erlaubt."/>
   <translation tag="Flow calibration not allowed for {}" de="Flusskalibrierung für {} nicht erlaubt"/>
   <translation tag="Flow type" de="Durchflusstyp"/>
+  <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." de="Fluss: wie viel des Zahnradvorschubs der Extruder abnimmt."/>
+  <translation tag="FlowGuard" de="FlowGuard"/>
+  <translation tag="FlowGuard tripped" de="FlowGuard ausgelöst"/>
   <translation tag="Flowguard" de="Flowguard"/>
   <translation tag="Flushing Filament..." de="Filament spülen..."/>
   <translation tag="Flying Toasters" de="Flying Toasters"/>
@@ -2290,6 +2297,7 @@
   <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." de="Nicht den Drucker berühren. Jedes Zupfen wird an dieser Ruhe gemessen, damit das gleichmäßige Brummen eines Lüfters nie als Riemen gewertet wird."/>
   <translation tag="Hang on, we&apos;ll be right back!" de="Einen Moment, wir sind gleich wieder da!"/>
   <translation tag="Happy Hare MMU" de="Happy Hare MMU"/>
+  <translation tag="Happy Hare&apos;s Spoolman mode is pull" de="Der Spoolman-Modus von Happy Hare ist „pull“"/>
   <translation tag="Hardware" de="Hardware"/>
   <translation tag="Hardware Health" de="Hardware-Zustand"/>
   <translation tag="Hardware Keyboard" de="Hardware-Tastatur"/>
@@ -3146,6 +3154,7 @@
   <translation tag="Measure this zone first" de="Erst diese Zone messen"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." de="Von der Platte aus messen. Scharfe Ecken ohne Wulst und ohne Lücke zeigen das richtige K. Jede Zeile ist ein Höhenbereich mit dem K, das der Drucker dabei gemeldet hat."/>
   <translation tag="Measure your own" de="Selbst messen"/>
+  <translation tag="Measured" de="Gemessen"/>
   <translation tag="Measured (shaper off)" de="Gemessen (Shaper aus)"/>
   <translation tag="Measured by the HelixPrint plugin" de="Vom HelixPrint-Plugin gemessen"/>
   <translation tag="Measured filament diameter" de="Gemessener Filamentdurchmesser"/>
@@ -3237,6 +3246,7 @@
   <translation tag="Move selector" de="Selektor bewegen"/>
   <translation tag="Move speed multipliers" de="Multiplikatoren der Verfahrgeschwindigkeit"/>
   <translation tag="Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch." de="Achse vom Schalter wegfahren und QUERY_ENDSTOPS ausführen. Wenn er weiterhin TRIGGERED meldet, den Pin invertieren oder den Schalter ersetzen."/>
+  <translation tag="Move the gear until the buffer rests on its spring" de="Zahnrad bewegen, bis der Puffer auf seiner Feder ruht"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand" de="Bewegen Sie den Werkzeugkopf von Hand in die Mitte und das Heizbett ganz nach unten"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." de="Bewegen Sie den Werkzeugkopf von Hand in die Mitte und das Heizbett ganz nach unten."/>
   <translation tag="Move the toolhead end to end by hand to spread it." de="Werkzeugkopf von Hand hin und her bewegen, um es zu verteilen."/>
@@ -3284,6 +3294,7 @@
   <translation tag="Needs attention" de="Erfordert Aufmerksamkeit"/>
   <translation tag="Needs file analysis, which isn&apos;t running." de="Benötigt die Dateianalyse, die nicht läuft."/>
   <translation tag="Needs repair from a web interface" de="Muss über eine Weboberfläche repariert werden"/>
+  <translation tag="Needs sync feedback on, or an encoder" de="Benötigt eingeschaltete Synchronisationsrückmeldung oder einen Encoder"/>
   <translation tag="Needs the {} package to switch spools" de="Benötigt das Plugin {} für den Spulenwechsel"/>
   <translation tag="Needs you" de="Braucht Sie"/>
   <translation tag="Needs you, about {}" de="Braucht dich, etwa {}"/>
@@ -3322,6 +3333,8 @@
   <translation tag="Next Layer" de="Nächste Schicht"/>
   <translation tag="Next Zone" de="Nächste Zone"/>
   <translation tag="Next Zone (~{} min)" de="Nächste (~{} Min)"/>
+  <translation tag="Next load: #{}" de="Nächste Ladung: #{}"/>
+  <translation tag="Next load: #{} ({}:{:02})" de="Nächste Ladung: #{} ({}:{:02})"/>
   <translation tag="Next strip: {} higher" de="Nächster Streifen: {} höher"/>
   <translation tag="Next strip: {} lower" de="Nächster Streifen: {} tiefer"/>
   <translation tag="Next {} in {:.1f} mm" de="Als Nächstes {} in {:.1f} mm"/>
@@ -3777,6 +3790,7 @@
   <translation tag="Pause macro not configured" de="Pause-Makro nicht konfiguriert"/>
   <translation tag="Pause on Detection" de="Bei Erkennung pausieren"/>
   <translation tag="Pause the print first, then load, unload, or change filament" de="Pausieren Sie zuerst den Druck, um Filament zu laden, zu entladen oder zu wechseln"/>
+  <translation tag="Pause the print on a clog or tangle" de="Druck bei Verstopfung oder Verwicklung pausieren"/>
   <translation tag="Pause the print when a failure is seen (off = warn only)" de="Pausiert den Druck, wenn ein Fehler erkannt wird (aus = nur warnen)"/>
   <translation tag="Pause, resume, or stop the print" de="Druck pausieren, fortsetzen, stoppen"/>
   <translation tag="Paused" de="Pausiert"/>
@@ -4280,6 +4294,7 @@
   <translation tag="Reinstall it afterwards by following {}." de="Installiere es danach erneut, indem du {} folgst."/>
   <translation tag="Reinstall it afterwards." de="Installiere es danach erneut."/>
   <translation tag="Relative vibration" de="Relative Vibration"/>
+  <translation tag="Release Buffer Spring" de="Pufferfeder entlasten"/>
   <translation tag="Release all stepper motors. Position will be lost." de="Alle Schrittmotoren freigeben. Position geht verloren."/>
   <translation tag="Release filament" de="Filament freigeben"/>
   <translation tag="Release or grip the filament by hand" de="Filament von Hand freigeben oder greifen"/>
@@ -4962,6 +4977,7 @@
   <translation tag="Spool" de="Spule"/>
   <translation tag="Spool #" de="Spule #"/>
   <translation tag="Spool #{}" de="Spule #{}"/>
+  <translation tag="Spool #{} goes to the next lane loaded" de="Spule #{} geht an die nächste geladene Spur"/>
   <translation tag="Spool Info" de="Spuleninfo"/>
   <translation tag="Spool Not Found" de="Spule nicht gefunden"/>
   <translation tag="Spool Size" de="Spulengröße"/>
@@ -5183,6 +5199,7 @@
   <translation tag="System is {}" de="System ist {}"/>
   <translation tag="T0, T1, T2" de="T0, T1, T2"/>
   <translation tag="TANGLE" de="VERWICKLUNG"/>
+  <translation tag="TD {:.1f}" de="TD {:.1f}"/>
   <translation tag="TD-1 filament color detection" de="TD-1-Filamentfarberkennung"/>
   <translation tag="TEMPERATURE SENSORS" de="TEMPERATURSENSOREN"/>
   <translation tag="THEME COLORS" de="THEMENFARBEN"/>
@@ -6244,6 +6261,7 @@
   <translation tag="Use DHCP" de="DHCP verwenden"/>
   <translation tag="Use G10/G11 firmware retraction" de="G10/G11-Firmware-Retraktion verwenden"/>
   <translation tag="Use Hyperlapse" de="Hyperlapse nutzen"/>
+  <translation tag="Use Measured Color" de="Gemessene Farbe verwenden"/>
   <translation tag="Use New Address" de="Neue Adresse verwenden"/>
   <translation tag="Use Scan" de="Scan verwenden"/>
   <translation tag="Use This Height" de="Diese Höhe verwenden"/>
@@ -6991,4 +7009,6 @@
   <translation tag="{}:{:02} elapsed" de="{}:{:02} vergangen"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" de="{}×{} Punkte · gespeichert als „{}“"/>
   <translation tag="~{:.1f} Hz / turn" de="~{:.1f} Hz / Umdrehung"/>
+  <translation tag="• Below 100%: the extruder pulls less than the gear feeds." de="• Unter 100 %: Der Extruder zieht weniger, als das Zahnrad vorschiebt."/>
+  <translation tag="• It never means the nozzle over-extrudes." de="• Es bedeutet nie, dass die Düse überextrudiert."/>
 </translations>

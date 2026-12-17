@@ -510,6 +510,8 @@
   <translation tag="Assign Spool" ja="スプールを割り当て"/>
   <translation tag="Assign a role to enable sensor monitoring" ja="センサー監視を有効にするには役割を割り当ててください"/>
   <translation tag="Assign a slot first" ja="先にスロットを割り当ててください"/>
+  <translation tag="Assign to Next Load" ja="次の装填に割り当て"/>
+  <translation tag="Assign to next load failed" ja="次の装填への割り当てに失敗しました"/>
   <translation tag="Assigned Tool" ja="割り当てツール"/>
   <translation tag="Assigned {}" ja="割り当て {}"/>
   <translation tag="Assisted Retract" ja="アシスト付き引き戻し"/>
@@ -881,6 +883,7 @@
   <translation tag="Cancel Print" ja="印刷をキャンセル"/>
   <translation tag="Cancel Scheduled Pause" ja="予約した一時停止を取り消す"/>
   <translation tag="Cancel macro not configured" ja="キャンセルマクロが未設定です"/>
+  <translation tag="Cancel next load failed" ja="次の装填の取り消しに失敗しました"/>
   <translation tag="Cancel print" ja="印刷をキャンセル"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." ja="キャンセルを送信しました。プリンターは開始シーケンスを終えてから、印刷前に停止します。"/>
   <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." ja="キャンセルすると聞き取りを止めますが、ヘッドは一周を終えるまで動きます。緊急停止ならすぐに止まります。"/>
@@ -1143,6 +1146,7 @@
   <translation tag="Clog Auto" ja="詰まり: 自動"/>
   <translation tag="Clog Detection" ja="詰まり検出"/>
   <translation tag="Clog Manual" ja="詰まり: 手動"/>
+  <translation tag="Clog Settings" ja="詰まり設定"/>
   <translation tag="Clog and flow health while printing" ja="印刷中の詰まりとフローの状態"/>
   <translation tag="Clog detection" ja="詰まり検出"/>
   <translation tag="Clog in head T{1}" ja="ヘッド T{1} の詰まり"/>
@@ -2172,6 +2176,9 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." ja="対応していないフィラメントとノズルの組み合わせでフローキャリブレーションがオンになっています。"/>
   <translation tag="Flow calibration not allowed for {}" ja="{} はフローキャリブレーションできません"/>
   <translation tag="Flow type" ja="フロータイプ"/>
+  <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." ja="フロー: ギアの送り量のうちエクストルーダーが引き込む割合。"/>
+  <translation tag="FlowGuard" ja="FlowGuard"/>
+  <translation tag="FlowGuard tripped" ja="FlowGuard 作動"/>
   <translation tag="Flowguard" ja="フローガード"/>
   <translation tag="Flushing Filament..." ja="フィラメントをフラッシュ中..."/>
   <translation tag="Flying Toasters" ja="フライングトースター"/>
@@ -2290,6 +2297,7 @@
   <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." ja="プリンターに触れないでください。弾くたびにこの静けさと比べて判定するので、ファンの一定のうなりがベルトと誤認されることはありません。"/>
   <translation tag="Hang on, we&apos;ll be right back!" ja="しばらくお待ちください。すぐに戻ります！"/>
   <translation tag="Happy Hare MMU" ja="Happy Hare MMU"/>
+  <translation tag="Happy Hare&apos;s Spoolman mode is pull" ja="Happy Hare の Spoolman モードが pull です"/>
   <translation tag="Hardware" ja="ハードウェア"/>
   <translation tag="Hardware Health" ja="ハードウェア状態"/>
   <translation tag="Hardware Keyboard" ja="ハードウェアキーボード"/>
@@ -3146,6 +3154,7 @@
   <translation tag="Measure this zone first" ja="まずこのゾーンを測定"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." ja="ベッドから高さを測ってください。膨らみもすき間もないきれいな角が正しいKです。各行は高さの範囲と、その印刷中にプリンターが報告したKです。"/>
   <translation tag="Measure your own" ja="自分で測定"/>
+  <translation tag="Measured" ja="測定値"/>
   <translation tag="Measured (shaper off)" ja="測定値（シェーパーオフ時）"/>
   <translation tag="Measured by the HelixPrint plugin" ja="HelixPrintプラグインによる測定"/>
   <translation tag="Measured filament diameter" ja="測定したフィラメント直径"/>
@@ -3237,6 +3246,7 @@
   <translation tag="Move selector" ja="セレクターを移動"/>
   <translation tag="Move speed multipliers" ja="移動速度の倍率"/>
   <translation tag="Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch." ja="軸をスイッチから離して QUERY_ENDSTOPS を実行してください。それでも TRIGGERED の場合は、ピンを反転するかスイッチを交換してください。"/>
+  <translation tag="Move the gear until the buffer rests on its spring" ja="バッファーがばねで静止するまでギアを動かす"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand" ja="手でツールヘッドを中央に、ベッドを一番下に動かします"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." ja="手でツールヘッドを中央に、ベッドを一番下に動かしてください。"/>
   <translation tag="Move the toolhead end to end by hand to spread it." ja="ツールヘッドを手で端から端まで動かしてなじませます。"/>
@@ -3284,6 +3294,7 @@
   <translation tag="Needs attention" ja="対応が必要"/>
   <translation tag="Needs file analysis, which isn&apos;t running." ja="ファイル解析が必要ですが、実行されていません。"/>
   <translation tag="Needs repair from a web interface" ja="Webインターフェースからの修復が必要です"/>
+  <translation tag="Needs sync feedback on, or an encoder" ja="同期フィードバックの有効化かエンコーダーが必要です"/>
   <translation tag="Needs the {} package to switch spools" ja="スプール切り替えには {} プラグインが必要です"/>
   <translation tag="Needs you" ja="操作が必要"/>
   <translation tag="Needs you, about {}" ja="操作が必要、約 {}"/>
@@ -3322,6 +3333,8 @@
   <translation tag="Next Layer" ja="次のレイヤー"/>
   <translation tag="Next Zone" ja="次のゾーン"/>
   <translation tag="Next Zone (~{} min)" ja="次のゾーン(約{}分)"/>
+  <translation tag="Next load: #{}" ja="次の装填: #{}"/>
+  <translation tag="Next load: #{} ({}:{:02})" ja="次の装填: #{} ({}:{:02})"/>
   <translation tag="Next strip: {} higher" ja="次のストリップ: {} 高く"/>
   <translation tag="Next strip: {} lower" ja="次のストリップ: {} 低く"/>
   <translation tag="Next {} in {:.1f} mm" ja="次は {}、{:.1f} mm 先"/>
@@ -3777,6 +3790,7 @@
   <translation tag="Pause macro not configured" ja="一時停止マクロが未設定です"/>
   <translation tag="Pause on Detection" ja="検出時に一時停止"/>
   <translation tag="Pause the print first, then load, unload, or change filament" ja="先に印刷を一時停止してから、装填・排出・フィラメント交換を行ってください"/>
+  <translation tag="Pause the print on a clog or tangle" ja="詰まりや絡みで印刷を一時停止"/>
   <translation tag="Pause the print when a failure is seen (off = warn only)" ja="失敗を検出したら印刷を一時停止します（オフ = 警告のみ）"/>
   <translation tag="Pause, resume, or stop the print" ja="印刷の一時停止、再開、停止"/>
   <translation tag="Paused" ja="一時停止"/>
@@ -4280,6 +4294,7 @@
   <translation tag="Reinstall it afterwards by following {}." ja="更新後に {} の手順で再インストールしてください。"/>
   <translation tag="Reinstall it afterwards." ja="更新後に再インストールしてください。"/>
   <translation tag="Relative vibration" ja="相対振動"/>
+  <translation tag="Release Buffer Spring" ja="バッファーのばねを解放"/>
   <translation tag="Release all stepper motors. Position will be lost." ja="すべてのステッピングモーターを解放します。位置情報は失われます。"/>
   <translation tag="Release filament" ja="フィラメントを解放"/>
   <translation tag="Release or grip the filament by hand" ja="手でフィラメントを解放または把持"/>
@@ -4962,6 +4977,7 @@
   <translation tag="Spool" ja="スプール"/>
   <translation tag="Spool #" ja="スプール #"/>
   <translation tag="Spool #{}" ja="スプール #{}"/>
+  <translation tag="Spool #{} goes to the next lane loaded" ja="スプール #{} は次に装填されるレーンに割り当てられます"/>
   <translation tag="Spool Info" ja="スプール情報"/>
   <translation tag="Spool Not Found" ja="スプールが見つかりません"/>
   <translation tag="Spool Size" ja="スプールサイズ"/>
@@ -5183,6 +5199,7 @@
   <translation tag="System is {}" ja="システムの状態: {}"/>
   <translation tag="T0, T1, T2" ja="T0, T1, T2"/>
   <translation tag="TANGLE" ja="絡み"/>
+  <translation tag="TD {:.1f}" ja="TD {:.1f}"/>
   <translation tag="TD-1 filament color detection" ja="TD-1 フィラメント色検出"/>
   <translation tag="TEMPERATURE SENSORS" ja="温度センサー"/>
   <translation tag="THEME COLORS" ja="テーマカラー"/>
@@ -6244,6 +6261,7 @@
   <translation tag="Use DHCP" ja="DHCPを使用"/>
   <translation tag="Use G10/G11 firmware retraction" ja="G10/G11 ファームウェアリトラクションを使用"/>
   <translation tag="Use Hyperlapse" ja="ハイパーラプスを使う"/>
+  <translation tag="Use Measured Color" ja="測定した色を使用"/>
   <translation tag="Use New Address" ja="新しいアドレスを使用"/>
   <translation tag="Use Scan" ja="スキャンを使用"/>
   <translation tag="Use This Height" ja="この高さを使用"/>
@@ -6991,4 +7009,6 @@
   <translation tag="{}:{:02} elapsed" ja="経過 {}:{:02}"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" ja="{}×{} 点 · 「{}」として保存"/>
   <translation tag="~{:.1f} Hz / turn" ja="約{:.1f} Hz / 回転"/>
+  <translation tag="• Below 100%: the extruder pulls less than the gear feeds." ja="• 100% 未満: エクストルーダーの引き込みがギアの送りより少ない。"/>
+  <translation tag="• It never means the nozzle over-extrudes." ja="• ノズルの過剰押出を意味することはありません。"/>
 </translations>

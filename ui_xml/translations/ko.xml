@@ -510,6 +510,8 @@
   <translation tag="Assign Spool" ko="스풀 할당"/>
   <translation tag="Assign a role to enable sensor monitoring" ko="센서 모니터링을 활성화하려면 역할을 할당하세요"/>
   <translation tag="Assign a slot first" ko="먼저 슬롯을 할당하세요"/>
+  <translation tag="Assign to Next Load" ko="다음 로드에 할당"/>
+  <translation tag="Assign to next load failed" ko="다음 로드 할당 실패"/>
   <translation tag="Assigned Tool" ko="할당된 툴"/>
   <translation tag="Assigned {}" ko="{} 할당됨"/>
   <translation tag="Assisted Retract" ko="보조 리트랙션"/>
@@ -881,6 +883,7 @@
   <translation tag="Cancel Print" ko="출력 취소"/>
   <translation tag="Cancel Scheduled Pause" ko="예약된 일시정지 취소"/>
   <translation tag="Cancel macro not configured" ko="취소 매크로가 설정되지 않음"/>
+  <translation tag="Cancel next load failed" ko="다음 로드 취소 실패"/>
   <translation tag="Cancel print" ko="출력 취소"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." ko="취소 명령이 전송되었습니다. 프린터가 시작 시퀀스를 마친 후 출력을 시작하지 않고 정지합니다."/>
   <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." ko="취소를 누르면 측정을 중단하고 툴헤드가 현재 구간을 마친 후 정지합니다. 비상 정지(E-stop)는 즉시 정지합니다."/>
@@ -1143,6 +1146,7 @@
   <translation tag="Clog Auto" ko="자동 막힘 감지"/>
   <translation tag="Clog Detection" ko="막힘 감지"/>
   <translation tag="Clog Manual" ko="수동 막힘 감지"/>
+  <translation tag="Clog Settings" ko="막힘 설정"/>
   <translation tag="Clog and flow health while printing" ko="출력 중 막힘 및 흐름 상태"/>
   <translation tag="Clog detection" ko="막힘 감지"/>
   <translation tag="Clog in head T{1}" ko="헤드 T{1} 막힘"/>
@@ -2172,6 +2176,9 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." ko="유량 보정이 허용되지 않는 필라멘트 및 노즐 조합에 대해 유량 보정이 켜져 있습니다."/>
   <translation tag="Flow calibration not allowed for {}" ko="{}에는 유량 보정이 허용되지 않습니다"/>
   <translation tag="Flow type" ko="유량 유형"/>
+  <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." ko="유량: 기어가 공급하는 양 중 익스트루더가 가져가는 비율."/>
+  <translation tag="FlowGuard" ko="FlowGuard"/>
+  <translation tag="FlowGuard tripped" ko="FlowGuard 작동"/>
   <translation tag="Flowguard" ko="Flowguard"/>
   <translation tag="Flushing Filament..." ko="필라멘트 배출(플러싱) 중..."/>
   <translation tag="Flying Toasters" ko="날아다니는 토스터"/>
@@ -2290,6 +2297,7 @@
   <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." ko="프린터에서 손을 떼세요. 배경 소음을 기준으로 튕김 신호를 판별하므로 팬의 일정한 소음이 벨트 진동으로 오인되지 않도록 합니다."/>
   <translation tag="Hang on, we&apos;ll be right back!" ko="잠시만 기다려 주세요. 곧 돌아옵니다!"/>
   <translation tag="Happy Hare MMU" ko="Happy Hare MMU"/>
+  <translation tag="Happy Hare&apos;s Spoolman mode is pull" ko="Happy Hare의 Spoolman 모드가 pull입니다"/>
   <translation tag="Hardware" ko="하드웨어"/>
   <translation tag="Hardware Health" ko="하드웨어 상태"/>
   <translation tag="Hardware Keyboard" ko="하드웨어 키보드"/>
@@ -3146,6 +3154,7 @@
   <translation tag="Measure this zone first" ko="이 영역을 먼저 측정하세요"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." ko="플레이트에서 위쪽으로 높이를 측정하세요. 부풀어 오르거나 벌어짐 없이 모서리가 날카로운 지점이 적정 K 값입니다. 각 행은 높이 범위와 출력 중 프린터가 보고한 K 값입니다."/>
   <translation tag="Measure your own" ko="직접 측정하기"/>
+  <translation tag="Measured" ko="측정값"/>
   <translation tag="Measured (shaper off)" ko="측정값 (셰이퍼 꺼짐)"/>
   <translation tag="Measured by the HelixPrint plugin" ko="HelixPrint 플러그인으로 측정됨"/>
   <translation tag="Measured filament diameter" ko="측정된 필라멘트 직경"/>
@@ -3237,6 +3246,7 @@
   <translation tag="Move selector" ko="셀렉터 이동"/>
   <translation tag="Move speed multipliers" ko="이동 속도 배율"/>
   <translation tag="Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch." ko="축을 스위치에서 멀리 이동한 후 QUERY_ENDSTOPS를 실행하세요. 여전히 TRIGGERED로 표시되면 핀 설정을 반전하거나 스위치를 교체하세요."/>
+  <translation tag="Move the gear until the buffer rests on its spring" ko="버퍼가 스프링에 놓일 때까지 기어를 움직입니다"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand" ko="손으로 프린트헤드를 중앙으로, 베드를 맨 아래로 이동하세요"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." ko="손으로 프린트헤드를 중앙으로, 베드를 맨 아래로 이동하세요."/>
   <translation tag="Move the toolhead end to end by hand to spread it." ko="손으로 툴헤드를 끝에서 끝까지 왕복 이동시켜 도포하세요."/>
@@ -3284,6 +3294,7 @@
   <translation tag="Needs attention" ko="확인 필요"/>
   <translation tag="Needs file analysis, which isn&apos;t running." ko="파일 분석 기능이 필요하지만 현재 실행 중이 아닙니다."/>
   <translation tag="Needs repair from a web interface" ko="웹 인터페이스에서 복구 필요"/>
+  <translation tag="Needs sync feedback on, or an encoder" ko="동기화 피드백을 켜거나 엔코더가 필요합니다"/>
   <translation tag="Needs the {} package to switch spools" ko="스풀을 전환하려면 {} 패키지가 필요합니다"/>
   <translation tag="Needs you" ko="사용자 확인 필요"/>
   <translation tag="Needs you, about {}" ko="사용자 확인 필요 (약 {})"/>
@@ -3322,6 +3333,8 @@
   <translation tag="Next Layer" ko="다음 레이어"/>
   <translation tag="Next Zone" ko="다음 영역"/>
   <translation tag="Next Zone (~{} min)" ko="다음 영역 (약 {}분)"/>
+  <translation tag="Next load: #{}" ko="다음 로드: #{}"/>
+  <translation tag="Next load: #{} ({}:{:02})" ko="다음 로드: #{} ({}:{:02})"/>
   <translation tag="Next strip: {} higher" ko="다음 스트립: {} 더 높게"/>
   <translation tag="Next strip: {} lower" ko="다음 스트립: {} 더 낮게"/>
   <translation tag="Next {} in {:.1f} mm" ko="Next {} in {:.1f} mm"/>
@@ -3777,6 +3790,7 @@
   <translation tag="Pause macro not configured" ko="일시정지 매크로가 구성되지 않음"/>
   <translation tag="Pause on Detection" ko="감지 시 일시정지"/>
   <translation tag="Pause the print first, then load, unload, or change filament" ko="먼저 출력을 일시정지한 후 필라멘트를 로드, 언로드 또는 교체하세요"/>
+  <translation tag="Pause the print on a clog or tangle" ko="막힘이나 엉킴 시 출력 일시 정지"/>
   <translation tag="Pause the print when a failure is seen (off = warn only)" ko="실패가 감지되면 출력 일시정지 (끄기 = 경고만 표시)"/>
   <translation tag="Pause, resume, or stop the print" ko="출력 일시정지, 재개 또는 중지"/>
   <translation tag="Paused" ko="일시정지됨"/>
@@ -4280,6 +4294,7 @@
   <translation tag="Reinstall it afterwards by following {}." ko="이후 {} 안내에 따라 다시 설치하세요."/>
   <translation tag="Reinstall it afterwards." ko="이후 다시 설치하세요."/>
   <translation tag="Relative vibration" ko="상대 진동"/>
+  <translation tag="Release Buffer Spring" ko="버퍼 스프링 해제"/>
   <translation tag="Release all stepper motors. Position will be lost." ko="모든 스테퍼 모터의 고정을 해제합니다. 현재 위치 정보가 초기화됩니다."/>
   <translation tag="Release filament" ko="필라멘트 해제"/>
   <translation tag="Release or grip the filament by hand" ko="손으로 필라멘트를 놓거나 잡으세요"/>
@@ -4962,6 +4977,7 @@
   <translation tag="Spool" ko="스풀"/>
   <translation tag="Spool #" ko="스풀 #"/>
   <translation tag="Spool #{}" ko="스풀 #{}"/>
+  <translation tag="Spool #{} goes to the next lane loaded" ko="스풀 #{}은(는) 다음에 로드되는 레인에 할당됩니다"/>
   <translation tag="Spool Info" ko="스풀 정보"/>
   <translation tag="Spool Not Found" ko="스풀을 찾을 수 없음"/>
   <translation tag="Spool Size" ko="스풀 크기"/>
@@ -5183,6 +5199,7 @@
   <translation tag="System is {}" ko="시스템 상태: {}"/>
   <translation tag="T0, T1, T2" ko="T0, T1, T2"/>
   <translation tag="TANGLE" ko="엉킴"/>
+  <translation tag="TD {:.1f}" ko="TD {:.1f}"/>
   <translation tag="TD-1 filament color detection" ko="TD-1 필라멘트 색상 감지"/>
   <translation tag="TEMPERATURE SENSORS" ko="온도 센서"/>
   <translation tag="THEME COLORS" ko="테마 색상"/>
@@ -6244,6 +6261,7 @@
   <translation tag="Use DHCP" ko="DHCP 사용"/>
   <translation tag="Use G10/G11 firmware retraction" ko="G10/G11 펌웨어 리트랙션 사용"/>
   <translation tag="Use Hyperlapse" ko="하이퍼랩스 사용"/>
+  <translation tag="Use Measured Color" ko="측정한 색상 사용"/>
   <translation tag="Use New Address" ko="새 주소 사용"/>
   <translation tag="Use Scan" ko="스캔 사용"/>
   <translation tag="Use This Height" ko="이 높이 사용"/>
@@ -6991,4 +7009,6 @@
   <translation tag="{}:{:02} elapsed" ko="{}:{:02} 경과"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" ko="{}×{}개 지점 · &quot;{}&quot;(으)로 저장됨"/>
   <translation tag="~{:.1f} Hz / turn" ko="~{:.1f} Hz / turn"/>
+  <translation tag="• Below 100%: the extruder pulls less than the gear feeds." ko="• 100% 미만: 익스트루더가 기어 공급량보다 적게 당깁니다."/>
+  <translation tag="• It never means the nozzle over-extrudes." ko="• 노즐 과압출을 뜻하지는 않습니다."/>
 </translations>
