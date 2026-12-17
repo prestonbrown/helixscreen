@@ -29,13 +29,11 @@ setup() {
     log_success() { echo "OK: $*"; }
 }
 
-# ---------------------------------------------------------------------------
 # The app's cache root (compile-time branch — gated statically)
 #
 # board_cache_candidates() is unit tested in tests/unit/test_cache_dir.cpp; these
 # greps pin the same rung order in the source, and the runtime behaviour is
 # verified on the device by the "[CacheDir] Cache dir (k2)" log line.
-# ---------------------------------------------------------------------------
 
 @test "K2 cache branch prefers /mnt/UDISK over the root overlay" {
     local branch
@@ -65,9 +63,7 @@ setup() {
     refute_grep 'case board::Board::K2:[[:space:]]*case board::Board::K1:' "$CACHE_DIR_CPP"
 }
 
-# ---------------------------------------------------------------------------
 # Reclaiming the cache the old builds left on the overlay
-# ---------------------------------------------------------------------------
 
 @test "k2 declares the stale cache dir for cleanup" {
     run platform_branch k2 "$PLATFORM_SH"
@@ -131,9 +127,7 @@ setup() {
     [ "$status" -eq 0 ]
 }
 
-# ---------------------------------------------------------------------------
 # Reclaiming scratch dirs leaked before cleanup was armed on EXIT
-# ---------------------------------------------------------------------------
 
 @test "cleanup removes a leaked installer scratch dir" {
     local stale="$BATS_TEST_TMPDIR/usr/data/helixscreen-install"

@@ -221,7 +221,7 @@ PY
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-# ------------------------------------------------------------- recover-r2.yml
+# recover-r2.yml
 
 # A recovery republishes a tag's manifest; an unsigned one beside the previous release's
 # signature is refused by every client, so it signs exactly as a release does.
@@ -294,7 +294,7 @@ PY
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-# ------------------------------------------------------------- the script
+# the script
 
 placeholder() {
     printf 'untrusted comment: PLACEHOLDER\nPLACEHOLDER_RELEASE_PUBLIC_KEY\n' > "$BATS_TEST_TMPDIR/placeholder.pub"
@@ -360,7 +360,7 @@ keypair() {
     [ "$status" -ne 0 ] || fail "a dry-run signature verifies against the release key"
 }
 
-# ------------------------------------------------------------- the dev key
+# the dev key
 
 @test "the dev key signs the dev manifest, and its signature verifies against the dev public key" {
     command -v minisign >/dev/null || skip "minisign not installed"
@@ -421,7 +421,7 @@ keypair() {
     [[ "$output" == *"release-minisign-dev.pub does not hold a minisign public key"* ]] || fail "$output"
 }
 
-# --- helix-verify, install.sh's signature checker ---
+# helix-verify, install.sh's signature checker
 
 @test "helix-verify is built before both jobs that bundle install.sh, and both bundle its pins" {
     run python3 - "$YML" <<'PY'
@@ -480,7 +480,7 @@ PY
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-# ------------------------------------------------- the release's own manifest (#2237)
+# the release's own manifest (#2237)
 
 @test "a release's own manifest is signed for its tag and its channels" {
     command -v minisign >/dev/null || skip "minisign not installed"

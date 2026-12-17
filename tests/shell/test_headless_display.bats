@@ -337,8 +337,8 @@ require_booted() {
 }
 
 @test "CI runs the headless smoke test, not just --help" {
-    # build.yml's only runtime check used to be `helix-screen --help || true`,
-    # which cannot fail — a startup segfault shipped green.
+    # `helix-screen --help || true` cannot fail, so it cannot be build.yml's only
+    # runtime check: a startup segfault would ship green.
     local wf="$REPO_ROOT/.github/workflows/build.yml"
     grep -q "smoke-headless.sh" "$wf"
     # And it must not be neutered with `|| true`.

@@ -149,7 +149,6 @@ print('MISMATCH' if len(set(sizes.values())) != 1 else 'UNIFORM', sizes)
     [[ "$output" == UNIFORM* ]]
 }
 
-# ---------------------------------------------------------------------------
 # Backend parity
 #
 # There are two readers. load_yaml_file goes through ruamel because the edit
@@ -165,7 +164,6 @@ print('MISMATCH' if len(set(sizes.values())) != 1 else 'UNIFORM', sizes)
 # is the whole licence for reading through the fast one. `canonical` is the
 # fourth leg: load_yaml_file itself, unforced, so the fast reader is pinned to
 # the loader it is standing in for and not merely to its own three moods.
-# ---------------------------------------------------------------------------
 
 # Emits the preamble that pins the reader to one backend and binds `load`.
 # 'pure' has to block the import before yaml_manager is first imported, because

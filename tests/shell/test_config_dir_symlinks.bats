@@ -64,9 +64,7 @@ extract_release_zip() {
     echo '{}'                     > "$INSTALL_DIR/config/settings.json"
 }
 
-# ===========================================================================
 # The load-bearing assumption
-# ===========================================================================
 
 @test "shutil.rmtree unlinks a symlinked directory instead of recursing into it" {
     command -v python3 >/dev/null 2>&1 || skip "python3 not available"
@@ -102,9 +100,7 @@ extract_release_zip() {
     [ ! -e "$INSTALL_DIR/config/custom_images/my_printer.png" ]
 }
 
-# ===========================================================================
 # setup_config_symlink — fresh install
-# ===========================================================================
 
 @test "fresh install symlinks every user config directory into printer_data" {
     mk_tree
@@ -148,9 +144,7 @@ extract_release_zip() {
     [ -d "$INSTALL_DIR/config/custom_images" ]   # resolves — not dangling
 }
 
-# ===========================================================================
 # setup_config_symlink — migrating an existing install that has real data
-# ===========================================================================
 
 @test "migration moves every existing file out of the install dir without loss" {
     mk_tree
@@ -276,9 +270,7 @@ extract_release_zip() {
     [ "$(cat "$INSTALL_DIR/config/themes")" = "not a directory" ]
 }
 
-# ===========================================================================
 # setup_config_symlink — failure must never destroy data
-# ===========================================================================
 
 @test "keeps the real directory when printer_data cannot be written" {
     [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
@@ -294,8 +286,8 @@ extract_release_zip() {
     chmod 755 "$PD_HELIX"
     [ "$status_saved" -eq 0 ]
 
-    # The original is still there and still readable — the pre-fix status quo,
-    # which is strictly better than a half-migrated delete.
+    # The original is still there and still readable, exactly as before the
+    # install ran, which is strictly better than a half-migrated delete.
     [ -d "$INSTALL_DIR/config/custom_images" ]
     [ ! -L "$INSTALL_DIR/config/custom_images" ]
     [ "$(cat "$INSTALL_DIR/config/custom_images/photo.png")" = "IRREPLACEABLE" ]
@@ -368,9 +360,7 @@ extract_release_zip() {
     [ "$status" -ne 0 ]
 }
 
-# ===========================================================================
 # crash_history.json — a runtime-only file, so it needs a seed
-# ===========================================================================
 
 @test "migrates an existing crash_history.json out of the install dir" {
     mk_tree
@@ -397,9 +387,7 @@ extract_release_zip() {
     [ "$(cat "$PD_HELIX/crash_history.json")" = "[]" ]
 }
 
-# ===========================================================================
 # user_filaments.json - written only when the user adds a product, so seeded
-# ===========================================================================
 
 @test "migrates an existing user_filaments.json out of the install dir" {
     mk_tree
@@ -423,9 +411,7 @@ extract_release_zip() {
     [ "$(cat "$PD_HELIX/user_filaments.json")" = "[]" ]
 }
 
-# ===========================================================================
 # pending_remap.json - exists only while a tool-map restore is owed, so seeded
-# ===========================================================================
 
 @test "migrates an existing pending_remap.json out of the install dir" {
     mk_tree
@@ -460,9 +446,7 @@ extract_release_zip() {
     [ ! -e "$INSTALL_DIR/config/.disabled_services" ]
 }
 
-# ===========================================================================
 # remove_config_symlink (uninstall)
-# ===========================================================================
 
 @test "uninstall unlinks the directory symlinks and leaves the data in printer_data" {
     mk_tree
@@ -477,9 +461,7 @@ extract_release_zip() {
     [ "$(cat "$PD_HELIX/custom_images/p.png")" = "PHOTO" ]
 }
 
-# ===========================================================================
 # restore_config_symlinks — the real function from refresh-service-units.sh
-# ===========================================================================
 
 # Load the real function bodies from the shipped restore script, defined
 # without running them. Nothing is retyped here: a change to the shipped logic
@@ -509,7 +491,7 @@ load_restore_functions() {
 
     setup_config_symlink
 
-    # --- Moonraker one-click update ---
+    # Moonraker one-click update
     python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1])" "$INSTALL_DIR"
     extract_release_zip
 
@@ -653,9 +635,7 @@ load_restore_functions() {
     [ "$(cat "$IDIR/config/themes/keep.cfg")" = "USER MACRO" ]
 }
 
-# ===========================================================================
 # The two lists must not drift apart
-# ===========================================================================
 
 @test "installer and refresh script agree on the directory list" {
     local from_platform from_refresh
@@ -675,7 +655,7 @@ load_restore_functions() {
 
 @test "the bundled installer carries the directory protection" {
     # install.sh is generated from lib/installer/; a stale bundle ships
-    # the old behaviour to everyone using curl | sh.
+    # outdated behavior to everyone using curl | sh.
     grep -q '^HELIX_USER_CONFIG_DIRS=' "$INSTALL_BUNDLE"
     grep -q '_safe_remove_migrated_config_dir()' "$INSTALL_BUNDLE"
     grep -q 'crash_history.json' "$INSTALL_BUNDLE"

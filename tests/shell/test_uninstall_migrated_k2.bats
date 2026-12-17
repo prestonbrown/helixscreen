@@ -59,9 +59,7 @@ sweep_state() {
     return 0
 }
 
-# --------------------------------------------------------------------------
 # The lists themselves
-# --------------------------------------------------------------------------
 
 @test "the shipped sweep names the K2 payload root, at both layouts" {
     [[ " $SHIPPED_INSTALL_DIRS " == *" /mnt/UDISK/helixscreen "* ]] || \
@@ -77,9 +75,7 @@ sweep_state() {
         fail "pre-migration K2 state is not swept: $SHIPPED_STATE_DIRS"
 }
 
-# --------------------------------------------------------------------------
 # What is actually left on disk
-# --------------------------------------------------------------------------
 
 @test "uninstalling a migrated K2 removes the payload and its state" {
     sandbox_lists
@@ -148,9 +144,7 @@ sweep_state() {
     [ -d "$BATS_TEST_TMPDIR/mnt/UDISK" ] || fail "the uninstall removed the mount root"
 }
 
-# --------------------------------------------------------------------------
 # The directory that held the state
-# --------------------------------------------------------------------------
 
 @test "the emptied state root goes too, not just its contents" {
     sandbox_lists

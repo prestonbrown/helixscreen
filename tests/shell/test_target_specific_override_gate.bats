@@ -34,7 +34,7 @@ write_mk() {
     printf '%s\n' "$1" > "$ROOT/mk/a.mk"
 }
 
-# ------------------------------------------------------------- the quiet half
+# the quiet half
 
 @test "passes on makefiles with no target-specific flag rules" {
     write_mk 'all:
@@ -81,7 +81,7 @@ LDFLAGS += -lm'
     [ "$status" -eq 0 ]
 }
 
-# ------------------------------------------------------------- the catch half
+# the catch half
 
 @test "flags a target-specific CXXFLAGS rule without override" {
     write_mk '$(OBJ_DIR)/rendering/gcode_data_source.o: CXXFLAGS += -D_FILE_OFFSET_BITS=64'

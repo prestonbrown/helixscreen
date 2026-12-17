@@ -52,9 +52,7 @@ split_filesystems() {
     }
 }
 
-# ---------------------------------------------------------------------------
 # The probe
-# ---------------------------------------------------------------------------
 
 @test "check_service_dest_space: aborts when the service filesystem cannot take the write" {
     split_filesystems
@@ -201,9 +199,7 @@ sysv_self_update_unwritable() {
     grep -q "etc/init.d" "$BATS_TEST_TMPDIR/probe-target"
 }
 
-# ---------------------------------------------------------------------------
 # Redundant-check suppression
-# ---------------------------------------------------------------------------
 
 @test "check_service_dest_space: skips silently when both live on one filesystem" {
     # No split_filesystems: the real _fs_id sees one tmpdir filesystem.
@@ -219,9 +215,7 @@ sysv_self_update_unwritable() {
     [ -z "$output" ]
 }
 
-# ---------------------------------------------------------------------------
 # The message has to send the user to the right partition
-# ---------------------------------------------------------------------------
 
 @test "the failure names the service filesystem, not the roomy install one" {
     split_filesystems
@@ -247,9 +241,7 @@ sysv_self_update_unwritable() {
     echo "$output" | grep -q "du -k $BATS_TEST_TMPDIR/overlay/upper/\*"
 }
 
-# ---------------------------------------------------------------------------
 # _overlay_upperdir parsing
-# ---------------------------------------------------------------------------
 
 @test "_overlay_upperdir: extracts upperdir from a K1-shaped /proc/mounts" {
     cat > "$BATS_TEST_TMPDIR/mounts" <<'EOF'
@@ -276,9 +268,7 @@ EOF
     [ -z "$(_overlay_upperdir "$BATS_TEST_TMPDIR/mounts")" ]
 }
 
-# ---------------------------------------------------------------------------
 # Ordering: the refusal is worthless if it fires after the screen goes dark
-# ---------------------------------------------------------------------------
 
 @test "the space checks run before the stock UI is stopped and before the download" {
     local main_sh="$LIB_DIR/main.sh"
@@ -314,9 +304,7 @@ EOF
         grep -q 'check_service_dest_space'
 }
 
-# ---------------------------------------------------------------------------
 # The bundled installer is what users actually curl
-# ---------------------------------------------------------------------------
 
 @test "the generated install.sh carries the service-destination check" {
     grep -q 'check_service_dest_space()' "$INSTALL_BUNDLE"

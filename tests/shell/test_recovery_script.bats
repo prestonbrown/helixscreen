@@ -24,9 +24,7 @@ setup() {
     mkdir -p "$INSTALL_DIR/bin"
 }
 
-# =============================================================================
 # helix_recover_script_for_platform: per-platform body content
-# =============================================================================
 
 @test "k2 snippet bounces klipper_mcu then klipper" {
     run helix_recover_script_for_platform k2
@@ -103,9 +101,7 @@ setup() {
     done
 }
 
-# =============================================================================
 # install_recovery_script: file write semantics
-# =============================================================================
 
 @test "install_recovery_script writes executable file at INSTALL_DIR/bin/helix-recover.sh" {
     install_recovery_script "$INSTALL_DIR" snapmaker-u1
@@ -152,9 +148,7 @@ setup() {
     [ "$status" -ne 0 ]
 }
 
-# =============================================================================
 # remove_recovery_script
-# =============================================================================
 
 @test "remove_recovery_script deletes installed script" {
     install_recovery_script "$INSTALL_DIR" cc1
@@ -169,9 +163,7 @@ setup() {
     [ "$status" -eq 0 ]
 }
 
-# =============================================================================
 # remove_legacy_moonraker_block: migration sweep
-# =============================================================================
 
 @test "remove_legacy_moonraker_block strips dead [shell_command helix_recover] block" {
     local conf="$BATS_TEST_TMPDIR/moonraker.conf"

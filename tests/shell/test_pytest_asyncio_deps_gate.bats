@@ -50,7 +50,7 @@ run_gate() {
     run python3 "$GATE" --root "$ROOT" --test-dir suite
 }
 
-# ----------------------------------------------------------- the catch half
+# the catch half
 
 @test "flags async tests when requirements.txt does not declare pytest-asyncio" {
     printf 'pytest>=8.0\n' > "$ROOT/requirements.txt"
@@ -110,7 +110,7 @@ EOF
     [[ "$output" == *"lack @pytest.mark.asyncio"* ]]
 }
 
-# ----------------------------------------------------------- the quiet half
+# the quiet half
 
 @test "passes when the plugin is declared and every async case is marked" {
     run_gate
@@ -268,7 +268,7 @@ EOF
     [[ "$output" == *"no async tests"* ]]
 }
 
-# ----------------------------------------------------------- the listing mode
+# the listing mode
 
 @test "--list names every async case and its marker state" {
     cat > "$ROOT/suite/test_thing.py" <<'EOF'

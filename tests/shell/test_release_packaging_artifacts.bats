@@ -11,18 +11,15 @@ load helpers
 #   HELIX_TEST_CROSS_MK=/tmp/c.mk bats tests/shell/test_release_packaging_artifacts.bats
 CROSS_MK="${HELIX_TEST_CROSS_MK:-mk/cross.mk}"
 
-# ============================================================================
 # Release targets call release-clean-assets
-# ============================================================================
 
 # The release targets, enumerated from mk/cross.mk itself. Aggregates and
 # housekeeping targets are excluded: release-all only depends on the others and
 # release-clean/-clean-assets ship nothing.
 #
-# Deriving the list is the whole point. Both tests below used to compare an
-# occurrence count against a hand-written floor (>= 7 against real counts of 12
-# and 10), so a target could drop its cleanup call — or a whole new platform
-# could arrive without one — and the numbers still cleared the bar. The stale
+# Deriving the list is the whole point. A hand-written floor on the occurrence
+# count would let a target drop its cleanup call, or a new platform arrive
+# without one, and still clear the bar. The stale
 # 7-element array in the second test had already missed release-ad5x,
 # release-cc1 and release-x86.
 # Recipe body of target $1: the lines after it, up to the first line that is
@@ -61,17 +58,13 @@ release_package_body() {
     [ -z "$missing" ] || fail "release targets missing the release-clean-assets call:$missing"
 }
 
-# ============================================================================
 # Source tree doesn't contain files that shouldn't be deployed
-# ============================================================================
 
 @test "CJK fonts are gitignored" {
     grep -q 'NotoSansCJK' .gitignore
 }
 
-# ============================================================================
 # install.sh included in release packages
-# ============================================================================
 
 @test "every release target copies install.sh into the package root" {
     # update_checker.cpp extracts helixscreen/INSTALLER_FILENAME from the tarball
@@ -90,9 +83,7 @@ release_package_body() {
     [ -z "$missing" ] || fail "release targets not packaging the installer:$missing"
 }
 
-# ============================================================================
 # moonraker-plugin included in release packages
-# ============================================================================
 
 @test "release-copy-xml-config stages moonraker-plugin without tests or pyc" {
     # HelixPluginInstaller resolves <install>/moonraker-plugin/install.sh next
@@ -137,9 +128,7 @@ release_package_body() {
         || fail "translation XML shipped in release tree"
 }
 
-# ============================================================================
 # LZ4 compression enabled
-# ============================================================================
 
 @test "LV_USE_LZ4_INTERNAL is enabled in lv_conf.h" {
     grep -q '#define LV_USE_LZ4_INTERNAL.*1' lv_conf.h
@@ -153,9 +142,7 @@ release_package_body() {
     grep -q '"--compress".*"LZ4"' scripts/gen_splash_3d.py
 }
 
-# ============================================================================
 # CA bundle ships in every release package
-# ============================================================================
 
 @test "release-package installs certs/ca-certificates.crt and fails without a bundle" {
     release_package_body | grep -q 'certs/ca-certificates.crt' || fail "release-package no longer installs the CA bundle"

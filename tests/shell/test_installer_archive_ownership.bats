@@ -23,9 +23,7 @@ setup() {
     load helpers
 }
 
-# ---------------------------------------------------------------------------
 # Archive creation: releases ship zips only
-# ---------------------------------------------------------------------------
 
 # Only recipe lines count — a make recipe line starts with a literal tab, so
 # this skips prose in comments that happens to quote a tar command.
@@ -66,9 +64,7 @@ EOF
     echo "$offending" | grep -q 'b.tar.gz'
 }
 
-# ---------------------------------------------------------------------------
 # Archive extraction: never restore uid/gid out of the archive
-# ---------------------------------------------------------------------------
 #
 # `-o` is the ONLY portable spelling.  BusyBox 1.33.2 (Creality K2) documents
 # `-o  Don't restore user:group` but has no --no-same-owner long option, so
@@ -108,9 +104,7 @@ EOF
     echo "$offending" | grep -q 'xzf'
 }
 
-# ---------------------------------------------------------------------------
 # Portability of the flags themselves
-# ---------------------------------------------------------------------------
 
 @test "the local tar accepts -o on extract" {
     local d="$BATS_TEST_TMPDIR/portable"

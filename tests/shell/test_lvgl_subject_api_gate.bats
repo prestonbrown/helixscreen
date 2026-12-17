@@ -45,7 +45,7 @@ run_wrapper() {
     run bash -c '. "$1/scripts/qc/_lib.sh"; . "$1/scripts/qc/lvgl_subject_api.sh"; STAGED_ONLY="$2"; QC_TMP="$1/qc-tmp"; cd "$1" && qc_lvgl_subject_api' _ "$ROOT" "$1"
 }
 
-# ------------------------------------------------------------- the loud half
+# the loud half
 
 @test "catches a deprecated init and deinit call" {
     printf 'void f(lv_subject_t* s) {\n    lv_subject_init_int(s, 0);\n    lv_subject_deinit(s);\n}\n' \
@@ -98,7 +98,7 @@ CPP
     expect_sites 5
 }
 
-# ------------------------------------------------------------- the quiet half
+# the quiet half
 
 @test "pointers, references and helix::Subject are quiet" {
     cat > "$ROOT/src/x.cpp" <<'CPP'
@@ -134,7 +134,7 @@ CPP
     [ "$status" -eq 0 ] || fail "opted-out sites were counted: $output"
 }
 
-# ------------------------------------------------------------- the wall
+# the wall
 
 @test "a single site anywhere fails, including the owner's own implementation" {
     printf 'void f(lv_subject_t& s) { lv_subject_init_int(&s, 0); }\n' > "$ROOT/src/core/subject.cpp"
@@ -196,7 +196,7 @@ CPP
     contains "OK: no deprecated subject call or by-value lv_subject_t." "$output"
 }
 
-# ------------------------------------------------------- the commit's scope
+# the commit's scope
 
 # A git repo at ROOT holding a committed site in src/old.cpp.
 staged_tree() {

@@ -45,7 +45,7 @@ quiet() {
     refute_grep "Hand-cast of an lv_subject int" "$FIXTURE_DIR/out.txt"
 }
 
-# ------------------------------------------------ shapes that must be CAUGHT
+# shapes that must be CAUGHT
 
 @test "flags a single-line lifecycle hand-cast" {
     run_gate same_line '
@@ -131,7 +131,7 @@ bool go() {
         || fail "expected exactly 1 reported site, got $sites: $(cat "$FIXTURE_DIR/out.txt")"
 }
 
-# ------------------------------------------------ shapes that must stay QUIET
+# shapes that must stay QUIET
 
 @test "silent about the typed lifecycle accessor" {
     run_gate typed_lifecycle '

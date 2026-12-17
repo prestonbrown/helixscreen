@@ -51,7 +51,7 @@ guard() { run timeout -s KILL 60 bash "$SCRIPT" "$BIN" "~[.]" "$REPORT"; }
 
 stall_after_secs() { export SUITE_REPORT_STALL_SECS="$1"; }
 
-# ------------------------------------------------------------- the guard fires
+# the guard fires
 
 @test "a run that stops inside a case is killed and the case is named" {
     stall_after_secs 2
@@ -111,7 +111,7 @@ EOF
     contains "no report produced" "$output"
 }
 
-# ------------------------------------------------------- the guard stays quiet
+# the guard stays quiet
 
 @test "a run that finishes reports its size and passes" {
     fake_suite <<'EOF'
@@ -140,7 +140,7 @@ EOF
     contains "not an executable" "$output"
 }
 
-# ------------------------------------------------------------ the stage in memory
+# the stage in memory
 
 # What the host offers the script: python3 and a memfd.
 can_stage() { python3 -c 'import os; os.memfd_create("suite-report")' 2>/dev/null; }
@@ -255,7 +255,7 @@ EOF
     contains "report in memory" "$(cat "$WORK/watch.log")"
 }
 
-# ------------------------------------------------------------ the run's process group
+# the run's process group
 
 # Gone: the kill has landed and a parentless child has been reaped. A killed
 # child is a zombie until then, and `kill -0` still finds a zombie.

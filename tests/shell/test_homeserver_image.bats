@@ -77,7 +77,7 @@ EOF
     export PATH="$BATS_TEST_TMPDIR:$PATH"
 }
 
-# --------------------------------------------------------------- tags
+# tags
 
 @test "tags: a stable release is pushed as its version, stable and latest" {
     run "$SCRIPT" tags 1.1.0 stable "stable"
@@ -108,7 +108,7 @@ dev" ]
     [ ! -e "$CALLS" ] || [ ! -s "$CALLS" ]
 }
 
-# -------------------------------------------------------- has-desktop
+# has-desktop
 
 MANIFEST_ON='{"version":"1.2.0-beta.2","assets":{"x86-desktop":{"zip_url":"https://r.example.invalid/releases/v1.2.0-beta.2/helixscreen-x86-desktop.zip","zip_sha256":"86384a3bb2af7162bb250823454a34ae378a82592e4abd98b9e9d641a32a0681"}}}'
 MANIFEST_OFF='{"version":"1.0.10","assets":{"pi":{"zip_url":"https://r.example.invalid/releases/v1.0.10/helixscreen-pi.zip"}}}'
@@ -165,7 +165,7 @@ MANIFEST_OFF='{"version":"1.0.10","assets":{"pi":{"zip_url":"https://r.example.i
     [ "$status" -eq 2 ]
 }
 
-# ------------------------------------------------------ channel-current
+# channel-current
 
 @test "channel-current: the channel still serves this release" {
     echo "$MANIFEST_ON" > "$BATS_TEST_TMPDIR/manifest.json"
@@ -191,7 +191,7 @@ MANIFEST_OFF='{"version":"1.0.10","assets":{"pi":{"zip_url":"https://r.example.i
     contains "cannot read" "$output"
 }
 
-# --------------------------------------------------------------- stage
+# stage
 
 @test "stage: the package sits where the Dockerfile looks for a release, and the sha256 printed is that file's" {
     zip="$BATS_TEST_TMPDIR/helixscreen-x86-desktop.zip"
@@ -210,7 +210,7 @@ MANIFEST_OFF='{"version":"1.0.10","assets":{"pi":{"zip_url":"https://r.example.i
     [ ! -e "$BATS_TEST_TMPDIR/serve" ]
 }
 
-# ------------------------------------------------------------- listen
+# listen
 
 write_tcp() { printf '%s\n' "$1" > "$BATS_TEST_TMPDIR/tcp"; }
 
@@ -240,7 +240,7 @@ write_tcp() { printf '%s\n' "$1" > "$BATS_TEST_TMPDIR/tcp"; }
     [ "$status" -eq 1 ]
 }
 
-# ------------------------------------------------------------ started
+# started
 
 @test "started: remote control on in the settings and the server listening for the browser" {
     run "$SCRIPT" started "$SMOKE_SETTINGS" "$SMOKE_TCP" 7130
@@ -267,7 +267,7 @@ write_tcp() { printf '%s\n' "$1" > "$BATS_TEST_TMPDIR/tcp"; }
     [ "$status" -ne 0 ]
 }
 
-# -------------------------------------------------------------- smoke
+# smoke
 
 @test "smoke: a container with no network and a printer address nothing answers, stopped afterwards" {
     fake_docker
@@ -305,7 +305,7 @@ write_tcp() { printf '%s\n' "$1" > "$BATS_TEST_TMPDIR/tcp"; }
     [ "$(tail -n 1 "$CALLS")" = "rm -f $NAME" ]
 }
 
-# -------------------------------------------------------------- build
+# build
 
 @test "build: the Dockerfile downloads this release's package and checks it against the given sha256" {
     cat > "$BATS_TEST_TMPDIR/docker" << 'EOF'

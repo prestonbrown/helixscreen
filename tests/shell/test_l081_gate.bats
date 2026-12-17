@@ -30,7 +30,7 @@ run_gate() {
     run python3 "$GATE" "$FIXTURE_DIR/case.cpp"
 }
 
-# --- the shapes that must still fire ----------------------------------------
+# the shapes that must still fire
 
 @test "flags a bg expired() check followed by defer (redundant guard)" {
     run_gate 'void A::f() {
@@ -57,7 +57,7 @@ run_gate() {
     [ "$status" -eq 1 ]
 }
 
-# --- prose must not fire ----------------------------------------------------
+# prose must not fire
 
 @test "a violation quoted in a line comment is not a violation" {
     run_gate 'void A::f() {
@@ -88,7 +88,7 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
-# --- the opt-out still works, and it lives in a comment ----------------------
+# the opt-out still works, and it lives in a comment
 
 @test "L081_OK on the line suppresses a real hit" {
     run_gate 'void A::f() {
@@ -102,12 +102,12 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
-# --- the ThumbnailLoadContext spelling of the same race ---------------------
+# the ThumbnailLoadContext spelling of the same race
 #
 # `ctx.is_valid()` calls `lifetime_token->expired()` (thumbnail_load_context.h),
-# so it is the same TOCTOU. Matching only `expired()` let five instances build up
-# in ui_panel_print_select.cpp, each dereferencing `self` on an HttpExecutor
-# worker — found while triaging bundle 6F3QJLFG (#960).
+# so it is the same TOCTOU. Matching only `expired()` lets instances build up
+# (ui_panel_print_select.cpp had five), each dereferencing `self` on an
+# HttpExecutor worker (#960).
 
 @test "flags a bg ctx.is_valid() check followed by a member access" {
     run_gate 'void A::f() {
@@ -167,7 +167,7 @@ print('ok')
     [[ "$output" == *'ok'* ]]
 }
 
-# --- thread context ---------------------------------------------------------
+# thread context
 
 @test "an observer callback (Owner* self) is main-thread and not a violation" {
     run_gate 'void W::attach() {
@@ -215,7 +215,7 @@ print('ok')
     [ "$status" -eq 1 ]
 }
 
-# --- block shapes -----------------------------------------------------------
+# block shapes
 
 @test "a braced { return; } guard followed by a member access is a violation" {
     run_gate 'void W::f() {
@@ -248,7 +248,7 @@ print('ok')
     [[ "$output" == *'redundant'* ]]
 }
 
-# ------------------------------------------------------- --staged-only content
+# --staged-only content
 #
 # --staged-only picks its file SET from `git diff --cached`, but must read
 # each file's STAGED content (the index blob), not the working tree. Stage a

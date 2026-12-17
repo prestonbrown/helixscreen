@@ -38,7 +38,7 @@ quiet() {
     [ "$status" -eq 0 ] || fail "expected exit 0 with no findings, got $status"
 }
 
-# ------------------------------------------------ shapes that must be CAUGHT
+# shapes that must be CAUGHT
 
 @test "flags getaddrinfo of a name" {
     run_gate getaddrinfo '
@@ -71,7 +71,7 @@ hostent* f(const char* n) { return gethostbyname(n); }'
     flagged
 }
 
-# ------------------------------------------------ shapes that must stay QUIET
+# shapes that must stay QUIET
 
 @test "quiet on freeaddrinfo and a numeric getnameinfo" {
     run_gate neighbours '

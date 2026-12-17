@@ -38,9 +38,7 @@ setup() {
     build_fixture
 }
 
-# ---------------------------------------------------------------------------
 # Harness
-# ---------------------------------------------------------------------------
 
 # A throwaway git repo shaped like the parts of the tree the block touches:
 #   ui_xml/t.xml                   references #probe_token
@@ -215,9 +213,7 @@ stage_schema_input() {
     esac
 }
 
-# ---------------------------------------------------------------------------
 # Staleness predicate — the loud half
-# ---------------------------------------------------------------------------
 
 @test "a snapshot regeneration rewrites is reported stale and blocks" {
     # Committed snapshot lacks probe_token, so the first lint fails, regen
@@ -255,9 +251,7 @@ stage_schema_input() {
     refute schema_is_staged
 }
 
-# ---------------------------------------------------------------------------
 # Staleness predicate — the quiet half
-# ---------------------------------------------------------------------------
 
 @test "a correct-but-unstaged snapshot is NOT reported as stale" {
     # The live state of a shared tree: someone regenerated and did not stage.
@@ -329,9 +323,7 @@ EOF
     refute output_has "unstaged"
 }
 
-# ---------------------------------------------------------------------------
 # Trigger — the schema inputs outside ui_xml/
-# ---------------------------------------------------------------------------
 
 @test "a staged src/ui/ widget registration reaches the check" {
     # lv_xml_register_widget() in src/ui/ is a schema input
@@ -396,9 +388,7 @@ EOF
     output_has "Running helix-xml-linter"
 }
 
-# ---------------------------------------------------------------------------
 # The commit's refresh (qc_xml_schema): what runs where no lint does
-# ---------------------------------------------------------------------------
 
 @test "an added const definition refreshes the snapshot and stages it, referenced or not" {
     # Nothing references "fresh", so a lint against the stale snapshot passes
@@ -536,9 +526,7 @@ EOF
     refute schema_is_staged
 }
 
-# ---------------------------------------------------------------------------
 # Trigger — the quiet half, which is what keeps the check affordable
-# ---------------------------------------------------------------------------
 
 @test "an ordinary src/ commit does NOT reach the check" {
     # Nearly every commit touches src/. If this fired, every commit would pay
@@ -574,9 +562,7 @@ EOF
     [ "$output" = "BLOCK_EXIT_CODE=0" ] || fail "the gate spoke with nothing to do: $output"
 }
 
-# ---------------------------------------------------------------------------
 # Wiring against the real tree
-# ---------------------------------------------------------------------------
 
 # The regex the trigger greps staged diff content with, read out of the hook so
 # the tests below cannot drift from it. Empty extraction aborts: an empty -E

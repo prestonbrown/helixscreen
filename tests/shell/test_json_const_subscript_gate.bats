@@ -9,7 +9,6 @@
 # operator[] overload is a SIGABRT (exit 134), not a catchable throw. The
 # canonical shape is a non-mutable lambda capturing the response by value —
 # which makes the capture const — followed by an unguarded subscript chain.
-# Five such sites were fixed in 530fcea39.
 #
 # These tests pin the gate's behaviour on both the shape it must catch and the
 # guard idioms already used throughout the codebase, which it must NOT flag. A
@@ -30,7 +29,7 @@ run_gate() {
     run python3 "$GATE" --rule 2 "$FIXTURE_DIR/$name.cpp"
 }
 
-# --- the shape that actually kills the app ---------------------------------
+# the shape that actually kills the app
 
 @test "rule2 flags an unguarded chain in a non-mutable lambda" {
     run_gate abort_chain '
@@ -79,7 +78,7 @@ void f(const nlohmann::json& msg) {
     [[ "$output" == *'msg["params"][0]'* ]]
 }
 
-# --- guard idioms already used in the tree, which must stay silent ---------
+# guard idioms already used in the tree, which must stay silent
 
 @test "rule2 accepts the short-circuit early-return guard chain" {
     run_gate guarded_early '
@@ -222,7 +221,7 @@ void f(const nlohmann::json& response) {
     [ "$status" -eq 0 ]
 }
 
-# --- gate wiring ------------------------------------------------------------
+# gate wiring
 
 @test "rule 1 behaviour is unchanged by the rule-2 addition" {
     run python3 "$GATE" --rule 1 --max-allowed 0 --summary
@@ -230,7 +229,7 @@ void f(const nlohmann::json& response) {
     [[ "$output" == *"Subscription null-safety: 0"* ]]
 }
 
-# ------------------------------------------------------- --staged-only content
+# --staged-only content
 #
 # --staged-only picks its file SET from `git diff --cached`, but must read
 # each file's STAGED content (the index blob), not the working tree. Stage a

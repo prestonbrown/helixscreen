@@ -92,9 +92,7 @@ INITEOF
     chmod +x "$INSTALL_DIR/config/helixscreen.init"
 }
 
-# =============================================================================
 # install_service_systemd
-# =============================================================================
 
 @test "install_service_systemd: copies and templates service file" {
     create_service_template
@@ -167,9 +165,7 @@ INITEOF
     grep -q "Group=mks" "$dest"
 }
 
-# =============================================================================
 # install_service_sysv
-# =============================================================================
 
 @test "install_service_sysv: copies init script and sets executable" {
     create_init_template
@@ -268,9 +264,7 @@ INITEOF
     [ -f "$BATS_TEST_TMPDIR/etc/init.d/S80helixscreen" ]
 }
 
-# =============================================================================
 # Self-update: stale PLATFORM_HOOKS path migration
-# =============================================================================
 
 # Helper: seed an already-installed init script at INIT_SCRIPT_DEST with
 # the pre-2026-04-20 buggy PLATFORM_HOOKS path (wrong 'assets/config/' prefix).
@@ -486,9 +480,7 @@ PATHEOF
     ! grep -q 'assets/config/platform/hooks\.sh' "$INIT_SCRIPT_DEST"
 }
 
-# =============================================================================
 # install_service (dispatcher)
-# =============================================================================
 
 @test "install_service: INIT_SYSTEM=systemd calls systemd path" {
     INIT_SYSTEM="systemd"
@@ -511,14 +503,12 @@ PATHEOF
     [ -x "$INIT_SCRIPT_DEST" ]
 }
 
-# =============================================================================
 # install_service: mod-managed host
 #
 # The mod does not start the payload, so the installer installs its own
 # service. set_install_paths points INIT_SCRIPT_DEST at the mod chroot's
 # /etc/init.d; install_service must take the ordinary SysV path and land the
 # script there, creating the directory, which a stock rig does not have.
-# =============================================================================
 
 @test "install_service: mod-managed host installs into the chroot init.d" {
     HOST_SERVICE_MECHANISM="mod-managed"
@@ -579,9 +569,7 @@ PATHEOF
     [ -f "$INIT_SCRIPT_DEST" ]
 }
 
-# =============================================================================
 # stop_service
-# =============================================================================
 
 @test "stop_service: systemd calls systemctl stop" {
     INIT_SYSTEM="systemd"
@@ -661,9 +649,7 @@ ALTEOF
     [ "$status" -eq 0 ]
 }
 
-# =============================================================================
 # deploy_platform_hooks
-# =============================================================================
 
 @test "deploy_platform_hooks: copies hooks file for known platform" {
     local hooks_src="$INSTALL_DIR/assets/config/platform/hooks-pi.sh"
@@ -684,7 +670,7 @@ ALTEOF
 }
 
 # Regression: tarball ships hooks under assets/config/platform/, not config/platform/.
-# Before the fix, deploy_platform_hooks looked in config/platform/ and silently
+# deploy_platform_hooks must not look in config/platform/: that silently
 # emitted "No platform hooks for: <platform>" on every sysv install because the
 # tarball never put anything there.
 @test "deploy_platform_hooks: looks under assets/config/platform (not legacy config/platform)" {
@@ -729,9 +715,7 @@ EOF
     [ -f "$INSTALL_DIR/platform/hooks.sh" ]
 }
 
-# =============================================================================
 # fix_install_ownership
-# =============================================================================
 
 @test "fix_install_ownership: non-root user chowns config directory" {
     KLIPPER_USER="biqu"
@@ -853,9 +837,7 @@ EOF
     [ "$status" -eq 0 ]
 }
 
-# =============================================================================
 # fix_user_config_ownership
-# =============================================================================
 
 # printer_data/config/helixscreen with the contents a root-run install leaves.
 # The payload ships the rule script in config/.
@@ -972,9 +954,7 @@ stage_user_config_dir() {
     [ "$fix" -lt "$start" ]
 }
 
-# =============================================================================
 # fix-user-config-owner.sh and its start-time caller
-# =============================================================================
 
 # Real find against files this test user owns, so "nobody" is the wrong owner
 # and the current user is the right one. chown is always the mock.
@@ -1119,9 +1099,7 @@ run_refresh_as() {
     [ "$(cat "$CHOWN_LOG")" = "-Rh nobody:nobody $recorded" ]
 }
 
-# =============================================================================
 # _is_self_update / HELIX_SELF_UPDATE skip logic
-# =============================================================================
 
 @test "stop_service: sysv self-update skips stop" {
     INIT_SYSTEM="sysv"

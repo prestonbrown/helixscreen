@@ -39,9 +39,7 @@ screw_thread: ${screw_thread}
 EOF
 }
 
-# =========================================================
 # Guard tests: must NOT modify non-AD5M configs
-# =========================================================
 
 @test "skips on non-ad5m platform" {
     _create_config "CW-M4"
@@ -88,9 +86,7 @@ EOF
     [ "$status" -eq 0 ]
 }
 
-# =========================================================
 # Fix application tests
-# =========================================================
 
 @test "fixes CW-M4 to CCW-M4 on ad5m klipper_mod" {
     _create_config "CW-M4"
@@ -123,9 +119,7 @@ EOF
     grep -q 'original backup' "$KLIPPER_HOME/printer_data/config/printer.base.cfg.pre-helix"
 }
 
-# =========================================================
 # Safety: must NOT modify already-correct configs
-# =========================================================
 
 @test "skips config already set to CCW-M4" {
     _create_config "CCW-M4"
@@ -173,9 +167,7 @@ EOF
     grep -q 'screw_thread: CW-M4' "$KLIPPER_HOME/printer_data/config/printer.base.cfg"
 }
 
-# =========================================================
 # Idempotency: running twice must be safe
-# =========================================================
 
 @test "idempotent — running twice does not corrupt config" {
     _create_config "CW-M4"
@@ -193,9 +185,7 @@ EOF
     [ "$count" -eq 1 ]
 }
 
-# =========================================================
 # Edge cases
-# =========================================================
 
 @test "handles config in printer.cfg (not printer.base.cfg)" {
     # No printer.base.cfg, section is in printer.cfg

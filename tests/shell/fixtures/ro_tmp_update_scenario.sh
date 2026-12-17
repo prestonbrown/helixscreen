@@ -32,7 +32,7 @@ if [ -n "${HELIX_TEST_SANDBOX_BIN:-}" ]; then
     export PATH
 fi
 
-# --- Make /tmp and /var/tmp genuinely read-only (the OrangePi Zero3 condition) ---
+# Make /tmp and /var/tmp genuinely read-only (the OrangePi Zero3 condition)
 if ! mount -t tmpfs -o ro tmpfs /tmp; then
     echo "MOUNT_TMP_FAIL"
     exit 2
@@ -82,9 +82,7 @@ export SUDO=""
 # install, so the existing-install probe stays hermetic and cannot see the host.
 export _HELIX_KNOWN_INSTALL_DIRS="$shmwork/no-such-install"
 
-# ---------------------------------------------------------------------------
 # REPRO: no writable sibling → fall back to /tmp → the installer's mkdir fails.
-# ---------------------------------------------------------------------------
 unset _HELIX_PLATFORM_SOURCED
 unset INSTALL_DIR HOME
 export TMP_DIR=""
@@ -104,9 +102,7 @@ if mkdir -p "$TMP_DIR" 2>/dev/null; then
 fi
 echo "REPRO_OK"
 
-# ---------------------------------------------------------------------------
 # FIX: app hands a staging dir via INSTALL_DIR's sibling → real extraction works.
-# ---------------------------------------------------------------------------
 export INSTALL_DIR="$shmwork/root/helixscreen"
 mkdir -p "$INSTALL_DIR"
 export HOME="$shmwork/home"
@@ -130,7 +126,7 @@ if [ "$TMP_DIR" != "$expected" ]; then
     exit 7
 fi
 
-# The step that died at "mkdir: Read-only file system" before the fix.
+# The step that fails with "mkdir: Read-only file system" when TMP_DIR is not relocated.
 mkdir -p "$TMP_DIR/extract" || { echo "FIX_MKDIR_FAIL"; exit 8; }
 # --no-same-owner: inside the user namespace only root is mapped, so the
 # tarball's original uid/gid can't be restored (and real non-root installs
