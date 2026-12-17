@@ -45,6 +45,8 @@ struct MmuCoreDelta {
     /// `is_homed`: every unit's selector knows its position. A unit without a
     /// moving selector always reads homed.
     std::optional<bool> is_homed;
+    /// `next_tool`: the tool the change under way is loading, -1 between changes.
+    std::optional<int> next_tool;
 };
 
 /// How many gates there are and how they split across units.

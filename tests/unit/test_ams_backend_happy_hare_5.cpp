@@ -1297,6 +1297,28 @@ TEST_CASE_METHOD(HhHelper, "Happy Hare publishes whether its selector is homed",
     CHECK(helper.get_system_info().selector_homed == true);
 }
 
+TEST_CASE_METHOD(HhHelper, "Happy Hare's next_tool names the gate a change is loading",
+                 "[ams][happy_hare][toolchange]") {
+    helper.initialize_test_gates(4);
+    // T1 lives on gate 3: the target is the mapped gate, not the tool number.
+    helper.test_parse_mmu_state({{"ttg_map", {0, 3, 2, 1}}});
+    CHECK(helper.get_system_info().pending_target_slot == -1);
+
+    helper.test_parse_mmu_state({{"next_tool", 1}, {"action", "Loading"}});
+    CHECK(helper.get_system_info().pending_target_slot == 3);
+    // Later frames that omit next_tool keep the change's target.
+    helper.test_parse_mmu_state({{"filament_pos", 5}});
+    CHECK(helper.get_system_info().pending_target_slot == 3);
+
+    helper.test_parse_mmu_state({{"next_tool", -1}, {"action", "Idle"}});
+    CHECK(helper.get_system_info().pending_target_slot == -1);
+
+    SECTION("a tool past the gate map names no target") {
+        helper.test_parse_mmu_state({{"next_tool", 9}});
+        CHECK(helper.get_system_info().pending_target_slot == -1);
+    }
+}
+
 TEST_CASE_METHOD(HhHelperWithClient,
                  "Happy Hare bowden travel: the share of the calibrated bowden mid move",
                  "[ams][happy_hare][bowden_travel]") {

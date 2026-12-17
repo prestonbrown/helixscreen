@@ -517,6 +517,8 @@ void AmsState::reset_backend_subjects() {
     lv_subject_set_int(&ams_current_toolchange_, -1);
     lv_subject_set_int(&ams_number_of_toolchanges_, 0);
     lv_subject_set_string(&toolchange_text_, "");
+    lv_subject_set_string(&toolchange_next_text_, "");
+    lv_subject_set_int(&toolchange_next_color_, static_cast<int>(kNoFilamentPaint));
 
     lv_subject_set_int(&path_topology_, static_cast<int>(PathTopology::HUB));
     lv_subject_set_int(&path_filament_segment_, static_cast<int>(PathSegment::NONE));
@@ -825,6 +827,15 @@ void AmsState::sync_system_subjects(const AmsSystemInfo& info) {
     }
     lv_subject_set_int(&pending_target_slot_, info.pending_target_slot);
     lv_subject_set_int(&ams_current_tool_, info.current_tool);
+
+    const SlotInfo* next =
+        info.pending_target_slot >= 0 ? info.get_slot_global(info.pending_target_slot) : nullptr;
+    const std::string next_tool = next ? helix::ui::tool_label(next->mapped_tool) : std::string();
+    if (next_tool != lv_subject_get_string(&toolchange_next_text_)) {
+        lv_subject_set_string(&toolchange_next_text_, next_tool.c_str());
+    }
+    set_int_if_changed(&toolchange_next_color_,
+                       static_cast<int>(next ? next->color_rgb : kNoFilamentPaint));
 }
 
 std::string AmsState::nozzle_heat_blocked_reason() const {

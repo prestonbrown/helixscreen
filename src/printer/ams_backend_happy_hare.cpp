@@ -134,8 +134,9 @@ nlohmann::json AmsBackendHappyHare::required_status_objects(const helix::Printer
          "tangle_prevention", "num_toolchanges", "slicer_tool_map", "toolchange_purge_volume",
          "leds",
          // Gate weights (4.2+), each unit's drying
-         // cycle (4.3), MMU_ENABLE and selector homing.
-         "gate_remaining_weight", "gate_initial_weight", "drying", "enabled", "is_homed"});
+         // cycle (4.3), MMU_ENABLE, selector homing and the tool a change is loading.
+         "gate_remaining_weight", "gate_initial_weight", "drying", "enabled", "is_homed",
+         "next_tool"});
     return objects;
 }
 
@@ -582,6 +583,11 @@ void AmsBackendHappyHare::apply_mmu_status_locked(const happy_hare::MmuStatusDel
     converge_mmu_locked(frame);
     refresh_lane_motion_locked();
     refresh_bowden_travel_locked();
+    // next_tool names the change under way; its gate is where that load is headed.
+    const std::vector<int>& ttg = system_info_.tool_to_slot_map;
+    system_info_.pending_target_slot = next_tool_ >= 0 && next_tool_ < static_cast<int>(ttg.size())
+                                           ? ttg[static_cast<size_t>(next_tool_)]
+                                           : -1;
 }
 
 void AmsBackendHappyHare::refresh_bowden_travel_locked() {
@@ -666,6 +672,9 @@ void AmsBackendHappyHare::apply_mmu_selector_locked(const happy_hare::MmuCoreDel
     }
     if (core.is_homed) {
         system_info_.selector_homed = *core.is_homed;
+    }
+    if (core.next_tool) {
+        next_tool_ = *core.next_tool;
     }
 
     // printer.mmu.filament: "Loaded" or "Unloaded"

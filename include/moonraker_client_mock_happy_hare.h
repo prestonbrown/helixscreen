@@ -42,6 +42,7 @@ struct HappyHareStep {
     int tool = -1;
     int emptied_gate = -1;    ///< MMU_EJECT: the gate that reads empty from this step on
     int bowden_progress = -1; ///< Share of the bowden holding filament mid bowden move, else -1
+    int next_tool = -1;       ///< T<n>: the tool the change is loading, until its last step
 };
 
 /// What a command did.
@@ -174,6 +175,7 @@ class HappyHareSim {
     bool enabled_ = true; ///< MMU ENABLE=0 turns it off; every other command is refused then
     bool homed_ = true;   ///< is_homed: MMU_MOTORS_OFF loses the selector's position
     int bowden_progress_ = -1;
+    int next_tool_ = -1;
     bool sync_feedback_enabled_ = true;
     bool fan_enabled_ = true;
     int fan_mode_ = 2; ///< MMU_FAN FAN_FORCED: 0 off, 1 on, 2 auto

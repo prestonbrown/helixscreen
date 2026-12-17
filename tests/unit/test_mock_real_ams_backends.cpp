@@ -17,6 +17,7 @@
 #include "mock_persona.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_happy_hare.h"
 #include "moonraker_discovery_sequence.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
@@ -1065,4 +1066,20 @@ TEST_CASE_METHOD(ProductionOverMock,
     settle(500);
     CHECK(dryer->get_dryer_info(0).active);
     CHECK(dryer->get_dryer_info(0).target_temp_c == Catch::Approx(55.0f));
+}
+
+TEST_CASE("Happy Hare mock: next_tool names the tool for the whole change, then clears",
+          "[ams][mock][happy_hare][toolchange]") {
+    helix::mock::HappyHareSim sim(4, "");
+    REQUIRE(sim.status()["next_tool"] == -1);
+    const helix::mock::HappyHareReply reply = sim.command("T2");
+    REQUIRE(reply.error.empty());
+    REQUIRE(reply.steps.size() >= 2);
+    for (size_t i = 0; i < reply.steps.size(); ++i) {
+        const bool last = i + 1 == reply.steps.size();
+        sim.apply(reply.steps[i], last);
+        CAPTURE(i);
+        CHECK(sim.status()["next_tool"] == (last ? -1 : 2));
+    }
+    CHECK(sim.status()["tool"] == 2);
 }

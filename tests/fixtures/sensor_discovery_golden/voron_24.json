@@ -423,7 +423,8 @@
       "gate_initial_weight",
       "drying",
       "enabled",
-      "is_homed"
+      "is_homed",
+      "next_tool"
     ],
     "motion_report": [
       "live_position",

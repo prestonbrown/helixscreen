@@ -761,6 +761,13 @@ TEST_CASE("Happy Hare status parse reads MMU ENABLE and the selector's homing",
     CHECK_FALSE(happy_hare::parse_core(json::object()).is_homed);
 }
 
+TEST_CASE("Happy Hare status parse reads the tool a change is loading",
+          "[happy_hare][status_parse]") {
+    CHECK(happy_hare::parse_core(json{{"next_tool", 3}}).next_tool == 3);
+    CHECK(happy_hare::parse_core(json{{"next_tool", -1}}).next_tool == -1);
+    CHECK_FALSE(happy_hare::parse_core(json::object()).next_tool);
+}
+
 TEST_CASE("Happy Hare bowden lengths: v4 per unit by global gate, v3 as one list",
           "[happy_hare][status_parse][hh_multi_unit]") {
     const json fx = test::load_happy_hare_fixture("happy_hare_v4_two_unit.json");

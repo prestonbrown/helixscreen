@@ -873,6 +873,7 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// Each gate's calibrated bowden length (mm, -1 unknown), from save_variables
     /// at connect. Behind mutex_.
     std::vector<float> bowden_lengths_;
+    int next_tool_ = -1; ///< printer.mmu.next_tool: the change under way, -1 between changes
     std::time_t dry_end_epoch_ = 0; ///< HelixScreen-initiated drying end (epoch s), 0 = none
     /// printer.mmu.drying per unit: the cycle Happy Hare is running, whoever
     /// started it. Empty on a Happy Hare that does not publish it.

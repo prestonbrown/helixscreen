@@ -1105,6 +1105,14 @@ class AmsState {
     lv_subject_t* get_toolchange_text_subject() {
         return &toolchange_text_;
     }
+    /// The tool ("T3") of the lane a change under way is loading; "" when none.
+    lv_subject_t* get_toolchange_next_text_subject() {
+        return &toolchange_next_text_;
+    }
+    /// That lane's color (0xRRGGBB).
+    lv_subject_t* get_toolchange_next_color_subject() {
+        return &toolchange_next_color_;
+    }
     lv_subject_t* get_ams_current_toolchange_subject() {
         return &ams_current_toolchange_;
     }
@@ -2928,6 +2936,10 @@ class AmsState {
     helix::Subject ams_number_of_toolchanges_{}; // Total expected toolchanges
     helix::Subject toolchange_text_{};           // "2 / 5" formatted display
     char toolchange_text_buf_[32]{};
+    // The lane the change under way is loading (pending_target_slot): its tool and color.
+    helix::Subject toolchange_next_text_{}; // "T3", "" when that lane maps no tool
+    char toolchange_next_text_buf_[16]{};
+    helix::Subject toolchange_next_color_{}; // 0xRRGGBB
 
     // Filament path visualization subjects
     helix::Subject path_topology_{};

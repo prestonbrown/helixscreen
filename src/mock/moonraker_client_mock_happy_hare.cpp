@@ -216,6 +216,7 @@ json HappyHareSim::status() const {
         {"num_gates", static_cast<int>(n)},
         {"unit", 0},
         {"is_homed", homed_},
+        {"next_tool", next_tool_},
         {"print_state", print_state_},
         {"reason_for_pause", reason_for_pause_},
         {"gate", gate_},
@@ -402,6 +403,7 @@ void HappyHareSim::apply(const HappyHareStep& step, bool last) {
     action_ = step.action;
     filament_pos_ = step.filament_pos;
     bowden_progress_ = step.bowden_progress;
+    next_tool_ = step.next_tool;
     gate_ = step.gate;
     tool_ = step.tool;
     if (step.emptied_gate >= 0 && step.emptied_gate < static_cast<int>(gates_.size())) {
@@ -601,6 +603,10 @@ HappyHareReply HappyHareSim::command(const std::string& gcode) {
             append_unload(steps);
         }
         append_load(steps, gate, *tool);
+        // Happy Hare names the tool it is changing to until the change completes.
+        for (size_t i = 0; i + 1 < steps.size(); ++i) {
+            steps[i].next_tool = *tool;
+        }
         return move(std::move(steps));
     }
     if (cmd == "MMU_LOAD") {

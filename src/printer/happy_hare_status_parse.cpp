@@ -637,6 +637,7 @@ MmuCoreDelta parse_core(const nlohmann::json& mmu) {
     d.has_bypass = ams::read_field<bool>(mmu, "has_bypass");
     d.enabled = ams::read_field<bool>(mmu, "enabled");
     d.is_homed = ams::read_field<bool>(mmu, "is_homed");
+    d.next_tool = ams::read_integer_field(mmu, "next_tool");
     return d;
 }
 
