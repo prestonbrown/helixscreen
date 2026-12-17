@@ -49,11 +49,27 @@
           <!-- The last minute, drawn by UiBufferSlider. -->
           <lv_obj name="buf_trace" width="100%" height="#buffer_trace_h" scrollable="false">
             <style name="styles.buffer_trace_area"/>
-            <bind_flag_if_eq subject="buf_show_meter" flag="hidden" ref_value="0"/>
+            <bind_flag_if cond="buf_show_meter eq 0 or buf_flow_help_open eq 1" flag="hidden"/>
           </lv_obj>
           <text_tiny name="buf_trace_caption" bind_text="buf_trace_caption" style_text_color="#text_muted">
-            <bind_flag_if_eq subject="buf_show_meter" flag="hidden" ref_value="0"/>
+            <bind_flag_if cond="buf_show_meter eq 0 or buf_flow_help_open eq 1" flag="hidden"/>
           </text_tiny>
+
+          <!-- What the sync-feedback flow figure means, in the trace's place while
+               the Flow row's (i) is open, so the dialog does not grow. -->
+          <lv_obj name="flow_help"
+                  width="100%" height="content" flex_flow="column" style_pad_all="0" style_pad_gap="0"
+                  scrollable="false" hidden="true">
+            <bind_flag_if_eq subject="buf_flow_help_open" flag="hidden" ref_value="0"/>
+            <text_small width="100%" text="Flow: what the extruder takes, against what the gate feeds." long_mode="wrap"/>
+            <text_tiny width="100%"
+                       text="• Below 100%: the extruder pulls less than the gate feeds." long_mode="wrap"
+                       style_text_color="#text_muted"/>
+            <text_tiny width="100%"
+                       text="• Above 100%: gear slip or spool drag." long_mode="wrap" style_text_color="#text_muted"/>
+            <text_tiny width="100%"
+                       text="• Neither means the nozzle over-extrudes." long_mode="wrap" style_text_color="#text_muted"/>
+          </lv_obj>
 
           <!-- ============ Unsupported system ============ -->
           <!-- buf_type 0 = no buffer rows and no pressure-sensor data. This section is the dialog's
@@ -67,24 +83,38 @@
           <lv_obj name="sync_drive_section" width="100%" height="content" flex_flow="column" style_pad_gap="#space_xs">
             <bind_flag_if_not_eq subject="buf_type" flag="hidden" ref_value="1"/>
 
-            <!-- Spool motor row -->
-            <lv_obj name="espooler_row" width="100%" height="content" flex_flow="row" style_pad_gap="#space_sm">
-              <bind_flag_if_eq subject="buf_show_espooler" flag="hidden" ref_value="0"/>
-              <text_small name="lbl_espooler" width="110" text="Spool motor"/>
-              <text_small bind_text="buf_espooler_value" flex_grow="1"/>
-            </lv_obj>
-
-            <!-- Gear sync row -->
-            <lv_obj width="100%" height="content" flex_flow="row" style_pad_gap="#space_sm">
-              <text_small name="lbl_gear_sync" width="110" text="Gear sync"/>
-              <text_small bind_text="buf_gear_sync_value" flex_grow="1"/>
-            </lv_obj>
-
-            <!-- Flow row -->
-            <lv_obj name="flow_row" width="100%" height="content" flex_flow="row" style_pad_gap="#space_sm">
-              <bind_flag_if_eq subject="buf_show_flow" flag="hidden" ref_value="0"/>
-              <text_small name="lbl_flow" width="110" text="Flow"/>
-              <text_small bind_text="buf_flow_value" flex_grow="1"/>
+            <!-- Two readings to a line, so the section stays two lines tall. -->
+            <lv_obj name="sync_drive_grid"
+                    width="100%" height="content" flex_flow="row_wrap" style_pad_all="0" style_pad_row="#space_xs"
+                    style_pad_column="0" scrollable="false">
+              <lv_obj name="espooler_row" width="50%" height="content" flex_flow="row" style_pad_gap="#space_xs">
+                <bind_flag_if_eq subject="buf_show_espooler" flag="hidden" ref_value="0"/>
+                <text_small name="lbl_espooler" text="Spool motor" style_text_color="#text_muted"/>
+                <text_small bind_text="buf_espooler_value" flex_grow="1" long_mode="dots"/>
+              </lv_obj>
+              <lv_obj name="gear_sync_row" width="50%" height="content" flex_flow="row" style_pad_gap="#space_xs">
+                <text_small name="lbl_gear_sync" text="Gear sync" style_text_color="#text_muted"/>
+                <text_small bind_text="buf_gear_sync_value" flex_grow="1" long_mode="dots"/>
+              </lv_obj>
+              <lv_obj name="flow_row"
+                      width="50%" height="content" flex_flow="row" style_pad_gap="#space_xs"
+                      style_flex_cross_place="center">
+                <bind_flag_if_eq subject="buf_show_flow" flag="hidden" ref_value="0"/>
+                <text_small name="lbl_flow" text="Flow" style_text_color="#text_muted"/>
+                <text_small bind_text="buf_flow_value" long_mode="dots"/>
+                <lv_obj name="flow_info_btn"
+                        width="content" height="content" style_pad_all="2" style_bg_opa="0" style_border_width="0"
+                        ext_click_area="#space_md" clickable="true" event_bubble="false" scrollable="false">
+                  <bind_flag_if_eq subject="buf_flow_help_available" flag="hidden" ref_value="0"/>
+                  <icon src="info_outline" size="xs" variant="muted" clickable="false" event_bubble="true"/>
+                  <event_cb trigger="clicked" callback="on_buffer_flow_info_clicked"/>
+                </lv_obj>
+              </lv_obj>
+              <lv_obj name="feedback_row" width="50%" height="content" flex_flow="row" style_pad_gap="#space_xs">
+                <bind_flag_if_eq subject="buf_show_feedback" flag="hidden" ref_value="0"/>
+                <text_small name="lbl_feedback" text="Buffer" style_text_color="#text_muted"/>
+                <text_small bind_text="buf_feedback_value" flex_grow="1" long_mode="dots"/>
+              </lv_obj>
             </lv_obj>
           </lv_obj>
 

@@ -1102,6 +1102,18 @@ class AmsState {
      * already normalized its firmware counter to a 0-based index (-1 = none yet).
      * Empty string when not applicable.
      */
+    lv_subject_t* get_next_load_text_subject() {
+        return &ams_next_load_text_;
+    }
+    lv_subject_t* get_next_load_spool_subject() {
+        return &ams_next_load_spool_;
+    }
+
+    /// The status line for a spool pending the next load: "Next load: #12",
+    /// with the time left as m:ss when the assignment expires at @p expires_at
+    /// (wall-clock seconds, 0 for never), read at @p now.
+    [[nodiscard]] static std::string next_load_text(int spool_id, int64_t expires_at, int64_t now);
+
     lv_subject_t* get_toolchange_text_subject() {
         return &toolchange_text_;
     }
@@ -1494,6 +1506,7 @@ class AmsState {
         lv_subject_t* mode_text;
         lv_subject_t* danger_pct;
         lv_subject_t* peak_pct;
+        lv_subject_t* peak_lo_pct;
         lv_subject_t* center_text;
         lv_subject_t* label_left;
         lv_subject_t* label_right;
@@ -2435,6 +2448,10 @@ class AmsState {
     /// Every backend-derived subject back to its init_subjects() value.
     void reset_backend_subjects();
     void sync_system_subjects(const AmsSystemInfo& info);
+    /// The spool assigned to the next load (AmsSystemInfo::pending_spool_id),
+    /// and its countdown while the firmware holds it for a limited time.
+    void sync_next_load(const AmsSystemInfo& info);
+    void refresh_next_load_text();
     /// Push or drop the AMS tool topology in ToolState.
     void sync_tool_topology(AmsBackend* backend, const AmsSystemInfo& info);
     /// Heat-blocked and can-cancel subjects, and the swap preheat latch on a
@@ -2924,6 +2941,12 @@ class AmsState {
     helix::Subject ams_number_of_toolchanges_{}; // Total expected toolchanges
     helix::Subject toolchange_text_{};           // "2 / 5" formatted display
     char toolchange_text_buf_[32]{};
+    helix::Subject ams_next_load_spool_{}; // Spoolman id the next load takes, 0 for none
+    helix::Subject ams_next_load_text_{};  // "Next load: #12 (4:32)"
+    // Translated: de "Nächste Ladung: #12345 (14:59)" is 31 bytes.
+    char ams_next_load_text_buf_[64]{};
+    int64_t next_load_expires_at_ = 0; // Wall-clock seconds; 0 when it does not expire
+    helix::ui::LvglTimerGuard next_load_tick_;
 
     // Filament path visualization subjects
     helix::Subject path_topology_{};
@@ -2991,6 +3014,7 @@ class AmsState {
     char clog_meter_mode_text_buf_[32]{};
     helix::Subject clog_meter_danger_pct_{};  // 0-100, where danger zone starts
     helix::Subject clog_meter_peak_pct_{};    // 0-100, peak-hold marker position
+    helix::Subject clog_meter_peak_lo_pct_{}; // 0-100, the symmetrical mode's low-end peak
     helix::Subject clog_meter_center_text_{}; // Enhanced center display
     char clog_meter_center_text_buf_[32]{};
     helix::Subject clog_meter_label_left_{}; // Left endpoint label

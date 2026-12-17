@@ -6810,16 +6810,35 @@ std::optional<helix::ams::TagReading> AmsBackendAfc::tag_reading(int slot_index)
     if (!slot) {
         return std::nullopt;
     }
+    // Only what the spool's tag states. A TD-1 measurement is the slot's scan
+    // (SlotInfo::scanned_color_rgb), which the editor offers on its own row.
     helix::ams::TagReading reading =
         lane_rfid_tag_locked(slots_.name_of(slot_index)).value_or(helix::ams::TagReading{});
-    // The TD-1's color reading stands in where the tag states none.
-    if (!reading.color_rgb && slot->has_scan()) {
-        reading.color_rgb = *slot->scanned_color_rgb;
-    }
     if (reading.empty()) {
         return std::nullopt;
     }
     return reading;
+}
+
+const char* AmsBackendAfc::next_spool_refusal() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (system_info_.spoolman_url.empty()) {
+        return TR_NOOP("AFC has no Spoolman configured");
+    }
+    return nullptr;
+}
+
+AmsError AmsBackendAfc::assign_next_spool(int spool_id) {
+    if (spool_id < 0) {
+        return AmsErrorHelper::not_supported("Spool id " + std::to_string(spool_id));
+    }
+    if (spool_id == 0) {
+        return execute_gcode("SET_NEXT_SPOOL_ID");
+    }
+    if (const char* refusal = next_spool_refusal()) {
+        return AmsErrorHelper::not_supported(refusal);
+    }
+    return execute_gcode(fmt::format("SET_NEXT_SPOOL_ID SPOOL_ID={}", spool_id));
 }
 
 void AmsBackendAfc::persist_slot_weight(int slot_index, float remaining_weight_g,

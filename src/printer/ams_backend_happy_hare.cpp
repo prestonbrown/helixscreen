@@ -69,6 +69,36 @@ std::string display_reason(std::string reason) {
     return reason;
 }
 
+/// The line HH appends to a clog or tangle reason when FlowGuard raised it
+/// (extras/mmu/mmu_controller.py, the clog/tangle handler).
+constexpr std::string_view kFlowguardTripLine = "\nFlowGuard trip reason: ";
+
+/// Why FlowGuard tripped, from a fault reason; "" when FlowGuard did not raise it.
+std::string flowguard_trip(const std::string& reason) {
+    const auto at = reason.find(kFlowguardTripLine);
+    if (at == std::string::npos) {
+        return {};
+    }
+    std::string trip = reason.substr(at + kFlowguardTripLine.size());
+    if (const auto end = trip.find('\n'); end != std::string::npos) {
+        trip.resize(end);
+    }
+    return trip;
+}
+
+/// A fault reason for the recovery popup: one line, with FlowGuard's own
+/// account of the trip on a line of its own under it.
+std::string fault_detail(const std::string& reason) {
+    const std::string trip = flowguard_trip(reason);
+    if (trip.empty()) {
+        return display_reason(reason);
+    }
+    std::string rest = reason;
+    const auto at = rest.find(kFlowguardTripLine);
+    rest.erase(at, kFlowguardTripLine.size() + trip.size());
+    return fmt::format("{}\n{}: {}", display_reason(rest), lv_tr("FlowGuard tripped"), trip);
+}
+
 /// Shared empty object so the resolver can be handed a missing source without
 /// every caller minting its own temporary.
 const nlohmann::json& hh_empty_object() {
@@ -161,6 +191,9 @@ nlohmann::json AmsBackendHappyHare::required_status_objects(const helix::Printer
                                                      "sync_drive",
                                                      "spoolman_support",
                                                      "pending_spool_id",
+                                                     "pending_spool_id_timeout",
+                                                     "gate_td",
+                                                     "gate_td1_color",
                                                      "espooler_active",
                                                      "espooler",
                                                      "tangle_prevention",
@@ -986,6 +1019,30 @@ void AmsBackendHappyHare::apply_gate_binding_locked(const happy_hare::MmuStatusD
         spdlog::trace("[AMS HappyHare] Parsed gate_temperature for {} gates", gate_temps.size());
     }
 
+    // gate_td / gate_td1_color: the TD-1 scanner's measurement, advisory only.
+    if (identity.td1_color) {
+        const auto& colors = *identity.td1_color;
+        for (size_t i = 0; i < colors.size(); ++i) {
+            auto* entry = slots_.get_mut(static_cast<int>(i));
+            if (!entry || !colors[i]) {
+                continue;
+            }
+            if (colors[i]->kind == ams::ColorReadingKind::Observed) {
+                entry->info.scanned_color_rgb = colors[i]->rgb;
+            } else if (colors[i]->kind == ams::ColorReadingKind::Cleared) {
+                entry->info.scanned_color_rgb.reset();
+            }
+        }
+    }
+    if (identity.td) {
+        const auto& tds = *identity.td;
+        for (size_t i = 0; i < tds.size(); ++i) {
+            if (auto* entry = slots_.get_mut(static_cast<int>(i))) {
+                entry->info.scanned_td = tds[i].value_or(-1.0f);
+            }
+        }
+    }
+
     // gate_name and gate_filament_name (EMU and 4.x publish only the latter)
     // name a gate together: its gate_name where that is set, else its
     // gate_filament_name, an empty one clearing it. Each key's last word per
@@ -1084,6 +1141,8 @@ void AmsBackendHappyHare::apply_mmu_telemetry_locked(const happy_hare::MmuTeleme
         system_info_.sync_feedback_state = *t.sync_feedback_state;
         system_info_.system_buffer_motion =
             happy_hare::sync_feedback_motion(system_info_.sync_feedback_state);
+        system_info_.buffer_feedback =
+            happy_hare::sync_feedback_control(system_info_.sync_feedback_state);
         spdlog::trace("[AMS HappyHare] Sync feedback: {}", system_info_.sync_feedback_state);
     }
 
@@ -1197,6 +1256,10 @@ void AmsBackendHappyHare::apply_mmu_telemetry_locked(const happy_hare::MmuTeleme
         if (fg.encoder_mode) {
             flowguard_encoder_mode_ = *fg.encoder_mode;
         }
+        if (fg.enabled) {
+            flowguard_setting_ = *fg.enabled;
+        }
+        flowguard_has_encoder_ = fg.encoder_mode.has_value();
         spdlog::trace("[AMS HappyHare] Flowguard: enabled={} active={} trigger={} level={:.2f}",
                       info.enabled, info.active, info.trigger, info.level);
     }
@@ -1219,6 +1282,8 @@ void AmsBackendHappyHare::apply_mmu_telemetry_locked(const happy_hare::MmuTeleme
     // clog meter picks its source on these flags.
     if (t.flowguard_null) {
         system_info_.flowguard_info.enabled = false;
+        flowguard_setting_.reset();
+        flowguard_has_encoder_ = false;
     }
     if (t.encoder_null) {
         system_info_.encoder_info.enabled = false;
@@ -1263,6 +1328,20 @@ void AmsBackendHappyHare::apply_mmu_telemetry_locked(const happy_hare::MmuTeleme
     if (t.pending_spool_id) {
         system_info_.pending_spool_id = *t.pending_spool_id;
         spdlog::trace("[AMS HappyHare] Pending spool ID: {}", system_info_.pending_spool_id);
+    }
+    // 4.3 pending_spool_id_timeout is a reactor time; the anchor this frame
+    // set turns it into wall time.
+    if (t.pending_spool_id_timeout) {
+        const auto now = reactor_now_locked();
+        system_info_.pending_spool_expires_at =
+            now ? static_cast<int64_t>(now_fn_()) +
+                      static_cast<int64_t>(std::lround(*t.pending_spool_id_timeout - *now))
+                : 0;
+    } else if (t.pending_spool_id_timeout_null) {
+        system_info_.pending_spool_expires_at = 0;
+    }
+    if (system_info_.pending_spool_id <= 0) {
+        system_info_.pending_spool_expires_at = 0;
     }
 }
 
@@ -1782,11 +1861,11 @@ void AmsBackendHappyHare::refresh_gate_statuses_locked() {
 // Error Classification
 
 std::vector<helix::RecoveryAction> AmsBackendHappyHare::build_recovery_actions() const {
-    return recovery_actions_locked(/*print_paused=*/true);
+    return recovery_actions_locked(/*print_paused=*/true, reason_for_pause_);
 }
 
 std::vector<helix::RecoveryAction>
-AmsBackendHappyHare::recovery_actions_locked(bool print_paused) const {
+AmsBackendHappyHare::recovery_actions_locked(bool print_paused, const std::string& reason) const {
     // Caller holds mutex_.
     std::vector<helix::RecoveryAction> actions;
 
@@ -1811,6 +1890,14 @@ AmsBackendHappyHare::recovery_actions_locked(bool print_paused) const {
     if (loaded) {
         actions.push_back({lv_tr("Unload"), "MMU_UNLOAD", "hh::unload", "",
                            /*needs_hot_nozzle=*/true});
+    }
+
+    // A FlowGuard trip names the setting that tripped it; its sensitivity
+    // lives with the clog detection settings.
+    if (!flowguard_trip(reason).empty()) {
+        helix::RecoveryAction settings{lv_tr("Clog Settings"), "", "hh::clog_settings", ""};
+        settings.guided_flow = helix::kClogSettingsFlowId;
+        actions.push_back(std::move(settings));
     }
 
     // Force-clear the MMU pause lock (last resort). Lock state only, no motion.
@@ -1876,12 +1963,12 @@ AmsBackendHappyHare::classify_error(const std::string& raw_line,
         return std::nullopt;
     }
 
-    const std::string detail = display_reason(reason);
+    const std::string detail = fault_detail(reason);
     auto ev = helix::make_ams_fault_event(helix::ErrorSource::HAPPY_HARE,
                                           helix::text_io::contains_ignore_case(detail, "runout")
                                               ? lv_tr("Filament runout")
                                               : lv_tr("Filament System Error"),
-                                          detail, recovery_actions_locked(ctx.is_paused));
+                                          detail, recovery_actions_locked(ctx.is_paused, reason));
     // HH's own dialog shows the hint under the reason, and the recovery popup
     // closes that dialog, so the hint goes here. It belongs to the first
     // reason only: a later fault while paused names a reason of its own.
@@ -4064,19 +4151,45 @@ DryerInfo AmsBackendHappyHare::dryer_capabilities_locked(int unit) const {
     return out;
 }
 
-std::optional<double> AmsBackendHappyHare::firmware_dry_seconds_left_locked(int unit) const {
+std::optional<double> AmsBackendHappyHare::reactor_now_locked() const {
     if (clock_anchor_eventtime_ <= 0.0) {
+        return std::nullopt;
+    }
+    return clock_anchor_eventtime_ + static_cast<double>(now_fn_() - clock_anchor_epoch_);
+}
+
+std::optional<double> AmsBackendHappyHare::firmware_dry_seconds_left_locked(int unit) const {
+    const auto now = reactor_now_locked();
+    if (!now) {
         return std::nullopt;
     }
     for (int u = 0; u < static_cast<int>(drying_cycles_.size()); ++u) {
         const auto& cycle = drying_cycles_[static_cast<size_t>(u)];
         if ((unit < 0 || u == unit) && cycle && cycle->end_time) {
-            const double now =
-                clock_anchor_eventtime_ + static_cast<double>(now_fn_() - clock_anchor_epoch_);
-            return *cycle->end_time - now;
+            return *cycle->end_time - *now;
         }
     }
     return std::nullopt;
+}
+
+const char* AmsBackendHappyHare::next_spool_refusal() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (system_info_.spoolman_mode == SpoolmanMode::PULL) {
+        return TR_NOOP("Happy Hare's Spoolman mode is pull");
+    }
+    return nullptr;
+}
+
+AmsError AmsBackendHappyHare::assign_next_spool(int spool_id) {
+    if (spool_id < 0) {
+        return AmsErrorHelper::not_supported("Spool id " + std::to_string(spool_id));
+    }
+    if (spool_id > 0) {
+        if (const char* refusal = next_spool_refusal()) {
+            return AmsErrorHelper::not_supported(refusal);
+        }
+    }
+    return execute_gcode(fmt::format("MMU_GATE_MAP NEXT_SPOOLID={}", spool_id));
 }
 
 DryerInfo AmsBackendHappyHare::get_dryer_info(int unit) const {

@@ -12,6 +12,7 @@
 #include "ams_lane_recovery.h"
 #include "ams_load_sensor_place.h"
 #include "ams_narration_matcher.h"
+#include "ams_next_spool.h"
 #include "ams_spool_retention.h"
 #include "ams_subscription_backend.h"
 #include "ams_tip_forming.h"
@@ -191,6 +192,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
                       public helix::IToolPark,
                       public helix::ILoadSensorPlace,
                       public helix::IInsertSignals,
+                      public helix::INextSpoolAssign,
                       public helix::ITipForming {
   public:
     // The namespace is PRIVATE, deliberately NOT the shared "lane_data": AFC's
@@ -233,10 +235,21 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::ITipForming>()) {
             return static_cast<helix::ITipForming*>(this);
         }
+        if (tag == helix::type_tag<helix::INextSpoolAssign>()) {
+            return static_cast<helix::INextSpoolAssign*>(this);
+        }
         if (tag == helix::type_tag<helix::IInsertSignals>()) {
             return static_cast<helix::IInsertSignals*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
+    }
+
+    // INextSpoolAssign: SET_NEXT_SPOOL_ID (AFC_spool.py), applied on the next lane
+    // load only when AFC has Spoolman configured. AFC does not publish the pending id.
+    [[nodiscard]] const char* next_spool_refusal() const override;
+    AmsError assign_next_spool(int spool_id) override;
+    [[nodiscard]] bool reports_pending_next_spool() const override {
+        return false;
     }
 
     // ITipForming: [AFC_form_tip] (ams_backend_afc_tip_forming.cpp).

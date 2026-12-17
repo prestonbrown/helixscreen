@@ -118,6 +118,9 @@ inline constexpr const char* kCancelPrintFlowId = "cancel_print";
 inline constexpr const char* kLoadLaneFlowId = "load_lane";
 /// Unloads RecoveryAction::lane in place, as the Filament panel's Unload does.
 inline constexpr const char* kUnloadLaneFlowId = "unload_lane";
+/// Opens the filament system's clog detection settings (its "accessories"
+/// Device Operations section).
+inline constexpr const char* kClogSettingsFlowId = "clog_settings";
 
 /// A load the hub refused because another lane's filament is still in it.
 struct HubBlockedLoad {

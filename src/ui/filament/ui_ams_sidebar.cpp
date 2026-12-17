@@ -14,6 +14,7 @@
 #include "ui_manual_pull_prompt.h"
 #include "ui_open_instances.h"
 #include "ui_spool_canvas.h"
+#include "ui_spoolman_context_menu.h"
 #include "ui_step_progress.h"
 #include "ui_temperature_utils.h"
 #include "ui_unload_lane_choice.h"
@@ -570,6 +571,8 @@ void AmsOperationSidebar::register_callbacks_static() {
          }},
         {"ams_sidebar_settings_clicked", on_settings_clicked_cb},
         {"ams_sidebar_cancel_clicked", [](lv_event_t*) { helix::ui::abort_ams_operation(); }},
+        {"ams_sidebar_next_load_cancel_clicked",
+         [](lv_event_t*) { helix::ui::assign_next_load(0); }},
         {"ams_sidebar_buffer_clicked", [](lv_event_t*) { BufferStatusModal::show_for(-1); }},
         {"ams_sidebar_loaded_card_clicked",
          [](lv_event_t* e) {

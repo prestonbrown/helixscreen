@@ -68,6 +68,10 @@ struct GateIdentityDelta {
     /// 4.2 gate_remaining_weight / gate_initial_weight: net grams, -1 unknown.
     GateArray<int> remaining_weight;
     GateArray<int> initial_weight;
+    /// TD-1 scanner measurement: gate_td (transmission distance, null when
+    /// unmeasured) and gate_td1_color (RRGGBB, "" when unmeasured).
+    GateArray<float> td;
+    GateArray<ams::ColorReading> td1_color;
 };
 
 struct EncoderDelta {
@@ -139,6 +143,10 @@ struct MmuTelemetryDelta {
     std::optional<int> number_of_toolchanges;
     std::optional<SpoolmanMode> spoolman_mode;
     std::optional<int> pending_spool_id;
+    /// 4.3 `pending_spool_id_timeout`: the Klipper reactor time the pending
+    /// assignment is dropped at; null (pending_spool_id_timeout_null) when none.
+    std::optional<double> pending_spool_id_timeout;
+    bool pending_spool_id_timeout_null = false;
     /// Fields published as JSON null. v4 sends these for a selected unit that
     /// has no buffer (sync feedback, flowguard) or no encoder; v3 never does.
     bool sync_feedback_bias_null = false;
@@ -289,6 +297,11 @@ struct MachineUnit {
     /// From the unit's configfile `[mmu_unit <name>] encoder`; nullopt when the
     /// install does not say (v3)
     std::optional<bool> has_encoder;
+    /// The unit's sync-feedback buffer can park at its spring rest
+    /// (MMU_SYNC_FEEDBACK RELEASE=1): its `[mmu_buffer <name>]` has an
+    /// analog_pin (a proportional sensor) and a buffer_spring_state other
+    /// than none.
+    bool buffer_can_release = false;
     /// The gear motor itself turns the spool (a type-B unit without an
     /// eSpooler): `[mmu_unit <name>] gear_rotates_spool`, else Happy Hare's own
     /// default for the unit's vendor (ViViD and QIDI Box).
@@ -384,5 +397,9 @@ parse_entry_sensor_objects(const nlohmann::json& params);
 /// Happy Hare's sync_feedback_state as the system buffer's shape: nullopt when
 /// sync feedback is absent or "disabled".
 [[nodiscard]] std::optional<BufferMotion> sync_feedback_motion(const std::string& state);
+
+/// Happy Hare's sync_feedback_state as the feedback control's state: None for
+/// "unavailable" (no buffer) and anything unknown.
+[[nodiscard]] BufferFeedback sync_feedback_control(const std::string& state);
 
 } // namespace helix::happy_hare

@@ -935,6 +935,16 @@ enum class BufferMotion : int {
     Expanded = 2,   ///< The toolhead pulls filament faster than it arrives
 };
 
+/// A system buffer's feedback control (Happy Hare's sync feedback).
+enum class BufferFeedback : int {
+    None = 0,   ///< No feedback buffer reported
+    Neutral,    ///< Steering, buffer centered
+    Compressed, ///< Steering, buffer compressed
+    Expanded,   ///< Steering, buffer expanded
+    Inactive,   ///< Enabled, but not steering now (not synced to the extruder)
+    Off,        ///< Turned off
+};
+
 /// What a spool motor (Happy Hare's eSpooler) is doing, translated by the
 /// backend from its firmware's own vocabulary.
 enum class SpoolMotorAction : int {
@@ -1878,7 +1888,12 @@ struct AmsSystemInfo {
 
     // Happy Hare v4 extended status fields
     SpoolmanMode spoolman_mode = SpoolmanMode::OFF; ///< Spoolman integration mode
-    int pending_spool_id = -1;                      ///< Pending spool assignment (v4)
+    /// The Spoolman spool the next gate loaded takes (INextSpoolAssign), -1 when
+    /// none is pending or the backend does not report it.
+    int pending_spool_id = -1;
+    /// When the pending assignment lapses (Unix seconds), 0 when it never does or
+    /// the backend does not say.
+    int64_t pending_spool_expires_at = 0;
 
     /// Spoolman base URL the firmware itself is configured against, when it
     /// publishes one (AFC `AFC.spoolman`). Empty = not reported / not configured.
@@ -1896,6 +1911,9 @@ struct AmsSystemInfo {
     /// A buffer serving the whole system (Happy Hare's sync feedback),
     /// translated by the backend; nullopt when there is none or it is disabled.
     std::optional<BufferMotion> system_buffer_motion;
+    /// That buffer's feedback control, translated by the backend: where the buffer
+    /// sits while feedback steers the gear, or why it does not.
+    BufferFeedback buffer_feedback = BufferFeedback::None;
     bool sync_drive = false;      ///< Gear synced to extruder motor
     int clog_detection = 0;       ///< Clog detection: 0=off, 1=manual, 2=auto
     int encoder_flow_rate = -1;   ///< Encoder flow rate (-1=unavailable)

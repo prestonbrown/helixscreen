@@ -101,6 +101,37 @@ void AmsBackendHappyHare::append_v4_controls_locked(
             tension.disable_reason = TR_NOOP("Load filament first");
         }
         actions.push_back(std::move(tension));
+
+        // RELEASE=1 parks a proportional buffer at its configured spring rest;
+        // Happy Hare ignores it without a loaded gate.
+        const int unit = active_unit_locked();
+        if (unit < static_cast<int>(machine_units_.size()) &&
+            machine_units_[static_cast<size_t>(unit)].buffer_can_release) {
+            auto release = DeviceAction::button(
+                "sync_feedback_release", TR_NOOP("Release Buffer Spring"), "accessories", {},
+                TR_NOOP("Move the gear until the buffer rests on its spring"));
+            release.moves_machine = true;
+            if (!system_info_.filament_loaded) {
+                release.enabled = false;
+                release.disable_reason = TR_NOOP("Load filament first");
+            }
+            actions.push_back(std::move(release));
+        }
+    }
+
+    // MMU_FLOWGUARD (extras/mmu/commands/mmu_flowguard.py) acts on the selected unit,
+    // which is the one printer.mmu.flowguard describes. Happy Hare refuses it unless
+    // the unit has a buffer with sync feedback on, or an encoder.
+    if (flowguard_setting_) {
+        auto flowguard = DeviceAction::toggle("flowguard", TR_NOOP("FlowGuard"), "accessories",
+                                              *flowguard_setting_, {},
+                                              TR_NOOP("Pause the print on a clog or tangle"));
+        const bool sync_on = sync_feedback_enabled_.value_or(false);
+        if (!sync_on && !flowguard_has_encoder_) {
+            flowguard.enabled = false;
+            flowguard.disable_reason = TR_NOOP("Needs sync feedback on, or an encoder");
+        }
+        actions.push_back(std::move(flowguard));
     }
 
     // MMU_FAN (extras/mmu/commands/mmu_fan.py), one pair of rows per unit with fans.
@@ -136,13 +167,29 @@ std::optional<AmsError> AmsBackendHappyHare::execute_v4_control(const std::strin
     using printer::device_action_value;
     const std::string_view id = action_id;
 
+    if (id == "flowguard") {
+        auto [on, err] = device_action_value<bool>(value, "FlowGuard state");
+        if (!err) {
+            return err;
+        }
+        std::string cmd;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            cmd = fmt::format("MMU_FLOWGUARD ENABLE={}", on ? 1 : 0) +
+                  unit_suffix_locked(active_unit_locked());
+        }
+        return execute_gcode(cmd);
+    }
+
     if (id == "sync_feedback" || id == "sync_feedback_autotune" || id == "sync_feedback_reset" ||
-        id == "sync_feedback_adjust_tension") {
+        id == "sync_feedback_adjust_tension" || id == "sync_feedback_release") {
         std::string args;
         if (id == "sync_feedback_reset") {
             args = "RESET=1";
         } else if (id == "sync_feedback_adjust_tension") {
             args = "ADJUST_TENSION=1";
+        } else if (id == "sync_feedback_release") {
+            args = "RELEASE=1";
         } else {
             auto [on, err] = device_action_value<bool>(value, "sync feedback state");
             if (!err) {

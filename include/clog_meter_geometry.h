@@ -175,6 +175,9 @@ struct ClogMeterSample {
     int warning = 0;
     int danger_pct = 0;
     int peak_pct = 0;
+    /// The symmetrical mode's worst reading toward its low end (FlowGuard's
+    /// tangle), a magnitude; peak_pct is then the high end's. Unused otherwise.
+    int peak_lo_pct = 0;
 
     [[nodiscard]] ClogMeterMode kind() const {
         return static_cast<ClogMeterMode>(mode);
@@ -216,6 +219,8 @@ struct ClogBarGeometry {
     /// Leading edge of the fill, where the value marker sits.
     int marker_x = 0;
     int peak_x = 0;
+    /// The low end's peak tick, in a symmetrical mode only.
+    int peak_lo_x = 0;
     /// Danger shading. Symmetrical modes shade both ends, linear modes only
     /// the far one, in which case `lo_w` is 0.
     int danger_lo_x = 0;
@@ -228,10 +233,10 @@ struct ClogBarGeometry {
 ///
 /// `value` is the raw `clog_meter_value` — signed for symmetrical modes, 0..100
 /// otherwise. `danger_pct` is the magnitude at which the reading is
-/// dangerous, and `peak_pct` the worst magnitude seen this print. Both are
-/// magnitudes even in the symmetrical mode, where the peak is drawn on the
-/// side the current reading leans toward because the sample it came from
-/// (max of |clog| and |tangle|) does not record which end produced it.
-ClogBarGeometry clog_bar_geometry(int mode, int value, int danger_pct, int peak_pct, int track_w);
+/// dangerous, and `peak_pct` the worst magnitude seen this print. In the
+/// symmetrical mode each end keeps its own worst: `peak_pct` the high end's,
+/// `peak_lo_pct` the low end's, both magnitudes.
+ClogBarGeometry clog_bar_geometry(int mode, int value, int danger_pct, int peak_pct, int track_w,
+                                  int peak_lo_pct = 0);
 
 } // namespace helix::ui

@@ -50,6 +50,11 @@ helix::Subject BufferStatusModal::gear_sync_value_subject_;
 char BufferStatusModal::gear_sync_buf_[32]{};
 helix::Subject BufferStatusModal::flow_value_subject_;
 char BufferStatusModal::flow_buf_[32]{};
+helix::Subject BufferStatusModal::flow_help_available_subject_;
+helix::Subject BufferStatusModal::flow_help_open_subject_;
+helix::Subject BufferStatusModal::show_feedback_subject_;
+helix::Subject BufferStatusModal::feedback_value_subject_;
+char BufferStatusModal::feedback_buf_[32]{};
 helix::Subject BufferStatusModal::state_subject_;
 char BufferStatusModal::state_buf_[128]{};
 helix::Subject BufferStatusModal::fault_distance_subject_;
@@ -88,6 +93,17 @@ void BufferStatusModal::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(gear_sync_value_subject_, gear_sync_buf_, "",
                                   "buf_gear_sync_value", s_subjects);
         UI_MANAGED_SUBJECT_STRING(flow_value_subject_, flow_buf_, "", "buf_flow_value", s_subjects);
+        UI_MANAGED_SUBJECT_INT(flow_help_available_subject_, 0, "buf_flow_help_available",
+                               s_subjects);
+        UI_MANAGED_SUBJECT_INT(flow_help_open_subject_, 0, "buf_flow_help_open", s_subjects);
+        UI_MANAGED_SUBJECT_INT(show_feedback_subject_, 0, "buf_show_feedback", s_subjects);
+        UI_MANAGED_SUBJECT_STRING(feedback_value_subject_, feedback_buf_, "", "buf_feedback_value",
+                                  s_subjects);
+        // The flow row's (i) swaps the trace for what the flow figure means.
+        lv_xml_register_event_cb(nullptr, "on_buffer_flow_info_clicked", [](lv_event_t*) {
+            lv_subject_set_int(&flow_help_open_subject_,
+                               lv_subject_get_int(&flow_help_open_subject_) ? 0 : 1);
+        });
         UI_MANAGED_SUBJECT_STRING(state_subject_, state_buf_, "", "buf_state", s_subjects);
         UI_MANAGED_SUBJECT_STRING(fault_distance_subject_, fault_distance_buf_, "",
                                   "buf_fault_distance", s_subjects);
@@ -140,16 +156,26 @@ helix::BufferReading BufferStatusModal::populate(const helix::AmsSystemInfo& inf
         lv_subject_set_string(&gear_sync_value_subject_,
                               info.sync_drive ? lv_tr("Active") : lv_tr("Inactive"));
 
+        const char* feedback = helix::buffer_feedback_text(info.buffer_feedback);
+        lv_subject_set_string(&feedback_value_subject_, feedback);
+        lv_subject_set_int(&show_feedback_subject_, feedback[0] != '\0' ? 1 : 0);
+
+        bool sync_flow = false;
         if (info.sync_feedback_flow_rate >= 0) {
             auto flow_str = fmt::format("{:.0f}%", info.sync_feedback_flow_rate);
             lv_subject_set_string(&flow_value_subject_, flow_str.c_str());
             lv_subject_set_int(&show_flow_subject_, 1);
+            sync_flow = true;
         } else if (info.encoder_flow_rate >= 0) {
             auto flow_str = fmt::format("{}%", info.encoder_flow_rate);
             lv_subject_set_string(&flow_value_subject_, flow_str.c_str());
             lv_subject_set_int(&show_flow_subject_, 1);
         } else {
             lv_subject_set_int(&show_flow_subject_, 0);
+        }
+        lv_subject_set_int(&flow_help_available_subject_, sync_flow ? 1 : 0);
+        if (!sync_flow) {
+            lv_subject_set_int(&flow_help_open_subject_, 0);
         }
         break;
     }
@@ -225,6 +251,7 @@ helix::BufferReading BufferStatusModal::populate(const helix::AmsSystemInfo& inf
 
 void BufferStatusModal::on_show() {
     wire_cancel_button("btn_close");
+    lv_subject_set_int(&flow_help_open_subject_, 0);
 
     if (dialog()) {
         slider_ = std::make_unique<helix::ui::UiBufferSlider>(

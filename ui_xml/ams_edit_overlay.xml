@@ -655,6 +655,24 @@
           </lv_obj>
         </lv_obj>
 
+        <!-- The lane's TD-1 scan: its measured color and transmission distance,
+             with a tap to make that color the spool's. -->
+        <lv_obj name="measured_row"
+                width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
+                style_pad_gap="#space_xs" scrollable="false" hidden="true">
+          <bind_flag_if_eq subject="ams_edit_measured_shown" flag="hidden" ref_value="0"/>
+          <text_body width="#ams_edit_label_w" text="Measured" long_mode="dots"/>
+          <color_swatch name="measured_swatch"
+                        color_subject="ams_edit_measured_color" callback="ams_edit_use_measured_cb"
+                        size="#ams_edit_swatch_size" hit="#ams_edit_swatch_hit"/>
+          <text_small name="measured_td"
+                      flex_grow="1" bind_text="ams_edit_measured_text" long_mode="dots" style_text_color="#text_muted"/>
+          <ui_button name="btn_use_measured"
+                     width="content" height="#button_height_sm" variant="ghost" text="Use Measured Color">
+            <event_cb trigger="clicked" callback="ams_edit_use_measured_cb"/>
+          </ui_button>
+        </lv_obj>
+
         <!-- Temperatures, read-only: the product's, else the material's. -->
         <lv_obj name="temps_row"
                 width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"

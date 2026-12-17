@@ -354,6 +354,34 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         return true;
     }
 
+    if (name == "recovery-fault-hh-flowguard") {
+        // A FlowGuard clog pausing the print, worded by the Happy Hare backend
+        // from the console line Happy Hare prints for it. Needs the Happy Hare
+        // mock (HELIX_MOCK_AMS=hh); its FlowGuard never trips on its own.
+        AmsBackend* backend = AmsState::instance().get_backend();
+        ClassifyContext paused;
+        paused.is_paused = true;
+        const auto e = backend ? backend->classify_error(
+                                     "!! MMU issue detected. Print paused\nReason: A clog has been "
+                                     "detected on extruder by FlowGuard and requires manual "
+                                     "intervention\nFlowGuard trip reason: Compression stuck "
+                                     "after 12.00 mm motion and 3.00 mm relief (triggering "
+                                     "parameter: flowguard_max_relief)",
+                                     paused)
+                               : std::nullopt;
+        if (!e) {
+            spdlog::warn("[Demo] recovery-fault-hh-flowguard needs the Happy Hare mock");
+            return true;
+        }
+        auto modal = std::make_unique<helix::ui::RecoveryFaultModal>();
+        // The stack frees the demo instance when the dialog closes.
+        if (modal->show_fault(screen, e->title, e->detail, e->recovery_actions)) {
+            lv_obj_t* backdrop = modal->backdrop();
+            ModalStack::instance().assume_ownership(backdrop, std::move(modal));
+        }
+        return true;
+    }
+
     if (name == "recovery-fault-hub-blocked") {
         // A tool change whose unload leaves the old lane's tip in the hub: the new
         // lane's load is refused, and the fault dialog offers a jog for the lane in the
