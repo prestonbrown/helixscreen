@@ -104,7 +104,7 @@ index ae81080..2027022 100644
  
  template<class TSocketChannel = SocketChannel>
 diff --git a/http/client/WebSocketClient.cpp b/http/client/WebSocketClient.cpp
-index 58cd903..24f6373 100644
+index 12cba38..fe78691 100644
 --- a/http/client/WebSocketClient.cpp
 +++ b/http/client/WebSocketClient.cpp
 @@ -36,10 +36,16 @@ WebSocketClient::WebSocketClient(EventLoopPtr loop)
@@ -147,7 +147,7 @@ index 58cd903..24f6373 100644
              }
              saved_reconn_valid_ = false;
              state = WS_CLOSED;
-@@ -198,55 +210,117 @@ WebSocketClient::~WebSocketClient() {
+@@ -196,55 +208,117 @@ WebSocketClient::~WebSocketClient() {
  }
  
  /*
@@ -294,7 +294,7 @@ index 58cd903..24f6373 100644
      return 0;
  }
  
-@@ -255,8 +329,18 @@ int WebSocketClient::send(const std::string& msg) {
+@@ -253,8 +327,18 @@ int WebSocketClient::send(const std::string& msg) {
  }
  
  int WebSocketClient::send(const char* buf, int len, enum ws_opcode opcode) {
