@@ -18,9 +18,7 @@ import random
 import uuid
 from datetime import datetime, timedelta, timezone
 
-# ---------------------------------------------------------------------------
 # Constants
-# ---------------------------------------------------------------------------
 
 NUM_DEVICES = 50
 DATE_RANGE_DAYS = 30
@@ -181,9 +179,7 @@ CRASH_SIGNALS = [
 ]
 
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 def weighted_choice(options, weights):
     """Pick a random item using weights."""
@@ -208,9 +204,7 @@ def random_backtrace() -> list:
     return [f"0x{base + i * random.randint(16, 512):x}" for i in range(length)]
 
 
-# ---------------------------------------------------------------------------
 # Device profile generation
-# ---------------------------------------------------------------------------
 
 def create_device(seed: int) -> dict:
     """Create a stable device profile that stays consistent across sessions."""
@@ -260,9 +254,7 @@ def get_app_version(device: dict, day_offset: int) -> str:
     return APP_VERSIONS[min(idx, len(APP_VERSIONS) - 1)]
 
 
-# ---------------------------------------------------------------------------
 # Event builders
-# ---------------------------------------------------------------------------
 
 def build_session_event(device: dict, timestamp: datetime) -> dict:
     """Build a session telemetry event."""
@@ -378,9 +370,7 @@ def build_crash_event(device: dict, timestamp: datetime) -> dict:
     }
 
 
-# ---------------------------------------------------------------------------
 # Main generation logic
-# ---------------------------------------------------------------------------
 
 def generate_all_events(devices: list) -> list:
     """Generate all telemetry events for the device fleet over 30 days."""

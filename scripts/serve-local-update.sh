@@ -5,7 +5,6 @@
 #                          download → install → restart flow end-to-end.
 #
 # OVERVIEW
-# --------
 # Builds a platform package, generates a manifest.json with a fixed high test
 # version (99.0.0) guaranteed to be newer than any real install, signs it with
 # a throwaway local key, and serves all three over HTTP. The running helix-screen binary sees the manifest version
@@ -26,7 +25,6 @@
 #   snapmaker-u1  Snapmaker U1
 #
 # QUICK START
-# -----------
 #   # 1. Set your device's address (once, add to ~/.zshrc or ~/.bashrc):
 #   export HELIX_TEST_USERNAME=pi
 #   export HELIX_TEST_PRINTER=helixscreen.local   # or an IP address
@@ -46,7 +44,6 @@
 #   (install.sh is copied to /tmp/ automatically by --configure-remote)
 #
 # ENVIRONMENT VARIABLES
-# ---------------------
 #   HELIX_TEST_PRINTER   Device hostname or IP  (default: helixscreen.local)
 #   HELIX_TEST_USERNAME  Device SSH username    (default: pi)
 #
@@ -55,7 +52,6 @@
 #   HELIX_TEST_PI_USER → HELIX_TEST_USERNAME
 #
 # OPTIONS
-# -------
 #   --platform PLATFORM   Target platform to build and serve (default: pi).
 #                         See platform list above.
 #   --configure-remote    SSH into the device, select the dev channel in
@@ -80,7 +76,6 @@
 #   --port PORT           HTTP port to listen on (default: 8765).
 #
 # SIGNING
-# -------
 #   The app refuses a manifest without a signature that verifies
 #   (docs/devel/RELEASE_SIGNING.md). This script signs manifest.json into
 #   manifest.json.minisig with a key of its own, made on first use at
@@ -92,7 +87,6 @@
 #   the script refuses a key directory whose public key is the release key.
 #
 # DEPENDENCIES
-# ------------
 #   - Docker (for *-docker cross-compilation targets)
 #   - minisign (to sign the manifest)
 #   - python3 (for the HTTP server and device settings.json patch)

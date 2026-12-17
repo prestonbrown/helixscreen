@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Shell Script Linting (shellcheck)
-# ====================================================================
 
 # The scripts this gate lints, out of a list of paths. The platform hooks live
 # under assets/config/platform/.

@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # the ui_xml code lints (scripts/code_lint.sh --group ui)
-# ====================================================================
 qc_ui_lint() {
   local EXIT_CODE=0 out="$QC_TMP/ui_lint.out"
   SECTION_START=$(date +%s)

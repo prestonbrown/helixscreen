@@ -29,9 +29,7 @@
 #   v = obj.value("foo", 0); // JSON_NULL_SAFE: caller already type-guarded
 #
 #
-# ---------------------------------------------------------------------------
 # RULE 2: const-qualified nlohmann::json operator[] (uncatchable)
-# ---------------------------------------------------------------------------
 #
 # Rule 1 above targets a *catchable* defect: a throw out of a subscription
 # handler is swallowed by one of four independent layers (the libhv onmessage
@@ -213,9 +211,7 @@ def scan_source(path: str, text: str) -> list[str]:
     return violations
 
 
-# =========================================================================
 # RULE 2 — const-qualified json operator[] (uncatchable SIGABRT / SIGSEGV)
-# =========================================================================
 
 CONST_OPT_OUT = ("JSON_CONST_OK", OPT_OUT)
 

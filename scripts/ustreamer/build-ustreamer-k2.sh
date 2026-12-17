@@ -25,9 +25,7 @@
 
 set -euo pipefail
 
-# ---------------------------------------------------------------------------
 # Configuration (pinned versions + checksums)
-# ---------------------------------------------------------------------------
 LIBJPEG_TURBO_VERSION="3.0.4"
 LIBJPEG_TURBO_SHA256="99130559e7d62e8d695f2c0eaeef912c5828d5b84a0537dcb24c9678c9d5b76b"
 LIBJPEG_TURBO_URL="https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/${LIBJPEG_TURBO_VERSION}/libjpeg-turbo-${LIBJPEG_TURBO_VERSION}.tar.gz"
@@ -66,9 +64,7 @@ log()  { printf '\033[36m[ustreamer-k2]\033[0m %s\n' "$*"; }
 warn() { printf '\033[33m[ustreamer-k2]\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[31m[ustreamer-k2] ERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 # is_valid_static_arm <path> : returns 0 if file is a static 32-bit ARM ELF exe
 is_valid_static_arm() {
@@ -98,9 +94,7 @@ fetch() {
     log "verified: $(basename "$dest")"
 }
 
-# ---------------------------------------------------------------------------
 # Idempotency: skip if a valid binary already exists
-# ---------------------------------------------------------------------------
 if [ "${FORCE_REBUILD:-0}" != "1" ] && is_valid_static_arm "$OUT_BIN"; then
     log "up to date — valid static ARM binary already at ${OUT_BIN}"
     file -b "$OUT_BIN"
@@ -117,9 +111,7 @@ mkdir -p "$OUT_DIR" "$CACHE_DIR" "$DEPS_PREFIX"
 rm -rf "${WORK_DIR}/src"
 mkdir -p "${WORK_DIR}/src"
 
-# ---------------------------------------------------------------------------
 # Fetch sources
-# ---------------------------------------------------------------------------
 LIBJPEG_TAR="${CACHE_DIR}/libjpeg-turbo-${LIBJPEG_TURBO_VERSION}.tar.gz"
 LIBEVENT_TAR="${CACHE_DIR}/libevent-${LIBEVENT_VERSION}-stable.tar.gz"
 USTREAMER_TAR="${CACHE_DIR}/ustreamer-${USTREAMER_VERSION}.tar.gz"
@@ -128,9 +120,7 @@ fetch "$LIBJPEG_TURBO_URL" "$LIBJPEG_TURBO_SHA256" "$LIBJPEG_TAR"
 fetch "$LIBEVENT_URL"      "$LIBEVENT_SHA256"      "$LIBEVENT_TAR"
 fetch "$USTREAMER_URL"     "$USTREAMER_SHA256"     "$USTREAMER_TAR"
 
-# ---------------------------------------------------------------------------
 # 1. libjpeg-turbo (static, NEON SIMD on — C intrinsics, no nasm needed)
-# ---------------------------------------------------------------------------
 log "building libjpeg-turbo ${LIBJPEG_TURBO_VERSION} (static)"
 tar -xzf "$LIBJPEG_TAR" -C "${WORK_DIR}/src"
 JPEG_SRC="${WORK_DIR}/src/libjpeg-turbo-${LIBJPEG_TURBO_VERSION}"
@@ -165,9 +155,7 @@ if [ -d "${DEPS_PREFIX}/lib64" ] && [ ! -e "${DEPS_PREFIX}/lib/libjpeg.a" ]; the
     cp -a "${DEPS_PREFIX}/lib64/." "${DEPS_PREFIX}/lib/"
 fi
 
-# ---------------------------------------------------------------------------
 # 2. libevent (static, no openssl/mbedtls/tests/benchmarks/samples)
-# ---------------------------------------------------------------------------
 log "building libevent ${LIBEVENT_VERSION} (static)"
 tar -xzf "$LIBEVENT_TAR" -C "${WORK_DIR}/src"
 EVENT_SRC="${WORK_DIR}/src/libevent-${LIBEVENT_VERSION}-stable"
@@ -189,9 +177,7 @@ EVENT_SRC="${WORK_DIR}/src/libevent-${LIBEVENT_VERSION}-stable"
 )
 log "  installed libevent into ${DEPS_PREFIX}"
 
-# ---------------------------------------------------------------------------
 # 3. ustreamer (fully static)
-# ---------------------------------------------------------------------------
 log "building ustreamer ${USTREAMER_VERSION} (static)"
 tar -xzf "$USTREAMER_TAR" -C "${WORK_DIR}/src"
 US_SRC="${WORK_DIR}/src/ustreamer-${USTREAMER_VERSION}"
@@ -222,9 +208,7 @@ US_SRC="${WORK_DIR}/src/ustreamer-${USTREAMER_VERSION}"
 "$STRIP" "${US_SRC}/ustreamer"
 cp -f "${US_SRC}/ustreamer" "$OUT_BIN"
 
-# ---------------------------------------------------------------------------
 # Verify
-# ---------------------------------------------------------------------------
 log "verifying ${OUT_BIN}"
 file -b "$OUT_BIN"
 is_valid_static_arm "$OUT_BIN" || die "produced binary is not a static ARM ELF"

@@ -369,9 +369,7 @@ record_install_source() {
     return 0
 }
 
-# ---------------------------------------------------------------------------
 # Tier-2: Moonraker-based printer detection with confidence gate
-# ---------------------------------------------------------------------------
 
 # Call the installed helix-screen binary in detect-printer mode.
 # Prints the JSON verdict line on success, empty string on failure.
@@ -544,7 +542,6 @@ seed_install_time_settings() {
     return 0
 }
 
-# ---------------------------------------------------------------------------
 # Detect a known printer-model that needs install-time seeding/config.
 # Prints a printer-id to stdout (empty if none matched).
 #

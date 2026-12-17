@@ -71,9 +71,9 @@ from source_strip import blank_cxx
 #   if (token && token->expired()) return;           // optional<LifetimeToken>
 #   if (auto t = wp.lock(); t && t->expired()) ...   // shared_ptr<LifetimeToken>
 # Both `.expired()` and `->expired()` access patterns. The runtime detector
-# fires on either (it lives inside LifetimeToken::expired() itself); the lint
-# previously only matched `.expired()`, letting optional/shared_ptr<Token>
-# callsites in AfcConfigManager etc. evade gating until telemetry surfaced them.
+# fires on either (it lives inside LifetimeToken::expired() itself), so the lint
+# matches both; matching only `.expired()` lets optional/shared_ptr<Token>
+# callsites (AfcConfigManager and the like) evade the gate.
 # `expired_no_lvgl()` is the audited-callsite spelling (see
 # include/async_lifetime_guard.h). It skips the *runtime* report, so this
 # static gate is the only thing left watching those sites — match it here or

@@ -6,10 +6,8 @@
 # qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Design ratchets: namespace, layering, vendor branches, declarative UI,
 # swatches, LVGL 9.6 names, work markers, comment SHAs
-# ====================================================================
 # Warns and never fails (prestonbrown/helixscreen#2004), even when it cannot
 # run. Each block names the rule, why it exists, its doc and the new
 # file:line, and asks for the better design first. The driver repeats the

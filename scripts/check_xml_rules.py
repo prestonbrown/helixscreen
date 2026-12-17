@@ -87,9 +87,7 @@ TRACE_READS = os.environ.get("HELIX_XML_RULES_TRACE_READS")
 COPIED_TREES = ("android", "build", ".worktrees")
 
 
-# ====================================================================
 # Shared helpers
-# ====================================================================
 def script_root() -> Path:
     """The repository this script is in."""
     return SCRIPT_ROOT
@@ -310,9 +308,7 @@ class Run:
         return self.root(rule) / default, default
 
 
-# ====================================================================
 # header-actions
-# ====================================================================
 # <header_bar-actions> and <overlay_panel-actions> are where a screen puts its
 # header buttons, and ui_xml/header_action.xml owns how every one of them looks:
 # height, circle or pill, fill by role, collapse on small screens. So:
@@ -483,9 +479,7 @@ def header_actions(run: Run) -> int:
     return 0
 
 
-# ====================================================================
 # overlay-width
-# ====================================================================
 # Overlay width is decided at push time, never in XML.
 #
 # Background (#1178). theme_manager registers two overlay widths:
@@ -615,9 +609,7 @@ def overlay_width(run: Run) -> int:
     return 1
 
 
-# ====================================================================
 # icon-names
-# ====================================================================
 # Every icon name written in ui_xml/ must exist in the codepoint table.
 #
 # `<icon src="NAME">` resolves NAME through helix::ui::icon::lookup_codepoint()
@@ -791,9 +783,7 @@ def icon_names(run: Run) -> int:
     return 1
 
 
-# ====================================================================
 # responsive-token-scope
-# ====================================================================
 # Token auto-discovery is top-level-only. It lists files with
 # theme_manager_find_xml_files() (src/ui/theme/theme_token_scan.cpp) and
 # recursive=false, which skips every subdirectory, so only ui_xml/*.xml is
@@ -895,9 +885,7 @@ def responsive_token_scope(run: Run) -> int:
     return 1
 
 
-# ====================================================================
 # modal-chrome-budget
-# ====================================================================
 # A modal's chrome must match the content cap it budgets against.
 #
 # Background (#1277). `#dialog_content_max` is a single global ladder whose
@@ -1193,9 +1181,7 @@ def modal_chrome_budget(run: Run) -> int:
     return 1
 
 
-# ====================================================================
 # shipped-spacing-tokens
-# ====================================================================
 # Every spacing token read from C++ survives release packaging.
 #
 # `theme_manager_get_spacing("foo")` resolves `foo` from a const that
@@ -1369,9 +1355,7 @@ def shipped_spacing_tokens(run: Run) -> int:
     return 1
 
 
-# ====================================================================
 # The table
-# ====================================================================
 class Rule:
     __slots__ = ("check", "header", "passed", "tree", "takes_files")
 

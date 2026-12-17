@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # CJK runtime font staleness + artifact coverage
-# ====================================================================
 qc_cjk_fonts() {
   local EXIT_CODE=0
 # A translated string whose glyph never got baked renders as tofu in zh/ja

@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # ESP32 firmware stubs cover what the firmware's vtables name
-# ====================================================================
 # A virtual added to a class the firmware stubs compiles everywhere and fails
 # the firmware's ELF link, where the stub's vtable names it. At commit the gate
 # runs when a staged path can change that (a header, an excluded source, a

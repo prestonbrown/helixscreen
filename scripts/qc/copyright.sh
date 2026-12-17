@@ -6,9 +6,7 @@
 # names the files, and qc_phase1 and qc_phase2 read that same list.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Copyright (C) 2025-2026 356C LLC
-# ====================================================================
 SECTION_START=$(date +%s)
 echo -n "📝 Checking copyright headers..."
 

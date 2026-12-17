@@ -202,9 +202,7 @@ UNKNOWN_ARG_RE = re.compile(r"unknown argument:? '([^']+)'")
 DIAG_RE = re.compile(r"^(?P<file>[^:\n]+):(?P<line>\d+):(?P<col>\d+): (?P<kind>error|warning|fatal error): ")
 
 
-# --------------------------------------------------------------------------------
 # Toolchain discovery
-# --------------------------------------------------------------------------------
 
 
 def _probe(argv: list[str]) -> bool:
@@ -261,9 +259,7 @@ def find_clang() -> tuple[list[str], str] | tuple[None, str]:
     return None, f"{clang} cannot compile #include <cstddef> with any GCC toolchain found"
 
 
-# --------------------------------------------------------------------------------
 # Compile database
-# --------------------------------------------------------------------------------
 
 
 def entry_args(entry: dict) -> list[str]:
@@ -317,9 +313,7 @@ def build_header_map(root: str, dep_root: str | None = None) -> dict[str, set[st
     return mapping
 
 
-# --------------------------------------------------------------------------------
 # Command construction
-# --------------------------------------------------------------------------------
 
 
 def clang_command(entry: dict, clang_prefix: list[str], extra_drop: frozenset[str]) -> list[str] | None:
@@ -417,9 +411,7 @@ def check_tu(entry: dict, clang_prefix: list[str], root: str) -> dict:
     }
 
 
-# --------------------------------------------------------------------------------
 # File selection
-# --------------------------------------------------------------------------------
 
 
 def git(root: str, *args: str) -> str:
@@ -566,7 +558,6 @@ def select_entries(paths: list[str], args, db: dict[str, dict], root: str) -> Se
     return sel
 
 
-# --------------------------------------------------------------------------------
 
 
 def _default_jobs() -> int:

@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Plugin i18n packs must not shadow system strings
-# ====================================================================
 qc_plugin_i18n_shadow() {
   local EXIT_CODE=0
 # A pack is consulted before the app catalog, so a pack tag that equals a

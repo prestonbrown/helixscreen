@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Generated theme artefacts: token table and [theme_pins] golden
-# ====================================================================
 # src/generated/theme_token_table.cpp and tests/fixtures/theme_const_golden.txt
 # derive from the top-level ui_xml/*.xml tokens. Both are read from the index,
 # as the commit will hold them. A commit renders the table from the staged

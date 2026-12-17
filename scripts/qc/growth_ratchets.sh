@@ -6,10 +6,8 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Growth ratchets: global access beside an injected dependency,
 # static active-instance pointers (#1945)
-# ====================================================================
 qc_growth_ratchets() {
   local out="$QC_TMP/growth_ratchets.out" rc=0
   SECTION_START=$(date +%s)

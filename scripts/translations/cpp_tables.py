@@ -185,9 +185,7 @@ def _block_after(content: str, marker_re) -> Optional[tuple]:
     return brace + 1, close
 
 
-# ---------------------------------------------------------------------------
 # Table shapes
-# ---------------------------------------------------------------------------
 
 # DeviceSection: id, label, display_order, description
 # The element type is namespace-qualified at every definition site

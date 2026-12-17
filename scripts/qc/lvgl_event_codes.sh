@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Crash-worker LVGL event-code table is generated, not hand-typed
-# ====================================================================
 qc_lvgl_event_codes() {
   local EXIT_CODE=0
 # The worker labels every auto-filed crash issue with "code=N (NAME)", and that

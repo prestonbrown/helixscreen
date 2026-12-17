@@ -84,9 +84,7 @@ VENV_PYTHON=".venv/bin/python"
 TRANS_FMT_PY="${VENV_PYTHON:-python3}"
 [ -x "$TRANS_FMT_PY" ] || TRANS_FMT_PY=python3
 
-# ====================================================================
 # Parallel driver
-# ====================================================================
 # The checks are independent greps and linters and the script ran strictly
 # serially: 67s wall for 54s user + 15s sys, i.e. one core of 32.
 #
@@ -408,9 +406,7 @@ if [ -n "${QC_PROFILE:-}" ]; then
 fi
 true
 
-# ====================================================================
 # Final Result
-# ====================================================================
 SCRIPT_END=$(date +%s)
 TOTAL_SEC=$((SCRIPT_END - SCRIPT_START))
 
