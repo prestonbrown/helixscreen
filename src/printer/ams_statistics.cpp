@@ -1,6 +1,9 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Kept off builds without statistics or the pause countdown.
+#if HELIX_HAS_AMS_STATISTICS || HELIX_HAS_PAUSE_COUNTDOWN
+
 #include "ams_statistics.h"
 
 #include "format_utils.h"
@@ -100,6 +103,7 @@ std::vector<std::string> counters_newly_over(const AmsStatistics& before,
 
 #endif // HELIX_HAS_AMS_STATISTICS
 
+#if HELIX_HAS_PAUSE_COUNTDOWN
 std::optional<int> whole_seconds_left(std::optional<double> left) {
     if (!left) {
         return std::nullopt;
@@ -123,4 +127,8 @@ std::string pause_countdown_text(const PauseCountdown& countdown) {
     return {};
 }
 
+#endif // HELIX_HAS_PAUSE_COUNTDOWN
+
 } // namespace helix
+
+#endif // HELIX_HAS_AMS_STATISTICS || HELIX_HAS_PAUSE_COUNTDOWN

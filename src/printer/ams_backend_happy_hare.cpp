@@ -156,22 +156,30 @@ nlohmann::json AmsBackendHappyHare::required_status_objects(const helix::Printer
     // ignores a GROUPS= write while it is 0, so an edit sent without reading it first
     // fails silently.
     objects["mmu"] = helix::json_util::string_array(
-        {"gate", "tool", "filament", "action", "reason_for_pause", "pause_hint", "hotend_off_time",
-         "idle_timeout_time", "filament_pos", "gate_status", "gate_color_rgb", "gate_color",
-         "gate_material", "gate_name", "gate_vendor", "gate_filament_name", "gate_spool_id",
-         "gate_temperature", "has_bypass", "num_units", "num_gates", "unit_gate_counts", "unit",
-         "ttg_map", "endless_spool_groups", "endless_spool_enabled", "sensors", "bowden_progress",
-         "clog_detection_enabled", "encoder", "flowguard", "drying_state", "sync_feedback_state",
-         "sync_feedback_bias_modelled", "sync_feedback_bias_raw", "sync_feedback_flow_rate",
-         "sync_feedback_enabled", "fans", "sync_drive", "spoolman_support", "pending_spool_id",
-         "pending_spool_id_timeout", "gate_td", "gate_td1_color", "espooler_active", "espooler",
-         "tangle_prevention", "num_toolchanges", "slicer_tool_map", "toolchange_purge_volume",
-         "leds",
-         // Gate weights (4.2+), each unit's drying
-         // cycle (4.3), MMU_ENABLE, selector homing
-         // and the tool a change is loading.
-         "gate_remaining_weight", "gate_initial_weight", "drying", "enabled", "is_homed",
-         "next_tool"});
+        {"gate", "tool", "filament", "action", "reason_for_pause", "pause_hint"});
+#if HELIX_HAS_PAUSE_COUNTDOWN
+    // A pause's deadlines (4.3): when the heater goes off and when the idle timeout fires.
+    objects["mmu"].push_back("hotend_off_time");
+    objects["mmu"].push_back("idle_timeout_time");
+#endif
+    for (auto& field : helix::json_util::string_array(
+             {"filament_pos", "gate_status", "gate_color_rgb", "gate_color", "gate_material",
+              "gate_name", "gate_vendor", "gate_filament_name", "gate_spool_id", "gate_temperature",
+              "has_bypass", "num_units", "num_gates", "unit_gate_counts", "unit", "ttg_map",
+              "endless_spool_groups", "endless_spool_enabled", "sensors", "bowden_progress",
+              "clog_detection_enabled", "encoder", "flowguard", "drying_state",
+              "sync_feedback_state", "sync_feedback_bias_modelled", "sync_feedback_bias_raw",
+              "sync_feedback_flow_rate", "sync_feedback_enabled", "fans", "sync_drive",
+              "spoolman_support", "pending_spool_id", "pending_spool_id_timeout", "gate_td",
+              "gate_td1_color", "espooler_active", "espooler", "tangle_prevention",
+              "num_toolchanges", "slicer_tool_map", "toolchange_purge_volume", "leds",
+              // Gate weights (4.2+), each unit's drying
+              // cycle (4.3), MMU_ENABLE, selector homing
+              // and the tool a change is loading.
+              "gate_remaining_weight", "gate_initial_weight", "drying", "enabled", "is_homed",
+              "next_tool"})) {
+        objects["mmu"].push_back(std::move(field));
+    }
     // Path sensors: the sensor a homing move seeks (4.3). The sensors' own readings come
     // from `sensors` and the filament_switch_sensor objects every switch sensor subscribes.
     objects["mmu"].push_back("homing");
@@ -672,6 +680,8 @@ AmsError AmsBackendHappyHare::reset_counter(const std::string& id) {
 
 #endif // HELIX_HAS_AMS_STATISTICS
 
+#if HELIX_HAS_PAUSE_COUNTDOWN
+// ESP32_STUB_OK: declared only with HELIX_HAS_PAUSE_COUNTDOWN, which the firmware sets to 0
 helix::PauseCountdown AmsBackendHappyHare::get_pause_countdown() const {
     std::lock_guard<std::mutex> lock(mutex_);
     helix::PauseCountdown out;
@@ -680,6 +690,7 @@ helix::PauseCountdown AmsBackendHappyHare::get_pause_countdown() const {
         helix::whole_seconds_left(reactor_seconds_until_locked(idle_timeout_time_));
     return out;
 }
+#endif // HELIX_HAS_PAUSE_COUNTDOWN
 
 void AmsBackendHappyHare::apply_mmu_status_locked(const happy_hare::MmuStatusDelta& delta,
                                                   MmuFrame& frame) {
@@ -702,12 +713,14 @@ void AmsBackendHappyHare::apply_mmu_status_locked(const happy_hare::MmuStatusDel
     apply_gate_binding_locked(delta);
     apply_mmu_telemetry_locked(delta.telemetry);
     apply_mmu_sensors_locked(delta);
+#if HELIX_HAS_PAUSE_COUNTDOWN
     if (delta.hotend_off_time) {
         hotend_off_time_ = *delta.hotend_off_time;
     }
     if (delta.idle_timeout_time) {
         idle_timeout_time_ = *delta.idle_timeout_time;
     }
+#endif
     converge_mmu_locked(frame);
     refresh_lane_motion_locked();
     refresh_bowden_travel_locked();

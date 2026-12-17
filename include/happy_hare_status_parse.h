@@ -279,11 +279,13 @@ struct MmuStatusDelta {
     /// The endless-spool ENABLE bit, from `endless_spool_enabled` or its older
     /// spelling `endless_spool`.
     std::optional<bool> endless_spool_enabled;
+#if HELIX_HAS_PAUSE_COUNTDOWN
     /// A pause's deadlines on Klipper's reactor clock (4.3): `hotend_off_time` (the
     /// paused extruder's heater goes off) and `idle_timeout_time` (Klipper's idle
     /// timeout fires). Outer nullopt: not in this frame; inner nullopt: not counting.
     std::optional<std::optional<double>> hotend_off_time;
     std::optional<std::optional<double>> idle_timeout_time;
+#endif
 };
 
 /// What the connect-time `mmu_machine` / `configfile.settings` pair says about

@@ -110,9 +110,16 @@
 
 // Filament system statistics: the Statistics screen behind AMS device operations, its
 // service counters and over-limit toast, and the Happy Hare save_variables and AFC afc_stats
-// readers that feed them. The pause countdown does not depend on it.
+// readers that feed them. The pause countdown has its own gate, below.
 #ifndef HELIX_HAS_AMS_STATISTICS
 #define HELIX_HAS_AMS_STATISTICS 1
+#endif
+
+// The pause countdown: "Heater off in 4:59", then "Idle timeout in ...", on the paused
+// print card and the filament fault dialogs, from the deadlines Happy Hare 4.3
+// publishes. Without it the line stays hidden.
+#ifndef HELIX_HAS_PAUSE_COUNTDOWN
+#define HELIX_HAS_PAUSE_COUNTDOWN 1
 #endif
 
 // The Host Terminal: a shell on the machine HelixScreen runs on, behind an opt-in setting
