@@ -107,6 +107,7 @@ static std::function<void()> g_wizard_cancel_cb;
 // Stored command-line arguments for restart capability
 static std::vector<char*> g_stored_argv;
 static std::string g_executable_path;
+static std::string g_invoked_path;
 
 IMoonrakerClient* get_moonraker_client() {
     return g_moonraker_client;
@@ -310,6 +311,12 @@ void app_store_argv(int argc, char** argv) {
         // Store executable path, resolved to absolute for safe restart via execv()
         g_executable_path = argv[0];
 
+        // Runs before Application changes directory, so a relative argv[0] still
+        // resolves against the directory it was typed in.
+        char cwd[PATH_MAX];
+        g_invoked_path =
+            helix::invoked_exe_path(argv[0], getcwd(cwd, sizeof(cwd)) ? cwd : std::string());
+
         // Resolve to absolute path to prevent symlink/CWD attacks on restart
 #ifdef __linux__
         {
@@ -404,6 +411,10 @@ const char* app_get_executable_path() {
     return g_executable_path.empty() ? nullptr : g_executable_path.c_str();
 }
 
+const std::string& helix::app_invoked_path() {
+    return g_invoked_path;
+}
+
 bool app_restart_after_quit_requested() {
     return g_restart_after_quit.load(std::memory_order_acquire);
 }
@@ -456,7 +467,11 @@ std::function<void()> get_wizard_cancel_callback() {
 
 std::string app_get_install_root() {
     static const std::string cached = []() {
-        return helix::resolve_install_root(g_executable_path);
+        std::string root = helix::resolve_install_root(g_executable_path);
+        if (root.empty() && !g_invoked_path.empty()) {
+            root = helix::resolve_install_root(g_invoked_path);
+        }
+        return root;
     }();
     return cached;
 }

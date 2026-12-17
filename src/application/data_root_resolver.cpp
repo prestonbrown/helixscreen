@@ -78,6 +78,23 @@ std::string resolve_install_root(const std::string& exe_path, const std::string&
     return {};
 }
 
+std::string invoked_exe_path(const std::string& argv0, const std::string& cwd) {
+    if (argv0.empty() || argv0.find('/') == std::string::npos) {
+        return {};
+    }
+    if (argv0[0] == '/') {
+        return argv0;
+    }
+    if (cwd.empty() || cwd[0] != '/') {
+        return {};
+    }
+    std::string rel = argv0;
+    while (rel.compare(0, 2, "./") == 0) {
+        rel.erase(0, 2);
+    }
+    return cwd.back() == '/' ? cwd + rel : cwd + "/" + rel;
+}
+
 std::string get_user_config_dir() {
     const char* env_dir = std::getenv("HELIX_CONFIG_DIR");
     if (env_dir != nullptr && env_dir[0] != '\0') {

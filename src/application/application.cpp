@@ -1169,33 +1169,37 @@ void Application::ensure_project_root_cwd() {
     }
 
     // Fall back to auto-detection from executable path
-    char exe_path[PATH_MAX];
-
+    std::string exe_path;
 #ifdef __APPLE__
-    uint32_t size = sizeof(exe_path);
-    if (_NSGetExecutablePath(exe_path, &size) != 0) {
+    char raw[PATH_MAX];
+    uint32_t size = sizeof(raw);
+    if (_NSGetExecutablePath(raw, &size) == 0) {
+        char resolved[PATH_MAX];
+        exe_path = realpath(raw, resolved) ? resolved : raw;
+    } else {
         spdlog::warn("[Application] Could not get executable path");
-        return;
-    }
-    char resolved[PATH_MAX];
-    if (realpath(exe_path, resolved)) {
-        strncpy(exe_path, resolved, PATH_MAX - 1);
-        exe_path[PATH_MAX - 1] = '\0';
     }
 #elif defined(__linux__)
-    ssize_t len = readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1);
-    if (len == -1) {
+    char raw[PATH_MAX];
+    ssize_t len = readlink("/proc/self/exe", raw, sizeof(raw) - 1);
+    if (len != -1) {
+        exe_path.assign(raw, static_cast<size_t>(len));
+    } else {
         spdlog::warn("[Application] Could not read /proc/self/exe");
-        return;
     }
-    exe_path[len] = '\0';
-#else
-    return;
 #endif
 
     std::string data_root = helix::chdir_to_install_root(exe_path);
     if (!data_root.empty()) {
         spdlog::info("[Application] Auto-detected data root: {}", data_root);
+        return;
+    }
+
+    // The resolved path misses a tree whose build/ is a symlink; the path the
+    // binary was invoked by still names it.
+    data_root = helix::chdir_to_install_root(helix::app_invoked_path());
+    if (!data_root.empty()) {
+        spdlog::info("[Application] Auto-detected data root from invoked path: {}", data_root);
         return;
     }
 
