@@ -11,7 +11,7 @@
 #include "ui_ams_detail.h"
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_ams_lane_pull_out_modal.h"
-#if !defined(HELIX_PLATFORM_ESP32) // the readout is kept off the K-Touch image
+#if HELIX_HAS_PATH_SENSOR_READOUT
 #include "ui_ams_path_sensors_overlay.h"
 #endif
 #include "ui_ams_recover_state_modal.h"
@@ -106,6 +106,9 @@ void AmsDeviceOperationsOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(can_recover_subject_, 0, "ams_device_ops_can_recover", subjects_);
         UI_MANAGED_SUBJECT_STRING(path_sensors_summary_subject_, path_sensors_summary_buf_, "",
                                   "ams_path_sensors_summary", subjects_);
+        UI_MANAGED_SUBJECT_INT(has_path_sensor_readout_subject_,
+                               HELIX_HAS_PATH_SENSOR_READOUT ? 1 : 0,
+                               "ams_device_ops_has_path_sensor_readout", subjects_);
         UI_MANAGED_SUBJECT_STRING(details_subject_, details_buf_, "", "ams_device_ops_details",
                                   subjects_);
         UI_MANAGED_SUBJECT_INT(has_details_subject_, 0, "ams_device_ops_has_details", subjects_);
@@ -162,7 +165,7 @@ void AmsDeviceOperationsOverlay::register_callbacks() {
          }},
         {"on_ams_device_ops_path_sensors",
          [](lv_event_t*) {
-#if !defined(HELIX_PLATFORM_ESP32) // the readout is kept off the K-Touch image; its row is hidden
+#if HELIX_HAS_PATH_SENSOR_READOUT // its row is hidden without it
              get_ams_path_sensors_overlay().show(
                  get_ams_device_operations_overlay().parent_screen_);
 #endif
@@ -675,7 +678,7 @@ void AmsDeviceOperationsOverlay::refresh() {
 }
 
 void AmsDeviceOperationsOverlay::refresh_path_sensors_summary() {
-#if !defined(HELIX_PLATFORM_ESP32) // the Sensors row is hidden there
+#if HELIX_HAS_PATH_SENSOR_READOUT // the Sensors row is hidden without it
     const std::string summary = path_sensors_summary(AmsState::instance().path_sensors());
     if (summary != lv_subject_get_string(&path_sensors_summary_subject_)) {
         lv_subject_set_string(&path_sensors_summary_subject_, summary.c_str());

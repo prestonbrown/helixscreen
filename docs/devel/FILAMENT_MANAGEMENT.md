@@ -108,9 +108,10 @@ cross its window without another frame. The rule (`classify_path_truth()`):
 The detail canvas clamps the tip and marks the bands
 ([FILAMENT_PATH_CANVAS.md](FILAMENT_PATH_CANVAS.md)); the device operations page has a
 Sensors row (count, disabled count, amber on a conflict) opening the readout, which a tap on
-the canvas's "!" opens too. The ESP32 (K-Touch) image leaves the readout out for size
-(`app_srcs_excluded.txt`): the rule and the canvas marks ship, the Sensors row is hidden there
-(`platform_extras_available`) and the "!" tap does nothing.
+the canvas's "!" opens too. A build with `HELIX_HAS_PATH_SENSOR_READOUT=0` (the K-Touch image,
+where `app_srcs_excluded.txt` leaves the readout out for size) still ships the rule and the
+canvas marks; the Sensors row hides (`ams_device_ops_has_path_sensor_readout`) and the "!" tap
+does nothing.
 
 ### Data Flow
 

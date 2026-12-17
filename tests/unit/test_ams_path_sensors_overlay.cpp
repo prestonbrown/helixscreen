@@ -39,7 +39,8 @@ TEST_CASE_METHOD(HelixTestFixture, "Path sensors readout: a row says what its se
     SECTION("a switchable sensor's toggle shows it enabled") {
         const auto row = helix::ui::path_sensor_row(exit, false, "Gate 2");
         CHECK(row.klipper_name == "mmu_exit_1");
-        CHECK(row.detail == "Gate 2 exit");
+        CHECK(row.name == "Gate 2 exit");
+        CHECK(row.detail == "mmu_exit_1");
         CHECK(row.state == "Empty");
         CHECK_FALSE(row.alert);
         CHECK(row.toggle == RowToggle::Enabled);

@@ -259,6 +259,7 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     /// ams_device_detail_rows() as "Label: value" lines, "" when there are none.
     helix::Subject path_sensors_summary_subject_{}; ///< the Sensors row: "6 sensors · 1 disabled"
     char path_sensors_summary_buf_[96] = {};
+    helix::Subject has_path_sensor_readout_subject_{}; ///< HELIX_HAS_PATH_SENSOR_READOUT
     helix::Subject details_subject_{};
     char details_buf_[512] = {};
     helix::Subject has_details_subject_{}; ///< 1 when details_subject_ is non-empty

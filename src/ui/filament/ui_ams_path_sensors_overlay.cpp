@@ -67,8 +67,9 @@ sensors::SensorRowView path_sensor_row(const PathSensor& sensor, bool is_conflic
                                        const std::string& lane_label) {
     sensors::SensorRowView view;
     view.klipper_name = sensor.id;
-    view.name = sensor.id;
-    view.detail = place_label(sensor, lane_label);
+    // Titled by place, which is how people think of a sensor; the firmware's name is the detail.
+    view.name = place_label(sensor, lane_label);
+    view.detail = sensor.id;
     switch (sensor.state) {
     case PathSensorState::Triggered:
         view.state = lv_tr("Filament");
