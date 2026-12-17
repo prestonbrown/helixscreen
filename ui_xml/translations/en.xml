@@ -771,6 +771,7 @@
   <translation tag="CFS motor overloaded" en="CFS motor overloaded"/>
   <translation tag="CFS system error" en="CFS system error"/>
   <translation tag="CHAMBER AIR" en="CHAMBER AIR"/>
+  <translation tag="CHAMBER LIGHT" en="CHAMBER LIGHT"/>
   <translation tag="CHANGED FROM LAST SESSION" en="CHANGED FROM LAST SESSION"/>
   <translation tag="CLOG" en="CLOG"/>
   <translation tag="COLOR SENSORS" en="COLOR SENSORS"/>
@@ -4046,6 +4047,7 @@
   <translation tag="Printer event" en="Printer event"/>
   <translation tag="Printer events" en="Printer events"/>
   <translation tag="Printer events need the HelixPrint plugin on this screen" en="Printer events need the HelixPrint plugin on this screen"/>
+  <translation tag="Printer firmware switches the chamber light off after this long idle" en="Printer firmware switches the chamber light off after this long idle"/>
   <translation tag="Printer hardware detected" en="Printer hardware detected"/>
   <translation tag="Printer image set to auto-detect" en="Printer image set to auto-detect"/>
   <translation tag="Printer is busy - {} stays in the queue" en="Printer is busy - {} stays in the queue"/>
@@ -6084,6 +6086,7 @@
   <translation tag="Turn off detection" en="Turn off detection"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." en="Turn off flow calibration for this print, or use a larger nozzle."/>
   <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." en="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync."/>
+  <translation tag="Turn off when idle" en="Turn off when idle"/>
   <translation tag="Turn on the lights your light buttons control" en="Turn on the lights your light buttons control"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." en="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" en="Turn the extruder heater off after a load or unload finishes"/>

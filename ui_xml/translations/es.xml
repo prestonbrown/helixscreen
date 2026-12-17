@@ -771,6 +771,7 @@
   <translation tag="CFS motor overloaded" es="Motor del CFS sobrecargado"/>
   <translation tag="CFS system error" es="Error del sistema CFS"/>
   <translation tag="CHAMBER AIR" es="AIRE DE LA CÁMARA"/>
+  <translation tag="CHAMBER LIGHT"/>
   <translation tag="CHANGED FROM LAST SESSION" es="CAMBIADO DESDE LA ÚLTIMA SESIÓN"/>
   <translation tag="CLOG" es="OBSTRUCCIÓN"/>
   <translation tag="COLOR SENSORS" es="SENSORES DE COLOR"/>
@@ -4046,6 +4047,7 @@
   <translation tag="Printer event" es="Evento de la impresora"/>
   <translation tag="Printer events" es="Eventos de la impresora"/>
   <translation tag="Printer events need the HelixPrint plugin on this screen" es="Los eventos de la impresora necesitan el plugin HelixPrint en esta pantalla"/>
+  <translation tag="Printer firmware switches the chamber light off after this long idle"/>
   <translation tag="Printer hardware detected" es="Hardware de impresora detectado"/>
   <translation tag="Printer image set to auto-detect" es="Imagen de impresora configurada en auto-detectar"/>
   <translation tag="Printer is busy - {} stays in the queue" es="La impresora está ocupada: {} permanece en la cola"/>
@@ -6084,6 +6086,7 @@
   <translation tag="Turn off detection" es="Desactivar detección"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." es="Desactiva la calibración de flujo para esta impresión, o usa una boquilla más grande."/>
   <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." es="Desactívalo si el cabezal no puede recorrer la cama con seguridad. Asienta antes las correas por tu cuenta, por ejemplo con motors-sync."/>
+  <translation tag="Turn off when idle"/>
   <translation tag="Turn on the lights your light buttons control" es="Enciende las luces que controlan tus botones de luz"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." es="Apaga la luz de la cámara cuando la pantalla se suspende y la enciende al despertar. Solo con la impresora inactiva."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" es="Apagar el calentador del extrusor al terminar una carga o descarga"/>

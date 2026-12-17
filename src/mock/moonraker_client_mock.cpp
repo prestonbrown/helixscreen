@@ -2694,6 +2694,7 @@ void MoonrakerClientMock::Impl::dispatch_initial_state() {
     // the leveling-skip objects it never asked for are announced with the rest.
     initial_status.update(skip_wrapper_status());
     initial_status.update(layer_pause_status());
+    initial_status.update(led_idle_status());
     if (is_mock_indx()) {
         const nlohmann::json indx = indx_status_json();
         initial_status.update(indx);

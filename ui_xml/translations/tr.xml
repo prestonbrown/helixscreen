@@ -771,6 +771,7 @@
   <translation tag="CFS motor overloaded" tr="CFS motoru aşırı yüklendi"/>
   <translation tag="CFS system error" tr="CFS sistem hatası"/>
   <translation tag="CHAMBER AIR" tr="KABİN HAVASI"/>
+  <translation tag="CHAMBER LIGHT"/>
   <translation tag="CHANGED FROM LAST SESSION" tr="SON OTURUMDAN BERİ DEĞİŞTİ"/>
   <translation tag="CLOG" tr="TIKANMA"/>
   <translation tag="COLOR SENSORS" tr="RENK SENSÖRLERİ"/>
@@ -4046,6 +4047,7 @@
   <translation tag="Printer event" tr="Yazıcı olayı"/>
   <translation tag="Printer events" tr="Yazıcı olayları"/>
   <translation tag="Printer events need the HelixPrint plugin on this screen" tr="Bu ekranda yazıcı olaylarını görmek için HelixPrint eklentisi gerekir"/>
+  <translation tag="Printer firmware switches the chamber light off after this long idle"/>
   <translation tag="Printer hardware detected" tr="Yazıcı donanımı algılandı"/>
   <translation tag="Printer image set to auto-detect" tr="Yazıcı görseli otomatik algılamaya ayarlandı"/>
   <translation tag="Printer is busy - {} stays in the queue" tr="Yazıcı meşgul — {} kuyrukta bekliyor"/>
@@ -6084,6 +6086,7 @@
   <translation tag="Turn off detection" tr="Algılamayı kapat"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." tr="Bu baskı için akış kalibrasyonunu kapatın veya daha büyük bir nozul kullanın."/>
   <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." tr="Kafa tablayı güvenle dolaşamıyorsa kapatın. Kayışları önce kendiniz oturtun, örneğin motors-sync ile."/>
+  <translation tag="Turn off when idle"/>
   <translation tag="Turn on the lights your light buttons control" tr="Işık düğmelerinin kontrol ettiği ışıkları açın"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." tr="Ekran uykuya geçince kabin ışığını kapat, uyanınca yeniden aç. Yalnızca boştaki yazıcıda çalışır."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" tr="Filament yükleme veya boşaltma bitince ekstrüder ısıtıcısını kapat"/>

@@ -771,6 +771,7 @@
   <translation tag="CFS motor overloaded" it="Motore CFS sovraccarico"/>
   <translation tag="CFS system error" it="Errore di sistema CFS"/>
   <translation tag="CHAMBER AIR" it="ARIA CAMERA"/>
+  <translation tag="CHAMBER LIGHT"/>
   <translation tag="CHANGED FROM LAST SESSION" it="MODIFICATO DALLA SESSIONE PRECEDENTE"/>
   <translation tag="CLOG" it="INTASAMENTO"/>
   <translation tag="COLOR SENSORS" it="SENSORI DI COLORE"/>
@@ -4046,6 +4047,7 @@
   <translation tag="Printer event" it="Evento della stampante"/>
   <translation tag="Printer events" it="Eventi della stampante"/>
   <translation tag="Printer events need the HelixPrint plugin on this screen" it="Gli eventi della stampante richiedono il plugin HelixPrint su questo schermo"/>
+  <translation tag="Printer firmware switches the chamber light off after this long idle"/>
   <translation tag="Printer hardware detected" it="Hardware stampante rilevato"/>
   <translation tag="Printer image set to auto-detect" it="Immagine stampante impostata su rilevamento auto"/>
   <translation tag="Printer is busy - {} stays in the queue" it="La stampante è occupata – {} resta in coda"/>
@@ -6084,6 +6086,7 @@
   <translation tag="Turn off detection" it="Disattiva rilevamento"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." it="Disattiva la calibrazione del flusso per questa stampa, oppure usa un ugello più grande."/>
   <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." it="Disattiva se la testina non può girare intorno al piano in sicurezza. Assesta prima le cinghie da solo, per esempio con motors-sync."/>
+  <translation tag="Turn off when idle"/>
   <translation tag="Turn on the lights your light buttons control" it="Accende le luci controllate dai pulsanti luce"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." it="Spegne la luce della camera quando lo schermo va in standby e la riaccende al risveglio. Solo con stampante inattiva."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" it="Spegni il riscaldatore dell&apos;estrusore al termine di un caricamento o scaricamento"/>

@@ -813,6 +813,7 @@
   <translation tag="CFS motor overloaded" ru="Двигатель CFS перегружен"/>
   <translation tag="CFS system error" ru="Системная ошибка CFS"/>
   <translation tag="CHAMBER AIR" ru="ВОЗДУХ КАМЕРЫ"/>
+  <translation tag="CHAMBER LIGHT"/>
   <translation tag="CHANGED FROM LAST SESSION" ru="ИЗМЕНЕНО С ПРОШЛОЙ СЕССИИ"/>
   <translation tag="CLOG" ru="ЗАСОР"/>
   <translation tag="COLOR SENSORS" ru="ДАТЧИКИ ЦВЕТА"/>
@@ -4103,6 +4104,7 @@
   <translation tag="Printer event" ru="Событие принтера"/>
   <translation tag="Printer events" ru="События принтера"/>
   <translation tag="Printer events need the HelixPrint plugin on this screen" ru="Для событий принтера на этом экране нужен плагин HelixPrint"/>
+  <translation tag="Printer firmware switches the chamber light off after this long idle"/>
   <translation tag="Printer hardware detected" ru="Обнаружено оборудование принтера"/>
   <translation tag="Printer image set to auto-detect" ru="Изображение принтера — автоопределение"/>
   <translation tag="Printer is busy - {} stays in the queue" ru="Принтер занят – {} остаётся в очереди"/>
@@ -6150,6 +6152,7 @@
   <translation tag="Turn off detection" ru="Отключить обнаружение"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." ru="Выключите калибровку потока для этой печати или используйте сопло побольше."/>
   <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." ru="Отключите, если печатающая головка не может безопасно обойти стол. Сначала приработайте ремни сами, например с помощью motors-sync."/>
+  <translation tag="Turn off when idle"/>
   <translation tag="Turn on the lights your light buttons control" ru="Включает свет, которым управляют кнопки света"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." ru="Выключает свет камеры, когда экран засыпает, и включает при пробуждении. Только при простое принтера."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ru="Выключать нагреватель экструдера после загрузки или выгрузки"/>

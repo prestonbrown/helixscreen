@@ -806,6 +806,7 @@ translations:
   "CFS motor overloaded": "CFS motoru aşırı yüklendi"
   "CFS system error": "CFS sistem hatası"
   "CHAMBER AIR": "KABİN HAVASI"
+  CHAMBER LIGHT: ''
   "CHANGED FROM LAST SESSION": "SON OTURUMDAN BERİ DEĞİŞTİ"
   "CLOG": "TIKANMA"
   "COLOR SENSORS": "RENK SENSÖRLERİ"
@@ -4134,6 +4135,7 @@ translations:
   "Printer event": "Yazıcı olayı"
   "Printer events": "Yazıcı olayları"
   "Printer events need the HelixPrint plugin on this screen": "Bu ekranda yazıcı olaylarını görmek için HelixPrint eklentisi gerekir"
+  Printer firmware switches the chamber light off after this long idle: ''
   "Printer hardware detected": "Yazıcı donanımı algılandı"
   "Printer image set to auto-detect": "Yazıcı görseli otomatik algılamaya ayarlandı"
   "Printer is busy - {} stays in the queue": "Yazıcı meşgul — {} kuyrukta bekliyor"
@@ -6221,6 +6223,7 @@ translations:
   "Turn off detection": "Algılamayı kapat"
   "Turn off flow calibration for this print, or use a larger nozzle.": "Bu baskı için akış kalibrasyonunu kapatın veya daha büyük bir nozul kullanın."
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'Kafa tablayı güvenle dolaşamıyorsa kapatın. Kayışları önce kendiniz oturtun, örneğin motors-sync ile.'
+  Turn off when idle: ''
   "Turn on the lights your light buttons control": "Işık düğmelerinin kontrol ettiği ışıkları açın"
   "Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.": "Ekran uykuya geçince kabin ışığını kapat, uyanınca yeniden aç. Yalnızca boştaki yazıcıda çalışır."
   "Turn the extruder heater off after a load or unload finishes": "Filament yükleme veya boşaltma bitince ekstrüder ısıtıcısını kapat"
