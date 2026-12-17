@@ -952,13 +952,15 @@ std::vector<PathSensor> AmsBackendAfc::path_sensors() const {
     }
     // With several heads, each head's sensors are on only its own lanes' routes.
     const bool one_head = extruder_sensors_.size() == 1;
-    std::vector<std::string> heads;
+    std::vector<const std::pair<const std::string, AfcExtruderSensors>*> heads;
     for (const auto& entry : extruder_sensors_) {
-        heads.push_back(entry.first);
+        heads.push_back(&entry);
     }
-    std::sort(heads.begin(), heads.end());
-    for (const std::string& head : heads) {
-        const AfcExtruderSensors& e = extruder_sensors_.at(head);
+    std::sort(heads.begin(), heads.end(),
+              [](const auto* a, const auto* b) { return a->first < b->first; });
+    for (const auto* entry : heads) {
+        const std::string& head = entry->first;
+        const AfcExtruderSensors& e = entry->second;
         PathSensor s;
         s.shared_route = one_head;
         if (e.start_sensor_fitted.value_or(false)) {

@@ -2,6 +2,7 @@
 
 #include "buffer_status_modal.h"
 
+#include "ui_callback_helpers.h"
 #include "ui_clog_bar.h"
 
 #include "ams_backend.h"
@@ -61,7 +62,15 @@ helix::Subject BufferStatusModal::fault_distance_subject_;
 char BufferStatusModal::fault_distance_buf_[128]{};
 
 BufferStatusModal::BufferStatusModal() {
+    // Before show() parses the XML.
+    register_xml_callbacks({{"on_buffer_flow_info_clicked", on_flow_info_clicked}});
     init_subjects();
+}
+
+void BufferStatusModal::on_flow_info_clicked(lv_event_t* /*e*/) {
+    // The flow row's (i) swaps the trace for what the flow figure means.
+    lv_subject_set_int(&flow_help_open_subject_,
+                       lv_subject_get_int(&flow_help_open_subject_) ? 0 : 1);
 }
 
 BufferStatusModal::~BufferStatusModal() {
@@ -99,11 +108,6 @@ void BufferStatusModal::init_subjects() {
         UI_MANAGED_SUBJECT_INT(show_feedback_subject_, 0, "buf_show_feedback", s_subjects);
         UI_MANAGED_SUBJECT_STRING(feedback_value_subject_, feedback_buf_, "", "buf_feedback_value",
                                   s_subjects);
-        // The flow row's (i) swaps the trace for what the flow figure means.
-        lv_xml_register_event_cb(nullptr, "on_buffer_flow_info_clicked", [](lv_event_t*) {
-            lv_subject_set_int(&flow_help_open_subject_,
-                               lv_subject_get_int(&flow_help_open_subject_) ? 0 : 1);
-        });
         UI_MANAGED_SUBJECT_STRING(state_subject_, state_buf_, "", "buf_state", s_subjects);
         UI_MANAGED_SUBJECT_STRING(fault_distance_subject_, fault_distance_buf_, "",
                                   "buf_fault_distance", s_subjects);

@@ -206,7 +206,6 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." tr="Isıtıcı açıkken soğutma fanı durdu. Firmware güvenlik için ısıtıcıyı kapattı."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." tr="Delta tipi bir yazıcı Z eksenini hareket ettirmeden X ve Y eksenlerini referanslayamaz; bu nedenle baskı sürdürülemez."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." tr="Taşıyıcıda istenenden farklı bir baskı kafası bulunuyor."/>
-  <translation tag="A disabled sensor is ignored, and the firmware remembers it." tr="Devre dışı bir sensör yok sayılır ve bellenim bunu hatırlar."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." tr="Park veya kavrama sensörü hatalı okuyor: kafa yuvasına tam oturmamış, anahtar kirli veya arızalı ya da taşıyıcı hâlâ bir kafayı tutuyor olabilir."/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." tr="Kabin havasını filtreden geçiren fan. Kabin sıcaklığı ekranından kontrol edebilirsiniz."/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." tr="Birkaç dakika sürer; sürenin neredeyse tamamı ısıtmaya ayrılır. Gözle değerlendirme yapmanız gerekmez."/>
@@ -7091,6 +7090,9 @@
   <translation tag="{}:{:02} elapsed" tr="{}:{:02} geçen süre"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" tr="{}×{} nokta · &quot;{}&quot; olarak kaydedildi"/>
   <translation tag="~{:.1f} Hz / turn" tr="~{:.1f} Hz / tur"/>
+  <translation tag="• Amber: the reading disagrees with where the filament should be." tr="• Kehribar: okuma, filamentin olması gereken yerle uyuşmuyor."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." tr="• %100&apos;ün altı: ekstrüder dişlinin beslediğinden az çekiyor."/>
+  <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." tr="• Devre dışı: yeniden açılana kadar yok sayılır ve bellenim bunu hatırlar."/>
+  <translation tag="• Homing: a homing move is seeking this sensor." tr="• Homing: bir homing hareketi bu sensörü arıyor."/>
   <translation tag="• It never means the nozzle over-extrudes." tr="• Asla nozülün fazla ekstrüzyon yaptığı anlamına gelmez."/>
 </translations>

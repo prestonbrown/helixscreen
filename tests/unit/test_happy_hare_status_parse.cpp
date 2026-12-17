@@ -354,6 +354,42 @@ TEST_CASE("Happy Hare layout: v3 reads every tunable from [mmu]",
     CHECK_FALSE(happy_hare::find_config_param(settings, layout, "heater_default_dry_humidity"));
 }
 
+#if HELIX_HAS_TOOL_MAP_EDITOR
+TEST_CASE("Happy Hare layout: each version's configured tool map and groups",
+          "[happy_hare][status_parse][tool_map]") {
+    const auto ints = [](const json& settings, const happy_hare::MachineLayout& layout,
+                         const char* key) {
+        return happy_hare::read_config_int_list(
+            happy_hare::find_config_param(settings, layout, key));
+    };
+    const std::vector<int> map{3, 2, 1, 0};
+    const std::vector<int> groups{0, 0, 2, 2};
+
+    SECTION("v3 names them tool_to_gate_map and endless_spool_groups in [mmu]") {
+        const json settings = {
+            {"mmu", {{"tool_to_gate_map", "3,2,1,0"}, {"endless_spool_groups", "0,0,2,2"}}}};
+        for (const double v : {3.01, 3.42}) {
+            CAPTURE(v);
+            auto layout = happy_hare::read_machine_layout(settings, json::object());
+            REQUIRE_FALSE(layout.v4);
+            layout.version_number = v;
+            CHECK(ints(settings, layout, "default_ttg_map") == map);
+            CHECK(ints(settings, layout, "default_endless_spool_groups") == groups);
+        }
+    }
+    SECTION("v4 names them default_ttg_map and default_endless_spool_groups") {
+        const json fx = test::load_happy_hare_fixture("happy_hare_v4_single_unit.json");
+        json settings = fx["configfile_settings"];
+        const auto layout = happy_hare::read_machine_layout(settings, fx["mmu_machine"]);
+        REQUIRE(layout.v4);
+        settings["mmu_parameters"]["default_ttg_map"] = "3,2,1,0";
+        settings["mmu_parameters"]["default_endless_spool_groups"] = "0,0,2,2";
+        CHECK(ints(settings, layout, "default_ttg_map") == map);
+        CHECK(ints(settings, layout, "default_endless_spool_groups") == groups);
+    }
+}
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
+
 TEST_CASE("Happy Hare layout: each version's parameter names",
           "[happy_hare][status_parse][hh_v4]") {
     using happy_hare::param_name;

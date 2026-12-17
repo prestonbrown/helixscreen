@@ -283,10 +283,13 @@ AmsSystemInfo AmsBackendHappyHare::get_system_info() const {
     std::lock_guard<std::mutex> lock(mutex_);
 
     if (!slots_.is_initialized()) {
-        return system_info_;
+        AmsSystemInfo bare = system_info_;
+        bare.pending_spool_expires_at = pending_spool_expires_at_locked();
+        return bare;
     }
 
     auto info = slots_.build_system_info(system_info_);
+    info.pending_spool_expires_at = pending_spool_expires_at_locked();
 
     // drying_state is one entry per gate across every unit; a short list leaves the
     // gates past its end Idle.
@@ -587,9 +590,7 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
             auto& raw = sensor_object_raw_[r.name];
             raw.detected = r.detected.value_or(raw.detected);
             raw.enabled = r.enabled.value_or(raw.enabled);
-            apply_path_sensor_reading_locked(r.name, !raw.enabled   ? PathSensorState::Disabled
-                                                     : raw.detected ? PathSensorState::Triggered
-                                                                    : PathSensorState::Empty);
+            apply_sensor_object_locked(r.name, raw);
         }
     }
 
@@ -1428,18 +1429,21 @@ void AmsBackendHappyHare::apply_mmu_telemetry_locked(const happy_hare::MmuTeleme
         system_info_.pending_spool_id = *t.pending_spool_id;
         spdlog::trace("[AMS HappyHare] Pending spool ID: {}", system_info_.pending_spool_id);
     }
-    // 4.3 pending_spool_id_timeout is a reactor time; the reactor clock turns it
-    // into wall time.
+    // 4.3 pending_spool_id_timeout is a reactor time, sent once; it turns
+    // into wall time when read, once some frame has carried the clock.
     if (t.pending_spool_id_timeout) {
-        const auto left = reactor_seconds_until_locked(t.pending_spool_id_timeout);
-        system_info_.pending_spool_expires_at =
-            left ? static_cast<int64_t>(now_fn_()) + static_cast<int64_t>(std::lround(*left)) : 0;
+        pending_spool_deadline_ = *t.pending_spool_id_timeout;
     } else if (t.pending_spool_id_timeout_null) {
-        system_info_.pending_spool_expires_at = 0;
+        pending_spool_deadline_.reset();
     }
+}
+
+int64_t AmsBackendHappyHare::pending_spool_expires_at_locked() const {
     if (system_info_.pending_spool_id <= 0) {
-        system_info_.pending_spool_expires_at = 0;
+        return 0;
     }
+    const auto left = reactor_seconds_until_locked(pending_spool_deadline_);
+    return left ? static_cast<int64_t>(now_fn_()) + static_cast<int64_t>(std::lround(*left)) : 0;
 }
 
 void AmsBackendHappyHare::apply_mmu_sensors_locked(const happy_hare::MmuStatusDelta& delta) {
@@ -1565,8 +1569,9 @@ constexpr int kPosHomedEntry = 5;
 constexpr int kPosHomedToolheadSensor = 8;
 
 /// A path sensor's key and where it stands, for any Happy Hare spelling of its name. A bare
-/// per-gate name is @p selected_gate's; a unit's shared exit belongs to the unit its prefix
-/// names ("unit<N>") or else the selected gate's unit.
+/// per-gate name is @p selected_gate's. A unit's shared exit belongs to the unit whose
+/// `[mmu_unit <name>]` its prefix is, or, unprefixed, to the selected gate's unit; a prefix no
+/// unit carries names no sensor this can place.
 struct PathSensorKey {
     std::string id;
     PathSensorPlace place = PathSensorPlace::LaneEntry;
@@ -1575,6 +1580,7 @@ struct PathSensorKey {
 };
 
 std::optional<PathSensorKey> path_sensor_key(const std::string& name, const AmsSystemInfo& info,
+                                             const std::vector<happy_hare::MachineUnit>& units,
                                              int selected_gate, int active_unit) {
     const auto parsed = happy_hare::classify_sensor_name(name);
     if (!parsed) {
@@ -1597,14 +1603,19 @@ std::optional<PathSensorKey> path_sensor_key(const std::string& name, const AmsS
     }
     case PathSensorPlace::HubOutput: {
         int unit = -1;
-        if (parsed->prefix.rfind("unit", 0) == 0) {
-            unit = tio::parse_leading<int>(parsed->prefix.substr(4)).value_or(-1);
-        }
-        if (unit < 0 || unit >= static_cast<int>(info.units.size())) {
+        if (!parsed->prefix.empty()) {
+            const auto it = std::find_if(units.begin(), units.end(), [&](const auto& u) {
+                return !u.name.empty() && tio::equals_ignore_case(u.name, parsed->prefix);
+            });
+            if (it == units.end()) {
+                return std::nullopt;
+            }
+            unit = static_cast<int>(it - units.begin());
+        } else {
             unit = unit_index_for_gate(info, selected_gate);
-        }
-        if (unit < 0) {
-            unit = std::max(active_unit, 0);
+            if (unit < 0) {
+                unit = std::max(active_unit, 0);
+            }
         }
         key.unit = unit;
         key.id =
@@ -1625,9 +1636,17 @@ std::optional<PathSensorKey> path_sensor_key(const std::string& name, const AmsS
 
 } // namespace
 
+void AmsBackendHappyHare::apply_sensor_object_locked(const std::string& name,
+                                                     const SensorObjectRaw& raw) {
+    apply_path_sensor_reading_locked(name, !raw.enabled   ? PathSensorState::Disabled
+                                           : raw.detected ? PathSensorState::Triggered
+                                                          : PathSensorState::Empty);
+}
+
 void AmsBackendHappyHare::apply_path_sensor_reading_locked(const std::string& name,
                                                            PathSensorState state) {
-    const auto key = path_sensor_key(name, system_info_, system_info_.current_slot, active_unit_);
+    const auto key = path_sensor_key(name, system_info_, machine_units_, system_info_.current_slot,
+                                     active_unit_);
     if (!key) {
         return;
     }
@@ -1659,8 +1678,8 @@ std::vector<PathSensor> AmsBackendHappyHare::path_sensors() const {
     std::lock_guard<std::mutex> lock(mutex_);
     std::vector<std::string> homing_ids;
     for (const auto& endstop : homing_endstops_) {
-        if (const auto key =
-                path_sensor_key(endstop, system_info_, system_info_.current_slot, active_unit_)) {
+        if (const auto key = path_sensor_key(endstop, system_info_, machine_units_,
+                                             system_info_.current_slot, active_unit_)) {
             homing_ids.push_back(key->id);
         }
     }
@@ -1722,10 +1741,20 @@ AmsError AmsBackendHappyHare::set_path_sensor_enabled(const std::string& id, boo
         case PathSensorPlace::LaneExit:
             cmd = fmt::format("MMU_SENSORS SENSOR={} ENABLE={}", id, enabled ? 1 : 0);
             break;
-        case PathSensorPlace::HubOutput:
-            cmd = fmt::format("MMU_SENSORS SENSOR=mmu_shared_exit UNIT={} ENABLE={}",
-                              std::max(rec.unit, 0), enabled ? 1 : 0);
+        case PathSensorPlace::HubOutput: {
+            // MMU_SENSORS matches the unit-qualified name, as the sensor publishes it, before
+            // any other spelling: exactly that unit's sensor.
+            const int unit = std::max(rec.unit, 0);
+            if (unit < static_cast<int>(machine_units_.size()) &&
+                !machine_units_[unit].name.empty()) {
+                cmd = fmt::format("MMU_SENSORS SENSOR={}:mmu_shared_exit ENABLE={}",
+                                  machine_units_[unit].name, enabled ? 1 : 0);
+            } else {
+                cmd = fmt::format("MMU_SENSORS SENSOR=mmu_shared_exit UNIT={} ENABLE={}", unit,
+                                  enabled ? 1 : 0);
+            }
             break;
+        }
         default: {
             const int unit = std::max(unit_index_for_gate(system_info_, system_info_.current_slot),
                                       std::max(active_unit_, 0));
@@ -2633,6 +2662,11 @@ void AmsBackendHappyHare::apply_selector_type_config(const nlohmann::json& setti
             selector_type_ = units[0].selector_type;
         }
         machine_units_ = std::move(units);
+        // A unit-prefixed sensor object read before the unit list placed nowhere, and
+        // Moonraker resends it only when it changes.
+        for (const auto& [name, raw] : sensor_object_raw_) {
+            apply_sensor_object_locked(name, raw);
+        }
         if (slots_.is_initialized()) {
             // The first gate_status frame usually lands before this answer, and
             // the machine's own split is the one to show.

@@ -42,6 +42,7 @@ void AmsBackendAfc::refresh_statistics() {
                         context.lanes.emplace_back(slots_.name_of(i), i);
                     }
                     afc_statistics_ = afc::read_statistics(value, context);
+                    afc::hold_pending_resets(afc_statistics_, pending_counter_resets_);
                 }
                 emit_event(EVENT_STATE_CHANGED);
             });
@@ -58,8 +59,22 @@ AmsError AmsBackendAfc::reset_counter(const std::string& id) {
     if (gcode.empty()) {
         return AmsErrorHelper::not_supported("Counter reset");
     }
-    // AFC writes the zeroed count to its database as the command runs.
-    return execute_gcode(gcode, [this] { refresh_statistics(); });
+    // AFC queues the zeroed count for its database writer and answers before it is
+    // written, so a fetch right after can still read the old count: the counter
+    // shows 0 here and is held there until a fetch reads the reset.
+    return execute_gcode(gcode, [this, id] {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            for (auto& counter : afc_statistics_.counters) {
+                if (counter.id == id && counter.count > 0) {
+                    pending_counter_resets_[id] = counter.count;
+                    counter.count = 0;
+                }
+            }
+        }
+        emit_event(EVENT_STATE_CHANGED);
+        refresh_statistics();
+    });
 }
 
 } // namespace helix

@@ -233,7 +233,6 @@ translations:
   A cooling fan stopped while its heater was on, so the firmware turned the heater off.: Ein Kühllüfter ist stehen geblieben, während seine Heizung an war, daher hat die Firmware die Heizung abgeschaltet.
   A delta printer can't home X and Y without moving Z, so a print can't be resumed.: "Ein Delta-Drucker kann X und Y nicht referenzieren, ohne Z zu bewegen, daher kann ein Druck nicht fortgesetzt werden."
   A different toolhead than the one asked for is on the carriage.: 'Auf dem Schlitten sitzt ein anderer Werkzeugkopf als der angeforderte.'
-  'A disabled sensor is ignored, and the firmware remembers it.': 'Ein deaktivierter Sensor wird ignoriert, und die Firmware merkt sich das.'
   ? 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
   : 'Ein Dock- oder Greifsensor meldet einen falschen Zustand: ein Kopf sitzt nicht in seinem Dock, ein Schalter ist verschmutzt oder defekt, oder der Schlitten hält noch einen Kopf.'
   A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.: 'Ein Lüfter, der die Luft im Gehäuse durch einen Filter zieht. Steuere ihn im Kammertemperatur-Bildschirm.'
@@ -7369,3 +7368,6 @@ translations:
   The plugin didn't say why.: "Das Plugin hat keinen Grund genannt."
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Unter 100 %: Der Extruder zieht weniger, als das Zahnrad vorschiebt.'
   • It never means the nozzle over-extrudes.: '• Es bedeutet nie, dass die Düse überextrudiert.'
+  '• Amber: the reading disagrees with where the filament should be.': '• Bernsteinfarben: Die Messung passt nicht dazu, wo das Filament sein sollte.'
+  '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Deaktiviert: ignoriert, bis er wieder eingeschaltet wird, und die Firmware merkt sich das.'
+  '• Homing: a homing move is seeking this sensor.': '• Referenzfahrt: Eine Referenzfahrt sucht gerade diesen Sensor.'

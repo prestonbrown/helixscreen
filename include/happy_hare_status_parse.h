@@ -319,7 +319,10 @@ inline constexpr double kGateWeightsSince = 4.2; ///< gate_*_weight, MMU_GATE_MA
 /// `mmu_machine` object as `unit_0`, `unit_1`, ...; an older v3 has them only on
 /// configfile's `[mmu_machine]`, read as a single unit.
 struct MachineUnit {
-    std::string name;         ///< `name`, its [mmu_unit <name>]; empty when not published
+    /// The unit's `[mmu_unit <name>]` name as written. Happy Hare prefixes the unit's own
+    /// sensors ("<name>:mmu_shared_exit") and its save_variables keys with it. Empty when not
+    /// published.
+    std::string name;
     std::string display_name; ///< v4 `display_name`; empty when not published
     std::string vendor;       ///< hardware family, e.g. "ERCF"; empty when not published
     /// The hardware a unit Happy Hare runs as "Other" is, read off what the printer's config

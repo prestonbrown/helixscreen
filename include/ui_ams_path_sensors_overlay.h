@@ -35,13 +35,21 @@ struct PathTruth;
 
 namespace helix::ui {
 
-/// The row a path sensor shows: its id, where it sits, what it reads, and its switch.
-/// @p is_conflict marks the sensor path_truth() names; @p lane_label names its lane
-/// ("Gate 2"), empty for a shared sensor.
-[[nodiscard]] sensors::SensorRowView path_sensor_row(const PathSensor& sensor, bool is_conflict,
-                                                     const std::string& lane_label);
+/// Where @p sensor sits on the path, translated, with its lane's noun: "Gate 2 exit", "Toolhead".
+[[nodiscard]] std::string path_sensor_place(const PathSensor& sensor);
 
-/// The device operations page's Sensors summary: "6 sensors · 1 disabled".
+/// One row per sensor, in the order given: titled by place, the firmware's name beneath, what it
+/// reads, and its switch. The sensor whose id is @p conflict_id is drawn in the warning style.
+[[nodiscard]] std::vector<sensors::SensorRowView>
+path_sensor_rows(const std::vector<PathSensor>& sensors, const std::string& conflict_id);
+
+struct PathSensorCounts {
+    size_t total = 0;
+    size_t disabled = 0;
+};
+[[nodiscard]] PathSensorCounts path_sensor_counts(const std::vector<PathSensor>& sensors);
+
+/// The device operations page's Sensors summary of path_sensor_counts(): "6 sensors · 1 disabled".
 [[nodiscard]] std::string path_sensors_summary(const std::vector<PathSensor>& sensors);
 
 class AmsPathSensorsOverlay : public OverlayBase {
@@ -82,6 +90,7 @@ class AmsPathSensorsOverlay : public OverlayBase {
     std::unique_ptr<settings::SensorRows> rows_;
     helix::Subject conflict_text_{};
     char conflict_text_buf_[192] = {};
+    helix::Subject help_open_{}; ///< the (i)'s explanation is shown
     ObserverGuard version_observer_;
     /// Declared after the subjects it deinits.
     SubjectManager subjects_;

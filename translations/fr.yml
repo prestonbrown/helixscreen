@@ -233,7 +233,6 @@ translations:
   A cooling fan stopped while its heater was on, so the firmware turned the heater off.: Un ventilateur de refroidissement s'est arrêté alors que son chauffage était allumé, le firmware a donc coupé le chauffage.
   A delta printer can't home X and Y without moving Z, so a print can't be resumed.: "Une imprimante delta ne peut pas référencer X et Y sans déplacer Z, donc une impression ne peut pas être reprise."
   A different toolhead than the one asked for is on the carriage.: 'Une autre tête d''outil que celle demandée est sur le chariot.'
-  'A disabled sensor is ignored, and the firmware remembers it.': 'Un capteur désactivé est ignoré, et le firmware s’en souvient.'
   ? 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
   : 'Un capteur de dock ou de préhension donne une mauvaise lecture : une tête mal placée dans son dock, un contacteur sale ou défaillant, ou le chariot qui tient encore une tête.'
   A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.: 'Un ventilateur qui fait passer l''air de l''enceinte à travers un filtre. Commandez-le sur l''écran de température de l''enceinte.'
@@ -7369,3 +7368,6 @@ translations:
   The plugin didn't say why.: "Le plugin n'a pas donné de raison."
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Sous 100 % : l''extrudeur tire moins que ce que l''engrenage fournit.'
   • It never means the nozzle over-extrudes.: '• Cela ne signifie jamais que la buse surextrude.'
+  '• Amber: the reading disagrees with where the filament should be.': '• Ambre : la mesure ne correspond pas à la position attendue du filament.'
+  '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Désactivé : ignoré jusqu’à sa réactivation, et le firmware s’en souvient.'
+  '• Homing: a homing move is seeking this sensor.': '• Homing : un mouvement de homing cherche ce capteur.'

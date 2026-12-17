@@ -213,7 +213,6 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." fr="Un ventilateur de refroidissement s&apos;est arrêté alors que son chauffage était allumé, le firmware a donc coupé le chauffage."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." fr="Une imprimante delta ne peut pas référencer X et Y sans déplacer Z, donc une impression ne peut pas être reprise."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." fr="Une autre tête d&apos;outil que celle demandée est sur le chariot."/>
-  <translation tag="A disabled sensor is ignored, and the firmware remembers it." fr="Un capteur désactivé est ignoré, et le firmware s’en souvient."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." fr="Un capteur de dock ou de préhension donne une mauvaise lecture : une tête mal placée dans son dock, un contacteur sale ou défaillant, ou le chariot qui tient encore une tête."/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." fr="Un ventilateur qui fait passer l&apos;air de l&apos;enceinte à travers un filtre. Commandez-le sur l&apos;écran de température de l&apos;enceinte."/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." fr="Quelques minutes, presque tout en chauffage. Vous ne jugez rien à l&apos;œil."/>
@@ -7098,6 +7097,9 @@
   <translation tag="{}:{:02} elapsed" fr="{}:{:02} écoulé"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" fr="{}×{} points · enregistré sous « {} »"/>
   <translation tag="~{:.1f} Hz / turn" fr="~{:.1f} Hz / tour"/>
+  <translation tag="• Amber: the reading disagrees with where the filament should be." fr="• Ambre : la mesure ne correspond pas à la position attendue du filament."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." fr="• Sous 100 % : l&apos;extrudeur tire moins que ce que l&apos;engrenage fournit."/>
+  <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." fr="• Désactivé : ignoré jusqu’à sa réactivation, et le firmware s’en souvient."/>
+  <translation tag="• Homing: a homing move is seeking this sensor." fr="• Homing : un mouvement de homing cherche ce capteur."/>
   <translation tag="• It never means the nozzle over-extrudes." fr="• Cela ne signifie jamais que la buse surextrude."/>
 </translations>

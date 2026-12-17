@@ -901,6 +901,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// Record one reading of @p name (any Happy Hare spelling) against the selected gate.
     /// Caller holds mutex_.
     void apply_path_sensor_reading_locked(const std::string& name, helix::PathSensorState state);
+    /// Record a sensor object's last reading as apply_path_sensor_reading_locked() does.
+    /// Caller holds mutex_.
+    void apply_sensor_object_locked(const std::string& name, const SensorObjectRaw& raw);
     /// What filament_pos_ says @p place should read; nullopt where it says nothing.
     /// Caller holds mutex_.
     [[nodiscard]] std::optional<bool>
@@ -967,6 +970,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// Seconds left in @p unit's firmware-reported cycle (any unit's when
     /// negative), or nullopt when Happy Hare does not say.
     [[nodiscard]] std::optional<double> firmware_dry_seconds_left_locked(int unit) const;
+    /// Happy Hare's pending-spool timeout in reactor time; nullopt when none.
+    std::optional<double> pending_spool_deadline_;
+    /// The pending spool's lapse in wall time, 0 when it has none or the
+    /// reactor clock is not known yet.
+    [[nodiscard]] int64_t pending_spool_expires_at_locked() const;
     /// Humidity target of the cycle HelixScreen started, carried across a restart
     std::optional<float> dry_humidity_target_;
     /// Gates still drying in a gate-selected cycle HelixScreen started, so a restart or a

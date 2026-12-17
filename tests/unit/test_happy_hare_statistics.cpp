@@ -244,8 +244,17 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare pause countdown reads the reactor cloc
         CHECK(c.heater_off_s == 180);
         CHECK(c.idle_timeout_s == 780);
 
-        wall += 600; // past the heater deadline: held at zero, not negative
-        CHECK(deadlines->get_pause_countdown().heater_off_s == 0);
+        // Past the heater deadline, before Happy Hare's next frame clears it: the heater
+        // line is gone and the idle timeout shows.
+        wall += 600;
+        c = deadlines->get_pause_countdown();
+        CHECK_FALSE(c.heater_off_s.has_value());
+        CHECK(c.idle_timeout_s == 180);
+        CHECK(helix::pause_countdown_text(c).find("3:00") != std::string::npos);
+
+        // Past both deadlines: nothing left to count down.
+        wall += 180;
+        CHECK(helix::pause_countdown_text(deadlines->get_pause_countdown()).empty());
 
         // MMU_UNLOCK: the heater timer is cancelled.
         helper.feed_mmu_status_at({{"hotend_off_time", nullptr}}, 1720.0);
@@ -259,4 +268,35 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare pause countdown reads the reactor cloc
         CHECK_FALSE(c.heater_off_s.has_value());
         CHECK_FALSE(c.idle_timeout_s.has_value());
     }
+}
+
+TEST_CASE("Happy Hare pause countdown keeps time through a slow main thread",
+          "[ams][happy_hare][pause_countdown]") {
+    MockPrinter printer;
+    helix::test::FakeMoonrakerClient client;
+    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> reg(&printer.api, &client);
+    AmsBackendHappyHareTestHelper& helper = *reg;
+    std::time_t& wall = helper.test_wall_clock(1'000'000);
+    REQUIRE(helper.start().success());
+    auto* deadlines = helper.as<helix::IPauseDeadlines>();
+    REQUIRE(deadlines != nullptr);
+    const auto frame = [&](const nlohmann::json& mmu, double eventtime) {
+        REQUIRE(client.fire_notification(
+            "notify_status_update",
+            {{"method", "notify_status_update"},
+             {"params", nlohmann::json::array({{{"mmu", mmu}}, eventtime})}}));
+    };
+    const auto drain = [] { helix::ui::UpdateQueue::instance().drain(); };
+
+    // Paused at reactor 1000 s, the heater going off at 1300 s.
+    frame({{"hotend_off_time", 1300.0}}, 1000.0);
+    drain();
+    REQUIRE(deadlines->get_pause_countdown().heater_off_s == 300);
+
+    // A frame comes in on time 30 s later, and the main thread reaches it 30 s after that.
+    wall += 30;
+    frame({{"action", "Idle"}}, 1030.0);
+    wall += 30;
+    drain();
+    CHECK(deadlines->get_pause_countdown().heater_off_s == 240);
 }

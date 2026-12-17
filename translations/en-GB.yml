@@ -234,7 +234,6 @@ translations:
   A cooling fan stopped while its heater was on, so the firmware turned the heater off.: ''
   A delta printer can't home X and Y without moving Z, so a print can't be resumed.: ''
   A different toolhead than the one asked for is on the carriage.: ''
-  A disabled sensor is ignored, and the firmware remembers it.: ''
   ? 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
   : ''
   A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.: ''
@@ -7312,3 +7311,6 @@ translations:
   The plugin didn't say why.: ""
   '• Below 100%: the extruder pulls less than the gear feeds.': ''
   • It never means the nozzle over-extrudes.: ''
+  '• Amber: the reading disagrees with where the filament should be.': ''
+  '• Disabled: ignored until switched back on, and the firmware remembers it.': ''
+  '• Homing: a homing move is seeking this sensor.': ''

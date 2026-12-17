@@ -472,7 +472,12 @@ void AmsEditOverlay::follow_lane() {
         return;
     }
     const std::optional<spool_assign::LaneScreen> now = lane_screen_now();
-    if (!now || now == lane_screen_seen_) {
+    if (!now) {
+        return;
+    }
+    if (now == lane_screen_seen_) {
+        // Same spool in the lane: a scan can still land on it while it is open.
+        update_measured_row(AmsState::instance().get_backend()->get_slot_info(slot_index_));
         return;
     }
     const int page = lv_subject_get_int(&page_subject_);

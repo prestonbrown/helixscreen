@@ -206,7 +206,6 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." en="A cooling fan stopped while its heater was on, so the firmware turned the heater off."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." en="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." en="A different toolhead than the one asked for is on the carriage."/>
-  <translation tag="A disabled sensor is ignored, and the firmware remembers it." en="A disabled sensor is ignored, and the firmware remembers it."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." en="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head."/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." en="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen."/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." en="A few minutes, nearly all of it heating. You judge nothing by eye."/>
@@ -7091,6 +7090,9 @@
   <translation tag="{}:{:02} elapsed" en="{}:{:02} elapsed"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" en="{}×{} points · saved as &quot;{}&quot;"/>
   <translation tag="~{:.1f} Hz / turn" en="~{:.1f} Hz / turn"/>
+  <translation tag="• Amber: the reading disagrees with where the filament should be." en="• Amber: the reading disagrees with where the filament should be."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." en="• Below 100%: the extruder pulls less than the gear feeds."/>
+  <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." en="• Disabled: ignored until switched back on, and the firmware remembers it."/>
+  <translation tag="• Homing: a homing move is seeking this sensor." en="• Homing: a homing move is seeking this sensor."/>
   <translation tag="• It never means the nozzle over-extrudes." en="• It never means the nozzle over-extrudes."/>
 </translations>

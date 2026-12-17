@@ -155,3 +155,53 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC fetches its statistics once when a print 
     CHECK(stats->get_statistics().swaps_since_incident == 8);
     helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
 }
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "An AFC blade reset reads 0 until AFC's database writer catches up",
+                 "[statistics][afc]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPIMock api(client, state);
+    const auto blade = [](int64_t cuts) {
+        return nlohmann::json{{"cut", {{"cut_total", 9000}, {"cut_total_since_changed", cuts}}}};
+    };
+    client.mock_db_set("afc_stats", "extruder", blade(4001));
+    AmsBackendAfcTestHelper helper(&api, &client);
+    auto* stats = helper.as<helix::IAmsStatistics>();
+    REQUIRE(stats != nullptr);
+    const auto settle = [this] {
+        process_lvgl(10);
+        helix::ui::UpdateQueue::instance().drain();
+    };
+    const auto cuts = [&] {
+        const auto* c = find(stats->get_statistics(), "blade:extruder");
+        return c ? c->count : -1;
+    };
+    stats->refresh_statistics();
+    settle();
+    REQUIRE(cuts() == 4001);
+
+    // AFC answers the command before its writer thread stores the zero.
+    REQUIRE(stats->reset_counter("blade:extruder").success());
+    REQUIRE(helper.pending_macro_ack);
+    helper.pending_macro_ack();
+    settle();
+    CHECK(cuts() == 0);
+
+    stats->refresh_statistics();
+    settle();
+    CHECK(cuts() == 0);
+
+    // The write lands, and the blade has cut twice since.
+    client.mock_db_set("afc_stats", "extruder", blade(2));
+    stats->refresh_statistics();
+    settle();
+    CHECK(cuts() == 2);
+
+    // Held no longer: the next reading is the database's.
+    client.mock_db_set("afc_stats", "extruder", blade(4500));
+    stats->refresh_statistics();
+    settle();
+    CHECK(cuts() == 4500);
+}

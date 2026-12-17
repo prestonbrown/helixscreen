@@ -208,10 +208,10 @@ constexpr ParamRow kParams[] = {
     {"endless_spool_auto_groups", "", "", "endless_spool_auto_groups", ParamScope::Machine},
 #if HELIX_HAS_TOOL_MAP_EDITOR
     // The TTG map and endless-spool groups MMU_TTG_MAP RESET=1 and
-    // MMU_ENDLESS_SPOOL RESET=1 restore.
-    {"default_ttg_map", "default_ttg_map", "default_ttg_map", "default_ttg_map",
+    // MMU_ENDLESS_SPOOL RESET=1 restore. v3 names them as its config file does.
+    {"default_ttg_map", "tool_to_gate_map", "tool_to_gate_map", "default_ttg_map",
      ParamScope::Machine},
-    {"default_endless_spool_groups", "default_endless_spool_groups", "default_endless_spool_groups",
+    {"default_endless_spool_groups", "endless_spool_groups", "endless_spool_groups",
      "default_endless_spool_groups", ParamScope::Machine},
 #endif // HELIX_HAS_TOOL_MAP_EDITOR
     {"heater_max_temp", "heater_max_temp", "heater_max_temp", "heater_max_temp", ParamScope::Unit},
@@ -308,9 +308,9 @@ MachineUnit read_machine_unit(const nlohmann::json& settings, const nlohmann::js
         u.filament_buffer = v->get<bool>();
     }
     // v4 names the unit's encoder on its own [mmu_unit <name>] section; Klipper
-    // lowercases section names in configfile.settings.
-    const std::string name = tio::to_lower(read_string_member(fields, "name"));
-    u.name = name;
+    // lowercases section names in configfile.settings, and nowhere else.
+    u.name = read_string_member(fields, "name");
+    const std::string name = tio::to_lower(u.name);
     const nlohmann::json* cfg = name.empty() ? nullptr : find_member(settings, "mmu_unit " + name);
     if (cfg) {
         u.has_encoder = !read_string_member(*cfg, "encoder").empty();

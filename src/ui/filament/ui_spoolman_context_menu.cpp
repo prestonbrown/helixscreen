@@ -12,6 +12,7 @@
 #include "ams_state.h"
 #include "core/error_reporting.h"
 #include "core/subject.h"
+#include "filament_op_execute.h"
 #include "helix_psram_attr.h"
 #include "plugin_menu_context.h"
 #include "ui/ui_widget_helpers.h"
@@ -47,11 +48,6 @@ HELIX_PSRAM_BSS helix::Subject s_price_shown_subject;
 HELIX_PSRAM_BSS helix::Subject s_next_load_subject;
 HELIX_PSRAM_BSS helix::Subject s_next_load_reason_subject;
 HELIX_PSRAM_BSS char s_next_load_reason_buf[96];
-
-helix::INextSpoolAssign* next_spool_assign() {
-    AmsBackend* backend = AmsState::instance().get_backend();
-    return backend ? backend->as<helix::INextSpoolAssign>() : nullptr;
-}
 
 void init_menu_subjects() {
     s_subjects.ensure_init([] {
@@ -312,27 +308,6 @@ void SpoolmanContextMenu::on_delete_cb(lv_event_t* /*e*/) {
     if (self) {
         self->handle_delete();
     }
-}
-
-bool assign_next_load(int spool_id) {
-    helix::INextSpoolAssign* next = next_spool_assign();
-    if (!next) {
-        NOTIFY_WARNING("{}", lv_tr("No Multi-Filament System connected"));
-        return false;
-    }
-    const AmsError result = next->assign_next_spool(spool_id);
-    if (!result.success()) {
-        notify_ams_error(result, spool_id > 0 ? lv_tr("Assign to next load failed")
-                                              : lv_tr("Cancel next load failed"));
-        return false;
-    }
-    // A system that shows the pending spool says so in its own status line;
-    // one that does not gets the only confirmation there will be.
-    if (spool_id > 0 && !next->reports_pending_next_spool()) {
-        NOTIFY_INFO("{}", fmt::format(fmt::runtime(lv_tr("Spool #{} goes to the next lane loaded")),
-                                      spool_id));
-    }
-    return true;
 }
 
 } // namespace helix::ui

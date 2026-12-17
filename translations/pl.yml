@@ -231,7 +231,6 @@ translations:
   A cooling fan stopped while its heater was on, so the firmware turned the heater off.: Wentylator chłodzący zatrzymał się przy włączonej grzałce, więc firmware wyłączył grzałkę.
   A delta printer can't home X and Y without moving Z, so a print can't be resumed.: Drukarka delta nie zbazuje X i Y bez ruchu Z, więc wydruku nie da się wznowić.
   A different toolhead than the one asked for is on the carriage.: Na karetce jest inna głowica niż żądana.
-  'A disabled sensor is ignored, and the firmware remembers it.': 'Wyłączony czujnik jest ignorowany, a firmware to zapamiętuje.'
   ? 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
   : 'Czujnik doku lub chwytu odczytuje błędnie: głowica nieosadzona w doku, brudny lub uszkodzony przełącznik albo karetka nadal trzyma głowicę.'
   A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.: Wentylator, który przetłacza powietrze z obudowy przez filtr. Sterujesz nim na ekranie temperatury komory.
@@ -7455,3 +7454,6 @@ translations:
   The plugin didn't say why.: Wtyczka nie podała przyczyny.
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Poniżej 100%: ekstruder ciągnie mniej, niż podaje koło.'
   • It never means the nozzle over-extrudes.: '• Nigdy nie oznacza nadmiernej ekstruzji dyszy.'
+  '• Amber: the reading disagrees with where the filament should be.': '• Bursztynowy: odczyt nie zgadza się z oczekiwanym położeniem filamentu.'
+  '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Wyłączony: ignorowany do ponownego włączenia, a firmware to zapamiętuje.'
+  '• Homing: a homing move is seeking this sensor.': '• Bazowanie: ruch bazowania szuka tego czujnika.'

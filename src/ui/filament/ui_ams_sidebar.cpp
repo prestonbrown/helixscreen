@@ -14,7 +14,6 @@
 #include "ui_manual_pull_prompt.h"
 #include "ui_open_instances.h"
 #include "ui_spool_canvas.h"
-#include "ui_spoolman_context_menu.h"
 #include "ui_step_progress.h"
 #include "ui_temperature_utils.h"
 #include "ui_unload_lane_choice.h"

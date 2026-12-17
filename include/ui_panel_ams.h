@@ -366,8 +366,10 @@ class AmsPanel : public PanelBase {
     void handle_bypass_spool_click();
 
     static void on_buffer_clicked(void* user_data);
+#if HELIX_HAS_PATH_SENSOR_READOUT
     /// The "!" beside a sensor that contradicts the path: opens the path sensors readout.
     static void on_sensor_mark_clicked(void* user_data);
+#endif
     void handle_buffer_click();
 
     // === Spoolman Integration ===

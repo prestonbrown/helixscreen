@@ -9,6 +9,7 @@
 #include "ui_temperature_utils.h"
 
 #include "ams_backend.h"
+#include "ams_next_spool.h"
 #include "ams_print_routing.h"
 #include "ams_state.h"
 #include "ams_tool_park.h"
@@ -1039,6 +1040,32 @@ void execute_filament_purge(const char* log_tag) {
         backend ? backend->get_current_slot() : -1, surface,
         [log_tag](FilamentOpTicket ticket) { dispatch_purge(log_tag, ticket); },
         [log_tag](FilamentOpTicket ticket) { dispatch_purge(log_tag, ticket); });
+}
+
+helix::INextSpoolAssign* next_spool_assign() {
+    AmsBackend* backend = AmsState::instance().get_backend();
+    return backend ? backend->as<helix::INextSpoolAssign>() : nullptr;
+}
+
+bool assign_next_load(int spool_id) {
+    helix::INextSpoolAssign* next = next_spool_assign();
+    if (!next) {
+        NOTIFY_WARNING("{}", lv_tr("No Multi-Filament System connected"));
+        return false;
+    }
+    const AmsError result = next->assign_next_spool(spool_id);
+    if (!result.success()) {
+        notify_ams_error(result, spool_id > 0 ? lv_tr("Assign to next load failed")
+                                              : lv_tr("Cancel next load failed"));
+        return false;
+    }
+    // A system that shows the pending spool says so in its own status line;
+    // one that does not gets the only confirmation there will be.
+    if (spool_id > 0 && !next->reports_pending_next_spool()) {
+        NOTIFY_INFO("{}", fmt::format(fmt::runtime(lv_tr("Spool #{} goes to the next lane loaded")),
+                                      spool_id));
+    }
+    return true;
 }
 
 } // namespace helix::ui
