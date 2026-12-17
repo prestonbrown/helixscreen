@@ -63,8 +63,8 @@ void write_template(const ConfigDirGuard& guard, const std::string& name, const 
     out << overlay.dump();
 }
 
-const PanelWidgetEntry* placed(const std::vector<PanelWidgetEntry>& entries,
-                               std::string_view type) {
+const PanelWidgetEntry* placed_of_type(const std::vector<PanelWidgetEntry>& entries,
+                                       std::string_view type) {
     for (const auto& e : entries) {
         if (e.is_placed() && widget_type_id(e.id) == type) {
             return &e;
@@ -121,14 +121,14 @@ TEST_CASE_METHOD(TemplateFixture,
     write_template(guard, "glance", clock_template(2, 1));
     PanelWidgetConfig wc("home", config);
     load_resolved(wc);
-    REQUIRE(placed(wc.page_entries(0), "temp_graph") != nullptr);
-    REQUIRE(placed(wc.page_entries(0), "clock") == nullptr);
+    REQUIRE(placed_of_type(wc.page_entries(0), "temp_graph") != nullptr);
+    REQUIRE(placed_of_type(wc.page_entries(0), "clock") == nullptr);
 
     REQUIRE(wc.apply_template(0, "glance", kCols, kRows));
     CHECK(wc.page_template(0) == "glance");
     CHECK(wc.page_is_unedited(0));
-    CHECK(placed(wc.page_entries(0), "temp_graph") == nullptr);
-    const auto* clock = placed(wc.page_entries(0), "clock");
+    CHECK(placed_of_type(wc.page_entries(0), "temp_graph") == nullptr);
+    const auto* clock = placed_of_type(wc.page_entries(0), "clock");
     REQUIRE(clock != nullptr);
     CHECK(clock->row == 2);
     CHECK(wc.default_signature().find("|template=glance@1") != std::string::npos);
@@ -145,7 +145,7 @@ TEST_CASE_METHOD(TemplateFixture,
     SECTION("Balanced is the default table and stores no template name") {
         REQUIRE(wc.apply_template(0, "balanced", kCols, kRows));
         CHECK(wc.page_template(0).empty());
-        CHECK(placed(wc.page_entries(0), "temp_graph") != nullptr);
+        CHECK(placed_of_type(wc.page_entries(0), "temp_graph") != nullptr);
         CHECK(wc.default_signature().find("template=") == std::string::npos);
     }
     SECTION("an unknown name changes nothing") {
@@ -166,10 +166,10 @@ TEST_CASE_METHOD(
     const auto preview = wc.template_preview("glance", kCols, kRows);
     CHECK(wc.page_entries(0) == before);
     CHECK(wc.page_template(0).empty());
-    const auto* clock = placed(preview, "clock");
+    const auto* clock = placed_of_type(preview, "clock");
     REQUIRE(clock != nullptr);
     CHECK(clock->row == 2);
-    CHECK(placed(preview, "temp_graph") == nullptr);
+    CHECK(placed_of_type(preview, "temp_graph") == nullptr);
     // Only placed tiles: a map has nothing to draw for the rest.
     CHECK(std::all_of(preview.begin(), preview.end(),
                       [](const PanelWidgetEntry& e) { return e.is_placed(); }));
@@ -178,7 +178,7 @@ TEST_CASE_METHOD(
     REQUIRE(wc.apply_template(0, "glance", kCols, kRows));
     for (const auto& tile : preview) {
         CAPTURE(tile.id);
-        const auto* applied = placed(wc.page_entries(0), tile.id);
+        const auto* applied = placed_of_type(wc.page_entries(0), tile.id);
         REQUIRE(applied != nullptr);
         CHECK(applied->col == tile.col);
         CHECK(applied->row == tile.row);
@@ -202,13 +202,13 @@ TEST_CASE_METHOD(TemplateFixture,
     PanelWidgetConfig wc("home", config);
     load_resolved(wc);
     REQUIRE(wc.apply_template(0, "glance", kCols, kRows));
-    REQUIRE(placed(wc.page_entries(0), "fan_stack") == nullptr);
+    REQUIRE(placed_of_type(wc.page_entries(0), "fan_stack") == nullptr);
     REQUIRE(wc.add_page_from_template("balanced", -1, kCols, kRows) == 1);
-    REQUIRE(placed(wc.page_entries(1), "fan_stack") != nullptr);
-    REQUIRE(placed(wc.page_entries(1), "fan_stack")->id == "fan_stack");
+    REQUIRE(placed_of_type(wc.page_entries(1), "fan_stack") != nullptr);
+    REQUIRE(placed_of_type(wc.page_entries(1), "fan_stack")->id == "fan_stack");
     REQUIRE(wc.apply_template(0, "balanced", kCols, kRows));
-    REQUIRE(placed(wc.page_entries(0), "fan_stack") != nullptr);
-    CHECK(placed(wc.page_entries(0), "fan_stack")->id != "fan_stack");
+    REQUIRE(placed_of_type(wc.page_entries(0), "fan_stack") != nullptr);
+    CHECK(placed_of_type(wc.page_entries(0), "fan_stack")->id != "fan_stack");
 
     // The widget's own id stays in page 0's list, unplaced and off, so a reload
     // does not hand it back to the registry enabled, to be placed a second time.
@@ -235,7 +235,7 @@ TEST_CASE_METHOD(TemplateFixture, "layout templates: a changed template file re-
 
     write_template(guard, "glance", clock_template(4, 2));
     CHECK(wc.reresolve_default_if_changed(kCols, kRows));
-    const auto* clock = placed(wc.page_entries(0), "clock");
+    const auto* clock = placed_of_type(wc.page_entries(0), "clock");
     REQUIRE(clock != nullptr);
     CHECK(clock->row == 4);
     CHECK(wc.page_template(0) == "glance");
@@ -263,7 +263,7 @@ TEST_CASE_METHOD(TemplateFixture,
     REQUIRE(wc.apply_template(0, "pro", kCols, kRows));
     CHECK(wc.page_template(0) == "pro");
     CHECK(wc.default_signature().find("template=") == std::string::npos);
-    CHECK(placed(wc.page_entries(0), "clock") == nullptr);
+    CHECK(placed_of_type(wc.page_entries(0), "clock") == nullptr);
 }
 
 TEST_CASE_METHOD(TemplateFixture,
@@ -296,8 +296,8 @@ TEST_CASE_METHOD(TemplateFixture,
         CHECK(e.is_placed());
     }
     CHECK(ids_placed_twice(wc).empty());
-    CHECK(placed(wc.page_entries(1), "clock") != nullptr);
-    const auto* status = placed(wc.page_entries(1), "print_status");
+    CHECK(placed_of_type(wc.page_entries(1), "clock") != nullptr);
+    const auto* status = placed_of_type(wc.page_entries(1), "print_status");
     REQUIRE(status != nullptr);
     CHECK(status->id != "print_status");
 
@@ -305,9 +305,9 @@ TEST_CASE_METHOD(TemplateFixture,
     write_template(guard, "glance", clock_template(4, 2));
     const std::string status_id = status->id;
     CHECK(wc.reresolve_default_if_changed(kCols, kRows));
-    CHECK(placed(wc.page_entries(1), "clock")->row == 4);
+    CHECK(placed_of_type(wc.page_entries(1), "clock")->row == 4);
     // The copy keeps its id, so the page still hashes as the builder's.
-    CHECK(placed(wc.page_entries(1), "print_status")->id == status_id);
+    CHECK(placed_of_type(wc.page_entries(1), "print_status")->id == status_id);
     CHECK(wc.page_is_unedited(1));
     CHECK_FALSE(wc.page_is_unedited(0));
     REQUIRE(wc.page_entries(0).size() == page0.size());
