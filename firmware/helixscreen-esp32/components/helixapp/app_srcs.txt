@@ -197,6 +197,7 @@ src/printer/ams_backend_snapmaker.cpp
 src/printer/ams_backend_snapmaker_auto_load.cpp
 src/printer/ams_backend_toolchanger.cpp
 src/printer/ams_endless_spool.cpp
+src/printer/tool_map_draft.cpp
 src/printer/ams_environment_zone.cpp
 src/printer/dryer_request.cpp
 src/printer/dryer_spool_positions.cpp

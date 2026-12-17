@@ -6930,6 +6930,34 @@ AmsError AmsBackendAfc::set_tool_mapping_impl(int tool_number, int slot_index) {
     return AmsErrorHelper::success();
 }
 
+AmsError AmsBackendAfc::apply_tool_mapping_batch(const std::vector<int>& target) {
+    int lanes = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        lanes = slots_.slot_count();
+    }
+    for (int lane = 0; lane < lanes; ++lane) {
+        const auto wanted = std::find(target.begin(), target.end(), lane);
+        if (wanted == target.end()) {
+            continue;
+        }
+        const int tool = static_cast<int>(wanted - target.begin());
+        int holder = -1;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            holder = slots_.tool_for_slot(lane);
+        }
+        if (holder == tool) {
+            continue;
+        }
+        AmsError result = set_tool_mapping_impl(tool, lane);
+        if (!result.success()) {
+            return result;
+        }
+    }
+    return AmsErrorHelper::success();
+}
+
 // Bypass Mode Operations
 
 AmsError AmsBackendAfc::enable_bypass() {

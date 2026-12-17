@@ -632,6 +632,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// can_set_tool_mapping() for a caller that holds mutex_.
     [[nodiscard]] AmsError can_set_tool_mapping_locked(int tool_number, int slot_index) const;
     AmsError set_tool_mapping_impl(int tool_number, int slot_index) override;
+    /// SET_MAP swaps the two lanes' tools, so the editor previews swaps.
+    [[nodiscard]] helix::printer::ToolRemapShape tool_remap_shape() const override {
+        return helix::printer::ToolRemapShape::Swap;
+    }
 
     // Bypass mode
     AmsError enable_bypass() override;
@@ -809,6 +813,11 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      *       holds it across neither the injection check nor the G-code send.
      */
     AmsError apply_endless_spool_backup(int slot_index, int backup_slot) override;
+
+    /// The SET_MAP sequence that reaches @p target: lanes in order, each
+    /// handed the tool the target gives it. A swap never disturbs a lane
+    /// already settled, so this takes at most one command per lane but one.
+    AmsError apply_tool_mapping_batch(const std::vector<int>& target) override;
 
     // Allow test helper access to private members
     /// Lane sensor record for @p lane_name, creating it on first write.

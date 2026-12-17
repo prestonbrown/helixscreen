@@ -2589,6 +2589,11 @@ void AmsBackendHappyHare::query_config_from_printer() {
                             happy_hare::find_config_param(settings, layout,
                                                           "endless_spool_auto_groups"))
                             .value_or(0.0F) != 0.0F;
+                    config_default_ttg_map_ = happy_hare::read_config_int_list(
+                        happy_hare::find_config_param(settings, layout, "default_ttg_map"));
+                    config_default_es_groups_ =
+                        happy_hare::read_config_int_list(happy_hare::find_config_param(
+                            settings, layout, "default_endless_spool_groups"));
                     system_info_.version = layout.version;
                     apply_bypass_support_locked();
                     sync_extras_fields_locked();
@@ -3891,13 +3896,9 @@ AmsError AmsBackendHappyHare::apply_endless_spool_backup(int slot_index, int bac
 
         // Availability, editability, ranges and self-backup are settled by
         // AmsBackend::set_endless_spool_backup(). What is left is Happy Hare's
-        // own precondition: v3 ignores GROUPS while the feature is off. v4
-        // stores GROUPS either way, ready for when the feature is switched on.
-        if (!is_v4_locked() && !system_info_.endless_spool_enabled) {
-            return AmsError(AmsResult::WRONG_STATE,
-                            "MMU_ENDLESS_SPOOL ignores GROUPS while endless spool is disabled",
-                            lv_tr("Endless Spool is turned off on this MMU"),
-                            lv_tr("Turn Endless Spool on, then set the Backup Gate"));
+        // own precondition.
+        if (auto err = endless_spool_groups_writable_locked(); !err.success()) {
+            return err;
         }
 
         const int n = slots_.slot_count();
@@ -3952,6 +3953,73 @@ AmsError AmsBackendHappyHare::apply_endless_spool_backup(int slot_index, int bac
     // so GROUPS will be honoured, and passing ENABLE=1 would persist a state
     // change the user did not ask for.
     return execute_gcode("MMU_ENDLESS_SPOOL QUIET=1 GROUPS=" + csv);
+}
+
+AmsError AmsBackendHappyHare::endless_spool_groups_writable_locked() const {
+    // v3 ignores GROUPS while the feature is off. v4 stores GROUPS either way,
+    // ready for when the feature is switched on.
+    if (!is_v4_locked() && !system_info_.endless_spool_enabled) {
+        return AmsError(AmsResult::WRONG_STATE,
+                        "MMU_ENDLESS_SPOOL ignores GROUPS while endless spool is disabled",
+                        lv_tr("Endless Spool is turned off on this MMU"),
+                        lv_tr("Turn Endless Spool on, then set the Backup Gate"));
+    }
+    return AmsErrorHelper::success();
+}
+
+namespace {
+std::string join_csv(const std::vector<int>& values) {
+    std::string csv;
+    for (size_t i = 0; i < values.size(); ++i) {
+        if (i) {
+            csv += ',';
+        }
+        csv += std::to_string(values[i]);
+    }
+    return csv;
+}
+} // namespace
+
+AmsError AmsBackendHappyHare::apply_tool_mapping_batch(const std::vector<int>& target) {
+    const std::string cmd = "MMU_TTG_MAP MAP=" + join_csv(target) + " QUIET=1";
+    spdlog::info("[AMS HappyHare] Remapping tools: {}", cmd);
+    return execute_gcode(cmd);
+}
+
+AmsError AmsBackendHappyHare::can_apply_endless_spool_batch() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return endless_spool_groups_writable_locked();
+}
+
+AmsError AmsBackendHappyHare::apply_endless_spool_batch(const std::vector<int>& target) {
+    const std::string cmd = "MMU_ENDLESS_SPOOL QUIET=1 GROUPS=" + join_csv(target);
+    spdlog::info("[AMS HappyHare] Setting endless spool groups: {}", cmd);
+    return execute_gcode(cmd);
+}
+
+std::optional<helix::printer::ToolMapState> AmsBackendHappyHare::tool_map_defaults() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const int gates = slots_.slot_count();
+    if (gates <= 0) {
+        return std::nullopt;
+    }
+    helix::printer::ToolMapState defaults;
+    if (static_cast<int>(config_default_ttg_map_.size()) == gates) {
+        defaults.tool_to_slot = config_default_ttg_map_;
+    } else {
+        for (int g = 0; g < gates; ++g) {
+            defaults.tool_to_slot.push_back(g);
+        }
+    }
+    if (static_cast<int>(config_default_es_groups_.size()) == gates) {
+        defaults.endless_spool =
+            helix::printer::canonical_endless_spool_groups(config_default_es_groups_);
+    } else {
+        for (int g = 0; g < gates; ++g) {
+            defaults.endless_spool.push_back(g);
+        }
+    }
+    return defaults;
 }
 
 AmsError AmsBackendHappyHare::reset_tool_mappings() {

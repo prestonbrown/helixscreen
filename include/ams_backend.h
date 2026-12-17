@@ -28,6 +28,7 @@
 #include "lane_source_store.h"
 #include "lane_tags.h"
 #include "print_start_params.h"
+#include "tool_map_draft.h"
 #include "tool_mapping_origin.h"
 #include "toolchanger_addon.h"
 #include "toolhead_style.h"
@@ -2485,6 +2486,61 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] bool firmware_reported_tool_mapping() const;
 
+    // Whole-map editing (the Tool Map editor).
+
+    /// How aiming one tool at a lane moves the others. Assign by default; a
+    /// backend whose lanes each answer to one tool and whose verb swaps (AFC)
+    /// says Swap, so the editor previews what the firmware will end up with.
+    [[nodiscard]] virtual helix::printer::ToolRemapShape tool_remap_shape() const {
+        return helix::printer::ToolRemapShape::Assign;
+    }
+
+    /// The configured defaults Reset stages, in tool_map_state()'s shape, or
+    /// nullopt when the backend cannot state them (Reset is then not offered).
+    [[nodiscard]] virtual std::optional<helix::printer::ToolMapState> tool_map_defaults() const {
+        return std::nullopt;
+    }
+
+    /// Whether the editor may change the tool half: a backend that owns a
+    /// tool table and would accept aiming T0 at its current lane.
+    [[nodiscard]] bool tool_map_tools_editable() const;
+
+    /// The live routing in the editor's shape: get_tool_mapping() plus the
+    /// endless-spool relation as endless_spool_draft_vector() writes it.
+    [[nodiscard]] helix::printer::ToolMapState tool_map_state() const;
+
+    /**
+     * @brief Send a whole edited map as one batch.
+     *
+     * Deliberately NOT virtual, like set_tool_mapping(). Sends only the halves
+     * that differ from tool_map_state(). Every changed tool passes
+     * can_set_tool_mapping() and the endless-spool half passes the
+     * capability and range checks before anything is sent, so a refusal sends
+     * nothing. Each changed tool is recorded as aimed on purpose, as
+     * set_tool_mapping() records it.
+     *
+     * @note Holds no lock; the hooks take `mutex_` themselves.
+     */
+    AmsError apply_tool_map(const helix::printer::ToolMapState& target);
+
+  protected:
+    /// Transport for the tool half of apply_tool_map(), reached after every
+    /// check passed. Default: set_tool_mapping_impl() per changed tool.
+    virtual AmsError apply_tool_mapping_batch(const std::vector<int>& target);
+
+    /// Transport for the endless-spool half, in endless_spool_draft_vector()'s
+    /// shape. Default: apply_endless_spool_backup() per changed slot for a
+    /// PerSlot backend; a Group backend overrides.
+    virtual AmsError apply_endless_spool_batch(const std::vector<int>& target);
+
+    /// A firmware precondition on the endless-spool half that the capability
+    /// does not carry, checked with the rest before anything is sent.
+    /// Default: none.
+    [[nodiscard]] virtual AmsError can_apply_endless_spool_batch() const {
+        return AmsErrorHelper::success();
+    }
+
+  public:
     // Device-Specific Actions
 
     /**
