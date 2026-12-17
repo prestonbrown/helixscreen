@@ -55,9 +55,7 @@ use_sandbox_dirs() {
     done
 }
 
-# ---------------------------------------------------------------------------
 # Choosing to migrate
-# ---------------------------------------------------------------------------
 
 @test "an install at the superseded root is migrated, not adopted" {
     use_sandbox_dirs
@@ -132,9 +130,7 @@ use_sandbox_dirs() {
     [ -z "$MIGRATE_FROM_DIR" ] || fail "a husk was treated as an install"
 }
 
-# ---------------------------------------------------------------------------
 # Ordering: the boot path never names an incomplete install
-# ---------------------------------------------------------------------------
 
 _step_line() {
     grep -n "^[[:space:]]*$1\b" "$MAIN_SH" | head -1 | cut -d: -f1
@@ -167,9 +163,7 @@ _step_line() {
         fail "cleanup_migrated_install (line $sweep) runs before start_service (line $start)"
 }
 
-# ---------------------------------------------------------------------------
 # The self-update escape hatch
-# ---------------------------------------------------------------------------
 
 @test "a migrating self-update repoints DAEMON_DIR without copying the script" {
     . "$SERVICE_SH"
@@ -208,9 +202,7 @@ _step_line() {
         fail "rewrote DAEMON_DIR on an ordinary self-update: $(cat "$init")"
 }
 
-# ---------------------------------------------------------------------------
 # Carrying the operator's files off the old tree
-# ---------------------------------------------------------------------------
 
 _load_release() {
     export GITHUB_REPO="prestonbrown/helixscreen"
@@ -266,9 +258,7 @@ _load_release() {
     [ -z "${BACKUP_CONFIG:-}" ] || fail "invented a config from an empty tree"
 }
 
-# ---------------------------------------------------------------------------
 # Clearing the payload's directory of state
-# ---------------------------------------------------------------------------
 
 @test "every subdirectory moves, not just cache and logs" {
     _load_release
@@ -318,9 +308,7 @@ _load_release() {
     grep -q older "$STATE_DIR/cache.previous/marker" || fail "lost the older copy"
 }
 
-# ---------------------------------------------------------------------------
 # Sweeping the tree left behind
-# ---------------------------------------------------------------------------
 
 _stage_sweep() {
     _load_release
@@ -362,9 +350,7 @@ _stage_sweep() {
     echo "$output" | grep -qi 'refus' || fail "swept a bare mount root silently"
 }
 
-# ---------------------------------------------------------------------------
 # Moonraker's frozen path:
-# ---------------------------------------------------------------------------
 
 _load_moonraker() {
     . "$WORKTREE_ROOT/scripts/lib/installer/moonraker.sh"

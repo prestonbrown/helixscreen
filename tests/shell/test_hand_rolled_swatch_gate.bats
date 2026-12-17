@@ -23,7 +23,7 @@ run_gate() {
     run python3 "$GATE" --root "$ROOT" --baseline "$ROOT/base.txt"
 }
 
-# ------------------------------------------------------------- the loud half
+# the loud half
 
 @test "catches a circle whose fill is bound to a subject" {
     cat > "$ROOT/ui_xml/x.xml" <<'XML'
@@ -90,7 +90,7 @@ CPP
     [ "$status" -eq 0 ] || fail "a 'disabled' theme colour was counted: $output"
 }
 
-# ------------------------------------------------------------- the quiet half
+# the quiet half
 
 @test "the swatch components and a fixed-token circle are quiet" {
     cat > "$ROOT/ui_xml/x.xml" <<'XML'
@@ -144,7 +144,7 @@ XML
     [ "$status" -eq 0 ] || fail "exempt files reported: $output"
 }
 
-# ------------------------------------------------------------- the ratchet
+# the ratchet
 
 @test "fails above a nonzero baseline, passes at it, and fails below it only at a push" {
     printf '<component><view extends="lv_obj"><lv_obj name="a_swatch" style_radius="9999"/><lv_obj name="b_swatch" style_radius="9999"/></view></component>\n' \

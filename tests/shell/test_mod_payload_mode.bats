@@ -194,9 +194,7 @@ create_payload_tarball() {
     rm -rf "$staging"
 }
 
-# ============================================================================
 # (a) In-place contents replacement: config/ and platform/ survive, bin/ goes
-# ============================================================================
 
 @test "payload install: replaces contents in place, config/ and platform/ preserved" {
     HELIX_MOD_PAYLOAD=1
@@ -247,11 +245,9 @@ create_payload_tarball() {
     [ -f "$INSTALL_DIR/config/new-default.json" ]
 }
 
-# ============================================================================
 # (b)+(c) Moonraker confs: the mod's stays byte-identical; the user conf gets
 # a stanza when a Moonraker update can replace the payload safely
 # (payload_updater_blocker), and only then
-# ============================================================================
 
 # A Forge-X payload a Moonraker update may replace: its settings are a link
 # into printer_data, and the mod's chroot reaches the root by the spelling the
@@ -395,10 +391,8 @@ moonraker_reads() {
         || fail "a standalone AD5M install wrote to the user conf"
 }
 
-# ============================================================================
 # (d) Uninstall: exactly the payload subtree, display mode restored first,
 # stanza dropped, nothing else under the mod tree touched
-# ============================================================================
 
 @test "payload uninstall: removes exactly the payload subtree, restores display mode, drops the stanza" {
     HELIX_MOD_PAYLOAD=1
@@ -507,7 +501,7 @@ moonraker_reads() {
 }
 
 @test "standalone uninstall: a mod-owned payload root stays skipped, not removed" {
-    # Coherence with Task 1's skip-not-exit sweeps: a run that is NOT in the
+    # Coherent with the skip-not-exit sweeps: a run that is NOT in the
     # payload contract (--standalone, or any HELIX_MOD_PAYLOAD-unarmed run)
     # never removes the mod's payload root. A bare uninstall on a mod host
     # auto-arms and removes it instead - covered by the test above.
@@ -526,14 +520,12 @@ moonraker_reads() {
     [ -d "$INSTALL_DIR" ] || fail "a standalone uninstall removed the mod's payload root"
 }
 
-# ============================================================================
 # (e) Disk check survives a root whose parent walk ends at "/"
-# ============================================================================
 
 @test "payload install: disk check passes when the root's parent walk ends at /" {
     HELIX_MOD_PAYLOAD=1
     # A --mod-payload-root whose ancestors do not exist: check_disk_space's
-    # walk runs out at "/", and the data-mount fallback (Task 3) must carry
+    # walk runs out at "/", and the data-mount fallback must carry
     # the check instead of measuring a full "/" (same shape as
     # test_requirements.bats' stock-AD5X case, pinned here under the mode).
     INSTALL_DIR="/no-such-mount-point/helixscreen"
@@ -557,9 +549,7 @@ esac
     [[ "$output" != *"Insufficient"* ]]
 }
 
-# ============================================================================
 # Mode block: root precedence + the OTA-clean warning (Open Decision 1)
-# ============================================================================
 
 @test "mode block: --payload-root outranks the probed mod root, no OTA warning outside the tree" {
     HELIX_MOD_PAYLOAD=1
@@ -627,9 +617,7 @@ esac
         || fail "suggested the AD5X-only path on an AD5M rig"
 }
 
-# ============================================================================
 # Carry-item 1: start_service short-circuits on the host capability
-# ============================================================================
 
 @test "start_service stands down on a mod-managed host without the flag (operator INSTALL_DIR seam)" {
     HOST_SERVICE_MECHANISM="mod-managed"
@@ -916,9 +904,7 @@ exit 0"
     [[ "$output" == *"not executable"* ]]
 }
 
-# ============================================================================
 # Carry-item 2: a normal install on a mod host warns
-# ============================================================================
 
 @test "an INSTALL_DIR-seam install on a mod host warns the mod owns the UI service" {
     HELIX_MOD_PAYLOAD=""
@@ -933,9 +919,7 @@ exit 0"
     [[ "$output" != *"Refusing"* ]]
 }
 
-# ============================================================================
 # Carry-item 3: the flag is the only setter of HELIX_MOD_PAYLOAD
-# ============================================================================
 
 @test "a stale HELIX_MOD_PAYLOAD in the environment never arms the destruct exemption" {
     export WORKTREE_ROOT
@@ -948,12 +932,10 @@ exit 0"
         || fail "an environment HELIX_MOD_PAYLOAD=1 survived the source-time scrub"
 }
 
-# ============================================================================
 # Auto-detect steer (2026-08-31, Preston): a bare install on a mod host IS a
 # payload install. The flags are overrides: --standalone escapes back to a
 # self-managed install, --payload-root overrides where. --auto-update and the
 # old --mod-payload spellings stay accepted.
-# ============================================================================
 
 @test "autodetect: a bare run on a mod host arms the payload contract" {
     HELIX_MOD_PAYLOAD=""
@@ -1175,9 +1157,7 @@ exit 0"
     grep -q '^HELIX_MOD_PAYLOAD=""$' "$bundle"
 }
 
-# ============================================================================
 # Carry-item 4: detect_tmp_dir never auto-stages inside the mod tree
-# ============================================================================
 
 @test "detect_tmp_dir: the install-sibling candidate never lands inside the mod tree" {
     HELIX_MOD_PAYLOAD=1
@@ -1215,9 +1195,7 @@ exit 0"
     esac
 }
 
-# ============================================================================
 # Carry-item 5: the LOG_LEVEL migration is keyed on the host capability
-# ============================================================================
 
 @test "a mod-host operator env is never LOG_LEVEL-migrated, even when the payload ships no env" {
     # The normal-path extract at an operator-chosen root on a mod host: the
@@ -1238,9 +1216,7 @@ exit 0"
         || fail "the one-time migration rewrote the operator env on a mod host"
 }
 
-# ============================================================================
 # Controls: the plain-host behavior each gate must not disturb
-# ============================================================================
 
 @test "plain host: extract_release keeps the atomic swap contract" {
     HOST_MOD_ROOT=""
@@ -1275,7 +1251,7 @@ exit 0"
         || fail "the migration no longer applies on a plain host"
 }
 
-# --- the payload root is recorded for the uninstaller ---
+# the payload root is recorded for the uninstaller
 #
 # --payload-root can land the payload outside the probed default (the
 # OTA-durable seam), so the install must leave a note of where it actually
@@ -1311,7 +1287,7 @@ exit 0"
         || fail "non-payload install wrote a payload-root record"
 }
 
-# --- R2a/R2b: every uninstall entry point resolves the payload root the same way ---
+# R2a/R2b: every uninstall entry point resolves the payload root the same way
 #
 # install.sh --uninstall auto-arms on a mod host and swept via
 # helix_install_dirs_for_run, which resolved from probe/flag only — a
@@ -1386,7 +1362,7 @@ exit 0"
         || fail "the forgex restore is not flavor-gated"
 }
 
-# --- R3: --clean is not a terminating removal - it must not orphan the record ---
+# R3: --clean is not a terminating removal - it must not orphan the record
 #
 # install.sh --clean runs record_payload_root_if_payload FIRST (which records
 # the resolved payload root), then clean_old_installation sweeps, then CONTINUES
@@ -1459,7 +1435,7 @@ exit 0"
         || fail "the record names $(cat "$record"), the fresh install populates $INSTALL_DIR"
 }
 
-# --- A1: the payload auto-arm is scoped to the verified host shape ---
+# A1: the payload auto-arm is scoped to the verified host shape
 #
 # Both Forge-X layouts carry the mod's Buildroot chroot beside its tree (each
 # board's own DATA_MNT: /usr/data on the AD5X, /data on the AD5M), so the arm
@@ -1494,7 +1470,7 @@ exit 0"
 @test "a genuinely-AD5M Forge-X host auto-arms the payload contract" {
     # The AD5M block of the mod's descriptor: MOD_ROOT=/opt/config/mod,
     # chroot /data/.mod/.forge-x, armv7l. A bare install there is a payload
-    # install exactly as on the AD5X rig (Task 10): ff5m is one mod, the
+    # install exactly as on the AD5X rig: ff5m is one mod, the
     # AD5M/AD5X split was our verification boundary, not a real one.
     mkdir -p "$SANDBOX/opt/config/mod/.shell" "$SANDBOX/data/.mod/.forge-x/usr/bin"
     touch "$SANDBOX/opt/config/mod/.shell/platform.sh"
@@ -1520,7 +1496,7 @@ exit 0"
         || fail "did not auto-arm on the AD5M Forge-X shape"
 }
 
-# --- Task 10: the legacy AD5M population gets adopt-or-warn, never silence ---
+# The legacy AD5M population gets adopt-or-warn, never silence
 #
 # Before the payload contract, our installer put ad5m+forge_x hosts at
 # /opt/helixscreen with an S90helixscreen service. A payload install that
@@ -1746,7 +1722,7 @@ seed_legacy_install() {
         || fail "did not auto-arm on the verified host shape"
 }
 
-# --- A3: --clean must sweep the RECORDED root, not just this run's ---
+# A3: --clean must sweep the RECORDED root, not just this run's
 #
 # The mode block re-records THIS run's root before the clean sweep resolves,
 # so a custom root recorded by the previous install was never swept - the
@@ -1782,7 +1758,7 @@ seed_legacy_install() {
         || fail "the custom root's update_manager stanza survived --clean"
 }
 
-# --- A payload root inside the mod's tree is never armed ---
+# A payload root inside the mod's tree is never armed
 #
 # A Moonraker update replaces the whole root, and inside the mod's tree only
 # the mod's OTA may do that. host_refuse_mod_owned exempts the payload, so the
@@ -1802,11 +1778,10 @@ seed_legacy_install() {
     [[ "$output" == *"$INSTALL_DIR"* ]] || fail "the refusal does not name the payload root: $output"
 }
 
-# --- The --help copy states the AD5M truth ---
+# The --help copy states the AD5M truth
 #
-# Task 10 arms the AD5M Forge-X shape, so the line that told operators "On an
-# AD5M Forge-X host the payload contract is not auto-detected" becomes a lie
-# the moment it lands. The copy must say both rigs auto-detect and that a
+# The AD5M Forge-X shape is auto-detected, so --help must not say "On an
+# AD5M Forge-X host the payload contract is not auto-detected". The copy must say both rigs auto-detect and that a
 # legacy standalone install is offered adoption, not silent relocation.
 
 @test "--help: the payload root copy covers both rigs and the adopt offer" {

@@ -23,9 +23,7 @@ qc_esp32_bindings_touched() {
     | grep -qE "$QC_ESP32_BINDING_HUNK_RE"
 }
 
-# ====================================================================
 # ESP32 firmware XML bindings
-# ====================================================================
 # Every subject, callback and custom widget the desktop registers must be
 # registered in a file and branch the firmware compiles, or the device shows a
 # dead row or drops the element.

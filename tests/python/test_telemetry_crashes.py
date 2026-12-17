@@ -21,9 +21,7 @@ sys.path.insert(0, str(scripts_dir))
 tc = importlib.import_module("telemetry-crashes")
 
 
-# ---------------------------------------------------------------------------
 # Symbol fetch URLs
-# ---------------------------------------------------------------------------
 
 def test_github_fallback_uses_release_asset_name(monkeypatch, tmp_path):
     """GitHub release assets are symbols-<platform>.sym.zst, not <platform>.sym.zst.
@@ -63,9 +61,7 @@ def test_r2_urls_keep_flat_layout(monkeypatch, tmp_path):
     assert r2[0].endswith("/symbols/v0.99.106/pi32.sym.zst")
 
 
-# ---------------------------------------------------------------------------
 # Thumb-bit masking
-# ---------------------------------------------------------------------------
 
 @pytest.fixture
 def symbols():
@@ -95,9 +91,7 @@ def test_thumb_bit_not_masked_on_other_platforms(symbols, platform):
     assert frames[0]["resolved"] == "bar()+0x1"
 
 
-# ---------------------------------------------------------------------------
 # Anomaly grouping
-# ---------------------------------------------------------------------------
 
 def _anomaly(lr, anchor, device="dev1", ts="2026-08-13T00:00:00Z"):
     return {
@@ -195,9 +189,7 @@ def test_gh_cli_fallback_skipped_when_gh_absent(monkeypatch, tmp_path):
     assert any("symbols not available" in w for w in cache.warnings)
 
 
-# ---------------------------------------------------------------------------
 # Which symbol map a crash resolves against
-# ---------------------------------------------------------------------------
 
 def test_crash_platform_comes_from_the_crash_not_the_devices_last_session():
     """A device that moved from 1.1.2 (cc1 build) to 1.2 (armv7 build) keeps

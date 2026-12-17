@@ -1780,7 +1780,7 @@ setup_config_symlink() {
     #
     # Migration order matters: copy first, verify, only then delete. Every exit
     # before the delete leaves the user's real directory untouched in the install
-    # dir, which is the pre-fix status quo — worse than protected, never lost.
+    # dir: no better protected than before, but never lost.
     local dir
     for dir in $HELIX_USER_CONFIG_DIRS; do
         local pd_dir="${pd_helix}/${dir}"

@@ -19,10 +19,9 @@ SCRIPT="${HELIX_TEST_MANIFEST_SH:-scripts/gen-packaging-manifest.sh}"
 @test "manifest enumerates a known fixture tree exactly" {
     # Run the script against a tree whose correct answer is written out by hand.
     #
-    # This case used to re-type the script's own find/prune pipeline as the
-    # "expected" value, so a wrong prune idiom produced the same wrong answer on
-    # both sides and the test stayed green. The fixture pins the behaviour
-    # instead: three roots, a nested subdir, and hidden dirs at two depths —
+    # The expected value is never re-derived with the script's own find/prune
+    # pipeline: a wrong prune idiom would give the same wrong answer on both
+    # sides. The fixture pins the behavior instead: three roots, a nested subdir, and hidden dirs at two depths —
     # `-name '.*' -prune` must drop a hidden dir AND everything beneath it.
     local root="$BATS_TEST_TMPDIR/fixture"
     mkdir -p "$root"/ui_xml/components \

@@ -34,9 +34,7 @@ write_channel() {
     bash -n "$SCRIPT"
 }
 
-# ---------------------------------------------------------------------------
 # Channel mapping
-# ---------------------------------------------------------------------------
 
 @test "stable publishes to stable, then beta, and is not a prerelease" {
     # Beta must never trail Stable (prestonbrown/helixscreen#2205): a stable
@@ -86,9 +84,7 @@ write_channel() {
     done <<< "$output"
 }
 
-# ---------------------------------------------------------------------------
 # --field selection
-# ---------------------------------------------------------------------------
 
 @test "--field channel prints just the declared channel" {
     write_channel "beta"
@@ -117,9 +113,7 @@ write_channel() {
     [[ "$output" == *"unknown argument"* ]]
 }
 
-# ---------------------------------------------------------------------------
 # File parsing
-# ---------------------------------------------------------------------------
 
 @test "comments and surrounding whitespace are stripped" {
     CHANNEL_FILE="$TEST_DIR/RELEASE_CHANNEL"
@@ -152,9 +146,7 @@ write_channel() {
     [[ "$output" != *"channels="* ]]
 }
 
-# ---------------------------------------------------------------------------
 # Tag cross-check
-# ---------------------------------------------------------------------------
 
 @test "prerelease-suffixed tag is rejected on the stable channel" {
     write_channel "stable"
@@ -191,9 +183,7 @@ write_channel() {
     [[ "$output" == *"set RELEASE_CHANNEL to stable"* ]]
 }
 
-# ---------------------------------------------------------------------------
 # The repo's own declaration
-# ---------------------------------------------------------------------------
 
 @test "the repo's RELEASE_CHANNEL is present and valid" {
     # A typo here would fail the release at upload time, after a ~2h build.
@@ -203,9 +193,7 @@ write_channel() {
     [[ "$output" == *"channel="* ]]
 }
 
-# ---------------------------------------------------------------------------
 # The signing key (docs/devel/RELEASE_SIGNING.md)
-# ---------------------------------------------------------------------------
 
 # dev_pub real|placeholder: a dev public key file, its path in $DEV_PUB.
 dev_pub() {

@@ -149,9 +149,7 @@ run_env_setup() {
     sh -c ". \"$BATS_TEST_TMPDIR/env_setup.sh\" && echo \"\$$1\""
 }
 
-# =============================================================================
 # Launcher script validity
-# =============================================================================
 
 @test "helix-launcher.sh has valid sh syntax" {
     sh -n "$LAUNCHER"
@@ -161,9 +159,7 @@ run_env_setup() {
     grep -q 'helixscreen.env' "$LAUNCHER"
 }
 
-# =============================================================================
 # End-to-end: the display backend the chosen binary is started with
-# =============================================================================
 
 # A /dev/dri stand-in with a card node, so the launcher probes for rungs.
 with_dri_card() {
@@ -454,9 +450,7 @@ RUNEOF
     [ "$output" = "helix-screen fbdev" ]
 }
 
-# =============================================================================
 # Splash PID routing (must go to watchdog args, not passthrough/child args)
-# =============================================================================
 
 @test "HELIX_SPLASH_PID routes to SPLASH_ARGS not PASSTHROUGH_ARGS" {
     # The launcher should put --splash-pid into SPLASH_ARGS (before --)
@@ -474,9 +468,7 @@ RUNEOF
     grep -q '"${WATCHDOG_BIN}" ${SPLASH_ARGS} --' "$LAUNCHER"
 }
 
-# =============================================================================
 # Debug mode: HELIX_DEBUG env var and --debug flag
-# =============================================================================
 
 @test "HELIX_DEBUG=1 in environment enables debug mode (simulates systemd Environment=)" {
     # This is the case that works TODAY: systemd sets HELIX_DEBUG=1 before launcher runs
@@ -524,9 +516,7 @@ EOF
     [ "$result" = "1" ]
 }
 
-# =============================================================================
 # End-to-end: launcher passes -vv to helix-screen when debug enabled
-# =============================================================================
 
 @test "e2e: HELIX_DEBUG=1 in environment causes launcher to pass -vv" {
     cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
@@ -580,9 +570,7 @@ EOF
     grep -q '^-vv$' "$MOCK_INSTALL/helix_screen_args.txt"
 }
 
-# =============================================================================
 # HELIX_LOG_LEVEL: env var and --log-level flag
-# =============================================================================
 
 @test "HELIX_LOG_LEVEL in env file is resolved" {
     cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
@@ -650,12 +638,10 @@ EOF
     fi
 }
 
-# =============================================================================
 # Platform hooks: platform_pre_start exports HELIX_LOG_DEST / HELIX_LOG_FILE on
 # six of the seven platforms, so the launcher must resolve LOG_DEST/LOG_FILE
 # AFTER sourcing platform/hooks.sh. Resolving first reads unset variables and
 # the flags never reach the binary (#1249).
-# =============================================================================
 
 # Install a platform/hooks.sh into the mock layout whose platform_pre_start
 # exports the logging vars, the way assets/config/platform/hooks-*.sh do.
@@ -744,9 +730,7 @@ HOOKEOF
     fi
 }
 
-# =============================================================================
 # Splash PID routing end-to-end
-# =============================================================================
 
 @test "splash PID routing end-to-end with mock watchdog" {
     # Create a mock watchdog that captures its arguments
@@ -787,12 +771,10 @@ WDEOF
     fi
 }
 
-# =============================================================================
 # Splash heartbeat seed: the launcher writes one status-file heartbeat right
 # before launching so the boot splash stays visible (no blank gap) and shows a
 # counting "Starting HelixScreen…" until helix-screen signals it. This brings
 # the gap-free handoff to gate-less platforms (Pi, K1, CC1, AD5X, …).
-# =============================================================================
 
 @test "e2e: launcher seeds splash heartbeat when a splash is active" {
     cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
@@ -821,9 +803,7 @@ WDEOF
     [ ! -f "$status_file" ]
 }
 
-# =============================================================================
 # display-sleep.service is stopped only while it is running
-# =============================================================================
 
 @test "e2e: launcher leaves display-sleep.service alone when it is not running" {
     cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"

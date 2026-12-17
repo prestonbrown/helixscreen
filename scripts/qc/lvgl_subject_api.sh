@@ -6,9 +6,7 @@
 # qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Deprecated LVGL subject API and by-value lv_subject_t (wall)
-# ====================================================================
 # The rule is lvgl-subject-api in scripts/check_source_rules.py: at commit it
 # reads the staged blobs, at push the whole tree. It prints each site as
 # `file:line: call|storage` over the source line, and nothing when it passes;

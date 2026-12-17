@@ -16,7 +16,7 @@ setup() {
     log_success() { echo "OK: $*"; }
     export -f log_error log_warn log_info log_success
 
-    # common.sh provides _has_python(), which check_requirements() now calls.
+    # common.sh provides _has_python(), which check_requirements() calls.
     # Must be sourced BEFORE requirements.sh or the call hits an undefined fn.
     # host_profile.sh rides along in the bundle's module order (common.sh,
     # then host_profile.sh) and defaults the HOST_* globals the chroot-aware
@@ -39,11 +39,9 @@ setup() {
     export INIT_SYSTEM=""
 }
 
-# ---------------------------------------------------------------------------
 # Helper: create a restricted PATH with only the named commands available.
 # This is the cleanest way to hide real commands from check_requirements(),
 # which relies on `command -v`.
-# ---------------------------------------------------------------------------
 make_restricted_path() {
     local bin="$BATS_TEST_TMPDIR/restricted_bin"
     mkdir -p "$bin"
@@ -87,9 +85,7 @@ run_check_requirements_with_path() {
     [[ "$output" == *"curl, wget, or python3"* ]]
 }
 
-# ===========================================================================
 # check_requirements
-# ===========================================================================
 
 @test "check_requirements: succeeds when all tools present" {
     run check_requirements
@@ -162,7 +158,7 @@ run_check_requirements_with_path() {
     [ "$status" -ne 0 ]
 }
 
-# --- python3 download/extraction fallback ---
+# python3 download/extraction fallback
 
 @test "check_requirements: succeeds with python3 but no curl/wget/unzip" {
     command -v python3 >/dev/null 2>&1 || skip "python3 not available"
@@ -205,9 +201,7 @@ run_check_requirements_with_path() {
     [[ "$output" == *"unzip"* ]]
 }
 
-# ===========================================================================
 # check_disk_space
-# ===========================================================================
 
 @test "check_disk_space: succeeds with adequate space (GNU df -kP)" {
     mkdir -p "$BATS_TEST_TMPDIR/opt"
@@ -336,7 +330,7 @@ echo "/dev/sda1          1024000   819200       204800  80% /"
     [ "$status" -eq 0 ]
 }
 
-# --- The install path does not exist and its ancestors stop at "/" -----------
+# The install path does not exist and its ancestors stop at "/"
 #
 # A stock AD5X installs to /srv/helixscreen and /srv is not on the read-only
 # squashfs "/", so the dirname walk pins "/" as the df target. df "/" measures
@@ -418,9 +412,7 @@ echo "/dev/mmcblk0p7 4831838 4816000 10240 99% $2"
     [[ "$output" == *"Cannot write"* ]]
 }
 
-# ===========================================================================
 # detect_init_system
-# ===========================================================================
 
 @test "detect_init_system: detects systemd when both indicators present" {
     mock_command "systemctl" ""
@@ -487,9 +479,7 @@ echo "/dev/mmcblk0p7 4831838 4816000 10240 99% $2"
     [ "$INIT_SYSTEM" = "systemd" ]
 }
 
-# ===========================================================================
 # install_runtime_deps
-# ===========================================================================
 
 @test "install_runtime_deps: returns immediately for ad5m platform" {
     run install_runtime_deps "ad5m"
@@ -540,9 +530,7 @@ echo "/dev/mmcblk0p7 4831838 4816000 10240 99% $2"
     [ ! -e "$BATS_TEST_TMPDIR/apt.log" ]
 }
 
-# ===========================================================================
 # verify_binary_deps
-# ===========================================================================
 
 # Helper: set up a fake binary and mock ldd for verify_binary_deps tests
 setup_verify_binary() {
@@ -686,7 +674,6 @@ echo "	libc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x7f1230000000)"
     [[ "$output" == *"libcrypto.so.1.1"* ]]
 }
 
-# ===========================================================================
 # verify_binary_deps outside a mod chroot
 #
 # On a Forge-X AD5X the installer runs on the host rootfs while the binary is
@@ -695,7 +682,6 @@ echo "	libc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x7f1230000000)"
 # "not found" -- false errors for a binary that runs fine where the mod runs
 # it. Outside such a chroot the check must verify against the chroot and only
 # ever WARN, never fail (audit item 8).
-# ===========================================================================
 
 # Sandbox a Forge-X host: chroot tree at $CHROOT, install root under a
 # usr/data-shaped sandbox path, and the host->chroot bind map pointed at the

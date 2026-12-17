@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Locale files in the shape Weblate reads and writes
-# ====================================================================
 qc_translation_files() {
   local EXIT_CODE=0
 # Weblate re-serializes a whole locale file on every commit. A file in any other

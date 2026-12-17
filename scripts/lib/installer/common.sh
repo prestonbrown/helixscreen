@@ -939,7 +939,6 @@ error_handler() {
     exit $exit_code
 }
 
-# ---------------------------------------------------------------------------
 # Filesystem measurement helpers
 #
 # Every free-space and same-filesystem question the installer asks goes
@@ -964,7 +963,6 @@ _fs_free_mb() {
     df -kP "$1" 2>/dev/null | tail -1 | awk '{print int($4/1024)}'
 }
 
-# ---------------------------------------------------------------------------
 # User-supplied path guards
 #
 # TMP_DIR and INSTALL_DIR are both documented, user-settable overrides — the
@@ -984,7 +982,6 @@ _fs_free_mb() {
 # release.sh: a `case` on the FINAL path component with an explicit refusal
 # branch. If the last component isn't recognisably ours, we refuse loudly and
 # the caller exits rather than silently falling back to a default.
-# ---------------------------------------------------------------------------
 
 # _user_dir_name_ok DIR PATTERN [PATTERN...]
 # Returns 0 when DIR is absolute, traversal-free, and its final component

@@ -40,9 +40,7 @@ teardown() {
     rm -rf "$TEST_DIR"
 }
 
-# ---------------------------------------------------------------------------
 # Script hygiene
-# ---------------------------------------------------------------------------
 
 @test "android-version-code.sh has valid bash syntax" {
     bash -n "$SCRIPT"
@@ -63,9 +61,7 @@ teardown() {
     [[ "$output" == *"SPDX-License-Identifier: GPL-3.0-or-later"* ]]
 }
 
-# ---------------------------------------------------------------------------
 # Known values
-# ---------------------------------------------------------------------------
 
 @test "0.99.114 packs to 9911499" {
     run "$SCRIPT" 0.99.114
@@ -109,9 +105,7 @@ teardown() {
     [[ "$output" =~ ^[0-9]+$ ]]
 }
 
-# ---------------------------------------------------------------------------
 # The ordinal table, row by row
-# ---------------------------------------------------------------------------
 #
 # 1.1.0 packs its triple to 1001000, so every ordinal below reads off the last
 # two digits of 100100NN.
@@ -174,9 +168,7 @@ teardown() {
     [ "$((pre / 100))" -eq "$((rel / 100))" ]
 }
 
-# ---------------------------------------------------------------------------
 # Prerelease ordering at one fixed triple
-# ---------------------------------------------------------------------------
 
 @test "alpha.N < beta.N < rc.N < release at the same triple" {
     local a b r rel
@@ -205,9 +197,7 @@ teardown() {
     [ "$rel" -lt "$next" ]
 }
 
-# ---------------------------------------------------------------------------
 # The ordering invariant the lanes exist to hold
-# ---------------------------------------------------------------------------
 
 @test "versionCode(0.99.113) < versionCode(1.0.0)" {
     # This is why the minor and patch lanes are 1000 wide: a 100-wide minor
@@ -233,9 +223,7 @@ teardown() {
     [ "$a" -lt "$b" ]
 }
 
-# ---------------------------------------------------------------------------
 # Every version in the precedence fixture, in file order
-# ---------------------------------------------------------------------------
 #
 # tests/fixtures/version_precedence.txt is the shared ladder the two semver
 # comparators assert against (tests/unit/test_version.cpp and
@@ -293,9 +281,7 @@ is_unencodable() {
     [ "$present" -eq 3 ]
 }
 
-# ---------------------------------------------------------------------------
 # Unrecognised and out-of-range suffixes
-# ---------------------------------------------------------------------------
 
 @test "an unrecognised suffix is a hard error, not a guessed ordinal" {
     run "$SCRIPT" 1.1.0-gamma.1
@@ -387,9 +373,7 @@ is_unencodable() {
     printf '%s\n' "$output" | grep -q "leading zero"
 }
 
-# ---------------------------------------------------------------------------
 # Overflow rejection
-# ---------------------------------------------------------------------------
 
 @test "a minor field of 1000 is rejected, not silently carried" {
     # 0.1000.0 would pack its triple to 1000000, indistinguishable from 1.0.0.
@@ -438,9 +422,7 @@ is_unencodable() {
     [ "$output" = "2000000099" ]
 }
 
-# ---------------------------------------------------------------------------
 # Malformed input
-# ---------------------------------------------------------------------------
 
 @test "a two-field version is rejected" {
     run "$SCRIPT" 1.2
@@ -468,9 +450,7 @@ is_unencodable() {
     [ "$status" -ne 0 ]
 }
 
-# ---------------------------------------------------------------------------
 # VERSION.txt default
-# ---------------------------------------------------------------------------
 
 @test "with no argument it reads the repo's VERSION.txt" {
     local expected
@@ -499,9 +479,7 @@ is_unencodable() {
     [[ "$output" =~ ^[0-9]+$ ]]
 }
 
-# ---------------------------------------------------------------------------
 # Divergence gate — the packing must exist in exactly one place
-# ---------------------------------------------------------------------------
 #
 # Detection is deliberately narrow: a *multiplication* by one of the lane
 # constants. Comments explaining the packing (which several of these files
@@ -591,9 +569,7 @@ EOF
     fi
 }
 
-# ---------------------------------------------------------------------------
 # The consumers agree with the script
-# ---------------------------------------------------------------------------
 
 @test "generate-whatsnew.sh writes the filename the workflow looks for" {
     # generate-whatsnew.sh names its output <versionCode>.txt and release.yml
@@ -607,9 +583,7 @@ EOF
     [[ "$output" == *"versionCode $code"* ]]
 }
 
-# ---------------------------------------------------------------------------
 # Play Store receives stable releases only
-# ---------------------------------------------------------------------------
 
 # The job-level `if:` on publish-android, empty when it carries none.
 publish_android_condition() {

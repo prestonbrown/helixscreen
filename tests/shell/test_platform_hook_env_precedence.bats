@@ -279,7 +279,6 @@ EOF
     [ "$output" = "/platform/default" ]
 }
 
-# =============================================================================
 # The init script's own invocation of platform_pre_start.
 #
 # helix-launcher.sh fills only UNSET variables from helixscreen.env, so
@@ -287,7 +286,6 @@ EOF
 # operator's file. The init script must therefore run platform_pre_start for
 # its side effects only, confining the hook's exports to a subshell; the
 # launcher re-runs the hook after the env file and supplies the defaults there.
-# =============================================================================
 
 # The line inside start() that invokes platform_pre_start, taken from the real
 # init script so these tests run what ships, not a copy.
@@ -477,7 +475,6 @@ EOF
     grep -q '^--log-file=/hook/default.log$' "$MOCK_INSTALL/helix_screen_args.txt"
 }
 
-# =============================================================================
 # The launcher's second platform_pre_start call.
 #
 # The init script fires the hook in a subshell for side effects only, so the
@@ -486,7 +483,6 @@ EOF
 # daemons. Every export the hook supplies must survive that warm second call.
 # An export placed below an already-running early return is supplied only by
 # the init subshell and drops silently on every later call.
-# =============================================================================
 
 # One HELIX_* variable name per line that a platform_pre_start call supplies
 # in this environment. Daemon starts are staged, never executed (see the gate

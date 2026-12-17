@@ -29,7 +29,7 @@ source_is() {
     gate
 }
 
-# ------------------------------------------------ shapes that must be CAUGHT
+# shapes that must be CAUGHT
 
 @test "flags a fixture path a case builds at a fixed path under /tmp" {
     source_is 'void case_body() {
@@ -108,7 +108,7 @@ source_is() {
     contains "/tmp/helix_b.json" "$output"
 }
 
-# ------------------------------------------------ idioms that must stay QUIET
+# idioms that must stay QUIET
 
 @test "a mkdtemp template is the process's own" {
     source_is 'void case_body() {
@@ -180,7 +180,7 @@ auto doc = json::parse(R"({"socket":"/tmp/k.sock"})");' tests/unit/test_data.cpp
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-# ---------------------------------------------------------------- wiring
+# wiring
 
 @test "quality-checks runs the gate at a commit on the staged sources, and in the sweep" {
     run grep -q 'QC_ALL=.*qc_test_tmp_paths' scripts/quality-checks.sh

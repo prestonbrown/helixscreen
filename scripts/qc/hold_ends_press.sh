@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # A hold handler that acts ends its press, so the release is not a tap
-# ====================================================================
 qc_hold_ends_press() {
   local EXIT_CODE=0
   local SECTION_START

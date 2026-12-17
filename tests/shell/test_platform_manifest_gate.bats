@@ -44,9 +44,7 @@ make_tree() {
     cp include/helix_install_roots.h "$TREE/include/"
 }
 
-# --------------------------------------------------------------------------
 # The deriver
-# --------------------------------------------------------------------------
 
 @test "deriver: rotated panel reports its post-rotation resolution" {
     run python3 "$DERIVE" effective-resolution k2
@@ -129,9 +127,7 @@ make_tree() {
     done
 }
 
-# --------------------------------------------------------------------------
 # The gate
-# --------------------------------------------------------------------------
 
 @test "gate: advisory mode exits 0 even with findings" {
     run python3 "$GATE"
@@ -330,9 +326,7 @@ json.dump(d,open(p,"w"),indent=2)' "$TREE/assets/config/platforms.json" "$@"
     lacks "no manifest entry" "$output"
 }
 
-# --------------------------------------------------------------------------
 # prune-assets: what actually bounds the shipped payload
-# --------------------------------------------------------------------------
 
 # A staged release tree with both printer sizes, every splash class, and source
 # PNGs - the shape a release has before pruning.
@@ -523,9 +517,7 @@ print(' '.join(pm.splash_3d_classes_for(m, 'mips')), pm.printer_image_sizes_for(
     [ "$status" -ne 0 ] || fail "prune reported success for a root that does not exist"
 }
 
-# --------------------------------------------------------------------------
 # Tracker music: a platform fact, asked of the platform
-# --------------------------------------------------------------------------
 
 @test "prune: drops tracker music on a platform with no tracker player" {
     make_stage
@@ -583,18 +575,14 @@ print(' '.join(pm.splash_3d_classes_for(m, 'mips')), pm.printer_image_sizes_for(
     done
 }
 
-# --------------------------------------------------------------------------
 # Assets that reach no screen
-# --------------------------------------------------------------------------
 #
 # Whether the tree still references an image the release strips, or loses the
 # one the app registers, is lint_stripped_assets_unreferenced in
 # scripts/code_lint.sh, run by qc_code_lint; its fixture test is in
 # test_code_lint.bats.
 
-# --------------------------------------------------------------------------
 # Generator and gate wiring
-# --------------------------------------------------------------------------
 
 @test "the splash generator's canvas list matches the manifest" {
     # prerender_size_class.cpp says "Must match SCREEN_SIZES in gen_splash_3d.py",
@@ -653,9 +641,7 @@ print(' '.join(re.findall(r'\(\"([a-z_-]+)\",', block)))")"
     done
 }
 
-# --------------------------------------------------------------------------
 # The shell sweep list, which cannot read the manifest at install time
-# --------------------------------------------------------------------------
 #
 # The installer runs on devices where python is probed for, never assumed, so
 # HELIX_INSTALL_DIRS stays a literal. This is what holds that literal to the
@@ -704,9 +690,7 @@ EOF
     contains "/unswept/helixscreen is searched by the app as a payload root" "$output"
 }
 
-# --------------------------------------------------------------------------
 # prune-assets: CJK filename glyphs (sizes from scripts/translations/cjk_filename_fonts.py)
-# --------------------------------------------------------------------------
 
 make_font_stage() {
     make_stage
@@ -742,10 +726,8 @@ make_font_stage() {
     contains "noto_sans_cjk_filename_16.bin" "$output"
 }
 
-# --------------------------------------------------------------------------
 # prune-assets: translation CJK bins by the build's HELIX_MAX_FONT_TIER,
 # evaluated from include/cjk_font_faces.inc's own guards
-# --------------------------------------------------------------------------
 
 make_ui_font_stage() {
     make_font_stage

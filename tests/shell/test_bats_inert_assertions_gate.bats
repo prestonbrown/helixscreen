@@ -35,7 +35,7 @@ fixture() {
 
 gate() { run python3 "$GATE" --list "$WORK"; }
 
-# ------------------------------------------------------------------ catches
+# catches
 
 @test "flags a bare mid-body [[ ]]" {
     fixture a.bats <<'EOF'
@@ -134,7 +134,7 @@ EOF
     contains "g.bats:3" "$output"
 }
 
-# -------------------------------------------------------------------- quiet
+# quiet
 
 @test "silent on a [[ ]] that is the last statement of its body" {
     fixture h.bats <<'EOF'
@@ -261,7 +261,7 @@ EOF
     lacks "p.bats" "$output"
 }
 
-# ----------------------------------------------------------------- coverage
+# coverage
 
 @test "states how much it examined, so a zero means something" {
     fixture q.bats <<'EOF'
@@ -297,7 +297,7 @@ EOF
     contains "exceeds baseline" "$output"
 }
 
-# ------------------------------------------------------------------- wiring
+# wiring
 #
 # A gate nobody runs is a file. The pre-commit hook, the pre-push hook and the
 # Code Quality workflow all reach it through quality-checks.sh, so the wiring
@@ -328,7 +328,7 @@ EOF
     contains 'BATS_INERT_ARGS="--staged-only"' "$output"
 }
 
-# ------------------------------------------------------- --staged-only content
+# --staged-only content
 #
 # --staged-only picks its file SET from `git diff --cached`, but must read
 # each file's STAGED content (the index blob), not the working tree. Stage a

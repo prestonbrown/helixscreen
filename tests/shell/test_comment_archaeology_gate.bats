@@ -34,7 +34,7 @@ run_gate() {
     run python3 "$GATE" --repo-root "$ROOT" --baseline "$ROOT/base.txt"
 }
 
-# ------------------------------------------------------------- the quiet half
+# the quiet half
 
 @test "passes on a tree with no citations" {
     run_gate
@@ -69,7 +69,7 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
-# ------------------------------------------------------------- the catch half
+# the catch half
 
 @test "flags a real commit SHA in a comment" {
     printf '// Guard added by %s, do not remove.\nint x;\n' "$REAL_SHA" \
@@ -94,7 +94,7 @@ run_gate() {
     [[ "$output" == *"gate.py"* ]]
 }
 
-# ------------------------------------------------------------------ the ratchet
+# the ratchet
 
 @test "existing debt at its baseline passes; the same debt plus one fails" {
     printf '// grandfathered %s\nint x;\n' "$REAL_SHA" > "$ROOT/src/clean.cpp"
@@ -151,7 +151,7 @@ run_gate() {
     contains "shallow clone" "$output"
 }
 
-# ------------------------------------------------------- history phrases, added lines
+# history phrases, added lines
 #
 # The phrase check reads only lines a change adds, in a scratch repository: a staged
 # edit for the commit hook, a committed range for the full run. Every phrase on the

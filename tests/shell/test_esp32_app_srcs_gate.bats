@@ -55,7 +55,7 @@ decide_all() {
     printf 'src/printer/compiled.cpp\nsrc/printer/secretly_new.cpp\n' > "$ROOT/manifest.txt"
 }
 
-# ----------------------------------------------------------- the catch half
+# the catch half
 
 @test "flags a src/ file in neither manifest nor exclusions (the drift case)" {
     run_gate
@@ -82,7 +82,7 @@ decide_all() {
     [[ "$output" == *"src/printer/secretly_new.cpp"* ]]
 }
 
-# --------------------------------------------- CMake-consumability
+# CMake-consumability
 #
 # components/helixapp/app_srcs.cmake reads the manifest: a line holding one
 # .cpp/.c path, with optional surrounding whitespace and an optional trailing
@@ -145,7 +145,7 @@ CMAKE
     [[ "$output" == *"OK"* ]]
 }
 
-# ------------------------------------------- exclusion rot (the E2 class)
+# exclusion rot (the E2 class)
 
 @test "flags a stale exclusion entry (excluded file that no longer exists)" {
     decide_all
@@ -169,7 +169,7 @@ CMAKE
     [[ "$output" == *"no src/ files remain"* ]]
 }
 
-# --------------------------------------- manifest/exclusion overlap (the E3 class)
+# manifest/exclusion overlap (the E3 class)
 
 @test "flags a file listed in BOTH the manifest and the exclusions" {
     decide_all
@@ -193,7 +193,7 @@ CMAKE
     [[ "$output" == *"via the 'src/camera/' directory entry"* ]]
 }
 
-# ----------------------------------------------------------- the quiet half
+# the quiet half
 
 @test "flags a firmware-compiled file that includes a std::locale-pulling header" {
     decide_all
@@ -421,7 +421,7 @@ CPP
     [ "$status" -eq 0 ]
 }
 
-# --------------------------------------------- the failure message (the E5 class)
+# the failure message (the E5 class)
 
 @test "drift guidance leads with app_srcs.txt, not the bulk exclusion tool" {
     run_gate
@@ -433,7 +433,7 @@ CPP
     [[ "$output" == *"Do NOT reach for --write-exclusions"* ]]
 }
 
-# ----------------------------------------------------------- the seed tooling
+# the seed tooling
 
 @test "--write-exclusions seeds a baseline covering all undecided files" {
     rm -f "$ROOT/excluded.txt"
@@ -502,7 +502,7 @@ CPP
     [ "$status" -eq 0 ]
 }
 
-# ------------------------------------------------------- --link (object level)
+# --link (object level)
 # compiled.cpp is listed and excluded_one.cpp is excluded; the objects are real,
 # built here, so nm sees exactly what a native build would.
 
@@ -873,7 +873,7 @@ build_dead_class_fixture() {
     contains "nm" "$output"
 }
 
-# ------------------------------------------------------- the quality gate's verdict
+# the quality gate's verdict
 # qc_esp32_app_srcs in a tree holding a stand-in checker whose manifest pass
 # succeeds and whose --link pass exits $LINK_RC.
 run_qc_gate() {

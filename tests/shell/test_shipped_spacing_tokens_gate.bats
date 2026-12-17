@@ -47,7 +47,7 @@ run_gate() {
         --cross-mk "$FIXTURE/mk/cross.mk"
 }
 
-# ------------------------------------------------ the shape that ships broken
+# the shape that ships broken
 
 @test "flags a triplet declared only in a dev-only panel" {
     xml step_test_panel '<component>
@@ -149,7 +149,7 @@ int32_t g = theme_manager_get_spacing("gizmo");'
     [[ "$output" == *"DEV_PANEL_XML"* ]]
 }
 
-# ---------------------------------------------- idioms that must stay silent
+# idioms that must stay silent
 
 @test "silent when the triplet lives in a shipped file" {
     xml globals '<component>

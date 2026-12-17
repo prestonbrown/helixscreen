@@ -32,7 +32,7 @@ run_gate() {
     run python3 $GATE --root "$FIXTURE_DIR"
 }
 
-# ---------------------------------------------------------------- must catch
+# must catch
 
 @test "fails on a fixture with three or more call sites" {
     run_gate 'int f(UiBreakpoint bp) {
@@ -66,7 +66,7 @@ int g(UiBreakpoint bp) {
     [[ "$output" == *"not found"* ]]
 }
 
-# ---------------------------------------------------------------- must allow
+# must allow
 
 @test "passes with exactly the two call sites current_metrics() makes" {
     run_gate 'int f(UiBreakpoint bp) {
@@ -90,7 +90,7 @@ int g(UiBreakpoint bp) {
     [ "$status" -eq 0 ]
 }
 
-# ------------------------------------------------------------- the real tree
+# the real tree
 
 @test "the committed grid_edit_mode.cpp is at exactly the two allowed call sites" {
     run python3 $GATE

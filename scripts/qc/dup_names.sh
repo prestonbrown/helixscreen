@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Duplicate XML widget names
-# ====================================================================
 qc_dup_names() {
   local EXIT_CODE=0
 # Background: lv_obj_find_by_name() returns the FIRST depth-first match and

@@ -35,9 +35,7 @@ qc_resolve_clang_format() {
   CF_BIN="$cand"
   return 0
 }
-# ====================================================================
 # Phase 2: Code Quality Checks
-# ====================================================================
 qc_phase2() {
   local EXIT_CODE=0
 

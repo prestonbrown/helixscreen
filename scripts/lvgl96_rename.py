@@ -75,7 +75,7 @@ WRAPPERS = {"obj_set_flags": "setters", "obj_has_flags": "getters"}
 IDENT = re.compile(r"[A-Za-z_]\w*")
 
 
-# ---------------------------------------------------------------- tables
+# tables
 
 def load_api_map():
     """Return (renames, complex): renames maps old -> final new name; complex is the
@@ -145,7 +145,7 @@ def load_flag_funcs():
     return setters, getters
 
 
-# ---------------------------------------------------------------- lexing
+# lexing
 
 CODE, COMMENT, STRING = 0, 1, 2
 
@@ -203,7 +203,7 @@ def opted_out(text, start, end):
     return OPT_OUT in (text[s:] if e < 0 else text[s:e])
 
 
-# ---------------------------------------------------------------- rewriting
+# rewriting
 
 class Rewriter:
     def __init__(self):

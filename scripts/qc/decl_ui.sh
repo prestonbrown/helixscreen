@@ -6,14 +6,12 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Declarative UI and source-shape hard gates: required names, guarded
 # queue_update, gcode error ownership, timer cancels, X11 macros, clang/GCC
 # divergence, source rules, 64-bit off_t sites, target overrides, the
 # platform manifest (advisory) and guarded ThumbnailCache access. Imperative
 # UI, orphan subjects, overlay boilerplate, raw widget pointers and comment
 # SHAs are design ratchets: qc_design_ratchets warns on them.
-# ====================================================================
 # True when the caller has said this tree cannot answer the clang question. The
 # gate derives its repo root from its own location and needs a compile database
 # there; the pre-push isolated checkout has neither, and refusing to report green

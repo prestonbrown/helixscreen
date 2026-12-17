@@ -40,9 +40,7 @@ setup() {
     export -f log_info log_warn log_error log_success
 }
 
-# ===========================================================================
 # validate_tmp_dir
-# ===========================================================================
 
 @test "validate_tmp_dir: accepts the installer's own scratch names" {
     for d in /tmp/helixscreen-install \
@@ -80,9 +78,7 @@ setup() {
     done
 }
 
-# ===========================================================================
 # validate_install_dir
-# ===========================================================================
 
 @test "validate_install_dir: accepts every auto-detected platform path" {
     for d in /opt/helixscreen \
@@ -111,9 +107,7 @@ setup() {
     [[ "$output" == *"must contain 'helixscreen'"* ]]
 }
 
-# ===========================================================================
 # _safe_remove_tmp_dir — last line of defence on the actual rm -rf
-# ===========================================================================
 
 @test "_safe_remove_tmp_dir: removes a properly named scratch dir" {
     local d="$BATS_TEST_TMPDIR/helixscreen-install"
@@ -295,9 +289,7 @@ mounts_line() {
     contains "cannot tell whether it is a mountpoint" "$output"
 }
 
-# ===========================================================================
 # Wiring: the guards actually gate the code paths that honour the overrides
-# ===========================================================================
 
 @test "detect_tmp_dir: aborts on an unsafe user override instead of using it" {
     export TMP_DIR="/home/pi"
@@ -331,9 +323,7 @@ mounts_line() {
     [ "$INSTALL_DIR" = "/custom/path/helixscreen" ]
 }
 
-# ===========================================================================
 # --clean confirmation (uninstall.sh)
-# ===========================================================================
 
 load_uninstall_module() {
     unset _HELIX_UNINSTALL_SOURCED
@@ -370,12 +360,10 @@ load_uninstall_module() {
     grep -q 'ASSUME_YES:-false' "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
 }
 
-# ===========================================================================
 # uninstall's own-root sweep entry (helix_install_dirs_for_run)
 #
 # uninstall rm -rf's every entry of the list; INSTALL_DIR joins it only when
 # every guard in _uninstall_own_root_ok holds.
-# ===========================================================================
 
 _load_uninstall() {
     # shellcheck disable=SC1090

@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Network PII: no SSID/BSSID/MAC logged above trace level
-# ====================================================================
 qc_net_pii() {
   local EXIT_CODE=0
 # Background: the in-memory log ring is captured at debug regardless of the

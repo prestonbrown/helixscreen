@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Design tokens + no private LVGL APIs
-# ====================================================================
 qc_design_tokens() {
   local EXIT_CODE=0
 SECTION_START=$(date +%s)

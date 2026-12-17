@@ -124,9 +124,7 @@ NEVER_REWRITE = (
 
 SOURCE_EXT_LIB = CXX_EXT | C_EXT
 
-# ---------------------------------------------------------------------------
 # Naming
-# ---------------------------------------------------------------------------
 
 UPPER_SNAKE_RE = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$")
 
@@ -141,9 +139,7 @@ def to_k_camel(name):
     return "k" + "".join(w[0] + w[1:].lower() for w in name.split("_"))
 
 
-# ---------------------------------------------------------------------------
 # Lexing
-# ---------------------------------------------------------------------------
 
 LEX_RE = re.compile(
     r"""
@@ -189,9 +185,7 @@ def code_only(text):
     return blank_cxx(text, preprocessor=True)
 
 
-# ---------------------------------------------------------------------------
 # Declarations
-# ---------------------------------------------------------------------------
 
 # A statement start, a head that names no call or initializer, then the
 # declared name with its initializer, array bound, brace init or semicolon.
@@ -242,9 +236,7 @@ def line_of(text, offset):
     return text.count("\n", 0, offset) + 1
 
 
-# ---------------------------------------------------------------------------
 # File discovery
-# ---------------------------------------------------------------------------
 
 
 def git_files(root):
@@ -306,9 +298,7 @@ def classify(rel):
     return None
 
 
-# ---------------------------------------------------------------------------
 # Exclusion sets
-# ---------------------------------------------------------------------------
 
 BUILD_DEFINE_RE = re.compile(r"(?<![\w-])-D\s*([A-Za-z_]\w*)")
 FORCED_INCLUDE_RE = re.compile(r"(?<![\w-])-include\s+(?:\$\([A-Z_]+\)/)?([\w./-]+\.h\w*)")
@@ -505,9 +495,7 @@ class IncludeGraph:
                     & self._closure(files_b, self.includers))
 
 
-# ---------------------------------------------------------------------------
 # Plan
-# ---------------------------------------------------------------------------
 
 
 def build_plan(tree):
@@ -602,9 +590,7 @@ def read_mapping(path):
     return mapping
 
 
-# ---------------------------------------------------------------------------
 # Rewriting
-# ---------------------------------------------------------------------------
 
 
 def rewrite_cxx(text, mapping):

@@ -47,7 +47,7 @@ quiet() {
     refute_grep "claims the report" "$FIXTURE_DIR/out.txt"
 }
 
-# ------------------------------------------------ shapes that must be CAUGHT
+# shapes that must be CAUGHT
 
 @test "flags an error callback that only calls spdlog" {
     run_gate logs_only '
@@ -86,7 +86,7 @@ void Thing::go() {
     flagged
 }
 
-# ------------------------------------------------ shapes that must stay QUIET
+# shapes that must stay QUIET
 
 @test "silent about a callback that logs AND raises a notification" {
     # The log line is deliberate: a callback with no spdlog at all is classified
@@ -227,7 +227,7 @@ void Mock::go() {
     quiet
 }
 
-# ------------------------------------------------------------------ ratchet
+# ratchet
 
 @test "--max-allowed fails when the count exceeds the baseline" {
     printf '%s\n' '

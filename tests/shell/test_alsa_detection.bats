@@ -22,7 +22,7 @@ setup() {
     mkdir -p "$BATS_TEST_TMPDIR/etc"
 }
 
-# --- Fixture helpers -------------------------------------------------------
+# Fixture helpers
 
 # make_card <index> <id> [--playback] [--eld-connected | --eld-disconnected]
 make_card() {
@@ -43,9 +43,7 @@ make_card() {
     done
 }
 
-# =============================================================================
 # alsa_pick_default_card: the pure detection core
-# =============================================================================
 
 @test "no /proc/asound → picks nothing" {
     run alsa_pick_default_card
@@ -92,9 +90,7 @@ make_card() {
     [ "$output" = "vc4hdmi1" ]
 }
 
-# =============================================================================
 # alsa_asound_conf_body: emitted config content
-# =============================================================================
 
 @test "conf body routes default to the given card" {
     run alsa_asound_conf_body vc4hdmi1
@@ -105,9 +101,7 @@ make_card() {
     echo "$output" | grep -q 'device 0'
 }
 
-# =============================================================================
 # configure_alsa_default: orchestration + guards
-# =============================================================================
 
 @test "writes asound.conf when no card 0 and a connected card exists" {
     make_card 1 vc4hdmi0 --playback --eld-disconnected

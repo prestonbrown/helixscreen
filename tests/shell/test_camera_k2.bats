@@ -139,9 +139,7 @@ teardown() {
     [ -n "${FAKE_MR_PID:-}" ] && kill "$FAKE_MR_PID" 2>/dev/null || true
 }
 
-# ---------------------------------------------------------------------------
 # Platform gating
-# ---------------------------------------------------------------------------
 
 @test "install_camera_k2: no-op on non-k2 platform" {
     run install_camera_k2 "pi"
@@ -155,9 +153,7 @@ teardown() {
     [ "$status" -eq 0 ]
 }
 
-# ---------------------------------------------------------------------------
 # Detect-first no-stomp guard
-# ---------------------------------------------------------------------------
 
 @test "install: bails out without stomping when a usable MJPEG webcam exists" {
     start_fake_moonraker '[{"name":"Cam","service":"mjpegstreamer","stream_url":"http://x/stream"}]'
@@ -172,9 +168,7 @@ teardown() {
     [ ! -f "$CAMERA_MARKER" ]
 }
 
-# ---------------------------------------------------------------------------
 # Missing binary
-# ---------------------------------------------------------------------------
 
 @test "install: warns and returns when ustreamer binary missing" {
     rm -f "$INSTALL_DIR/bin/ustreamer"
@@ -183,11 +177,9 @@ teardown() {
     [ ! -f "$DISABLED_SERVICES_FILE" ]
 }
 
-# ---------------------------------------------------------------------------
 # State recording: disable stock WebRTC + record sysv-chmod (direct unit test of
 # the recording contract via record_disabled_service, the framework primitive
 # install_camera_k2 calls)
-# ---------------------------------------------------------------------------
 
 @test "install records sysv-chmod disables for both webrtc init scripts" {
     # Drive the device-freeing step directly against fake init scripts, matching
@@ -233,9 +225,7 @@ teardown() {
     [ -x "$w2" ]
 }
 
-# ---------------------------------------------------------------------------
 # Webcam backup recording
-# ---------------------------------------------------------------------------
 
 @test "_record_webcam_backup writes backup + marker once and never overwrites" {
     _record_webcam_backup '[{"name":"Default","service":"iframe"}]'
@@ -249,9 +239,7 @@ teardown() {
     ! grep -q '"Changed"' "$WEBCAM_BACKUP"
 }
 
-# ---------------------------------------------------------------------------
 # LAN IP detection
-# ---------------------------------------------------------------------------
 
 @test "detect_lan_ip: parses src field from 'ip route get'" {
     mock_command_script "ip" 'case "$*" in
@@ -291,12 +279,10 @@ teardown() {
     [ -z "$output" ]
 }
 
-# ---------------------------------------------------------------------------
 # Full install against a fake Moonraker (no real /etc/init.d): exercises the
 # webcam migration + backup + marker. The /etc/init.d/ustreamer steps will
 # no-op (no rc.common), which is fine — we assert the moonraker-facing reversal
 # state, which is the load-bearing part.
-# ---------------------------------------------------------------------------
 
 @test "install: full path installs init, disables webrtc, migrates webcams" {
     skip_if_no_python
@@ -429,9 +415,7 @@ teardown() {
     diff "$BATS_TEST_TMPDIR/backup1" "$WEBCAM_BACKUP"
 }
 
-# ---------------------------------------------------------------------------
 # Uninstall teardown
-# ---------------------------------------------------------------------------
 
 @test "uninstall: removes ustreamer binary and restores webcams from backup" {
     skip_if_no_python
@@ -468,9 +452,7 @@ teardown() {
     [ ! -s "$MR_REQUESTS" ] || ! grep -q 'webcams/item' "$MR_REQUESTS"
 }
 
-# ---------------------------------------------------------------------------
 # K2-Camera-main community mod: detection + reversible conflict resolution
-# ---------------------------------------------------------------------------
 
 @test "_detect_k2_camera_mod: true when the mod source dir exists" {
     export HELIX_K2CAM_DIR="$BATS_TEST_TMPDIR/K2-Camera-main"
@@ -624,9 +606,7 @@ EOF
     grep -qF "$conf" "$(_k2cam_marker_file)"
 }
 
-# ---------------------------------------------------------------------------
 # Upgrade migration: ownership-aware no-stomp + init-script convergence
-# ---------------------------------------------------------------------------
 
 @test "_moonraker_has_our_webcam: true when our 'HelixScreen Camera' entry exists" {
     skip_if_no_python
@@ -776,7 +756,6 @@ EOF
     ! grep -q "$HELIX_INITD_DIR/ustreamer" "$cp_log"
 }
 
-# ---------------------------------------------------------------------------
 # nginx /webcam/ access-log suppression
 #
 # We register the camera through the K2's stock nginx /webcam/ proxy (for DHCP
@@ -786,7 +765,6 @@ EOF
 # lives on that same tmpfs -- so uploads then die mid-stream with ENOSPC, which
 # the client sees as "connection reset by peer". We suppress logging for exactly
 # the traffic we caused, reversibly.
-# ---------------------------------------------------------------------------
 
 # A stock-shaped K2 nginx.conf with the /webcam/ proxy block. Sets and exports
 # HELIX_NGINX_CONF in the CALLER's shell -- do NOT call this via command
@@ -1043,9 +1021,7 @@ EOF
     [ "$(cat "$conf")" = "$before" ]
 }
 
-# ---------------------------------------------------------------------------
 # Oversized access-log truncation (unwedge an already-affected box)
-# ---------------------------------------------------------------------------
 
 @test "truncate: empties an oversized access log" {
     local log="$BATS_TEST_TMPDIR/fluidd-access.log"
@@ -1077,9 +1053,7 @@ EOF
     [ "$status" -eq 0 ]
 }
 
-# ---------------------------------------------------------------------------
 # Integration: install / uninstall wire the suppression in
-# ---------------------------------------------------------------------------
 
 @test "install_camera_k2: suppresses the webcam access log" {
     make_fake_nginx_conf; local conf="$HELIX_NGINX_CONF"
@@ -1111,9 +1085,7 @@ EOF
     [ "$(cat "$conf")" = "$before" ]
 }
 
-# ---------------------------------------------------------------------------
 # Timelapse snapshot pin
-# ---------------------------------------------------------------------------
 
 # A moonraker.conf including helixscreen.conf, where the timelapse wizard puts
 # [timelapse]. @1 is the body of helixscreen.conf.
@@ -1341,15 +1313,13 @@ restarts() { cat "$BATS_TEST_TMPDIR/restarts" 2>/dev/null | wc -l | tr -d ' '; }
     refute grep -q '^snapshoturl' "$TIMELAPSE_CONF"
 }
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 skip_if_no_python() {
     command -v python3 >/dev/null 2>&1 || skip "python3 not available"
 }
 
-# --- ustreamer launch wrapper ------------------------------------------------
+# ustreamer launch wrapper
 
 # Sources the init script with procd stubbed, captures the wrapper command, and
 # runs it with stub killall/ustreamer. Echoes the wrapper's exit status.

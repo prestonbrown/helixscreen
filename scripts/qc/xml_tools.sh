@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # XML Validator Tool Build
-# ====================================================================
 # qc_xml_attr passes vacuously when its binary is missing, and nothing in a
 # normal build produces it — `make` builds only the app. This step builds it
 # ahead of that gate, serially and before the parallel batch, so two gates

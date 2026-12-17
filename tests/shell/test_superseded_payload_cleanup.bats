@@ -73,9 +73,7 @@ host_init() {
     printf 'DAEMON_DIR="%s"\n' "$2" > "$INITD/$1"
 }
 
-# ---------------------------------------------------------------------------
 # The stale init script
-# ---------------------------------------------------------------------------
 
 @test "a host init naming the superseded root is removed" {
     seed_verified_root
@@ -144,9 +142,7 @@ host_init() {
     [ ! -f "$INITD/S90helixscreen" ] || fail "the spelling difference hid the stale init"
 }
 
-# ---------------------------------------------------------------------------
 # The stranded tree
-# ---------------------------------------------------------------------------
 
 @test "the old tree goes once the new root is complete" {
     seed_verified_root
@@ -215,9 +211,7 @@ host_init() {
     [ -f "$INITD/S90helixscreen" ] || fail "removed the boot path of the target root"
 }
 
-# ---------------------------------------------------------------------------
 # Ordering and wiring
-# ---------------------------------------------------------------------------
 
 _step_line() {
     grep -n "^[[:space:]]*$1\b" "$MAIN_SH" | head -1 | cut -d: -f1

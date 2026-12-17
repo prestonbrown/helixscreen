@@ -28,9 +28,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 
-# ---------------------------------------------------------------------------
 # Data loading
-# ---------------------------------------------------------------------------
 
 
 def load_analysis(path: str) -> dict:
@@ -87,9 +85,7 @@ def find_entry_by_id(db: dict, entry_id: str) -> Optional[dict]:
     return None
 
 
-# ---------------------------------------------------------------------------
 # Heuristic comparison helpers
-# ---------------------------------------------------------------------------
 
 
 def heuristic_key(h: dict) -> tuple[str, str]:
@@ -166,9 +162,7 @@ def find_substring_heuristic(
     return None
 
 
-# ---------------------------------------------------------------------------
 # Interactive prompt helpers
-# ---------------------------------------------------------------------------
 
 
 def prompt(message: str, valid: Optional[set[str]] = None) -> str:
@@ -198,9 +192,7 @@ def format_heuristic_short(h: dict) -> str:
     return f'{h.get("type", "?")} "{h.get("pattern", "?")}" (confidence: {h.get("confidence", "?")})'
 
 
-# ---------------------------------------------------------------------------
 # Mode 1: Augment existing entries
-# ---------------------------------------------------------------------------
 
 
 def run_augment_existing(
@@ -370,9 +362,7 @@ def run_augment_existing(
     return modified_models
 
 
-# ---------------------------------------------------------------------------
 # Mode 2: Create new printer entries
-# ---------------------------------------------------------------------------
 
 
 def generate_entry_id(name: str) -> str:
@@ -541,9 +531,7 @@ def run_create_new_entries(
     return new_entries
 
 
-# ---------------------------------------------------------------------------
 # Mode 3: Preset generation
-# ---------------------------------------------------------------------------
 
 
 def run_preset_generation(
@@ -622,9 +610,7 @@ def run_preset_generation(
     return created_presets
 
 
-# ---------------------------------------------------------------------------
 # Output: write DB + summary
-# ---------------------------------------------------------------------------
 
 
 def write_database(db: dict, db_path: str, dry_run: bool) -> None:
@@ -706,9 +692,7 @@ def print_summary(
     print()
 
 
-# ---------------------------------------------------------------------------
 # Main
-# ---------------------------------------------------------------------------
 
 
 def main():

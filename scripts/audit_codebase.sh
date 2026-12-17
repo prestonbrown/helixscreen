@@ -17,9 +17,7 @@
 #   0 = All checks passed (or only warnings)
 #   1 = Critical violations found (with --strict, any warnings also fail)
 #
-# ============================================================================
 # ADDING NEW AUDIT CHECKS
-# ============================================================================
 #
 # This script has two modes that need to stay in sync:
 #   1. FILE MODE (lines ~124-259): Checks individual files (for pre-commit)
@@ -70,7 +68,6 @@
 #   P5  - Code Organization (file size limits)
 #   --  - C++ Hardcoded Colors
 #
-# ============================================================================
 
 set -euo pipefail
 
@@ -201,9 +198,7 @@ filter_ui_cpp_files() {
     done
 }
 
-# ============================================================================
 # FILE MODE: Check only specified files (for pre-commit)
-# ============================================================================
 if [ "$FILE_MODE" = true ]; then
     echo "========================================"
     echo "HelixScreen Audit (File Mode)"
@@ -223,7 +218,7 @@ if [ "$FILE_MODE" = true ]; then
     fi
 
     #
-    # === P1: Timer Safety (per-file) ===
+    # P1: Timer Safety (per-file)
     #
     if [ ${#cpp_files[@]} -gt 0 ]; then
         section "P1: Timer Safety"
@@ -242,7 +237,7 @@ if [ "$FILE_MODE" = true ]; then
     fi
 
     #
-    # === P2b: Memory Safety Anti-Patterns (per-file, CRITICAL) ===
+    # P2b: Memory Safety Anti-Patterns (per-file, CRITICAL)
     #
     if [ ${#ui_cpp_files[@]} -gt 0 ]; then
         section "P2b: Memory Safety Anti-Patterns"
@@ -279,7 +274,7 @@ if [ "$FILE_MODE" = true ]; then
     fi
 
     #
-    # === P2c: LVGL Shutdown Safety (per-file, CRITICAL) ===
+    # P2c: LVGL Shutdown Safety (per-file, CRITICAL)
     #
     # These LVGL cleanup functions cause double-free crashes because lv_deinit()
     # already handles them internally. This check prevents this bug from regressing.
@@ -330,7 +325,7 @@ if [ "$FILE_MODE" = true ]; then
     fi
 
     #
-    # === P2d: spdlog Shutdown Guard (per-file, CRITICAL) ===
+    # P2d: spdlog Shutdown Guard (per-file, CRITICAL)
     #
     # Application::shutdown() must have a guard to prevent double-shutdown.
     # Objects destroyed after spdlog::shutdown() can't log safely.
@@ -358,7 +353,7 @@ if [ "$FILE_MODE" = true ]; then
     fi
 
     #
-    # === P3: Design Tokens (per-file) ===
+    # P3: Design Tokens (per-file)
     #
     if [ ${#xml_files[@]} -gt 0 ]; then
         section "P3: Design Token Compliance"
@@ -380,7 +375,7 @@ if [ "$FILE_MODE" = true ]; then
     fi
 
     #
-    # === C++ Hardcoded Colors (per-file) ===
+    # C++ Hardcoded Colors (per-file)
     #
     if [ ${#ui_cpp_files[@]} -gt 0 ]; then
         section "C++ Hardcoded Colors"
@@ -398,7 +393,7 @@ if [ "$FILE_MODE" = true ]; then
     fi
 
     #
-    # === P4: Declarative UI Compliance (per-file) ===
+    # P4: Declarative UI Compliance (per-file)
     #
     # [L007] Never use lv_obj_add_event_cb() in C++ - use XML event_cb instead
     # This catches imperative event wiring that should be declarative
@@ -442,7 +437,7 @@ if [ "$FILE_MODE" = true ]; then
     fi
 
     #
-    # === P5: XML Component Names (per-file) ===
+    # P5: XML Component Names (per-file)
     #
     # [L003] Always add name='component_name' on XML component tags
     # Missing names cause lv_obj_find_by_name() to fail silently
@@ -522,7 +517,7 @@ if [ "$FILE_MODE" = true ]; then
     fi
 
     #
-    # === Summary ===
+    # Summary
     #
     section "Summary"
     echo ""
@@ -546,9 +541,7 @@ if [ "$FILE_MODE" = true ]; then
     fi
 fi
 
-# ============================================================================
 # FULL MODE: Scan entire codebase (default)
-# ============================================================================
 
 echo "========================================"
 echo "HelixScreen Codebase Audit"
@@ -556,7 +549,7 @@ echo "Date: $(date)"
 echo "========================================"
 
 #
-# === P1: Memory Safety (Critical) ===
+# P1: Memory Safety (Critical)
 #
 section "P1: Memory Safety (Critical)"
 
@@ -590,7 +583,7 @@ if [ "$unbalanced" -eq 0 ]; then
 fi
 
 #
-# === P2: RAII Compliance ===
+# P2: RAII Compliance
 #
 section "P2: RAII Compliance"
 
@@ -622,7 +615,7 @@ if [ "$lv_malloc_count" -gt "$LV_MALLOC_THRESHOLD" ]; then
 fi
 
 #
-# === P2b: Memory Safety Anti-Patterns (Critical) ===
+# P2b: Memory Safety Anti-Patterns (Critical)
 #
 section "P2b: Memory Safety Anti-Patterns"
 
@@ -666,7 +659,7 @@ if [ "$userdata_leak_risk" -eq 0 ]; then
 fi
 
 #
-# === P2c: LVGL Shutdown Safety (Critical) ===
+# P2c: LVGL Shutdown Safety (Critical)
 #
 # These LVGL cleanup functions cause double-free crashes because lv_deinit()
 # already handles them internally. See display_manager.cpp comments.
@@ -701,7 +694,7 @@ else
 fi
 
 #
-# === P2d: spdlog Shutdown Guard ===
+# P2d: spdlog Shutdown Guard
 #
 # Application::shutdown() must have a guard to prevent double-shutdown.
 # Most destructors run before spdlog::shutdown(), so we only check the
@@ -733,7 +726,7 @@ else
 fi
 
 #
-# === P3: Design Tokens ===
+# P3: Design Tokens
 #
 section "P3: XML Design Token Compliance"
 
@@ -754,7 +747,7 @@ if [ "$total_hardcoded" -gt "$HARDCODED_SPACING_THRESHOLD" ]; then
 fi
 
 #
-# === P4: Declarative UI Compliance ===
+# P4: Declarative UI Compliance
 #
 section "P4: Declarative UI Compliance"
 
@@ -812,7 +805,7 @@ if [ "$inline_styles" -gt "$INLINE_STYLE_THRESHOLD" ]; then
 fi
 
 #
-# === P5: Code Size ===
+# P5: Code Size
 #
 section "P5: Code Organization (File Size)"
 
@@ -832,7 +825,7 @@ if [ "$oversized" -eq 0 ]; then
 fi
 
 #
-# === Hardcoded Colors in C++ ===
+# Hardcoded Colors in C++
 #
 section "C++ Hardcoded Colors"
 
@@ -847,7 +840,7 @@ if [ "$color_literals" -gt "$COLOR_LITERAL_THRESHOLD" ]; then
 fi
 
 #
-# === Summary ===
+# Summary
 #
 section "Summary"
 
