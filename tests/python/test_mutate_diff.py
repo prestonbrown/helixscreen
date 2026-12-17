@@ -1726,12 +1726,18 @@ def test_generated_output_is_not_mutated_as_code():
     assert md.classify("src/ui/ui_panel.cpp", False) == ("mutate", "cxx")
 
 
-@pytest.mark.parametrize("minutes", ["46", "0", "240"])
-def test_a_merge_time_run_over_the_cap_is_refused_without_release(minutes):
+@pytest.mark.parametrize("minutes", ["121", "0", "240"])
+def test_a_merge_time_run_over_the_ceiling_is_refused_without_release(minutes):
     p = subprocess.run([sys.executable, str(SCRIPTS_DIR / "mutate_diff.py"), "--list-only",
                         "--max-minutes", minutes], cwd=REPO_ROOT, capture_output=True, text=True)
     assert p.returncode == 2
     assert "--release" in p.stderr
+
+
+def test_the_merge_path_accepts_exactly_the_ceiling(tmp_path):
+    work, base = _two_hunk_fixture(tmp_path, FAST_MAKEFILE)
+    r = _mutate(work, "--list-only", "--max-minutes", "120", "--base", base)
+    assert r.returncode == 0, r.stdout
 
 
 def test_release_lifts_the_cap(tmp_path):
@@ -2865,3 +2871,83 @@ def test_a_filter_asked_for_that_matches_no_case_is_still_refused(tmp_path):
     r = _mutate(work, "--no-record", "--tests", "[slow]")
     assert r.returncode != 0, r.stdout
     assert "matches no test case" in r.stdout, r.stdout
+
+
+# A run is sized to its change and its measured build
+
+RUN_COST_RECORD = Path("build/mutate-run-cost.json")
+
+
+def test_a_projection_is_setup_plus_the_hunks_shared_among_the_workers():
+    # 600s + 10 hunks x 180s / 2 workers = 1500s
+    assert md.projection_secs(600, 10, 180, 2) == 1500
+    assert md.projection_secs(300, 7, 90, 3) == 510
+    assert md.format_projection(600, 10, 180, 2) == \
+        "projection: ~25m (setup ~10m + 10 hunks x 180s / 2 workers)"
+
+
+def test_the_hunks_a_cap_leaves_out_follow_the_measured_pace():
+    # 600s of room at 120s a hunk per worker, 2 workers: 10 of the 20 fit
+    assert md.hunks_left_at_cap(3000, 20, 120, 2, 3600) == 10
+    assert md.hunks_left_at_cap(0, 20, 120, 2, 3600) == 0
+    assert md.hunks_left_at_cap(4000, 5, 120, 2, 3600) == 5
+
+
+def test_a_median_is_trusted_after_two_hunks_a_worker_and_never_under_four():
+    assert [md.trusted_hunk_count(w) for w in (1, 2, 3, 6)] == [4, 4, 6, 12]
+
+
+def test_the_run_cost_record_round_trips_and_keeps_a_field_a_run_did_not_measure(tmp_path):
+    (tmp_path / "build").mkdir()
+    assert md.read_run_cost(tmp_path) == {}
+    md.write_run_cost(tmp_path, setup_secs=120.04, hunk_secs=30.0)
+    assert md.read_run_cost(tmp_path) == {"setup_secs": 120.0, "hunk_secs": 30.0}
+    md.write_run_cost(tmp_path, setup_secs=90.0)
+    assert md.read_run_cost(tmp_path) == {"setup_secs": 90.0, "hunk_secs": 30.0}
+    assert not (tmp_path / "build" / "mutate-run-cost.json.tmp").exists()
+
+
+def _seed_run_cost(work, setup_secs, hunk_secs):
+    (work / RUN_COST_RECORD).write_text(json.dumps({"setup_secs": setup_secs, "hunk_secs": hunk_secs}))
+
+
+def test_a_run_whose_projection_passes_the_ceiling_is_refused_before_it_builds(tmp_path):
+    work = _fixture(tmp_path)
+    _seed_run_cost(work, 600, 7200)     # 600s + 1 hunk x 7200s = 130m, over 120m
+    r = _mutate(work, "--base", "main", "--no-record")
+    assert r.returncode == 2, r.stdout
+    assert "projection: ~130m (setup ~10m + 1 hunks x 7200s / 1 workers)" in r.stdout
+    assert "--release" in r.stdout and "--only" in r.stdout
+    assert "baseline: build" not in r.stdout
+
+
+def test_a_release_run_is_not_refused_for_its_projection(tmp_path):
+    work = _fixture(tmp_path)
+    _seed_run_cost(work, 600, 7200)
+    r = _mutate(work, "--base", "main", "--no-record", "--release", "--max-minutes", "0")
+    assert r.returncode == 0, r.stdout
+    assert "projection: ~130m" in r.stdout
+
+
+def test_a_run_with_no_record_says_so_and_runs(tmp_path):
+    work = _fixture(tmp_path)
+    r = _mutate(work, "--base", "main", "--no-record")
+    assert r.returncode == 0, r.stdout
+    assert "projection: none yet" in r.stdout
+
+
+def test_a_projection_under_the_ceiling_prints_and_runs(tmp_path):
+    work = _fixture(tmp_path)
+    _seed_run_cost(work, 600, 3000)     # 600s + 3000s = 60m
+    r = _mutate(work, "--base", "main", "--no-record")
+    assert r.returncode == 0, r.stdout
+    assert "projection: ~60m (setup ~10m + 1 hunks x 3000s / 1 workers)" in r.stdout
+
+
+def test_a_run_keeps_its_setup_and_leaves_a_median_it_cannot_trust_unset(tmp_path):
+    work = _fixture(tmp_path)
+    r = _mutate(work, "--base", "main", "--no-record")
+    assert r.returncode == 0, r.stdout
+    kept = json.loads((work / RUN_COST_RECORD).read_text())
+    assert 0 <= kept["setup_secs"] < 60, kept
+    assert "hunk_secs" not in kept, kept     # one judged hunk is under the four needed
