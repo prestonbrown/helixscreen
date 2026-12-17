@@ -379,6 +379,10 @@ std::vector<MachineUnit> read_machine_units(const nlohmann::json& settings,
     return units;
 }
 
+std::string save_variables_unit_prefix(const MachineUnit& unit) {
+    return unit.name.empty() ? std::string("mmu_") : "mmu_" + tio::to_lower(unit.name) + "_";
+}
+
 std::vector<float> read_bowden_lengths(const nlohmann::json& variables,
                                        const std::vector<MachineUnit>& units) {
     const auto lengths_of = [&](const std::string& key) {
@@ -396,7 +400,8 @@ std::vector<float> read_bowden_lengths(const nlohmann::json& variables,
         if (unit.name.empty() || unit.first_gate < 0) {
             continue;
         }
-        const std::vector<float> own = lengths_of("mmu_" + unit.name + "_bowden_lengths");
+        const std::vector<float> own =
+            lengths_of(save_variables_unit_prefix(unit) + "bowden_lengths");
         for (size_t g = 0; g < own.size() && static_cast<int>(g) < unit.num_gates; ++g) {
             const size_t global = static_cast<size_t>(unit.first_gate) + g;
             if (out.size() <= global) {

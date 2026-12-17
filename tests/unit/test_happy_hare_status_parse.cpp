@@ -838,4 +838,12 @@ TEST_CASE("Happy Hare bowden lengths: v4 per unit by global gate, v3 as one list
     CHECK(v3 == std::vector<float>{700.0f, 701.0f, 702.0f});
 
     CHECK(happy_hare::read_bowden_lengths(json::object(), units).empty());
+
+    // Klipper's save_variables lowercases every key; the unit keeps its name as published.
+    auto upper = units;
+    upper[0].name = "ERCF";
+    const auto from_upper = happy_hare::read_bowden_lengths(v4, upper);
+    REQUIRE(from_upper.size() == 10);
+    CHECK(from_upper[0] == Catch::Approx(610.5f));
+    CHECK(upper[0].name == "ERCF");
 }

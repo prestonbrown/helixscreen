@@ -6894,6 +6894,7 @@
   <translation tag="{:.2f} mm range" zh="范围 {:.2f} mm"/>
   <translation tag="{} (out of range)" zh="{}（超出范围）"/>
   <translation tag="{} ({})" zh="{}（{}）"/>
+  <translation tag="{} / {} mm" zh="{} / {} mm"/>
   <translation tag="{} Extruders" zh="{} 个挤出机"/>
   <translation tag="{} Hardware Issues" zh="{} 个硬件问题"/>
   <translation tag="{} Issues Detected" zh="检测到 {} 个问题"/>

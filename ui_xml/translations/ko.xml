@@ -6894,6 +6894,7 @@
   <translation tag="{:.2f} mm range" ko="편차 {:.2f} mm"/>
   <translation tag="{} (out of range)" ko="{} (범위 초과)"/>
   <translation tag="{} ({})" ko="{} ({})"/>
+  <translation tag="{} / {} mm" ko="{} / {} mm"/>
   <translation tag="{} Extruders" ko="익스트루더 {}개"/>
   <translation tag="{} Hardware Issues" ko="하드웨어 문제 {}건"/>
   <translation tag="{} Issues Detected" ko="문제 {}건 감지됨"/>

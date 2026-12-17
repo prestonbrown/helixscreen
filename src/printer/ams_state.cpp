@@ -490,6 +490,9 @@ void AmsState::reset_backend_subjects() {
     // printer's filament system on the next one.
     lv_subject_set_int(&backend_count_, 0);
     fault_cause_.clear();
+    last_unit_refused_ = false;
+    last_selector_homed_.reset();
+    last_bowden_travel_.reset();
 
     // System, action and current-tool state: the sync path with an empty system.
     sync_system_subjects(AmsSystemInfo{});
@@ -521,6 +524,7 @@ void AmsState::reset_backend_subjects() {
     lv_subject_set_string(&toolchange_text_, "");
     lv_subject_set_string(&toolchange_next_text_, "");
     lv_subject_set_int(&toolchange_next_color_, static_cast<int>(kNoFilamentPaint));
+    lv_subject_set_int(&toolchange_next_shown_, 0);
 
     lv_subject_set_int(&path_topology_, static_cast<int>(PathTopology::HUB));
     lv_subject_set_int(&path_filament_segment_, static_cast<int>(PathSegment::NONE));
@@ -877,20 +881,24 @@ void AmsState::sync_system_subjects(const AmsSystemInfo& info) {
                       lv_subject_get_int(&current_slot_), info.current_slot);
         lv_subject_set_int(&current_slot_, info.current_slot);
     }
-    lv_subject_set_int(&pending_target_slot_, info.pending_target_slot);
     lv_subject_set_int(&ams_current_tool_, info.current_tool);
+    publish_pending_target(info, info.pending_target_slot, info.pending_target_tool);
+}
 
-    const SlotInfo* next =
-        info.pending_target_slot >= 0 ? info.get_slot_global(info.pending_target_slot) : nullptr;
-    const int tool = info.pending_target_tool >= 0 ? info.pending_target_tool
-                     : next                        ? next->mapped_tool
-                                                   : -1;
-    const std::string next_tool = next ? helix::ui::tool_label(tool) : std::string();
-    if (next_tool != lv_subject_get_string(&toolchange_next_text_)) {
-        lv_subject_set_string(&toolchange_next_text_, next_tool.c_str());
+void AmsState::publish_pending_target(const AmsSystemInfo& info, int slot, int tool) {
+    lv_subject_set_int(&pending_target_slot_, slot);
+    const SlotInfo* next = slot >= 0 ? info.get_slot_global(slot) : nullptr;
+    if (tool < 0 && next) {
+        tool = next->mapped_tool;
+    }
+    // A lane no tool maps to (ACE, OpenAMS) has nothing to name: the line hides.
+    const std::string label = next && tool >= 0 ? helix::ui::tool_label(tool) : std::string();
+    if (label != lv_subject_get_string(&toolchange_next_text_)) {
+        lv_subject_set_string(&toolchange_next_text_, label.c_str());
     }
     set_int_if_changed(&toolchange_next_color_,
                        static_cast<int>(next ? next->color_rgb : kNoFilamentPaint));
+    set_int_if_changed(&toolchange_next_shown_, label.empty() ? 0 : 1);
 }
 
 std::string AmsState::nozzle_heat_blocked_reason() const {
@@ -2064,7 +2072,10 @@ void AmsState::recompute_action_detail() {
     //   4. Action != IDLE → translated action string
     //   5. PrintJobState::PRINTING → "Printing"
     //   6. PrintJobState::PAUSED  → "Paused"
-    //   7. Otherwise              → "Idle"
+    //   7. idle_system_note()     → a unit switched off, a selector not homed
+    //   8. Otherwise              → "Idle"
+    // A bowden move then appends its travel to whatever names an action other
+    // than IDLE or ERROR.
     //
     // Translation note (L067): the literals "Idle"/"Printing"/"Paused" and
     // the AmsAction strings are user-visible — translate at this UI binding
@@ -2086,9 +2097,6 @@ void AmsState::recompute_action_detail() {
         new_detail = lv_tr(last_operation_detail_.c_str());
     } else if (action != AmsAction::IDLE) {
         new_detail = lv_tr(ams_action_to_string(action));
-    } else if (composed = helix::idle_system_note(last_unit_refused_, last_selector_homed_);
-               !composed.empty()) {
-        new_detail = composed.c_str();
     } else {
         // RAW_PRINT_STATE_OK: a label for what the printer reports. A
         // "Preparing" arm would read better during a pre-print block, but there
@@ -2104,7 +2112,8 @@ void AmsState::recompute_action_detail() {
             new_detail = lv_tr("Paused");
             break;
         default:
-            new_detail = lv_tr("Idle");
+            composed = helix::idle_system_note(last_unit_refused_, last_selector_homed_);
+            new_detail = composed.empty() ? lv_tr("Idle") : composed.c_str();
             break;
         }
     }
@@ -2312,8 +2321,10 @@ bool AmsState::publish_narration_phase(int index, const std::string& label) {
 }
 
 void AmsState::set_pending_target_slot(int slot) {
-    async_lifetime_.defer("AmsState::set_pending_target_slot",
-                          [this, slot]() { lv_subject_set_int(&pending_target_slot_, slot); });
+    async_lifetime_.defer("AmsState::set_pending_target_slot", [this, slot]() {
+        const AmsBackend* backend = get_backend();
+        publish_pending_target(backend ? backend->get_system_info() : AmsSystemInfo{}, slot, -1);
+    });
 }
 
 void AmsState::set_active_tool_port_present(bool present) {

@@ -7259,6 +7259,7 @@ translations:
   '{:.2f} mm range': '{:.2f} mm bereik'
   '{} (out of range)': '{} (buiten bereik)'
   '{} ({})': '{} ({})'
+  '{} / {} mm': '{} / {} mm'
   '{} Extruders': '{} extruders'
   '{} Hardware Issues': '{} hardwareproblemen'
   '{} Issues Detected': '{} problemen gevonden'

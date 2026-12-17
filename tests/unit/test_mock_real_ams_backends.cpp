@@ -1144,3 +1144,12 @@ TEST_CASE("Happy Hare mock: a print counts its tool changes against the slicer's
     CHECK(sim.status()["num_toolchanges"] == 2);
     CHECK(sim.next_print_tool() == 0);
 }
+
+TEST_CASE("Happy Hare mock: MMU needs ENABLE, as Happy Hare's own command does",
+          "[ams][mock][happy_hare][unit_link]") {
+    helix::mock::HappyHareSim sim(4, "");
+    CHECK_FALSE(sim.command("MMU").error.empty());
+    CHECK(sim.status()["enabled"] == true);
+    CHECK(sim.command("MMU ENABLE=0").error.empty());
+    CHECK(sim.status()["enabled"] == false);
+}

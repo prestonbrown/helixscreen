@@ -126,8 +126,7 @@ void read_gates(const nlohmann::json& variables, const std::vector<MachineUnit>&
         const int first = unit.first_gate >= 0 ? unit.first_gate : next_first;
         next_first = first + unit.num_gates;
         // SaveVariableManager.namespace(): "mmu_" becomes "mmu_<unit>_".
-        const std::string prefix = unit.name.empty() ? std::string("mmu_statistics_gate_")
-                                                     : "mmu_" + unit.name + "_statistics_gate_";
+        const std::string prefix = save_variables_unit_prefix(unit) + "statistics_gate_";
         for (int g = 0; g < unit.num_gates; ++g) {
             const auto* entry = ju::find_object(variables, prefix + std::to_string(g));
             if (entry) {

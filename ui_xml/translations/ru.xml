@@ -6966,6 +6966,7 @@
   <translation tag="{:.2f} mm range" ru="разброс {:.2f} мм"/>
   <translation tag="{} (out of range)" ru="{} (вне диапазона)"/>
   <translation tag="{} ({})" ru="{} ({})"/>
+  <translation tag="{} / {} mm" ru="{} / {} мм"/>
   <translation tag="{} Extruders" ru="Экструдеров: {}"/>
   <translation tag="{} Hardware Issues" ru="Проблем с оборудованием: {}"/>
   <translation tag="{} Issues Detected" ru="Обнаружено проблем: {}"/>

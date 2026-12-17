@@ -7100,6 +7100,7 @@ translations:
   '{:.2f} mm range': '편차 {:.2f} mm'
   '{} (out of range)': '{} (범위 초과)'
   '{} ({})': '{} ({})'
+  '{} / {} mm': '{} / {} mm'
   '{} Extruders': '익스트루더 {}개'
   '{} Hardware Issues': '하드웨어 문제 {}건'
   '{} Issues Detected': '문제 {}건 감지됨'

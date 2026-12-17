@@ -136,7 +136,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState::ams_action_detail priority",
 
 TEST_CASE("status line: an unhomed selector shows when nothing runs, unless the unit refuses",
           "[ams][ams_state][action_detail]") {
-    CHECK(helix::idle_system_note(false, false) == "Selector not homed");
+    CHECK_FALSE(helix::idle_system_note(false, false).empty());
     CHECK(helix::idle_system_note(false, true).empty());
     // A backend that publishes no homing says nothing about it.
     CHECK(helix::idle_system_note(false, std::nullopt).empty());
@@ -144,11 +144,87 @@ TEST_CASE("status line: an unhomed selector shows when nothing runs, unless the 
     CHECK(helix::idle_system_note(true, false).empty());
 }
 
-TEST_CASE("status line: a bowden move shows the filament's travel after the action",
-          "[ams][ams_state][action_detail]") {
-    CHECK(helix::with_bowden_travel("Loading", AmsSystemInfo::BowdenTravel{412, 550}) ==
-          "Loading  412 / 550 mm");
-    CHECK(helix::with_bowden_travel("Unloading", std::nullopt) == "Unloading");
+namespace {
+/// A backend whose selector homing, bowden travel and action the case sets.
+class StatusLineMock : public AmsBackendMock {
+  public:
+    StatusLineMock() : AmsBackendMock(4) {}
+    AmsSystemInfo get_system_info() const override {
+        AmsSystemInfo info = AmsBackendMock::get_system_info();
+        info.action = action;
+        info.selector_homed = homed;
+        info.bowden_travel = travel;
+        return info;
+    }
+    AmsAction action = AmsAction::IDLE;
+    std::optional<bool> homed = true;
+    std::optional<AmsSystemInfo::BowdenTravel> travel;
+};
+
+[[nodiscard]] bool names_travel(const std::string& text) {
+    return text.find("412") != std::string::npos && text.find("550") != std::string::npos;
+}
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "status line: the idle note gives way to the print, the travel joins a move",
+                 "[ams][ams_state][action_detail]") {
+    auto& ams = AmsState::instance();
+    get_printer_state().init_subjects(false);
+    ams.init_subjects(false);
+    set_print_state(PrintJobState::STANDBY);
+    auto owned = std::make_unique<StatusLineMock>();
+    StatusLineMock& mock = *owned;
+    ams.set_backend(std::move(owned));
+    mock.start();
+    const auto sync = [&] {
+        ams.sync_from_backend();
+        helix::ui::UpdateQueue::instance().drain();
+    };
+    sync();
+    const std::string idle = detail_text();
+
+    // An unhomed selector is news only while the printer has nothing else to report.
+    mock.homed = false;
+    sync();
+    const std::string note = detail_text();
+    CHECK_FALSE(note.empty());
+    CHECK(note != idle);
+    set_print_state(PrintJobState::PAUSED);
+    CHECK(detail_text() == "Paused");
+    set_print_state(PrintJobState::PRINTING);
+    CHECK(detail_text() == "Printing now");
+    set_print_state(PrintJobState::STANDBY);
+    CHECK(detail_text() == note);
+
+    // The travel follows the move that names it, and only a move.
+    mock.homed = true;
+    mock.travel = AmsSystemInfo::BowdenTravel{412, 550};
+    for (const auto [action, word] :
+         {std::pair{AmsAction::LOADING, "Loading"}, std::pair{AmsAction::UNLOADING, "Unloading"}}) {
+        CAPTURE(word);
+        mock.action = action;
+        sync();
+        CHECK(detail_text().rfind(word, 0) == 0);
+        CHECK(names_travel(detail_text()));
+    }
+    mock.action = AmsAction::ERROR;
+    sync();
+    CHECK_FALSE(names_travel(detail_text()));
+    mock.action = AmsAction::IDLE;
+    sync();
+    CHECK_FALSE(names_travel(detail_text()));
+
+    // A departed printer's unhomed selector is not news about the next one.
+    mock.homed = false;
+    sync();
+    REQUIRE(detail_text() == note);
+    mock.stop();
+    ams.clear_backends();
+    set_print_state(PrintJobState::PRINTING);
+    set_print_state(PrintJobState::STANDBY);
+    CHECK(detail_text() == idle);
+    ams.deinit_subjects();
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -175,5 +251,69 @@ TEST_CASE_METHOD(LVGLTestFixture,
     mock_ptr->stop();
     ams.clear_backends();
     CHECK(std::string(lv_subject_get_string(ams.get_toolchange_next_text_subject())).empty());
+    ams.deinit_subjects();
+}
+
+namespace {
+/// A lane no tool maps to, as on an ACE or OpenAMS unit the slicer has not mapped.
+class UnmappedLaneMock : public AmsBackendMock {
+  public:
+    UnmappedLaneMock() : AmsBackendMock(4) {}
+    AmsSystemInfo get_system_info() const override {
+        AmsSystemInfo info = AmsBackendMock::get_system_info();
+        for (auto& unit : info.units) {
+            for (auto& slot : unit.slots) {
+                if (slot.global_index == 3) {
+                    slot.mapped_tool = -1;
+                }
+            }
+        }
+        return info;
+    }
+};
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "the toolchange line follows a target the sidebar sets, and hides on an unmapped "
+                 "lane",
+                 "[ams][ams_state][toolchange]") {
+    auto& ams = AmsState::instance();
+    ams.init_subjects(false);
+    auto mock = std::make_unique<UnmappedLaneMock>();
+    auto* mock_ptr = mock.get();
+    ams.set_backend(std::move(mock));
+    mock_ptr->start();
+    ams.sync_from_backend();
+    const auto text = [&] {
+        return std::string(lv_subject_get_string(ams.get_toolchange_next_text_subject()));
+    };
+    const auto shown = [&] { return lv_subject_get_int(ams.get_toolchange_next_shown_subject()); };
+    CHECK(shown() == 0);
+
+    // A load the sidebar starts names its lane before the backend says anything.
+    ams.set_pending_target_slot(2);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(lv_subject_get_int(ams.get_pending_target_slot_subject()) == 2);
+    CHECK(text() == "T2");
+    CHECK(lv_subject_get_int(ams.get_toolchange_next_color_subject()) ==
+          static_cast<int>(mock_ptr->get_slot_info(2).color_rgb));
+    CHECK(shown() == 1);
+
+    // No tool to name: the arrow and the dot go with the label.
+    ams.set_pending_target_slot(3);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(lv_subject_get_int(ams.get_pending_target_slot_subject()) == 3);
+    CHECK(text().empty());
+    CHECK(shown() == 0);
+
+    ams.set_pending_target_slot(2);
+    helix::ui::UpdateQueue::instance().drain();
+    ams.set_pending_target_slot(-1);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(text().empty());
+    CHECK(shown() == 0);
+
+    mock_ptr->stop();
+    ams.clear_backends();
     ams.deinit_subjects();
 }

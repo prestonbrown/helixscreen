@@ -1262,6 +1262,33 @@ TEST_CASE("Happy Hare's gate_name names the gate over gate_filament_name",
     CHECK(spool_name() == std::optional<std::string>("PETG Clear"));
 }
 
+TEST_CASE("Happy Hare Enable is refused while a job holds the machine",
+          "[ams][happy_hare][unit_link][print_guard]") {
+    // ENABLE=1 reinitializes the MMU and runs its bootup tasks, which home and select.
+    PrintLifecycleFixture fx;
+    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> reg(fx.api.get(),
+                                                                      &fx.mock_client);
+    AmsBackendHappyHareTestHelper& helper = *reg;
+    helper.initialize_test_gates(4);
+    helper.set_running(true);
+    helper.test_parse_mmu_state({{"enabled", false}});
+
+    for (auto job : {helix::PrintJobState::PRINTING, helix::PrintJobState::PAUSED}) {
+        CAPTURE(static_cast<int>(job));
+        helix::test::set_wire_state(fx.state, job);
+        helix::ui::UpdateQueue::instance().drain();
+        helper.clear_captured_gcodes();
+        CHECK_FALSE(helper.as<helix::IUnitLink>()->enable_unit().success());
+        CHECK(helper.captured_gcodes.empty());
+    }
+
+    helix::test::set_wire_state(fx.state, helix::PrintJobState::STANDBY);
+    helix::ui::UpdateQueue::instance().drain();
+    helper.clear_captured_gcodes();
+    CHECK(helper.as<helix::IUnitLink>()->enable_unit().success());
+    CHECK(helper.captured_gcodes == std::vector<std::string>{"MMU ENABLE=1"});
+}
+
 TEST_CASE_METHOD(HhHelperWithClient,
                  "Happy Hare switched off refuses every lane action and offers MMU ENABLE=1",
                  "[ams][happy_hare][unit_link]") {
@@ -1317,6 +1344,19 @@ TEST_CASE_METHOD(HhHelper, "Happy Hare's next_tool names the gate a change is lo
     SECTION("a tool past the gate map names no target") {
         helper.test_parse_mmu_state({{"next_tool", 9}});
         CHECK(helper.get_system_info().pending_target_slot == -1);
+    }
+
+    SECTION("a marker a failed change leaves behind marks nothing while the MMU is idle") {
+        // Outside a print Happy Hare keeps next_tool after a change fails.
+        helper.test_parse_mmu_state({{"next_tool", 1}, {"action", "Idle"}});
+        CHECK(helper.get_system_info().pending_target_slot == -1);
+        CHECK(helper.get_system_info().pending_target_tool == -1);
+        // A change's steps all count, the gate selection between unload and load included.
+        for (const char* step : {"Unloading", "Selecting", "Loading"}) {
+            CAPTURE(step);
+            helper.test_parse_mmu_state({{"action", step}});
+            CHECK(helper.get_system_info().pending_target_slot == 3);
+        }
     }
 }
 
@@ -1392,6 +1432,17 @@ TEST_CASE_METHOD(HhHelperWithClient,
     CHECK(travel->filled_mm == 140);
     CHECK(travel->length_mm == 560);
 
+    SECTION("a recalibration reaches the next move") {
+        // MMU_CALIBRATE_BOWDEN and the automatic adjust rewrite the saved lengths.
+        helper.feed_status(
+            {{"save_variables",
+              {{"variables", {{"mmu_unit0_bowden_lengths", {600, 560, -1, 540}}}}}}});
+        helper.test_parse_mmu_state({{"gate", 0}, {"action", "Loading"}, {"bowden_progress", 50}});
+        travel = helper.get_system_info().bowden_travel;
+        REQUIRE(travel);
+        CHECK(travel->length_mm == 600);
+        CHECK(travel->filled_mm == 300);
+    }
     SECTION("no reading outside a bowden move") {
         helper.test_parse_mmu_state({{"bowden_progress", -1}});
         CHECK_FALSE(helper.get_system_info().bowden_travel);

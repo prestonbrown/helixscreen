@@ -7022,6 +7022,7 @@ translations:
   "{:.2f} mm range": "{:.2f} mm aralığı"
   "{} (out of range)": "{} (aralık dışında)"
   "{} ({})": "{} ({})"
+  '{} / {} mm': '{} / {} mm'
   "{} Extruders": "{} Ekstrüder"
   "{} Hardware Issues": "{} Donanım Sorunu"
   "{} Issues Detected": "{} Sorun Algılandı"

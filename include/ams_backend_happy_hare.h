@@ -954,9 +954,12 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     void refresh_bowden_travel_locked();
     /// printer.mmu.enabled. Atomic: link_refusal() reads it with mutex_ held.
     std::atomic<bool> mmu_enabled_{true};
-    /// Each gate's calibrated bowden length (mm, -1 unknown), from save_variables
-    /// at connect. Behind mutex_.
+    /// Each gate's calibrated bowden length (mm, -1 unknown), from save_variables.
+    /// Behind mutex_.
     std::vector<float> bowden_lengths_;
+    /// Re-read bowden_lengths_ from a frame's save_variables, which Happy Hare rewrites on
+    /// MMU_CALIBRATE_BOWDEN and its automatic adjust; true when they changed.
+    bool apply_bowden_lengths(const nlohmann::json& status);
     int next_tool_ = -1; ///< printer.mmu.next_tool: the change under way, -1 between changes
     std::time_t dry_end_epoch_ = 0; ///< HelixScreen-initiated drying end (epoch s), 0 = none
     /// printer.mmu.drying per unit: the cycle Happy Hare is running, whoever

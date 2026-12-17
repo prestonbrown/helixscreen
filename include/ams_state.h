@@ -1130,6 +1130,10 @@ class AmsState {
     lv_subject_t* get_toolchange_next_color_subject() {
         return &toolchange_next_color_;
     }
+    /// 1 while the toolchange line has a tool to name.
+    lv_subject_t* get_toolchange_next_shown_subject() {
+        return &toolchange_next_shown_;
+    }
     lv_subject_t* get_ams_current_toolchange_subject() {
         return &ams_current_toolchange_;
     }
@@ -2502,6 +2506,10 @@ class AmsState {
     /// Every backend-derived subject back to its init_subjects() value.
     void reset_backend_subjects();
     void sync_system_subjects(const AmsSystemInfo& info);
+    /// The pending target slot and the toolchange line's tool, color and visibility, from
+    /// one rule whether the backend or the sidebar names the target. @p tool is the tool
+    /// the firmware names, -1 to take the lane's mapped tool.
+    void publish_pending_target(const AmsSystemInfo& info, int slot, int tool);
     /// The spool assigned to the next load (AmsSystemInfo::pending_spool_id),
     /// and its countdown while the firmware holds it for a limited time.
     void sync_next_load(const AmsSystemInfo& info);
@@ -3015,6 +3023,7 @@ class AmsState {
     helix::Subject toolchange_next_text_{}; // "T3", "" when no tool is named or mapped
     char toolchange_next_text_buf_[16]{};
     helix::Subject toolchange_next_color_{}; // 0xRRGGBB
+    helix::Subject toolchange_next_shown_{}; // 1 while toolchange_next_text_ names a tool
     helix::Subject ams_next_load_spool_{};   // Spoolman id the next load takes, 0 for none
     helix::Subject ams_next_load_text_{};    // "Next load: #12 PLA (4:32)"
     // Translated, with a Spoolman material: ru "Следующая загрузка: #12345 PLA+ Silk

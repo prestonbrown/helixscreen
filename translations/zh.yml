@@ -7140,6 +7140,7 @@ translations:
   '{:.2f} mm range': '范围 {:.2f} mm'
   '{} (out of range)': '{}（超出范围）'
   '{} ({})': '{}（{}）'
+  '{} / {} mm': '{} / {} mm'
   '{} Extruders': '{} 个挤出机'
   '{} Hardware Issues': '{} 个硬件问题'
   '{} Issues Detected': '检测到 {} 个问题'

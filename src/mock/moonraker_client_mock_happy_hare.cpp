@@ -749,12 +749,15 @@ HappyHareReply HappyHareSim::command(const std::string& gcode) {
     const bool tool_change = cmd.size() >= 2 && cmd[0] == 'T' &&
                              cmd.find_first_not_of("0123456789", 1) == std::string::npos;
     if (cmd == "MMU") {
-        if (const auto enable = int_param(gcode, "ENABLE")) {
-            enabled_ = *enable != 0;
-            // Disabling turns the motors off, and the selector loses its position.
-            if (!enabled_) {
-                homed_ = false;
-            }
+        // ENABLE is required: Happy Hare reads it with get_int('ENABLE') and no default.
+        const auto enable = int_param(gcode, "ENABLE");
+        if (!enable) {
+            return refuse("Error on 'MMU': missing ENABLE");
+        }
+        enabled_ = *enable != 0;
+        // Disabling turns the motors off, and the selector loses its position.
+        if (!enabled_) {
+            homed_ = false;
         }
         return done();
     }
@@ -1117,6 +1120,7 @@ constexpr int kHappyHarePrintChanges = 4;
 
 void MoonrakerClientMock::Impl::happy_hare_begin_print(bool play_toolchanges) {
     hh_print_changes_issued_.store(-1);
+    hh_print_change_queued_.store(false);
     if (!happy_hare_drives() || !play_toolchanges) {
         return;
     }
@@ -1130,7 +1134,7 @@ void MoonrakerClientMock::Impl::happy_hare_begin_print(bool play_toolchanges) {
 
 void MoonrakerClientMock::Impl::service_happy_hare_toolchanges() {
     const int issued = hh_print_changes_issued_.load();
-    if (issued < 0 || issued >= kHappyHarePrintChanges ||
+    if (issued < 0 || issued >= kHappyHarePrintChanges || hh_print_change_queued_.load() ||
         print_progress_.load() < static_cast<double>(issued + 1) / (kHappyHarePrintChanges + 1)) {
         return;
     }
@@ -1142,12 +1146,22 @@ void MoonrakerClientMock::Impl::service_happy_hare_toolchanges() {
         }
         tool = hh_sim_->next_print_tool();
     }
-    hh_print_changes_issued_.store(issued + 1);
-    if (tool >= 0) {
-        const std::string command = "T" + std::to_string(tool); // DISPLAY_NUMBERING_OK: G-code
-        hh_print_lifetime_.token().defer("MoonrakerClientMock::happy_hare_print_toolchange",
-                                         [this, command]() { gcode_happy_hare(command); });
+    if (tool < 0) {
+        // No gate holds filament: the change is skipped, not retried.
+        hh_print_changes_issued_.store(issued + 1);
+        return;
     }
+    // Counted once T<n> runs, so a change the main thread never reaches is not one issued.
+    hh_print_change_queued_.store(true);
+    const std::string command = "T" + std::to_string(tool); // DISPLAY_NUMBERING_OK: G-code
+    hh_print_lifetime_.token().defer(
+        "MoonrakerClientMock::happy_hare_print_toolchange", [this, command, issued]() {
+            gcode_happy_hare(command);
+            // A print begun meanwhile keeps its own count.
+            int expected = issued;
+            hh_print_changes_issued_.compare_exchange_strong(expected, issued + 1);
+            hh_print_change_queued_.store(false);
+        });
 }
 
 MoonrakerClientMock::Impl::GcodeResult

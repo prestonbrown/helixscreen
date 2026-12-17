@@ -209,6 +209,7 @@ void AmsState::init_subjects(bool register_xml) {
     INIT_SUBJECT_STRING(toolchange_next_text, "", subjects_, register_xml);
     INIT_SUBJECT_INT(toolchange_next_color, static_cast<int>(kNoFilamentPaint), subjects_,
                      register_xml);
+    INIT_SUBJECT_INT(toolchange_next_shown, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_next_load_spool, 0, subjects_, register_xml);
     INIT_SUBJECT_STRING(ams_next_load_text, "", subjects_, register_xml);
     INIT_SUBJECT_STRING(ams_next_load_text_short, "", subjects_, register_xml);
@@ -870,6 +871,7 @@ void AmsState::register_xml_subject_names() {
     helix::xml::register_subject_in_current_scope("toolchange_text", &toolchange_text_);
     helix::xml::register_subject_in_current_scope("toolchange_next_text", &toolchange_next_text_);
     helix::xml::register_subject_in_current_scope("toolchange_next_color", &toolchange_next_color_);
+    helix::xml::register_subject_in_current_scope("toolchange_next_shown", &toolchange_next_shown_);
     helix::xml::register_subject_in_current_scope("ams_next_load_spool", &ams_next_load_spool_);
     helix::xml::register_subject_in_current_scope("ams_next_load_text", &ams_next_load_text_);
     helix::xml::register_subject_in_current_scope("ams_next_load_text_short",

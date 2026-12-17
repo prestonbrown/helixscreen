@@ -395,6 +395,8 @@ HELIX_PSRAM_BSS char s_action_reason_buf[192];
 HELIX_PSRAM_BSS helix::Subject s_supports_reset{};
 /// 1 while the unit refuses commands because it was switched off: Enable shows.
 HELIX_PSRAM_BSS helix::Subject s_enable_shown{};
+/// 1 while a job holds the machine: Enable's reinit would select and home under it.
+HELIX_PSRAM_BSS helix::Subject s_enable_disabled{};
 HELIX_PSRAM_BSS helix::Subject s_cancel_shown{};
 /// 1 where the backend can check its gates: Check Slots shows.
 HELIX_PSRAM_BSS helix::Subject s_check_gates_shown{};
@@ -435,6 +437,7 @@ void reset_button_gating_subjects() {
     // where Reset has nothing to clear.
     lv_subject_set_int(&s_supports_reset, 1);
     lv_subject_set_int(&s_enable_shown, 0);
+    lv_subject_set_int(&s_enable_disabled, 0);
     lv_subject_set_int(&s_cancel_shown, 0);
     lv_subject_set_int(&s_check_gates_shown, 0);
     lv_subject_set_int(&s_stepper_shown, 0);
@@ -450,16 +453,16 @@ void init_button_gating_subjects() {
     }
     // The statics are built before lv_init(), so `&` is null until init: take the Subjects.
     for (helix::Subject* subject :
-         {std::addressof(s_unload_disabled), std::addressof(s_load_disabled),
-          std::addressof(s_reset_disabled), std::addressof(s_check_gates_disabled),
-          std::addressof(s_load_hidden), std::addressof(s_unload_hidden),
-          std::addressof(s_unload_picks), std::addressof(s_load_direct),
-          std::addressof(s_mount_hidden), std::addressof(s_mount_disabled),
-          std::addressof(s_park_hidden), std::addressof(s_park_disabled),
+         {std::addressof(s_unload_disabled),     std::addressof(s_load_disabled),
+          std::addressof(s_reset_disabled),      std::addressof(s_check_gates_disabled),
+          std::addressof(s_load_hidden),         std::addressof(s_unload_hidden),
+          std::addressof(s_unload_picks),        std::addressof(s_load_direct),
+          std::addressof(s_mount_hidden),        std::addressof(s_mount_disabled),
+          std::addressof(s_park_hidden),         std::addressof(s_park_disabled),
           std::addressof(s_action_reason_shown), std::addressof(s_supports_reset),
-          std::addressof(s_enable_shown), std::addressof(s_cancel_shown),
-          std::addressof(s_check_gates_shown), std::addressof(s_stepper_shown),
-          std::addressof(s_mounted_shown)}) {
+          std::addressof(s_enable_shown),        std::addressof(s_enable_disabled),
+          std::addressof(s_cancel_shown),        std::addressof(s_check_gates_shown),
+          std::addressof(s_stepper_shown),       std::addressof(s_mounted_shown)}) {
         subject->init_int(0);
     }
     s_action_reason.init_string(s_action_reason_buf, nullptr, sizeof(s_action_reason_buf), "");
@@ -487,6 +490,7 @@ void init_button_gating_subjects() {
     s_subjects.publish("ams_sidebar_action_reason_shown", &s_action_reason_shown);
     s_subjects.publish("ams_sidebar_supports_reset", &s_supports_reset);
     s_subjects.publish("ams_sidebar_enable_shown", &s_enable_shown);
+    s_subjects.publish("ams_sidebar_enable_disabled", &s_enable_disabled);
     s_subjects.publish("ams_sidebar_cancel_shown", &s_cancel_shown);
     s_subjects.publish("ams_sidebar_check_gates_shown", &s_check_gates_shown);
     s_subjects.publish("ams_sidebar_stepper_shown", &s_stepper_shown);
@@ -1846,6 +1850,7 @@ void AmsOperationSidebar::refresh_button_gating() {
     const auto machine = read_machine_op_gating();
     lv_subject_set_int(&s_reset_disabled, machine.reset_disabled ? 1 : 0);
     lv_subject_set_int(&s_check_gates_disabled, machine.check_gates_disabled ? 1 : 0);
+    lv_subject_set_int(&s_enable_disabled, enable_blocked_by_job() ? 1 : 0);
 
     AmsBackend* backend = AmsState::instance().get_backend();
     lv_subject_set_int(&s_supports_reset, backend && backend->supports_reset() ? 1 : 0);
@@ -2179,10 +2184,20 @@ void AmsOperationSidebar::handle_check_gates() {
     }
 }
 
+bool AmsOperationSidebar::enable_blocked_by_job() const {
+    // The backend refuses on the same rule (refuse_if_printing with paused_blocks).
+    return job_holds_machine(printer_state_.print_state().get_print_lifecycle());
+}
+
 void AmsOperationSidebar::handle_enable_unit() {
     AmsBackend* backend = AmsState::instance().get_backend();
     helix::IUnitLink* link = backend ? backend->as<helix::IUnitLink>() : nullptr;
     if (!link || !link->unit_enable_offered()) {
+        return;
+    }
+    if (enable_blocked_by_job()) {
+        spdlog::info("[AmsSidebar] Enable refused: a job holds the machine");
+        NOTIFY_WARNING(lv_tr("Finish or cancel the print first"));
         return;
     }
     spdlog::info("[AmsSidebar] Enable requested");

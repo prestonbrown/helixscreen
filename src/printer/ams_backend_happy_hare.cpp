@@ -595,9 +595,9 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
     }
 
 #if HELIX_HAS_AMS_STATISTICS
-    const bool statistics_updated = apply_save_variables(params);
+    const bool statistics_updated = apply_save_variables(params) | apply_bowden_lengths(params);
 #else
-    const bool statistics_updated = false;
+    const bool statistics_updated = apply_bowden_lengths(params);
 #endif
 
     // Parse live heater_generic temp/target even when mmu key is absent —
@@ -617,6 +617,21 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
     if (mmu_present || heater_updated || humidity_updated) {
         request_dry_report_if_undescribed();
     }
+}
+
+bool AmsBackendHappyHare::apply_bowden_lengths(const nlohmann::json& status) {
+    const auto* variables = json_util::find_path(status, "save_variables", "variables");
+    if (!variables) {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<float> lengths = happy_hare::read_bowden_lengths(*variables, machine_units_);
+    if (lengths == bowden_lengths_) {
+        return false;
+    }
+    bowden_lengths_ = std::move(lengths);
+    spdlog::debug("[AMS HappyHare] Calibrated bowden lengths for {} gates", bowden_lengths_.size());
+    return true;
 }
 
 #if HELIX_HAS_AMS_STATISTICS
@@ -696,9 +711,14 @@ void AmsBackendHappyHare::apply_mmu_status_locked(const happy_hare::MmuStatusDel
     converge_mmu_locked(frame);
     refresh_lane_motion_locked();
     refresh_bowden_travel_locked();
-    // next_tool names the change under way; its gate is where that load is headed.
+    // next_tool names the change under way; its gate is where that load is headed. Happy
+    // Hare clears it only once a change completes or a print starts, so after a change
+    // fails outside a print it lingers while the MMU sits idle: the target shows only
+    // while the firmware is moving filament or selecting a gate.
     const std::vector<int>& ttg = system_info_.tool_to_slot_map;
-    const bool changing = next_tool_ >= 0 && next_tool_ < static_cast<int>(ttg.size());
+    const bool moving = ams_action_is_filament_operation(firmware_action_) ||
+                        firmware_action_ == AmsAction::SELECTING;
+    const bool changing = moving && next_tool_ >= 0 && next_tool_ < static_cast<int>(ttg.size());
     system_info_.pending_target_slot = changing ? ttg[static_cast<size_t>(next_tool_)] : -1;
     system_info_.pending_target_tool = changing ? next_tool_ : -1;
 }
@@ -733,6 +753,12 @@ bool AmsBackendHappyHare::unit_enable_offered() const {
 }
 
 AmsError AmsBackendHappyHare::enable_unit() {
+    // ENABLE=1 reinitializes the MMU and runs its bootup tasks, which can recover the
+    // filament position, home the selector and select a gate: never under a job, paused
+    // included, since the reinit also resets the tool and gate it has selected.
+    if (auto refused = refuse_if_printing(/*paused_blocks=*/true); !refused.success()) {
+        return refused;
+    }
     spdlog::info("[AMS HappyHare] Enabling the MMU");
     return execute_gcode("MMU ENABLE=1");
 }
@@ -3021,13 +3047,7 @@ void AmsBackendHappyHare::query_config_from_printer() {
 
                 apply_tip_method_config(settings, layout);
                 apply_selector_type_config(settings, *live_mm);
-                if (const auto* variables =
-                        json_util::find_path(*status, "save_variables", "variables")) {
-                    std::lock_guard<std::mutex> lock(mutex_);
-                    bowden_lengths_ = happy_hare::read_bowden_lengths(*variables, machine_units_);
-                    spdlog::debug("[AMS HappyHare] Calibrated bowden lengths for {} gates",
-                                  bowden_lengths_.size());
-                }
+                apply_bowden_lengths(*status);
                 apply_heater_config(settings, *live_mm, layout);
                 emit_event(EVENT_STATE_CHANGED);
                 apply_config_defaults(settings, layout);

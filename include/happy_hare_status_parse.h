@@ -416,6 +416,11 @@ enum class UnitObjectKind { Heater, EnvironmentSensor };
 /// hand-written settings carry numeric strings.
 [[nodiscard]] std::optional<float> read_config_number(const nlohmann::json* v);
 
+/// The prefix Happy Hare's per-unit save_variables keys start with: "mmu_<unit>_", or "mmu_"
+/// for a unit with no name. Klipper's save_variables lowercases every key, so the unit's
+/// name is lowercased here while MachineUnit::name keeps it as published.
+[[nodiscard]] std::string save_variables_unit_prefix(const MachineUnit& unit);
+
 /// Each gate's calibrated bowden length in mm, in global gate order, from
 /// save_variables' `variables`; -1 for a gate not calibrated or not saved. v4 keeps
 /// one list per unit, `mmu_<unit>_bowden_lengths`, indexed by the unit's own gates;

@@ -90,8 +90,9 @@ const MaintenanceCounter* find_counter(const AmsStatistics& s, const std::string
 } // namespace
 
 TEST_CASE("Happy Hare statistics read from save_variables", "[ams][happy_hare][statistics]") {
+    // The ERCF unit is published as "ERCF"; save_variables keeps every key lowercase.
     const AmsStatistics s =
-        read_statistics(two_unit_variables(), {unit("ercf", 0, 4, true), unit("bt", 4, 2, false)});
+        read_statistics(two_unit_variables(), {unit("ERCF", 0, 4, true), unit("bt", 4, 2, false)});
     REQUIRE(s.available);
 
     SECTION("lifetime swaps, pauses and the run since the last incident") {

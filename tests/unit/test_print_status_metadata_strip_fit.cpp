@@ -422,11 +422,11 @@ TEST_CASE_METHOD(MetadataStripFixture,
         subjects.set("ams_slot_count", 0);
         subjects.set("filament_sensor_count", 0);
         subjects.set("toolchange_visible", 0);
-        subjects.set("pending_target_slot", -1);
+        subjects.set("toolchange_next_shown", 0);
         CHECK(lv_obj_is_hidden(line));
         CHECK(lv_obj_is_hidden(label("toolchange_status")));
 
-        subjects.set("pending_target_slot", 2);
+        subjects.set("toolchange_next_shown", 1);
         CHECK_FALSE(lv_obj_is_hidden(line));
         CHECK_FALSE(lv_obj_is_hidden(label("toolchange_status")));
         CHECK_FALSE(lv_obj_is_hidden(label("toolchange_next")));

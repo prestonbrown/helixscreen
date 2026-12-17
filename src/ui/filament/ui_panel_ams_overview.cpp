@@ -124,13 +124,17 @@ void AmsOverviewPanel::init_subjects() {
 
         // A lane the unit moves on its own streams on the unit view's path, with no
         // operation running and nothing else in the slots changing.
-        lane_motion_observer_ = observe<int>(
-            AmsState::instance().get_path_lane_motion_subject(), this,
-            [](AmsOverviewPanel* self, int) {
-                if (self->open_ && self->panel_ && self->unit_view_active_)
-                    self->request_pages_sync();
-            },
-            AmsState::instance().get_subjects_lifetime());
+        const auto unit_view_path = [](AmsOverviewPanel* self, int) {
+            if (self->open_ && self->panel_ && self->unit_view_active_)
+                self->request_pages_sync();
+        };
+        lane_motion_observer_ =
+            observe<int>(AmsState::instance().get_path_lane_motion_subject(), this, unit_view_path,
+                         AmsState::instance().get_subjects_lifetime());
+        // A bowden move's progress advances the tip with no other subject moving.
+        bowden_progress_observer_ =
+            observe<int>(AmsState::instance().get_path_bowden_progress_subject(), this,
+                         unit_view_path, AmsState::instance().get_subjects_lifetime());
 
         // The dots are built from this count; their pitch follows it.
         page_count_observer_ = observe<int>(
@@ -933,6 +937,7 @@ void AmsOverviewPanel::clear_panel_reference() {
     dryer_version_observer_.reset();
     page_count_observer_.reset();
     lane_motion_observer_.reset();
+    bowden_progress_observer_.reset();
 
     // Clean up sidebar before clearing panel references
     sidebar_.reset();

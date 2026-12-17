@@ -6894,6 +6894,7 @@
   <translation tag="{:.2f} mm range" tr="{:.2f} mm aralığı"/>
   <translation tag="{} (out of range)" tr="{} (aralık dışında)"/>
   <translation tag="{} ({})" tr="{} ({})"/>
+  <translation tag="{} / {} mm" tr="{} / {} mm"/>
   <translation tag="{} Extruders" tr="{} Ekstrüder"/>
   <translation tag="{} Hardware Issues" tr="{} Donanım Sorunu"/>
   <translation tag="{} Issues Detected" tr="{} Sorun Algılandı"/>

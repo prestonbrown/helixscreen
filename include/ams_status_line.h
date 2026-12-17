@@ -34,7 +34,8 @@ with_bowden_travel(const std::string& detail,
     if (!travel) {
         return detail;
     }
-    return fmt::format("{}  {} / {} mm", detail, travel->filled_mm, travel->length_mm);
+    return detail + "  " +
+           fmt::format(fmt::runtime(lv_tr("{} / {} mm")), travel->filled_mm, travel->length_mm);
 }
 
 } // namespace helix

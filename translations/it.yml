@@ -7140,6 +7140,7 @@ translations:
   '{:.2f} mm range': '{:.2f} mm di escursione'
   '{} (out of range)': '{} (fuori intervallo)'
   '{} ({})': '{} ({})'
+  '{} / {} mm': '{} / {} mm'
   '{} Extruders': '{} estrusori'
   '{} Hardware Issues': '{} problemi hardware'
   '{} Issues Detected': '{} problemi rilevati'

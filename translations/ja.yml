@@ -7140,6 +7140,7 @@ translations:
   '{:.2f} mm range': '範囲 {:.2f} mm'
   '{} (out of range)': '{}（範囲外）'
   '{} ({})': '{}（{}）'
+  '{} / {} mm': '{} / {} mm'
   '{} Extruders': '{} エクストルーダー'
   '{} Hardware Issues': 'ハードウェアの問題 {} 件'
   '{} Issues Detected': '問題を {} 件検出'

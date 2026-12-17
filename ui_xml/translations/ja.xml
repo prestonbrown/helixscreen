@@ -6894,6 +6894,7 @@
   <translation tag="{:.2f} mm range" ja="範囲 {:.2f} mm"/>
   <translation tag="{} (out of range)" ja="{}（範囲外）"/>
   <translation tag="{} ({})" ja="{}（{}）"/>
+  <translation tag="{} / {} mm" ja="{} / {} mm"/>
   <translation tag="{} Extruders" ja="{} エクストルーダー"/>
   <translation tag="{} Hardware Issues" ja="ハードウェアの問題 {} 件"/>
   <translation tag="{} Issues Detected" ja="問題を {} 件検出"/>

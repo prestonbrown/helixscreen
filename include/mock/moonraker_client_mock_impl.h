@@ -2261,6 +2261,8 @@ class MoonrakerClientMock::Impl {
     std::unique_ptr<helix::mock::HappyHareSim> hh_sim_; ///< Happy Hare's state, behind hh_mutex_
     /// The auto print's tool changes issued so far; -1 when this print plays none.
     std::atomic<int> hh_print_changes_issued_{-1};
+    /// A change's T<n> is queued for the main thread and has not run yet.
+    std::atomic<bool> hh_print_change_queued_{false};
     /// The print's T<n> runs on the main thread (its steps are LVGL timers); a mock
     /// destroyed first drops it.
     helix::AsyncLifetimeGuard hh_print_lifetime_;

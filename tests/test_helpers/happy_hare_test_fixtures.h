@@ -355,6 +355,13 @@ class AmsBackendHappyHareTestHelper : public AmsBackendHappyHare {
      * @brief Feed MMU JSON state through the normal notification pipeline
      * @param mmu_data JSON object representing printer.mmu data
      */
+    /// Feed one status notification's params, every object in it.
+    void feed_status(const nlohmann::json& params) {
+        nlohmann::json notification;
+        notification["params"] = nlohmann::json::array({params, 0.0});
+        handle_status_update(notification);
+    }
+
     void test_parse_mmu_state(const nlohmann::json& mmu_data) {
         nlohmann::json notification;
         nlohmann::json params;

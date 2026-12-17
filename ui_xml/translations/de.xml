@@ -6894,6 +6894,7 @@
   <translation tag="{:.2f} mm range" de="{:.2f} mm Spanne"/>
   <translation tag="{} (out of range)" de="{} (außerhalb des Bereichs)"/>
   <translation tag="{} ({})" de="{} ({})"/>
+  <translation tag="{} / {} mm" de="{} / {} mm"/>
   <translation tag="{} Extruders" de="{} Extruder"/>
   <translation tag="{} Hardware Issues" de="{} Hardware-Probleme"/>
   <translation tag="{} Issues Detected" de="{} Probleme erkannt"/>

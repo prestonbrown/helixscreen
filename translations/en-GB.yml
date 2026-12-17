@@ -7104,6 +7104,7 @@ translations:
   '{:.2f} mm range': ''
   '{} (out of range)': ''
   '{} ({})': ''
+  '{} / {} mm': ''
   '{} Extruders': ''
   '{} Hardware Issues': ''
   '{} Issues Detected': ''
