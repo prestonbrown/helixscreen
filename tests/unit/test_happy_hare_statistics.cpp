@@ -244,8 +244,17 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare pause countdown reads the reactor cloc
         CHECK(c.heater_off_s == 180);
         CHECK(c.idle_timeout_s == 780);
 
-        wall += 600; // past the heater deadline: held at zero, not negative
-        CHECK(deadlines->get_pause_countdown().heater_off_s == 0);
+        // Past the heater deadline, before Happy Hare's next frame clears it: the heater
+        // line is gone and the idle timeout shows.
+        wall += 600;
+        c = deadlines->get_pause_countdown();
+        CHECK_FALSE(c.heater_off_s.has_value());
+        CHECK(c.idle_timeout_s == 180);
+        CHECK(helix::pause_countdown_text(c).find("3:00") != std::string::npos);
+
+        // Past both deadlines: nothing left to count down.
+        wall += 180;
+        CHECK(helix::pause_countdown_text(deadlines->get_pause_countdown()).empty());
 
         // MMU_UNLOCK: the heater timer is cancelled.
         helper.feed_mmu_status_at({{"hotend_off_time", nullptr}}, 1720.0);
