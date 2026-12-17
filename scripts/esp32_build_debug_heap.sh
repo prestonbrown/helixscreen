@@ -37,6 +37,10 @@ if [ ! -f "$FW/$BUILD/storage_frogfs.bin" ]; then
 fi
 
 MOUNTS=(-v "$REPO:$REPO")
+BUILD_REAL="$("$REPO/scripts/build-dir-mount.sh" "$REPO")"
+if [ -n "$BUILD_REAL" ]; then
+    MOUNTS+=(-v "$BUILD_REAL:$BUILD_REAL")
+fi
 if [ "$PRIMARY" != "$REPO" ]; then
     MOUNTS+=(-v "$PRIMARY:$PRIMARY:ro")
 fi

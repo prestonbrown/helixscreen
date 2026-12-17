@@ -315,8 +315,8 @@ class PanelWidgetConfig {
     /// The shipped default layout table (default_layout.json), parsed; null
     /// when the file is missing or not valid JSON. The parse is kept until the
     /// file's mtime or size changes, so edits to the runtime-editable table
-    /// still apply. Never null; hold the pointer, not a reference into it.
-    /// LVGL thread only.
+    /// still apply, or until release_cached_tables(). Never null; hold the pointer, not a reference
+    /// into it. LVGL thread only.
     static std::shared_ptr<const nlohmann::json> load_default_table();
 
     /// The seed of @p preset (panel_widgets/<preset>/home.json), parsed: an
@@ -324,6 +324,10 @@ class PanelWidgetConfig {
     /// the preset is empty, has no seed file, or the file is not a JSON object.
     /// Cached the way load_default_table() is. LVGL thread only.
     static std::shared_ptr<const nlohmann::json> load_preset_overlay(const std::string& preset);
+
+    /// Drops the parsed default table and preset seed. The next load reads the
+    /// file again; a tree a caller still holds stays valid. LVGL thread only.
+    static void release_cached_tables();
 
     /// How many times load_default_table() has read the file from disk.
     static int default_table_reads();

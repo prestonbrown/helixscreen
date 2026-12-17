@@ -201,6 +201,13 @@ class PrintSelectCardView : public ContainerDeleteNet {
      */
     void cleanup();
 
+    /// Frees the shared card gradient while the list is off screen; the cards
+    /// keep their place and show no gradient until restore_gradient().
+    void release_gradient();
+
+    /// Rebuilds a gradient release_gradient() freed, at the size it last had.
+    void restore_gradient();
+
     // === Population ===
 
     /**
