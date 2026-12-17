@@ -1590,6 +1590,7 @@ BandState band_state(PathSegment sensor, PathSegment reached, bool on_active_rou
     return on_active_route ? BandState::Active : BandState::Loaded;
 }
 
+#if HELIX_HAS_PATH_SENSORS
 BandState marked_band_state(BandState base, PathSegment sensor, uint8_t disabled,
                             PathSegment conflict, PathSegment homing) {
     if (base == BandState::Error || sensor == PathSegment::NONE)
@@ -1602,6 +1603,7 @@ BandState marked_band_state(BandState base, PathSegment sensor, uint8_t disabled
         return BandState::Disabled;
     return base;
 }
+#endif
 
 void band_segment(const SensorBand& band, int32_t gauge, pg::PathPoint& p0, pg::PathPoint& p1) {
     const float h = (gauge + (band.tube_wide() ? 0 : kBandExtra)) / 2.0f - kBandThickness / 2.0f;
@@ -2766,6 +2768,7 @@ void paint_sensor_marks(lv_layer_t* layer, const PathPlan& plan, FilamentPathDat
                    (int32_t)std::lround(plan.bands[i].at.y)};
         mark.error = state == BandState::Error;
     }
+#if HELIX_HAS_PATH_SENSORS
     const SensorBand* conflict = nullptr;
     for (int i = 0; i < plan.band_count && !conflict; i++) {
         if (plan.bands[i].state == BandState::Conflict)
@@ -2806,6 +2809,7 @@ void paint_sensor_marks(lv_layer_t* layer, const PathPlan& plan, FilamentPathDat
 
     data.hits.sensor_mark = area;
     data.hits.sensor_mark_valid = true;
+#endif
 }
 
 } // namespace helix::ui::fpath

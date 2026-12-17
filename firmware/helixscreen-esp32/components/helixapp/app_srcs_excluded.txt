@@ -302,7 +302,9 @@ src/content/splash_asset_choice.cpp  # not in the v1 Core+AMS cut
 src/ui/splash_screen.cpp  # not in the v1 Core+AMS cut
 src/ui/filament/ui_ams_tool_map_overlay.cpp  # kept off the K-Touch image for size: a management screen (#1918)
 src/ui/filament/ui_ams_tool_text.cpp  # not in the v1 Core+AMS cut
-src/ui/filament/ui_ams_path_sensors_overlay.cpp  # kept off the K-Touch image for size: a management screen (#1918)
+src/ui/filament/ui_ams_path_sensors_overlay.cpp  # kept off the K-Touch image for size: AMS display polish (#1918)
+src/printer/ams_path_sensors.cpp  # kept off the K-Touch image for size: AMS display polish (#1918)
+src/printer/ams_state_path_sensors.cpp  # kept off the K-Touch image for size: AMS display polish (#1918)
 src/ui/ui_language_refresh.cpp  # not in the v1 Core+AMS cut
 src/ui/notify/ui_crash_report_modal.cpp  # not in the v1 Core+AMS cut
 src/ui/notify/ui_fatal_error.cpp  # not in the v1 Core+AMS cut

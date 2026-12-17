@@ -233,7 +233,9 @@ class AmsPanel : public PanelBase {
     ObserverGuard path_topology_observer_;
     ObserverGuard path_lane_motion_observer_;
     ObserverGuard path_bowden_progress_observer_;
+#if HELIX_HAS_PATH_SENSORS
     ObserverGuard path_sensors_observer_;
+#endif
     ObserverGuard buffer_present_observer_;
     ObserverGuard buffer_slider_observer_;
     ObserverGuard buffer_bias_observer_;
@@ -366,7 +368,7 @@ class AmsPanel : public PanelBase {
     void handle_bypass_spool_click();
 
     static void on_buffer_clicked(void* user_data);
-#if HELIX_HAS_PATH_SENSOR_READOUT
+#if HELIX_HAS_PATH_SENSORS
     /// The "!" beside a sensor that contradicts the path: opens the path sensors readout.
     static void on_sensor_mark_clicked(void* user_data);
 #endif

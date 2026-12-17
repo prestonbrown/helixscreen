@@ -226,7 +226,11 @@ void stop_error_pulse(lv_obj_t* obj, FilamentPathData* data) {
 
 void sync_pulse(lv_obj_t* obj, FilamentPathData* data) {
     // One throb drives both: the error segment's color and a homing move's target band.
+#if HELIX_HAS_PATH_SENSORS
     const bool want = data->error_segment > 0 || data->sensor_marks.homing != PathSegment::NONE;
+#else
+    const bool want = data->error_segment > 0;
+#endif
     if (want)
         start_error_pulse(obj, data);
     else if (data->anim.error_pulse_active)

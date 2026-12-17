@@ -196,7 +196,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
                       public helix::ILaneFaults,
                       public helix::IToolPark,
                       public helix::ILoadSensorPlace,
+#if HELIX_HAS_PATH_SENSORS
                       public helix::IPathSensors,
+#endif
                       public helix::IInsertSignals,
                       public helix::INextSpoolAssign,
 #if HELIX_HAS_AMS_STATISTICS
@@ -250,9 +252,11 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::IInsertSignals>()) {
             return static_cast<helix::IInsertSignals*>(this);
         }
+#if HELIX_HAS_PATH_SENSORS
         if (tag == helix::type_tag<helix::IPathSensors>()) {
             return static_cast<helix::IPathSensors*>(this);
         }
+#endif
 #if HELIX_HAS_AMS_STATISTICS
         if (tag == helix::type_tag<helix::IAmsStatistics>()) {
             return static_cast<helix::IAmsStatistics*>(this);
@@ -269,10 +273,12 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         return false;
     }
 
+#if HELIX_HAS_PATH_SENSORS
     // IPathSensors: each lane's prep and load, each unit's hub, each head's tool_start and
     // tool_end. Read-only: AFC's position is read from these same sensors.
     [[nodiscard]] std::vector<helix::PathSensor> path_sensors() const override;
     AmsError set_path_sensor_enabled(const std::string& id, bool enabled) override;
+#endif
 
 #if HELIX_HAS_AMS_STATISTICS
     // IAmsStatistics: the afc_stats database namespace (ams_backend_afc_statistics.cpp).

@@ -132,13 +132,16 @@ MmuSensorsDelta read_sensors(const nlohmann::json& sensors) {
     if (const auto* pre_gate = json_util::find_member(sensors, "mmu_pre_gate")) {
         d.aggregate_pre_gate = pre_gate->is_boolean() && pre_gate->get<bool>();
     }
+#if HELIX_HAS_PATH_SENSORS
     json_util::for_each_member(sensors, [&](const std::string& key, const nlohmann::json& value) {
         d.readings.emplace_back(key, value.is_boolean() ? std::optional<bool>(value.get<bool>())
                                                         : std::nullopt);
     });
+#endif
     return d;
 }
 
+#if HELIX_HAS_PATH_SENSORS
 std::optional<HomingDelta> read_homing(const nlohmann::json& homing) {
     HomingDelta d;
     if (!homing.is_object()) {
@@ -154,6 +157,7 @@ std::optional<HomingDelta> read_homing(const nlohmann::json& homing) {
     d.triggered = ams::read_field<bool>(homing, "triggered").value_or(true);
     return d;
 }
+#endif // HELIX_HAS_PATH_SENSORS
 
 DryingObjectDelta read_drying_object(const nlohmann::json& drying) {
     DryingObjectDelta d;
@@ -673,6 +677,7 @@ std::vector<int> read_config_int_list(const nlohmann::json* v) {
 }
 #endif // HELIX_HAS_TOOL_MAP_EDITOR
 
+#if HELIX_HAS_PATH_SENSORS
 std::optional<PathSensorName> classify_sensor_name(std::string_view name) {
     PathSensorName out;
     if (const auto colon = name.find(':'); colon != std::string_view::npos) {
@@ -744,6 +749,7 @@ std::vector<SensorObjectReading> parse_path_sensor_objects(const nlohmann::json&
     });
     return readings;
 }
+#endif // HELIX_HAS_PATH_SENSORS
 
 std::vector<EntrySensorReading> parse_entry_sensor_objects(const nlohmann::json& params) {
     std::vector<EntrySensorReading> readings;
@@ -957,9 +963,11 @@ MmuStatusDelta parse_mmu_status(const nlohmann::json& mmu) {
     if (const auto* sensors = json_util::find_object(mmu, "sensors")) {
         d.sensors = read_sensors(*sensors);
     }
+#if HELIX_HAS_PATH_SENSORS
     if (const auto* homing = json_util::find_member(mmu, "homing")) {
         d.homing = read_homing(*homing);
     }
+#endif
 
     for (auto [key, field] : {std::pair{"hotend_off_time", &MmuStatusDelta::hotend_off_time},
                               std::pair{"idle_timeout_time", &MmuStatusDelta::idle_timeout_time}}) {

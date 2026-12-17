@@ -11,7 +11,7 @@
 #include "ui_ams_detail.h"
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_ams_lane_pull_out_modal.h"
-#if HELIX_HAS_PATH_SENSOR_READOUT
+#if HELIX_HAS_PATH_SENSORS
 #include "ui_ams_path_sensors_overlay.h"
 #endif
 #include "ui_ams_recover_state_modal.h"
@@ -125,9 +125,6 @@ void AmsDeviceOperationsOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(can_recover_subject_, 0, "ams_device_ops_can_recover", subjects_);
         UI_MANAGED_SUBJECT_STRING(path_sensors_summary_subject_, path_sensors_summary_buf_, "",
                                   "ams_path_sensors_summary", subjects_);
-        UI_MANAGED_SUBJECT_INT(has_path_sensor_readout_subject_,
-                               HELIX_HAS_PATH_SENSOR_READOUT ? 1 : 0,
-                               "ams_device_ops_has_path_sensor_readout", subjects_);
         UI_MANAGED_SUBJECT_STRING(details_subject_, details_buf_, "", "ams_device_ops_details",
                                   subjects_);
         UI_MANAGED_SUBJECT_INT(has_details_subject_, 0, "ams_device_ops_has_details", subjects_);
@@ -184,7 +181,7 @@ void AmsDeviceOperationsOverlay::register_callbacks() {
          }},
         {"on_ams_device_ops_path_sensors",
          [](lv_event_t*) {
-#if HELIX_HAS_PATH_SENSOR_READOUT // its row is hidden without it
+#if HELIX_HAS_PATH_SENSORS // its row is hidden without it
              get_ams_path_sensors_overlay().show(
                  get_ams_device_operations_overlay().parent_screen_);
 #endif
@@ -417,10 +414,12 @@ lv_obj_t* AmsDeviceOperationsOverlay::create(lv_obj_t* parent) {
             self->update_statistics_row();
         },
         AmsState::instance().get_subjects_lifetime());
+#if HELIX_HAS_PATH_SENSORS
     path_sensors_observer_ = observe<int>(
         AmsState::instance().get_path_sensors_version_subject(), this,
         [](AmsDeviceOperationsOverlay* self, int) { self->refresh_path_sensors_summary(); },
         AmsState::instance().get_subjects_lifetime());
+#endif
 
     return overlay_root_;
 }
@@ -431,7 +430,9 @@ void AmsDeviceOperationsOverlay::on_ui_destroyed() {
     can_cancel_observer_.reset();
     hidden_operation_observer_.reset();
     revision_observer_.reset();
+#if HELIX_HAS_PATH_SENSORS
     path_sensors_observer_.reset();
+#endif
     // A tree re-created for a layout change is the same open view: the bypass
     // the user was promised still follows the unload.
     if (rebuilding_tree()) {
@@ -732,17 +733,19 @@ void AmsDeviceOperationsOverlay::refresh() {
     spdlog::debug("[{}] Refreshing from backend", get_name());
     update_from_backend();
     helix::settings::get_toolhead_settings_overlay().refresh_summary();
+#if HELIX_HAS_PATH_SENSORS
     refresh_path_sensors_summary();
+#endif
 }
 
+#if HELIX_HAS_PATH_SENSORS
 void AmsDeviceOperationsOverlay::refresh_path_sensors_summary() {
-#if HELIX_HAS_PATH_SENSOR_READOUT // the Sensors row is hidden without it
     const std::string summary = path_sensors_summary(AmsState::instance().path_sensors());
     if (summary != lv_subject_get_string(&path_sensors_summary_subject_)) {
         lv_subject_set_string(&path_sensors_summary_subject_, summary.c_str());
     }
-#endif
 }
+#endif
 
 // ============================================================================
 // BACKEND QUERIES

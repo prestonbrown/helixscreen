@@ -1207,8 +1207,16 @@ class AmsState {
      * Read from the backend's IPathSensors on every sync. `ams_path_sensor_count` is how many
      * there are (0 without the capability), `ams_path_sensor_conflict` is 1 while
      * path_truth() shows a conflict, and `ams_path_sensors_version` moves whenever either
-     * list or verdict changes. Main thread.
+     * list or verdict changes. Main thread. Without HELIX_HAS_PATH_SENSORS only the count and
+     * conflict subjects exist, at 0, for the XML that binds them.
      */
+    lv_subject_t* get_path_sensor_count_subject() {
+        return &ams_path_sensor_count_;
+    }
+    lv_subject_t* get_path_sensor_conflict_subject() {
+        return &ams_path_sensor_conflict_;
+    }
+#if HELIX_HAS_PATH_SENSORS
     [[nodiscard]] const std::vector<PathSensor>& path_sensors() const {
         return path_sensors_;
     }
@@ -1224,17 +1232,12 @@ class AmsState {
     [[nodiscard]] int path_truth_slot() const {
         return path_truth_slot_;
     }
-    lv_subject_t* get_path_sensor_count_subject() {
-        return &ams_path_sensor_count_;
-    }
-    lv_subject_t* get_path_sensor_conflict_subject() {
-        return &ams_path_sensor_conflict_;
-    }
     lv_subject_t* get_path_sensors_version_subject() {
         return &ams_path_sensors_version_;
     }
     /// Enable or disable one path sensor through the backend that publishes it.
     AmsError set_path_sensor_enabled(const std::string& id, bool enabled);
+#endif // HELIX_HAS_PATH_SENSORS
 
     /**
      * @brief Get slot count subject
@@ -2528,9 +2531,11 @@ class AmsState {
     void sync_bypass(AmsBackend* backend, const AmsSystemInfo& info);
     /// ams_feeder_open from the backend's frame-side feeder, 0 without one.
     void sync_feeder(AmsBackend* backend);
+#if HELIX_HAS_PATH_SENSORS
     /// path_sensors(), path_truth() and their subjects; arms the recheck a pending conflict
     /// needs to cross its window without another status frame.
     void sync_path_sensors(AmsBackend* backend, const AmsSystemInfo& info);
+#endif
     /// Bump tool_map_version when the physical or applied routing moved.
     void sync_tool_routing(AmsBackend* backend, const AmsSystemInfo& info);
     /// On a backend whose lane record is a lane's only identity, tell it when
@@ -2757,6 +2762,7 @@ class AmsState {
     helix::Subject ams_feeder_open_{};
     helix::Subject ams_path_sensor_count_{};
     helix::Subject ams_path_sensor_conflict_{};
+#if HELIX_HAS_PATH_SENSORS
     helix::Subject ams_path_sensors_version_{};
     std::vector<PathSensor> path_sensors_;
     std::vector<PathSensor> path_truth_route_;
@@ -2764,6 +2770,7 @@ class AmsState {
     int path_truth_slot_ = -1;
     PathTruthTracker path_truth_tracker_;
     helix::ui::LvglTimerGuard path_truth_recheck_timer_;
+#endif
     helix::Subject slots_version_{};
     helix::Subject tool_map_version_{};
     /// First-gate (port) filament-present flag for the ACTIVE tool (#991).

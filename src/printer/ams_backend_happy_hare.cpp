@@ -173,9 +173,11 @@ nlohmann::json AmsBackendHappyHare::required_status_objects(const helix::Printer
          // a print holds it.
          "gate_remaining_weight", "gate_initial_weight", "drying", "enabled", "is_homed",
          "next_tool", "print_state"});
+#if HELIX_HAS_PATH_SENSORS
     // Path sensors: the sensor a homing move seeks (4.3). The sensors' own readings come
     // from `sensors` and the filament_switch_sensor objects every switch sensor subscribes.
     objects["mmu"].push_back("homing");
+#endif
 #if HELIX_HAS_AMS_STATISTICS
     // Happy Hare persists its statistics and counters in save_variables and
     // publishes them nowhere else.
@@ -581,10 +583,12 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
         std::lock_guard<std::mutex> lock(mutex_);
         apply_entry_sensor_objects_locked(entry_sensors);
     }
+#if HELIX_HAS_PATH_SENSORS
     // Every path sensor's own object, after printer.mmu so a bare name reads against the
     // gate this frame selected.
     const auto sensor_objects = happy_hare::parse_path_sensor_objects(params);
-    if (!sensor_objects.empty()) {
+    const bool sensor_objects_read = !sensor_objects.empty();
+    if (sensor_objects_read) {
         std::lock_guard<std::mutex> lock(mutex_);
         for (const auto& r : sensor_objects) {
             // A frame names only the fields that changed: the other is the object's last.
@@ -594,6 +598,9 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
             apply_sensor_object_locked(r.name, raw);
         }
     }
+#else
+    constexpr bool sensor_objects_read = false;
+#endif
 
 #if HELIX_HAS_AMS_STATISTICS
     const bool statistics_updated = apply_save_variables(params) | apply_bowden_lengths(params);
@@ -611,7 +618,7 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
     // Only re-pump downstream sync when this frame actually carried AMS-relevant
     // data; notify_status_update fires for every Klipper object (toolhead, temps,
     // ...), so an unconditional emit here would be a per-frame event storm.
-    if (mmu_present || !entry_sensors.empty() || !sensor_objects.empty() || heater_updated ||
+    if (mmu_present || !entry_sensors.empty() || sensor_objects_read || heater_updated ||
         humidity_updated || statistics_updated) {
         emit_event(EVENT_STATE_CHANGED);
     }
@@ -1535,15 +1542,19 @@ void AmsBackendHappyHare::apply_mmu_sensors_locked(const happy_hare::MmuStatusDe
             unit.has_toolhead_sensor = sensors.has_toolhead_sensor;
         }
 
+#if HELIX_HAS_PATH_SENSORS
         for (const auto& [name, value] : sensors.readings) {
             apply_path_sensor_reading_locked(name, !value   ? PathSensorState::Disabled
                                                    : *value ? PathSensorState::Triggered
                                                             : PathSensorState::Empty);
         }
+#endif
     }
+#if HELIX_HAS_PATH_SENSORS
     if (delta.homing) {
         homing_endstops_ = delta.homing->endstops;
     }
+#endif
 
     if (delta.drying) {
         apply_mmu_drying_locked(*delta.drying);
@@ -1589,6 +1600,7 @@ void AmsBackendHappyHare::apply_entry_sensor_objects_locked(
     }
 }
 
+#if HELIX_HAS_PATH_SENSORS
 // Path sensors (IPathSensors)
 
 namespace {
@@ -1798,6 +1810,7 @@ AmsError AmsBackendHappyHare::set_path_sensor_enabled(const std::string& id, boo
     spdlog::info("[AMS HappyHare] {} sensor {}", enabled ? "Enabling" : "Disabling", id);
     return execute_gcode(cmd);
 }
+#endif // HELIX_HAS_PATH_SENSORS
 
 void AmsBackendHappyHare::apply_mmu_drying_locked(const happy_hare::DryingDelta& drying) {
     if (drying.object) {
@@ -2694,11 +2707,13 @@ void AmsBackendHappyHare::apply_selector_type_config(const nlohmann::json& setti
             selector_type_ = units[0].selector_type;
         }
         machine_units_ = std::move(units);
+#if HELIX_HAS_PATH_SENSORS
         // A unit-prefixed sensor object read before the unit list placed nowhere, and
         // Moonraker resends it only when it changes.
         for (const auto& [name, raw] : sensor_object_raw_) {
             apply_sensor_object_locked(name, raw);
         }
+#endif
         if (slots_.is_initialized()) {
             // The first gate_status frame usually lands before this answer, and
             // the machine's own split is the one to show.

@@ -1535,6 +1535,7 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
     // Before the segment: the slide it starts flows the operation's way.
     ui_filament_path_canvas_set_action(canvas, static_cast<int>(action));
 
+#if HELIX_HAS_PATH_SENSORS
     // The path's sensors on the active lane: never draw the tip past one that reads empty, and
     // mark the bands they speak for.
     {
@@ -1550,6 +1551,7 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
             helix::ui::filament_path_canvas_set_sensor_marks(canvas, -1, {});
         }
     }
+#endif
     ui_filament_path_canvas_set_filament_segment(canvas, static_cast<int>(segment));
 
     {

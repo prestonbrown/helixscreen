@@ -108,10 +108,9 @@ cross its window without another frame. The rule (`classify_path_truth()`):
 The detail canvas clamps the tip and marks the bands
 ([FILAMENT_PATH_CANVAS.md](FILAMENT_PATH_CANVAS.md)); the device operations page has a
 Sensors row (count, disabled count, amber on a conflict) opening the readout, which a tap on
-the canvas's "!" opens too. A build with `HELIX_HAS_PATH_SENSOR_READOUT=0` (the K-Touch image,
-where `app_srcs_excluded.txt` leaves the readout out for size) still ships the rule and the
-canvas marks; the Sensors row hides (`ams_device_ops_has_path_sensor_readout`) and the "!" tap
-does nothing.
+the canvas's "!" opens too. A build with `HELIX_HAS_PATH_SENSORS=0` (the K-Touch image) leaves
+all of it out: no `IPathSensors`, no rule, no marks, no readout. The canvas draws the tracked
+position alone, and the Sensors row hides on `ams_path_sensor_count`, which stays at 0.
 
 ### Data Flow
 

@@ -89,7 +89,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
                             public helix::INextSpoolAssign,
                             public helix::IFirmwarePromptDedup,
                             public helix::IUnitLink,
+#if HELIX_HAS_PATH_SENSORS
                             public helix::IPathSensors,
+#endif
 #if HELIX_HAS_AMS_STATISTICS
                             public helix::IAmsStatistics,
 #endif
@@ -119,9 +121,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::INextSpoolAssign>()) {
             return static_cast<helix::INextSpoolAssign*>(this);
         }
+#if HELIX_HAS_PATH_SENSORS
         if (tag == helix::type_tag<helix::IPathSensors>()) {
             return static_cast<helix::IPathSensors*>(this);
         }
+#endif
 #if HELIX_HAS_AMS_STATISTICS
         if (tag == helix::type_tag<helix::IAmsStatistics>()) {
             return static_cast<helix::IAmsStatistics*>(this);
@@ -188,10 +192,12 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     [[nodiscard]] PathSegment infer_error_segment() const override;
     [[nodiscard]] bool slot_has_prep_sensor(int slot_index) const override;
 
+#if HELIX_HAS_PATH_SENSORS
     // Path sensors (IPathSensors): every sensor the `sensors` dict and Happy Hare's
     // `filament_switch_sensor` objects report, keyed by its v4 name.
     [[nodiscard]] std::vector<helix::PathSensor> path_sensors() const override;
     AmsError set_path_sensor_enabled(const std::string& id, bool enabled) override;
+#endif
 
   protected:
     // Operations. Gated by AmsSubscriptionBackend's NVI wrapper.
@@ -879,6 +885,7 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     std::optional<bool> toolhead_sensor_fitted_;
     std::optional<bool> extruder_sensor_fitted_;
 
+#if HELIX_HAS_PATH_SENSORS
     /// One path sensor as last read, from the `sensors` dict (the selected gate's and the
     /// unit's) or its own `filament_switch_sensor` object (any gate's).
     struct PathSensorRecord {
@@ -908,6 +915,7 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// Caller holds mutex_.
     [[nodiscard]] std::optional<bool>
     path_sensor_expected_locked(helix::PathSensorPlace place) const;
+#endif // HELIX_HAS_PATH_SENSORS
 
     /// What Happy Hare's gate map says about each gate's identity, keyed by
     /// global gate index and accumulated across frames. Moonraker names only
