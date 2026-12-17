@@ -2553,7 +2553,7 @@ k2_conf_with_switched_off_entry() {
     grep -q '^\[update_manager helixscreen\]' "$conf" || fail "the entry stayed switched off on a stock K2"
 }
 
-@test "detect_moonraker_integration: the plan adds nothing on the K2 community image" {
+@test "detect_moonraker_integration: the plan adds no update entry on the K2 community image" {
     local conf
     conf=$(setup_moonraker_home)
     create_moonraker_conf "$conf"
@@ -2566,6 +2566,28 @@ k2_conf_with_switched_off_entry() {
     case " $MOONRAKER_ADDS " in *" update-manager "*) ;; *) fail "a stock K2's plan lacks the entry: '$MOONRAKER_ADDS'" ;; esac
 
     : > "$HELIX_K2_IMAGE_SENTINEL"
+    printf 'klipper\nmoonraker\n' > "$(dirname "$(dirname "$conf")")/moonraker.asvc"
     detect_moonraker_integration "k2"
     case " $MOONRAKER_ADDS " in *update-manager*) fail "the image's plan adds the entry: '$MOONRAKER_ADDS'" ;; esac
+    [ "$MOONRAKER_ADDS" = "allowlist" ] || fail "the image's plan lacks the allowlist: '$MOONRAKER_ADDS'"
+}
+
+@test "configure_moonraker_updates: the K2 community image still gets the allowlist and a current release_info.json" {
+    k2_conf_with_switched_off_entry
+    local conf="$K2_CONF"
+    : > "$HELIX_K2_IMAGE_SENTINEL"
+    local asvc
+    asvc="$(dirname "$(dirname "$conf")")/moonraker.asvc"
+    printf 'klipper\nmoonraker\n' > "$asvc"
+    mkdir -p "$INSTALL_DIR/bin"
+    printf '#!/bin/sh\necho "helix-screen v1.2.0-alpha.6"\n' > "$INSTALL_DIR/bin/helix-screen"
+    chmod +x "$INSTALL_DIR/bin/helix-screen"
+    printf '{"project_name":"helixscreen","version":"v1.0.3"}\n' > "$INSTALL_DIR/release_info.json"
+
+    configure_moonraker_updates "k2" 2>/dev/null
+
+    cmp -s "$BATS_TEST_TMPDIR/before.conf" "$conf" || fail "the image's moonraker.conf was edited"
+    grep -qx 'helixscreen' "$asvc" || fail "helixscreen missing from $asvc"
+    grep -q '"version":"v1.2.0-alpha.6"' "$INSTALL_DIR/release_info.json" \
+        || fail "release_info.json kept a stale version: $(cat "$INSTALL_DIR/release_info.json")"
 }
