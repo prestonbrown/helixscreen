@@ -49,7 +49,7 @@ class AmsPathSensorsOverlay : public OverlayBase {
     ~AmsPathSensorsOverlay() override;
 
     void register_callbacks() override;
-    /// The rows, the device operations summary and the conflict line.
+    /// The rows and the conflict line.
     void init_subjects() override;
 
     const char* get_name() const override {
@@ -65,10 +65,8 @@ class AmsPathSensorsOverlay : public OverlayBase {
     lv_obj_t* create(lv_obj_t* parent) override;
     void on_activate() override;
 
-    /// Refill the rows, the summary and the conflict line from AmsState.
+    /// Refill the rows and the conflict line from AmsState.
     void refresh();
-    /// Refill only the summary the device operations page shows.
-    void refresh_summary();
 
     /// The rows (tests).
     [[nodiscard]] settings::SensorRows* rows() const {
@@ -82,8 +80,6 @@ class AmsPathSensorsOverlay : public OverlayBase {
     class Rows;
 
     std::unique_ptr<settings::SensorRows> rows_;
-    helix::Subject summary_{};
-    char summary_buf_[96] = {};
     helix::Subject conflict_text_{};
     char conflict_text_buf_[192] = {};
     ObserverGuard version_observer_;

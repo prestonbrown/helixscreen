@@ -11,7 +11,9 @@
 #include "ui_ams_detail.h"
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_ams_lane_pull_out_modal.h"
+#if !defined(HELIX_PLATFORM_ESP32) // the readout is kept off the K-Touch image
 #include "ui_ams_path_sensors_overlay.h"
+#endif
 #include "ui_ams_recover_state_modal.h"
 #include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
@@ -102,6 +104,8 @@ void AmsDeviceOperationsOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(can_abort_subject_, 0, "ams_device_ops_can_abort", subjects_);
         UI_MANAGED_SUBJECT_INT(can_home_subject_, 0, "ams_device_ops_can_home", subjects_);
         UI_MANAGED_SUBJECT_INT(can_recover_subject_, 0, "ams_device_ops_can_recover", subjects_);
+        UI_MANAGED_SUBJECT_STRING(path_sensors_summary_subject_, path_sensors_summary_buf_, "",
+                                  "ams_path_sensors_summary", subjects_);
         UI_MANAGED_SUBJECT_STRING(details_subject_, details_buf_, "", "ams_device_ops_details",
                                   subjects_);
         UI_MANAGED_SUBJECT_INT(has_details_subject_, 0, "ams_device_ops_has_details", subjects_);
@@ -150,7 +154,6 @@ void AmsDeviceOperationsOverlay::register_callbacks() {
     // The Toolhead settings row binds the summary subject, which has to exist before
     // this page's XML does.
     helix::settings::get_toolhead_settings_overlay().ensure_subjects();
-    get_ams_path_sensors_overlay().ensure_subjects();
     register_xml_callbacks({
         {"on_ams_device_ops_toolhead_settings",
          [](lv_event_t*) {
@@ -159,8 +162,10 @@ void AmsDeviceOperationsOverlay::register_callbacks() {
          }},
         {"on_ams_device_ops_path_sensors",
          [](lv_event_t*) {
+#if !defined(HELIX_PLATFORM_ESP32) // the readout is kept off the K-Touch image; its row is hidden
              get_ams_path_sensors_overlay().show(
                  get_ams_device_operations_overlay().parent_screen_);
+#endif
          }},
         {"on_ams_device_ops_home",
          [](lv_event_t*) {
@@ -377,7 +382,7 @@ lv_obj_t* AmsDeviceOperationsOverlay::create(lv_obj_t* parent) {
         AmsState::instance().get_subjects_lifetime());
     path_sensors_observer_ = observe<int>(
         AmsState::instance().get_path_sensors_version_subject(), this,
-        [](AmsDeviceOperationsOverlay*, int) { get_ams_path_sensors_overlay().refresh_summary(); },
+        [](AmsDeviceOperationsOverlay* self, int) { self->refresh_path_sensors_summary(); },
         AmsState::instance().get_subjects_lifetime());
 
     return overlay_root_;
@@ -666,7 +671,16 @@ void AmsDeviceOperationsOverlay::refresh() {
     spdlog::debug("[{}] Refreshing from backend", get_name());
     update_from_backend();
     helix::settings::get_toolhead_settings_overlay().refresh_summary();
-    get_ams_path_sensors_overlay().refresh_summary();
+    refresh_path_sensors_summary();
+}
+
+void AmsDeviceOperationsOverlay::refresh_path_sensors_summary() {
+#if !defined(HELIX_PLATFORM_ESP32) // the Sensors row is hidden there
+    const std::string summary = path_sensors_summary(AmsState::instance().path_sensors());
+    if (summary != lv_subject_get_string(&path_sensors_summary_subject_)) {
+        lv_subject_set_string(&path_sensors_summary_subject_, summary.c_str());
+    }
+#endif
 }
 
 // ============================================================================

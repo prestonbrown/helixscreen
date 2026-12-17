@@ -108,7 +108,9 @@ cross its window without another frame. The rule (`classify_path_truth()`):
 The detail canvas clamps the tip and marks the bands
 ([FILAMENT_PATH_CANVAS.md](FILAMENT_PATH_CANVAS.md)); the device operations page has a
 Sensors row (count, disabled count, amber on a conflict) opening the readout, which a tap on
-the canvas's "!" opens too.
+the canvas's "!" opens too. The ESP32 (K-Touch) image leaves the readout out for size
+(`app_srcs_excluded.txt`): the rule and the canvas marks ship, the Sensors row is hidden there
+(`platform_extras_available`) and the "!" tap does nothing.
 
 ### Data Flow
 

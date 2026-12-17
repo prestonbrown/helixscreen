@@ -137,8 +137,6 @@ void AmsPathSensorsOverlay::register_callbacks() {
 
 void AmsPathSensorsOverlay::init_subjects() {
     init_subjects_guarded([this]() {
-        UI_MANAGED_SUBJECT_STRING(summary_, summary_buf_, "", "ams_path_sensors_summary",
-                                  subjects_);
         UI_MANAGED_SUBJECT_STRING(conflict_text_, conflict_text_buf_, "",
                                   "ams_path_sensors_conflict_text", subjects_);
         rows_ = std::make_unique<Rows>(kRowsSlug, subjects_);
@@ -164,14 +162,6 @@ void AmsPathSensorsOverlay::on_activate() {
 
 void AmsPathSensorsOverlay::on_deactivating(DeactivateReason /*reason*/) {
     version_observer_.reset();
-}
-
-void AmsPathSensorsOverlay::refresh_summary() {
-    ensure_subjects();
-    const std::string summary = path_sensors_summary(AmsState::instance().path_sensors());
-    if (summary != lv_subject_get_string(&summary_)) {
-        lv_subject_set_string(&summary_, summary.c_str());
-    }
 }
 
 void AmsPathSensorsOverlay::refresh() {
@@ -204,7 +194,6 @@ void AmsPathSensorsOverlay::refresh() {
     if (text != lv_subject_get_string(&conflict_text_)) {
         lv_subject_set_string(&conflict_text_, text.c_str());
     }
-    refresh_summary();
 }
 
 } // namespace helix::ui

@@ -7,7 +7,9 @@
 #include "ui_ams_device_operations_overlay.h"
 #include "ui_ams_dryer_entry.h"
 #include "ui_ams_environment_overlay.h"
+#if !defined(HELIX_PLATFORM_ESP32) // the readout is kept off the K-Touch image
 #include "ui_ams_path_sensors_overlay.h"
+#endif
 #include "ui_ams_sidebar.h"
 #include "ui_ams_slot.h"
 #include "ui_ams_slot_layout.h"
@@ -1153,10 +1155,14 @@ void AmsPanel::on_buffer_clicked(void* user_data) {
 }
 
 void AmsPanel::on_sensor_mark_clicked(void* user_data) {
+#if !defined(HELIX_PLATFORM_ESP32) // the readout is kept off the K-Touch image
     auto* self = static_cast<AmsPanel*>(user_data);
     if (self && self->parent_screen_) {
         helix::ui::get_ams_path_sensors_overlay().show(self->parent_screen_);
     }
+#else
+    (void)user_data;
+#endif
 }
 
 void AmsPanel::handle_buffer_click() {

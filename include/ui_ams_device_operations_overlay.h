@@ -150,6 +150,8 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
 
     /// Update subjects from backend state
     void update_from_backend();
+    /// The Sensors row's "N sensors · M disabled".
+    void refresh_path_sensors_summary();
 
     /// Set can_abort_subject_ from the current backend
     void update_abort_available();
@@ -255,6 +257,8 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     helix::Subject can_recover_subject_{};
 
     /// ams_device_detail_rows() as "Label: value" lines, "" when there are none.
+    helix::Subject path_sensors_summary_subject_{}; ///< the Sensors row: "6 sensors · 1 disabled"
+    char path_sensors_summary_buf_[96] = {};
     helix::Subject details_subject_{};
     char details_buf_[512] = {};
     helix::Subject has_details_subject_{}; ///< 1 when details_subject_ is non-empty

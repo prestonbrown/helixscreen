@@ -636,7 +636,6 @@ src/print/tune_controller.cpp
 src/ui/filament/ui_ams_context_menu.cpp
 src/ui/filament/ui_ams_current_tool.cpp
 src/ui/filament/ui_ams_device_operations_overlay.cpp
-src/ui/filament/ui_ams_path_sensors_overlay.cpp
 src/ui/filament/ui_ams_device_section_detail_overlay.cpp
 src/ui/filament/ui_cfs_chute_calibration_overlay.cpp
 src/ui/filament/ui_cfs_device_flows.cpp
