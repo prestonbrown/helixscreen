@@ -1717,6 +1717,8 @@
   <translation tag="Enable assisted retraction at hub" de="Unterstützten Einzug am Hub aktivieren"/>
   <translation tag="Enable audio feedback" de="Akustisches Feedback aktivieren"/>
   <translation tag="Enable brush wipe after purging" de="Bürstenreinigung nach dem Spülen aktivieren"/>
+  <translation tag="Enable failed" de="Aktivieren fehlgeschlagen"/>
+  <translation tag="Enable it to use its lanes." de="Aktivieren, um seine Spuren zu nutzen."/>
   <translation tag="Enable or disable the hub cutter" de="Den Hub-Schneider aktivieren oder deaktivieren"/>
   <translation tag="Enable plugin?" de="Plugin aktivieren?"/>
   <translation tag="Enable purging during tool changes" de="Spülen bei Werkzeugwechseln aktivieren"/>
@@ -2123,6 +2125,7 @@
   <translation tag="Filament stuck in the extruder" de="Filament steckt im Extruder fest"/>
   <translation tag="Filament stuck inside the CFS hub" de="Filament im CFS-Hub verklemmt"/>
   <translation tag="Filament stuck on the nozzle" de="Filament klebt an der Düse"/>
+  <translation tag="Filament system disabled" de="Filamentsystem deaktiviert"/>
   <translation tag="Filament system found" de="Filamentsystem gefunden"/>
   <translation tag="Filament system not responding" de="Filamentsystem antwortet nicht"/>
   <translation tag="Filament tracking &amp; label printing" de="Filamentverfolgung &amp; Etikettendruck"/>
@@ -3953,6 +3956,7 @@
   <translation tag="Preheating and homing..." de="Vorheizen und Referenzfahrt..."/>
   <translation tag="Preload" de="Vorladen"/>
   <translation tag="Preload failed" de="Vorladen fehlgeschlagen"/>
+  <translation tag="Preloading" de="Vorladen"/>
   <translation tag="Prepare the toolhead" de="Werkzeugkopf vorbereiten"/>
   <translation tag="Prepared" de="Vorbereitet"/>
   <translation tag="Preparing" de="Vorbereitung"/>
@@ -4804,6 +4808,7 @@
   <translation tag="Selecting slot..." de="Slot wird ausgewählt..."/>
   <translation tag="Selector" de="Selektor"/>
   <translation tag="Selector Speed" de="Selektorgeschwindigkeit"/>
+  <translation tag="Selector not homed" de="Selektor nicht referenziert"/>
   <translation tag="Self-Test" de="Selbsttest"/>
   <translation tag="Send G-code and read the replies" de="G-Code senden und Antworten lesen"/>
   <translation tag="Send Report" de="Bericht senden"/>

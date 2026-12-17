@@ -7,13 +7,18 @@
 #include "../lvgl_test_fixture.h"
 #include "ams_backend.h"
 #include "ams_dryer.h"
+#include "ams_state.h"
 #include "ams_types.h"
+#include "core/update_queue.h"
 #include "gcode_response_lines.h"
 #include "happy_hare_status_parse.h"
+#include "json_utils.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_happy_hare.h"
+#include "moonraker_discovery_sequence.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "test_helpers/scoped_env.h"
@@ -339,6 +344,25 @@ TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: unload, load and T<n> step thr
     CHECK(mmu()["tool"] == 1);
     CHECK(mmu()["filament_pos"] == 10);
     CHECK(mock->gcode_script("T9") != 0);
+}
+
+TEST_CASE_METHOD(HappyHareMock,
+                 "Happy Hare mock: save_variables holds each gate's calibrated bowden length",
+                 "[ams][mock][happy_hare]") {
+    json status;
+    mock->send_jsonrpc("printer.objects.query",
+                       {{"objects", {{"save_variables", nullptr}, {"configfile", nullptr}}}},
+                       [&status](const json& reply) {
+                           if (const auto* s =
+                                   helix::json_util::find_path(reply, "result", "status"))
+                               status = *s;
+                       });
+    REQUIRE(helix::json_util::find_path(status, "save_variables", "variables"));
+    const json variables = status["save_variables"]["variables"];
+    REQUIRE(variables.contains("mmu_unit0_bowden_lengths"));
+    const json& lengths = variables["mmu_unit0_bowden_lengths"];
+    REQUIRE(lengths.size() == mmu()["gate_status"].size());
+    CHECK(lengths[0] == 550.0);
 }
 
 TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: gate map, eject, select and endless spool edits",
@@ -831,6 +855,73 @@ TEST_CASE_METHOD(ProductionOverMock,
     CHECK(mock->impl().happy_hare_mmu_status()["gate"] == 2);
 }
 
+namespace {
+/// Subscribes the way the discovery sequence does, so the mock answers with the fields
+/// named, and returns the reply's snapshot.
+json subscribe_like_discovery(MoonrakerClientMock& mock) {
+    const json objects =
+        helix::MoonrakerDiscoverySequence::build_subscription_objects(mock.hardware());
+    json snapshot;
+    mock.send_jsonrpc(
+        "printer.objects.subscribe", json{{"objects", objects}},
+        [&snapshot](const json& reply) { snapshot = reply["result"]["status"]; },
+        [](const MoonrakerError&) {});
+    return snapshot;
+}
+} // namespace
+
+TEST_CASE("Happy Hare mock: every field it publishes reaches a subscribed client",
+          "[ams][mock][happy_hare][subscription]") {
+    // The mock publishes what the production backend reads. Moonraker sends a client only
+    // the fields it subscribed, so a field published here but missing from the
+    // subscription never reaches a real printer's backend.
+    helix::ScopedEnv development{"HELIX_MOCK_HH_DEVELOPMENT", "1"};
+    HappyHareMock hh;
+    (void)subscribe_like_discovery(*hh.mock);
+    const json full = hh.mmu();
+    const json delivered = hh.mock->impl().happy_hare_mmu_frame();
+    // Published by Happy Hare and deliberately not read: the pause comes from
+    // reason_for_pause.
+    const std::vector<std::string> not_read = {"print_state"};
+    std::vector<std::string> dropped;
+    for (const auto& [key, value] : full.items()) {
+        if (!delivered.contains(key)) {
+            dropped.push_back(key);
+        }
+    }
+    CHECK(dropped == not_read);
+}
+
+TEST_CASE_METHOD(ProductionOverMock,
+                 "Happy Hare: gate weights reach the production backend through its subscription",
+                 "[ams][mock][happy_hare][real_backend][subscription]") {
+    helix::ScopedEnv ams{"HELIX_MOCK_AMS", "happy_hare"};
+    helix::ScopedEnv printer{"HELIX_MOCK_PRINTER", nullptr};
+    build(helix::AmsType::HAPPY_HARE);
+    // Lane records file only for a backend AmsState has stamped an index onto.
+    helix::AmsBackend* const hh = backend.get();
+    helix::AmsState::instance().set_backend(std::move(backend));
+    struct Unregister {
+        helix::AmsBackend* hh;
+        ~Unregister() {
+            hh->stop();
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+            helix::AmsState::instance().clear_backends();
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+        }
+    } unregister{hh};
+    const json snapshot = subscribe_like_discovery(*mock);
+    REQUIRE(snapshot.contains("mmu"));
+    mock->dispatch_status_update(snapshot);
+    settle(500);
+    REQUIRE(mock->gcode_script("MMU_GATE_MAP GATE=1 WEIGHT=420 INITIAL_WEIGHT=750 QUIET=1") == 0);
+    settle(500);
+
+    const helix::SlotInfo slot = hh->get_slot_info(1);
+    CHECK(slot.remaining_weight_g == Catch::Approx(420.0f));
+    CHECK(slot.total_weight_g == Catch::Approx(750.0f));
+}
+
 TEST_CASE_METHOD(ProductionOverMock,
                  "AFC unit modes: the production backend loads and unloads over mock frames",
                  "[ams][mock][afc][real_backend]") {
@@ -1015,4 +1106,41 @@ TEST_CASE_METHOD(ProductionOverMock,
     settle(500);
     CHECK(dryer->get_dryer_info(0).active);
     CHECK(dryer->get_dryer_info(0).target_temp_c == Catch::Approx(55.0f));
+}
+
+TEST_CASE("Happy Hare mock: next_tool names the tool for the whole change, then clears",
+          "[ams][mock][happy_hare][toolchange]") {
+    helix::mock::HappyHareSim sim(4, "");
+    REQUIRE(sim.status()["next_tool"] == -1);
+    const helix::mock::HappyHareReply reply = sim.command("T2");
+    REQUIRE(reply.error.empty());
+    REQUIRE(reply.steps.size() >= 2);
+    for (size_t i = 0; i < reply.steps.size(); ++i) {
+        const bool last = i + 1 == reply.steps.size();
+        sim.apply(reply.steps[i], last);
+        CAPTURE(i);
+        CHECK(sim.status()["next_tool"] == (last ? -1 : 2));
+    }
+    CHECK(sim.status()["tool"] == 2);
+}
+
+TEST_CASE("Happy Hare mock: a print counts its tool changes against the slicer's total",
+          "[ams][mock][happy_hare][toolchange]") {
+    helix::mock::HappyHareSim sim(4, "");
+    REQUIRE(sim.status()["slicer_tool_map"]["total_toolchanges"].is_null());
+    sim.begin_print(5);
+    // The tool already loaded is the print's first change.
+    CHECK(sim.status()["num_toolchanges"] == 1);
+    CHECK(sim.status()["slicer_tool_map"]["total_toolchanges"] == 5);
+
+    // From T2 the next change skips gate 3, which is empty, and wraps to T0.
+    const auto change_to = [&](int tool) {
+        const helix::mock::HappyHareReply reply = sim.command("T" + std::to_string(tool));
+        REQUIRE(reply.error.empty());
+        for (size_t i = 0; i < reply.steps.size(); ++i)
+            sim.apply(reply.steps[i], i + 1 == reply.steps.size());
+    };
+    change_to(2);
+    CHECK(sim.status()["num_toolchanges"] == 2);
+    CHECK(sim.next_print_tool() == 0);
 }

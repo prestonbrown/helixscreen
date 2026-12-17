@@ -1824,6 +1824,8 @@ translations:
   Enable assisted retraction at hub: 'ハブでのアシスト付き引き戻しを有効化'
   Enable audio feedback: 音声フィードバックを有効化
   Enable brush wipe after purging: 'パージ後のブラシワイプを有効化'
+  Enable failed: '有効化に失敗しました'
+  Enable it to use its lanes.: 'レーンを使うには有効化してください。'
   Enable or disable the hub cutter: 'ハブカッターの有効／無効'
   Enable plugin?: 'プラグインを有効化しますか？'
   Enable purging during tool changes: 'ツール交換時のパージを有効化'
@@ -2237,6 +2239,7 @@ translations:
   Filament stuck in the extruder: フィラメントがエクストルーダーに詰まっています
   Filament stuck inside the CFS hub: CFS ハブ内でフィラメントが詰まっています
   Filament stuck on the nozzle: 'ノズルにフィラメントが付着しています'
+  Filament system disabled: 'フィラメントシステムは無効です'
   Filament system found: 'フィラメントシステムが見つかりました'
   Filament system not responding: "フィラメントシステムが応答しません"
   Filament tracking & label printing: フィラメント追跡とラベル印刷
@@ -4103,6 +4106,7 @@ translations:
   Preheating and homing...: 予熱とホーミング中...
   Preload: '事前装填'
   Preload failed: 事前装填に失敗しました
+  Preloading: '事前装填中'
   Prepare the toolhead: "ツールヘッドの準備"
   Prepared: 準備済み
   Preparing: 準備中
@@ -4961,6 +4965,7 @@ translations:
   Selecting slot...: スロットを選択中...
   Selector: セレクター
   Selector Speed: 'セレクター速度'
+  Selector not homed: 'セレクター未ホーミング'
   Self-Test: セルフテスト
   Send G-code and read the replies: G-code を送信して応答を確認
   Send Report: レポートを送信

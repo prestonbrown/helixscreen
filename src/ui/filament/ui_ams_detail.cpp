@@ -566,6 +566,12 @@ void ams_detail_destroy_slots(AmsDetailWidgets& w, helix::ui::WidgetRef slot_wid
     helix::ui::safe_delete_deferred(condemned);
 }
 
+int helix::ui::ams_detail_bowden_fill(helix::AmsAction action, int progress) {
+    const bool moving =
+        action == helix::AmsAction::LOADING || action == helix::AmsAction::UNLOADING;
+    return moving && progress >= 0 ? std::min(progress, 100) : -1;
+}
+
 bool helix::ui::ams_detail_error_in_view(const helix::AmsSystemInfo& info, int unit_index,
                                          helix::PathSegment error) {
     if (unit_index < 0 || unit_index >= static_cast<int>(info.units.size()))
@@ -1546,17 +1552,11 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
     }
     ui_filament_path_canvas_set_filament_segment(canvas, static_cast<int>(segment));
 
-    // Bowden progress fills the output tube from the hub: as far as a load has
-    // pushed, or what an unload has yet to pull back.
     {
         const helix::IGateSelector* const gates = backend->as<helix::IGateSelector>();
-        const int progress = gates ? gates->get_bowden_progress() : -1;
-        int fill = -1;
-        if (progress >= 0 && action == helix::AmsAction::LOADING)
-            fill = progress;
-        else if (progress >= 0 && action == helix::AmsAction::UNLOADING)
-            fill = 100 - progress;
-        ui_filament_path_canvas_set_bowden_fill(canvas, fill);
+        ui_filament_path_canvas_set_bowden_fill(
+            canvas,
+            helix::ui::ams_detail_bowden_fill(action, gates ? gates->get_bowden_progress() : -1));
         ui_filament_path_canvas_set_bowden_move_ms(canvas, info.bowden_move_ms);
     }
 

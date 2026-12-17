@@ -1819,6 +1819,8 @@ translations:
   Enable assisted retraction at hub: Enable assisted retraction at hub
   Enable audio feedback: Enable audio feedback
   Enable brush wipe after purging: Enable brush wipe after purging
+  Enable failed: Enable failed
+  Enable it to use its lanes.: Enable it to use its lanes.
   Enable or disable the hub cutter: Enable or disable the hub cutter
   Enable plugin?: Enable plugin?
   Enable purging during tool changes: Enable purging during tool changes
@@ -2229,6 +2231,7 @@ translations:
   Filament stuck in the extruder: Filament stuck in the extruder
   Filament stuck inside the CFS hub: Filament stuck inside the CFS hub
   Filament stuck on the nozzle: Filament stuck on the nozzle
+  Filament system disabled: Filament system disabled
   Filament system found: Filament system found
   Filament system not responding: Filament system not responding
   Filament tracking & label printing: Filament tracking & label printing
@@ -4078,6 +4081,7 @@ translations:
   Preheating and homing...: Preheating and homing...
   Preload: Preload
   Preload failed: Preload failed
+  Preloading: Preloading
   Prepare the toolhead: Prepare the toolhead
   'Prepared': 'Prepared'
   Preparing: Preparing
@@ -4936,6 +4940,7 @@ translations:
   Selecting slot...: Selecting slot...
   Selector: Selector
   Selector Speed: Selector Speed
+  Selector not homed: Selector not homed
   Self-Test: Self-Test
   Send G-code and read the replies: Send G-code and read the replies
   Send Report: Send Report

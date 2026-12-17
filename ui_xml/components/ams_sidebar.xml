@@ -317,6 +317,18 @@
         <bind_state_if_eq subject="ams_sidebar_reset_disabled" state="disabled" ref_value="1"/>
         <event_cb trigger="clicked" callback="ams_sidebar_reset_clicked"/>
       </ui_button>
+      <!-- Enable: a unit switched off at the printer (Happy Hare's MMU ENABLE=0) refuses
+           every lane action until it is switched back on. -->
+      <ui_button name="btn_enable"
+                 variant="primary" icon="power" text="Enable" stacked_subject="ams_actions_stacked" stacked_if_eq="1"
+                 long_mode="dots" icon_hidden_subject="ams_actions_text_only" icon_hidden_if_eq="1">
+        <style name="styles.action_cell"/>
+        <bind_style_if name="styles.action_cell_text" cond="ams_actions_text_only eq 1"/>
+        <bind_style_if name="styles.action_cell_stacked" cond="ams_actions_stacked eq 1"/>
+        <bind_style_if name="styles.action_cell_quarter" cond="ui_is_portrait eq 1 and ui_breakpoint lt 3"/>
+        <bind_flag_if_eq subject="ams_sidebar_enable_shown" flag="hidden" ref_value="0"/>
+        <event_cb trigger="clicked" callback="ams_sidebar_enable_clicked"/>
+      </ui_button>
       <!-- Check Slots (Happy Hare): probe all slot sensors (MMU_CHECK_GATE). Shown only when supported. -->
       <!-- Probing a slot is a physical move - the firmware parks the toolhead
            and unloads/reloads each lane to test its sensor - so a job owning the

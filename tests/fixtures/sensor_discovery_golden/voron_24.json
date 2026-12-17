@@ -425,6 +425,12 @@
       "slicer_tool_map",
       "toolchange_purge_volume",
       "leds",
+      "gate_remaining_weight",
+      "gate_initial_weight",
+      "drying",
+      "enabled",
+      "is_homed",
+      "next_tool",
       "homing"
     ],
     "motion_report": [

@@ -1717,6 +1717,8 @@
   <translation tag="Enable assisted retraction at hub" nl="Ondersteunde retractie bij hub inschakelen"/>
   <translation tag="Enable audio feedback" nl="Geluidsfeedback inschakelen"/>
   <translation tag="Enable brush wipe after purging" nl="Borstelreiniging na purgen inschakelen"/>
+  <translation tag="Enable failed" nl="Inschakelen mislukt"/>
+  <translation tag="Enable it to use its lanes." nl="Schakel het in om de banen te gebruiken."/>
   <translation tag="Enable or disable the hub cutter" nl="Hub-snijder in- of uitschakelen"/>
   <translation tag="Enable plugin?" nl="Plug-in inschakelen?"/>
   <translation tag="Enable purging during tool changes" nl="Purgen tijdens toolwissels inschakelen"/>
@@ -2123,6 +2125,7 @@
   <translation tag="Filament stuck in the extruder" nl="Filament vast in de extruder"/>
   <translation tag="Filament stuck inside the CFS hub" nl="Filament vast in de CFS-hub"/>
   <translation tag="Filament stuck on the nozzle" nl="Filament vast aan de nozzle"/>
+  <translation tag="Filament system disabled" nl="Filamentsysteem uitgeschakeld"/>
   <translation tag="Filament system found" nl="Filamentsysteem gevonden"/>
   <translation tag="Filament system not responding" nl="Filamentsysteem reageert niet"/>
   <translation tag="Filament tracking &amp; label printing" nl="Filament bijhouden &amp; labels printen"/>
@@ -3953,6 +3956,7 @@
   <translation tag="Preheating and homing..." nl="Voorverwarmen en homen..."/>
   <translation tag="Preload" nl="Voorladen"/>
   <translation tag="Preload failed" nl="Voorladen mislukt"/>
+  <translation tag="Preloading" nl="Voorladen"/>
   <translation tag="Prepare the toolhead" nl="Printkop voorbereiden"/>
   <translation tag="Prepared" nl="Voorbereid"/>
   <translation tag="Preparing" nl="Voorbereiden"/>
@@ -4804,6 +4808,7 @@
   <translation tag="Selecting slot..." nl="Slot selecteren..."/>
   <translation tag="Selector" nl="Selector"/>
   <translation tag="Selector Speed" nl="Selectorsnelheid"/>
+  <translation tag="Selector not homed" nl="Selector niet gehomed"/>
   <translation tag="Self-Test" nl="Zelftest"/>
   <translation tag="Send G-code and read the replies" nl="G-code sturen en antwoorden lezen"/>
   <translation tag="Send Report" nl="Rapport versturen"/>

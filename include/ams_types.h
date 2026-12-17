@@ -375,7 +375,8 @@ enum class AmsAction {
     PAUSED = 8,      ///< Operation paused (requires attention)
     ERROR = 9,       ///< Error state
     CUTTING = 10,    ///< Cutting filament before retraction (modern AMS)
-    PURGING = 11     ///< Purging old filament color after load
+    PURGING = 11,    ///< Purging old filament color after load
+    PRELOADING = 12  ///< Feeding a spool just inserted into its gate, short of the path
 };
 
 /**
@@ -408,6 +409,7 @@ inline bool ams_action_is_busy(AmsAction action) {
     case AmsAction::FORMING_TIP:
     case AmsAction::PURGING:
     case AmsAction::SELECTING:
+    case AmsAction::PRELOADING:
         return true;
     default:
         return false;
@@ -496,6 +498,8 @@ inline const char* ams_action_to_string(AmsAction action) {
         return "Error";
     case AmsAction::PURGING:
         return "Purging";
+    case AmsAction::PRELOADING:
+        return "Preloading";
     default:
         return "Unknown";
     }
@@ -584,6 +588,7 @@ inline AmsAction ams_action_from_string(std::string_view action_str,
         {"heating", AmsAction::HEATING},
         {"checking", AmsAction::CHECKING},
         {"purging", AmsAction::PURGING},
+        {"preload", AmsAction::PRELOADING},
         {"paused", AmsAction::PAUSED},
         {"error", AmsAction::ERROR},
     };
@@ -812,43 +817,31 @@ inline const char* path_segment_to_string(PathSegment segment) {
 /**
  * @brief Convert Happy Hare filament_pos to unified PathSegment
  *
- * Happy Hare filament_pos values:
- *   0 = unloaded (at spool)
- *   1 = homed at gate
- *   2 = in gate
- *   3 = in bowden
- *   4 = end of bowden
- *   5 = homed at extruder
- *   6 = extruder entry
- *   7 = in extruder
- *   8 = fully loaded
+ * Happy Hare's filament_pos (mmu_constants.py, the same scale in v3 and v4), and
+ * the furthest sensor of the path each one has read:
+ *   -1 unknown                                    NONE
+ *    0 unloaded, parked in its gate               SPOOL
+ *    1 homed at the gate or MMU exit sensor       OUTPUT (the unit's exit sensor)
+ *    2 start of bowden, 3 in bowden, 4 end        OUTPUT
+ *    5 homed at the extruder entry sensor         TOOLHEAD
+ *    6 at the extruder gears, 7 past them         TOOLHEAD
+ *    8 homed at the toolhead sensor               TOOLHEAD
+ *    9 in the extruder past the toolhead sensor   TOOLHEAD
+ *   10 loaded, homed to the nozzle                NOZZLE
  *
- * @param filament_pos Happy Hare filament_pos value
- * @return Corresponding PathSegment
+ * A path fills each span once the sensor at its far end reads filament, so the
+ * bowden fills only at TOOLHEAD; bowden_progress moves the tip inside it.
  */
 inline PathSegment path_segment_from_happy_hare_pos(int filament_pos) {
-    switch (filament_pos) {
-    case 0:
+    if (filament_pos == 0)
         return PathSegment::SPOOL;
-    case 1:
-    case 2:
-        return PathSegment::PREP; // Gate area
-    case 3:
-        return PathSegment::LANE; // Moving through
-    case 4:
-        return PathSegment::HUB; // At selector
-    case 5:
-        return PathSegment::OUTPUT; // In bowden
-    case 6:
-        return PathSegment::TOOLHEAD; // At extruder
-    case 7:
-    case 8:
-    case 9: // v4: in-nozzle positions
-    case 10:
-        return PathSegment::NOZZLE; // Loaded
-    default:
-        return PathSegment::NONE;
-    }
+    if (filament_pos >= 1 && filament_pos <= 4)
+        return PathSegment::OUTPUT;
+    if (filament_pos >= 5 && filament_pos <= 9)
+        return PathSegment::TOOLHEAD;
+    if (filament_pos == 10)
+        return PathSegment::NOZZLE;
+    return PathSegment::NONE;
 }
 
 /**
@@ -1769,6 +1762,20 @@ struct AmsSystemInfo {
     /// unknown). Paces the path's simulated filament tip.
     int bowden_move_ms = -1;
 
+    /// How much of the bowden holds filament while a load or unload crosses it: counts
+    /// up on a load, down on an unload. nullopt outside that move, or where the backend
+    /// measures neither the move nor the bowden's length.
+    struct BowdenTravel {
+        int filled_mm = 0;
+        int length_mm = 0;
+    };
+    std::optional<BowdenTravel> bowden_travel;
+
+    /// Whether the selector knows where it stands (Happy Hare `is_homed`). nullopt where
+    /// the backend reports no such thing. An unhomed selector homes before its next gate
+    /// change.
+    std::optional<bool> selector_homed;
+
     /// Whether a toolhead is on the carriage. UNKNOWN on machines without one,
     /// which is every backend except the toolchanger-capable ones — they are
     /// unaffected by this field. See MountState (#1229).
@@ -1777,6 +1784,9 @@ struct AmsSystemInfo {
     int mounted_tool = -1;
 
     int pending_target_slot = -1; ///< Target slot during tool change (-1=none)
+    /// The tool that change is loading, where the firmware names it (-1 = not named:
+    /// the target slot's mapped tool stands in).
+    int pending_target_tool = -1;
     /// Current tool change number: 0-based index, -1 = none yet. Backends
     /// normalize their firmware's own counter into this form (AFC publishes a
     /// 1-based "changes started" count; Happy Hare a completed-change count);

@@ -1121,6 +1121,15 @@ class AmsState {
     lv_subject_t* get_toolchange_text_subject() {
         return &toolchange_text_;
     }
+    /// The tool ("T3") a change under way is loading: the one the firmware names, else the
+    /// target lane's mapped tool; "" when none.
+    lv_subject_t* get_toolchange_next_text_subject() {
+        return &toolchange_next_text_;
+    }
+    /// That lane's color (0xRRGGBB).
+    lv_subject_t* get_toolchange_next_color_subject() {
+        return &toolchange_next_color_;
+    }
     lv_subject_t* get_ams_current_toolchange_subject() {
         return &ams_current_toolchange_;
     }
@@ -1346,6 +1355,12 @@ class AmsState {
      */
     lv_subject_t* get_path_lane_motion_subject() {
         return &path_lane_motion_;
+    }
+
+    /// The firmware's bowden progress (IGateSelector::get_bowden_progress()): 0-100 share of
+    /// the bowden holding filament during a bowden move, -1 otherwise.
+    lv_subject_t* get_path_bowden_progress_subject() {
+        return &path_bowden_progress_;
     }
 
     /// The first lane of @p info that moves on its own, as `global_index * 3 + LaneMotion`; -1
@@ -2771,6 +2786,10 @@ class AmsState {
     /// observer can rerun the action-detail derivation without re-querying the
     /// backend). Updated from sync_from_backend() and set_action_detail().
     std::string last_operation_detail_;
+    /// The backend refused commands through unit_link_refusal() at the last sync.
+    bool last_unit_refused_ = false;
+    std::optional<bool> last_selector_homed_;
+    std::optional<AmsSystemInfo::BowdenTravel> last_bowden_travel_;
 
     /// fault_cause()'s held answer; cleared when the fault does.
     std::string fault_cause_;
@@ -2992,8 +3011,12 @@ class AmsState {
     helix::Subject ams_number_of_toolchanges_{}; // Total expected toolchanges
     helix::Subject toolchange_text_{};           // "2 / 5" formatted display
     char toolchange_text_buf_[32]{};
-    helix::Subject ams_next_load_spool_{}; // Spoolman id the next load takes, 0 for none
-    helix::Subject ams_next_load_text_{};  // "Next load: #12 PLA (4:32)"
+    // The lane the change under way is loading (pending_target_slot): its tool and color.
+    helix::Subject toolchange_next_text_{}; // "T3", "" when no tool is named or mapped
+    char toolchange_next_text_buf_[16]{};
+    helix::Subject toolchange_next_color_{}; // 0xRRGGBB
+    helix::Subject ams_next_load_spool_{};   // Spoolman id the next load takes, 0 for none
+    helix::Subject ams_next_load_text_{};    // "Next load: #12 PLA (4:32)"
     // Translated, with a Spoolman material: ru "Следующая загрузка: #12345 PLA+ Silk
     // (14:59)" is 61 bytes.
     char ams_next_load_text_buf_[96]{};
@@ -3006,6 +3029,7 @@ class AmsState {
     helix::Subject path_topology_{};
     helix::Subject path_filament_segment_{};
     helix::Subject path_lane_motion_{};
+    helix::Subject path_bowden_progress_{};
 
     // Dryer subjects (for AMS systems with integrated drying)
     helix::Subject dryer_supported_{};

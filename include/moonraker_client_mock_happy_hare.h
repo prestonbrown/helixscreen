@@ -42,7 +42,9 @@ struct HappyHareStep {
     int filament_pos = 0;
     int gate = -1;
     int tool = -1;
-    int emptied_gate = -1; ///< MMU_EJECT: the gate that reads empty from this step on
+    int emptied_gate = -1;    ///< MMU_EJECT: the gate that reads empty from this step on
+    int bowden_progress = -1; ///< Share of the bowden holding filament mid bowden move, else -1
+    int next_tool = -1;       ///< T<n>: the tool the change is loading, until its last step
 };
 
 /// What a command did.
@@ -83,7 +85,8 @@ class HappyHareSim {
     [[nodiscard]] nlohmann::json status() const;
     /// The live mmu_machine object (happy_hare_version and unit_0).
     [[nodiscard]] nlohmann::json machine_status() const;
-    /// save_variables' `variables`: the statistics and counters Happy Hare persists.
+    /// save_variables' `variables`: the statistics and counters Happy Hare persists,
+    /// and each unit's calibrated bowden lengths.
     [[nodiscard]] nlohmann::json save_variables() const;
     /// The configfile.settings sections a v4 install declares.
     [[nodiscard]] nlohmann::json config_sections() const;
@@ -103,9 +106,26 @@ class HappyHareSim {
     /// The print's starting tool, selected and loaded in one go, the way a print's
     /// first T<n> leaves the MMU before the status reaches the screen.
     void load_tool_now(int tool);
+    /// A print starts with @p total_toolchanges expected (the slicer's count, the first
+    /// tool's load among them): the loaded tool, if any, is change 1.
+    void begin_print(int total_toolchanges);
+    /// The tool a print changes to next: the first after the current one whose gate holds
+    /// filament, -1 when no other does.
+    [[nodiscard]] int next_print_tool() const;
     /// @p gate ran out at its entry sensor mid print with no alternative gate: the print
     /// pauses locked with Happy Hare 4.2's reason, the gate selected and reading empty.
     void prep_runout(int gate);
+    /// HELIX_MOCK_HH_DISABLED / HELIX_MOCK_HH_UNHOMED: the MMU starts switched off, or
+    /// with its selector not homed.
+    void set_enabled(bool enabled) {
+        enabled_ = enabled;
+    }
+    void set_homed(bool homed) {
+        homed_ = homed;
+    }
+    /// HELIX_MOCK_HH_FILAMENT_POS: filament from @p gate standing at Happy Hare's
+    /// @p filament_pos, as an interrupted load leaves it.
+    void place_filament(int gate, int filament_pos);
     /// A drying cycle started without HelixScreen seeing its command: from another
     /// client's console or a macro before HelixScreen connected. Nothing is printed;
     /// drying_state shows every gate drying, as Happy Hare's status does.
@@ -164,6 +184,12 @@ class HappyHareSim {
     std::string print_state_ = "idle";
     std::string reason_for_pause_;
     bool endless_spool_enabled_ = true;
+    bool enabled_ = true; ///< MMU ENABLE=0 turns it off; every other command is refused then
+    bool homed_ = true;   ///< is_homed: MMU_MOTORS_OFF loses the selector's position
+    int bowden_progress_ = -1;
+    int next_tool_ = -1;
+    int num_toolchanges_ = 0;
+    int total_toolchanges_ = -1; ///< -1: the slicer named none (published as null)
     bool sync_feedback_enabled_ = true;
     bool flowguard_enabled_ = true; ///< MMU_FLOWGUARD ENABLE=
     /// MMU_GATE_MAP NEXT_SPOOLID=: the spool the next load takes, -1 none, and

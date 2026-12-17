@@ -379,6 +379,35 @@ std::vector<MachineUnit> read_machine_units(const nlohmann::json& settings,
     return units;
 }
 
+std::vector<float> read_bowden_lengths(const nlohmann::json& variables,
+                                       const std::vector<MachineUnit>& units) {
+    const auto lengths_of = [&](const std::string& key) {
+        std::vector<float> out;
+        if (const auto* list = find_member(variables, key); list && list->is_array()) {
+            for (const auto& v : *list) {
+                const auto mm = read_config_number(&v);
+                out.push_back(mm && *mm >= 0.0F ? *mm : -1.0F);
+            }
+        }
+        return out;
+    };
+    std::vector<float> out;
+    for (const MachineUnit& unit : units) {
+        if (unit.name.empty() || unit.first_gate < 0) {
+            continue;
+        }
+        const std::vector<float> own = lengths_of("mmu_" + unit.name + "_bowden_lengths");
+        for (size_t g = 0; g < own.size() && static_cast<int>(g) < unit.num_gates; ++g) {
+            const size_t global = static_cast<size_t>(unit.first_gate) + g;
+            if (out.size() <= global) {
+                out.resize(global + 1, -1.0F);
+            }
+            out[global] = own[g];
+        }
+    }
+    return out.empty() ? lengths_of("mmu_calibration_bowden_lengths") : out;
+}
+
 bool unit_supports(const MachineUnit& unit, UnitFeature feature, bool v4) {
     const std::string& sel = unit.selector_type;
     const bool type_b = sel == "VirtualSelector";
@@ -751,6 +780,9 @@ MmuCoreDelta parse_core(const nlohmann::json& mmu) {
         d.bowden_progress = std::clamp(*progress, -1, 100);
     }
     d.has_bypass = ams::read_field<bool>(mmu, "has_bypass");
+    d.enabled = ams::read_field<bool>(mmu, "enabled");
+    d.is_homed = ams::read_field<bool>(mmu, "is_homed");
+    d.next_tool = ams::read_integer_field(mmu, "next_tool");
     return d;
 }
 

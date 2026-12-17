@@ -41,6 +41,13 @@ struct MmuCoreDelta {
     std::optional<int> filament_pos;
     std::optional<int> bowden_progress; ///< clamped to [-1, 100]
     std::optional<bool> has_bypass;
+    /// `enabled`: false after MMU ENABLE=0, when Happy Hare refuses every MMU command.
+    std::optional<bool> enabled;
+    /// `is_homed`: every unit's selector knows its position. A unit without a
+    /// moving selector always reads homed.
+    std::optional<bool> is_homed;
+    /// `next_tool`: the tool the change under way is loading, -1 between changes.
+    std::optional<int> next_tool;
 };
 
 /// How many gates there are and how they split across units.
@@ -409,6 +416,12 @@ enum class UnitObjectKind { Heater, EnvironmentSensor };
 /// hand-written settings carry numeric strings.
 [[nodiscard]] std::optional<float> read_config_number(const nlohmann::json* v);
 
+/// Each gate's calibrated bowden length in mm, in global gate order, from
+/// save_variables' `variables`; -1 for a gate not calibrated or not saved. v4 keeps
+/// one list per unit, `mmu_<unit>_bowden_lengths`, indexed by the unit's own gates;
+/// v3 one list, `mmu_calibration_bowden_lengths`. Empty when neither is saved.
+[[nodiscard]] std::vector<float> read_bowden_lengths(const nlohmann::json& variables,
+                                                     const std::vector<MachineUnit>& units);
 #if HELIX_HAS_TOOL_MAP_EDITOR
 /// A configfile integer list: Klipper reports a parsed intlist as an array,
 /// and hand-written settings carry "0,1,2". Empty when absent or malformed.

@@ -1765,6 +1765,8 @@
   <translation tag="Enable assisted retraction at hub" ru="Включить ретракцию с поддержкой на хабе"/>
   <translation tag="Enable audio feedback" ru="Включить звуковую обратную связь"/>
   <translation tag="Enable brush wipe after purging" ru="Включить очистку щёткой после прочистки"/>
+  <translation tag="Enable failed" ru="Не удалось включить"/>
+  <translation tag="Enable it to use its lanes." ru="Включите её, чтобы использовать каналы."/>
   <translation tag="Enable or disable the hub cutter" ru="Включить или выключить резак хаба"/>
   <translation tag="Enable plugin?" ru="Включить плагин?"/>
   <translation tag="Enable purging during tool changes" ru="Включить прочистку при смене инструмента"/>
@@ -2171,6 +2173,7 @@
   <translation tag="Filament stuck in the extruder" ru="Филамент застрял в экструдере"/>
   <translation tag="Filament stuck inside the CFS hub" ru="Филамент застрял внутри хаба CFS"/>
   <translation tag="Filament stuck on the nozzle" ru="Филамент налип на сопло"/>
+  <translation tag="Filament system disabled" ru="Система филамента отключена"/>
   <translation tag="Filament system found" ru="Найдена система филамента"/>
   <translation tag="Filament system not responding" ru="Система филамента не отвечает"/>
   <translation tag="Filament tracking &amp; label printing" ru="Учёт филамента и печать этикеток"/>
@@ -4010,6 +4013,7 @@
   <translation tag="Preheating and homing..." ru="Преднагрев и парковка осей..."/>
   <translation tag="Preload" ru="Предзагрузка"/>
   <translation tag="Preload failed" ru="Ошибка предварительной загрузки"/>
+  <translation tag="Preloading" ru="Предзагрузка"/>
   <translation tag="Prepare the toolhead" ru="Подготовьте головку"/>
   <translation tag="Prepared" ru="Готово"/>
   <translation tag="Preparing" ru="Подготовка"/>
@@ -4867,6 +4871,7 @@
   <translation tag="Selecting slot..." ru="Выбор слота..."/>
   <translation tag="Selector" ru="Селектор"/>
   <translation tag="Selector Speed" ru="Скорость селектора"/>
+  <translation tag="Selector not homed" ru="Селектор не запаркован"/>
   <translation tag="Self-Test" ru="Самотестирование"/>
   <translation tag="Send G-code and read the replies" ru="Отправка G-code и чтение ответов"/>
   <translation tag="Send Report" ru="Отправить отчёт"/>

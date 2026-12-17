@@ -4345,6 +4345,10 @@ A caller spells out what a backend without the interface means: the sidebar's bu
 - `IGateSelector` (`include/ams_gate_selector.h`) -- Selector moves and gate probes, preload,
   `recover_with_state()`, the sidebar's `reset_button_label()` (Happy Hare: `"Home"`) and
   `get_bowden_progress()`.
+- `IUnitLink` (`include/ams_unit_link.h`) -- A unit that refuses every action for now: `link_refusal()`,
+  read through `unit_link_refusal()`, greys every lane action and names why in the sidebar's hint under them.
+  `unit_enable_offered()` / `enable_unit()` put the sidebar's **Enable** in Check Slots' cell when the user
+  can switch it back on. The AD5X IFS (unit offline) and Happy Hare (`MMU ENABLE=0`) implement it.
 - `ILaneRecovery` (`include/ams_lane_recovery.h`) -- `recover_lane_position()`, the physical retract
   of a stranded lane, and the two questions that decide whether to offer it. AFC implements it.
 - `IFeederControl` (`include/ams_feeder_control.h`) -- The frame-side gripper that holds the filament:

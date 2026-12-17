@@ -17,6 +17,7 @@
 #include "ams_bypass_policy.h"
 #include "ams_dryer.h"
 #include "ams_feeder_control.h"
+#include "ams_gate_selector.h"
 #include "ams_lane_empty_settle.h"
 #include "ams_lane_faults.h"
 #include "ams_lane_nouns.h"
@@ -26,8 +27,10 @@
 #include "ams_runout_grace.h"
 #include "ams_standing_fault.h"
 #include "ams_state_internal.h"
+#include "ams_status_line.h"
 #include "ams_step_model.h"
 #include "ams_tool_topology.h"
+#include "ams_unit_link.h"
 #include "app_globals.h"
 #include "color_utils.h"
 #include "connection_state.h"
@@ -516,10 +519,13 @@ void AmsState::reset_backend_subjects() {
     lv_subject_set_int(&ams_current_toolchange_, -1);
     lv_subject_set_int(&ams_number_of_toolchanges_, 0);
     lv_subject_set_string(&toolchange_text_, "");
+    lv_subject_set_string(&toolchange_next_text_, "");
+    lv_subject_set_int(&toolchange_next_color_, static_cast<int>(kNoFilamentPaint));
 
     lv_subject_set_int(&path_topology_, static_cast<int>(PathTopology::HUB));
     lv_subject_set_int(&path_filament_segment_, static_cast<int>(PathSegment::NONE));
     lv_subject_set_int(&path_lane_motion_, -1);
+    lv_subject_set_int(&path_bowden_progress_, -1);
 
     lv_subject_set_int(&all_units_disconnected_, 0);
     lv_subject_set_int(&viewed_unit_disconnected_, 0);
@@ -657,6 +663,9 @@ void AmsState::sync_from_backend() {
     // Cache the backend-supplied operation_detail so the print-state observer
     // can recompute the displayed string later without re-querying the backend.
     last_operation_detail_ = info.operation_detail;
+    last_unit_refused_ = !unit_link_refusal(*backend).success();
+    last_selector_homed_ = info.selector_homed;
+    last_bowden_travel_ = info.bowden_travel;
     recompute_action_detail();
 
     int new_topology = static_cast<int>(backend->get_topology());
@@ -664,6 +673,8 @@ void AmsState::sync_from_backend() {
     int new_filament_seg = static_cast<int>(backend->get_filament_segment());
     lv_subject_set_int(&path_filament_segment_, new_filament_seg);
     lv_subject_set_int(&path_lane_motion_, path_lane_motion_value(info));
+    const IGateSelector* const gates = backend->as<IGateSelector>();
+    set_int_if_changed(&path_bowden_progress_, gates ? gates->get_bowden_progress() : -1);
 
     // Update per-slot subjects, only firing when values actually change
     bool any_slot_changed = false;
@@ -868,6 +879,18 @@ void AmsState::sync_system_subjects(const AmsSystemInfo& info) {
     }
     lv_subject_set_int(&pending_target_slot_, info.pending_target_slot);
     lv_subject_set_int(&ams_current_tool_, info.current_tool);
+
+    const SlotInfo* next =
+        info.pending_target_slot >= 0 ? info.get_slot_global(info.pending_target_slot) : nullptr;
+    const int tool = info.pending_target_tool >= 0 ? info.pending_target_tool
+                     : next                        ? next->mapped_tool
+                                                   : -1;
+    const std::string next_tool = next ? helix::ui::tool_label(tool) : std::string();
+    if (next_tool != lv_subject_get_string(&toolchange_next_text_)) {
+        lv_subject_set_string(&toolchange_next_text_, next_tool.c_str());
+    }
+    set_int_if_changed(&toolchange_next_color_,
+                       static_cast<int>(next ? next->color_rgb : kNoFilamentPaint));
 }
 
 std::string AmsState::nozzle_heat_blocked_reason() const {
@@ -1944,6 +1967,7 @@ void AmsState::set_action_detail(const std::string& detail) {
     (void)lv_tr("Selecting"); (void)lv_tr("Resetting"); (void)lv_tr("Forming Tip");
     (void)lv_tr("Heating"); (void)lv_tr("Checking"); (void)lv_tr("Paused");
     (void)lv_tr("Error"); (void)lv_tr("Cutting"); (void)lv_tr("Purging");
+    (void)lv_tr("Preloading");
     // SlotStatus values
     (void)lv_tr("Empty"); (void)lv_tr("Available"); (void)lv_tr("Loaded");
     (void)lv_tr("From Buffer"); (void)lv_tr("Blocked"); (void)lv_tr("Unknown");
@@ -2046,6 +2070,7 @@ void AmsState::recompute_action_detail() {
     // the AmsAction strings are user-visible — translate at this UI binding
     // site, not in ams_action_to_string() which is also used for logs.
     const char* new_detail = "";
+    std::string composed;
     if (!last_narration_label_.empty()) {
         // Live toolchange narration phase ("Brush nozzle") — finer-grained than
         // the AmsAction enum; wins until the operation ends (IDLE clears it).
@@ -2061,6 +2086,9 @@ void AmsState::recompute_action_detail() {
         new_detail = lv_tr(last_operation_detail_.c_str());
     } else if (action != AmsAction::IDLE) {
         new_detail = lv_tr(ams_action_to_string(action));
+    } else if (composed = helix::idle_system_note(last_unit_refused_, last_selector_homed_);
+               !composed.empty()) {
+        new_detail = composed.c_str();
     } else {
         // RAW_PRINT_STATE_OK: a label for what the printer reports. A
         // "Preparing" arm would read better during a pre-print block, but there
@@ -2079,6 +2107,11 @@ void AmsState::recompute_action_detail() {
             new_detail = lv_tr("Idle");
             break;
         }
+    }
+    // A bowden move adds how far the filament has come to whatever names the move.
+    if (last_bowden_travel_ && action != AmsAction::IDLE && action != AmsAction::ERROR) {
+        composed = helix::with_bowden_travel(std::string(new_detail), last_bowden_travel_);
+        new_detail = composed.c_str();
     }
 
     // sizeof(action_detail_buf_) - 1 leaves room for the NUL lv_subject_set_string

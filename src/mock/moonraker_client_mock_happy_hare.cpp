@@ -13,6 +13,7 @@
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
+#include "runtime_config.h"
 
 #include <spdlog/spdlog.h>
 
@@ -55,6 +56,7 @@ constexpr int kNumSampleSpools = sizeof(kSampleSpools) / sizeof(kSampleSpools[0]
 constexpr int kMaxGates = 16;
 constexpr const char* kVersion = "4.2.0";
 constexpr const char* kUnitName = "unit0";
+constexpr double kBowdenLengthMm = 550.0; ///< every gate's calibrated bowden length
 constexpr const char* kBufferName = "buffer0";
 /// How long a NEXT_SPOOLID stays pending on 4.3 before Happy Hare drops it.
 constexpr double kPendingSpoolSeconds = 300.0;
@@ -180,6 +182,15 @@ void HappyHareSim::prep_runout(int gate) {
                                     tool_, gate, gate);
 }
 
+void HappyHareSim::place_filament(int gate, int filament_pos) {
+    if (gate < 0 || gate >= static_cast<int>(gates_.size()) || filament_pos < kPosUnloaded ||
+        filament_pos > kPosLoaded)
+        return;
+    gate_ = gate;
+    tool_ = tool_for_gate(gate);
+    filament_pos_ = filament_pos;
+}
+
 int HappyHareSim::gate_for_tool(int tool) const {
     return tool >= 0 && tool < static_cast<int>(ttg_map_.size()) ? ttg_map_[tool] : -1;
 }
@@ -275,11 +286,12 @@ json HappyHareSim::status() const {
                                                            : "Unknown";
     const bool feeding = filament_pos_ == kPosLoaded;
     json out = {
-        {"enabled", true},
+        {"enabled", enabled_},
         {"num_units", 1},
         {"num_gates", static_cast<int>(n)},
         {"unit", 0},
-        {"is_homed", true},
+        {"is_homed", homed_},
+        {"next_tool", next_tool_},
         {"print_state", print_state_},
         {"reason_for_pause", reason_for_pause_},
         {"gate", gate_},
@@ -287,10 +299,12 @@ json HappyHareSim::status() const {
         {"filament", filament},
         {"filament_pos", filament_pos_},
         {"action", action_},
-        {"bowden_progress", -1},
+        {"bowden_progress", bowden_progress_},
         {"has_bypass", true},
-        {"num_toolchanges", 0},
-        {"slicer_tool_map", {{"total_toolchanges", nullptr}}},
+        {"num_toolchanges", num_toolchanges_},
+        {"slicer_tool_map",
+         {{"total_toolchanges",
+           total_toolchanges_ >= 0 ? nlohmann::json(total_toolchanges_) : nlohmann::json()}}},
         {"ttg_map", ttg_map_},
         {"endless_spool_groups", endless_spool_groups_},
         {"endless_spool_enabled", endless_spool_enabled_},
@@ -423,6 +437,8 @@ json HappyHareSim::save_variables() const {
             {"unload_failures", 0},
             {"quality", q}};
     }
+    vars[std::string("mmu_") + kUnitName + "_bowden_lengths"] =
+        std::vector<double>(gates_.size(), kBowdenLengthMm);
     return vars;
 }
 
@@ -495,19 +511,27 @@ json HappyHareSim::config_sections() const {
 }
 
 void HappyHareSim::append_unload(std::vector<HappyHareStep>& steps) const {
-    for (const auto& [action, pos] : {std::pair<const char*, int>{"Forming Tip", kPosLoaded},
-                                      {"Unloading", 7},
-                                      {"Unloading", 3},
-                                      {"Unloading", 1},
-                                      {"Unloading", kPosUnloaded}}) {
-        steps.push_back({action, pos, gate_, tool_});
+    // filament_pos and bowden_progress per step: Happy Hare counts the bowden's share
+    // down as an unload empties it.
+    struct Step {
+        const char* action;
+        int pos;
+        int bowden;
+    };
+    for (const Step& st : {Step{"Forming Tip", kPosLoaded, -1},
+                           {"Unloading", 7, -1},
+                           {"Unloading", 3, 50},
+                           {"Unloading", 1, -1},
+                           {"Unloading", kPosUnloaded, -1}}) {
+        steps.push_back({st.action, st.pos, gate_, tool_, -1, st.bowden});
     }
 }
 
 void HappyHareSim::append_load(std::vector<HappyHareStep>& steps, int gate, int tool) const {
     steps.push_back({"Selecting", kPosUnloaded, gate, tool});
-    for (int pos : {1, 3, 5, 7, kPosLoaded}) {
-        steps.push_back({"Loading", pos, gate, tool});
+    for (const auto& [pos, bowden] :
+         {std::pair<int, int>{1, -1}, {3, 40}, {3, 80}, {5, -1}, {7, -1}, {kPosLoaded, -1}}) {
+        steps.push_back({"Loading", pos, gate, tool, -1, bowden});
     }
 }
 
@@ -525,6 +549,12 @@ HappyHareReply HappyHareSim::move(std::vector<HappyHareStep> steps) {
 void HappyHareSim::apply(const HappyHareStep& step, bool last) {
     action_ = step.action;
     filament_pos_ = step.filament_pos;
+    bowden_progress_ = step.bowden_progress;
+    // Happy Hare counts a change once it completes.
+    if (last && next_tool_ >= 0) {
+        ++num_toolchanges_;
+    }
+    next_tool_ = step.next_tool;
     gate_ = step.gate;
     tool_ = step.tool;
     if (step.emptied_gate >= 0 && step.emptied_gate < static_cast<int>(gates_.size())) {
@@ -551,6 +581,24 @@ void HappyHareSim::load_tool_now(int tool) {
     tool_ = tool;
     filament_pos_ = kPosLoaded;
     action_ = "Idle";
+}
+
+void HappyHareSim::begin_print(int total_toolchanges) {
+    total_toolchanges_ = total_toolchanges;
+    num_toolchanges_ = tool_ >= 0 && filament_pos_ == kPosLoaded ? 1 : 0;
+}
+
+int HappyHareSim::next_print_tool() const {
+    const int tools = static_cast<int>(ttg_map_.size());
+    for (int i = 1; i < tools; ++i) {
+        const int tool = (std::max(tool_, 0) + i) % tools;
+        const int gate = gate_for_tool(tool);
+        if (gate >= 0 && gate < static_cast<int>(gates_.size()) &&
+            gates_[static_cast<size_t>(gate)].status != 0) {
+            return tool;
+        }
+    }
+    return -1;
 }
 
 HappyHareReply HappyHareSim::gate_map(const std::string& gcode) {
@@ -699,6 +747,25 @@ HappyHareReply HappyHareSim::command(const std::string& gcode) {
     if (moves && busy_) {
         return refuse("MMU is busy");
     }
+    const bool tool_change = cmd.size() >= 2 && cmd[0] == 'T' &&
+                             cmd.find_first_not_of("0123456789", 1) == std::string::npos;
+    if (cmd == "MMU") {
+        if (const auto enable = int_param(gcode, "ENABLE")) {
+            enabled_ = *enable != 0;
+            // Disabling turns the motors off, and the selector loses its position.
+            if (!enabled_) {
+                homed_ = false;
+            }
+        }
+        return done();
+    }
+    if (!enabled_ && (tool_change || cmd.rfind("MMU_", 0) == 0)) {
+        return refuse("Operation not possible. MMU is disabled. Please use MMU ENABLE=1 to use");
+    }
+    if (cmd == "MMU_MOTORS_OFF") {
+        homed_ = false;
+        return done();
+    }
 
     if (cmd.size() >= 2 && cmd[0] == 'T' &&
         cmd.find_first_not_of("0123456789", 1) == std::string::npos) {
@@ -718,6 +785,10 @@ HappyHareReply HappyHareSim::command(const std::string& gcode) {
             append_unload(steps);
         }
         append_load(steps, gate, *tool);
+        // Happy Hare names the tool it is changing to until the change completes.
+        for (size_t i = 0; i + 1 < steps.size(); ++i) {
+            steps[i].next_tool = *tool;
+        }
         return move(std::move(steps));
     }
     if (cmd == "MMU_LOAD") {
@@ -787,6 +858,7 @@ HappyHareReply HappyHareSim::command(const std::string& gcode) {
         if (loaded()) {
             return refuse("Unload before homing the selector");
         }
+        homed_ = true;
         return move(
             {{"Homing", kPosUnloaded, gate_, tool_}, {"Idle", kPosUnloaded, 0, tool_for_gate(0)}});
     }
@@ -941,6 +1013,18 @@ void MoonrakerClientMock::Impl::init_happy_hare(int gates) {
                                        v[1] > 0 ? static_cast<int>(v[1]) : 240,
                                        v[2] > 0 ? v[2] : 25.0f);
     }
+    if (const char* v = std::getenv("HELIX_MOCK_HH_DISABLED"); v && std::string(v) == "1") {
+        hh_sim_->set_enabled(false);
+        hh_sim_->set_homed(false);
+    }
+    if (const char* v = std::getenv("HELIX_MOCK_HH_UNHOMED"); v && std::string(v) == "1") {
+        hh_sim_->set_homed(false);
+    }
+    if (const char* v = std::getenv("HELIX_MOCK_HH_FILAMENT_POS")) {
+        if (const auto pos = helix::text_io::parse_leading<int>(v)) {
+            hh_sim_->place_filament(0, *pos);
+        }
+    }
     // HELIX_MOCK_AMS_FILL's "prepfault" gate: the print paused on its entry sensor's runout.
     if (const char* fill = std::getenv("HELIX_MOCK_AMS_FILL")) {
         std::string_view rest(fill);
@@ -958,6 +1042,30 @@ json MoonrakerClientMock::Impl::happy_hare_mmu_status() const {
     return hh_sim_->status();
 }
 
+json MoonrakerClientMock::Impl::happy_hare_mmu_frame(const json* fields) const {
+    std::lock_guard<std::mutex> lock(hh_mutex_);
+    json full = hh_sim_->status();
+    const json& wanted = fields ? *fields : hh_subscribed_fields_;
+    if (!wanted.is_array()) {
+        return full;
+    }
+    json frame = json::object();
+    for (const auto& field : wanted) {
+        if (!field.is_string()) {
+            continue;
+        }
+        if (auto it = full.find(field.get<std::string>()); it != full.end()) {
+            frame[it.key()] = std::move(*it);
+        }
+    }
+    return frame;
+}
+
+void MoonrakerClientMock::Impl::set_happy_hare_subscribed_fields(const json& fields) {
+    std::lock_guard<std::mutex> lock(hh_mutex_);
+    hh_subscribed_fields_ = fields.is_array() ? fields : json();
+}
+
 json MoonrakerClientMock::Impl::happy_hare_status_json() const {
     if (!is_mock_happy_hare()) {
         return json::object();
@@ -966,6 +1074,14 @@ json MoonrakerClientMock::Impl::happy_hare_status_json() const {
     return {{"mmu", hh_sim_->status()},
             {"mmu_machine", hh_sim_->machine_status()},
             {"save_variables", {{"variables", hh_sim_->save_variables()}}}};
+}
+
+json MoonrakerClientMock::Impl::happy_hare_save_variables() const {
+    if (!is_mock_happy_hare()) {
+        return json::object();
+    }
+    std::lock_guard<std::mutex> lock(hh_mutex_);
+    return hh_sim_->save_variables();
 }
 
 json MoonrakerClientMock::Impl::happy_hare_config_sections() const {
@@ -992,7 +1108,47 @@ void MoonrakerClientMock::Impl::happy_hare_load_tool_now(int tool) {
         std::lock_guard<std::mutex> lock(hh_mutex_);
         hh_sim_->load_tool_now(tool);
     }
-    dispatch_status_update({{"mmu", happy_hare_mmu_status()}});
+    dispatch_status_update({{"mmu", happy_hare_mmu_frame()}});
+}
+
+namespace {
+/// Tool changes the auto print plays after its first tool, evenly through the print.
+constexpr int kHappyHarePrintChanges = 4;
+} // namespace
+
+void MoonrakerClientMock::Impl::happy_hare_begin_print() {
+    hh_print_changes_issued_.store(-1);
+    if (!happy_hare_drives() || !get_runtime_config()->mock_auto_start_print) {
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lock(hh_mutex_);
+        hh_sim_->begin_print(kHappyHarePrintChanges + 1);
+    }
+    hh_print_changes_issued_.store(0);
+    dispatch_status_update({{"mmu", happy_hare_mmu_frame()}});
+}
+
+void MoonrakerClientMock::Impl::service_happy_hare_toolchanges() {
+    const int issued = hh_print_changes_issued_.load();
+    if (issued < 0 || issued >= kHappyHarePrintChanges ||
+        print_progress_.load() < static_cast<double>(issued + 1) / (kHappyHarePrintChanges + 1)) {
+        return;
+    }
+    int tool = -1;
+    {
+        std::lock_guard<std::mutex> lock(hh_mutex_);
+        if (hh_sim_->busy()) {
+            return;
+        }
+        tool = hh_sim_->next_print_tool();
+    }
+    hh_print_changes_issued_.store(issued + 1);
+    if (tool >= 0) {
+        const std::string command = "T" + std::to_string(tool); // DISPLAY_NUMBERING_OK: G-code
+        hh_print_lifetime_.token().defer("MoonrakerClientMock::happy_hare_print_toolchange",
+                                         [this, command]() { gcode_happy_hare(command); });
+    }
 }
 
 MoonrakerClientMock::Impl::GcodeResult
@@ -1020,7 +1176,7 @@ MoonrakerClientMock::Impl::gcode_happy_hare(const std::string& gcode) {
         dispatch_gcode_response(mock_internal::respond_info_text(message));
     }
     if (reply.steps.empty()) {
-        json frame = {{"mmu", happy_hare_mmu_status()}};
+        json frame = {{"mmu", happy_hare_mmu_frame()}};
         if (gcode.rfind("MMU_STATS", 0) == 0) {
             std::lock_guard<std::mutex> lock(hh_mutex_);
             frame["save_variables"] = {{"variables", hh_sim_->save_variables()}};
@@ -1037,7 +1193,7 @@ MoonrakerClientMock::Impl::gcode_happy_hare(const std::string& gcode) {
             std::lock_guard<std::mutex> lock(hh_mutex_);
             hh_sim_->apply(step, last);
         }
-        dispatch_status_update({{"mmu", happy_hare_mmu_status()}});
+        dispatch_status_update({{"mmu", happy_hare_mmu_frame()}});
     };
     const helix::mock::HappyHareStep final_step = reply.steps.back();
     reply.steps.pop_back();

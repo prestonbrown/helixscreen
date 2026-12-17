@@ -1717,6 +1717,8 @@
   <translation tag="Enable assisted retraction at hub" pt="Habilitar a retração assistida no hub"/>
   <translation tag="Enable audio feedback" pt="Habilitar feedback de áudio"/>
   <translation tag="Enable brush wipe after purging" pt="Habilitar limpeza com escova após a purga"/>
+  <translation tag="Enable failed" pt="Falha ao habilitar"/>
+  <translation tag="Enable it to use its lanes." pt="Habilite-o para usar suas lanes."/>
   <translation tag="Enable or disable the hub cutter" pt="Habilitar ou desabilitar o cortador do hub"/>
   <translation tag="Enable plugin?" pt="Habilitar plugin?"/>
   <translation tag="Enable purging during tool changes" pt="Habilitar a purga durante trocas de ferramenta"/>
@@ -2123,6 +2125,7 @@
   <translation tag="Filament stuck in the extruder" pt="Filamento preso no extrusor"/>
   <translation tag="Filament stuck inside the CFS hub" pt="Filamento preso dentro do hub do CFS"/>
   <translation tag="Filament stuck on the nozzle" pt="Filamento grudado no bico"/>
+  <translation tag="Filament system disabled" pt="Sistema de filamento desabilitado"/>
   <translation tag="Filament system found" pt="Sistema de filamento encontrado"/>
   <translation tag="Filament system not responding" pt="O sistema de filamento não responde"/>
   <translation tag="Filament tracking &amp; label printing" pt="Rastreamento de filamento e impressão de etiquetas"/>
@@ -3953,6 +3956,7 @@
   <translation tag="Preheating and homing..." pt="Pré-aquecendo e fazendo homing..."/>
   <translation tag="Preload" pt="Pré-carregar"/>
   <translation tag="Preload failed" pt="Falha ao pré-carregar"/>
+  <translation tag="Preloading" pt="Pré-carregando"/>
   <translation tag="Prepare the toolhead" pt="Prepare o cabeçote"/>
   <translation tag="Prepared" pt="Preparado"/>
   <translation tag="Preparing" pt="Preparando"/>
@@ -4804,6 +4808,7 @@
   <translation tag="Selecting slot..." pt="Selecionando slot..."/>
   <translation tag="Selector" pt="Seletor"/>
   <translation tag="Selector Speed" pt="Velocidade do seletor"/>
+  <translation tag="Selector not homed" pt="Seletor sem home"/>
   <translation tag="Self-Test" pt="Autoteste"/>
   <translation tag="Send G-code and read the replies" pt="Enviar G-code e ler as respostas"/>
   <translation tag="Send Report" pt="Enviar Relatório"/>

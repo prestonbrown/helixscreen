@@ -12,6 +12,7 @@
 #include "ams_path_sensors.h"
 #include "ams_statistics_source.h"
 #include "ams_subscription_backend.h"
+#include "ams_unit_link.h"
 #include "async_lifetime_guard.h"
 #include "error_event.h"
 #include "filament_slot_override_store.h"
@@ -87,6 +88,7 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
                             public helix::IClogDetectionConfig,
                             public helix::INextSpoolAssign,
                             public helix::IFirmwarePromptDedup,
+                            public helix::IUnitLink,
                             public helix::IPathSensors,
 #if HELIX_HAS_AMS_STATISTICS
                             public helix::IAmsStatistics,
@@ -110,6 +112,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::IFirmwarePromptDedup>()) {
             return static_cast<helix::IFirmwarePromptDedup*>(this);
+        }
+        if (tag == helix::type_tag<helix::IUnitLink>()) {
+            return static_cast<helix::IUnitLink*>(this);
         }
         if (tag == helix::type_tag<helix::INextSpoolAssign>()) {
             return static_cast<helix::INextSpoolAssign*>(this);
@@ -171,6 +176,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     [[nodiscard]] int get_bowden_progress() const override {
         return bowden_progress_;
     }
+
+    // IUnitLink: MMU ENABLE=0 refuses every command until MMU ENABLE=1.
+    [[nodiscard]] AmsError link_refusal() const override;
+    [[nodiscard]] bool unit_enable_offered() const override;
+    AmsError enable_unit() override;
     [[nodiscard]] PathTopology get_topology() const override;
     [[nodiscard]] PathTopology get_unit_topology(int unit_index) const override;
     [[nodiscard]] PathSegment get_filament_segment() const override;
@@ -939,6 +949,15 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     AmsAction firmware_action_ = AmsAction::IDLE;
     /// Each gate's LaneMotion from the action word; caller holds mutex_.
     void refresh_lane_motion_locked();
+    /// system_info_.bowden_travel from bowden_progress_ and the current gate's
+    /// calibrated length; caller holds mutex_.
+    void refresh_bowden_travel_locked();
+    /// printer.mmu.enabled. Atomic: link_refusal() reads it with mutex_ held.
+    std::atomic<bool> mmu_enabled_{true};
+    /// Each gate's calibrated bowden length (mm, -1 unknown), from save_variables
+    /// at connect. Behind mutex_.
+    std::vector<float> bowden_lengths_;
+    int next_tool_ = -1; ///< printer.mmu.next_tool: the change under way, -1 between changes
     std::time_t dry_end_epoch_ = 0; ///< HelixScreen-initiated drying end (epoch s), 0 = none
     /// printer.mmu.drying per unit: the cycle Happy Hare is running, whoever
     /// started it. Empty on a Happy Hare that does not publish it.

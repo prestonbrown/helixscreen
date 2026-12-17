@@ -1823,6 +1823,8 @@ translations:
   Enable assisted retraction at hub: Włącz wspomaganą retrakcję w hubie
   Enable audio feedback: Włącz dźwięki
   Enable brush wipe after purging: Włącz wycieranie szczotką po płukaniu
+  Enable failed: 'Włączenie nieudane'
+  Enable it to use its lanes.: 'Włącz go, aby używać jego torów.'
   Enable or disable the hub cutter: Włącz lub wyłącz obcinak w hubie
   Enable plugin?: Włączyć wtyczkę?
   Enable purging during tool changes: Włącz płukanie przy zmianach narzędzi
@@ -2249,6 +2251,7 @@ translations:
   Filament stuck in the extruder: Filament utknął w ekstruderze
   Filament stuck inside the CFS hub: Filament utknął w hubie CFS
   Filament stuck on the nozzle: Filament przykleił się do dyszy
+  Filament system disabled: 'System filamentu wyłączony'
   Filament system found: 'Znaleziono system filamentu'
   Filament system not responding: "System filamentu nie odpowiada"
   Filament tracking & label printing: Śledzenie filamentu i drukowanie etykiet
@@ -4186,6 +4189,7 @@ translations:
   Preheating and homing...: Podgrzewanie i bazowanie...
   Preload: Wstępne ładowanie
   Preload failed: Wstępne ładowanie nieudane
+  Preloading: 'Wstępne ładowanie'
   Prepare the toolhead: Przygotuj głowicę
   Prepared: Przygotowano
   Preparing: Przygotowanie
@@ -5049,6 +5053,7 @@ translations:
   Selecting slot...: Wybieranie slotu...
   Selector: Selektor
   Selector Speed: Prędkość selektora
+  Selector not homed: 'Selektor nie zbazowany'
   Self-Test: Autotest
   Send G-code and read the replies: Wysyłaj G-code i czytaj odpowiedzi
   Send Report: Wyślij raport

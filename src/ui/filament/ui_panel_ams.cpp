@@ -351,6 +351,10 @@ void AmsPanel::init_subjects() {
     path_lane_motion_observer_ =
         observe<int>(AmsState::instance().get_path_lane_motion_subject(), this, path_handler,
                      AmsState::instance().get_subjects_lifetime());
+    // A bowden move advances its tip within one path segment.
+    path_bowden_progress_observer_ =
+        observe<int>(AmsState::instance().get_path_bowden_progress_subject(), this, path_handler,
+                     AmsState::instance().get_subjects_lifetime());
     // The path's sensors clamp the drawn tip and mark their bands.
     path_sensors_observer_ =
         observe<int>(AmsState::instance().get_path_sensors_version_subject(), this, path_handler,
@@ -746,6 +750,7 @@ void AmsPanel::clear_panel_reference() {
     path_segment_observer_.reset();
     path_topology_observer_.reset();
     path_lane_motion_observer_.reset();
+    path_bowden_progress_observer_.reset();
     path_sensors_observer_.reset();
     buffer_present_observer_.reset();
     buffer_slider_observer_.reset();

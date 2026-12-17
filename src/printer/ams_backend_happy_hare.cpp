@@ -155,57 +155,23 @@ nlohmann::json AmsBackendHappyHare::required_status_objects(const helix::Printer
     // endless_spool_enabled is the ENABLE bit for endless_spool_groups. Happy Hare
     // ignores a GROUPS= write while it is 0, so an edit sent without reading it first
     // fails silently.
-    objects["mmu"] = helix::json_util::string_array({"gate",
-                                                     "tool",
-                                                     "filament",
-                                                     "action",
-                                                     "reason_for_pause",
-                                                     "pause_hint",
-                                                     "hotend_off_time",
-                                                     "idle_timeout_time",
-                                                     "filament_pos",
-                                                     "gate_status",
-                                                     "gate_color_rgb",
-                                                     "gate_color",
-                                                     "gate_material",
-                                                     "gate_name",
-                                                     "gate_vendor",
-                                                     "gate_filament_name",
-                                                     "gate_spool_id",
-                                                     "gate_temperature",
-                                                     "has_bypass",
-                                                     "num_units",
-                                                     "num_gates",
-                                                     "unit_gate_counts",
-                                                     "unit",
-                                                     "ttg_map",
-                                                     "endless_spool_groups",
-                                                     "endless_spool_enabled",
-                                                     "sensors",
-                                                     "bowden_progress",
-                                                     "clog_detection_enabled",
-                                                     "encoder",
-                                                     "flowguard",
-                                                     "drying_state",
-                                                     "sync_feedback_state",
-                                                     "sync_feedback_bias_modelled",
-                                                     "sync_feedback_bias_raw",
-                                                     "sync_feedback_flow_rate",
-                                                     "sync_feedback_enabled",
-                                                     "fans",
-                                                     "sync_drive",
-                                                     "spoolman_support",
-                                                     "pending_spool_id",
-                                                     "pending_spool_id_timeout",
-                                                     "gate_td",
-                                                     "gate_td1_color",
-                                                     "espooler_active",
-                                                     "espooler",
-                                                     "tangle_prevention",
-                                                     "num_toolchanges",
-                                                     "slicer_tool_map",
-                                                     "toolchange_purge_volume",
-                                                     "leds"});
+    objects["mmu"] = helix::json_util::string_array(
+        {"gate", "tool", "filament", "action", "reason_for_pause", "pause_hint", "hotend_off_time",
+         "idle_timeout_time", "filament_pos", "gate_status", "gate_color_rgb", "gate_color",
+         "gate_material", "gate_name", "gate_vendor", "gate_filament_name", "gate_spool_id",
+         "gate_temperature", "has_bypass", "num_units", "num_gates", "unit_gate_counts", "unit",
+         "ttg_map", "endless_spool_groups", "endless_spool_enabled", "sensors", "bowden_progress",
+         "clog_detection_enabled", "encoder", "flowguard", "drying_state", "sync_feedback_state",
+         "sync_feedback_bias_modelled", "sync_feedback_bias_raw", "sync_feedback_flow_rate",
+         "sync_feedback_enabled", "fans", "sync_drive", "spoolman_support", "pending_spool_id",
+         "pending_spool_id_timeout", "gate_td", "gate_td1_color", "espooler_active", "espooler",
+         "tangle_prevention", "num_toolchanges", "slicer_tool_map", "toolchange_purge_volume",
+         "leds",
+         // Gate weights (4.2+), each unit's drying
+         // cycle (4.3), MMU_ENABLE, selector homing
+         // and the tool a change is loading.
+         "gate_remaining_weight", "gate_initial_weight", "drying", "enabled", "is_homed",
+         "next_tool"});
     // Path sensors: the sensor a homing move seeks (4.3). The sensors' own readings come
     // from `sensors` and the filament_switch_sensor objects every switch sensor subscribes.
     objects["mmu"].push_back("homing");
@@ -729,6 +695,46 @@ void AmsBackendHappyHare::apply_mmu_status_locked(const happy_hare::MmuStatusDel
     }
     converge_mmu_locked(frame);
     refresh_lane_motion_locked();
+    refresh_bowden_travel_locked();
+    // next_tool names the change under way; its gate is where that load is headed.
+    const std::vector<int>& ttg = system_info_.tool_to_slot_map;
+    const bool changing = next_tool_ >= 0 && next_tool_ < static_cast<int>(ttg.size());
+    system_info_.pending_target_slot = changing ? ttg[static_cast<size_t>(next_tool_)] : -1;
+    system_info_.pending_target_tool = changing ? next_tool_ : -1;
+}
+
+void AmsBackendHappyHare::refresh_bowden_travel_locked() {
+    // bowden_progress is Happy Hare's own share of the bowden holding filament during
+    // a bowden move: it counts up on a load and down on an unload.
+    const int gate = system_info_.current_slot;
+    const bool moving =
+        firmware_action_ == AmsAction::LOADING || firmware_action_ == AmsAction::UNLOADING;
+    const float length = gate >= 0 && gate < static_cast<int>(bowden_lengths_.size())
+                             ? bowden_lengths_[static_cast<size_t>(gate)]
+                             : -1.0F;
+    if (!moving || bowden_progress_ < 0 || length <= 0.0F) {
+        system_info_.bowden_travel.reset();
+        return;
+    }
+    system_info_.bowden_travel = AmsSystemInfo::BowdenTravel{
+        static_cast<int>(std::lround(length * static_cast<float>(bowden_progress_) / 100.0F)),
+        static_cast<int>(std::lround(length))};
+}
+
+AmsError AmsBackendHappyHare::link_refusal() const {
+    if (!mmu_enabled_.load()) {
+        return AmsErrorHelper::system_disabled("Happy Hare disabled (MMU ENABLE=0)");
+    }
+    return AmsErrorHelper::success();
+}
+
+bool AmsBackendHappyHare::unit_enable_offered() const {
+    return !mmu_enabled_.load();
+}
+
+AmsError AmsBackendHappyHare::enable_unit() {
+    spdlog::info("[AMS HappyHare] Enabling the MMU");
+    return execute_gcode("MMU ENABLE=1");
 }
 
 void AmsBackendHappyHare::refresh_lane_motion_locked() {
@@ -770,6 +776,18 @@ void AmsBackendHappyHare::apply_mmu_selector_locked(const happy_hare::MmuCoreDel
     if (core.tool) {
         system_info_.current_tool = *core.tool;
         spdlog::trace("[AMS HappyHare] Current tool: {}", system_info_.current_tool);
+    }
+
+    if (core.enabled) {
+        if (mmu_enabled_.exchange(*core.enabled) != *core.enabled) {
+            spdlog::info("[AMS HappyHare] MMU {}", *core.enabled ? "enabled" : "disabled");
+        }
+    }
+    if (core.is_homed) {
+        system_info_.selector_homed = *core.is_homed;
+    }
+    if (core.next_tool) {
+        next_tool_ = *core.next_tool;
     }
 
     // printer.mmu.filament: "Loaded" or "Unloaded"
@@ -818,8 +836,7 @@ void AmsBackendHappyHare::apply_mmu_selector_locked(const happy_hare::MmuCoreDel
 }
 
 void AmsBackendHappyHare::apply_mmu_path_locked(const happy_hare::MmuCoreDelta& core) {
-    // filament_pos: 0=unloaded, 1-2=gate area, 3=in bowden, 4=end bowden,
-    // 5=homed extruder, 6=extruder entry, 7-8=loaded
+    // filament_pos: Happy Hare's 0-10 path state (path_segment_from_happy_hare_pos())
     if (core.filament_pos) {
         filament_pos_ = *core.filament_pos;
         spdlog::trace("[AMS HappyHare] Filament pos: {} -> {}", filament_pos_,
@@ -853,9 +870,9 @@ void AmsBackendHappyHare::apply_mmu_path_locked(const happy_hare::MmuCoreDelta& 
 }
 
 void AmsBackendHappyHare::refresh_hub_sensors_locked() {
-    // pos >= 3 means filament is in the bowden or further (past the
-    // selector/hub), on the unit whose range holds the current gate.
-    const bool past_hub = (filament_pos_ >= 3);
+    // The unit's exit sensor reads filament from the moment it homes there, on
+    // the unit whose range holds the current gate.
+    const bool past_hub = path_segment_from_happy_hare_pos(filament_pos_) >= PathSegment::OUTPUT;
     const int slot = system_info_.current_slot;
     for (auto& unit : system_info_.units) {
         unit.hub_sensor_triggered = past_hub && slot >= unit.first_slot_global_index &&
@@ -2947,6 +2964,8 @@ void AmsBackendHappyHare::query_config_from_printer() {
     // per unit, and leaves configfile carrying only the version.
     nlohmann::json objects = json_util::null_object({"mmu_machine"});
     objects["configfile"] = json_util::string_array({"settings"});
+    // Happy Hare keeps its calibrated bowden lengths there.
+    objects["save_variables"] = json_util::string_array({"variables"});
     nlohmann::json params = json_util::objects_params(std::move(objects));
 
     auto token = lifetime_.token();
@@ -3002,6 +3021,13 @@ void AmsBackendHappyHare::query_config_from_printer() {
 
                 apply_tip_method_config(settings, layout);
                 apply_selector_type_config(settings, *live_mm);
+                if (const auto* variables =
+                        json_util::find_path(*status, "save_variables", "variables")) {
+                    std::lock_guard<std::mutex> lock(mutex_);
+                    bowden_lengths_ = happy_hare::read_bowden_lengths(*variables, machine_units_);
+                    spdlog::debug("[AMS HappyHare] Calibrated bowden lengths for {} gates",
+                                  bowden_lengths_.size());
+                }
                 apply_heater_config(settings, *live_mm, layout);
                 emit_event(EVENT_STATE_CHANGED);
                 apply_config_defaults(settings, layout);

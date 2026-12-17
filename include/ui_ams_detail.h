@@ -187,6 +187,11 @@ namespace ui {
 bool ams_detail_error_in_view(const AmsSystemInfo& info, int unit_index,
                               PathSegment error = PathSegment::NONE);
 
+/// How much of the bowden the path draws filled from the hub (0-100), -1 for none: the
+/// firmware's @p progress during a load or unload. Happy Hare's bowden_progress is already
+/// the share holding filament either way: it counts down on an unload.
+int ams_detail_bowden_fill(AmsAction action, int progress);
+
 /// Tell the path canvas where the spool box's front edge is, so its lanes enter
 /// there. Call after ams_detail_update_tray(); no box leaves the canvas's own
 /// entry row.

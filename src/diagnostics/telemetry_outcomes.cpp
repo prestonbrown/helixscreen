@@ -244,6 +244,7 @@ FilamentOpTracker::on_action(AmsAction action, Clock::time_point now, bool print
         return std::nullopt;
     case AmsAction::CHECKING:
     case AmsAction::RESETTING:
+    case AmsAction::PRELOADING:
         return std::nullopt;
     case AmsAction::IDLE:
     case AmsAction::ERROR:

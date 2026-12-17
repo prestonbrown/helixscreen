@@ -18,7 +18,9 @@
  */
 
 #include "../lvgl_test_fixture.h"
+#include "ams_backend_mock.h"
 #include "ams_state.h"
+#include "ams_status_line.h"
 #include "ams_types.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
@@ -130,4 +132,48 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState::ams_action_detail priority",
     set_print_state(PrintJobState::STANDBY);
     ams.set_action(AmsAction::IDLE);
     ams.set_action_detail("");
+}
+
+TEST_CASE("status line: an unhomed selector shows when nothing runs, unless the unit refuses",
+          "[ams][ams_state][action_detail]") {
+    CHECK(helix::idle_system_note(false, false) == "Selector not homed");
+    CHECK(helix::idle_system_note(false, true).empty());
+    // A backend that publishes no homing says nothing about it.
+    CHECK(helix::idle_system_note(false, std::nullopt).empty());
+    // A switched-off unit names its reason under the actions instead.
+    CHECK(helix::idle_system_note(true, false).empty());
+}
+
+TEST_CASE("status line: a bowden move shows the filament's travel after the action",
+          "[ams][ams_state][action_detail]") {
+    CHECK(helix::with_bowden_travel("Loading", AmsSystemInfo::BowdenTravel{412, 550}) ==
+          "Loading  412 / 550 mm");
+    CHECK(helix::with_bowden_travel("Unloading", std::nullopt) == "Unloading");
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "the toolchange line names the lane a change is loading, by tool and color",
+                 "[ams][ams_state][toolchange]") {
+    auto& ams = AmsState::instance();
+    ams.init_subjects(false);
+    auto mock = std::make_unique<AmsBackendMock>(4);
+    auto* mock_ptr = mock.get();
+    // Long enough that the change is still under way when it is read.
+    mock_ptr->set_operation_delay(60000);
+    ams.set_backend(std::move(mock));
+    mock_ptr->start();
+    ams.sync_from_backend();
+    CHECK(std::string(lv_subject_get_string(ams.get_toolchange_next_text_subject())).empty());
+
+    REQUIRE(mock_ptr->change_tool(2).success());
+    ams.sync_from_backend();
+    CHECK(lv_subject_get_int(ams.get_pending_target_slot_subject()) == 2);
+    CHECK(std::string(lv_subject_get_string(ams.get_toolchange_next_text_subject())) == "T2");
+    CHECK(lv_subject_get_int(ams.get_toolchange_next_color_subject()) ==
+          static_cast<int>(mock_ptr->get_slot_info(2).color_rgb));
+
+    mock_ptr->stop();
+    ams.clear_backends();
+    CHECK(std::string(lv_subject_get_string(ams.get_toolchange_next_text_subject())).empty());
+    ams.deinit_subjects();
 }

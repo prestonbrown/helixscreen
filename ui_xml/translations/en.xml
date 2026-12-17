@@ -1717,6 +1717,8 @@
   <translation tag="Enable assisted retraction at hub" en="Enable assisted retraction at hub"/>
   <translation tag="Enable audio feedback" en="Enable audio feedback"/>
   <translation tag="Enable brush wipe after purging" en="Enable brush wipe after purging"/>
+  <translation tag="Enable failed" en="Enable failed"/>
+  <translation tag="Enable it to use its lanes." en="Enable it to use its lanes."/>
   <translation tag="Enable or disable the hub cutter" en="Enable or disable the hub cutter"/>
   <translation tag="Enable plugin?" en="Enable plugin?"/>
   <translation tag="Enable purging during tool changes" en="Enable purging during tool changes"/>
@@ -2123,6 +2125,7 @@
   <translation tag="Filament stuck in the extruder" en="Filament stuck in the extruder"/>
   <translation tag="Filament stuck inside the CFS hub" en="Filament stuck inside the CFS hub"/>
   <translation tag="Filament stuck on the nozzle" en="Filament stuck on the nozzle"/>
+  <translation tag="Filament system disabled" en="Filament system disabled"/>
   <translation tag="Filament system found" en="Filament system found"/>
   <translation tag="Filament system not responding" en="Filament system not responding"/>
   <translation tag="Filament tracking &amp; label printing" en="Filament tracking &amp; label printing"/>
@@ -3953,6 +3956,7 @@
   <translation tag="Preheating and homing..." en="Preheating and homing..."/>
   <translation tag="Preload" en="Preload"/>
   <translation tag="Preload failed" en="Preload failed"/>
+  <translation tag="Preloading" en="Preloading"/>
   <translation tag="Prepare the toolhead" en="Prepare the toolhead"/>
   <translation tag="Prepared" en="Prepared"/>
   <translation tag="Preparing" en="Preparing"/>
@@ -4804,6 +4808,7 @@
   <translation tag="Selecting slot..." en="Selecting slot..."/>
   <translation tag="Selector" en="Selector"/>
   <translation tag="Selector Speed" en="Selector Speed"/>
+  <translation tag="Selector not homed" en="Selector not homed"/>
   <translation tag="Self-Test" en="Self-Test"/>
   <translation tag="Send G-code and read the replies" en="Send G-code and read the replies"/>
   <translation tag="Send Report" en="Send Report"/>

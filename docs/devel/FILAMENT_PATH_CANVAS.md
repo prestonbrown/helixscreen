@@ -670,7 +670,9 @@ canvas:
   with filament drawn from the fill's end to the tip: a load heads for the next
   sensor; an unload retreats from it (the sensor that just cleared) toward the
   fill's end. `tip_progress()` places it: a backend's measured bowden
-  position where there is one, else 90% of the run in the expected time (AFC:
+  position where there is one (`ams_detail_bowden_fill()`: the share of the bowden holding
+  filament, either way; AmsState's `path_bowden_progress` redraws the path as it moves
+  within one segment), else 90% of the run in the expected time (AFC:
   `afc_bowden_length` / `long_moves_speed`, `AmsSystemInfo::bowden_move_ms`;
   otherwise `kTipRunGenericMs`) and a creep after, never past
   `kTipMaxFraction`, so it never reaches a sensor before that sensor reads. A
