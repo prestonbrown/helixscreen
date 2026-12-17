@@ -3736,7 +3736,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a Snapmaker tag leaving takes its multi-colou
     CHECK_FALSE(harness->tag_reading(0).has_value());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "AFC's colour scan is the lane's measurement, not a tag",
+TEST_CASE_METHOD(LVGLTestFixture, "AFC's color scan is the lane's measurement, not a tag",
                  "[lane][afc][tag_reading][td1]") {
     AfcHarness harness(nullptr, nullptr);
     init_afc_lanes(*harness);

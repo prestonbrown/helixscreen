@@ -520,6 +520,10 @@ void SpoolmanPanel::handle_context_action(helix::ui::SpoolmanContextMenu::MenuAc
         break;
 
     case MenuAction::NEXT_LOAD:
+        // The record in hand names the spool in the next-load line.
+        if (const SpoolInfo* spool = find_cached_spool(spool_id)) {
+            SpoolmanManager::cache_identity(*spool);
+        }
         helix::ui::assign_next_load(spool_id);
         break;
 

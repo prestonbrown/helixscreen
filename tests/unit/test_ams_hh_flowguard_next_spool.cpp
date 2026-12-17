@@ -282,15 +282,16 @@ TEST_CASE("Happy Hare sync feedback states name the buffer in the shared words",
 
 TEST_CASE("The next-load line counts down to the firmware's expiry", "[ams][next_spool]") {
     using helix::AmsState;
-    CHECK(AmsState::next_load_text(0, 0, 1000).empty());
-    CHECK(AmsState::next_load_text(-1, 2000, 1000).empty());
+    CHECK(AmsState::next_load_text(0, "", 0, 1000).empty());
+    CHECK(AmsState::next_load_text(-1, "", 2000, 1000).empty());
 
-    const std::string forever = AmsState::next_load_text(12, 0, 1000);
+    const std::string forever = AmsState::next_load_text(12, "", 0, 1000);
     CHECK(forever.find("#12") != std::string::npos);
     CHECK(forever.find(':', forever.find("#12")) == std::string::npos);
+    CHECK(AmsState::next_load_text(12, "PLA", 0, 1000).find("#12 PLA") != std::string::npos);
 
-    CHECK(AmsState::next_load_text(12, 1000 + 272, 1000).find("(4:32)") != std::string::npos);
-    CHECK(AmsState::next_load_text(12, 1000 + 5, 1000).find("(0:05)") != std::string::npos);
+    CHECK(AmsState::next_load_text(12, "", 1000 + 272, 1000).find("(4:32)") != std::string::npos);
+    CHECK(AmsState::next_load_text(12, "", 1000 + 5, 1000).find("(0:05)") != std::string::npos);
     // Past the expiry, before the firmware's next status drops it.
-    CHECK(AmsState::next_load_text(12, 900, 1000).find("(0:00)") != std::string::npos);
+    CHECK(AmsState::next_load_text(12, "", 900, 1000).find("(0:00)") != std::string::npos);
 }

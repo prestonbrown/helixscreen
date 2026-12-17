@@ -366,7 +366,7 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
         spdlog::error("[AmsEditOverlay] Failed to push overlay for slot {}", slot_index);
         return false;
     }
-    // After show(): the first one initialises the subjects these write.
+    // After show(): the first one initializes the subjects these write.
     load_lane_settings();
     update_measured_row(initial_info);
 

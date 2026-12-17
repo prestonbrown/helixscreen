@@ -32,6 +32,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -1109,10 +1110,12 @@ class AmsState {
         return &ams_next_load_spool_;
     }
 
-    /// The status line for a spool pending the next load: "Next load: #12",
-    /// with the time left as m:ss when the assignment expires at @p expires_at
-    /// (wall-clock seconds, 0 for never), read at @p now.
-    [[nodiscard]] static std::string next_load_text(int spool_id, int64_t expires_at, int64_t now);
+    /// The status line for a spool pending the next load: "Next load: #12 PLA",
+    /// the material only when @p material names one, with the time left as m:ss
+    /// when the assignment expires at @p expires_at (wall-clock seconds, 0 for
+    /// never), read at @p now.
+    [[nodiscard]] static std::string next_load_text(int spool_id, std::string_view material,
+                                                    int64_t expires_at, int64_t now);
 
     lv_subject_t* get_toolchange_text_subject() {
         return &toolchange_text_;
