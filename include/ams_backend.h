@@ -114,6 +114,7 @@ struct BackendTraits {
     bool parks_filament_off_toolhead_when_idle = false;
     bool sets_active_spool_on_link = false;
     bool print_routing_resets_to_identity = false;
+    bool remap_swaps_lanes = false;
     bool heads_share_heater = false;
     bool carriage_can_be_empty = false;
     bool firmware_owns_lane_identity = false;
@@ -2488,11 +2489,13 @@ class AmsBackend : public AmsCapabilityHost {
 
     // Whole-map editing (the Tool Map editor).
 
-    /// How aiming one tool at a lane moves the others. Assign by default; a
-    /// backend whose lanes each answer to one tool and whose verb swaps (AFC)
-    /// says Swap, so the editor previews what the firmware will end up with.
-    [[nodiscard]] virtual helix::printer::ToolRemapShape tool_remap_shape() const {
-        return helix::printer::ToolRemapShape::Assign;
+    /// How aiming one tool at a lane moves the others: Swap where the remap
+    /// verb trades the two lanes' tools (BackendTraits::remap_swaps_lanes, AFC
+    /// SET_MAP), else Assign. The editor previews with it, so it shows what
+    /// the firmware will end up with.
+    [[nodiscard]] helix::printer::ToolRemapShape tool_remap_shape() const {
+        return traits().remap_swaps_lanes ? helix::printer::ToolRemapShape::Swap
+                                          : helix::printer::ToolRemapShape::Assign;
     }
 
     /// The configured defaults Reset stages, in tool_map_state()'s shape, or
@@ -2532,13 +2535,6 @@ class AmsBackend : public AmsCapabilityHost {
     /// shape. Default: apply_endless_spool_backup() per changed slot for a
     /// PerSlot backend; a Group backend overrides.
     virtual AmsError apply_endless_spool_batch(const std::vector<int>& target);
-
-    /// A firmware precondition on the endless-spool half that the capability
-    /// does not carry, checked with the rest before anything is sent.
-    /// Default: none.
-    [[nodiscard]] virtual AmsError can_apply_endless_spool_batch() const {
-        return AmsErrorHelper::success();
-    }
 
   public:
     // Device-Specific Actions

@@ -3855,6 +3855,8 @@ AmsBackendHappyHare::get_endless_spool_capabilities() const {
     // every unit (mmu_machine.num_gates) and ENABLE= has no unit, so a
     // multi-unit rig edits and switches like a single unit.
     caps.switchable = true;
+    // v3 ignores GROUPS while the feature is off; v4 stores it either way.
+    caps.edits_need_enabled = !is_v4_locked();
     if (endless_spool_auto_groups_) {
         caps.editability = EndlessSpoolEditability::ReadOnly;
         caps.restriction = EndlessSpoolRestriction::GroupsFollowSlots;
@@ -3894,12 +3896,8 @@ AmsError AmsBackendHappyHare::apply_endless_spool_backup(int slot_index, int bac
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        // Availability, editability, ranges and self-backup are settled by
-        // AmsBackend::set_endless_spool_backup(). What is left is Happy Hare's
-        // own precondition.
-        if (auto err = endless_spool_groups_writable_locked(); !err.success()) {
-            return err;
-        }
+        // Availability, editability, ranges, self-backup and v3's
+        // feature-off refusal are settled by AmsBackend::set_endless_spool_backup().
 
         const int n = slots_.slot_count();
 
@@ -3955,18 +3953,6 @@ AmsError AmsBackendHappyHare::apply_endless_spool_backup(int slot_index, int bac
     return execute_gcode("MMU_ENDLESS_SPOOL QUIET=1 GROUPS=" + csv);
 }
 
-AmsError AmsBackendHappyHare::endless_spool_groups_writable_locked() const {
-    // v3 ignores GROUPS while the feature is off. v4 stores GROUPS either way,
-    // ready for when the feature is switched on.
-    if (!is_v4_locked() && !system_info_.endless_spool_enabled) {
-        return AmsError(AmsResult::WRONG_STATE,
-                        "MMU_ENDLESS_SPOOL ignores GROUPS while endless spool is disabled",
-                        lv_tr("Endless Spool is turned off on this MMU"),
-                        lv_tr("Turn Endless Spool on, then set the Backup Gate"));
-    }
-    return AmsErrorHelper::success();
-}
-
 namespace {
 std::string join_csv(const std::vector<int>& values) {
     std::string csv;
@@ -3984,11 +3970,6 @@ AmsError AmsBackendHappyHare::apply_tool_mapping_batch(const std::vector<int>& t
     const std::string cmd = "MMU_TTG_MAP MAP=" + join_csv(target) + " QUIET=1";
     spdlog::info("[AMS HappyHare] Remapping tools: {}", cmd);
     return execute_gcode(cmd);
-}
-
-AmsError AmsBackendHappyHare::can_apply_endless_spool_batch() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return endless_spool_groups_writable_locked();
 }
 
 AmsError AmsBackendHappyHare::apply_endless_spool_batch(const std::vector<int>& target) {

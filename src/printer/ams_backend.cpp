@@ -211,6 +211,19 @@ AmsError endless_spool_self_backup_error(int slot_index) {
                     "A slot cannot back itself up", "Select a different backup slot", slot_index);
 }
 
+/// The one refusal of an edit the firmware would drop while the feature is off.
+AmsError endless_spool_off_error() {
+    return AmsError(AmsResult::WRONG_STATE,
+                    "The firmware ignores endless spool edits while the feature is off",
+                    lv_tr("Endless Spool is turned off"),
+                    lv_tr("Turn Endless Spool on, then edit the backups"));
+}
+
+/// Whether @p caps refuses an edit right now because the feature is off.
+bool endless_spool_edit_needs_enabling(const helix::printer::EndlessSpoolCapabilities& caps) {
+    return caps.edits_need_enabled && caps.enabled != helix::printer::EndlessSpoolEnabled::On;
+}
+
 /// The one read-only rejection, carrying the backend's translated reason.
 AmsError endless_spool_read_only_error(helix::printer::EndlessSpoolRestriction restriction) {
     std::string reason = helix::printer::endless_spool_restriction_text(restriction);
@@ -261,6 +274,9 @@ AmsError AmsBackend::set_endless_spool_backup(int slot_index, int backup_slot) {
         if (backup_slot == slot_index) {
             return endless_spool_self_backup_error(slot_index);
         }
+    }
+    if (endless_spool_edit_needs_enabling(caps)) {
+        return endless_spool_off_error();
     }
 
     return apply_endless_spool_backup(slot_index, backup_slot);
@@ -365,8 +381,8 @@ AmsError AmsBackend::apply_tool_map(const helix::printer::ToolMapState& target) 
             return caps.available() ? endless_spool_read_only_error(caps.restriction)
                                     : AmsErrorHelper::not_supported("Endless spool");
         }
-        if (AmsError err = can_apply_endless_spool_batch(); !err.success()) {
-            return err;
+        if (endless_spool_edit_needs_enabling(caps)) {
+            return endless_spool_off_error();
         }
         const int slot_count = endless_spool_slot_count();
         if (slot_count <= 0 || target.endless_spool.size() != static_cast<size_t>(slot_count)) {

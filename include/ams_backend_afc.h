@@ -369,6 +369,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         BackendTraits t;
         // AFC firmware publishes a bypass sensor whether or not one is wired.
         t.bypass_is_virtual = true;
+        // SET_MAP trades the two lanes' tools.
+        t.remap_swaps_lanes = true;
         // AFC users have a console; the screen passes their command through rather
         // than synthesising a prerequisite operation they never asked for (#1229).
         t.allows_implicit_chaining = false;
@@ -632,10 +634,6 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// can_set_tool_mapping() for a caller that holds mutex_.
     [[nodiscard]] AmsError can_set_tool_mapping_locked(int tool_number, int slot_index) const;
     AmsError set_tool_mapping_impl(int tool_number, int slot_index) override;
-    /// SET_MAP swaps the two lanes' tools, so the editor previews swaps.
-    [[nodiscard]] helix::printer::ToolRemapShape tool_remap_shape() const override {
-        return helix::printer::ToolRemapShape::Swap;
-    }
 
     // Bypass mode
     AmsError enable_bypass() override;

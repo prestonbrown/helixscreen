@@ -436,10 +436,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
      * @p backup_slot's group (or moves it to a fresh standalone group when
      * @p backup_slot is -1).
      *
-     * On v3 with endless spool switched OFF it refuses instead of switching it
-     * on: v3 ignores `GROUPS` while disabled, so only an `ENABLE=1` would make
-     * the write land, turning the feature on as a side effect. v4 stores
-     * `GROUPS` whether or not the feature is on.
+     * Never sends `ENABLE=`: v3 ignores `GROUPS` while disabled, and the
+     * capability's edits_need_enabled makes the base refuse there rather than
+     * switch the feature on as a side effect. v4 stores `GROUPS` either way.
      *
      * @note Takes `mutex_` to build the CSV, releases it before the G-code send.
      */
@@ -452,15 +451,8 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// and 4.3. It needs exactly one value per gate, which the tool table is.
     AmsError apply_tool_mapping_batch(const std::vector<int>& target) override;
 
-    /// One `MMU_ENDLESS_SPOOL QUIET=1 GROUPS=<group per gate>`, with the v3
-    /// refusal apply_endless_spool_backup() makes.
+    /// One `MMU_ENDLESS_SPOOL QUIET=1 GROUPS=<group per gate>`.
     AmsError apply_endless_spool_batch(const std::vector<int>& target) override;
-
-    /// v3 drops GROUPS= while endless spool is off.
-    [[nodiscard]] AmsError can_apply_endless_spool_batch() const override;
-
-    /// Refuse a GROUPS= write that v3 would drop. Caller holds mutex_.
-    [[nodiscard]] AmsError endless_spool_groups_writable_locked() const;
 
     // Allow test helper access to private members
     /// Pre-gate sensor record for @p slot_index, or nullptr when the index is

@@ -2359,6 +2359,10 @@ struct EndlessSpoolCapabilities {
     /// can still take an on/off command.
     bool switchable = false;
 
+    /// The firmware drops a backup edit while the feature is off, so edits are
+    /// refused then rather than lost (Happy Hare 3's GROUPS=).
+    bool edits_need_enabled = false;
+
     /// Proper noun of the package implementing the feature ("lessWaste",
     /// "bambufy"); empty when the backend or firmware implements it natively.
     /// A product name is never translated, which is why this is the one
