@@ -1,0 +1,29 @@
+# The recovery app shares the HelixScreen app's partition table and board settings. It needs no
+# PSRAM, LVGL or TLS: WiFi, plain HTTP, the panel and the flash writes.
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="../helixscreen-esp32/partitions.csv"
+# The bootloader's rollback applies to the app recovery installs: selecting ota_0 marks it NEW,
+# so a start that never confirms comes back here. Must match the HelixScreen app's bootloader.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+CONFIG_COMPILER_CXX_RTTI=n
+CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_SILENT=y
+CONFIG_LWIP_IPV6=n
+CONFIG_FREERTOS_HZ=1000
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
+CONFIG_FREERTOS_CHECK_STACKOVERFLOW_CANARY=y
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=n
+CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS=n
+CONFIG_ESP_PHY_REDUCE_TX_POWER=y
+# The panel's refill runs with the cache off while flash is written (main/recovery_display.c).
+CONFIG_LCD_RGB_ISR_IRAM_SAFE=y
+# Verifying an 11 MB slot's image hashes it in one call.
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=15
+CONFIG_ESP_ERR_TO_NAME_LOOKUP=n
+CONFIG_ESP_PANIC_HANDLER_IRAM=y
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
