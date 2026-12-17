@@ -1161,6 +1161,10 @@ jobs:
     name: Build (ESP32 K-Touch)
     needs: [plan]
     if: ${{ !startsWith(github.ref, 'refs/tags/v1.0.') && github.ref != 'refs/heads/release/1.0' }}
+    # The called workflow's size gate reads Actions, and a caller grants at most its own token.
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/esp32-build.yml
     with:
       release_tag: ${{ needs.plan.outputs.tag }}

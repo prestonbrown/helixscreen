@@ -187,8 +187,8 @@ jobs:
 
     - name: Install minisign
       run: |
-        sudo apt-get update -qq
-        sudo apt-get install -y -qq minisign
+        helix-apt update -qq
+        helix-apt install -y -qq minisign
         minisign -v
 
     # Generated and signed before anything uploads: a signing failure publishes nothing.

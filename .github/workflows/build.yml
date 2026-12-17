@@ -331,8 +331,8 @@ jobs:
     - name: Install runtime dependencies
       run: |
         sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
-        sudo apt-get update
-        sudo apt-get install -y libsdl2-2.0-0 libgles2 libfmt-dev libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libpng16-16 libjpeg8
+        helix-apt update
+        helix-apt install -y libsdl2-2.0-0 libgles2 libfmt-dev libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libpng16-16 libjpeg8
 
     - name: Download build artifacts
       uses: actions/download-artifact@v8
@@ -709,14 +709,17 @@ jobs:
     # there, but a generation is about 1.1 GB and the shared 10 GB budget has
     # no room for a second one per line. The key is not release.yml's: that
     # cache holds release objects, which share nothing with a debug build.
-    # The ccache action runs `apt-get install` without an update, so the mirrors are
-    # set and the index refreshed against them first: the runner image's cached index
-    # names the sources apt-prepare just replaced, and the install fails with exit 100.
+    # The ccache action installs ccache through a bare apt-get when it is not on
+    # PATH ("install: detect"), with no timeout. Installing it here, after the
+    # index refresh against the mirrors apt-prepare set, leaves the action nothing
+    # to install.
     - name: Prepare apt
       uses: ./.github/actions/apt-prepare
 
-    - name: Refresh the apt index
-      run: sudo apt-get update
+    - name: Install ccache
+      run: |
+        helix-apt update
+        helix-apt install -y ccache
 
     # The action restores ccache-android-debug-ubuntu-22.04-* and never saves:
     # its save is a post step, which trims after a failed build too (see
