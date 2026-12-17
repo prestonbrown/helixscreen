@@ -87,6 +87,8 @@ jobs:
           echo "CCACHE_RUN_START=$(date +%s)" >> "$GITHUB_ENV"
           mkdir -p .ccache-esp32
           printf 'max_size = 512M\ncompression = true\n' > .ccache-esp32/ccache.conf
+      - name: Recovery app font is current
+        run: python3 scripts/esp32_recovery_font.py --check
       - name: Build firmware
         # Pinned to a commit, not the rolling @v1 major tag: @v1 moves, and this
         # action's whole job is choosing and running a toolchain container, so a
@@ -121,6 +123,7 @@ jobs:
           # the missing-image guard, AFTER populating managed_components/), stage
           # + pack the frogfs image, then build for real. Runs inside the action's
           # container (cwd = path).
+          # The recovery app (firmware/helixscreen-recovery) builds before all of it.
           # HELIX_RELEASE_TAG makes a release's build a release build (the top-level
           # CMakeLists.txt), the only kind that fetches its assets over the air.
           command: |
@@ -128,6 +131,8 @@ jobs:
             export HELIX_RELEASE_TAG='${{ inputs.release_tag }}'
             export CCACHE_DIR=/app/${{ github.repository }}/.ccache-esp32
             ccache -z
+            # The recovery app first: the app's flash set includes its image.
+            (cd ../helixscreen-recovery && idf.py build)
             idf.py reconfigure || true
             test -f managed_components/jkent__frogfs/tools/mkfrogfs.py
             python3 -m venv /tmp/esp32imgs-venv
@@ -218,6 +223,14 @@ jobs:
             --message /tmp/size-base/messages.txt \
             --write-size /tmp/esp32-size.json
 
+      # The recovery app fills the factory partition the app's flash set writes it to.
+      - name: Recovery app size budget gate
+        run: |
+          python3 scripts/check_esp32_size.py \
+            firmware/helixscreen-recovery/build/helixscreen_recovery.bin \
+            firmware/helixscreen-recovery/size_budget.json \
+            firmware/helixscreen-recovery/build/helixscreen_recovery.map
+
       # A few bytes of JSON that the next run's gate reads as its baseline.
       - name: Upload image size
         if: github.ref == 'refs/heads/main' && github.event_name == 'push' && inputs.release_tag == ''
@@ -261,7 +274,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: release-esp32-ktouch
-          # The zip, and the app and storage images an over-the-air update fetches.
+          # The zip (the recovery app inside it), and the app and storage images an
+          # over-the-air update fetches.
           path: |
             releases/helixscreen-esp32-ktouch-*.zip
             releases/helixscreen-esp32-ktouch-*.bin

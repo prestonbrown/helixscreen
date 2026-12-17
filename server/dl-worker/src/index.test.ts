@@ -353,9 +353,9 @@ describe("GET /releases/{version}/helixscreen-*.zip", () => {
 });
 
 describe("GET /releases/{version}/helixscreen-esp32-*.bin", () => {
-  it("returns a board's app and storage images", async () => {
+  it("returns a board's app, main and storage images", async () => {
     const env = createEnv();
-    for (const part of ["app", "storage"]) {
+    for (const part of ["app", "main", "storage"]) {
       const key = `releases/v1.2.0/helixscreen-esp32-ktouch-${part}-v1.2.0.bin`;
       env.RELEASES_BUCKET.seed(key, `${part}-bytes`);
       const res = await worker.fetch(makeRequest(`/${key}`), env);

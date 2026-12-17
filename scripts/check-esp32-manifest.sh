@@ -35,8 +35,9 @@ for f in "$dir"/helixscreen-esp32-*-v*.zip; do
     elif [[ "${url##*/}" != "$base" ]]; then
         echo "::error::manifest $key url '$url' does not end in $base" >&2; bad=1
     fi
-    # The over-the-air images: the board installs app from this entry and fetches storage.
-    for part in app storage; do
+    # The over-the-air images: the board's recovery app installs main from this entry, and the
+    # app fetches storage.
+    for part in main storage; do
         image="$dir/helixscreen-${key}-${part}-v${ver}.bin"
         name=$(basename "$image")
         if [[ ! -f "$image" ]]; then
