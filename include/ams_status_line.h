@@ -15,15 +15,12 @@
  */
 namespace helix {
 
-/// What the status line says with no operation running, ahead of the print's state: why a
-/// unit refuses commands (@p unit_refusal, already user text), else that its selector is not
-/// homed. Empty when neither holds.
-[[nodiscard]] inline std::string idle_system_note(const std::string& unit_refusal,
+/// What the status line says with no operation running, ahead of the print's state: that the
+/// selector is not homed. Empty while the unit refuses commands (@p unit_refused), whose reason
+/// the hint under the actions already gives and which leaves the selector unhomed anyway.
+[[nodiscard]] inline std::string idle_system_note(bool unit_refused,
                                                   std::optional<bool> selector_homed) {
-    if (!unit_refusal.empty()) {
-        return unit_refusal;
-    }
-    if (selector_homed == false) {
+    if (!unit_refused && selector_homed == false) {
         return lv_tr("Selector not homed");
     }
     return {};

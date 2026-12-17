@@ -695,7 +695,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             }
             self->impl().merge_mock_ams_hardware_status(status_obj, &objects);
             if (objects.contains("save_variables")) {
-                for (const auto& [key, value] : self->impl().happy_hare_save_variables().items()) {
+                const json hh_variables = self->impl().happy_hare_save_variables();
+                for (const auto& [key, value] : hh_variables.items()) {
                     status_obj["save_variables"]["variables"][key] = value;
                 }
             }

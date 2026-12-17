@@ -133,13 +133,14 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState::ams_action_detail priority",
     ams.set_action_detail("");
 }
 
-TEST_CASE("status line: a refusing unit, then an unhomed selector, when nothing runs",
+TEST_CASE("status line: an unhomed selector shows when nothing runs, unless the unit refuses",
           "[ams][ams_state][action_detail]") {
-    CHECK(helix::idle_system_note("Filament system disabled", false) == "Filament system disabled");
-    CHECK(helix::idle_system_note("", false) == "Selector not homed");
-    CHECK(helix::idle_system_note("", true).empty());
+    CHECK(helix::idle_system_note(false, false) == "Selector not homed");
+    CHECK(helix::idle_system_note(false, true).empty());
     // A backend that publishes no homing says nothing about it.
-    CHECK(helix::idle_system_note("", std::nullopt).empty());
+    CHECK(helix::idle_system_note(false, std::nullopt).empty());
+    // A switched-off unit names its reason under the actions instead.
+    CHECK(helix::idle_system_note(true, false).empty());
 }
 
 TEST_CASE("status line: a bowden move shows the filament's travel after the action",

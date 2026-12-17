@@ -657,8 +657,7 @@ void AmsState::sync_from_backend() {
     // Cache the backend-supplied operation_detail so the print-state observer
     // can recompute the displayed string later without re-querying the backend.
     last_operation_detail_ = info.operation_detail;
-    const AmsError refusal = unit_link_refusal(*backend);
-    last_unit_refusal_ = refusal.success() ? std::string() : refusal.user_msg;
+    last_unit_refused_ = !unit_link_refusal(*backend).success();
     last_selector_homed_ = info.selector_homed;
     last_bowden_travel_ = info.bowden_travel;
     recompute_action_detail();
@@ -2020,10 +2019,8 @@ void AmsState::recompute_action_detail() {
         // back unchanged.
         new_detail = lv_tr(last_operation_detail_.c_str());
     } else if (action != AmsAction::IDLE) {
-        composed =
-            helix::with_bowden_travel(lv_tr(ams_action_to_string(action)), last_bowden_travel_);
-        new_detail = composed.c_str();
-    } else if (composed = helix::idle_system_note(last_unit_refusal_, last_selector_homed_);
+        new_detail = lv_tr(ams_action_to_string(action));
+    } else if (composed = helix::idle_system_note(last_unit_refused_, last_selector_homed_);
                !composed.empty()) {
         new_detail = composed.c_str();
     } else {
@@ -2044,6 +2041,11 @@ void AmsState::recompute_action_detail() {
             new_detail = lv_tr("Idle");
             break;
         }
+    }
+    // A bowden move adds how far the filament has come to whatever names the move.
+    if (last_bowden_travel_ && action != AmsAction::IDLE && action != AmsAction::ERROR) {
+        composed = helix::with_bowden_travel(std::string(new_detail), last_bowden_travel_);
+        new_detail = composed.c_str();
     }
 
     // sizeof(action_detail_buf_) - 1 leaves room for the NUL lv_subject_set_string

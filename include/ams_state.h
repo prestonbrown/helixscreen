@@ -2703,9 +2703,8 @@ class AmsState {
     /// observer can rerun the action-detail derivation without re-querying the
     /// backend). Updated from sync_from_backend() and set_action_detail().
     std::string last_operation_detail_;
-    /// The backend's unit_link_refusal() user text at the last sync; empty while it
-    /// takes commands.
-    std::string last_unit_refusal_;
+    /// The backend refused commands through unit_link_refusal() at the last sync.
+    bool last_unit_refused_ = false;
     std::optional<bool> last_selector_homed_;
     std::optional<AmsSystemInfo::BowdenTravel> last_bowden_travel_;
 

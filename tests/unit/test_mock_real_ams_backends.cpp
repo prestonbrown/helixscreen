@@ -12,6 +12,7 @@
 #include "core/update_queue.h"
 #include "gcode_response_lines.h"
 #include "happy_hare_status_parse.h"
+#include "json_utils.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "moonraker_api_mock.h"
@@ -302,6 +303,25 @@ TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: unload, load and T<n> step thr
     CHECK(mmu()["tool"] == 1);
     CHECK(mmu()["filament_pos"] == 10);
     CHECK(mock->gcode_script("T9") != 0);
+}
+
+TEST_CASE_METHOD(HappyHareMock,
+                 "Happy Hare mock: save_variables holds each gate's calibrated bowden length",
+                 "[ams][mock][happy_hare]") {
+    json status;
+    mock->send_jsonrpc("printer.objects.query",
+                       {{"objects", {{"save_variables", nullptr}, {"configfile", nullptr}}}},
+                       [&status](const json& reply) {
+                           if (const auto* s =
+                                   helix::json_util::find_path(reply, "result", "status"))
+                               status = *s;
+                       });
+    REQUIRE(helix::json_util::find_path(status, "save_variables", "variables"));
+    const json variables = status["save_variables"]["variables"];
+    REQUIRE(variables.contains("mmu_unit0_bowden_lengths"));
+    const json& lengths = variables["mmu_unit0_bowden_lengths"];
+    REQUIRE(lengths.size() == mmu()["gate_status"].size());
+    CHECK(lengths[0] == 550.0);
 }
 
 TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: gate map, eject, select and endless spool edits",

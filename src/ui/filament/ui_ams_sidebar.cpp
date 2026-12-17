@@ -1049,7 +1049,12 @@ void AmsOperationSidebar::update_check_gates_visibility() {
         return;
     }
     AmsBackend* backend = AmsState::instance().get_backend();
-    lv_subject_set_int(&s_check_gates_shown, backend && backend->supports_gate_check() ? 1 : 0);
+    // A unit the user switched off refuses every probe: Enable takes Check Slots' cell.
+    const helix::IUnitLink* link = backend ? backend->as<helix::IUnitLink>() : nullptr;
+    const bool enable_offered = link && link->unit_enable_offered();
+    lv_subject_set_int(&s_enable_shown, enable_offered ? 1 : 0);
+    lv_subject_set_int(&s_check_gates_shown,
+                       backend && backend->supports_gate_check() && !enable_offered ? 1 : 0);
 }
 
 // Action Labels
@@ -1842,8 +1847,7 @@ void AmsOperationSidebar::refresh_button_gating() {
 
     AmsBackend* backend = AmsState::instance().get_backend();
     lv_subject_set_int(&s_supports_reset, backend && backend->supports_reset() ? 1 : 0);
-    const helix::IUnitLink* link = backend ? backend->as<helix::IUnitLink>() : nullptr;
-    lv_subject_set_int(&s_enable_shown, link && link->unit_enable_offered() ? 1 : 0);
+    update_check_gates_visibility();
 
     // Cancel stands in for the action buttons while an operation runs that the
     // backend can stop: the sidebar is where the operation is watched.
