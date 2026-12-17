@@ -134,9 +134,4 @@ class SpoolmanContextMenu : public ContextMenu {
     static void on_delete_cb(lv_event_t* e);
 };
 
-/// Assigns Spoolman spool @p spool_id to whichever lane the filament system
-/// loads next (0 cancels a pending one), through its INextSpoolAssign. Says
-/// what happened in a toast; false when nothing was sent.
-bool assign_next_load(int spool_id);
-
 } // namespace helix::ui

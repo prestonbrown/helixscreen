@@ -21,6 +21,7 @@
 #include "label_printer_settings.h"
 #include "label_printer_utils.h"
 #endif
+#include "filament_op_execute.h"
 #include "format_utils.h"
 #include "i18n_plural.h"
 #include "i_moonraker_api.h"
