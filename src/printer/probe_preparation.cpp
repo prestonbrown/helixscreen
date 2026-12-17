@@ -54,8 +54,8 @@ bool predicate_holds(const nlohmann::json& pred,
 /// Read `gcode` as either a string or an array of strings. Empty on any other
 /// shape, which makes the rule a non-match.
 std::string read_gcode(const nlohmann::json& rule) {
-    const auto it = rule.find("gcode");
-    if (it == rule.end()) {
+    const nlohmann::json* it = helix::json_util::find_member(rule, "gcode");
+    if (it == nullptr) {
         return "";
     }
     if (it->is_string()) {
@@ -83,9 +83,13 @@ bool lists_operation(const nlohmann::json& rule, Operation op) {
         return false;
     }
     const std::string key = operation_key(op);
-    return std::any_of(it->begin(), it->end(), [&](const nlohmann::json& entry) {
-        return entry.is_string() && entry.get<std::string>() == key;
+    bool listed = false;
+    helix::json_util::for_each_element(*it, [&](const nlohmann::json& entry) {
+        if (entry.is_string() && entry.get<std::string>() == key) {
+            listed = true;
+        }
     });
+    return listed;
 }
 
 bool suppressed_by_resolved_macro(const nlohmann::json& rule, const std::string& resolved_macro) {
@@ -97,9 +101,13 @@ bool suppressed_by_resolved_macro(const nlohmann::json& rule, const std::string&
         return false;
     }
     const std::string wanted = helix::text_io::to_upper(resolved_macro);
-    return std::any_of(it->begin(), it->end(), [&](const nlohmann::json& entry) {
-        return entry.is_string() && helix::text_io::to_upper(entry.get<std::string>()) == wanted;
+    bool listed = false;
+    helix::json_util::for_each_element(*it, [&](const nlohmann::json& entry) {
+        if (entry.is_string() && helix::text_io::to_upper(entry.get<std::string>()) == wanted) {
+            listed = true;
+        }
     });
+    return listed;
 }
 
 } // namespace
@@ -144,8 +152,11 @@ Preparation resolve_from_rules(const nlohmann::json& rules,
                           helix::json_util::safe_string(rule, "id", "?"));
             continue;
         }
-        const bool all_hold = std::all_of(when->begin(), when->end(), [&](const nlohmann::json& p) {
-            return predicate_holds(p, macros_upper, objects);
+        bool all_hold = true;
+        helix::json_util::for_each_element(*when, [&](const nlohmann::json& p) {
+            if (all_hold && !predicate_holds(p, macros_upper, objects)) {
+                all_hold = false;
+            }
         });
         if (!all_hold) {
             continue;

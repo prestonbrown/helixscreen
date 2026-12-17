@@ -78,9 +78,10 @@ void request_plan(IMoonrakerAPI& api, helix::SharedCallback<void(const PlrPlanRe
 
 void prepare(IMoonrakerAPI& api, const std::string& plan_id, bool skip_chamber_wait,
              helix::SharedCallback<void()> on_ok, ErrorCallback on_error) {
-    send_action(api, kPlrPrepareRpc,
-                json{{"plan_id", plan_id}, {"skip_chamber_wait", skip_chamber_wait}},
-                kPrepareTimeoutMs, std::move(on_ok), std::move(on_error));
+    json_util::ObjectBuilder params;
+    params.add("plan_id", plan_id).add("skip_chamber_wait", skip_chamber_wait);
+    send_action(api, kPlrPrepareRpc, params.build(), kPrepareTimeoutMs, std::move(on_ok),
+                std::move(on_error));
 }
 
 void commit(IMoonrakerAPI& api, const std::string& plan_id,
@@ -95,8 +96,9 @@ void commit(IMoonrakerAPI& api, const std::string& plan_id,
 
 void abort(IMoonrakerAPI& api, const std::string& plan_id, helix::SharedCallback<void()> on_ok,
            ErrorCallback on_error) {
-    send_action(api, kPlrAbortRpc, json{{"plan_id", plan_id}}, 0, std::move(on_ok),
-                std::move(on_error));
+    json_util::ObjectBuilder params;
+    params.add("plan_id", plan_id);
+    send_action(api, kPlrAbortRpc, params.build(), 0, std::move(on_ok), std::move(on_error));
 }
 
 void discard(IMoonrakerAPI& api, helix::SharedCallback<void()> on_ok, ErrorCallback on_error) {
@@ -174,8 +176,10 @@ void mesh_include_action(IMoonrakerAPI& api, bool add,
         }
         return;
     }
+    json_util::ObjectBuilder params;
+    params.add("action", add ? "add" : "remove");
     api.get_client().send_jsonrpc(
-        kPlrMeshIncludeRpc, json{{"action", add ? "add" : "remove"}},
+        kPlrMeshIncludeRpc, params.build(),
         [on_ok = std::move(on_ok), method = kPlrMeshIncludeRpc](const json& response) {
             const json& result = result_of(response);
             spdlog::info("[PLR] {} accepted", method);

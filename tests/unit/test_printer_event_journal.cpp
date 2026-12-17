@@ -416,6 +416,50 @@ TEST_CASE("view and bundle read the plugin's journal and the screen's alike",
     CHECK(build_event_journal_section(JournalSource::None, {})["source"] == "none");
 }
 
+TEST_CASE("journal entries serialize to the plugin's whole shape", "[plugin_event_journal][json]") {
+    JournalEntry rich = entry(journal_kind::kGcodeError, 1000.5, "Move out of range");
+    rich.id = 42;
+    rich.cls = "motion";
+    rich.detail = "d";
+    rich.job_id = "7";
+    rich.filename = "f.gcode";
+    rich.exception_json = R"({"type":"filament_runout"})";
+    rich.recovered = true;
+    rich.count = 3;
+    rich.last_time = 1002.5;
+    CHECK(journal_entry_to_json(rich) == json{{"id", 42},
+                                              {"time", 1000.5},
+                                              {"kind", journal_kind::kGcodeError},
+                                              {"text", "Move out of range"},
+                                              {"class", "motion"},
+                                              {"detail", "d"},
+                                              {"job", {{"job_id", "7"}, {"filename", "f.gcode"}}},
+                                              {"recovered", true},
+                                              {"exception", {{"type", "filament_runout"}}},
+                                              {"count", 3},
+                                              {"last_time", 1002.5}});
+
+    const JournalEntry plain = entry(journal_kind::kShutdown, 5.0, "x");
+    CHECK(journal_entry_to_json(plain) == json{{"id", 0},
+                                               {"time", 5.0},
+                                               {"kind", journal_kind::kShutdown},
+                                               {"text", "x"},
+                                               {"class", ""},
+                                               {"detail", ""},
+                                               {"job", nullptr},
+                                               {"recovered", false}});
+
+    CHECK(build_event_journal_section(JournalSource::Screen, {plain}) ==
+          json{{"source", "screen"}, {"entries", json::array({journal_entry_to_json(plain)})}});
+    CHECK(build_event_journal_section(JournalSource::None, {}) ==
+          json{{"source", "none"}, {"entries", json::array()}});
+
+    LocalEventJournal journal;
+    CHECK(journal.to_json() == json{{"entries", json::array()}});
+    journal.append(plain, 6.0);
+    CHECK(journal.to_json() == json{{"entries", json::array({journal_entry_to_json(plain)})}});
+}
+
 TEST_CASE("a pause carrying a firmware descriptor reads in the print status's wording",
           "[plugin_event_journal]") {
     const json descriptor = {{"id", 523}, {"index", 1}, {"code", 0}, {"level", 2}};

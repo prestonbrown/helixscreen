@@ -190,6 +190,24 @@ TEST_CASE("Malformed rules are skipped without taking the list down", "[calibrat
     REQUIRE(p.rule_id == "good_rule");
 }
 
+TEST_CASE("Non-string entries in a rule's lists are ignored, not fatal",
+          "[calibration][probe_prep]") {
+    json rule = zmod_rule();
+    rule["operations"] = json::array({7, nullptr, "bed_mesh"});
+    rule["skip_if_macro_in"] = json::array({5, "OTHER_MACRO"});
+    const json rules = json::array({rule});
+
+    CHECK(resolve_from_rules(rules, kZmodMacros, {}, Operation::BedMesh).rule_id == "zmod_tare");
+    CHECK(resolve_from_rules(rules, kZmodMacros, {}, Operation::ScrewsTilt).empty());
+    CHECK(resolve_from_rules(rules, kZmodMacros, {}, Operation::BedMesh, "other_macro").empty());
+    CHECK_FALSE(resolve_from_rules(rules, kZmodMacros, {}, Operation::BedMesh, "5").empty());
+
+    json bad_line = zmod_rule("bad_line");
+    bad_line["gcode"] = json::array({"LOAD_CELL_TARE", 3});
+    CHECK(resolve_from_rules(json::array({bad_line}), kZmodMacros, {}, Operation::ScrewsTilt)
+              .empty());
+}
+
 TEST_CASE("A rule can be disabled by a drop-in", "[calibration][probe_prep]") {
     json rule = zmod_rule();
     rule["enabled"] = false;

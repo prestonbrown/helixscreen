@@ -195,27 +195,37 @@ PlrProfile plr_resolve_profile(const std::optional<PlrDbBlock>& db, const PlrUse
 }
 
 nlohmann::json plr_profile_json(const PlrProfile& profile) {
-    nlohmann::json macro_vars = nlohmann::json::object();
+    json_util::ObjectBuilder macro_vars;
     for (const auto& [macro, vars] : profile.macro_vars) {
-        macro_vars[macro] = vars;
+        macro_vars.add_strings(macro.c_str(), vars);
     }
-    return nlohmann::json{
-        {"tier", profile.tier},
-        {"backend", backend_name(profile.backend)},
-        {"storage_hint", storage_name(profile.storage_hint)},
-        {"z_holds_unpowered", profile.z_holds_unpowered},
-        {"xy_home_gcode", profile.xy_home_gcode},
-        {"z_lift_mm", profile.z_lift_mm},
-        {"purge_gcode", profile.purge_gcode ? nlohmann::json(*profile.purge_gcode) : nullptr},
-        {"resume_skip_fraction", profile.resume_skip_fraction},
-        {"macro_vars", macro_vars},
-        {"listed", profile.listed},
-        {"reason", profile.reason ? nlohmann::json(*profile.reason) : nullptr},
-    };
+    json_util::ObjectBuilder out;
+    out.add("tier", profile.tier)
+        .add("backend", backend_name(profile.backend))
+        .add("storage_hint", storage_name(profile.storage_hint))
+        .add("z_holds_unpowered", profile.z_holds_unpowered)
+        .add("xy_home_gcode", profile.xy_home_gcode)
+        .add("z_lift_mm", profile.z_lift_mm)
+        .add("resume_skip_fraction", profile.resume_skip_fraction)
+        .add("macro_vars", macro_vars.build())
+        .add("listed", profile.listed);
+    if (profile.purge_gcode) {
+        out.add("purge_gcode", *profile.purge_gcode);
+    } else {
+        out.add("purge_gcode", nullptr);
+    }
+    if (profile.reason) {
+        out.add("reason", *profile.reason);
+    } else {
+        out.add("reason", nullptr);
+    }
+    return out.build();
 }
 
 nlohmann::json plr_user_json(bool enabled) {
-    return nlohmann::json{{"enabled", enabled}};
+    json_util::ObjectBuilder out;
+    out.add("enabled", enabled);
+    return out.build();
 }
 
 } // namespace helix

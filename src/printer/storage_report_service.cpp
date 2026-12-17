@@ -41,6 +41,18 @@ const nlohmann::json& result_of(const nlohmann::json& response) {
     return result != nullptr ? *result : response;
 }
 
+nlohmann::json path_params(const std::string& path) {
+    json_util::ObjectBuilder params;
+    params.add("path", path);
+    return params.build();
+}
+
+nlohmann::json cleanup_params(const char* consumer) {
+    json_util::ObjectBuilder params;
+    params.add("consumer", consumer).add("older_than", 0);
+    return params.build();
+}
+
 } // namespace
 
 void StorageReportService::fetch(ReportSource source, bool may_clean, ReportCallback done) {
@@ -116,7 +128,7 @@ void StorageReportService::list_next() {
     ++listed_dirs_;
     const std::string path = join_path(root_name(dir.root), dir.rel);
     client_->send_jsonrpc(
-        "server.files.get_directory", nlohmann::json{{"path", path}},
+        "server.files.get_directory", path_params(path),
         fetch_lifetime_.bg_cb("StorageReportService::listing",
                               [this, dir](const nlohmann::json& response) {
                                   on_listing(dir, parse_directory_result(result_of(response)));
@@ -200,8 +212,7 @@ void StorageReportService::cleanup(ReportSource source, std::size_t index, Clean
     }
     if (source == ReportSource::Plugin) {
         client_->send_jsonrpc(
-            "server.helix.storage_cleanup",
-            nlohmann::json{{"consumer", kConsumers[index].key}, {"older_than", 0}},
+            "server.helix.storage_cleanup", cleanup_params(kConsumers[index].key),
             cleanup_lifetime_.bg_cb("StorageReportService::cleanup",
                                     [done](const nlohmann::json& response) {
                                         const nlohmann::json& result = result_of(response);
@@ -249,7 +260,7 @@ void StorageReportService::delete_next() {
     const Known k = to_delete_.back();
     to_delete_.pop_back();
     client_->send_jsonrpc(
-        "server.files.delete_file", nlohmann::json{{"path", k.path}},
+        "server.files.delete_file", path_params(k.path),
         cleanup_lifetime_.bg_cb("StorageReportService::deleted",
                                 [this, size = k.file.size](const nlohmann::json&) {
                                     outcome_.freed += size;
@@ -270,7 +281,7 @@ namespace {
 void read_free_space(IMoonrakerClient* client, const std::string& path, bool fall_back_to_root,
                      uint64_t size, LifetimeToken token, std::function<void(UploadSpace)> done) {
     client->send_jsonrpc(
-        "server.files.get_directory", nlohmann::json{{"path", path}},
+        "server.files.get_directory", path_params(path),
         [token, size, done](const nlohmann::json& response) {
             const auto listing = parse_directory_result(result_of(response));
             const UploadSpace verdict = upload_space(listing ? listing->free : std::nullopt, size);

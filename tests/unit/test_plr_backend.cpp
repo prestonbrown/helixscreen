@@ -619,6 +619,26 @@ TEST_CASE("plr_required_status_fields: each firmware's fields only where discove
     }
 }
 
+TEST_CASE("plr_required_status_fields: the whole object each firmware subscribes",
+          "[plr][backend]") {
+    helix::PrinterDiscovery plain;
+    plain.parse_objects(json::array({"extruder", "heater_bed", "virtual_sdcard"}));
+    CHECK(helix::plr_required_status_fields(plain) ==
+          json{{"print_stats", {"power_loss"}}, {"virtual_sdcard", {"file_path"}}});
+
+    helix::PrinterDiscovery u1;
+    u1.parse_objects(json::array({"extruder", "filament_detect"}));
+    CHECK(helix::plr_required_status_fields(u1) ==
+          json{{"print_stats", {"power_loss"}}, {"virtual_sdcard", {"pl_env_valid", "file_path"}}});
+
+    helix::PrinterDiscovery q2;
+    q2.parse_objects(json::array({"gcode_macro DETECT_INTERRUPTION", "gcode_macro PRINT_START",
+                                  "save_variables", "print_stats_manager"}));
+    CHECK(helix::plr_required_status_fields(q2) == json{{"print_stats", {"power_loss"}},
+                                                        {"save_variables", nullptr},
+                                                        {"virtual_sdcard", {"file_path"}}});
+}
+
 TEST_CASE("plr_parse_snapshot_valid: booleans only, silence is -1", "[plr][backend]") {
     CHECK(helix::plr_parse_snapshot_valid(json{{"virtual_sdcard", {{"pl_env_valid", true}}}}) == 1);
     CHECK(helix::plr_parse_snapshot_valid(json{{"virtual_sdcard", {{"pl_env_valid", false}}}}) ==
@@ -995,4 +1015,7 @@ TEST_CASE("plr_required_status_fields: the restore prompt's firmware subscribes 
     helix::PrinterDiscovery mainline;
     mainline.parse_objects(json::array({"gcode_macro START_PRINT"}));
     CHECK_FALSE(helix::plr_required_status_fields(mainline).contains("save_variables"));
+    CHECK(helix::plr_required_status_fields(zmod) == json{{"print_stats", {"power_loss"}},
+                                                          {"save_variables", nullptr},
+                                                          {"virtual_sdcard", {"file_path"}}});
 }
