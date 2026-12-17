@@ -847,6 +847,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// Record one reading of @p name (any Happy Hare spelling) against the selected gate.
     /// Caller holds mutex_.
     void apply_path_sensor_reading_locked(const std::string& name, helix::PathSensorState state);
+    /// Record a sensor object's last reading as apply_path_sensor_reading_locked() does.
+    /// Caller holds mutex_.
+    void apply_sensor_object_locked(const std::string& name, const SensorObjectRaw& raw);
     /// What filament_pos_ says @p place should read; nullopt where it says nothing.
     /// Caller holds mutex_.
     [[nodiscard]] std::optional<bool>
