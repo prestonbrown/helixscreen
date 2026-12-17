@@ -678,6 +678,36 @@ TEST_CASE_METHOD(HhFourGatesWithClient,
     CHECK(HappyHareTestAccess::config_defaults(helper).loaded);
 }
 
+TEST_CASE_METHOD(HhFourGatesWithClient,
+                 "Happy Hare connect asks for the save variables and reads the default tool map",
+                 "[ams][happy_hare][config][tool_map]") {
+    HappyHareTestAccess::on_started(helper);
+    REQUIRE(client.rpc_count(kObjectsQuery) == 1);
+
+    // The bowden lengths live in save_variables, which the printer only sends
+    // when asked for.
+    const auto& asked = client.rpc_calls.back().params["objects"];
+    REQUIRE(asked.contains("save_variables"));
+    CHECK(asked["save_variables"] == nlohmann::json::array({"variables"}));
+
+    REQUIRE(client.reply_to_last(
+        kObjectsQuery,
+        nlohmann::json{
+            {"result",
+             {{"status",
+               {{"configfile",
+                 {{"settings",
+                   {{"mmu", {{"tool_to_gate_map", "3,2,1,0"}, {"endless_spool_groups", "4,4,9,9"}}},
+                    {"mmu_machine", {{"selector_type", "VirtualSelector"}}}}}}}}}}}}));
+    helix::ui::UpdateQueue::instance().drain();
+
+    // Reset to defaults goes back to what Happy Hare's config says.
+    const auto defaults = helper.tool_map_defaults();
+    REQUIRE(defaults);
+    CHECK(defaults->tool_to_slot == std::vector<int>{3, 2, 1, 0});
+    CHECK(defaults->endless_spool == std::vector<int>{0, 0, 2, 2});
+}
+
 TEST_CASE_METHOD(HappyHareGoldenFixture, "Happy Hare golden status sequence",
                  "[ams][happy_hare][golden]") {
     using json = nlohmann::json;
