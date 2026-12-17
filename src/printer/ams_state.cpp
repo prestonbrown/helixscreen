@@ -736,6 +736,7 @@ void AmsState::sync_from_backend() {
                   path_segment_to_string(backend->get_filament_segment()));
 }
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
 std::string AmsState::next_load_text(int spool_id, std::string_view material, int64_t expires_at,
                                      int64_t now) {
     if (spool_id <= 0) {
@@ -780,6 +781,7 @@ void AmsState::refresh_next_load_text() {
         lv_subject_set_string(&ams_next_load_text_short_, short_text.c_str());
     }
 }
+#endif // HELIX_HAS_AMS_DEVICE_EXTRAS
 
 void AmsState::sync_system_subjects(const AmsSystemInfo& info) {
     // A backend presenting no filament system publishes the type of none, so
@@ -789,7 +791,9 @@ void AmsState::sync_system_subjects(const AmsSystemInfo& info) {
     const AmsType presented = info.presents_filament_system() ? info.type : AmsType::NONE;
     int new_type = static_cast<int>(presented);
     lv_subject_set_int(&ams_type_, new_type);
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     sync_next_load(info);
+#endif
     // Published from the predicate, not the enum value, so a new tool-changer
     // type is picked up by XML without touching a binding.
     int new_tool_changer = is_tool_changer(presented) ? 1 : 0;

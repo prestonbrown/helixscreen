@@ -368,10 +368,12 @@ class AmsEditOverlay : public OverlayBase {
     /// Stage @p rgb as the draft color (a recent chip, a page pick).
     void apply_color(uint32_t rgb);
     void handle_recent_color(int index);
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     /// Stage the lane's measured color as the draft's.
     void use_measured_color();
     /// Show @p info's TD-1 scan on the Measured row, or hide the row.
     void update_measured_row(const SlotInfo& info);
+#endif
     /// Publish the color line and row: name, current swatch, recents.
     void update_color_row();
     std::vector<uint32_t> color_row_;
@@ -528,7 +530,9 @@ class AmsEditOverlay : public OverlayBase {
     helix::Subject measured_color_subject_{};
     helix::Subject measured_text_subject_{};
     char measured_text_buf_[32]{};
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     uint32_t measured_rgb_ = 0;
+#endif
     /// The temperatures the temp line shows, for the temps badge.
     int shown_nozzle_min_ = 0;
     int shown_nozzle_max_ = 0;

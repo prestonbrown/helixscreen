@@ -200,7 +200,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
                       public helix::IPathSensors,
 #endif
                       public helix::IInsertSignals,
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
                       public helix::INextSpoolAssign,
+#endif
 #if HELIX_HAS_AMS_STATISTICS
                       public helix::IAmsStatistics,
 #endif
@@ -246,9 +248,11 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::ITipForming>()) {
             return static_cast<helix::ITipForming*>(this);
         }
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
         if (tag == helix::type_tag<helix::INextSpoolAssign>()) {
             return static_cast<helix::INextSpoolAssign*>(this);
         }
+#endif
         if (tag == helix::type_tag<helix::IInsertSignals>()) {
             return static_cast<helix::IInsertSignals*>(this);
         }
@@ -265,6 +269,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         return AmsSubscriptionBackend::capability(tag);
     }
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     // INextSpoolAssign: SET_NEXT_SPOOL_ID (AFC_spool.py), applied on the next lane
     // load only when AFC has Spoolman configured. AFC does not publish the pending id.
     [[nodiscard]] const char* next_spool_refusal() const override;
@@ -272,6 +277,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     [[nodiscard]] bool reports_pending_next_spool() const override {
         return false;
     }
+#endif
 
 #if HELIX_HAS_PATH_SENSORS
     // IPathSensors: each lane's prep and load, each unit's hub, each head's tool_start and

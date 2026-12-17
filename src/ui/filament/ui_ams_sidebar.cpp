@@ -585,8 +585,13 @@ void AmsOperationSidebar::register_callbacks_static() {
          }},
         {"ams_sidebar_settings_clicked", on_settings_clicked_cb},
         {"ams_sidebar_cancel_clicked", [](lv_event_t*) { helix::ui::abort_ams_operation(); }},
+        // Without device extras the next-load row never shows, so its cancel has nothing to do.
         {"ams_sidebar_next_load_cancel_clicked",
-         [](lv_event_t*) { helix::ui::assign_next_load(0); }},
+         [](lv_event_t*) {
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+             helix::ui::assign_next_load(0);
+#endif
+         }},
         {"ams_sidebar_buffer_clicked", [](lv_event_t*) { BufferStatusModal::show_for(-1); }},
         {"ams_sidebar_loaded_card_clicked",
          [](lv_event_t* e) {

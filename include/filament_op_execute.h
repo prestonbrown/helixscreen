@@ -393,6 +393,7 @@ void run_after_purge_preamble(helix::IMoonrakerAPI* api, const char* log_tag,
                               std::function<void()> purge,
                               std::function<void(const MoonrakerError&)> on_error);
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
 /// The connected filament system's next-spool assignment, or nullptr when it
 /// has none.
 [[nodiscard]] INextSpoolAssign* next_spool_assign();
@@ -401,5 +402,6 @@ void run_after_purge_preamble(helix::IMoonrakerAPI* api, const char* log_tag,
 /// loads next (0 cancels a pending one), through its INextSpoolAssign. Says
 /// what happened in a toast; false when nothing was sent.
 bool assign_next_load(int spool_id);
+#endif
 
 } // namespace helix::ui

@@ -68,9 +68,11 @@ BufferStatusModal::BufferStatusModal() {
 }
 
 void BufferStatusModal::on_flow_info_clicked(lv_event_t* /*e*/) {
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     // The flow row's (i) swaps the trace for what the flow figure means.
     lv_subject_set_int(&flow_help_open_subject_,
                        lv_subject_get_int(&flow_help_open_subject_) ? 0 : 1);
+#endif
 }
 
 BufferStatusModal::~BufferStatusModal() {
@@ -177,7 +179,9 @@ helix::BufferReading BufferStatusModal::populate(const helix::AmsSystemInfo& inf
         } else {
             lv_subject_set_int(&show_flow_subject_, 0);
         }
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
         lv_subject_set_int(&flow_help_available_subject_, sync_flow ? 1 : 0);
+#endif
         if (!sync_flow) {
             lv_subject_set_int(&flow_help_open_subject_, 0);
         }

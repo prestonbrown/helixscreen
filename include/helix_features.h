@@ -123,6 +123,14 @@
 #define HELIX_HAS_PAUSE_COUNTDOWN 1
 #endif
 
+// Filament system device extras: Happy Hare 4.x's Device Ops controls (FlowGuard, sync
+// feedback, fans), assigning a Spoolman spool to the next load with its sidebar line,
+// the spool editor's TD-1 Measured row, and the buffer modal's Flow help. Without it
+// those rows stay hidden.
+#ifndef HELIX_HAS_AMS_DEVICE_EXTRAS
+#define HELIX_HAS_AMS_DEVICE_EXTRAS 1
+#endif
+
 // The Host Terminal: a shell on the machine HelixScreen runs on, behind an opt-in setting
 // in Advanced, with the libvterm emulator it draws through.
 #ifndef HELIX_HAS_HOST_TERMINAL

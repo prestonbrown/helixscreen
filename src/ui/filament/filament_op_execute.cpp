@@ -1042,6 +1042,7 @@ void execute_filament_purge(const char* log_tag) {
         [log_tag](FilamentOpTicket ticket) { dispatch_purge(log_tag, ticket); });
 }
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
 helix::INextSpoolAssign* next_spool_assign() {
     AmsBackend* backend = AmsState::instance().get_backend();
     return backend ? backend->as<helix::INextSpoolAssign>() : nullptr;
@@ -1067,5 +1068,6 @@ bool assign_next_load(int spool_id) {
     }
     return true;
 }
+#endif // HELIX_HAS_AMS_DEVICE_EXTRAS
 
 } // namespace helix::ui

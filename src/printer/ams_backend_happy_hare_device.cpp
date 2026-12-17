@@ -35,6 +35,7 @@ std::optional<happy_hare::UnitFeature> feature_for_action(std::string_view id) {
     return std::nullopt;
 }
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
 // MMU_FAN FAN_FORCED values (Happy Hare extras/mmu/unit/mmu_fan_manager.py), in
 // the order the Fan Mode dropdown lists them.
 constexpr const char* kFanModes[] = {"Off", "On", "Auto"};
@@ -59,9 +60,11 @@ std::string common_fan_mode(const happy_hare::MmuFanUnit& fan) {
     }
     return kFanModes[*common];
 }
+#endif // HELIX_HAS_AMS_DEVICE_EXTRAS
 
 } // namespace
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
 void AmsBackendHappyHare::append_v4_controls_locked(
     std::vector<helix::printer::DeviceAction>& actions) const {
     using helix::printer::DeviceAction;
@@ -248,6 +251,7 @@ std::optional<AmsError> AmsBackendHappyHare::execute_v4_control(const std::strin
     }
     return execute_gcode(cmd);
 }
+#endif // HELIX_HAS_AMS_DEVICE_EXTRAS
 
 // Device Management
 
@@ -418,7 +422,9 @@ std::vector<helix::printer::DeviceAction> AmsBackendHappyHare::get_device_action
         }
     }
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     append_v4_controls_locked(actions);
+#endif
     return actions;
 }
 
@@ -426,9 +432,11 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
                                                        const std::any& value) {
     spdlog::info("[AMS HappyHare] Executing device action: {}", action_id);
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     if (auto v4 = execute_v4_control(action_id, value)) {
         return *v4;
     }
+#endif
 
     const auto get_action_range = [](const std::string& id) {
         return helix::printer::hh_default_action_range(id);

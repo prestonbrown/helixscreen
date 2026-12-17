@@ -295,12 +295,16 @@ AmsSystemInfo AmsBackendHappyHare::get_system_info() const {
 
     if (!slots_.is_initialized()) {
         AmsSystemInfo bare = system_info_;
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
         bare.pending_spool_expires_at = pending_spool_expires_at_locked();
+#endif
         return bare;
     }
 
     auto info = slots_.build_system_info(system_info_);
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     info.pending_spool_expires_at = pending_spool_expires_at_locked();
+#endif
 
     // drying_state is one entry per gate across every unit; a short list leaves the
     // gates past its end Idle.
@@ -1481,6 +1485,7 @@ void AmsBackendHappyHare::apply_mmu_telemetry_locked(const happy_hare::MmuTeleme
         system_info_.pending_spool_id = *t.pending_spool_id;
         spdlog::trace("[AMS HappyHare] Pending spool ID: {}", system_info_.pending_spool_id);
     }
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     // 4.3 pending_spool_id_timeout is a reactor time, sent once; it turns
     // into wall time when read, once some frame has carried the clock.
     if (t.pending_spool_id_timeout) {
@@ -1488,8 +1493,10 @@ void AmsBackendHappyHare::apply_mmu_telemetry_locked(const happy_hare::MmuTeleme
     } else if (t.pending_spool_id_timeout_null) {
         pending_spool_deadline_.reset();
     }
+#endif
 }
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
 int64_t AmsBackendHappyHare::pending_spool_expires_at_locked() const {
     if (system_info_.pending_spool_id <= 0) {
         return 0;
@@ -1497,6 +1504,7 @@ int64_t AmsBackendHappyHare::pending_spool_expires_at_locked() const {
     const auto left = reactor_seconds_until_locked(pending_spool_deadline_);
     return left ? static_cast<int64_t>(now_fn_()) + static_cast<int64_t>(std::lround(*left)) : 0;
 }
+#endif // HELIX_HAS_AMS_DEVICE_EXTRAS
 
 void AmsBackendHappyHare::apply_mmu_sensors_locked(const happy_hare::MmuStatusDelta& delta) {
     // sensors: keys "mmu_pre_gate_X" are the pre-gate sensors per gate; values
@@ -4596,6 +4604,7 @@ std::optional<double> AmsBackendHappyHare::firmware_dry_seconds_left_locked(int 
     return std::nullopt;
 }
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
 const char* AmsBackendHappyHare::next_spool_refusal() const {
     std::lock_guard<std::mutex> lock(mutex_);
     if (system_info_.spoolman_mode == SpoolmanMode::PULL) {
@@ -4615,6 +4624,7 @@ AmsError AmsBackendHappyHare::assign_next_spool(int spool_id) {
     }
     return execute_gcode(fmt::format("MMU_GATE_MAP NEXT_SPOOLID={}", spool_id));
 }
+#endif // HELIX_HAS_AMS_DEVICE_EXTRAS
 
 DryerInfo AmsBackendHappyHare::get_dryer_info(int unit) const {
     std::lock_guard<std::mutex> lock(mutex_);

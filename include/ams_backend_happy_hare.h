@@ -86,7 +86,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
                             public helix::IGateSelector,
                             public helix::IDryer,
                             public helix::IClogDetectionConfig,
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
                             public helix::INextSpoolAssign,
+#endif
                             public helix::IFirmwarePromptDedup,
 #if HELIX_HAS_PATH_SENSORS
                             public helix::IPathSensors,
@@ -120,9 +122,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::IUnitLink>()) {
             return static_cast<helix::IUnitLink*>(this);
         }
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
         if (tag == helix::type_tag<helix::INextSpoolAssign>()) {
             return static_cast<helix::INextSpoolAssign*>(this);
         }
+#endif
 #if HELIX_HAS_PATH_SENSORS
         if (tag == helix::type_tag<helix::IPathSensors>()) {
             return static_cast<helix::IPathSensors*>(this);
@@ -482,6 +486,7 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// length is the calibrated one the encoder reports live.
     [[nodiscard]] std::optional<float> clog_detection_length_setting() const override;
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     // INextSpoolAssign: MMU_GATE_MAP NEXT_SPOOLID=, which Happy Hare refuses in
     // Spoolman pull mode. printer.mmu.pending_spool_id reports the pending one.
     [[nodiscard]] const char* next_spool_refusal() const override;
@@ -489,6 +494,7 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     [[nodiscard]] bool reports_pending_next_spool() const override {
         return true;
     }
+#endif
 
     // Device Management
     [[nodiscard]] std::vector<helix::printer::DeviceSection> get_device_sections() const override;
@@ -656,12 +662,14 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// selected one. Caller holds mutex_.
     [[nodiscard]] int active_unit_locked() const;
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     /// v4's MMU_SYNC_FEEDBACK and MMU_FAN controls, as far as the status says the
     /// selected unit has a buffer and which units have managed fans; nothing on v3.
     /// Caller holds mutex_.
     void append_v4_controls_locked(std::vector<helix::printer::DeviceAction>& actions) const;
     /// Send the v4 control @p action_id; nullopt when it is not one of them.
     std::optional<AmsError> execute_v4_control(const std::string& action_id, const std::any& value);
+#endif
 
     // Build context-aware recovery actions from live MMU state. Caller holds mutex_
     // (the base declares that contract; mutex_ is non-recursive, so this must not
@@ -988,11 +996,13 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// Seconds left in @p unit's firmware-reported cycle (any unit's when
     /// negative), or nullopt when Happy Hare does not say.
     [[nodiscard]] std::optional<double> firmware_dry_seconds_left_locked(int unit) const;
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     /// Happy Hare's pending-spool timeout in reactor time; nullopt when none.
     std::optional<double> pending_spool_deadline_;
     /// The pending spool's lapse in wall time, 0 when it has none or the
     /// reactor clock is not known yet.
     [[nodiscard]] int64_t pending_spool_expires_at_locked() const;
+#endif
     /// Humidity target of the cycle HelixScreen started, carried across a restart
     std::optional<float> dry_humidity_target_;
     /// Gates still drying in a gate-selected cycle HelixScreen started, so a restart or a

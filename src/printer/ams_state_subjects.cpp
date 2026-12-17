@@ -1112,8 +1112,10 @@ void AmsState::deinit_subjects() {
     // clear_backends() writes subjects (reset_backend_subjects()), so it runs
     // while they are still alive.
     clear_backends();
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     // Its tick writes ams_next_load_text, which deinit_all() frees.
     next_load_tick_.reset();
+#endif
 
     subjects_.deinit_all();
 

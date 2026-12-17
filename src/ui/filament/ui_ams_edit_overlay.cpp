@@ -368,7 +368,9 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
     }
     // After show(): the first one initializes the subjects these write.
     load_lane_settings();
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     update_measured_row(initial_info);
+#endif
 
     open_lane_page(initial_info, open_on_picker);
     observe_lane();
@@ -476,8 +478,10 @@ void AmsEditOverlay::follow_lane() {
         return;
     }
     if (now == lane_screen_seen_) {
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
         // Same spool in the lane: a scan can still land on it while it is open.
         update_measured_row(AmsState::instance().get_backend()->get_slot_info(slot_index_));
+#endif
         return;
     }
     const int page = lv_subject_get_int(&page_subject_);
@@ -498,7 +502,9 @@ void AmsEditOverlay::follow_lane() {
                  follow == spool_assign::LaneFollow::ToSummary ? "summary" : "empty");
     start_lane_session(fresh);
     load_lane_settings();
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     update_measured_row(fresh);
+#endif
     open_lane_page(fresh, false);
     update_ui();
     update_sync_button_state();
@@ -3086,6 +3092,7 @@ void AmsEditOverlay::handle_color_mode(int mode_index) {
     set_draft_colors(colors);
 }
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
 void AmsEditOverlay::update_measured_row(const SlotInfo& info) {
     if (!subjects_initialized_) {
         return;
@@ -3105,6 +3112,7 @@ void AmsEditOverlay::use_measured_color() {
     }
     set_draft_colors({measured_rgb_});
 }
+#endif // HELIX_HAS_AMS_DEVICE_EXTRAS
 
 void AmsEditOverlay::handle_recent_color(int index) {
     if (index < 0 || static_cast<size_t>(index) >= color_row_.size()) {
@@ -4753,8 +4761,13 @@ void AmsEditOverlay::register_callbacks() {
              }
          }},
         {"ams_edit_color_page_cb", [](lv_event_t*) { get_ams_edit_overlay().open_color_page(); }},
+        // Without device extras the Measured row never shows, so its button has nothing to do.
         {"ams_edit_use_measured_cb",
-         [](lv_event_t*) { get_ams_edit_overlay().use_measured_color(); }},
+         [](lv_event_t*) {
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+             get_ams_edit_overlay().use_measured_color();
+#endif
+         }},
         {"ams_edit_seg_cb",
          [](lv_event_t* e) {
              if (const auto i = helix::ui::event_user_int(e)) {

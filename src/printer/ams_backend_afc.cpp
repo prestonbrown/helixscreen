@@ -6913,6 +6913,7 @@ std::optional<helix::ams::TagReading> AmsBackendAfc::tag_reading(int slot_index)
     return reading;
 }
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
 const char* AmsBackendAfc::next_spool_refusal() const {
     std::lock_guard<std::mutex> lock(mutex_);
     if (system_info_.spoolman_url.empty()) {
@@ -6933,6 +6934,7 @@ AmsError AmsBackendAfc::assign_next_spool(int spool_id) {
     }
     return execute_gcode(fmt::format("SET_NEXT_SPOOL_ID SPOOL_ID={}", spool_id));
 }
+#endif // HELIX_HAS_AMS_DEVICE_EXTRAS
 
 void AmsBackendAfc::persist_slot_weight(int slot_index, float remaining_weight_g,
                                         float total_weight_g) {

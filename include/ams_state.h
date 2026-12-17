@@ -1111,12 +1111,14 @@ class AmsState {
         return &ams_next_load_spool_;
     }
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     /// The status line for a spool pending the next load: "Next load: #12 PLA",
     /// the material only when @p material names one, with the time left as m:ss
     /// when the assignment expires at @p expires_at (wall-clock seconds, 0 for
     /// never), read at @p now.
     [[nodiscard]] static std::string next_load_text(int spool_id, std::string_view material,
                                                     int64_t expires_at, int64_t now);
+#endif
 
     lv_subject_t* get_toolchange_text_subject() {
         return &toolchange_text_;
@@ -2513,10 +2515,12 @@ class AmsState {
     /// one rule whether the backend or the sidebar names the target. @p tool is the tool
     /// the firmware names, -1 to take the lane's mapped tool.
     void publish_pending_target(const AmsSystemInfo& info, int slot, int tool);
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     /// The spool assigned to the next load (AmsSystemInfo::pending_spool_id),
     /// and its countdown while the firmware holds it for a limited time.
     void sync_next_load(const AmsSystemInfo& info);
     void refresh_next_load_text();
+#endif
     /// Push or drop the AMS tool topology in ToolState.
     void sync_tool_topology(AmsBackend* backend, const AmsSystemInfo& info);
     /// Heat-blocked and can-cancel subjects, and the swap preheat latch on a
@@ -3038,8 +3042,10 @@ class AmsState {
     char ams_next_load_text_buf_[96]{};
     helix::Subject ams_next_load_text_short_{}; // The same line without the material
     char ams_next_load_text_short_buf_[64]{};
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     int64_t next_load_expires_at_ = 0; // Wall-clock seconds; 0 when it does not expire
     helix::ui::LvglTimerGuard next_load_tick_;
+#endif
 
     // Filament path visualization subjects
     helix::Subject path_topology_{};
