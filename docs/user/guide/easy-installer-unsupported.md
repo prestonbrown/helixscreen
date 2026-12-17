@@ -1,5 +1,7 @@
 # Printers the Easy Installer Doesn't Handle Yet
 
+> The easy installer is coming with HelixScreen 1.2 and is not released yet. This page lists what it will not handle at first.
+
 The [HelixScreen easy installer](https://helixscreen.org/installer/) recognizes the printers below but has no install recipe for them, so it stops with "This printer can't be set up automatically" and sends you here. It does this on purpose: when it isn't sure it has the right files for a printer, it changes nothing. Nothing on your printer was touched.
 
 Each section says what works today.

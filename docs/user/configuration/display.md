@@ -32,6 +32,7 @@ You only need these if your screen misbehaves at sleep or at low brightness. Eac
 | `backlight_enable_ioctl` | `true` | `true` or `false` | Whether HelixScreen also uses the kernel's backlight enable and disable call. A few panels wire this backwards, so the screen is dark when it should be lit. Set `false` so brightness alone controls it. |
 | `backlight_floor_percent` | `0` (`20` on K2 builds with a sysfs backlight) | `0` to `100` | The lowest brightness the panel can still show, as a percentage of its raw range. The brightness slider's minimum lands on the floor. Raise it if your panel goes black before the slider reaches its minimum. `0` turns the floor off. Stock K2 firmware drives its panel differently and takes no default floor. A value you set applies to every kind of backlight. |
 | `panel_power_off` | `-1` | `-1` automatic, `0` never, `1` always | Whether sleep powers the panel down or only turns the backlight off. Automatic powers it down only when the screen has no brightness control. Use `1` if the screen goes black but the backlight stays lit. Use `0` if the screen flashes colours, glows at the edges or fails to wake. See [Troubleshooting](../TROUBLESHOOTING.md#screen-goes-dark-at-sleep-but-the-backlight-stays-on). |
+| `hardware_blank` | absent (automatic) | `0` or `1` | Whether sleep blanks the screen through the display hardware (`1`) or covers it with a black overlay in software (`0`). Absent, HelixScreen uses the hardware only on backlights it knows to be reliable, such as the Allwinner panel on the AD5M. Set `0` if the screen does not wake from sleep, and `1` to force the hardware path. |
 
 ---
 
@@ -73,6 +74,16 @@ Each screensaver measures how much processor time it uses on your hardware. If i
 
 `drm_device` (default `""`, auto-detect) overrides which display device HelixScreen draws to, for example `/dev/dri/card1`. On a Raspberry Pi 5, `card0` is the 3D chip with no display output, `card1` is the DSI touchscreen and `card2` is HDMI. Auto-detection picks the first device with a connected display. The same override exists as the `HELIX_DRM_DEVICE` variable (see [Environment variables](environment.md)).
 
+### Color correction
+
+For a panel whose colors look wrong. All four keys apply after a restart, have no menu row, and do nothing at their default of no change.
+
+| Key | Default | Values | What it does |
+|-----|---------|--------|--------------|
+| `gamma` | `1.0` | `0.5` to `2.0` | A gamma curve applied to every color. Raise it to darken the midtones. |
+| `warmth` | `0` | `-50` to `50` | Shifts the balance between red and blue. Positive is warmer (more red), negative is cooler (more blue). |
+| `r_gain`, `b_gain` | `1.0` | `0.1` to `1.0` | Dims the red or blue channel of the panel, for a screen that shows a color cast. `1.0` leaves the channel as it is. |
+
 ---
 
 ## Language, clock and time zone
@@ -81,4 +92,6 @@ Each screensaver measures how much processor time it uses on your hardware. If i
 |-----|---------|--------|--------------|
 | `language` (top level) | `"en"` | `"en"`, `"en-GB"`, `"de"`, `"fr"`, `"es"`, `"ru"`, `"pt"`, `"it"`, `"pl"`, `"tr"`, `"nl"`, `"zh"`, `"ja"`, `"ko"` | The language: English, British English, German, French, Spanish, Russian, Portuguese, Italian, Polish, Turkish, Dutch, Chinese, Japanese and Korean. ESP32 screens such as the BTT K-Touch offer every language except Chinese, Japanese and Korean. **Settings > Language & Time > Language**. |
 | `time_format` | `0` | `0` 12-hour, `1` 24-hour | Whether the time reads "2:30 PM" or "14:30". **Settings > Language & Time > Time Format**. |
+| `date_format` | `1` until you pick one, then the saved choice (the first run follows the language's usual order) | `0` day month year, `1` month day year, `2` year month day | The order of day, month and year wherever HelixScreen shows a date. **Settings > Language & Time > Date Format**. |
+| `temp_unit` | `0` | `0` Celsius, `1` Fahrenheit | Whether temperatures read in degrees Celsius or Fahrenheit. **Settings > Appearance > Temperature Unit**. |
 | `timezone` | absent | an IANA name such as `"America/New_York"` | The time zone for every clock and print-time estimate. When absent, HelixScreen follows the system's time zone (the **System** entry in the list). The BTT K-Touch has no system time zone, so it uses UTC until you pick one; its Wi-Fi setup page offers your phone's. **Settings > Language & Time > Timezone**. |

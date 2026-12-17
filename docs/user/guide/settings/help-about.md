@@ -130,11 +130,7 @@ The install, config, log and cache locations are useful when support asks where 
 
 Tap **Current Version** seven times in **Settings > Help & About > About**. A message at the top of the screen reads **Beta features: ON**.
 
-With beta features on:
-
-- HelixScreen offers to install the [HelixPrint plugin](../helixprint-plugin.md) when your printer does not have it.
-
-Tap seven more times to turn them off again. See [Beta Features](../beta-features.md) for the full list.
+No feature needs beta features turned on right now. Tap seven more times to turn them off again. See [Beta Releases and Beta Features](../beta-features.md).
 
 ---
 

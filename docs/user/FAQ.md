@@ -51,7 +51,7 @@ HelixScreen works with any Klipper printer that runs Moonraker. This table gives
 
 HelixScreen also runs on a few things that are not printers:
 
-- **BigTreeTech K-Touch** (ESP32 screen): beta firmware that you flash from the [easy installer](guide/install-esp32.md#with-the-easy-installer) or from your browser. See [K-Touch Install](guide/install-esp32.md).
+- **BigTreeTech K-Touch** (ESP32 screen): beta firmware that you flash from your browser, or from the easy installer once it is released with HelixScreen 1.2. See [K-Touch Install](guide/install-esp32.md).
 - **Android phones and tablets**: available on [Google Play](https://play.google.com/store/apps/details?id=org.helixscreen.app). See [Can I use HelixScreen on my phone or tablet?](#can-i-use-helixscreen-on-my-phone-or-tablet).
 - **A Linux desktop**: runs in a window. See [Run HelixScreen in a Window on a Linux Desktop](guide/install-linux-desktop.md).
 
@@ -63,7 +63,7 @@ Point it at Moonraker (port `7125`), not at the Mainsail or Fluidd web page. The
 
 ### Can I use HelixScreen on my phone or tablet?
 
-Yes. The Android app is on [Google Play](https://play.google.com/store/apps/details?id=org.helixscreen.app), and you can also install the APK from the [releases page](https://github.com/prestonbrown/helixscreen/releases/latest). It needs Android 9.0 or newer and runs in landscape. It is a remote screen: it controls a printer over your network and installs nothing on the printer. An install from Google Play is signed differently from the APKs on the releases page, so moving from one to the other means uninstalling first and setting the app up again. See [Android App](INSTALL.md#android-app-experimental).
+Yes. The Android app is on [Google Play](https://play.google.com/store/apps/details?id=org.helixscreen.app), and you can also install the APK from the [releases page](https://github.com/prestonbrown/helixscreen/releases/latest). It needs Android 9.0 or newer and runs in landscape. It is a remote screen: it controls a printer over your network and installs nothing on the printer. An install from Google Play is signed differently from the APKs on the releases page, so moving from one to the other means uninstalling first and setting the app up again. See [Android App](guide/install-android.md).
 
 ### Can I use HelixScreen on a Klipper machine that isn't a printer?
 
@@ -141,7 +141,7 @@ Whatever Pi you already own is almost certainly fine.
 | Pi Zero 2 W | Yes | Good for space-constrained setups |
 | Pi Zero (original) | No | Too slow |
 
-1GB of memory is enough. Both 32-bit and 64-bit Raspberry Pi OS work: the installer checks which one you run and downloads the matching build. You need Debian 11 (Bullseye) or newer. See [Generic Linux Install](INSTALL.md#generic-linux-install-raspberry-pi-btt-x86).
+1GB of memory is enough. Both 32-bit and 64-bit Raspberry Pi OS work: the installer checks which one you run and downloads the matching build. You need Debian 11 (Bullseye) or newer. See [Generic Linux Install](guide/install-generic.md#from-the-command-line).
 
 <a id="can-i-run-helixscreen-alongside-klipperscreenguppyscreen"></a>
 ### Can I run HelixScreen alongside KlipperScreen or GuppyScreen?
@@ -270,7 +270,7 @@ For layout, use Edit Mode on the Home screen. **Settings > Display** also has a 
 
 ### Does it support multiple printers?
 
-Yes. Add printers in **Settings > Connection > Printers** and switch between them there. Turn on **Show Printer Switcher** on the same page to put a printer icon in the navigation bar. You view one printer at a time. See [Connection settings](guide/settings/connection.md#printers).
+Yes. Add printers in **Settings > Connection > Printers** and switch between them there. Turn on **Show Printer Switcher** on the same page to put a printer icon in the navigation bar. It opens the Printers dashboard, which shows every printer's state, progress and camera at once; tap one to switch to it. You control one printer at a time. See [The Printers dashboard](guide/printer-manager.md#the-printers-dashboard) and [Connection settings](guide/settings/connection.md#printers).
 
 ### Can I view print history?
 
@@ -333,7 +333,7 @@ Yes. Tap the printer picture on the Home screen to open the Printer Manager, the
 
 ### What languages are supported?
 
-Nine: English, German, Spanish, French, Italian, Japanese, Portuguese, Russian and Chinese. English comes in US and UK (British) spelling. Change it in **Settings > Language & Time > Language**.
+Thirteen: English, German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish, Dutch, Chinese, Japanese and Korean. English comes in US and UK (British) spelling. Change it in **Settings > Language & Time > Language**. The BTT K-Touch has no room for Chinese, Japanese, Korean or Turkish.
 
 ### Does HelixScreen collect any data?
 

@@ -92,7 +92,7 @@ tail -100 /user-resource/helixscreen/logs/launcher.log       # startup and crash
   curl -sSL https://releases.helixscreen.org/install.sh | sh -s -- --update
   ```
 
-Your settings are kept. Add `--version vX.Y.Z` to install a specific version, or use `--clean` instead of `--update` to reinstall with fresh settings. See [Updating HelixScreen](../INSTALL.md#updating-helixscreen).
+Your settings are kept. Add `--version vX.Y.Z` to install a specific version, or use `--clean` instead of `--update` to reinstall with fresh settings. See [Updating HelixScreen](../UPGRADING.md).
 
 Check the installed version over SSH with `/user-resource/helixscreen/bin/helix-screen --version`.
 

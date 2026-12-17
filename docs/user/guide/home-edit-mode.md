@@ -92,7 +92,7 @@ A **Search widgets...** box at the top matches widget names and descriptions. Ty
 
 Widgets this printer cannot use (missing hardware or an unsupported platform) are in their own **Unavailable on this printer** section at the bottom of the category list, each with the reason in parentheses after its name. In search results they appear inline, dimmed, with the same reason. A category whose widgets are all unavailable is hidden.
 
-Inside a category, each entry shows the widget's name and description and a size badge in cells (for example "2x1" is two cells wide and one tall). A widget already on your dashboard shows how many copies are placed, such as **(2 Placed)**, and tapping it adds another. The Camera widget goes on once, so once it is placed it is dimmed and labeled **Placed**.
+Inside a category, each entry shows the widget's name and description and a size badge in cells (for example "2x1" is two cells wide and one tall). A widget already on your dashboard shows how many copies are placed, such as **(2 Placed)**, and tapping it adds another. A plugin widget goes on once, so once it is placed it is dimmed and labeled **Placed**.
 
 Tap an available widget to add it. HelixScreen places it near where you long-pressed, or in the best free spot if that area is taken. If there is no room at the widget's usual size, it tries smaller sizes down to the widget's minimum before telling you there is not enough room.
 

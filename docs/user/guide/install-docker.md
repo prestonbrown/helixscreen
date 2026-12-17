@@ -23,18 +23,16 @@ What it does not do: there is no physical touchscreen, no screen dimming or slee
 
 ## Start it
 
-> **Not published yet.** No image has been pushed to `ghcr.io` so far. Until the first one is, build the image yourself (see [Build the image yourself](#build-the-image-yourself)) and use your own image name in the commands below. Every change to the image's files is built and started once in CI (`.github/workflows/docker-image.yml`). The release workflow (`.github/workflows/release.yml`, job `homeserver-image`) pushes the image on each release tag that carries the desktop package.
-
-Every release that carries the Linux desktop package will also be published as a container image, so there will be nothing to build. The image is `ghcr.io/prestonbrown/helixscreen-homeserver`, and its tag says which release you get:
+Every release that carries the Linux desktop package is also published as a container image, so there is nothing to build. The image is `ghcr.io/prestonbrown/helixscreen-homeserver`, and its tag says which release you get:
 
 | Tag | You get |
 |---|---|
 | `dev` | The newest development build. |
 | `beta` | The newest release on the Beta channel: the newest beta, or the newest Stable release when that is newer. |
 | `latest` or `stable` | The newest Stable release. |
-| A version, such as `1.2.0-alpha.5` | That one release and no other. Use it to stay on a version you have checked. |
+| A version, such as `1.1.4` | That one release and no other. Use it to stay on a version you have checked. |
 
-Tags appear as releases are published as images: `dev` first, then `beta` and `latest` with the first Beta and Stable releases that get one. If pulling a tag says it does not exist, no such release has been published as an image yet: use `dev`.
+Images start with release 1.1.2. If pulling a version tag says it does not exist, that release was published before the images were, or has no desktop package.
 
 Name your printer with `PRINTER_URL`, keep the settings in a volume, and publish port `7130`:
 

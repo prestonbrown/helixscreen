@@ -22,6 +22,15 @@ This row is hidden on the Linux desktop build, where you rotate the window from 
 
 ---
 
+## Screen Orientation
+
+In the Android and iPhone apps only, where it takes the place of Screen Rotation.
+
+- **Auto** (the default): the screen turns with the device.
+- **Landscape** or **Portrait**: the screen stays that way whichever way you hold the device.
+
+---
+
 ## UI Scale
 
 > Added in 1.1.
@@ -127,6 +136,15 @@ A sleeping screen also wakes when a print starts (see [Sleep While Printing](#sl
 Lets the screen dim and sleep during a print, on the same timers as the rest of the time. **On** by default. Turn it off to keep the screen lit for the whole print, so you can check progress at a glance without touching it.
 
 Whichever you choose, a print that starts while the screen is asleep, dimmed or showing a screensaver wakes it, so a print you start from Mainsail, Fluidd or your slicer shows up on the screen. With **Sleep While Printing** on, the screen then dims and sleeps again on its usual timers; with it off, it stays lit until the print ends. Pausing and resuming a print does not wake the screen, and neither does the screen reconnecting to a print it already knew about.
+
+## Light Off With Screen
+
+Turns the chamber light off a while after the screen sleeps, and back on when the screen wakes. **Off** by default.
+
+- It acts only on an idle printer, never during a print or another busy operation.
+- It only turns off a light that was on.
+- **Light Off Delay** sets how long after the screen sleeps the light goes off: 1, 5 (the default), 10 or 30 minutes, or an hour.
+- Both rows are hidden when the printer has no chamber light.
 
 ---
 

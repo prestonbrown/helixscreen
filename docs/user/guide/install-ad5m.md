@@ -2,7 +2,7 @@
 
 How to run HelixScreen on the built-in 4.3" touchscreen of a Flashforge Adventurer 5M or 5M Pro (AD5M): pick a firmware mod, install HelixScreen, then update or remove it later. HelixScreen replaces the screen your mod uses: Feather, GuppyScreen or the stock screen on Forge-X, KlipperScreen on Klipper Mod, the stock screen on ZMOD.
 
-> **Easy installer:** the [HelixScreen easy installer](https://helixscreen.org/installer/) can update HelixScreen on a Forge-X Adventurer 5M from a desktop app. Installing the firmware mod and a first install are done with this guide.
+> **Easy installer:** the HelixScreen easy installer, coming with HelixScreen 1.2, will update HelixScreen on a Forge-X Adventurer 5M from a desktop app. Installing the firmware mod and a first install are done with this guide.
 
 ---
 
