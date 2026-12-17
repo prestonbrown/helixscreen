@@ -1,7 +1,8 @@
 diff --git a/evpp/TcpClient.h b/evpp/TcpClient.h
+index ae81080..2027022 100644
 --- a/evpp/TcpClient.h
 +++ b/evpp/TcpClient.h
-@@ -144,7 +144,16 @@
+@@ -180,7 +180,16 @@ public:
      }
  
      // closesocket thread-safe
@@ -19,7 +20,7 @@ diff --git a/evpp/TcpClient.h b/evpp/TcpClient.h
          TSocketChannelPtr ch = channel_ref();
          if (ch && ch->status != SocketChannel::CLOSED) {
              loop_->runInLoop([this](){
-@@ -153,7 +162,8 @@
+@@ -190,7 +199,8 @@ public:
                  // post runs, which is what the caller asked for.
                  TSocketChannelPtr ch = channel_ref();
                  if (ch) {
@@ -29,7 +30,27 @@ diff --git a/evpp/TcpClient.h b/evpp/TcpClient.h
                      ch->close();
                  }
              });
-@@ -213,8 +223,9 @@
+@@ -300,7 +310,9 @@ public:
+     // down from onConnection, call setReconnect(NULL) first (or defer the
+     // destroy, e.g. via deleteInLoop()). This matches the long-standing evpp
+     // onclose behavior; shared by the onclose path and the DNS-failure path.
+-    void notifyDisconnectThenReconnect() {
++    // PATCH NOTE(helixscreen): may_reconnect false is an onclose that belongs to a
++    // close the caller asked for (see closesocket): it notifies and re-arms nothing.
++    void notifyDisconnectThenReconnect(bool may_reconnect = true) {
+         bool reconnect;
+         {
+             std::lock_guard<std::mutex> lock(reconn_mtx);
+@@ -309,7 +321,7 @@ public:
+         if (onConnection) {
+             onConnection(channel);
+         }
+-        if (reconnect) {
++        if (reconnect && may_reconnect) {
+             startReconnect();
+         }
+     }
+@@ -354,8 +366,9 @@ public:
          if (channel == NULL || channel->status >= SocketChannel::CONNECTING) {
              return -1;
          }
@@ -39,32 +60,25 @@ diff --git a/evpp/TcpClient.h b/evpp/TcpClient.h
 +        if (connect_timeout_ms) {
 +            channel->setConnectTimeout(connect_timeout_ms);
          }
-         if (tls) {
-             channel->enableSSL();
-@@ -253,7 +264,12 @@
+         // Proxy: the socket connects to the proxy; the proxy handshake issues
+         // CONNECT to the target carried in proxy_setting.
+@@ -410,8 +423,13 @@ public:
                  onWriteComplete(channel, buf);
              }
          };
 -        channel->onclose = [this]() {
+-            notifyDisconnectThenReconnect();
 +        // PATCH NOTE(helixscreen): an onclose installed before a close was asked of this
 +        // client belongs to that close and re-arms nothing (see closesocket). One that
 +        // runs between a caller's arm and the dial it arms for re-arms a single retry,
 +        // which that dial makes moot.
 +        const uint64_t installed_generation = close_generation_;
 +        channel->onclose = [this, installed_generation]() {
-             bool reconnect;
-             {
-                 std::lock_guard<std::mutex> lock(reconn_mtx);
-@@ -262,7 +278,7 @@
-             if (onConnection) {
-                 onConnection(channel);
-             }
--            if (reconnect) {
-+            if (reconnect && installed_generation == close_generation_) {
-                 startReconnect();
-             }
++            notifyDisconnectThenReconnect(installed_generation == close_generation_);
          };
-@@ -404,7 +420,10 @@
+         return channel->startConnect();
+     }
+@@ -597,7 +615,10 @@ public:
      std::string             remote_host;
      int                     remote_port;
      sockaddr_u              remote_addr;
@@ -76,73 +90,24 @@ diff --git a/evpp/TcpClient.h b/evpp/TcpClient.h
      bool                    tls;
      hssl_ctx_opt_t*         tls_setting;
      reconn_setting_t*       reconn_setting;
-@@ -432,6 +451,12 @@
- 
- private:
-     EventLoopPtr            loop_;
+@@ -647,6 +668,12 @@ private:
+     // setReconnect(NULL) on the caller's thread, hence atomic.
+     std::atomic<uint32_t> reconn_success_cnt_;   // # of successful auto-reconnects (latched)
+     std::atomic<uint32_t> reconn_retry_cnt_;     // attempts in the current reconnect cycle
 +    // PATCH NOTE(helixscreen): counts the closes closesocket() has run on the loop
 +    // thread. An onclose compares the count it was installed under with the current
 +    // one: equal means the channel failed on its own and it re-arms the retry chain,
 +    // higher means a close was asked for since, and the caller owns the setting by
 +    // now. Read and written on the loop thread only. Last member, so no offset moves.
-+    uint64_t                close_generation_ = 0;
++    uint64_t        close_generation_ = 0;
  };
  
  template<class TSocketChannel = SocketChannel>
-diff --git a/http/client/WebSocketClient.h b/http/client/WebSocketClient.h
---- a/http/client/WebSocketClient.h
-+++ b/http/client/WebSocketClient.h
-@@ -13,7 +13,11 @@
- #include "HttpParser.h"
- #include "WebSocketParser.h"
- 
-+// PATCH NOTE(helixscreen): open() posts its dial to the loop thread, close() takes
-+// stop_reconnect, and setPingInterval() writes ping_interval from the caller's thread.
-+// The notes on each say why.
- #include <atomic>
-+#include <memory>
- 
- namespace hv {
- 
-@@ -32,7 +36,9 @@
-     // url = ws://ip:port/path
-     // url = wss://ip:port/path
-     int open(const char* url, const http_headers& headers = DefaultHeaders);
--    int close();
-+    // With stop_reconnect the retry chain is cleared first, on the calling thread;
-+    // false keeps it. See TcpClient::closesocket.
-+    int close(bool stop_reconnect = true);
-     int send(const std::string& msg);
-     int send(const char* buf, int len, enum ws_opcode opcode = WS_OPCODE_BINARY);
- 
-@@ -70,7 +76,9 @@
-     HttpResponsePtr     http_resp_;
-     WebSocketParserPtr  ws_parser_;
-     // ping/pong
--    int                 ping_interval;
-+    // PATCH NOTE(helixscreen): setPingInterval() writes this on the caller's thread
-+    // while the loop thread reads it when the upgrade completes, hence atomic.
-+    std::atomic<int>    ping_interval;
-     int                 ping_cnt;
-     // PATCH: reconnect backoff snapshot taken at TCP connect and restored on close
-     // unless the WS upgrade completed, so a peer that accepts TCP but fails the
-@@ -78,6 +86,12 @@
-     uint32_t            saved_reconn_cur_delay_;
-     uint32_t            saved_reconn_cur_retry_cnt_;
-     bool                saved_reconn_valid_;
-+    // PATCH NOTE(helixscreen): the handle a post to the loop thread checks before it
-+    // touches this client. It matters for a loop the client does not own: that loop
-+    // keeps running while the client is destroyed, and a dial or a close it runs
-+    // after that finds this expired and returns instead of touching members that are
-+    // gone. Declared last, so it is the first member to go.
-+    std::shared_ptr<bool> lifetime_ = std::make_shared<bool>(true);
- };
- 
- }
 diff --git a/http/client/WebSocketClient.cpp b/http/client/WebSocketClient.cpp
+index 58cd903..24f6373 100644
 --- a/http/client/WebSocketClient.cpp
 +++ b/http/client/WebSocketClient.cpp
-@@ -36,10 +36,16 @@
+@@ -36,10 +36,16 @@ WebSocketClient::WebSocketClient(EventLoopPtr loop)
              // would reset the delay to min_delay every cycle, pinning the client
              // in a 5Hz reconnect loop that never backs off. Snapshot here and
              // restore below unless the upgrade actually completed.
@@ -163,7 +128,7 @@ diff --git a/http/client/WebSocketClient.cpp b/http/client/WebSocketClient.cpp
              }
              state = CONNECTED;
              // websocket_handshake
-@@ -75,9 +81,15 @@
+@@ -75,9 +81,15 @@ WebSocketClient::WebSocketClient(EventLoopPtr loop)
              // so the restored delay is what the next retry uses. A session that DID
              // open keeps the reset — a previously-working printer deserves a fast
              // reconnect.
@@ -182,7 +147,7 @@ diff --git a/http/client/WebSocketClient.cpp b/http/client/WebSocketClient.cpp
              }
              saved_reconn_valid_ = false;
              state = WS_CLOSED;
-@@ -189,55 +201,117 @@
+@@ -198,55 +210,117 @@ WebSocketClient::~WebSocketClient() {
  }
  
  /*
@@ -265,7 +230,10 @@ diff --git a/http/client/WebSocketClient.cpp b/http/client/WebSocketClient.cpp
 +        // closed here re-arms nothing (see TcpClient::closesocket). On the loop
 +        // thread the close runs inline, ahead of the dial below.
 +        closesocket(false);
-+
+ 
+-    for (auto& header : headers) {
+-        http_req_->headers[header.first] = header.second;
+-    }
 +        if (!ws_url.empty()) url = ws_url;
 +        hlogi("%s", url.c_str());
 +        if (!http_req_) {
@@ -280,10 +248,7 @@ diff --git a/http/client/WebSocketClient.cpp b/http/client/WebSocketClient.cpp
 +        if (addr.sa.sa_family == AF_UNSPEC) {
 +            sockaddr_set_ipport(&remote_addr, remote_host.c_str(), remote_port);
 +        }
- 
--    for (auto& header : headers) {
--        http_req_->headers[header.first] = header.second;
--    }
++
 +        // wss
 +        bool wss = strncmp(url.c_str(), "wss", 3) == 0;
 +        if (wss && !http_req_->IsProxy()) {
@@ -329,7 +294,7 @@ diff --git a/http/client/WebSocketClient.cpp b/http/client/WebSocketClient.cpp
      return 0;
  }
  
-@@ -246,8 +320,18 @@
+@@ -255,8 +329,18 @@ int WebSocketClient::send(const std::string& msg) {
  }
  
  int WebSocketClient::send(const char* buf, int len, enum ws_opcode opcode) {
@@ -348,5 +313,56 @@ diff --git a/http/client/WebSocketClient.cpp b/http/client/WebSocketClient.cpp
 +    });
 +    return len;
  }
+ 
+ }
+diff --git a/http/client/WebSocketClient.h b/http/client/WebSocketClient.h
+index 061314b..4bcc1f8 100644
+--- a/http/client/WebSocketClient.h
++++ b/http/client/WebSocketClient.h
+@@ -13,7 +13,11 @@
+ #include "HttpParser.h"
+ #include "WebSocketParser.h"
+ 
++// PATCH NOTE(helixscreen): open() posts its dial to the loop thread, close() takes
++// stop_reconnect, and setPingInterval() writes ping_interval from the caller's thread.
++// The notes on each say why.
+ #include <atomic>
++#include <memory>
+ 
+ namespace hv {
+ 
+@@ -32,7 +36,9 @@ public:
+     // url = ws://ip:port/path
+     // url = wss://ip:port/path
+     int open(const char* url, const http_headers& headers = DefaultHeaders);
+-    int close();
++    // With stop_reconnect the retry chain is cleared first, on the calling thread;
++    // false keeps it. See TcpClient::closesocket.
++    int close(bool stop_reconnect = true);
+     int send(const std::string& msg);
+     int send(const char* buf, int len, enum ws_opcode opcode = WS_OPCODE_BINARY);
+ 
+@@ -70,7 +76,9 @@ private:
+     HttpResponsePtr     http_resp_;
+     WebSocketParserPtr  ws_parser_;
+     // ping/pong
+-    int                 ping_interval;
++    // PATCH NOTE(helixscreen): setPingInterval() writes this on the caller's thread
++    // while the loop thread reads it when the upgrade completes, hence atomic.
++    std::atomic<int>    ping_interval;
+     int                 ping_cnt;
+     // PATCH: reconnect backoff snapshot taken at TCP connect and restored on close
+     // unless the WS upgrade completed, so a peer that accepts TCP but fails the
+@@ -78,6 +86,12 @@ private:
+     uint32_t            saved_reconn_cur_delay_;
+     uint32_t            saved_reconn_cur_retry_cnt_;
+     bool                saved_reconn_valid_;
++    // PATCH NOTE(helixscreen): the handle a post to the loop thread checks before it
++    // touches this client. It matters for a loop the client does not own: that loop
++    // keeps running while the client is destroyed, and a dial or a close it runs
++    // after that finds this expired and returns instead of touching members that are
++    // gone. Declared last, so it is the first member to go.
++    std::shared_ptr<bool> lifetime_ = std::make_shared<bool>(true);
+ };
  
  }

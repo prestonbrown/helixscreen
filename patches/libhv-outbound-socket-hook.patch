@@ -1,26 +1,8 @@
-diff --git a/base/hsocket.h b/base/hsocket.h
---- a/base/hsocket.h
-+++ b/base/hsocket.h
-@@ -157,6 +157,15 @@
- 
- // @return connfd
- // ResolveAddr -> socket -> nonblocking -> connect
-+// PATCH NOTE(helixscreen): one hook sees every outbound TCP socket after
-+// socket() and before connect(), so a host can steer a connection onto a
-+// particular network (Android: android_setsocknetwork for LAN peers) without
-+// rebinding the whole process. Covers Connect*(), TcpClient (WebSocketClient)
-+// and AsyncHttpClient. NULL, the default, does nothing.
-+typedef void (*hv_outbound_socket_hook_t)(int fd, const struct sockaddr* peer);
-+HV_EXPORT void hv_set_outbound_socket_hook(hv_outbound_socket_hook_t hook);
-+HV_EXPORT void hv_run_outbound_socket_hook(int fd, const struct sockaddr* peer);
-+
- HV_EXPORT int Connect(const char* host, int port, int nonblock DEFAULT(0));
- // Connect(host, port, 1)
- HV_EXPORT int ConnectNonblock(const char* host, int port);
 diff --git a/base/hsocket.c b/base/hsocket.c
+index b5468a5..eafdc03 100644
 --- a/base/hsocket.c
 +++ b/base/hsocket.c
-@@ -248,6 +248,21 @@
+@@ -278,6 +278,21 @@ error:
      return socket_errno_negative(sockfd);
  }
  
@@ -42,7 +24,7 @@ diff --git a/base/hsocket.c b/base/hsocket.c
  static int sockaddr_connect(sockaddr_u* peeraddr, int nonblock) {
      // socket -> nonblocking -> connect
      int ret = 0;
-@@ -256,6 +271,7 @@
+@@ -286,6 +301,7 @@ static int sockaddr_connect(sockaddr_u* peeraddr, int nonblock) {
          perror("socket");
          goto error;
      }
@@ -50,10 +32,31 @@ diff --git a/base/hsocket.c b/base/hsocket.c
  
      if (nonblock) {
          nonblocking(connfd);
+diff --git a/base/hsocket.h b/base/hsocket.h
+index 47169e3..c8f55da 100644
+--- a/base/hsocket.h
++++ b/base/hsocket.h
+@@ -159,6 +159,15 @@ HV_EXPORT int Listen(int port, const char* host DEFAULT(ANYADDR));
+ 
+ // @return connfd
+ // ResolveAddr -> socket -> nonblocking -> connect
++// PATCH NOTE(helixscreen): one hook sees every outbound TCP socket after
++// socket() and before connect(), so a host can steer a connection onto a
++// particular network (Android: android_setsocknetwork for LAN peers) without
++// rebinding the whole process. Covers Connect*(), TcpClient (WebSocketClient)
++// and AsyncHttpClient. NULL, the default, does nothing.
++typedef void (*hv_outbound_socket_hook_t)(int fd, const struct sockaddr* peer);
++HV_EXPORT void hv_set_outbound_socket_hook(hv_outbound_socket_hook_t hook);
++HV_EXPORT void hv_run_outbound_socket_hook(int fd, const struct sockaddr* peer);
++
+ HV_EXPORT int Connect(const char* host, int port, int nonblock DEFAULT(0));
+ // Connect(host, port, 1)
+ HV_EXPORT int ConnectNonblock(const char* host, int port);
 diff --git a/evpp/TcpClient.h b/evpp/TcpClient.h
+index 3bb62f2..ae81080 100644
 --- a/evpp/TcpClient.h
 +++ b/evpp/TcpClient.h
-@@ -80,6 +80,7 @@
+@@ -116,6 +116,7 @@ public:
              perror("socket");
              return -2;
          }
@@ -62,13 +65,14 @@ diff --git a/evpp/TcpClient.h b/evpp/TcpClient.h
          hio_t* io = hio_get(hl, connfd);
          assert(io != NULL);
 diff --git a/http/client/AsyncHttpClient.cpp b/http/client/AsyncHttpClient.cpp
+index efe8a38..2014766 100644
 --- a/http/client/AsyncHttpClient.cpp
 +++ b/http/client/AsyncHttpClient.cpp
-@@ -60,6 +60,7 @@
-             perror("socket");
-             return -30;
-         }
-+        hv_run_outbound_socket_hook(connfd, &peeraddr.sa);
-         hio_t* connio = hio_get(EventLoopThread::hloop(), connfd);
-         assert(connio != NULL);
-         hio_set_peeraddr(connio, &peeraddr.sa, sockaddr_len(&peeraddr));
+@@ -122,6 +122,7 @@ int AsyncHttpClient::startConnect(const HttpClientTaskPtr& task, const sockaddr_
+         perror("socket");
+         return -30;
+     }
++    hv_run_outbound_socket_hook(connfd, &peeraddr.sa);
+     hio_t* connio = hio_get(EventLoopThread::hloop(), connfd);
+     assert(connio != NULL);
+     hio_set_peeraddr(connio, &peeraddr.sa, sockaddr_len(&peeraddr));
