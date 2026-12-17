@@ -55,7 +55,7 @@ class UiClogBar {
     lv_obj_t* fill_ = nullptr;
     lv_obj_t* marker_ = nullptr;
     lv_obj_t* peak_ = nullptr;
-    lv_obj_t* peak_lo_ = nullptr;
+    helix::ui::WidgetRef peak_lo_;
     lv_obj_t* danger_lo_ = nullptr;
     lv_obj_t* danger_hi_ = nullptr;
     lv_obj_t* threshold_lo_ = nullptr;
