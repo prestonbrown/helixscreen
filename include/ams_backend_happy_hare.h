@@ -8,6 +8,7 @@
 #include "ams_environment_zone.h"
 #include "ams_firmware_prompt_dedup.h"
 #include "ams_gate_selector.h"
+#include "ams_statistics_source.h"
 #include "ams_subscription_backend.h"
 #include "async_lifetime_guard.h"
 #include "error_event.h"
@@ -82,7 +83,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
                             public helix::IGateSelector,
                             public helix::IDryer,
                             public helix::IClogDetectionConfig,
-                            public helix::IFirmwarePromptDedup {
+                            public helix::IFirmwarePromptDedup,
+                            public helix::IAmsStatistics,
+                            public helix::IPauseDeadlines {
   public:
     // PRIVATE namespace: lane_data belongs to the Happy Hare plugin, same as
     // AFC. See AmsBackendAfc for the full rationale. Listed in
@@ -101,6 +104,12 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::IFirmwarePromptDedup>()) {
             return static_cast<helix::IFirmwarePromptDedup*>(this);
+        }
+        if (tag == helix::type_tag<helix::IAmsStatistics>()) {
+            return static_cast<helix::IAmsStatistics*>(this);
+        }
+        if (tag == helix::type_tag<helix::IPauseDeadlines>()) {
+            return static_cast<helix::IPauseDeadlines*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
     }
@@ -364,6 +373,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
      * @note Holds no lock.
      */
     AmsError reset_endless_spool() override;
+
+    // Statistics, counters and pause deadlines (save_variables; printer.mmu 4.3)
+    [[nodiscard]] helix::AmsStatistics get_statistics() const override;
+    AmsError reset_counter(const std::string& id) override;
+    [[nodiscard]] helix::PauseCountdown get_pause_countdown() const override;
 
     // Dryer support (v4 - KMS/EMU hardware with heaters)
     [[nodiscard]] DryerInfo get_dryer_info(int unit = 0) const override;
@@ -933,6 +947,14 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// What to do next about reason_for_pause_ (pause_hint, v4.2+); empty
     /// whenever reason_for_pause_ is.
     std::string pause_hint_;
+    /// A pause's deadlines on Klipper's reactor clock (4.3); nullopt when not counting.
+    std::optional<double> hotend_off_time_;
+    std::optional<double> idle_timeout_time_;
+    /// The statistics entries of save_variables as last published, read against
+    /// machine_units_ when asked, since the units may arrive after them.
+    nlohmann::json statistics_variables_ = nlohmann::json::object();
+    /// Keep save_variables' statistics entries; true when they changed.
+    bool apply_save_variables(const nlohmann::json& status);
 
     // --- Config defaults from configfile.settings ---
 

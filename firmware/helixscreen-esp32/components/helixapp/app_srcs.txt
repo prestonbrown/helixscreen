@@ -217,6 +217,7 @@ src/printer/ams_state_tool_mapping.cpp
 src/printer/buffer_reading.cpp
 src/printer/ams_subscription_backend.cpp
 src/printer/reactor_clock.cpp
+src/printer/ams_statistics.cpp
 src/printer/batch_feed_reconcile.cpp
 src/printer/cfs_daemon_sync.cpp
 src/printer/cfs_status_parse.cpp
@@ -258,6 +259,7 @@ src/printer/hardware_object_table.cpp
 src/printer/hardware_inventory.cpp
 src/printer/hardware_role_registry.cpp
 src/printer/hardware_validator.cpp
+src/printer/happy_hare_statistics.cpp
 src/printer/happy_hare_status_parse.cpp
 src/printer/hh_defaults.cpp
 src/printer/indx_contract.cpp

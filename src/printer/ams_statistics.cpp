@@ -1,0 +1,101 @@
+// Copyright (C) 2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "ams_statistics.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace helix {
+
+LaneQualityGrade grade_lane_quality(std::optional<double> quality) {
+    if (!quality || *quality < 0.0) {
+        return LaneQualityGrade::Unknown;
+    }
+    struct Step {
+        double at_least;
+        LaneQualityGrade grade;
+    };
+    static constexpr Step kSteps[] = {
+        {0.985, LaneQualityGrade::Perfect},  {0.965, LaneQualityGrade::Great},
+        {0.950, LaneQualityGrade::Good},     {0.925, LaneQualityGrade::Marginal},
+        {0.900, LaneQualityGrade::Degraded}, {0.850, LaneQualityGrade::Poor},
+    };
+    for (const Step& s : kSteps) {
+        if (*quality >= s.at_least) {
+            return s.grade;
+        }
+    }
+    return LaneQualityGrade::Terrible;
+}
+
+const char* lane_quality_grade_name(LaneQualityGrade grade) {
+    switch (grade) {
+    case LaneQualityGrade::Unknown:
+        return "Not measured";
+    case LaneQualityGrade::Perfect:
+        return "Perfect";
+    case LaneQualityGrade::Great:
+        return "Great";
+    case LaneQualityGrade::Good:
+        return "Good";
+    case LaneQualityGrade::Marginal:
+        return "Marginal";
+    case LaneQualityGrade::Degraded:
+        return "Degraded";
+    case LaneQualityGrade::Poor:
+        return "Poor";
+    case LaneQualityGrade::Terrible:
+        return "Terrible";
+    }
+    return "";
+}
+
+CounterState classify_counter(const MaintenanceCounter& counter) {
+    if (!counter.limit) {
+        return CounterState::NoLimit;
+    }
+    const bool over =
+        counter.limit_exclusive ? counter.count > *counter.limit : counter.count >= *counter.limit;
+    if (over) {
+        return CounterState::Over;
+    }
+    if (counter.warn_from && counter.count >= *counter.warn_from) {
+        return CounterState::Approaching;
+    }
+    return CounterState::Ok;
+}
+
+int counters_over_limit(const AmsStatistics& stats) {
+    return static_cast<int>(
+        std::count_if(stats.counters.begin(), stats.counters.end(),
+                      [](const auto& c) { return classify_counter(c) == CounterState::Over; }));
+}
+
+std::vector<std::string> counters_newly_over(const AmsStatistics& before,
+                                             const AmsStatistics& now) {
+    std::vector<std::string> out;
+    if (!before.available) {
+        return out; // the first statistics seen show where things stand, not a crossing
+    }
+    for (const MaintenanceCounter& c : now.counters) {
+        if (classify_counter(c) != CounterState::Over) {
+            continue;
+        }
+        const auto was = std::find_if(before.counters.begin(), before.counters.end(),
+                                      [&](const auto& b) { return b.id == c.id; });
+        if (was == before.counters.end() || classify_counter(*was) != CounterState::Over) {
+            out.push_back(c.id);
+        }
+    }
+    return out;
+}
+
+std::optional<int> whole_seconds_left(std::optional<double> left) {
+    if (!left) {
+        return std::nullopt;
+    }
+    return std::max(0, static_cast<int>(std::ceil(*left)));
+}
+
+} // namespace helix

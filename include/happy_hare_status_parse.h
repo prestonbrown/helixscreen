@@ -235,6 +235,11 @@ struct MmuStatusDelta {
     /// The endless-spool ENABLE bit, from `endless_spool_enabled` or its older
     /// spelling `endless_spool`.
     std::optional<bool> endless_spool_enabled;
+    /// A pause's deadlines on Klipper's reactor clock (4.3): `hotend_off_time` (the
+    /// paused extruder's heater goes off) and `idle_timeout_time` (Klipper's idle
+    /// timeout fires). Outer nullopt: not in this frame; inner nullopt: not counting.
+    std::optional<std::optional<double>> hotend_off_time;
+    std::optional<std::optional<double>> idle_timeout_time;
 };
 
 /// What the connect-time `mmu_machine` / `configfile.settings` pair says about
@@ -270,6 +275,7 @@ inline constexpr double kGateWeightsSince = 4.2; ///< gate_*_weight, MMU_GATE_MA
 /// `mmu_machine` object as `unit_0`, `unit_1`, ...; an older v3 has them only on
 /// configfile's `[mmu_machine]`, read as a single unit.
 struct MachineUnit {
+    std::string name;         ///< `name`, its [mmu_unit <name>]; empty when not published
     std::string display_name; ///< v4 `display_name`; empty when not published
     std::string vendor;       ///< hardware family, e.g. "ERCF"; empty when not published
     /// The hardware a unit Happy Hare runs as "Other" is, read off what the printer's config

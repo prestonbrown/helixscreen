@@ -13,6 +13,7 @@
 #include "dryer_request.h"
 #include "fault_path_position.h"
 #include "gcode_response_lines.h"
+#include "happy_hare_statistics.h"
 #include "happy_hare_status_parse.h"
 #include "hh_defaults.h"
 #include "humidity_sensor_types.h"
@@ -122,52 +123,22 @@ nlohmann::json AmsBackendHappyHare::required_status_objects(const helix::Printer
     // endless_spool_enabled is the ENABLE bit for endless_spool_groups. Happy Hare
     // ignores a GROUPS= write while it is 0, so an edit sent without reading it first
     // fails silently.
-    objects["mmu"] = helix::json_util::string_array({"gate",
-                                                     "tool",
-                                                     "filament",
-                                                     "action",
-                                                     "reason_for_pause",
-                                                     "pause_hint",
-                                                     "filament_pos",
-                                                     "gate_status",
-                                                     "gate_color_rgb",
-                                                     "gate_color",
-                                                     "gate_material",
-                                                     "gate_name",
-                                                     "gate_vendor",
-                                                     "gate_filament_name",
-                                                     "gate_spool_id",
-                                                     "gate_temperature",
-                                                     "has_bypass",
-                                                     "num_units",
-                                                     "num_gates",
-                                                     "unit_gate_counts",
-                                                     "unit",
-                                                     "ttg_map",
-                                                     "endless_spool_groups",
-                                                     "endless_spool_enabled",
-                                                     "sensors",
-                                                     "bowden_progress",
-                                                     "clog_detection_enabled",
-                                                     "encoder",
-                                                     "flowguard",
-                                                     "drying_state",
-                                                     "sync_feedback_state",
-                                                     "sync_feedback_bias_modelled",
-                                                     "sync_feedback_bias_raw",
-                                                     "sync_feedback_flow_rate",
-                                                     "sync_feedback_enabled",
-                                                     "fans",
-                                                     "sync_drive",
-                                                     "spoolman_support",
-                                                     "pending_spool_id",
-                                                     "espooler_active",
-                                                     "espooler",
-                                                     "tangle_prevention",
-                                                     "num_toolchanges",
-                                                     "slicer_tool_map",
-                                                     "toolchange_purge_volume",
-                                                     "leds"});
+    objects["mmu"] = helix::json_util::string_array(
+        {"gate", "tool", "filament", "action", "reason_for_pause", "pause_hint",
+         // A pause's deadlines (4.3)
+         "hotend_off_time", "idle_timeout_time", "filament_pos", "gate_status", "gate_color_rgb",
+         "gate_color", "gate_material", "gate_name", "gate_vendor", "gate_filament_name",
+         "gate_spool_id", "gate_temperature", "has_bypass", "num_units", "num_gates",
+         "unit_gate_counts", "unit", "ttg_map", "endless_spool_groups", "endless_spool_enabled",
+         "sensors", "bowden_progress", "clog_detection_enabled", "encoder", "flowguard",
+         "drying_state", "sync_feedback_state", "sync_feedback_bias_modelled",
+         "sync_feedback_bias_raw", "sync_feedback_flow_rate", "sync_feedback_enabled", "fans",
+         "sync_drive", "spoolman_support", "pending_spool_id", "espooler_active", "espooler",
+         "tangle_prevention", "num_toolchanges", "slicer_tool_map", "toolchange_purge_volume",
+         "leds"});
+    // Happy Hare persists its statistics and counters in save_variables and
+    // publishes them nowhere else.
+    objects["save_variables"] = nullptr;
     return objects;
 }
 
@@ -566,6 +537,8 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
         apply_entry_sensor_objects_locked(entry_sensors);
     }
 
+    const bool statistics_updated = apply_save_variables(params);
+
     // Parse live heater_generic temp/target even when mmu key is absent —
     // Moonraker sends heater updates as sibling keys in the same notification.
     const bool heater_updated = apply_filament_heater_status(params);
@@ -576,12 +549,57 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
     // Only re-pump downstream sync when this frame actually carried AMS-relevant
     // data; notify_status_update fires for every Klipper object (toolhead, temps,
     // ...), so an unconditional emit here would be a per-frame event storm.
-    if (mmu_present || !entry_sensors.empty() || heater_updated || humidity_updated) {
+    if (mmu_present || !entry_sensors.empty() || heater_updated || humidity_updated ||
+        statistics_updated) {
         emit_event(EVENT_STATE_CHANGED);
     }
     if (mmu_present || heater_updated || humidity_updated) {
         request_dry_report_if_undescribed();
     }
+}
+
+bool AmsBackendHappyHare::apply_save_variables(const nlohmann::json& status) {
+    const auto* store = json_util::find_object(status, "save_variables");
+    const auto* variables = store ? json_util::find_object(*store, "variables") : nullptr;
+    if (!variables) {
+        return false; // save_variables is delta-only: no variables member, no news
+    }
+    // Only Happy Hare's statistics entries: the rest of the file (calibration,
+    // gate maps) is not ours to keep a copy of.
+    nlohmann::json kept = nlohmann::json::object();
+    for (const auto& [key, value] : variables->items()) {
+        if (key.rfind("mmu_", 0) == 0 && key.find("statistics") != std::string::npos) {
+            kept[key] = value;
+        }
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (kept == statistics_variables_) {
+        return false;
+    }
+    statistics_variables_ = std::move(kept);
+    return true;
+}
+
+helix::AmsStatistics AmsBackendHappyHare::get_statistics() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return happy_hare::read_statistics(statistics_variables_, machine_units_);
+}
+
+AmsError AmsBackendHappyHare::reset_counter(const std::string& id) {
+    const std::string gcode = happy_hare::counter_reset_gcode(id);
+    if (gcode.empty()) {
+        return AmsErrorHelper::not_supported("Counter reset");
+    }
+    return execute_gcode(gcode);
+}
+
+helix::PauseCountdown AmsBackendHappyHare::get_pause_countdown() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    helix::PauseCountdown out;
+    out.heater_off_s = helix::whole_seconds_left(reactor_seconds_until_locked(hotend_off_time_));
+    out.idle_timeout_s =
+        helix::whole_seconds_left(reactor_seconds_until_locked(idle_timeout_time_));
+    return out;
 }
 
 void AmsBackendHappyHare::apply_mmu_status_locked(const happy_hare::MmuStatusDelta& delta,
@@ -605,6 +623,12 @@ void AmsBackendHappyHare::apply_mmu_status_locked(const happy_hare::MmuStatusDel
     apply_gate_binding_locked(delta);
     apply_mmu_telemetry_locked(delta.telemetry);
     apply_mmu_sensors_locked(delta);
+    if (delta.hotend_off_time) {
+        hotend_off_time_ = *delta.hotend_off_time;
+    }
+    if (delta.idle_timeout_time) {
+        idle_timeout_time_ = *delta.idle_timeout_time;
+    }
     converge_mmu_locked(frame);
     refresh_lane_motion_locked();
 }

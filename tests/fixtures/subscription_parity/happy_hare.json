@@ -69,6 +69,8 @@
     "action",
     "reason_for_pause",
     "pause_hint",
+    "hotend_off_time",
+    "idle_timeout_time",
     "filament_pos",
     "gate_status",
     "gate_color_rgb",
@@ -129,6 +131,7 @@
     "message",
     "power_loss"
   ],
+  "save_variables": null,
   "stepper_enable": [
     "steppers"
   ],
