@@ -78,6 +78,7 @@ light_hold::LightHoldController::Ports LightHoldService::hold_ports() {
         [this](bool suspended) {
             printer_state_.light_idle_state().set_timer_suspended(suspended);
         },
+        [this] { return printer_state_.light_idle_state().reading().user_disabled(); },
     };
 }
 

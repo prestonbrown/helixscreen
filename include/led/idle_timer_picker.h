@@ -49,6 +49,10 @@ class IdleTimerReading {
     [[nodiscard]] bool shown_enabled() const {
         return shown_enabled_.value_or(false);
     }
+    /// The user's setting is known to be Never.
+    [[nodiscard]] bool user_disabled() const {
+        return shown_enabled_.has_value() && !*shown_enabled_;
+    }
     [[nodiscard]] bool firmware_enabled() const {
         return firmware_enabled_;
     }

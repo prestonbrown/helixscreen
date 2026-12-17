@@ -198,3 +198,14 @@ TEST_CASE_METHOD(LVGLTestFixture,
     state.set_hardware(printer_with_objects({"extruder"}));
     CHECK_FALSE(state.light_idle_state().reading().known());
 }
+
+TEST_CASE("idle timer: Never is the user's only when known", "[light_hold][idle_timer]") {
+    CHECK_FALSE(IdleTimerReading{}.user_disabled());
+    CHECK(reading(false, 300.0).user_disabled());
+    CHECK_FALSE(reading(true, 300.0).user_disabled());
+
+    IdleTimerReading held;
+    held.set_suspended(true);
+    held.on_status(false, 300.0);
+    CHECK_FALSE(held.user_disabled());
+}

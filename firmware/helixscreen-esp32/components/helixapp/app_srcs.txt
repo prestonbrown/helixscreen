@@ -108,6 +108,7 @@ src/core/format_utils.cpp
 src/core/json_utils.cpp
 src/layout/layout_manager.cpp
 src/led/chamber_light_sleep.cpp
+src/led/idle_timer_picker.cpp
 src/led/light_hold.cpp
 src/led/led_auto_state.cpp
 src/led/led_controller.cpp
@@ -295,6 +296,7 @@ src/printer/printer_excluded_objects_state.cpp
 src/printer/printer_fan_state.cpp
 src/printer/printer_hardware.cpp
 src/printer/printer_hardware_validation_state.cpp
+src/printer/printer_light_idle_state.cpp
 src/printer/printer_image_variants.cpp
 src/printer/printer_motion_state.cpp
 src/printer/printer_network_state.cpp

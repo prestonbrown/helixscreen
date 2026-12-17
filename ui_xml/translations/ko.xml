@@ -771,7 +771,7 @@
   <translation tag="CFS motor overloaded" ko="CFS 모터 과부하"/>
   <translation tag="CFS system error" ko="CFS 시스템 오류"/>
   <translation tag="CHAMBER AIR" ko="챔버 공기"/>
-  <translation tag="CHAMBER LIGHT"/>
+  <translation tag="CHAMBER LIGHT" ko="챔버 조명"/>
   <translation tag="CHANGED FROM LAST SESSION" ko="이전 세션 대비 변경됨"/>
   <translation tag="CLOG" ko="막힘"/>
   <translation tag="COLOR SENSORS" ko="색상 센서"/>
@@ -4047,7 +4047,7 @@
   <translation tag="Printer event" ko="프린터 이벤트"/>
   <translation tag="Printer events" ko="프린터 이벤트"/>
   <translation tag="Printer events need the HelixPrint plugin on this screen" ko="이 화면에서 프린터 이벤트를 보려면 HelixPrint 플러그인이 필요합니다"/>
-  <translation tag="Printer firmware switches the chamber light off after this long idle"/>
+  <translation tag="Printer firmware switches the chamber light off after this long idle" ko="프린터 펌웨어가 이 시간 동안 유휴 상태이면 챔버 조명을 끕니다"/>
   <translation tag="Printer hardware detected" ko="프린터 하드웨어 감지됨"/>
   <translation tag="Printer image set to auto-detect" ko="프린터 이미지가 자동 감지로 설정됨"/>
   <translation tag="Printer is busy - {} stays in the queue" ko="프린터가 사용 중입니다 - {}이(가) 대기열에 유지됩니다"/>
@@ -6086,7 +6086,7 @@
   <translation tag="Turn off detection" ko="감지 끄기"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." ko="이 출력에서 유량 보정을 끄거나 더 큰 노즐을 사용하세요."/>
   <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." ko="툴헤드가 베드를 안전하게 왕복할 수 없으면 끄세요. 먼저 motors-sync 등으로 벨트를 직접 안정화하세요."/>
-  <translation tag="Turn off when idle"/>
+  <translation tag="Turn off when idle" ko="유휴 시 끄기"/>
   <translation tag="Turn on the lights your light buttons control" ko="조명 버튼으로 제어할 조명을 켭니다"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." ko="화면이 절전 모드로 전환되면 챔버 조명을 끄고 깨어날 때 다시 켭니다. 유휴 상태에서만 작동합니다."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ko="로드 또는 언로드 완료 후 익스트루더 히터 끄기"/>

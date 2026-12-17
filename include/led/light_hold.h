@@ -144,6 +144,9 @@ class LightHoldController {
         std::function<std::string()> release_gcode;
         /// The firmware's timer was suspended (true) or given back (false). Optional.
         std::function<void(bool suspended)> on_timer_suspended;
+        /// The user set the firmware's idle timer to Never: giving the timer back must not
+        /// re-enable it. Optional.
+        std::function<bool()> timer_user_disabled;
     };
 
     explicit LightHoldController(Ports ports);
@@ -183,6 +186,8 @@ class LightHoldController {
     void assert_hold();
     void release_firmware();
     void set_firmware_suspended(bool suspended);
+    /// Sends the release G-code unless the user turned the timer off.
+    void send_release();
 
     Ports ports_;
     bool failure_held_ = false;
