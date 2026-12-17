@@ -678,6 +678,36 @@ TEST_CASE_METHOD(HhFourGatesWithClient,
     CHECK(HappyHareTestAccess::config_defaults(helper).loaded);
 }
 
+TEST_CASE_METHOD(HhFourGatesWithClient,
+                 "Happy Hare connect asks for the save variables and reads the default tool map",
+                 "[ams][happy_hare][config][tool_map]") {
+    HappyHareTestAccess::on_started(helper);
+    REQUIRE(client.rpc_count(kObjectsQuery) == 1);
+
+    // The bowden lengths live in save_variables, which the printer only sends
+    // when asked for.
+    const auto& asked = client.rpc_calls.back().params["objects"];
+    REQUIRE(asked.contains("save_variables"));
+    CHECK(asked["save_variables"] == nlohmann::json::array({"variables"}));
+
+    REQUIRE(client.reply_to_last(
+        kObjectsQuery,
+        nlohmann::json{
+            {"result",
+             {{"status",
+               {{"configfile",
+                 {{"settings",
+                   {{"mmu", {{"tool_to_gate_map", "3,2,1,0"}, {"endless_spool_groups", "4,4,9,9"}}},
+                    {"mmu_machine", {{"selector_type", "VirtualSelector"}}}}}}}}}}}}));
+    helix::ui::UpdateQueue::instance().drain();
+
+    // Reset to defaults goes back to what Happy Hare's config says.
+    const auto defaults = helper.tool_map_defaults();
+    REQUIRE(defaults);
+    CHECK(defaults->tool_to_slot == std::vector<int>{3, 2, 1, 0});
+    CHECK(defaults->endless_spool == std::vector<int>{0, 0, 2, 2});
+}
+
 TEST_CASE_METHOD(HappyHareGoldenFixture, "Happy Hare golden status sequence",
                  "[ams][happy_hare][golden]") {
     using json = nlohmann::json;
@@ -1356,4 +1386,59 @@ TEST_CASE_METHOD(HhHelperWithClient,
     CHECK(info.version == "3.42");
     REQUIRE(info.units.size() == 1);
     CHECK(info.units[0].hub_sensor_triggered);
+}
+
+TEST_CASE_METHOD(HhFourGates,
+                 "Happy Hare's unit exit sensor reads filament from the moment it homes there",
+                 "[ams][happy_hare][hub_sensor]") {
+    const auto hub = [&](int filament_pos) {
+        helper.test_parse_mmu_state({{"gate", 1}, {"filament_pos", filament_pos}});
+        return helper.get_system_info().units[0].hub_sensor_triggered;
+    };
+    CHECK_FALSE(hub(0)); // still at the spool
+    CHECK(hub(1));       // homed at the gate's exit
+    CHECK(hub(2));
+    CHECK(hub(3));
+    CHECK(hub(10)); // loaded to the nozzle
+}
+
+TEST_CASE_METHOD(HhFourGates, "Happy Hare reports what its buffer's feedback says it is doing",
+                 "[ams][happy_hare][buffer_feedback]") {
+    const auto feedback = [&](const char* state) {
+        helper.test_parse_mmu_state({{"sync_feedback_state", state}});
+        return helper.get_system_info().buffer_feedback;
+    };
+    CHECK(feedback("compressed") == helix::BufferFeedback::Compressed);
+    CHECK(feedback("tension") == helix::BufferFeedback::Expanded);
+    CHECK(feedback("neutral") == helix::BufferFeedback::Neutral);
+    CHECK(feedback("disabled") == helix::BufferFeedback::Off);
+    CHECK(feedback("") == helix::BufferFeedback::None);
+}
+
+TEST_CASE_METHOD(HhFourGates,
+                 "Happy Hare frames that carry only a path sensor or only the totals reach the UI",
+                 "[ams][happy_hare][state_events]") {
+    helper.test_parse_mmu_state({{"gate", 0}, {"filament_pos", 3}});
+    auto state_events = std::make_shared<int>(0);
+    helper.set_event_callback([state_events](const std::string& name, const std::string&) {
+        *state_events += name == helix::AmsBackend::EVENT_STATE_CHANGED ? 1 : 0;
+    });
+
+    SECTION("a path sensor's own object") {
+        feed_params(helper, {{"filament_switch_sensor mmu_shared_exit",
+                              {{"filament_detected", true}, {"enabled", true}}}});
+        CHECK(*state_events == 1);
+    }
+    SECTION("the statistics in save_variables, once, and not again for the same totals") {
+        const nlohmann::json totals = {
+            {"save_variables", {{"variables", {{"mmu_statistics_swaps", {{"total_swaps", 12}}}}}}}};
+        feed_params(helper, totals);
+        CHECK(*state_events == 1);
+        feed_params(helper, totals);
+        CHECK(*state_events == 1);
+    }
+    SECTION("a frame of something else does not") {
+        feed_params(helper, {{"toolhead", {{"position", {1, 2, 3, 4}}}}});
+        CHECK(*state_events == 0);
+    }
 }
