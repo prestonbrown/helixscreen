@@ -300,6 +300,8 @@ else ifneq ($(filter armv7 ad5m cc1,$(PLATFORM_TARGET)),)
                       -Wl,-u,pthread_mutex_timedlock -Wl,-u,pthread_mutex_clocklock \
                       -Wl,-u,pthread_cond_destroy
     STATIC_PTHREAD_CHECK := yes
+    # The code this binary runs at idle, traced on a CC1, is linked first (mk/hotcode.mk).
+    HOTCODE_LIST := mk/hotcode/armv7.list
     # SSL enabled for HTTPS/WSS support with Moonraker
     ENABLE_SSL := yes
     DISPLAY_BACKEND := fbdev

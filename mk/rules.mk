@@ -168,16 +168,17 @@ atomic-link = $(build_lock_link) tmp='$(dir $@).$(notdir $@).link.'$$$$; \
 
 # Link binary (SDL2_LIB is empty if using system SDL2)
 # Keep broad filtering so non-object prerequisites can be added safely later.
-$(TARGET): $(SDL2_LIB) $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(CONTRIBUTORS_H) $(APP_C_OBJS) $(APP_OBJS) $(APP_MODULE_OBJS) $(REMOTE_LINENOISE_OBJ) $(OBJCPP_OBJS) $(LVGL_OBJS) $(HELIX_XML_OBJS) $(THORVG_OBJS) $(SPDLOG_OBJS) $(LVGL_OPENGLES_OBJS) $(LV_MARKDOWN_OBJS) $(QUIRC_OBJS) $(MONOCYPHER_OBJS) $(VTERM_OBJS) $(LUA_OBJS) $(FONT_OBJS) $(APP_DNS_RESOLV_OBJ) $(WPA_DEPS)
+$(TARGET): $(SDL2_LIB) $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(CONTRIBUTORS_H) $(APP_C_OBJS) $(APP_OBJS) $(APP_MODULE_OBJS) $(REMOTE_LINENOISE_OBJ) $(OBJCPP_OBJS) $(LVGL_OBJS) $(HELIX_XML_OBJS) $(THORVG_OBJS) $(SPDLOG_OBJS) $(LVGL_OPENGLES_OBJS) $(LV_MARKDOWN_OBJS) $(QUIRC_OBJS) $(MONOCYPHER_OBJS) $(VTERM_OBJS) $(LUA_OBJS) $(FONT_OBJS) $(APP_DNS_RESOLV_OBJ) $(WPA_DEPS) $(HOTCODE_LD)
 	$(call check_abi_unchanged)
 	$(Q)mkdir -p $(BIN_DIR)
 	$(ECHO) "$(MAGENTA)$(BOLD)[LD]$(RESET) $@"
 	# Exclude header prerequisites (including .hpp generated deps like hv/json.hpp).
-	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) $(filter-out %.a %.h %.hh %.hpp %.hxx,$^),$(LDFLAGS)) || { \
+	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) $(filter-out %.a %.h %.hh %.hpp %.hxx %.ld,$^),$(LDFLAGS) $(HOTCODE_LINK_FLAGS)) || { \
 		echo "$(RED)$(BOLD)✗ Linking failed!$(RESET)"; \
-		echo "$(YELLOW)Command:$(RESET) $(CXX) $(CXXFLAGS) [objects] -o $@ $(LDFLAGS)"; \
+		echo "$(YELLOW)Command:$(RESET) $(CXX) $(CXXFLAGS) [objects] -o $@ $(LDFLAGS) $(HOTCODE_LINK_FLAGS)"; \
 		exit 1; \
 	}
+	$(if $(HOTCODE_LD),$(Q)$(hotcode-coverage))
 	@# Record the optional subsystems this binary actually contains, beside it.
 	@# `make deploy-*` runs as a SEPARATE make invocation with no PLATFORM_TARGET,
 	@# so it re-derives ENABLE_REMOTE_CONTROL as the native default (yes) and
