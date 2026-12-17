@@ -241,8 +241,12 @@ def app_root(binary: str, root: str | None) -> Path:
     """The tree the app runs from: it loads ui_xml/ and assets/ relative to its cwd."""
     if root:
         return Path(root)
-    guess = Path(binary).resolve().parents[2]
-    return guess if (guess / "ui_xml").is_dir() else REPO
+    # The path as given first: resolving it walks out of a symlinked build/ dir.
+    for exe in (Path(binary).absolute(), Path(binary).resolve()):
+        guess = exe.parents[2]
+        if (guess / "ui_xml").is_dir():
+            return guess
+    return REPO
 
 
 def first_boot(binary: str, work: Path, cfg: Path, cwd: Path) -> Path:

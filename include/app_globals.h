@@ -336,6 +336,17 @@ char** app_get_stored_argv();
  */
 const char* app_get_executable_path();
 
+namespace helix {
+/**
+ * @brief Absolute path the binary was invoked by, captured by app_store_argv()
+ *
+ * Unlike app_get_executable_path(), symlinks stay unresolved, so it still names
+ * a dev tree whose build/ is a symlink. Empty when argv[0] was a bare name
+ * found through PATH. See helix::invoked_exe_path().
+ */
+const std::string& app_invoked_path();
+} // namespace helix
+
 /**
  * @brief Check whether app_request_restart() was called
  *
@@ -490,10 +501,10 @@ void migrate_legacy_state_roots();
 /**
  * @brief Returns the installation root directory (containing bin/, ui_xml/, assets/).
  *
- * Derived from the cached executable path populated by app_store_argv().
- * Returns empty string if the path cannot be resolved (e.g., executable is
- * not under a recognized /bin or /build/bin directory).
- * Result is cached after first call.
+ * Derived from the cached executable path populated by app_store_argv(), then
+ * from helix::app_invoked_path() when that finds nothing. Returns empty string if the path cannot
+ * be resolved (e.g., executable is not under a recognized /bin or /build/bin directory). Result is
+ * cached after first call.
  */
 std::string app_get_install_root();
 
