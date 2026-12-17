@@ -130,24 +130,28 @@ table, board header and display driver:
 - The manifest, signature and image checks stay in `src/update/ota_update.cpp`,
   `src/update/release_signature.cpp`, `src/core/sha256_util.cpp`, `src/core/json_utils.cpp`,
   `src/core/version.cpp` and `lib/monocypher`. The main app keeps compiling them through
-  `app_srcs.txt`; recovery compiles the same files through its `recovery_core` component.
+  `app_srcs.txt`; recovery's `main` component compiles the same files by path.
 - `select_release()` takes the image key to read (`app` today, `main` for the new layout).
 - New, shared, host-tested: `src/update/recovery_plan.cpp` (`include/system/recovery_plan.h`): the
   table above, the reinstall choice, and the install request's encoding.
 - New ESP component `components/recovery_handoff` (in the main project's components dir; recovery
   adds it through `EXTRA_COMPONENT_DIRS`): reads and writes the request and the install record in NVS,
   and finds the recovery partition. Both apps use it.
-- `components/helixapp/esp_http_image_source.h`, `main/board_display.c`, `main/backlight_ramp.h` and
+- `esp_http_image_source.h`, `nvs_init.h`, the trusted-keys helper and the OTA Kconfig (mirror URL,
+  test key) move into `recovery_handoff`; `main/board_display.c`, `main/backlight_ramp.h` and
   `boards/ktouch.h` are compiled or included by recovery from their current paths.
 
 ## Manifest
 
 Old-layout firmware reads `assets.esp32-ktouch.app` and would write that image into one of its A/B
 slots. The new layout's app image is published as `helixscreen-esp32-ktouch-main-<tag>.bin` and
-listed as `assets.esp32-ktouch.main`; `app` is no longer published. An old-layout device then sees
+listed as `assets.esp32-ktouch.main`; `app` is no longer built (the scripts and the dl-worker still
+accept it, for releases already published). An old-layout device then sees
 `NoBuild` and can only be moved over USB, which is how every user updates today anyway (over-the-air
 update is reachable only from the serial console). `storage` is unchanged. Touched: `generate-manifest.sh`,
-`check-esp32-manifest.sh`, the dl-worker's `ESP32_IMAGE_PATTERN` (`server/dl-worker/src/index.ts`) and its test.
+`check-esp32-manifest.sh`, `verify-dry-run-release.sh`, release.yml's reachability check, the
+dl-worker's `ESP32_IMAGE_PATTERN` (`server/dl-worker/src/index.ts`) and its test. The dl-worker
+deploys before the first release that lists `main`.
 
 ## Build, CI and release packaging
 
@@ -182,7 +186,8 @@ can come over WiFi.
 4. **Power cut mid-download**: pull power at about 50%. Expect recovery on the next boot to restart
    the download and finish.
 5. **Bad image falls back**: install a test build that aborts before `ota_health_confirm()`. Expect
-   two boots of it, then recovery reinstalling the previous good release.
+   one boot of it (the bootloader aborts a second start of a pending image), then recovery
+   reinstalling the previous good release.
 6. **Recovery reinstall of the same version**: corrupt ota_0 (`esptool write_flash 0x1a0000` of 4 KB
    of zeros). Expect recovery to reinstall the same release.
 7. **Timing**: note the download and write time for an 11 MB-budget image (a full one is ~7 MB today).
