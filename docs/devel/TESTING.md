@@ -707,7 +707,7 @@ they arrive in changes.
 **A run is bounded, and any stop leaves the tree as it found it.**
 
 - A run is sized to its change and its measured build, under a hard ceiling of 2 hours.
-  Each run keeps in the checkout's `build/mutate-run-cost.json` its setup (run start to the
+  Each run keeps in the checkout's build directory, as mutate-run-cost.json, its setup (run start to the
   first mutant starting, not counting time at the `--max-hunks` prompt) and, per kind of hunk
   (`catch2-filtered`, `catch2-whole`, `bats`, `pytest`, or a mix), the median wall seconds one
   worker spends on a judged hunk, each with when it was measured and with how many workers. A
