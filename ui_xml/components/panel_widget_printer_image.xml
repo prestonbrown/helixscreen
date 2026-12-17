@@ -17,7 +17,7 @@
          edge, and grows with the tile (PrinterImageWidget::on_size_changed); the
          image, the callout layer and the callout layout all work in its content box. -->
     <lv_obj name="printer_container"
-            width="100%" flex_grow="1" style_bg_color="#screen_bg" style_pad_all="#space_sm" scrollable="false"
+            width="100%" flex_grow="1" style_bg_color="#screen_bg" style_pad_all="#space_md" scrollable="false"
             align="center" clickable="true">
       <style name="styles.press_dim" selector="pressed"/>
       <event_cb trigger="clicked" callback="printer_manager_clicked_cb"/>
