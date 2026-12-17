@@ -1155,7 +1155,7 @@ std::vector<PanelWidgetEntry> PanelWidgetConfig::build_default_grid(int grid_col
     std::vector<helix::layout::ResolvedPlacement> anchors = std::move(resolved.placed);
 
     // Fallback: if the table placed nothing, use hardcoded defaults so the
-    // dashboard always has printer_image, print_status, and tips placed sensibly.
+    // dashboard always has printer_image and print_status placed sensibly.
     if (!resolved.ok) {
         spdlog::debug("[PanelWidgetConfig] Using hardcoded anchor fallback (bp={}, {})", bp_name,
                       portrait ? "portrait" : "landscape");
@@ -1168,7 +1168,6 @@ std::vector<PanelWidgetEntry> PanelWidgetConfig::build_default_grid(int grid_col
             anchors = {
                 {"printer_image", 0, 0, 4, 4, {}},
                 {"print_status", 0, 4, 4, 4, {}},
-                {"tips", 4, 0, 4, 4, {}},
             };
         }
     }

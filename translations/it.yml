@@ -2406,7 +2406,10 @@ translations:
   Good: Buono
   Good Accuracy: Buona precisione
   Good Enough: "Va bene così"
+  Good afternoon: "Buon pomeriggio"
+  Good evening: "Buonasera"
   Good match: "Buona corrispondenza"
+  Good morning: "Buongiorno"
   Got it: Capito
   Gradient: Sfumato
   Gray: Grigio
@@ -6268,6 +6271,8 @@ translations:
   Tips: 'Suggerimenti'
   Tips database format error: Errore nel formato del database dei suggerimenti
   Tips database not found: Database dei suggerimenti non trovato
+  Tips hidden while idle: "Suggerimenti nascosti quando inattivo"
+  Tips show while idle: "Suggerimenti visibili quando inattivo"
   Title: Titolo
   'To make videos, run this on your printer via SSH:': 'Per creare i video, esegui questo sulla stampante via SSH:'
   ? To map filament, HelixScreen rewrites the job file before printing it. This printer's Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally.

@@ -49,6 +49,16 @@ struct PrintStatusWidgetLayoutInput {
     /// temperatures, which the rest of Home already shows.
     bool big_tile = false;
     int thumb_min_h = 0; ///< the shortest picture worth drawing above a Cell's column
+    /// Idle only: the tile shows a rotating tip and the greeting line. The tip
+    /// outranks the last print, so a tile that holds the tip or the print's
+    /// name, not both, shows the tip.
+    bool tips = false;
+    /// The tip at its shortest: two lines inside its padding. It takes whatever
+    /// height the other rows leave, ahead of the picture.
+    PrintTileRow tip;
+    /// "Good evening" alone; greeting_full_w also fits the lifetime print time.
+    PrintTileRow greeting;
+    int greeting_full_w = 0;
 };
 
 struct PrintStatusWidgetLayoutVerdict {
@@ -60,6 +70,13 @@ struct PrintStatusWidgetLayoutVerdict {
     bool controls_labelled = false;
     bool show_up_next = false;
     bool show_temps = false;
+    bool show_tip = false;
+    bool show_greeting = false;
+    /// The greeting line carries the lifetime print time too.
+    bool greeting_full = false;
+    /// The box the tip gets when shown: its row and whatever height is left.
+    int tip_w = 0;
+    int tip_h = 0;
     /// What the shown parts add up to, for the invariant that the tile never draws
     /// past its content box.
     int used_h = 0;
@@ -81,6 +98,14 @@ decide_print_status_widget_layout(const PrintStatusWidgetLayoutInput& in) {
     v.fits = holds_any_rung(in.content_w, in.content_h, in.needs);
     if (!v.fits)
         return v;
+    const bool tips = in.tips && !in.active;
+    // Idle with tips, a tile too short for the print's name and the tip together
+    // gives the name's place to the tip.
+    if (tips && v.rung != SizeRung::Glance && in.content_w >= in.tip.w &&
+        in.content_h - in.needs.at(v.rung).h < in.tip.h &&
+        in.content_h - in.needs.glance.h >= in.tip.h) {
+        v.rung = SizeRung::Glance;
+    }
 
     const RungBox& base = in.needs.at(v.rung);
     int left = in.content_h - base.h;
@@ -108,8 +133,12 @@ decide_print_status_widget_layout(const PrintStatusWidgetLayoutInput& in) {
         open = v.show_controls;
     } else {
         v.show_controls = true;
+        v.show_tip = tips && take(in.tip);
         v.show_detail = open && take_in(in.detail, column_w);
         open = v.show_detail;
+        v.show_greeting = v.show_tip && (open || v.rung == SizeRung::Glance) && take(in.greeting);
+        v.greeting_full = v.show_greeting && rows_w >= in.greeting_full_w;
+        open = open && (v.show_greeting || !v.show_tip);
     }
     v.controls_labelled = v.show_controls && rows_w >= in.controls_labelled_w;
 
@@ -117,8 +146,15 @@ decide_print_status_widget_layout(const PrintStatusWidgetLayoutInput& in) {
     open = open && (v.show_up_next || !in.has_up_next);
     v.show_temps = open && in.active && in.big_tile && take(in.temps);
 
-    // Wide draws the picture beside its column. A Cell gives it what the rows left.
-    if (v.rung == SizeRung::Wide) {
+    // Wide draws the picture beside its column. A Cell gives it what the rows
+    // left, unless the tip is up: then the tip takes it.
+    if (v.show_tip) {
+        v.tip_w = rows_w;
+        v.tip_h = in.tip.h + left;
+        v.used_h += left;
+        if (v.rung == SizeRung::Wide)
+            v.show_thumb = true;
+    } else if (v.rung == SizeRung::Wide) {
         v.show_thumb = true;
     } else if (v.rung == SizeRung::Cell && in.thumb_min_h > 0 && left >= in.thumb_min_h) {
         v.show_thumb = true;

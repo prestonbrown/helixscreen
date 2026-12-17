@@ -2342,7 +2342,10 @@
   <translation tag="Good" pl="Dobry"/>
   <translation tag="Good Accuracy" pl="Dobra dokładność"/>
   <translation tag="Good Enough" pl="Wystarczająco"/>
+  <translation tag="Good afternoon" pl="Dzień dobry"/>
+  <translation tag="Good evening" pl="Dobry wieczór"/>
   <translation tag="Good match" pl="Dobre dopasowanie"/>
+  <translation tag="Good morning" pl="Dzień dobry"/>
   <translation tag="Got it" pl="Rozumiem"/>
   <translation tag="Gradient" pl="Gradient"/>
   <translation tag="Gray" pl="Szary"/>
@@ -6092,6 +6095,8 @@
   <translation tag="Tips" pl="Wskazówki"/>
   <translation tag="Tips database format error" pl="Błąd formatu bazy wskazówek"/>
   <translation tag="Tips database not found" pl="Nie znaleziono bazy wskazówek"/>
+  <translation tag="Tips hidden while idle" pl="Wskazówki ukryte w bezczynności"/>
+  <translation tag="Tips show while idle" pl="Wskazówki widoczne w bezczynności"/>
   <translation tag="Title" pl="Tytuł"/>
   <translation tag="To make videos, run this on your printer via SSH:" pl="Aby tworzyć filmy, uruchom to na drukarce przez SSH:"/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." pl="Aby mapować filament, HelixScreen przepisuje plik zadania przed drukiem. Moonraker tej drukarki jest za stary, by wtyczka HelixPrint przywróciła potem oryginalną nazwę pliku, więc zakończone zadanie jest widoczne pod przepisaną nazwą. Samo Mapowanie filamentu działa normalnie."/>

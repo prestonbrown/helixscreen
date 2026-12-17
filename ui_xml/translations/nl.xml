@@ -2291,7 +2291,10 @@
   <translation tag="Good" nl="Goed"/>
   <translation tag="Good Accuracy" nl="Goede nauwkeurigheid"/>
   <translation tag="Good Enough" nl="Goed genoeg"/>
+  <translation tag="Good afternoon" nl="Goedemiddag"/>
+  <translation tag="Good evening" nl="Goedenavond"/>
   <translation tag="Good match" nl="Goede match"/>
+  <translation tag="Good morning" nl="Goedemorgen"/>
   <translation tag="Got it" nl="Begrepen"/>
   <translation tag="Gradient" nl="Verloop"/>
   <translation tag="Gray" nl="Grijs"/>
@@ -6023,6 +6026,8 @@
   <translation tag="Tips" nl="Tips"/>
   <translation tag="Tips database format error" nl="Formaatfout in tipsdatabase"/>
   <translation tag="Tips database not found" nl="Tipsdatabase niet gevonden"/>
+  <translation tag="Tips hidden while idle" nl="Tips verborgen wanneer inactief"/>
+  <translation tag="Tips show while idle" nl="Tips zichtbaar wanneer inactief"/>
   <translation tag="Title" nl="Titel"/>
   <translation tag="To make videos, run this on your printer via SSH:" nl="Voer dit via SSH op je printer uit om video&apos;s te maken:"/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." nl="Om filament toe te wijzen, herschrijft HelixScreen het printbestand vóór het printen. De Moonraker van deze printer is te oud voor de HelixPrint-plug-in om daarna de oorspronkelijke bestandsnaam te herstellen, dus de voltooide print staat onder de herschreven naam. Filamenttoewijzing zelf werkt normaal."/>
