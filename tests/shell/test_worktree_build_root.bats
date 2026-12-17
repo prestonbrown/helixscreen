@@ -40,9 +40,10 @@ run_setup() {
     [ -d "$ROOT/linked/obj" ]
 }
 
-@test "HELIX_BUILD_ROOT set: a stale target of the same name is emptied first" {
+@test "HELIX_BUILD_ROOT set: a stale target marked for this worktree is emptied first" {
     WT=stale
     mkdir -p "$ROOT/stale/obj"
+    printf '%s' "$(realpath "$MAIN")/.worktrees/stale" > "$ROOT/stale/.helix-build-owner"
     echo old > "$ROOT/stale/obj/other-branch.o"
     echo old > "$ROOT/stale/leftover"
     run_setup HELIX_BUILD_ROOT="$ROOT"
@@ -66,13 +67,41 @@ run_setup() {
     [ ! -e "$MAIN/.worktrees/bad/build" ]
 }
 
+@test "an existing target without a marker is refused and left untouched" {
+    WT=unmarked
+    mkdir -p "$ROOT/unmarked"
+    echo precious > "$ROOT/unmarked/data"
+    run_setup HELIX_BUILD_ROOT="$ROOT"
+    [ "$status" -ne 0 ]
+    contains "marker" "$output"
+    [ "$(cat "$ROOT/unmarked/data")" = precious ]
+    [ ! -e "$MAIN/.worktrees/unmarked/build" ]
+}
+
+@test "a target marked for another worktree is refused and left untouched" {
+    WT=sibling
+    mkdir -p "$ROOT/sibling"
+    echo live > "$ROOT/sibling/obj.o"
+    printf '%s' "/elsewhere/clone/.worktrees/sibling" > "$ROOT/sibling/.helix-build-owner"
+    run_setup HELIX_BUILD_ROOT="$ROOT"
+    [ "$status" -ne 0 ]
+    contains "another worktree" "$output"
+    [ "$(cat "$ROOT/sibling/obj.o")" = live ]
+    [ ! -e "$MAIN/.worktrees/sibling/build" ]
+}
+
 make_linked_worktree() {
     git -C "$MAIN" worktree add -q -b "feature/$1" "$MAIN/.worktrees/$1"
+}
+
+mark_target() {
+    printf '%s' "$2" > "$1/.helix-build-owner"
 }
 
 @test "teardown removes the scratch target of a build/ symlink under the root" {
     make_linked_worktree gone
     mkdir -p "$ROOT/gone/obj"
+    mark_target "$ROOT/gone" "$(realpath "$MAIN")/.worktrees/gone"
     ln -s "$ROOT/gone" "$MAIN/.worktrees/gone/build"
     run env HELIX_BUILD_ROOT="$ROOT" "$MAIN/scripts/teardown-worktree.sh" gone --into main
     [ "$status" -eq 0 ]
@@ -104,4 +133,27 @@ make_linked_worktree() {
     ln -s "$ROOT/unset" "$MAIN/.worktrees/unset/build"
     run env HELIX_BUILD_ROOT= "$MAIN/scripts/teardown-worktree.sh" unset --into main
     [ -d "$ROOT/unset" ]
+}
+
+@test "teardown leaves a target whose marker names another worktree" {
+    make_linked_worktree mismatch
+    mkdir -p "$ROOT/mismatch"
+    echo live > "$ROOT/mismatch/obj.o"
+    mark_target "$ROOT/mismatch" "/elsewhere/clone/.worktrees/mismatch"
+    ln -s "$ROOT/mismatch" "$MAIN/.worktrees/mismatch/build"
+    run env HELIX_BUILD_ROOT="$ROOT" "$MAIN/scripts/teardown-worktree.sh" mismatch --into main
+    [ -e "$ROOT/mismatch/obj.o" ]
+}
+
+@test "teardown leaves an unmarked target, and one not named after the worktree" {
+    make_linked_worktree nomark
+    mkdir -p "$ROOT/nomark" "$ROOT/othername"
+    echo a > "$ROOT/nomark/f"
+    run env HELIX_BUILD_ROOT="$ROOT" bash -c "ln -s '$ROOT/nomark' '$MAIN/.worktrees/nomark/build' && '$MAIN/scripts/teardown-worktree.sh' nomark --into main"
+    [ -e "$ROOT/nomark/f" ]
+    make_linked_worktree renamed
+    mark_target "$ROOT/othername" "$(realpath "$MAIN")/.worktrees/renamed"
+    ln -s "$ROOT/othername" "$MAIN/.worktrees/renamed/build"
+    run env HELIX_BUILD_ROOT="$ROOT" "$MAIN/scripts/teardown-worktree.sh" renamed --into main
+    [ -d "$ROOT/othername" ]
 }

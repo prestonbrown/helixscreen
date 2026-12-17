@@ -860,8 +860,26 @@ if [[ -n "${HELIX_BUILD_ROOT:-}" ]]; then
     elif [[ -e "$WORKTREE_PATH/build" ]]; then
         echo -e "  build/: ${YELLOW}already a real directory; HELIX_BUILD_ROOT not applied${RESET}"
     else
+        # The marker names the worktree that owns the target. Only a target marked
+        # for THIS worktree is emptied; an unmarked non-empty one holds someone
+        # else's data, and one marked for another path is a live sibling's build.
+        WT_REAL="$(realpath "$WORKTREE_PATH")"
+        MARKER="$BUILD_TARGET/.helix-build-owner"
+        if [[ -e "$BUILD_TARGET" ]]; then
+            if [[ -f "$MARKER" ]]; then
+                if [[ "$(cat "$MARKER")" != "$WT_REAL" ]]; then
+                    echo -e "${RED}Error: $BUILD_TARGET belongs to another worktree ($(cat "$MARKER")); not touching it${RESET}" >&2
+                    exit 1
+                fi
+            elif [[ -n "$(find "$BUILD_TARGET" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+                echo -e "${RED}Error: $BUILD_TARGET exists without a .helix-build-owner marker; not touching it${RESET}" >&2
+                echo -e "  Move it away or pick another HELIX_BUILD_ROOT." >&2
+                exit 1
+            fi
+        fi
         mkdir -p "$BUILD_TARGET"
         find "$BUILD_TARGET" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        printf '%s\n' "$WT_REAL" | tr -d '\n' > "$MARKER"
         ln -s "$BUILD_TARGET" "$WORKTREE_PATH/build"
         echo -e "  build/: ${GREEN}linked to $BUILD_TARGET${RESET}"
     fi

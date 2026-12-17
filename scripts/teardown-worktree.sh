@@ -322,11 +322,14 @@ BUILD_SCRATCH=""
 if [[ -n "${HELIX_BUILD_ROOT:-}" && -d "$HELIX_BUILD_ROOT" && -L "$WT_ABS/build" ]]; then
     _root_real="$(realpath "$HELIX_BUILD_ROOT" 2>/dev/null || true)"
     _tgt_real="$(realpath "$WT_ABS/build" 2>/dev/null || true)"
-    if [[ -n "$_root_real" && "$_root_real" != "/" && -n "$_tgt_real" \
-          && "$_tgt_real" == "$_root_real"/?* && -d "$_tgt_real" ]]; then
+    _wt_real="$(realpath "$WT_ABS" 2>/dev/null || true)"
+    _expect="$_root_real/$(basename "$WT_ABS")"
+    if [[ -n "$_root_real" && "$_root_real" != "/" && -n "$_wt_real" && "$_tgt_real" == "$_expect" \
+          && -d "$_tgt_real" && -f "$_tgt_real/.helix-build-owner" \
+          && "$(cat "$_tgt_real/.helix-build-owner")" == "$_wt_real" ]]; then
         BUILD_SCRATCH="$_tgt_real"
     else
-        say "${YELLOW}! build/ points outside HELIX_BUILD_ROOT; leaving its target alone.${RESET}"
+        say "${YELLOW}! build/ target is not this worktree's marked directory directly under HELIX_BUILD_ROOT; leaving it alone.${RESET}"
     fi
 fi
 
