@@ -104,10 +104,12 @@ const std::array<PlrProvider, 6>& providers() {
         // availability. filament_detect marks the firmware in discovery.
         {PlrBackendType::SNAPMAKER, "snapmaker",
          [](const PrinterDiscovery& hw) {
-             return hw.has_snapmaker()
-                        ? json{{"virtual_sdcard",
-                                helix::json_util::string_array({"pl_env_valid", "file_path"})}}
-                        : json::object();
+             json_util::ObjectBuilder fields;
+             if (hw.has_snapmaker()) {
+                 fields.add("virtual_sdcard",
+                            json_util::string_array({"pl_env_valid", "file_path"}));
+             }
+             return fields.build();
          },
          [](const PlrCapabilitySignals& caps) { return caps.snapshot_valid; },
          [](const PlrCapabilitySignals&, const PlrProbeSession&) { return true; },
@@ -130,10 +132,12 @@ const std::array<PlrProvider, 6>& providers() {
         // nothing until then: a prompt shown first would keep the legacy resume.
         {PlrBackendType::QIDI, "qidi",
          [](const PrinterDiscovery& hw) {
-             return plr_resume_macro_present(hw)
-                        ? json{{"save_variables", nullptr},
-                               {"virtual_sdcard", helix::json_util::string_array({"file_path"})}}
-                        : json::object();
+             json_util::ObjectBuilder fields;
+             if (plr_resume_macro_present(hw)) {
+                 fields.add("save_variables", nullptr)
+                     .add("virtual_sdcard", json_util::string_array({"file_path"}));
+             }
+             return fields.build();
          },
          [](const PlrCapabilitySignals& caps) {
              return caps.resume_macro && caps.interrupted_flag;
@@ -155,8 +159,10 @@ const std::array<PlrProvider, 6>& providers() {
         // sidecar names no file.
         {PlrBackendType::CREALITY, "creality",
          [](const PrinterDiscovery& /*hw*/) {
-             return json{{"print_stats", helix::json_util::string_array({"power_loss"})},
-                         {"virtual_sdcard", helix::json_util::string_array({"file_path"})}};
+             json_util::ObjectBuilder fields;
+             fields.add("print_stats", json_util::string_array({"power_loss"}))
+                 .add("virtual_sdcard", json_util::string_array({"file_path"}));
+             return fields.build();
          },
          [](const PlrCapabilitySignals& caps) { return caps.probe_capable; },
          [](const PlrCapabilitySignals&, const PlrProbeSession& probe) {
@@ -170,8 +176,11 @@ const std::array<PlrProvider, 6>& providers() {
         // recovery below from driving the machine beside it.
         {PlrBackendType::FIRMWARE_PROMPT, "firmware prompt",
          [](const PrinterDiscovery& hw) {
-             return plr_firmware_prompts_recovery(hw) ? json{{"save_variables", nullptr}}
-                                                      : json::object();
+             json_util::ObjectBuilder fields;
+             if (plr_firmware_prompts_recovery(hw)) {
+                 fields.add("save_variables", nullptr);
+             }
+             return fields.build();
          },
          [](const PlrCapabilitySignals& caps) {
              return caps.firmware_prompts_recovery && caps.firmware_restore_saving;
