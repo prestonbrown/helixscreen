@@ -24,7 +24,8 @@ A long press on a control you drag does not start Edit Mode: the arc on a Fan Sp
 ![The navigation bar in Edit Mode, with Add widget and Done in place of the usual buttons](../../images/user/home-edit-nav-buttons.png)
 
 1. Add widget, which opens the widget catalog.
-2. Done, which leaves Edit Mode.
+2. Layout, which replaces this page with a ready-made layout (see [Choosing a Page Layout](#choosing-a-page-layout)).
+3. Done, which leaves Edit Mode.
 
 ## Selecting a Widget
 
@@ -153,6 +154,20 @@ To configure a widget:
 3. For Temperatures and Fan Speeds the widget switches mode at once, and choosing Configure again switches it back. Every other widget opens its picker or window, and your choice applies as soon as you make it.
 
 ![The macro picker, listing the printer's Klipper macros](../../images/user/home-macro-picker.png)
+
+## Choosing a Page Layout
+
+Each page can start from one of three ready-made layouts:
+
+- **Glance**: a large Print Status card, the printer picture, temperatures, alerts and filament. Easy to read from across the room.
+- **Balanced**: the standard home screen.
+- **Pro**: everything at hand, with the temperature graph, bed mesh, fans, macros, console and Z offset. Only on screens 800x480 and larger.
+
+To change the page you are editing, tap the **Layout** button in the navigation bar. Each card shows where that layout puts its widgets on your screen. Tap one to use it.
+
+- If you arranged the page yourself, a **Replace this page?** dialog asks first. Widget settings, like the fan a Fan widget watches, stay.
+- A page you have not changed keeps up with the layout. When an update improves the layout, or your printer gains hardware such as a filament system, the page updates itself. Once you move, resize, add or remove a widget on it, the page is yours and stays as you left it.
+- The BigTreeTech K-Touch has only the Balanced layout, and no Layout button.
 
 ## Resetting to Defaults
 
