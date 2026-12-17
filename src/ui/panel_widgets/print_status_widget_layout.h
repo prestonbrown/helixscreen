@@ -74,6 +74,9 @@ struct PrintStatusWidgetLayoutVerdict {
     bool show_greeting = false;
     /// The greeting line carries the lifetime print time too.
     bool greeting_full = false;
+    /// Idle in a tall tile: the tip keeps its own height and the picture above
+    /// the name takes the rest.
+    bool tall = false;
     /// The box the tip gets when shown: its row and whatever height is left.
     int tip_w = 0;
     int tip_h = 0;
@@ -107,6 +110,18 @@ decide_print_status_widget_layout(const PrintStatusWidgetLayoutInput& in) {
         v.rung = SizeRung::Glance;
     }
 
+    // Tall: idle with the tip up, a tile whose spare height holds a picture at
+    // least as big as Wide's side picture stacks as a Cell, the picture on top.
+    if (tips && (v.rung == SizeRung::Wide || v.rung == SizeRung::Cell) &&
+        in.content_w >= in.needs.cell.w && in.content_w >= in.tip.w) {
+        const int spare = in.content_h - in.needs.cell.h - in.tip.h - in.greeting.h - in.detail.h -
+                          (in.has_up_next ? in.up_next.h : 0);
+        const int side = in.content_w - in.wide_column_w;
+        if (spare >= (in.thumb_min_h > side ? in.thumb_min_h : side) && spare > 0) {
+            v.rung = SizeRung::Cell;
+            v.tall = true;
+        }
+    }
     const RungBox& base = in.needs.at(v.rung);
     int left = in.content_h - base.h;
     v.used_h = base.h;
@@ -148,7 +163,13 @@ decide_print_status_widget_layout(const PrintStatusWidgetLayoutInput& in) {
 
     // Wide draws the picture beside its column. A Cell gives it what the rows
     // left, unless the tip is up: then the tip takes it.
-    if (v.show_tip) {
+    if (v.show_tip && v.tall) {
+        v.tip_w = rows_w;
+        v.tip_h = in.tip.h;
+        v.show_thumb = true;
+        v.used_h += left;
+    } else if (v.show_tip) {
+        v.tall = false;
         v.tip_w = rows_w;
         v.tip_h = in.tip.h + left;
         v.used_h += left;

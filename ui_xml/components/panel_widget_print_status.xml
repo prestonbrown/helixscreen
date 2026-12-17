@@ -44,6 +44,8 @@
           <bind_flag_if_eq subject="${inst}_tile_greeting_full" flag="hidden" ref_value="0"/>
         </text_small>
       </lv_obj>
+      <!-- The tip fills the height the rows leave; in a tall tile the widget
+           gives it its own measured height and the picture below takes the rest. -->
       <panel_widget_tips name="ps_idle_tip" width="100%" height="0" inst="$inst" flex_grow="1">
         <bind_flag_if_eq subject="${inst}_tile_show_tip" flag="hidden" ref_value="0"/>
       </panel_widget_tips>

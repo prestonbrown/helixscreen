@@ -598,6 +598,15 @@ void PrintStatusWidget::publish_tile_subjects() {
     set_int_if_changed(show_greeting_subject_, verdict_.show_greeting ? 1 : 0);
     set_int_if_changed(greeting_full_subject_, verdict_.greeting_full ? 1 : 0);
     // A row's height includes the gap above it, which the tip does not draw in.
+    if (lv_obj_t* tip = root() ? lv_obj_find_by_name(root(), "ps_idle_tip") : nullptr) {
+        // DECLARATIVE_OK: measured layout; a tall tile's tip keeps the height the
+        // verdict measured for two lines, and otherwise fills what the rows leave.
+        const int fixed_h = verdict_.show_tip && verdict_.tall
+                                ? verdict_.tip_h - theme_manager_get_spacing("space_xs")
+                                : 0;
+        lv_obj_set_height(tip, fixed_h);
+        lv_obj_set_flex_grow(tip, verdict_.tall ? 0 : 1);
+    }
     if (verdict_.show_tip)
         tip_line_.set_box(verdict_.tip_w, verdict_.tip_h - theme_manager_get_spacing("space_xs"),
                           true);
