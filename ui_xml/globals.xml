@@ -692,6 +692,12 @@
     <px name="button_height_xlarge" value="80"/>
     <px name="button_height_xxlarge" value="96"/>
 
+    <!-- micro_button_pad_ver: a ui_button's top and bottom padding at the micro
+         breakpoint only (ui_button.cpp#micro_button_pad_style): room for an 18px
+         icon in a 24px (button_height_sm) button with its 1px border. Every other
+         breakpoint keeps the theme's own button padding. -->
+    <px name="micro_button_pad_ver" value="2"/>
+
     <!-- disc_icon_size: the icon in a round button as tall as button_height
          (the navbar E-stop and drying discs, the camera and timelapse E-stops).
          It keeps the glyph's ink near half the disc at every breakpoint; the

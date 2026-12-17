@@ -7,6 +7,7 @@
 #include "ui_ams_tool_map_overlay.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
+#include "ui_swatch.h"
 #include "ui_utils.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -14,6 +15,7 @@
 #include "ams_state.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
+#include "ui/ams_drawing_utils.h"
 
 #include <lvgl/lvgl.h>
 
@@ -147,4 +149,45 @@ TEST_CASE_METHOD(ToolMapOverlayFixture,
     settle();
 
     CHECK(find("filament_picker_card") == nullptr);
+}
+
+TEST_CASE_METHOD(ToolMapOverlayFixture,
+                 "Tool Map: a ghost gate dims the spool it remembers; an empty gate is an outline",
+                 "[ams][tool_map][tool_map_ui]") {
+    // The mock's gate 3 is empty but keeps its spool's identity: a ghost.
+    backend->force_slot_cleared(2);
+    AmsState::instance().sync_from_backend();
+    settle();
+
+    auto swatch_of = [&](int i) { return lv_obj_find_by_name(cell(i), "cell_swatch"); };
+    auto caption_of = [&](int i) { return lv_obj_find_by_name(cell(i), "cell_caption"); };
+    auto caption_text = [&](int i) { return std::string(lv_label_get_text(caption_of(i))); };
+    REQUIRE(swatch_of(3) != nullptr);
+    REQUIRE(caption_of(3) != nullptr);
+
+    SECTION("a ghost shows its spool at the slot view's ghost strength") {
+        CHECK(lv_obj_get_style_opa(swatch_of(3), LV_PART_MAIN) == ams_draw::kGhostOpa);
+        CHECK(lv_obj_get_style_text_opa(caption_of(3), LV_PART_MAIN) == ams_draw::kGhostOpa);
+        CHECK(caption_text(3) == backend->get_slot_info(3).material);
+        CHECK_FALSE(helix::ui::swatch_paint_colors(swatch_of(3)).empty());
+        // The badge over a ghost stays readable: only the spool is dimmed.
+        CHECK(lv_obj_get_style_opa_recursive(lv_obj_find_by_name(cell(3), "cell_badge"),
+                                             LV_PART_MAIN) == LV_OPA_COVER);
+    }
+
+    SECTION("an empty gate reads Empty, unfilled") {
+        // The narrow caption may end the word in dots.
+        CHECK(caption_text(2).rfind("Em", 0) == 0);
+        CHECK(helix::ui::swatch_paint_colors(swatch_of(2)).empty());
+        CHECK(lv_obj_get_style_opa(swatch_of(2), LV_PART_MAIN) == LV_OPA_COVER);
+        // An empty bay draws the shared empty outline, heavier than a loaded swatch's edge.
+        CHECK(lv_obj_get_style_border_width(swatch_of(2), LV_PART_MAIN) >
+              lv_obj_get_style_border_width(swatch_of(0), LV_PART_MAIN));
+    }
+
+    SECTION("a loaded gate is at full strength") {
+        CHECK(lv_obj_get_style_opa(swatch_of(0), LV_PART_MAIN) == LV_OPA_COVER);
+        CHECK(lv_obj_get_style_text_opa(caption_of(0), LV_PART_MAIN) == LV_OPA_COVER);
+        CHECK_FALSE(helix::ui::swatch_paint_colors(swatch_of(0)).empty());
+    }
 }

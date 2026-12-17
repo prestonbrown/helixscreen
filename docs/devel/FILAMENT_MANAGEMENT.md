@@ -1686,7 +1686,8 @@ The picker is the same declarative component everywhere it appears (mapping moda
 unload lane choice): it publishes `filament_picker_title`, `_row_count`, `_offer_auto`,
 `_auto_selected`, `_has_extra`, `_has_cancel` and friends, and per row
 `filament_picker_row_<i>_label`, `_material`, `_reason`, `_color`, `_colors`, `_finish`,
-`_selected`, `_empty`, `_warn`, up to `FilamentSlotPicker::kMaxPickerRows`. Taps arrive on
+`_selected`, `_lane` (a `helix::ui::LaneState`: 0 present, 1 ghosted, 2 empty), `_warn`, up to
+`FilamentSlotPicker::kMaxPickerRows`. Taps arrive on
 one `filament_picker_row_cb`. One picker shows at a time, since the subjects are global.
 
 **No filament system.** On a printer with one toolhead (`ToolState::has_multiple_toolheads()`
