@@ -73,6 +73,9 @@ int chip_unit_number(const AvailableSlot& slot, const std::vector<AvailableSlot>
 
 std::string chip_slot_label(const AvailableSlot& slot,
                             const std::vector<AvailableSlot>& all_slots) {
+    if (std::string tool = FilamentMapper::klipper_tool_label(slot); !tool.empty()) {
+        return tool;
+    }
     const std::string number = helix::ui::lane_number_text(slot.local_slot_index);
     const int unit = chip_unit_number(slot, all_slots);
     if (unit <= 0) {
@@ -82,6 +85,9 @@ std::string chip_slot_label(const AvailableSlot& slot,
 }
 
 std::string slot_row_label(const AvailableSlot& slot, const std::vector<AvailableSlot>& all_slots) {
+    if (std::string tool = FilamentMapper::klipper_tool_label(slot); !tool.empty()) {
+        return tool;
+    }
     const int unit = chip_unit_number(slot, all_slots);
     if (unit <= 0) {
         return helix::ui::lane_label(slot.noun, slot.local_slot_index);
