@@ -10,9 +10,12 @@
 #include "../test_helpers/registered_backend.h"
 #include "ams_state.h"
 #include "ams_types.h"
+#include "core/update_queue.h"
+#include "helix-xml/src/xml/lv_xml.h"
 
 #include <algorithm>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -86,5 +89,21 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(lv_subject_get_int(ams.get_toolchange_next_color_subject()) ==
           static_cast<int>(helix::kNoFilamentPaint));
     CHECK(lv_subject_get_int(ams.get_path_bowden_progress_subject()) == -1);
+    ams.deinit_subjects();
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "AmsState names its path-sensor, next-load and clog peak subjects for XML",
+                 "[ams][ams_state][xml_subjects]") {
+    auto& ams = AmsState::instance();
+    ams.init_subjects(true);
+    for (const char* name :
+         {"ams_path_sensor_count", "ams_path_sensor_conflict", "ams_path_sensors_version",
+          "toolchange_next_text", "toolchange_next_color", "toolchange_next_shown",
+          "ams_next_load_spool", "ams_next_load_text", "ams_next_load_text_short",
+          "clog_meter_peak_lo_pct"}) {
+        CAPTURE(name);
+        CHECK(lv_xml_get_subject(nullptr, name) != nullptr);
+    }
     ams.deinit_subjects();
 }
