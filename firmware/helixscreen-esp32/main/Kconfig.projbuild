@@ -150,17 +150,7 @@ config HELIX_AMS_HTTP_POLL_BACKENDS
 
 endmenu
 
-menu "HelixScreen OTA Update"
-
-config HELIX_OTA_MIRROR_URL
-    string "Plain-HTTP release mirror"
-    default "http://dl.helixscreen.org"
-    help
-        Where an over-the-air update reads the channel manifests
-        (<mirror>/<channel>/manifest.json and .minisig) and the release
-        images (<mirror>/releases/<tag>/<file>). The firmware has no TLS, so
-        this is plain HTTP; the signed manifest and the image hashes it
-        carries are what make the bytes trustworthy, never the transport.
+menu "HelixScreen asset check"
 
 config HELIX_ASSET_CHECK
     bool "Check the asset partition against this build's asset image at boot"
@@ -172,17 +162,5 @@ config HELIX_ASSET_CHECK
         from the release mirror. Turn off only for development flashes that
         write the app without its matching assets (idf.py app-flash); the
         app then mounts whatever the partition holds.
-
-config HELIX_OTA_TEST_PUBKEY
-    string "Replace the trusted release keys (test only)"
-    default ""
-    help
-        Test-only. A minisign public key line that replaces both compiled-in
-        release keys on every channel, so a device test can install a
-        manifest signed with a throwaway key from a local mirror. A build
-        with it set also fetches its asset image from the mirror, as a
-        release build does. Supply it
-        via a git-ignored sdkconfig.local; empty in every committed config, so
-        it never ships.
 
 endmenu

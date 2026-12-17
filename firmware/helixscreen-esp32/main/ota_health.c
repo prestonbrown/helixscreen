@@ -44,9 +44,9 @@ void ota_health_confirm(void) {
 
 void ota_health_assets_unusable(void) {
     if (!running_image_pending()) {
-        ESP_LOGE(TAG, "assets do not mount and there is no previous image to return to");
+        ESP_LOGE(TAG, "assets do not mount and the image is already confirmed");
         return;
     }
-    ESP_LOGE(TAG, "assets do not mount; rolling back to the previous image");
+    ESP_LOGE(TAG, "assets do not mount; giving the board back to the recovery app");
     esp_ota_mark_app_invalid_rollback_and_reboot();
 }

@@ -1,18 +1,21 @@
-# 16MB flash. OTA A/B: 2x 6.5MB app slots + a 2.75MB packed frogfs asset
-# container (`storage`) + NVS. `cfg` is a separate 128KB LittleFS partition
-# for mutable settings - asset reflashes (storage) never wipe it. The app
-# builds without exceptions at about 6.34MB (0x657360, 2% free in its slot);
-# storage holds the XML, the translation packs of every language the firmware
-# offers (not tr, ja, ko or zh), printer pictures and every font face except LVGL's
-# built-in montserrat_14, and packs to about 2.8MB (14KB under the pack budget). The table ends exactly at 0x1000000.
+# 16MB flash. One 11.5MB app slot (ota_0) for HelixScreen and a 1.5MB recovery app
+# in `factory` (firmware/helixscreen-recovery). The app cannot write the slot it
+# runs from, so recovery installs every update; the bootloader starts recovery when
+# otadata is blank (a fresh USB flash, or the app handing off an update) and when
+# ota_0 fails to start or confirm. Nothing but a USB flash writes `factory`.
+# storage (2.75MB) is the packed frogfs asset container: the XML, the translation
+# packs, printer pictures and every font face except LVGL's built-in montserrat_14.
+# cfg is a separate 128KB LittleFS partition for mutable settings; asset reflashes
+# (storage) never wipe it. The table ends exactly at 0x1000000.
 # A partition table cannot change over OTA: changing an offset takes a full USB
-# reflash (idf.py flash writes the table, otadata and both images). nvs and cfg
-# keep their offsets, so WiFi credentials and settings survive it.
+# reflash (idf.py flash writes the table, otadata and every image). nvs, storage and
+# cfg keep the offsets the two-slot table had, so WiFi credentials, settings and the
+# asset image survive that reflash.
 # Name,   Type, SubType, Offset,   Size,     Flags
 nvs,      data, nvs,     0x9000,   0x6000,
 otadata,  data, ota,     0xf000,   0x2000,
 phy_init, data, phy,     0x11000,  0x1000,
-ota_0,    app,  ota_0,   0x20000,  0x680000,
-ota_1,    app,  ota_1,   0x6a0000, 0x680000,
+recovery, app,  factory, 0x20000,  0x180000,
+ota_0,    app,  ota_0,   0x1a0000, 0xb80000,
 storage,  data, spiffs,  0xd20000, 0x2c0000,
 cfg,      data, spiffs,  0xfe0000, 0x20000,
