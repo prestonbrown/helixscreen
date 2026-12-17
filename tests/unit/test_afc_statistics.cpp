@@ -205,3 +205,41 @@ TEST_CASE_METHOD(LVGLTestFixture,
     settle();
     CHECK(cuts() == 4500);
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "AFC's blade limit is the tool_cut_threshold its config sets",
+                 "[statistics][afc][cut_threshold]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPIMock api(client, state);
+    client.mock_db_set("afc_stats", "extruder",
+                       {{"cut", {{"cut_total", 9000}, {"cut_total_since_changed", 4001}}}});
+    AmsBackendAfcTestHelper helper(&api, &client);
+    auto* stats = helper.as<helix::IAmsStatistics>();
+    REQUIRE(stats != nullptr);
+    const auto limit = [&] {
+        stats->refresh_statistics();
+        process_lvgl(10);
+        helix::ui::UpdateQueue::instance().drain();
+        const auto* c = find(stats->get_statistics(), "blade:extruder");
+        REQUIRE(c != nullptr);
+        return c->limit;
+    };
+    const auto configfile = [](nlohmann::json afc_section) {
+        return nlohmann::json{
+            {"result", {{"status", {{"configfile", {{"settings", {{"AFC", afc_section}}}}}}}}}};
+    };
+
+    // AFC's own default until its config says otherwise.
+    CHECK(limit() == helix::afc::kDefaultToolCutThreshold);
+
+    AfcTestAccess::apply_configfile_topology(
+        helper,
+        AmsBackendAfc::parse_configfile_topology(configfile({{"tool_cut_threshold", 5000}})));
+    CHECK(limit() == 5000);
+
+    // A config that sets none puts the default back.
+    AfcTestAccess::apply_configfile_topology(
+        helper, AmsBackendAfc::parse_configfile_topology(configfile({{"tool_cut", true}})));
+    CHECK(limit() == helix::afc::kDefaultToolCutThreshold);
+}
