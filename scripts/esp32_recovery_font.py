@@ -64,6 +64,7 @@ def render() -> str:
         f"#define RECOVERY_FONT_W {CELL_W}",
         f"#define RECOVERY_FONT_H {CELL_H}",
         "",
+        "// clang-format off",
         f"static const uint8_t kRecoveryFont[{LAST - FIRST + 1}][{CELL_H}] = {{",
     ]
     for cp in range(FIRST, LAST + 1):
@@ -71,7 +72,7 @@ def render() -> str:
         rows = glyph_rows(bitmap, dsc[gid], line_height) if start <= cp < start + length else [0] * CELL_H
         ch = chr(cp).replace("\\", "backslash")
         lines.append("    {" + ", ".join(f"0x{r:02x}" for r in rows) + f"}}, // {ch}")
-    lines += ["};", ""]
+    lines += ["};", "// clang-format on", ""]
     return "\n".join(lines)
 
 
