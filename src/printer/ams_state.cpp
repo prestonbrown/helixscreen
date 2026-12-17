@@ -751,11 +751,15 @@ void AmsState::refresh_next_load_text() {
     // Only what Spoolman already told us: naming the spool never costs a fetch.
     const int spool_id = lv_subject_get_int(&ams_next_load_spool_);
     const std::optional<helix::SpoolIdentity> identity = SpoolmanManager::find_identity(spool_id);
-    const std::string text =
-        next_load_text(spool_id, identity ? std::string_view(identity->material) : "",
-                       next_load_expires_at_, static_cast<int64_t>(std::time(nullptr)));
+    const auto now = static_cast<int64_t>(std::time(nullptr));
+    const std::string text = next_load_text(
+        spool_id, identity ? std::string_view(identity->material) : "", next_load_expires_at_, now);
     if (text != lv_subject_get_string(&ams_next_load_text_)) {
         lv_subject_set_string(&ams_next_load_text_, text.c_str());
+    }
+    const std::string short_text = next_load_text(spool_id, "", next_load_expires_at_, now);
+    if (short_text != lv_subject_get_string(&ams_next_load_text_short_)) {
+        lv_subject_set_string(&ams_next_load_text_short_, short_text.c_str());
     }
 }
 

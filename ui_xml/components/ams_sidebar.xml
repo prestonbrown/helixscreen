@@ -116,8 +116,15 @@
               style_pad_gap="#space_xs" scrollable="false" hidden="true">
         <bind_flag_if cond="ams_next_load_spool eq 0 or ams_action ne 0" flag="hidden"/>
         <icon src="download" size="sm" variant="accent"/>
+        <!-- The material only where the sidebar has room for it. -->
         <text_body name="next_load_label"
-                   flex_grow="1" bind_text="ams_next_load_text" long_mode="wrap" style_text_align="center"/>
+                   flex_grow="1" bind_text="ams_next_load_text" long_mode="wrap" style_text_align="center">
+          <bind_flag_if cond="ui_breakpoint lt 2" flag="hidden"/>
+        </text_body>
+        <text_body name="next_load_label_short"
+                   flex_grow="1" bind_text="ams_next_load_text_short" long_mode="wrap" style_text_align="center">
+          <bind_flag_if cond="ui_breakpoint ge 2" flag="hidden"/>
+        </text_body>
         <lv_obj name="btn_next_load_cancel"
                 width="content" height="content" style_pad_all="2" style_bg_opa="0" style_border_width="0"
                 ext_click_area="#space_md" clickable="true" event_bubble="false" scrollable="false">

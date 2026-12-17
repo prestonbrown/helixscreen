@@ -2945,9 +2945,12 @@ class AmsState {
     helix::Subject toolchange_text_{};           // "2 / 5" formatted display
     char toolchange_text_buf_[32]{};
     helix::Subject ams_next_load_spool_{}; // Spoolman id the next load takes, 0 for none
-    helix::Subject ams_next_load_text_{};  // "Next load: #12 (4:32)"
-    // Translated: de "Nächste Ladung: #12345 (14:59)" is 31 bytes.
-    char ams_next_load_text_buf_[64]{};
+    helix::Subject ams_next_load_text_{};  // "Next load: #12 PLA (4:32)"
+    // Translated, with a Spoolman material: ru "Следующая загрузка: #12345 PLA+ Silk
+    // (14:59)" is 61 bytes.
+    char ams_next_load_text_buf_[96]{};
+    helix::Subject ams_next_load_text_short_{}; // The same line without the material
+    char ams_next_load_text_short_buf_[64]{};
     int64_t next_load_expires_at_ = 0; // Wall-clock seconds; 0 when it does not expire
     helix::ui::LvglTimerGuard next_load_tick_;
 
