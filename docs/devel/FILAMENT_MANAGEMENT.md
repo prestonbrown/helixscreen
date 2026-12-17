@@ -3496,18 +3496,18 @@ The `AmsDeviceOperationsOverlay` (`ui_ams_device_operations_overlay.h`) consolid
 
 A backend that keeps lifetime statistics answers `as<IAmsStatistics>()` (`include/ams_statistics_source.h`) with an `AmsStatistics` (`include/ams_statistics.h`): swap totals, average seconds per swap phase, per-lane health and maintenance counters with an optional limit. `include/ams_statistics_view.h` decides what each screen shows from it, so the counter pill, the Statistics screen and the toast agree.
 
-`HELIX_HAS_AMS_STATISTICS` (on by default, 0 on the K-Touch firmware) compiles all of it out: the screen, the counter pill and toast, the readers, and the `save_variables` subscription Happy Hare's statistics need. The pause countdown below does not depend on it.
+`HELIX_HAS_AMS_STATISTICS` (on by default, 0 on the K-Touch firmware) compiles all of it out: the screen, the toast, the readers and the view, the backends' `IAmsStatistics`, Happy Hare's `save_variables` subscription and AFC's `afc_stats` fetch. The Statistics row's subjects stay, at 0, so the row stays hidden. The pause countdown below does not depend on it.
 
-- **Device Operations** shows a **Statistics** row while `ams_statistics_available` is 1, with a danger pill ("1 over limit") from `ams_counters_over` / `ams_counters_over_text`. The row's pill is `setting_action_row`'s `badge` / `badge_count` props.
+- **Device Operations** shows a **Statistics** row while `ams_device_ops_has_statistics` is 1, with a danger pill ("1 over limit") from `ams_device_ops_counters_over` / `ams_device_ops_counters_over_text` (`AmsDeviceOperationsOverlay::update_statistics_row`). The row's pill is `setting_action_row`'s `badge` / `badge_count` props.
 - **The Statistics screen** (`AmsStatisticsOverlay`, `ui_xml/ams_statistics_overlay.xml`) lists service counters (`ams_counter_row`: value pill colored by `classify_counter()`, **Reset** behind a confirm), totals, average swap time and loading health. A group the system keeps nothing for is hidden; the rows rebuild only when their text changes.
 - **The over-limit toast** fires once, when a counter crosses its limit while watched (`counters_newly_over()`). A counter already over when the backend appears (connect, reload, printer switch: a new `backend_generation()`) raises none.
-- `src/ui/filament/ui_ams_statistics_watch.cpp` owns these subjects and the pause countdown below.
+- `src/ui/filament/ui_ams_statistics_watch.cpp` raises the toast, and asks a new backend to fetch its statistics.
 
 Happy Hare fills it from `save_variables` ([FILAMENT_BACKEND_HAPPY_HARE.md](FILAMENT_BACKEND_HAPPY_HARE.md#moonraker-variables)), AFC from its `afc_stats` database namespace, fetched on request ([FILAMENT_BACKEND_AFC.md](FILAMENT_BACKEND_AFC.md#data-sources)). A counter carries a `scope` when the system keeps one per part (AFC: one blade per extruder).
 
 ### Pause deadlines
 
-A backend whose firmware publishes when a pause ends things answers `as<IPauseDeadlines>()` with a `PauseCountdown`: seconds until the paused heater goes off and until Klipper's idle timeout. The deadlines are reactor time; `AmsSubscriptionBackend` feeds every frame's eventtime to one `ReactorClock` (`include/reactor_clock.h`), which takes the smallest arrival-minus-eventtime offset seen and rebases when eventtime runs backwards or the offset drifts by more than 10 s. `ams_pause_countdown` ("Heater off in 9:59", then "Idle timeout in 19:59:59") ticks once a second only while a deadline exists, and shows in the recovery fault dialog, the loading error modal and the paused print card. Happy Hare 4.3 is the only source today.
+A backend whose firmware publishes when a pause ends things answers `as<IPauseDeadlines>()` with a `PauseCountdown`: seconds until the paused heater goes off and until Klipper's idle timeout. The deadlines are reactor time; `AmsSubscriptionBackend` feeds every frame's eventtime to one `ReactorClock` (`include/reactor_clock.h`), which takes the smallest arrival-minus-eventtime offset seen and rebases when eventtime runs backwards or the offset drifts by more than 10 s. `ams_pause_countdown` ("Heater off in 9:59", then "Idle timeout in 19:59:59"; `src/ui/filament/ui_ams_pause_countdown.cpp`) ticks once a second only while a deadline exists, and shows in the recovery fault dialog, the loading error modal and the paused print card. Happy Hare 4.3 is the only source today.
 
 ### Unit Type
 
