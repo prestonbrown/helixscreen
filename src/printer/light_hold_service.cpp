@@ -11,6 +11,7 @@
 #include "led/led_controller.h"
 #include "print_lifecycle_state.h"
 #include "printer_discovery.h"
+#include "printer_light_idle_state.h"
 #include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -73,6 +74,9 @@ light_hold::LightHoldController::Ports LightHoldService::hold_ports() {
         [] {
             IMoonrakerAPI* api = get_moonraker_api();
             return api != nullptr ? light_hold::release_gcode(api->hardware()) : std::string();
+        },
+        [this](bool suspended) {
+            printer_state_.light_idle_state().set_timer_suspended(suspended);
         },
     };
 }

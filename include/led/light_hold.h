@@ -20,6 +20,7 @@
 #include "print_lifecycle_state.h"
 
 #include <functional>
+#include <optional>
 #include <string>
 
 namespace helix {
@@ -43,6 +44,21 @@ namespace helix::light_hold {
 
 /// G-code reporting that the display woke, or empty. It may switch the light on.
 [[nodiscard]] std::string display_wake_gcode(const PrinterDiscovery& hw);
+
+/// A firmware's own idle light timer as the Chamber Light picker drives it: one status
+/// object publishing `enabled` (bool) and `timeout` (seconds), and the G-code that sets
+/// them. Persistence is the firmware's business.
+struct IdleTimer {
+    std::string status_object;
+    /// The G-code that sets the timeout, up to the seconds: append the number.
+    std::string set_timeout_gcode_prefix;
+    std::string enable_gcode;
+    std::string disable_gcode;
+};
+
+/// The printer's idle light timer, or nullopt when the matched firmware has none this
+/// table knows (or no firmware matches).
+[[nodiscard]] std::optional<IdleTimer> idle_timer(const PrinterDiscovery& hw);
 
 /// Name of the matched firmware, for logging. Empty when none matches.
 [[nodiscard]] std::string provider_name(const PrinterDiscovery& hw);
@@ -117,6 +133,8 @@ class LightHoldController {
         std::function<void(const std::string&)> send_gcode;
         std::function<std::string()> hold_gcode;
         std::function<std::string()> release_gcode;
+        /// The firmware's timer was suspended (true) or given back (false). Optional.
+        std::function<void(bool suspended)> on_timer_suspended;
     };
 
     explicit LightHoldController(Ports ports);
@@ -155,6 +173,7 @@ class LightHoldController {
   private:
     void assert_hold();
     void release_firmware();
+    void set_firmware_suspended(bool suspended);
 
     Ports ports_;
     bool failure_held_ = false;

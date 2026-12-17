@@ -808,6 +808,7 @@ translations:
   CFS motor overloaded: CFS 모터 과부하
   CFS system error: CFS 시스템 오류
   CHAMBER AIR: 챔버 공기
+  CHAMBER LIGHT: ''
   CHANGED FROM LAST SESSION: 이전 세션 대비 변경됨
   CLOG: 막힘
   COLOR SENSORS: 색상 센서
@@ -4165,6 +4166,7 @@ translations:
   Printer event: '프린터 이벤트'
   Printer events: '프린터 이벤트'
   Printer events need the HelixPrint plugin on this screen: '이 화면에서 프린터 이벤트를 보려면 HelixPrint 플러그인이 필요합니다'
+  Printer firmware switches the chamber light off after this long idle: ''
   Printer hardware detected: '프린터 하드웨어 감지됨'
   Printer image set to auto-detect: '프린터 이미지가 자동 감지로 설정됨'
   Printer is busy - {} stays in the queue: '프린터가 사용 중입니다 - {}이(가) 대기열에 유지됩니다'
@@ -6292,6 +6294,7 @@ translations:
   Turn off detection: '감지 끄기'
   Turn off flow calibration for this print, or use a larger nozzle.: '이 출력에서 유량 보정을 끄거나 더 큰 노즐을 사용하세요.'
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: '툴헤드가 베드를 안전하게 왕복할 수 없으면 끄세요. 먼저 motors-sync 등으로 벨트를 직접 안정화하세요.'
+  Turn off when idle: ''
   Turn on the lights your light buttons control: '조명 버튼으로 제어할 조명을 켭니다'
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: '화면이 절전 모드로 전환되면 챔버 조명을 끄고 깨어날 때 다시 켭니다. 유휴 상태에서만 작동합니다.'
   Turn the extruder heater off after a load or unload finishes: '로드 또는 언로드 완료 후 익스트루더 히터 끄기'

@@ -807,6 +807,7 @@ translations:
   CFS motor overloaded: Motor do CFS sobrecarregado
   CFS system error: Erro de sistema do CFS
   CHAMBER AIR: 'AR DA CÂMARA'
+  CHAMBER LIGHT: ''
   CHANGED FROM LAST SESSION: ALTERADO DESDE A ÚLTIMA SESSÃO
   CLOG: OBSTRUÇÃO
   COLOR SENSORS: SENSORES DE COR
@@ -4191,6 +4192,7 @@ translations:
   Printer event: Evento da impressora
   Printer events: 'Eventos da impressora'
   Printer events need the HelixPrint plugin on this screen: 'Os eventos da impressora precisam do plugin HelixPrint nesta tela'
+  Printer firmware switches the chamber light off after this long idle: ''
   Printer hardware detected: Hardware da impressora detectado
   Printer image set to auto-detect: Imagem da impressora configurada para auto-detectar
   Printer is busy - {} stays in the queue: 'A impressora está ocupada – {} permanece na fila'
@@ -6331,6 +6333,7 @@ translations:
   Turn off detection: Desligar detecção
   Turn off flow calibration for this print, or use a larger nozzle.: 'Desligue a calibração de fluxo nesta impressão, ou use um bico maior.'
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'Desligue se o cabeçote não puder percorrer a mesa com segurança. Assente as correias você mesmo antes, por exemplo com motors-sync.'
+  Turn off when idle: ''
   Turn on the lights your light buttons control: Liga as luzes que os botões de luz controlam
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Apaga a luz da câmara quando a tela suspende e acende ao despertar. Só com a impressora ociosa.'
   Turn the extruder heater off after a load or unload finishes: Desliga o aquecedor do extrusor ao concluir um carregamento ou descarregamento
