@@ -28,7 +28,9 @@
 #include "lane_source_store.h"
 #include "lane_tags.h"
 #include "print_start_params.h"
+#if HELIX_HAS_TOOL_MAP_EDITOR
 #include "tool_map_draft.h"
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 #include "tool_mapping_origin.h"
 #include "toolchanger_addon.h"
 #include "toolhead_style.h"
@@ -2487,6 +2489,7 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] bool firmware_reported_tool_mapping() const;
 
+#if HELIX_HAS_TOOL_MAP_EDITOR
     // Whole-map editing (the Tool Map editor).
 
     /// How aiming one tool at a lane moves the others: Swap where the remap
@@ -2535,6 +2538,7 @@ class AmsBackend : public AmsCapabilityHost {
     /// shape. Default: apply_endless_spool_backup() per changed slot for a
     /// PerSlot backend; a Group backend overrides.
     virtual AmsError apply_endless_spool_batch(const std::vector<int>& target);
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 
   public:
     // Device-Specific Actions

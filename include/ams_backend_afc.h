@@ -812,10 +812,12 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      */
     AmsError apply_endless_spool_backup(int slot_index, int backup_slot) override;
 
+#if HELIX_HAS_TOOL_MAP_EDITOR
     /// The SET_MAP sequence that reaches @p target: lanes in order, each
     /// handed the tool the target gives it. A swap never disturbs a lane
     /// already settled, so this takes at most one command per lane but one.
     AmsError apply_tool_mapping_batch(const std::vector<int>& target) override;
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 
     // Allow test helper access to private members
     /// Lane sensor record for @p lane_name, creating it on first write.

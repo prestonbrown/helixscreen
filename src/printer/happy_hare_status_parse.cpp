@@ -186,12 +186,14 @@ constexpr ParamRow kParams[] = {
     // Endless spool groups built from the gate map's material and color. Happy
     // Hare development builds only; MMU_ENDLESS_SPOOL then ignores GROUPS=.
     {"endless_spool_auto_groups", "", "", "endless_spool_auto_groups", ParamScope::Machine},
+#if HELIX_HAS_TOOL_MAP_EDITOR
     // The TTG map and endless-spool groups MMU_TTG_MAP RESET=1 and
     // MMU_ENDLESS_SPOOL RESET=1 restore.
     {"default_ttg_map", "default_ttg_map", "default_ttg_map", "default_ttg_map",
      ParamScope::Machine},
     {"default_endless_spool_groups", "default_endless_spool_groups", "default_endless_spool_groups",
      "default_endless_spool_groups", ParamScope::Machine},
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
     {"heater_max_temp", "heater_max_temp", "heater_max_temp", "heater_max_temp", ParamScope::Unit},
     // The HUMIDITY= target MMU_HEATER applies when a start names none. v4 only.
     {"heater_default_dry_humidity", "", "", "heater_default_dry_humidity", ParamScope::Unit},
@@ -571,6 +573,7 @@ std::optional<float> read_config_number(const nlohmann::json* v) {
     return std::nullopt;
 }
 
+#if HELIX_HAS_TOOL_MAP_EDITOR
 std::vector<int> read_config_int_list(const nlohmann::json* v) {
     std::vector<int> out;
     if (!v) {
@@ -605,6 +608,7 @@ std::vector<int> read_config_int_list(const nlohmann::json* v) {
     }
     return out;
 }
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 
 std::vector<EntrySensorReading> parse_entry_sensor_objects(const nlohmann::json& params) {
     std::vector<EntrySensorReading> readings;

@@ -12,7 +12,7 @@
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_ams_lane_pull_out_modal.h"
 #include "ui_ams_recover_state_modal.h"
-#if !defined(HELIX_PLATFORM_ESP32) // the Tool Map editor is kept off the K-Touch image for size
+#if HELIX_HAS_TOOL_MAP_EDITOR
 #include "ui_ams_tool_map_overlay.h"
 #endif
 #include "ui_callback_helpers.h"
@@ -303,7 +303,7 @@ void AmsDeviceOperationsOverlay::register_callbacks() {
          }},
         {"on_ams_tool_map_clicked",
          [](lv_event_t*) {
-#if !defined(HELIX_PLATFORM_ESP32) // the ESP32 build has no Tool Map editor; its row stays hidden
+#if HELIX_HAS_TOOL_MAP_EDITOR // without the editor the row stays hidden
              get_ams_tool_map_overlay().show(get_ams_device_operations_overlay().parent_screen_);
 #endif
          }},
@@ -799,7 +799,7 @@ void AmsDeviceOperationsOverlay::update_from_backend() {
     // stale button that won the race just reports the refusal.
     lv_subject_set_int(&can_reset_endless_spool_subject_,
                        backend->get_endless_spool_capabilities().editable() ? 1 : 0);
-#if !defined(HELIX_PLATFORM_ESP32) // the ESP32 build has no Tool Map editor; its row stays hidden
+#if HELIX_HAS_TOOL_MAP_EDITOR // without the editor the row stays hidden
     lv_subject_set_int(&can_edit_tool_map_subject_, AmsToolMapOverlay::can_edit(*backend) ? 1 : 0);
 #endif
 

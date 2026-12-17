@@ -2589,11 +2589,13 @@ void AmsBackendHappyHare::query_config_from_printer() {
                             happy_hare::find_config_param(settings, layout,
                                                           "endless_spool_auto_groups"))
                             .value_or(0.0F) != 0.0F;
+#if HELIX_HAS_TOOL_MAP_EDITOR
                     config_default_ttg_map_ = happy_hare::read_config_int_list(
                         happy_hare::find_config_param(settings, layout, "default_ttg_map"));
                     config_default_es_groups_ =
                         happy_hare::read_config_int_list(happy_hare::find_config_param(
                             settings, layout, "default_endless_spool_groups"));
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
                     system_info_.version = layout.version;
                     apply_bypass_support_locked();
                     sync_extras_fields_locked();
@@ -3953,6 +3955,7 @@ AmsError AmsBackendHappyHare::apply_endless_spool_backup(int slot_index, int bac
     return execute_gcode("MMU_ENDLESS_SPOOL QUIET=1 GROUPS=" + csv);
 }
 
+#if HELIX_HAS_TOOL_MAP_EDITOR
 namespace {
 std::string join_csv(const std::vector<int>& values) {
     std::string csv;
@@ -4002,6 +4005,7 @@ std::optional<helix::printer::ToolMapState> AmsBackendHappyHare::tool_map_defaul
     }
     return defaults;
 }
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 
 AmsError AmsBackendHappyHare::reset_tool_mappings() {
     spdlog::info("[AMS HappyHare] Resetting tool mappings to 1:1");

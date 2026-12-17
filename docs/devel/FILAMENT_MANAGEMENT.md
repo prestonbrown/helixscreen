@@ -1669,7 +1669,8 @@ printer's standing tool-to-lane table and its Endless Spool backups as one draft
 from the **Tool Map** row in AMS device operations, shown when
 `AmsToolMapOverlay::can_edit()` holds: the backend's `tool_map_tools_editable()` or an
 editable Endless Spool. It is not Filament Mapping, the per-print choice a print start
-offers.
+offers. `HELIX_HAS_TOOL_MAP_EDITOR=0` (the K-Touch firmware) compiles out the editor, the
+draft and the backend half below.
 
 - **Tools** page: one `ams_tool_map_cell` per tool, painted with the lane it feeds. A ring
   marks a tool routed away from `tool_map_defaults()` (or from the opened state when the

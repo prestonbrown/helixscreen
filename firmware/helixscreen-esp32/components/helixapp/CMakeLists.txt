@@ -160,6 +160,8 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     HELIX_HAS_GCODE_VIEWER=0
     HELIX_HAS_BED_MESH_3D=0
     HELIX_HAS_LABEL_PRINTER=0
+    # The Tool Map editor is a management screen kept off the image for size (#1918).
+    HELIX_HAS_TOOL_MAP_EDITOR=0
     # No CJK font fits the storage partition (~900KB for the faces the panel
     # uses), so zh/ja/ko are left out of the language list and the asset image.
     HELIX_HAS_CJK=0

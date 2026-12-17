@@ -6930,6 +6930,7 @@ AmsError AmsBackendAfc::set_tool_mapping_impl(int tool_number, int slot_index) {
     return AmsErrorHelper::success();
 }
 
+#if HELIX_HAS_TOOL_MAP_EDITOR
 AmsError AmsBackendAfc::apply_tool_mapping_batch(const std::vector<int>& target) {
     int lanes = 0;
     {
@@ -6957,6 +6958,7 @@ AmsError AmsBackendAfc::apply_tool_mapping_batch(const std::vector<int>& target)
     }
     return AmsErrorHelper::success();
 }
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 
 // Bypass Mode Operations
 

@@ -329,6 +329,7 @@ AmsError AmsBackend::reset_endless_spool() {
     return first_error;
 }
 
+#if HELIX_HAS_TOOL_MAP_EDITOR
 // ============================================================================
 // Whole-map editing
 // ============================================================================
@@ -453,6 +454,7 @@ AmsError AmsBackend::apply_endless_spool_batch(const std::vector<int>& target) {
     }
     return AmsErrorHelper::success();
 }
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 
 helix::printer::BackupEligibility
 AmsBackend::endless_spool_backup_eligibility(int slot_index, int backup_slot) const {

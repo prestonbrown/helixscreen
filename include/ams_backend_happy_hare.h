@@ -363,10 +363,12 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
      */
     AmsError reset_endless_spool() override;
 
+#if HELIX_HAS_TOOL_MAP_EDITOR
     /// default_ttg_map and default_endless_spool_groups from the configfile,
     /// each falling back to Happy Hare's own default (identity, every gate on
     /// its own) when the config leaves it empty or the wrong length.
     [[nodiscard]] std::optional<helix::printer::ToolMapState> tool_map_defaults() const override;
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 
     // Dryer support (v4 - KMS/EMU hardware with heaters)
     [[nodiscard]] DryerInfo get_dryer_info(int unit = 0) const override;
@@ -447,12 +449,14 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// MMU_ENDLESS_SPOOL ENABLE=0|1 QUIET=1.
     AmsError apply_endless_spool_enabled(bool enabled) override;
 
+#if HELIX_HAS_TOOL_MAP_EDITOR
     /// One `MMU_TTG_MAP MAP=<gate per tool> QUIET=1`: HH's bulk remap, on 4.2
     /// and 4.3. It needs exactly one value per gate, which the tool table is.
     AmsError apply_tool_mapping_batch(const std::vector<int>& target) override;
 
     /// One `MMU_ENDLESS_SPOOL QUIET=1 GROUPS=<group per gate>`.
     AmsError apply_endless_spool_batch(const std::vector<int>& target) override;
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 
     // Allow test helper access to private members
     /// Pre-gate sensor record for @p slot_index, or nullptr when the index is
@@ -939,10 +943,12 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// [mmu_parameters] endless_spool_auto_groups: Happy Hare builds the
     /// endless spool groups from the gate map and ignores GROUPS=.
     bool endless_spool_auto_groups_ = false;
+#if HELIX_HAS_TOOL_MAP_EDITOR
     /// [mmu_parameters] default_ttg_map / default_endless_spool_groups; empty
     /// when the config gives none.
     std::vector<int> config_default_ttg_map_;
     std::vector<int> config_default_es_groups_;
+#endif                             // HELIX_HAS_TOOL_MAP_EDITOR
     std::string reason_for_pause_; ///< Last reason_for_pause from MMU (descriptive error text)
     /// What to do next about reason_for_pause_ (pause_hint, v4.2+); empty
     /// whenever reason_for_pause_ is.
