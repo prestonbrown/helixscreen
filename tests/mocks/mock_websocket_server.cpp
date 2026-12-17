@@ -64,13 +64,10 @@ int MockWebSocketServer::start(int port) {
 
     int actual_port = port;
 
-    // libhv's http_server_run() short-circuits its internal Listen() call when
-    // server->port == 0, so ephemeral-port mode leaves listenfd[0] permanently
-    // at -1 and the worker loop has nothing to accept on. Work around it by
-    // binding a loopback socket ourselves, reading back the kernel-assigned
-    // port via getsockname(), and handing the already-listening fd to libhv
-    // via setListenFD(). libhv's loop_thread picks it up directly, and we
-    // leave server_->port == 0 so http_server_run() doesn't try to re-bind.
+    // Ephemeral-port mode binds a loopback socket here, reads the kernel-assigned
+    // port back with getsockname(), and hands the listening fd to libhv with
+    // setListenFD(). libhv's own listener would bind every interface. port -1
+    // keeps http_server_run() from opening one beside it.
     if (port == 0) {
         int fd = ::socket(AF_INET, SOCK_STREAM, 0);
         if (fd < 0) {
@@ -105,7 +102,7 @@ int MockWebSocketServer::start(int port) {
         }
 
         server_->setListenFD(fd);
-        server_->port = 0; // leave at 0 so http_server_run() skips its own Listen()
+        server_->port = -1; // -1: http_server_run() opens no listener of its own
     } else {
         server_->port = port;
     }
