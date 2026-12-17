@@ -411,8 +411,8 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
         {"servo_up",            "MMU_SERVO POS=up",                true},
         {"servo_move",          "MMU_SERVO POS=move",              true},
         {"servo_down",          "MMU_SERVO POS=down",              true},
-        {"reset_servo_counter", "MMU_STATS COUNTER=servo RESET=1", false},
-        {"reset_blade_counter", "MMU_STATS COUNTER=cutter RESET=1", false},
+        {"reset_servo_counter", "MMU_STATS COUNTER=servo_down RESET=1", false},
+        {"reset_blade_counter", "MMU_STATS COUNTER=cutter_blade RESET=1", false},
     };
     // clang-format on
     for (const auto& action : button_actions) {
