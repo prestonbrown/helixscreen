@@ -311,6 +311,7 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     /// whose reset command depends on live state (a latched unit fault) can
     /// change them on any status sync, with no action edge.
     ObserverGuard revision_observer_;
+    ObserverGuard path_sensors_observer_; ///< the Sensors row's summary
 
     /// Cached section metadata for row click dispatch
     std::vector<helix::printer::DeviceSection> cached_sections_;

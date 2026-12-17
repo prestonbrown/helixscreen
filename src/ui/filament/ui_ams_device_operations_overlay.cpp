@@ -11,6 +11,7 @@
 #include "ui_ams_detail.h"
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_ams_lane_pull_out_modal.h"
+#include "ui_ams_path_sensors_overlay.h"
 #include "ui_ams_recover_state_modal.h"
 #include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
@@ -149,10 +150,16 @@ void AmsDeviceOperationsOverlay::register_callbacks() {
     // The Toolhead settings row binds the summary subject, which has to exist before
     // this page's XML does.
     helix::settings::get_toolhead_settings_overlay().ensure_subjects();
+    get_ams_path_sensors_overlay().ensure_subjects();
     register_xml_callbacks({
         {"on_ams_device_ops_toolhead_settings",
          [](lv_event_t*) {
              helix::settings::get_toolhead_settings_overlay().show(
+                 get_ams_device_operations_overlay().parent_screen_);
+         }},
+        {"on_ams_device_ops_path_sensors",
+         [](lv_event_t*) {
+             get_ams_path_sensors_overlay().show(
                  get_ams_device_operations_overlay().parent_screen_);
          }},
         {"on_ams_device_ops_home",
@@ -368,6 +375,10 @@ lv_obj_t* AmsDeviceOperationsOverlay::create(lv_obj_t* parent) {
         AmsState::instance().get_ams_data_revision_subject(), this,
         [](AmsDeviceOperationsOverlay* self, int) { self->update_recovery_available(); },
         AmsState::instance().get_subjects_lifetime());
+    path_sensors_observer_ = observe<int>(
+        AmsState::instance().get_path_sensors_version_subject(), this,
+        [](AmsDeviceOperationsOverlay*, int) { get_ams_path_sensors_overlay().refresh_summary(); },
+        AmsState::instance().get_subjects_lifetime());
 
     return overlay_root_;
 }
@@ -378,6 +389,7 @@ void AmsDeviceOperationsOverlay::on_ui_destroyed() {
     can_cancel_observer_.reset();
     hidden_operation_observer_.reset();
     revision_observer_.reset();
+    path_sensors_observer_.reset();
     // A tree re-created for a layout change is the same open view: the bypass
     // the user was promised still follows the unload.
     if (rebuilding_tree()) {
@@ -654,6 +666,7 @@ void AmsDeviceOperationsOverlay::refresh() {
     spdlog::debug("[{}] Refreshing from backend", get_name());
     update_from_backend();
     helix::settings::get_toolhead_settings_overlay().refresh_summary();
+    get_ams_path_sensors_overlay().refresh_summary();
 }
 
 // ============================================================================

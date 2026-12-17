@@ -43,14 +43,21 @@ translations:
   '%dm %02ds': '%d분 %02d초'
   '%ds': '%d초'
   '%lu days ago': '%lu일 전'
+  '%lu disabled': '%lu개 비활성화'
   '%lu hours ago': '%lu시간 전'
   '%lu min ago': '%lu분 전'
+  '%lu sensor': '센서 %lu개'
+  '%lu sensors': '센서 %lu개'
   '%s Dryer': '%s 건조기'
   '%s Filament': '%s 필라멘트'
   '%s Humidity': '%s 습도'
+  '%s entry': '%s 입구'
+  '%s exit': '%s 출구'
   '%s has about %.0fg but %s needs about %.0fg. Start anyway?': '%s에 약 %.0fg이 남아 있지만 %s에는 약 %.0fg이 필요합니다. 그래도 시작할까요?'
   '%s has no lane assigned. Pick one before printing.': '%s에 할당된 레인이 없습니다. 출력 전에 레인을 선택하세요.'
   '%s needs filament in %s, which is empty — this print will run out.': '%s에는 %s의 필라멘트가 필요하지만 비어 있습니다. 출력 도중 필라멘트가 소진됩니다.'
+  '%s reads empty, but the filament should be past it.': '%s이(가) 비어 있지만 필라멘트가 이미 지나갔어야 합니다.'
+  '%s sees filament the system does not expect there.': '%s이(가) 시스템이 예상하지 않은 위치에서 필라멘트를 감지합니다.'
   '%s unsaved': '%s 저장되지 않음'
   '%s uses %s, which has filament but no material set — the printer will not start until you set it.': '%s에 사용되는 %s에 필라멘트는 있지만 재질이 설정되지 않았습니다. 재질을 설정해야 출력이 시작됩니다.'
   '%s uses %s, which has filament but no material set. A calibration this print runs needs it.': '%s에 사용되는 %s에 필라멘트는 있지만 재질이 설정되지 않았습니다. 이번 출력의 보정 과정에 재질 정보가 필요합니다.'
@@ -220,6 +227,7 @@ translations:
   A cooling fan stopped while its heater was on, so the firmware turned the heater off.: 히터가 켜진 상태에서 냉각 팬이 멈춰 펌웨어가 히터를 껐습니다.
   A delta printer can't home X and Y without moving Z, so a print can't be resumed.: 델타 프린터는 Z축 이동 없이 X와 Y축 원점 복귀를 할 수 없어 출력을 재개할 수 없습니다.
   A different toolhead than the one asked for is on the carriage.: 요청한 것과 다른 툴헤드가 캐리지에 장착되어 있습니다.
+  'A disabled sensor is ignored, and the firmware remembers it.': '비활성화된 센서는 무시되며 이 설정은 펌웨어에 저장됩니다.'
   ? 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
   : '도크 또는 그랩 센서 값이 잘못되었습니다: 헤드가 도크에 제대로 안착되지 않았거나, 스위치가 오염·고장났거나, 캐리지가 아직 헤드를 잡고 있습니다.'
   A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.: 인클로저 내부 공기를 필터로 통과시켜 배출하는 팬입니다. 챔버 온도 화면에서 제어하세요.
@@ -470,6 +478,7 @@ translations:
   'Also waiting to be saved: {}. Save and Discard include them.': '저장 대기 중인 항목: {}. 저장 및 취소 시 함께 처리됩니다.'
   Always Show Bypass Spool: 바이패스 스풀 항상 표시
   Always show Android navigation bar instead of using gestures: 제스처 대신 Android 내비게이션 바 항상 표시
+  'Amber: the reading disagrees with where the filament should be.': '호박색: 측정값이 필라멘트의 예상 위치와 다릅니다.'
   Ambient Transfer: 앰비언트 전송
   AmsIdentify: AmsIdentify
   An earlier install is still finishing...: 이전 설치가 아직 마무리 중입니다...
@@ -1631,6 +1640,7 @@ translations:
   Disable Bypass: '바이패스 비활성화'
   Disable Motors?: '모터를 비활성화할까요?'
   Disable the security PIN: '보안 PIN 비활성화'
+  'Disabled': '비활성화됨'
   Disabling motors...: '모터 비활성화 중...'
   Disarmed: '해제됨'
   Discard: '버리기'
@@ -1932,6 +1942,7 @@ translations:
   Extruder Unload Speed: '익스트루더 언로드 속도'
   Extruder and CFS disagree on filament state — inspect both sensors: '익스트루더와 CFS의 필라멘트 상태가 일치하지 않습니다 — 두 센서를 모두 점검하세요'
   Extruder distances and sensor configuration: '익스트루더 거리 및 센서 구성'
+  'Extruder entry': '익스트루더 입구'
   Extruder heats automatically based on material: '재질에 따라 익스트루더가 자동으로 가열됩니다'
   Extruder motor calibration: '익스트루더 모터 보정'
   Extruder motor calibration failed: '익스트루더 모터 보정 실패'
@@ -2620,6 +2631,7 @@ translations:
   Hub & Cutter: '허브 및 커터'
   Hub Bowden Length: '허브 보우덴 길이'
   Hub Cutter: '허브 커터'
+  'Hub output': '허브 출구'
   'Hub: clear': '허브: 비어 있음'
   'Hub: filament': '허브: 필라멘트 있음'
   Hue: '색조'
@@ -3888,6 +3900,7 @@ translations:
   Past Y {:.1f} mm, X moves only in {:.1f} mm steps: Past Y {:.1f} mm, X moves only in {:.1f} mm steps
   Path A: '경로 A'
   Path B: '경로 B'
+  'Path Sensors': '경로 센서'
   Pause: '일시정지'
   Pause Layer: '일시정지 레이어'
   Pause at Layer: '지정 레이어에서 일시정지'
@@ -4672,6 +4685,7 @@ translations:
   : 'SAVE_CONFIG 실패: {}. Z 오프셋이 적용되었으나 저장되지 않았습니다. 수동으로 SAVE_CONFIG를 실행하지 않으면 재시작 시 초기화됩니다.'
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: 'SAVE_CONFIG가 [{1}] 섹션에 ''{2}'' 값을 저장하려 하지만 포함된 구성 파일에 이미 해당 값이 설정되어 있습니다.'
   SCREEN: '화면'
+  'SENSORS': '센서'
   SETTINGS: '설정'
   SHIPPED IMAGES: '기본 제공 이미지'
   SOFTWARE: '소프트웨어'
@@ -4891,6 +4905,7 @@ translations:
   Sensor Response: '센서 응답'
   Sensor Source: '센서 소스'
   Sensor Temperature: '센서 온도'
+  'Sensor change failed': '센서 변경 실패'
   Sensor fault: '센서 오류'
   Sensor mismatch — check extruder and CFS sensors: '센서 상태 불일치 — 익스트루더 및 CFS 센서를 점검하세요'
   Sensor to Nozzle: '센서에서 노즐까지'
@@ -6213,6 +6228,7 @@ translations:
   Toolhead Y: '툴헤드 Y'
   Toolhead change stopped at {}: '{}에서 툴헤드 변경 중지됨'
   'Toolhead did not return to park: {}': '툴헤드가 파킹 위치로 복귀하지 않았습니다: {}'
+  'Toolhead exit': '툴헤드 출구'
   Toolhead jam: '툴헤드 걸림'
   Toolhead lost homing: '툴헤드 원점 정보 손실'
   Toolhead maintenance due: '툴헤드 유지보수 필요'
@@ -6571,6 +6587,7 @@ translations:
   Welcome to HelixScreen: 'HelixScreen에 오신 것을 환영합니다'
   Went past {} by {:.1f} Hz. Back it off a little.: Went past {} by {:.1f} Hz. Back it off a little.
   What We Collect: '수집하는 데이터 항목'
+  'What each sensor on the filament path reads now.': '필라멘트 경로의 각 센서가 지금 읽는 값입니다.'
   What fills the printer's disk, and cleanup: '프린터 저장 공간 사용 내역 및 정리'
   What happens next: '다음 진행 단계'
   What happens when a print ends: '출력이 끝날 때 실행할 동작'

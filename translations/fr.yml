@@ -43,14 +43,21 @@ translations:
   '%dm %02ds': '%d min %02d s'
   '%ds': '%d s'
   '%lu days ago': il y a %lu jours
+  '%lu disabled': '%lu désactivés'
   '%lu hours ago': il y a %lu heures
   '%lu min ago': il y a %lu min
+  '%lu sensor': '%lu capteur'
+  '%lu sensors': '%lu capteurs'
   '%s Dryer': 'Sécheur %s'
   '%s Filament': '%s : Filament'
   '%s Humidity': 'Humidité %s'
+  '%s entry': 'Entrée de %s'
+  '%s exit': 'Sortie de %s'
   '%s has about %.0fg but %s needs about %.0fg. Start anyway?': '%s contient environ %.0fg mais %s nécessite environ %.0fg. Démarrer quand même ?'
   '%s has no lane assigned. Pick one before printing.': '%s n''a aucune voie attribuée. Choisissez-en une avant d''imprimer.'
   '%s needs filament in %s, which is empty — this print will run out.': '%s nécessite du filament dans %s, qui est vide — cette impression manquera de filament.'
+  '%s reads empty, but the filament should be past it.': '%s indique vide, alors que le filament devrait l’avoir dépassé.'
+  '%s sees filament the system does not expect there.': '%s détecte du filament là où le système n’en attend pas.'
   '%s unsaved': '%s non enregistré'
   '%s uses %s, which has filament but no material set — the printer will not start until you set it.': '%s utilise %s, qui contient du filament mais aucun matériau défini — l''imprimante ne démarrera pas tant qu''il n''est pas défini.'
   '%s uses %s, which has filament but no material set. A calibration this print runs needs it.': '%s utilise %s, qui contient du filament mais aucun matériau défini. Une calibration de cette impression en a besoin.'
@@ -225,6 +232,7 @@ translations:
   A cooling fan stopped while its heater was on, so the firmware turned the heater off.: Un ventilateur de refroidissement s'est arrêté alors que son chauffage était allumé, le firmware a donc coupé le chauffage.
   A delta printer can't home X and Y without moving Z, so a print can't be resumed.: "Une imprimante delta ne peut pas référencer X et Y sans déplacer Z, donc une impression ne peut pas être reprise."
   A different toolhead than the one asked for is on the carriage.: 'Une autre tête d''outil que celle demandée est sur le chariot.'
+  'A disabled sensor is ignored, and the firmware remembers it.': 'Un capteur désactivé est ignoré, et le firmware s’en souvient.'
   ? 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
   : 'Un capteur de dock ou de préhension donne une mauvaise lecture : une tête mal placée dans son dock, un contacteur sale ou défaillant, ou le chariot qui tient encore une tête.'
   A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.: 'Un ventilateur qui fait passer l''air de l''enceinte à travers un filtre. Commandez-le sur l''écran de température de l''enceinte.'
@@ -468,6 +476,7 @@ translations:
   "Also waiting to be saved: {}. Save and Discard include them.": "Également en attente d'enregistrement : {}. Enregistrer et Abandonner les incluent."
   Always Show Bypass Spool: Toujours afficher la bobine de bypass
   Always show Android navigation bar instead of using gestures: Toujours afficher la barre de navigation Android au lieu des gestes
+  'Amber: the reading disagrees with where the filament should be.': 'Ambre : la mesure ne correspond pas à la position attendue du filament.'
   Ambient Transfer: Transfert ambiant
   AmsIdentify: Identifier l'AMS
   An earlier install is still finishing...: 'Une installation précédente est encore en cours...'
@@ -1635,6 +1644,7 @@ translations:
   Disable Bypass: Désactiver le bypass
   Disable Motors?: Désactiver les moteurs ?
   Disable the security PIN: Désactiver le PIN de sécurité
+  'Disabled': 'Désactivé'
   Disabling motors...: Désactivation des moteurs...
   Disarmed: 'Désarmé'
   Discard: Abandonner
@@ -1943,6 +1953,7 @@ translations:
   Extruder Unload Speed: 'Vitesse de déchargement de l''extrudeur'
   Extruder and CFS disagree on filament state — inspect both sensors: L'extrudeur et le CFS ne s'accordent pas sur l'état du filament. Inspectez les deux capteurs
   Extruder distances and sensor configuration: 'Distances d''extrudeur et configuration des capteurs'
+  'Extruder entry': 'Entrée de l’extrudeur'
   Extruder heats automatically based on material: L'extrudeur chauffe automatiquement selon le matériau
   Extruder motor calibration: "Calibration du moteur de l'extrudeur"
   Extruder motor calibration failed: Échec de l'étalonnage du moteur d'extrudeur
@@ -2634,6 +2645,7 @@ translations:
   Hub & Cutter: 'Hub et coupeur'
   Hub Bowden Length: 'Longueur du bowden du hub'
   Hub Cutter: 'Coupeur du hub'
+  'Hub output': 'Sortie du hub'
   'Hub: clear': 'Hub : libre'
   'Hub: filament': 'Hub : filament'
   Hue: Teinte
@@ -3915,6 +3927,7 @@ translations:
   Past Y {:.1f} mm, X moves only in {:.1f} mm steps: Au-delà de Y {:.1f} mm, X ne se déplace que par pas de {:.1f} mm
   Path A: "Chemin A"
   Path B: "Chemin B"
+  'Path Sensors': 'Capteurs du trajet'
   Pause: Pause
   Pause Layer: 'Couche de pause'
   Pause at Layer: 'Pause à la couche'
@@ -4701,6 +4714,7 @@ translations:
   : 'SAVE_CONFIG a échoué : {}. Le décalage Z a été appliqué mais non enregistré. Lancez SAVE_CONFIG manuellement, sinon il sera perdu au redémarrage.'
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG veut enregistrer '{2}' dans la section [{1}], mais un fichier de configuration inclus le définit déjà.
   SCREEN: ÉCRAN
+  'SENSORS': 'CAPTEURS'
   SETTINGS: PARAMÈTRES
   SHIPPED IMAGES: IMAGES FOURNIES
   SOFTWARE: LOGICIEL
@@ -4919,6 +4933,7 @@ translations:
   Sensor Response: Réponse du capteur
   Sensor Source: Source du capteur
   Sensor Temperature: Température du capteur
+  'Sensor change failed': 'Échec de la modification du capteur'
   Sensor fault: 'Défaut du capteur'
   Sensor mismatch — check extruder and CFS sensors: Incohérence de capteurs. Vérifiez les capteurs de l'extrudeur et du CFS
   Sensor to Nozzle: 'Capteur à la buse'
@@ -6252,6 +6267,7 @@ translations:
   Toolhead Y: Tête d'outil Y
   Toolhead change stopped at {}: 'Changement de tête arrêté sur {}'
   'Toolhead did not return to park: {}': 'La tête n''est pas revenue en position de parking : {}'
+  'Toolhead exit': 'Sortie de la tête d’outil'
   Toolhead jam: Bourrage de la tête d'outil
   Toolhead lost homing: La tête d'outil a perdu sa référence
   Toolhead maintenance due: 'Entretien des têtes d''outil requis'
@@ -6604,6 +6620,7 @@ translations:
   Welcome to HelixScreen: Bienvenue sur HelixScreen
   Went past {} by {:.1f} Hz. Back it off a little.: "{} dépassée de {:.1f} Hz. Revenez un peu."
   What We Collect: Ce que nous collectons
+  'What each sensor on the filament path reads now.': 'Ce que chaque capteur du trajet du filament lit en ce moment.'
   What fills the printer's disk, and cleanup: 'Ce qui remplit le disque de l''imprimante, et nettoyage'
   What happens next: 'Ce qui se passe ensuite'
   What happens when a print ends: 'Ce qui se passe à la fin d''une impression'

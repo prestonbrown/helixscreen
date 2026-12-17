@@ -43,14 +43,21 @@
   <translation tag="%dm %02ds" zh="%d分%02d秒"/>
   <translation tag="%ds" zh="%d秒"/>
   <translation tag="%lu days ago" zh="%lu天前"/>
+  <translation tag="%lu disabled" zh="%lu 个已禁用"/>
   <translation tag="%lu hours ago" zh="%lu小时前"/>
   <translation tag="%lu min ago" zh="%lu分钟前"/>
+  <translation tag="%lu sensor" zh="%lu 个传感器"/>
+  <translation tag="%lu sensors" zh="%lu 个传感器"/>
   <translation tag="%s Dryer" zh="%s 烘干器"/>
   <translation tag="%s Filament" zh="%s 耗材"/>
   <translation tag="%s Humidity" zh="%s 湿度"/>
+  <translation tag="%s entry" zh="%s 入口"/>
+  <translation tag="%s exit" zh="%s 出口"/>
   <translation tag="%s has about %.0fg but %s needs about %.0fg. Start anyway?" zh="%s 约剩 %.0fg，但%s 需要约 %.0fg。仍要开始吗？"/>
   <translation tag="%s has no lane assigned. Pick one before printing." zh="%s 未分配耗材通道。请在打印前选择一个。"/>
   <translation tag="%s needs filament in %s, which is empty — this print will run out." zh="%s 需要耗材，但 %s 为空 —— 此次打印将会耗尽耗材。"/>
+  <translation tag="%s reads empty, but the filament should be past it." zh="%s 显示为空，但耗材应已通过该处。"/>
+  <translation tag="%s sees filament the system does not expect there." zh="%s 在系统未预期的位置检测到耗材。"/>
   <translation tag="%s unsaved" zh="%s 未保存"/>
   <translation tag="%s uses %s, which has filament but no material set — the printer will not start until you set it." zh="%s 使用 %s，该位置有耗材但未设置材料 — 设置后打印机才会开始。"/>
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." zh="%s 使用 %s，该位置有耗材但未设置材料。本次打印的校准需要它。"/>
@@ -198,6 +205,7 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." zh="加热器工作时其散热风扇停转，固件已关闭该加热器。"/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." zh="Delta 打印机无法在不移动 Z 轴的情况下将 X 和 Y 轴归零，因此无法恢复打印。"/>
   <translation tag="A different toolhead than the one asked for is on the carriage." zh="滑架上的工具头不是所请求的工具头。"/>
+  <translation tag="A disabled sensor is ignored, and the firmware remembers it." zh="已禁用的传感器会被忽略，固件会记住此设置。"/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." zh="停靠或抓取传感器读数错误：工具头未在停靠位就位、开关脏污或损坏，或滑车仍抓着一个工具头。"/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." zh="让腔体内空气经过滤网循环的风扇。在腔体温度界面控制。"/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." zh="需要几分钟，几乎全是加热时间。你无需用肉眼判断任何东西。"/>
@@ -435,6 +443,7 @@
   <translation tag="Also waiting to be saved: {}. Save and Discard include them." zh="另有待保存项：{}。保存和丢弃都会包含它们。"/>
   <translation tag="Always Show Bypass Spool" zh="始终显示旁路料盘"/>
   <translation tag="Always show Android navigation bar instead of using gestures" zh="始终显示 Android 导航栏而不使用手势"/>
+  <translation tag="Amber: the reading disagrees with where the filament should be." zh="警告色：读数与耗材应在的位置不符。"/>
   <translation tag="Ambient Transfer" zh="环境传热"/>
   <translation tag="AmsIdentify" zh="识别 AMS"/>
   <translation tag="An API key is 32 characters, each 0-9 or a-f." zh="API 密钥为 32 个字符，每个为 0-9 或 a-f。"/>
@@ -1533,6 +1542,7 @@
   <translation tag="Disable Bypass" zh="禁用旁路"/>
   <translation tag="Disable Motors?" zh="关闭电机？"/>
   <translation tag="Disable the security PIN" zh="禁用安全 PIN"/>
+  <translation tag="Disabled" zh="已禁用"/>
   <translation tag="Disabling motors..." zh="正在禁用电机..."/>
   <translation tag="Disarmed" zh="未启用"/>
   <translation tag="Discard" zh="丢弃"/>
@@ -1835,6 +1845,7 @@
   <translation tag="Extruder Unload Speed" zh="挤出机卸载速度"/>
   <translation tag="Extruder and CFS disagree on filament state — inspect both sensors" zh="挤出机与 CFS 对耗材状态的判断不一致。请检查两个传感器"/>
   <translation tag="Extruder distances and sensor configuration" zh="挤出机距离与传感器配置"/>
+  <translation tag="Extruder entry" zh="挤出机入口"/>
   <translation tag="Extruder heats automatically based on material" zh="挤出机根据材料自动加热"/>
   <translation tag="Extruder motor calibration" zh="挤出机电机校准"/>
   <translation tag="Extruder motor calibration failed" zh="挤出机电机校准失败"/>
@@ -2513,6 +2524,7 @@
   <translation tag="Hub &amp; Cutter" zh="集线器与切刀"/>
   <translation tag="Hub Bowden Length" zh="集线器波顿管长度"/>
   <translation tag="Hub Cutter" zh="集线器切刀"/>
+  <translation tag="Hub output" zh="集线器出口"/>
   <translation tag="Hub: clear" zh="集线器: 空闲"/>
   <translation tag="Hub: filament" zh="集线器: 有耗材"/>
   <translation tag="Hue" zh="色相"/>
@@ -3771,6 +3783,7 @@
   <translation tag="Paste" zh="粘贴"/>
   <translation tag="Path A" zh="路径 A"/>
   <translation tag="Path B" zh="路径 B"/>
+  <translation tag="Path Sensors" zh="路径传感器"/>
   <translation tag="Pause" zh="暂停"/>
   <translation tag="Pause Layer" zh="暂停层"/>
   <translation tag="Pause at Layer" zh="在指定层暂停"/>
@@ -4546,6 +4559,7 @@
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." zh="SAVE_CONFIG 失败：{}。Z 偏移已应用但未保存。请手动执行 SAVE_CONFIG，否则重启后偏移将丢失。"/>
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." zh="SAVE_CONFIG 要在段 [{1}] 中保存 &apos;{2}&apos;，但某个被包含的配置文件已经设置了它。"/>
   <translation tag="SCREEN" zh="屏幕"/>
+  <translation tag="SENSORS" zh="传感器"/>
   <translation tag="SETTINGS" zh="设置"/>
   <translation tag="SHIPPED IMAGES" zh="内置图片"/>
   <translation tag="SOFTWARE" zh="软件"/>
@@ -4761,6 +4775,7 @@
   <translation tag="Sensor Response" zh="传感器响应"/>
   <translation tag="Sensor Source" zh="传感器来源"/>
   <translation tag="Sensor Temperature" zh="传感器温度"/>
+  <translation tag="Sensor change failed" zh="更改传感器失败"/>
   <translation tag="Sensor fault" zh="传感器故障"/>
   <translation tag="Sensor mismatch — check extruder and CFS sensors" zh="传感器不一致。请检查挤出机与 CFS 传感器"/>
   <translation tag="Sensor to Nozzle" zh="传感器至喷嘴"/>
@@ -6005,6 +6020,7 @@
   <translation tag="Toolhead Y" zh="工具头 Y"/>
   <translation tag="Toolhead change stopped at {}" zh="工具头切换在 {} 处停止"/>
   <translation tag="Toolhead did not return to park: {}" zh="打印头未返回停放位置：{}"/>
+  <translation tag="Toolhead exit" zh="工具头出口"/>
   <translation tag="Toolhead jam" zh="工具头堵塞"/>
   <translation tag="Toolhead lost homing" zh="工具头已失去归位"/>
   <translation tag="Toolhead maintenance due" zh="工具头需要维护"/>
@@ -6367,6 +6383,7 @@
   <translation tag="Welcome to HelixScreen" zh="欢迎使用 HelixScreen"/>
   <translation tag="Went past {} by {:.1f} Hz. Back it off a little." zh="超过 {} {:.1f} Hz。请稍微回调。"/>
   <translation tag="What We Collect" zh="我们收集的内容"/>
+  <translation tag="What each sensor on the filament path reads now." zh="耗材路径上每个传感器当前的读数。"/>
   <translation tag="What fills the printer&apos;s disk, and cleanup" zh="打印机磁盘占用情况与清理"/>
   <translation tag="What happens next" zh="接下来会发生什么"/>
   <translation tag="What happens when a print ends" zh="打印结束时的操作"/>

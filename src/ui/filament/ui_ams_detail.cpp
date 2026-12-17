@@ -1529,6 +1529,21 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
     // Before the segment: the slide it starts flows the operation's way.
     ui_filament_path_canvas_set_action(canvas, static_cast<int>(action));
 
+    // The path's sensors on the active lane: never draw the tip past one that reads empty, and
+    // mark the bands they speak for.
+    {
+        const helix::AmsState& ams = helix::AmsState::instance();
+        const int judged = ams.path_truth_slot();
+        const int local = unit_index >= 0 ? judged - slot_offset : judged;
+        if (judged >= 0 && local == active_slot && local >= 0 && local < slot_count) {
+            segment = ams.path_truth().drawn;
+            const helix::PathSensorMarks marks =
+                helix::path_sensor_marks(ams.path_truth_route(), ams.path_truth());
+            helix::ui::filament_path_canvas_set_sensor_marks(canvas, local, marks);
+        } else {
+            helix::ui::filament_path_canvas_set_sensor_marks(canvas, -1, {});
+        }
+    }
     ui_filament_path_canvas_set_filament_segment(canvas, static_cast<int>(segment));
 
     // Bowden progress fills the output tube from the hub: as far as a load has

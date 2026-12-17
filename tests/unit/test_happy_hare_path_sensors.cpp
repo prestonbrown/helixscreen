@@ -25,7 +25,7 @@ using json = nlohmann::json;
 
 namespace {
 
-const PathSensor* find_sensor(const std::vector<PathSensor>& all, const std::string& id) {
+const PathSensor* sensor_with_id(const std::vector<PathSensor>& all, const std::string& id) {
     const auto it =
         std::find_if(all.begin(), all.end(), [&](const PathSensor& s) { return s.id == id; });
     return it == all.end() ? nullptr : &*it;
@@ -116,12 +116,12 @@ TEST_CASE("The sensors dict and the sensor objects make one list, each sensor on
     CHECK(ids_of(all) == std::vector<std::string>{"mmu_entry_0", "mmu_entry_1", "mmu_exit_1",
                                                   "mmu_entry_2", "mmu_shared_exit", "extruder",
                                                   "toolhead"});
-    REQUIRE(find_sensor(all, "mmu_entry_2"));
-    CHECK(find_sensor(all, "mmu_entry_2")->state == PathSensorState::Disabled);
-    REQUIRE(find_sensor(all, "toolhead"));
-    CHECK(find_sensor(all, "toolhead")->state == PathSensorState::Empty);
-    CHECK(find_sensor(all, "mmu_exit_1")->slot == 1);
-    CHECK(find_sensor(all, "mmu_shared_exit")->unit == 0);
+    REQUIRE(sensor_with_id(all, "mmu_entry_2"));
+    CHECK(sensor_with_id(all, "mmu_entry_2")->state == PathSensorState::Disabled);
+    REQUIRE(sensor_with_id(all, "toolhead"));
+    CHECK(sensor_with_id(all, "toolhead")->state == PathSensorState::Empty);
+    CHECK(sensor_with_id(all, "mmu_exit_1")->slot == 1);
+    CHECK(sensor_with_id(all, "mmu_shared_exit")->unit == 0);
 }
 
 TEST_CASE("filament_pos sets what each shared sensor should read",
@@ -147,10 +147,10 @@ TEST_CASE("filament_pos sets what each shared sensor should read",
         INFO("filament_pos " << row.pos);
         b.feed_mmu_status(v4_frame(row.pos, true));
         const auto all = b.path_sensors();
-        CHECK(find_sensor(all, "mmu_shared_exit")->expected == row.gate);
-        CHECK(find_sensor(all, "extruder")->expected == row.extruder);
-        CHECK(find_sensor(all, "toolhead")->expected == row.toolhead);
-        CHECK_FALSE(find_sensor(all, "mmu_entry_1")->expected.has_value());
+        CHECK(sensor_with_id(all, "mmu_shared_exit")->expected == row.gate);
+        CHECK(sensor_with_id(all, "extruder")->expected == row.extruder);
+        CHECK(sensor_with_id(all, "toolhead")->expected == row.toolhead);
+        CHECK_FALSE(sensor_with_id(all, "mmu_entry_1")->expected.has_value());
     }
 }
 
@@ -160,18 +160,18 @@ TEST_CASE("A null in the sensors dict is a disabled sensor", "[ams][happy_hare][
     json frame = v4_frame(10, true);
     frame["sensors"]["toolhead"] = nullptr;
     b.feed_mmu_status(frame);
-    CHECK(find_sensor(b.path_sensors(), "toolhead")->state == PathSensorState::Disabled);
+    CHECK(sensor_with_id(b.path_sensors(), "toolhead")->state == PathSensorState::Disabled);
 }
 
 TEST_CASE("A sensor object's fields arrive apart and combine", "[ams][happy_hare][path-sensors]") {
     AmsBackendHappyHareTestHelper b;
     b.initialize_test_gates(4);
     feed_objects(b, {{"filament_switch_sensor mmu_exit_3", {{"enabled", false}}}});
-    CHECK(find_sensor(b.path_sensors(), "mmu_exit_3")->state == PathSensorState::Disabled);
+    CHECK(sensor_with_id(b.path_sensors(), "mmu_exit_3")->state == PathSensorState::Disabled);
     feed_objects(b, {{"filament_switch_sensor mmu_exit_3", {{"filament_detected", true}}}});
-    CHECK(find_sensor(b.path_sensors(), "mmu_exit_3")->state == PathSensorState::Disabled);
+    CHECK(sensor_with_id(b.path_sensors(), "mmu_exit_3")->state == PathSensorState::Disabled);
     feed_objects(b, {{"filament_switch_sensor mmu_exit_3", {{"enabled", true}}}});
-    CHECK(find_sensor(b.path_sensors(), "mmu_exit_3")->state == PathSensorState::Triggered);
+    CHECK(sensor_with_id(b.path_sensors(), "mmu_exit_3")->state == PathSensorState::Triggered);
 }
 
 TEST_CASE("v3 names land on the same sensors and cannot be toggled",
@@ -198,8 +198,8 @@ TEST_CASE("The homing move's endstop marks its sensor", "[ams][happy_hare][path-
     b.feed_mmu_status(v4_frame(4, false));
     b.feed_mmu_status({{"homing", {{"endstops", {"tool0:toolhead"}}, {"triggered", true}}}});
     auto all = b.path_sensors();
-    CHECK(find_sensor(all, "toolhead")->homing_target);
-    CHECK_FALSE(find_sensor(all, "extruder")->homing_target);
+    CHECK(sensor_with_id(all, "toolhead")->homing_target);
+    CHECK_FALSE(sensor_with_id(all, "extruder")->homing_target);
 
     b.feed_mmu_status({{"homing", nullptr}});
     all = b.path_sensors();

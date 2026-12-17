@@ -43,14 +43,21 @@
   <translation tag="%dm %02ds" pt="%d min %02d s"/>
   <translation tag="%ds" pt="%d s"/>
   <translation tag="%lu days ago" pt="há %lu dias"/>
+  <translation tag="%lu disabled" pt="%lu desativados"/>
   <translation tag="%lu hours ago" pt="há %lu horas"/>
   <translation tag="%lu min ago" pt="há %lu min"/>
+  <translation tag="%lu sensor" pt="%lu sensor"/>
+  <translation tag="%lu sensors" pt="%lu sensores"/>
   <translation tag="%s Dryer" pt="Secador %s"/>
   <translation tag="%s Filament" pt="%s: Filamento"/>
   <translation tag="%s Humidity" pt="Umidade de %s"/>
+  <translation tag="%s entry" pt="Entrada de %s"/>
+  <translation tag="%s exit" pt="Saída de %s"/>
   <translation tag="%s has about %.0fg but %s needs about %.0fg. Start anyway?" pt="%s tem cerca de %.0fg, mas %s precisa de cerca de %.0fg. Iniciar mesmo assim?"/>
   <translation tag="%s has no lane assigned. Pick one before printing." pt="%s não tem nenhuma lane atribuída. Escolha uma antes de imprimir."/>
   <translation tag="%s needs filament in %s, which is empty — this print will run out." pt="%s precisa de filamento e %s não o tem — esta impressão vai acabar."/>
+  <translation tag="%s reads empty, but the filament should be past it." pt="%s indica vazio, mas o filamento já deveria ter passado por ele."/>
+  <translation tag="%s sees filament the system does not expect there." pt="%s detecta filamento onde o sistema não espera."/>
   <translation tag="%s unsaved" pt="%s não salvo"/>
   <translation tag="%s uses %s, which has filament but no material set — the printer will not start until you set it." pt="%s usa %s, que tem filamento mas nenhum material definido — a impressora não vai começar até você defini-lo."/>
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." pt="%s usa %s, que tem filamento mas nenhum material definido. Uma calibração desta impressão precisa dele."/>
@@ -198,6 +205,7 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." pt="Uma ventoinha de resfriamento parou com o aquecedor ligado, então o firmware desligou o aquecedor."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." pt="Uma impressora delta não consegue fazer home de X e Y sem mover Z, então uma impressão não pode ser retomada."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." pt="Há no carro um cabeçote diferente do solicitado."/>
+  <translation tag="A disabled sensor is ignored, and the firmware remembers it." pt="Um sensor desativado é ignorado, e o firmware se lembra disso."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." pt="Um sensor de doca ou de captura lê errado: um cabeçote que não está assentado na doca, uma chave suja ou com defeito, ou o carro ainda segurando um cabeçote."/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." pt="Uma ventoinha que puxa o ar da câmara por um filtro. Controle-a na tela de temperatura da câmara."/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." pt="Alguns minutos, quase todo aquecendo. Você não julga nada a olho."/>
@@ -435,6 +443,7 @@
   <translation tag="Also waiting to be saved: {}. Save and Discard include them." pt="Também aguardando para ser salvo: {}. Salvar e Descartar os incluem."/>
   <translation tag="Always Show Bypass Spool" pt="Sempre Mostrar Carretel de Bypass"/>
   <translation tag="Always show Android navigation bar instead of using gestures" pt="Mostrar sempre a barra de navegação Android em vez de usar gestos"/>
+  <translation tag="Amber: the reading disagrees with where the filament should be." pt="Âmbar: a leitura não corresponde a onde o filamento deveria estar."/>
   <translation tag="Ambient Transfer" pt="Transferência Ambiente"/>
   <translation tag="AmsIdentify" pt="Identificar AMS"/>
   <translation tag="An API key is 32 characters, each 0-9 or a-f." pt="Uma chave de API tem 32 caracteres, cada um 0-9 ou a-f."/>
@@ -1533,6 +1542,7 @@
   <translation tag="Disable Bypass" pt="Desabilitar Bypass"/>
   <translation tag="Disable Motors?" pt="Desligar Motores?"/>
   <translation tag="Disable the security PIN" pt="Desabilitar o PIN de segurança"/>
+  <translation tag="Disabled" pt="Desativado"/>
   <translation tag="Disabling motors..." pt="Desativando motores..."/>
   <translation tag="Disarmed" pt="Desarmado"/>
   <translation tag="Discard" pt="Descartar"/>
@@ -1835,6 +1845,7 @@
   <translation tag="Extruder Unload Speed" pt="Velocidade de descarregamento do extrusor"/>
   <translation tag="Extruder and CFS disagree on filament state — inspect both sensors" pt="O extrusor e o CFS discordam sobre o estado do filamento. Inspecione os dois sensores"/>
   <translation tag="Extruder distances and sensor configuration" pt="Distâncias do extrusor e configuração de sensores"/>
+  <translation tag="Extruder entry" pt="Entrada do extrusor"/>
   <translation tag="Extruder heats automatically based on material" pt="O extrusor aquece automaticamente com base no material"/>
   <translation tag="Extruder motor calibration" pt="Calibração do motor do extrusor"/>
   <translation tag="Extruder motor calibration failed" pt="Falha na calibração do motor do extrusor"/>
@@ -2513,6 +2524,7 @@
   <translation tag="Hub &amp; Cutter" pt="Hub e cortador"/>
   <translation tag="Hub Bowden Length" pt="Comprimento do bowden do hub"/>
   <translation tag="Hub Cutter" pt="Cortador do hub"/>
+  <translation tag="Hub output" pt="Saída do hub"/>
   <translation tag="Hub: clear" pt="Hub: livre"/>
   <translation tag="Hub: filament" pt="Hub: filamento"/>
   <translation tag="Hue" pt="Matiz"/>
@@ -3771,6 +3783,7 @@
   <translation tag="Paste" pt="Colar"/>
   <translation tag="Path A" pt="Caminho A"/>
   <translation tag="Path B" pt="Caminho B"/>
+  <translation tag="Path Sensors" pt="Sensores do caminho"/>
   <translation tag="Pause" pt="Pausar"/>
   <translation tag="Pause Layer" pt="Camada da pausa"/>
   <translation tag="Pause at Layer" pt="Pausar na camada"/>
@@ -4546,6 +4559,7 @@
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." pt="SAVE_CONFIG falhou: {}. O Z-offset foi aplicado mas não salvo. Execute SAVE_CONFIG manualmente ou o offset será perdido ao reiniciar."/>
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." pt="SAVE_CONFIG quer salvar &apos;{2}&apos; na seção [{1}], mas um arquivo de configuração incluído já o define."/>
   <translation tag="SCREEN" pt="TELA"/>
+  <translation tag="SENSORS" pt="SENSORES"/>
   <translation tag="SETTINGS" pt="CONFIGURAÇÕES"/>
   <translation tag="SHIPPED IMAGES" pt="IMAGENS INCLUÍDAS"/>
   <translation tag="SOFTWARE" pt="SOFTWARE"/>
@@ -4761,6 +4775,7 @@
   <translation tag="Sensor Response" pt="Resposta do Sensor"/>
   <translation tag="Sensor Source" pt="Fonte do Sensor"/>
   <translation tag="Sensor Temperature" pt="Temperatura do Sensor"/>
+  <translation tag="Sensor change failed" pt="Falha ao alterar o sensor"/>
   <translation tag="Sensor fault" pt="Falha do sensor"/>
   <translation tag="Sensor mismatch — check extruder and CFS sensors" pt="Divergência entre sensores. Verifique os sensores do extrusor e do CFS"/>
   <translation tag="Sensor to Nozzle" pt="Sensor ao bico"/>
@@ -6005,6 +6020,7 @@
   <translation tag="Toolhead Y" pt="Cabeçote Y"/>
   <translation tag="Toolhead change stopped at {}" pt="Troca de cabeçote interrompida em {}"/>
   <translation tag="Toolhead did not return to park: {}" pt="O cabeçote não voltou à posição de estacionamento: {}"/>
+  <translation tag="Toolhead exit" pt="Saída do cabeçote"/>
   <translation tag="Toolhead jam" pt="Atolamento do cabeçote"/>
   <translation tag="Toolhead lost homing" pt="O cabeçote perdeu o posicionamento"/>
   <translation tag="Toolhead maintenance due" pt="Manutenção dos cabeçotes pendente"/>
@@ -6367,6 +6383,7 @@
   <translation tag="Welcome to HelixScreen" pt="Bem-vindo ao HelixScreen"/>
   <translation tag="Went past {} by {:.1f} Hz. Back it off a little." pt="Passou de {} por {:.1f} Hz. Volte um pouco."/>
   <translation tag="What We Collect" pt="O Que Coletamos"/>
+  <translation tag="What each sensor on the filament path reads now." pt="O que cada sensor no caminho do filamento lê agora."/>
   <translation tag="What fills the printer&apos;s disk, and cleanup" pt="O que ocupa o disco da impressora, e limpeza"/>
   <translation tag="What happens next" pt="O que acontece a seguir"/>
   <translation tag="What happens when a print ends" pt="O que acontece ao terminar uma impressão"/>

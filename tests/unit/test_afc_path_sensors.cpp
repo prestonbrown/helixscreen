@@ -23,7 +23,7 @@ using helix::PathSensorState;
 
 namespace {
 
-const PathSensor* find_sensor(const std::vector<PathSensor>& all, const std::string& id) {
+const PathSensor* sensor_with_id(const std::vector<PathSensor>& all, const std::string& id) {
     const auto it =
         std::find_if(all.begin(), all.end(), [&](const PathSensor& s) { return s.id == id; });
     return it == all.end() ? nullptr : &*it;
@@ -45,15 +45,15 @@ TEST_CASE("AFC publishes its lane, hub and toolhead sensors read-only",
     head.tool_start = true;
 
     const auto all = b.path_sensors();
-    REQUIRE(find_sensor(all, "lane1_prep"));
-    CHECK(find_sensor(all, "lane1_prep")->place == PathSensorPlace::LaneEntry);
-    CHECK(find_sensor(all, "lane1_load")->state == PathSensorState::Triggered);
-    CHECK(find_sensor(all, "lane2_load")->state == PathSensorState::Empty);
-    CHECK(find_sensor(all, "lane2_load")->slot == 1);
-    REQUIRE(find_sensor(all, "extruder_tool_start"));
-    CHECK(find_sensor(all, "extruder_tool_start")->state == PathSensorState::Triggered);
-    CHECK(find_sensor(all, "extruder_tool_start")->shared_route);
-    CHECK_FALSE(find_sensor(all, "extruder_tool_end"));
+    REQUIRE(sensor_with_id(all, "lane1_prep"));
+    CHECK(sensor_with_id(all, "lane1_prep")->place == PathSensorPlace::LaneEntry);
+    CHECK(sensor_with_id(all, "lane1_load")->state == PathSensorState::Triggered);
+    CHECK(sensor_with_id(all, "lane2_load")->state == PathSensorState::Empty);
+    CHECK(sensor_with_id(all, "lane2_load")->slot == 1);
+    REQUIRE(sensor_with_id(all, "extruder_tool_start"));
+    CHECK(sensor_with_id(all, "extruder_tool_start")->state == PathSensorState::Triggered);
+    CHECK(sensor_with_id(all, "extruder_tool_start")->shared_route);
+    CHECK_FALSE(sensor_with_id(all, "extruder_tool_end"));
     CHECK(std::none_of(all.begin(), all.end(),
                        [](const PathSensor& s) { return s.can_toggle || s.expected.has_value(); }));
     CHECK_FALSE(b.set_path_sensor_enabled("lane1_prep", false).success());
@@ -69,7 +69,7 @@ TEST_CASE("AFC with several heads keeps each head's sensors off the shared route
         head.end_sensor_fitted = false;
     }
     const auto all = b.path_sensors();
-    REQUIRE(find_sensor(all, "extruder1_tool_start"));
-    CHECK_FALSE(find_sensor(all, "extruder1_tool_start")->shared_route);
-    CHECK_FALSE(find_sensor(all, "extruder_tool_start")->shared_route);
+    REQUIRE(sensor_with_id(all, "extruder1_tool_start"));
+    CHECK_FALSE(sensor_with_id(all, "extruder1_tool_start")->shared_route);
+    CHECK_FALSE(sensor_with_id(all, "extruder_tool_start")->shared_route);
 }

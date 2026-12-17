@@ -43,14 +43,21 @@ translations:
   '%dm %02ds': '%d мин %02d с'
   '%ds': '%d с'
   '%lu days ago': '%lu дня назад'
+  '%lu disabled': '%lu отключено'
   '%lu hours ago': '%lu ч. назад'
   '%lu min ago': '%lu мин. назад'
+  '%lu sensor': '%lu датчик'
+  '%lu sensors': '%lu датчика'
   '%s Dryer': 'Сушилка %s'
   '%s Filament': '%s: Филамент'
   '%s Humidity': 'Влажность %s'
+  '%s entry': 'Вход %s'
+  '%s exit': 'Выход %s'
   '%s has about %.0fg but %s needs about %.0fg. Start anyway?': '%s: осталось около %.0fг, но для %s нужно около %.0fг. Всё равно начать?'
   '%s has no lane assigned. Pick one before printing.': 'Для %s не назначен канал. Выберите его перед печатью.'
   '%s needs filament in %s, which is empty — this print will run out.': 'Для %s нужен филамент, но %s пуст — печати не хватит филамента.'
+  '%s reads empty, but the filament should be past it.': '%s показывает пусто, хотя филамент уже должен был его пройти.'
+  '%s sees filament the system does not expect there.': '%s видит филамент там, где система его не ожидает.'
   '%s unsaved': '%s не сохранено'
   '%s uses %s, which has filament but no material set — the printer will not start until you set it.': '%s использует %s, где есть филамент, но не задан материал — принтер не начнёт печать, пока вы его не зададите.'
   '%s uses %s, which has filament but no material set. A calibration this print runs needs it.': '%s использует %s, где есть филамент, но не задан материал. Он нужен для калибровки в этой печати.'
@@ -225,6 +232,7 @@ translations:
   A cooling fan stopped while its heater was on, so the firmware turned the heater off.: Вентилятор охлаждения остановился при включённом нагревателе, поэтому прошивка выключила нагреватель.
   A delta printer can't home X and Y without moving Z, so a print can't be resumed.: "Дельта-принтер не может выполнить парковку X и Y без движения Z, поэтому печать нельзя продолжить."
   A different toolhead than the one asked for is on the carriage.: 'На каретке не та печатающая головка, которая была запрошена.'
+  'A disabled sensor is ignored, and the firmware remembers it.': 'Отключённый датчик игнорируется, и прошивка это запоминает.'
   ? 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
   : 'Датчик дока или захвата показывает неверно: головка не встала в док, переключатель загрязнён или неисправен, либо каретка всё ещё держит головку.'
   A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.: 'Вентилятор, который прогоняет воздух камеры через фильтр. Управляйте им на экране температуры камеры.'
@@ -468,6 +476,7 @@ translations:
   "Also waiting to be saved: {}. Save and Discard include them.": "Также ожидают сохранения: {}. «Сохранить» и «Отменить» затронут и их."
   Always Show Bypass Spool: Всегда показывать катушку байпаса
   Always show Android navigation bar instead of using gestures: Всегда показывать панель навигации Android вместо жестов
+  'Amber: the reading disagrees with where the filament should be.': 'Янтарный: показание не совпадает с ожидаемым положением филамента.'
   Ambient Transfer: Теплообмен с окружающей средой
   AmsIdentify: Определить AMS
   An earlier install is still finishing...: 'Предыдущая установка ещё завершается...'
@@ -1635,6 +1644,7 @@ translations:
   Disable Bypass: Отключить байпас
   Disable Motors?: Отключить моторы?
   Disable the security PIN: Отключить PIN-код
+  'Disabled': 'Отключено'
   Disabling motors...: Отключение моторов...
   Disarmed: 'Отключён'
   Discard: Отменить
@@ -1943,6 +1953,7 @@ translations:
   Extruder Unload Speed: 'Скорость выгрузки экструдера'
   Extruder and CFS disagree on filament state — inspect both sensors: Экструдер и CFS сообщают разное состояние филамента. Проверьте оба датчика
   Extruder distances and sensor configuration: 'Расстояния экструдера и настройка датчиков'
+  'Extruder entry': 'Вход экструдера'
   Extruder heats automatically based on material: Экструдер нагревается автоматически в зависимости от материала
   Extruder motor calibration: "Калибровка мотора экструдера"
   Extruder motor calibration failed: Не удалась калибровка двигателя экструдера
@@ -2634,6 +2645,7 @@ translations:
   Hub & Cutter: 'Хаб и резак'
   Hub Bowden Length: 'Длина боудена хаба'
   Hub Cutter: 'Резак хаба'
+  'Hub output': 'Выход хаба'
   'Hub: clear': 'Хаб: свободен'
   'Hub: filament': 'Хаб: филамент'
   Hue: Оттенок
@@ -3915,6 +3927,7 @@ translations:
   Past Y {:.1f} mm, X moves only in {:.1f} mm steps: За Y {:.1f} мм X движется только шагами {:.1f} мм
   Path A: "Путь A"
   Path B: "Путь B"
+  'Path Sensors': 'Датчики пути'
   Pause: Пауза
   Pause Layer: 'Слой паузы'
   Pause at Layer: 'Пауза на слое'
@@ -4701,6 +4714,7 @@ translations:
   : 'Ошибка SAVE_CONFIG: {}. Z-смещение применено, но не сохранено. Выполните SAVE_CONFIG вручную, иначе смещение будет потеряно при перезапуске.'
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG пытается сохранить '{2}' в секции [{1}], но этот параметр уже задан во включённом файле конфигурации.
   SCREEN: ЭКРАН
+  'SENSORS': 'ДАТЧИКИ'
   SETTINGS: НАСТРОЙКИ
   SHIPPED IMAGES: ВСТРОЕННЫЕ ИЗОБРАЖЕНИЯ
   SOFTWARE: ПО
@@ -4919,6 +4933,7 @@ translations:
   Sensor Response: Отклик датчика
   Sensor Source: Источник датчика
   Sensor Temperature: Температура датчика
+  'Sensor change failed': 'Не удалось изменить датчик'
   Sensor fault: 'Неисправность датчика'
   Sensor mismatch — check extruder and CFS sensors: Расхождение датчиков. Проверьте датчики экструдера и CFS
   Sensor to Nozzle: 'Датчик до сопла'
@@ -6252,6 +6267,7 @@ translations:
   Toolhead Y: Печатающая головка Y
   Toolhead change stopped at {}: 'Смена головки остановлена: {}'
   'Toolhead did not return to park: {}': 'Печатающая головка не вернулась в положение парковки: {}'
+  'Toolhead exit': 'Выход печатающей головки'
   Toolhead jam: Замятие в печатающей головке
   Toolhead lost homing: Печатающая головка потеряла парковку
   Toolhead maintenance due: 'Пора обслужить головки'
@@ -6604,6 +6620,7 @@ translations:
   Welcome to HelixScreen: Добро пожаловать в HelixScreen
   Went past {} by {:.1f} Hz. Back it off a little.: "Перешли {} на {:.1f} Гц. Немного верните назад."
   What We Collect: Что мы собираем
+  'What each sensor on the filament path reads now.': 'Что сейчас показывает каждый датчик на пути филамента.'
   What fills the printer's disk, and cleanup: 'Что занимает диск принтера, и очистка'
   What happens next: 'Что будет дальше'
   What happens when a print ends: 'Что происходит по окончании печати'

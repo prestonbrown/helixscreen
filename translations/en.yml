@@ -43,14 +43,21 @@ translations:
   '%dm %02ds': '%dm %02ds'
   '%ds': '%ds'
   '%lu days ago': '%lu days ago'
+  '%lu disabled': '%lu disabled'
   '%lu hours ago': '%lu hours ago'
   '%lu min ago': '%lu min ago'
+  '%lu sensor': '%lu sensor'
+  '%lu sensors': '%lu sensors'
   '%s Dryer': '%s Dryer'
   '%s Filament': '%s Filament'
   '%s Humidity': '%s Humidity'
+  '%s entry': '%s entry'
+  '%s exit': '%s exit'
   '%s has about %.0fg but %s needs about %.0fg. Start anyway?': '%s has about %.0fg but %s needs about %.0fg. Start anyway?'
   '%s has no lane assigned. Pick one before printing.': '%s has no lane assigned. Pick one before printing.'
   '%s needs filament in %s, which is empty — this print will run out.': '%s needs filament in %s, which is empty — this print will run out.'
+  '%s reads empty, but the filament should be past it.': '%s reads empty, but the filament should be past it.'
+  '%s sees filament the system does not expect there.': '%s sees filament the system does not expect there.'
   '%s unsaved': '%s unsaved'
   '%s uses %s, which has filament but no material set — the printer will not start until you set it.': '%s uses %s, which has filament but no material set — the printer will not start until you set it.'
   '%s uses %s, which has filament but no material set. A calibration this print runs needs it.': '%s uses %s, which has filament but no material set. A calibration this print runs needs it.'
@@ -223,6 +230,7 @@ translations:
   A cooling fan stopped while its heater was on, so the firmware turned the heater off.: A cooling fan stopped while its heater was on, so the firmware turned the heater off.
   A delta printer can't home X and Y without moving Z, so a print can't be resumed.: A delta printer can't home X and Y without moving Z, so a print can't be resumed.
   A different toolhead than the one asked for is on the carriage.: A different toolhead than the one asked for is on the carriage.
+  A disabled sensor is ignored, and the firmware remembers it.: A disabled sensor is ignored, and the firmware remembers it.
   ? 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
   : 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
   A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.: A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.
@@ -473,6 +481,7 @@ translations:
   'Also waiting to be saved: {}. Save and Discard include them.': 'Also waiting to be saved: {}. Save and Discard include them.'
   Always Show Bypass Spool: Always Show Bypass Spool
   Always show Android navigation bar instead of using gestures: Always show Android navigation bar instead of using gestures
+  'Amber: the reading disagrees with where the filament should be.': 'Amber: the reading disagrees with where the filament should be.'
   Ambient Transfer: Ambient Transfer
   AmsIdentify: AmsIdentify
   An earlier install is still finishing...: 'An earlier install is still finishing...'
@@ -1635,6 +1644,7 @@ translations:
   Disable Bypass: Disable Bypass
   Disable Motors?: Disable Motors?
   Disable the security PIN: Disable the security PIN
+  Disabled: Disabled
   Disabling motors...: Disabling motors...
   Disarmed: Disarmed
   Discard: Discard
@@ -1936,6 +1946,7 @@ translations:
   Extruder Unload Speed: Extruder Unload Speed
   Extruder and CFS disagree on filament state — inspect both sensors: Extruder and CFS disagree on filament state — inspect both sensors
   Extruder distances and sensor configuration: Extruder distances and sensor configuration
+  Extruder entry: Extruder entry
   Extruder heats automatically based on material: Extruder heats automatically based on material
   Extruder motor calibration: Extruder motor calibration
   Extruder motor calibration failed: Extruder motor calibration failed
@@ -2624,6 +2635,7 @@ translations:
   Hub & Cutter: Hub & Cutter
   Hub Bowden Length: Hub Bowden Length
   Hub Cutter: Hub Cutter
+  Hub output: Hub output
   'Hub: clear': 'Hub: clear'
   'Hub: filament': 'Hub: filament'
   Hue: Hue
@@ -3891,6 +3903,7 @@ translations:
   Past Y {:.1f} mm, X moves only in {:.1f} mm steps: Past Y {:.1f} mm, X moves only in {:.1f} mm steps
   Path A: Path A
   Path B: Path B
+  Path Sensors: Path Sensors
   Pause: Pause
   Pause Layer: Pause Layer
   Pause at Layer: Pause at Layer
@@ -4675,6 +4688,7 @@ translations:
   : 'SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart.'
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.
   SCREEN: SCREEN
+  SENSORS: SENSORS
   SETTINGS: SETTINGS
   SHIPPED IMAGES: SHIPPED IMAGES
   SOFTWARE: SOFTWARE
@@ -4894,6 +4908,7 @@ translations:
   Sensor Response: Sensor Response
   Sensor Source: Sensor Source
   Sensor Temperature: Sensor Temperature
+  Sensor change failed: Sensor change failed
   Sensor fault: Sensor fault
   Sensor mismatch — check extruder and CFS sensors: Sensor mismatch — check extruder and CFS sensors
   Sensor to Nozzle: Sensor to Nozzle
@@ -6214,6 +6229,7 @@ translations:
   Toolhead Y: Toolhead Y
   Toolhead change stopped at {}: Toolhead change stopped at {}
   'Toolhead did not return to park: {}': 'Toolhead did not return to park: {}'
+  Toolhead exit: Toolhead exit
   Toolhead jam: Toolhead jam
   Toolhead lost homing: Toolhead lost homing
   Toolhead maintenance due: Toolhead maintenance due
@@ -6572,6 +6588,7 @@ translations:
   Welcome to HelixScreen: Welcome to HelixScreen
   Went past {} by {:.1f} Hz. Back it off a little.: Went past {} by {:.1f} Hz. Back it off a little.
   What We Collect: What We Collect
+  What each sensor on the filament path reads now.: What each sensor on the filament path reads now.
   What fills the printer's disk, and cleanup: What fills the printer's disk, and cleanup
   What happens next: What happens next
   What happens when a print ends: What happens when a print ends

@@ -46,14 +46,21 @@ translations:
   "%dm %02ds": "%dm %02ds"
   "%ds": "%ds"
   "%lu days ago": "%lu gün önce"
+  '%lu disabled': '%lu devre dışı'
   "%lu hours ago": "%lu saat önce"
   "%lu min ago": "%lu dk önce"
+  '%lu sensor': '%lu sensör'
+  '%lu sensors': '%lu sensör'
   "%s Dryer": "%s Kurutucu"
   "%s Filament": "%s Filament"
   "%s Humidity": "%s Nem"
+  '%s entry': '%s girişi'
+  '%s exit': '%s çıkışı'
   "%s has about %.0fg but %s needs about %.0fg. Start anyway?": "%s için yaklaşık %.0f g mevcut, ancak %s için yaklaşık %.0f g gerekiyor. Yine de başlatılsın mı?"
   "%s has no lane assigned. Pick one before printing.": "%s için kanal atanmamış. Baskıdan önce bir kanal seçin."
   "%s needs filament in %s, which is empty — this print will run out.": "%s, boş olan %s konumunda filament gerektiriyor. Baskı sırasında filament bitecek."
+  '%s reads empty, but the filament should be past it.': '%s boş görünüyor, ancak filamentin onu çoktan geçmiş olması gerekir.'
+  '%s sees filament the system does not expect there.': '%s, sistemin beklemediği bir yerde filament algılıyor.'
   "%s unsaved": "%s kaydedilmedi"
   "%s uses %s, which has filament but no material set — the printer will not start until you set it.": "%s, filament takılı ancak malzemesi tanımlanmamış %s konumunu kullanıyor. Malzemeyi seçmeden baskı başlamaz."
   "%s uses %s, which has filament but no material set. A calibration this print runs needs it.": "%s, filament takılı ancak malzemesi tanımlanmamış %s konumunu kullanıyor. Bu baskının kalibrasyonu için malzeme bilgisi gerekli."
@@ -223,6 +230,7 @@ translations:
   "A cooling fan stopped while its heater was on, so the firmware turned the heater off.": "Isıtıcı açıkken soğutma fanı durdu. Firmware güvenlik için ısıtıcıyı kapattı."
   "A delta printer can't home X and Y without moving Z, so a print can't be resumed.": "Delta tipi bir yazıcı Z eksenini hareket ettirmeden X ve Y eksenlerini referanslayamaz; bu nedenle baskı sürdürülemez."
   "A different toolhead than the one asked for is on the carriage.": "Taşıyıcıda istenenden farklı bir baskı kafası bulunuyor."
+  'A disabled sensor is ignored, and the firmware remembers it.': 'Devre dışı bir sensör yok sayılır ve bellenim bunu hatırlar.'
   ? "A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head."
   : "Park veya kavrama sensörü hatalı okuyor: kafa yuvasına tam oturmamış, anahtar kirli veya arızalı ya da taşıyıcı hâlâ bir kafayı tutuyor olabilir."
   "A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.": "Kabin havasını filtreden geçiren fan. Kabin sıcaklığı ekranından kontrol edebilirsiniz."
@@ -472,6 +480,7 @@ translations:
   "Also waiting to be saved: {}. Save and Discard include them.": "Kaydedilmeyi bekleyenler de var: {}. Kaydet ve Vazgeç işlemleri bunları da kapsar."
   "Always Show Bypass Spool": "Harici Makarayı Her Zaman Göster"
   "Always show Android navigation bar instead of using gestures": "Hareketler yerine Android gezinme çubuğunu her zaman göster"
+  'Amber: the reading disagrees with where the filament should be.': 'Kehribar: okuma, filamentin olması gereken yerle uyuşmuyor.'
   "Ambient Transfer": "Ortam Isı Aktarımı"
   "AmsIdentify": "AmsIdentify"
   "An earlier install is still finishing...": "Önceki kurulum hâlâ tamamlanıyor..."
@@ -1625,6 +1634,7 @@ translations:
   "Disable Bypass": "Harici Beslemeyi Kapat"
   "Disable Motors?": "Motorlar devre dışı bırakılsın mı?"
   "Disable the security PIN": "Güvenlik PIN’ini devre dışı bırak"
+  'Disabled': 'Devre dışı'
   "Disabling motors...": "Motorlar devre dışı bırakılıyor..."
   "Disarmed": "Devre dışı"
   "Discard": "Vazgeç"
@@ -1923,6 +1933,7 @@ translations:
   "Extruder Unload Speed": "Ekstrüder Boşaltma Hızı"
   "Extruder and CFS disagree on filament state — inspect both sensors": "Ekstrüder ve CFS filament durumu hakkında farklı bilgi veriyor — iki sensörü de kontrol edin"
   "Extruder distances and sensor configuration": "Ekstrüder mesafeleri ve sensör yapılandırması"
+  'Extruder entry': 'Ekstrüder girişi'
   "Extruder heats automatically based on material": "Ekstrüder malzemeye göre otomatik ısınır"
   "Extruder motor calibration": "Ekstrüder motoru kalibrasyonu"
   "Extruder motor calibration failed": "Ekstrüder motor kalibrasyonu başarısız"
@@ -2602,6 +2613,7 @@ translations:
   "Hub & Cutter": "Dağıtıcı ve Kesici"
   "Hub Bowden Length": "Dağıtıcı Bowden Uzunluğu"
   "Hub Cutter": "Dağıtıcı Kesici"
+  'Hub output': 'Hub çıkışı'
   "Hub: clear": "Birleştirme noktası: boş"
   "Hub: filament": "Birleştirme noktası: filament var"
   "Hue": "Renk tonu"
@@ -3859,6 +3871,7 @@ translations:
   "Past Y {:.1f} mm, X moves only in {:.1f} mm steps": "Y {:.1f} mm sonrasında X yalnızca {:.1f} mm adımlarla hareket eder"
   "Path A": "Yol A"
   "Path B": "Yol B"
+  'Path Sensors': 'Yol Sensörleri'
   "Pause": "Duraklat"
   "Pause Layer": "Duraklatma Katmanı"
   "Pause at Layer": "Katmanda Duraklat"
@@ -4637,6 +4650,7 @@ translations:
   : "SAVE_CONFIG başarısız: {}. Z ofseti uygulandı ancak kaydedilmedi. SAVE_CONFIG komutunu elle çalıştırın; aksi hâlde yeniden başlatıldığında kaybolur."
   "SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.": "SAVE_CONFIG, [{1}] bölümündeki '{2}' ayarını kaydetmek istiyor; ancak bu ayar dahil edilen bir yapılandırma dosyasında zaten tanımlı."
   "SCREEN": "EKRAN"
+  'SENSORS': 'SENSÖRLER'
   "SETTINGS": "AYARLAR"
   "SHIPPED IMAGES": "DAĞITIMLA GELEN GÖRSELLER"
   "SOFTWARE": "YAZILIM"
@@ -6146,6 +6160,7 @@ translations:
   "Toolhead Y": "Baskı Kafası Y"
   "Toolhead change stopped at {}": "Baskı kafası değişimi {} aşamasında durdu"
   "Toolhead did not return to park: {}": "Baskı kafası park konumuna dönmedi: {}"
+  'Toolhead exit': 'Baskı Kafası çıkışı'
   "Toolhead jam": "Baskı kafası sıkışması"
   "Toolhead lost homing": "Baskı kafasının referans konumu kayboldu"
   "Toolhead maintenance due": "Baskı kafası bakımı gerekiyor"
@@ -6500,6 +6515,7 @@ translations:
   "Welcome to HelixScreen": "HelixScreen'e Hoş Geldiniz"
   "Went past {} by {:.1f} Hz. Back it off a little.": "{} değerini {:.1f} Hz aştı. Biraz azaltın."
   "What We Collect": "Topladığımız Veriler"
+  'What each sensor on the filament path reads now.': 'Filament yolundaki her sensörün şu anki okuması.'
   "What fills the printer's disk, and cleanup": "Yazıcı diskini dolduran dosyalar ve temizlik"
   "What happens next": "Sonra ne olacak"
   "What happens when a print ends": "Baskı bittiğinde ne olur"
@@ -7165,6 +7181,7 @@ translations:
   "Round lines with gaps; peels off": "Aralıklı yuvarlak çizgiler; tabladan ayrılıyor"
   "Run a fingernail across the strip and look at it closely, then compare.": "Tırnağınızı şeridin üzerinde gezdirin, yakından inceleyin ve karşılaştırın."
   "Saving restarts Klipper, so it runs once the printer is idle.": "Kaydetme işlemi Klipper'ı yeniden başlatır. Bu nedenle yazıcı boşta olduğunda gerçekleştirilir."
+  'Sensor change failed': 'Sensör değiştirilemedi'
   "Sensor fault": "Sensör arızası"
   "Starts drying on its own when the box gets humid": "Haznedeki nem arttığında kurutmayı otomatik başlatır"
   "Status for companion displays": "Yardımcı ekranlar için durum bilgisi"

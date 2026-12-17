@@ -11,6 +11,8 @@
     <prop name="description" type="string" default=""/>
     <prop name="description_tag" type="string" default=""/>
     <prop name="bind_description" type="string" default=""/>
+    <!-- An int subject: 1 draws the bound description in the warning style. -->
+    <prop name="status_alert" type="string" default=""/>
     <prop name="callback" type="string" default=""/>
     <!-- The row's position in a generated list, passed to callback as event user_data. -->
     <prop name="index" type="string" default=""/>
@@ -72,6 +74,7 @@
               clickable="false" event_bubble="true" hidden_if_empty="$bind_description">
         <text_small name="status" width="100%" bind_text="$bind_description" long_mode="wrap" style_pad_top="#space_sm">
           <bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="$description_min_bp"/>
+          <bind_style_if_eq name="styles.chip_text_warning" subject="$status_alert" ref_value="1"/>
         </text_small>
       </lv_obj>
     </lv_obj>
