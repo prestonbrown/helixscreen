@@ -18,6 +18,7 @@
 #include "format_utils.h"
 #include "json_utils.h"
 #include "moonraker_error.h"
+#include "plr_backend.h"
 #include "print_lifecycle_state.h"
 #include "print_start_phase.h"
 #include "printer_state.h" // For enum definitions
@@ -566,8 +567,11 @@ void PrinterPrintState::recompute_effective_print_filename(const std::string& ra
     } else {
         // No override: a rewritten path still has to resolve, because a print we
         // prepared can be reported by a process that never committed it - a
-        // restart or reconnect mid-print, where nothing installed one at all.
-        effective_print_filename_ = gcode::resolve_gcode_filename(raw);
+        // restart or reconnect mid-print, where nothing installed one at all. A
+        // firmware's power-loss resume can name the job by a path outside the
+        // gcodes root, which is mapped back first.
+        effective_print_filename_ =
+            gcode::resolve_gcode_filename(plr_resumed_job_name(raw, plr_job_copy_dir_));
     }
 
     publish_identity_if_changed(before);
