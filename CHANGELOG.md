@@ -5,6 +5,70 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0-beta.1] - 2026-12-16
+
+The first beta of the 1.2 line, published to the Beta and Dev channels. A beta is intended to be usable day to day and may have rough edges; features can still arrive between betas, and the feature freeze starts at the first release candidate. iPhone and iPad testers can join through the public TestFlight link. Over 1.1, 1.2 brings:
+
+- **A home screen you lay out yourself** - every widget can be placed more than once, full-page widgets, a rebuilt Print Status tile with a live render, a Printer State widget, clock faces, and layouts made for wide 1024x600 and 1280x720 screens.
+- **A Printers dashboard** - every printer you use on one screen, with a state pill on each tile.
+- **Printer pictures that show what is happening** - drawn toolheads that look like yours, live spool colors on more printers, and a glow where the heat is.
+- **Filament systems, drawn and deeper** - drawn filament units, a guided manual load, guided cold pull, hub-blocked recovery and tip forming tuning for AFC, the Elegoo CANVAS, and much more for Happy Hare, the K2 CFS, ACE, IFS and INDX.
+- **Filament dryers** - redesigned dryer screens, standalone dryers that show which spool sits in each place, and the Flashforge VDS dryer.
+- **Calibration rebuilt** - calibration routines on their own screen, pressure advance towers with per-material values, the First-Layer Coach, and results that wait for your decision before they save.
+- **Updates that look after themselves** - install overnight with automatic rollback, updates that survive a power loss mid-install, and a fallback to GitHub when the release server is unreachable.
+- **Web Setup** - change settings and manage files from a browser.
+- **New printers and firmware** - the Elegoo Centauri Carbon 2, the WonderMaker ZR Ultra and ZR Ultra S, the Creator 5 Reforge, and the community K2 image.
+- **Android and iPhone** - Android TV, kiosk mode, printer power from Android, sharp drawing at native resolution, and the iPhone and iPad app through TestFlight.
+- **Five new languages** - Polish, Turkish, Dutch, Korean and English (UK).
+- **New themes** - Petrol and Bamboo, and themes can style buttons and progress bars.
+- **Light and safety** - hold to fire the lock screen E-Stop, Z jogs that never go below Z 0, a chamber light that follows the screen's sleep, and a Service Mode for working inside the printer.
+
+### Added
+
+- **Keep the light on after a failed print** (#2346) - a new setting in **Settings > LED** keeps the chamber light on after a print is paused, fails or is canceled, or Klipper shuts down mid-job, until the next print starts or you switch the light off. It also stops the printer's own idle light timer from turning it off meanwhile. Off by default.
+- **Service Mode** (#2347) - **Controls > Calibration & Tools** has a Service Mode tile for working inside the printer. It asks first, then keeps the light on, turns the heaters off and releases the motors. It is refused while a print is running or paused, and until the printer is connected and ready.
+- **Korean** (#2333) - Korean is offered in Settings and in the first-run wizard, with Korean dates and region defaults. The clock defaults to 12-hour time with 오전/오후 before the time.
+- **WonderMaker ZR Ultra** (#2343) - the open-frame ZR Ultra is recognized as its own model, with its own picture and preset, apart from the ZR Ultra S.
+- **INDX Suite tool records and faults** (#2230) - each INDX tool shows the material and color INDX records for it, a material or color you edit is saved back to INDX, and a tool INDX flags for attention shows its fault in INDX's words with the seat and release buttons.
+- **More toolhead pictures** (#1873) - the EVA 2.4 head (Zero G Mercury One.1), the Qidi X-3 head with its silver front cover (X-Plus 3, X-Smart 3, X-Max 3), and the Dragon Burner on the Duender.
+- **A home layout for 16:10 screens** (#2122) - 1024x600 and 1280x720 screens, and the iPhone Plus and Pro Max, get a default home screen with no empty band across the middle on printers without a tool changer. An unedited layout picks it up on its own.
+- **A CFS runout that clears itself ends its warning** - on the K2 CFS, when a runout ends with the spool still loaded, the slot keeps feeding and a notice says printing continues normally.
+
+### Fixed
+
+**QIDI**
+
+- **Chamber light turns off when the screen sleeps on QIDI printers** (#2344) - QIDI's firmware switches the chamber light and status LEDs off only when the screen reports that it is asleep, so under HelixScreen the light stayed on after a print. HelixScreen now reports sleep and wake, only while the printer is idle and the light is on, so a sleeping screen never darkens a print in progress.
+- **Thumbnail after a QIDI power-loss resume** (#2342) - a print resumed after a power loss on a QIDI printer shows its thumbnail on Print Status again.
+
+**Printing and filament**
+
+- **Cancel during the print start** - a cancel sent while the print start macro is still homing, leveling or heating waits for it to finish (up to 15 minutes) instead of reporting "Cancel command failed" after 5 minutes while the cancel was still queued.
+- **Long Load and Unload operations** - a load or unload that homes, changes tools and heats on the way no longer reports "Filament operation timed out" after 2 minutes while it is still running.
+- **INDX faults that arrive after the pause** (#2230) - an INDX fault reported after the print has paused now raises its dialog, and a material INDX cannot record no longer discards the rest of your edit.
+
+**Installer**
+
+- **Klipper starts after a reboot on the WonderMaker ZR Ultra S** (#2336) - its stock screen client is what started Klipper at boot, so once the installer turned that client off, Klipper stayed down. The installer now enables Klipper's service in that case and lists it in its plan, and uninstall puts it back.
+- **Community K2 image keeps its own update entry** (#2257) - on the K2 community image, which updates HelixScreen itself, the installer leaves Moonraker's HelixScreen update entry as the image set it.
+
+**Screens and display**
+
+- **Remote screen on 24-bit displays** (#2334) - the remote screen viewer works on boards that draw at 24 bits per pixel, such as the FLSun V400 and Speeder Pad.
+- **E-Stop icon size** - the E-Stop and drying icons stay in proportion to their button on larger screens instead of shrinking to a quarter of it.
+- **Printer picture on wide screens** - a wide screen shows the printer picture from the smaller render when the larger one is missing, instead of a blank widget.
+- **A crash in two translations** (#2333) - the pressure advance tower screen no longer crashes in Korean or Dutch.
+
+**Diagnostics**
+
+- **Debug bundles on hosts with a huge system log** - a debug bundle or crash report reads only the end of the system log, so it no longer stalls on a host whose log has grown to gigabytes.
+
+### Changed
+
+- **Install guide** - the install guide is now a short chooser that links to its own pages for the Raspberry Pi, Android, iPhone and iPad, and the installer reference. The FLSUN T1 installs as a Klipper host, and the iPhone needs iOS 16 or later.
+- **User guide** - new pages explain beta releases and how to go back to stable, and the guide now covers the Printers dashboard, the settings rows added in 1.2, and standalone dryers.
+- **LVGL 9.6.1** - the graphics library moves to 9.6.1.
+
 ## [1.2.0-alpha.12] - 2026-12-15
 
 ### Added
@@ -11597,6 +11661,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.2.0-beta.1]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.12...v1.2.0-beta.1
 [1.2.0-alpha.12]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.11...v1.2.0-alpha.12
 [1.2.0-alpha.11]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.10...v1.2.0-alpha.11
 [1.2.0-alpha.10]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.9...v1.2.0-alpha.10
