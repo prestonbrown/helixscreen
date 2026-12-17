@@ -9,10 +9,12 @@
 // hold switches the light on and keeps it on until the next print starts or the
 // user switches it off. Service mode holds it the same way.
 //
-// Some firmware switches the light off by itself while the printer is idle. The
-// provider table in light_hold.cpp is the ONLY place that knows which firmware does
-// and how to suspend it; generic code asks hold_gcode() / release_gcode() and never
-// names a firmware. Adding a firmware means adding one row there.
+// Some firmware switches the light off by itself: on an idle timer, or when the
+// screen reports that it went dark. The provider table in light_hold.cpp is the ONLY
+// place that knows which firmware does what, how to suspend its timer and what to
+// report when the display sleeps or wakes; generic code asks hold_gcode() /
+// release_gcode() / display_sleep_gcode() / display_wake_gcode() and never names a
+// firmware. Adding a firmware means adding one row there.
 
 #include "led/led_devices.h"
 #include "print_lifecycle_state.h"
@@ -35,8 +37,57 @@ namespace helix::light_hold {
 /// the light on, so it is sent only while the light is on or a print is starting.
 [[nodiscard]] std::string release_gcode(const PrinterDiscovery& hw);
 
+/// G-code reporting that the display went to sleep, or empty when the printer's
+/// firmware does not listen for it. The firmware may switch the light off.
+[[nodiscard]] std::string display_sleep_gcode(const PrinterDiscovery& hw);
+
+/// G-code reporting that the display woke, or empty. It may switch the light on.
+[[nodiscard]] std::string display_wake_gcode(const PrinterDiscovery& hw);
+
 /// Name of the matched firmware, for logging. Empty when none matches.
 [[nodiscard]] std::string provider_name(const PrinterDiscovery& hw);
+
+/// Sends the display sleep and wake reports as the display changes. Main thread only.
+///
+/// The firmware switches the light off on a sleep report, so a sleep is reported only
+/// while the printer is idle, the light is on and nothing holds it: mid-print it would
+/// darken the print (and its camera), and a light the user switched off would come
+/// back on at the wake. A wake is reported only to answer a sleep that reached the
+/// printer, since the wake command can switch the light on. A wake that could not go
+/// out stays owed and goes out when Klipper is next ready with the display awake.
+class SleepReporter {
+  public:
+    struct Ports {
+        /// The report for @p sleeping on the current printer; empty when it wants none.
+        std::function<std::string(bool sleeping)> gcode;
+        /// A print is preparing, running or paused, or Klipper reports itself busy.
+        std::function<bool()> printer_busy;
+        /// Something holds the light on (LightHoldController::held()).
+        std::function<bool()> light_held;
+        /// The chamber light is known to be off.
+        std::function<bool()> light_off;
+        /// Klipper is ready to run G-code.
+        std::function<bool()> klippy_ready;
+        /// Hands @p gcode to the printer. False when it could not go out.
+        std::function<bool(const std::string& gcode)> send;
+    };
+
+    explicit SleepReporter(Ports ports);
+
+    /// The display went to sleep (true) or woke (false).
+    void on_display_sleep(bool sleeping);
+
+    /// Klipper became ready: an owed wake goes out if the display is awake.
+    void on_klippy_ready();
+
+  private:
+    void report_wake();
+
+    Ports ports_;
+    bool display_asleep_ = false;
+    /// A sleep report reached the printer and no wake has since.
+    bool firmware_dark_ = false;
+};
 
 /// What a print lifecycle transition does to the hold.
 enum class Trigger {
