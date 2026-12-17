@@ -164,6 +164,18 @@ void merge_object_member(json& base, const json& overlay, const char* key) {
 
 json apply_overlay(const json& table, const json& overlay) {
     json doc = table;
+    // A whole overlay is a complete arrangement: it keeps the table's candidate
+    // lists and replaces everything that places or declares, so an anchor the
+    // table gains later never leaks into it.
+    if (ju::safe_bool(overlay, "whole")) {
+        for (const char* key : {"anchors", "disabled", "gaps", "variants"}) {
+            const json* o = ju::find_member(overlay, key);
+            doc[key] =
+                o ? *o : (std::string_view(key) == "anchors" ? json::array() : json::object());
+        }
+        merge_object_member(doc, overlay, "candidate_lists");
+        return doc;
+    }
     if (const json* a = array_member(overlay, "anchors")) {
         merge_entries(doc["anchors"], *a);
     }
@@ -619,6 +631,10 @@ int effective_tier(const json& list, const json* disabled_owner, int bp, int col
 }
 
 } // namespace
+
+json overlaid_table(const json& table, const json& overlay) {
+    return apply_overlay(table, overlay);
+}
 
 ResolvedDefault resolve_default_layout(const json& table, const json* overlay,
                                        std::string_view tier, int cols, int rows,
