@@ -11,15 +11,18 @@
 #include "config.h"
 #include "data_root_resolver.h"
 #include "runtime_config.h"
+#include "system/crash_record.h"
+#include "text_io.h"
 
 #include <spdlog/spdlog.h>
 
-#include <chrono>
 #include <climits>
 #include <csignal>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <system_error>
 #include <unistd.h>
 #include <vector>
@@ -111,47 +114,84 @@ void clear_crash_marker(const std::string& path) noexcept {
     }
 }
 
-bool record_start_and_check_crash_loop(const std::string& marker_path, long long now_epoch) {
-    constexpr size_t kMaxCrashRestarts = 3;
-    constexpr long long kCrashWindowSec = 120;
-
-    // Read existing timestamps and filter to recent window
-    std::vector<long long> recent_timestamps;
-    {
-        std::ifstream in(marker_path);
-        long long ts;
-        while (in >> ts) {
-            if (now_epoch - ts < kCrashWindowSec) {
-                recent_timestamps.push_back(ts);
-            }
-        }
+std::vector<CrashLoopStart> recent_starts_this_boot(std::string_view marker_text,
+                                                    std::string_view boot_id,
+                                                    long long now_since_boot) {
+    std::vector<CrashLoopStart> recent;
+    if (boot_id.empty()) {
+        return recent;
     }
+    for (std::string_view line : text_io::lines(marker_text)) {
+        const auto fields = text_io::split_ws(line);
+        if (fields.size() != 2 || fields[0] != boot_id) {
+            continue;
+        }
+        const auto since_boot = text_io::parse_int<long long>(fields[1]);
+        if (!since_boot || *since_boot > now_since_boot ||
+            now_since_boot - *since_boot >= kCrashRestartWindowSec) {
+            continue;
+        }
+        recent.push_back({std::string(boot_id), *since_boot});
+    }
+    return recent;
+}
 
-    if (recent_timestamps.size() >= kMaxCrashRestarts) {
+bool record_start_and_check_crash_loop(const std::string& marker_path, std::string_view boot_id,
+                                       long long now_since_boot) {
+    std::string marker_text;
+    {
+        std::ifstream in(marker_path, std::ios::binary);
+        marker_text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    const auto recent = recent_starts_this_boot(marker_text, boot_id, now_since_boot);
+
+    if (recent.size() >= kCrashRestartMax) {
         spdlog::error("[Application] Crash loop detected: {} restarts within {}s - "
                       "booting in safe mode (no plugins, default home layout)",
-                      recent_timestamps.size(), kCrashWindowSec);
+                      recent.size(), kCrashRestartWindowSec);
         clear_crash_marker(marker_path);
         get_runtime_config()->crash_loop_safe_mode = true;
         return true;
     }
-    // Write filtered timestamps plus current restart
+    // Starts from earlier boots and stale lines are dropped here; only this
+    // boot's recent starts plus the current one are kept.
     std::ofstream out(marker_path, std::ios::trunc);
-    for (auto ts : recent_timestamps) {
-        out << ts << "\n";
+    for (const auto& start : recent) {
+        out << start.boot_id << ' ' << start.since_boot << '\n';
     }
-    out << now_epoch << "\n";
+    out << boot_id << ' ' << now_since_boot << '\n';
     return false;
 }
+
+namespace {
+
+/// Whole seconds since this boot, counting time spent suspended where the
+/// kernel offers it.
+long long seconds_since_boot() {
+    timespec ts{};
+#ifdef CLOCK_BOOTTIME
+    if (clock_gettime(CLOCK_BOOTTIME, &ts) == 0) {
+        return static_cast<long long>(ts.tv_sec);
+    }
+#endif
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return static_cast<long long>(ts.tv_sec);
+}
+
+} // namespace
 
 void crash_loop_detected_and_record() {
     if (get_runtime_config()->is_test_mode()) {
         return;
     }
-    const auto now_epoch = std::chrono::duration_cast<std::chrono::seconds>(
-                               std::chrono::system_clock::now().time_since_epoch())
-                               .count();
-    record_start_and_check_crash_loop(crash_marker_path(), now_epoch);
+    // Without a boot id a start cannot be told apart from one in an earlier
+    // boot, so none is recorded and every start runs normally.
+    const std::string boot_id = crash_record::record_boot_id(crash_record::boot_id_line());
+    if (boot_id.empty()) {
+        spdlog::debug("[Application] No kernel boot id; crash-loop detection is off");
+        return;
+    }
+    record_start_and_check_crash_loop(crash_marker_path(), boot_id, seconds_since_boot());
 }
 
 void promote_surviving_gpu_guards() {
