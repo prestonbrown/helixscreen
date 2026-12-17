@@ -120,8 +120,9 @@ endless spool is off, so an edit there is refused until it is on; v4 stores it e
 **Tool Map editor.** `apply_tool_mapping_batch()` sends the whole draft as one
 `MMU_TTG_MAP MAP=<csv> QUIET=1` (one gate per tool; Happy Hare has as many tools as gates),
 and `apply_endless_spool_batch()` one `MMU_ENDLESS_SPOOL QUIET=1 GROUPS=<csv>`.
-`tool_map_defaults()` reads `default_ttg_map` and `default_endless_spool_groups` from the
-`mmu_parameters` config, falling back to identity and one group per gate when a list is
+`tool_map_defaults()` reads the configured map and groups: `tool_to_gate_map` and
+`endless_spool_groups` in v3's `[mmu]`, `default_ttg_map` and `default_endless_spool_groups`
+in v4's `[mmu_parameters]`. It falls back to identity and one group per gate when a list is
 missing or the wrong length (see
 [the editor](FILAMENT_MANAGEMENT.md#the-tool-map-editor-ui_ams_tool_map_overlay)).
 
