@@ -121,18 +121,17 @@ void MoonrakerAPI::set_fan_speed(const std::string& fan, double speed, SuccessCa
 
 void MoonrakerAPI::get_sensors(SensorsCallback on_success, ErrorCallback on_error) {
     client_.send_jsonrpc(
-        "server.sensors.list", json::object(),
+        "server.sensors.list", helix::json_util::ObjectBuilder().build(),
         [on_success](const json& response) {
             std::vector<helix::SensorInfo> sensors;
             nlohmann::json initial_values;
 
             const json* sensors_json = helix::json_util::find_path(response, "result", "sensors");
             if (sensors_json && sensors_json->is_object()) {
-                for (auto it = sensors_json->begin(); it != sensors_json->end(); ++it) {
-                    const std::string& sensor_id = it.key();
-                    const auto& sensor_data = it.value();
+                helix::json_util::for_each_member(*sensors_json, [&](const std::string& sensor_id,
+                                                                     const json& sensor_data) {
                     if (!sensor_data.is_object())
-                        continue;
+                        return;
 
                     helix::SensorInfo info;
                     info.id = sensor_id;
@@ -143,13 +142,13 @@ void MoonrakerAPI::get_sensors(SensorsCallback on_success, ErrorCallback on_erro
                     // Extract value keys and initial values from the "values" object
                     if (const json* values = helix::json_util::find_object(sensor_data, "values")) {
                         nlohmann::json sensor_values;
-                        for (auto vit = values->begin(); vit != values->end(); ++vit) {
-                            info.value_keys.push_back(vit.key());
-                            if (auto value =
-                                    helix::json_util::read_field<double>(vit.value(), "value")) {
-                                sensor_values[vit.key()] = *value;
+                        helix::json_util::for_each_member(*values, [&](const std::string& key,
+                                                                       const json& entry) {
+                            info.value_keys.push_back(key);
+                            if (auto value = helix::json_util::read_field<double>(entry, "value")) {
+                                sensor_values[key] = *value;
                             }
-                        }
+                        });
                         if (!sensor_values.empty()) {
                             initial_values[sensor_id] = std::move(sensor_values);
                         }
@@ -158,7 +157,7 @@ void MoonrakerAPI::get_sensors(SensorsCallback on_success, ErrorCallback on_erro
                     if (!info.id.empty()) {
                         sensors.push_back(std::move(info));
                     }
-                }
+                });
             }
 
             spdlog::info("[Moonraker API] Found {} sensors", sensors.size());
@@ -345,7 +344,7 @@ void MoonrakerAPI::execute_gcode(const std::string& gcode, SuccessCallback on_su
         if (!silent) {
             state_.app_command_episode().note_untracked_send();
         }
-        json queued_params = {{"script", gcode}};
+        const json queued_params = helix::json_util::ObjectBuilder().add("script", gcode).build();
         // "Sending", not "queuing": the command goes to Klipper NOW and Klipper runs
         // it when its gcode lock frees. HelixScreen holds no queue of its own, and
         // there is nothing here to drain later. The old wording read as though one
@@ -370,7 +369,7 @@ void MoonrakerAPI::execute_gcode(const std::string& gcode, SuccessCallback on_su
         return;
     }
 
-    json params = {{"script", gcode}};
+    const json params = helix::json_util::ObjectBuilder().add("script", gcode).build();
 
     spdlog::trace("[Moonraker API] Executing G-code: {}", gcode);
 
@@ -486,7 +485,7 @@ void MoonrakerAPI::emergency_stop(SuccessCallback on_success, ErrorCallback on_e
     spdlog::warn("[Moonraker API] Emergency stop requested!");
 
     client_.send_jsonrpc(
-        "printer.emergency_stop", json::object(),
+        "printer.emergency_stop", helix::json_util::ObjectBuilder().build(),
         [on_success](json) {
             spdlog::info("[Moonraker API] Emergency stop executed");
             on_success();
@@ -504,7 +503,7 @@ void MoonrakerAPI::restart_firmware(SuccessCallback on_success, ErrorCallback on
     spdlog::info("[Moonraker API] Restarting firmware");
 
     client_.send_jsonrpc(
-        "printer.firmware_restart", json::object(),
+        "printer.firmware_restart", helix::json_util::ObjectBuilder().build(),
         [on_success](json) {
             spdlog::info("[Moonraker API] Firmware restart initiated");
             on_success();
@@ -521,7 +520,7 @@ void MoonrakerAPI::restart_klipper(SuccessCallback on_success, ErrorCallback on_
     spdlog::info("[Moonraker API] Restarting Klipper");
 
     client_.send_jsonrpc(
-        "printer.restart", json::object(),
+        "printer.restart", helix::json_util::ObjectBuilder().build(),
         [on_success](json) {
             spdlog::info("[Moonraker API] Klipper restart initiated");
             on_success();
@@ -540,7 +539,8 @@ void MoonrakerAPI::restart_service(const std::string& service_name, SuccessCallb
                  service_name);
 
     client_.send_jsonrpc(
-        "machine.services.restart", json{{"service", service_name}},
+        "machine.services.restart",
+        helix::json_util::ObjectBuilder().add("service", service_name).build(),
         [on_success, service_name](json) {
             spdlog::info("[Moonraker API] Service '{}' restart initiated", service_name);
             on_success();
@@ -553,7 +553,7 @@ void MoonrakerAPI::restart_moonraker(SuccessCallback on_success, ErrorCallback o
     helix::moonraker_liveness::note_restart_requested("server.restart");
 
     client_.send_jsonrpc(
-        "server.restart", json::object(),
+        "server.restart", helix::json_util::ObjectBuilder().build(),
         [on_success](json) {
             spdlog::info("[Moonraker API] Moonraker restart initiated");
             if (on_success)
@@ -566,7 +566,7 @@ void MoonrakerAPI::machine_shutdown(SuccessCallback on_success, ErrorCallback on
     spdlog::info("[Moonraker API] Shutting down host machine");
 
     client_.send_jsonrpc(
-        "machine.shutdown", json::object(),
+        "machine.shutdown", helix::json_util::ObjectBuilder().build(),
         [on_success](json) {
             spdlog::info("[Moonraker API] Host shutdown initiated");
             if (on_success)
@@ -579,7 +579,7 @@ void MoonrakerAPI::machine_reboot(SuccessCallback on_success, ErrorCallback on_e
     spdlog::info("[Moonraker API] Rebooting host machine");
 
     client_.send_jsonrpc(
-        "machine.reboot", json::object(),
+        "machine.reboot", helix::json_util::ObjectBuilder().build(),
         [on_success](json) {
             spdlog::info("[Moonraker API] Host reboot initiated");
             if (on_success)

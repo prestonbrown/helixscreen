@@ -75,7 +75,7 @@ PrintHistoryJob helix::parse_history_job(const nlohmann::json& job_json) {
 
         // Parse all available thumbnails with dimensions
         if (const json* thumbnails = helix::json_util::find_array(meta, "thumbnails")) {
-            for (const auto& t : *thumbnails) {
+            helix::json_util::for_each_element(*thumbnails, [&job](const json& t) {
                 ThumbnailInfo info;
                 info.relative_path = helix::json_util::safe_string(t, "relative_path", "");
                 // safe_int also coerces the string-encoded dimensions some
@@ -85,7 +85,7 @@ PrintHistoryJob helix::parse_history_job(const nlohmann::json& job_json) {
                 if (!info.relative_path.empty()) {
                     job.thumbnails.push_back(info);
                 }
-            }
+            });
         }
 
         // UUID and file size for precise history matching
@@ -118,17 +118,17 @@ MoonrakerHistoryAPI::MoonrakerHistoryAPI(IMoonrakerClient& client) : client_(cli
 
 void MoonrakerHistoryAPI::get_history_list(int limit, int start, double since, double before,
                                            HistoryListCallback on_success, ErrorCallback on_error) {
-    json params = json::object();
-    params["limit"] = limit;
-    params["start"] = start;
+    helix::json_util::ObjectBuilder params_builder;
+    params_builder.add("limit", limit).add("start", start);
 
     // Only add time filters if non-zero
     if (since > 0) {
-        params["since"] = since;
+        params_builder.add("since", since);
     }
     if (before > 0) {
-        params["before"] = before;
+        params_builder.add("before", before);
     }
+    const json params = params_builder.build();
 
     spdlog::debug("[HistoryAPI] get_history_list(limit={}, start={}, since={}, before={})", limit,
                   start, since, before);
@@ -155,9 +155,9 @@ void MoonrakerHistoryAPI::get_history_list(int limit, int start, double since, d
                                                          "not enough memory for the history page");
                         return;
                     }
-                    for (const auto& job_json : *jobs_json) {
+                    helix::json_util::for_each_element(*jobs_json, [&jobs](const json& job_json) {
                         jobs.push_back(parse_history_job(job_json));
-                    }
+                    });
                 }
             }
 
@@ -176,7 +176,7 @@ void MoonrakerHistoryAPI::get_history_totals(HistoryTotalsCallback on_success,
     spdlog::debug("[HistoryAPI] get_history_totals()");
 
     client_.send_jsonrpc(
-        "server.history.totals", json::object(),
+        "server.history.totals", helix::json_util::ObjectBuilder().build(),
         [on_success](const json& response) {
             PrintHistoryTotals totals;
 
@@ -210,8 +210,7 @@ void MoonrakerHistoryAPI::get_history_totals(HistoryTotalsCallback on_success,
 
 void MoonrakerHistoryAPI::delete_history_job(const std::string& job_id, SuccessCallback on_success,
                                              ErrorCallback on_error) {
-    json params = json::object();
-    params["uid"] = job_id;
+    const json params = helix::json_util::ObjectBuilder().add("uid", job_id).build();
 
     spdlog::debug("[HistoryAPI] delete_history_job(uid={})", job_id);
 
