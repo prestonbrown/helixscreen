@@ -2316,10 +2316,6 @@ enum class EndlessSpoolEditability : int {
  */
 enum class EndlessSpoolRestriction : int {
     None = 0,
-    /// The write command cannot target a unit (Happy Hare's
-    /// `MMU_ENDLESS_SPOOL` has no `UNIT=` and acts on the selected unit), so it
-    /// is unsafe on a multi-unit rig.
-    MultiUnit,
     /// The firmware chooses the backup itself and exposes nothing to configure
     /// (Creality CFS auto-refill; stock zMod's `ANALOG_PRUTOK`; the AD5X
     /// plugin's type+colour match when backup is on).

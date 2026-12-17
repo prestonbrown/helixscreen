@@ -521,22 +521,20 @@ TEST_CASE("Happy Hare endless spool edits on a single unit send MMU_ENDLESS_SPOO
     }
 }
 
-TEST_CASE_METHOD(HhHelper, "Happy Hare endless spool is read-only on multi-unit",
+TEST_CASE_METHOD(HhHelper, "Happy Hare endless spool spans every unit's gates",
                  "[ams][happy_hare][endless_spool]") {
     helper.initialize_test_gates_multi({4, 4});
 
     auto caps = helper.get_endless_spool_capabilities();
-    CHECK(caps.available());
-    CHECK_FALSE(caps.editable());
-    CHECK_FALSE(caps.switchable);
-    CHECK(caps.restriction == helix::printer::EndlessSpoolRestriction::MultiUnit);
+    CHECK(caps.editable());
+    CHECK(caps.switchable);
 
-    // MMU_ENDLESS_SPOOL has no UNIT= param, so every edit is refused on multi-unit.
-    auto result = helper.set_endless_spool_backup(0, 1);
-    CHECK_FALSE(result.success());
-    CHECK(result.result == AmsResult::NOT_SUPPORTED);
-    CHECK_FALSE(helper.set_endless_spool_enabled(true).success());
-    CHECK(helper.captured_gcodes.empty());
+    // GROUPS= carries one id per gate of the whole machine, so a gate on the
+    // second unit joins a group on the first.
+    REQUIRE(helper.set_endless_spool_backup(5, 1).success());
+    CHECK(helper.has_gcode("MMU_ENDLESS_SPOOL QUIET=1 GROUPS=0,1,2,3,4,1,6,7"));
+    REQUIRE(helper.set_endless_spool_enabled(false).success());
+    CHECK(helper.has_gcode("MMU_ENDLESS_SPOOL ENABLE=0 QUIET=1"));
 }
 
 // Bypass: Happy Hare's selector sits on the bypass position and reports gate -2.

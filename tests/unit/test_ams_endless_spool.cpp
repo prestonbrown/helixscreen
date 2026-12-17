@@ -99,9 +99,9 @@ TEST_CASE("Every restriction reason yields display text", "[ams][endless_spool][
     // this function is the single translation point. A missing case here would
     // ship a blank explanation to the user.
     for (auto restriction :
-         {EndlessSpoolRestriction::MultiUnit, EndlessSpoolRestriction::FirmwareManaged,
-          EndlessSpoolRestriction::NotReady, EndlessSpoolRestriction::PluginMissing,
-          EndlessSpoolRestriction::PluginReadOnly}) {
+         {EndlessSpoolRestriction::FirmwareManaged, EndlessSpoolRestriction::NotReady,
+          EndlessSpoolRestriction::PluginMissing, EndlessSpoolRestriction::PluginReadOnly,
+          EndlessSpoolRestriction::GroupsFollowSlots}) {
         CHECK_FALSE(endless_spool_restriction_text(restriction).empty());
     }
     CHECK(endless_spool_restriction_text(EndlessSpoolRestriction::None).empty());
@@ -627,6 +627,10 @@ class AmsBackendHappyHareEndlessSpoolHelper : public AmsBackendHappyHare {
         system_info_.endless_spool_enabled = enabled;
     }
 
+    void set_v4(bool v4) {
+        HappyHareTestAccess::machine_layout(*this).v4 = v4;
+    }
+
     void add_second_unit() {
         AmsUnit unit;
         unit.unit_index = 1;
@@ -674,18 +678,13 @@ TEST_CASE("Happy Hare endless spool - group editing", "[ams][endless_spool][happ
         CHECK(caps.editability == EndlessSpoolEditability::Group);
     }
 
-    SECTION("multi-unit is read-only with the MultiUnit reason") {
+    SECTION("a second unit leaves the machine-wide groups editable") {
         helper.add_second_unit();
         auto caps = helper.get_endless_spool_capabilities();
 
-        CHECK(caps.available());
-        CHECK(caps.editability == EndlessSpoolEditability::ReadOnly);
-        CHECK(caps.restriction == EndlessSpoolRestriction::MultiUnit);
-
-        auto result = helper.set_endless_spool_backup(0, 2);
-        CHECK_FALSE(result);
-        CHECK(result.result == AmsResult::NOT_SUPPORTED);
-        CHECK(helper.captured_gcodes.empty());
+        CHECK(caps.editability == EndlessSpoolEditability::Group);
+        CHECK(caps.restriction == EndlessSpoolRestriction::None);
+        CHECK(caps.switchable);
     }
 
     SECTION("groups arrive as groups, and project to the same arrows as before") {
@@ -734,13 +733,23 @@ TEST_CASE("Happy Hare endless spool - group editing", "[ams][endless_spool][happ
         }
     }
 
-    SECTION("editing while endless spool is off is refused, not silently enabled") {
+    SECTION("v3 with endless spool off refuses the edit, since v3 drops GROUPS then") {
         helper.set_enabled(false);
 
         auto result = helper.set_endless_spool_backup(0, 2);
         CHECK_FALSE(result);
         CHECK(result.result == AmsResult::WRONG_STATE);
         CHECK(helper.captured_gcodes.empty());
+    }
+
+    SECTION("v4 with endless spool off stores GROUPS without switching it on") {
+        helper.set_v4(true);
+        helper.set_enabled(false);
+
+        auto result = helper.set_endless_spool_backup(0, 2);
+        CHECK(result.success());
+        REQUIRE(helper.captured_gcodes.size() == 1);
+        CHECK(helper.captured_gcodes[0] == "MMU_ENDLESS_SPOOL QUIET=1 GROUPS=2,1,2,3");
     }
 
     SECTION("reset keeps the firmware primitive, including its required ENABLE=1") {
@@ -994,7 +1003,7 @@ TEST_CASE("endless_spool_status turns capabilities into a status line",
             for (auto en : {EndlessSpoolEnabled::Unknown, EndlessSpoolEnabled::Off,
                             EndlessSpoolEnabled::On, EndlessSpoolEnabled::OnWithoutBackup}) {
                 for (auto restr :
-                     {EndlessSpoolRestriction::None, EndlessSpoolRestriction::MultiUnit,
+                     {EndlessSpoolRestriction::None, EndlessSpoolRestriction::GroupsFollowSlots,
                       EndlessSpoolRestriction::FirmwareManaged, EndlessSpoolRestriction::NotReady,
                       EndlessSpoolRestriction::PluginMissing,
                       EndlessSpoolRestriction::PluginReadOnly}) {

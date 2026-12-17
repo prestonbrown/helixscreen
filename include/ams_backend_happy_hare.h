@@ -328,9 +328,8 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     // Group-based and settable at RUNTIME - not a config-file read. `mmu.
     // endless_spool_groups` gives one group id per gate and `MMU_ENDLESS_SPOOL
     // GROUPS=<csv>` rewrites the whole array, so a write is a Group edit that
-    // can move other gates' relations. Editing is refused on a multi-unit rig
-    // because the G-code has no `UNIT=` and acts on the selected unit
-    // (Happy-Hare extras/mmu/mmu.py cmd_MMU_ENDLESS_SPOOL).
+    // can move other gates' relations. The array spans every unit's gates
+    // (mmu_machine.num_gates), so a multi-unit rig edits like one unit.
 
     /// @note Takes `mutex_`; callers must NOT hold it.
     [[nodiscard]] helix::printer::EndlessSpoolCapabilities
