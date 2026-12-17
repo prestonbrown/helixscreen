@@ -232,7 +232,6 @@ translations:
   A cooling fan stopped while its heater was on, so the firmware turned the heater off.: ヒーターがオンの間に冷却ファンが停止したため、ファームウェアがヒーターをオフにしました。
   A delta printer can't home X and Y without moving Z, so a print can't be resumed.: "デルタプリンターはZを動かさずにXとYをホーミングできないため、印刷を再開できません。"
   A different toolhead than the one asked for is on the carriage.: '指定とは別のツールヘッドがキャリッジにあります。'
-  'A disabled sensor is ignored, and the firmware remembers it.': '無効にしたセンサーは無視され、ファームウェアがその設定を記憶します。'
   ? 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
   : 'ドックまたはグラブのセンサーの値が正しくありません: ヘッドがドックに収まっていない、スイッチの汚れや故障、またはキャリッジがまだヘッドを保持しています。'
   A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.: 'チャンバー内の空気をフィルターに通すファン。チャンバー温度画面で操作できます。'
@@ -7283,3 +7282,6 @@ translations:
   RUNNING: "動作中"
   NOT AVAILABLE HERE: "この環境では利用不可"
   The plugin didn't say why.: "プラグインは理由を示していません。"
+  '• Amber: the reading disagrees with where the filament should be.': '• オレンジ色: 読み取り値がフィラメントの想定位置と一致しません。'
+  '• Disabled: ignored until switched back on, and the firmware remembers it.': '• 無効: 再び有効にするまで無視され、ファームウェアがその設定を記憶します。'
+  '• Homing: a homing move is seeking this sensor.': '• ホーミング: ホーミング動作がこのセンサーを探しています。'

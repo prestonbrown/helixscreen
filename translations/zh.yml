@@ -232,7 +232,6 @@ translations:
   A cooling fan stopped while its heater was on, so the firmware turned the heater off.: 加热器工作时其散热风扇停转，固件已关闭该加热器。
   A delta printer can't home X and Y without moving Z, so a print can't be resumed.: "Delta 打印机无法在不移动 Z 轴的情况下将 X 和 Y 轴归零，因此无法恢复打印。"
   A different toolhead than the one asked for is on the carriage.: '滑架上的工具头不是所请求的工具头。'
-  'A disabled sensor is ignored, and the firmware remembers it.': '已禁用的传感器会被忽略，固件会记住此设置。'
   ? 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
   : 停靠或抓取传感器读数错误：工具头未在停靠位就位、开关脏污或损坏，或滑车仍抓着一个工具头。
   A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.: '让腔体内空气经过滤网循环的风扇。在腔体温度界面控制。'
@@ -7283,3 +7282,6 @@ translations:
   RUNNING: "运行中"
   NOT AVAILABLE HERE: "此处不可用"
   The plugin didn't say why.: "插件未说明原因。"
+  '• Amber: the reading disagrees with where the filament should be.': '• 警告色：读数与耗材应在的位置不符。'
+  '• Disabled: ignored until switched back on, and the firmware remembers it.': '• 已禁用：在重新启用前将被忽略，固件会记住此设置。'
+  '• Homing: a homing move is seeking this sensor.': '• 归位：归位动作正在定位此传感器。'

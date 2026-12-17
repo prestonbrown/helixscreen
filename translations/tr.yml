@@ -230,7 +230,6 @@ translations:
   "A cooling fan stopped while its heater was on, so the firmware turned the heater off.": "Isıtıcı açıkken soğutma fanı durdu. Firmware güvenlik için ısıtıcıyı kapattı."
   "A delta printer can't home X and Y without moving Z, so a print can't be resumed.": "Delta tipi bir yazıcı Z eksenini hareket ettirmeden X ve Y eksenlerini referanslayamaz; bu nedenle baskı sürdürülemez."
   "A different toolhead than the one asked for is on the carriage.": "Taşıyıcıda istenenden farklı bir baskı kafası bulunuyor."
-  'A disabled sensor is ignored, and the firmware remembers it.': 'Devre dışı bir sensör yok sayılır ve bellenim bunu hatırlar.'
   ? "A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head."
   : "Park veya kavrama sensörü hatalı okuyor: kafa yuvasına tam oturmamış, anahtar kirli veya arızalı ya da taşıyıcı hâlâ bir kafayı tutuyor olabilir."
   "A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.": "Kabin havasını filtreden geçiren fan. Kabin sıcaklığı ekranından kontrol edebilirsiniz."
@@ -7219,3 +7218,6 @@ translations:
   "Z offset now": "Mevcut Z ofseti"
   "watch each strip, then judge": "her şeridi izleyin, ardından değerlendirin"
   "{} is no longer connected. A cycle already running continues on the dryer.": "{} artık bağlı değil. Başlatılmış kurutma döngüsü cihazda devam eder."
+  '• Amber: the reading disagrees with where the filament should be.': '• Kehribar: okuma, filamentin olması gereken yerle uyuşmuyor.'
+  '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Devre dışı: yeniden açılana kadar yok sayılır ve bellenim bunu hatırlar.'
+  '• Homing: a homing move is seeking this sensor.': '• Homing: bir homing hareketi bu sensörü arıyor.'

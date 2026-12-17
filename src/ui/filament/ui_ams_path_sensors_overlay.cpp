@@ -8,6 +8,7 @@
 
 #include "ui_ams_path_sensors_overlay.h"
 
+#include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
 
 #include "ams_lane_nouns.h"
@@ -63,12 +64,17 @@ std::string lane_label_for(const PathSensor& sensor) {
 
 } // namespace
 
-sensors::SensorRowView path_sensor_row(const PathSensor& sensor, bool is_conflict,
-                                       const std::string& lane_label) {
+std::string path_sensor_place(const PathSensor& sensor) {
+    return place_label(sensor, lane_label_for(sensor));
+}
+
+namespace {
+
+sensors::SensorRowView path_sensor_row(const PathSensor& sensor, bool is_conflict) {
     sensors::SensorRowView view;
     view.klipper_name = sensor.id;
     // Titled by place, which is how people think of a sensor; the firmware's name is the detail.
-    view.name = place_label(sensor, lane_label);
+    view.name = path_sensor_place(sensor);
     view.detail = sensor.id;
     switch (sensor.state) {
     case PathSensorState::Triggered:
@@ -94,11 +100,32 @@ sensors::SensorRowView path_sensor_row(const PathSensor& sensor, bool is_conflic
     return view;
 }
 
+} // namespace
+
+std::vector<sensors::SensorRowView> path_sensor_rows(const std::vector<PathSensor>& sensors,
+                                                     const std::string& conflict_id) {
+    std::vector<sensors::SensorRowView> views;
+    views.reserve(sensors.size());
+    for (const PathSensor& s : sensors) {
+        views.push_back(path_sensor_row(s, !conflict_id.empty() && s.id == conflict_id));
+    }
+    return views;
+}
+
+PathSensorCounts path_sensor_counts(const std::vector<PathSensor>& sensors) {
+    PathSensorCounts counts;
+    counts.total = sensors.size();
+    counts.disabled =
+        static_cast<size_t>(std::count_if(sensors.begin(), sensors.end(), [](const PathSensor& s) {
+            return s.state == PathSensorState::Disabled;
+        }));
+    return counts;
+}
+
 std::string path_sensors_summary(const std::vector<PathSensor>& sensors) {
-    const auto count = static_cast<unsigned long>(sensors.size());
-    const auto disabled = static_cast<unsigned long>(
-        std::count_if(sensors.begin(), sensors.end(),
-                      [](const PathSensor& s) { return s.state == PathSensorState::Disabled; }));
+    const PathSensorCounts counts = path_sensor_counts(sensors);
+    const auto count = static_cast<unsigned long>(counts.total);
+    const auto disabled = static_cast<unsigned long>(counts.disabled);
     char buf[96];
     std::snprintf(buf, sizeof(buf), tr_plural("%lu sensor", "%lu sensors", count), count);
     std::string out = buf;
@@ -134,12 +161,19 @@ AmsPathSensorsOverlay::~AmsPathSensorsOverlay() {
 
 void AmsPathSensorsOverlay::register_callbacks() {
     settings::SensorRows::register_row_callbacks();
+    // The (i) opens and closes what the readout shows.
+    register_xml_callbacks({{"on_ams_path_sensors_info_clicked", [](lv_event_t*) {
+                                 auto& self = get_ams_path_sensors_overlay();
+                                 lv_subject_set_int(&self.help_open_,
+                                                    lv_subject_get_int(&self.help_open_) ? 0 : 1);
+                             }}});
 }
 
 void AmsPathSensorsOverlay::init_subjects() {
     init_subjects_guarded([this]() {
         UI_MANAGED_SUBJECT_STRING(conflict_text_, conflict_text_buf_, "",
                                   "ams_path_sensors_conflict_text", subjects_);
+        UI_MANAGED_SUBJECT_INT(help_open_, 0, "ams_path_sensors_help_open", subjects_);
         rows_ = std::make_unique<Rows>(kRowsSlug, subjects_);
     });
 }
@@ -154,6 +188,7 @@ lv_obj_t* AmsPathSensorsOverlay::create(lv_obj_t* parent) {
 void AmsPathSensorsOverlay::on_activate() {
     OverlayBase::on_activate();
     ensure_subjects();
+    lv_subject_set_int(&help_open_, 0);
     version_observer_ = observe<int>(
         AmsState::instance().get_path_sensors_version_subject(), this,
         [](AmsPathSensorsOverlay* self, int) { self->refresh(); },
@@ -175,15 +210,11 @@ void AmsPathSensorsOverlay::refresh() {
         conflict = &ams.path_truth_route()[static_cast<size_t>(truth.conflict_sensor)];
     }
 
-    std::vector<sensors::SensorRowView> views;
-    for (const PathSensor& s : ams.path_sensors()) {
-        views.push_back(path_sensor_row(s, conflict && conflict->id == s.id, lane_label_for(s)));
-    }
-    rows_->fill(views);
+    rows_->fill(path_sensor_rows(ams.path_sensors(), conflict ? conflict->id : std::string()));
 
     std::string text;
     if (conflict) {
-        const std::string where = place_label(*conflict, lane_label_for(*conflict));
+        const std::string where = path_sensor_place(*conflict);
         char buf[192];
         std::snprintf(buf, sizeof(buf),
                       truth.conflict == PathConflict::TrackedPastEmpty

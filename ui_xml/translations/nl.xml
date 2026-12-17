@@ -205,7 +205,6 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." nl="Een koelventilator stopte terwijl de verwarming aan stond, dus de firmware heeft de verwarming uitgeschakeld."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." nl="Een deltaprinter kan X en Y niet homen zonder Z te bewegen, dus een print kan niet worden hervat."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." nl="Er zit een andere printkop op de wagen dan gevraagd."/>
-  <translation tag="A disabled sensor is ignored, and the firmware remembers it." nl="Een uitgeschakelde sensor wordt genegeerd, en de firmware onthoudt dat."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." nl="Een dock- of grijpsensor leest verkeerd: een kop zit niet goed in zijn dock, een vuile of defecte schakelaar, of de wagen houdt nog een kop vast."/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." nl="Een ventilator die de lucht in de behuizing door een filter trekt. Bedien hem op het scherm kamertemperatuur."/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." nl="Een paar minuten, bijna alles opwarmen. Je hoeft niets op het oog te beoordelen."/>
@@ -7008,4 +7007,7 @@
   <translation tag="{}:{:02} elapsed" nl="{}:{:02} verstreken"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" nl="{}×{} punten · opgeslagen als &quot;{}&quot;"/>
   <translation tag="~{:.1f} Hz / turn" nl="~{:.1f} Hz / slag"/>
+  <translation tag="• Amber: the reading disagrees with where the filament should be." nl="• Amber: de meting klopt niet met waar het filament zou moeten zijn."/>
+  <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." nl="• Uitgeschakeld: genegeerd tot hij weer aan staat, en de firmware onthoudt dat."/>
+  <translation tag="• Homing: a homing move is seeking this sensor." nl="• Homing: een homing-beweging zoekt deze sensor."/>
 </translations>

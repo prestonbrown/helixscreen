@@ -205,7 +205,6 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." ja="ヒーターがオンの間に冷却ファンが停止したため、ファームウェアがヒーターをオフにしました。"/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." ja="デルタプリンターはZを動かさずにXとYをホーミングできないため、印刷を再開できません。"/>
   <translation tag="A different toolhead than the one asked for is on the carriage." ja="指定とは別のツールヘッドがキャリッジにあります。"/>
-  <translation tag="A disabled sensor is ignored, and the firmware remembers it." ja="無効にしたセンサーは無視され、ファームウェアがその設定を記憶します。"/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." ja="ドックまたはグラブのセンサーの値が正しくありません: ヘッドがドックに収まっていない、スイッチの汚れや故障、またはキャリッジがまだヘッドを保持しています。"/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." ja="チャンバー内の空気をフィルターに通すファン。チャンバー温度画面で操作できます。"/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." ja="数分かかりますが、そのほとんどは加熱です。目視での判断は不要です。"/>
@@ -7008,4 +7007,7 @@
   <translation tag="{}:{:02} elapsed" ja="経過 {}:{:02}"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" ja="{}×{} 点 · 「{}」として保存"/>
   <translation tag="~{:.1f} Hz / turn" ja="約{:.1f} Hz / 回転"/>
+  <translation tag="• Amber: the reading disagrees with where the filament should be." ja="• オレンジ色: 読み取り値がフィラメントの想定位置と一致しません。"/>
+  <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ja="• 無効: 再び有効にするまで無視され、ファームウェアがその設定を記憶します。"/>
+  <translation tag="• Homing: a homing move is seeking this sensor." ja="• ホーミング: ホーミング動作がこのセンサーを探しています。"/>
 </translations>

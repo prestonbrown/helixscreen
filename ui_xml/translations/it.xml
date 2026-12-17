@@ -205,7 +205,6 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." it="Una ventola di raffreddamento si è fermata mentre il suo riscaldatore era acceso, quindi il firmware ha spento il riscaldatore."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." it="Una stampante delta non può eseguire l&apos;homing di X e Y senza muovere Z, quindi una stampa non può essere ripresa."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." it="Sul carrello c&apos;è una testina diversa da quella richiesta."/>
-  <translation tag="A disabled sensor is ignored, and the firmware remembers it." it="Un sensore disattivato viene ignorato e il firmware lo ricorda."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." it="Un sensore di aggancio o di presa legge un valore errato: una testina non inserita nel suo dock, un interruttore sporco o guasto, oppure il carrello tiene ancora una testina."/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." it="Una ventola che fa passare l&apos;aria della camera attraverso un filtro. Controllala nella schermata della temperatura camera."/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." it="Pochi minuti, quasi tutti di riscaldamento. Non giudichi nulla a occhio."/>
@@ -7008,4 +7007,7 @@
   <translation tag="{}:{:02} elapsed" it="{}:{:02} trascorso"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" it="{}×{} punti · salvato come «{}»"/>
   <translation tag="~{:.1f} Hz / turn" it="~{:.1f} Hz / giro"/>
+  <translation tag="• Amber: the reading disagrees with where the filament should be." it="• Ambra: la lettura non corrisponde a dove dovrebbe trovarsi il filamento."/>
+  <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." it="• Disattivato: ignorato finché non viene riattivato, e il firmware lo ricorda."/>
+  <translation tag="• Homing: a homing move is seeking this sensor." it="• Homing: un movimento di homing sta cercando questo sensore."/>
 </translations>

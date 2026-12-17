@@ -205,7 +205,6 @@
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." pt="Uma ventoinha de resfriamento parou com o aquecedor ligado, então o firmware desligou o aquecedor."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." pt="Uma impressora delta não consegue fazer home de X e Y sem mover Z, então uma impressão não pode ser retomada."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." pt="Há no carro um cabeçote diferente do solicitado."/>
-  <translation tag="A disabled sensor is ignored, and the firmware remembers it." pt="Um sensor desativado é ignorado, e o firmware se lembra disso."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." pt="Um sensor de doca ou de captura lê errado: um cabeçote que não está assentado na doca, uma chave suja ou com defeito, ou o carro ainda segurando um cabeçote."/>
   <translation tag="A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen." pt="Uma ventoinha que puxa o ar da câmara por um filtro. Controle-a na tela de temperatura da câmara."/>
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." pt="Alguns minutos, quase todo aquecendo. Você não julga nada a olho."/>
@@ -7008,4 +7007,7 @@
   <translation tag="{}:{:02} elapsed" pt="{}:{:02} decorrido"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" pt="{}×{} pontos · salvo como &quot;{}&quot;"/>
   <translation tag="~{:.1f} Hz / turn" pt="~{:.1f} Hz / volta"/>
+  <translation tag="• Amber: the reading disagrees with where the filament should be." pt="• Âmbar: a leitura não corresponde a onde o filamento deveria estar."/>
+  <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." pt="• Desativado: ignorado até ser religado, e o firmware se lembra disso."/>
+  <translation tag="• Homing: a homing move is seeking this sensor." pt="• Homing: um movimento de homing está procurando este sensor."/>
 </translations>

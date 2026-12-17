@@ -227,7 +227,6 @@ translations:
   A cooling fan stopped while its heater was on, so the firmware turned the heater off.: Een koelventilator stopte terwijl de verwarming aan stond, dus de firmware heeft de verwarming uitgeschakeld.
   A delta printer can't home X and Y without moving Z, so a print can't be resumed.: Een deltaprinter kan X en Y niet homen zonder Z te bewegen, dus een print kan niet worden hervat.
   A different toolhead than the one asked for is on the carriage.: Er zit een andere printkop op de wagen dan gevraagd.
-  'A disabled sensor is ignored, and the firmware remembers it.': 'Een uitgeschakelde sensor wordt genegeerd, en de firmware onthoudt dat.'
   ? 'A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head.'
   : 'Een dock- of grijpsensor leest verkeerd: een kop zit niet goed in zijn dock, een vuile of defecte schakelaar, of de wagen houdt nog een kop vast.'
   A fan that pulls the enclosure air through a filter. Control it on the chamber temperature screen.: Een ventilator die de lucht in de behuizing door een filter trekt. Bedien hem op het scherm kamertemperatuur.
@@ -7381,3 +7380,6 @@ translations:
   RUNNING: BEZIG
   NOT AVAILABLE HERE: HIER NIET BESCHIKBAAR
   The plugin didn't say why.: De plug-in gaf geen reden.
+  '• Amber: the reading disagrees with where the filament should be.': '• Amber: de meting klopt niet met waar het filament zou moeten zijn.'
+  '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Uitgeschakeld: genegeerd tot hij weer aan staat, en de firmware onthoudt dat.'
+  '• Homing: a homing move is seeking this sensor.': '• Homing: een homing-beweging zoekt deze sensor.'

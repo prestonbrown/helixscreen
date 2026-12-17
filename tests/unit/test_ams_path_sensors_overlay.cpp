@@ -31,39 +31,90 @@ PathSensor make(const char* id, PathSensorPlace place, PathSensorState state, in
 
 } // namespace
 
-TEST_CASE_METHOD(HelixTestFixture, "Path sensors readout: a row says what its sensor reads",
+TEST_CASE_METHOD(HelixTestFixture,
+                 "Path sensors readout: one row per sensor, in order, titled by place",
+                 "[ams][path-sensors][ui]") {
+    const std::vector<PathSensor> all = {
+        make("mmu_entry_1", PathSensorPlace::LaneEntry, PathSensorState::Triggered, 1),
+        make("mmu_exit_1", PathSensorPlace::LaneExit, PathSensorState::Triggered, 1),
+        make("mmu_entry_2", PathSensorPlace::LaneEntry, PathSensorState::Empty, 2),
+        make("toolhead", PathSensorPlace::Toolhead, PathSensorState::Empty),
+    };
+    const auto rows = helix::ui::path_sensor_rows(all, "");
+    REQUIRE(rows.size() == all.size());
+    std::vector<std::string> titles;
+    for (size_t i = 0; i < rows.size(); ++i) {
+        // The row edits its own sensor, titled by its place, with the firmware's name beneath.
+        CHECK(rows[i].klipper_name == all[i].id);
+        CHECK(rows[i].name == helix::ui::path_sensor_place(all[i]));
+        CHECK(rows[i].detail == all[i].id);
+        titles.push_back(rows[i].name);
+    }
+    // A lane's entry and exit, and two lanes' entries, are told apart.
+    CHECK(titles[0] != titles[1]);
+    CHECK(titles[0] != titles[2]);
+    // A shared sensor's place says nothing of a lane.
+    PathSensor head = all[3];
+    head.slot = 3;
+    head.place = PathSensorPlace::Toolhead;
+    CHECK(helix::ui::path_sensor_place(head) == helix::ui::path_sensor_place(all[3]));
+}
+
+TEST_CASE_METHOD(HelixTestFixture, "Path sensors readout: a row's state follows its reading",
+                 "[ams][path-sensors][ui]") {
+    const auto state_of = [](PathSensorState st, bool homing = false) {
+        PathSensor s = make("toolhead", PathSensorPlace::Toolhead, st);
+        s.homing_target = homing;
+        return helix::ui::path_sensor_rows({s}, "")[0].state;
+    };
+    const std::string filament = state_of(PathSensorState::Triggered);
+    const std::string empty = state_of(PathSensorState::Empty);
+    const std::string disabled = state_of(PathSensorState::Disabled);
+    CHECK_FALSE(filament.empty());
+    CHECK_FALSE(empty.empty());
+    CHECK_FALSE(disabled.empty());
+    CHECK(filament != empty);
+    CHECK(filament != disabled);
+    CHECK(empty != disabled);
+    // Unknown shows no state; a homing move's target says so over its reading.
+    CHECK(state_of(PathSensorState::Unknown).empty());
+    const std::string homing = state_of(PathSensorState::Empty, true);
+    CHECK_FALSE(homing.empty());
+    CHECK(homing != empty);
+    CHECK(homing != filament);
+}
+
+TEST_CASE_METHOD(HelixTestFixture,
+                 "Path sensors readout: only the conflicting sensor is drawn as a warning",
+                 "[ams][path-sensors][ui]") {
+    const std::vector<PathSensor> all = {
+        make("extruder", PathSensorPlace::ExtruderEntry, PathSensorState::Triggered),
+        make("toolhead", PathSensorPlace::Toolhead, PathSensorState::Empty),
+    };
+    const auto rows = helix::ui::path_sensor_rows(all, "toolhead");
+    CHECK_FALSE(rows[0].alert);
+    CHECK(rows[1].alert);
+    for (const auto& row : helix::ui::path_sensor_rows(all, "")) {
+        CHECK_FALSE(row.alert);
+    }
+}
+
+TEST_CASE_METHOD(HelixTestFixture,
+                 "Path sensors readout: a switch only where the firmware can turn the sensor off",
                  "[ams][path-sensors][ui]") {
     PathSensor exit = make("mmu_exit_1", PathSensorPlace::LaneExit, PathSensorState::Empty, 1);
     exit.can_toggle = true;
+    auto row = helix::ui::path_sensor_rows({exit}, "")[0];
+    CHECK(row.toggle == RowToggle::Enabled);
+    CHECK(row.toggle_value);
 
-    SECTION("a switchable sensor's toggle shows it enabled") {
-        const auto row = helix::ui::path_sensor_row(exit, false, "Gate 2");
-        CHECK(row.klipper_name == "mmu_exit_1");
-        CHECK(row.name == "Gate 2 exit");
-        CHECK(row.detail == "mmu_exit_1");
-        CHECK(row.state == "Empty");
-        CHECK_FALSE(row.alert);
-        CHECK(row.toggle == RowToggle::Enabled);
-        CHECK(row.toggle_value);
-    }
-    SECTION("disabled: the toggle is off") {
-        exit.state = PathSensorState::Disabled;
-        const auto row = helix::ui::path_sensor_row(exit, false, "Gate 2");
-        CHECK(row.state == "Disabled");
-        CHECK_FALSE(row.toggle_value);
-    }
-    SECTION("the conflicting sensor is drawn in the warning style") {
-        CHECK(helix::ui::path_sensor_row(exit, true, "Gate 2").alert);
-    }
-    SECTION("a read-only sensor has no switch") {
-        exit.can_toggle = false;
-        CHECK(helix::ui::path_sensor_row(exit, false, "Gate 2").toggle == RowToggle::None);
-    }
-    SECTION("a homing move's target says so") {
-        PathSensor head = make("toolhead", PathSensorPlace::Toolhead, PathSensorState::Empty);
-        head.homing_target = true;
-        CHECK(helix::ui::path_sensor_row(head, false, "").state == "Homing");
-    }
+    exit.state = PathSensorState::Disabled;
+    row = helix::ui::path_sensor_rows({exit}, "")[0];
+    CHECK(row.toggle == RowToggle::Enabled);
+    CHECK_FALSE(row.toggle_value);
+
+    exit.can_toggle = false;
+    CHECK(helix::ui::path_sensor_rows({exit}, "")[0].toggle == RowToggle::None);
 }
 
 TEST_CASE_METHOD(HelixTestFixture,
@@ -74,7 +125,16 @@ TEST_CASE_METHOD(HelixTestFixture,
         make("extruder", PathSensorPlace::ExtruderEntry, PathSensorState::Disabled),
         make("toolhead", PathSensorPlace::Toolhead, PathSensorState::Empty),
     };
-    CHECK(helix::ui::path_sensors_summary(all) == "3 sensors · 1 disabled");
-    all.resize(1);
-    CHECK(helix::ui::path_sensors_summary(all) == "1 sensor");
+    auto counts = helix::ui::path_sensor_counts(all);
+    CHECK(counts.total == 3);
+    CHECK(counts.disabled == 1);
+    const std::string with_disabled = helix::ui::path_sensors_summary(all);
+
+    all[1].state = PathSensorState::Triggered;
+    counts = helix::ui::path_sensor_counts(all);
+    CHECK(counts.total == 3);
+    CHECK(counts.disabled == 0);
+    // The disabled count shows only while a sensor is disabled.
+    CHECK(helix::ui::path_sensors_summary(all) != with_disabled);
+    CHECK(with_disabled.find(helix::ui::path_sensors_summary(all)) == 0);
 }
