@@ -19,6 +19,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl.h"
 #include "theme_manager.h"
+#include "ui/ams_drawing_utils.h"
 
 #include <spdlog/spdlog.h>
 
@@ -310,12 +311,18 @@ void AmsToolMapOverlay::rebuild_grid() {
             apply_swatch_color(swatch, fed->color_rgb, fed->multi_color_hexes,
                                swatch_finish(fed->finish), fed->translucent);
             if (badge_label) {
+                // A ghost's swatch is drawn at kGhostOpa over the cell, so its badge
+                // contrasts with that blend, not the full filament color.
+                const lv_color_t fill = lv_color_hex(fed->color_rgb);
+                const lv_color_t under =
+                    ghost ? lv_color_mix(fill, theme_manager_get_color("elevated_bg"),
+                                         ams_draw::kGhostOpa)
+                          : fill;
                 // DECLARATIVE_OK: contrast against this cell's own filament color.
-                lv_obj_set_style_text_color(
-                    badge_label,
-                    theme_manager_get_contrast_adjusted_text(theme_manager_get_color("text"),
-                                                             lv_color_hex(fed->color_rgb)),
-                    0);
+                lv_obj_set_style_text_color(badge_label,
+                                            theme_manager_get_contrast_adjusted_text(
+                                                theme_manager_get_color("text"), under),
+                                            0);
             }
         } else if (swatch) {
             clear_swatch_color(swatch);

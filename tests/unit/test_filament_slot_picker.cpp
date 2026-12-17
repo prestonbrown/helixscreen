@@ -13,6 +13,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "core/update_queue.h"
+#include "theme_manager.h"
 #include "ui/ams_drawing_utils.h"
 
 #include <optional>
@@ -129,9 +130,11 @@ TEST_CASE_METHOD(SlotPickerFixture,
           LV_OPA_COVER);
     CHECK(lv_obj_get_style_opa(ghost, LV_PART_MAIN) == LV_OPA_COVER);
     CHECK(lv_obj_get_style_opa(empty, LV_PART_MAIN) == LV_OPA_COVER);
-    // An empty bay is an unfilled outline.
-    CHECK(lv_obj_get_style_bg_opa(lv_obj_find_by_name(empty, "empty_ring"), LV_PART_MAIN) ==
-          LV_OPA_TRANSP);
+    // An empty bay is a plain unfilled outline, as in the slot view: not a warning.
+    lv_obj_t* ring = lv_obj_find_by_name(empty, "empty_ring");
+    CHECK(lv_obj_get_style_bg_opa(ring, LV_PART_MAIN) == LV_OPA_TRANSP);
+    CHECK_FALSE(lv_color_eq(lv_obj_get_style_border_color(ring, LV_PART_MAIN),
+                            theme_manager_get_color("warning")));
 }
 
 TEST_CASE_METHOD(SlotPickerFixture, "The slot picker lists rows in the order given, with reasons",

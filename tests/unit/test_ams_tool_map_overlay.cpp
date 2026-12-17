@@ -170,6 +170,9 @@ TEST_CASE_METHOD(ToolMapOverlayFixture,
         CHECK(lv_obj_get_style_text_opa(caption_of(3), LV_PART_MAIN) == ams_draw::kGhostOpa);
         CHECK(caption_text(3) == backend->get_slot_info(3).material);
         CHECK_FALSE(helix::ui::swatch_paint_colors(swatch_of(3)).empty());
+        // The badge over a ghost stays readable: only the spool is dimmed.
+        CHECK(lv_obj_get_style_opa_recursive(lv_obj_find_by_name(cell(3), "cell_badge"),
+                                             LV_PART_MAIN) == LV_OPA_COVER);
     }
 
     SECTION("an empty gate reads Empty, unfilled") {
@@ -177,6 +180,9 @@ TEST_CASE_METHOD(ToolMapOverlayFixture,
         CHECK(caption_text(2).rfind("Em", 0) == 0);
         CHECK(helix::ui::swatch_paint_colors(swatch_of(2)).empty());
         CHECK(lv_obj_get_style_opa(swatch_of(2), LV_PART_MAIN) == LV_OPA_COVER);
+        // An empty bay draws the shared empty outline, heavier than a loaded swatch's edge.
+        CHECK(lv_obj_get_style_border_width(swatch_of(2), LV_PART_MAIN) >
+              lv_obj_get_style_border_width(swatch_of(0), LV_PART_MAIN));
     }
 
     SECTION("a loaded gate is at full strength") {

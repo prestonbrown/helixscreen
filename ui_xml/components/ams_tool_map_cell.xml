@@ -34,14 +34,20 @@
                 width="100%" text="$title" style_text_align="center" long_mode="clip" clickable="false"
                 event_bubble="true"/>
     <!-- The lane look every AMS view shares: a ghost (user_1) dims the spool its
-         bay remembers, an empty bay (user_2) shows only a faint outline. -->
-    <swatch_paint name="cell_swatch"
-                  width="100%" flex_grow="1" style_radius="#border_radius_small" style_border_width="1"
-                  style_border_color="#text_muted" style_border_opa="60" clickable="false" event_bubble="true">
-      <style name="styles.ghosted_graphic" selector="user_1"/>
-      <style name="styles.swatch_empty" selector="user_2"/>
+         bay remembers, an empty bay (user_2) shows only a faint outline. The
+         badge sits beside the swatch, not in it, so a ghost's dimming leaves
+         the badge at full strength. -->
+    <lv_obj name="cell_swatch_box"
+            width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
+            clickable="false" event_bubble="true">
+      <swatch_paint name="cell_swatch"
+                    width="100%" height="100%" style_radius="#border_radius_small" style_border_width="1"
+                    style_border_color="#text_muted" style_border_opa="60" clickable="false" event_bubble="true">
+        <style name="styles.ghosted_graphic" selector="user_1"/>
+        <style name="styles.swatch_empty" selector="user_2"/>
+      </swatch_paint>
       <text_body name="cell_badge" text="$badge" align="center" clickable="false" event_bubble="true"/>
-    </swatch_paint>
+    </lv_obj>
     <text_small name="cell_caption"
                 width="100%" text="$caption" style_text_align="center" style_text_color="#text_muted" long_mode="dots"
                 clickable="false" event_bubble="true">
