@@ -5,6 +5,7 @@
 
 #include "ui_ams_edit_overlay.h"
 #include "ui_ams_lane_pull_out_modal.h"
+#include "ui_ams_pause_countdown.h"
 #include "ui_ams_sidebar.h"
 #include "ui_ams_statistics_watch.h"
 #include "ui_animations_pref.h"
@@ -671,8 +672,12 @@ void HelixTestFixture::reset_all(bool case_start) {
     if (case_start) {
         helix::AmsState::instance().deinit_subjects();
     }
-    // The pause countdown and counter pill the AMS and print screens bind.
-    helix::ui::ams_statistics_watch_init_subjects();
+    // The pause countdown the AMS and print screens bind, and the toast's memory of
+    // what it has seen, which starts each case empty.
+    helix::ui::ams_pause_countdown_init_subjects();
+#if HELIX_HAS_AMS_STATISTICS
+    helix::ui::ams_statistics_watch_start();
+#endif
     restart_printer_state_observers();
     // XML binds an empty subject attribute to this; a fixture that tore the XML
     // subjects down would leave every such binding refused.

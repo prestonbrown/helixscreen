@@ -280,9 +280,9 @@
         <!-- Lifetime statistics and maintenance counters, for a system that keeps them -->
         <setting_action_row name="row_ams_statistics"
                             label="Statistics" icon="chart_line" description="Swaps, slot health and service counters"
-                            callback="on_ams_statistics_clicked" badge="ams_counters_over_text"
-                            badge_count="ams_counters_over" badge_variant="danger">
-          <bind_flag_if_eq subject="ams_statistics_available" flag="hidden" ref_value="0"/>
+                            callback="on_ams_statistics_clicked" badge="ams_device_ops_counters_over_text"
+                            badge_count="ams_device_ops_counters_over" badge_variant="danger">
+          <bind_flag_if_eq subject="ams_device_ops_has_statistics" flag="hidden" ref_value="0"/>
         </setting_action_row>
       </ui_card>
       <!-- ================================================================== -->

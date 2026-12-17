@@ -20,6 +20,9 @@
 #endif
 #if HELIX_HAS_AMS_STATISTICS
 #include "ui_ams_statistics_overlay.h"
+
+#include "ams_statistics_source.h"
+#include "ams_statistics_view.h"
 #endif
 #include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
@@ -111,6 +114,12 @@ void AmsDeviceOperationsOverlay::init_subjects() {
         // update_from_backend().
         UI_MANAGED_SUBJECT_INT(can_edit_tool_map_subject_, 0, "ams_device_ops_can_edit_tool_map",
                                subjects_);
+        UI_MANAGED_SUBJECT_INT(has_statistics_subject_, 0, "ams_device_ops_has_statistics",
+                               subjects_);
+        UI_MANAGED_SUBJECT_INT(counters_over_subject_, 0, "ams_device_ops_counters_over",
+                               subjects_);
+        UI_MANAGED_SUBJECT_STRING(counters_over_text_subject_, counters_over_text_buf_, "",
+                                  "ams_device_ops_counters_over_text", subjects_);
         UI_MANAGED_SUBJECT_INT(can_abort_subject_, 0, "ams_device_ops_can_abort", subjects_);
         UI_MANAGED_SUBJECT_INT(can_home_subject_, 0, "ams_device_ops_can_home", subjects_);
         UI_MANAGED_SUBJECT_INT(can_recover_subject_, 0, "ams_device_ops_can_recover", subjects_);
@@ -403,7 +412,10 @@ lv_obj_t* AmsDeviceOperationsOverlay::create(lv_obj_t* parent) {
         AmsState::instance().get_subjects_lifetime());
     revision_observer_ = observe<int>(
         AmsState::instance().get_ams_data_revision_subject(), this,
-        [](AmsDeviceOperationsOverlay* self, int) { self->update_recovery_available(); },
+        [](AmsDeviceOperationsOverlay* self, int) {
+            self->update_recovery_available();
+            self->update_statistics_row();
+        },
         AmsState::instance().get_subjects_lifetime());
     path_sensors_observer_ = observe<int>(
         AmsState::instance().get_path_sensors_version_subject(), this,
@@ -777,6 +789,7 @@ void AmsDeviceOperationsOverlay::update_from_backend() {
         lv_subject_set_int(&firmware_owns_spool_retention_subject_, 0);
         lv_subject_set_int(&can_reset_endless_spool_subject_, 0);
         lv_subject_set_int(&can_edit_tool_map_subject_, 0);
+        update_statistics_row();
         lv_subject_set_int(&can_abort_subject_, 0);
         lv_subject_set_int(&can_home_subject_, 0);
         lv_subject_set_int(&can_recover_subject_, 0);
@@ -867,9 +880,34 @@ void AmsDeviceOperationsOverlay::update_from_backend() {
 #endif
 
     update_recovery_available();
+    update_statistics_row();
 
     // Populate section rows
     populate_section_list();
+}
+
+void AmsDeviceOperationsOverlay::update_statistics_row() {
+    int has = 0;
+    int over = 0;
+    std::string over_text;
+#if HELIX_HAS_AMS_STATISTICS
+    AmsBackend* backend = AmsState::instance().get_backend();
+    if (const auto* source = backend ? backend->as<IAmsStatistics>() : nullptr) {
+        const AmsStatistics stats = source->get_statistics();
+        has = stats.available ? 1 : 0;
+        over = counters_over_limit(stats);
+        over_text = counters_over_text(over);
+    }
+#endif
+    if (lv_subject_get_int(&has_statistics_subject_) != has) {
+        lv_subject_set_int(&has_statistics_subject_, has);
+    }
+    if (lv_subject_get_int(&counters_over_subject_) != over) {
+        lv_subject_set_int(&counters_over_subject_, over);
+    }
+    if (over_text != lv_subject_get_string(&counters_over_text_subject_)) {
+        lv_subject_set_string(&counters_over_text_subject_, over_text.c_str());
+    }
 }
 
 // ============================================================================

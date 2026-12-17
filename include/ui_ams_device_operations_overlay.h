@@ -253,6 +253,16 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     helix::Subject can_reset_endless_spool_subject_{};
     helix::Subject can_edit_tool_map_subject_{};
 
+    /// The Statistics row: shown while the backend keeps statistics, with the number of
+    /// service counters past their limit as a pill. All 0 and empty without
+    /// HELIX_HAS_AMS_STATISTICS.
+    helix::Subject has_statistics_subject_{};
+    helix::Subject counters_over_subject_{};
+    helix::Subject counters_over_text_subject_{};
+    char counters_over_text_buf_[48] = {};
+    /// Sets the Statistics row's subjects from the backend's statistics.
+    void update_statistics_row();
+
     /// Subject enabling Abort (0=disabled, 1=enabled): ams_cancel_reach() is
     /// not None, on refresh and on every AMS action, can-cancel or
     /// hidden-operation change.
