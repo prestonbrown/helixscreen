@@ -70,6 +70,8 @@ never `EnterWorktree`. `scripts/teardown-worktree.sh my-branch` removes one, sin
 `git worktree remove` refuses here; `-n` prints the plan. Setup refuses an existing
 `.worktrees/<last-segment>`: check that it is not a peer's tree. `docs/devel/BUILD_SYSTEM.md`
 § "Git Worktrees" covers what each script does and refuses.
+With `HELIX_BUILD_ROOT=<dir>` set (thelio: `/mnt/scratch/helix-build`), setup makes the worktree's
+`build/` a symlink to `<dir>/<worktree name>` and teardown removes that target.
 
 `build/bin/helix-tests` and `helix-screen` can be one inode across worktrees. Compare `stat`
 inodes before trusting a control run against a sibling tree.

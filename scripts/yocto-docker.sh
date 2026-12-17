@@ -59,6 +59,11 @@ if [[ -f "$HELIX_SRC/.git" ]]; then
     fi
 fi
 
+BUILD_REAL="$("$(dirname "${BASH_SOURCE[0]}")/build-dir-mount.sh" "$HELIX_SRC")"
+if [[ -n "$BUILD_REAL" ]]; then
+    MAIN_MOUNT_ARGS+=(-v "$BUILD_REAL:$BUILD_REAL")
+fi
+
 # Default: bitbake helixscreen. Caller can override.
 if [[ $# -eq 0 ]]; then
     set -- helixscreen
