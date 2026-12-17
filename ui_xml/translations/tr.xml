@@ -2262,7 +2262,10 @@
   <translation tag="Good" tr="İyi"/>
   <translation tag="Good Accuracy" tr="İyi Doğruluk"/>
   <translation tag="Good Enough" tr="Yeterince İyi"/>
+  <translation tag="Good afternoon" tr="İyi günler"/>
+  <translation tag="Good evening" tr="İyi akşamlar"/>
   <translation tag="Good match" tr="İyi uyum"/>
+  <translation tag="Good morning" tr="Günaydın"/>
   <translation tag="Got it" tr="Anladım"/>
   <translation tag="Gradient" tr="Gradyan"/>
   <translation tag="Gray" tr="Gri"/>
@@ -5947,6 +5950,8 @@
   <translation tag="Tips" tr="İpuçları"/>
   <translation tag="Tips database format error" tr="İpuçları veritabanı biçim hatası"/>
   <translation tag="Tips database not found" tr="İpuçları veritabanı bulunamadı"/>
+  <translation tag="Tips hidden while idle" tr="Boştayken ipuçları gizlenir"/>
+  <translation tag="Tips show while idle" tr="Boştayken ipuçları gösterilir"/>
   <translation tag="Title" tr="Başlık"/>
   <translation tag="To make videos, run this on your printer via SSH:" tr="Video oluşturmak için yazıcınızda SSH üzerinden şu komutu çalıştırın:"/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." tr="Filament eşlemesi için HelixScreen, baskıdan önce iş dosyasını yeniden yazar. Bu yazıcının Moonraker sürümü, HelixPrint eklentisinin daha sonra özgün dosya adını geri yüklemesi için fazla eskidir. Bu yüzden tamamlanan baskı, yeniden yazılmış dosya adıyla listelenir. Filament Eşleme normal çalışır."/>

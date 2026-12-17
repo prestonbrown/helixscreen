@@ -2310,7 +2310,10 @@
   <translation tag="Good" ru="Хорошо"/>
   <translation tag="Good Accuracy" ru="Хорошая точность"/>
   <translation tag="Good Enough" ru="Достаточно"/>
+  <translation tag="Good afternoon" ru="Добрый день"/>
+  <translation tag="Good evening" ru="Добрый вечер"/>
   <translation tag="Good match" ru="Хорошее совпадение"/>
+  <translation tag="Good morning" ru="Доброе утро"/>
   <translation tag="Got it" ru="Понятно"/>
   <translation tag="Gradient" ru="Градиент"/>
   <translation tag="Gray" ru="Серый"/>
@@ -6013,6 +6016,8 @@
   <translation tag="Tips" ru="Советы"/>
   <translation tag="Tips database format error" ru="Ошибка формата базы данных советов"/>
   <translation tag="Tips database not found" ru="База данных советов не найдена"/>
+  <translation tag="Tips hidden while idle" ru="Советы скрыты в ожидании"/>
+  <translation tag="Tips show while idle" ru="Советы показываются в ожидании"/>
   <translation tag="Title" ru="Заголовок"/>
   <translation tag="To make videos, run this on your printer via SSH:" ru="Чтобы создавать видео, выполните это на принтере через SSH:"/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." ru="Чтобы сопоставить филамент, HelixScreen переписывает файл задания перед печатью. Moonraker этого принтера слишком старый, чтобы плагин HelixPrint потом восстановил исходное имя файла, поэтому выполненное задание отображается под изменённым именем. Само сопоставление филамента работает нормально."/>

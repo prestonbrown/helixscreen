@@ -2368,7 +2368,10 @@ translations:
   Good: Good
   Good Accuracy: Good Accuracy
   Good Enough: Good Enough
+  Good afternoon: Good afternoon
+  Good evening: Good evening
   Good match: Good match
+  Good morning: Good morning
   Got it: Got it
   Gradient: Gradient
   Gray: Gray
@@ -6153,6 +6156,8 @@ translations:
   Tips: Tips
   Tips database format error: Tips database format error
   Tips database not found: Tips database not found
+  Tips hidden while idle: Tips hidden while idle
+  Tips show while idle: Tips show while idle
   Title: Title
   'To make videos, run this on your printer via SSH:': 'To make videos, run this on your printer via SSH:'
   ? To map filament, HelixScreen rewrites the job file before printing it. This printer's Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally.

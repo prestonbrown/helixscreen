@@ -594,6 +594,7 @@ src/ui/panel_widgets/temp_stack_widget.cpp
 src/ui/panel_widgets/thermistor_widget.cpp
 src/ui/panel_widgets/unit_override.cpp
 src/ui/panel_widgets/unit_tile_widget.cpp
+src/ui/panel_widgets/tip_line.cpp
 src/ui/panel_widgets/tips_model.cpp
 src/ui/panel_widgets/tips_widget.cpp
 src/ui/panel_widgets/tool_switcher_model.cpp

@@ -2262,7 +2262,10 @@
   <translation tag="Good" en="Good"/>
   <translation tag="Good Accuracy" en="Good Accuracy"/>
   <translation tag="Good Enough" en="Good Enough"/>
+  <translation tag="Good afternoon" en="Good afternoon"/>
+  <translation tag="Good evening" en="Good evening"/>
   <translation tag="Good match" en="Good match"/>
+  <translation tag="Good morning" en="Good morning"/>
   <translation tag="Got it" en="Got it"/>
   <translation tag="Gradient" en="Gradient"/>
   <translation tag="Gray" en="Gray"/>
@@ -5947,6 +5950,8 @@
   <translation tag="Tips" en="Tips"/>
   <translation tag="Tips database format error" en="Tips database format error"/>
   <translation tag="Tips database not found" en="Tips database not found"/>
+  <translation tag="Tips hidden while idle" en="Tips hidden while idle"/>
+  <translation tag="Tips show while idle" en="Tips show while idle"/>
   <translation tag="Title" en="Title"/>
   <translation tag="To make videos, run this on your printer via SSH:" en="To make videos, run this on your printer via SSH:"/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." en="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally."/>
