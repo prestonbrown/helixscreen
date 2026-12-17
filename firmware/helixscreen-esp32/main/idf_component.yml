@@ -1,3 +1,7 @@
 dependencies:
   espressif/esp_lcd_touch_gt911: "^1"
   jkent/frogfs: "^5"
+  # The app side of the compressed staging slot: OTA writes go to the last app partition.
+  espressif/bootloader_support_plus: "^0.9.0"
+  # gen_compressed_ota packs the app into the image the staging slot takes.
+  espressif/cmake_utilities: ">=1.4.1"

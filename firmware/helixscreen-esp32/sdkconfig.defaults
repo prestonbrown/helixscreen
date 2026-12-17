@@ -78,6 +78,11 @@ CONFIG_FREERTOS_USE_TRACE_FACILITY=y
 # bootloader reverts to the previous slot.
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 
+# The bootloader unpacks an xz-compressed app from the staging slot (ota_1)
+# into ota_0 (partitions.csv, bootloader_components/).
+CONFIG_BOOTLOADER_COMPRESSED_ENABLED=y
+CONFIG_BOOTLOADER_DECOMPRESSOR_XZ=y
+
 # No TLS: Moonraker is plain ws:// and http:// on the LAN, and nothing else is
 # contacted. The default cert bundle alone costs ~636KB. esp_http_client gets no
 # https transport, and components/plain_tcp_transport replaces IDF's esp-tls

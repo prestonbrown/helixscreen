@@ -1,0 +1,5 @@
+dependencies:
+  espressif/bootloader_support_plus: "^0.9.0"
+  espressif/cmake_utilities: ">=1.4.1"
+  espressif/xz: ">=1.1.2,<2.0.0"
+  idf: ">=5.3"

@@ -62,6 +62,9 @@ message(STATUS "HelixScreen release build: ${HELIX_IS_RELEASE_BUILD} (tag '$ENV{
                "version ${HELIX_VERSION}, tree changes: '${HELIX_TREE_CHANGES}')")
 idf_build_set_property(HELIX_IS_RELEASE_BUILD ${HELIX_IS_RELEASE_BUILD})
 project(helixscreen_esp32)
+# `idf.py gen_compressed_ota` writes build/custom_ota_binaries/helixscreen_esp32.bin.xz.packed,
+# the image an over-the-air update writes into the staging slot.
+include(gen_compressed_ota)
 # What the packaging step checks: 1 for a release build, 0 otherwise.
 file(WRITE ${CMAKE_BINARY_DIR}/helix_release_build "${HELIX_IS_RELEASE_BUILD}\n")
 # A build the release workflow packages carries none of the bench switches, whether or not its tag

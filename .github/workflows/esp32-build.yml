@@ -138,6 +138,10 @@ jobs:
             /tmp/esp32pack-venv/bin/pip install --quiet pyyaml
             /tmp/esp32pack-venv/bin/python ../../scripts/esp32_pack_assets.py
             idf.py build
+            # The image an over-the-air update writes into the staging slot (ota_1),
+            # and the sizes the compressed layout is budgeted by.
+            idf.py gen_compressed_ota
+            ls -l build/bootloader/bootloader.bin build/helixscreen_esp32.bin build/custom_ota_binaries/
             ccache -s
       # A hit refreshes an entry's mtime, so everything older than this job is
       # an entry no compile of this commit used. Only a passing build trims, and
