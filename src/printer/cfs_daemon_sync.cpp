@@ -6,6 +6,7 @@
 #include "core/http_executor.h"
 #include "filament_catalog.h"
 #include "filament_op_dispatch.h"
+#include "json_utils.h"
 
 #include <spdlog/spdlog.h>
 
@@ -56,19 +57,23 @@ std::string daemon_color(uint32_t color_rgb) {
 }
 
 std::string encode_modify_material(const DaemonMaterial& m) {
-    nlohmann::json record = {
-        {"boxId", m.box_id},
-        {"id", m.slot_id},
-        {"rfid", m.rfid},
-        {"type", m.type},
-        {"vendor", m.vendor},
-        {"name", m.name},
-        {"color", daemon_color(m.color_rgb)},
-        {"minTemp", static_cast<double>(m.min_temp_c)},
-        {"maxTemp", static_cast<double>(m.max_temp_c)},
-        {"pressure", kDaemonDefaultPressure},
-    };
-    nlohmann::json frame = {{"method", "set"}, {"params", {{"modifyMaterial", record}}}};
+    using helix::json_util::ObjectBuilder;
+    ObjectBuilder record;
+    record.add("boxId", m.box_id)
+        .add("id", m.slot_id)
+        .add("rfid", m.rfid)
+        .add("type", m.type)
+        .add("vendor", m.vendor)
+        .add("name", m.name)
+        .add("color", daemon_color(m.color_rgb))
+        .add("minTemp", static_cast<double>(m.min_temp_c))
+        .add("maxTemp", static_cast<double>(m.max_temp_c))
+        .add("pressure", kDaemonDefaultPressure);
+    ObjectBuilder params;
+    params.add("modifyMaterial", record.build());
+    ObjectBuilder builder;
+    builder.add("method", "set").add("params", params.build());
+    const nlohmann::json frame = builder.build();
     // Replacement, not a throw, on a malformed UTF-8 label: this build has no
     // exceptions to catch one with.
     return frame.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);

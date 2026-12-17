@@ -129,16 +129,19 @@ TEST_CASE("INDX read: a status frame with non-object members reads the rest", "[
 }
 
 TEST_CASE("multiACE read: arrays keep position, dicts keep their head keys", "[json_wire][j7a]") {
-    const json ace = {
-        {"ace_heads", {0, "x", 2, 1.5, 3, nullptr}},
-        {"head_ace", {{"0", 3}, {"1", "bad"}, {"9", 2}, {"x", 1}, {"3", 0}}},
-        {"aces",
-         {{{"idx", 0},
-           {"gate_status", {1, "x", 0, nullptr, 2}},
-           {"slots", {{{"status", "empty"}}, 7, {{"index", 5}, {"status", "available"}}}}},
-          5,
-          {{"unit_present", false}, {"unit_key", ""}},
-          {{"gate_status", json::array()}, {"slots", {{{"material", "PLA"}}}}}}}};
+    const json ace = {{"ace_heads", {0, "x", 2, 1.5, 3, nullptr}},
+                      {"head_ace", {{"0", 3}, {"1", "bad"}, {"9", 2}, {"x", 1}, {"3", 0}}},
+                      {"aces",
+                       {{{"idx", 0},
+                         {"gate_status", {1, "x", 0, nullptr, 2}},
+                         {"slots",
+                          {{{"status", "empty"}},
+                           7,
+                           {{"index", 5}, {"status", "available"}},
+                           {{"status", "empty"}}}}},
+                        5,
+                        {{"unit_present", false}, {"unit_key", ""}},
+                        {{"gate_status", json::array()}, {"slots", {{{"material", "PLA"}}}}}}}};
     const StatusDelta d = parse_ace_status(ace);
 
     REQUIRE(d.ace_heads.has_value());
@@ -152,9 +155,10 @@ TEST_CASE("multiACE read: arrays keep position, dicts keep their head keys", "[j
     const auto& u0 = (*d.aces)[0];
     CHECK(u0.idx == 0);
     CHECK(u0.gate_status == std::vector<int>{1, -1, 0, -1, 2});
-    REQUIRE(u0.bays.size() == 2);
+    REQUIRE(u0.bays.size() == 3);
     CHECK(u0.bays[0].index == 0);
     CHECK(u0.bays[1].index == 5);
+    CHECK(u0.bays[2].index == 3); // a bay without an index takes its position past the 7
     CHECK(u0.bays[1].status == SlotStatus::AVAILABLE);
 
     // The non-object and the emptied place still count a position.
