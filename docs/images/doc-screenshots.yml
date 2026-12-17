@@ -784,7 +784,8 @@ images:
       - wait_idle
     markers:
       - {n: 1, widget: nav_btn_edit_add, at: top_right}
-      - {n: 2, widget: nav_btn_edit_done, at: top_right}
+      - {n: 2, widget: nav_btn_edit_layout, at: top_right}
+      - {n: 3, widget: nav_btn_edit_done, at: top_right}
   - path: docs/images/user/print-status-controls.png
     kind: app
     steps:
