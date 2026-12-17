@@ -463,7 +463,7 @@ The **Tool Map** screen edits the printer's standing tool-to-slot table and its 
 
 The screen has up to two pages, switched with **Tools** and **Runout** at the top. A switch appears only when both pages can be edited; otherwise the screen opens on the one that can.
 
-- **Tools** shows one cell per tool: the tool name (T0, T1 and so on), the color of the slot it feeds, that slot's number on the color and its material underneath. Tap a cell to open a picker titled **T3 feeds** and choose the slot. The tool loaded now has a ring in the primary color. A tool that points at an empty slot shows a warning mark.
+- **Tools** shows one cell per tool: the tool name (T0, T1 and so on), the color of the slot it feeds, that slot's number on the color and its material underneath. Tap a cell to open a picker titled **T3 feeds** and choose the slot. The tool loaded now has a ring in the primary color. A tool that points at an empty slot shows a warning mark. An empty slot shows only an outline and reads **Empty**; a slot that is empty but remembers its spool shows that spool dimmed, as the slot view does. The slot picker draws them the same way.
 - **Runout** shows one cell per slot, with its backup on the color. Tap a cell to open its picker. The text beside the page switch says how to read it:
   - On AFC and any system that gives each slot one backup, the picker is titled with the slot's name and **backup** (for example **Lane 2 backup**), the number on each color is its backup, and **No backup** clears it.
   - On Happy Hare, slots are grouped: **Spools with the same letter take over from each other on runout.** The picker is titled with the slot's name and **runs out into** (for example **Gate 2 runs out into**); choosing a slot puts this one in that slot's group, and **On its own** takes it out of its group.
@@ -510,7 +510,8 @@ A sensor the firmware lets you turn off has a switch on its row. A disabled sens
 
 ## Pause Countdown
 
-When a **Happy Hare** pause holds the print, a line in the warning color counts down to what happens next: **Heater off in 9:59** while the hotend heater is still on, then **Idle timeout in 19:50:01** while Klipper's idle timeout runs. It shows on the paused print's status card and in the filament system's recovery popup, and takes no room when nothing is counting. It needs Happy Hare 4.3, which reports the deadlines; with 4.2 a pause shows no countdown. 
+When a **Happy Hare** pause holds the print, a line in the warning color counts down to what happens next: **Heater off in 9:59** while the hotend heater is still on, then **Idle timeout in 19:50:01** while Klipper's idle timeout runs. It shows on the paused print's status card and in the filament system's recovery popup, and takes no room when nothing is counting. It needs Happy Hare 4.3, which reports the deadlines; with 4.2 a pause shows no countdown.
+
 ## The Toolchange Line
 
 On the print status screen, the tool-change count (for example **2 / 5**) names the lane a change is loading while the change runs: an arrow, that lane's color and its tool, such as **2 / 5** followed by an arrow, the lane's color and **T3**. On **Happy Hare** it follows the tool Happy Hare reports it is loading, so it is right even when several tools share one slot. Without a tool-change total from the slicer, the arrow and tool show on their own. A lane no tool maps to shows nothing. The smallest screens leave the line off.
