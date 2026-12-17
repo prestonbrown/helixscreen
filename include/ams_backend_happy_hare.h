@@ -864,10 +864,6 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     std::vector<int> gate_map_initial_raw_;
     /// Gates whose stored weights migrate_record_weights_locked() has handled.
     std::set<int> weights_migrated_;
-    /// The last frame's Klipper eventtime and the wall clock it arrived at, so a
-    /// reactor-clock end_time reads as seconds left. Eventtime 0 = none yet.
-    double clock_anchor_eventtime_ = 0.0;
-    std::time_t clock_anchor_epoch_ = 0;
     /// Seconds left in @p unit's firmware-reported cycle (any unit's when
     /// negative), or nullopt when Happy Hare does not say.
     [[nodiscard]] std::optional<double> firmware_dry_seconds_left_locked(int unit) const;

@@ -445,6 +445,10 @@ class AmsBackendHappyHareTestHelper : public AmsBackendHappyHare {
     std::time_t& test_wall_clock(std::time_t start) {
         test_wall_ = start;
         test_set_clock([this] { return test_wall_; });
+        // The monotonic clock the reactor clock reads advances with the same wall.
+        HappyHareTestAccess::local_clock(*this) = [this] {
+            return helix::ReactorClock::LocalClock::time_point(std::chrono::seconds(test_wall_));
+        };
         return test_wall_;
     }
 

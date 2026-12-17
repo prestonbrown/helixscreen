@@ -541,12 +541,6 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
         std::lock_guard<std::mutex> lock(mutex_);
         entry_sensor_objects_seen_ = true;
     }
-    if (status_eventtime_ > 0.0) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        clock_anchor_eventtime_ = status_eventtime_;
-        clock_anchor_epoch_ = now_fn_();
-    }
-
     const nlohmann::json* mmu = json_util::find_object(params, "mmu");
     const bool mmu_present = mmu != nullptr;
     if (mmu_present) {
@@ -4065,15 +4059,10 @@ DryerInfo AmsBackendHappyHare::dryer_capabilities_locked(int unit) const {
 }
 
 std::optional<double> AmsBackendHappyHare::firmware_dry_seconds_left_locked(int unit) const {
-    if (clock_anchor_eventtime_ <= 0.0) {
-        return std::nullopt;
-    }
     for (int u = 0; u < static_cast<int>(drying_cycles_.size()); ++u) {
         const auto& cycle = drying_cycles_[static_cast<size_t>(u)];
         if ((unit < 0 || u == unit) && cycle && cycle->end_time) {
-            const double now =
-                clock_anchor_eventtime_ + static_cast<double>(now_fn_() - clock_anchor_epoch_);
-            return *cycle->end_time - now;
+            return reactor_seconds_until_locked(cycle->end_time);
         }
     }
     return std::nullopt;

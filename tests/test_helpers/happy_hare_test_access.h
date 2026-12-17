@@ -60,6 +60,9 @@ class HappyHareTestAccess {
     template <class B> static auto& now_fn(B& b) {
         return b.now_fn_;
     }
+    template <class B> static auto& local_clock(B& b) {
+        return b.local_clock_;
+    }
     template <class B> static auto& filament_heaters(B& b) {
         return b.filament_heaters_;
     }

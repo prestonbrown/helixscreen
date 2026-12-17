@@ -132,9 +132,11 @@ void AmsSubscriptionBackend::handle_status_update(const nlohmann::json& notifica
     }
     status_eventtime_ =
         params->size() > 1 && (*params)[1].is_number() ? (*params)[1].get<double>() : 0.0;
+    const auto arrived = local_clock_();
     bool tags_changed = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        reactor_clock_.observe(status_eventtime_, arrived);
         tags_changed = lane_tags_.apply((*params)[0]);
         if (tags_changed) {
             for (const auto& [source, tags] : lane_tags_.sources()) {
