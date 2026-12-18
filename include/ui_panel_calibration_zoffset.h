@@ -17,6 +17,7 @@
 #include "save_config_restart.h"
 #include "src/ui/calibration/z_offset_tape.h"
 #include "subject_managed_panel.h"
+#include "z_offset_calibration_approach.h"
 #include "z_offset_utils.h"
 
 #include <functional>
@@ -252,12 +253,17 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     /// (the probe reads only with its own tool).
     [[nodiscard]] bool mounted_tool_question_due() const;
     void send_abort();
+    /// The calibrate command of the run in progress with the active probe, and
+    /// where its reading is taken.
+    [[nodiscard]] helix::zoffset_cal::CalibrationCommand run_calibration_command() const;
+    /// Whether Klipper has a manual probe session open (any client's).
+    [[nodiscard]] static bool manual_probe_session_open();
+    /// Send ABORT to end an open manual probe session; changes no panel state.
+    void send_session_abort();
+    /// send_session_abort() only when a session is actually open: ABORT outside
+    /// one is "Unknown command", and a session another client opened is not ours.
+    void abort_session_if_open();
     void send_bed_off();
-    /// Puts ABORT on the wire and leaves the panel state alone.
-    void send_manual_probe_abort();
-    /// Ends a manual probe session this panel's run left open. Klipper registers
-    /// ABORT only during a session, so without one nothing is sent.
-    void abort_manual_probe_if_active();
 
     // Event handlers
     void handle_start_clicked();

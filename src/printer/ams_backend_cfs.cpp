@@ -4936,12 +4936,12 @@ AmsError AmsBackendCfs::jog_chute_axis(char axis, float delta_mm) {
     return execute_gcode(script);
 }
 
-AmsError AmsBackendCfs::jog_chute_y(float delta_mm) {
-    return jog_chute_axis('Y', delta_mm);
-}
-
 AmsError AmsBackendCfs::jog_chute_x(float delta_mm) {
     return jog_chute_axis('X', delta_mm);
+}
+
+AmsError AmsBackendCfs::jog_chute_y(float delta_mm) {
+    return jog_chute_axis('Y', delta_mm);
 }
 
 AmsError AmsBackendCfs::save_chute_position(std::function<void()> on_saved,

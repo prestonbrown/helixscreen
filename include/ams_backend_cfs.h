@@ -521,15 +521,14 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
                             ChuteStepFailed on_failed = nullptr,
                             std::shared_ptr<std::atomic<bool>> cancel_requested = nullptr) override;
 
+    /// Jog X by @p delta_mm with the same script form as jog_chute_y.
+    AmsError jog_chute_x(float delta_mm) override;
+
     /// Jog Y by @p delta_mm using the stock screen's exact script form
     /// (SAVE_GCODE_STATE/G91/G0/M400/RESTORE_GCODE_STATE). The caller clamps
     /// the delta (ChuteJogGuard); the stepper's own position_min/max is the
     /// hard limit either way. Refused while a print owns the machine.
     AmsError jog_chute_y(float delta_mm) override;
-
-    /// Jog X the same way. The stock screen never moves X in this flow, so the
-    /// caller's ChuteJogGuard keeps it near the park and out of the rear zone.
-    AmsError jog_chute_x(float delta_mm) override;
 
     /// Chute save: COORDINATES_ADJUST_SAVE_POS (the firmware reads the LIVE
     /// toolhead position and rewrites extrude_pos_x/y in box.cfg; HelixScreen
