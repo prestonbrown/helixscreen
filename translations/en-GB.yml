@@ -4363,6 +4363,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: ''
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : ''
+  'Put it in:': ''
   Put the build plate back on the bed.: ''
   Put the build plate back on, aligned, then retry.: ''
   Put the strand back into its lane so the unit loads it, then run the pass.: ''
@@ -5212,6 +5213,7 @@ translations:
   Spool menu: ''
   Spool motor: ''
   Spool saved: ''
+  Spool scanned: ''
   Spool switching per tool and lane: ''
   'Spool tag read: {}': ''
   Spool wt (g): ''

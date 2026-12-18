@@ -4473,6 +4473,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: Duw het filament in de printkop tot de extruder het pakt en probeer het opnieuw.
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Duw het filament in {} tot de toevoer het pakt, knip het uiteinde recht af, controleer dat de sensor van het slot niet vastzit en probeer het opnieuw.
+  'Put it in:': 'Plaatsen in:'
   Put the build plate back on the bed.: Leg de printplaat terug op het bed.
   Put the build plate back on, aligned, then retry.: Leg de printplaat recht terug en probeer het opnieuw.
   Put the strand back into its lane so the unit loads it, then run the pass.: Steek de streng terug in zijn baan zodat de unit hem laadt en start dan de doorgang.
@@ -5328,6 +5329,7 @@ translations:
   Spool menu: Spoelmenu
   Spool motor: Spoelmotor
   Spool saved: Spoel opgeslagen
+  Spool scanned: 'Spoel gescand'
   Spool switching per tool and lane: Spoelwissel per tool en baan
   'Spool tag read: {}': 'Spoeltag gelezen: {}'
   Spool wt (g): Spoelgew. (g)

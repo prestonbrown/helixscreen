@@ -669,10 +669,10 @@
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ko="벨트 A 측정값이 훨씬 낮습니다. 나사를 돌리기 전에 양쪽 벨트의 같은 위치를 다시 튕겨 확인하세요"/>
   <translation tag="Belt B" ko="벨트 B"/>
   <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ko="벨트 B 측정값이 훨씬 낮습니다. 나사를 돌리기 전에 양쪽 벨트의 같은 위치를 다시 튕겨 확인하세요"/>
-  <translation tag="Belt Tension" ko="벨트 장력"/>
+  <translation tag="Belt Balance" ko="벨트 균형"/>
+  <translation tag="Belt Balance needs a CoreXY printer. This one is {}." ko="벨트 균형 측정은 CoreXY 프린터가 필요합니다. 현재 프린터는 {}입니다."/>
   <translation tag="Belt Tension Check" ko="벨트 장력 점검"/>
-  <translation tag="Belt Tension needs a CoreXY printer. This one is {}." ko="벨트 장력 측정은 CoreXY 프린터가 필요합니다. 현재 프린터는 {}입니다."/>
-  <translation tag="Belt compare" ko="벨트 비교"/>
+  <translation tag="Belt balance" ko="벨트 균형"/>
   <translation tag="Belt tension" ko="벨트 장력"/>
   <translation tag="Belt tension and cutter calibration" ko="벨트 장력 및 커터 보정"/>
   <translation tag="Belt tensioning completed" ko="벨트 장력 조절 완료"/>
@@ -1210,8 +1210,9 @@
   <translation tag="Compare" ko="비교"/>
   <translation tag="Compare belt paths with a resonance sweep" ko="공진 스윕으로 벨트 경로 비교"/>
   <translation tag="Compare belts" ko="벨트 비교"/>
+  <translation tag="Compare the belts with the Belt Balance tool, or measure the tension as your manual shows." ko="벨트 균형 도구로 벨트를 비교하거나 설명서의 안내에 따라 장력을 측정하세요."/>
   <translation tag="Compare your belt paths" ko="벨트 경로 비교"/>
-  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." ko="가속도계로 CoreXY 프린터의 두 벨트 경로를 비교하여 장력을 균일하게 맞출 수 있습니다. 벨트 장력 화면에서 실행하세요."/>
+  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen." ko="가속도계로 CoreXY 프린터의 두 벨트 경로를 비교하여 장력을 균일하게 맞출 수 있습니다. 벨트 균형 화면에서 실행하세요."/>
   <translation tag="Compensation" ko="보정"/>
   <translation tag="Compensation off" ko="보정 끔"/>
   <translation tag="Compensation on" ko="보정 켬"/>
@@ -3203,7 +3204,6 @@
   <translation tag="Measure pressure advance" ko="압력 선행(Pressure Advance) 측정"/>
   <translation tag="Measure pressure advance automatically" ko="압력 선행(Pressure Advance) 자동 측정"/>
   <translation tag="Measure resonances" ko="공진 측정"/>
-  <translation tag="Measure the tension with the Belt Tension tool, or as your manual shows." ko="벨트 장력 도구 또는 설명서의 안내에 따라 장력을 측정하세요."/>
   <translation tag="Measure this zone first" ko="이 영역을 먼저 측정하세요"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." ko="플레이트에서 위쪽으로 높이를 측정하세요. 부풀어 오르거나 벌어짐 없이 모서리가 날카로운 지점이 적정 K 값입니다. 각 행은 높이 범위와 출력 중 프린터가 보고한 K 값입니다."/>
   <translation tag="Measure your own" ko="직접 측정하기"/>
@@ -3870,6 +3870,7 @@
   <translation tag="Phomemo (Bluetooth)" ko="Phomemo (Bluetooth)"/>
   <translation tag="Phomemo M110" ko="Phomemo M110"/>
   <translation tag="Phone" ko="전화기 배열"/>
+  <translation tag="Phone connected. Scan the code again to open the setup page." ko="휴대폰이 연결되었습니다. 코드를 다시 스캔하면 설정 페이지가 열립니다."/>
   <translation tag="Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there" ko="전화기 배열은 맨 윗줄에 1 2 3을, 계산기 배열은 7 8 9를 배치합니다"/>
   <translation tag="Photo unavailable" ko="사진을 사용할 수 없음"/>
   <translation tag="Pick" ko="선택"/>
@@ -4235,6 +4236,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." ko="필라멘트가 멈출 때까지 익스트루더 안으로 밀어 넣으세요. 자동으로 물리거나 압출을 눌러 공급할 수 있습니다."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." ko="익스트루더가 필라멘트를 물릴 때까지 헤드 안으로 밀어 넣은 후 다시 시도하세요."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." ko="피더가 물릴 때까지 {}에 필라멘트를 밀어 넣고 끝부분을 깔끔하게 자른 뒤 슬롯 센서가 고착되지 않았는지 확인하고 다시 시도하세요."/>
+  <translation tag="Put it in:" ko="넣을 위치:"/>
   <translation tag="Put the build plate back on the bed." ko="빌드 플레이트를 베드 위에 다시 올려놓으세요."/>
   <translation tag="Put the build plate back on, aligned, then retry." ko="빌드 플레이트를 위치에 맞게 다시 올려놓은 후 재시도하세요."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." ko="유닛이 로드할 수 있도록 필라멘트를 해당 레인에 다시 넣은 후 패스를 실행하세요."/>
@@ -4747,6 +4749,7 @@
   <translation tag="Scan Spool Tag" ko="스풀 태그 스캔"/>
   <translation tag="Scan and select a Bluetooth printer first" ko="먼저 Bluetooth 프린터를 스캔하고 선택하세요"/>
   <translation tag="Scan for Printers" ko="프린터 스캔"/>
+  <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." ko="휴대폰 카메라로 코드를 스캔해 &quot;{}&quot;에 연결하거나, 아무 휴대폰이나 컴퓨터에서 연결하세요. 설정 페이지가 자동으로 열립니다."/>
   <translation tag="Scan the spool label with your barcode scanner" ko="바코드 스캐너로 스풀 라벨을 스캔하세요"/>
   <translation tag="Scan with your phone to save these values" ko="이 값을 저장하려면 휴대폰으로 스캔하세요"/>
   <translation tag="Scanner" ko="스캐너"/>
@@ -4880,6 +4883,7 @@
   <translation tag="Set %s to %s" ko="%s을(를) %s(으)로 설정"/>
   <translation tag="Set Active" ko="활성으로 설정"/>
   <translation tag="Set PIN" ko="PIN 설정"/>
+  <translation tag="Set Up WiFi" ko="WiFi 설정"/>
   <translation tag="Set a drying temperature and a duration, then start again." ko="건조 온도와 시간을 설정한 후 다시 시작하세요."/>
   <translation tag="Set and watch the bed temperature" ko="베드 온도 설정 및 모니터링"/>
   <translation tag="Set and watch the chamber temperature" ko="챔버 온도 설정 및 모니터링"/>
@@ -5069,6 +5073,7 @@
   <translation tag="Spool menu" ko="스풀 메뉴"/>
   <translation tag="Spool motor" ko="스풀 모터"/>
   <translation tag="Spool saved" ko="스풀 저장됨"/>
+  <translation tag="Spool scanned" ko="스풀 스캔됨"/>
   <translation tag="Spool switching per tool and lane" ko="툴 및 레인별 스풀 전환"/>
   <translation tag="Spool tag read: {}" ko="스풀 태그 읽음: {}"/>
   <translation tag="Spool wt (g)" ko="스풀 무게 (g)"/>
@@ -6377,6 +6382,7 @@
   <translation tag="Use Measured Color" ko="측정한 색상 사용"/>
   <translation tag="Use New Address" ko="새 주소 사용"/>
   <translation tag="Use Scan" ko="스캔 사용"/>
+  <translation tag="Use Settings Instead" ko="대신 설정 사용"/>
   <translation tag="Use This Height" ko="이 높이 사용"/>
   <translation tag="Use Unload before Eject" ko="배출 전 언로드 사용"/>
   <translation tag="Use as bypass" ko="바이패스로 사용"/>
@@ -6835,6 +6841,7 @@
   <translation tag="one look at each tower" ko="각 타워 한 번씩 확인"/>
   <translation tag="one restart" ko="재시작 1회"/>
   <translation tag="optional" ko="선택 사항"/>
+  <translation tag="or open {} in a browser" ko="또는 브라우저에서 {} 열기"/>
   <translation tag="or type a macro name" ko="또는 매크로 이름 직접 입력"/>
   <translation tag="over memory budget" ko="메모리 한도 초과"/>
   <translation tag="paper test" ko="종이 테스트"/>

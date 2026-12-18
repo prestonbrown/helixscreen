@@ -669,10 +669,10 @@
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" es="La correa A suena mucho más grave. Vuelve a pulsar ambas correas en el mismo punto para confirmarlo antes de ajustar nada"/>
   <translation tag="Belt B" es="Correa B"/>
   <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" es="La correa B suena mucho más grave. Vuelve a pulsar ambas correas en el mismo punto para confirmarlo antes de ajustar nada"/>
-  <translation tag="Belt Tension" es="Tensión de correa"/>
+  <translation tag="Belt Balance" es="Equilibrio de correas"/>
+  <translation tag="Belt Balance needs a CoreXY printer. This one is {}." es="El equilibrio de correas necesita una impresora CoreXY. Esta es {}."/>
   <translation tag="Belt Tension Check" es="Verificación de tensión de correa"/>
-  <translation tag="Belt Tension needs a CoreXY printer. This one is {}." es="La tensión de correa necesita una impresora CoreXY. Esta es {}."/>
-  <translation tag="Belt compare" es="Comparar correas"/>
+  <translation tag="Belt balance" es="Equilibrio de correas"/>
   <translation tag="Belt tension" es="Tensión de correa"/>
   <translation tag="Belt tension and cutter calibration" es="Tensión de correas y calibración del cortador"/>
   <translation tag="Belt tensioning completed" es="Tensado de correas completado"/>
@@ -1210,8 +1210,9 @@
   <translation tag="Compare" es="Comparar"/>
   <translation tag="Compare belt paths with a resonance sweep" es="Compara las rutas de correa con un barrido de resonancia"/>
   <translation tag="Compare belts" es="Comparar correas"/>
+  <translation tag="Compare the belts with the Belt Balance tool, or measure the tension as your manual shows." es="Compara las correas con la herramienta Equilibrio de correas o mide la tensión según el manual."/>
   <translation tag="Compare your belt paths" es="Compara las rutas de tus correas"/>
-  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." es="Compara los dos recorridos de correa de una impresora CoreXY con el acelerómetro, para igualar su tensión. Ejecútalo en la pantalla Tensión de correa."/>
+  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen." es="Compara los dos recorridos de correa de una impresora CoreXY con el acelerómetro, para igualar su tensión. Ejecútalo en la pantalla Equilibrio de correas."/>
   <translation tag="Compensation" es="Compensación"/>
   <translation tag="Compensation off" es="Compensación desactivada"/>
   <translation tag="Compensation on" es="Compensación activada"/>
@@ -3203,7 +3204,6 @@
   <translation tag="Measure pressure advance" es="Medir pressure advance"/>
   <translation tag="Measure pressure advance automatically" es="Mide el Pressure Advance automáticamente"/>
   <translation tag="Measure resonances" es="Medir resonancias"/>
-  <translation tag="Measure the tension with the Belt Tension tool, or as your manual shows." es="Mide la tensión con la herramienta Tensión de correa o según el manual."/>
   <translation tag="Measure this zone first" es="Mide primero esta zona"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." es="Mide desde la cama. Esquinas nítidas sin abultamiento ni huecos indican el K correcto. Cada fila es un rango de altura y el K que informó la impresora mientras se imprimía."/>
   <translation tag="Measure your own" es="Medir el propio"/>
@@ -3870,6 +3870,7 @@
   <translation tag="Phomemo (Bluetooth)" es="Phomemo (Bluetooth)"/>
   <translation tag="Phomemo M110" es="Phomemo M110"/>
   <translation tag="Phone" es="Teléfono"/>
+  <translation tag="Phone connected. Scan the code again to open the setup page." es="Teléfono conectado. Escanee el código de nuevo para abrir la página de configuración."/>
   <translation tag="Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there" es="Teléfono pone 1 2 3 en la fila superior; calculadora, 7 8 9"/>
   <translation tag="Photo unavailable" es="Foto no disponible"/>
   <translation tag="Pick" es="Elegir"/>
@@ -4235,6 +4236,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." es="Empuja el filamento dentro del extrusor hasta que se detenga. Se sujeta automáticamente, o pulsa Extruir."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." es="Empuja el filamento en el cabezal hasta que el extrusor lo agarre e inténtalo de nuevo."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." es="Empuja el filamento en {} hasta que el alimentador lo agarre, corta su extremo limpio y comprueba que el sensor de la ranura no esté atascado, e inténtalo de nuevo."/>
+  <translation tag="Put it in:" es="Ponerla en:"/>
   <translation tag="Put the build plate back on the bed." es="Vuelve a colocar la placa de impresión en la cama."/>
   <translation tag="Put the build plate back on, aligned, then retry." es="Vuelve a colocar la placa de impresión alineada y reintenta."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." es="Vuelva a meter el filamento en su carril para que la unidad lo cargue y luego ejecute la pasada."/>
@@ -4747,6 +4749,7 @@
   <translation tag="Scan Spool Tag" es="Escanear etiqueta de bobina"/>
   <translation tag="Scan and select a Bluetooth printer first" es="Escanee y seleccione una impresora Bluetooth primero"/>
   <translation tag="Scan for Printers" es="Buscar Impresoras"/>
+  <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." es="Escanee el código con la cámara del teléfono para unirse a &quot;{}&quot;, o únase desde cualquier teléfono u ordenador. La página de configuración se abre sola."/>
   <translation tag="Scan the spool label with your barcode scanner" es="Escanee la etiqueta de la bobina con su escáner de código de barras"/>
   <translation tag="Scan with your phone to save these values" es="Escanee con su teléfono para guardar estos valores"/>
   <translation tag="Scanner" es="Escáner"/>
@@ -4880,6 +4883,7 @@
   <translation tag="Set %s to %s" es="Asignar %s a %s"/>
   <translation tag="Set Active" es="Establecer activo"/>
   <translation tag="Set PIN" es="Establecer PIN"/>
+  <translation tag="Set Up WiFi" es="Configurar WiFi"/>
   <translation tag="Set a drying temperature and a duration, then start again." es="Configura una temperatura y una duración de secado, y vuelve a empezar."/>
   <translation tag="Set and watch the bed temperature" es="Ajustar y controlar la temperatura de cama"/>
   <translation tag="Set and watch the chamber temperature" es="Ajustar y controlar la temperatura de cámara"/>
@@ -5069,6 +5073,7 @@
   <translation tag="Spool menu" es="Menú de bobina"/>
   <translation tag="Spool motor" es="Motor de bobina"/>
   <translation tag="Spool saved" es="Bobina guardada"/>
+  <translation tag="Spool scanned" es="Bobina escaneada"/>
   <translation tag="Spool switching per tool and lane" es="Cambio de bobina por herramienta y carril"/>
   <translation tag="Spool tag read: {}" es="Etiqueta de bobina leída: {}"/>
   <translation tag="Spool wt (g)" es="Peso bobina (g)"/>
@@ -6377,6 +6382,7 @@
   <translation tag="Use Measured Color" es="Usar color medido"/>
   <translation tag="Use New Address" es="Usar nueva dirección"/>
   <translation tag="Use Scan" es="Usar escaneo"/>
+  <translation tag="Use Settings Instead" es="Usar Ajustes en su lugar"/>
   <translation tag="Use This Height" es="Usar esta altura"/>
   <translation tag="Use Unload before Eject" es="Use Descargar antes de Expulsar"/>
   <translation tag="Use as bypass" es="Usar como bypass"/>
@@ -6835,6 +6841,7 @@
   <translation tag="one look at each tower" es="una mirada a cada torre"/>
   <translation tag="one restart" es="un reinicio"/>
   <translation tag="optional" es="opcional"/>
+  <translation tag="or open {} in a browser" es="o abra {} en un navegador"/>
   <translation tag="or type a macro name" es="o escriba un nombre de macro"/>
   <translation tag="over memory budget" es="por encima del presupuesto de memoria"/>
   <translation tag="paper test" es="prueba del papel"/>

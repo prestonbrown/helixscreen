@@ -4323,6 +4323,7 @@ translations:
   "Push the filament into the head until the extruder grabs it, then try again.": "Filamenti ekstrüder kavrayana kadar baskı kafasına itin, ardından yeniden deneyin."
   ? "Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again."
   : "Filamenti {} içine, besleyici kavrayana kadar itin; ucunu düzgün kesin, yuva sensörünün takılı kalmadığını kontrol edin ve yeniden deneyin."
+  'Put it in:': 'Şuraya tak:'
   "Put the build plate back on the bed.": "Baskı plakasını tablaya geri yerleştirin."
   "Put the build plate back on, aligned, then retry.": "Baskı tablasını düzgün hizalayarak yerine yerleştirin ve yeniden deneyin."
   "Put the strand back into its lane so the unit loads it, then run the pass.": "Ünitenin yüklemesi için filamenti kanalına geri yerleştirin, ardından denemeyi başlatın."
@@ -5166,6 +5167,7 @@ translations:
   "Spool menu": "Makara menüsü"
   "Spool motor": "Makara motoru"
   "Spool saved": "Makara kaydedildi"
+  Spool scanned: 'Makara tarandı'
   "Spool switching per tool and lane": "Baskı kafası ve kanala göre makara değiştirme"
   'Spool tag read: {}': "Makara etiketi okundu: {}"
   "Spool wt (g)": "Makara ağırlığı (g)"

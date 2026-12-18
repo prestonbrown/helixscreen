@@ -669,10 +669,10 @@
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" nl="Riem A meet veel lager. Tokkel beide riemen nogmaals op dezelfde plek om het te bevestigen voordat je iets verdraait"/>
   <translation tag="Belt B" nl="Riem B"/>
   <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" nl="Riem B meet veel lager. Tokkel beide riemen nogmaals op dezelfde plek om het te bevestigen voordat je iets verdraait"/>
-  <translation tag="Belt Tension" nl="Riemspanning"/>
+  <translation tag="Belt Balance" nl="Riembalans"/>
+  <translation tag="Belt Balance needs a CoreXY printer. This one is {}." nl="Riembalans vereist een CoreXY-printer. Deze is {}."/>
   <translation tag="Belt Tension Check" nl="Riemspanning controleren"/>
-  <translation tag="Belt Tension needs a CoreXY printer. This one is {}." nl="Riemspanning vereist een CoreXY-printer. Deze is {}."/>
-  <translation tag="Belt compare" nl="Riemen vergelijken"/>
+  <translation tag="Belt balance" nl="Riembalans"/>
   <translation tag="Belt tension" nl="Riemspanning"/>
   <translation tag="Belt tension and cutter calibration" nl="Riemspanning en snijderkalibratie"/>
   <translation tag="Belt tensioning completed" nl="Riemspanning afgerond"/>
@@ -1210,8 +1210,9 @@
   <translation tag="Compare" nl="Vergelijken"/>
   <translation tag="Compare belt paths with a resonance sweep" nl="Riempaden vergelijken met een resonantiesweep"/>
   <translation tag="Compare belts" nl="Riemen vergelijken"/>
+  <translation tag="Compare the belts with the Belt Balance tool, or measure the tension as your manual shows." nl="Vergelijk de riemen met de tool Riembalans, of meet de spanning zoals je handleiding aangeeft."/>
   <translation tag="Compare your belt paths" nl="Vergelijk je riempaden"/>
-  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." nl="Vergelijkt de twee riempaden van een CoreXY-printer met de accelerometer, zodat je de spanning gelijk kunt maken. Voer het uit op het scherm Riemspanning."/>
+  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen." nl="Vergelijkt de twee riempaden van een CoreXY-printer met de accelerometer, zodat je de spanning gelijk kunt maken. Voer het uit op het scherm Riembalans."/>
   <translation tag="Compensation" nl="Compensatie"/>
   <translation tag="Compensation off" nl="Compensatie uit"/>
   <translation tag="Compensation on" nl="Compensatie aan"/>
@@ -3203,7 +3204,6 @@
   <translation tag="Measure pressure advance" nl="Pressure advance meten"/>
   <translation tag="Measure pressure advance automatically" nl="Pressure advance automatisch meten"/>
   <translation tag="Measure resonances" nl="Resonanties meten"/>
-  <translation tag="Measure the tension with the Belt Tension tool, or as your manual shows." nl="Meet de spanning met de tool Riemspanning, of zoals je handleiding aangeeft."/>
   <translation tag="Measure this zone first" nl="Meet eerst deze zone"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." nl="Meet vanaf de plaat omhoog. Scherpe hoeken zonder bolling en zonder gat geven de juiste K aan. Elke rij is een hoogtebereik met de K die de printer tijdens het printen meldde."/>
   <translation tag="Measure your own" nl="Zelf meten"/>
@@ -3870,6 +3870,7 @@
   <translation tag="Phomemo (Bluetooth)" nl="Phomemo (Bluetooth)"/>
   <translation tag="Phomemo M110" nl="Phomemo M110"/>
   <translation tag="Phone" nl="Telefoon"/>
+  <translation tag="Phone connected. Scan the code again to open the setup page." nl="Telefoon verbonden. Scan de code opnieuw om de instellingspagina te openen."/>
   <translation tag="Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there" nl="Telefoon zet 1 2 3 bovenaan, rekenmachine zet daar 7 8 9"/>
   <translation tag="Photo unavailable" nl="Foto niet beschikbaar"/>
   <translation tag="Pick" nl="Kiezen"/>
@@ -4235,6 +4236,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." nl="Duw het filament in de extruder tot het niet verder kan. Het wordt automatisch gepakt, of tik op Extruderen."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." nl="Duw het filament in de printkop tot de extruder het pakt en probeer het opnieuw."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." nl="Duw het filament in {} tot de toevoer het pakt, knip het uiteinde recht af, controleer dat de sensor van het slot niet vastzit en probeer het opnieuw."/>
+  <translation tag="Put it in:" nl="Plaatsen in:"/>
   <translation tag="Put the build plate back on the bed." nl="Leg de printplaat terug op het bed."/>
   <translation tag="Put the build plate back on, aligned, then retry." nl="Leg de printplaat recht terug en probeer het opnieuw."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." nl="Steek de streng terug in zijn baan zodat de unit hem laadt en start dan de doorgang."/>
@@ -4747,6 +4749,7 @@
   <translation tag="Scan Spool Tag" nl="Spoeltag scannen"/>
   <translation tag="Scan and select a Bluetooth printer first" nl="Scan en kies eerst een Bluetooth-printer"/>
   <translation tag="Scan for Printers" nl="Printers zoeken"/>
+  <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." nl="Scan de code met de camera van je telefoon om verbinding te maken met &quot;{}&quot;, of maak verbinding vanaf een telefoon of computer. De instellingspagina opent vanzelf."/>
   <translation tag="Scan the spool label with your barcode scanner" nl="Scan het spoellabel met je barcodescanner"/>
   <translation tag="Scan with your phone to save these values" nl="Scan met je telefoon om deze waarden op te slaan"/>
   <translation tag="Scanner" nl="Scanner"/>
@@ -4880,6 +4883,7 @@
   <translation tag="Set %s to %s" nl="%s instellen op %s"/>
   <translation tag="Set Active" nl="Actief maken"/>
   <translation tag="Set PIN" nl="Pincode instellen"/>
+  <translation tag="Set Up WiFi" nl="WiFi instellen"/>
   <translation tag="Set a drying temperature and a duration, then start again." nl="Stel een droogtemperatuur en -duur in en start opnieuw."/>
   <translation tag="Set and watch the bed temperature" nl="Bedtemperatuur instellen en volgen"/>
   <translation tag="Set and watch the chamber temperature" nl="Kamertemperatuur instellen en volgen"/>
@@ -5069,6 +5073,7 @@
   <translation tag="Spool menu" nl="Spoelmenu"/>
   <translation tag="Spool motor" nl="Spoelmotor"/>
   <translation tag="Spool saved" nl="Spoel opgeslagen"/>
+  <translation tag="Spool scanned" nl="Spoel gescand"/>
   <translation tag="Spool switching per tool and lane" nl="Spoelwissel per tool en baan"/>
   <translation tag="Spool tag read: {}" nl="Spoeltag gelezen: {}"/>
   <translation tag="Spool wt (g)" nl="Spoelgew. (g)"/>
@@ -6377,6 +6382,7 @@
   <translation tag="Use Measured Color" nl="Gemeten kleur gebruiken"/>
   <translation tag="Use New Address" nl="Nieuw adres gebruiken"/>
   <translation tag="Use Scan" nl="Scan gebruiken"/>
+  <translation tag="Use Settings Instead" nl="Gebruik in plaats daarvan Instellingen"/>
   <translation tag="Use This Height" nl="Deze hoogte gebruiken"/>
   <translation tag="Use Unload before Eject" nl="Ontladen vóór uitwerpen gebruiken"/>
   <translation tag="Use as bypass" nl="Als bypass gebruiken"/>
@@ -6835,6 +6841,7 @@
   <translation tag="one look at each tower" nl="één blik op elke toren"/>
   <translation tag="one restart" nl="één herstart"/>
   <translation tag="optional" nl="optioneel"/>
+  <translation tag="or open {} in a browser" nl="of open {} in een browser"/>
   <translation tag="or type a macro name" nl="of typ een macronaam"/>
   <translation tag="over memory budget" nl="boven geheugenbudget"/>
   <translation tag="paper test" nl="papiertest"/>

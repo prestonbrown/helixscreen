@@ -4357,6 +4357,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: '익스트루더가 필라멘트를 물릴 때까지 헤드 안으로 밀어 넣은 후 다시 시도하세요.'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : '피더가 물릴 때까지 {}에 필라멘트를 밀어 넣고 끝부분을 깔끔하게 자른 뒤 슬롯 센서가 고착되지 않았는지 확인하고 다시 시도하세요.'
+  'Put it in:': '넣을 위치:'
   Put the build plate back on the bed.: '빌드 플레이트를 베드 위에 다시 올려놓으세요.'
   Put the build plate back on, aligned, then retry.: '빌드 플레이트를 위치에 맞게 다시 올려놓은 후 재시도하세요.'
   Put the strand back into its lane so the unit loads it, then run the pass.: '유닛이 로드할 수 있도록 필라멘트를 해당 레인에 다시 넣은 후 패스를 실행하세요.'
@@ -5206,6 +5207,7 @@ translations:
   Spool menu: '스풀 메뉴'
   Spool motor: '스풀 모터'
   Spool saved: '스풀 저장됨'
+  Spool scanned: '스풀 스캔됨'
   Spool switching per tool and lane: '툴 및 레인별 스풀 전환'
   'Spool tag read: {}': '스풀 태그 읽음: {}'
   Spool wt (g): '스풀 무게 (g)'
