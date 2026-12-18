@@ -241,7 +241,6 @@ ota::ApplyResult install_release(const ota::Release& release, int& http_status) 
         recovery_install::install(release, show_progress, error, http_status);
     if (result == ota::ApplyResult::Activated) {
         recovery_install::store_unconfirmed(0);
-        esp::handoff::clear_request_note();
         return result;
     }
     ESP_LOGE(kTag, "install %s: %s", release.version.c_str(), error.c_str());
@@ -373,15 +372,18 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
     // Counted before it starts, so an attempt the board dies in counts too.
     if (choice.source == recovery::ReinstallSource::GoodRecord)
         recovery_install::note_good_try();
+    // Before the download, whose first write erases the update: a rollback cut after that still
+    // installs the good release on a later start, and the note must outlive it. One that never
+    // gets that far leaves the update to start again, and the app drops a note naming its own
+    // version.
+    if (rollback && !failed.empty())
+        esp::handoff::write_request_note(
+            recovery::encode_request_note(recovery::UpdateNotice::RolledBack,
+                                          recovery::release_version(failed).value_or(failed)));
     int http_status = 0;
     const ota::ApplyResult result = install_release(release, http_status);
-    if (result == ota::ApplyResult::Activated) {
-        if (rollback && !failed.empty())
-            esp::handoff::write_request_note(
-                recovery::encode_request_note(recovery::UpdateNotice::RolledBack,
-                                              recovery::release_version(failed).value_or(failed)));
+    if (result == ota::ApplyResult::Activated)
         boot_app();
-    }
     // A mirror that is down says nothing about the recorded image; bytes that are not it, or a
     // mirror without it, do.
     if (choice.source == recovery::ReinstallSource::GoodRecord &&

@@ -741,6 +741,18 @@ TEST_CASE("Recovery plan: an update that did install is never reported as unserv
           UpdateNotice::Stopped);
 }
 
+TEST_CASE("Recovery plan: a rollback's note reaches the release put back, not the update",
+          "[recovery_plan]") {
+    // Recovery leaves the note before the rollback's download starts.
+    const std::string note = encode_request_note(UpdateNotice::RolledBack, "1.2.0");
+    // The rollback finished (now or on a later start): the good release reports it.
+    const UnservedRequest done = unserved_request(note, std::nullopt, "v1.1.0");
+    CHECK(done.notice == UpdateNotice::RolledBack);
+    CHECK(done.version == "1.2.0");
+    // It never got that far and the update itself started again: nothing to say.
+    CHECK(unserved_request(note, std::nullopt, "v1.2.0").notice == UpdateNotice::None);
+}
+
 TEST_CASE("Recovery plan: each reason for an unserved update has its own explanation",
           "[recovery_plan]") {
     const UnservedText none = unserved_text(UpdateNotice::None);
