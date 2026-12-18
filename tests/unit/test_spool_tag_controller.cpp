@@ -177,11 +177,23 @@ TEST_CASE("Spool tag controller: the source assigns a pick in its offer, this sc
         CHECK(rig.controller.pick(5, "lane2"));
         CHECK(rig.calls.back() ==
               json{{"method", "printer.lanetag_klipper.assign"}, {"params", {{"slot", 2}}}});
-        CHECK(rig.applied_slots.empty());
+        // No Spoolman spool: this screen lays the tag over what the source wrote,
+        // and reports nothing consumed, since the source assigned it.
+        CHECK(rig.applied_slots == std::vector<int>{5});
         CHECK_FALSE(rig.producer.lane_data_written());
         CHECK_FALSE(rig.controller.draws_picker());
         REQUIRE(rig.controller.assigned_scan(5));
         CHECK(rig.controller.assigned_scan(5)->uid == "04A1B2C3D4E5F6");
+    }
+    SECTION("a spool Spoolman knows is left to the source") {
+        json named = tag();
+        named["spool_id"] = 12;
+        rig.producer.scan(named);
+        rig.push();
+        REQUIRE(rig.controller.draws_picker());
+        CHECK(rig.controller.pick(5, "lane2"));
+        CHECK(rig.calls.back()["method"] == "printer.lanetag_klipper.assign");
+        CHECK(rig.applied_slots.empty());
     }
     SECTION("the lane is not in the offer") {
         rig.apply_result = std::optional<helix::lane_tags::SpoolRef>({"spoolman", "12"});

@@ -112,7 +112,7 @@ void apply_scan(IMoonrakerAPI* api, int slot_index, const Scan& scan,
         return;
     }
     const SlotInfo before = backend->get_slot_info(slot_index);
-    SlotInfo after = ams::reset_to_tag(before, tag_reading_from(scan));
+    SlotInfo after = ams::place_tagged_spool(before, tag_reading_from(scan));
     // A tag that names no spool is a different spool in the slot: the old link goes.
     if (before.spoolman_id > 0) {
         after.unlink_as_different_filament(before);

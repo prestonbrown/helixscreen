@@ -10,6 +10,7 @@
 #include "catch_amalgamated.hpp"
 
 using helix::SlotInfo;
+using helix::ams::place_tagged_spool;
 using helix::ams::reset_to_tag;
 using helix::ams::tag_provenance;
 using helix::ams::TagField;
@@ -145,6 +146,23 @@ TEST_CASE("Reset to tag restores the tag's fields and leaves the rest", "[ams][t
         colour_only.color_rgb = 0xFF0000u;
         CHECK(reset_to_tag(edited, colour_only).catalog_id == "esun-pla-plus");
     }
+}
+
+TEST_CASE("a spool placed from its tag holds the weight the tag states", "[ams][tag_reading]") {
+    SlotInfo slot;
+    slot.material = "PLA";
+    slot.remaining_weight_g = 0.0F;
+
+    const SlotInfo placed = place_tagged_spool(slot, petg_tag());
+    CHECK(placed.material == "PETG");
+    CHECK(placed.total_weight_g == 1000.0F);
+    CHECK(placed.remaining_weight_g == 1000.0F);
+
+    // A tag that states no weight leaves what the slot knew.
+    slot.remaining_weight_g = 400.0F;
+    TagReading no_weight = petg_tag();
+    no_weight.total_weight_g.reset();
+    CHECK(place_tagged_spool(slot, no_weight).remaining_weight_g == 400.0F);
 }
 
 TEST_CASE("a frame's tag reading replaces the one kept, with the material's temperatures",

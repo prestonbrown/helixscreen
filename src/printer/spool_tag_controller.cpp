@@ -106,10 +106,20 @@ bool SpoolTagController::pick(int slot_index, const std::string& lane) {
     if (plan.source_assigns) {
         spdlog::info("[SpoolTags] slot {} ({}): the tag source assigns its slot {}", slot_index,
                      lane, plan.slot);
+        const std::weak_ptr<int> session = session_;
         send(Call::Assign, assign_params(plan.slot),
-             [this, slot_index, scan = *state_.last](const nlohmann::json&) {
+             [this, session, slot_index, scan = *state_.last](const nlohmann::json&) {
+                 if (session.expired()) {
+                     return;
+                 }
                  assigned_[slot_index] = scan;
                  changed();
+                 // A spool Spoolman knows reaches the lane from Spoolman. Without one,
+                 // this screen lays the tag over what the source wrote, which may be
+                 // no more than material and color.
+                 if (!scan.spoolman_id && apply_) {
+                     apply_(slot_index, scan, [](std::optional<lane_tags::SpoolRef>) {});
+                 }
              });
         return true;
     }
