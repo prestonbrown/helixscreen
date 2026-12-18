@@ -30,8 +30,11 @@ static inline __attribute__((always_inline)) void expand(uint32_t* out, uint8_t 
     out[1] = c | (d << 16);
 }
 
-static IRAM_ATTR bool on_bounce_empty(esp_lcd_panel_handle_t panel, void* bounce_buf, int pos_px,
-                                      int len_bytes, void* user_ctx) {
+// GCC may turn a zero-fill loop into a memset call, which lives in flash; the attribute keeps
+// every loop here inline. CI disassembles this function and fails on any call.
+static IRAM_ATTR __attribute__((optimize("no-tree-loop-distribute-patterns"))) bool
+on_bounce_empty(esp_lcd_panel_handle_t panel, void* bounce_buf, int pos_px, int len_bytes,
+                void* user_ctx) {
     (void)panel;
     (void)user_ctx;
     const int y0 = pos_px / W;

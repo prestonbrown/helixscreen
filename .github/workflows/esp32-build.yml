@@ -133,6 +133,14 @@ jobs:
             ccache -z
             # The recovery app first: the flash set of the app includes its image.
             (cd ../helixscreen-recovery && idf.py build)
+            # The panel refill runs with the cache off, so it may call nothing at all
+            # (recovery_display.c): a call there is a crash the first time flash is written.
+            objdump=$(command -v xtensa-esp32s3-elf-objdump || command -v xtensa-esp-elf-objdump)
+            "$objdump" -d --disassemble=on_bounce_empty ../helixscreen-recovery/build/helixscreen_recovery.elf > /tmp/bounce.s
+            grep -q "<on_bounce_empty>:" /tmp/bounce.s
+            if grep -E "[[:space:]]call(x)?(0|4|8|12)[[:space:]]" /tmp/bounce.s; then
+              echo "on_bounce_empty makes a call; it runs with the cache off"; exit 1
+            fi
             idf.py reconfigure || true
             test -f managed_components/jkent__frogfs/tools/mkfrogfs.py
             python3 -m venv /tmp/esp32imgs-venv
