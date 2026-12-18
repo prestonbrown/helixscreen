@@ -93,7 +93,9 @@ bool BluetoothLoader::has_bt_hardware() {
 }
 
 bool BluetoothLoader::try_load() {
-    // Determine path to plugin .so next to the executable
+    // Determine path to plugin .so next to the executable. The real path, not
+    // app_get_install_root(): the build writes the plugin beside the binary file
+    // itself, which a symlinked build/ resolves to.
     char exe_path[PATH_MAX] = {};
     ssize_t len = readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1);
     if (len <= 0) {

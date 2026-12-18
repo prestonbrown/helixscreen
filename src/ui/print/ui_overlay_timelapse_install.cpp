@@ -300,12 +300,20 @@ void TimelapseInstallOverlay::step_check_plugin() {
 
 // STEP 3: INSTALL PLUGIN
 
+std::string TimelapseInstallOverlay::install_script_path() const {
+    HelixPluginInstaller installer;
+    if (!plugin_script_root_.empty()) {
+        installer.set_script_search_root(plugin_script_root_);
+    }
+    return installer.get_install_script_path();
+}
+
 void TimelapseInstallOverlay::step_install_plugin() {
     TimelapseSetupFacts facts;
     facts.plugin_present = false;
     facts.moonraker_local =
         get_printer_state().moonraker_locality() == helix::MoonrakerLocality::Local;
-    const bool has_script = !HelixPluginInstaller().get_install_script_path().empty();
+    const bool has_script = !install_script_path().empty();
     const bool has_home = !timelapse_install_home().empty();
     facts.can_install_locally = has_script && has_home;
     facts.job_holds = job_holds_now();
@@ -395,7 +403,7 @@ void TimelapseInstallOverlay::step_install_locally() {
         step_show_install_instructions();
         return;
     }
-    const std::string script = HelixPluginInstaller().get_install_script_path();
+    const std::string script = install_script_path();
     ProcessRunner runner =
         runner_override_ ? runner_override_ : timelapse_install_runner(install_cancel_);
     set_status(lv_tr("Installing the timelapse plugin..."));

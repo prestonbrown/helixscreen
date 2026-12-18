@@ -26,6 +26,7 @@
 #include "panel_widget_registry.h"
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -57,10 +58,23 @@ json clock_template(int clock_row, int version) {
             {"disabled", {{"medium", {"temp_graph"}}}}};
 }
 
+/// Writes @p overlay as template @p name. A rewrite moves the file's mtime well
+/// past the old one, as an edit seconds later would: the template cache keys on
+/// mtime and size, and two same-size writes inside one filesystem timestamp
+/// tick would otherwise read as one.
 void write_template(const ConfigDirGuard& guard, const std::string& name, const json& overlay) {
-    std::filesystem::create_directories(guard.dir / "layout_templates");
-    std::ofstream out(guard.dir / "layout_templates" / (name + ".json"));
-    out << overlay.dump();
+    const auto path = guard.dir / "layout_templates" / (name + ".json");
+    std::filesystem::create_directories(path.parent_path());
+    std::error_code ec;
+    const auto before = std::filesystem::last_write_time(path, ec);
+    const bool rewrite = !ec;
+    {
+        std::ofstream out(path);
+        out << overlay.dump();
+    }
+    if (rewrite) {
+        std::filesystem::last_write_time(path, before + std::chrono::seconds(2));
+    }
 }
 
 const PanelWidgetEntry* placed_of_type(const std::vector<PanelWidgetEntry>& entries,

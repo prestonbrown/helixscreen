@@ -3,6 +3,7 @@
 
 #include "helix_plugin_installer.h"
 
+#include "app_globals.h"
 #include "board_identity.h"
 #include "config.h"
 #include "core/file_io.h"
@@ -852,25 +853,39 @@ std::string HelixPluginInstaller::get_install_script_path() const {
         exe_dir = script_search_root_;
         search_paths = {script_search_root_ + "/moonraker-plugin/install.sh"};
     } else {
+        // The app's own install root first: it also tries the path the binary was
+        // invoked by, which still names a tree whose build/ is a symlink.
+        // A set executable stands for another install, so it is resolved alone.
+        if (running_exe_override_.empty()) {
+            const std::string app_root = app_get_install_root();
+            if (!app_root.empty()) {
+                search_paths.push_back(app_root + "/moonraker-plugin/install.sh");
+            }
+        }
+
         const std::string exe = running_exe();
-        if (exe.empty()) {
+        if (exe.empty() && search_paths.empty()) {
             return "";
         }
-        exe_dir = std::string(hfs::parent_path(exe));
+        exe_dir = exe.empty() ? std::string() : std::string(hfs::parent_path(exe));
 
-        const std::string install_root = board::resolve_install_root(exe, probe_root_);
+        const std::string install_root =
+            exe.empty() ? std::string() : board::resolve_install_root(exe, probe_root_);
         if (!install_root.empty()) {
             search_paths.push_back(install_root + "/moonraker-plugin/install.sh");
         }
         // Layouts with no install root of their own: the script beside the binary,
         // or in a share dir.
-        for (const std::string& candidate :
-             {exe_dir + "/moonraker-plugin/install.sh", exe_dir + "/../moonraker-plugin/install.sh",
-              exe_dir + "/../../moonraker-plugin/install.sh",
-              exe_dir + "/../share/helix/moonraker-plugin/install.sh",
-              std::string("/usr/share/helix/moonraker-plugin/install.sh")}) {
-            search_paths.push_back(candidate);
+        if (!exe_dir.empty()) {
+            for (const std::string& candidate :
+                 {exe_dir + "/moonraker-plugin/install.sh",
+                  exe_dir + "/../moonraker-plugin/install.sh",
+                  exe_dir + "/../../moonraker-plugin/install.sh",
+                  exe_dir + "/../share/helix/moonraker-plugin/install.sh"}) {
+                search_paths.push_back(candidate);
+            }
         }
+        search_paths.push_back("/usr/share/helix/moonraker-plugin/install.sh");
     }
 
     for (const auto& candidate : search_paths) {
@@ -944,6 +959,7 @@ bool HelixPluginInstaller::firmware_owns_plugin() const {
     if (firmware_supervised()) {
         return true;
     }
+    // The real path: the firmware's package dir is matched against the file it runs.
     const std::string exe = running_exe();
     return board::firmware_manages_updates(board::current(), exe.empty() ? "/proc/self/exe" : exe,
                                            probe_root_);

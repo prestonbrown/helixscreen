@@ -1,5 +1,5 @@
 diff --git a/evpp/TcpClient.h b/evpp/TcpClient.h
-index e355b61..ee3cc35 100644
+index c4eafd8..3bb62f2 100644
 --- a/evpp/TcpClient.h
 +++ b/evpp/TcpClient.h
 @@ -1,6 +1,9 @@
@@ -12,18 +12,10 @@ index e355b61..ee3cc35 100644
  #include "hsocket.h"
  #include "hssl.h"
  #include "hlog.h"
-@@ -17,6 +20,7 @@ public:
- 
-     TcpClientEventLoopTmpl(EventLoopPtr loop = NULL) {
-         loop_ = loop ? loop : std::make_shared<EventLoop>();
-+        reconn_timer_id = INVALID_TIMER_ID;
-         remote_port = 0;
-         connect_timeout = HIO_DEFAULT_CONNECT_TIMEOUT;
-         tls = false;
-@@ -26,8 +30,11 @@ public:
-     }
- 
+@@ -38,8 +41,11 @@ public:
      virtual ~TcpClientEventLoopTmpl() {
+         cancelReconnectTimer();
+         cancelDnsQuery();
 +        {
 +            std::lock_guard<std::mutex> lock(reconn_mtx);
 +            HV_FREE(reconn_setting);
@@ -31,9 +23,9 @@ index e355b61..ee3cc35 100644
          HV_FREE(tls_setting);
 -        HV_FREE(reconn_setting);
          HV_FREE(unpack_setting);
+         HV_FREE(proxy_setting);
      }
- 
-@@ -56,6 +63,17 @@ public:
+@@ -93,6 +99,17 @@ public:
      }
  
      int createsocket(struct sockaddr* remote_addr) {
@@ -51,7 +43,7 @@ index e355b61..ee3cc35 100644
          int connfd = ::socket(remote_addr->sa_family, SOCK_STREAM, 0);
          // SOCKADDR_PRINT(remote_addr);
          if (connfd < 0) {
-@@ -63,10 +81,42 @@ public:
+@@ -100,10 +117,42 @@ public:
              return -2;
          }
  
@@ -96,7 +88,7 @@ index e355b61..ee3cc35 100644
          return connfd;
      }
  
-@@ -81,10 +131,11 @@ public:
+@@ -118,10 +167,11 @@ public:
      }
  
      int bind(struct sockaddr* local_addr) {
@@ -110,7 +102,7 @@ index e355b61..ee3cc35 100644
          if (ret != 0) {
              perror("bind");
          }
-@@ -93,23 +144,70 @@ public:
+@@ -130,34 +180,54 @@ public:
  
      // closesocket thread-safe
      void closesocket() {
@@ -118,6 +110,7 @@ index e355b61..ee3cc35 100644
 +        TSocketChannelPtr ch = channel_ref();
 +        if (ch && ch->status != SocketChannel::CLOSED) {
              loop_->runInLoop([this](){
+                 cancelDnsQuery();
 -                if (channel) {
 +                // Re-read on the loop thread rather than capturing the copy
 +                // above: this closes whichever channel is current when the
@@ -156,15 +149,78 @@ index e355b61..ee3cc35 100644
 +    }
 +
      int startConnect() {
+         loop_->assertInLoopThread();
+-        // If the target is a hostname, resolve it asynchronously through hdns
+-        // so the event loop is never blocked by getaddrinfo. This covers both
+-        // the first connect and every reconnect (to pick up DNS changes).
+-        // Numeric-IP targets skip resolution and connect directly.
+-        // NOTE: any TcpClientTmpl subclass (WebSocketClient, ...) gets this for
+-        // free; no per-client DNS glue is needed.
+-        // NOTE: Unix Domain Socket targets (remote_port < 0) carry a filesystem
+-        // path in remote_host, not a hostname; remote_addr is already set by
+-        // createsocket(), so never run DNS on them.
+-        // NOTE: with a proxy, remote_host/remote_port ARE the proxy (that is
+-        // what createsocket connects to); the final target lives in
+-        // proxy_setting. So this same DNS path resolves the proxy address.
+-        if (remote_port >= 0 && !remote_host.empty() && !is_ipaddr(remote_host.c_str())) {
+-            return startResolveThenConnect();
+-        }
++        // PATCH NOTE(helixscreen): every target, hostname included, is resolved
++        // synchronously by refresh_remote_addr() in startConnectWithAddr(), through
++        // ResolveAddr(): getaddrinfo() and the system resolver (mDNS .local names,
++        // Android's per-network DNS), with libhv-dns-resolver-fallback's direct
++        // query on glibc. hdns reads only /etc/resolv.conf and /etc/hosts, so it
++        // cannot resolve a printer's .local name, and on Android, which has no
++        // /etc/resolv.conf, it would ask 8.8.8.8 for a LAN host.
+         return startConnectWithAddr();
+     }
+ 
+@@ -208,8 +278,11 @@ public:
+     // all its methods guard against a null io, matching the connect-failure
+     // contract without fabricating a real socket.
+     void onDnsResolveFailed() {
+-        if (channel == NULL) {
+-            channel = std::make_shared<TSocketChannel>((hio_t*)NULL);
++        {
++            std::lock_guard<std::mutex> lock(channel_mtx);
++            if (channel == NULL) {
++                channel = std::make_shared<TSocketChannel>((hio_t*)NULL);
++            }
+         }
+         // record the reason so the user can distinguish it via channel->error()
+         // (there is no io_ to carry the error on the first-attempt path).
+@@ -227,7 +300,11 @@ public:
+     // destroy, e.g. via deleteInLoop()). This matches the long-standing evpp
+     // onclose behavior; shared by the onclose path and the DNS-failure path.
+     void notifyDisconnectThenReconnect() {
+-        bool reconnect = reconn_setting != NULL;
++        bool reconnect;
++        {
++            std::lock_guard<std::mutex> lock(reconn_mtx);
++            reconnect = reconn_setting != NULL;
++        }
+         if (onConnection) {
+             onConnection(channel);
+         }
+@@ -241,11 +318,37 @@ public:
+         // NOTE: with a proxy, remote_addr/remote_host is the PROXY (that is what
+         // we connect to); the final target lives in proxy_setting.
          if (channel == NULL || channel->isClosed()) {
-+            // Re-resolve on every dial attempt — the retry path must not be
-+            // pinned to the address that was current at open() time.
-+            refresh_remote_addr();
-             int connfd = createsocket(&remote_addr.sa);
+-            int connfd = createsocket(&remote_addr.sa);
 -            if (connfd < 0) {
 -                hloge("createsocket %s:%d return %d!\n", remote_host.c_str(), remote_port, connfd);
 -                return connfd;
--            }
++            // Re-resolve on every dial attempt — the retry path must not be
++            // pinned to the address that was current at open() time.
++            refresh_remote_addr();
++            if (remote_addr.sa.sa_family == 0) {
++                // Never resolved: report it the way a failed hdns query does,
++                // rather than calling socket() with no address family.
++                hloge("resolve %s failed", remote_host.c_str());
++                onDnsResolveFailed();
++                return 0;
+             }
++            int connfd = createsocket(&remote_addr.sa);
 +                if (connfd < 0) {
 +                    hloge("createsocket %s:%d return %d!\n", remote_host.c_str(), remote_port, connfd);
 +                    // Reschedule instead of dropping the chain. Only channel->onclose
@@ -188,7 +244,7 @@ index e355b61..ee3cc35 100644
          }
          if (channel == NULL || channel->status >= SocketChannel::CONNECTING) {
              return -1;
-@@ -139,6 +237,7 @@ public:
+@@ -291,6 +394,7 @@ public:
              if (onConnection) {
                  onConnection(channel);
              }
@@ -196,32 +252,24 @@ index e355b61..ee3cc35 100644
              if (reconn_setting) {
                  reconn_setting_reset(reconn_setting);
              }
-@@ -154,7 +253,11 @@ public:
-             }
-         };
-         channel->onclose = [this]() {
--            bool reconnect = reconn_setting != NULL;
-+            bool reconnect;
-+            {
-+                std::lock_guard<std::mutex> lock(reconn_mtx);
-+                reconnect = reconn_setting != NULL;
-+            }
-             if (onConnection) {
-                 onConnection(channel);
-             }
-@@ -166,12 +269,24 @@ public:
-     }
+@@ -313,6 +417,7 @@ public:
  
      int startReconnect() {
+         loop_->assertInLoopThread();
 +        std::lock_guard<std::mutex> lock(reconn_mtx);
          if (!reconn_setting) return -1;
          if (!reconn_setting_can_retry(reconn_setting)) return -2;
+         // A reconnect attempt is being scheduled: record it now (not only on
+@@ -322,9 +427,20 @@ public:
          uint32_t delay = reconn_setting_calc_delay(reconn_setting);
          hlogi("reconnect... cnt=%d, delay=%d", reconn_setting->cur_retry_cnt, reconn_setting->cur_delay);
--        loop_->setTimeout(delay, [this](TimerID timerID){
-+        reconn_timer_id = loop_->setTimeout(delay, [this](TimerID timerID){
-             (void)(timerID);
-+            reconn_timer_id = INVALID_TIMER_ID;
+         reconn_timer_id = loop_->setTimeout(delay, [this](TimerID timerID){
+-            if (reconn_timer_id == timerID) {
+-                reconn_timer_id = INVALID_TIMER_ID;
++            // Clear only the retry this callback belongs to: a later
++            // startReconnect() may already have armed the next one.
++            TimerID self = timerID;
++            reconn_timer_id.compare_exchange_strong(self, INVALID_TIMER_ID);
 +            // setReconnect(NULL) ran after this retry was armed: the client is
 +            // disconnecting or being destroyed. Reconnecting now resurrects a
 +            // socket on a torn-down client. The loop's callbacks all stop
@@ -230,12 +278,12 @@ index e355b61..ee3cc35 100644
 +            {
 +                std::lock_guard<std::mutex> lock(reconn_mtx);
 +                armed = reconn_setting != NULL;
-+            }
+             }
 +            if (!armed) return;
              startConnect();
          });
          return 0;
-@@ -183,14 +298,19 @@ public:
+@@ -336,14 +452,19 @@ public:
      }
  
      bool isConnected() {
@@ -259,33 +307,20 @@ index e355b61..ee3cc35 100644
      }
      int send(Buffer* buf) {
          return send(buf->data(), buf->size());
-@@ -216,7 +336,17 @@ public:
+@@ -384,7 +505,12 @@ public:
      }
  
      void setReconnect(reconn_setting_t* setting) {
 +        std::lock_guard<std::mutex> lock(reconn_mtx);
          if (setting == NULL) {
-+            // Cancel a retry already armed by startReconnect(). Upstream never
-+            // stored the TimerID, so disabling reconnect could not stop a timer
-+            // that was already ticking. Only effective when called from the loop
-+            // thread (killTimer defers otherwise) — the reconn_setting re-check
-+            // in startReconnect()'s callback covers the rest.
-+            TimerID armed = reconn_timer_id.exchange(INVALID_TIMER_ID);
-+            if (armed != INVALID_TIMER_ID) {
-+                loop_->killTimer(armed);
-+            }
++            // Cancel a retry already armed by startReconnect(). Only effective
++            // when called from the loop thread (killTimer defers otherwise);
++            // the reconn_setting re-check in startReconnect()'s callback
++            // covers the rest.
+             cancelReconnectTimer();
              HV_FREE(reconn_setting);
-             return;
-         }
-@@ -226,6 +356,7 @@ public:
-         *reconn_setting = *setting;
-     }
-     bool isReconnect() {
-+        std::lock_guard<std::mutex> lock(reconn_mtx);
-         return reconn_setting && reconn_setting->cur_retry_cnt > 0;
-     }
- 
-@@ -243,6 +374,32 @@ public:
+             // Disabling auto-reconnect ends the reconnect lifecycle, so clear
+@@ -441,6 +567,32 @@ public:
  public:
      TSocketChannelPtr       channel;
  
@@ -318,10 +353,10 @@ index e355b61..ee3cc35 100644
      std::string             remote_host;
      int                     remote_port;
      sockaddr_u              remote_addr;
-@@ -251,6 +408,20 @@ public:
-     hssl_ctx_opt_t*         tls_setting;
-     reconn_setting_t*       reconn_setting;
+@@ -451,6 +603,20 @@ public:
      unpack_setting_t*       unpack_setting;
+     // client-side proxy (SOCKS5), applied in startConnectWithAddr
+     proxy_setting_t*        proxy_setting;
 +    // TimerID of the retry armed by startReconnect(), so setReconnect(NULL) can
 +    // cancel it. Written from the loop thread (the timer callback) and the
 +    // caller's thread (setReconnect), hence atomic.
@@ -339,3 +374,31 @@ index e355b61..ee3cc35 100644
  
      // Callback
      std::function<void(const TSocketChannelPtr&)>           onConnection;
+@@ -460,9 +626,9 @@ public:
+ 
+ private:
+     void cancelReconnectTimer() {
+-        if (reconn_timer_id != INVALID_TIMER_ID) {
+-            loop_->killTimer(reconn_timer_id);
+-            reconn_timer_id = INVALID_TIMER_ID;
++        TimerID armed = reconn_timer_id.exchange(INVALID_TIMER_ID);
++        if (armed != INVALID_TIMER_ID) {
++            loop_->killTimer(armed);
+         }
+     }
+ 
+@@ -475,10 +641,11 @@ private:
+     }
+ 
+     EventLoopPtr    loop_;
+-    TimerID         reconn_timer_id;
+     DnsID           dns_id;
+-    uint32_t        reconn_success_cnt_;   // # of successful auto-reconnects (latched)
+-    uint32_t        reconn_retry_cnt_;     // attempts in the current reconnect cycle
++    // Written on the loop thread (startReconnect, onconnect) and by
++    // setReconnect(NULL) on the caller's thread, hence atomic.
++    std::atomic<uint32_t> reconn_success_cnt_;   // # of successful auto-reconnects (latched)
++    std::atomic<uint32_t> reconn_retry_cnt_;     // attempts in the current reconnect cycle
+ };
+ 
+ template<class TSocketChannel = SocketChannel>

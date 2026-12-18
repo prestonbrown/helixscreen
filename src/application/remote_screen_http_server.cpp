@@ -822,7 +822,7 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
 
     impl->server.registerHttpService(&impl->router);
     impl->server.setListenFD(fd);
-    impl->server.setPort(0); // leave libhv's own Listen() path disabled
+    impl->server.port = -1; // libhv opens no listener of its own; it serves fd
     impl->server.setThreadNum(1);
     impl->server.setMaxWorkerConnectionNum(kMaxConnections);
     impl->router.keepalive_timeout = cfg.idle_timeout_ms;
