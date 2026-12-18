@@ -73,6 +73,7 @@
 #include "moonraker_api.h" // complete MoonrakerAPI : IMoonrakerAPI for the init_panels upcast
 #include "moonraker_manager.h"
 #include "moonraker_types.h" // FileInfo/FileMetadata/ThumbnailInfo/resolve_thumbnail_path — HTTP HIL probe
+#include "nvs_init.h"
 #include "panel_factory.h"
 #include "panel_widget_manager.h"
 #include "pending_startup_warnings.h"
@@ -132,6 +133,8 @@ extern "C" void helix_fonts_register(void);
 extern "C" void helix_fonts_log_summary(void);
 
 static const char* TAG = "app_boot";
+
+static void release_first_present();
 
 namespace {
 
@@ -721,6 +724,9 @@ void* app_net_thread_main(void*) {
     // internal-DRAM gates), not from whatever thread happens to call
     // get_wifi_manager() first (e.g. NetworkWidget's ctor during the earlier,
     // heavy build_shell() phase).
+    // The bring-up runs in whichever of get_wifi_manager() (a first construction)
+    // and retry_async() below gets the open gate, so its time is taken over both.
+    const int64_t start_us = esp_timer_get_time();
     helix::wifi_backend_esp_allow_hardware_bringup();
 
     auto wifi = helix::get_wifi_manager();
@@ -740,6 +746,11 @@ void* app_net_thread_main(void*) {
     // open; idempotent if this call IS the first construction (the ctor
     // already invoked start_async() once).
     wifi->retry_async();
+    // retry_async() runs the backend's start() on this thread, so esp_wifi_start() and its
+    // flash reads are done here, and the first frame can replace the splash.
+    ESP_LOGI(TAG, "app_net: WiFi start returned after %lldms; first frame released",
+             (long long)((esp_timer_get_time() - start_us) / 1000));
+    release_first_present();
 
     // Task 14: out-of-box case. retry_async() -> WifiBackendEsp::start() just
     // ran load_or_seed_credentials(), so provisioning_needed() below sees the
@@ -783,11 +794,11 @@ void* app_net_thread_main(void*) {
     return nullptr;
 }
 
-// Spawn the connect thread. Called at the END of app_boot_ui() (home panel up),
-// so the pthread stack — the largest internal allocation on this path — is
-// claimed AFTER the boot's internal-DRAM gates and BEFORE esp_wifi_start()
-// (which runs inside the thread). pthread-created + detached, mirroring net_hil
-// (which documented an ENOMEM near-miss when a net thread spawned after WiFi).
+// Spawn the connect thread. Called at the END of app_boot_ui() (home panel up, splash still
+// shown), so the pthread stack — the largest internal allocation on this path — is claimed AFTER
+// the boot's internal-DRAM gates and BEFORE esp_wifi_start() (which runs inside the thread).
+// pthread-created + detached, mirroring net_hil (which documented an ENOMEM near-miss when a net
+// thread spawned after WiFi).
 void app_net_start() {
     s_wifi_up_sem = xSemaphoreCreateBinary();
     pthread_attr_t attr;
@@ -800,6 +811,7 @@ void app_net_start() {
     pthread_attr_destroy(&attr);
     if (rc != 0) {
         ESP_LOGE(TAG, "app_net: pthread_create failed: %d — no live connection", rc);
+        release_first_present();
     }
 }
 #endif // !CONFIG_HELIX_MOCK_PRINTER
@@ -834,6 +846,27 @@ extern "C" uint8_t app_boot_supply_ceiling_without_streak(void) {
 
 extern "C" void app_boot_set_touch_available(bool available) {
     s_touch_available = available;
+}
+
+// Set by main/ during display bring-up; see app_boot_set_first_present_release().
+static void (*s_release_first_present)(void) = nullptr;
+
+extern "C" void app_boot_set_first_present_release(void (*release)(void)) {
+    s_release_first_present = release;
+}
+
+// Lets the presenter show the first UI frame (boot_present_gate.h). Idempotent.
+static void release_first_present() {
+    if (s_release_first_present) {
+        s_release_first_present();
+    }
+}
+
+extern "C" void app_boot_prepare_flash(void) {
+    const esp_err_t rc = helix::esp::start_nvs();
+    if (rc != ESP_OK) {
+        ESP_LOGW(TAG, "nvs: start failed: %s", esp_err_to_name(rc));
+    }
 }
 
 extern "C" void app_boot_set_retained_frame(uint8_t* buf, size_t stride, uint8_t* scratch,
@@ -889,6 +922,16 @@ extern "C" void app_boot_ui(void) {
     apply_boot_crash_guard(config);
     const helix::esp::SupplyGuardChoice supply = apply_supply_reset_guard(config);
     g_supply_session = supply;
+
+    // The HTTP lane's worker runs on a PSRAM stack and must never touch
+    // LittleFS. Its callbacks reach get_thumbnail_cache(), whose first call
+    // creates and probes the cache directory, so the cache is built here on the
+    // UI thread, beside the settings load: its flash access lands with the
+    // boot's other storage reads, over the splash and not over the first frame.
+    // The worker is barred from storage before it takes a request.
+    helix::http::EspHttpLane::set_worker_start_hook(
+        [] { helix::fs::forbid_storage_on_this_thread("http_lane"); });
+    get_thumbnail_cache();
 
     // Before the settings subjects, which read whether the backlight can be driven.
     helix::esp::start_display_manager(supply.max_brightness_pct);
@@ -1102,22 +1145,16 @@ extern "C" void app_boot_ui(void) {
     // (CH340 drops off USB); re-log them here where serial is reliable.
     helix_fonts_log_summary();
 
-    // The HTTP lane's worker runs on a PSRAM stack and must never touch
-    // LittleFS. Its callbacks reach get_thumbnail_cache(), whose first call
-    // creates the cache directory, so the cache is built here on the UI thread,
-    // and the worker is barred from storage before it takes a request.
-    helix::http::EspHttpLane::set_worker_start_hook(
-        [] { helix::fs::forbid_storage_on_this_thread("http_lane"); });
-    get_thumbnail_cache();
-
 #if !CONFIG_HELIX_MOCK_PRINTER && !CONFIG_HELIX_NET_HIL
     // Bring up WiFi + connect to Moonraker, LAST — the shell is already up, so
     // the connect thread's stack (the largest internal alloc on this path)
-    // is claimed after every boot internal-DRAM gate, and the not-ready UI is
-    // already on screen while the network converges. Gated off for the NET_HIL
-    // test build (net_hil.cpp owns WiFi + its own client there) and for mock
-    // builds (synthetic driver, no network).
+    // is claimed after every boot internal-DRAM gate. The splash is still on the
+    // panel: the first frame waits for WiFi's start (boot_present_gate.h). Gated
+    // off for the NET_HIL test build (net_hil.cpp owns WiFi + its own client
+    // there) and for mock builds (synthetic driver, no network).
     app_net_start();
+#else
+    release_first_present();
 #endif
 }
 

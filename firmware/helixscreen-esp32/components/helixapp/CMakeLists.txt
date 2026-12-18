@@ -87,11 +87,15 @@ set(LOCAL_SRCS
     lan_sweep_esp.cpp
     provisioning_esp.cpp
     ota_update_esp.cpp
-    asset_recovery_esp.cpp)
+    asset_recovery_esp.cpp
+    boot_splash_esp.cpp)
 
 idf_component_register(
     SRCS ${APP_SRCS} ${MOCK_SRCS} ${LOCAL_SRCS}
     INCLUDE_DIRS "."
+    # scripts/esp32_splash_image.py writes it; tests/python checks it still matches
+    # the logo.
+    EMBED_FILES boot_splash.png
     LDFRAGMENTS linker.lf
     REQUIRES helixcore helixnet
     # esp_wifi/esp_netif/esp_event/nvs_flash: the non-mock connect path
