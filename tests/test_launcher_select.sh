@@ -52,18 +52,6 @@ cleanup_mock_bindir() {
     rm -rf "$1"
 }
 
-# Extract the named functions from the launcher, so a harness exercises the
-# real code. Name everything the function under test calls: a helper left out
-# does not fail the harness, the shell reports "not found", returns 127, and the
-# caller reads that as an ordinary false — which looks exactly like a decision.
-extract_launcher_functions() {
-    local launcher="${PROJECT_ROOT}/scripts/helix-launcher.sh"
-    local fn
-    for fn in "$@"; do
-        sed -n "/^${fn}()/,/^}/p" "$launcher"
-    done
-}
-
 # Build a mock helix-screen whose --probe-egl prints a verdict and exits with
 # the given code. Every probe leaves a mark, so a test can prove none ran.
 make_mock_primary() {
@@ -90,18 +78,6 @@ make_dri_dir() {
         : > "$bindir/dri/card0"
     fi
     echo "$bindir/dri"
-}
-
-# Create a harness that prints the backend the launcher hands the app
-create_backend_harness() {
-    local bindir="$1"
-    local harness="$bindir/_backend_harness.sh"
-    echo '#!/bin/sh' > "$harness"
-    extract_launcher_functions log probe_egl has_dri_card app_display_backend >> "$harness"
-    # shellcheck disable=SC2016 # the harness expands its own arguments
-    echo 'app_display_backend "$1"' >> "$harness"
-    chmod +x "$harness"
-    echo "$harness"
 }
 
 # Run the harness against a mock whose probe exits RC, on a system with or

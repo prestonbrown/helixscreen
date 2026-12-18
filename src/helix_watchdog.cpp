@@ -238,8 +238,7 @@ static int read_config_brightness(int default_value = 100) {
 struct WatchdogArgs {
     int width = 0; // 0 = auto-detect from display hardware
     int height = 0;
-    int rotation = 0;          // Display rotation for the current launch (0, 90, 180, 270)
-    int cli_rotation = 0;      // -r value; 0 = read the saved setting before each launch
+    int rotation = 0;          // Display rotation in degrees (0, 90, 180, 270)
     std::string splash_binary; // Optional: --splash-bin=<path>
     pid_t splash_pid = 0;      // Optional: --splash-pid=N (externally started splash)
     std::string child_binary;
@@ -277,7 +276,7 @@ static bool parse_args(int argc, char** argv, WatchdogArgs& args) {
         } else if (strcmp(argv[i], "-h") == 0 && i + 1 < argc) {
             args.height = atoi(argv[++i]);
         } else if (strcmp(argv[i], "-r") == 0 && i + 1 < argc) {
-            args.cli_rotation = atoi(argv[++i]);
+            args.rotation = atoi(argv[++i]);
         } else if (strncmp(argv[i], "--splash-bin=", 13) == 0) {
             args.splash_binary = argv[i] + 13;
         } else if (strncmp(argv[i], "--splash-pid=", 13) == 0) {
@@ -1292,7 +1291,7 @@ static void backoff_sleep(int seconds) {
     }
 }
 
-static int run_watchdog(WatchdogArgs args) {
+static int run_watchdog(const WatchdogArgs& args) {
     spdlog::info("[Watchdog] Starting watchdog supervisor");
     spdlog::info("[Watchdog] Child binary: {}", args.child_binary);
     if (!args.splash_binary.empty()) {
@@ -1321,14 +1320,6 @@ static int run_watchdog(WatchdogArgs args) {
         // An in-app update moves and deletes the tree the watchdog started in; re-resolve from
         // the launcher's binary path (not /proc/self/exe) before the config read and the spawn.
         helix::board::chdir_to_install_root(args.child_binary);
-        const int launch_rotation = helix::watchdog::rotation_for_launch(
-            args.cli_rotation, [] { return read_config_rotation(0); });
-        if (launch_rotation != args.rotation) {
-            spdlog::info("[Watchdog] Display rotation: {}° (was {}°)", launch_rotation,
-                         args.rotation);
-            args.rotation = launch_rotation;
-        }
-
         // Start or adopt splash screen before launching helix-screen.
         // On first launch, prefer an externally-started splash (args.splash_pid)
         // over starting a new one. On restarts, always start fresh (the original
@@ -1667,8 +1658,10 @@ int main(int argc, char** argv) {
         spdlog::info("[Watchdog] Working directory: {}", install_root);
     }
 
-    args.rotation = helix::watchdog::rotation_for_launch(args.cli_rotation,
-                                                         [] { return read_config_rotation(0); });
+    // Read display rotation from config if not set via CLI
+    if (args.rotation == 0) {
+        args.rotation = read_config_rotation(0);
+    }
     if (args.rotation != 0) {
         spdlog::info("[Watchdog] Display rotation: {}°", args.rotation);
     }

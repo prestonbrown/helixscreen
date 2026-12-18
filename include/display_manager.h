@@ -261,11 +261,10 @@ class DisplayManager : public helix::ICalibrationSink {
     void service_vt_switch();
 
     /**
-     * @brief Force display ON at startup, at the saved brightness
+     * @brief Force display ON at startup
      *
-     * Clears any sleep or dim state a previous instance left behind and applies
-     * DisplaySettingsManager's brightness, so it must run after that manager's
-     * subjects exist (after PrinterSession::init_core_subjects()).
+     * Called early in app initialization to ensure display is visible regardless
+     * of previous app's sleep state.
      */
     void ensure_display_on();
 
