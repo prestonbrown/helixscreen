@@ -896,13 +896,23 @@ int AmsBackendAfc::filament_head_count() const {
     return std::max<int>(1, static_cast<int>(heads_.size()));
 }
 
+bool AmsBackendAfc::has_several_heads() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return heads_.size() > 1;
+}
+
 std::optional<int> AmsBackendAfc::head_for_slot(int slot) const {
     std::lock_guard<std::mutex> lock(mutex_);
     return head_of_slot_unlocked(slot);
 }
 
 std::optional<int> AmsBackendAfc::head_source_slot(int head, const AmsSystemInfo& info) const {
-    (void)info;
+    // One head is fed by every lane, so the lane mapped to its T number is the
+    // base's answer; only several heads need a lane of their own. The base
+    // takes mutex_ itself through head_for_slot().
+    if (!has_several_heads()) {
+        return AmsBackend::head_source_slot(head, info);
+    }
     std::lock_guard<std::mutex> lock(mutex_);
     // AFC's T numbers are virtual tools, not heads, so the lane comes from the
     // head itself: the lane seated in it (AFC_extruder.lane_loaded), else the
@@ -930,6 +940,9 @@ std::optional<int> AmsBackendAfc::head_source_slot(int head, const AmsSystemInfo
 }
 
 std::optional<int> AmsBackendAfc::head_unload_slot(int head, const AmsSystemInfo& info) const {
+    if (!has_several_heads()) {
+        return AmsBackend::head_unload_slot(head, info);
+    }
     return head_source_slot(head, info);
 }
 

@@ -377,6 +377,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend {
 
     /// One head per AFC extruder, in Klipper extruder order.
     [[nodiscard]] int filament_head_count() const override;
+    /// True when AFC reports more than one extruder head (takes mutex_).
+    [[nodiscard]] bool has_several_heads() const;
     /// The head of the extruder @p slot's lane feeds; head 0 on a one-extruder
     /// machine; nullopt for a lane naming no known extruder on several.
     [[nodiscard]] std::optional<int> head_for_slot(int slot) const override;
