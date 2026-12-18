@@ -116,13 +116,13 @@ The first beta of the 1.2 line, published to the Beta and Dev channels. A beta i
 - **Backlight** - a capped backlight rises over the whole fade, and the sysfs backlight writes its power state only when it changes.
 - **Line breaks** - labels wrap only at spaces and hyphens, so a decimal such as 3.00 mm, a version or a time is no longer split.
 - **Update check security** - once a certificate store has been found, a connection that cannot be set up with it fails the request instead of sending it unverified.
-- **Lower memory use** - the update check and a mirrored download share one secure connection, the certificate store and the default layout table are released when idle, and boards with under 256 MB of RAM use a single memory arena.
 
 ### Changed
 
 - **Install guide** - the install guide is now a short chooser that links to its own pages for the Raspberry Pi, Android, iPhone and iPad, and the installer reference. The FLSUN T1 installs as a Klipper host, and the iPhone needs iOS 16 or later.
 - **User guide** - new pages explain beta releases and how to go back to stable, and the guide now covers the Printers dashboard, the settings rows added in 1.2, and standalone dryers.
 - **LVGL 9.6.1** - the graphics library moves to 9.6.1.
+- **Lower memory use** - the update check and a mirrored download share one secure connection, the certificate store and the default layout table are released when idle, and boards with under 256 MB of RAM use a single memory arena.
 
 ## [1.2.0-alpha.12] - 2026-12-15
 
