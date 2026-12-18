@@ -272,7 +272,9 @@ void hide_instructions_modal() {
 
 std::vector<helix::esp::portal_page::Network>
 scan_networks_bounded(std::shared_ptr<helix::WiFiManager> wifi) {
-    constexpr int kScanWaitMs = 3000;
+    // An all-channel scan with the SoftAP up takes about 3.2 s on the K-Touch;
+    // the wait ends as soon as the results arrive.
+    constexpr int kScanWaitMs = 10000;
     constexpr int kScanPollMs = 200;
     constexpr int kStopScanWaitMs = 3000;
 
@@ -293,6 +295,10 @@ scan_networks_bounded(std::shared_ptr<helix::WiFiManager> wifi) {
 
     for (int waited = 0; waited < kScanWaitMs && !done->load(); waited += kScanPollMs) {
         vTaskDelay(pdMS_TO_TICKS(kScanPollMs));
+    }
+    if (!done->load()) {
+        ESP_LOGW(TAG, "scan: no results within %d ms; the page offers typed entry only",
+                 kScanWaitMs);
     }
 
     // The timeout path can expire while a scan-complete dispatch is still queued,
