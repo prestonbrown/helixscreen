@@ -71,8 +71,9 @@ Plan plan(const BootFacts& facts) {
     const bool confirmed = facts.state == SlotState::Valid || facts.state == SlotState::NoEntry;
     out.unconfirmed = confirmed ? 0 : facts.unconfirmed;
     // A whole app whose start a power cut or sag stopped before it confirmed did not fail: start
-    // it again, with no download. Past the retries a start that browned out waits like an install
-    // that keeps dying, and one the power cut otherwise counts as failed.
+    // it again, with no download. Past the retries a start that browned out goes back to the last
+    // good release or waits like an install that keeps dying, and one the power cut otherwise
+    // counts as failed.
     const bool start_cut = !facts.request_present && facts.image_verifies &&
                            facts.state == SlotState::Aborted &&
                            (facts.app_starting || facts.start_wait);
@@ -86,6 +87,13 @@ Plan plan(const BootFacts& facts) {
             out.action = Action::BootMain;
             out.retry_start = true;
             out.unconfirmed = facts.unconfirmed + 1;
+            return out;
+        }
+        // An update whose own start draws more than this supply carries goes back to the release
+        // that ran on it; only the last good release browning out too waits for the supply.
+        if (facts.reset == ResetCause::Brownout && facts.other_good_release) {
+            out.action = Action::Reinstall;
+            out.provision_first = !facts.wifi_saved;
             return out;
         }
         if (facts.reset == ResetCause::Brownout) {

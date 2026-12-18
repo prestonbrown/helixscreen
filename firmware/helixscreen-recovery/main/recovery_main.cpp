@@ -440,6 +440,11 @@ extern "C" void app_main(void) {
     facts.app_starting = recovery_install::take_app_starting();
     facts.reset = reset_cause(esp_reset_reason());
     facts.unconfirmed = recovery_install::unconfirmed();
+    const std::optional<recovery::InstallRecord> good = recovery_install::good_record();
+    facts.other_good_release =
+        good && recovery_install::good_failures() < recovery::kGoodRecordAttempts &&
+        recovery_install::good_tries() < recovery::kGoodRecordTries &&
+        !(facts.image_verifies && recovery::same_version(good->version, app_version(app)));
     const recovery::Plan plan = recovery::plan(facts);
     recovery_install::store_unconfirmed(plan.unconfirmed);
     ESP_LOGI(kTag,

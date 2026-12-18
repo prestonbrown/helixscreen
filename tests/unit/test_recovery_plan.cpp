@@ -561,6 +561,27 @@ TEST_CASE("Recovery plan: a start that keeps browning out waits, then starts aga
     CHECK(plan(installs).power_wait_s == 4 * 60 * 60);
 }
 
+TEST_CASE("Recovery plan: an update whose own start browns out goes back to the last good release",
+          "[recovery_plan]") {
+    BootFacts f = aborted_start(ResetCause::Brownout, kUnconfirmedRetries);
+    f.other_good_release = true;
+    const Plan back = plan(f);
+    CHECK(back.action == Action::Reinstall);
+    CHECK_FALSE(back.retry_start);
+    f.wifi_saved = false;
+    CHECK(plan(f).provision_first);
+    f.wifi_saved = true;
+
+    // Within the retries the update is still started again first.
+    f.unconfirmed = 0;
+    CHECK(plan(f).action == Action::BootMain);
+
+    // The last good release browning out too has nothing better to go back to: it waits.
+    f.unconfirmed = kUnconfirmedRetries;
+    f.other_good_release = false;
+    CHECK(plan(f).action == Action::PowerTooWeak);
+}
+
 TEST_CASE("Recovery plan: a power cycle during the weak-supply wait starts the app once more",
           "[recovery_plan]") {
     // The notice asks for a stronger supply; plugging one in is a power-on mid-wait.

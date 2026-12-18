@@ -72,6 +72,9 @@ struct BootFacts {
     /// retry_start) when this start began: the wait ran out, or the power was cycled during it.
     bool start_wait = false;
     ResetCause reset = ResetCause::Other;
+    /// A last good release is recorded that a reinstall would still offer
+    /// (choose_reinstall()), and it is not the version in ota_0.
+    bool other_good_release = false;
     int unconfirmed = 0; ///< starts cut by the power and tried again since the app last confirmed
 };
 

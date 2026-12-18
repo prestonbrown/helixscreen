@@ -251,7 +251,8 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   sets an NVS marker (`app_starting`) as it starts the app, so an aborted ota_0 is a cut start only when the marker
   is still set; a cut install attempt of recovery's own counts as an interrupted attempt. A start
   cut by a power-on or brownout reset did not fail: recovery starts the same image again, with no download, up to
-  twice (`recovery::kUnconfirmedRetries`). Past that a brownout waits on the "too weak to start HelixScreen"
+  twice (`recovery::kUnconfirmedRetries`). Past that a brownout reinstalls the last good release when it is
+  another version (an update whose own start draws more than the supply carries), else waits on the "too weak to start HelixScreen"
   notice (1, 4, then 24 hours, then one more start; a power cycle during the wait, NVS `start_wait`, starts it once
   more at once), and any other reset counts as a failed start. A panic or
   watchdog reset is always a failed start. The count clears when an install activates or the app hands off.
