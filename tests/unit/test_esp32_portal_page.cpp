@@ -101,6 +101,16 @@ TEST_CASE("portal page posts the fields the save handler reads", "[esp32][portal
     CHECK(has(page, "/state"));
 }
 
+TEST_CASE("portal page dims the Connect button and relabels it while a join runs",
+          "[esp32][portal_page]") {
+    const auto page = render_form_page("HelixScreen-AB12", {}, "", 7125);
+    CHECK(has(page, "button:disabled{opacity:"));
+    CHECK(has(page, "go.disabled=b;go.textContent=b?'Connecting...':'Connect'"));
+    // Submitting sets the busy state and a failed join clears it.
+    CHECK(has(page, "e.preventDefault();busy(true)"));
+    CHECK(has(page, "function fail(t){say(t,1);busy(false)}"));
+}
+
 TEST_CASE("portal page escapes the access point name it shows", "[esp32][portal_page]") {
     const auto page = render_form_page("a\"><b>", {}, "", 7125);
     CHECK(has(page, "data-ap=\"a&quot;&gt;&lt;b&gt;\""));
