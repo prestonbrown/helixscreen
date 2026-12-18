@@ -3627,13 +3627,11 @@
   <translation tag="Nozzle changed" de="Düse geändert"/>
   <translation tag="Nozzle clean complete" de="Düsenreinigung abgeschlossen"/>
   <translation tag="Nozzle clog detected" de="Verstopfte Düse erkannt"/>
-  <translation tag="Nozzle diameter" de="Düsendurchmesser"/>
   <translation tag="Nozzle did not reach {} — {} canceled" de="Düse erreichte {} nicht — {} abgebrochen"/>
-  <translation tag="Nozzle flow" de="Düsendurchfluss"/>
   <translation tag="Nozzle heater tuned" de="Düsenheizung kalibriert"/>
   <translation tag="Nozzle interval" de="Intervall Düse"/>
   <translation tag="Nozzle min cannot exceed max" de="Düse min darf max nicht überschreiten"/>
-  <translation tag="Nozzle not changed: the printer did not confirm it" de="Düse nicht geändert: der Drucker hat es nicht bestätigt"/>
+  <translation tag="Nozzle not changed: the printer did not confirm it" de="Düse nicht geändert: Der Drucker hat es nicht bestätigt"/>
   <translation tag="Nozzle not changed: {}" de="Düse nicht geändert: {}"/>
   <translation tag="Nozzle not reported" de="Düse nicht gemeldet"/>
   <translation tag="Nozzle offset calibration" de="Düsen-Offset-Kalibrierung"/>
@@ -3643,7 +3641,6 @@
   <translation tag="Nozzle offset calibration started..." de="Düsen-Offset-Kalibrierung gestartet..."/>
   <translation tag="Nozzle offset calibration timed out" de="Düsen-Offset-Kalibrierung: Zeitüberschreitung"/>
   <translation tag="Nozzle size" de="Düsengröße"/>
-  <translation tag="Nozzle size and flow type per head" de="Düsengröße und Durchflusstyp je Werkzeugkopf"/>
   <translation tag="Nozzle target set to {}" de="Düsen-Zieltemperatur auf {} gesetzt"/>
   <translation tag="Nozzle temp must be %d-%s" de="Düsentemperatur muss %d-%s betragen"/>
   <translation tag="Nozzle tip to block top" de="Düsenspitze bis Heizblock oben"/>

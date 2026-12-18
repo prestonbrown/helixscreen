@@ -3627,14 +3627,12 @@
   <translation tag="Nozzle changed" it="Ugello cambiato"/>
   <translation tag="Nozzle clean complete" it="Pulizia ugello completata"/>
   <translation tag="Nozzle clog detected" it="Rilevata ostruzione dell&apos;ugello"/>
-  <translation tag="Nozzle diameter" it="Diametro ugello"/>
   <translation tag="Nozzle did not reach {} — {} canceled" it="L&apos;ugello non ha raggiunto {} — {} annullato"/>
-  <translation tag="Nozzle flow" it="Flusso ugello"/>
   <translation tag="Nozzle heater tuned" it="Riscaldatore dell&apos;ugello calibrato"/>
   <translation tag="Nozzle interval" it="Intervallo ugello"/>
   <translation tag="Nozzle min cannot exceed max" it="Il minimo dell’ugello non può superare il massimo"/>
-  <translation tag="Nozzle not changed: the printer did not confirm it" it="Ugello non cambiato: la stampante non l&apos;ha confermato"/>
-  <translation tag="Nozzle not changed: {}" it="Ugello non cambiato: {}"/>
+  <translation tag="Nozzle not changed: the printer did not confirm it" it="Ugello non modificato: la stampante non lo ha confermato"/>
+  <translation tag="Nozzle not changed: {}" it="Ugello non modificato: {}"/>
   <translation tag="Nozzle not reported" it="Ugello non segnalato"/>
   <translation tag="Nozzle offset calibration" it="Calibrazione offset ugello"/>
   <translation tag="Nozzle offset calibration complete" it="Calibrazione offset ugello completata"/>
@@ -3643,7 +3641,6 @@
   <translation tag="Nozzle offset calibration started..." it="Calibrazione offset ugello avviata..."/>
   <translation tag="Nozzle offset calibration timed out" it="Calibrazione offset ugello — tempo scaduto"/>
   <translation tag="Nozzle size" it="Dimensione ugello"/>
-  <translation tag="Nozzle size and flow type per head" it="Dimensione e tipo di flusso dell&apos;ugello per testina"/>
   <translation tag="Nozzle target set to {}" it="Obiettivo ugello impostato a {}"/>
   <translation tag="Nozzle temp must be %d-%s" it="La temperatura dell’ugello deve essere %d-%s"/>
   <translation tag="Nozzle tip to block top" it="Punta dell&apos;ugello alla cima del blocco"/>
@@ -4978,8 +4975,8 @@
   <translation tag="Slice the file in millimeters." it="Esegui lo slicing del file in millimetri."/>
   <translation tag="Sliced colors" it="Colori sezionati"/>
   <translation tag="Sliced for a Different Setup" it="Preparato per un&apos;altra configurazione"/>
-  <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." it="Preparato per un ugello High Flow su T{}; la stampante ha un ugello standard."/>
-  <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." it="Preparato per un ugello standard su T{}; la stampante ha un ugello High Flow."/>
+  <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." it="Elaborato per un ugello High Flow su T{}; la stampante ha un ugello standard."/>
+  <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." it="Elaborato per un ugello standard su T{}; la stampante ha High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." it="Preparato per un ugello da {:g} mm su T{}; la stampante ha {:g} mm."/>
   <translation tag="Sliced for {}, not {}." it="Preparato per {}, non per {}."/>
   <translation tag="Slicer" it="Slicer"/>

@@ -3634,9 +3634,7 @@
   <translation tag="Nozzle changed" fr="Buse modifiée"/>
   <translation tag="Nozzle clean complete" fr="Nettoyage de la buse terminé"/>
   <translation tag="Nozzle clog detected" fr="Buse bouchée détectée"/>
-  <translation tag="Nozzle diameter" fr="Diamètre de buse"/>
   <translation tag="Nozzle did not reach {} — {} canceled" fr="La buse n&apos;a pas atteint {} — {} annulé"/>
-  <translation tag="Nozzle flow" fr="Débit de buse"/>
   <translation tag="Nozzle heater tuned" fr="Chauffage de la buse réglé"/>
   <translation tag="Nozzle interval" fr="Intervalle de la buse"/>
   <translation tag="Nozzle min cannot exceed max" fr="Le minimum de la buse ne peut pas dépasser le maximum"/>
@@ -3650,7 +3648,6 @@
   <translation tag="Nozzle offset calibration started..." fr="Calibration de l&apos;offset de buse démarrée..."/>
   <translation tag="Nozzle offset calibration timed out" fr="Calibration de l&apos;offset de buse : délai dépassé"/>
   <translation tag="Nozzle size" fr="Taille de la buse"/>
-  <translation tag="Nozzle size and flow type per head" fr="Taille et type de débit de buse par tête d&apos;outil"/>
   <translation tag="Nozzle target set to {}" fr="Cible buse réglée à {}"/>
   <translation tag="Nozzle temp must be %d-%s" fr="La température de la buse doit être entre %d et %s"/>
   <translation tag="Nozzle tip to block top" fr="Pointe de buse au haut du bloc"/>
@@ -4985,8 +4982,8 @@
   <translation tag="Slice the file in millimeters." fr="Tranchez le fichier en millimètres."/>
   <translation tag="Sliced colors" fr="Couleurs tranchées"/>
   <translation tag="Sliced for a Different Setup" fr="Tranché pour une autre configuration"/>
-  <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." fr="Tranché pour une buse High Flow sur T{} ; l&apos;imprimante a une buse standard."/>
-  <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." fr="Tranché pour une buse standard sur T{} ; l&apos;imprimante a une buse High Flow."/>
+  <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." fr="Découpé pour une buse High Flow sur T{} ; l&apos;imprimante a une buse standard."/>
+  <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." fr="Découpé pour une buse standard sur T{} ; l&apos;imprimante a une buse High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." fr="Tranché pour une buse de {:g} mm sur T{} ; l&apos;imprimante a {:g} mm."/>
   <translation tag="Sliced for {}, not {}." fr="Tranché pour {}, pas pour {}."/>
   <translation tag="Slicer" fr="Trancheur"/>

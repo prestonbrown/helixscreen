@@ -3627,14 +3627,12 @@
   <translation tag="Nozzle changed" es="Boquilla cambiada"/>
   <translation tag="Nozzle clean complete" es="Limpieza de boquilla completa"/>
   <translation tag="Nozzle clog detected" es="Se detectó una obstrucción en la boquilla"/>
-  <translation tag="Nozzle diameter" es="Diámetro de boquilla"/>
   <translation tag="Nozzle did not reach {} — {} canceled" es="La boquilla no alcanzó {} — se canceló {}"/>
-  <translation tag="Nozzle flow" es="Flujo de boquilla"/>
   <translation tag="Nozzle heater tuned" es="Calentador de la boquilla ajustado"/>
   <translation tag="Nozzle interval" es="Intervalo de la boquilla"/>
   <translation tag="Nozzle min cannot exceed max" es="El mínimo de la boquilla no puede superar el máximo"/>
-  <translation tag="Nozzle not changed: the printer did not confirm it" es="Boquilla no cambiada: la impresora no lo confirmó"/>
-  <translation tag="Nozzle not changed: {}" es="Boquilla no cambiada: {}"/>
+  <translation tag="Nozzle not changed: the printer did not confirm it" es="Boquilla sin cambiar: la impresora no lo confirmó"/>
+  <translation tag="Nozzle not changed: {}" es="Boquilla sin cambiar: {}"/>
   <translation tag="Nozzle not reported" es="Boquilla no informada"/>
   <translation tag="Nozzle offset calibration" es="Calibración del offset de boquilla"/>
   <translation tag="Nozzle offset calibration complete" es="Calibración del offset de boquilla completada"/>
@@ -3643,7 +3641,6 @@
   <translation tag="Nozzle offset calibration started..." es="Calibración del offset de boquilla iniciada..."/>
   <translation tag="Nozzle offset calibration timed out" es="Calibración del offset de boquilla: tiempo de espera agotado"/>
   <translation tag="Nozzle size" es="Tamaño de boquilla"/>
-  <translation tag="Nozzle size and flow type per head" es="Tamaño y tipo de flujo de boquilla por cabezal"/>
   <translation tag="Nozzle target set to {}" es="Boquilla configurada a {}"/>
   <translation tag="Nozzle temp must be %d-%s" es="La temperatura de la boquilla debe ser %d-%s"/>
   <translation tag="Nozzle tip to block top" es="Punta de la boquilla a la parte superior del bloque"/>
@@ -4979,7 +4976,7 @@
   <translation tag="Sliced colors" es="Colores laminados"/>
   <translation tag="Sliced for a Different Setup" es="Laminado para otra configuración"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." es="Laminado para una boquilla High Flow en T{}; la impresora tiene una estándar."/>
-  <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." es="Laminado para una boquilla estándar en T{}; la impresora tiene una High Flow."/>
+  <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." es="Laminado para una boquilla estándar en T{}; la impresora tiene High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." es="Laminado para una boquilla de {:g} mm en T{}; la impresora tiene {:g} mm."/>
   <translation tag="Sliced for {}, not {}." es="Laminado para {}, no para {}."/>
   <translation tag="Slicer" es="Laminador"/>

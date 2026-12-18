@@ -3766,14 +3766,12 @@ translations:
   Nozzle changed: "Düse geändert"
   Nozzle clean complete: Düsenreinigung abgeschlossen
   Nozzle clog detected: Verstopfte Düse erkannt
-  Nozzle diameter: "Düsendurchmesser"
   Nozzle did not reach {} — {} canceled: Düse erreichte {} nicht — {} abgebrochen
-  Nozzle flow: "Düsendurchfluss"
   "Nozzle heater tuned": "Düsenheizung kalibriert"
   Nozzle interval: 'Intervall Düse'
   Nozzle min cannot exceed max: Düse min darf max nicht überschreiten
-  'Nozzle not changed: the printer did not confirm it': "Düse nicht geändert: der Drucker hat es nicht bestätigt"
-  'Nozzle not changed: {}': "Düse nicht geändert: {}"
+  'Nozzle not changed: the printer did not confirm it': 'Düse nicht geändert: Der Drucker hat es nicht bestätigt'
+  'Nozzle not changed: {}': 'Düse nicht geändert: {}'
   Nozzle not reported: 'Düse nicht gemeldet'
   Nozzle offset calibration: Düsen-Offset-Kalibrierung
   Nozzle offset calibration complete: Düsen-Offset-Kalibrierung abgeschlossen
@@ -3782,7 +3780,6 @@ translations:
   Nozzle offset calibration started...: Düsen-Offset-Kalibrierung gestartet...
   Nozzle offset calibration timed out: 'Düsen-Offset-Kalibrierung: Zeitüberschreitung'
   Nozzle size: "Düsengröße"
-  Nozzle size and flow type per head: "Düsengröße und Durchflusstyp je Werkzeugkopf"
   Nozzle target set to {}: Düsen-Zieltemperatur auf {} gesetzt
   Nozzle temp must be %d-%s: Düsentemperatur muss %d-%s betragen
   Nozzle tip to block top: 'Düsenspitze bis Heizblock oben'

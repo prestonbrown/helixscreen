@@ -3627,9 +3627,7 @@
   <translation tag="Nozzle changed" pt="Bico alterado"/>
   <translation tag="Nozzle clean complete" pt="Limpeza do bico concluída"/>
   <translation tag="Nozzle clog detected" pt="Entupimento do bico detectado"/>
-  <translation tag="Nozzle diameter" pt="Diâmetro do bico"/>
   <translation tag="Nozzle did not reach {} — {} canceled" pt="O bico não atingiu {} — {} cancelado"/>
-  <translation tag="Nozzle flow" pt="Fluxo do bico"/>
   <translation tag="Nozzle heater tuned" pt="Aquecedor do bico ajustado"/>
   <translation tag="Nozzle interval" pt="Intervalo do bico"/>
   <translation tag="Nozzle min cannot exceed max" pt="O mínimo do bico não pode exceder o máximo"/>
@@ -3643,7 +3641,6 @@
   <translation tag="Nozzle offset calibration started..." pt="Calibração do offset do bico iniciada..."/>
   <translation tag="Nozzle offset calibration timed out" pt="Calibração do offset do bico — tempo esgotado"/>
   <translation tag="Nozzle size" pt="Tamanho do bico"/>
-  <translation tag="Nozzle size and flow type per head" pt="Tamanho e tipo de fluxo do bico por cabeçote"/>
   <translation tag="Nozzle target set to {}" pt="Bico configurado para {}"/>
   <translation tag="Nozzle temp must be %d-%s" pt="A temperatura do bico deve ser %d-%s"/>
   <translation tag="Nozzle tip to block top" pt="Ponta do bico ao topo do bloco"/>
@@ -4979,7 +4976,7 @@
   <translation tag="Sliced colors" pt="Cores fatiadas"/>
   <translation tag="Sliced for a Different Setup" pt="Fatiado para outra configuração"/>
   <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." pt="Fatiado para um bico High Flow em T{}; a impressora tem um bico padrão."/>
-  <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." pt="Fatiado para um bico padrão em T{}; a impressora tem um bico High Flow."/>
+  <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." pt="Fatiado para um bico padrão em T{}; a impressora tem High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." pt="Fatiado para um bico de {:g} mm em T{}; a impressora tem {:g} mm."/>
   <translation tag="Sliced for {}, not {}." pt="Fatiado para {}, não para {}."/>
   <translation tag="Slicer" pt="Fatiador"/>

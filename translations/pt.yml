@@ -3766,14 +3766,12 @@ translations:
   Nozzle changed: "Bico alterado"
   Nozzle clean complete: Limpeza do bico concluída
   Nozzle clog detected: Entupimento do bico detectado
-  Nozzle diameter: "Diâmetro do bico"
   Nozzle did not reach {} — {} canceled: O bico não atingiu {} — {} cancelado
-  Nozzle flow: "Fluxo do bico"
   "Nozzle heater tuned": "Aquecedor do bico ajustado"
   Nozzle interval: 'Intervalo do bico'
   Nozzle min cannot exceed max: O mínimo do bico não pode exceder o máximo
-  'Nozzle not changed: the printer did not confirm it': "Bico não alterado: a impressora não confirmou"
-  'Nozzle not changed: {}': "Bico não alterado: {}"
+  'Nozzle not changed: the printer did not confirm it': 'Bico não alterado: a impressora não confirmou'
+  'Nozzle not changed: {}': 'Bico não alterado: {}'
   Nozzle not reported: 'Bico não informado'
   Nozzle offset calibration: Calibração do offset do bico
   Nozzle offset calibration complete: Calibração do offset do bico concluída
@@ -3782,7 +3780,6 @@ translations:
   Nozzle offset calibration started...: Calibração do offset do bico iniciada...
   Nozzle offset calibration timed out: Calibração do offset do bico — tempo esgotado
   Nozzle size: "Tamanho do bico"
-  Nozzle size and flow type per head: "Tamanho e tipo de fluxo do bico por cabeçote"
   Nozzle target set to {}: Bico configurado para {}
   Nozzle temp must be %d-%s: A temperatura do bico deve ser %d-%s
   Nozzle tip to block top: 'Ponta do bico ao topo do bloco'
@@ -5139,7 +5136,7 @@ translations:
   Sliced colors: Cores fatiadas
   Sliced for a Different Setup: 'Fatiado para outra configuração'
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Fatiado para um bico High Flow em T{}; a impressora tem um bico padrão.'
-  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Fatiado para um bico padrão em T{}; a impressora tem um bico High Flow.'
+  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Fatiado para um bico padrão em T{}; a impressora tem High Flow.'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Fatiado para um bico de {:g} mm em T{}; a impressora tem {:g} mm.'
   Sliced for {}, not {}.: 'Fatiado para {}, não para {}.'
   Slicer: Fatiador

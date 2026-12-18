@@ -3766,14 +3766,12 @@ translations:
   Nozzle changed: "Сопло изменено"
   Nozzle clean complete: Очистка сопла завершена
   Nozzle clog detected: Обнаружено засорение сопла
-  Nozzle diameter: "Диаметр сопла"
   Nozzle did not reach {} — {} canceled: Сопло не нагрелось до {} — «{}» отменено
-  Nozzle flow: "Поток сопла"
   "Nozzle heater tuned": "Нагреватель сопла настроен"
   Nozzle interval: 'Интервал сопла'
   Nozzle min cannot exceed max: Минимум сопла не может превышать максимум
-  'Nozzle not changed: the printer did not confirm it': "Сопло не изменено: принтер не подтвердил"
-  'Nozzle not changed: {}': "Сопло не изменено: {}"
+  'Nozzle not changed: the printer did not confirm it': 'Сопло не изменено: принтер не подтвердил замену'
+  'Nozzle not changed: {}': 'Сопло не изменено: {}'
   Nozzle not reported: 'Сопло не сообщено'
   Nozzle offset calibration: Калибровка смещения сопла
   Nozzle offset calibration complete: Калибровка смещения сопла завершена
@@ -3782,7 +3780,6 @@ translations:
   Nozzle offset calibration started...: Калибровка смещения сопла запущена...
   Nozzle offset calibration timed out: Калибровка смещения сопла — время ожидания истекло
   Nozzle size: "Размер сопла"
-  Nozzle size and flow type per head: "Размер сопла и тип потока для каждой печатающей головки"
   Nozzle target set to {}: Целевая температура сопла {}
   Nozzle temp must be %d-%s: Температура сопла должна быть %d-%s
   Nozzle tip to block top: 'От кончика сопла до верха блока'
@@ -5138,8 +5135,8 @@ translations:
   Slice the file in millimeters.: 'Нарежьте файл в миллиметрах.'
   Sliced colors: Цвета из слайсера
   Sliced for a Different Setup: 'Нарезано для другой конфигурации'
-  Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Нарезано для сопла High Flow на T{}; у принтера стандартное сопло.'
-  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Нарезано для стандартного сопла на T{}; у принтера сопло High Flow.'
+  Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Нарезано для сопла High Flow на T{}; в принтере стандартное сопло.'
+  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Нарезано для стандартного сопла на T{}; в принтере сопло High Flow.'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Нарезано для сопла {:g} мм на T{}; у принтера {:g} мм.'
   Sliced for {}, not {}.: 'Нарезано для {}, а не для {}.'
   Slicer: Слайсер

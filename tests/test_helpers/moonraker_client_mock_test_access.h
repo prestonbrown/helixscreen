@@ -76,8 +76,8 @@ class MoonrakerClientMockTestAccess {
     static void set_method_handler(MoonrakerClientMock& c, const std::string& method,
                                    mock_internal::MethodHandler handler);
 
-    // The print state the mock's handlers check (0 standby, 1 printing,
-    // 2 paused, 3 complete), without running a simulated print.
+    // Set the print state the mock's handlers check: 0 standby, 1 printing,
+    // 2 paused, 3 complete, without running a simulated print.
     static void set_print_state(MoonrakerClientMock& c, int state);
 
     // Answer every directory listing with a disk that has no free space, as

@@ -946,9 +946,17 @@ class MoonrakerClientMock::Impl {
     /// (PRESTART ran, EXIT has not). machine_state_manager.main_state reports it.
     [[nodiscard]] bool nozzle_calibration_active() const;
 
-    /// The U1 persona's fitted nozzle on head @p head (0-3): its diameter in mm
-    /// and flow type, as the extruder object reports them.
-    [[nodiscard]] std::pair<double, std::string> nozzle_properties(int head) const;
+    /// What a mock head reports as its fitted nozzle: the extruder object's
+    /// nozzle_diameter (mm) and nozzle_volume_type.
+    struct FittedNozzle {
+        double diameter_mm = 0.4;
+        std::string volume_type = "standard";
+        bool operator==(const FittedNozzle&) const = default;
+    };
+
+    /// The fitted nozzle on head @p head (0-3); an empty one (0 mm, no type)
+    /// for a head that does not exist.
+    [[nodiscard]] FittedNozzle fitted_nozzle(int head) const;
 
     /// The U1 firmware's control/nozzle_properties webhook: @p params carries
     /// extruder and diameter, and optionally volume_type. Refuses the way the
@@ -1182,10 +1190,9 @@ class MoonrakerClientMock::Impl {
                                                           {0.089, 0.037, 0.099},
                                                           {0.012, 0.019, 0.272},
                                                           {-0.089, -0.016, 0.060}}};
-    /// Each head's fitted nozzle (the stock U1: 0.4 mm standard on every head),
-    /// also under nozzle_cal_mutex_.
-    std::array<std::pair<double, std::string>, 4> nozzle_props_{
-        {{0.4, "standard"}, {0.4, "standard"}, {0.4, "standard"}, {0.4, "standard"}}};
+    /// One per head; every head starts as a stock 0.4 mm standard nozzle.
+    /// Guarded by nozzle_cal_mutex_.
+    std::array<FittedNozzle, 4> fitted_nozzles_{};
     mutable std::mutex nozzle_cal_mutex_;
     void service_pending_pa_lines();
 

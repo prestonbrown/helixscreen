@@ -3766,14 +3766,12 @@ translations:
   Nozzle changed: "Buse modifiée"
   Nozzle clean complete: Nettoyage de la buse terminé
   Nozzle clog detected: Buse bouchée détectée
-  Nozzle diameter: "Diamètre de buse"
   Nozzle did not reach {} — {} canceled: La buse n'a pas atteint {} — {} annulé
-  Nozzle flow: "Débit de buse"
   "Nozzle heater tuned": "Chauffage de la buse réglé"
   Nozzle interval: 'Intervalle de la buse'
   Nozzle min cannot exceed max: Le minimum de la buse ne peut pas dépasser le maximum
-  'Nozzle not changed: the printer did not confirm it': "Buse non modifiée : l'imprimante ne l'a pas confirmé"
-  'Nozzle not changed: {}': "Buse non modifiée : {}"
+  'Nozzle not changed: the printer did not confirm it': 'Buse non modifiée : l''imprimante ne l''a pas confirmé'
+  'Nozzle not changed: {}': 'Buse non modifiée : {}'
   Nozzle not reported: 'Buse non signalée'
   Nozzle offset calibration: 'Calibration de l''offset de buse'
   Nozzle offset calibration complete: 'Calibration de l''offset de buse terminée'
@@ -3782,7 +3780,6 @@ translations:
   Nozzle offset calibration started...: 'Calibration de l''offset de buse démarrée...'
   Nozzle offset calibration timed out: 'Calibration de l''offset de buse : délai dépassé'
   Nozzle size: "Taille de la buse"
-  Nozzle size and flow type per head: "Taille et type de débit de buse par tête d'outil"
   Nozzle target set to {}: Cible buse réglée à {}
   Nozzle temp must be %d-%s: La température de la buse doit être entre %d et %s
   Nozzle tip to block top: 'Pointe de buse au haut du bloc'
@@ -5138,8 +5135,8 @@ translations:
   Slice the file in millimeters.: 'Tranchez le fichier en millimètres.'
   Sliced colors: Couleurs tranchées
   Sliced for a Different Setup: 'Tranché pour une autre configuration'
-  Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Tranché pour une buse High Flow sur T{} ; l''imprimante a une buse standard.'
-  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Tranché pour une buse standard sur T{} ; l''imprimante a une buse High Flow.'
+  Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Découpé pour une buse High Flow sur T{} ; l''imprimante a une buse standard.'
+  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Découpé pour une buse standard sur T{} ; l''imprimante a une buse High Flow.'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Tranché pour une buse de {:g} mm sur T{} ; l''imprimante a {:g} mm.'
   Sliced for {}, not {}.: 'Tranché pour {}, pas pour {}.'
   Slicer: Trancheur

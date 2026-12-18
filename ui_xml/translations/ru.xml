@@ -3678,13 +3678,11 @@
   <translation tag="Nozzle changed" ru="Сопло изменено"/>
   <translation tag="Nozzle clean complete" ru="Очистка сопла завершена"/>
   <translation tag="Nozzle clog detected" ru="Обнаружено засорение сопла"/>
-  <translation tag="Nozzle diameter" ru="Диаметр сопла"/>
   <translation tag="Nozzle did not reach {} — {} canceled" ru="Сопло не нагрелось до {} — «{}» отменено"/>
-  <translation tag="Nozzle flow" ru="Поток сопла"/>
   <translation tag="Nozzle heater tuned" ru="Нагреватель сопла настроен"/>
   <translation tag="Nozzle interval" ru="Интервал сопла"/>
   <translation tag="Nozzle min cannot exceed max" ru="Минимум сопла не может превышать максимум"/>
-  <translation tag="Nozzle not changed: the printer did not confirm it" ru="Сопло не изменено: принтер не подтвердил"/>
+  <translation tag="Nozzle not changed: the printer did not confirm it" ru="Сопло не изменено: принтер не подтвердил замену"/>
   <translation tag="Nozzle not changed: {}" ru="Сопло не изменено: {}"/>
   <translation tag="Nozzle not reported" ru="Сопло не сообщено"/>
   <translation tag="Nozzle offset calibration" ru="Калибровка смещения сопла"/>
@@ -3694,7 +3692,6 @@
   <translation tag="Nozzle offset calibration started..." ru="Калибровка смещения сопла запущена..."/>
   <translation tag="Nozzle offset calibration timed out" ru="Калибровка смещения сопла — время ожидания истекло"/>
   <translation tag="Nozzle size" ru="Размер сопла"/>
-  <translation tag="Nozzle size and flow type per head" ru="Размер сопла и тип потока для каждой печатающей головки"/>
   <translation tag="Nozzle target set to {}" ru="Целевая температура сопла {}"/>
   <translation tag="Nozzle temp must be %d-%s" ru="Температура сопла должна быть %d-%s"/>
   <translation tag="Nozzle tip to block top" ru="От кончика сопла до верха блока"/>
@@ -5041,8 +5038,8 @@
   <translation tag="Slice the file in millimeters." ru="Нарежьте файл в миллиметрах."/>
   <translation tag="Sliced colors" ru="Цвета из слайсера"/>
   <translation tag="Sliced for a Different Setup" ru="Нарезано для другой конфигурации"/>
-  <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." ru="Нарезано для сопла High Flow на T{}; у принтера стандартное сопло."/>
-  <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." ru="Нарезано для стандартного сопла на T{}; у принтера сопло High Flow."/>
+  <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." ru="Нарезано для сопла High Flow на T{}; в принтере стандартное сопло."/>
+  <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." ru="Нарезано для стандартного сопла на T{}; в принтере сопло High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." ru="Нарезано для сопла {:g} мм на T{}; у принтера {:g} мм."/>
   <translation tag="Sliced for {}, not {}." ru="Нарезано для {}, а не для {}."/>
   <translation tag="Slicer" ru="Слайсер"/>
