@@ -546,11 +546,20 @@ struct TouchFixture : RemoteScreenFixture {
             status = r.status;
         });
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        // An idle tick can land between the HTTP update and the indev read, and the
+        // display must not be woken by the transport ahead of the pointer's own gate.
+        auto idle_tick = [] {
+            if (auto* dm = DisplayManager::instance()) {
+                dm->check_display_sleep();
+            }
+        };
         while (status.load() == 0 && std::chrono::steady_clock::now() < deadline) {
             helix::ui::UpdateQueue::instance().drain();
+            idle_tick();
             for (lv_indev_t* i = lv_indev_get_next(nullptr); i; i = lv_indev_get_next(i)) {
                 lv_indev_read(i);
             }
+            idle_tick();
             lv_tick_inc(5);
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
@@ -564,6 +573,40 @@ struct TouchFixture : RemoteScreenFixture {
 
 std::atomic<int> g_clicks{0};
 
+/// TouchFixture with its own DisplayManager published as the active one, so a touch
+/// can find the display idle. Restores the previous manager and an awake state.
+struct WakeTouchFixture : TouchFixture {
+    DisplayManager display;
+    ActiveDisplayManagerScope active{&display};
+
+    WakeTouchFixture() {
+        display.set_dim_timeout(600);
+    }
+    ~WakeTouchFixture() override {
+        DisplayManagerTestAccess::set_display_sleeping(display, false);
+        DisplayManagerTestAccess::set_display_dimmed(display, false);
+    }
+
+    /// The display idle: dimmed, or asleep, with the last input long past.
+    void go_idle(bool dimmed) {
+        lv_display_trigger_activity(nullptr);
+        lv_tick_inc(5000);
+        DisplayManagerTestAccess::set_display_sleeping(display, !dimmed);
+        DisplayManagerTestAccess::set_display_dimmed(display, dimmed);
+        display.check_display_sleep();
+        REQUIRE((display.is_display_sleeping() || display.is_display_dimmed()));
+    }
+
+    /// Past the latch's chatter window with the pointer read once released, so the
+    /// next press is an ordinary touch.
+    void settle_release() {
+        lv_tick_inc(WakeTouchLatch::kRearmMs + 1);
+        for (lv_indev_t* i = lv_indev_get_next(nullptr); i; i = lv_indev_get_next(i)) {
+            lv_indev_read(i);
+        }
+    }
+};
+
 } // namespace
 
 TEST_CASE_METHOD(WakeTouchFixture, "a wake request reaches the active display",
@@ -571,6 +614,48 @@ TEST_CASE_METHOD(WakeTouchFixture, "a wake request reaches the active display",
     go_idle(/*dimmed=*/false);
     helix::request_display_wake();
     CHECK_FALSE(display.is_display_sleeping());
+}
+
+TEST_CASE_METHOD(WakeTouchFixture, "remote wake gesture never reaches the button underneath",
+                 "[remote_screen][control][wake]") {
+    const bool dimmed = GENERATE(false, true);
+    const bool held = GENERATE(false, true);
+    CAPTURE(dimmed, held);
+
+    lv_obj_t* btn = lv_button_create(lv_screen_active());
+    lv_obj_set_pos(btn, 100, 100);
+    lv_obj_set_size(btn, 80, 60);
+    lv_obj_update_layout(btn);
+    static int pressed, clicked, long_pressed;
+    pressed = clicked = long_pressed = 0;
+    lv_obj_add_event_cb(btn, [](lv_event_t*) { ++pressed; }, LV_EVENT_PRESSED, nullptr);
+    lv_obj_add_event_cb(btn, [](lv_event_t*) { ++clicked; }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(btn, [](lv_event_t*) { ++long_pressed; }, LV_EVENT_LONG_PRESSED, nullptr);
+
+    go_idle(dimmed);
+
+    CHECK(touch("down", 140, 130) == 204);
+    CHECK_FALSE(display.is_display_sleeping());
+    CHECK_FALSE(display.is_display_dimmed());
+    CHECK(pressed == 0);
+
+    if (held) {
+        lv_tick_inc(1000);
+        CHECK(touch("move", 145, 135) == 204);
+    }
+    CHECK(touch("up", 145, 135) == 204);
+    CHECK(pressed == 0);
+    CHECK(clicked == 0);
+    CHECK(long_pressed == 0);
+
+    // The next touch, once the finger has been up past the chatter window, is ordinary.
+    settle_release();
+    CHECK(touch("down", 140, 130) == 204);
+    CHECK(touch("up", 140, 130) == 204);
+    CHECK(pressed == 1);
+    CHECK(clicked == 1);
+
+    lv_obj_delete(btn);
 }
 
 TEST_CASE_METHOD(

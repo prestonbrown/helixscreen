@@ -461,6 +461,10 @@ bool RemoteScreenService::apply_touch(const TouchEvent& e) {
             baseline->set_value(kNoPointer);
             return;
         }
+        // No display-activity call (lv_display_trigger_activity and the like) belongs
+        // here. The pointer's own read wakes the display when the press is the wake
+        // touch; waking it first would leave that press looking like an ordinary tap
+        // on whatever sits under it.
         const uint64_t before = ptr.read_count();
         ptr.set_logical_state(e.x, e.y, e.type != TouchEvent::Type::Up);
         baseline->set_value(before);

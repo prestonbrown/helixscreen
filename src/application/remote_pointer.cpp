@@ -3,6 +3,7 @@
 
 #include "remote_pointer.h"
 
+#include "display_manager.h"
 #include "input_settings_manager.h"
 
 #include <spdlog/spdlog.h>
@@ -36,6 +37,20 @@ void RemotePointer::read_cb(lv_indev_t* /*indev*/, lv_indev_data_t* data) {
     data->point.y = self.y_.load(std::memory_order_acquire);
     data->state = self.pressed_.load(std::memory_order_acquire) ? LV_INDEV_STATE_PRESSED
                                                                 : LV_INDEV_STATE_RELEASED;
+
+    // This indev bypasses the display's sleep-aware wrapper, so it gates the wake
+    // gesture itself: the press that wakes the display, and everything until the
+    // finger lifts, reaches LVGL as a release where the pointer last rested.
+    const WakeTouchLatch::Sample out = self.wake_latch_.filter(
+        {data->state == LV_INDEV_STATE_PRESSED, data->point.x, data->point.y}, lv_tick_get(),
+        [](int32_t x, int32_t y) {
+            auto* display = DisplayManager::instance();
+            return display != nullptr && display->note_wake_press(x, y);
+        });
+    data->state = out.pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    data->point.x = out.x;
+    data->point.y = out.y;
+
     // Published last, so a transport-thread waiter that sees this count has
     // necessarily seen the state it was set against.
     self.reads_.fetch_add(1, std::memory_order_release);
@@ -62,6 +77,7 @@ bool RemotePointer::ensure_created() {
     lv_indev_set_read_cb(indev_, read_cb);
     lv_indev_set_display(indev_, disp);
     InputSettingsManager::instance().apply_to_pointer(indev_);
+    wake_latch_ = WakeTouchLatch{};
 
     spdlog::info("[RemotePointer] Synthetic pointer device created");
     return true;
