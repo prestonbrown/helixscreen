@@ -360,7 +360,7 @@ TEST_CASE("Loopback: only the token's path from its own Host is served",
     const std::string tok = "0123456789abcdef0123456789abcdef";
     auto judge = [&](const std::string& line, const std::string& host) {
         return judge_loopback_request(line + "\r\nHost: " + host + "\r\nRange: bytes=0-\r\n", tok,
-                                      4242);
+                                      "127.0.0.1", 4242);
     };
     const std::string path = "/" + tok + "/video.mp4";
     CHECK(judge("GET " + path + " HTTP/1.1", "127.0.0.1:4242") == LoopbackVerdict::Serve);
@@ -373,13 +373,26 @@ TEST_CASE("Loopback: only the token's path from its own Host is served",
     CHECK(judge("GET " + path + " HTTP/1.1", "evil.example:4242") == LoopbackVerdict::Forbidden);
     CHECK(judge("GET " + path + " HTTP/1.1", "127.0.0.1:4243") == LoopbackVerdict::Forbidden);
     CHECK(judge("GET " + path + " HTTP/1.1", "localhost:4242") == LoopbackVerdict::Forbidden);
-    CHECK(judge_loopback_request("GET " + path + " HTTP/1.1\r\n", tok, 4242) ==
+    CHECK(judge_loopback_request("GET " + path + " HTTP/1.1\r\n", tok, "127.0.0.1", 4242) ==
           LoopbackVerdict::Forbidden);
     CHECK(judge("POST " + path + " HTTP/1.1", "127.0.0.1:4242") == LoopbackVerdict::BadMethod);
     CHECK(judge("GET " + path + " SPDY/3", "127.0.0.1:4242") == LoopbackVerdict::BadRequest);
     CHECK(judge("GET " + path, "127.0.0.1:4242") == LoopbackVerdict::BadRequest);
-    CHECK(judge_loopback_request("GET / HTTP/1.1\r\nHost: 127.0.0.1:4242\r\n", "", 4242) ==
-          LoopbackVerdict::NotFound);
+    CHECK(judge_loopback_request("GET / HTTP/1.1\r\nHost: 127.0.0.1:4242\r\n", "", "127.0.0.1",
+                                 4242) == LoopbackVerdict::NotFound);
+}
+
+TEST_CASE("Loopback: a server on a LAN address serves only that address as Host",
+          "[timelapse][stream][loopback]") {
+    const std::string tok = "0123456789abcdef0123456789abcdef";
+    const std::string request = "GET /" + tok + "/video.mp4 HTTP/1.1\r\nHost: ";
+    auto judge = [&](const std::string& host) {
+        return judge_loopback_request(request + host + "\r\n", tok, "192.168.1.50", 4242);
+    };
+    CHECK(judge("192.168.1.50:4242") == LoopbackVerdict::Serve);
+    CHECK(judge("127.0.0.1:4242") == LoopbackVerdict::Forbidden);
+    CHECK(judge("printer.local:4242") == LoopbackVerdict::Forbidden);
+    CHECK(judge("192.168.1.50") == LoopbackVerdict::Forbidden);
 }
 
 // --- The loopback server, end to end ---
@@ -398,17 +411,17 @@ UrlParts split_url(const std::string& url) {
     return {std::atoi(url.substr(colon + 1, slash - colon - 1).c_str()), url.substr(slash)};
 }
 
-/// A socket connected to 127.0.0.1:@p port, -1 when it could not connect.
+/// A socket connected to @p address:@p port, -1 when it could not connect.
 /// @p rcvbuf > 0 shrinks its receive buffer first, so a client that stops
 /// reading stalls the server's sends within a few kilobytes.
-int loopback_connect(int port, int rcvbuf = 0) {
+int loopback_connect(int port, int rcvbuf = 0, const char* address = "127.0.0.1") {
     const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
     if (rcvbuf > 0) {
         ::setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof(rcvbuf));
     }
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    ::inet_pton(AF_INET, address, &addr.sin_addr);
     addr.sin_port = htons(static_cast<uint16_t>(port));
     if (::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
         ::close(fd);
@@ -684,4 +697,75 @@ TEST_CASE("Loopback: stop ends a client that has stopped reading",
     stopped.store(true);
     client.join();
     CHECK(took < 100ms);
+}
+
+// --- Sharing a video with phones on the LAN ---
+
+TEST_CASE("LAN share: idle for the timeout, the server stops listening",
+          "[timelapse][stream][loopback]") {
+    auto remote = remote_of(kBlock);
+    auto video = video_on(remote);
+    LoopbackLimits limits;
+    limits.idle_timeout_ms = 20;
+    StreamLoopbackServer server(*video, limits);
+    REQUIRE(server.start());
+    const UrlParts u = split_url(server.url());
+    CHECK(loopback_exchange(u.port, request_for(u, "Range: bytes=0-9\r\n"))
+              .rfind("HTTP/1.1 206 ", 0) == 0);
+
+    const auto deadline = std::chrono::steady_clock::now() + 500ms;
+    while (!server.expired() && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(2ms);
+    }
+    REQUIRE(server.expired());
+    CHECK(loopback_connect(u.port) < 0);
+}
+
+TEST_CASE("LAN share: an open connection holds off the idle timeout",
+          "[timelapse][stream][loopback]") {
+    auto remote = remote_of(kBlock);
+    auto video = video_on(remote);
+    LoopbackLimits limits;
+    limits.idle_timeout_ms = 20;
+    StreamLoopbackServer server(*video, limits);
+    REQUIRE(server.start());
+    const UrlParts u = split_url(server.url());
+
+    const int held = loopback_connect(u.port);
+    REQUIRE(held >= 0);
+    std::this_thread::sleep_for(60ms);
+    CHECK_FALSE(server.expired());
+    // The held connection still gets its answer.
+    REQUIRE(send_text(held, request_for(u, "Range: bytes=0-9\r\n")));
+    CHECK(read_until_closed(held).rfind("HTTP/1.1 206 ", 0) == 0);
+    ::close(held);
+}
+
+#ifdef __linux__
+TEST_CASE("LAN share: serves the video on the address it was given",
+          "[timelapse][stream][loopback]") {
+    // 127.0.0.2 stands in for a LAN address: Linux routes all of 127/8 to lo.
+    auto remote = remote_of(kBlock + 100);
+    auto share = LanVideoShare::start(std::make_unique<FakeReader>(remote), "tl.mp4", "127.0.0.2");
+    REQUIRE(share);
+    const std::string url = share->url();
+    REQUIRE(url.rfind("http://127.0.0.2:", 0) == 0);
+    const UrlParts u = split_url(url);
+
+    CHECK(loopback_connect(u.port) < 0); // not on 127.0.0.1
+    const int fd = loopback_connect(u.port, 0, "127.0.0.2");
+    REQUIRE(fd >= 0);
+    REQUIRE(send_text(fd, "GET " + u.path + " HTTP/1.1\r\nHost: 127.0.0.2:" +
+                              std::to_string(u.port) + "\r\n\r\n"));
+    const std::string resp = read_until_closed(fd);
+    ::close(fd);
+    CHECK(resp.rfind("HTTP/1.1 200 ", 0) == 0);
+    CHECK(body_of(resp) == as_string(remote->file));
+}
+#endif
+
+TEST_CASE("LAN share: nothing to share or nowhere to share it gives no share",
+          "[timelapse][stream][loopback]") {
+    CHECK_FALSE(LanVideoShare::start(nullptr, "tl.mp4", "127.0.0.1"));
+    CHECK_FALSE(LanVideoShare::start(std::make_unique<FakeReader>(remote_of(10)), "tl.mp4", ""));
 }

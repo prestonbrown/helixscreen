@@ -27,6 +27,10 @@
 #include <utility>
 #include <vector>
 
+namespace helix::timelapse {
+class LanVideoShare;
+}
+
 class TimelapseVideosOverlay : public OverlayBase {
   public:
     explicit TimelapseVideosOverlay(helix::IMoonrakerAPI* api);
@@ -143,8 +147,12 @@ class TimelapseVideosOverlay : public OverlayBase {
     /// Clears the progress row; the download it showed is over.
     void end_download();
 
-    /// The URL a phone on the LAN fetches @p filename from; "" when there is none.
+    /// Moonraker's own URL for @p filename as a phone on the LAN would reach
+    /// it; "" when there is none. A phone Moonraker does not trust gets a 401 there.
     [[nodiscard]] std::string phone_url_for(const std::string& filename) const;
+    /// The URL to hand a phone for @p filename: this screen relaying it when it
+    /// can, which needs no trust from Moonraker, else phone_url_for().
+    std::string phone_share_url(const std::string& filename);
     /// The QR modal for @p filename saying @p message, or @p no_url_toast when
     /// no URL can be built.
     void show_phone_fallback(const std::string& filename, const std::string& message,
@@ -166,6 +174,10 @@ class TimelapseVideosOverlay : public OverlayBase {
     bool is_local_moonraker_ = false;
     std::string timelapse_root_; ///< Moonraker's "timelapse" root on disk, when reported
     std::string lan_ipv4_;       ///< This machine's LAN address, read at each activation
+    /// The video last offered to a phone, relayed until it sits idle or
+    /// another takes its place; and the printer it came from.
+    std::unique_ptr<helix::timelapse::LanVideoShare> phone_share_;
+    std::string phone_share_base_url_;
 
     std::deque<ExtractJob> extract_queue_;
     bool extract_busy_ = false;

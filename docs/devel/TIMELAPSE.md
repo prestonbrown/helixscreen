@@ -328,7 +328,15 @@ MediaCodec backend decodes the local copy (`AMediaExtractor_setDataSourceFd`):
   without output, counted only over time spent inside `next_frame()` (`StallWatch`), so a
   pause of any length resumes where it stopped.
 
-The phone URL comes from `phone_video_url()` (`src/print/timelapse_thumbnailer.cpp#phone_video_url`): `<http base>/server/files/timelapse/<file>`, percent-encoded. A loopback base (Moonraker reached as `localhost`) has its host swapped for the screen's LAN IPv4; with no LAN address the URL is empty and the tap falls to the toast.
+The phone URL points at this screen, not at Moonraker: a phone Moonraker does not trust gets a 401 from Moonraker's own file URL, and Moonraker has no credential a QR code could carry (its one-shot tokens last 5 s and are bound to the requester's IP). `TimelapseVideosOverlay::phone_share_url()` starts a `LanVideoShare` (`include/timelapse_stream_server.h`): the stream server bound to the screen's LAN IPv4, reading the file by range with the screen's own credentials.
+
+- **Who may fetch:** anyone on the LAN holding the URL; its path is a 128-bit random token, shown only on screen.
+- **What it serves:** that one file, GET or HEAD, by range. No CORS headers.
+- **DNS rebinding:** a Host other than the exact `<LAN IP>:<port>` gets a 403.
+- **Limits:** the stream server's request-head size and deadline, 4 connections at once.
+- **Lifetime:** it stops listening after 10 minutes with no connection open, when another video is offered, or when the overlay goes.
+
+With no LAN address, or a share that cannot bind, the URL falls back to Moonraker's own from `phone_video_url()` (`src/print/timelapse_thumbnailer.cpp#phone_video_url`): `<http base>/server/files/timelapse/<file>`, percent-encoded, a loopback base swapped for the screen's LAN IPv4. With neither, the tap falls to the toast.
 
 **Thread safety:**
 - All subject updates via `helix::ui::queue_update()`
