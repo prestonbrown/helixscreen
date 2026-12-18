@@ -711,10 +711,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything
   Belt B: Belt B
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything
-  Belt Tension: Belt Tension
+  Belt Balance: Belt Balance
+  Belt Balance needs a CoreXY printer. This one is {}.: Belt Balance needs a CoreXY printer. This one is {}.
   Belt Tension Check: Belt Tension Check
-  Belt Tension needs a CoreXY printer. This one is {}.: Belt Tension needs a CoreXY printer. This one is {}.
-  Belt compare: Belt compare
+  Belt balance: Belt balance
   Belt tension: Belt tension
   Belt tension and cutter calibration: Belt tension and cutter calibration
   Belt tensioning completed: Belt tensioning completed
@@ -1268,9 +1268,10 @@ translations:
   Compare: Compare
   Compare belt paths with a resonance sweep: Compare belt paths with a resonance sweep
   Compare belts: Compare belts
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.
   Compare your belt paths: Compare your belt paths
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
   Compensation: Compensation
   Compensation off: Compensation off
   Compensation on: Compensation on
@@ -3317,7 +3318,6 @@ translations:
   Measure pressure advance: Measure pressure advance
   Measure pressure advance automatically: Measure pressure advance automatically
   Measure resonances: Measure resonances
-  Measure the tension with the Belt Tension tool, or as your manual shows.: Measure the tension with the Belt Tension tool, or as your manual shows.
   Measure this zone first: Measure this zone first
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
@@ -3991,6 +3991,7 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Phone
+  Phone connected. Scan the code again to open the setup page.: Phone connected. Scan the code again to open the setup page.
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there
   Photo unavailable: Photo unavailable
   Pick: Pick
@@ -4877,6 +4878,8 @@ translations:
   Scan Spool Tag: Scan Spool Tag
   Scan and select a Bluetooth printer first: Scan and select a Bluetooth printer first
   Scan for Printers: Scan for Printers
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   Scan the spool label with your barcode scanner: Scan the spool label with your barcode scanner
   Scan with your phone to save these values: Scan with your phone to save these values
   Scanner: Scanner
@@ -5013,6 +5016,7 @@ translations:
   Set %s to %s: Set %s to %s
   Set Active: Set Active
   Set PIN: Set PIN
+  Set Up WiFi: Set Up WiFi
   Set a drying temperature and a duration, then start again.: Set a drying temperature and a duration, then start again.
   Set and watch the bed temperature: Set and watch the bed temperature
   Set and watch the chamber temperature: Set and watch the chamber temperature
@@ -6585,6 +6589,7 @@ translations:
   Use Hyperlapse: Use Hyperlapse
   Use Measured Color: Use Measured Color
   Use New Address: Use New Address
+  Use Settings Instead: Use Settings Instead
   Use This Height: Use This Height
   Use Unload before Eject: Use Unload before Eject
   Use as bypass: Use as bypass
@@ -7039,6 +7044,7 @@ translations:
   one look at each tower: one look at each tower
   one restart: one restart
   optional: optional
+  or open {} in a browser: or open {} in a browser
   or type a macro name: or type a macro name
   over memory budget: over memory budget
   paper test: paper test

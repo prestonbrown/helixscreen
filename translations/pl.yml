@@ -710,10 +710,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Pasek A brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz'
   Belt B: 'Pasek B'
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Pasek B brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz'
-  Belt Tension: Napięcie pasków
+  Belt Balance: 'Balans pasków'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'Balans pasków wymaga drukarki CoreXY. Ta jest {}.'
   Belt Tension Check: Sprawdzenie napięcia pasków
-  Belt Tension needs a CoreXY printer. This one is {}.: Napięcie pasków wymaga drukarki CoreXY. Ta jest {}.
-  Belt compare: Porównanie pasków
+  Belt balance: 'Balans pasków'
   Belt tension: Napięcie pasków
   Belt tension and cutter calibration: Napięcie pasków i kalibracja obcinaka
   Belt tensioning completed: Napinanie pasków zakończone
@@ -1267,9 +1267,10 @@ translations:
   Compare: 'Porównaj'
   Compare belt paths with a resonance sweep: Porównaj ścieżki pasków przemiataniem rezonansu
   Compare belts: Porównaj paski
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'Porównaj paski narzędziem Balans pasków albo zmierz napięcie zgodnie z instrukcją.'
   Compare your belt paths: Porównaj ścieżki pasków
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : Porównuje akcelerometrem obie ścieżki pasków drukarki CoreXY, aby wyrównać ich napięcie. Uruchom na ekranie Napięcie pasków.
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'Porównuje akcelerometrem obie ścieżki pasków drukarki CoreXY, aby wyrównać ich napięcie. Uruchom na ekranie Balans pasków.'
   Compensation: 'Kompensacja'
   Compensation off: 'Kompensacja wyłączona'
   Compensation on: 'Kompensacja włączona'
@@ -3405,7 +3406,6 @@ translations:
   Measure pressure advance: Zmierz pressure advance
   Measure pressure advance automatically: Automatycznie zmierz pressure advance
   Measure resonances: Zmierz rezonanse
-  Measure the tension with the Belt Tension tool, or as your manual shows.: Zmierz napięcie narzędziem Napięcie pasków albo zgodnie z instrukcją.
   Measure this zone first: Najpierw zmierz tę strefę
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Mierz od płyty w górę. Ostre narożniki bez wybrzuszeń i szczelin oznaczają właściwe K. Każdy wiersz to zakres wysokości i K zgłaszane przez drukarkę w trakcie druku.
@@ -4095,6 +4095,7 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Telefon
+  Phone connected. Scan the code again to open the setup page.: 'Telefon połączony. Zeskanuj kod ponownie, aby otworzyć stronę konfiguracji.'
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: Telefon ma 1 2 3 w górnym rzędzie, kalkulator ma tam 7 8 9
   Photo unavailable: Zdjęcie niedostępne
   Pick: Wybierz
@@ -4990,6 +4991,8 @@ translations:
   Scan Spool Tag: 'Skanuj tag szpuli'
   Scan and select a Bluetooth printer first: Najpierw wyszukaj i wybierz drukarkę Bluetooth
   Scan for Printers: Szukaj drukarek
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : 'Zeskanuj kod aparatem telefonu, aby połączyć się z „{}", albo połącz się z dowolnego telefonu lub komputera. Strona konfiguracji otworzy się sama.'
   Scan the spool label with your barcode scanner: Zeskanuj etykietę szpuli czytnikiem kodów
   Scan with your phone to save these values: Zeskanuj telefonem, aby zapisać te wartości
   Scanner: Skaner
@@ -5126,6 +5129,7 @@ translations:
   Set %s to %s: Ustaw %s na %s
   Set Active: Ustaw jako aktywne
   Set PIN: Ustaw PIN
+  Set Up WiFi: 'Skonfiguruj WiFi'
   Set a drying temperature and a duration, then start again.: Ustaw temperaturę i czas suszenia, potem zacznij ponownie.
   Set and watch the bed temperature: Ustawiaj i obserwuj temperaturę stołu
   Set and watch the chamber temperature: Ustawiaj i obserwuj temperaturę komory
@@ -6723,6 +6727,7 @@ translations:
   Use Hyperlapse: Użyj Hyperlapse
   Use Measured Color: 'Użyj zmierzonego koloru'
   Use New Address: Użyj nowego adresu
+  Use Settings Instead: 'Użyj zamiast tego Ustawień'
   Use This Height: Użyj tej wysokości
   Use Unload before Eject: Rozładuj przed wysunięciem
   Use as bypass: Użyj jako obejście
@@ -7185,6 +7190,7 @@ translations:
   one look at each tower: jedno spojrzenie na każdą wieżę
   one restart: jeden restart
   optional: opcjonalnie
+  or open {} in a browser: 'lub otwórz {} w przeglądarce'
   or type a macro name: albo wpisz nazwę makra
   over memory budget: ponad budżet pamięci
   paper test: test z kartką

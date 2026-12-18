@@ -96,7 +96,7 @@
         <calibration_hub_tile name="cal_tile_pressure_advance"
                               step="pressure_advance" glyph="K" label="Pressure advance" callback="on_calibration_pa"/>
         <calibration_hub_tile name="cal_tile_belt_compare"
-                              step="belt_compare" glyph="B" label="Belt compare" callback="on_belt_tension_row_clicked"/>
+                              step="belt_compare" glyph="B" label="Belt balance" callback="on_belt_tension_row_clicked"/>
         <calibration_hub_tile name="cal_tile_bed_screws"
                               step="bed_screws" glyph="S" label="Bed screws" callback="on_screws_tilt_row_clicked"/>
         <calibration_hub_tile name="cal_tile_tool_offsets"

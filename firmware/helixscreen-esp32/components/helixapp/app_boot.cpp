@@ -260,12 +260,49 @@ bool reset_was_crash() {
 // This session's supply guard, for the healthy-minute check in app_boot_tick().
 helix::esp::SupplyGuardChoice g_supply_session;
 
+// The IDF name of a reset reason, for the boot log.
+const char* reset_reason_name(esp_reset_reason_t reason) {
+    switch (reason) {
+    case ESP_RST_POWERON:
+        return "ESP_RST_POWERON";
+    case ESP_RST_EXT:
+        return "ESP_RST_EXT";
+    case ESP_RST_SW:
+        return "ESP_RST_SW";
+    case ESP_RST_PANIC:
+        return "ESP_RST_PANIC";
+    case ESP_RST_INT_WDT:
+        return "ESP_RST_INT_WDT";
+    case ESP_RST_TASK_WDT:
+        return "ESP_RST_TASK_WDT";
+    case ESP_RST_WDT:
+        return "ESP_RST_WDT";
+    case ESP_RST_DEEPSLEEP:
+        return "ESP_RST_DEEPSLEEP";
+    case ESP_RST_BROWNOUT:
+        return "ESP_RST_BROWNOUT";
+    case ESP_RST_USB:
+        return "ESP_RST_USB";
+    case ESP_RST_PWR_GLITCH:
+        return "ESP_RST_PWR_GLITCH";
+    case ESP_RST_CPU_LOCKUP:
+        return "ESP_RST_CPU_LOCKUP";
+    default:
+        return "ESP_RST_UNKNOWN";
+    }
+}
+
 // The backlight ceiling and warning for this session, from the run of supply resets before it
 // (prestonbrown/helixscreen#2356). Runs before the DisplayManager exists, so the first level the
 // panel lights at is already held to it.
 helix::esp::SupplyGuardChoice apply_supply_reset_guard(helix::Config* config) {
     const int streak = config->get<int>(helix::esp::kSupplyResetStreakKey, 0);
     const auto choice = helix::esp::choose_supply_guard(boot_reset_kind(), streak);
+    // The ROM prints the reset cause before any console is reliably attached; this line
+    // keeps it on record.
+    const esp_reset_reason_t reason = esp_reset_reason();
+    ESP_LOGI(TAG, "app_boot: reset reason %s (%d), supply reset streak %d -> %d",
+             reset_reason_name(reason), static_cast<int>(reason), streak, choice.streak);
     if (choice.streak != streak) {
         config->set<int>(helix::esp::kSupplyResetStreakKey, choice.streak);
         config->save();

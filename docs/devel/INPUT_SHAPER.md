@@ -409,7 +409,7 @@ is not drawn, and the threading crossing).
 
 ### Stop Behavior
 
-The Stop button (`ui_xml/input_shaper_panel.xml#btn_abort`) sends `M112` (emergency stop) followed by `FIRMWARE_RESTART`. This is necessary because `SHAPER_CALIBRATE` blocks the G-code queue and cannot be cancelled through normal means. Recovery dialog suppression is applied for 15 seconds. Every control that performs this stop is labelled "Stop" with the `alert_octagon` icon and `variant="danger"`: Input Shaper, PID, Tool Offsets, Belt Tension and the guided calibration run.
+The Stop button (`ui_xml/input_shaper_panel.xml#btn_abort`) sends `M112` (emergency stop) followed by `FIRMWARE_RESTART`. This is necessary because `SHAPER_CALIBRATE` blocks the G-code queue and cannot be cancelled through normal means. Recovery dialog suppression is applied for 15 seconds. Every control that performs this stop is labelled "Stop" with the `alert_octagon` icon and `variant="danger"`: Input Shaper, PID, Tool Offsets, Belt Balance and the guided calibration run.
 
 ### Klipper Commands
 

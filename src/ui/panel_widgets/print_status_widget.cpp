@@ -672,6 +672,12 @@ void PrintStatusWidget::update_idle_text() {
 
 void PrintStatusWidget::print_card_clicked_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[PrintStatusWidget] print_card_clicked_cb");
+    // LVGL skips a disabled object only when the finger lands on it; a tap that
+    // bubbles up from a child (the home grid makes every child bubble) arrives anyway.
+    if (lv_obj_has_state(static_cast<lv_obj_t*>(lv_event_get_current_target(e)),
+                         LV_STATE_DISABLED)) {
+        return;
+    }
     if (auto* self = panel_widget_from_event<PrintStatusWidget>(e)) {
         self->record_interaction();
         self->handle_print_card_clicked();

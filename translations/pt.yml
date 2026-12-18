@@ -707,10 +707,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'A correia A soa bem mais grave. Toque as duas correias de novo no mesmo ponto para confirmar antes de ajustar qualquer coisa'
   Belt B: 'Correia B'
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'A correia B soa bem mais grave. Toque as duas correias de novo no mesmo ponto para confirmar antes de ajustar qualquer coisa'
-  Belt Tension: Tensão da correia
+  Belt Balance: 'Equilíbrio das correias'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'O equilíbrio das correias precisa de uma impressora CoreXY. Esta é {}.'
   Belt Tension Check: Verificação de tensão da correia
-  Belt Tension needs a CoreXY printer. This one is {}.: 'A tensão da correia precisa de uma impressora CoreXY. Esta é {}.'
-  Belt compare: 'Comparar correias'
+  Belt balance: 'Equilíbrio das correias'
   Belt tension: "Tensão da correia"
   Belt tension and cutter calibration: "Tensão das correias e calibração do cortador"
   Belt tensioning completed: "Tensionamento das correias concluído"
@@ -1265,9 +1265,10 @@ translations:
   Compare: 'Comparar'
   Compare belt paths with a resonance sweep: "Compare os caminhos das correias com uma varredura de ressonância"
   Compare belts: Comparar correias
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'Compare as correias com a ferramenta Equilíbrio das correias ou meça a tensão conforme o manual.'
   Compare your belt paths: Compare os caminhos das correias
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : 'Compara os dois caminhos de correia de uma impressora CoreXY com o acelerômetro, para igualar a tensão. Execute na tela Tensão da correia.'
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'Compara os dois caminhos de correia de uma impressora CoreXY com o acelerômetro, para igualar a tensão. Execute na tela Equilíbrio das correias.'
   Compensation: 'Compensação'
   Compensation off: 'Compensação desligada'
   Compensation on: 'Compensação ligada'
@@ -3342,7 +3343,6 @@ translations:
   Measure pressure advance: Medir pressure advance
   Measure pressure advance automatically: 'Mede o Pressure Advance automaticamente'
   Measure resonances: Medir ressonâncias
-  Measure the tension with the Belt Tension tool, or as your manual shows.: "Meça a tensão com a ferramenta Tensão da correia ou conforme o manual."
   Measure this zone first: "Meça esta zona primeiro"
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Meça a partir da mesa. Cantos nítidos, sem bojo e sem falhas, indicam o K certo. Cada linha é uma faixa de altura e o K que a impressora informou enquanto a imprimia.
@@ -4015,6 +4015,7 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: Telefone
+  Phone connected. Scan the code again to open the setup page.: 'Telefone conectado. Escaneie o código de novo para abrir a página de configuração.'
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: Telefone põe 1 2 3 na linha de cima, calculadora põe 7 8 9
   Photo unavailable: 'Foto indisponível'
   Pick: Escolher
@@ -4902,6 +4903,8 @@ translations:
   Scan Spool Tag: 'Ler etiqueta do carretel'
   Scan and select a Bluetooth printer first: Escaneie e selecione uma impressora Bluetooth primeiro
   Scan for Printers: Buscar Impressoras
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : 'Escaneie o código com a câmera do telefone para entrar em "{}", ou entre a partir de qualquer telefone ou computador. A página de configuração abre sozinha.'
   Scan the spool label with your barcode scanner: 'Escaneie a etiqueta do carretel com o leitor de código de barras'
   Scan with your phone to save these values: Escaneie com o telefone para salvar estes valores
   Scanner: Leitor
@@ -5038,6 +5041,7 @@ translations:
   Set %s to %s: 'Definir %s como %s'
   Set Active: Definir Ativo
   Set PIN: Definir PIN
+  Set Up WiFi: 'Configurar WiFi'
   Set a drying temperature and a duration, then start again.: Defina uma temperatura e uma duração de secagem e inicie novamente.
   Set and watch the bed temperature: Ajustar e acompanhar a temperatura da mesa
   Set and watch the chamber temperature: Ajustar e acompanhar a temperatura da câmara
@@ -6618,6 +6622,7 @@ translations:
   Use Hyperlapse: 'Usar Hyperlapse'
   Use Measured Color: 'Usar cor medida'
   Use New Address: 'Usar novo endereço'
+  Use Settings Instead: 'Usar Configurações'
   Use This Height: "Usar esta altura"
   Use Unload before Eject: 'Use Descarregar antes de Ejetar'
   Use as bypass: "Usar como bypass"
@@ -7078,6 +7083,7 @@ translations:
   one look at each tower: "uma olhada em cada torre"
   one restart: um reinício
   optional: opcional
+  or open {} in a browser: 'ou abra {} em um navegador'
   or type a macro name: ou digite um nome de macro
   over memory budget: acima do orçamento de memória
   paper test: 'teste do papel'

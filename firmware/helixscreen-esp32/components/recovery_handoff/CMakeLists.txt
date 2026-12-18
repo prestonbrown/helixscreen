@@ -7,4 +7,4 @@ idf_component_register(SRCS "recovery_handoff.cpp" "portal_common.cpp"
                        INCLUDE_DIRS "."
                        REQUIRES app_update esp_partition nvs_flash esp_http_client esp_timer
                                 plain_tcp_transport
-                       PRIV_REQUIRES esp_http_server lwip esp_hw_support)
+                       PRIV_REQUIRES esp_http_server lwip esp_hw_support esp_netif)

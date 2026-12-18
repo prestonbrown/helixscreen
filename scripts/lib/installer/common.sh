@@ -952,10 +952,11 @@ error_handler() {
 # `-P` alone reports 512-byte blocks, so pair it with `-k` to get the 1K units
 # the arithmetic below assumes. Verified on BusyBox 1.29.3 and 1.33.2.
 
-# Echo the filesystem identity for a path (df's device column). Two paths with
-# the same value are on one filesystem, so a mv between them is a rename.
+# Echo the filesystem identity for a path: df's device and mount point columns.
+# Two paths with the same value are on one mount, so a mv between them is a
+# rename. The device alone is not enough: every tmpfs mount reports "tmpfs".
 _fs_id() {
-    df -kP "$1" 2>/dev/null | tail -1 | awk '{print $1}'
+    df -kP "$1" 2>/dev/null | tail -1 | awk '{print $1 " " $NF}'
 }
 
 # Echo free space in MB on the filesystem holding a path.

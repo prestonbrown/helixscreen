@@ -33,7 +33,11 @@ bool is_loopback_literal(std::string_view host) {
     if (host.empty())
         return true;
     const std::string h = helix::text_io::to_lower(host);
-    return h == "localhost" || h == "127.0.0.1" || h == "::1";
+    if (h == "localhost" || h == "::1") {
+        return true;
+    }
+    // All of 127.0.0.0/8 is this machine.
+    return h.rfind("127.", 0) == 0 && h.find_first_not_of("0123456789.") == std::string::npos;
 }
 
 // IDF has no gethostname(), so local_hostname() is "" there: a firmware panel is

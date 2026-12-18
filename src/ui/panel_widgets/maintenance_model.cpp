@@ -131,7 +131,8 @@ constexpr std::array<MeterText, kMeterCount> kMeterText = {{
      TR_NOOP("Belts stretch and settle; loose ones cause ringing and layer shifts."),
      {TR_NOOP("Power off the printer."),
       TR_NOOP("Check both belts for wear and frayed edges."),
-      TR_NOOP("Measure the tension with the Belt Tension tool, or as your manual shows."),
+      TR_NOOP("Compare the belts with the Belt Balance tool, or measure the tension as your "
+              "manual shows."),
       TR_NOOP("Adjust the tensioners until both belts match."),
       TR_NOOP("Your printer's manual has the parts and lubricant for your model.")}},
 }};

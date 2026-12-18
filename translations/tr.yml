@@ -706,10 +706,10 @@ translations:
   "Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything": "A kayışının ölçümü çok düşük. Ayar yapmadan önce doğrulamak için iki kayışı da aynı noktadan çekip bırakın"
   "Belt B": "Kayış B"
   "Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything": "B kayışının ölçümü çok düşük. Ayar yapmadan önce doğrulamak için iki kayışı da aynı noktadan çekip bırakın"
-  "Belt Tension": "Kayış Gerginliği"
+  Belt Balance: "Kayış Dengesi"
+  Belt Balance needs a CoreXY printer. This one is {}.: "Kayış dengesi kontrolü CoreXY yazıcı gerektirir. Bu yazıcı: {}."
   "Belt Tension Check": "Kayış Gerginliği Kontrolü"
-  "Belt Tension needs a CoreXY printer. This one is {}.": "Kayış gerginliği kontrolü CoreXY yazıcı gerektirir. Bu yazıcı: {}."
-  "Belt compare": "Kayış karşılaştırması"
+  Belt balance: "Kayış dengesi"
   "Belt tension": "Kayış gerginliği"
   "Belt tension and cutter calibration": "Kayış gerginliği ve kesici kalibrasyonu"
   "Belt tensioning completed": "Kayış gerginliği ayarı tamamlandı"
@@ -1259,9 +1259,10 @@ translations:
   "Compare": "Karşılaştır"
   "Compare belt paths with a resonance sweep": "Rezonans taramasıyla kayış yollarını karşılaştır"
   "Compare belts": "Kayışları karşılaştır"
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: "Kayışları Kayış Dengesi aracıyla karşılaştırın veya gerginliği kullanım kılavuzuna göre ölçün."
   "Compare your belt paths": "Kayış yollarını karşılaştır"
-  ? "Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen."
-  : "CoreXY yazıcının iki kayış yolunu ivmeölçerle karşılaştırır; böylece gerginliklerini eşitleyebilirsiniz. Kayış Gerginliği ekranından çalıştırın."
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : "CoreXY yazıcının iki kayış yolunu ivmeölçerle karşılaştırır; böylece gerginliklerini eşitleyebilirsiniz. Kayış Dengesi ekranından çalıştırın."
   Compensation: 'Telafi'
   Compensation off: 'Telafi kapalı'
   Compensation on: 'Telafi açık'
@@ -3289,7 +3290,6 @@ translations:
   "Measure pressure advance": "Pressure Advance değerini ölç"
   "Measure pressure advance automatically": "Pressure Advance değerini otomatik ölç"
   "Measure resonances": "Rezonansları ölç"
-  "Measure the tension with the Belt Tension tool, or as your manual shows.": "Gerginliği Kayış Gerginliği aracıyla veya kullanım kılavuzuna göre ölçün."
   "Measure this zone first": "Önce bu bölgeyi ölç"
   ? "Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed."
   : "Tabladan yukarı doğru ölçün. Şişkinliksiz ve boşluksuz keskin köşeler doğru K değerini gösterir. Her satır bir yükseklik aralığına ve yazıcının baskı sırasında bildirdiği K değerine karşılık gelir."
@@ -3957,6 +3957,7 @@ translations:
   "Phomemo (Bluetooth)": "Phomemo (Bluetooth)"
   "Phomemo M110": "Phomemo M110"
   "Phone": "Telefon"
+  Phone connected. Scan the code again to open the setup page.: 'Telefon bağlandı. Kurulum sayfasını açmak için kodu tekrar tarayın.'
   "Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there": "Telefon düzeninde üst sırada 1 2 3, hesap makinesi düzeninde ise 7 8 9 bulunur"
   "Photo unavailable": "Fotoğraf kullanılamıyor"
   "Pick": "Seç"
@@ -4836,6 +4837,8 @@ translations:
   Scan Spool Tag: "Makara etiketini tara"
   "Scan and select a Bluetooth printer first": "Önce bir Bluetooth yazıcı tarayıp seçin"
   "Scan for Printers": "Yazıcıları Tara"
+  ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
+  : 'Telefonunuzun kamerasıyla kodu tarayarak "{}" ağına katılın ya da herhangi bir telefon veya bilgisayardan katılın. Kurulum sayfası kendiliğinden açılır.'
   "Scan the spool label with your barcode scanner": "Makara etiketini barkod okuyucunuzla tarayın"
   "Scan with your phone to save these values": "Bu değerleri kaydetmek için telefonunuzla tarayın"
   "Scanner": "Tarayıcı"
@@ -4970,6 +4973,7 @@ translations:
   "Set %s to %s": "%s değerini %s olarak ayarla"
   "Set Active": "Etkinleştir"
   "Set PIN": "PIN Belirle"
+  Set Up WiFi: 'WiFi Kurulumu'
   "Set a drying temperature and a duration, then start again.": "Bir kurutma sıcaklığı ve süresi belirleyip yeniden başlatın."
   "Set and watch the bed temperature": "Tabla sıcaklığını ayarla ve izle"
   "Set and watch the chamber temperature": "Hazne sıcaklığını ayarla ve izle"
@@ -6510,6 +6514,7 @@ translations:
   "Use Hyperlapse": "Hyperlapse kullan"
   Use Measured Color: 'Ölçülen rengi kullan'
   "Use New Address": "Yeni Adresi Kullan"
+  Use Settings Instead: 'Bunun Yerine Ayarları Kullan'
   "Use This Height": "Bu Yüksekliği Kullan"
   "Use Unload before Eject": "Çıkarmadan önce Boşalt'ı kullan"
   "Use as bypass": "Baypas olarak kullan"
@@ -6961,6 +6966,7 @@ translations:
   "one look at each tower": "her kuleye bir kez bakın"
   "one restart": "bir yeniden başlatma"
   "optional": "isteğe bağlı"
+  or open {} in a browser: 'veya {} adresini bir tarayıcıda açın'
   "or type a macro name": "veya bir makro adı yazın"
   "over memory budget": "bellek sınırını aşıyor"
   "paper test": "kâğıt testi"

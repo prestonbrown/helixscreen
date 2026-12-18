@@ -1644,7 +1644,7 @@ single-column fills, not the pixels themselves.
 ### `HELIX_SWEEP_PREVIEW_OFF`
 
 Turn the live sweep preview off for one run: the Input Shaper panel and wizard step MEASURING
-charts and the Belt Tension chart draw nothing while the sweep runs, and the CSV curve appears
+charts and the Belt Balance chart draw nothing while the sweep runs, and the CSV curve appears
 at the end as it does without a stream. It exists for measuring what the preview costs on a
 board (the on/off CPU comparison in `BELT_TENSION.md` § Live preview), so it is a temporary
 override and not a setting. Logged once at info: `[LiveSweepPreview] HELIX_SWEEP_PREVIEW_OFF set`.
@@ -1676,7 +1676,7 @@ an incrementing sequence number so same-second events cannot collide:
 | **Default** | Unset |
 | **File** | `include/belt_capture.h`, `src/calibration/belt_capture.cpp`, `src/calibration/belt_listen_session.cpp` |
 
-Belt Tension's pluck mode runs a `BeltListenSession`, so a pluck session on the screen writes
+Belt Balance's pluck mode runs a `BeltListenSession`, so a pluck session on the screen writes
 here. The sweeps never pass through it.
 
 **Setting it on a device:** the launcher refuses directory keys from `helixscreen.env` (it
