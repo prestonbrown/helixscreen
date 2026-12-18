@@ -404,16 +404,15 @@ bool take_retry_grant() {
     return take_flag(kKeyRetryGrant);
 }
 
-recovery::Doing take_doing() {
+recovery::Doing doing() {
     const int n = read_u8(kKeyDoing);
-    if (n != 0)
-        write_u8(kKeyDoing, 0);
     return n <= static_cast<int>(recovery::Doing::RollingBack) ? static_cast<recovery::Doing>(n)
                                                                : recovery::Doing::Nothing;
 }
 
-void set_doing(recovery::Doing doing) {
-    write_u8(kKeyDoing, static_cast<int>(doing));
+void set_doing(recovery::Doing now) {
+    if (doing() != now)
+        write_u8(kKeyDoing, static_cast<int>(now));
 }
 
 int good_tries() {

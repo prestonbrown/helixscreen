@@ -55,9 +55,10 @@ void set_attempt_running(bool running);
 void grant_retry();
 bool take_retry_grant();
 
-/// What recovery set out to do (recovery::BootFacts::doing). take_doing() reads and clears it.
-recovery::Doing take_doing();
-void set_doing(recovery::Doing doing);
+/// What recovery set out to do (recovery::BootFacts::doing). It stands until recovery sets out
+/// to do something else, so no reset in between loses it.
+recovery::Doing doing();
+void set_doing(recovery::Doing now);
 
 /// Selects ota_0 as the only boot entry, so a start that fails lands back in recovery.
 bool select_app();

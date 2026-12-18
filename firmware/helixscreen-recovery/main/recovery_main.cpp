@@ -138,12 +138,14 @@ void show_progress(int percent) {
     s_crash_count = 0;
     recovery_install::store_interrupted(0);
     recovery_install::set_attempt_running(false);
+    // Before the selection: a reset after it leaves a pending app the bootloader aborts, which
+    // must find this set. A reset before it finds recovery about to start the app all the same.
+    recovery_install::set_doing(recovery::Doing::StartingApp);
     if (!recovery_install::select_app()) {
         show("Recovery", "Could not select the HelixScreen app. Retrying in a minute.",
              RECOVERY_INK_ERROR);
         restart_after(kRetryMs);
     }
-    recovery_install::set_doing(recovery::Doing::StartingApp);
     show("Starting HelixScreen", "");
     restart_after(500);
 }
@@ -393,8 +395,8 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
 // the notice counts down. A power cycle during an install's wait starts the wait again; one
 // during a start's wait starts the app once more (recovery::Doing::WaitingToStart).
 [[noreturn]] void wait_for_power_retry(int wait_s, bool starting) {
-    if (starting)
-        recovery_install::set_doing(recovery::Doing::WaitingToStart);
+    recovery_install::set_doing(starting ? recovery::Doing::WaitingToStart
+                                         : recovery::Doing::Nothing);
     recovery_display_backlight(kPowerNoticeBacklight);
     const int64_t until_us = esp_timer_get_time() + static_cast<int64_t>(wait_s) * 1000000;
     while (true) {
@@ -446,7 +448,7 @@ extern "C" void app_main(void) {
     recovery_install::store_interrupted(facts.interrupted);
     recovery_install::set_attempt_running(false);
     facts.retry_granted = recovery_install::take_retry_grant();
-    facts.doing = recovery_install::take_doing();
+    facts.doing = recovery_install::doing();
     facts.reset = reset_cause(esp_reset_reason());
     facts.unconfirmed = recovery_install::unconfirmed();
     facts.other_good_release = recovery::offers_good_record(
@@ -489,8 +491,8 @@ extern "C" void app_main(void) {
     // dies in counts as well, whatever the reset reason. clear_request() ends the request's count
     // once the install activates.
     recovery_install::set_attempt_running(true);
-    if (plan.rollback)
-        recovery_install::set_doing(recovery::Doing::RollingBack);
+    recovery_install::set_doing(plan.rollback ? recovery::Doing::RollingBack
+                                              : recovery::Doing::Nothing);
     if (plan.action == Action::InstallRequested)
         esp::handoff::note_request_attempt();
     if (!ensure_network(plan.provision_first, plan.portal_allowed)) {
