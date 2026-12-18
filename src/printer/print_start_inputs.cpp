@@ -26,8 +26,11 @@
 #include "tool_state.h"
 #include "tools_used_cache.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <memory>
 #include <string_view>
@@ -161,18 +164,37 @@ std::string known_printer_model(const std::string& name) {
     return {};
 }
 
-/// @p live with each head's flow type by the one live-over-stored rule, so a printer that
-/// reports none still has the type the user gave its head.
-std::vector<FitLiveNozzle> nozzles_with_flow(std::vector<FitLiveNozzle> live, PrinterState& state) {
-    const auto inputs = nozzle_size::inputs_from_state(state);
+/// What each extruder reports about its fitted nozzle, indexed by extruder
+/// number, with each head's flow type by the one live-over-stored rule so a
+/// printer that reports none still has the type the user gave its head.
+std::vector<FitLiveNozzle> live_nozzles(const nozzle_size::PrinterInputs& inputs) {
     const size_t heads = nozzle_size::nozzle_capability(inputs).heads.size();
-    if (live.size() < heads) {
-        live.resize(heads);
-    }
-    for (size_t i = 0; i < heads; ++i) {
+    std::vector<FitLiveNozzle> live(std::max(heads, inputs.live_diameters.size()));
+    for (size_t i = 0; i < live.size(); ++i) {
+        if (i < inputs.live_diameters.size()) {
+            live[i].diameter = inputs.live_diameters[i];
+        }
         live[i].volume_type = nozzle_size::head_volume_type(inputs, static_cast<int>(i));
     }
     return live;
+}
+
+/// Logs, once per change, that a reported nozzle replaced the config's.
+void log_live_nozzle_change(const FitMachine& config, const FitMachine& live) {
+    static std::string last;
+    std::string now;
+    for (size_t i = 0; i < live.nozzle_diameters.size(); ++i) {
+        if (std::fabs(live.nozzle_diameters[i] - config.nozzle_diameters[i]) > 1e-9) {
+            now += fmt::format("extruder {}: {:g} mm (config {:g} mm); ", i,
+                               live.nozzle_diameters[i], config.nozzle_diameters[i]);
+        }
+    }
+    if (now != last) {
+        last = now;
+        if (!now.empty()) {
+            spdlog::debug("[PrintStart] fit check uses the nozzles the printer reports: {}", now);
+        }
+    }
 }
 
 } // namespace
@@ -192,8 +214,12 @@ std::optional<FitMachine> current_fit_machine() {
         return std::nullopt;
     }
     AmsState& ams = AmsState::instance();
+    const FitMachine config_machine =
+        fit_machine_for_screen(*base, known_printer_model(state.profile_state().printer_type()),
+                               ams.is_available(), ams.printable_y_shrink_mm());
     FitMachine machine = fit_machine_with_live_nozzles(
-        nozzles_with_flow(live_nozzles(state.temperature_state()), state));
+        config_machine, live_nozzles(nozzle_size::inputs_from_state(state)));
+    log_live_nozzle_change(config_machine, machine);
     // Where tool numbers name lanes, a file's T<n> prints on the head its lane feeds.
     const ToolState& tools = ToolState::instance();
     if (tools.tools_are_lanes()) {

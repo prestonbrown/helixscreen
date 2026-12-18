@@ -28,6 +28,9 @@ constexpr double kLimitEpsilon = 1e-4;
 /// Nozzle diameters this close are the same nozzle.
 constexpr double kNozzleTolerance = 0.005;
 
+constexpr const char* kVolumeStandard = "standard";
+constexpr const char* kVolumeHighFlow = "high_flow";
+
 constexpr std::array<const char*, 3> kAxisNames = {"x", "y", "z"};
 
 /// A finite JSON number; anything else (bool and numeric strings included) is unset.
@@ -117,16 +120,30 @@ std::string model_family_key(std::string_view name) {
     return model_key(cut);
 }
 
-std::vector<double> numbers_in(std::string_view text) {
-    std::vector<double> out;
+/// The trimmed items of a list a slicer writes, separated by ',' or ';'.
+/// Empty items are kept, so an item's position is its extruder number.
+std::vector<std::string> list_items(std::string_view text) {
     std::string normalized(text);
     std::replace(normalized.begin(), normalized.end(), ';', ',');
+    std::vector<std::string> items;
     for (std::string_view token : text_io::lines(normalized, ',')) {
-        if (auto v = text_io::parse_double(text_io::trim(token)); v && std::isfinite(*v)) {
+        items.emplace_back(text_io::trim(token));
+    }
+    return items;
+}
+
+std::vector<double> numbers_in(std::string_view text) {
+    std::vector<double> out;
+    for (const std::string& token : list_items(text)) {
+        if (auto v = text_io::parse_double(token); v && std::isfinite(*v)) {
             out.push_back(*v);
         }
     }
     return out;
+}
+
+std::vector<std::string> volume_types_in(std::string_view text) {
+    return fit_known_volume_types(list_items(text));
 }
 
 void raise(std::optional<double>& target, double value) {
@@ -209,6 +226,45 @@ FitMachine fit_machine_from_settings(const json& settings) {
     return m;
 }
 
+std::string fit_nozzle_volume_type(std::string_view text) {
+    const std::string key = model_key(text);
+    if (key == "standard") {
+        return kVolumeStandard;
+    }
+    return key == "highflow" ? kVolumeHighFlow : std::string();
+}
+
+std::vector<std::string> fit_known_volume_types(const std::vector<std::string>& raw) {
+    std::vector<std::string> out;
+    out.reserve(raw.size());
+    bool any_known = false;
+    for (const std::string& r : raw) {
+        out.push_back(fit_nozzle_volume_type(r));
+        any_known = any_known || !out.back().empty();
+    }
+    if (!any_known) {
+        out.clear();
+    }
+    return out;
+}
+
+FitMachine fit_machine_with_live_nozzles(FitMachine base, const std::vector<FitLiveNozzle>& live) {
+    for (size_t i = 0; i < live.size(); ++i) {
+        if (i < base.nozzle_diameters.size()) {
+            const double config = base.nozzle_diameters[i];
+            base.nozzle_diameters[i] =
+                nozzle_size::resolve(live[i].diameter, config).value_or(config);
+        }
+        if (std::string type = fit_nozzle_volume_type(live[i].volume_type); !type.empty()) {
+            if (base.nozzle_volume_types.size() <= i) {
+                base.nozzle_volume_types.resize(i + 1);
+            }
+            base.nozzle_volume_types[i] = std::move(type);
+        }
+    }
+    return base;
+}
+
 FitMachine fit_machine_for_screen(FitMachine base, std::string model, bool filament_system,
                                   double y_shrink_mm) {
     base.model = std::move(model);
@@ -277,6 +333,37 @@ const std::set<int>& tools_judged(const FitFile& file) {
         }
     }
     return sent.tools;
+}
+
+} // namespace
+
+namespace {
+
+/// A file tool and the extruder it prints on.
+struct ToolHead {
+    size_t tool;
+    size_t extruder;
+};
+
+// The nozzles to compare: each tool the file uses (every tool when it names
+// none) paired with its extruder, through the lane map where tool numbers name
+// lanes, else extruder i. A tool with no known extruder is left out. A
+// printer's own filament remapping at print start is not followed.
+std::vector<ToolHead> judged_heads(const FitMachine& machine, const FitFile& file) {
+    std::vector<ToolHead> heads;
+    const size_t tool_count =
+        std::max(file.nozzle_diameters.size(), file.nozzle_volume_types.size());
+    for (size_t tool = 0; tool < tool_count; ++tool) {
+        if (!file.tools.empty() && file.tools.count(static_cast<int>(tool)) == 0) {
+            continue;
+        }
+        if (machine.tool_extruder.empty()) {
+            heads.push_back({tool, tool});
+        } else if (tool < machine.tool_extruder.size() && machine.tool_extruder[tool] >= 0) {
+            heads.push_back({tool, static_cast<size_t>(machine.tool_extruder[tool])});
+        }
+    }
+    return heads;
 }
 
 } // namespace
@@ -354,28 +441,34 @@ std::vector<FitFinding> check_fit(const FitMachine& machine, const FitFile& file
         out.push_back(std::move(*f));
     }
 
-    // with the extruder it prints on: through the lane map where tool numbers
-    // name lanes, else extruder i. A printer's own filament remapping at print
-    // start is not followed.
-    const auto extruder_of = [&machine](size_t tool) -> int {
-        if (machine.tool_extruder.empty()) {
-            return static_cast<int>(tool);
-        }
-        return tool < machine.tool_extruder.size() ? machine.tool_extruder[tool] : -1;
-    };
-    for (size_t i = 0; i < file.nozzle_diameters.size(); ++i) {
-        const int extruder = extruder_of(i);
-        if (!used(i) || extruder < 0 ||
-            extruder >= static_cast<int>(machine.nozzle_diameters.size())) {
+    const std::vector<ToolHead> heads = judged_heads(machine, file);
+    for (const ToolHead& head : heads) {
+        if (head.tool >= file.nozzle_diameters.size() ||
+            head.extruder >= machine.nozzle_diameters.size()) {
             continue;
         }
-        const double want = file.nozzle_diameters[i];
-        const double have = machine.nozzle_diameters[static_cast<size_t>(extruder)];
+        const double want = file.nozzle_diameters[head.tool];
+        const double have = machine.nozzle_diameters[head.extruder];
         if (std::fabs(want - have) > kNozzleTolerance) {
             FitFinding f = finding(FitKind::NozzleMismatch, FitSeverity::Warn);
-            f.tool = static_cast<int>(i);
+            f.tool = static_cast<int>(head.tool);
             f.value = want;
             f.limit = have;
+            out.push_back(std::move(f));
+        }
+    }
+    for (const ToolHead& head : heads) {
+        if (head.tool >= file.nozzle_volume_types.size() ||
+            head.extruder >= machine.nozzle_volume_types.size()) {
+            continue;
+        }
+        std::string want = fit_nozzle_volume_type(file.nozzle_volume_types[head.tool]);
+        std::string have = fit_nozzle_volume_type(machine.nozzle_volume_types[head.extruder]);
+        if (!want.empty() && !have.empty() && want != have) {
+            FitFinding f = finding(FitKind::NozzleFlowMismatch, FitSeverity::Warn);
+            f.tool = static_cast<int>(head.tool);
+            f.file_volume_type = std::move(want);
+            f.printer_volume_type = std::move(have);
             out.push_back(std::move(f));
         }
     }
@@ -458,6 +551,7 @@ json fit_machine_json(const FitMachine& m) {
     add_optional(out, "tool_count", m.tool_count);
     out.add("tool_count_confirmed", m.tool_count_confirmed)
         .add("nozzle_diameters", std::move(nozzles))
+        .add_strings("nozzle_volume_types", m.nozzle_volume_types)
         .add("model", m.model);
     return out.build();
 }
@@ -481,6 +575,12 @@ json fit_finding_json(const FitFinding& f) {
     case FitKind::NozzleMismatch:
         kind = "nozzle_mismatch";
         detail.add("tool", f.tool).add("file", f.value).add("printer", f.limit);
+        break;
+    case FitKind::NozzleFlowMismatch:
+        kind = "nozzle_flow_mismatch";
+        detail.add("tool", f.tool)
+            .add("file", f.file_volume_type)
+            .add("printer", f.printer_volume_type);
         break;
     case FitKind::PrinterModelMismatch:
         kind = "printer_model_mismatch";
@@ -525,6 +625,13 @@ std::string fit_finding_text(const FitFinding& f) {
         return fmt::format(fmt::runtime(lv_tr("Sliced for a {:g} mm nozzle on T{}; the printer "
                                               "has {:g} mm.")),
                            f.value, f.tool, f.limit);
+    case FitKind::NozzleFlowMismatch:
+        return fmt::format(fmt::runtime(f.file_volume_type == kVolumeHighFlow
+                                            ? lv_tr("Sliced for a High Flow nozzle on T{}; the "
+                                                    "printer has a standard one.")
+                                            : lv_tr("Sliced for a standard nozzle on T{}; the "
+                                                    "printer has High Flow.")),
+                           f.tool);
     case FitKind::PrinterModelMismatch:
         return fmt::format(fmt::runtime(lv_tr("Sliced for {}, not {}.")), f.file_model,
                            f.printer_model);
@@ -560,7 +667,8 @@ FitHeadFacts fit_head_facts(std::string_view head) {
             const std::string_view text = text_io::trim(line.substr(1));
             if (const size_t eq = text.find(" = "); eq != std::string_view::npos) {
                 const std::string_view key = text_io::trim(text.substr(0, eq));
-                if (key == "printer_model" || key == "nozzle_diameter") {
+                if (key == "printer_model" || key == "nozzle_diameter" ||
+                    key == "nozzle_volume_type") {
                     config[std::string(key)] = std::string(text_io::trim(text.substr(eq + 3)));
                 }
             } else if (const size_t colon = text.find(':'); colon != std::string_view::npos) {
@@ -595,6 +703,9 @@ FitHeadFacts fit_head_facts(std::string_view head) {
     if (auto it = config.find("nozzle_diameter"); it != config.end()) {
         facts.nozzle_diameters = numbers_in(it->second);
     }
+    if (auto it = config.find("nozzle_volume_type"); it != config.end()) {
+        facts.nozzle_volume_types = volume_types_in(it->second);
+    }
     if (facts.nozzle_diameters.empty()) {
         for (const auto& [key, value] : cura_nozzles) {
             if (auto v = text_io::parse_double(value); v && std::isfinite(*v)) {
@@ -604,6 +715,14 @@ FitHeadFacts fit_head_facts(std::string_view head) {
     }
     return facts;
 }
+
+namespace {
+
+bool has_known_volume_type(const std::vector<std::string>& types) {
+    return std::any_of(types.begin(), types.end(), [](const std::string& t) { return !t.empty(); });
+}
+
+} // namespace
 
 FitFile fit_file_from_sources(const std::optional<FitFile>& record, const FitHeadFacts* head,
                               const std::optional<FileMetadata>& metadata,
@@ -638,6 +757,23 @@ FitFile fit_file_from_sources(const std::optional<FitFile>& record, const FitHea
     }
     if (file.nozzle_diameters.empty() && head != nullptr) {
         file.nozzle_diameters = head->nozzle_diameters;
+    }
+    if (file.nozzle_diameters.empty() && metadata) {
+        // A fork's per-extruder list beats the one diameter.
+        file.nozzle_diameters = metadata->nozzle_diameter_list;
+        if (file.nozzle_diameters.empty() && metadata->nozzle_diameter > 0.0) {
+            file.nozzle_diameters = {metadata->nozzle_diameter};
+        }
+    }
+    if (!has_known_volume_type(file.nozzle_volume_types)) {
+        // The head's flow types answer before the metadata's; a list that names
+        // none known does not stop the next source.
+        if (head != nullptr && has_known_volume_type(head->nozzle_volume_types)) {
+            file.nozzle_volume_types = head->nozzle_volume_types;
+        } else if (metadata) {
+            // Filament i is taken to print on extruder i.
+            file.nozzle_volume_types = fit_known_volume_types(metadata->filament_volume_types);
+        }
     }
     if (!tools.empty()) {
         file.tools = std::move(tools);

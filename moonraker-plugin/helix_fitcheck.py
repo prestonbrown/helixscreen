@@ -22,6 +22,13 @@ they and the slicer's manual change markers account for the filaments it uses,
 else from those filaments: a manual filament change prints several filaments
 through one tool and sends no second T (tools_judged).
 
+Nozzles are compared only for the tools a file uses, file tool i with extruder i
+(a file that names no tools has every nozzle judged). Where an extruder reports
+its fitted nozzle (the Snapmaker U1 does; stock Klipper answers null), that
+replaces the config's diameter and supplies a flow type (machine_with_live_nozzles).
+A flow type nobody knows, on either side, checks nothing. Flow mismatches only
+warn, in both directions.
+
 A block stops a start; a warn asks before one on the screen; a note is only
 shown. Neither a warn nor a note ever holds a slicer's start.
 
@@ -72,7 +79,17 @@ KIND_OUT_OF_BOUNDS = "out_of_bounds"
 KIND_TEMP_OVER_MAX = "temp_over_max"
 KIND_TOO_MANY_TOOLS = "too_many_tools"
 KIND_NOZZLE_MISMATCH = "nozzle_mismatch"
+KIND_NOZZLE_FLOW_MISMATCH = "nozzle_flow_mismatch"
 KIND_PRINTER_MODEL_MISMATCH = "printer_model_mismatch"
+
+VOLUME_STANDARD = "standard"
+VOLUME_HIGH_FLOW = "high_flow"
+
+# The fields an extruder reports about its fitted nozzle.
+LIVE_NOZZLE_FIELDS = ["nozzle_diameter", "nozzle_volume_type"]
+
+# Extruder numbers beyond this many digits are not extruders.
+_MAX_EXTRUDER_DIGITS = 3
 
 SEVERITY_BLOCK = "block"
 SEVERITY_WARN = "warn"
@@ -183,8 +200,33 @@ def machine_limits(settings: Any) -> Dict[str, Any]:
         "tool_count": tool_count or None,
         "tool_count_confirmed": bool(extruders) and len(extruders) >= tool_count,
         "nozzle_diameters": nozzles,
+        "nozzle_volume_types": [],
         "model": "",
     }
+
+
+def machine_with_live_nozzles(limits: Dict[str, Any], live: Any) -> Dict[str, Any]:
+    """`limits` with the nozzles the extruders report laid over the config's.
+    `live` lists each extruder's status by extruder number (0 is `extruder`),
+    an entry None where it reported nothing. A reported diameter (a finite
+    number above 0) replaces the config's for an extruder the config lists; the
+    list is never extended. A known flow type is recorded for any extruder,
+    growing the list with "" so its index exists. Anything else changes nothing."""
+    if not isinstance(live, list):
+        return limits
+    diameters = list(limits.get("nozzle_diameters") or [])
+    types = list(limits.get("nozzle_volume_types") or [])
+    for i, status in enumerate(live):
+        if not isinstance(status, dict):
+            continue
+        diameter = _number(status.get("nozzle_diameter"))
+        if diameter is not None and diameter > 0 and i < len(diameters):
+            diameters[i] = diameter
+        volume_type = nozzle_volume_type(status.get("nozzle_volume_type"))
+        if volume_type:
+            types.extend([""] * (i + 1 - len(types)))
+            types[i] = volume_type
+    return dict(limits, nozzle_diameters=diameters, nozzle_volume_types=types)
 
 
 # ============================================================================
@@ -238,6 +280,7 @@ def fit_file_from_record(record: Any) -> Dict[str, Any]:
         "manual_change_tools": _tool_numbers(named) if isinstance(named, list) else [],
         "tool_select_macros": record.get("tool_select_macros") is True,
         "nozzle_diameters": list(header.get("nozzle_diameters") or []),
+        "nozzle_volume_types": known_volume_types(header.get("nozzle_volume_types")),
         "printer_model": header.get("printer_model"),
     }
 
@@ -290,10 +333,29 @@ def _model_family_key(name: Any) -> str:
     return _model_key("".join(cut))
 
 
+def nozzle_volume_type(value: Any) -> str:
+    """A flow type in any spelling ("High Flow", "high-flow", " STANDARD ") as
+    "standard" or "high_flow"; "" for anything else, non-strings included."""
+    key = _model_key(value)
+    if key == "standard":
+        return VOLUME_STANDARD
+    return VOLUME_HIGH_FLOW if key == "highflow" else ""
+
+
+def known_volume_types(values: Any) -> List[str]:
+    """Each of `values` as a flow type. A list in which none is known says
+    nothing and gives [], so a later source can answer; otherwise the whole
+    list is kept, unknown entries as ""."""
+    if not isinstance(values, list):
+        return []
+    types = [nozzle_volume_type(v) for v in values]
+    return types if any(types) else []
+
+
 def check_fit(machine: Dict[str, Any], facts: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Every way the file `facts` describe does not fit `machine`, in a fixed order: bounds by
     axis (min before max, radius last), temperatures (hotend, bed), tools,
-    nozzle diameters by extruder, model. A limit or a file value that is unknown
+    nozzle diameters by extruder, nozzle flow types by extruder, model. A limit or a file value that is unknown
     checks nothing."""
     findings = []  # type: List[Dict[str, Any]]
 
@@ -349,10 +411,25 @@ def check_fit(machine: Dict[str, Any], facts: Dict[str, Any]) -> List[Dict[str, 
 
     file_nozzles = facts.get("nozzle_diameters") or []
     machine_nozzles = machine.get("nozzle_diameters") or []
-    for tool in range(min(len(file_nozzles), len(machine_nozzles))):
+    file_types = facts.get("nozzle_volume_types") or []
+    machine_types = machine.get("nozzle_volume_types") or []
+    # File tool i prints on extruder i, for the tools the file uses.
+    used = set(tools)
+    judged = [t for t in range(max(len(file_nozzles), len(file_types)))
+              if not used or t in used]
+    for tool in judged:
+        if tool >= len(file_nozzles) or tool >= len(machine_nozzles):
+            continue
         want, have = _number(file_nozzles[tool]), _number(machine_nozzles[tool])
         if want is not None and have is not None and abs(want - have) > NOZZLE_TOLERANCE:
             findings.append(_finding(KIND_NOZZLE_MISMATCH, SEVERITY_WARN,
+                                     tool=tool, file=want, printer=have))
+    for tool in judged:
+        if tool >= len(file_types) or tool >= len(machine_types):
+            continue
+        want, have = nozzle_volume_type(file_types[tool]), nozzle_volume_type(machine_types[tool])
+        if want and have and want != have:
+            findings.append(_finding(KIND_NOZZLE_FLOW_MISMATCH, SEVERITY_WARN,
                                      tool=tool, file=want, printer=have))
 
     file_model, machine_model = facts.get("printer_model"), machine.get("model")
@@ -387,6 +464,9 @@ def describe(finding: Dict[str, Any]) -> str:
         return "%s %s above max_temp %s" % (d.get("heater"), d.get("value"), d.get("limit"))
     if kind == KIND_TOO_MANY_TOOLS:
         return "tool T%s on a printer with %s" % (d.get("tool"), d.get("limit"))
+    if kind == KIND_NOZZLE_FLOW_MISMATCH:
+        return "T%s sliced for %s, the printer has %s" % (d.get("tool"), d.get("file"),
+                                                         d.get("printer"))
     return "%s %s" % (kind, d)
 
 
@@ -463,11 +543,37 @@ class FitCheck:
         settings = ((status or {}).get("configfile") or {}).get("settings")
         if not isinstance(settings, dict):
             return None, "configfile.settings missing"
-        limits = machine_limits(settings)
+        limits = machine_with_live_nozzles(machine_limits(settings),
+                                           await self._live_nozzles(apis, settings))
         # A filament system's T commands are not in the config, so the count
         # of extruders and T macros cannot say a tool is missing.
         limits["tool_count"] = None
         return limits, ""
+
+    async def _live_nozzles(self, apis: Any, settings: Dict[str, Any]) -> List[Optional[Dict]]:
+        """What each configured extruder reports about its fitted nozzle, by
+        extruder number, None for a gap. One query for all of them. A failed
+        query leaves the config's nozzles to check: [] ."""
+        numbers = []  # type: List[int]
+        for name in settings:
+            match = _EXTRUDER.match(name)
+            if match and len(match.group(1)) <= _MAX_EXTRUDER_DIGITS:
+                numbers.append(int(match.group(1) or 0))
+        if not numbers:
+            return []
+        try:
+            status = await apis.query_objects(
+                {("extruder%d" % n if n else "extruder"): LIVE_NOZZLE_FIELDS for n in numbers})
+        except Exception as e:
+            logging.info("HelixPrint: fit check reads the config's nozzles, "
+                         "the extruder query failed: %s", e)
+            return []
+        status = status if isinstance(status, dict) else {}
+        live = []  # type: List[Optional[Dict]]
+        for n in range(max(numbers) + 1):
+            reported = status.get("extruder%d" % n if n else "extruder")
+            live.append(reported if isinstance(reported, dict) else None)
+        return live
 
     async def _printer_busy(self) -> bool:
         """Whether Klipper is printing or paused; unknown reads as busy."""

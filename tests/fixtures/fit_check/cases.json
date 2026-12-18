@@ -1,4 +1,5 @@
 {
+  "_comment": "machines: configfile.settings -> the limits both checkers read; a row with `live` then lays what the extruders report (objects with nozzle_diameter / nozzle_volume_type, null for none) over them, by extruder number. checks: a machine and a file's facts -> the findings, in order. scans: what a G-code file sends.",
   "machines": [
     {
       "name": "corexy reads its travel from stepper_x, stepper_y and stepper_z",
@@ -47,6 +48,7 @@
         "nozzle_diameters": [
           0.4
         ],
+        "nozzle_volume_types": [],
         "model": ""
       }
     },
@@ -90,6 +92,7 @@
         "nozzle_diameters": [
           0.4
         ],
+        "nozzle_volume_types": [],
         "model": ""
       }
     },
@@ -139,6 +142,7 @@
         "nozzle_diameters": [
           0.4
         ],
+        "nozzle_volume_types": [],
         "model": ""
       }
     },
@@ -183,6 +187,7 @@
         "nozzle_diameters": [
           0.4
         ],
+        "nozzle_volume_types": [],
         "model": ""
       }
     },
@@ -249,6 +254,7 @@
           0.4,
           0.6
         ],
+        "nozzle_volume_types": [],
         "model": ""
       }
     },
@@ -305,6 +311,7 @@
           0.4,
           0.4
         ],
+        "nozzle_volume_types": [],
         "model": ""
       }
     },
@@ -349,6 +356,7 @@
         "nozzle_diameters": [
           0.4
         ],
+        "nozzle_volume_types": [],
         "model": ""
       }
     },
@@ -385,6 +393,7 @@
         "tool_count": 1,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       }
     },
@@ -409,6 +418,247 @@
         "tool_count": null,
         "tool_count_confirmed": false,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
+        "model": ""
+      }
+    },
+    {
+      "name": "a nozzle each extruder reports live replaces the config's, and its flow type is recorded in any spelling",
+      "settings": {
+        "printer": {
+          "kinematics": "corexy"
+        },
+        "stepper_x": {
+          "position_min": 0.0,
+          "position_max": 270.0
+        },
+        "stepper_y": {
+          "position_min": 0.0,
+          "position_max": 270.0
+        },
+        "stepper_z": {
+          "position_min": 0.0,
+          "position_max": 270.0
+        },
+        "extruder": {
+          "max_temp": 300.0,
+          "nozzle_diameter": 0.4
+        },
+        "extruder1": {
+          "max_temp": 300.0,
+          "nozzle_diameter": 0.4
+        },
+        "extruder2": {
+          "max_temp": 300.0,
+          "nozzle_diameter": 0.4
+        },
+        "extruder3": {
+          "max_temp": 300.0,
+          "nozzle_diameter": 0.4
+        },
+        "heater_bed": {
+          "max_temp": 100.0
+        }
+      },
+      "live": [
+        {
+          "nozzle_diameter": 0.2,
+          "nozzle_volume_type": "standard"
+        },
+        {
+          "nozzle_diameter": 0.4,
+          "nozzle_volume_type": "high_flow"
+        },
+        {
+          "nozzle_diameter": 0.4,
+          "nozzle_volume_type": "High Flow"
+        },
+        {
+          "nozzle_diameter": 0.6,
+          "nozzle_volume_type": "Standard"
+        }
+      ],
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis_max": [
+          270.0,
+          270.0,
+          270.0
+        ],
+        "print_radius": null,
+        "max_extruder_temp": 300.0,
+        "max_bed_temp": 100.0,
+        "tool_count": 4,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [
+          0.2,
+          0.4,
+          0.4,
+          0.6
+        ],
+        "nozzle_volume_types": [
+          "standard",
+          "high_flow",
+          "high_flow",
+          "standard"
+        ],
+        "model": ""
+      }
+    },
+    {
+      "name": "an extruder that reports no nozzle, or nothing usable, keeps the config's",
+      "settings": {
+        "printer": {
+          "kinematics": "corexy"
+        },
+        "stepper_x": {
+          "position_min": 0.0,
+          "position_max": 270.0
+        },
+        "stepper_y": {
+          "position_min": 0.0,
+          "position_max": 270.0
+        },
+        "stepper_z": {
+          "position_min": 0.0,
+          "position_max": 270.0
+        },
+        "extruder": {
+          "max_temp": 300.0,
+          "nozzle_diameter": 0.4
+        },
+        "extruder1": {
+          "max_temp": 300.0,
+          "nozzle_diameter": 0.4
+        },
+        "extruder2": {
+          "max_temp": 300.0,
+          "nozzle_diameter": 0.4
+        },
+        "extruder3": {
+          "max_temp": 300.0,
+          "nozzle_diameter": 0.4
+        },
+        "heater_bed": {
+          "max_temp": 100.0
+        }
+      },
+      "live": [
+        {
+          "nozzle_diameter": null,
+          "nozzle_volume_type": null
+        },
+        null,
+        {
+          "nozzle_diameter": 0.0,
+          "nozzle_volume_type": "brass"
+        },
+        {
+          "nozzle_diameter": 0.6,
+          "nozzle_volume_type": "high_flow"
+        }
+      ],
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis_max": [
+          270.0,
+          270.0,
+          270.0
+        ],
+        "print_radius": null,
+        "max_extruder_temp": 300.0,
+        "max_bed_temp": 100.0,
+        "tool_count": 4,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [
+          0.4,
+          0.4,
+          0.4,
+          0.6
+        ],
+        "nozzle_volume_types": [
+          "",
+          "",
+          "",
+          "high_flow"
+        ],
+        "model": ""
+      }
+    },
+    {
+      "name": "a flow type reported by an extruder the config does not list is recorded, its nozzle is not",
+      "settings": {
+        "printer": {
+          "kinematics": "corexy"
+        },
+        "stepper_x": {
+          "position_min": 0.0,
+          "position_max": 270.0
+        },
+        "stepper_y": {
+          "position_min": 0.0,
+          "position_max": 270.0
+        },
+        "stepper_z": {
+          "position_min": 0.0,
+          "position_max": 270.0
+        },
+        "extruder": {
+          "max_temp": 300.0,
+          "nozzle_diameter": 0.4
+        },
+        "extruder1": {
+          "max_temp": 300.0,
+          "nozzle_diameter": 0.4
+        },
+        "heater_bed": {
+          "max_temp": 100.0
+        }
+      },
+      "live": [
+        {},
+        {},
+        {
+          "nozzle_diameter": 0.8,
+          "nozzle_volume_type": "standard"
+        }
+      ],
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis_max": [
+          270.0,
+          270.0,
+          270.0
+        ],
+        "print_radius": null,
+        "max_extruder_temp": 300.0,
+        "max_bed_temp": 100.0,
+        "tool_count": 2,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [
+          0.4,
+          0.4
+        ],
+        "nozzle_volume_types": [
+          "",
+          "",
+          "standard"
+        ],
         "model": ""
       }
     }
@@ -436,6 +686,7 @@
         "nozzle_diameters": [
           0.4
         ],
+        "nozzle_volume_types": [],
         "model": "Voron 2.4"
       },
       "file": {
@@ -495,6 +746,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -539,6 +791,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -604,6 +857,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -670,6 +924,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -725,6 +980,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -769,6 +1025,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -813,6 +1070,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -878,6 +1136,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -922,6 +1181,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -965,6 +1225,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1008,6 +1269,7 @@
         "tool_count": 2,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1054,6 +1316,7 @@
         "tool_count": 2,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1090,6 +1353,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1129,6 +1393,7 @@
           0.4,
           0.4
         ],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1180,6 +1445,7 @@
         "nozzle_diameters": [
           0.4
         ],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1223,6 +1489,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": "Voron 2.4"
       },
       "file": {
@@ -1265,6 +1532,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": "Voron V0.2"
       },
       "file": {
@@ -1298,6 +1566,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": "Voron 2.4"
       },
       "file": {
@@ -1340,6 +1609,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": "Voron v2.4 300mm"
       },
       "file": {
@@ -1382,6 +1652,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": "FlashForge Adventurer 5M (ForgeX)"
       },
       "file": {
@@ -1415,6 +1686,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1448,6 +1720,7 @@
         "tool_count": 2,
         "tool_count_confirmed": false,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1493,6 +1766,7 @@
         "tool_count": 1,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1528,6 +1802,7 @@
         "tool_count": 1,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1573,6 +1848,7 @@
         "tool_count": 1,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1614,6 +1890,7 @@
         "tool_count": 1,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1657,6 +1934,7 @@
         "tool_count": 1,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1708,6 +1986,7 @@
         "tool_count": 1,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1758,6 +2037,7 @@
         "tool_count": 1,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1809,6 +2089,7 @@
         "tool_count": 1,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1852,6 +2133,7 @@
         "tool_count": 2,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1897,6 +2179,7 @@
         "tool_count": 2,
         "tool_count_confirmed": false,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1943,6 +2226,7 @@
         "tool_count": null,
         "tool_count_confirmed": false,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -2004,6 +2288,7 @@
         "tool_count": null,
         "tool_count_confirmed": false,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": "Creality Ender-3 V2 No"
       },
       "file": {
@@ -2039,6 +2324,7 @@
         "nozzle_diameters": [
           0.4
         ],
+        "nozzle_volume_types": [],
         "model": "Voron 0.2"
       },
       "file": {
@@ -2139,6 +2425,473 @@
           "detail": {
             "file": "Prusa MK4",
             "printer": "Voron 0.2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a 0.6 job on the head that reports 0.6 fits, whatever the config says",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis_max": [
+          270.0,
+          270.0,
+          270.0
+        ],
+        "print_radius": null,
+        "max_extruder_temp": 300.0,
+        "max_bed_temp": 100.0,
+        "tool_count": null,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [
+          0.2,
+          0.4,
+          0.4,
+          0.6
+        ],
+        "nozzle_volume_types": [
+          "standard",
+          "high_flow",
+          "high_flow",
+          "standard"
+        ],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          3
+        ],
+        "nozzle_diameters": [
+          0.4,
+          0.4,
+          0.4,
+          0.6
+        ],
+        "nozzle_volume_types": [
+          "standard",
+          "standard",
+          "standard",
+          "standard"
+        ],
+        "printer_model": null
+      },
+      "findings": []
+    },
+    {
+      "name": "a nozzle or flow type that differs on a tool the file never uses is not judged",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis_max": [
+          270.0,
+          270.0,
+          270.0
+        ],
+        "print_radius": null,
+        "max_extruder_temp": 300.0,
+        "max_bed_temp": 100.0,
+        "tool_count": null,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [
+          0.2,
+          0.4,
+          0.4,
+          0.6
+        ],
+        "nozzle_volume_types": [
+          "standard",
+          "high_flow",
+          "high_flow",
+          "standard"
+        ],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          3
+        ],
+        "nozzle_diameters": [
+          0.4,
+          0.4,
+          0.4,
+          0.6
+        ],
+        "nozzle_volume_types": [
+          "high_flow",
+          "standard",
+          "standard",
+          "standard"
+        ],
+        "printer_model": null
+      },
+      "findings": []
+    },
+    {
+      "name": "a nozzle that differs on a tool the file uses warns",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis_max": [
+          270.0,
+          270.0,
+          270.0
+        ],
+        "print_radius": null,
+        "max_extruder_temp": 300.0,
+        "max_bed_temp": 100.0,
+        "tool_count": null,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [
+          0.2,
+          0.4,
+          0.4,
+          0.6
+        ],
+        "nozzle_volume_types": [
+          "standard",
+          "high_flow",
+          "high_flow",
+          "standard"
+        ],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          0,
+          3
+        ],
+        "nozzle_diameters": [
+          0.4,
+          0.4,
+          0.4,
+          0.6
+        ],
+        "nozzle_volume_types": [
+          "standard",
+          "standard",
+          "standard",
+          "standard"
+        ],
+        "printer_model": null
+      },
+      "findings": [
+        {
+          "kind": "nozzle_mismatch",
+          "severity": "warn",
+          "detail": {
+            "tool": 0,
+            "file": 0.4,
+            "printer": 0.2
+          }
+        }
+      ]
+    },
+    {
+      "name": "High Flow G-code for a tool whose nozzle is standard warns",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis_max": [
+          270.0,
+          270.0,
+          270.0
+        ],
+        "print_radius": null,
+        "max_extruder_temp": 300.0,
+        "max_bed_temp": 100.0,
+        "tool_count": null,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [
+          0.2,
+          0.4,
+          0.4,
+          0.6
+        ],
+        "nozzle_volume_types": [
+          "standard",
+          "high_flow",
+          "high_flow",
+          "standard"
+        ],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          3
+        ],
+        "nozzle_diameters": [
+          0.4,
+          0.4,
+          0.4,
+          0.6
+        ],
+        "nozzle_volume_types": [
+          "standard",
+          "high_flow",
+          "high_flow",
+          "high_flow"
+        ],
+        "printer_model": null
+      },
+      "findings": [
+        {
+          "kind": "nozzle_flow_mismatch",
+          "severity": "warn",
+          "detail": {
+            "tool": 3,
+            "file": "high_flow",
+            "printer": "standard"
+          }
+        }
+      ]
+    },
+    {
+      "name": "standard G-code for a tool whose nozzle is High Flow warns",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis_max": [
+          270.0,
+          270.0,
+          270.0
+        ],
+        "print_radius": null,
+        "max_extruder_temp": 300.0,
+        "max_bed_temp": 100.0,
+        "tool_count": null,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [
+          0.2,
+          0.4,
+          0.4,
+          0.6
+        ],
+        "nozzle_volume_types": [
+          "standard",
+          "high_flow",
+          "high_flow",
+          "standard"
+        ],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          1
+        ],
+        "nozzle_diameters": [
+          0.4,
+          0.4,
+          0.4,
+          0.6
+        ],
+        "nozzle_volume_types": [
+          "standard",
+          "standard",
+          "standard",
+          "standard"
+        ],
+        "printer_model": null
+      },
+      "findings": [
+        {
+          "kind": "nozzle_flow_mismatch",
+          "severity": "warn",
+          "detail": {
+            "tool": 1,
+            "file": "standard",
+            "printer": "high_flow"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a flow type unknown on either side checks nothing",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis_max": [
+          270.0,
+          270.0,
+          270.0
+        ],
+        "print_radius": null,
+        "max_extruder_temp": 300.0,
+        "max_bed_temp": 100.0,
+        "tool_count": null,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [
+          0.2,
+          0.4,
+          0.4,
+          0.6
+        ],
+        "nozzle_volume_types": [
+          "standard",
+          "",
+          "high_flow",
+          "standard"
+        ],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          1,
+          2,
+          3
+        ],
+        "nozzle_diameters": [
+          0.4,
+          0.4,
+          0.4,
+          0.6
+        ],
+        "nozzle_volume_types": [
+          "high_flow",
+          "high_flow",
+          "",
+          "Turbo"
+        ],
+        "printer_model": null
+      },
+      "findings": []
+    },
+    {
+      "name": "a file naming no tools has every extruder's nozzle judged, sizes before flow types",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis_max": [
+          270.0,
+          270.0,
+          270.0
+        ],
+        "print_radius": null,
+        "max_extruder_temp": 300.0,
+        "max_bed_temp": 100.0,
+        "tool_count": null,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [
+          0.2,
+          0.4,
+          0.4,
+          0.6
+        ],
+        "nozzle_volume_types": [
+          "standard",
+          "high_flow",
+          "high_flow",
+          "standard"
+        ],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [],
+        "nozzle_diameters": [
+          0.4,
+          0.4,
+          0.4,
+          0.4
+        ],
+        "nozzle_volume_types": [
+          "standard",
+          "standard",
+          "standard",
+          "standard"
+        ],
+        "printer_model": null
+      },
+      "findings": [
+        {
+          "kind": "nozzle_mismatch",
+          "severity": "warn",
+          "detail": {
+            "tool": 0,
+            "file": 0.4,
+            "printer": 0.2
+          }
+        },
+        {
+          "kind": "nozzle_mismatch",
+          "severity": "warn",
+          "detail": {
+            "tool": 3,
+            "file": 0.4,
+            "printer": 0.6
+          }
+        },
+        {
+          "kind": "nozzle_flow_mismatch",
+          "severity": "warn",
+          "detail": {
+            "tool": 1,
+            "file": "standard",
+            "printer": "high_flow"
+          }
+        },
+        {
+          "kind": "nozzle_flow_mismatch",
+          "severity": "warn",
+          "detail": {
+            "tool": 2,
+            "file": "standard",
+            "printer": "high_flow"
           }
         }
       ]

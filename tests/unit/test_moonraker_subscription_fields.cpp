@@ -167,7 +167,7 @@ TEST_CASE("Subscription: power-loss recovery and pause-cause fields follow the f
 }
 
 TEST_CASE("Subscription: heaters narrow to {temperature, target, power}, extruders add "
-          "pressure advance",
+          "pressure advance and the fitted nozzle",
           "[moonraker][subscription]") {
     DiscoveryFixture fx;
     fx.add("extruder");

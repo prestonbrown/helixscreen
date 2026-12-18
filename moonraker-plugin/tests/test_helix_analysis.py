@@ -73,6 +73,7 @@ class TestOrca:
         assert r["slicer"] == "OrcaSlicer 2.3.1"
         assert r["header"] == {
             "printer_model": "Voron 2.4 250", "nozzle_diameters": [0.4, 0.4],
+            "nozzle_volume_types": [],
             "bed": {"min": [0.0, 0.0], "max": [250.0, 210.0], "max_height": 220.0},
             "filament_types": ["PLA", "PETG"],
         }
@@ -80,6 +81,14 @@ class TestOrca:
         assert r["bounds"]["print"] == {"min": [5.0, 5.0, 0.2], "max": [100.0, 25.0, 0.6]}
         assert r["bounds"]["max_hotend_temp"] == 240.0
         assert r["bounds"]["max_bed_temp"] == 60.0
+
+    def test_flow_types_are_read_as_written(self):
+        assert analysis.parse_config_comment(b"; nozzle_volume_type = Standard,High Flow") \
+            == ("nozzle_volume_type", "Standard,High Flow")
+        header = analysis.header_from_config({"nozzle_volume_type": "Standard,High Flow"})
+        assert header["nozzle_volume_types"] == ["Standard", "High Flow"]
+        assert analysis.header_from_config({})["nozzle_volume_types"] == []
+        assert analysis.header_from_config({"nozzle_volume_type": ""})["nozzle_volume_types"] == []
 
     def test_objects_from_define_lines(self, gc):
         objects = run(gc, "orca_two_tool.gcode").record["objects"]
@@ -119,6 +128,7 @@ class TestPrusa:
         # printer_settings_id is in this file too: the model is printer_model's
         assert r["header"]["printer_model"] == "MK4"
         assert r["header"]["nozzle_diameters"] == [0.6]
+        assert r["header"]["nozzle_volume_types"] == []
         # extruder_colour is empty, so filament_colour answers
         assert r["tools"][0]["color"] == "#00FF00"
 

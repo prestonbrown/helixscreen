@@ -52,6 +52,11 @@ struct ExtruderInfo {
     float last_nonzero_target = 0.0f;
     /// The pressure-advance model and its values as the extruder reports them.
     helix::pa::PaModel pa_model;
+    /// The fitted nozzle where the firmware reports it (Snapmaker U1); 0 / empty
+    /// until reported. A status frame that leaves a field out or sends null does
+    /// not clear it: a partial notification says nothing about the nozzle.
+    double nozzle_diameter = 0.0;                   ///< mm, finite and positive once reported
+    std::string nozzle_volume_type;                 ///< "standard" or "high_flow" as reported
     std::unique_ptr<helix::Subject> temp_subject;   ///< Decidegrees (value * 10)
     std::unique_ptr<helix::Subject> target_subject; ///< Decidegrees
     std::unique_ptr<helix::Subject> power_subject;  ///< Duty in whole percent, -1 until reported

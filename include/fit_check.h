@@ -48,6 +48,9 @@ struct FitMachine {
     /// a file needing more tools than it blocks.
     bool tool_count_confirmed = false;
     std::vector<double> nozzle_diameters; ///< by extruder number
+    /// Each extruder's flow type, "standard" or "high_flow", by extruder number;
+    /// "" where nobody knows it. Default empty.
+    std::vector<std::string> nozzle_volume_types;
     /// The extruder number each tool prints on, by tool number, where tool
     /// numbers name lanes (a lane map); -1 for a lane with no known extruder.
     /// Empty where tool i prints on extruder i.
@@ -73,10 +76,19 @@ struct FitFile {
     /// asks: a manual filament change prints those filaments through one tool.
     bool sent_unreadable = false;
     std::vector<double> nozzle_diameters; ///< the slicer's, by extruder
-    std::string printer_model;            ///< the slicer's printer, or empty
+    /// The slicer's flow type per extruder ("standard", "high_flow" or "").
+    std::vector<std::string> nozzle_volume_types;
+    std::string printer_model; ///< the slicer's printer, or empty
 };
 
-enum class FitKind { OutOfBounds, TempOverMax, TooManyTools, NozzleMismatch, PrinterModelMismatch };
+enum class FitKind {
+    OutOfBounds,
+    TempOverMax,
+    TooManyTools,
+    NozzleMismatch,
+    NozzleFlowMismatch,
+    PrinterModelMismatch
+};
 /// Block stops a start; Warn asks before one; Note is only shown, never asked about.
 enum class FitSeverity { Note, Warn, Block };
 
@@ -89,10 +101,30 @@ struct FitFinding {
     std::string heater; ///< TempOverMax: "extruder" or "heater_bed"
     double value = 0.0; ///< the file's position, temperature or nozzle
     double limit = 0.0; ///< the printer's limit, tool count or nozzle
-    int tool = -1;      ///< TooManyTools: the highest tool; NozzleMismatch: the extruder
+    /// TooManyTools: the highest tool; NozzleMismatch and NozzleFlowMismatch:
+    /// the file's tool number.
+    int tool = -1;
     std::string file_model;
     std::string printer_model;
+    std::string file_volume_type;    ///< NozzleFlowMismatch: "standard" or "high_flow"
+    std::string printer_volume_type; ///< NozzleFlowMismatch: "standard" or "high_flow"
 };
+
+/// What one extruder reports about its fitted nozzle. Unset or empty means it
+/// reported nothing. @c volume_type is as reported and is normalized when applied.
+struct FitLiveNozzle {
+    std::optional<double> diameter;
+    std::string volume_type;
+};
+
+/// A flow type in any spelling ("High Flow", "high-flow", " STANDARD ") as
+/// "standard" or "high_flow"; "" for anything else.
+[[nodiscard]] std::string fit_nozzle_volume_type(std::string_view text);
+
+/// A source's list of flow types, each normalized. A list in which no entry is
+/// known says nothing and becomes empty, so a later source can answer; otherwise
+/// the whole list is kept, unknown entries as "".
+[[nodiscard]] std::vector<std::string> fit_known_volume_types(const std::vector<std::string>& raw);
 
 /// The limits in configfile.settings @p settings. A delta has a print radius
 /// and its height from the towers; every other kinematics reads stepper_x,
@@ -107,9 +139,17 @@ struct FitFinding {
 [[nodiscard]] FitMachine fit_machine_for_screen(FitMachine base, std::string model,
                                                 bool filament_system, double y_shrink_mm);
 
+/// @p base with the nozzles the extruders report laid over the config's. @p live
+/// is indexed by extruder number; an entry may be empty. A reported diameter
+/// replaces the config's for an extruder the config lists (the list is never
+/// extended); a known flow type is recorded for any extruder, growing the list.
+[[nodiscard]] FitMachine fit_machine_with_live_nozzles(FitMachine base,
+                                                       const std::vector<FitLiveNozzle>& live);
+
 /// Every way @p file does not fit @p machine, in the plugin's order: bounds by
 /// axis (min before max, the radius last), temperatures (hotend, bed), tools,
-/// nozzle diameters by extruder, model.
+/// nozzle diameters by extruder, nozzle flow types by extruder, model. Nozzles
+/// are judged only for the tools the file uses (every tool when it names none).
 [[nodiscard]] std::vector<FitFinding> check_fit(const FitMachine& machine, const FitFile& file);
 
 /// True when the tool-count verdict on @p file waits on what it sends: unread,
@@ -147,6 +187,7 @@ struct FitFinding {
 struct FitHeadFacts {
     std::string printer_model;
     std::vector<double> nozzle_diameters;
+    std::vector<std::string> nozzle_volume_types; ///< normalized; "" when unknown
     std::optional<double> max_hotend_temp;
     std::optional<double> max_bed_temp;
 };

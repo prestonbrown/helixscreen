@@ -146,7 +146,14 @@ std::optional<FileAnalysisRecord> record_of(const json& r) {
                 }
             });
         }
-        json_util::for_each_element(*t, [&](const json& v) {});
+        if (const json* t = json_util::find_member(*header, "nozzle_volume_types");
+            t && t->is_array()) {
+            std::vector<std::string> written;
+            json_util::for_each_element(*t, [&](const json& v) {
+                written.push_back(v.is_string() ? v.get<std::string>() : std::string());
+            });
+            rec.fit.nozzle_volume_types = fit_known_volume_types(written);
+        }
     }
     return rec;
 }
