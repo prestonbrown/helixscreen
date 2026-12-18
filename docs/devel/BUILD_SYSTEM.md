@@ -529,8 +529,9 @@ Fresh starts look the same either way: startup maps nearly all of the text. A bo
 **Refreshing the list.** Refresh when the coverage warning appears, and at each `x.y.0` release candidate:
 
 1. Build the candidate release-style (`make PLATFORM_TARGET=armv7 HELIX_PACKAGING=1`) and keep `build/armv7/hotcode/helix-screen.map` (with `HOTCODE=0` for a trace free of the old order).
-2. On a lab CC1 under `device:cc1`, with the printer idle: set `read_ahead_kb=0` on the boot device, start the binary, wait 3-4 minutes on Home, then `MADV_PAGEOUT` its r-x segment and `posix_fadvise(DONTNEED)` the file so nothing of it is cached. After 180 s idle on Home, read `/proc/<pid>/pagemap` for the segment. Put `read_ahead_kb` back. With nothing cached, fault-around has no neighbors to map, so the present pages are the touched ones.
+2. On a lab CC1 under `device:cc1`, with the printer idle, run the binary with `read_ahead_kb=0` on the boot device (`scripts/hotcode-device.sh ra-set 0` before starting it). After 3-4 minutes on Home, `scripts/hotcode-device.sh trace 180 <out>` drops its text from memory and page cache, idles 180 s and writes the segment's pagemap; it prints the segment start. Put `read_ahead_kb` back. With nothing cached, fault-around has no neighbors to map, so the present pages are the touched ones. The helper runs on the printer: `ssh root@<printer> 'sh -s trace 180 /tmp/pm.bin' < scripts/hotcode-device.sh`.
 3. `python3 scripts/hotcode.py trace-to-list <map> <pagemap dump> <segment start> --source "<what was traced>" > mk/hotcode/armv7.list`, then commit the list on its own.
+4. To check the saving, `scripts/hotcode-device.sh refault` on each binary after 5 minutes on Home: it pages the text out and reports text RSS at +1, +8 and +120 s. The +120 s figure is the steady state.
 
 ---
 
