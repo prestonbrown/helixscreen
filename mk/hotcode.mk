@@ -11,7 +11,7 @@
 #
 # The generated script uses INSERT, so bfd keeps its built-in default script and a
 # name the list holds that no longer exists matches nothing: a stale list costs
-# part of the saving, never the link. HOTCODE=0 links exactly as without a list.
+# part of the saving, never the link. HOTCODE=0 links in the default order.
 #
 # Only the main binary's link takes these flags. splash and watchdog inherit
 # TARGET_LDFLAGS, and a map path there would be written by three links at once.
@@ -19,12 +19,17 @@
 HOTCODE ?= 1
 HOTCODE_WARN_BELOW ?= 85
 
-ifeq ($(HOTCODE)$(if $(HOTCODE_LIST),set),1set)
+ifneq ($(HOTCODE_LIST),)
 HOTCODE_DIR := $(BUILD_DIR)/hotcode
-HOTCODE_LD := $(HOTCODE_DIR)/hotcode.ld
 HOTCODE_MAP := $(HOTCODE_DIR)/helix-screen.map
+# The map is written with HOTCODE=0 too: a refresh traces a binary linked in the
+# default order, and turns its trace into a list with that link's map.
+HOTCODE_LINK_FLAGS := -Wl,-Map,$(HOTCODE_MAP)
+
+ifeq ($(HOTCODE),1)
+HOTCODE_LD := $(HOTCODE_DIR)/hotcode.ld
 HOTCODE_COVERAGE := $(HOTCODE_DIR)/coverage.txt
-HOTCODE_LINK_FLAGS := -Wl,-T,$(HOTCODE_LD) -Wl,-Map,$(HOTCODE_MAP)
+HOTCODE_LINK_FLAGS += -Wl,-T,$(HOTCODE_LD)
 
 $(HOTCODE_LD): $(HOTCODE_LIST) scripts/hotcode.py
 	$(Q)mkdir -p $(@D)
@@ -33,4 +38,5 @@ $(HOTCODE_LD): $(HOTCODE_LIST) scripts/hotcode.py
 # Runs inside the link recipe, after the link: never fails the build.
 hotcode-coverage = python3 scripts/hotcode.py coverage $(HOTCODE_LIST) $(HOTCODE_MAP) \
 	--warn-below $(HOTCODE_WARN_BELOW) --out $(HOTCODE_COVERAGE) || true
+endif
 endif
