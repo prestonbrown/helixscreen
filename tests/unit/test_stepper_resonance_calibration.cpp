@@ -172,6 +172,19 @@ TEST_CASE("stepper resonance cal: phase stepping runs the native command, saving
     CHECK_FALSE(cal::resolve(printer_with({kPhaseStatus})).present());
 }
 
+TEST_CASE(
+    "stepper resonance cal: Snapmaker's calibrate extra runs its native command, saving nothing",
+    "[stepper_resonance_cal]") {
+    // printer_v2.cfg: the tester plus [stepper_resonance_calibrate], whose
+    // factory command is built in, not a gcode_macro.
+    const PrinterDiscovery hw = printer_with({kTester, kPhaseStatus});
+    const cal::Procedure p = cal::resolve(hw);
+    REQUIRE(p.present());
+    CHECK_FALSE(p.needs_home);
+    CHECK_FALSE(p.restarts_klipper);
+    CHECK(cal::calibrate_gcode(hw, 0) == "STEPPER_RESONANCE_FACTORY_CALIBRATE");
+}
+
 TEST_CASE("stepper resonance cal: the phase stepping toggle follows the printer's report",
           "[stepper_resonance_cal]") {
     const PrinterDiscovery hw = phase_stepping_printer();

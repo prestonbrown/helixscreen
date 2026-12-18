@@ -439,6 +439,12 @@ compares off against on in the Vertical Artifact Check once `calibration_valid` 
 (`lis2dw`, `sc7a20`), and only `lis2dw` is in HelixScreen's accelerometer table, so the
 check on an `sc7a20` head is unverified.
 
+U1 boards with a GD32H757 main MCU boot `printer_v2.cfg` instead (`/etc/init.d/S60klipper`
+picks by `show-model mcu0`). It has no phase stepping: `[stepper_resonance_tester]` and
+`[stepper_resonance_calibrate]` drive the older resonance damping, and the same native
+`STEPPER_RESONANCE_FACTORY_CALIBRATE` saves its results to its own JSON file. HelixScreen runs
+that command with no `SAVE_CONFIG`, and offers no switch there.
+
 Once a calibration backs it, the Vertical Artifact Compensation tile opens a dialog with
 the saved switch (`printer_motor_compensation_on`) and **Calibrate again**.
 

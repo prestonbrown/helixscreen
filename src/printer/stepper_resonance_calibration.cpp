@@ -97,8 +97,22 @@ bool phase_detect(const PrinterDiscovery& hw) {
     return has_object(hw, kPhaseCalibrateObject);
 }
 
-std::string phase_build(const PrinterDiscovery& /*hw*/, int /*tool*/) {
+std::string native_factory_build(const PrinterDiscovery& /*hw*/, int /*tool*/) {
     return kFactoryMacro;
+}
+
+// --- Snapmaker's stepper_resonance_calibrate extra ----------------------------
+//
+// U1 boards with a GD32H757 main MCU load printer_v2.cfg, which drives the same
+// tester through [stepper_resonance_calibrate]. Its native
+// STEPPER_RESONANCE_FACTORY_CALIBRATE homes, mounts T0, zeroes the damping,
+// searches both motors and writes the results to its own JSON file, which mclib
+// loads at start: SAVE_CONFIG has nothing to save, and the restart it triggers
+// only interrupts.
+constexpr const char* kSnapmakerCalibrateObject = "stepper_resonance_calibrate";
+
+bool snapmaker_detect(const PrinterDiscovery& hw) {
+    return has_object(hw, kSnapmakerCalibrateObject) && tester_detect(hw) && !phase_detect(hw);
 }
 
 /// Most specific first: a wrapper that knows the machine outranks the bare
@@ -111,8 +125,11 @@ const Row kRows[] = {
       /*restarts_klipper=*/true, compensation_build},
      compensation_detect},
     {{"phase_stepping_calibrate", /*per_tool=*/false, /*needs_home=*/false,
-      /*restarts_klipper=*/false, phase_build},
+      /*restarts_klipper=*/false, native_factory_build},
      phase_detect},
+    {{"stepper_resonance_calibrate", /*per_tool=*/false, /*needs_home=*/false,
+      /*restarts_klipper=*/false, native_factory_build},
+     snapmaker_detect},
     {{"stepper_resonance_tester", /*per_tool=*/false, /*needs_home=*/true,
       /*restarts_klipper=*/true, tester_build},
      tester_detect},
