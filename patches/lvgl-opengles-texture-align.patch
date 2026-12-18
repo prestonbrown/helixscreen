@@ -1,0 +1,98 @@
+Subject: [PATCH] opengles texture: align the software draw buffer to LV_DRAW_BUF_ALIGN
+
+malloc aligns to 8 bytes on 32-bit targets, below LV_DRAW_BUF_ALIGN, and
+lv_display_set_buffers() asserts alignment, failing at display creation and on
+every rotation reshape. fb1 now lives inside an over-allocated block (fb1_alloc)
+and reshape allocates the new buffer before releasing the old one.
+
+diff --git a/src/drivers/opengles/lv_opengles_texture.c b/src/drivers/opengles/lv_opengles_texture.c
+index ce80e0b..4f25d23 100644
+--- a/src/drivers/opengles/lv_opengles_texture.c
++++ b/src/drivers/opengles/lv_opengles_texture.c
+@@ -37,6 +37,9 @@ static lv_display_t * lv_opengles_texture_create_common(int32_t w, int32_t h);
+ static lv_result_t lv_opengles_texture_create_draw_buffers(lv_opengles_texture_t * texture, lv_display_t * display);
+ static void lv_opengles_texture_attach_to_display(lv_opengles_texture_t * texture, lv_display_t * disp);
+ static unsigned int create_texture(int32_t w, int32_t h, lv_color_format_t cf);
++#if !LV_USE_DRAW_OPENGLES && !LV_USE_DRAW_NANOVG
++static uint8_t * alloc_aligned_draw_buf(uint32_t size, lv_color_format_t cf, void ** block);
++#endif /*!LV_USE_DRAW_OPENGLES && !LV_USE_DRAW_NANOVG*/
+ static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
+ static void release_disp_cb(lv_event_t * e);
+ static inline unsigned int lv_opengles_texture_get_texture_id_internal(lv_display_t * disp);
+@@ -113,16 +116,21 @@ lv_result_t lv_opengles_texture_reshape(lv_opengles_texture_t * texture, lv_disp
+ #else
+     uint32_t stride = lv_draw_buf_width_to_stride(width, lv_display_get_color_format(display));
+     uint32_t buf_size = stride * height;
+-    uint8_t * buffer = lv_realloc(texture->fb1, buf_size);
++    /* The old pixels need not survive: a reshaped texture is uploaded whole before it is shown. */
++    void * new_alloc = NULL;
++    uint8_t * buffer = alloc_aligned_draw_buf(buf_size, lv_display_get_color_format(display), &new_alloc);
+     LV_ASSERT_MALLOC(buffer);
+     if(!buffer) {
+         GL_CALL(glDeleteTextures(1, &new_texture));
+         LV_LOG_ERROR("Failed to reshape texture. Couldn't resize buffer");
+         return LV_RESULT_INVALID;
+     }
+-    texture->fb1 = buffer;
+ 
+-    lv_display_set_buffers(display, texture->fb1, NULL, buf_size, lv_display_get_render_mode(display));
++    /* The display must never reference the old buffer once it is freed. */
++    lv_display_set_buffers(display, buffer, NULL, buf_size, lv_display_get_render_mode(display));
++    lv_free(texture->fb1_alloc);
++    texture->fb1 = buffer;
++    texture->fb1_alloc = new_alloc;
+ #endif /*LV_USE_DRAW_NANOVG*/
+ 
+     if(texture->is_texture_owner && texture->texture_id != 0) {
+@@ -162,7 +170,7 @@ static lv_result_t lv_opengles_texture_create_draw_buffers(lv_opengles_texture_t
+ #else
+     uint32_t stride = lv_draw_buf_width_to_stride(w, lv_display_get_color_format(display));
+     uint32_t buf_size = stride * h;
+-    texture->fb1 = lv_malloc(buf_size);
++    texture->fb1 = alloc_aligned_draw_buf(buf_size, lv_display_get_color_format(display), &texture->fb1_alloc);
+     LV_ASSERT_MALLOC(texture->fb1);
+     if(!texture->fb1) {
+         return LV_RESULT_INVALID;
+@@ -175,7 +183,9 @@ static lv_result_t lv_opengles_texture_create_draw_buffers(lv_opengles_texture_t
+ void lv_opengles_texture_deinit(lv_opengles_texture_t * texture)
+ {
+ #if !LV_USE_DRAW_OPENGLES && !LV_USE_DRAW_NANOVG
+-    lv_free(texture->fb1);
++    lv_free(texture->fb1_alloc);
++    texture->fb1_alloc = NULL;
++    texture->fb1 = NULL;
+ #endif /*!LV_USE_DRAW_OPENGLES && !LV_USE_DRAW_NANOVG*/
+ 
+     if(texture->is_texture_owner && texture->texture_id != 0) {
+@@ -280,6 +290,17 @@ static lv_display_t * lv_opengles_texture_create_common(int32_t w, int32_t h)
+     return disp;
+ }
+ 
++#if !LV_USE_DRAW_OPENGLES && !LV_USE_DRAW_NANOVG
++/* malloc may align below LV_DRAW_BUF_ALIGN (8 bytes on 32-bit targets), which
++ * lv_display_set_buffers() rejects, so over-allocate and align inside the block. */
++static uint8_t * alloc_aligned_draw_buf(uint32_t size, lv_color_format_t cf, void ** block)
++{
++    *block = lv_malloc((size_t)size + LV_DRAW_BUF_ALIGN - 1);
++    if(*block == NULL) return NULL;
++    return lv_draw_buf_align(*block, cf);
++}
++#endif /*!LV_USE_DRAW_OPENGLES && !LV_USE_DRAW_NANOVG*/
++
+ static unsigned int create_texture(int32_t w, int32_t h, lv_color_format_t cf)
+ {
+     unsigned int texture;
+diff --git a/src/drivers/opengles/lv_opengles_texture_private.h b/src/drivers/opengles/lv_opengles_texture_private.h
+index 457439e..2ea6fc9 100644
+--- a/src/drivers/opengles/lv_opengles_texture_private.h
++++ b/src/drivers/opengles/lv_opengles_texture_private.h
+@@ -29,7 +29,8 @@ extern "C" {
+ typedef struct {
+     unsigned int texture_id;
+ #if !LV_USE_DRAW_OPENGLES
+-    uint8_t * fb1;
++    uint8_t * fb1;       /**< draw buffer, aligned to LV_DRAW_BUF_ALIGN, inside `fb1_alloc` */
++    void * fb1_alloc;    /**< the pointer the allocator returned: the one to free */
+ #endif /*!LV_USE_DRAW_OPENGLES*/
+     bool is_texture_owner;
+ } lv_opengles_texture_t;

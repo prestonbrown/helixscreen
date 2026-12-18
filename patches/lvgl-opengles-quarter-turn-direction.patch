@@ -1,0 +1,29 @@
+Subject: [PATCH] opengles: exchange the two quarter turns in lv_opengles_render_display()
+
+LVGL turns a quarter turn counter-clockwise (lv_display_rotate_point() maps
+pointer input that way) while the vertex table turns clockwise, so touch on a
+GPU-rotated display was reversed on both axes.
+
+Scope: correct for the DRM path, which presents through
+lv_opengles_texture_present_display() with v_flip=false and scans row 0 out at
+the panel top. The SDL-EGL (lv_sdl_egl.c) and Wayland (lv_wayland_backend_egl.c)
+paths reach this function through lv_opengles_texture_render_display() with
+v_flip=true under LV_USE_DRAW_OPENGLES and need the opposite direction. Only
+DRM software rendering is verified; a build presenting through the others must
+check the swap and make it conditional on the caller.
+
+diff --git a/src/drivers/opengles/lv_opengles_driver.c b/src/drivers/opengles/lv_opengles_driver.c
+index 24b1641..47d1b40 100644
+--- a/src/drivers/opengles/lv_opengles_driver.c
++++ b/src/drivers/opengles/lv_opengles_driver.c
+@@ -351,6 +351,10 @@ void lv_opengles_render_display(lv_display_t * display, const lv_opengles_render
+     GL_CALL(glBindTexture(GL_TEXTURE_2D, texture));
+ 
+     lv_display_rotation_t rotation = lv_display_get_rotation(display);
++    /* LVGL turns a quarter turn counter-clockwise (lv_display_rotate_point() maps pointer
++     * input that way) while the vertex table turns clockwise, so exchange the two. */
++    if(rotation == LV_DISPLAY_ROTATION_90) rotation = LV_DISPLAY_ROTATION_270;
++    else if(rotation == LV_DISPLAY_ROTATION_270) rotation = LV_DISPLAY_ROTATION_90;
+     bool h_flip = params->h_flip;
+     bool v_flip = params->v_flip;
+ 

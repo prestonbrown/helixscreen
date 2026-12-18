@@ -1,0 +1,56 @@
+Subject: [PATCH] drm egl: direct-mode partial upload stays enabled on a rotated display
+
+In direct render mode LVGL draws the whole frame at the display's rotated
+resolution, which is the size the texture is reshaped to, and the presentation
+pass applies the rotation, so every flushed area is already at its texture
+coordinates. lv_linux_drm_egl_upload_in_place() takes whether matrix rotation
+is on instead of the rotation angle; only matrix rotation draws at the
+original resolution.
+
+diff --git a/src/drivers/display/drm/lv_linux_drm_egl.c b/src/drivers/display/drm/lv_linux_drm_egl.c
+index cc27721..2522b41 100644
+--- a/src/drivers/display/drm/lv_linux_drm_egl.c
++++ b/src/drivers/display/drm/lv_linux_drm_egl.c
+@@ -308,7 +308,7 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_m
+     bool last = lv_display_flush_is_last(disp);
+ 
+     bool in_place = lv_linux_drm_egl_upload_in_place(lv_display_get_render_mode(disp),
+-                                                     lv_display_get_rotation(disp));
++                                                     lv_display_get_matrix_rotation(disp));
+     lv_area_t clipped;
+     lv_linux_drm_egl_upload_t upload = lv_linux_drm_egl_upload_plan(&ctx->upload, ctx->texture.texture_id,
+                                                                      disp_width, disp_height, in_place, last,
+diff --git a/src/drivers/display/drm/lv_linux_drm_egl_upload.h b/src/drivers/display/drm/lv_linux_drm_egl_upload.h
+index 5dce665..0fbda59 100644
+--- a/src/drivers/display/drm/lv_linux_drm_egl_upload.h
++++ b/src/drivers/display/drm/lv_linux_drm_egl_upload.h
+@@ -45,18 +45,19 @@ typedef struct {
+  **********************/
+ 
+ /**
+- * Whether the draw buffer holds every flushed area at its display coordinates, which is
+- * what sending one area on its own needs. Direct render mode draws into the single
+- * whole-frame buffer; any other render mode, or a rotated display, does not leave areas
+- * where the texture expects them.
+- * @param render_mode  the display's render mode
+- * @param rotation     the display's rotation
+- * @return             true when a flushed area can be sent on its own
++ * Whether the draw buffer holds every flushed area at its texture coordinates, which is
++ * what sending one area on its own needs. Direct render mode draws the whole frame into
++ * the single buffer at the display's own (rotated) resolution, the size the texture is
++ * reshaped to, and the presentation pass applies the rotation, so a flushed area sits at
++ * its texture coordinates whatever the display's rotation. Only matrix rotation draws at
++ * the original resolution, and FULL and PARTIAL render modes never leave areas in place.
++ * @param render_mode      the display's render mode
++ * @param matrix_rotation  whether LVGL rotates by matrix transform (lv_display_get_matrix_rotation())
++ * @return                 true when a flushed area can be sent on its own
+  */
+-static inline bool lv_linux_drm_egl_upload_in_place(lv_display_render_mode_t render_mode,
+-                                                    lv_display_rotation_t rotation)
++static inline bool lv_linux_drm_egl_upload_in_place(lv_display_render_mode_t render_mode, bool matrix_rotation)
+ {
+-    return render_mode == LV_DISPLAY_RENDER_MODE_DIRECT && rotation == LV_DISPLAY_ROTATION_0;
++    return render_mode == LV_DISPLAY_RENDER_MODE_DIRECT && !matrix_rotation;
+ }
+ 
+ /**
