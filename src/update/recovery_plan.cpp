@@ -178,6 +178,14 @@ std::optional<std::string> release_version(std::string_view app_version) {
     return version::to_string(*v);
 }
 
+std::string notice_version(std::string_view app_version) {
+    if (auto v = release_version(app_version))
+        return *v;
+    if (!app_version.empty() && app_version.front() == 'v')
+        app_version.remove_prefix(1);
+    return std::string(app_version);
+}
+
 std::optional<InstallRecord> record_for_running(std::string_view app_version, std::string sha256,
                                                 std::uint64_t size) {
     const auto v = release_version(app_version);

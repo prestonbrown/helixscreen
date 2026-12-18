@@ -160,6 +160,10 @@ bool same_version(std::string_view a, std::string_view b);
 /// does not parse: the mirror has no image for those.
 std::optional<std::string> release_version(std::string_view app_version);
 
+/// @p app_version as a notice names it after its "v": the release for a published one, else the
+/// version without the one leading 'v' `git describe` gives it.
+std::string notice_version(std::string_view app_version);
+
 /// A release recovery installed: enough to install it again without its manifest, whose sha256
 /// and size were checked against a signed manifest when it was first installed.
 struct InstallRecord {

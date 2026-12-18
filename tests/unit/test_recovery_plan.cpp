@@ -760,6 +760,15 @@ TEST_CASE("Recovery plan: an update that did install is never reported as unserv
           UpdateNotice::Stopped);
 }
 
+TEST_CASE("Recovery plan: a notice names an app's version without its git-describe v",
+          "[recovery_plan]") {
+    // The notice reads "Update to v{}": the version must not bring its own v.
+    CHECK(notice_version("v1.2.0") == "1.2.0");
+    CHECK(notice_version("v1.2.0-beta.1-5-gabc1234") == "1.2.0-beta.1-5-gabc1234");
+    CHECK(notice_version("v1.2.0-dirty") == "1.2.0-dirty");
+    CHECK(notice_version("b864c75") == "b864c75");
+}
+
 TEST_CASE("Recovery plan: a rollback's note reaches the release put back, not the update",
           "[recovery_plan]") {
     // Recovery leaves the note before the rollback's download starts.

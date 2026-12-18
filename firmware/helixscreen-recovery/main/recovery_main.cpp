@@ -377,9 +377,8 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
     // gets that far leaves the update to start again, and the app drops a note naming its own
     // version.
     if (rollback && !failed.empty())
-        esp::handoff::write_request_note(
-            recovery::encode_request_note(recovery::UpdateNotice::RolledBack,
-                                          recovery::release_version(failed).value_or(failed)));
+        esp::handoff::write_request_note(recovery::encode_request_note(
+            recovery::UpdateNotice::RolledBack, recovery::notice_version(failed)));
     int http_status = 0;
     const ota::ApplyResult result = install_release(release, http_status);
     if (result == ota::ApplyResult::Activated)
