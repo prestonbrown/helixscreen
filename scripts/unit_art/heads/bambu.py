@@ -9,8 +9,7 @@ WHITE, PANEL, DARK, HOLE = "#e6e6e3", "#d6d6d3", "#26272a", "#121316"
 HALF_WIDTH = 0.283
 DEPTH = 0.52
 SKIRT_TOP = 0.234
-# The nozzle sits up in the skirt's notch just behind its face, the tip just below the feet.
-TIP = (0.0, 0.08, -0.01)
+TIP = (0.0, 0.0, 0.012)
 SKIRT = mirror([(0.0, 0.115), (0.15, 0.115), (0.175, 0.02), (0.255, 0.02), (HALF_WIDTH, 0.06), (HALF_WIDTH, SKIRT_TOP), (0.0, SKIRT_TOP)])
 TOP = 0.975
 BLEND_HEIGHT = 0.125
@@ -74,10 +73,6 @@ def _side_slot(d):
 
 def draw_art(scene, tier):
     d = Drawing(scene, tier)
-    # The hotend, drawn first so the skirt hides what it covers: a dark sock
-    # up into the notch, then the nozzle.
-    d.tube(TIP[0], TIP[1], 0.045, SKIRT_TOP - 0.12, 0.055, "#17181b")
-    d.nozzle(TIP[0], TIP[1], 0.045, r_top=0.026, r_tip=0.009, block="#a8842f", z_tip=TIP[2])
     d.solid(SKIRT, 0.0, DEPTH, DARK, bevel=0.012)
     _shell(d)
     d.face(rounded([(-0.24, SKIRT_TOP + 0.02), (0.24, SKIRT_TOP + 0.02), (0.24, 0.84), (-0.24, 0.84)], 0.05), -0.001, PANEL)
@@ -88,6 +83,10 @@ def draw_art(scene, tier):
     _top_window(d)
     if d.detail:
         _side_slot(d)
+    # The hotend in the notch: a dark sock with a short brass collar and the tip just below the feet.
+    d.face([(-0.062, 0.05), (0.062, 0.05), (0.062, 0.115), (-0.062, 0.115)], -0.001, "#17181b")
+    d.face([(-0.02, 0.034), (0.02, 0.034), (0.02, 0.05), (-0.02, 0.05)], -0.001, "#a8842f")
+    d.face([(-0.014, 0.034), (0.014, 0.034), (0.004, TIP[2]), (-0.004, TIP[2])], -0.001, "#ffffff", lane=0)
 
 
 HEAD = HeadDef("bambu", "BAMBU", draw_art, TIP, entry=(0.02, 0.26, 0.976))
