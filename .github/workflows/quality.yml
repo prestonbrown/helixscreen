@@ -105,10 +105,12 @@ jobs:
     - name: Prepare apt
       uses: ./.github/actions/apt-prepare
 
-    - name: Install rsvg-convert
+    # The clang divergence gate compiles every changed translation unit, including the
+    # Bluetooth ones that include <systemd/sd-bus.h>.
+    - name: Install rsvg-convert and the system headers the clang gate compiles against
       run: |
         helix-apt update -qq
-        helix-apt install -y --no-install-recommends librsvg2-bin
+        helix-apt install -y --no-install-recommends librsvg2-bin libsystemd-dev libbluetooth-dev
 
     - name: Run Python script tests
       run: .venv/bin/pytest tests/python/ -n auto -v --tb=short
