@@ -21,7 +21,10 @@ The first beta of the 1.2 line, published to the Beta and Dev channels. A beta i
 - **Android and iPhone** - Android TV, kiosk mode, printer power from Android, sharp drawing at native resolution, and the iPhone and iPad app through TestFlight.
 - **Five new languages** - Polish, Turkish, Dutch, Korean and English (UK).
 - **New themes** - Petrol and Bamboo, and themes can style buttons and progress bars.
+- **K-Touch recovery** - a small recovery program that installs updates and brings the screen back when an update fails.
 - **Light and safety** - hold to fire the lock screen E-Stop, Z jogs that never go below Z 0, a chamber light that follows the screen's sleep, a setting for the K2 community firmware's chamber light idle timer, and a Service Mode for working inside the printer.
+
+**Upgrading a K-Touch from 1.1?** The first install of 1.2 on a K-Touch has to be done over USB: 1.2 lays out the K-Touch's memory differently, and the new layout can only be written over USB. Use the browser flasher, the easy installer or the `@flash_args` command in [Moving from 1.1 to 1.2](docs/user/guide/install-esp32.md#moving-from-11-to-12). Updates after that are installed by the recovery program.
 
 ### Added
 
@@ -34,6 +37,28 @@ The first beta of the 1.2 line, published to the Beta and Dev channels. A beta i
 - **More toolhead pictures** (#1873) - the EVA 2.4 head (Zero G Mercury One.1), the Qidi X-3 head with its silver front cover (X-Plus 3, X-Smart 3, X-Max 3), and the Dragon Burner on the Duender.
 - **A home layout for 16:10 screens** (#2122) - 1024x600 and 1280x720 screens, and the iPhone Plus and Pro Max, get a default home screen with no empty band across the middle on printers without a tool changer. An unedited layout picks it up on its own.
 - **A CFS runout that clears itself ends its warning** - on the K2 CFS, when a runout ends with the spool still loaded, the slot keeps feeding and a notice says printing continues normally.
+
+- **K-Touch recovery program** - the K-Touch now carries a small separate recovery program. When HelixScreen fails to start after an update, it shows **Recovery**, downloads the last version that worked (or the newest release) over WiFi, installs it and restarts. It joins the WiFi network the panel saved, or opens a setup hotspot when there is none, and goes back to the version the panel was running if an update cannot be downloaded after three tries. When an update is given back without installing, the panel says "Update to vX didn't run" once.
+- **K-Touch on a weak power supply** (#2356) - after two power-supply resets in a row the panel caps its backlight at 40% for the session and shows "Power supply too weak for full brightness"; a minute of steady running clears it. The backlight now stays dark until the first screen is drawn, so a boot never flashes an empty panel.
+- **Home layouts to pick from** - **Edit** mode has a **Layout** button, and the **+** that adds a page offers the same cards: Glance, Balanced and Pro (and Empty for a new page). Each card shows where the tiles go on that page's grid. A tap applies it, and a page you arranged yourself asks first. Pro appears from medium screens up. A page you have not edited follows its layout when the defaults improve.
+- **Idle Print Status shows a tip and a greeting** - when nothing is printing, the Print Status tile shows a greeting with your lifetime totals ("Good evening - 18 prints - 41 h"), a rotating tip and the last print's picture. Smaller tiles drop the extras before the tip. A per-tile switch in edit mode turns it off. The default layouts no longer carry a separate Tips tile, and an unedited layout picks that up on its own.
+- **Screen fades into sleep and back on wake** - the screen fades to dark over about a third of a second and back up on wake, where the display allows it, and switches at once where a fade would stutter.
+- **Rotated displays drawn on the GPU** - a display driven through DRM with OpenGL (such as a Raspberry Pi) draws every rotation on the GPU instead of falling back to the slower framebuffer path. A rotation change in Settings takes effect on the restart it triggers, and the saved brightness applies at startup.
+- **480x272 screens** - these small screens get their own layout, and the Controls screen keeps its QGL and Z-Tilt buttons on them.
+- **Filament path sensors** - Happy Hare and AFC filament pictures trust the sensors on the path: the drawing never shows filament past a sensor that reads empty, and a sensor that disagrees with the printer's expectation for more than a moment shows an amber "!" you can tap. Device operations has a **Sensors** row that lists them, with a switch for each sensor the firmware can turn off.
+- **Filament system statistics** - a **Statistics** screen under the filament system's device operations shows service counters (each with a Reset), swap totals, average swap times and per-lane loading health, for Happy Hare and AFC. A counter past its limit shows an "N over limit" badge and a warning, and a paused print counts down to Happy Hare 4.3's heater-off and idle-timeout deadlines.
+- **Happy Hare FlowGuard and next spool** - a FlowGuard switch, Release Buffer Spring, the reason a clog trip fired with a **Clog Settings** shortcut, and the buffer's sync state in plain words. **Use for Next Load** sets the spool for the next load on Happy Hare and AFC, and a TD-1 scan that arrives while the spool editor is open shows in its Measured row.
+- **Tool Map editor** - **Tool Map** in the filament system's device operations edits the whole tool map, or the Endless Spool backups, on one grid. Each pick can be undone, **Reset** stages the printer's defaults, and **Apply** asks first if the printer's map changed meanwhile.
+- **ACE PRO units** - each ACE PRO shows as its own unit, with its own slots, dryer, status, firmware and environment readings.
+- **Snapmaker U1 motor vibration compensation** - firmware 2.2.0's phase-stepping calibration runs from Vertical Artifact Compensation, and once the printer is calibrated the Vertical Artifact Check compares off against on. The compensation tile opens a dialog with the saved on/off switch and **Calibrate again**.
+- **Fit check reads the nozzles on a Snapmaker U1** - the pre-print fit check uses the nozzle each head reports, judges only the tools the file prints with, and warns when the flow type does not match.
+- **Banner while the printer's firmware is busy** - when a calibration started from Fluidd or the Snapmaker app is running on a U1, a banner names it and moves are grayed out until it ends.
+- **QIDI Plus 5** - recognized with its own preset, picture and sideways panel rotation, and the QIDI boot hook and installer know it. New photos for the QIDI Plus 5, Centauri Carbon and Ender-3 V3 KE.
+- **Elegoo Centauri Carbon preset** - a preset with its panel gain, load-cell macros and chassis runout switch.
+- **CFS slot edits reach Creality Print** (#2048) - a material or color edited on the printer now shows in Creality Print and the Creality Cloud app.
+- **K1 purge-chute X jog** - the purge-chute calibration jogs X as well as Y and shows the live X position.
+- **A plain default toolhead** - printers without a named head draw a stock-style enclosed box with the nozzle in its notch.
+- **Z offset on eddy probes** - the calibrate command for eddy-current probes is back, with an abort when a manual probe session fails and a save that sends only SAVE_CONFIG.
 
 ### Fixed
 
@@ -64,11 +89,48 @@ The first beta of the 1.2 line, published to the Beta and Dev channels. A beta i
 
 - **Debug bundles on hosts with a huge system log** - a debug bundle or crash report reads only the end of the system log, so it no longer stalls on a host whose log has grown to gigabytes.
 
+**K-Touch**
+
+- **Recovery that gives up on an update says so** - the panel shows a translated notice when an update was handed back without installing, instead of clearing it silently.
+- **Brownouts during an update** - an update whose own start browns out goes back to the last good release, a power cut during a start retries it once, and the recovery screen stays at 40% backlight after a supply reset (#2356).
+- **Capped brightness stays capped** (#2356) - a restart after a weak-supply session no longer lights the panel at full brightness until a real power-on.
+
+**Filament systems**
+
+- **Happy Hare status gaps** - weights and dryer time arrive, the path follows the 0-10 filament position, disabled, unhomed and bowden travel show, a change's target stays on screen through the idle between its phases and without a slicer total, the toolchange line names the lane it is loading, Enable is refused during a job, and counter resets name servo_down and the cutter blade.
+- **Happy Hare endless spool and tool map** - groups edit on multi-unit rigs and while off on v4, and Reset reads v3's tool map and endless spool groups.
+- **Buffer meters** - the buffer meter reads compressed on the left and expanded on the right, and buffers draw compressed down and left, expanded up and right.
+- **Faulted bands pulse** - the error pulse rings the faulted band instead of freezing on whatever color it last painted.
+- **Unset lanes** - a lane with no material reads "?" where "Set material" does not fit.
+- **AFC blade reset** - the counter reads 0 at once after a blade reset instead of showing the old count for a moment.
+- **AFC on a carriage machine** (#2359) - a lane update no longer picks a current lane on a machine that moves one carriage between lanes.
+- **Tool numbers on toolchangers** (#2297) - a rig numbered T0, T2, T3 names each tool by its own number in feed toasts, step rows and the filament mapping picker.
+- **ACE edits** - a filament edit on a slot no ACE answers for is refused, and each unit's slots are found by the slots it stores.
+
+**Printers**
+
+- **QIDI Q2 and Plus 4** (#2351) - a stock Q2 is told apart from a Plus 4, and a stock Plus 4 is no longer named a Sovol SV06 ACE.
+- **Snapmaker U1 calibration on newer boards** - boards that load printer_v2.cfg run the firmware's own factory calibration, so results are no longer lost at the next boot.
+- **Centauri Carbon** - the app starts through the init script when there is one, never as a second copy on the framebuffer.
+- **Settings after an update** (#2350) - an update links your settings only into this install's own printer_data folder, so an install no longer adopts another install's folder and loses its own settings, and a settings file the app wrote is kept even when its date looks older than the release.
+- **K1 safe mode** - three hard power-offs on a K1 no longer put the fourth start into safe mode.
+
+**Screens and display**
+
+- **E-Stop confirm** - a second press of the E-Stop while its confirmation is open confirms it, and a dismissed dialog never leaves the button dead.
+- **Remote screen wake** - the browser tap that wakes a dimmed display no longer clicks what is under it.
+- **Backlight** - a capped backlight rises over the whole fade, and the sysfs backlight writes its power state only when it changes.
+- **Line breaks** - labels wrap only at spaces and hyphens, so a decimal such as 3.00 mm, a version or a time is no longer split.
+- **Firmware banner language** - the firmware activity banner changes language with the rest of the screen.
+- **Layout picker** - repeated layout tags are dropped, and a page keeps a widget's own entry when a layout places it as a copy.
+- **Update check security** - once a certificate store has been found, a connection that cannot be set up with it fails the request instead of sending it unverified.
+
 ### Changed
 
 - **Install guide** - the install guide is now a short chooser that links to its own pages for the Raspberry Pi, Android, iPhone and iPad, and the installer reference. The FLSUN T1 installs as a Klipper host, and the iPhone needs iOS 16 or later.
 - **User guide** - new pages explain beta releases and how to go back to stable, and the guide now covers the Printers dashboard, the settings rows added in 1.2, and standalone dryers.
 - **LVGL 9.6.1** - the graphics library moves to 9.6.1.
+- **Lower memory use** - the update check and a mirrored download share one secure connection, the certificate store and the default layout table are released when idle, and boards with under 256 MB of RAM use a single memory arena.
 
 ## [1.2.0-alpha.12] - 2026-12-15
 
