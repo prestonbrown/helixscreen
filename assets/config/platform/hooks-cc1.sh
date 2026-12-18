@@ -9,7 +9,7 @@
 #   - SoC: Allwinner R528 (sun8iw20), dual Cortex-A7, 128 MB RAM.
 #   - Display: 480x272 LCD rendered through /dev/fb0 (32 bpp ARGB8888) on the
 #     Allwinner disp subsystem, which has no standard backlight interface.
-#   - Touch: Goodix gt9xxnew_ts, /dev/input/event1.
+#   - Touch: Goodix gt9xxnew_ts, the only input device (event0); the app finds it by capability.
 #   - Storage: 6.5 GB ext4 UDISK, mounted at /opt and /root.
 #   - Access: SSH as root on port 22, or the bind shell on port 4567.
 #
