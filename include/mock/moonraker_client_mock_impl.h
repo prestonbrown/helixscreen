@@ -952,7 +952,9 @@ class MoonrakerClientMock::Impl {
     struct FittedNozzle {
         double diameter_mm = 0.4;
         std::string volume_type = "standard";
-        bool operator==(const FittedNozzle&) const = default;
+        bool operator==(const FittedNozzle& o) const {
+            return diameter_mm == o.diameter_mm && volume_type == o.volume_type;
+        }
     };
 
     /// The fitted nozzle on head @p head (0-3); an empty one (0 mm, no type)
