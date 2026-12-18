@@ -451,6 +451,18 @@ class TestUploadHold:
         assert limits["nozzle_volume_types"] == []
 
     @pytest.mark.asyncio
+    async def test_each_configured_extruder_is_asked_for_its_own_nozzle(self, component):
+        await _setup(component, record=_record())
+        apis = component.klippy_apis
+        apis.extruders = {"extruder1": {"nozzle_diameter": 0.6, "nozzle_volume_type": "high_flow"}}
+        settings = {"extruder": {"nozzle_diameter": 0.4}, "extruder1": {"nozzle_diameter": 0.4}}
+        live = await component.fit_check._live_nozzles(apis, settings)
+        apis.query_objects.assert_any_await({"extruder": helix_fitcheck.LIVE_NOZZLE_FIELDS,
+                                             "extruder1": helix_fitcheck.LIVE_NOZZLE_FIELDS})
+        assert live[1] == {"nozzle_diameter": 0.6, "nozzle_volume_type": "high_flow"}
+        assert live[0] == {"nozzle_diameter": None, "nozzle_volume_type": None}
+
+    @pytest.mark.asyncio
     async def test_a_failed_extruder_query_still_enforces_the_configs_limits(self, component,
                                                                              caplog):
         await _setup(component, record=_record(x_max=221.0))
