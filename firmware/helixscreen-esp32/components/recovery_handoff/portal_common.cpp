@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "portal_common.h"
 
+#include "dhcpserver/dhcpserver.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
 #include "esp_mac.h"
+#include "esp_netif.h"
 #include "lwip/inet.h"
 #include "lwip/sockets.h"
 
@@ -116,6 +118,34 @@ const char* credentials_error(const std::string& ssid, const std::string& psk) {
     return ok ? nullptr
               : "The password must be 8-63 characters (WPA), 5 or 13 (WEP), or empty for an "
                 "open network.";
+}
+
+bool put_ap_at(esp_netif_obj* ap_netif, std::uint32_t ip_host_order) {
+    if (!ap_netif) {
+        return false;
+    }
+    esp_netif_dhcps_stop(ap_netif);
+    esp_netif_ip_info_t ip = {};
+    ip.ip.addr = htonl(ip_host_order);
+    ip.gw.addr = htonl(ip_host_order);
+    ip.netmask.addr = htonl(0xFFFFFF00u);
+    esp_err_t rc = esp_netif_set_ip_info(ap_netif, &ip);
+    if (rc != ESP_OK) {
+        ESP_LOGW(kTag, "ap: set_ip_info failed: %s", esp_err_to_name(rc));
+    }
+    esp_netif_dns_info_t dns = {};
+    dns.ip.type = ESP_IPADDR_TYPE_V4;
+    dns.ip.u_addr.ip4.addr = htonl(ip_host_order);
+    esp_netif_set_dns_info(ap_netif, ESP_NETIF_DNS_MAIN, &dns);
+    dhcps_offer_t offer = OFFER_DNS;
+    esp_netif_dhcps_option(ap_netif, ESP_NETIF_OP_SET, ESP_NETIF_DOMAIN_NAME_SERVER, &offer,
+                           sizeof offer);
+    rc = esp_netif_dhcps_start(ap_netif);
+    if (rc != ESP_OK) {
+        ESP_LOGW(kTag, "ap: DHCP server restart failed: %s", esp_err_to_name(rc));
+        return false;
+    }
+    return true;
 }
 
 int open_dns_socket(std::uint32_t ap_ip_be, int recv_timeout_ms) {

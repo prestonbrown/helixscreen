@@ -660,6 +660,9 @@ bool provisioning_run_portal() {
                  esp_err_to_name(start_rc));
     }
 
+    if (!helix::esp::portal::put_ap_at(s_ap_netif, helix::esp::portal::kSetupIpHostOrder)) {
+        ESP_LOGW(TAG, "portal: the access point keeps its default address");
+    }
     esp_netif_ip_info_t ip_info{};
     esp_netif_get_ip_info(s_ap_netif, &ip_info);
     char ip_str[16] = {};

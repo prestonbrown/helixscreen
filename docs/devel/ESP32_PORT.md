@@ -266,7 +266,7 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
 - Recovery reads a manifest of at most 32 KB (`ota::kMaxRecoveryManifestBytes`, checked for every release by
   `check-esp32-manifest.sh`), only with a declared length and when the heap can hold it while it is parsed.
 - Recovery joins the WiFi network the app saved (NVS `wifi`, `ssid`/`psk`). With none, it opens the
-  `HelixScreen-XXXX` access point and a form at `http://192.168.4.1`, saves the network the board joins, and the app
+  `HelixScreen-XXXX` access point and a form at `http://4.3.2.1`, saves the network the board joins, and the app
   then starts with it. It does this only before a download: a fresh install boots the app, whose own setup asks for
   the network and the printer address.
 - Its screen is a 1-bit canvas in internal RAM fed from the panel's bounce interrupt, so it stays steady through

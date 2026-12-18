@@ -28,7 +28,7 @@ struct PortalStatus {
     std::string error; ///< empty until a join failed
 };
 
-/// Opens access point "HelixScreen-XXXX" with a form at http://192.168.4.1 that takes a network
+/// Opens access point "HelixScreen-XXXX" with a form at http://4.3.2.1 that takes a network
 /// and password, and answers every DNS name with that address so a phone opens the form itself.
 /// Each submission is tried as a station join; the first that joins is saved to NVS. Every
 /// @p saved_retry_ms the saved network, if any, is tried as well. True once a network is joined;

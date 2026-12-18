@@ -294,11 +294,16 @@ bool run_portal(const std::function<void(const PortalStatus&)>& show, int timeou
     } else {
         ESP_LOGE(kTag, "httpd_start failed");
     }
+    if (!esp::portal::put_ap_at(s_ap_netif, esp::portal::kSetupIpHostOrder)) {
+        ESP_LOGW(kTag, "the access point keeps its default address");
+    }
     esp_netif_ip_info_t ip = {};
     esp_netif_get_ip_info(s_ap_netif, &ip);
     const int dns = esp::portal::open_dns_socket(ip.ip.addr, kDnsPollMs);
+    char ip_str[16] = {};
+    esp_ip4addr_ntoa(&ip.ip, ip_str, static_cast<int>(sizeof(ip_str)));
 
-    PortalStatus status{ap_ssid, "http://192.168.4.1", {}};
+    PortalStatus status{ap_ssid, std::string("http://") + ip_str, {}};
     show(status);
     const int64_t start_us = esp_timer_get_time();
     int64_t next_saved_us = start_us + static_cast<int64_t>(saved_retry_ms) * 1000;
