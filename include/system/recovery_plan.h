@@ -38,15 +38,16 @@ inline constexpr int kGoodRecordAttempts = 2;
 struct BootFacts {
     bool request_present = false; ///< the main app asked for an install
     int request_failures = 0;     ///< failed attempts at the current request
-    bool slot_written = false;    ///< an install began writing ota_0 and did not finish
     bool image_verifies = false;  ///< ota_0 holds an app image that passes esp_image_verify
     SlotState state = SlotState::NoEntry;
     bool wifi_saved = false; ///< NVS holds a network to join
     int crashes = 0;         ///< recovery's own crash restarts in a row
 };
 
-/// ota_0 holds the app it held before recovery started: a whole image, no failed start, and no
-/// install has begun writing over it.
+/// ota_0 holds a whole app that has not failed to start. Recovery writes ota_0 header-last
+/// (ota::HeaderLastWriter): the first sector is erased before anything else and written only
+/// once the whole image hashed right, so an install that was cut short or refused leaves an
+/// image that does not verify, and a verifying one is either the old app or a whole new one.
 bool slot_intact(const BootFacts& facts);
 
 enum class Action {
@@ -62,6 +63,10 @@ struct Plan {
     bool provision_first = false;
     /// Clear the install request: it failed kRequestAttempts times.
     bool drop_request = false;
+    /// Open the setup portal when the saved network does not answer. Not while the app that
+    /// asked for an install is intact: it has its own setup, so recovery counts a failed attempt
+    /// and boots it rather than wait on a portal.
+    bool portal_allowed = true;
 };
 
 Plan plan(const BootFacts& facts);
@@ -153,6 +158,39 @@ ReinstallChoice choose_reinstall(const ReinstallFacts& facts);
 /// replayed older manifest, or a release published since the app checked) is not installed.
 bool served_is_requested(const ota::Release& served, std::string_view version,
                          std::string_view sha256, std::uint64_t size);
+
+/// The image an install request pins: the HelixScreen app checked the signed manifest, its
+/// version against its own and the user's confirmation for a downgrade, and chose this.
+struct RequestPin {
+    std::string version;
+    std::string sha256;
+    std::uint64_t size = 0;
+};
+
+enum class RequestCheck {
+    Install,   ///< the channel still serves the pinned image: RequestSelection::selection
+    NotServed, ///< the channel serves another release or image: the request is void
+    Refused,   ///< the manifest was refused (signature, no build, ...): selection.verdict says why
+};
+
+struct RequestSelection {
+    RequestCheck check = RequestCheck::Refused;
+    ota::Selection selection;
+};
+
+/// What to do with an install request, from @p channel's signed manifest. The pin carries the
+/// app's decision, so the version is not ranked again against what ota_0 holds (a build between
+/// releases reports a version that ranks above the next prerelease); the manifest must verify
+/// and serve exactly the pinned image.
+RequestSelection select_requested(std::string_view manifest, std::string_view minisig,
+                                  std::string_view channel,
+                                  const release_signature::ChannelKeys& keys,
+                                  std::string_view board_key, std::uint64_t slot_bytes,
+                                  std::string_view image_key, const RequestPin& pin);
+
+/// Whether a failed install says something about the image itself (the mirror served bytes that
+/// are not the release) rather than about the network. Only these count against a good record.
+bool is_content_failure(ota::ApplyResult result);
 
 /// The channels a reinstall asks, in order: @p saved first, then stable, then beta, each once.
 std::vector<std::string> reinstall_channels(std::string_view saved);

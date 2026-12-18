@@ -23,8 +23,10 @@ bool extract_field(const std::string& body, const char* key, std::string& out);
 /// 64 hex digits (WPA).
 const char* credentials_error(const std::string& ssid, const std::string& psk);
 
-/// A UDP socket on port 53 whose reads time out after @p recv_timeout_ms, or -1.
-int open_dns_socket(int recv_timeout_ms);
+/// A UDP socket on port 53 of the SoftAP's address @p ap_ip_be (network order) whose reads time
+/// out after @p recv_timeout_ms, or -1. Bound to that address alone, it never answers queries
+/// that reach the station side.
+int open_dns_socket(std::uint32_t ap_ip_be, int recv_timeout_ms);
 
 /// Answers one DNS query on @p sock, if one arrives before the timeout, with @p ap_ip_be (network
 /// order) for every name, so any domain a phone probes lands on the portal.

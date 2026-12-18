@@ -294,9 +294,9 @@ bool run_portal(const std::function<void(const PortalStatus&)>& show, int timeou
     } else {
         ESP_LOGE(kTag, "httpd_start failed");
     }
-    const int dns = esp::portal::open_dns_socket(kDnsPollMs);
     esp_netif_ip_info_t ip = {};
     esp_netif_get_ip_info(s_ap_netif, &ip);
+    const int dns = esp::portal::open_dns_socket(ip.ip.addr, kDnsPollMs);
 
     PortalStatus status{ap_ssid, "http://192.168.4.1", {}};
     show(status);

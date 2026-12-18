@@ -118,7 +118,7 @@ const char* credentials_error(const std::string& ssid, const std::string& psk) {
                 "open network.";
 }
 
-int open_dns_socket(int recv_timeout_ms) {
+int open_dns_socket(std::uint32_t ap_ip_be, int recv_timeout_ms) {
     int sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_IP);
     if (sock < 0) {
         ESP_LOGE(kTag, "dns: socket() failed: errno %d", errno);
@@ -130,7 +130,7 @@ int open_dns_socket(int recv_timeout_ms) {
     setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
     struct sockaddr_in addr {};
     addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    addr.sin_addr.s_addr = ap_ip_be;
     addr.sin_port = htons(kDnsPort);
     if (bind(sock, reinterpret_cast<struct sockaddr*>(&addr), sizeof(addr)) != 0) {
         ESP_LOGE(kTag, "dns: bind() failed: errno %d", errno);

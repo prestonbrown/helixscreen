@@ -46,7 +46,7 @@ constexpr std::string_view kMainImagePrefix = "helixscreen-esp32-ktouch-main-v";
 } // namespace
 
 bool slot_intact(const BootFacts& facts) {
-    return facts.image_verifies && !failed_start(facts.state) && !facts.slot_written;
+    return facts.image_verifies && !failed_start(facts.state);
 }
 
 Plan plan(const BootFacts& facts) {
@@ -56,6 +56,7 @@ Plan plan(const BootFacts& facts) {
         out.action = Action::BootMain;
         return out;
     }
+    out.portal_allowed = !(facts.request_present && intact);
     if (facts.request_present && facts.request_failures < kRequestAttempts) {
         out.action = Action::InstallRequested;
     } else {
@@ -64,7 +65,7 @@ Plan plan(const BootFacts& facts) {
     }
     // Only a download needs recovery's WiFi setup. Booting the app needs none: on a fresh install
     // the app runs its own setup, which asks for the printer's address as well.
-    out.provision_first = !facts.wifi_saved && out.action != Action::BootMain;
+    out.provision_first = !facts.wifi_saved && out.portal_allowed && out.action != Action::BootMain;
     return out;
 }
 
@@ -205,6 +206,36 @@ ReinstallChoice choose_reinstall(const ReinstallFacts& facts) {
         }
     }
     return out;
+}
+
+RequestSelection select_requested(std::string_view manifest, std::string_view minisig,
+                                  std::string_view channel,
+                                  const release_signature::ChannelKeys& keys,
+                                  std::string_view board_key, std::uint64_t slot_bytes,
+                                  std::string_view image_key, const RequestPin& pin) {
+    RequestSelection out;
+    out.selection =
+        ota::select_release(manifest, minisig, channel, keys, "0.0.0", board_key, slot_bytes,
+                            ota::DowngradePolicy::AllowConfirmed, image_key);
+    if (out.selection.verdict != ota::Verdict::Available)
+        out.check = RequestCheck::Refused;
+    else if (served_is_requested(out.selection.release, pin.version, pin.sha256, pin.size))
+        out.check = RequestCheck::Install;
+    else
+        out.check = RequestCheck::NotServed;
+    return out;
+}
+
+bool is_content_failure(ota::ApplyResult result) {
+    switch (result) {
+    case ota::ApplyResult::LengthMismatch:
+    case ota::ApplyResult::TooLong:
+    case ota::ApplyResult::Truncated:
+    case ota::ApplyResult::HashMismatch:
+        return true;
+    default:
+        return false;
+    }
 }
 
 bool served_is_requested(const ota::Release& served, std::string_view version,

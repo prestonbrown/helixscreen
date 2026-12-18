@@ -51,9 +51,12 @@ The main app confirms itself exactly as it does today: `ota_health_confirm()` ca
 `ota_health_assets_unusable()` rolls back, now to recovery.
 
 Recovery decides what to do from these facts (`helix::recovery::plan`, `include/system/recovery_plan.h`,
-host-tested). "Intact" below means the image verifies, did not fail to start, and no install has
-begun writing over it (NVS `recovery`/`written`, set before the first erase and cleared once
-`esp_ota_end` accepts the new image).
+host-tested). "Intact" below means the image verifies and did not fail to start. Recovery writes
+ota_0 header-last (`ota::HeaderLastWriter`): the first sector, which holds the image header, is
+erased before anything else and written only once the whole image hashed right. An install that
+was cut short or refused (a wrong hash, even from a self-consistent image a MITM served) leaves an
+image that does not verify, so a verifying one is the old app, a whole new one, or one flashed
+over USB since.
 
 | Install request in NVS | ota_0 image | ota_0 otadata state | Action |
 |---|---|---|---|
@@ -62,13 +65,15 @@ begun writing over it (NVS `recovery`/`written`, set before the first erase and 
 | no | verifies | ABORTED or INVALID | Reinstall (the image failed to start) |
 | no | verifies | no entry (blank otadata) | First boot after USB: boot ota_0, whose own setup asks for WiFi and the printer |
 | no | verifies | NEW, PENDING_VERIFY or VALID | Boot ota_0 (recovery was started by hand) |
-| no | written over | any | Reinstall |
 
-Three rules sit above the table, so recovery never holds an intact app hostage:
+Four rules sit above the table, so recovery never holds an intact app hostage:
 
 - **A request that keeps failing is dropped.** Every failed attempt (no manifest, a failed
   download, no network) counts in NVS `recovery`/`req_fail`. After 3 the request is cleared: an
-  intact ota_0 boots again, a written-over one is reinstalled.
+  intact ota_0 boots again, one an install began writing is reinstalled.
+- **An intact app that asked never waits on the portal.** When the saved network does not answer
+  (3 joins of 30 s), recovery counts the attempt and boots the app back; it opens the portal only
+  when there is no intact app to return to.
 - **Recovery crashing in a row boots an intact app.** A panic or watchdog reset counts in RTC
   memory (cleared by any other reset and by every hand-off to the app). After 3 in a row recovery
   selects an intact ota_0 and restarts into it, touching nothing else. The task watchdog panics
@@ -84,7 +89,8 @@ flashed since.
 WiFi comes before any download: with no saved network, recovery runs its WiFi-only setup portal first. It never runs it just to boot the app: a fresh install starts the app, whose combined setup asks for the WiFi network and the printer address (D4).
 
 **Reinstall** picks, in order: the last good release (kept in NVS), unless that is the version
-that just failed or its install failed twice; else the newest release on the saved channel, unless
+that just failed or the mirror served wrong bytes for it twice (a hash, length or size failure;
+an unreachable mirror does not count); else the newest release on the saved channel, unless
 it is the version that failed; else the newest on `stable`. A channel's release is taken only at or
 above the floor, the newest of the last good, the failed and recovery's own version (see Threats).
 Versions compare through `version::parse_version`, the updater's parser
@@ -155,7 +161,9 @@ table, board header and display driver:
   the minisign-signed channel manifest (`release_signature::verify_channel_manifest`, the same keys)
   and the image's sha256 and size from it, exactly as the main app's updater checks them. No TLS:
   see decision D1.
-- **Write**: `esp_ota_begin/write/end` into ota_0 via the shared `apply_image()`.
+- **Write**: header-last into ota_0 (`ota::HeaderLastWriter` over the partition, as the app writes
+  its asset partition) via the shared `apply_image()`, then `esp_image_verify` and
+  `esp_ota_set_boot_partition`.
 - **Status screen**: title, one status line (joining WiFi, downloading 42%, verifying, restarting,
   failed: reason), the installed and target versions, and the portal instructions when needed.
 
@@ -258,8 +266,10 @@ Recovery talks to the network in two places: the download over plain HTTP, and t
   - An install the main app asked for is pinned: the request carries the version, sha256 and size
     the app chose, and recovery installs only a served release matching all three. Anything else
     voids the request; the device boots the app it has.
-  - The served release must also pass `select_release` against the version in ota_0 under the
-    request's downgrade policy: older is refused unless the user confirmed a downgrade in the app.
+  - The pin carries the app's decision: it weighed the version against its own and asked the user
+    to confirm a downgrade. Recovery does not rank the version again (a build between releases
+    reports a version that ranks above the next prerelease); it requires the signed manifest to
+    serve exactly the pinned image (`recovery::select_requested`).
   - An automatic reinstall takes an older release only from the last good record, whose sha256 is
     pinned in NVS. From a channel it takes only a release at or above the floor: the newest of the
     last good, the failed and recovery's own version (`recovery::choose_reinstall`). Recovery's own
@@ -276,7 +286,9 @@ Recovery talks to the network in two places: the download over plain HTTP, and t
   `TooLong`. The portal's form body is at most 512 bytes; the SSID 32 and password 64 bytes; every
   scanned SSID is HTML-escaped into the page.
 - **DNS rebinding and origin.** Recovery serves nothing on the LAN, so a browser on the LAN has
-  nothing to rebind to. The portal answers only on its own SoftAP.
+  nothing to rebind to. The portal's web server and DNS catch-all answer only on its own SoftAP; the
+  DNS socket is bound to the SoftAP's address. A form field that is missing, too long or holds a
+  control character is an error, never read as empty.
 - **Revert.** Recovery stores only WiFi credentials (`wifi`/`ssid`,`psk`, the main app's own keys)
   and its records in NVS namespace `recovery`; a USB flash of any release restores the device.
 

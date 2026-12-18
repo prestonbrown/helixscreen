@@ -6,6 +6,7 @@
 #include "esp_image_format.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
+#include "esp_partition_io.h"
 #include "nvs.h"
 #include "recovery_handoff.h"
 #include "sdkconfig.h"
@@ -37,7 +38,6 @@ constexpr char kKeyInstalled[] = "installed";
 constexpr char kKeyGood[] = "good";
 constexpr char kKeyRetryVersion[] = "retry_ver";
 constexpr char kKeyRetries[] = "retries";
-constexpr char kKeyWritten[] = "written";
 constexpr char kKeyGoodFailures[] = "good_fail";
 
 bool fetch_small(const std::string& url, std::size_t cap, std::string& body, std::string& error) {
@@ -79,18 +79,6 @@ bool fetch_small(const std::string& url, std::size_t cap, std::string& body, std
     }
 }
 
-void set_flag(const char* key, bool on) {
-    nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK)
-        return;
-    if (on)
-        nvs_set_u8(h, key, 1);
-    else
-        nvs_erase_key(h, key);
-    nvs_commit(h);
-    nvs_close(h);
-}
-
 uint8_t read_u8(const char* key) {
     nvs_handle_t h;
     uint8_t n = 0;
@@ -110,55 +98,35 @@ void write_u8(const char* key, int n) {
     nvs_close(h);
 }
 
+// ota_0, written header-last: begin() erases its first sector, which holds the image header, and
+// finish() writes it only after apply_image() saw the whole image hash right. Until then the slot
+// holds no image that verifies, so a cut or a refused image (one the mirror served wrong, even a
+// self-consistent one) can never be booted, and an image that verifies is whole.
 class AppSlot final : public ota::SlotWriter {
   public:
-    explicit AppSlot(const esp_partition_t* partition) : partition_(partition) {}
-    ~AppSlot() override {
-        abort();
-    }
+    explicit AppSlot(const esp_partition_t* partition)
+        : partition_(partition), io_(partition), writer_(io_, esp::kFlashSectorBytes) {}
 
     bool begin(std::uint64_t image_size, std::string& error) override {
-        if (image_size > partition_->size) {
-            error = "the image is larger than " + std::string(partition_->label);
-            return false;
-        }
-        const esp_err_t err = esp_ota_begin(partition_, OTA_WITH_SEQUENTIAL_WRITES, &handle_);
-        if (err != ESP_OK) {
-            error = std::string("esp_ota_begin: ") + esp_err_to_name(err);
-            return false;
-        }
-        open_ = true;
-        return true;
+        return writer_.begin(image_size, error);
     }
-
     bool write(const std::uint8_t* data, std::size_t len, std::string& error) override {
-        const esp_err_t err = esp_ota_write(handle_, data, len);
-        if (err != ESP_OK) {
-            error = std::string("esp_ota_write: ") + esp_err_to_name(err);
-            return false;
-        }
-        return true;
+        return writer_.write(data, len, error);
     }
-
     bool finish(std::string& error) override {
-        open_ = false;
-        const esp_err_t err = esp_ota_end(handle_);
-        if (err != ESP_OK) {
-            error = std::string("esp_ota_end: ") + esp_err_to_name(err);
+        if (!writer_.finish(error))
+            return false;
+        const esp_partition_pos_t pos = {partition_->address, partition_->size};
+        esp_image_metadata_t data = {};
+        if (esp_image_verify(ESP_IMAGE_VERIFY, &pos, &data) != ESP_OK) {
+            error = "the written image does not verify";
             return false;
         }
-        // ota_0 holds a whole image again, one that hashed right and verifies.
-        set_flag(kKeyWritten, false);
         return true;
     }
-
     void abort() override {
-        if (open_) {
-            esp_ota_abort(handle_);
-            open_ = false;
-        }
+        writer_.abort();
     }
-
     bool activate(std::string& error) override {
         if (!select_app()) {
             error = "could not select the app slot";
@@ -169,8 +137,8 @@ class AppSlot final : public ota::SlotWriter {
 
   private:
     const esp_partition_t* partition_;
-    esp_ota_handle_t handle_ = 0;
-    bool open_ = false;
+    esp::EspPartitionIo io_;
+    ota::HeaderLastWriter writer_;
 };
 
 bool read_string(const char* key, std::string& out) {
@@ -200,37 +168,64 @@ std::optional<recovery::InstallRecord> read_record(const char* key) {
 
 } // namespace
 
-std::optional<ota::Selection> select_from_channel(const std::string& channel,
-                                                  const std::string& installed_version,
-                                                  ota::DowngradePolicy policy, std::string& error) {
+namespace {
+
+bool fetch_channel(const std::string& channel, std::string& manifest, std::string& signature,
+                   std::string& error) {
+    const std::string url = ota::channel_manifest_url(CONFIG_HELIX_OTA_MIRROR_URL, channel);
+    return fetch_small(url, ota::kMaxRecoveryManifestBytes, manifest, error) &&
+           fetch_small(url + ".minisig", ota::kMaxSignatureBytes, signature, error);
+}
+
+void describe_refusal(const std::string& channel, const ota::Selection& sel, std::string& error) {
+    if (sel.verdict == ota::Verdict::Available)
+        return;
+    error = channel + ": " + ota::describe(sel.verdict);
+    if (sel.verdict == ota::Verdict::BadSignature)
+        error += std::string(" (") + release_signature::describe(sel.signature) + ")";
+}
+
+} // namespace
+
+std::optional<ota::Selection> select_from_channel(const std::string& channel, std::string& error) {
     const esp_partition_t* slot = esp::handoff::app_partition();
     if (!slot) {
         error = "the flash has no app slot";
         return std::nullopt;
     }
-    const std::string url = ota::channel_manifest_url(CONFIG_HELIX_OTA_MIRROR_URL, channel);
     std::string manifest, signature;
-    if (!fetch_small(url, ota::kMaxRecoveryManifestBytes, manifest, error) ||
-        !fetch_small(url + ".minisig", ota::kMaxSignatureBytes, signature, error)) {
+    if (!fetch_channel(channel, manifest, signature, error))
         return std::nullopt;
-    }
     const ota::Selection sel =
-        ota::select_release(manifest, signature, channel, esp::trusted_release_keys(),
-                            installed_version, kBoardKey, slot->size, policy, kImageKey);
-    if (sel.verdict != ota::Verdict::Available) {
-        error = channel + ": " + ota::describe(sel.verdict);
-        if (sel.verdict == ota::Verdict::BadSignature)
-            error += std::string(" (") + release_signature::describe(sel.signature) + ")";
-    }
+        ota::select_release(manifest, signature, channel, esp::trusted_release_keys(), "0.0.0",
+                            kBoardKey, slot->size, ota::DowngradePolicy::AllowConfirmed, kImageKey);
+    describe_refusal(channel, sel, error);
     return sel;
 }
 
-bool install(const ota::Release& release, const std::function<void(int)>& progress,
-             std::string& error) {
+std::optional<recovery::RequestSelection>
+select_requested(const std::string& channel, const recovery::RequestPin& pin, std::string& error) {
     const esp_partition_t* slot = esp::handoff::app_partition();
     if (!slot) {
         error = "the flash has no app slot";
-        return false;
+        return std::nullopt;
+    }
+    std::string manifest, signature;
+    if (!fetch_channel(channel, manifest, signature, error))
+        return std::nullopt;
+    recovery::RequestSelection sel =
+        recovery::select_requested(manifest, signature, channel, esp::trusted_release_keys(),
+                                   kBoardKey, slot->size, kImageKey, pin);
+    describe_refusal(channel, sel.selection, error);
+    return sel;
+}
+
+ota::ApplyResult install(const ota::Release& release, const std::function<void(int)>& progress,
+                         std::string& error) {
+    const esp_partition_t* slot = esp::handoff::app_partition();
+    if (!slot) {
+        error = "the flash has no app slot";
+        return ota::ApplyResult::OpenFailed;
     }
     const std::string url =
         ota::mirror_image_url(CONFIG_HELIX_OTA_MIRROR_URL, release, release.app);
@@ -246,8 +241,6 @@ bool install(const ota::Release& release, const std::function<void(int)>& progre
     const ota::ApplyOptions options = [&] {
         ota::ApplyOptions o;
         o.require_declared_length = true;
-        // From the first erase until finish() the app in ota_0 is not the one that was there.
-        o.before_begin = [] { set_flag(kKeyWritten, true); };
         return o;
     }();
     esp::EspHttpSource source;
@@ -263,11 +256,9 @@ bool install(const ota::Release& release, const std::function<void(int)>& progre
     write_string(kKeyInstalled, recovery::encode_record(record));
     const ota::ApplyResult result = ota::apply_image(release.app, url, source, writer, buf.get(),
                                                      kChunkBytes, on_progress, options, error);
-    if (result != ota::ApplyResult::Activated) {
+    if (result != ota::ApplyResult::Activated)
         error = ota::describe(result) + (error.empty() ? "" : ": " + error);
-        return false;
-    }
-    return true;
+    return result;
 }
 
 bool select_app() {
@@ -335,10 +326,6 @@ int good_failures() {
 
 void note_good_failure() {
     write_u8(kKeyGoodFailures, good_failures() + 1);
-}
-
-bool slot_written() {
-    return read_u8(kKeyWritten) != 0;
 }
 
 int retries_for(const std::string& version) {

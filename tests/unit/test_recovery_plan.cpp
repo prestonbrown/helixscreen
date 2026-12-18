@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/minisign_test_key.h"
 #include "system/recovery_plan.h"
 
 #include <string>
@@ -51,8 +52,8 @@ TEST_CASE("Recovery plan: an install the main app asked for comes first", "[reco
         CHECK(p.action == Action::InstallRequested);
         CHECK_FALSE(p.provision_first);
     }
-    // No network saved: set one up before downloading.
-    CHECK(plan(facts(true, true, SlotState::NoEntry, false)).provision_first);
+    // No network saved and no app to go back to: set one up before downloading.
+    CHECK(plan(facts(true, false, SlotState::NoEntry, false)).provision_first);
 }
 
 TEST_CASE("Recovery plan: a missing or failed app is reinstalled", "[recovery_plan]") {
@@ -222,8 +223,9 @@ TEST_CASE("Recovery plan: a request that keeps failing is dropped", "[recovery_p
     CHECK(plan(f).action == Action::BootMain);
     CHECK(plan(f).drop_request);
 
-    // An install had begun writing ota_0: put a working release back.
-    f.slot_written = true;
+    // An install had begun writing ota_0, which leaves its header erased: put a working release
+    // back.
+    f.image_verifies = false;
     CHECK(plan(f).action == Action::Reinstall);
     CHECK(plan(f).drop_request);
 
@@ -233,11 +235,15 @@ TEST_CASE("Recovery plan: a request that keeps failing is dropped", "[recovery_p
     CHECK(plan(aborted).action == Action::Reinstall);
 }
 
-TEST_CASE("Recovery plan: written-over ota_0 is reinstalled, not booted", "[recovery_plan]") {
-    BootFacts f = facts(false, true, SlotState::NoEntry, true);
-    CHECK(plan(f).action == Action::BootMain);
-    f.slot_written = true;
-    CHECK(plan(f).action == Action::Reinstall);
+TEST_CASE("Recovery plan: an interrupted install is reinstalled, a USB reflash boots",
+          "[recovery_plan]") {
+    // A cut or refused header-last write leaves ota_0's header erased: it does not verify.
+    CHECK(plan(facts(false, false, SlotState::NoEntry, true)).action == Action::Reinstall);
+    // The same board flashed over USB afterwards holds a whole image again, and nothing left
+    // from the interrupted install keeps recovery from booting it.
+    const Plan reflashed = plan(facts(false, true, SlotState::NoEntry, true));
+    CHECK(reflashed.action == Action::BootMain);
+    CHECK_FALSE(reflashed.drop_request);
 }
 
 TEST_CASE("Recovery plan: recovery crashing in a row boots an intact app", "[recovery_plan]") {
@@ -252,7 +258,7 @@ TEST_CASE("Recovery plan: recovery crashing in a row boots an intact app", "[rec
     CHECK_FALSE(escape.provision_first);
 
     // With nothing intact to boot, recovery carries on.
-    f.slot_written = true;
+    f.image_verifies = false;
     CHECK(plan(f).action == Action::InstallRequested);
     BootFacts broken = facts(false, false, SlotState::NoEntry, true);
     broken.crashes = kCrashLimit;
@@ -304,15 +310,93 @@ TEST_CASE("Recovery plan: only an app that handed off cleanly is promoted to goo
                       record("1.2.0")) == GoodUpdate::PromoteInstalled);
     CHECK(good_update(facts(true, true, SlotState::Valid, true), "1.3.0", installed,
                       std::nullopt) == GoodUpdate::PromoteInstalled);
-    // A start that failed is never good, nor is an image an install has written over.
+    // A start that failed is never good, nor is an image that does not verify.
     for (SlotState s : {SlotState::Aborted, SlotState::Invalid, SlotState::PendingVerify,
                         SlotState::New, SlotState::Undefined}) {
         CHECK(good_update(facts(true, true, s, true), "v1.3.0", installed, record("1.2.0")) ==
               GoodUpdate::Keep);
     }
-    BootFacts written = facts(true, true, SlotState::NoEntry, true);
-    written.slot_written = true;
-    CHECK(good_update(written, "v1.3.0", installed, record("1.2.0")) == GoodUpdate::Keep);
     CHECK(good_update(facts(true, false, SlotState::NoEntry, true), "", installed,
                       record("1.2.0")) == GoodUpdate::Keep);
+}
+
+namespace {
+
+const helix::test::MinisignTestKey& release_key() {
+    static const helix::test::MinisignTestKey key(0x31);
+    return key;
+}
+
+helix::release_signature::ChannelKeys test_keys() {
+    static const std::string pub = release_key().pub();
+    return {pub, {}};
+}
+
+std::string main_manifest(const std::string& version, const std::string& sha256,
+                          std::uint64_t size) {
+    return R"({"version":")" + version + R"(","tag":"v)" + version +
+           R"(","assets":{"esp32-ktouch":{"url":"https://x/z.zip","sha256":"00","size":1,"main":{"url":"https://x/releases/v)" +
+           version + "/helixscreen-esp32-ktouch-main-v" + version + R"(.bin","sha256":")" + sha256 +
+           R"(","size":)" + std::to_string(size) + "}}}}";
+}
+
+RequestSelection select_pinned(const std::string& served_version, const RequestPin& pin) {
+    const std::string sha(64, 'a');
+    const std::string manifest = main_manifest(served_version, sha, 6705248);
+    const std::string sig = release_key().sign(manifest, "file:manifest.json channel:beta");
+    return select_requested(manifest, sig, "beta", test_keys(), "esp32-ktouch", 0xb80000, "main",
+                            pin);
+}
+
+} // namespace
+
+TEST_CASE("Recovery plan: a request installs its pinned image whatever build is running",
+          "[recovery_plan]") {
+    // The app that asked may be a build between releases ("v1.2.0-beta.1-12-gabc1234"), whose
+    // version ranks above 1.2.0-beta.2. The pin is its decision; nothing ranks it again, so an
+    // older pinned release installs too.
+    const RequestPin pin{"1.2.0-beta.2", std::string(64, 'a'), 6705248};
+    const RequestSelection sel = select_pinned("1.2.0-beta.2", pin);
+    CHECK(sel.check == RequestCheck::Install);
+    CHECK(sel.selection.release.app.sha256 == pin.sha256);
+    CHECK(select_pinned("1.0.0", RequestPin{"1.0.0", std::string(64, 'a'), 6705248}).check ==
+          RequestCheck::Install);
+
+    // Anything else the channel serves voids the request.
+    CHECK(select_pinned("1.2.0-beta.3", pin).check == RequestCheck::NotServed);
+    CHECK(select_pinned("1.2.0-beta.2", RequestPin{"1.2.0-beta.2", std::string(64, 'b'), 6705248})
+              .check == RequestCheck::NotServed);
+
+    // A manifest that does not verify is refused, pin or no pin.
+    const std::string manifest = main_manifest("1.2.0-beta.2", pin.sha256, pin.size);
+    const std::string sig = release_key().sign(manifest, "file:manifest.json channel:stable");
+    CHECK(
+        select_requested(manifest, sig, "beta", test_keys(), "esp32-ktouch", 0xb80000, "main", pin)
+            .check == RequestCheck::Refused);
+}
+
+TEST_CASE("Recovery plan: an intact app that asked for an install never waits on the portal",
+          "[recovery_plan]") {
+    // The saved network does not answer: count the attempt and boot the app back.
+    const Plan asked = plan(facts(true, true, SlotState::NoEntry, true));
+    CHECK(asked.action == Action::InstallRequested);
+    CHECK_FALSE(asked.portal_allowed);
+    CHECK_FALSE(plan(facts(true, true, SlotState::NoEntry, false)).provision_first);
+
+    // With no app to go back to, the portal is the only way on.
+    CHECK(plan(facts(true, false, SlotState::NoEntry, true)).portal_allowed);
+    CHECK(plan(facts(true, false, SlotState::NoEntry, false)).provision_first);
+    CHECK(plan(facts(false, true, SlotState::Aborted, true)).portal_allowed);
+}
+
+TEST_CASE("Recovery plan: only bad bytes count against a good record", "[recovery_plan]") {
+    using helix::ota::ApplyResult;
+    for (ApplyResult r : {ApplyResult::HashMismatch, ApplyResult::LengthMismatch,
+                          ApplyResult::TooLong, ApplyResult::Truncated})
+        CHECK(is_content_failure(r));
+    for (ApplyResult r :
+         {ApplyResult::OpenFailed, ApplyResult::ReadFailed, ApplyResult::BeginFailed,
+          ApplyResult::WriteFailed, ApplyResult::FinishFailed, ApplyResult::ActivateFailed,
+          ApplyResult::Cancelled, ApplyResult::Activated})
+        CHECK_FALSE(is_content_failure(r));
 }

@@ -183,7 +183,8 @@ void show_portal(const recovery_wifi::PortalStatus& status) {
 // True once the board is on a network. A saved network that will not answer is retried, then
 // the setup portal opens, so a changed password can be fixed from the screen's side; the portal
 // keeps trying the saved network and gives up after kPortalTimeoutMs.
-bool ensure_network(bool provision_first) {
+// The saved network first, then the setup portal when @p portal_allowed.
+bool ensure_network(bool provision_first, bool portal_allowed) {
     recovery_wifi::init();
     if (!provision_first) {
         for (int attempt = 1; attempt <= kJoinAttempts; ++attempt) {
@@ -194,26 +195,30 @@ bool ensure_network(bool provision_first) {
             ESP_LOGW(kTag, "join %d/%d: %s", attempt, kJoinAttempts, error.c_str());
         }
     }
+    if (!portal_allowed)
+        return false;
     return recovery_wifi::run_portal(show_portal, kPortalTimeoutMs, kSavedRetryMs);
 }
 
-bool install_release(const ota::Release& release) {
+ota::ApplyResult install_release(const ota::Release& release) {
     show("Installing HelixScreen",
          "Installing v" + release.version + ". Do not power off the screen.");
     show_progress(0);
     std::string error;
-    if (recovery_install::install(release, show_progress, error))
-        return true;
+    const ota::ApplyResult result = recovery_install::install(release, show_progress, error);
+    if (result == ota::ApplyResult::Activated)
+        return result;
     ESP_LOGE(kTag, "install %s: %s", release.version.c_str(), error.c_str());
     show("Install failed", "v" + release.version + ": " + error + "\n\nRetrying in a minute.",
          RECOVERY_INK_ERROR);
-    return false;
+    return result;
 }
 
 // The release the HelixScreen app asked for, and only that image: the channel must still serve the
-// version, sha256 and size the request pins. Returns when the request is void (the channel serves
-// something else, or no update), so the caller decides what ota_0 needs. A failed attempt is
-// counted, and recovery::plan() drops the request after kRequestAttempts.
+// version, sha256 and size the request pins. The app already weighed the version against its own
+// and the user's downgrade choice, so it is not ranked again here. Returns when the request is void
+// (the channel serves something else, or no update), so the caller decides what ota_0 needs. A
+// failed attempt is counted, and recovery::plan() drops the request after kRequestAttempts.
 void install_requested(const esp::handoff::Request& request, const esp_partition_t* app,
                        const recovery::BootFacts& facts) {
     const std::string running = facts.image_verifies ? app_version(app) : std::string("0.0.0");
@@ -233,24 +238,21 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
     }
     show("Updating HelixScreen", "Checking the " + request.channel + " channel...");
     std::string error;
-    const std::optional<ota::Selection> sel = recovery_install::select_from_channel(
-        request.channel, running,
-        request.allow_downgrade ? ota::DowngradePolicy::AllowConfirmed
-                                : ota::DowngradePolicy::Refuse,
-        error);
+    const recovery::RequestPin pin{request.version, request.sha256, request.size};
+    const std::optional<recovery::RequestSelection> sel =
+        recovery_install::select_requested(request.channel, pin, error);
     if (!sel) {
         esp::handoff::note_request_failure();
         show("Updating HelixScreen", error + "\n\nRetrying in a minute.", RECOVERY_INK_ERROR);
         restart_after(kRetryMs);
     }
-    if (sel->verdict == ota::Verdict::Available &&
-        !recovery::served_is_requested(sel->release, request.version, request.sha256,
-                                       request.size)) {
-        error = request.channel + " serves v" + sel->release.version + " (" +
-                sel->release.app.sha256.substr(0, 12) + "), not the requested v" + request.version +
+    const ota::Release& served = sel->selection.release;
+    if (sel->check == recovery::RequestCheck::NotServed) {
+        error = request.channel + " serves v" + served.version + " (" +
+                served.app.sha256.substr(0, 12) + "), not the requested v" + request.version +
                 " (" + request.sha256.substr(0, 12) + ")";
-    } else if (sel->verdict == ota::Verdict::Available) {
-        if (install_release(sel->release)) {
+    } else if (sel->check == recovery::RequestCheck::Install) {
+        if (install_release(served) == ota::ApplyResult::Activated) {
             esp::handoff::clear_request();
             boot_app();
         }
@@ -279,8 +281,8 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
     bool any_answered = false;
     for (const std::string& channel : recovery::reinstall_channels(esp::handoff::saved_channel())) {
         std::string error;
-        const std::optional<ota::Selection> sel = recovery_install::select_from_channel(
-            channel, "0.0.0", ota::DowngradePolicy::AllowConfirmed, error);
+        const std::optional<ota::Selection> sel =
+            recovery_install::select_from_channel(channel, error);
         recovery::ChannelHead head{channel, std::nullopt};
         if (sel && sel->verdict == ota::Verdict::Available) {
             head.version = sel->release.version;
@@ -327,9 +329,12 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
     }
     if (!failed.empty() && recovery::same_version(release.version, failed))
         recovery_install::note_retry(failed);
-    if (install_release(release))
+    const ota::ApplyResult result = install_release(release);
+    if (result == ota::ApplyResult::Activated)
         boot_app();
-    if (choice.source == recovery::ReinstallSource::GoodRecord)
+    // A mirror that is down says nothing about the recorded image; bytes that are not it do.
+    if (choice.source == recovery::ReinstallSource::GoodRecord &&
+        recovery::is_content_failure(result))
         recovery_install::note_good_failure();
     restart_after(kRetryMs);
 }
@@ -354,18 +359,16 @@ extern "C" void app_main(void) {
     recovery::BootFacts facts;
     facts.request_present = request.has_value();
     facts.request_failures = request ? esp::handoff::request_failures() : 0;
-    facts.slot_written = recovery_install::slot_written();
     facts.image_verifies = image_verifies(app);
     facts.state = slot_state(app);
     facts.wifi_saved = recovery_wifi::saved();
     facts.crashes = crashes;
     const recovery::Plan plan = recovery::plan(facts);
     ESP_LOGI(kTag,
-             "request %d (failures %d), image %s%s, state %d, wifi %d, crashes %d: action %d%s%s; "
+             "request %d (failures %d), image %s, state %d, wifi %d, crashes %d: action %d%s%s; "
              "heap %u free, %u largest",
              facts.request_present, facts.request_failures,
-             facts.image_verifies ? "verifies" : "does not verify",
-             facts.slot_written ? " (written over)" : "", static_cast<int>(facts.state),
+             facts.image_verifies ? "verifies" : "does not verify", static_cast<int>(facts.state),
              facts.wifi_saved, facts.crashes, static_cast<int>(plan.action),
              plan.provision_first ? ", WiFi setup first" : "",
              plan.drop_request ? ", request dropped" : "",
@@ -376,9 +379,15 @@ extern "C" void app_main(void) {
         esp::handoff::clear_request();
     if (plan.action == Action::BootMain)
         boot_app();
-    if (!ensure_network(plan.provision_first)) {
+    if (!ensure_network(plan.provision_first, plan.portal_allowed)) {
         if (plan.action == Action::InstallRequested)
             esp::handoff::note_request_failure();
+        // The app that asked is still whole: back to it, which retries the update itself.
+        if (!plan.portal_allowed) {
+            show("Recovery", "The saved WiFi network did not answer. Starting HelixScreen...",
+                 RECOVERY_INK_ERROR);
+            boot_app();
+        }
         show("Recovery", "No WiFi network joined. Restarting...", RECOVERY_INK_ERROR);
         restart_after(5000);
     }

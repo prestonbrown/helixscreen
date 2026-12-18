@@ -442,18 +442,24 @@ esp_err_t save_post_handler(httpd_req_t* req) {
     }
     std::string body(buf.data(), received);
 
-    std::string ssid, password, host, port_str;
-    extract_field(body, "ssid", ssid);
-    extract_field(body, "password", password); // NEVER logged (R3)
-    extract_field(body, "host", host);
-    extract_field(body, "port", port_str);
-
     auto respond_with_error = [&](const std::string& err, const std::string& host_prefill) {
         std::string page = render_form_page(s_ap_ssid, s_scan_results, err, host_prefill,
                                             current_moonraker_port());
         httpd_resp_set_type(req, "text/html");
         httpd_resp_send(req, page.c_str(), static_cast<ssize_t>(page.size()));
     };
+
+    // The form always sends all four fields, empty or not. One that is missing or refused (too
+    // long, a control character) is an error: read as empty, a refused password would join the
+    // network as an open one.
+    std::string ssid, password, host, port_str;
+    if (!extract_field(body, "ssid", ssid) ||
+        !extract_field(body, "password", password) || // NEVER logged (R3)
+        !extract_field(body, "host", host) || !extract_field(body, "port", port_str)) {
+        respond_with_error("A field is missing, too long or holds a control character.",
+                           current_moonraker_host());
+        return ESP_OK;
+    }
 
     if (const char* why = helix::esp::portal::credentials_error(ssid, password)) {
         respond_with_error(why, current_moonraker_host());
@@ -629,7 +635,7 @@ bool provisioning_run_portal() {
     s_scan_results = scan_networks_bounded(wifi);
 
     bool httpd_up = start_httpd();
-    int dns_sock = helix::esp::portal::open_dns_socket(kDnsRecvTimeoutMs);
+    int dns_sock = helix::esp::portal::open_dns_socket(ip_info.ip.addr, kDnsRecvTimeoutMs);
     if (!httpd_up || dns_sock < 0) {
         ESP_LOGE(TAG, "portal: httpd or DNS failed to start — tearing down");
         if (httpd_up) {

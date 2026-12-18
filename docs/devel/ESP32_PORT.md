@@ -230,7 +230,9 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   first update replaces it.
 - Recovery never holds an intact app hostage: a request that fails three times (no manifest, a failed download, no
   network) is dropped and the app boots again; three recovery crashes in a row (panic or watchdog, counted in RTC
-  memory) boot an intact app untouched; the setup portal retries the saved network every 3 minutes and gives up
+  memory) boot an intact app untouched; an intact app whose saved network does not answer is booted
+  back rather than held behind the portal; ota_0 is written header-last, so a cut or refused install never
+  leaves a bootable image; the setup portal retries the saved network every 3 minutes and gives up
   after 20. A confirmed app clears any request left in NVS.
 - Recovery reads a manifest of at most 64 KB (`ota::kMaxRecoveryManifestBytes`, checked for every release by
   `check-esp32-manifest.sh`), only with a declared length and when the heap can hold it while it is parsed.
