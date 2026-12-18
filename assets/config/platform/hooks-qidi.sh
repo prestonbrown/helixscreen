@@ -11,7 +11,6 @@
 # competing_uis module. tests/shell/test_platform_hooks.bats fails if the two
 # ever disagree.
 QIDI_STOCK_UI_BINS="/home/mks/QD_Q2/bin/client /home/qidi/QD_Q2/bin/client"
-# The same directory also contains tuning.sh, which must remain enabled.
 QIDI_STOCK_UI_EXEC_PATTERN='QD_Q2/bin/(client|start\.sh)([^[:alnum:]_.-]|$)|qidiclient|qidi-client|makerbase-client'
 
 # Vendor units that live beside the stock screen and must keep running. A

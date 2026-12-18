@@ -383,7 +383,6 @@ class EmergencyStopOverlay {
     /// Advances the hold's fill; true when it completed and fired the stop.
     bool advance_lock_hold();
     void reset_lock_hold();
-    void confirm_emergency_stop(); ///< Close the confirmation, then stop
     void show_confirmation_dialog();
     void dismiss_confirmation_dialog();
     friend class EmergencyStopOverlayTestAccess;

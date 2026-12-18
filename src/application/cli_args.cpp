@@ -104,8 +104,6 @@ static bool parse_double(const char* str, double& out, const char* name) {
 static void print_help(const char* program_name) {
     printf("Usage: %s [options]\n", program_name);
     printf("Options:\n");
-    printf("  -s, --size <size>    Screen size: micro, tiny, small, medium, large, xlarge (or "
-           "WxH)\n");
     printf("  -w, --wizard         Force first-run configuration wizard (overrides the\n");
     printf("                       --skip-wizard that --test implies)\n");
     printf("  --wizard-step <step> Jump to specific wizard step for testing\n");
@@ -146,7 +144,6 @@ static void print_help(const char* program_name) {
     printf("  --render-2d          Force the G-code viewer to the 2D layer renderer\n");
     printf("  --render-3d          Force the G-code viewer to the 3D GLES renderer\n");
     printf("  --layout <type>      Override auto-detected layout (auto, standard, ultrawide, "
-           "portrait, micro, micro-portrait, tiny, tiny-portrait)\n");
     printf("  -h, --help           Show this help message\n");
     printf("  -V, --version        Show version information\n");
     printf("\nTest Mode Options:\n");
@@ -172,7 +169,6 @@ static void print_help(const char* program_name) {
     printf("  --gcode-zoom <n>     Set camera zoom level (positive number)\n");
     printf("  --gcode-debug-colors Enable per-face debug coloring\n");
     printf("\nScreen sizes:\n");
-    printf("  micro    = %dx%d\n", UI_SCREEN_MICRO_W, UI_SCREEN_MICRO_H);
     printf("  tiny     = %dx%d\n", UI_SCREEN_TINY_W, UI_SCREEN_TINY_H);
     printf("  small    = %dx%d\n", UI_SCREEN_SMALL_W, UI_SCREEN_SMALL_H);
     printf("  medium   = %dx%d (default)\n", UI_SCREEN_MEDIUM_W, UI_SCREEN_MEDIUM_H);
@@ -286,8 +282,6 @@ bool parse_cli_args(int argc, char** argv, CliArgs& args, int& screen_width, int
             const char* size_arg = argv[++i];
             if (!parse_screen_size_string(size_arg, screen_width, screen_height)) {
                 printf("Unknown screen size: %s\n", size_arg);
-                printf("Available sizes: micro, tiny, small, medium, large, xlarge (or WxH "
-                       "like 480x400)\n");
                 return false;
             }
             args.size_was_explicit = true;
@@ -430,14 +424,11 @@ bool parse_cli_args(int argc, char** argv, CliArgs& args, int& screen_width, int
             // Validate layout value
             if (strcmp(value, "auto") == 0 || strcmp(value, "standard") == 0 ||
                 strcmp(value, "ultrawide") == 0 || strcmp(value, "portrait") == 0 ||
-                strcmp(value, "micro") == 0 || strcmp(value, "micro-portrait") == 0 ||
                 strcmp(value, "tiny") == 0 || strcmp(value, "tiny-portrait") == 0) {
                 args.layout = value;
                 spdlog::info("[CLI] Layout override: {}", args.layout);
             } else {
                 printf("Error: invalid --layout value: %s\n", value);
-                printf("Valid values: auto, standard, ultrawide, portrait, micro, "
-                       "micro-portrait, tiny, tiny-portrait\n");
                 return false;
             }
         } else if (strcmp(argv[i], "--real-wifi") == 0) {

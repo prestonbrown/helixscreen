@@ -72,7 +72,6 @@ When HelixScreen starts up, it detects your screen's aspect ratio and picks a la
 | `standard` | Normal landscape (4:3 to 16:9) | 800x480, 1024x600, 1280x720 |
 | `ultrawide` | Very wide (ratio > 2.5:1) | 1920x480, 1920x400 |
 | `portrait` | Tall/narrow (ratio < 0.8:1) | 480x800, 600x1024 |
-| `micro` | Very small landscape (max dimension ≤ 480 and min dimension ≤ 272) | 480x272 |
 | `micro_portrait` | Very small portrait (max dimension ≤ 480 and min dimension ≤ 272) | 272x480 |
 | `tiny` | Small landscape (max dimension ≤ 480, min dimension > 272) | 480x320, 480x400 |
 | `tiny_portrait` | Small portrait (max dimension ≤ 480, min dimension > 272) | 320x480, 400x480 |
@@ -1274,8 +1273,6 @@ The px tokens a component's `<styles>` use are fixed when it registers. On a run
 }
 ```
 
-Valid values: `"auto"` (default), `"standard"`, `"ultrawide"`, `"portrait"`, `"micro"`,
-`"micro_portrait"`, `"tiny"`, `"tiny_portrait"`.
 
 CLI flag `--layout <name>` overrides the config file.
 
@@ -1284,9 +1281,7 @@ CLI flag `--layout <name>` overrides the config file.
 ```
 ratio = width / height
 
-if (max dimension ≤ 480 and min dimension ≤ 272)
     → micro (landscape) or micro_portrait (portrait)
-else if (max dimension ≤ 480)
     → tiny (landscape) or tiny_portrait (portrait)
 else if (ratio > 2.5)
     → ultrawide

@@ -55,8 +55,6 @@ std::vector<std::string> LayoutManager::variant_chain() const {
     switch (type_) {
     // Portrait sub-classes fall back to the shared portrait layer before base,
     // so they only need to carry entries that actually differ from portrait.
-    case LayoutType::MICRO_PORTRAIT:
-        return {"micro_portrait", "portrait"};
     case LayoutType::TINY_PORTRAIT:
         return {"tiny_portrait", "portrait"};
     case LayoutType::PORTRAIT:
@@ -80,13 +78,8 @@ bool is_ultrawide_aspect(int width, int height) {
 LayoutType detect_layout_type(int width, int height) {
     float ratio = static_cast<float>(width) / static_cast<float>(height);
     int max_dim = std::max(width, height);
-    int min_dim = std::min(width, height);
 
     if (max_dim <= 480) {
-        // 480x272 class gets a dedicated layout target (e.g., Ender 3 V3 KE panel).
-        if (min_dim <= 272) {
-            return (width >= height) ? LayoutType::MICRO : LayoutType::MICRO_PORTRAIT;
-        }
         return (width >= height) ? LayoutType::TINY : LayoutType::TINY_PORTRAIT;
     }
     if (is_ultrawide_aspect(width, height)) {
@@ -135,10 +128,6 @@ const char* LayoutManager::type_to_name(LayoutType type) {
         return "ultrawide";
     case LayoutType::PORTRAIT:
         return "portrait";
-    case LayoutType::MICRO:
-        return "micro";
-    case LayoutType::MICRO_PORTRAIT:
-        return "micro_portrait";
     case LayoutType::TINY:
         return "tiny";
     case LayoutType::TINY_PORTRAIT:
@@ -154,10 +143,6 @@ LayoutType LayoutManager::name_to_type(const std::string& name) {
         return LayoutType::ULTRAWIDE;
     if (name == "portrait")
         return LayoutType::PORTRAIT;
-    if (name == "micro")
-        return LayoutType::MICRO;
-    if (name == "micro_portrait")
-        return LayoutType::MICRO_PORTRAIT;
     if (name == "tiny")
         return LayoutType::TINY;
     if (name == "tiny_portrait")

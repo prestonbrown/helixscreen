@@ -452,8 +452,6 @@ else ifneq ($(filter mips k1 ad5x,$(PLATFORM_TARGET)),)
     # -flto=auto: Match compiler LTO flag, uses all CPUs
     TARGET_LDFLAGS := -Wl,--gc-sections -Wl,-O2 -Wl,--as-needed -flto=auto -static \
                       $(MUSL_THREAD_STACK_LDFLAGS)
-    # SSL enabled for HTTPS/WSS support (updates, remote Moonraker)
-    ENABLE_SSL := yes
     DISPLAY_BACKEND := fbdev
     ENABLE_SDL := no
     ENABLE_GLES_3D := no
@@ -1491,13 +1489,6 @@ help-cross:
 	echo "  $${G}ad5m-test$${X}            - Full cycle: remote build + deploy + run (fg)"; \
 	echo "  $${G}ad5m-ssh$${X}             - SSH into the AD5M"; \
 	echo ""; \
-	echo "$${C}CC1 Deployment:$${X}"; \
-	echo "  $${G}deploy-cc1$${X}           - Deploy and restart in background"; \
-	echo "  $${G}deploy-cc1-fg$${X}        - Deploy and run in foreground (debug)"; \
-	echo "  $${G}deploy-cc1-bin$${X}       - Deploy binaries only (fast iteration)"; \
-	echo "  $${G}cc1-test$${X}             - Full cycle: docker build + deploy + run (fg)"; \
-	echo "  $${G}cc1-ssh$${X}              - SSH into the CC1"; \
-	echo ""; \
 	echo "$${C}K1 Deployment - Static:$${X}"; \
 	echo "  $${G}deploy-k1$${X}            - Deploy and restart in background"; \
 	echo "  $${G}deploy-k1-fg$${X}         - Deploy and run in foreground (debug)"; \
@@ -1525,9 +1516,6 @@ help-cross:
 	echo "  $${Y}AD5M_HOST$${X}=hostname   - AD5M hostname/IP (default: ad5m.local)"; \
 	echo "  $${Y}AD5M_USER$${X}=user       - AD5M username (default: root)"; \
 	echo "  $${Y}AD5M_DEPLOY_DIR$${X}=path - AD5M deploy directory (default: /opt/helixscreen)"; \
-	echo "  $${Y}CC1_HOST$${X}=hostname     - CC1 hostname/IP (default: cc1.local)"; \
-	echo "  $${Y}CC1_USER$${X}=user         - CC1 username (default: root)"; \
-	echo "  $${Y}CC1_DEPLOY_DIR$${X}=path   - CC1 deploy directory (default: /opt/helixscreen)"; \
 	echo "  $${Y}K1_HOST$${X}=hostname     - K1 hostname/IP (default: k1.local)"; \
 	echo "  $${Y}K1_USER$${X}=user         - K1 username (default: root)"; \
 	echo "  $${Y}K1_DEPLOY_DIR$${X}=path   - K1 deploy directory (default: /usr/data/helixscreen)"; \
@@ -2134,112 +2122,6 @@ ad5m-ssh:
 
 # Full cycle: remote build + deploy + run in foreground
 ad5m-test: remote-ad5m deploy-ad5m-fg
-
-# CC1 Deployment Configuration
-
-# Centauri Carbon 1 deployment settings (can override via environment or command line)
-# Example: make deploy-cc1 CC1_HOST=192.168.1.100
-#
-# Deploy directory defaults to /user-resource/helixscreen (COSMOS stock firmware
-# install path). COSMOS mounts / read-only, so /opt does not exist; writable
-# space lives under /data and /user-resource. Override CC1_DEPLOY_DIR for
-# alternate firmware variants (Forge-X, OpenCentauri) as needed.
-#
-# Start/stop goes through /etc/init.d/helixscreen (the install script registers
-# it under S80/S90). This preserves splash, watchdog, and platform hooks rather
-# than racing them with killall.
-CC1_HOST ?= cc1.local
-CC1_USER ?= root
-CC1_DEPLOY_DIR ?= /user-resource/helixscreen
-CC1_INIT_SCRIPT ?= /etc/init.d/helixscreen
-
-# Build SSH target for CC1
-CC1_SSH_TARGET := $(CC1_USER)@$(CC1_HOST)
-
-# CC1 Deployment Targets
-
-.PHONY: deploy-cc1 deploy-cc1-fg deploy-cc1-bin cc1-ssh cc1-test
-
-# Deploy full application to CC1 using tar/ssh
-deploy-cc1:
-	$(call require-built,build/armv7/bin,cc1-docker,helix-screen helix-splash)
-	@echo "$(CYAN)Deploying HelixScreen to $(CC1_SSH_TARGET):$(CC1_DEPLOY_DIR)...$(RESET)"
-	@# Generate pre-rendered images if missing
-	@if [ ! -f build/assets/images/prerendered/splash-logo-medium.bin ]; then \
-		echo "$(DIM)Generating pre-rendered splash images...$(RESET)"; \
-		$(MAKE) gen-images; \
-	fi
-	@if [ ! -d build/assets/images/printers/prerendered ] || [ -z "$$(ls -A build/assets/images/printers/prerendered/*.bin 2>/dev/null)" ]; then \
-		echo "$(DIM)Generating pre-rendered printer images...$(RESET)"; \
-		$(MAKE) gen-printer-images; \
-	fi
-	@# Stop running processes via init script (falls back to killall for pre-init installs)
-	ssh $(CC1_SSH_TARGET) "if [ -x $(CC1_INIT_SCRIPT) ]; then $(CC1_INIT_SCRIPT) stop || true; else killall helix-watchdog helix-screen helix-splash 2>/dev/null || true; sleep 1; killall -9 helix-watchdog helix-screen helix-splash 2>/dev/null || true; fi; rm -f /tmp/helix-screen.lock; mkdir -p $(CC1_DEPLOY_DIR)/bin"
-	@# Transfer binaries via cat/ssh
-	@echo "$(DIM)Transferring binaries...$(RESET)"
-	cat build/armv7/bin/helix-screen | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/bin/helix-screen && chmod +x $(CC1_DEPLOY_DIR)/bin/helix-screen"
-	cat build/armv7/bin/helix-splash | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/bin/helix-splash && chmod +x $(CC1_DEPLOY_DIR)/bin/helix-splash"
-	@if [ -f build/armv7/bin/helix-watchdog ]; then \
-		cat build/armv7/bin/helix-watchdog | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/bin/helix-watchdog && chmod +x $(CC1_DEPLOY_DIR)/bin/helix-watchdog"; \
-	fi
-	cat scripts/helix-launcher.sh | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/bin/helix-launcher.sh && chmod +x $(CC1_DEPLOY_DIR)/bin/helix-launcher.sh"
-	@# Transfer installer script (needed for auto-updates)
-	cat $(INSTALLER_BUNDLE) | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/$(INSTALLER_FILENAME) && chmod +x $(CC1_DEPLOY_DIR)/$(INSTALLER_FILENAME)"
-	@# Transfer assets via tar (uses shared DEPLOY_TAR_EXCLUDES and DEPLOY_ASSET_DIRS)
-	@echo "$(DIM)Transferring assets...$(RESET)"
-	COPYFILE_DISABLE=1 tar -cf - $(DEPLOY_TAR_EXCLUDES) $(DEPLOY_TAR_NO_TRACKER) $(DEPLOY_ASSET_DIRS) | ssh $(CC1_SSH_TARGET) "cd $(CC1_DEPLOY_DIR) && tar -xof - && chmod -R go-w ."
-	$(call deploy-platform-hooks,$(CC1_SSH_TARGET),$(CC1_DEPLOY_DIR),cc1)
-	@# Transfer pre-rendered images
-	@if [ -d build/assets/images/prerendered ] && ls build/assets/images/prerendered/*.bin >/dev/null 2>&1; then \
-		echo "$(DIM)Transferring pre-rendered images...$(RESET)"; \
-		ssh $(CC1_SSH_TARGET) "mkdir -p $(CC1_DEPLOY_DIR)/assets/images/prerendered $(CC1_DEPLOY_DIR)/assets/images/printers/prerendered"; \
-		COPYFILE_DISABLE=1 tar -cf - -C build/assets/images prerendered | ssh $(CC1_SSH_TARGET) "cd $(CC1_DEPLOY_DIR)/assets/images && tar -xof - && chmod -R go-w ."; \
-	fi
-	@if [ -d build/assets/images/printers/prerendered ] && ls build/assets/images/printers/prerendered/*.bin >/dev/null 2>&1; then \
-		COPYFILE_DISABLE=1 tar -cf - -C build/assets/images/printers prerendered | ssh $(CC1_SSH_TARGET) "cd $(CC1_DEPLOY_DIR)/assets/images/printers && tar -xof - && chmod -R go-w ."; \
-	fi
-	@# Deploy CA certificates for HTTPS verification
-	@if [ -f build/armv7/certs/ca-certificates.crt ]; then \
-		echo "$(DIM)Transferring CA certificates...$(RESET)"; \
-		ssh $(CC1_SSH_TARGET) "mkdir -p $(CC1_DEPLOY_DIR)/certs"; \
-		cat build/armv7/certs/ca-certificates.crt | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/certs/ca-certificates.crt"; \
-	fi
-	@echo "$(GREEN)✓ Deployed to $(CC1_HOST):$(CC1_DEPLOY_DIR)$(RESET)"
-	$(call sync-device-features,$(CC1_SSH_TARGET),$(CC1_DEPLOY_DIR),build/armv7/bin)
-	@echo "$(CYAN)Starting helix-screen on $(CC1_HOST)...$(RESET)"
-	ssh $(CC1_SSH_TARGET) "if [ -x $(CC1_INIT_SCRIPT) ]; then $(CC1_INIT_SCRIPT) start; else cd $(CC1_DEPLOY_DIR) && ./bin/helix-launcher.sh >/dev/null 2>&1 & fi"
-	@echo "$(GREEN)✓ helix-screen started$(RESET)"
-	@echo "$(DIM)Logs: ssh $(CC1_SSH_TARGET) 'tail -f /tmp/helixscreen.log'$(RESET)"
-
-# Deploy and run in foreground with verbose logging (for interactive debugging)
-deploy-cc1-fg:
-	$(call require-built,build/armv7/bin,cc1-docker,helix-screen helix-splash)
-	$(call deploy-common,$(CC1_SSH_TARGET),$(CC1_DEPLOY_DIR),build/armv7/bin,cc1)
-	@echo "$(CYAN)Starting helix-screen on $(CC1_HOST) (foreground, verbose)...$(RESET)"
-	ssh -t $(CC1_SSH_TARGET) "cd $(CC1_DEPLOY_DIR) && ./bin/helix-launcher.sh --debug"
-
-# Deploy binaries only (fast, for quick iteration)
-deploy-cc1-bin:
-	$(call require-built,build/armv7/bin,cc1-docker,helix-screen)
-	@echo "$(CYAN)Deploying binaries only to $(CC1_SSH_TARGET):$(CC1_DEPLOY_DIR)/bin...$(RESET)"
-	ssh $(CC1_SSH_TARGET) "if [ -x $(CC1_INIT_SCRIPT) ]; then $(CC1_INIT_SCRIPT) stop || true; else killall helix-watchdog helix-screen helix-splash 2>/dev/null || true; sleep 1; killall -9 helix-watchdog helix-screen helix-splash 2>/dev/null || true; fi; rm -f /tmp/helix-screen.lock; mkdir -p $(CC1_DEPLOY_DIR)/bin"
-	cat build/armv7/bin/helix-screen | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/bin/helix-screen && chmod +x $(CC1_DEPLOY_DIR)/bin/helix-screen"
-	cat build/armv7/bin/helix-splash | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/bin/helix-splash && chmod +x $(CC1_DEPLOY_DIR)/bin/helix-splash"
-	@if [ -f build/armv7/bin/helix-watchdog ]; then \
-		cat build/armv7/bin/helix-watchdog | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/bin/helix-watchdog && chmod +x $(CC1_DEPLOY_DIR)/bin/helix-watchdog"; \
-	fi
-	@echo "$(GREEN)✓ Binaries deployed$(RESET)"
-	$(call sync-device-features,$(CC1_SSH_TARGET),$(CC1_DEPLOY_DIR),build/armv7/bin)
-	@echo "$(CYAN)Restarting helix-screen on $(CC1_HOST)...$(RESET)"
-	ssh $(CC1_SSH_TARGET) "if [ -x $(CC1_INIT_SCRIPT) ]; then $(CC1_INIT_SCRIPT) start; else cd $(CC1_DEPLOY_DIR) && ./bin/helix-launcher.sh >/dev/null 2>&1 & fi"
-	@echo "$(GREEN)✓ helix-screen restarted$(RESET)"
-
-# Convenience: SSH into the CC1
-cc1-ssh:
-	ssh $(CC1_SSH_TARGET)
-
-# Full cycle: docker build + deploy + run in foreground
-cc1-test: cc1-docker deploy-cc1-fg
 
 # Snapmaker U1 Deployment Configuration
 # Snapmaker U1 deployment settings

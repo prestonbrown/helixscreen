@@ -9,13 +9,13 @@ class LayoutManagerTestAccess;
 namespace helix {
 
 enum class LayoutType {
-    STANDARD,       // 4:3 to ~16:9
-    ULTRAWIDE,      // >2.5:1 aspect ratio
-    PORTRAIT,       // <0.8:1
-    MICRO,          // landscape, 480x272 class
-    MICRO_PORTRAIT, // portrait, 480x272 class
-    TINY,           // landscape, max dim <=480
-    TINY_PORTRAIT   // portrait, max dim <=480
+    STANDARD,  // 4:3 to ~16:9
+    ULTRAWIDE, // >2.5:1 aspect ratio
+    PORTRAIT,  // <0.8:1
+    MICRO,
+    MICRO_PORTRAIT,
+    TINY,         // landscape, max dim <=480
+    TINY_PORTRAIT // portrait, max dim <=480
 };
 
 /// Classify a screen geometry into a layout variant.

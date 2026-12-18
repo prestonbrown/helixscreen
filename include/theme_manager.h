@@ -439,9 +439,6 @@ void theme_manager_deinit();
  * Returns the suffix string used to select responsive variants from globals.xml.
  * Useful for testing and debugging responsive behavior.
  *
- * @param resolution Screen dimension in pixels (typically responsive_dimension(display) —
- *                   the smaller of width and height, so portrait orientations pick a
- *                   breakpoint matched to the cramped axis).
  * @return one of "_micro", "_tiny", "_small", "_medium", "_large", "_xlarge",
  *         "_xxlarge". The band boundaries are the UI_BREAKPOINT_*_MAX defines in
  *         include/ui_breakpoint.h and are not repeated here. A 480x272 screen
@@ -480,16 +477,6 @@ int theme_border_radius_px(lv_display_t* display, int size_index);
 int theme_button_radius_px(lv_display_t* display, int size_index);
 } // namespace helix
 
-/**
- * @brief Return the smaller dimension of the display (width or height).
- *
- * Used for responsive breakpoint selection so portrait layouts pick a breakpoint
- * suited to the cramped axis. Landscape: typically returns height. Portrait:
- * returns width. Pass nullptr to use the default display.
- *
- * @param display LVGL display instance, or nullptr for the default display
- * @return min(horizontal_resolution, vertical_resolution), or 600 as a safe fallback
- */
 int32_t responsive_dimension(lv_display_t* display);
 
 /**
@@ -504,8 +491,6 @@ int32_t responsive_dimension(lv_display_t* display);
  *
  * Feed it to the same breakpoint_for() / theme_manager_get_breakpoint_suffix()
  * the cramped axis uses — the ladder is shared, only the scalar differs.
- *
- * @param display LVGL display instance, or nullptr for the default display
  * @return vertical_resolution, or 600 as a safe fallback
  */
 int32_t responsive_vertical_dimension(lv_display_t* display);
@@ -536,8 +521,6 @@ bool theme_manager_token_uses_vertical_axis(const char* base_name);
  * ladder, the tokens theme_manager_token_uses_vertical_axis() names follow the
  * vertical resolution, and everything else follows the cramped axis. Tokens
  * without a complete _small/_medium/_large triplet are skipped.
- *
- * @param display LVGL display instance, or nullptr for the default display
  * @return Map of base_name → value (decimal string, as XML consts are stored)
  */
 std::unordered_map<std::string, std::string> theme_manager_resolve_px_tokens(lv_display_t* display);

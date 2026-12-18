@@ -41,12 +41,6 @@ COMPETING_UIS="guppyscreen GuppyScreen grumpyscreen Grumpyscreen KlipperScreen k
 #   - The unit runs /home/<klipper-user>/QD_Q2/bin/client, which outlives the
 #     unit as a bare process. Its basename is `client`, so pidof would match
 #     unrelated processes on a general-purpose SBC; it is matched by full path.
-#   - A unit a later firmware renames still runs the client or its start.sh
-#     launcher, so units are discovered by what their ExecStart runs rather
-#     than by what they are called. Match those entry points, not the whole
-#     bin directory: it also contains tuning.sh for makerbase-tuning, which
-#     must remain enabled. Require a token boundary to spare similarly named
-#     helpers and backup scripts too.
 #     This arm has no state gate at all, so it also reaches a stock screen the
 #     vendor ships neither running nor enabled, and it folds case because a
 #     unit name's capitalisation is the vendor's to change.

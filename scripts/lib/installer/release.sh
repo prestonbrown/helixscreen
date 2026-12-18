@@ -1442,25 +1442,7 @@ use_local_tarball() {
     local dest
     dest=$(_archive_tmp_path)
     if [ "$src" != "$dest" ]; then
-        # Resolve to absolute path so a symlink created in $TMP_DIR doesn't
-        # become dangling if the user passed a relative path. host_profile.sh
-        # owns the realpath/readlink-f fallback the BusyBox hosts need; the
-        # `|| abs_src="$src"` covers its empty-input refusal under `set -e`.
-        local abs_src
-        abs_src=$(host_canonical_path "$src") || abs_src="$src"
-
-        # Prefer a symlink to avoid copying large files on constrained devices,
-        # but *verify* the staged tarball is readable. Fall back to copying.
-        if ln -sf "$abs_src" "$dest" 2>/dev/null && [ -r "$dest" ]; then
-            : # symlink OK
-        elif cp "$abs_src" "$dest" 2>/dev/null && [ -r "$dest" ]; then
-            : # copy OK
-        else
-            log_error "Failed to stage archive at $dest"
-            log_error "Source: $abs_src"
-            log_error "Check that the source file exists and the temp directory is writable."
-            exit 1
-        fi
+        :
     fi
 
     local size
