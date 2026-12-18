@@ -354,9 +354,22 @@ std::string html_escape(const std::string& s) {
 std::string render_form_page(const std::string& ap_ssid, const std::vector<std::string>& scanned,
                              const std::string& error_msg, const std::string& cur_host,
                              int cur_port) {
-    std::string datalist;
+    // One tappable button per distinct, non-empty SSID. The name travels in a
+    // data- attribute (HTML-escaped) and is read by the page script, so an SSID
+    // never lands inside inline JS.
+    std::string netlist;
+    std::vector<std::string> seen;
     for (const auto& s : scanned) {
-        datalist += "<option value=\"" + html_escape(s) + "\">";
+        if (s.empty() || std::find(seen.begin(), seen.end(), s) != seen.end()) {
+            continue;
+        }
+        seen.push_back(s);
+        const std::string esc = html_escape(s);
+        netlist +=
+            "<button type=\"button\" class=\"net\" data-ssid=\"" + esc + "\">" + esc + "</button>";
+    }
+    if (netlist.empty()) {
+        netlist = "<p class=\"hint\">No networks found. Type the name below.</p>";
     }
     std::string error_html;
     if (!error_msg.empty()) {
@@ -374,16 +387,21 @@ std::string render_form_page(const std::string& ap_ssid, const std::vector<std::
             "font-size:1em;margin-top:4px}button{margin-top:20px;width:100%;padding:12px;"
             "font-size:1.05em;background:#2b7a3f;color:#fff;border:0;border-radius:4px}"
             ".err{color:#b00020;font-weight:bold}.hint{color:#666;font-size:0.85em}"
+            ".net{margin-top:6px;background:#eef2f6;color:#222;border:1px solid #ccd;"
+            "text-align:left}.pw{display:flex;gap:8px}.pw button{width:auto;margin-top:4px;"
+            "padding:8px 14px;font-size:1em}"
             "</style></head><body>" +
             "<h1>Set up " + html_escape(ap_ssid) + "</h1>" + error_html +
             "<form method=\"POST\" action=\"/save\">"
+            "<label>Nearby networks</label><div id=\"nets\">" +
+            netlist +
+            "</div>"
             "<label for=\"ssid\">WiFi network</label>"
-            "<input list=\"ssids\" id=\"ssid\" name=\"ssid\" required autocomplete=\"off\">"
-            "<datalist id=\"ssids\">" +
-            datalist +
-            "</datalist>"
+            "<input id=\"ssid\" name=\"ssid\" required autocomplete=\"off\" "
+            "autocapitalize=\"off\">"
             "<label for=\"password\">WiFi password</label>"
-            "<input type=\"password\" id=\"password\" name=\"password\" autocomplete=\"off\">"
+            "<div class=\"pw\"><input type=\"password\" id=\"password\" name=\"password\" "
+            "autocomplete=\"off\"><button type=\"button\" id=\"pwtoggle\">Show</button></div>"
             "<label for=\"host\">Moonraker host (optional)</label>"
             "<input id=\"host\" name=\"host\" value=\"" +
             html_escape(cur_host) +
@@ -400,7 +418,13 @@ std::string render_form_page(const std::string& ap_ssid, const std::vector<std::
             "</form>"
             // The board has no timezone of its own; the phone's sets it. The
             // offsets (minutes east of UTC) match a zone the list does not name.
-            "<script>try{var y=new Date().getFullYear(),d=document;"
+            "<script>var d=document;d.getElementById('nets').onclick=function(e){"
+            "var s=e.target.getAttribute('data-ssid');if(s!==null){"
+            "d.getElementById('ssid').value=s;d.getElementById('password').focus();}};"
+            "d.getElementById('pwtoggle').onclick=function(){"
+            "var p=d.getElementById('password'),h=p.type=='password';"
+            "p.type=h?'text':'password';this.textContent=h?'Hide':'Show';};</script>"
+            "<script>try{var y=new Date().getFullYear();"
             "d.getElementById('tz_jan').value=-new Date(y,0,1).getTimezoneOffset();"
             "d.getElementById('tz_jul').value=-new Date(y,6,1).getTimezoneOffset();"
             "d.getElementById('tz').value=Intl.DateTimeFormat().resolvedOptions().timeZone||'';"
