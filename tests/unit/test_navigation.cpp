@@ -146,6 +146,7 @@ TEST_CASE_METHOD(NavigationTestFixture, "lv_indev_reset(NULL, NULL) clears in-fl
 
 #include "../lvgl_ui_test_fixture.h"
 #include "app_globals.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 /// Puts an int subject back the way it was found, on every exit path. Catch2
@@ -610,6 +611,22 @@ class AppShellTestFixture : public LVGLUITestFixture {
 
     lv_obj_t* shell_ = nullptr;
 };
+
+TEST_CASE_METHOD(AppShellTestFixture,
+                 "App shell: the firmware activity banner shows what the printer is busy with",
+                 "[navbar][ui_integration][firmware_activity]") {
+    REQUIRE(shell_ != nullptr);
+    lv_obj_t* banner = lv_obj_find_by_name(shell_, "firmware_activity_banner");
+    REQUIRE(banner != nullptr);
+    auto& print = get_printer_state().print_state();
+    CHECK(lv_obj_is_hidden(banner));
+
+    print.set_firmware_activity("Calibrating motor vibration compensation", true);
+    CHECK_FALSE(lv_obj_is_hidden(banner));
+
+    print.set_firmware_activity(nullptr, false);
+    CHECK(lv_obj_is_hidden(banner));
+}
 
 TEST_CASE_METHOD(AppShellTestFixture, "App shell: the nav bar changes edges with ui_is_portrait",
                  "[navbar][ui_integration]") {

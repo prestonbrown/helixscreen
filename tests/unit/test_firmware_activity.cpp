@@ -9,6 +9,7 @@
 #include "../lvgl_test_fixture.h"
 #include "core/update_queue.h"
 #include "firmware_activity.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -121,4 +122,29 @@ TEST_CASE_METHOD(LVGLTestFixture, "firmware activity: the banner text follows a 
 
     CHECK(shown != "Calibrating input shaper");
     CHECK(shown == "Калибровка input shaper");
+}
+
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "firmware activity: a U1 status frame raises the banner and the compensation state",
+    "[firmware_activity][stepper_resonance_cal]") {
+    helix::PrinterState state;
+    state.init_subjects(false);
+    PrinterDiscovery hw;
+    hw.parse_objects(json::array({"toolhead", "machine_state_manager", "fm175xx_reader",
+                                  "phase_stepping_calibrate", "stepper_resonance_calibrate"}));
+    state.set_hardware(hw);
+    auto& ps = state.print_state();
+    REQUIRE(lv_subject_get_int(ps.get_firmware_activity_shown_subject()) == 0);
+    REQUIRE_FALSE(state.capabilities_state().motor_compensation_calibrated());
+
+    json frame = main_state(14);
+    frame["stepper_resonance_calibrate"] = {{"auto_enable", true}, {"calibration_valid", true}};
+    state.update_from_status(frame);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    CHECK(lv_subject_get_int(ps.get_firmware_activity_shown_subject()) == 1);
+    CHECK(lv_subject_get_int(ps.get_machine_motion_blocked_subject()) == 1);
+    CHECK(state.capabilities_state().motor_compensation_on());
+    CHECK(state.capabilities_state().motor_compensation_calibrated());
 }
