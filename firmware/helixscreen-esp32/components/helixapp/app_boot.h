@@ -30,6 +30,10 @@ void app_boot_set_touch_available(bool available);
 // after a supply reset, 100 otherwise (supply_reset_guard.h). Any time, no state.
 uint8_t app_boot_supply_ceiling_without_streak(void);
 
+// The backlight ceiling, in percent, a supply-reset cap holds the panel to
+// (supply_reset_guard.h).
+uint8_t app_boot_supply_cap_percent(void);
+
 // Hand down the board's backlight setter (0-100 percent), or NULL when the
 // backlight did not come up. Dim, sleep and the brightness setting drive it
 // through DisplayManager. Called before app_boot_ui().

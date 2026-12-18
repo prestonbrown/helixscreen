@@ -6048,6 +6048,7 @@ translations:
   The saved password was not accepted. Enter the password.: 'Zapisane hasło nie zostało zaakceptowane. Wprowadź hasło.'
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: Zapisana pozycja zostaje zachowana. Połącz ponownie lub zrestartuj ekran, aby ponownie zobaczyć propozycję wznowienia.
   The scanning probe calibrates against it and saves the result: "Sonda skanująca kalibruje się względem niego i zapisuje wynik"
+  The screen lost power each time it started. Use a stronger power supply before trying it again.: 'Ekran tracił zasilanie przy każdym uruchomieniu. Użyj mocniejszego zasilacza, zanim spróbujesz ponownie.'
   The screen will lose its connection to the printer for a few seconds.: Ekran straci połączenie z drukarką na kilka sekund.
   The second run calibrates the motor: "Drugie uruchomienie kalibruje silnik"
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: Nie można odczytać czujnika w tej jednostce CFS. Sprawdź jego połączenie; jednostka może wymagać serwisu
@@ -6114,6 +6115,8 @@ translations:
   The unload finishes on its own, but the plate will not move.: Rozładowanie zakończy się samo, ale płyta się nie ruszy.
   The update ended, but the printer still offers it. Check the printer before using it.: Aktualizacja się zakończyła, ale drukarka nadal ją proponuje. Sprawdź drukarkę przed użyciem.
   The update failed: Aktualizacja nieudana
+  The updater couldn't join WiFi. Try again when it's back.: 'Aktualizator nie mógł połączyć się z Wi-Fi. Spróbuj ponownie, gdy sieć wróci.'
+  The updater stopped. Try the update again.: 'Aktualizator przerwał pracę. Spróbuj zaktualizować ponownie.'
   'The {0} motor was not measured: {1}.': 'Silnik {0} nie został zmierzony: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'Aktualizacja przestała raportować. Jej wynik jest nieznany: sprawdź drukarkę przed użyciem.'
   The update's result is unknown: Wynik aktualizacji jest nieznany
@@ -6672,6 +6675,8 @@ translations:
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: Zaktualizuj wtyczkę HelixPrint do 1.5.0, aby ukryć stare wywołania PRINT_START.
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'Zaktualizować też model grzałki INDX? {} ma teraz {}: gęstość {:.2f}, pojemność cieplna {:.2f}.'
   Update the helper macros to save per material.: Zaktualizuj makra pomocnicze, aby zapisywać według materiału.
+  Update to v{} didn't run: 'Aktualizacja do v{} nie została wykonana'
+  Update to v{} was rolled back: 'Aktualizacja do v{} została wycofana'
   Update your security PIN: Zmień PIN zabezpieczający
   Update {} from {} to {}?: Zaktualizować {} z {} do {}?
   Update {} system packages?: 'Zaktualizować pakiety systemowe: {}?'

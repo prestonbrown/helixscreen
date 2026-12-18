@@ -2307,7 +2307,7 @@ jobs:
               echo "::error::${CHANNEL} manifest lists ${esp_url}, which is not downloadable"
               ESP_FAILED="${ESP_FAILED:-} ${esp_url}"
             fi
-          done < <(jq -r '.assets | to_entries[] | select(.key | startswith("esp32-")) | .value | .url, (.app.url // empty), (.storage.url // empty)' <<<"$body")
+          done < <(jq -r '.assets | to_entries[] | select(.key | startswith("esp32-")) | .value | .url, (.app.url // empty), (.main.url // empty), (.storage.url // empty)' <<<"$body")
 
           echo "=== ${CHANNEL} manifest uploaded and verified (v${served}) ==="
         done

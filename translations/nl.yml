@@ -6056,6 +6056,7 @@ translations:
   The saved password was not accepted. Enter the password.: Het opgeslagen wachtwoord werd niet geaccepteerd. Voer het wachtwoord in.
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: De opgeslagen positie blijft bewaard. Maak opnieuw verbinding of herstart het scherm om hervatten opnieuw aangeboden te krijgen.
   The scanning probe calibrates against it and saves the result: De scanprobe kalibreert zich daarop en slaat het resultaat op
+  The screen lost power each time it started. Use a stronger power supply before trying it again.: 'Het scherm verloor bij elke start de stroom. Gebruik een sterkere voeding voordat je het opnieuw probeert.'
   The screen will lose its connection to the printer for a few seconds.: Het scherm verliest een paar seconden de verbinding met de printer.
   The second run calibrates the motor: De tweede run kalibreert de motor
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: De sensor in deze CFS-unit kan niet worden uitgelezen. Controleer de aansluiting, anders heeft de unit mogelijk onderhoud nodig
@@ -6122,6 +6123,8 @@ translations:
   The unload finishes on its own, but the plate will not move.: Het ontladen loopt zelf af, maar de plaat beweegt niet.
   The update ended, but the printer still offers it. Check the printer before using it.: De update is beëindigd, maar de printer biedt hem nog steeds aan. Controleer de printer voordat je hem gebruikt.
   The update failed: De update is mislukt
+  The updater couldn't join WiFi. Try again when it's back.: 'De updater kon geen verbinding maken met WiFi. Probeer het opnieuw zodra het terug is.'
+  The updater stopped. Try the update again.: 'De updater is gestopt. Probeer de update opnieuw.'
   'The {0} motor was not measured: {1}.': 'De {0}-motor is niet gemeten: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'De update meldt niets meer. Het resultaat is onbekend: controleer de printer voordat je hem gebruikt.'
   The update's result is unknown: Het resultaat van de update is onbekend
@@ -6684,6 +6687,8 @@ translations:
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: Werk de HelixPrint-plug-in bij naar 1.5.0 om oude PRINT_START-aanroepen te verbergen.
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'Ook het INDX-verwarmingsmodel bijwerken? {} heeft nu {}: dichtheid {:.2f}, warmtecapaciteit {:.2f}.'
   Update the helper macros to save per material.: Werk de hulpmacro's bij om per materiaal op te slaan.
+  Update to v{} didn't run: 'Update naar v{} is niet uitgevoerd'
+  Update to v{} was rolled back: 'Update naar v{} is teruggedraaid'
   Update your security PIN: Je beveiligingspincode bijwerken
   Update {} from {} to {}?: '{} bijwerken van {} naar {}?'
   Update {} system packages?: '{} systeempakketten bijwerken?'

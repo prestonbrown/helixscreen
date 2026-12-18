@@ -37,12 +37,12 @@ const TARBALL_PATTERN = /^helixscreen-[a-zA-Z0-9._-]+\.tar\.gz$/;
 const ZIP_PATTERN = /^helixscreen-[a-zA-Z0-9._-]+\.zip$/;
 
 /**
- * Pattern for an ESP32 board's over-the-air images (helixscreen-esp32-<board>-{app,storage}-
- * v<version>.bin). The board has no TLS, so it fetches them here; the hashes in the signed
+ * Pattern for an ESP32 board's over-the-air images (helixscreen-esp32-<board>-{app,main,storage}-
+ * v<version>.bin: `app` for a two-slot layout, `main` for the single-slot one with a recovery app). The board has no TLS, so it fetches them here; the hashes in the signed
  * channel manifest (or, for storage, built into the app) are what it trusts, never the
  * transport.
  */
-const ESP32_IMAGE_PATTERN = /^helixscreen-esp32-[a-z0-9-]+-(app|storage)-v[a-zA-Z0-9._+-]+\.bin$/;
+const ESP32_IMAGE_PATTERN = /^helixscreen-esp32-[a-z0-9-]+-(app|main|storage)-v[a-zA-Z0-9._+-]+\.bin$/;
 
 /**
  * Retired board keys whose tarballs became the unified MIPS package. A

@@ -5773,6 +5773,7 @@
   <translation tag="The saved password was not accepted. Enter the password." zh="已保存的密码未被接受。请输入密码。"/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." zh="已保存的位置会保留。重新连接或重启屏幕即可再次提供恢复。"/>
   <translation tag="The scanning probe calibrates against it and saves the result" zh="扫描探针据此校准并保存结果"/>
+  <translation tag="The screen lost power each time it started. Use a stronger power supply before trying it again." zh="屏幕每次启动时都断电。请换用更强的电源后再试。"/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." zh="屏幕将与打印机断开连接几秒钟。"/>
   <translation tag="The second run calibrates the motor" zh="第二次运行校准电机"/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" zh="无法读取此 CFS 单元的传感器。请检查其连接，否则该单元可能需要维修"/>
@@ -5832,6 +5833,8 @@
   <translation tag="The update failed" zh="更新失败"/>
   <translation tag="The update stopped reporting. Its result is unknown: check the printer before using it." zh="更新已停止报告进度。结果未知：使用前请检查打印机。"/>
   <translation tag="The update&apos;s result is unknown" zh="更新结果未知"/>
+  <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." zh="更新程序无法连接 WiFi。WiFi 恢复后请重试。"/>
+  <translation tag="The updater stopped. Try the update again." zh="更新程序已停止。请重新尝试更新。"/>
   <translation tag="The {0} motor was not measured: {1}." zh="{0} 电机未测量：{1}。"/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." zh="{1} 加速度计未返回预期的 ID。很可能是未插好、线缆损坏，或 SPI 引脚错误。"/>
   <translation tag="The {1} macro stopped with this message." zh="宏 {1} 已停止，并给出了此消息。"/>
@@ -6325,6 +6328,8 @@
   <translation tag="Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls." zh="将 HelixPrint 插件更新到 1.5.0 以隐藏 PRINT_START 中的旧调用。"/>
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." zh="同时更新INDX加热器模型？{}现在装的是{}：密度 {:.2f}，热容 {:.2f}。"/>
   <translation tag="Update the helper macros to save per material." zh="更新帮助宏以按材料保存。"/>
+  <translation tag="Update to v{} didn&apos;t run" zh="更新到 v{} 未执行"/>
+  <translation tag="Update to v{} was rolled back" zh="更新到 v{} 已回滚"/>
   <translation tag="Update your security PIN" zh="更新您的安全 PIN"/>
   <translation tag="Update {} from {} to {}?" zh="将 {} 从 {} 更新到 {}?"/>
   <translation tag="Update {} system packages?" zh="更新 {} 个系统软件包?"/>

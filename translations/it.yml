@@ -5965,6 +5965,7 @@ translations:
   The saved password was not accepted. Enter the password.: 'La password salvata non è stata accettata. Inserisci la password.'
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: La posizione salvata viene mantenuta. Riconnetti o riavvia lo schermo per vederti proporre di nuovo la ripresa.
   The scanning probe calibrates against it and saves the result: "La sonda a scansione si calibra su di esso e salva il risultato"
+  The screen lost power each time it started. Use a stronger power supply before trying it again.: 'Lo schermo ha perso l''alimentazione a ogni avvio. Usa un alimentatore più potente prima di riprovare.'
   The screen will lose its connection to the printer for a few seconds.: "Lo schermo perderà la connessione alla stampante per alcuni secondi."
   The second run calibrates the motor: "La seconda esecuzione calibra il motore"
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: Il sensore di questa unità CFS non può essere letto. Controllare il collegamento, altrimenti l'unità richiede assistenza
@@ -6031,6 +6032,8 @@ translations:
   The unload finishes on its own, but the plate will not move.: 'Lo scaricamento termina da solo, ma il piano non si sposterà.'
   The update ended, but the printer still offers it. Check the printer before using it.: 'L''aggiornamento è terminato, ma la stampante lo propone ancora. Controlla la stampante prima di usarla.'
   The update failed: 'L''aggiornamento non è riuscito'
+  The updater couldn't join WiFi. Try again when it's back.: 'Il programma di aggiornamento non è riuscito a connettersi al WiFi. Riprova quando torna disponibile.'
+  The updater stopped. Try the update again.: 'Il programma di aggiornamento si è interrotto. Riprova l''aggiornamento.'
   'The {0} motor was not measured: {1}.': 'Il motore {0} non è stato misurato: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'L''aggiornamento non dà più notizie. Il risultato è sconosciuto: controlla la stampante prima di usarla.'
   The update's result is unknown: 'Il risultato dell''aggiornamento è sconosciuto'
@@ -6567,6 +6570,8 @@ translations:
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: 'Aggiorna il plugin HelixPrint alla 1.5.0 per nascondere le vecchie chiamate di PRINT_START.'
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'Aggiornare anche il modello del riscaldatore INDX? {} ora contiene {}: densità {:.2f}, capacità termica {:.2f}.'
   Update the helper macros to save per material.: 'Aggiorna le macro di ausilio per salvare per materiale.'
+  Update to v{} didn't run: 'L''aggiornamento a v{} non è stato eseguito'
+  Update to v{} was rolled back: 'L''aggiornamento a v{} è stato annullato'
   Update your security PIN: Aggiorna il tuo PIN di sicurezza in questa installazione.
   Update {} from {} to {}?: 'Aggiornare {} da {} a {}?'
   Update {} system packages?: 'Aggiornare {} pacchetti di sistema?'

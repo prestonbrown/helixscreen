@@ -5773,6 +5773,7 @@
   <translation tag="The saved password was not accepted. Enter the password." tr="Kayıtlı parola kabul edilmedi. Parolayı girin."/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." tr="Kaydedilen konum korunur. Tekrar devam etme seçeneği için ekrana yeniden bağlanın veya ekranı yeniden başlatın."/>
   <translation tag="The scanning probe calibrates against it and saves the result" tr="Tarama probu buna göre kalibre edilir ve sonucu kaydeder"/>
+  <translation tag="The screen lost power each time it started. Use a stronger power supply before trying it again." tr="Ekran her başlatmada gücünü kaybetti. Tekrar denemeden önce daha güçlü bir güç kaynağı kullanın."/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." tr="Ekranın yazıcıyla bağlantısı birkaç saniyeliğine kesilecek."/>
   <translation tag="The second run calibrates the motor" tr="İkinci çalıştırma motoru kalibre eder"/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" tr="Bu CFS ünitesindeki sensör okunamıyor. Bağlantısını kontrol edin; ünitenin servise ihtiyacı olabilir"/>
@@ -5832,6 +5833,8 @@
   <translation tag="The update failed" tr="Güncelleme başarısız oldu"/>
   <translation tag="The update stopped reporting. Its result is unknown: check the printer before using it." tr="Güncellemenin durum bildirmesi durdu. Sonuç bilinmiyor; kullanmadan önce yazıcıyı kontrol edin."/>
   <translation tag="The update&apos;s result is unknown" tr="Güncellemenin sonucu bilinmiyor"/>
+  <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." tr="Güncelleyici Wi-Fi&apos;ye bağlanamadı. Wi-Fi geri geldiğinde tekrar deneyin."/>
+  <translation tag="The updater stopped. Try the update again." tr="Güncelleyici durdu. Güncellemeyi tekrar deneyin."/>
   <translation tag="The {0} motor was not measured: {1}." tr="{0} motoru ölçülemedi: {1}."/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." tr="{1} ivmeölçeri beklenen kimlikle yanıt vermedi. Büyük olasılıkla bağlantısı çıkmış, kablosu hasarlı veya SPI pinleri yanlış."/>
   <translation tag="The {1} macro stopped with this message." tr="{1} makrosu şu mesajla durdu."/>
@@ -6325,6 +6328,8 @@
   <translation tag="Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls." tr="Eski PRINT_START çağrılarını gizlemek için HelixPrint eklentisini 1.5.0 sürümüne güncelleyin."/>
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." tr="INDX ısıtıcı modeli de güncellensin mi? {} artık {} içeriyor: yoğunluk {:.2f}, ısı kapasitesi {:.2f}."/>
   <translation tag="Update the helper macros to save per material." tr="Malzeme başına kayıt yapmak için yardımcı makroları güncelleyin."/>
+  <translation tag="Update to v{} didn&apos;t run" tr="v{} sürümüne güncelleme çalışmadı"/>
+  <translation tag="Update to v{} was rolled back" tr="v{} sürümüne güncelleme geri alındı"/>
   <translation tag="Update your security PIN" tr="Güvenlik PIN’inizi güncelleyin"/>
   <translation tag="Update {} from {} to {}?" tr="{} güncellensin mi: {} → {}?"/>
   <translation tag="Update {} system packages?" tr="{} sistem paketi güncellensin mi?"/>

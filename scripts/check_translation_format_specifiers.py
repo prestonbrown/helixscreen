@@ -74,6 +74,12 @@ FMT_SINK_RE = re.compile(r"(?:fmt|std)::format\s*\(")
 LV_TR_LITERAL_RE = re.compile(r'lv_tr\(\s*((?:"(?:[^"\\]|\\.)*"\s*)+)')
 
 
+# A TR_NOOP("...") key: translated later by lv_tr() on a variable, which no sink
+# scan can follow. One carrying replacement fields is a {fmt} format wherever it
+# is formatted (unserved_text() hands one to fmt::format in the firmware).
+TR_NOOP_LITERAL_RE = re.compile(r'TR_NOOP\(\s*((?:"(?:[^"\\]|\\.)*"\s*)+)')
+
+
 def lv_tr_tag(match) -> str:
     """The translation key an lv_tr() match resolves to at runtime."""
     return resolve_cpp_literal_run(match.group(1))
@@ -209,9 +215,22 @@ def collect_format_tags(roots) -> set:
     return {t for t in _collect_sink_tags(FORMAT_SINK_RE, roots) if specifiers(t)}
 
 
+def _collect_tr_noop_tags(roots) -> set:
+    """Keys marked with TR_NOOP() under roots."""
+    tags = set()
+    for root in roots:
+        for pattern in ("*.cpp", "*.h"):
+            for path in root.rglob(pattern):
+                text = path.read_text(encoding="utf-8", errors="replace")
+                for m in TR_NOOP_LITERAL_RE.finditer(text):
+                    tags.add(resolve_cpp_literal_run(m.group(1)))
+    return tags
+
+
 def collect_fmt_tags(roots) -> set:
     """{fmt}-style source formats (only those that carry replacement fields)."""
-    return {t for t in _collect_sink_tags(FMT_SINK_RE, roots) if fmt_arg_count(t) > 0}
+    tags = _collect_sink_tags(FMT_SINK_RE, roots) | _collect_tr_noop_tags(roots)
+    return {t for t in tags if fmt_arg_count(t) > 0}
 
 
 def _load_catalog(path: Path) -> dict:

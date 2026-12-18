@@ -1,0 +1,6 @@
+build/
+sdkconfig
+sdkconfig.old
+sdkconfig.local
+# No managed components: the lock would only record the IDF version.
+dependencies.lock

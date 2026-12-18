@@ -5871,6 +5871,7 @@ translations:
   "The saved password was not accepted. Enter the password.": "Kayıtlı parola kabul edilmedi. Parolayı girin."
   "The saved position is kept. Reconnect or restart the screen to be offered the resume again.": "Kaydedilen konum korunur. Tekrar devam etme seçeneği için ekrana yeniden bağlanın veya ekranı yeniden başlatın."
   "The scanning probe calibrates against it and saves the result": "Tarama probu buna göre kalibre edilir ve sonucu kaydeder"
+  The screen lost power each time it started. Use a stronger power supply before trying it again.: 'Ekran her başlatmada gücünü kaybetti. Tekrar denemeden önce daha güçlü bir güç kaynağı kullanın.'
   "The screen will lose its connection to the printer for a few seconds.": "Ekranın yazıcıyla bağlantısı birkaç saniyeliğine kesilecek."
   "The second run calibrates the motor": "İkinci çalıştırma motoru kalibre eder"
   "The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service": "Bu CFS ünitesindeki sensör okunamıyor. Bağlantısını kontrol edin; ünitenin servise ihtiyacı olabilir"
@@ -5937,6 +5938,8 @@ translations:
   "The unload finishes on its own, but the plate will not move.": "Boşaltma kendiliğinden tamamlanır ancak tabla hareket etmez."
   "The update ended, but the printer still offers it. Check the printer before using it.": "Güncelleme sona erdi ancak yazıcı hâlâ aynı güncellemeyi öneriyor. Kullanmadan önce yazıcıyı kontrol edin."
   "The update failed": "Güncelleme başarısız oldu"
+  The updater couldn't join WiFi. Try again when it's back.: 'Güncelleyici Wi-Fi''ye bağlanamadı. Wi-Fi geri geldiğinde tekrar deneyin.'
+  The updater stopped. Try the update again.: 'Güncelleyici durdu. Güncellemeyi tekrar deneyin.'
   "The {0} motor was not measured: {1}.": "{0} motoru ölçülemedi: {1}."
   "The update stopped reporting. Its result is unknown: check the printer before using it.": "Güncellemenin durum bildirmesi durdu. Sonuç bilinmiyor; kullanmadan önce yazıcıyı kontrol edin."
   "The update's result is unknown": "Güncellemenin sonucu bilinmiyor"
@@ -6459,6 +6462,8 @@ translations:
   "Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.": "Eski PRINT_START çağrılarını gizlemek için HelixPrint eklentisini 1.5.0 sürümüne güncelleyin."
   "Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.": "INDX ısıtıcı modeli de güncellensin mi? {} artık {} içeriyor: yoğunluk {:.2f}, ısı kapasitesi {:.2f}."
   "Update the helper macros to save per material.": "Malzeme başına kayıt yapmak için yardımcı makroları güncelleyin."
+  Update to v{} didn't run: 'v{} sürümüne güncelleme çalışmadı'
+  Update to v{} was rolled back: 'v{} sürümüne güncelleme geri alındı'
   "Update your security PIN": "Güvenlik PIN’inizi güncelleyin"
   "Update {} from {} to {}?": "{} güncellensin mi: {} → {}?"
   "Update {} system packages?": "{} sistem paketi güncellensin mi?"

@@ -5773,6 +5773,7 @@
   <translation tag="The saved password was not accepted. Enter the password." es="La contraseña guardada no fue aceptada. Introduce la contraseña."/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." es="La posición guardada se conserva. Vuelva a conectar o reinicie la pantalla para que se le ofrezca de nuevo la reanudación."/>
   <translation tag="The scanning probe calibrates against it and saves the result" es="La sonda de escaneo se calibra con él y guarda el resultado"/>
+  <translation tag="The screen lost power each time it started. Use a stronger power supply before trying it again." es="La pantalla perdió la alimentación cada vez que arrancaba. Usa una fuente de alimentación más potente antes de volver a intentarlo."/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." es="La pantalla perderá la conexión con la impresora durante unos segundos."/>
   <translation tag="The second run calibrates the motor" es="La segunda ejecución calibra el motor"/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" es="No se puede leer el sensor de esta unidad CFS. Compruebe su conexión o puede que la unidad necesite servicio"/>
@@ -5832,6 +5833,8 @@
   <translation tag="The update failed" es="La actualización falló"/>
   <translation tag="The update stopped reporting. Its result is unknown: check the printer before using it." es="La actualización dejó de informar. Su resultado es desconocido: revisa la impresora antes de usarla."/>
   <translation tag="The update&apos;s result is unknown" es="El resultado de la actualización es desconocido"/>
+  <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." es="El actualizador no pudo conectarse al WiFi. Inténtalo de nuevo cuando vuelva."/>
+  <translation tag="The updater stopped. Try the update again." es="El actualizador se detuvo. Vuelve a intentar la actualización."/>
   <translation tag="The {0} motor was not measured: {1}." es="El motor {0} no se midió: {1}."/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." es="El acelerómetro {1} no respondió con su ID esperado. Lo más probable es que esté desconectado, que su cable esté dañado o que sus pines SPI sean incorrectos."/>
   <translation tag="The {1} macro stopped with this message." es="La macro {1} se detuvo con este mensaje."/>
@@ -6325,6 +6328,8 @@
   <translation tag="Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls." es="Actualice el plugin HelixPrint a 1.5.0 para ocultar las llamadas antiguas de PRINT_START."/>
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." es="¿Actualizar también el modelo del calentador INDX? {} ahora tiene {}: densidad {:.2f}, capacidad calorífica {:.2f}."/>
   <translation tag="Update the helper macros to save per material." es="Actualiza las macros de ayuda para guardar por material."/>
+  <translation tag="Update to v{} didn&apos;t run" es="La actualización a v{} no se ejecutó"/>
+  <translation tag="Update to v{} was rolled back" es="La actualización a v{} se revirtió"/>
   <translation tag="Update your security PIN" es="Actualice su PIN de seguridad en esta instalación."/>
   <translation tag="Update {} from {} to {}?" es="¿Actualizar {} de {} a {}?"/>
   <translation tag="Update {} system packages?" es="¿Actualizar {} paquetes del sistema?"/>

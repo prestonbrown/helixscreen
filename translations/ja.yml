@@ -5965,6 +5965,7 @@ translations:
   The saved password was not accepted. Enter the password.: '保存されたパスワードは受け入れられませんでした。パスワードを入力してください。'
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: 保存された位置は残ります。再接続するか画面を再起動すると、再開が再び提示されます。
   The scanning probe calibrates against it and saves the result: "スキャンプローブがそれに合わせてキャリブレートし、結果を保存します"
+  The screen lost power each time it started. Use a stronger power supply before trying it again.: '画面が起動するたびに電源が落ちました。より強力な電源を使ってから再試行してください。'
   The screen will lose its connection to the printer for a few seconds.: "画面とプリンターの接続が数秒間切断されます。"
   The second run calibrates the motor: "2回目の実行でモーターをキャリブレートします"
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: この CFS ユニットのセンサーを読み取れません。接続を確認してください。改善しない場合は修理が必要です
@@ -6031,6 +6032,8 @@ translations:
   The unload finishes on its own, but the plate will not move.: '排出はそのまま完了しますが、ベッドは移動しません。'
   The update ended, but the printer still offers it. Check the printer before using it.: '更新は終了しましたが、プリンターはまだ更新を提示しています。使用する前にプリンターを確認してください。'
   The update failed: '更新に失敗しました'
+  The updater couldn't join WiFi. Try again when it's back.: '更新ツールが WiFi に接続できませんでした。WiFi が戻ったら再試行してください。'
+  The updater stopped. Try the update again.: '更新ツールが停止しました。もう一度更新してください。'
   'The {0} motor was not measured: {1}.': '{0} モーターは測定されませんでした: {1}。'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': '更新からの応答がなくなりました。結果は不明です。使用する前にプリンターを確認してください。'
   The update's result is unknown: '更新の結果は不明です'
@@ -6567,6 +6570,8 @@ translations:
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: 'PRINT_START の古いコマンドを非表示にするには、HelixPrint プラグインを 1.5.0 に更新してください。'
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': INDXヒーターモデルも更新しますか？{}は{}になりました：密度 {:.2f}、熱容量 {:.2f}。
   Update the helper macros to save per material.: '素材ごとに保存するにはヘルパーマクロを更新してください。'
+  Update to v{} didn't run: 'v{} への更新は実行されませんでした'
+  Update to v{} was rolled back: 'v{} への更新は元に戻されました'
   Update your security PIN: セキュリティ PIN を更新
   Update {} from {} to {}?: '{} を {} から {} に更新しますか?'
   Update {} system packages?: '{} 件のシステムパッケージを更新しますか?'

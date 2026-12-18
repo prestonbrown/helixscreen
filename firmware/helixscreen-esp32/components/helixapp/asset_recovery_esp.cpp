@@ -10,6 +10,7 @@
 #include "esp_netif.h"
 #include "esp_ota_ops.h"
 #include "esp_partition.h"
+#include "esp_partition_io.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
@@ -107,31 +108,6 @@ void store_history(const std::string& record) {
     nvs_close(h);
 }
 
-class EspPartitionIo final : public PartitionIo {
-  public:
-    explicit EspPartitionIo(const esp_partition_t* partition) : partition_(partition) {}
-
-    std::uint64_t size() const override {
-        return partition_->size;
-    }
-    bool erase(std::uint64_t offset, std::uint64_t len, std::string& error) override {
-        const esp_err_t err = esp_partition_erase_range(partition_, offset, len);
-        if (err != ESP_OK)
-            error = std::string("esp_partition_erase_range: ") + esp_err_to_name(err);
-        return err == ESP_OK;
-    }
-    bool write(std::uint64_t offset, const std::uint8_t* data, std::size_t len,
-               std::string& error) override {
-        const esp_err_t err = esp_partition_write(partition_, offset, data, len);
-        if (err != ESP_OK)
-            error = std::string("esp_partition_write: ") + esp_err_to_name(err);
-        return err == ESP_OK;
-    }
-
-  private:
-    const esp_partition_t* partition_;
-};
-
 const esp_partition_t* storage_partition() {
     return esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY,
                                     kPartitionLabel);
@@ -208,7 +184,7 @@ ApplyResult fetch_assets(const esp_partition_t* partition, std::uint8_t* buf,
     const ProgressFn progress = [](std::uint64_t done, std::uint64_t total) {
         s_percent.store(static_cast<int>(done * 100 / total));
     };
-    EspPartitionIo io(partition);
+    helix::esp::EspPartitionIo io(partition);
     HeaderLastWriter writer(io, kSectorBytes);
     helix::esp::EspHttpSource source;
     std::string error;

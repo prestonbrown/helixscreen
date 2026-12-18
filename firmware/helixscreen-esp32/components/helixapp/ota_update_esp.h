@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// Over-the-air update of the app image into the inactive A/B slot
-// (prestonbrown/helixscreen#2221). The decisions live in include/system/ota_update.h; this is
-// the board's side: the plain-HTTP fetches, the esp_ota_* slot, the worker thread and the
-// restart. The image is checked against the signed channel manifest before the slot can boot.
+// Over-the-air update (prestonbrown/helixscreen#2221). The app runs from the board's only app
+// slot, so it cannot write the new image itself: it checks the signed channel manifest, and when
+// a newer release is served it leaves an install request for the recovery app
+// (components/recovery_handoff) and restarts into it. Recovery downloads, verifies and installs
+// the release, then starts it. The decisions live in include/system/ota_update.h.
 
 #ifdef __cplusplus
 extern "C" {
@@ -22,6 +23,10 @@ void ota_update_request(int channel_index);
 /// it reads the print lifecycle.
 void ota_update_poll(void);
 
+/// Reports, once, an update the recovery app gave back without installing it
+/// (recovery::unserved_request()) and clears recovery's note. Call before the request is cleared;
+/// the notice shows at the next ota_update_poll().
+void ota_update_take_unserved(void);
 /// Set by the display glue: told true when an update screen comes up (flash is about to be
 /// written) and false when it ends, so the panel can hold steady while the cache is off.
 void ota_update_set_screen_hook(void (*hook)(bool update_screen_up));

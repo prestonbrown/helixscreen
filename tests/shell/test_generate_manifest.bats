@@ -141,16 +141,17 @@ setup() {
     [ "$status" -ne 0 ]
 }
 
-@test "the ESP32 app and storage images are listed inside esp32-ktouch" {
+@test "the ESP32 app, main and storage images are listed inside esp32-ktouch" {
     make_zip esp32 "$TEST_DIR/helixscreen-esp32-ktouch-v0.9.5.zip"
     printf 'app image' > "$TEST_DIR/helixscreen-esp32-ktouch-app-v0.9.5.bin"
+    printf 'main image.' > "$TEST_DIR/helixscreen-esp32-ktouch-main-v0.9.5.bin"
     printf 'storage image!' > "$TEST_DIR/helixscreen-esp32-ktouch-storage-v0.9.5.bin"
     # Another version's images are never listed under this one.
     printf 'old' > "$TEST_DIR/helixscreen-esp32-ktouch-app-v0.9.4.bin"
     run_manifest "$TEST_DIR"
 
     local part f
-    for part in app storage; do
+    for part in app main storage; do
         f="$TEST_DIR/helixscreen-esp32-ktouch-${part}-v0.9.5.bin"
         run jq -r --arg p "$part" '.assets["esp32-ktouch"][$p].url' "$TEST_DIR/manifest.json"
         [ "$output" = "https://releases.helixscreen.org/dev/$(basename "$f")" ] || fail "$part url: $output"
