@@ -546,19 +546,20 @@ struct TouchFixture : RemoteScreenFixture {
             status = r.status;
         });
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-        while (status.load() == 0 && std::chrono::steady_clock::now() < deadline) {
-            helix::ui::UpdateQueue::instance().drain();
-            // An idle tick can run after the HTTP update but before the next
-            // indev sample. A transport must not wake the display ahead of its gate.
+        // An idle tick can land between the HTTP update and the indev read, and the
+        // display must not be woken by the transport ahead of the pointer's own gate.
+        auto idle_tick = [] {
             if (auto* dm = DisplayManager::instance()) {
                 dm->check_display_sleep();
             }
+        };
+        while (status.load() == 0 && std::chrono::steady_clock::now() < deadline) {
+            helix::ui::UpdateQueue::instance().drain();
+            idle_tick();
             for (lv_indev_t* i = lv_indev_get_next(nullptr); i; i = lv_indev_get_next(i)) {
                 lv_indev_read(i);
             }
-            if (auto* dm = DisplayManager::instance()) {
-                dm->check_display_sleep();
-            }
+            idle_tick();
             lv_tick_inc(5);
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
@@ -572,20 +573,21 @@ struct TouchFixture : RemoteScreenFixture {
 
 std::atomic<int> g_clicks{0};
 
+/// TouchFixture with its own DisplayManager published as the active one, so a touch
+/// can find the display idle. Restores the previous manager and an awake state.
 struct WakeTouchFixture : TouchFixture {
-    DisplayManager* previous = DisplayManager::instance();
     DisplayManager display;
+    ActiveDisplayManagerScope active{&display};
 
     WakeTouchFixture() {
-        DisplayManagerTestAccess::set_active_instance(&display);
         display.set_dim_timeout(600);
     }
     ~WakeTouchFixture() override {
         DisplayManagerTestAccess::set_display_sleeping(display, false);
         DisplayManagerTestAccess::set_display_dimmed(display, false);
-        DisplayManagerTestAccess::set_active_instance(previous);
     }
 
+    /// The display idle: dimmed, or asleep, with the last input long past.
     void go_idle(bool dimmed) {
         lv_display_trigger_activity(nullptr);
         lv_tick_inc(5000);
@@ -595,8 +597,9 @@ struct WakeTouchFixture : TouchFixture {
         REQUIRE((display.is_display_sleeping() || display.is_display_dimmed()));
     }
 
+    /// Past the latch's chatter window with the pointer read once released, so the
+    /// next press is an ordinary touch.
     void settle_release() {
-        // Let the same debounce window as the physical touchscreen elapse.
         lv_tick_inc(WakeTouchLatch::kRearmMs + 1);
         for (lv_indev_t* i = lv_indev_get_next(nullptr); i; i = lv_indev_get_next(i)) {
             lv_indev_read(i);
@@ -618,41 +621,40 @@ TEST_CASE_METHOD(WakeTouchFixture, "remote wake gesture never reaches the button
     const bool dimmed = GENERATE(false, true);
     const bool held = GENERATE(false, true);
     CAPTURE(dimmed, held);
+
     lv_obj_t* btn = lv_button_create(lv_screen_active());
     lv_obj_set_pos(btn, 100, 100);
     lv_obj_set_size(btn, 80, 60);
     lv_obj_update_layout(btn);
-    int pressed = 0, clicked = 0, long_pressed = 0;
-    lv_obj_add_event_cb(
-        btn, [](lv_event_t* e) { ++*static_cast<int*>(lv_event_get_user_data(e)); },
-        LV_EVENT_PRESSED, &pressed);
-    lv_obj_add_event_cb(
-        btn, [](lv_event_t* e) { ++*static_cast<int*>(lv_event_get_user_data(e)); },
-        LV_EVENT_CLICKED, &clicked);
-    lv_obj_add_event_cb(
-        btn, [](lv_event_t* e) { ++*static_cast<int*>(lv_event_get_user_data(e)); },
-        LV_EVENT_LONG_PRESSED, &long_pressed);
+    static int pressed, clicked, long_pressed;
+    pressed = clicked = long_pressed = 0;
+    lv_obj_add_event_cb(btn, [](lv_event_t*) { ++pressed; }, LV_EVENT_PRESSED, nullptr);
+    lv_obj_add_event_cb(btn, [](lv_event_t*) { ++clicked; }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(btn, [](lv_event_t*) { ++long_pressed; }, LV_EVENT_LONG_PRESSED, nullptr);
+
     go_idle(dimmed);
 
-    REQUIRE(touch("down", 140, 130) == 204);
+    CHECK(touch("down", 140, 130) == 204);
     CHECK_FALSE(display.is_display_sleeping());
     CHECK_FALSE(display.is_display_dimmed());
     CHECK(pressed == 0);
+
     if (held) {
-        // Holding past the debounce window cannot turn the same wake into a press.
         lv_tick_inc(1000);
-        REQUIRE(touch("move", 145, 135) == 204);
+        CHECK(touch("move", 145, 135) == 204);
     }
-    REQUIRE(touch("up", 145, 135) == 204);
+    CHECK(touch("up", 145, 135) == 204);
     CHECK(pressed == 0);
     CHECK(clicked == 0);
     CHECK(long_pressed == 0);
 
+    // The next touch, once the finger has been up past the chatter window, is ordinary.
     settle_release();
-    REQUIRE(touch("down", 140, 130) == 204);
-    REQUIRE(touch("up", 140, 130) == 204);
+    CHECK(touch("down", 140, 130) == 204);
+    CHECK(touch("up", 140, 130) == 204);
     CHECK(pressed == 1);
     CHECK(clicked == 1);
+
     lv_obj_delete(btn);
 }
 
