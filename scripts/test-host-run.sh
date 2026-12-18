@@ -418,7 +418,7 @@ if [ -f $MANIFEST ]; then
     # ssh user's, which writes there through sudo or not at all.
     stale=\$(mktemp "${TMPDIR:-/tmp}/helix-mirror-stale.XXXXXX")
     trap 'rm -f "\$stale"' EXIT
-    comm -z -23 <(sort -z $MANIFEST) <(sort -z $MANIFEST.new) > "\$stale"
+    LC_ALL=C comm -z -23 <(LC_ALL=C sort -z $MANIFEST) <(LC_ALL=C sort -z $MANIFEST.new) > "\$stale"
     sudo -n xargs -0 -r rm -f -- < "\$stale" || true
     while IFS= read -r -d '' p; do
         case \$p in */*) ;; *) continue ;; esac
