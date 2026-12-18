@@ -636,6 +636,13 @@ TEST_CASE("Recovery plan: a power cycle during the weak-supply wait starts the a
     // Past the retries, a power-on with no wait running is a start that failed.
     f.doing = Doing::StartingApp;
     CHECK(plan(f).action == Action::Reinstall);
+
+    // A supply that browns out even while recovery idles dim waits again; it is no remedy.
+    f.doing = Doing::WaitingToStart;
+    f.reset = ResetCause::Brownout;
+    const Plan again = plan(f);
+    CHECK(again.action == Action::PowerTooWeak);
+    CHECK(again.retry_start);
 }
 
 TEST_CASE("Recovery plan: a cut start is not retried when NVS will not store the count",

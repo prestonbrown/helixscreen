@@ -85,9 +85,10 @@ Plan plan(const BootFacts& facts) {
             retry = power_cut && facts.unconfirmed < kUnconfirmedRetries;
             break;
         // The wait ran out, or the power was cycled during it (the notice asks for a stronger
-        // supply): the remedy gets one more start, not a reinstall.
+        // supply): the remedy gets one more start, not a reinstall. A brownout while recovery
+        // idles dim is the same supply.
         case Doing::WaitingToStart:
-            retry = facts.retry_granted || power_cut;
+            retry = facts.retry_granted || facts.reset == ResetCause::PowerOn;
             break;
         // A power cycle while the rollback ran: a stronger supply gets the update's start.
         case Doing::RollingBack:
