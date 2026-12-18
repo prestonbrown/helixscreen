@@ -706,10 +706,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'ベルトAがかなり低く鳴っています。調整する前に、両方のベルトを同じ位置でもう一度はじいて確認してください'
   Belt B: 'ベルト B'
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'ベルトBがかなり低く鳴っています。調整する前に、両方のベルトを同じ位置でもう一度はじいて確認してください'
-  Belt Tension: ベルトテンション
+  Belt Balance: 'ベルトバランス'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'ベルトバランスには CoreXY プリンターが必要です。このプリンターは{}です。'
   Belt Tension Check: ベルトテンション確認
-  Belt Tension needs a CoreXY printer. This one is {}.: 'ベルトテンションには CoreXY プリンターが必要です。このプリンターは{}です。'
-  Belt compare: 'ベルト比較'
+  Belt balance: 'ベルトバランス'
   Belt tension: "ベルトテンション"
   Belt tension and cutter calibration: "ベルトテンションとカッターのキャリブレーション"
   Belt tensioning completed: "ベルトの張り調整が完了しました"
@@ -1264,9 +1264,10 @@ translations:
   Compare: '比較'
   Compare belt paths with a resonance sweep: "共振スイープでベルトパスを比較"
   Compare belts: ベルトを比較
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'ベルトバランスツールでベルトを比較するか、マニュアルの方法で張力を測定します。'
   Compare your belt paths: ベルト経路を比較
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : 'CoreXYプリンターの2本のベルト経路を加速度センサーで比較し、張力を揃えられるようにします。ベルトテンション画面で実行できます。'
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'CoreXYプリンターの2本のベルト経路を加速度センサーで比較し、張力を揃えられるようにします。ベルトバランス画面で実行できます。'
   Compensation: '補正'
   Compensation off: '補正オフ'
   Compensation on: '補正オン'
@@ -3340,7 +3341,6 @@ translations:
   Measure pressure advance: Pressure Advanceを測定
   Measure pressure advance automatically: 'Pressure Advance を自動で測定します'
   Measure resonances: 共振を測定
-  Measure the tension with the Belt Tension tool, or as your manual shows.: "ベルトテンションツールまたはマニュアルの方法で測定します。"
   Measure this zone first: "まずこのゾーンを測定"
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : ベッドから高さを測ってください。膨らみもすき間もないきれいな角が正しいKです。各行は高さの範囲と、その印刷中にプリンターが報告したKです。

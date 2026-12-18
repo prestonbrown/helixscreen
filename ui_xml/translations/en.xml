@@ -668,10 +668,10 @@
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" en="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything"/>
   <translation tag="Belt B" en="Belt B"/>
   <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" en="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything"/>
-  <translation tag="Belt Tension" en="Belt Tension"/>
+  <translation tag="Belt Balance" en="Belt Balance"/>
+  <translation tag="Belt Balance needs a CoreXY printer. This one is {}." en="Belt Balance needs a CoreXY printer. This one is {}."/>
   <translation tag="Belt Tension Check" en="Belt Tension Check"/>
-  <translation tag="Belt Tension needs a CoreXY printer. This one is {}." en="Belt Tension needs a CoreXY printer. This one is {}."/>
-  <translation tag="Belt compare" en="Belt compare"/>
+  <translation tag="Belt balance" en="Belt balance"/>
   <translation tag="Belt tension" en="Belt tension"/>
   <translation tag="Belt tension and cutter calibration" en="Belt tension and cutter calibration"/>
   <translation tag="Belt tensioning completed" en="Belt tensioning completed"/>
@@ -1209,8 +1209,9 @@
   <translation tag="Compare" en="Compare"/>
   <translation tag="Compare belt paths with a resonance sweep" en="Compare belt paths with a resonance sweep"/>
   <translation tag="Compare belts" en="Compare belts"/>
+  <translation tag="Compare the belts with the Belt Balance tool, or measure the tension as your manual shows." en="Compare the belts with the Belt Balance tool, or measure the tension as your manual shows."/>
   <translation tag="Compare your belt paths" en="Compare your belt paths"/>
-  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." en="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen."/>
+  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen." en="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen."/>
   <translation tag="Compensation" en="Compensation"/>
   <translation tag="Compensation off" en="Compensation off"/>
   <translation tag="Compensation on" en="Compensation on"/>
@@ -3201,7 +3202,6 @@
   <translation tag="Measure pressure advance" en="Measure pressure advance"/>
   <translation tag="Measure pressure advance automatically" en="Measure pressure advance automatically"/>
   <translation tag="Measure resonances" en="Measure resonances"/>
-  <translation tag="Measure the tension with the Belt Tension tool, or as your manual shows." en="Measure the tension with the Belt Tension tool, or as your manual shows."/>
   <translation tag="Measure this zone first" en="Measure this zone first"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." en="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed."/>
   <translation tag="Measure your own" en="Measure your own"/>

@@ -2511,7 +2511,7 @@ void BeltTensionPanel::refresh_gate() {
         // Name what the printer is, so the user can tell a wrong machine from
         // a missing detection.
         lv_subject_set_string(&gate_message_subject_,
-                              fmt::format(lv_tr("Belt Tension needs a CoreXY printer. "
+                              fmt::format(lv_tr("Belt Balance needs a CoreXY printer. "
                                                 "This one is {}."),
                                           detected_hw_.kinematics_name)
                                   .c_str());

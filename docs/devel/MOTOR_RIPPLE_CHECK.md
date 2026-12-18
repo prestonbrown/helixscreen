@@ -54,7 +54,7 @@ User guide: `../user/guide/calibration.md` § "Vertical Artifact Check".
 ## Capture and analysis
 
 The stream is klippy's `<chip>/dump_<chip>` endpoint through `BeltStreamClient`, the
-same path Belt Tension's live preview uses, so HelixScreen must run on the printer's own
+same path Belt Balance's live preview uses, so HelixScreen must run on the printer's own
 computer. Each capture runs from the sample count when its script is sent to the count
 when its reply arrives. A capture with dropped samples (any batch with errors or
 overflows) or almost no samples is retried once; a second failure fails the run.

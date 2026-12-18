@@ -706,10 +706,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 벨트 A 측정값이 훨씬 낮습니다. 나사를 돌리기 전에 양쪽 벨트의 같은 위치를 다시 튕겨 확인하세요
   Belt B: 벨트 B
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 벨트 B 측정값이 훨씬 낮습니다. 나사를 돌리기 전에 양쪽 벨트의 같은 위치를 다시 튕겨 확인하세요
-  Belt Tension: 벨트 장력
+  Belt Balance: '벨트 균형'
+  Belt Balance needs a CoreXY printer. This one is {}.: '벨트 균형 측정은 CoreXY 프린터가 필요합니다. 현재 프린터는 {}입니다.'
   Belt Tension Check: 벨트 장력 점검
-  Belt Tension needs a CoreXY printer. This one is {}.: 벨트 장력 측정은 CoreXY 프린터가 필요합니다. 현재 프린터는 {}입니다.
-  Belt compare: 벨트 비교
+  Belt balance: '벨트 균형'
   Belt tension: 벨트 장력
   Belt tension and cutter calibration: 벨트 장력 및 커터 보정
   Belt tensioning completed: 벨트 장력 조절 완료
@@ -1263,9 +1263,10 @@ translations:
   Compare: '비교'
   Compare belt paths with a resonance sweep: '공진 스윕으로 벨트 경로 비교'
   Compare belts: '벨트 비교'
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: '벨트 균형 도구로 벨트를 비교하거나 설명서의 안내에 따라 장력을 측정하세요.'
   Compare your belt paths: '벨트 경로 비교'
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : '가속도계로 CoreXY 프린터의 두 벨트 경로를 비교하여 장력을 균일하게 맞출 수 있습니다. 벨트 장력 화면에서 실행하세요.'
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : '가속도계로 CoreXY 프린터의 두 벨트 경로를 비교하여 장력을 균일하게 맞출 수 있습니다. 벨트 균형 화면에서 실행하세요.'
   Compensation: '보정'
   Compensation off: '보정 끔'
   Compensation on: '보정 켬'
@@ -3312,7 +3313,6 @@ translations:
   Measure pressure advance: '압력 선행(Pressure Advance) 측정'
   Measure pressure advance automatically: '압력 선행(Pressure Advance) 자동 측정'
   Measure resonances: '공진 측정'
-  Measure the tension with the Belt Tension tool, or as your manual shows.: '벨트 장력 도구 또는 설명서의 안내에 따라 장력을 측정하세요.'
   Measure this zone first: '이 영역을 먼저 측정하세요'
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : '플레이트에서 위쪽으로 높이를 측정하세요. 부풀어 오르거나 벌어짐 없이 모서리가 날카로운 지점이 적정 K 값입니다. 각 행은 높이 범위와 출력 중 프린터가 보고한 K 값입니다.'

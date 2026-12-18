@@ -107,7 +107,7 @@
         extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_border_width="0"
         style_pad_all="0" style_pad_gap="0" style_bg_opa="255" style_bg_color="#card_bg" scrollable="false"
         flex_flow="column">
-    <header_bar name="overlay_header" title="Belt Tension">
+    <header_bar name="overlay_header" title="Belt Balance">
       <header_bar-actions>
         <header_action name="btn_belt_names" text="Which belt is which?" callback="belt_tension_names_cb">
           <bind_flag_if_not_eq subject="belt_tension_state" flag="hidden" ref_value="0"/>

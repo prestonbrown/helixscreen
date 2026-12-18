@@ -713,10 +713,10 @@
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ru="Ремень A звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать"/>
   <translation tag="Belt B" ru="Ремень B"/>
   <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ru="Ремень B звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать"/>
-  <translation tag="Belt Tension" ru="Натяжение ремня"/>
+  <translation tag="Belt Balance" ru="Баланс ремней"/>
+  <translation tag="Belt Balance needs a CoreXY printer. This one is {}." ru="Для баланса ремней нужен принтер CoreXY. Этот принтер: {}."/>
   <translation tag="Belt Tension Check" ru="Проверка натяжения ремня"/>
-  <translation tag="Belt Tension needs a CoreXY printer. This one is {}." ru="Для натяжения ремня нужен принтер CoreXY. Этот принтер: {}."/>
-  <translation tag="Belt compare" ru="Сравнение ремней"/>
+  <translation tag="Belt balance" ru="Баланс ремней"/>
   <translation tag="Belt tension" ru="Натяжение ремня"/>
   <translation tag="Belt tension and cutter calibration" ru="Натяжение ремней и калибровка резака"/>
   <translation tag="Belt tensioning completed" ru="Натяжение ремней завершено"/>
@@ -1254,8 +1254,9 @@
   <translation tag="Compare" ru="Сравнить"/>
   <translation tag="Compare belt paths with a resonance sweep" ru="Сравнение путей ремней резонансным свипом"/>
   <translation tag="Compare belts" ru="Сравнить ремни"/>
+  <translation tag="Compare the belts with the Belt Balance tool, or measure the tension as your manual shows." ru="Сравните ремни инструментом «Баланс ремней» или измерьте натяжение по руководству."/>
   <translation tag="Compare your belt paths" ru="Сравните пути ремней"/>
-  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." ru="Сравнивает два контура ремней принтера CoreXY с помощью акселерометра, чтобы выровнять их натяжение. Запускается на экране «Натяжение ремня»."/>
+  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen." ru="Сравнивает два контура ремней принтера CoreXY с помощью акселерометра, чтобы выровнять их натяжение. Запускается на экране «Баланс ремней»."/>
   <translation tag="Compensation" ru="Компенсация"/>
   <translation tag="Compensation off" ru="Компенсация выключена"/>
   <translation tag="Compensation on" ru="Компенсация включена"/>
@@ -3252,7 +3253,6 @@
   <translation tag="Measure pressure advance" ru="Измерить Pressure Advance"/>
   <translation tag="Measure pressure advance automatically" ru="Автоматически измеряет Pressure Advance"/>
   <translation tag="Measure resonances" ru="Измерить резонансы"/>
-  <translation tag="Measure the tension with the Belt Tension tool, or as your manual shows." ru="Измерьте натяжение инструментом «Натяжение ремня» или по руководству."/>
   <translation tag="Measure this zone first" ru="Сначала измерьте эту зону"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." ru="Отсчитывайте высоту от стола. Острые углы без наплывов и пропусков означают верный K. Каждая строка - диапазон высот и K, который принтер сообщал во время его печати."/>
   <translation tag="Measure your own" ru="Измерить свой"/>

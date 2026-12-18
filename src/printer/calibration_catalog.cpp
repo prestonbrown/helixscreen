@@ -47,7 +47,7 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
      false, true, true, false, kPrereqBedClear | kPrereqAccelerometer},
     {StepKind::PressureAdvance, "pressure_advance", TR_NOOP("Pressure advance"), Tier::Optional, 10,
      true, false, true, false, kPrereqBedClear | kPrereqBuildPlate | kPrereqFilamentLoaded},
-    {StepKind::BeltCompare, "belt_compare", TR_NOOP("Belt compare"), Tier::Optional, 5,
+    {StepKind::BeltCompare, "belt_compare", TR_NOOP("Belt balance"), Tier::Optional, 5,
      false, true, true, false, kPrereqBedClear | kPrereqAccelerometer},
     {StepKind::BedScrews, "bed_screws", TR_NOOP("Bed screws"), Tier::Optional, 5,
      false, false, true, true, kPrereqBedClear},

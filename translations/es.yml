@@ -706,10 +706,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'La correa A suena mucho más grave. Vuelve a pulsar ambas correas en el mismo punto para confirmarlo antes de ajustar nada'
   Belt B: 'Correa B'
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'La correa B suena mucho más grave. Vuelve a pulsar ambas correas en el mismo punto para confirmarlo antes de ajustar nada'
-  Belt Tension: Tensión de correa
+  Belt Balance: 'Equilibrio de correas'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'El equilibrio de correas necesita una impresora CoreXY. Esta es {}.'
   Belt Tension Check: Verificación de tensión de correa
-  Belt Tension needs a CoreXY printer. This one is {}.: 'La tensión de correa necesita una impresora CoreXY. Esta es {}.'
-  Belt compare: 'Comparar correas'
+  Belt balance: 'Equilibrio de correas'
   Belt tension: "Tensión de correa"
   Belt tension and cutter calibration: "Tensión de correas y calibración del cortador"
   Belt tensioning completed: "Tensado de correas completado"
@@ -1264,9 +1264,10 @@ translations:
   Compare: 'Comparar'
   Compare belt paths with a resonance sweep: "Compara las rutas de correa con un barrido de resonancia"
   Compare belts: Comparar correas
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'Compara las correas con la herramienta Equilibrio de correas o mide la tensión según el manual.'
   Compare your belt paths: Compara las rutas de tus correas
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : 'Compara los dos recorridos de correa de una impresora CoreXY con el acelerómetro, para igualar su tensión. Ejecútalo en la pantalla Tensión de correa.'
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'Compara los dos recorridos de correa de una impresora CoreXY con el acelerómetro, para igualar su tensión. Ejecútalo en la pantalla Equilibrio de correas.'
   Compensation: 'Compensación'
   Compensation off: 'Compensación desactivada'
   Compensation on: 'Compensación activada'
@@ -3340,7 +3341,6 @@ translations:
   Measure pressure advance: Medir pressure advance
   Measure pressure advance automatically: 'Mide el Pressure Advance automáticamente'
   Measure resonances: Medir resonancias
-  Measure the tension with the Belt Tension tool, or as your manual shows.: "Mide la tensión con la herramienta Tensión de correa o según el manual."
   Measure this zone first: "Mide primero esta zona"
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Mide desde la cama. Esquinas nítidas sin abultamiento ni huecos indican el K correcto. Cada fila es un rango de altura y el K que informó la impresora mientras se imprimía.
