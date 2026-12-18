@@ -1441,14 +1441,16 @@ use_local_tarball() {
 
     local dest
     dest=$(_archive_tmp_path)
-    if [ "$src" != "$dest" ]; then
-        # A symlink resolves relative to its own directory, so one made in TMP_DIR
-        # to a relative $src would dangle. Resolve first; an empty answer keeps
-        # $src as written.
-        local abs_src
-        abs_src=$(host_canonical_path "$src" 2>/dev/null) || abs_src=""
-        [ -n "$abs_src" ] || abs_src="$src"
-
+    # A symlink resolves relative to its own directory, so one made in TMP_DIR
+    # to a relative $src would dangle. Resolve first; an empty answer keeps
+    # $src as written.
+    local abs_src abs_dest
+    abs_src=$(host_canonical_path "$src" 2>/dev/null) || abs_src=""
+    [ -n "$abs_src" ] || abs_src="$src"
+    abs_dest=$(host_canonical_path "$dest" 2>/dev/null) || abs_dest=""
+    # The archive may already be the staging file under another spelling;
+    # clearing $dest then would delete the user's only copy.
+    if [ "$abs_src" != "$abs_dest" ]; then
         # `|| true` on each attempt: under set -e a failed ln or cp must reach the
         # readable check below, which is what decides.
         rm -f "$dest"

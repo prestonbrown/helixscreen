@@ -79,3 +79,13 @@ staged() {
     use_local_tarball "$WORK/pkg.zip" >/dev/null
     [ "$(cat "$(staged)")" = "payload" ]
 }
+
+@test "an archive that already is the staging file, spelled differently, is kept" {
+    mkdir -p "$TMP_DIR"
+    printf 'payload' > "$(staged)"
+    cd "$TMP_DIR"
+    run use_local_tarball "./helixscreen.zip"
+    [ "$status" -eq 0 ]
+    [ -f "$(staged)" ]
+    [ "$(cat "$(staged)")" = "payload" ]
+}
