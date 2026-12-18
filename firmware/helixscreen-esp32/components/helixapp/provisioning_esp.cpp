@@ -227,9 +227,9 @@ void drop_hint_now() {
 }
 
 void show_hint_now() {
-    // A portal that closed after this was queued queues its hide after it too,
-    // but one that closed first must not get its hint back.
-    if (!s_portal_running.load()) {
+    // A show queued before the portal ended, or before the Settings button asked
+    // it to, runs after that; it must not build a hint over a portal that is gone.
+    if (!helix::esp::hint_may_show(s_portal_running.load(), s_dismiss_requested.load())) {
         return;
     }
     drop_hint_now();
@@ -741,11 +741,9 @@ bool provisioning_run_portal() {
     esp_wifi_set_mode(WIFI_MODE_STA);
 
     bool joined = s_join_succeeded.load() || wifi->is_connected();
-    if (joined || portal_expired) {
-        // The Settings button already closed the hint; a join or the expiry has
-        // nobody else to hide it, and leaving it up would outlive the AP it points at.
-        hide_instructions_modal();
-    }
+    // Every exit hides the hint: the Settings button closed its own dialog, but a
+    // re-show already queued behind it may have built another.
+    hide_instructions_modal();
     ESP_LOGI(TAG, "portal: closed (%s)", joined ? "joined" : "dismissed");
     return joined;
 }

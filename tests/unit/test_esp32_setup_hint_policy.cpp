@@ -39,3 +39,11 @@ TEST_CASE("with no saved network the portal outlasts its time cap", "[esp32][set
 TEST_CASE("with a saved network the portal closes at its time cap", "[esp32][setup_hint]") {
     CHECK(helix::esp::on_portal_cap(true) == helix::esp::PortalCapAction::Close);
 }
+
+TEST_CASE("a hint is built only while the portal runs and nobody asked it to end",
+          "[esp32][setup_hint]") {
+    CHECK(helix::esp::hint_may_show(true, false));
+    // A re-show queued just before "Use Settings Instead" runs after the button.
+    CHECK_FALSE(helix::esp::hint_may_show(true, true));
+    CHECK_FALSE(helix::esp::hint_may_show(false, false));
+}

@@ -21,6 +21,13 @@ enum class SetupHintAction {
     Nothing,   ///< The portal already closed; the hint has nothing to point at.
 };
 
+/// Whether a hint may be built now. @p portal_running: the portal's loop has not exited.
+/// @p portal_ending: the Settings button asked it to end, and the loop has yet to notice.
+/// A show queued before either must not outlive the portal it points at.
+inline bool hint_may_show(bool portal_running, bool portal_ending) {
+    return portal_running && !portal_ending;
+}
+
 /// Only the hint's own button ends the portal. Any other close leaves the portal
 /// running, and the hint comes back for as long as it does: a stray tap on a
 /// fresh install must not take away the only setup path it shows.
