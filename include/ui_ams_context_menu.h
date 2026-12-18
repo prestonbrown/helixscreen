@@ -82,6 +82,7 @@ class AmsContextMenu : public ContextMenu {
         CLEAR_SPOOL,      ///< Clear assigned spool from empty slot
         SPOOLMAN,         ///< Assign Spoolman spool
         SCAN_QR,          ///< Scan QR code to assign spool
+        SCAN_TAG,         ///< The next spool tag read goes to this slot
         PURGE,            ///< Purge the current filament through the nozzle
         TOGGLE_BYPASS,    ///< Engage or disengage bypass (external spool only)
         MOUNT,            ///< Mount the tool this slot feeds
@@ -310,6 +311,7 @@ class AmsContextMenu : public ContextMenu {
     void handle_bypass_toggle();
     void handle_spoolman();
     void handle_scan_qr();
+    void handle_scan_tag();
 
     /// The word this menu spells a position with. The backend the menu was
     /// shown for owns the answer; with none, the active printer's does.
@@ -457,6 +459,7 @@ class AmsContextMenu : public ContextMenu {
     static void on_bypass_toggle_cb(lv_event_t* e);
     static void on_spoolman_cb(lv_event_t* e);
     static void on_scan_qr_cb(lv_event_t* e);
+    static void on_scan_tag_cb(lv_event_t* e);
 };
 
 class AmsOperationSidebar;

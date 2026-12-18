@@ -2609,6 +2609,7 @@ translations:
   Hold anywhere to cancel: Przytrzymaj gdziekolwiek, aby anulować
   Hold slicer prints that do not fit: Wstrzymuj wydruki ze slicera, które się nie mieszczą
   Hold the chamber light on after a pause, error or cancel: "Pozostaw oświetlenie komory włączone po pauzie, błędzie lub anulowaniu"
+  Hold the spool's tag to the reader: 'Przyłóż tag szpuli do czytnika'
   Hold to stop: 'Przytrzymaj, aby zatrzymać'
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Przytrzymaj {} dociśnięte do głowicy. Zatrzask je zablokuje i stanie się zamontowanym narzędziem.
   Holding nozzle at {} to purge previous filament.: Dysza trzyma {}, aby wypłukać poprzedni filament.
@@ -4982,6 +4983,7 @@ translations:
   Scan Label: Skanuj etykietę
   Scan QR Code: Skanuj kod QR
   Scan Spool QR Code: Skanuj kod QR szpuli
+  Scan Spool Tag: 'Skanuj tag szpuli'
   Scan and select a Bluetooth printer first: Najpierw wyszukaj i wybierz drukarkę Bluetooth
   Scan for Printers: Szukaj drukarek
   Scan the spool label with your barcode scanner: Zeskanuj etykietę szpuli czytnikiem kodów

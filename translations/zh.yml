@@ -2591,6 +2591,7 @@ translations:
   Hold anywhere to cancel: 长按任意位置取消
   Hold slicer prints that do not fit: '暂缓不适合的切片软件打印'
   Hold the chamber light on after a pause, error or cancel: "暂停、出错或取消后保持腔体灯常亮"
+  Hold the spool's tag to the reader: '请将料盘标签靠近读卡器'
   Hold to stop: 长按停止
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: 将{}完全按在打印头上。锁定装置会锁住它，它将成为已安装的工具。
   Holding nozzle at {} to purge previous filament.: 将喷嘴保持在 {} 以清洗之前的耗材。
@@ -4894,6 +4895,7 @@ translations:
   Scan Label: 扫描标签
   Scan QR Code: 扫描 QR 码
   Scan Spool QR Code: 扫描料盘 QR 码
+  Scan Spool Tag: '扫描料盘标签'
   Scan and select a Bluetooth printer first: 请先扫描并选择蓝牙打印机
   Scan for Printers: 扫描打印机
   Scan the spool label with your barcode scanner: '请用条码扫描器扫描料盘标签'

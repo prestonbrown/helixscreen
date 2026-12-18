@@ -2605,6 +2605,7 @@ translations:
   Hold anywhere to cancel: Houd ergens ingedrukt om te annuleren
   Hold slicer prints that do not fit: Slicerprints die niet passen vasthouden
   Hold the chamber light on after a pause, error or cancel: "Kamerverlichting aan laten na een pauze, fout of annulering"
+  Hold the spool's tag to the reader: 'Houd de tag van de spoel bij de lezer'
   Hold to stop: Ingedrukt houden om te stoppen
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Houd {} volledig op de kop. De vergrendeling klikt erop vast en het wordt de gemonteerde tool.
   Holding nozzle at {} to purge previous filament.: Nozzle wordt op {} gehouden om het vorige filament te purgen.
@@ -4988,6 +4989,7 @@ translations:
   Scan Label: Label scannen
   Scan QR Code: QR-code scannen
   Scan Spool QR Code: QR-code spoel scannen
+  Scan Spool Tag: 'Spoeltag scannen'
   Scan and select a Bluetooth printer first: Scan en kies eerst een Bluetooth-printer
   Scan for Printers: Printers zoeken
   Scan the spool label with your barcode scanner: Scan het spoellabel met je barcodescanner

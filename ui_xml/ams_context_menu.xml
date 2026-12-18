@@ -170,6 +170,13 @@
             <bind_flag_if_eq subject="ams_slot_scan_qr_shown" flag="hidden" ref_value="0"/>
             <event_cb trigger="clicked" callback="ams_context_scan_qr_cb"/>
           </ui_button>
+          <!-- Scan Tag Button (shown when a spool tag reader is attached) -->
+          <ui_button name="btn_scan_tag"
+                     height="#button_height_sm" icon="nfc_variant" text="Scan Spool Tag" variant="ghost"
+                     clickable="true" style_flex_main_place="start">
+            <bind_flag_if_eq subject="spool_tags_available" flag="hidden" ref_value="0"/>
+            <event_cb trigger="clicked" callback="ams_context_scan_tag_cb"/>
+          </ui_button>
           <!-- Edit Spool Button — always opens the spool editor -->
           <ui_button name="btn_edit"
                      height="#button_height_sm" icon="tune" text="Edit Spool" variant="ghost" clickable="true"

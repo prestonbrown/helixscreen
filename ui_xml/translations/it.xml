@@ -2472,6 +2472,7 @@
   <translation tag="Hold anywhere to cancel" it="Tieni premuto ovunque per annullare"/>
   <translation tag="Hold slicer prints that do not fit" it="Trattieni le stampe dello slicer non adatte"/>
   <translation tag="Hold the chamber light on after a pause, error or cancel" it="Tieni accesa la luce della camera dopo una pausa, un errore o un annullamento"/>
+  <translation tag="Hold the spool&apos;s tag to the reader" it="Avvicina il tag della bobina al lettore"/>
   <translation tag="Hold to stop" it="Tieni premuto per fermare"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." it="Tieni {} completamente sulla testina. Il fermo si blocca e diventa lo strumento montato."/>
   <translation tag="Holding nozzle at {} to purge previous filament." it="Mantenimento ugello a {} per spurgare il filamento precedente."/>
@@ -4739,6 +4740,7 @@
   <translation tag="Scan Label" it="Scansiona etichetta"/>
   <translation tag="Scan QR Code" it="Scansiona codice QR"/>
   <translation tag="Scan Spool QR Code" it="Scansiona codice QR bobina"/>
+  <translation tag="Scan Spool Tag" it="Scansiona tag bobina"/>
   <translation tag="Scan and select a Bluetooth printer first" it="Prima scansiona e seleziona una stampante Bluetooth"/>
   <translation tag="Scan for Printers" it="Cerca stampanti"/>
   <translation tag="Scan the spool label with your barcode scanner" it="Scansiona l&apos;etichetta della bobina con lo scanner codici a barre"/>

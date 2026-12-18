@@ -2613,6 +2613,7 @@ translations:
   Hold anywhere to cancel: Maintenez n'importe où pour annuler
   Hold slicer prints that do not fit: 'Retenir les impressions du trancheur qui ne conviennent pas'
   Hold the chamber light on after a pause, error or cancel: "Garder l'éclairage de chambre allumé après une pause, une erreur ou une annulation"
+  Hold the spool's tag to the reader: 'Approchez l''étiquette de la bobine du lecteur'
   Hold to stop: Maintenez pour arrêter
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Maintenez {} bien en place sur la tête. Le verrou se ferme dessus et il devient l'outil monté.
   Holding nozzle at {} to purge previous filament.: Maintien de la buse à {} pour purger le filament précédent.
@@ -4899,6 +4900,7 @@ translations:
   Scan Label: Scanner l'étiquette
   Scan QR Code: Scanner le QR code
   Scan Spool QR Code: Scanner le QR code de la bobine
+  Scan Spool Tag: 'Scanner l''étiquette de bobine'
   Scan and select a Bluetooth printer first: Scannez et sélectionnez d'abord une imprimante Bluetooth
   Scan for Printers: Rechercher des imprimantes
   Scan the spool label with your barcode scanner: 'Scannez l''étiquette de la bobine avec votre scanner de codes-barres'

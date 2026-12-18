@@ -2472,6 +2472,7 @@
   <translation tag="Hold anywhere to cancel" ko="취소하려면 아무 곳이나 길게 누르세요"/>
   <translation tag="Hold slicer prints that do not fit" ko="크기가 맞지 않는 슬라이서 출력물 보류"/>
   <translation tag="Hold the chamber light on after a pause, error or cancel" ko="일시정지, 오류 또는 취소 후 챔버 조명을 켜 둡니다"/>
+  <translation tag="Hold the spool&apos;s tag to the reader" ko="스풀 태그를 리더기에 대세요"/>
   <translation tag="Hold to stop" ko="길게 눌러 중지"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." ko="{}을(를) 헤드에 완전히 밀착해 잡으세요. 래치가 잠기면서 해당 툴이 장착됩니다."/>
   <translation tag="Holding nozzle at {} to purge previous filament." ko="이전 필라멘트를 퍼지하기 위해 노즐 온도를 {}로 유지하는 중입니다."/>
@@ -4739,6 +4740,7 @@
   <translation tag="Scan Label" ko="라벨 스캔"/>
   <translation tag="Scan QR Code" ko="QR 코드 스캔"/>
   <translation tag="Scan Spool QR Code" ko="스풀 QR 코드 스캔"/>
+  <translation tag="Scan Spool Tag" ko="스풀 태그 스캔"/>
   <translation tag="Scan and select a Bluetooth printer first" ko="먼저 Bluetooth 프린터를 스캔하고 선택하세요"/>
   <translation tag="Scan for Printers" ko="프린터 스캔"/>
   <translation tag="Scan the spool label with your barcode scanner" ko="바코드 스캐너로 스풀 라벨을 스캔하세요"/>

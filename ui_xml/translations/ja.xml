@@ -2472,6 +2472,7 @@
   <translation tag="Hold anywhere to cancel" ja="どこかを長押ししてキャンセル"/>
   <translation tag="Hold slicer prints that do not fit" ja="合わないスライサーの印刷を保留"/>
   <translation tag="Hold the chamber light on after a pause, error or cancel" ja="一時停止、エラー、キャンセルの後もチャンバーライトを点灯したままにする"/>
+  <translation tag="Hold the spool&apos;s tag to the reader" ja="スプールのタグをリーダーにかざしてください"/>
   <translation tag="Hold to stop" ja="長押しで停止"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." ja="{}をヘッドにしっかり押し当ててください。ラッチがロックし、装着中のツールになります。"/>
   <translation tag="Holding nozzle at {} to purge previous filament." ja="前のフィラメントをパージするためノズルを {} に保持しています。"/>
@@ -4739,6 +4740,7 @@
   <translation tag="Scan Label" ja="ラベルをスキャン"/>
   <translation tag="Scan QR Code" ja="QR コードをスキャン"/>
   <translation tag="Scan Spool QR Code" ja="スプール QR コードをスキャン"/>
+  <translation tag="Scan Spool Tag" ja="スプールのタグをスキャン"/>
   <translation tag="Scan and select a Bluetooth printer first" ja="先に Bluetooth プリンターをスキャンして選択してください"/>
   <translation tag="Scan for Printers" ja="プリンターをスキャン"/>
   <translation tag="Scan the spool label with your barcode scanner" ja="バーコードスキャナーでスプールのラベルをスキャンしてください"/>

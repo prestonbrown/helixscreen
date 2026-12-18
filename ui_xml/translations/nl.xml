@@ -2472,6 +2472,7 @@
   <translation tag="Hold anywhere to cancel" nl="Houd ergens ingedrukt om te annuleren"/>
   <translation tag="Hold slicer prints that do not fit" nl="Slicerprints die niet passen vasthouden"/>
   <translation tag="Hold the chamber light on after a pause, error or cancel" nl="Kamerverlichting aan laten na een pauze, fout of annulering"/>
+  <translation tag="Hold the spool&apos;s tag to the reader" nl="Houd de tag van de spoel bij de lezer"/>
   <translation tag="Hold to stop" nl="Ingedrukt houden om te stoppen"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." nl="Houd {} volledig op de kop. De vergrendeling klikt erop vast en het wordt de gemonteerde tool."/>
   <translation tag="Holding nozzle at {} to purge previous filament." nl="Nozzle wordt op {} gehouden om het vorige filament te purgen."/>
@@ -4739,6 +4740,7 @@
   <translation tag="Scan Label" nl="Label scannen"/>
   <translation tag="Scan QR Code" nl="QR-code scannen"/>
   <translation tag="Scan Spool QR Code" nl="QR-code spoel scannen"/>
+  <translation tag="Scan Spool Tag" nl="Spoeltag scannen"/>
   <translation tag="Scan and select a Bluetooth printer first" nl="Scan en kies eerst een Bluetooth-printer"/>
   <translation tag="Scan for Printers" nl="Printers zoeken"/>
   <translation tag="Scan the spool label with your barcode scanner" nl="Scan het spoellabel met je barcodescanner"/>

@@ -2523,6 +2523,7 @@
   <translation tag="Hold anywhere to cancel" ru="Удерживайте в любом месте для отмены"/>
   <translation tag="Hold slicer prints that do not fit" ru="Задерживать печать из слайсера, если файл не подходит"/>
   <translation tag="Hold the chamber light on after a pause, error or cancel" ru="Оставлять подсветку камеры включённой после паузы, ошибки или отмены"/>
+  <translation tag="Hold the spool&apos;s tag to the reader" ru="Поднесите метку катушки к считывателю"/>
   <translation tag="Hold to stop" ru="Удерживайте для остановки"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." ru="Удерживайте {} плотно на головке. Защелка зафиксирует его, и он станет установленным инструментом."/>
   <translation tag="Holding nozzle at {} to purge previous filament." ru="Удержание сопла при {} для очистки от предыдущего филамента."/>
@@ -4802,6 +4803,7 @@
   <translation tag="Scan Label" ru="Сканировать этикетку"/>
   <translation tag="Scan QR Code" ru="Сканировать QR-код"/>
   <translation tag="Scan Spool QR Code" ru="Сканировать QR-код катушки"/>
+  <translation tag="Scan Spool Tag" ru="Сканировать метку катушки"/>
   <translation tag="Scan and select a Bluetooth printer first" ru="Сначала найдите и выберите Bluetooth-принтер"/>
   <translation tag="Scan for Printers" ru="Поиск принтеров"/>
   <translation tag="Scan the spool label with your barcode scanner" ru="Отсканируйте этикетку катушки сканером штрих-кодов"/>

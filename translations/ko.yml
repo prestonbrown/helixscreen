@@ -2577,6 +2577,7 @@ translations:
   Hold anywhere to cancel: '취소하려면 아무 곳이나 길게 누르세요'
   Hold slicer prints that do not fit: '크기가 맞지 않는 슬라이서 출력물 보류'
   Hold the chamber light on after a pause, error or cancel: "일시정지, 오류 또는 취소 후 챔버 조명을 켜 둡니다"
+  Hold the spool's tag to the reader: '스풀 태그를 리더기에 대세요'
   Hold to stop: '길게 눌러 중지'
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: '{}을(를) 헤드에 완전히 밀착해 잡으세요. 래치가 잠기면서 해당 툴이 장착됩니다.'
   Holding nozzle at {} to purge previous filament.: '이전 필라멘트를 퍼지하기 위해 노즐 온도를 {}로 유지하는 중입니다.'
@@ -4866,6 +4867,7 @@ translations:
   Scan Label: '라벨 스캔'
   Scan QR Code: 'QR 코드 스캔'
   Scan Spool QR Code: '스풀 QR 코드 스캔'
+  Scan Spool Tag: '스풀 태그 스캔'
   Scan and select a Bluetooth printer first: '먼저 Bluetooth 프린터를 스캔하고 선택하세요'
   Scan for Printers: '프린터 스캔'
   Scan the spool label with your barcode scanner: '바코드 스캐너로 스풀 라벨을 스캔하세요'

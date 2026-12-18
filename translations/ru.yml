@@ -2591,6 +2591,7 @@ translations:
   Hold anywhere to cancel: Удерживайте в любом месте для отмены
   Hold slicer prints that do not fit: 'Задерживать печать из слайсера, если файл не подходит'
   Hold the chamber light on after a pause, error or cancel: "Оставлять подсветку камеры включённой после паузы, ошибки или отмены"
+  Hold the spool's tag to the reader: 'Поднесите метку катушки к считывателю'
   Hold to stop: Удерживайте для остановки
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Удерживайте {} плотно на головке. Защелка зафиксирует его, и он станет установленным инструментом.
   Holding nozzle at {} to purge previous filament.: Удержание сопла при {} для очистки от предыдущего филамента.
@@ -4894,6 +4895,7 @@ translations:
   Scan Label: Сканировать этикетку
   Scan QR Code: Сканировать QR-код
   Scan Spool QR Code: Сканировать QR-код катушки
+  Scan Spool Tag: 'Сканировать метку катушки'
   Scan and select a Bluetooth printer first: Сначала найдите и выберите Bluetooth-принтер
   Scan for Printers: Поиск принтеров
   Scan the spool label with your barcode scanner: 'Отсканируйте этикетку катушки сканером штрих-кодов'

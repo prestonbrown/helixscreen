@@ -2591,6 +2591,7 @@ translations:
   Hold anywhere to cancel: Segure em qualquer lugar para cancelar
   Hold slicer prints that do not fit: 'Reter impressões do fatiador que não cabem'
   Hold the chamber light on after a pause, error or cancel: "Manter a luz da câmara acesa após uma pausa, erro ou cancelamento"
+  Hold the spool's tag to the reader: 'Aproxime a etiqueta do carretel do leitor'
   Hold to stop: Segure para parar
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Segure {} totalmente no cabeçote. A trava se fecha nela e ela passa a ser a ferramenta montada.
   Holding nozzle at {} to purge previous filament.: Mantendo o bico a {} para purgar o filamento anterior.
@@ -4894,6 +4895,7 @@ translations:
   Scan Label: Escanear Etiqueta
   Scan QR Code: Escanear Código QR
   Scan Spool QR Code: Escanear Código QR da Bobina
+  Scan Spool Tag: 'Ler etiqueta do carretel'
   Scan and select a Bluetooth printer first: Escaneie e selecione uma impressora Bluetooth primeiro
   Scan for Printers: Buscar Impressoras
   Scan the spool label with your barcode scanner: 'Escaneie a etiqueta do carretel com o leitor de código de barras'

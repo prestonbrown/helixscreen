@@ -2581,6 +2581,7 @@ translations:
   Hold anywhere to cancel: Hold anywhere to cancel
   Hold slicer prints that do not fit: Hold slicer prints that do not fit
   Hold the chamber light on after a pause, error or cancel: Hold the chamber light on after a pause, error or cancel
+  Hold the spool's tag to the reader: Hold the spool's tag to the reader
   Hold to stop: Hold to stop
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.
   Holding nozzle at {} to purge previous filament.: Holding nozzle at {} to purge previous filament.
@@ -4869,6 +4870,7 @@ translations:
   Scan Label: Scan Label
   Scan QR Code: Scan QR Code
   Scan Spool QR Code: Scan Spool QR Code
+  Scan Spool Tag: Scan Spool Tag
   Scan and select a Bluetooth printer first: Scan and select a Bluetooth printer first
   Scan for Printers: Scan for Printers
   Scan the spool label with your barcode scanner: Scan the spool label with your barcode scanner
