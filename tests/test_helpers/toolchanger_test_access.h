@@ -119,6 +119,11 @@ class ToolChangerTestAccess {
         return b.feed_last_toast_;
     }
 
+    /// How the backend's toasts and step rows name head @p head.
+    static std::string head_label(const AmsBackendToolChanger& b, int head) {
+        return b.head_label(head);
+    }
+
     /// Forget the last toast, so a case can tell a repeat from no toast at all.
     static void clear_feed_last_toast(AmsBackendToolChanger& b) {
         b.feed_last_toast_.clear();

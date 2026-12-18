@@ -656,8 +656,9 @@ OperationStepModel AmsBackendToolChanger::get_operation_step_model(StepOperation
             if (run_heads.size() < 2 || tool < 0 || static_cast<size_t>(tool) >= run_heads.size()) {
                 return std::string();
             }
-            return fmt::format("{} ({}/{}): ", head_label(run_heads[static_cast<size_t>(tool)]),
-                               tool + 1, run_heads.size());
+            return fmt::format(
+                "{} ({}/{}): ", head_label_locked(run_heads[static_cast<size_t>(tool)]), tool + 1,
+                run_heads.size());
         };
         int index = 0;
         for (const auto& row : helix::mount_feed::bar_rows(load, run_tools)) {
@@ -1628,6 +1629,26 @@ int AmsBackendToolChanger::slot_for_tool_number_locked(int tool_number) const {
     return slot >= 0 ? slot : tool_number;
 }
 
+int AmsBackendToolChanger::lane_own_tool_number(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return own_tool_number_locked(slot_index);
+}
+
+int AmsBackendToolChanger::own_tool_number_locked(int slot_index) const {
+    if (slot_index < 0 || slot_index >= static_cast<int>(tool_names_.size())) {
+        return -1;
+    }
+    const auto& name = tool_names_[static_cast<size_t>(slot_index)];
+    if (const auto configured = configured_tool_numbers_.find(helix::text_io::to_lower(name));
+        configured != configured_tool_numbers_.end()) {
+        return configured->second;
+    }
+    if (const auto first = home_tool_numbers_.find(name); first != home_tool_numbers_.end()) {
+        return first->second;
+    }
+    return -1;
+}
+
 int AmsBackendToolChanger::listed_number_for_slot_locked(int slot_index) const {
     if (slot_index < 0 || slot_index >= static_cast<int>(tool_names_.size()) ||
         listed_tool_numbers_.size() != listed_tool_names_.size()) {
@@ -2592,7 +2613,13 @@ std::string AmsBackendToolChanger::feed_lane_list(const std::vector<int>& heads)
 }
 
 std::string AmsBackendToolChanger::head_label(int head) const {
-    return helix::ui::tool_lane_label(lane_noun(), display_tool_number_style(), head);
+    std::lock_guard<std::mutex> lock(mutex_);
+    return head_label_locked(head);
+}
+
+std::string AmsBackendToolChanger::head_label_locked(int head) const {
+    return helix::ui::tool_lane_label(lane_noun(), display_tool_number_style(), head,
+                                      own_tool_number_locked(head));
 }
 
 void AmsBackendToolChanger::show_feed_toast(const std::string& message, NoticeSeverity severity) {
@@ -3460,17 +3487,7 @@ AmsError AmsBackendToolChanger::reset_tool_mappings() {
         const bool listed = !home_tool_numbers_.empty();
         for (int i = 0; i < tool_count; ++i) {
             const auto& name = tool_names_[static_cast<size_t>(i)];
-            int home = -1;
-            if (!listed) {
-                home = i;
-            } else if (const auto configured =
-                           configured_tool_numbers_.find(helix::text_io::to_lower(name));
-                       configured != configured_tool_numbers_.end()) {
-                home = configured->second;
-            } else if (const auto first = home_tool_numbers_.find(name);
-                       first != home_tool_numbers_.end()) {
-                home = first->second;
-            }
+            const int home = listed ? own_tool_number_locked(i) : i;
             if (home < 0 || (listed && listed_number_for_slot_locked(i) == home)) {
                 continue;
             }
