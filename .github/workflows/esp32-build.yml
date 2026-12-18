@@ -243,6 +243,32 @@ jobs:
             echo "::error::flash_args writes two images at one offset"; exit 1
           fi
 
+      # A branch's flash set, so a bench test flashes exactly what this run built
+      # (`esptool write_flash @flash_args` from inside it), with the ELFs to decode a
+      # backtrace against. A release build ships its zip instead.
+      - name: Collect the flash set
+        if: inputs.release_tag == ''
+        run: |
+          b=firmware/helixscreen-esp32/build
+          out=/tmp/esp32-flash-set
+          mkdir -p "$out"
+          cp "$b/flash_args" "$out/"
+          tail -n +2 "$b/flash_args" | awk "NF { print \$2 }" | while read -r f; do
+            mkdir -p "$out/$(dirname "$f")"
+            cp "$b/$f" "$out/$f"
+          done
+          cp "$b/helixscreen_esp32.elf" firmware/helixscreen-recovery/build/helixscreen_recovery.elf "$out/"
+          ls -lR "$out"
+
+      - name: Upload the flash set
+        if: inputs.release_tag == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: esp32-flash-set
+          path: /tmp/esp32-flash-set
+          if-no-files-found: error
+          retention-days: 3
+
       # The recovery app fills the factory partition the app's flash set writes it to.
       - name: Recovery app size budget gate
         run: |
