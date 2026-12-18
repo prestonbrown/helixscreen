@@ -4012,7 +4012,7 @@ translations:
   Phomemo (Bluetooth): Phomemo (Bluetooth)
   Phomemo M110: Phomemo M110
   Phone: 電話
-  Phone connected. Scan the code again to open the setup page.: ''
+  Phone connected. Scan the code again to open the setup page.: 'スマートフォンが接続されました。もう一度コードをスキャンすると設定ページが開きます。'
   Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there: 電話は上段が 1 2 3、計算機は上段が 7 8 9
   Photo unavailable: '写真を表示できません'
   Pick: 選択
@@ -4897,7 +4897,7 @@ translations:
   Scan and select a Bluetooth printer first: 先に Bluetooth プリンターをスキャンして選択してください
   Scan for Printers: プリンターをスキャン
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
-  : ''
+  : 'スマートフォンのカメラでコードをスキャンして「{}」に接続するか、任意のスマートフォンやパソコンから接続してください。設定ページは自動で開きます。'
   Scan the spool label with your barcode scanner: 'バーコードスキャナーでスプールのラベルをスキャンしてください'
   Scan with your phone to save these values: スマートフォンでスキャンして値を保存
   Scanner: スキャナー
@@ -5033,7 +5033,7 @@ translations:
   Set %s to %s: '%s を %s に設定'
   Set Active: アクティブに設定
   Set PIN: PIN を設定
-  Set Up WiFi: ''
+  Set Up WiFi: 'WiFiを設定'
   Set a drying temperature and a duration, then start again.: 乾燥温度と時間を設定してから、もう一度開始してください。
   Set and watch the bed temperature: ベッド温度の設定と監視
   Set and watch the chamber temperature: チャンバー温度の設定と監視
@@ -6610,7 +6610,7 @@ translations:
   Use Hyperlapse: 'ハイパーラプスを使う'
   Use Measured Color: '測定した色を使用'
   Use New Address: '新しいアドレスを使用'
-  Use Settings Instead: ''
+  Use Settings Instead: '代わりに設定を使う'
   Use This Height: "この高さを使用"
   Use Unload before Eject: '先に「アンロード」してから「排出」してください'
   Use as bypass: "バイパスとして使用"
@@ -7071,7 +7071,7 @@ translations:
   one look at each tower: "各タワーを 1 回確認"
   one restart: 再起動1回
   optional: 任意
-  or open {} in a browser: ''
+  or open {} in a browser: 'またはブラウザで {} を開く'
   or type a macro name: またはマクロ名を入力
   over memory budget: メモリ予算超過
   paper test: '紙テスト'

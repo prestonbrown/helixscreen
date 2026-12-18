@@ -3954,7 +3954,7 @@ translations:
   "Phomemo (Bluetooth)": "Phomemo (Bluetooth)"
   "Phomemo M110": "Phomemo M110"
   "Phone": "Telefon"
-  Phone connected. Scan the code again to open the setup page.: ''
+  Phone connected. Scan the code again to open the setup page.: 'Telefon bağlandı. Kurulum sayfasını açmak için kodu tekrar tarayın.'
   "Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there": "Telefon düzeninde üst sırada 1 2 3, hesap makinesi düzeninde ise 7 8 9 bulunur"
   "Photo unavailable": "Fotoğraf kullanılamıyor"
   "Pick": "Seç"
@@ -4831,7 +4831,7 @@ translations:
   "Scan and select a Bluetooth printer first": "Önce bir Bluetooth yazıcı tarayıp seçin"
   "Scan for Printers": "Yazıcıları Tara"
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
-  : ''
+  : 'Telefonunuzun kamerasıyla kodu tarayarak "{}" ağına katılın ya da herhangi bir telefon veya bilgisayardan katılın. Kurulum sayfası kendiliğinden açılır.'
   "Scan the spool label with your barcode scanner": "Makara etiketini barkod okuyucunuzla tarayın"
   "Scan with your phone to save these values": "Bu değerleri kaydetmek için telefonunuzla tarayın"
   "Scanner": "Tarayıcı"
@@ -4965,7 +4965,7 @@ translations:
   "Set %s to %s": "%s değerini %s olarak ayarla"
   "Set Active": "Etkinleştir"
   "Set PIN": "PIN Belirle"
-  Set Up WiFi: ''
+  Set Up WiFi: 'WiFi Kurulumu'
   "Set a drying temperature and a duration, then start again.": "Bir kurutma sıcaklığı ve süresi belirleyip yeniden başlatın."
   "Set and watch the bed temperature": "Tabla sıcaklığını ayarla ve izle"
   "Set and watch the chamber temperature": "Hazne sıcaklığını ayarla ve izle"
@@ -6502,7 +6502,7 @@ translations:
   "Use Hyperlapse": "Hyperlapse kullan"
   Use Measured Color: 'Ölçülen rengi kullan'
   "Use New Address": "Yeni Adresi Kullan"
-  Use Settings Instead: ''
+  Use Settings Instead: 'Bunun Yerine Ayarları Kullan'
   "Use This Height": "Bu Yüksekliği Kullan"
   "Use Unload before Eject": "Çıkarmadan önce Boşalt'ı kullan"
   "Use as bypass": "Baypas olarak kullan"
@@ -6954,7 +6954,7 @@ translations:
   "one look at each tower": "her kuleye bir kez bakın"
   "one restart": "bir yeniden başlatma"
   "optional": "isteğe bağlı"
-  or open {} in a browser: ''
+  or open {} in a browser: 'veya {} adresini bir tarayıcıda açın'
   "or type a macro name": "veya bir makro adı yazın"
   "over memory budget": "bellek sınırını aşıyor"
   "paper test": "kâğıt testi"

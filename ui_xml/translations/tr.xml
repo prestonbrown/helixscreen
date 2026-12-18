@@ -3867,7 +3867,7 @@
   <translation tag="Phomemo (Bluetooth)" tr="Phomemo (Bluetooth)"/>
   <translation tag="Phomemo M110" tr="Phomemo M110"/>
   <translation tag="Phone" tr="Telefon"/>
-  <translation tag="Phone connected. Scan the code again to open the setup page."/>
+  <translation tag="Phone connected. Scan the code again to open the setup page." tr="Telefon bağlandı. Kurulum sayfasını açmak için kodu tekrar tarayın."/>
   <translation tag="Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there" tr="Telefon düzeninde üst sırada 1 2 3, hesap makinesi düzeninde ise 7 8 9 bulunur"/>
   <translation tag="Photo unavailable" tr="Fotoğraf kullanılamıyor"/>
   <translation tag="Pick" tr="Seç"/>
@@ -4741,7 +4741,7 @@
   <translation tag="Scan Spool QR Code" tr="Makara QR Kodunu Tara"/>
   <translation tag="Scan and select a Bluetooth printer first" tr="Önce bir Bluetooth yazıcı tarayıp seçin"/>
   <translation tag="Scan for Printers" tr="Yazıcıları Tara"/>
-  <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself."/>
+  <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." tr="Telefonunuzun kamerasıyla kodu tarayarak &quot;{}&quot; ağına katılın ya da herhangi bir telefon veya bilgisayardan katılın. Kurulum sayfası kendiliğinden açılır."/>
   <translation tag="Scan the spool label with your barcode scanner" tr="Makara etiketini barkod okuyucunuzla tarayın"/>
   <translation tag="Scan with your phone to save these values" tr="Bu değerleri kaydetmek için telefonunuzla tarayın"/>
   <translation tag="Scanner" tr="Tarayıcı"/>
@@ -4874,7 +4874,7 @@
   <translation tag="Set %s to %s" tr="%s değerini %s olarak ayarla"/>
   <translation tag="Set Active" tr="Etkinleştir"/>
   <translation tag="Set PIN" tr="PIN Belirle"/>
-  <translation tag="Set Up WiFi"/>
+  <translation tag="Set Up WiFi" tr="WiFi Kurulumu"/>
   <translation tag="Set a drying temperature and a duration, then start again." tr="Bir kurutma sıcaklığı ve süresi belirleyip yeniden başlatın."/>
   <translation tag="Set and watch the bed temperature" tr="Tabla sıcaklığını ayarla ve izle"/>
   <translation tag="Set and watch the chamber temperature" tr="Hazne sıcaklığını ayarla ve izle"/>
@@ -6368,7 +6368,7 @@
   <translation tag="Use Measured Color" tr="Ölçülen rengi kullan"/>
   <translation tag="Use New Address" tr="Yeni Adresi Kullan"/>
   <translation tag="Use Scan" tr="Taramayı Kullan"/>
-  <translation tag="Use Settings Instead"/>
+  <translation tag="Use Settings Instead" tr="Bunun Yerine Ayarları Kullan"/>
   <translation tag="Use This Height" tr="Bu Yüksekliği Kullan"/>
   <translation tag="Use Unload before Eject" tr="Çıkarmadan önce Boşalt&apos;ı kullan"/>
   <translation tag="Use as bypass" tr="Baypas olarak kullan"/>
@@ -6827,7 +6827,7 @@
   <translation tag="one look at each tower" tr="her kuleye bir kez bakın"/>
   <translation tag="one restart" tr="bir yeniden başlatma"/>
   <translation tag="optional" tr="isteğe bağlı"/>
-  <translation tag="or open {} in a browser"/>
+  <translation tag="or open {} in a browser" tr="veya {} adresini bir tarayıcıda açın"/>
   <translation tag="or type a macro name" tr="veya bir makro adı yazın"/>
   <translation tag="over memory budget" tr="bellek sınırını aşıyor"/>
   <translation tag="paper test" tr="kâğıt testi"/>

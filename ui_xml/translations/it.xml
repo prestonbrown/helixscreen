@@ -3867,7 +3867,7 @@
   <translation tag="Phomemo (Bluetooth)" it="Phomemo (Bluetooth)"/>
   <translation tag="Phomemo M110" it="Phomemo M110"/>
   <translation tag="Phone" it="Telefono"/>
-  <translation tag="Phone connected. Scan the code again to open the setup page."/>
+  <translation tag="Phone connected. Scan the code again to open the setup page." it="Telefono connesso. Scansiona di nuovo il codice per aprire la pagina di configurazione."/>
   <translation tag="Phone puts 1 2 3 on the top row, calculator puts 7 8 9 there" it="Telefono mette 1 2 3 nella riga in alto, calcolatrice 7 8 9"/>
   <translation tag="Photo unavailable" it="Foto non disponibile"/>
   <translation tag="Pick" it="Scegli"/>
@@ -4741,7 +4741,7 @@
   <translation tag="Scan Spool QR Code" it="Scansiona codice QR bobina"/>
   <translation tag="Scan and select a Bluetooth printer first" it="Prima scansiona e seleziona una stampante Bluetooth"/>
   <translation tag="Scan for Printers" it="Cerca stampanti"/>
-  <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself."/>
+  <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." it="Scansiona il codice con la fotocamera del telefono per collegarti a &quot;{}&quot;, oppure collegati da qualsiasi telefono o computer. La pagina di configurazione si apre da sola."/>
   <translation tag="Scan the spool label with your barcode scanner" it="Scansiona l&apos;etichetta della bobina con lo scanner codici a barre"/>
   <translation tag="Scan with your phone to save these values" it="Scansiona con il telefono per salvare questi valori"/>
   <translation tag="Scanner" it="Scanner"/>
@@ -4874,7 +4874,7 @@
   <translation tag="Set %s to %s" it="Imposta %s su %s"/>
   <translation tag="Set Active" it="Imposta attivo"/>
   <translation tag="Set PIN" it="Imposta PIN"/>
-  <translation tag="Set Up WiFi"/>
+  <translation tag="Set Up WiFi" it="Configura WiFi"/>
   <translation tag="Set a drying temperature and a duration, then start again." it="Imposta una temperatura e una durata di essiccazione, poi avvia di nuovo."/>
   <translation tag="Set and watch the bed temperature" it="Imposta e monitora la temperatura piano"/>
   <translation tag="Set and watch the chamber temperature" it="Imposta e monitora la temperatura camera"/>
@@ -6368,7 +6368,7 @@
   <translation tag="Use Measured Color" it="Usa colore misurato"/>
   <translation tag="Use New Address" it="Usa nuovo indirizzo"/>
   <translation tag="Use Scan" it="Usa scansione"/>
-  <translation tag="Use Settings Instead"/>
+  <translation tag="Use Settings Instead" it="Usa invece Impostazioni"/>
   <translation tag="Use This Height" it="Usa questa altezza"/>
   <translation tag="Use Unload before Eject" it="Usa Scarica prima di Espelli"/>
   <translation tag="Use as bypass" it="Usa come bypass"/>
@@ -6827,7 +6827,7 @@
   <translation tag="one look at each tower" it="uno sguardo a ogni torre"/>
   <translation tag="one restart" it="un riavvio"/>
   <translation tag="optional" it="facoltativo"/>
-  <translation tag="or open {} in a browser"/>
+  <translation tag="or open {} in a browser" it="oppure apri {} in un browser"/>
   <translation tag="or type a macro name" it="oppure digita un nome di macro"/>
   <translation tag="over memory budget" it="oltre il budget di memoria"/>
   <translation tag="paper test" it="test della carta"/>
