@@ -436,7 +436,7 @@
   <translation tag="Allow" it="Consenti"/>
   <translation tag="Allow Home Screen Editing" it="Consenti la modifica della schermata iniziale"/>
   <translation tag="Allow Remote Control" it="Consenti controllo remoto"/>
-  <translation tag="Allow cold load/unload" it="Consenti caricamento/scaricamento a freddo"/>
+  <translation tag="Allow cold load/unload" it="Consenti carico/scarico a freddo"/>
   <translation tag="Allow display to sleep during active prints" it="Consenti sospensione display durante la stampa"/>
   <translation tag="Allwinner" it="Allwinner"/>
   <translation tag="Already connecting — wait a moment and try again" it="Connessione già in corso — attendi un momento e riprova"/>
@@ -448,7 +448,7 @@
   <translation tag="Always show Android navigation bar instead of using gestures" it="Mostra sempre la barra di navigazione Android invece dei gesti"/>
   <translation tag="Amber: the reading disagrees with where the filament should be." it="Ambra: la lettura non corrisponde a dove dovrebbe trovarsi il filamento."/>
   <translation tag="Ambient Transfer" it="Trasferimento ambiente"/>
-  <translation tag="AmsIdentify" it="Identifica AMS"/>
+  <translation tag="AmsIdentify" it="Identificazione AMS"/>
   <translation tag="An API key is 32 characters, each 0-9 or a-f." it="Una chiave API ha 32 caratteri, ciascuno 0-9 o a-f."/>
   <translation tag="An M112 emergency stop from the console, a macro or the slicer shut the printer down." it="Un arresto di emergenza M112 dalla console, da una macro o dallo slicer ha spento la stampante."/>
   <translation tag="An accelerometer was detected on your printer." it="È stato rilevato un accelerometro sulla stampante."/>
@@ -472,7 +472,7 @@
   <translation tag="Analyzing data..." it="Analisi dei dati..."/>
   <translation tag="Analyzing data... {}s" it="Analisi dei dati... {}s"/>
   <translation tag="Analyzing the {} axis" it="Analisi dell&apos;asse {}"/>
-  <translation tag="Android logcat" it="Android logcat"/>
+  <translation tag="Android logcat" it="Logcat Android"/>
   <translation tag="Animated light effects configured on the printer. Turn them on and off from the LED controls." it="Effetti di luce animati configurati sulla stampante. Attivali e disattivali dai controlli LED."/>
   <translation tag="Animations" it="Animazioni"/>
   <translation tag="Anonymous data to help improve HelixScreen" it="Dati anonimi per migliorare HelixScreen"/>
@@ -729,7 +729,7 @@
   <translation tag="Brand and material come from Spoolman" it="Marca e materiale provengono da Spoolman"/>
   <translation tag="Brightness" it="Luminosità"/>
   <translation tag="Brightness level when LEDs turn on at startup" it="Livello di luminosità quando i LED si accendono all&apos;avvio"/>
-  <translation tag="BrightnessCLI" it="CLI luminosità"/>
+  <translation tag="BrightnessCLI" it="Luminosità (CLI)"/>
   <translation tag="Brother PT (Bluetooth)" it="Brother PT (Bluetooth)"/>
   <translation tag="Brother QL" it="Brother QL"/>
   <translation tag="Brother QL (Bluetooth)" it="Brother QL (Bluetooth)"/>
@@ -943,7 +943,7 @@
   <translation tag="Chamber" it="Camera"/>
   <translation tag="Chamber A" it="Camera A"/>
   <translation tag="Chamber B" it="Camera B"/>
-  <translation tag="Chamber Cooling Fan" it="Ventola raffreddamento camera"/>
+  <translation tag="Chamber Cooling Fan" it="Ventola di raffreddamento camera"/>
   <translation tag="Chamber Dryer" it="Essiccatore camera"/>
   <translation tag="Chamber Fan" it="Ventola camera"/>
   <translation tag="Chamber Heater" it="Riscaldatore camera"/>
@@ -1679,9 +1679,9 @@
   <translation tag="Effect" it="Effetto"/>
   <translation tag="Effects" it="Effetti"/>
   <translation tag="Eject" it="Espelli"/>
-  <translation tag="Eject Distance" it="Distanza espulsione"/>
+  <translation tag="Eject Distance" it="Distanza di espulsione"/>
   <translation tag="Eject Speed" it="Velocità espulsione"/>
-  <translation tag="Eject Velocity" it="Velocità espulsione"/>
+  <translation tag="Eject Velocity" it="Velocità di espulsione"/>
   <translation tag="Eject failed" it="Espulsione fallita"/>
   <translation tag="Eject needs [force_move] enabled in printer config" it="L&apos;espulsione richiede [force_move] abilitato nella configurazione della stampante"/>
   <translation tag="Eject the strand back out of the unit" it="Espellere il filo fuori dall&apos;unità"/>
@@ -1920,7 +1920,7 @@
   <translation tag="Failed to load fan configuration screen" it="Impossibile caricare schermata configurazione ventola"/>
   <translation tag="Failed to load fan control overlay" it="Impossibile caricare controllo ventola"/>
   <translation tag="Failed to load filament sensor configuration screen. Please restart the application." it="Impossibile caricare la schermata di configurazione del sensore filamento. Riavvia l&apos;applicazione."/>
-  <translation tag="Failed to load filament: {}" it="Caricamento filamento fallito: {}"/>
+  <translation tag="Failed to load filament: {}" it="Caricamento del filamento non riuscito: {}"/>
   <translation tag="Failed to load file details" it="Impossibile caricare dettagli file"/>
   <translation tag="Failed to load history" it="Caricamento cronologia fallito"/>
   <translation tag="Failed to load overlay" it="Caricamento overlay fallito"/>
@@ -2007,7 +2007,7 @@
   <translation tag="Fan points" it="Punti ventola"/>
   <translation tag="Fan {} is not spinning" it="La ventola {} non gira"/>
   <translation tag="Fan {} stopped" it="La ventola {} si è fermata"/>
-  <translation tag="FanSelect" it="Seleziona ventola"/>
+  <translation tag="FanSelect" it="Selezione ventola"/>
   <translation tag="Fans" it="Ventole"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." it="Ventole oltre a quella di raffreddamento del pezzo. Controllale nella schermata Ventole."/>
   <translation tag="Farther" it="Più lontano"/>
@@ -2318,7 +2318,7 @@
   <translation tag="HEPA filter" it="Filtro HEPA"/>
   <translation tag="HEPA filter interval" it="Intervallo filtro HEPA"/>
   <translation tag="HISTORY" it="CRONOLOGIA"/>
-  <translation tag="HOST" it="Host"/>
+  <translation tag="HOST" it="HOST"/>
   <translation tag="HOST ACCESS" it="ACCESSO ALL&apos;HOST"/>
   <translation tag="HOT" it="CALDO"/>
   <translation tag="HTTP Code" it="Codice HTTP"/>
@@ -2387,7 +2387,7 @@
   <translation tag="Heater power needed" it="Serve la potenza del riscaldatore"/>
   <translation tag="Heater sensor fault" it="Guasto al sensore del riscaldatore"/>
   <translation tag="Heater {1} is not heating as expected" it="Il riscaldatore {1} non scalda come previsto"/>
-  <translation tag="HeaterSelect" it="Seleziona riscaldatore"/>
+  <translation tag="HeaterSelect" it="Selezione riscaldatore"/>
   <translation tag="Heaters" it="Riscaldatori"/>
   <translation tag="Heaters off" it="Riscaldatori spenti"/>
   <translation tag="Heating" it="Riscaldamento"/>
@@ -2883,7 +2883,7 @@
   <translation tag="Leave it" it="Lascia stare"/>
   <translation tag="Leave it off" it="Lasciarlo spento"/>
   <translation tag="Leave this off for a clogged nozzle." it="Lascia disattivato se l&apos;ugello è ostruito."/>
-  <translation tag="LedSelect" it="Seleziona LED"/>
+  <translation tag="LedSelect" it="Selezione LED"/>
   <translation tag="Left" it="Sinistra"/>
   <translation tag="Left Best Higher" it="Sinistra più alta"/>
   <translation tag="Left Best Lower" it="Sinistra più bassa"/>
@@ -4060,8 +4060,8 @@
   <translation tag="Print resumed" it="Stampa ripresa"/>
   <translation tag="Print server rejected the job — check printer status" it="Il server di stampa ha rifiutato il lavoro — controlla lo stato della stampante"/>
   <translation tag="Print settings not accepted" it="Impostazioni di stampa non accettate"/>
-  <translation tag="Print setup failed" it="Configurazione stampa fallita"/>
-  <translation tag="Print setup failed: internal error" it="Configurazione stampa fallita: errore interno"/>
+  <translation tag="Print setup failed" it="Preparazione stampa non riuscita"/>
+  <translation tag="Print setup failed: internal error" it="Preparazione stampa non riuscita: errore interno"/>
   <translation tag="Print status" it="Stato stampa"/>
   <translation tag="Print the first-layer test?" it="Stampare il test del primo strato?"/>
   <translation tag="Print the test tower?" it="Stampare la torre di prova?"/>
@@ -4124,7 +4124,7 @@
   <translation tag="Printer type mismatch" it="Tipo stampante non corrispondente"/>
   <translation tag="Printer:" it="Stampante:"/>
   <translation tag="Printer: " it="Stampante: "/>
-  <translation tag="PrinterIdentify" it="Identifica stampante"/>
+  <translation tag="PrinterIdentify" it="Identificazione stampante"/>
   <translation tag="Printers" it="Stampanti"/>
   <translation tag="Printing" it="Stampa"/>
   <translation tag="Printing label on {}..." it="Stampa dell&apos;etichetta su {}..."/>
@@ -4331,7 +4331,7 @@
   <translation tag="Reducing the fan speed may affect filtration performance. Do you want to continue?" it="Ridurre la velocità della ventola può compromettere la filtrazione. Vuoi continuare?"/>
   <translation tag="Reducing the fan speed may affect print quality. Do you want to continue?" it="Ridurre la velocità della ventola può compromettere la qualità di stampa. Vuoi continuare?"/>
   <translation tag="Refeeding filament — this may take a minute" it="Reinserimento filamento — può richiedere un minuto"/>
-  <translation tag="Refill the spool, then Resume." it="Ricarica la bobina, poi premi Riprendi."/>
+  <translation tag="Refill the spool, then Resume." it="Riempi la bobina, poi Riprendi."/>
   <translation tag="Refresh" it="Aggiorna"/>
   <translation tag="Refresh Interval" it="Intervallo aggiornamento"/>
   <translation tag="Refresh RFID" it="Aggiorna RFID"/>

@@ -448,7 +448,7 @@
   <translation tag="Always show Android navigation bar instead of using gestures" es="Mostrar siempre la barra de navegación de Android en lugar de usar gestos"/>
   <translation tag="Amber: the reading disagrees with where the filament should be." es="Ámbar: la lectura no coincide con donde debería estar el filamento."/>
   <translation tag="Ambient Transfer" es="Transferencia ambiente"/>
-  <translation tag="AmsIdentify" es="Identificar AMS"/>
+  <translation tag="AmsIdentify" es="Identificación AMS"/>
   <translation tag="An API key is 32 characters, each 0-9 or a-f." es="Una clave API tiene 32 caracteres, cada uno 0-9 o a-f."/>
   <translation tag="An M112 emergency stop from the console, a macro or the slicer shut the printer down." es="Una parada de emergencia M112 desde la consola, una macro o el laminador apagó la impresora."/>
   <translation tag="An accelerometer was detected on your printer." es="Se detectó un acelerómetro en su impresora."/>
@@ -472,7 +472,7 @@
   <translation tag="Analyzing data..." es="Analizando datos..."/>
   <translation tag="Analyzing data... {}s" es="Analizando datos... {}s"/>
   <translation tag="Analyzing the {} axis" es="Analizando el eje {}"/>
-  <translation tag="Android logcat" es="Android logcat"/>
+  <translation tag="Android logcat" es="Logcat de Android"/>
   <translation tag="Animated light effects configured on the printer. Turn them on and off from the LED controls." es="Efectos de luz animados configurados en la impresora. Actívalos y desactívalos desde los controles LED."/>
   <translation tag="Animations" es="Animaciones"/>
   <translation tag="Anonymous data to help improve HelixScreen" es="Datos anónimos para mejorar HelixScreen"/>
@@ -729,7 +729,7 @@
   <translation tag="Brand and material come from Spoolman" es="La marca y el material provienen de Spoolman"/>
   <translation tag="Brightness" es="Brillo"/>
   <translation tag="Brightness level when LEDs turn on at startup" es="Nivel de brillo cuando los LEDs se encienden al iniciar"/>
-  <translation tag="BrightnessCLI" es="CLI de brillo"/>
+  <translation tag="BrightnessCLI" es="Brillo (CLI)"/>
   <translation tag="Brother PT (Bluetooth)" es="Brother PT (Bluetooth)"/>
   <translation tag="Brother QL" es="Brother QL"/>
   <translation tag="Brother QL (Bluetooth)" es="Brother QL (Bluetooth)"/>
@@ -1920,7 +1920,7 @@
   <translation tag="Failed to load fan configuration screen" es="Error al cargar pantalla de configuración de ventilador"/>
   <translation tag="Failed to load fan control overlay" es="Error al cargar control de ventilador"/>
   <translation tag="Failed to load filament sensor configuration screen. Please restart the application." es="No se pudo cargar la pantalla de configuración del sensor de filamento. Reinicie la aplicación."/>
-  <translation tag="Failed to load filament: {}" es="Error al cargar filamento: {}"/>
+  <translation tag="Failed to load filament: {}" es="Error al cargar el filamento: {}"/>
   <translation tag="Failed to load file details" es="Error al cargar detalles del archivo"/>
   <translation tag="Failed to load history" es="Error al cargar historial"/>
   <translation tag="Failed to load overlay" es="Error al cargar overlay"/>
@@ -2007,7 +2007,7 @@
   <translation tag="Fan points" es="Puntos del ventilador"/>
   <translation tag="Fan {} is not spinning" es="El ventilador {} no gira"/>
   <translation tag="Fan {} stopped" es="El ventilador {} se detuvo"/>
-  <translation tag="FanSelect" es="Seleccionar ventilador"/>
+  <translation tag="FanSelect" es="Selección de ventilador"/>
   <translation tag="Fans" es="Ventiladores"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." es="Ventiladores además del de refrigeración de pieza. Contrólalos en la pantalla Ventiladores."/>
   <translation tag="Farther" es="Más lejos"/>
@@ -2318,7 +2318,7 @@
   <translation tag="HEPA filter" es="Filtro HEPA"/>
   <translation tag="HEPA filter interval" es="Intervalo del filtro HEPA"/>
   <translation tag="HISTORY" es="HISTORIAL"/>
-  <translation tag="HOST" es="Host"/>
+  <translation tag="HOST" es="HOST"/>
   <translation tag="HOST ACCESS" es="ACCESO AL HOST"/>
   <translation tag="HOT" es="CALIENTE"/>
   <translation tag="HTTP Code" es="Código HTTP"/>
@@ -2387,7 +2387,7 @@
   <translation tag="Heater power needed" es="Se necesita la potencia del calentador"/>
   <translation tag="Heater sensor fault" es="Fallo del sensor del calentador"/>
   <translation tag="Heater {1} is not heating as expected" es="El calentador {1} no calienta como se esperaba"/>
-  <translation tag="HeaterSelect" es="Seleccionar calentador"/>
+  <translation tag="HeaterSelect" es="Selección de calentador"/>
   <translation tag="Heaters" es="Calentadores"/>
   <translation tag="Heaters off" es="Calentadores apagados"/>
   <translation tag="Heating" es="Calentando"/>
@@ -2627,7 +2627,7 @@
   <translation tag="Input shaping reduces ringing and ghosting artifacts caused by printer vibrations during fast movements." es="El moldeado de entrada reduce los artefactos de resonancia y fantasma causados por vibraciones de la impresora durante movimientos rápidos."/>
   <translation tag="Input shaping reduces vibration artifacts (ringing) in your prints." es="El moldeado de entrada reduce los artefactos de vibración (resonancia) en sus impresiones."/>
   <translation tag="Input: " es="Entrada: "/>
-  <translation tag="InputShaper" es="InputShaper"/>
+  <translation tag="InputShaper" es="Input Shaper"/>
   <translation tag="Insert a USB stick with the {} firmware file in its top folder." es="Inserta una memoria USB con el archivo de firmware de {} en su carpeta principal."/>
   <translation tag="Insert filament" es="Insertar filamento"/>
   <translation tag="Insert filament before resuming" es="Inserte filamento antes de reanudar"/>
@@ -2883,7 +2883,7 @@
   <translation tag="Leave it" es="Dejarla"/>
   <translation tag="Leave it off" es="Dejarlo desactivado"/>
   <translation tag="Leave this off for a clogged nozzle." es="Déjalo desactivado si la boquilla está obstruida."/>
-  <translation tag="LedSelect" es="Seleccionar LED"/>
+  <translation tag="LedSelect" es="Selección de LED"/>
   <translation tag="Left" es="Izquierda"/>
   <translation tag="Left Best Higher" es="Izquierda más alta"/>
   <translation tag="Left Best Lower" es="Izquierda más baja"/>
@@ -3975,7 +3975,7 @@
   <translation tag="Preset ID: {}" es="ID de preajuste: {}"/>
   <translation tag="Presets" es="Preajustes"/>
   <translation tag="Presets come from the WLED device. Edit them in the WLED app." es="Los preajustes vienen del dispositivo WLED. Edítalos en la app de WLED."/>
-  <translation tag="Press Abort to stop" es="Pulse Abortar para detener"/>
+  <translation tag="Press Abort to stop" es="Pulsa Abortar para detener"/>
   <translation tag="Press Scan to search" es="Presione Escanear para buscar"/>
   <translation tag="Press {}&apos;s lever and pull the filament out." es="Presione la palanca de {} y saque el filamento."/>
   <translation tag="Press {}&apos;s lever on {} and pull the filament out." es="Presione la palanca de {} en {} y saque el filamento."/>
@@ -4060,7 +4060,7 @@
   <translation tag="Print resumed" es="Impresión reanudada"/>
   <translation tag="Print server rejected the job — check printer status" es="El servidor de impresión rechazó el trabajo — revisa el estado de la impresora"/>
   <translation tag="Print settings not accepted" es="Ajustes de impresión no aceptados"/>
-  <translation tag="Print setup failed" es="Falló la preparación de la impresión"/>
+  <translation tag="Print setup failed" es="Error al preparar la impresión"/>
   <translation tag="Print setup failed: internal error" es="Falló la preparación de la impresión: error interno"/>
   <translation tag="Print status" es="Estado de impresión"/>
   <translation tag="Print the first-layer test?" es="¿Imprimir la prueba de primera capa?"/>
@@ -4124,7 +4124,7 @@
   <translation tag="Printer type mismatch" es="El tipo de impresora no coincide"/>
   <translation tag="Printer:" es="Impresora:"/>
   <translation tag="Printer: " es="Impresora: "/>
-  <translation tag="PrinterIdentify" es="Identificar impresora"/>
+  <translation tag="PrinterIdentify" es="Identificación de impresora"/>
   <translation tag="Printers" es="Impresoras"/>
   <translation tag="Printing" es="Impresión"/>
   <translation tag="Printing label on {}..." es="Imprimiendo etiqueta en {}..."/>
@@ -4331,7 +4331,7 @@
   <translation tag="Reducing the fan speed may affect filtration performance. Do you want to continue?" es="Reducir la velocidad del ventilador puede afectar al filtrado. ¿Quieres continuar?"/>
   <translation tag="Reducing the fan speed may affect print quality. Do you want to continue?" es="Reducir la velocidad del ventilador puede afectar a la calidad de impresión. ¿Quieres continuar?"/>
   <translation tag="Refeeding filament — this may take a minute" es="Realimentando filamento — esto puede tardar un minuto"/>
-  <translation tag="Refill the spool, then Resume." es="Rellene la bobina y luego Reanude."/>
+  <translation tag="Refill the spool, then Resume." es="Rellena la bobina y pulsa Reanudar."/>
   <translation tag="Refresh" es="Actualizar"/>
   <translation tag="Refresh Interval" es="Intervalo de Actualización"/>
   <translation tag="Refresh RFID" es="Actualizar RFID"/>
@@ -6476,7 +6476,7 @@
   <translation tag="When it is safe, restart the firmware." es="Cuando sea seguro, reinicia el firmware."/>
   <translation tag="When this spool runs out, printing continues from {}." es="Cuando esta bobina se agote, la impresión continúa desde {}."/>
   <translation tag="When this spool runs out, the print pauses." es="Cuando esta bobina se agote, la impresión se pausa."/>
-  <translation tag="Where UI sounds play" es="Dónde se reproducen los sonidos de la interfaz"/>
+  <translation tag="Where UI sounds play" es="Dónde suenan los sonidos de la interfaz"/>
   <translation tag="Where sides converge" es="Dónde convergen los lados"/>
   <translation tag="Where to look" es="Dónde mirar"/>
   <translation tag="Whether filament is loaded" es="Si hay filamento cargado"/>
@@ -6525,7 +6525,7 @@
   <translation tag="Width" es="Ancho"/>
   <translation tag="Width Sensor" es="Sensor de ancho"/>
   <translation tag="Width Sensors" es="Sensores de anchura"/>
-  <translation tag="Wifi" es="Wifi"/>
+  <translation tag="Wifi" es="Wi-Fi"/>
   <translation tag="Will not switch spools on runout" es="No cambiará de bobina al agotarse"/>
   <translation tag="Will switch to MPC (more stable)" es="Pasará a MPC (más estable)"/>
   <translation tag="Will switch to PID" es="Pasará a PID"/>

@@ -475,7 +475,7 @@
   <translation tag="Allow" ru="Разрешить"/>
   <translation tag="Allow Home Screen Editing" ru="Разрешить редактирование главного экрана"/>
   <translation tag="Allow Remote Control" ru="Разрешить удалённое управление"/>
-  <translation tag="Allow cold load/unload" ru="Разрешить загрузку/выгрузку без нагрева"/>
+  <translation tag="Allow cold load/unload" ru="Разрешить холодную загрузку/выгрузку"/>
   <translation tag="Allow display to sleep during active prints" ru="Разрешить спящий режим дисплея во время печати"/>
   <translation tag="Allwinner" ru="Allwinner"/>
   <translation tag="Already connecting — wait a moment and try again" ru="Подключение уже выполняется — подождите и попробуйте снова"/>
@@ -487,7 +487,7 @@
   <translation tag="Always show Android navigation bar instead of using gestures" ru="Всегда показывать панель навигации Android вместо жестов"/>
   <translation tag="Amber: the reading disagrees with where the filament should be." ru="Янтарный: показание не совпадает с ожидаемым положением филамента."/>
   <translation tag="Ambient Transfer" ru="Теплообмен с окружающей средой"/>
-  <translation tag="AmsIdentify" ru="Определить AMS"/>
+  <translation tag="AmsIdentify" ru="Определение AMS"/>
   <translation tag="An API key is 32 characters, each 0-9 or a-f." ru="API-ключ состоит из 32 символов, каждый 0-9 или a-f."/>
   <translation tag="An M112 emergency stop from the console, a macro or the slicer shut the printer down." ru="Аварийная остановка M112 из консоли, макроса или слайсера выключила принтер."/>
   <translation tag="An accelerometer was detected on your printer." ru="На вашем принтере обнаружен акселерометр."/>
@@ -774,7 +774,7 @@
   <translation tag="Brand and material come from Spoolman" ru="Бренд и материал берутся из Spoolman"/>
   <translation tag="Brightness" ru="Яркость"/>
   <translation tag="Brightness level when LEDs turn on at startup" ru="Уровень яркости при включении LED при запуске"/>
-  <translation tag="BrightnessCLI" ru="Командная строка яркости"/>
+  <translation tag="BrightnessCLI" ru="Яркость (CLI)"/>
   <translation tag="Brother PT (Bluetooth)" ru="Brother PT (Bluetooth)"/>
   <translation tag="Brother QL" ru="Brother QL"/>
   <translation tag="Brother QL (Bluetooth)" ru="Brother QL (Bluetooth)"/>
@@ -1038,7 +1038,7 @@
   <translation tag="Check every dock" ru="Проверить каждый док"/>
   <translation tag="Check extruder temperature and try again. Manual removal may be required." ru="Проверьте температуру экструдера и повторите попытку. Может потребоваться удалить филамент вручную."/>
   <translation tag="Check failed" ru="Ошибка проверки"/>
-  <translation tag="Check filament" ru="Проверьте филамент"/>
+  <translation tag="Check filament" ru="Проверить филамент"/>
   <translation tag="Check for Updates" ru="Проверить обновления"/>
   <translation tag="Check its cable and power. Lane actions return once it answers." ru="Проверьте кабель и питание. Действия с каналами вернутся, когда она ответит."/>
   <translation tag="Check slot failed" ru="Ошибка проверки слота"/>
@@ -1727,9 +1727,9 @@
   <translation tag="Effect" ru="Эффект"/>
   <translation tag="Effects" ru="Эффекты"/>
   <translation tag="Eject" ru="Извлечь"/>
-  <translation tag="Eject Distance" ru="Расстояние извлечения"/>
+  <translation tag="Eject Distance" ru="Дистанция выброса"/>
   <translation tag="Eject Speed" ru="Скорость извлечения"/>
-  <translation tag="Eject Velocity" ru="Скорость извлечения"/>
+  <translation tag="Eject Velocity" ru="Скорость выброса"/>
   <translation tag="Eject failed" ru="Ошибка извлечения"/>
   <translation tag="Eject needs [force_move] enabled in printer config" ru="Для извлечения нужно включить [force_move] в конфигурации принтера"/>
   <translation tag="Eject the strand back out of the unit" ru="Извлечь пруток из блока"/>
@@ -2055,7 +2055,7 @@
   <translation tag="Fan points" ru="Точки вентилятора"/>
   <translation tag="Fan {} is not spinning" ru="Вентилятор {} не вращается"/>
   <translation tag="Fan {} stopped" ru="Вентилятор {} остановился"/>
-  <translation tag="FanSelect" ru="Выбрать вентилятор"/>
+  <translation tag="FanSelect" ru="Выбор вентилятора"/>
   <translation tag="Fans" ru="Вентиляторы"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." ru="Вентиляторы, кроме обдува модели. Управляются на экране «Вентиляторы»."/>
   <translation tag="Farther" ru="Дальше"/>
@@ -2369,7 +2369,7 @@
   <translation tag="HEPA filter" ru="HEPA-фильтр"/>
   <translation tag="HEPA filter interval" ru="Интервал HEPA-фильтра"/>
   <translation tag="HISTORY" ru="ИСТОРИЯ"/>
-  <translation tag="HOST" ru="Хост"/>
+  <translation tag="HOST" ru="HOST"/>
   <translation tag="HOST ACCESS" ru="ДОСТУП К ХОСТУ"/>
   <translation tag="HOT" ru="ГОРЯЧО"/>
   <translation tag="HTTP Code" ru="Код HTTP"/>
@@ -2438,7 +2438,7 @@
   <translation tag="Heater power needed" ru="Нужна мощность нагревателя"/>
   <translation tag="Heater sensor fault" ru="Неисправность датчика нагревателя"/>
   <translation tag="Heater {1} is not heating as expected" ru="Нагреватель {1} греет не так, как ожидалось"/>
-  <translation tag="HeaterSelect" ru="Выбрать нагреватель"/>
+  <translation tag="HeaterSelect" ru="Выбор нагревателя"/>
   <translation tag="Heaters" ru="Нагреватели"/>
   <translation tag="Heaters off" ru="Нагреватели выключены"/>
   <translation tag="Heating" ru="Нагрев"/>
@@ -2934,7 +2934,7 @@
   <translation tag="Leave it" ru="Оставить"/>
   <translation tag="Leave it off" ru="Оставить выключенным"/>
   <translation tag="Leave this off for a clogged nozzle." ru="Если сопло забито, оставьте это выключенным."/>
-  <translation tag="LedSelect" ru="Выбрать LED"/>
+  <translation tag="LedSelect" ru="Выбор LED"/>
   <translation tag="Left" ru="Слева"/>
   <translation tag="Left Best Higher" ru="Слева выше"/>
   <translation tag="Left Best Lower" ru="Слева ниже"/>
@@ -4184,7 +4184,7 @@
   <translation tag="Printer type mismatch" ru="Несоответствие типа принтера"/>
   <translation tag="Printer:" ru="Принтер:"/>
   <translation tag="Printer: " ru="Принтер: "/>
-  <translation tag="PrinterIdentify" ru="Определить принтер"/>
+  <translation tag="PrinterIdentify" ru="Определение принтера"/>
   <translation tag="Printers" ru="Принтеры"/>
   <translation tag="Printing" ru="Печать"/>
   <translation tag="Printing label on {}..." ru="Печать этикетки на {}..."/>
@@ -4394,7 +4394,7 @@
   <translation tag="Reducing the fan speed may affect filtration performance. Do you want to continue?" ru="Снижение скорости вентилятора может ухудшить фильтрацию. Продолжить?"/>
   <translation tag="Reducing the fan speed may affect print quality. Do you want to continue?" ru="Снижение скорости вентилятора может ухудшить качество печати. Продолжить?"/>
   <translation tag="Refeeding filament — this may take a minute" ru="Повторная подача филамента — это может занять минуту"/>
-  <translation tag="Refill the spool, then Resume." ru="Пополните катушку, затем нажмите «Продолжить»."/>
+  <translation tag="Refill the spool, then Resume." ru="Заправьте катушку и нажмите «Продолжить»."/>
   <translation tag="Refresh" ru="Обновить"/>
   <translation tag="Refresh Interval" ru="Интервал обновления"/>
   <translation tag="Refresh RFID" ru="Обновить RFID"/>
@@ -5231,7 +5231,7 @@
   <translation tag="Still reading the printer&apos;s lane records" ru="Данные каналов принтера ещё считываются"/>
   <translation tag="Still running; no reply after {} min" ru="Ещё выполняется; нет ответа уже {} мин"/>
   <translation tag="Still saving this spool…" ru="Эта катушка ещё сохраняется…"/>
-  <translation tag="Still working... taking longer than usual" ru="Всё ещё выполняется... дольше обычного"/>
+  <translation tag="Still working... taking longer than usual" ru="Всё ещё работаю... дольше обычного"/>
   <translation tag="Still {:.1f} mm apart after {} towers: the middle, {:.1f} mm, is taken." ru="Всё ещё {:.1f} mm разницы после {} башен: берётся середина, {:.1f} mm."/>
   <translation tag="Stop" ru="Стоп"/>
   <translation tag="Stop Drying" ru="Остановить сушку"/>
@@ -6193,7 +6193,7 @@
   <translation tag="Touch input did not track the new calibration. Your previous settings were kept." ru="Сенсорный ввод не соответствовал новой калибровке. Прежние настройки сохранены."/>
   <translation tag="Touch screen to wake from sleep" ru="Коснитесь экрана для выхода из сна"/>
   <translation tag="Touch the target (point %1$d of 3) — touch %2$d of %3$d" ru="Коснитесь цели (точка %1$d из 3) — касание %2$d из %3$d"/>
-  <translation tag="TouchCalibration" ru="Калибровка касания"/>
+  <translation tag="TouchCalibration" ru="Калибровка сенсора"/>
   <translation tag="Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with." ru="Башни печатаются с max_accel, {:.0f} мм/с². Задайте максимум, с которым вы печатаете."/>
   <translation tag="Towers print at max_accel. Set it to the highest you print with." ru="Башни печатаются с max_accel. Задайте максимум, с которым вы печатаете."/>
   <translation tag="Trace" ru="Трассировка"/>

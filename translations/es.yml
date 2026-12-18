@@ -481,7 +481,7 @@ translations:
   Always show Android navigation bar instead of using gestures: Mostrar siempre la barra de navegación de Android en lugar de usar gestos
   'Amber: the reading disagrees with where the filament should be.': 'Ámbar: la lectura no coincide con donde debería estar el filamento.'
   Ambient Transfer: Transferencia ambiente
-  AmsIdentify: Identificar AMS
+  AmsIdentify: Identificación AMS
   An earlier install is still finishing...: 'Una instalación anterior aún está terminando...'
   An API key is 32 characters, each 0-9 or a-f.: 'Una clave API tiene 32 caracteres, cada uno 0-9 o a-f.'
   An M112 emergency stop from the console, a macro or the slicer shut the printer down.: Una parada de emergencia M112 desde la consola, una macro o el laminador apagó la impresora.
@@ -507,7 +507,7 @@ translations:
   Analyzing data...: Analizando datos...
   Analyzing data... {}s: Analizando datos... {}s
   Analyzing the {} axis: 'Analizando el eje {}'
-  Android logcat: Android logcat
+  Android logcat: Logcat de Android
   Animated light effects configured on the printer. Turn them on and off from the LED controls.: 'Efectos de luz animados configurados en la impresora. Actívalos y desactívalos desde los controles LED.'
   Animations: Animaciones
   Anonymous data to help improve HelixScreen: Datos anónimos para mejorar HelixScreen
@@ -765,7 +765,7 @@ translations:
   Brand and material come from Spoolman: La marca y el material provienen de Spoolman
   Brightness: Brillo
   Brightness level when LEDs turn on at startup: Nivel de brillo cuando los LEDs se encienden al iniciar
-  BrightnessCLI: CLI de brillo
+  BrightnessCLI: Brillo (CLI)
   Brother PT (Bluetooth): Brother PT (Bluetooth)
   Brother QL: Brother QL
   Brother QL (Bluetooth): Brother QL (Bluetooth)
@@ -2030,7 +2030,7 @@ translations:
   Failed to load fan configuration screen: Error al cargar pantalla de configuración de ventilador
   Failed to load fan control overlay: Error al cargar control de ventilador
   Failed to load filament sensor configuration screen. Please restart the application.: No se pudo cargar la pantalla de configuración del sensor de filamento. Reinicie la aplicación.
-  'Failed to load filament: {}': 'Error al cargar filamento: {}'
+  'Failed to load filament: {}': 'Error al cargar el filamento: {}'
   Failed to load file details: Error al cargar detalles del archivo
   Failed to load history: Error al cargar historial
   Failed to load overlay: Error al cargar overlay
@@ -2118,7 +2118,7 @@ translations:
   Fan points: Puntos del ventilador
   Fan {} is not spinning: El ventilador {} no gira
   Fan {} stopped: El ventilador {} se detuvo
-  FanSelect: Seleccionar ventilador
+  FanSelect: Selección de ventilador
   Fans: Ventiladores
   Fans besides the part cooling fan. Control them on the Fans screen.: 'Ventiladores además del de refrigeración de pieza. Contrólalos en la pantalla Ventiladores.'
   Farther: Más lejos
@@ -2433,7 +2433,7 @@ translations:
   HEPA filter: 'Filtro HEPA'
   HEPA filter interval: 'Intervalo del filtro HEPA'
   HISTORY: HISTORIAL
-  HOST: Host
+  HOST: HOST
   HOST ACCESS: 'ACCESO AL HOST'
   HOT: 'CALIENTE'
   HTTP Code: Código HTTP
@@ -2505,7 +2505,7 @@ translations:
   Heater power needed: Se necesita la potencia del calentador
   Heater sensor fault: Fallo del sensor del calentador
   Heater {1} is not heating as expected: El calentador {1} no calienta como se esperaba
-  HeaterSelect: Seleccionar calentador
+  HeaterSelect: Selección de calentador
   Heaters: 'Calentadores'
   Heaters off: Calentadores apagados
   Heating: Calentando
@@ -2749,7 +2749,7 @@ translations:
   Input shaping reduces ringing and ghosting artifacts caused by printer vibrations during fast movements.: El moldeado de entrada reduce los artefactos de resonancia y fantasma causados por vibraciones de la impresora durante movimientos rápidos.
   Input shaping reduces vibration artifacts (ringing) in your prints.: El moldeado de entrada reduce los artefactos de vibración (resonancia) en sus impresiones.
   'Input: ': 'Entrada: '
-  InputShaper: InputShaper
+  InputShaper: Input Shaper
   Insert a USB stick with the {} firmware file in its top folder.: 'Inserta una memoria USB con el archivo de firmware de {} en su carpeta principal.'
   Insert filament: 'Insertar filamento'
   Insert filament before resuming: Inserte filamento antes de reanudar
@@ -3026,7 +3026,7 @@ translations:
   Leave it: 'Dejarla'
   Leave it off: 'Dejarlo desactivado'
   Leave this off for a clogged nozzle.: "Déjalo desactivado si la boquilla está obstruida."
-  LedSelect: Seleccionar LED
+  LedSelect: Selección de LED
   Left: 'Izquierda'
   Left Best Higher: "Izquierda más alta"
   Left Best Lower: "Izquierda más baja"
@@ -4125,7 +4125,7 @@ translations:
   'Preset ID: {}': 'ID de preajuste: {}'
   Presets: Preajustes
   Presets come from the WLED device. Edit them in the WLED app.: Los preajustes vienen del dispositivo WLED. Edítalos en la app de WLED.
-  Press Abort to stop: Pulse Abortar para detener
+  Press Abort to stop: Pulsa Abortar para detener
   Press Scan to search: Presione Escanear para buscar
   Pressure Advance Tuning: Ajuste de Pressure Advance
   Pressure advance: Pressure Advance
@@ -4205,7 +4205,7 @@ translations:
   Print resumed: Impresión reanudada
   Print server rejected the job — check printer status: El servidor de impresión rechazó el trabajo — revisa el estado de la impresora
   Print settings not accepted: 'Ajustes de impresión no aceptados'
-  Print setup failed: Falló la preparación de la impresión
+  Print setup failed: Error al preparar la impresión
   'Print setup failed: internal error': 'Falló la preparación de la impresión: error interno'
   Print status: Estado de impresión
   Print the first-layer test?: ¿Imprimir la prueba de primera capa?
@@ -4269,7 +4269,7 @@ translations:
   Printer type mismatch: El tipo de impresora no coincide
   'Printer:': 'Impresora:'
   'Printer: ': 'Impresora: '
-  PrinterIdentify: Identificar impresora
+  PrinterIdentify: Identificación de impresora
   Printers: Impresoras
   Printing: Impresión
   Printing label...: Imprimiendo etiqueta...
@@ -4479,7 +4479,7 @@ translations:
   Reducing the fan speed may affect filtration performance. Do you want to continue?: 'Reducir la velocidad del ventilador puede afectar al filtrado. ¿Quieres continuar?'
   Reducing the fan speed may affect print quality. Do you want to continue?: 'Reducir la velocidad del ventilador puede afectar a la calidad de impresión. ¿Quieres continuar?'
   Refeeding filament — this may take a minute: Realimentando filamento — esto puede tardar un minuto
-  Refill the spool, then Resume.: Rellene la bobina y luego Reanude.
+  Refill the spool, then Resume.: Rellena la bobina y pulsa Reanudar.
   Refresh: Actualizar
   Refresh Interval: Intervalo de Actualización
   Refresh RFID: 'Actualizar RFID'
@@ -6715,7 +6715,7 @@ translations:
   When it is safe, restart the firmware.: Cuando sea seguro, reinicia el firmware.
   When this spool runs out, printing continues from {}.: 'Cuando esta bobina se agote, la impresión continúa desde {}.'
   When this spool runs out, the print pauses.: 'Cuando esta bobina se agote, la impresión se pausa.'
-  Where UI sounds play: Dónde se reproducen los sonidos de la interfaz
+  Where UI sounds play: Dónde suenan los sonidos de la interfaz
   Where sides converge: Dónde convergen los lados
   Where to look: "Dónde mirar"
   Whether filament is loaded: Si hay filamento cargado
@@ -6758,7 +6758,7 @@ translations:
   Width: Ancho
   Width Sensor: 'Sensor de ancho'
   Width Sensors: Sensores de anchura
-  Wifi: Wifi
+  Wifi: Wi-Fi
   Will not switch spools on runout: No cambiará de bobina al agotarse
   Will switch to MPC (more stable): Pasará a MPC (más estable)
   Will switch to PID: Pasará a PID
