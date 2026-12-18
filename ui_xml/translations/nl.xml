@@ -3640,9 +3640,7 @@
   <translation tag="Nozzle changed" nl="Nozzle gewisseld"/>
   <translation tag="Nozzle clean complete" nl="Nozzle reinigen voltooid"/>
   <translation tag="Nozzle clog detected" nl="Nozzleverstopping gedetecteerd"/>
-  <translation tag="Nozzle diameter" nl="Nozzlediameter"/>
   <translation tag="Nozzle did not reach {} — {} canceled" nl="Nozzle bereikte {} niet — {} geannuleerd"/>
-  <translation tag="Nozzle flow" nl="Nozzleflow"/>
   <translation tag="Nozzle heater tuned" nl="Nozzleverwarming afgesteld"/>
   <translation tag="Nozzle interval" nl="Nozzle-interval"/>
   <translation tag="Nozzle min cannot exceed max" nl="Nozzle min mag niet hoger zijn dan max"/>
@@ -3656,7 +3654,6 @@
   <translation tag="Nozzle offset calibration started..." nl="Nozzle-offsetkalibratie gestart..."/>
   <translation tag="Nozzle offset calibration timed out" nl="Time-out bij nozzle-offsetkalibratie"/>
   <translation tag="Nozzle size" nl="Nozzlemaat"/>
-  <translation tag="Nozzle size and flow type per head" nl="Nozzlemaat en flowtype per kop"/>
   <translation tag="Nozzle target set to {}" nl="Nozzledoel ingesteld op {}"/>
   <translation tag="Nozzle temp must be %d-%s" nl="Nozzletemperatuur moet %d-%s zijn"/>
   <translation tag="Nozzle tip to block top" nl="Nozzlepunt tot bovenkant blok"/>

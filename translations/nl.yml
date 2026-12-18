@@ -3866,9 +3866,7 @@ translations:
   Nozzle changed: Nozzle gewisseld
   Nozzle clean complete: Nozzle reinigen voltooid
   Nozzle clog detected: Nozzleverstopping gedetecteerd
-  Nozzle diameter: Nozzlediameter
   Nozzle did not reach {} — {} canceled: Nozzle bereikte {} niet — {} geannuleerd
-  Nozzle flow: Nozzleflow
   Nozzle heater tuned: Nozzleverwarming afgesteld
   Nozzle interval: Nozzle-interval
   Nozzle min cannot exceed max: Nozzle min mag niet hoger zijn dan max
@@ -3882,7 +3880,6 @@ translations:
   Nozzle offset calibration started...: Nozzle-offsetkalibratie gestart...
   Nozzle offset calibration timed out: Time-out bij nozzle-offsetkalibratie
   Nozzle size: Nozzlemaat
-  Nozzle size and flow type per head: Nozzlemaat en flowtype per kop
   Nozzle target set to {}: Nozzledoel ingesteld op {}
   Nozzle temp must be %d-%s: Nozzletemperatuur moet %d-%s zijn
   Nozzle tip to block top: Nozzlepunt tot bovenkant blok
