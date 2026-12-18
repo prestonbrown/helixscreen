@@ -207,6 +207,8 @@ void TimelapseVideosOverlay::on_deactivating(DeactivateReason) {
     // Leaving the browser abandons the video it was fetching.
     cancel_download();
     clear_video_grid();
+    // The phone link serves only while the browser is up.
+    phone_share_.reset();
 
     // Unregister render-complete callback to avoid dangling references
     helix::TimelapseState::instance().set_on_render_complete(nullptr);
