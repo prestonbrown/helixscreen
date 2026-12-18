@@ -480,31 +480,36 @@ for a write that never happened is what made this invisible for so long.
 
 ### CFS: telling Creality's daemon about an edit
 
-On Creality OS a daemon serves a WebSocket on `127.0.0.1:9999` that Creality Print and the
-Creality Cloud app read slot state from. It does not watch Klipper's `tn_data`, so a slot written
-with `BOX_MODIFY_TN_DATA` stays stale in both apps until the daemon is told (#2048, protocol and
-captures from a K1C by firestorm986). After Klipper acknowledges the write, `AmsBackendCfs` sends
-the frame Creality Print itself sends for an edit:
+On Creality OS printers a daemon serves a WebSocket on `127.0.0.1:9999`. Creality Print
+and the Creality Cloud app read slot state from it, and it does not watch Klipper's
+`tn_data`, so an edit made with `BOX_MODIFY_TN_DATA` leaves both apps showing the old
+material and color. Once Klipper acknowledges the write, `AmsBackendCfs` sends the
+daemon the one-frame notice Creality Print sends for an edit. The frame's wire example
+and the rules that build it live in `include/cfs_daemon_sync.h`; provenance and the K1C
+captures are in #2048 (from a community contributor).
 
-```json
-{"method":"set","params":{"modifyMaterial":{"boxId":1,"id":0,"rfid":"00003","type":"PETG",
- "vendor":"Generic","name":"PETG","color":"#0ff0000","minTemp":220.0,"maxTemp":270.0,
- "pressure":"0.04"}}}
-```
+| Field | Meaning |
+|---|---|
+| `boxId`, `id` | Unit T1..T4 = 1..4 and bay A..D = 0..3; the external holder is 0, 0 |
+| `rfid` | The 5-char catalog code written, `""` when the write carried no known code |
+| `type`, `vendor`, `name` | Material family, brand and product label |
+| `color` | `"#"` + the `0RRGGBB` value written to `color_value`, lower-case |
+| `minTemp`, `maxTemp` | Nozzle range as floats (`190.0`) |
+| `pressure` | Always `"0.04"`; no per-slot pressure advance is kept |
 
-| Field | Source |
-|-------|--------|
-| `boxId`, `id` | unit T1..T4 = 1..4 (0 = external spool holder), bay A..D = 0..3 |
-| `color` | `'#'` + the same `0RRGGBB` written to `color_value`; the `boxsInfo` capture reports every color that way |
-| `rfid` | the 5-char catalog code of the `material_type` written, `""` for a color-only write |
-| `type`, `vendor`, `name` | the edit, then the catalog product of that code |
-| `minTemp`, `maxTemp` | the slot's temps, else that catalog product's |
-| `pressure` | always `"0.04"`, the value in the capture: HelixScreen keeps no per-slot pressure advance |
+Behavior:
 
-The send is strictly best effort (`include/cfs_daemon_sync.h`): one connection per edit on an
-`HttpExecutor::fast()` worker, a 150 ms connect timeout and a 750 ms budget end to end, no reply
-read, every failure a debug line. A write Klipper rejects sends nothing. The ESP32 firmware has
-no transport for it and sends nothing.
+- **Best effort.** The Klipper write stays the source of truth; the notice never
+  delays, fails or changes it.
+- **When.** Only for a write that sets both a material and a color. A write that empties
+  either, a rejected write and a failed dispatch send nothing. A color-only write
+  describes the catalog product of the code the box keeps; a bay holding no known
+  material sends nothing.
+- **How.** One connection per edit on an `HttpExecutor::fast()` worker: 150 ms to
+  connect, 750 ms for the whole exchange, no reply read. Every failure is a debug line.
+- **Last write wins.** Notices for one bay reach the daemon in posting order, and a
+  notice a newer one has overtaken drops itself.
+- **ESP32.** There is no socket transport, so nothing is sent.
 
 ### Gcode Tool Remapper
 

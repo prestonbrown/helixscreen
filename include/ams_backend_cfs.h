@@ -924,14 +924,12 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     [[nodiscard]] bool
     record_material_stands_locked(const std::optional<helix::ams::Observation>& record) const;
 
-    /// Tell Creality's local daemon (cfs_daemon_sync.h) that a bay changed, so
-    /// Creality Print and the Creality Cloud app show the edit. Called on the
-    /// main thread once Klipper has acknowledged the BOX_MODIFY_TN_DATA write;
-    /// queues the send on an HttpExecutor worker and returns. Virtual so a test
-    /// can capture the record instead of sending it.
+    /// Tells Creality's local daemon what an acknowledged slot-identity write set
+    /// (cfs_daemon_sync.h). Best effort and non-blocking: it queues the notice and
+    /// returns. Virtual so a test can capture the record instead of sending it.
     virtual void notify_slot_daemon(const helix::cfs::DaemonMaterial& material);
 
-    /// Where notify_slot_daemon sends. A test points it at its own port.
+    /// Where notify_slot_daemon() sends; a test points it at its own port.
     helix::cfs::DaemonEndpoint daemon_endpoint_;
 
   private:

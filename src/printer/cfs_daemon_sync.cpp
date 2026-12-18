@@ -1,12 +1,15 @@
+// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "cfs_daemon_sync.h"
 
-#include "ams_types.h"
 #include "cfs_status_parse.h"
+#include "core/base64_field.h"
 #include "core/http_executor.h"
+#include "external_spool_slot.h"
 #include "filament_catalog.h"
-#include "filament_op_dispatch.h"
 #include "json_utils.h"
+#include "random_bytes.h"
 
 #include <spdlog/spdlog.h>
 
@@ -16,38 +19,315 @@
 #include <chrono>
 #include <cstdio>
 #include <mutex>
-#include <utility>
-
-#include "hv/json.hpp"
+#include <string_view>
 
 #if !defined(HELIX_PLATFORM_ESP32)
-#include "hv/base64.h"
 #include "hv/hsocket.h"
 #include "hv/wsdef.h"
 
-#include <cstdlib>
-#include <cstring>
+#include <cerrno>
+#include <fcntl.h>
 #include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
-#include <vector>
 #endif
 
 namespace helix::cfs {
 
 namespace {
-constexpr int kBaysPerUnit = 4;
-constexpr int kUnitCount = 4;
+
+using helix::printer::CfsMaterialDb;
+using helix::printer::FilamentCatalog;
+
+constexpr const char* kLogTag = "[AMS CFS]";
+
+// ---------------------------------------------------------------------------
+// The record
+// ---------------------------------------------------------------------------
+
+/// The catalog product for a stripped material code, or null when empty or unknown.
+const helix::printer::EffectiveFilament* product_for_code(const FilamentCatalog* catalog,
+                                                          const std::string& stripped_code) {
+    if (catalog == nullptr || stripped_code.empty()) {
+        return nullptr;
+    }
+    return catalog->resolve_code("cfs", stripped_code);
+}
+
+/// Fills type, vendor, name and temperatures from a catalog product. The name falls
+/// back to the type, so a product without a label still names its material.
+void fill_from_product(DaemonMaterial& out, const helix::printer::EffectiveFilament& product) {
+    out.type = product.type;
+    out.vendor = product.brand;
+    out.name = product.name.empty() ? product.type : product.name;
+    out.min_temp_c = product.nozzle_min;
+    out.max_temp_c = product.nozzle_max;
+}
+
+/// A write that sets a material code: the user's pick, completed from the catalog.
+DaemonMaterial describe_material_write(const SlotWrite& write, const FilamentCatalog* catalog,
+                                       const std::string& code) {
+    DaemonMaterial out;
+    const auto* coded = product_for_code(catalog, code);
+    const auto* entry = coded;
+    if (entry == nullptr && catalog != nullptr && !write.catalog_id.empty()) {
+        entry = catalog->resolve_id(write.catalog_id);
+    }
+
+    out.rfid = coded != nullptr ? code : std::string{};
+    out.type = !write.material.empty() ? write.material : (entry ? entry->type : std::string{});
+    // A tag UID the reader could not decode is no brand.
+    out.vendor = (!write.brand.empty() && !is_raw_tag_uid(write.brand))
+                     ? write.brand
+                     : (entry ? entry->brand : std::string{});
+
+    const helix::SlotInfo* slot = write.slot;
+    if (slot != nullptr && !slot->product_name.empty()) {
+        out.name = slot->product_name;
+    } else if (entry != nullptr && !entry->name.empty()) {
+        out.name = entry->name;
+    } else {
+        out.name = out.type;
+    }
+
+    if (slot != nullptr && slot->nozzle_temp_min > 0 && slot->nozzle_temp_max > 0) {
+        out.min_temp_c = slot->nozzle_temp_min;
+        out.max_temp_c = slot->nozzle_temp_max;
+    } else if (entry != nullptr) {
+        out.min_temp_c = entry->nozzle_min;
+        out.max_temp_c = entry->nozzle_max;
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------------------
+// Time budget
+// ---------------------------------------------------------------------------
+
+/// One deadline for a whole send; every step asks it how long is left.
+class Deadline {
+  public:
+    explicit Deadline(int budget_ms)
+        : end_(std::chrono::steady_clock::now() + std::chrono::milliseconds(budget_ms)) {}
+
+    [[nodiscard]] int remaining_ms() const {
+        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
+            end_ - std::chrono::steady_clock::now());
+        return static_cast<int>(std::max<std::chrono::milliseconds::rep>(left.count(), 0));
+    }
+    [[nodiscard]] bool expired() const {
+        return remaining_ms() == 0;
+    }
+
+  private:
+    std::chrono::steady_clock::time_point end_;
+};
+
+// ---------------------------------------------------------------------------
+// Per-bay ordering
+// ---------------------------------------------------------------------------
+
+constexpr int kBayCount = (kDaemonBoxCount + 1) * kDaemonBaysPerBox;
+
+struct BayOrder {
+    std::atomic<uint64_t> newest{0}; ///< sequence number of the latest posted notice
+    std::mutex send_lock;            ///< held across "still newest?" and the send
+};
+
+/// Box 0 is the external holder, so the table covers box 0..4 times id 0..3.
+std::optional<size_t> bay_slot(const DaemonAddress& bay) {
+    if (bay.box_id < 0 || bay.box_id > kDaemonBoxCount || bay.slot_id < 0 ||
+        bay.slot_id >= kDaemonBaysPerBox) {
+        return std::nullopt;
+    }
+    return static_cast<size_t>(bay.box_id * kDaemonBaysPerBox + bay.slot_id);
+}
+
+/// Process-wide: queued jobs outlive the backend that posted them.
+BayOrder& bay_order(size_t slot) {
+    static std::array<BayOrder, kBayCount> table;
+    return table[slot];
+}
+
+double elapsed_ms(std::chrono::steady_clock::time_point since) {
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - since)
+        .count();
+}
+
+void send_and_log(const DaemonEndpoint& endpoint, const std::string& payload,
+                  const DaemonFrameSender& send) {
+    const auto start = std::chrono::steady_clock::now();
+    const DaemonSendResult result = send(endpoint, payload);
+    spdlog::debug("{} daemon slot notice to {}:{}: {} ({:.0f} ms)", kLogTag, endpoint.host,
+                  endpoint.port, to_string(result), elapsed_ms(start));
+}
+
+#if !defined(HELIX_PLATFORM_ESP32)
+
+// ---------------------------------------------------------------------------
+// Transport
+// ---------------------------------------------------------------------------
+
+constexpr size_t kMaxResponseHead = 8192;
+constexpr std::string_view kUpgradeAccepted = "HTTP/1.1 101";
+
+class Socket {
+  public:
+    explicit Socket(int fd) : fd_(fd) {}
+    Socket(const Socket&) = delete;
+    Socket& operator=(const Socket&) = delete;
+    ~Socket() {
+        if (fd_ >= 0) {
+            ::close(fd_);
+        }
+    }
+    [[nodiscard]] int fd() const {
+        return fd_;
+    }
+    [[nodiscard]] bool valid() const {
+        return fd_ >= 0;
+    }
+
+  private:
+    int fd_;
+};
+
+/// True when @p fd reported @p events before the deadline.
+bool wait_for(int fd, short events, const Deadline& deadline) {
+    while (true) {
+        const int left = deadline.remaining_ms();
+        if (left == 0) {
+            return false;
+        }
+        pollfd pfd{fd, events, 0};
+        const int ready = ::poll(&pfd, 1, left);
+        if (ready > 0) {
+            return true;
+        }
+        if (ready < 0 && errno != EINTR) {
+            return false;
+        }
+    }
+}
+
+bool set_nonblocking(int fd) {
+    const int flags = ::fcntl(fd, F_GETFL, 0);
+    return flags >= 0 && ::fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0;
+}
+
+#ifdef MSG_NOSIGNAL
+constexpr int kSendFlags = MSG_NOSIGNAL;
+#else
+constexpr int kSendFlags = 0;
+#endif
+
+/// Writes every byte before the deadline.
+bool send_all(int fd, std::string_view data, const Deadline& deadline) {
+    while (!data.empty()) {
+        const ssize_t n = ::send(fd, data.data(), data.size(), kSendFlags);
+        if (n > 0) {
+            data.remove_prefix(static_cast<size_t>(n));
+        } else if (n < 0 && errno == EINTR) {
+            continue;
+        } else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+            if (!wait_for(fd, POLLOUT, deadline)) {
+                return false;
+            }
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+enum class ReadOutcome { Data, Closed, TimedOut, Failed };
+
+ReadOutcome read_some(int fd, std::string& into, const Deadline& deadline) {
+    if (!wait_for(fd, POLLIN, deadline)) {
+        return ReadOutcome::TimedOut;
+    }
+    char buf[1024];
+    const ssize_t n = ::recv(fd, buf, sizeof(buf), 0);
+    if (n > 0) {
+        into.append(buf, static_cast<size_t>(n));
+        return ReadOutcome::Data;
+    }
+    if (n == 0) {
+        return ReadOutcome::Closed;
+    }
+    return (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) ? ReadOutcome::Data
+                                                                       : ReadOutcome::Failed;
+}
+
+std::string upgrade_request(const DaemonEndpoint& endpoint) {
+    unsigned char raw[16];
+    helix::fill_random_bytes(raw, sizeof(raw));
+    const std::string key =
+        helix::encode_b64_field(std::string(reinterpret_cast<const char*>(raw), sizeof(raw)));
+    return "GET / HTTP/1.1\r\nHost: " + endpoint.host + ":" + std::to_string(endpoint.port) +
+           "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
+           "Sec-WebSocket-Key: " +
+           key + "\r\n\r\n";
+}
+
+/// One masked client frame; the mask comes from the shared random source.
+std::string client_frame(std::string_view payload, enum ws_opcode opcode) {
+    char mask[4];
+    helix::fill_random_bytes(reinterpret_cast<unsigned char*>(mask), sizeof(mask));
+    std::string frame(
+        static_cast<size_t>(ws_calc_frame_size(static_cast<int>(payload.size()), true)), '\0');
+    const int built = ws_build_frame(frame.data(), payload.data(), static_cast<int>(payload.size()),
+                                     mask, true, opcode, true);
+    frame.resize(built > 0 ? static_cast<size_t>(built) : 0);
+    return frame;
+}
+
+/// Reads until the blank line ends the response head, the head outgrows the cap,
+/// or the peer or the deadline ends it.
+DaemonSendResult read_upgrade_status(int fd, const Deadline& deadline) {
+    std::string head;
+    while (head.find("\r\n\r\n") == std::string::npos && head.size() <= kMaxResponseHead) {
+        const ReadOutcome outcome = read_some(fd, head, deadline);
+        if (outcome == ReadOutcome::TimedOut || outcome == ReadOutcome::Closed ||
+            outcome == ReadOutcome::Failed) {
+            return deadline.expired() ? DaemonSendResult::TimedOut
+                                      : DaemonSendResult::HandshakeFailed;
+        }
+    }
+    return std::string_view(head).substr(0, kUpgradeAccepted.size()) == kUpgradeAccepted
+               ? DaemonSendResult::Delivered
+               : DaemonSendResult::HandshakeFailed;
+}
+
+/// Hanging up with unread peer data sends a TCP reset that can discard the frame
+/// before the daemon reads it, so read until the peer closes or time runs out.
+void close_politely(int fd, const Deadline& deadline) {
+    if (!send_all(fd, client_frame({}, WS_OPCODE_CLOSE), deadline)) {
+        return;
+    }
+    ::shutdown(fd, SHUT_WR);
+    std::string discard;
+    while (read_some(fd, discard, deadline) == ReadOutcome::Data) {
+        discard.clear();
+    }
+}
+
+#endif // !HELIX_PLATFORM_ESP32
+
 } // namespace
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
 
 std::optional<DaemonAddress> daemon_address(int global_index, int external_slot) {
     if (global_index == external_slot) {
         return DaemonAddress{0, 0};
     }
-    if (global_index < 0 || global_index >= kBaysPerUnit * kUnitCount) {
+    if (global_index < 0 || global_index >= kDaemonBoxCount * kDaemonBaysPerBox) {
         return std::nullopt;
     }
-    return DaemonAddress{global_index / kBaysPerUnit + 1, global_index % kBaysPerUnit};
+    return DaemonAddress{global_index / kDaemonBaysPerBox + 1, global_index % kDaemonBaysPerBox};
 }
 
 std::string daemon_color(uint32_t color_rgb) {
@@ -56,92 +336,48 @@ std::string daemon_color(uint32_t color_rgb) {
     return buf;
 }
 
-std::string encode_modify_material(const DaemonMaterial& m) {
-    using helix::json_util::ObjectBuilder;
-    ObjectBuilder record;
-    record.add("boxId", m.box_id)
-        .add("id", m.slot_id)
-        .add("rfid", m.rfid)
-        .add("type", m.type)
-        .add("vendor", m.vendor)
-        .add("name", m.name)
-        .add("color", daemon_color(m.color_rgb))
-        .add("minTemp", static_cast<double>(m.min_temp_c))
-        .add("maxTemp", static_cast<double>(m.max_temp_c))
-        .add("pressure", kDaemonDefaultPressure);
-    ObjectBuilder params;
-    params.add("modifyMaterial", record.build());
-    ObjectBuilder builder;
-    builder.add("method", "set").add("params", params.build());
-    const nlohmann::json frame = builder.build();
-    // Replacement, not a throw, on a malformed UTF-8 label: this build has no
-    // exceptions to catch one with.
-    return frame.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+std::string encode_modify_material(const DaemonMaterial& material) {
+    const nlohmann::json frame = {{"method", "set"},
+                                  {"params",
+                                   {{"modifyMaterial",
+                                     {{"boxId", material.box_id},
+                                      {"id", material.slot_id},
+                                      {"rfid", material.rfid},
+                                      {"type", material.type},
+                                      {"vendor", material.vendor},
+                                      {"name", material.name},
+                                      {"color", daemon_color(material.color_rgb)},
+                                      {"minTemp", static_cast<double>(material.min_temp_c)},
+                                      {"maxTemp", static_cast<double>(material.max_temp_c)},
+                                      {"pressure", kDaemonDefaultPressure}}}}}};
+    return helix::json_util::safe_dump(frame);
 }
 
-// The daemon's record for a bay just written, from what the write carried and
-// the slot as it now stands. rfid is the 5-char catalog code of the material
-// written ("" for a color-only write or a code the catalog does not know, as
-// Creality Print sends for an untagged spool). Temps and the product label prefer the slot's own
-// values and fall back to the catalog product of the code written, or of the user's pick.
-//
-// A color-only write leaves the box holding its old material code, so the
-// record describes that code's catalog product and nothing the user picked.
-std::optional<DaemonMaterial>
-daemon_material_for(int global_index, const SlotInfo* slot, const std::string& material,
-                    const std::string& brand, const std::string& catalog_id,
-                    const std::string& mat_code, const std::string& held_code, uint32_t color_rgb) {
-    const auto address = daemon_address(global_index, helix::ui::kExternalSpoolSlot);
+std::optional<DaemonMaterial> daemon_material_for(const SlotWrite& write) {
+    const auto address = daemon_address(write.global_index, helix::ui::kExternalSpoolSlot);
     if (!address) {
         return std::nullopt;
     }
-    const auto catalog = helix::printer::FilamentCatalog::load_codes_cached("cfs");
-    // Only a code the catalog knows is a material id; anything else the
-    // firmware reported (a raw tag UID) would name nothing to the daemon.
-    const std::string code = helix::printer::CfsMaterialDb::strip_code(mat_code);
-    const helix::printer::EffectiveFilament* coded =
-        code.empty() ? nullptr : catalog->resolve_code("cfs", code);
+    const auto catalog = FilamentCatalog::load_codes_cached("cfs");
+    const std::string code = CfsMaterialDb::strip_code(write.written_code);
 
-    DaemonMaterial record;
-    record.box_id = address->box_id;
-    record.slot_id = address->slot_id;
-    record.color_rgb = color_rgb;
-
-    if (code.empty()) {
-        // Every captured modifyMaterial frame carries all its fields, so a
-        // bay whose held material is unknown gets no notice at all rather
-        // than one naming a material the firmware does not hold.
-        const std::string held = helix::printer::CfsMaterialDb::strip_code(held_code);
-        const helix::printer::EffectiveFilament* held_entry =
-            held.empty() ? nullptr : catalog->resolve_code("cfs", held);
-        if (!held_entry) {
+    DaemonMaterial out;
+    if (!code.empty()) {
+        out = describe_material_write(write, catalog.get(), code);
+    } else {
+        // The box keeps its old code, so the notice describes that code's product
+        // and nothing the user picked; a bay holding no known material has none.
+        const auto* held =
+            product_for_code(catalog.get(), CfsMaterialDb::strip_code(write.held_code));
+        if (held == nullptr) {
             return std::nullopt;
         }
-        record.type = held_entry->type;
-        record.vendor = held_entry->brand;
-        record.name = !held_entry->name.empty() ? held_entry->name : held_entry->type;
-        record.min_temp_c = held_entry->nozzle_min;
-        record.max_temp_c = held_entry->nozzle_max;
-        return record;
+        fill_from_product(out, *held);
     }
-
-    const helix::printer::EffectiveFilament* entry =
-        coded ? coded : (catalog_id.empty() ? nullptr : catalog->resolve_id(catalog_id));
-    const std::string usable_brand = is_raw_tag_uid(brand) ? std::string{} : brand;
-    record.rfid = coded ? code : std::string{};
-    record.type = !material.empty() ? material : (entry ? entry->type : std::string{});
-    record.vendor = !usable_brand.empty() ? usable_brand : (entry ? entry->brand : std::string{});
-    if (slot && !slot->product_name.empty()) {
-        record.name = slot->product_name;
-    } else if (entry && !entry->name.empty()) {
-        record.name = entry->name;
-    } else {
-        record.name = record.type;
-    }
-    const bool slot_temps = slot && slot->nozzle_temp_min > 0 && slot->nozzle_temp_max > 0;
-    record.min_temp_c = slot_temps ? slot->nozzle_temp_min : (entry ? entry->nozzle_min : 0);
-    record.max_temp_c = slot_temps ? slot->nozzle_temp_max : (entry ? entry->nozzle_max : 0);
-    return record;
+    out.box_id = address->box_id;
+    out.slot_id = address->slot_id;
+    out.color_rgb = write.color_rgb;
+    return out;
 }
 
 const char* to_string(DaemonSendResult result) {
@@ -170,210 +406,58 @@ DaemonSendResult send_daemon_frame(const DaemonEndpoint&, const std::string&) {
 
 #else
 
-namespace {
-
-using Clock = std::chrono::steady_clock;
-
-int remaining_ms(Clock::time_point deadline) {
-    const auto left =
-        std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now()).count();
-    return left > 0 ? static_cast<int>(left) : 0;
-}
-
-/// Write all of @p data, waiting for the socket at most until @p deadline.
-bool send_all(int fd, const char* data, size_t len, Clock::time_point deadline) {
-#ifdef MSG_NOSIGNAL
-    constexpr int kFlags = MSG_NOSIGNAL; // a peer that hung up must not raise SIGPIPE
-#else
-    constexpr int kFlags = 0;
-#endif
-    while (len > 0) {
-        pollfd pfd{fd, POLLOUT, 0};
-        const int wait = remaining_ms(deadline);
-        if (wait == 0 || ::poll(&pfd, 1, wait) <= 0) {
-            return false;
-        }
-        const ssize_t n = ::send(fd, data, len, kFlags);
-        if (n <= 0) {
-            return false;
-        }
-        data += n;
-        len -= static_cast<size_t>(n);
-    }
-    return true;
-}
-
-/// Read until the end of the HTTP response head. False on timeout or close.
-bool read_response_head(int fd, std::string& head, Clock::time_point deadline) {
-    char buf[512];
-    while (head.find("\r\n\r\n") == std::string::npos) {
-        if (head.size() > 8192) {
-            return true; // oversized head: let the status-line check decide
-        }
-        pollfd pfd{fd, POLLIN, 0};
-        const int wait = remaining_ms(deadline);
-        if (wait == 0 || ::poll(&pfd, 1, wait) <= 0) {
-            return false;
-        }
-        const ssize_t n = ::recv(fd, buf, sizeof(buf), 0);
-        if (n <= 0) {
-            return false;
-        }
-        head.append(buf, static_cast<size_t>(n));
-    }
-    return true;
-}
-
-std::string make_client_key() {
-    unsigned char raw[16];
-    for (auto& b : raw) {
-        b = static_cast<unsigned char>(std::rand() & 0xFF);
-    }
-    char encoded[32] = {0};
-    hv_base64_encode(raw, sizeof(raw), encoded);
-    return encoded;
-}
-
-bool build_client_frame(std::vector<char>& out, const char* data, int len, ws_opcode opcode) {
-    out.resize(static_cast<size_t>(ws_calc_frame_size(len, true)));
-    const int n = ws_client_build_frame(out.data(), data, len, opcode, true);
-    if (n <= 0) {
-        return false;
-    }
-    out.resize(static_cast<size_t>(n));
-    return true;
-}
-
-} // namespace
-
 DaemonSendResult send_daemon_frame(const DaemonEndpoint& endpoint, const std::string& payload) {
-    const auto deadline = Clock::now() + std::chrono::milliseconds(endpoint.total_budget_ms);
-
-    const int connect_ms = std::min(endpoint.connect_timeout_ms, remaining_ms(deadline));
+    const Deadline deadline(endpoint.total_budget_ms);
+    const int connect_ms = std::min(endpoint.connect_timeout_ms, deadline.remaining_ms());
     if (connect_ms <= 0) {
         return DaemonSendResult::TimedOut;
     }
-    const int fd = ConnectTimeout(endpoint.host.c_str(), endpoint.port, connect_ms);
-    if (fd < 0) {
+    Socket sock(ConnectTimeout(endpoint.host.c_str(), endpoint.port, connect_ms));
+    if (!sock.valid() || !set_nonblocking(sock.fd())) {
         return DaemonSendResult::ConnectFailed;
     }
-    struct FdCloser {
-        int fd;
-        ~FdCloser() {
-            ::close(fd);
-        }
-    } closer{fd};
 
-    std::string request = "GET / HTTP/1.1\r\nHost: " + endpoint.host + ":" +
-                          std::to_string(endpoint.port) +
-                          "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                          "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: " +
-                          make_client_key() + "\r\n\r\n";
-    if (!send_all(fd, request.data(), request.size(), deadline)) {
-        return remaining_ms(deadline) == 0 ? DaemonSendResult::TimedOut
-                                           : DaemonSendResult::SendFailed;
+    const auto send_failure = [&] {
+        return deadline.expired() ? DaemonSendResult::TimedOut : DaemonSendResult::SendFailed;
+    };
+    if (!send_all(sock.fd(), upgrade_request(endpoint), deadline)) {
+        return send_failure();
     }
-
-    std::string head;
-    if (!read_response_head(fd, head, deadline)) {
-        return remaining_ms(deadline) == 0 ? DaemonSendResult::TimedOut
-                                           : DaemonSendResult::HandshakeFailed;
+    if (const auto head = read_upgrade_status(sock.fd(), deadline);
+        head != DaemonSendResult::Delivered) {
+        return head;
     }
-    if (head.compare(0, 12, "HTTP/1.1 101") != 0) {
-        return DaemonSendResult::HandshakeFailed;
+    if (!send_all(sock.fd(), client_frame(payload, WS_OPCODE_TEXT), deadline)) {
+        return send_failure();
     }
-
-    std::vector<char> frame;
-    if (!build_client_frame(frame, payload.data(), static_cast<int>(payload.size()),
-                            WS_OPCODE_TEXT) ||
-        !send_all(fd, frame.data(), frame.size(), deadline)) {
-        return DaemonSendResult::SendFailed;
-    }
-
-    // A close frame, then wait for the peer to hang up. Closing with unread
-    // data from the peer would send a reset, which can discard the frame
-    // before the daemon reads it.
-    std::vector<char> close_frame;
-    if (build_client_frame(close_frame, nullptr, 0, WS_OPCODE_CLOSE)) {
-        (void)send_all(fd, close_frame.data(), close_frame.size(), deadline);
-    }
-    ::shutdown(fd, SHUT_WR);
-    char sink[512];
-    for (;;) {
-        pollfd pfd{fd, POLLIN, 0};
-        const int wait = remaining_ms(deadline);
-        if (wait == 0 || ::poll(&pfd, 1, wait) <= 0 || ::recv(fd, sink, sizeof(sink), 0) <= 0) {
-            break;
-        }
-    }
+    close_politely(sock.fd(), deadline);
     return DaemonSendResult::Delivered;
 }
 
 #endif // HELIX_PLATFORM_ESP32
 
-namespace {
-
-constexpr int kDaemonBoxCount = kUnitCount + 1; // the external holder is box 0
-constexpr int kOrderedBays = kDaemonBoxCount * kBaysPerUnit;
-
-/// Slot in the per-bay ordering tables, or -1 for an address outside them.
-int bay_index(const DaemonAddress& bay) {
-    if (bay.box_id < 0 || bay.box_id >= kDaemonBoxCount || bay.slot_id < 0 ||
-        bay.slot_id >= kBaysPerUnit) {
-        return -1;
-    }
-    return bay.box_id * kBaysPerUnit + bay.slot_id;
-}
-
-/// The sequence number of the newest notice posted for each bay.
-std::atomic<std::uint64_t>& bay_latest(int index) {
-    static std::array<std::atomic<std::uint64_t>, kOrderedBays> latest{};
-    return latest[static_cast<size_t>(index)];
-}
-
-/// Held across a bay's check-and-send, so an older notice that passed its
-/// check finishes sending before a newer one for the same bay starts.
-std::mutex& bay_send_mutex(int index) {
-    static std::array<std::mutex, kOrderedBays> mutexes;
-    return mutexes[static_cast<size_t>(index)];
-}
-
-void send_and_log(const DaemonEndpoint& endpoint, const std::string& payload,
-                  const DaemonFrameSender& send) {
-    const auto started = std::chrono::steady_clock::now();
-    const auto result = send(endpoint, payload);
-    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                        std::chrono::steady_clock::now() - started)
-                        .count();
-    spdlog::debug("[AMS CFS] daemon slot notice to {}:{}: {} ({} ms)", endpoint.host, endpoint.port,
-                  to_string(result), ms);
-}
-
-} // namespace
-
 void post_daemon_frame(const DaemonEndpoint& endpoint, const DaemonAddress& bay,
                        std::string payload, const DaemonJobSubmitter& submit,
                        DaemonFrameSender send) {
-    const int index = bay_index(bay);
-    const std::uint64_t sequence =
-        index < 0 ? 0 : bay_latest(index).fetch_add(1, std::memory_order_acq_rel) + 1;
-    // The work item owns copies of everything it reads, so it outlives any
-    // backend that queued it.
-    submit(
-        [endpoint, bay, index, sequence, payload = std::move(payload), send = std::move(send)]() {
-            if (index < 0) {
-                send_and_log(endpoint, payload, send);
-                return;
-            }
-            std::lock_guard<std::mutex> lock(bay_send_mutex(index));
-            if (bay_latest(index).load(std::memory_order_acquire) != sequence) {
-                spdlog::debug("[AMS CFS] daemon slot notice for box {} id {} superseded by a newer "
-                              "edit, dropped",
-                              bay.box_id, bay.slot_id);
-                return;
-            }
+    const auto slot = bay_slot(bay);
+    const uint64_t sequence = slot ? bay_order(*slot).newest.fetch_add(1) + 1 : 0;
+
+    submit([endpoint, slot, sequence, payload = std::move(payload), send = std::move(send)] {
+        if (!slot) {
             send_and_log(endpoint, payload, send);
-        });
+            return;
+        }
+        BayOrder& order = bay_order(*slot);
+        // Holding the lock across check and send lets an older notice that already
+        // passed its check finish before a newer one starts.
+        std::lock_guard<std::mutex> lock(order.send_lock);
+        if (order.newest.load() != sequence) {
+            spdlog::debug("{} daemon slot notice to {}:{}: superseded by a newer edit, dropped",
+                          kLogTag, endpoint.host, endpoint.port);
+            return;
+        }
+        send_and_log(endpoint, payload, send);
+    });
 }
 
 void post_daemon_frame(const DaemonEndpoint& endpoint, const DaemonAddress& bay,
@@ -381,9 +465,12 @@ void post_daemon_frame(const DaemonEndpoint& endpoint, const DaemonAddress& bay,
     post_daemon_frame(
         endpoint, bay, std::move(payload),
         [](std::function<void()> job) {
+            // A pool that is not running drops the notice.
             (void)helix::http::HttpExecutor::fast().submit(std::move(job));
         },
-        send_daemon_frame);
+        [](const DaemonEndpoint& ep, const std::string& body) {
+            return send_daemon_frame(ep, body);
+        });
 }
 
 } // namespace helix::cfs
