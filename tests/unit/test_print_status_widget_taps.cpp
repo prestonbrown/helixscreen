@@ -7,7 +7,9 @@
  *
  * On the home grid every descendant of a tile bubbles its events up to the
  * tile (set_event_bubble_recursive, for edit mode). A tap on a child with its
- * own action must not also run the tile's.
+ * own action must not also run the tile's, and a tile disabled for want of a
+ * connection must not act on a tap that bubbled up from a child: LVGL checks
+ * DISABLED only on the object the finger landed on.
  */
 
 #include "ui_nav_manager.h"
@@ -103,4 +105,16 @@ TEST_CASE_METHOD(PrintStatusTapFixture, "A tap on the idle tip opens the tip, no
     REQUIRE(tap("ps_idle_greeting") == PanelId::PrintSelect);
 
     CHECK(tap("tip_container") == PanelId::Home);
+}
+
+TEST_CASE_METHOD(PrintStatusTapFixture,
+                 "A disconnected tile ignores a tap that bubbles up from a child",
+                 "[print_status][print_status_taps]") {
+    set_connection(kConnected);
+    REQUIRE(tap("ps_idle_greeting") == PanelId::PrintSelect);
+
+    set_connection(kDisconnected);
+    REQUIRE(lv_obj_has_state(tile_, LV_STATE_DISABLED));
+
+    CHECK(tap("ps_idle_greeting") == PanelId::Home);
 }
