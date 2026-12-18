@@ -36,6 +36,13 @@ class LoopbackHttpServer {
     LoopbackHttpServer& operator=(const LoopbackHttpServer&) = delete;
 
     ~LoopbackHttpServer() {
+        stop();
+    }
+
+    /// Stop serving and join the loop thread; a second call does nothing. A subclass
+    /// whose handlers read its own members calls this from its destructor, since
+    /// those members are destroyed before this base's destructor runs.
+    void stop() {
         server_.stop();
     }
 

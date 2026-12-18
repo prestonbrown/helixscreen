@@ -271,6 +271,9 @@ namespace {
 /// as a streamer does, counting the clients that connect.
 class MjpegServer : public test::LoopbackHttpServer {
   public:
+    ~MjpegServer() {
+        stop();
+    }
     static constexpr int kFramesPerConnection = 3;
     MjpegServer() {
         // From this file's own location, so the run's working directory does not matter.
