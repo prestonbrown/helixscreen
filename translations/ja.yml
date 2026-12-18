@@ -307,6 +307,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: '{:.0f} Hz の一定のうなりがベルトの音と重なっています（ファン？）。ファンを止めると、よりはっきり測定できます。'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : '複数のフィラメントをツールヘッドに送るシステムで、スロット数を表示します。スロットはフィラメントシステム画面で管理できます。'
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'タグを読み取ると、この画面でレーン選択が開きます。オフ: 別の画面またはWebページで選択します。'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : '{1} °C の目標温度が要求されましたが、このヒーターの許容範囲 {2}～{3} °C の外です。高温のフィラメント用のスライサー開始 G-code が要求していることがよくあります。'
   A temperature reading went outside its valid range.: '温度の読み取り値が有効範囲を外れました。'
@@ -3631,6 +3632,7 @@ translations:
   No prints this week: 今週の印刷なし
   No prints yet: 印刷履歴なし
   No profiles available: 利用可能なプロファイルがありません
+  No reader found: 'リーダーが見つかりません'
   No reply from the gateway or the internet: "ゲートウェイからもインターネットからも応答がありません"
   No sensor fitted for this distance: "この距離用のセンサーが取り付けられていません"
   No sensors detected: センサーが検出されませんでした
@@ -4020,6 +4022,7 @@ translations:
   Pick a lane that holds filament.: 'フィラメントのあるレーンを選んでください。'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: 'HelixScreen の動作を選択します。すべて後で「設定」から変更できます。'
   Pick lane: 'レーンを選択'
+  Pick the Lane Here: 'ここでレーンを選択'
   Pick the best band: 最適な区間を選択
   Pick the material below: 下で材料を選択
   Pick up: '装着'
@@ -4446,6 +4449,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Happy Hare が追跡している状態をハードウェアと再同期します。
   Re-test: 再テスト
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: '中心から{:g} mmに達します。このプリンターの半径は{:g} mmです。'
+  'Reader error: {}': 'リーダーのエラー: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: スロットの RFID タグを読み取るとフィラメントが動きますが、ツールヘッドにまだ装填されています。
   Reading the current settings...: '現在の設定を読み取り中...'
   Readings don't repeat: "測定値が再現しません"
@@ -4904,6 +4908,7 @@ translations:
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : スキャナーはボンディングされましたが、キーボードとして接続されませんでした。スキャナーの電源を入れ直してから、もう一度 Pair をタップしてください。それでも失敗する場合は、/etc/bluetooth/input.conf に ClassicBondedOnly=false を追加してください。
   Scanning for networks...: ネットワークをスキャン中...
+  Scanning is off: 'スキャンはオフです'
   Scanning...: スキャン中...
   'Score: 0': 'スコア: 0'
   'Score: {}': 'スコア: {}'
@@ -5214,6 +5219,7 @@ translations:
   Spool Info: スプール情報
   Spool Not Found: 'スプールが見つかりません'
   Spool Size: スプールサイズ
+  Spool Tag Reader: 'スプールタグリーダー'
   Spool Weight (g): スプール重量（g）
   Spool archived: スプールをアーカイブしました
   Spool created successfully: スプールを作成しました

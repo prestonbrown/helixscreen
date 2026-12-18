@@ -310,6 +310,7 @@
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." ru="Если у катушки в Spoolman есть цена, используется она. Эти цены применяются ко всем остальным катушкам."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." ru="Ровный гул на {:.0f} Гц совпадает с тоном ремней (вентилятор?). Выключите вентиляторы для более чистого результата."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." ru="Система, подающая несколько филаментов на печатающую головку, отображается с числом слотов. Слотами можно управлять на экране системы филамента."/>
+  <translation tag="A tag read opens the lane picker on this screen. Off: another screen or the web page picks." ru="Прочитанная метка открывает выбор канала на этом экране. Выкл.: выбирает другой экран или веб-страница."/>
   <translation tag="A target of {1} °C was asked for, outside this heater&apos;s allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it." ru="Запрошена температура {1} °C вне допустимого диапазона этого нагревателя от {2} до {3} °C. Обычно её запрашивает стартовый G-code слайсера для более горячего филамента."/>
   <translation tag="A temperature reading went outside its valid range." ru="Показание температуры вышло за допустимый диапазон."/>
   <translation tag="A temperature sensor read a value outside its configured minimum or maximum, so the firmware stopped every heater to be safe." ru="Датчик температуры показал значение вне настроенного минимума или максимума, поэтому прошивка ради безопасности остановила все нагреватели."/>
@@ -3551,6 +3552,7 @@
   <translation tag="No prints this week" ru="Нет печатей за неделю"/>
   <translation tag="No prints yet" ru="Нет печатей"/>
   <translation tag="No profiles available" ru="Профили недоступны"/>
+  <translation tag="No reader found" ru="Считыватель не найден"/>
   <translation tag="No reply from the gateway or the internet" ru="Нет ответа от шлюза и из интернета"/>
   <translation tag="No sensor fitted for this distance" ru="Для этого расстояния нет датчика"/>
   <translation tag="No sensors detected" ru="Датчики не обнаружены"/>
@@ -3926,6 +3928,7 @@
   <translation tag="Pick a lane that holds filament." ru="Выберите канал с филаментом."/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." ru="Выберите, как будет вести себя HelixScreen. Всё это можно изменить позже в Настройках."/>
   <translation tag="Pick lane" ru="Выбрать канал"/>
+  <translation tag="Pick the Lane Here" ru="Выбирать канал здесь"/>
   <translation tag="Pick the best band" ru="Выберите лучшую полосу"/>
   <translation tag="Pick the material below" ru="Выберите материал ниже"/>
   <translation tag="Pick up" ru="Установить"/>
@@ -4360,6 +4363,7 @@
   <translation tag="Re-syncs Happy Hare&apos;s tracked state with the hardware." ru="Повторно синхронизирует отслеживаемое состояние Happy Hare с оборудованием."/>
   <translation tag="Re-test" ru="Повторить тест"/>
   <translation tag="Reaches {:g} mm from the center, past this printer&apos;s {:g} mm radius." ru="Достигает {:g} мм от центра, за пределами радиуса {:g} мм этого принтера."/>
+  <translation tag="Reader error: {}" ru="Ошибка считывателя: {}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." ru="Чтение RFID-метки слота перемещает филамент, а печатающая головка всё ещё загружена."/>
   <translation tag="Reading the current settings..." ru="Чтение текущих настроек..."/>
   <translation tag="Readings don&apos;t repeat" ru="Показания не повторяются"/>
@@ -4811,6 +4815,7 @@
   <translation tag="Scanner" ru="Сканер"/>
   <translation tag="Scanner bonded but didn&apos;t attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf." ru="Сканер сопряжён, но не подключился как клавиатура. Попробуйте выключить и включить сканер, затем снова нажмите Pair. Если не поможет, добавьте ClassicBondedOnly=false в /etc/bluetooth/input.conf."/>
   <translation tag="Scanning for networks..." ru="Поиск сетей..."/>
+  <translation tag="Scanning is off" ru="Сканирование выключено"/>
   <translation tag="Scanning..." ru="Сканирование..."/>
   <translation tag="Score: 0" ru="Счёт: 0"/>
   <translation tag="Score: {}" ru="Счёт: {}"/>
@@ -5116,6 +5121,7 @@
   <translation tag="Spool Info" ru="Информация о катушке"/>
   <translation tag="Spool Not Found" ru="Катушка не найдена"/>
   <translation tag="Spool Size" ru="Размер катушки"/>
+  <translation tag="Spool Tag Reader" ru="Считыватель меток катушек"/>
   <translation tag="Spool Weight (g)" ru="Вес катушки (г)"/>
   <translation tag="Spool archived" ru="Катушка архивирована"/>
   <translation tag="Spool created successfully" ru="Катушка успешно создана"/>

@@ -8,6 +8,7 @@
 
 #include "mock/lanetag_mock_producer.h"
 #include "spool_tag_controller.h"
+#include "spool_tag_service.h"
 
 #include <optional>
 #include <string>
@@ -302,4 +303,29 @@ TEST_CASE("Spool tag prompt: a read is offered once, by picker or toast, and clo
     CHECK(tag_prompt_action("a", "a", true, true, true, true) == TagPromptAction::Close);
     CHECK(tag_prompt_action("", "a", true, true, false, true) == TagPromptAction::Close);
     CHECK(tag_prompt_action("a", "", false, false, false, true) == TagPromptAction::Close);
+}
+
+TEST_CASE("Spool tag reader row: names the reader, or says why there is none", "[spool_tags]") {
+    st::ScanState s;
+    s.enabled = true;
+    s.reader_state = "connected";
+    s.reader = "ACS ACR1552U";
+    CHECK(st::reader_status_text(s) == "ACS ACR1552U");
+
+    s.reader_state = "error";
+    s.reader_error = "USB permission denied";
+    const std::string error = st::reader_status_text(s);
+    CHECK(error.find("USB permission denied") != std::string::npos);
+
+    s.reader_state = "searching";
+    const std::string searching = st::reader_status_text(s);
+    CHECK(searching.find("ACS") == std::string::npos);
+    CHECK(searching != error);
+
+    // Scanning switched off says so, whatever the reader is doing.
+    s.reader_state = "connected";
+    s.enabled = false;
+    const std::string off = st::reader_status_text(s);
+    CHECK(off != "ACS ACR1552U");
+    CHECK(off != searching);
 }

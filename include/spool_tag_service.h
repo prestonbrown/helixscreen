@@ -19,6 +19,9 @@ namespace helix::spool_tags {
 /// spool_tags_available (1 while a source this build talks to is on the printer) and
 /// spool_tags_version (bumps once per update-queue drain after any change).
 void init_subjects();
+
+/// What the reader row says: the reader's name when connected, else why there is none.
+[[nodiscard]] std::string reader_status_text(const ScanState& state);
 void deinit_subjects();
 [[nodiscard]] lv_subject_t* available_subject();
 [[nodiscard]] lv_subject_t* version_subject();

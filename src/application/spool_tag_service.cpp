@@ -6,6 +6,7 @@
 #include "ams_error.h"
 #include "ams_state.h"
 #include "async_lifetime_guard.h"
+#include "core/observer_factory.h"
 #include "core/subject.h"
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
@@ -13,9 +14,11 @@
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"
+#include "settings_manager.h"
 #include "state/subject_macros.h"
 #include "widget_subjects.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <string>
@@ -30,17 +33,31 @@ constexpr uint32_t kTickMs = 10000;
 
 helix::Subject s_available{};
 helix::Subject s_version{};
+helix::Subject s_reader{};
+char s_reader_buf[96] = {};
+helix::Subject s_slot_reader{};
+ObserverGuard s_pick_here_observer;
+// The observer's owner argument; the handler uses no instance state.
+int s_anchor = 0;
 helix::WidgetSubjects s_subjects{"SpoolTagSubjects"};
 bool s_bump_pending = false;
 /// Ends with each printer's session, so an answer from an earlier one does nothing.
 AsyncLifetimeGuard s_session;
 helix::ui::LvglTimerGuard s_tick_timer;
 
+void set_int_if_changed(helix::Subject& subject, int value) {
+    if (subject.is_live() && lv_subject_get_int(&subject) != value) {
+        lv_subject_set_int(&subject, value);
+    }
+}
+
 void on_change() {
-    if (s_available.is_live()) {
-        const int available = controller().available() ? 1 : 0;
-        if (lv_subject_get_int(&s_available) != available) {
-            lv_subject_set_int(&s_available, available);
+    set_int_if_changed(s_available, controller().available() ? 1 : 0);
+    set_int_if_changed(s_slot_reader, controller().state().slot_reader ? 1 : 0);
+    if (s_reader.is_live()) {
+        const std::string text = reader_status_text(controller().state());
+        if (text != lv_subject_get_string(&s_reader)) {
+            lv_subject_set_string(&s_reader, text.c_str());
         }
     }
     if (!s_version.is_live() || s_bump_pending) {
@@ -116,13 +133,35 @@ void init_subjects() {
         [] {
             UI_MANAGED_SUBJECT_INT(s_available, 0, "spool_tags_available", s_subjects);
             UI_MANAGED_SUBJECT_INT(s_version, 0, "spool_tags_version", s_subjects);
+            UI_MANAGED_SUBJECT_STRING(s_reader, s_reader_buf, "", "spool_tags_reader", s_subjects);
+            UI_MANAGED_SUBJECT_INT(s_slot_reader, 0, "spool_tags_slot_reader", s_subjects);
             controller().set_on_change(on_change);
+            auto& settings = SettingsManager::instance();
+            if (settings.are_subjects_initialized()) {
+                s_pick_here_observer = ui::observe<int>(
+                    settings.subject_spool_tag_pick_here(), &s_anchor,
+                    [](int*, int pick_here) { controller().set_lease_wanted(pick_here != 0); },
+                    settings.get_subjects_lifetime(), ui::Dispatch::Immediate);
+            }
         },
         [] { s_bump_pending = false; });
 }
 
 void deinit_subjects() {
     s_bump_pending = false;
+}
+
+std::string reader_status_text(const ScanState& state) {
+    if (!state.enabled) {
+        return lv_tr("Scanning is off");
+    }
+    if (state.reader_state == "connected") {
+        return state.reader.empty() ? std::string(lv_tr("Connected")) : state.reader;
+    }
+    if (state.reader_state == "error") {
+        return fmt::format(fmt::runtime(lv_tr("Reader error: {}")), state.reader_error);
+    }
+    return lv_tr("No reader found");
 }
 
 lv_subject_t* available_subject() {

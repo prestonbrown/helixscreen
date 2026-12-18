@@ -271,6 +271,7 @@
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." nl="De eigen prijs van een spoel in Spoolman wordt gebruikt als die er is. Deze prijzen gelden voor alle andere spoelen."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." nl="Een constante brom op {:.0f} Hz valt samen met de toon van de riemen (een ventilator?). Zet ventilatoren uit voor de zuiverste meting."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." nl="Een systeem dat meerdere filamenten naar de printkop voert, met het aantal slots. Beheer de slots op het scherm filamentsysteem."/>
+  <translation tag="A tag read opens the lane picker on this screen. Off: another screen or the web page picks." nl="Een gelezen tag opent de baankeuze op dit scherm. Uit: een ander scherm of de webpagina kiest."/>
   <translation tag="A target of {1} °C was asked for, outside this heater&apos;s allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it." nl="Er werd een doel van {1} °C gevraagd, buiten het toegestane bereik van deze verwarming van {2} tot {3} °C. Meestal vraagt de start-G-code van de slicer dit voor een heter filament."/>
   <translation tag="A temperature reading went outside its valid range." nl="Een temperatuurmeting viel buiten het geldige bereik."/>
   <translation tag="A temperature sensor read a value outside its configured minimum or maximum, so the firmware stopped every heater to be safe." nl="Een temperatuursensor las een waarde buiten zijn ingestelde minimum of maximum, dus de firmware heeft voor de veiligheid alle verwarmingen uitgeschakeld."/>
@@ -3500,6 +3501,7 @@
   <translation tag="No prints this week" nl="Geen prints deze week"/>
   <translation tag="No prints yet" nl="Nog geen prints"/>
   <translation tag="No profiles available" nl="Geen profielen beschikbaar"/>
+  <translation tag="No reader found" nl="Geen lezer gevonden"/>
   <translation tag="No reply from the gateway or the internet" nl="Geen antwoord van de gateway of het internet"/>
   <translation tag="No sensor fitted for this distance" nl="Geen sensor aanwezig voor deze afstand"/>
   <translation tag="No sensors detected" nl="Geen sensoren gedetecteerd"/>
@@ -3875,6 +3877,7 @@
   <translation tag="Pick a lane that holds filament." nl="Kies een baan met filament."/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." nl="Kies hoe HelixScreen zich gedraagt. Je kunt dit later allemaal wijzigen in Instellingen."/>
   <translation tag="Pick lane" nl="Kies baan"/>
+  <translation tag="Pick the Lane Here" nl="Kies de baan hier"/>
   <translation tag="Pick the best band" nl="Kies de beste band"/>
   <translation tag="Pick the material below" nl="Kies hieronder het materiaal"/>
   <translation tag="Pick up" nl="Oppakken"/>
@@ -4297,6 +4300,7 @@
   <translation tag="Re-syncs Happy Hare&apos;s tracked state with the hardware." nl="Synchroniseert de door Happy Hare bijgehouden status opnieuw met de hardware."/>
   <translation tag="Re-test" nl="Opnieuw testen"/>
   <translation tag="Reaches {:g} mm from the center, past this printer&apos;s {:g} mm radius." nl="Reikt {:g} mm vanaf het midden, voorbij de straal van {:g} mm van deze printer."/>
+  <translation tag="Reader error: {}" nl="Lezerfout: {}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." nl="Het lezen van de RFID-tag van een slot beweegt filament, en de printkop is nog geladen."/>
   <translation tag="Reading the current settings..." nl="Huidige instellingen lezen..."/>
   <translation tag="Readings don&apos;t repeat" nl="Metingen herhalen zich niet"/>
@@ -4748,6 +4752,7 @@
   <translation tag="Scanner" nl="Scanner"/>
   <translation tag="Scanner bonded but didn&apos;t attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf." nl="Scanner gekoppeld maar niet als toetsenbord verbonden. Zet de scanner uit en aan en tik opnieuw op Koppelen. Lukt dat niet, voeg dan ClassicBondedOnly=false toe aan /etc/bluetooth/input.conf."/>
   <translation tag="Scanning for networks..." nl="Netwerken zoeken..."/>
+  <translation tag="Scanning is off" nl="Scannen staat uit"/>
   <translation tag="Scanning..." nl="Zoeken..."/>
   <translation tag="Score: 0" nl="Score: 0"/>
   <translation tag="Score: {}" nl="Score: {}"/>
@@ -5053,6 +5058,7 @@
   <translation tag="Spool Info" nl="Spoelinfo"/>
   <translation tag="Spool Not Found" nl="Spoel niet gevonden"/>
   <translation tag="Spool Size" nl="Spoelgrootte"/>
+  <translation tag="Spool Tag Reader" nl="Spoeltaglezer"/>
   <translation tag="Spool Weight (g)" nl="Spoelgewicht (g)"/>
   <translation tag="Spool archived" nl="Spoel gearchiveerd"/>
   <translation tag="Spool created successfully" nl="Spoel aangemaakt"/>

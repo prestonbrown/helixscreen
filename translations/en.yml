@@ -305,6 +305,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   A temperature reading went outside its valid range.: A temperature reading went outside its valid range.
@@ -3610,6 +3611,7 @@ translations:
   No prints this week: No prints this week
   No prints yet: No prints yet
   No profiles available: No profiles available
+  No reader found: No reader found
   No reply from the gateway or the internet: No reply from the gateway or the internet
   No sensor fitted for this distance: No sensor fitted for this distance
   No sensors detected: No sensors detected
@@ -3996,6 +3998,7 @@ translations:
   Pick a lane that holds filament.: Pick a lane that holds filament.
   Pick how HelixScreen behaves. You can change any of these later in Settings.: Pick how HelixScreen behaves. You can change any of these later in Settings.
   Pick lane: Pick lane
+  Pick the Lane Here: Pick the Lane Here
   Pick the best band: Pick the best band
   Pick the material below: Pick the material below
   Pick up: Pick up
@@ -4422,6 +4425,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Re-syncs Happy Hare's tracked state with the hardware.
   Re-test: Re-test
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: Reaches {:g} mm from the center, past this printer's {:g} mm radius.
+  'Reader error: {}': 'Reader error: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: Reading a slot's RFID tag moves filament, and the toolhead is still loaded.
   Reading the current settings...: Reading the current settings...
   Readings don't repeat: Readings don't repeat
@@ -4879,6 +4883,7 @@ translations:
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   Scanning for networks...: Scanning for networks...
+  Scanning is off: Scanning is off
   Scanning...: Scanning...
   'Score: 0': 'Score: 0'
   'Score: {}': 'Score: {}'
@@ -5189,6 +5194,7 @@ translations:
   Spool Info: Spool Info
   Spool Not Found: Spool Not Found
   Spool Size: Spool Size
+  Spool Tag Reader: Spool Tag Reader
   Spool Weight (g): Spool Weight (g)
   Spool archived: Spool archived
   Spool created successfully: Spool created successfully

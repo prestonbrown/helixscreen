@@ -307,6 +307,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 'Um zumbido constante em {:.0f} Hz coincide com a nota das correias (um ventilador?). Desligue os ventiladores para uma leitura mais clara.'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : 'Um sistema que alimenta vários filamentos ao cabeçote, mostrado com o número de slots. Gerencie os slots na tela do sistema de filamento.'
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'Uma etiqueta lida abre a escolha da lane nesta tela. Desligado: outra tela ou a página web escolhe.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : Foi pedida uma temperatura alvo de {1} °C, fora da faixa permitida deste aquecedor de {2} a {3} °C. Geralmente é o G-code inicial do fatiador para um filamento mais quente que pede isso.
   A temperature reading went outside its valid range.: 'Uma leitura de temperatura saiu da faixa válida.'
@@ -3631,6 +3632,7 @@ translations:
   No prints this week: Sem impressões esta semana
   No prints yet: Sem impressões ainda
   No profiles available: Nenhum perfil disponível
+  No reader found: 'Nenhum leitor encontrado'
   No reply from the gateway or the internet: "Sem resposta do gateway nem da internet"
   No sensor fitted for this distance: "Nenhum sensor instalado para esta distância"
   No sensors detected: Nenhum sensor detectado
@@ -4020,6 +4022,7 @@ translations:
   Pick a lane that holds filament.: 'Escolha uma lane com filamento.'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: 'Escolha como o HelixScreen se comporta. Você pode mudar tudo depois em Configurações.'
   Pick lane: 'Escolher lane'
+  Pick the Lane Here: 'Escolher a lane aqui'
   Pick the best band: Escolha a melhor faixa
   Pick the material below: Escolha o material abaixo
   Pick up: 'Montar'
@@ -4446,6 +4449,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Ressincroniza o estado rastreado do Happy Hare com o hardware.
   Re-test: Testar novamente
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: 'Chega a {:g} mm do centro, além do raio de {:g} mm desta impressora.'
+  'Reader error: {}': 'Erro do leitor: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: Ler a etiqueta RFID de um slot move o filamento, e o cabeçote ainda está carregado.
   Reading the current settings...: 'Lendo as configurações atuais...'
   Readings don't repeat: "As leituras não se repetem"
@@ -4904,6 +4908,7 @@ translations:
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : Scanner emparelhado, mas não conectou como teclado. Tente desligar e ligar o scanner, depois toque em Pair novamente. Se isso falhar, adicione ClassicBondedOnly=false em /etc/bluetooth/input.conf.
   Scanning for networks...: Escaneando redes...
+  Scanning is off: 'A leitura está desligada'
   Scanning...: Escaneando...
   'Score: 0': 'Pontuação: 0'
   'Score: {}': 'Pontuação: {}'
@@ -5214,6 +5219,7 @@ translations:
   Spool Info: Info da bobina
   Spool Not Found: 'Carretel não encontrado'
   Spool Size: Tamanho do Carretel
+  Spool Tag Reader: 'Leitor de etiquetas do carretel'
   Spool Weight (g): Peso do Carretel (g)
   Spool archived: Carretel arquivado
   Spool created successfully: Bobina criada com sucesso

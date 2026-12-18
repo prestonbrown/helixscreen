@@ -278,6 +278,7 @@
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." fr="Le prix propre d&apos;une bobine dans Spoolman est utilisé quand elle en a un. Ces prix couvrent toutes les autres bobines."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." fr="Un bourdonnement constant à {:.0f} Hz tombe sur la note des courroies (un ventilateur ?). Coupez les ventilateurs pour une mesure plus nette."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." fr="Un système qui alimente plusieurs filaments vers la tête d&apos;outil, affiché avec son nombre de slots. Gérez les slots sur l&apos;écran du système de filament."/>
+  <translation tag="A tag read opens the lane picker on this screen. Off: another screen or the web page picks." fr="Une étiquette lue ouvre le choix de la voie sur cet écran. Désactivé : un autre écran ou la page web choisit."/>
   <translation tag="A target of {1} °C was asked for, outside this heater&apos;s allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it." fr="Une consigne de {1} °C a été demandée, hors de la plage autorisée de ce chauffage ({2} à {3} °C). C&apos;est généralement le G-code de démarrage du trancheur pour un filament plus chaud qui la demande."/>
   <translation tag="A temperature reading went outside its valid range." fr="Une mesure de température est sortie de sa plage valide."/>
   <translation tag="A temperature sensor read a value outside its configured minimum or maximum, so the firmware stopped every heater to be safe." fr="Un capteur de température a lu une valeur hors de son minimum ou maximum configuré, le firmware a donc arrêté tous les chauffages par sécurité."/>
@@ -3507,6 +3508,7 @@
   <translation tag="No prints this week" fr="Aucune impression cette semaine"/>
   <translation tag="No prints yet" fr="Aucune impression"/>
   <translation tag="No profiles available" fr="Aucun profil disponible"/>
+  <translation tag="No reader found" fr="Aucun lecteur trouvé"/>
   <translation tag="No reply from the gateway or the internet" fr="Aucune réponse de la passerelle ni d&apos;Internet"/>
   <translation tag="No sensor fitted for this distance" fr="Aucun capteur installé pour cette distance"/>
   <translation tag="No sensors detected" fr="Aucun capteur détecté"/>
@@ -3882,6 +3884,7 @@
   <translation tag="Pick a lane that holds filament." fr="Choisissez une voie qui contient du filament."/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." fr="Choisissez le comportement de HelixScreen. Vous pourrez tout modifier plus tard dans Paramètres."/>
   <translation tag="Pick lane" fr="Choisir la voie"/>
+  <translation tag="Pick the Lane Here" fr="Choisir la voie ici"/>
   <translation tag="Pick the best band" fr="Choisir la meilleure bande"/>
   <translation tag="Pick the material below" fr="Choisissez le matériau ci-dessous"/>
   <translation tag="Pick up" fr="Monter"/>
@@ -4304,6 +4307,7 @@
   <translation tag="Re-syncs Happy Hare&apos;s tracked state with the hardware." fr="Resynchronise l&apos;état suivi par Happy Hare avec le matériel."/>
   <translation tag="Re-test" fr="Retester"/>
   <translation tag="Reaches {:g} mm from the center, past this printer&apos;s {:g} mm radius." fr="Atteint {:g} mm du centre, au-delà du rayon de {:g} mm de cette imprimante."/>
+  <translation tag="Reader error: {}" fr="Erreur du lecteur : {}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." fr="La lecture de l&apos;étiquette RFID d&apos;un slot déplace le filament, et la tête d&apos;outil est encore chargée."/>
   <translation tag="Reading the current settings..." fr="Lecture des paramètres actuels..."/>
   <translation tag="Readings don&apos;t repeat" fr="Les mesures ne se répètent pas"/>
@@ -4755,6 +4759,7 @@
   <translation tag="Scanner" fr="Scanner"/>
   <translation tag="Scanner bonded but didn&apos;t attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf." fr="Le scanner est apparié, mais ne s&apos;est pas connecté en tant que clavier. Éteignez puis rallumez le scanner, puis appuyez à nouveau sur Pair. Si cela échoue, ajoutez ClassicBondedOnly=false à /etc/bluetooth/input.conf."/>
   <translation tag="Scanning for networks..." fr="Recherche de réseaux..."/>
+  <translation tag="Scanning is off" fr="La lecture est désactivée"/>
   <translation tag="Scanning..." fr="Recherche..."/>
   <translation tag="Score: 0" fr="Score : 0"/>
   <translation tag="Score: {}" fr="Score : {}"/>
@@ -5060,6 +5065,7 @@
   <translation tag="Spool Info" fr="Info bobine"/>
   <translation tag="Spool Not Found" fr="Bobine introuvable"/>
   <translation tag="Spool Size" fr="Taille de bobine"/>
+  <translation tag="Spool Tag Reader" fr="Lecteur d&apos;étiquettes de bobine"/>
   <translation tag="Spool Weight (g)" fr="Poids de la bobine (g)"/>
   <translation tag="Spool archived" fr="Bobine archivée"/>
   <translation tag="Spool created successfully" fr="Bobine créée avec succès"/>

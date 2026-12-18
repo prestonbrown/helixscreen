@@ -271,6 +271,7 @@
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." tr="Spoolman’da makaraya özel fiyat tanımlıysa o kullanılır. Buradaki fiyatlar diğer makaralara uygulanır."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." tr="{:.0f} Hz frekansındaki sürekli uğultu kayış frekansıyla çakışıyor (fan olabilir). En net ölçüm için fanları kapatın."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." tr="Baskı kafasına birden fazla filament sağlayan sistemdir; yuva sayısıyla gösterilir. Yuvaları Filament Sistemi ekranından yönetin."/>
+  <translation tag="A tag read opens the lane picker on this screen. Off: another screen or the web page picks." tr="Okunan bir etiket kanal seçimini bu ekranda açar. Kapalı: başka bir ekran veya web sayfası seçer."/>
   <translation tag="A target of {1} °C was asked for, outside this heater&apos;s allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it." tr="İstenen {1} °C, ısıtıcının izin verilen {2}–{3} °C aralığının dışında. Genellikle daha yüksek sıcaklık isteyen filamentin başlangıç G-code ayarından kaynaklanır."/>
   <translation tag="A temperature reading went outside its valid range." tr="Sıcaklık ölçümü geçerli aralığın dışına çıktı."/>
   <translation tag="A temperature sensor read a value outside its configured minimum or maximum, so the firmware stopped every heater to be safe." tr="Sıcaklık sensörü yapılandırılmış alt veya üst sınırın dışında değer ölçtü. Firmware güvenlik amacıyla tüm ısıtıcıları durdurdu."/>
@@ -3500,6 +3501,7 @@
   <translation tag="No prints this week" tr="Bu hafta baskı yok"/>
   <translation tag="No prints yet" tr="Henüz baskı yok"/>
   <translation tag="No profiles available" tr="Kullanılabilir profil yok"/>
+  <translation tag="No reader found" tr="Okuyucu bulunamadı"/>
   <translation tag="No reply from the gateway or the internet" tr="Ağ geçidinden veya internetten yanıt yok"/>
   <translation tag="No sensor fitted for this distance" tr="Bu mesafe için sensör takılı değil"/>
   <translation tag="No sensors detected" tr="Sensör algılanmadı"/>
@@ -3875,6 +3877,7 @@
   <translation tag="Pick a lane that holds filament." tr="Filament bulunan bir kanal seçin."/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." tr="HelixScreen davranışını seçin. Bu seçenekleri daha sonra Ayarlar bölümünden değiştirebilirsiniz."/>
   <translation tag="Pick lane" tr="Kanal seç"/>
+  <translation tag="Pick the Lane Here" tr="Kanalı burada seç"/>
   <translation tag="Pick the best band" tr="En iyi şeridi seçin"/>
   <translation tag="Pick the material below" tr="Aşağıdaki malzemeyi seçin"/>
   <translation tag="Pick up" tr="Al"/>
@@ -4297,6 +4300,7 @@
   <translation tag="Re-syncs Happy Hare&apos;s tracked state with the hardware." tr="Happy Hare&apos;in takip ettiği durumu donanımla yeniden eşitler."/>
   <translation tag="Re-test" tr="Yeniden test et"/>
   <translation tag="Reaches {:g} mm from the center, past this printer&apos;s {:g} mm radius." tr="Merkezden {:g} mm uzaklığa ulaşıyor; bu, yazıcının {:g} mm yarıçapını aşıyor."/>
+  <translation tag="Reader error: {}" tr="Okuyucu hatası: {}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." tr="Yuvanın RFID etiketini okumak filamenti hareket ettirir; baskı kafasında hâlâ filament yüklü."/>
   <translation tag="Reading the current settings..." tr="Geçerli ayarlar okunuyor..."/>
   <translation tag="Readings don&apos;t repeat" tr="Ölçümler tekrarlanmıyor"/>
@@ -4748,6 +4752,7 @@
   <translation tag="Scanner" tr="Tarayıcı"/>
   <translation tag="Scanner bonded but didn&apos;t attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf." tr="Tarayıcı eşleşti ancak klavye olarak bağlanmadı. Tarayıcıyı kapatıp açın, ardından yeniden Eşle’ye dokunun. Sorun sürerse /etc/bluetooth/input.conf dosyasına ClassicBondedOnly=false ekleyin."/>
   <translation tag="Scanning for networks..." tr="Ağlar taranıyor..."/>
+  <translation tag="Scanning is off" tr="Tarama kapalı"/>
   <translation tag="Scanning..." tr="Taranıyor..."/>
   <translation tag="Score: 0" tr="Puan: 0"/>
   <translation tag="Score: {}" tr="Puan: {}"/>
@@ -5053,6 +5058,7 @@
   <translation tag="Spool Info" tr="Makara Bilgisi"/>
   <translation tag="Spool Not Found" tr="Makara Bulunamadı"/>
   <translation tag="Spool Size" tr="Makara Boyutu"/>
+  <translation tag="Spool Tag Reader" tr="Makara etiketi okuyucusu"/>
   <translation tag="Spool Weight (g)" tr="Makara Ağırlığı (g)"/>
   <translation tag="Spool archived" tr="Makara arşivlendi"/>
   <translation tag="Spool created successfully" tr="Makara başarıyla oluşturuldu"/>

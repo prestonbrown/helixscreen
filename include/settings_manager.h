@@ -1130,6 +1130,19 @@ class SettingsManager {
         settings_.set(Key::TempGraphShowDrivers, show);
     }
 
+    // SPOOL TAGS
+
+    /// Whether this screen asks the spool tag reader for its lane picker (default true).
+    bool get_spool_tag_pick_here() const {
+        return settings_.get_bool(Key::SpoolTagPickHere);
+    }
+    void set_spool_tag_pick_here(bool pick_here) {
+        settings_.set(Key::SpoolTagPickHere, pick_here);
+    }
+    lv_subject_t* subject_spool_tag_pick_here() {
+        return settings_.subject(Key::SpoolTagPickHere);
+    }
+
     // HOST TERMINAL
 
     /// Whether Advanced offers the Host Terminal row (default false, #1573).
@@ -1240,6 +1253,7 @@ class SettingsManager {
         TempGraphShowDrivers,
         HostTerminalEnabled,
         HostTerminalWarningSeen,
+        SpoolTagPickHere,
         COUNT
     };
     settings::PersistedSettings<Key, static_cast<size_t>(Key::COUNT)> settings_;
