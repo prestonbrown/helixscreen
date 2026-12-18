@@ -5835,6 +5835,8 @@
   <translation tag="The update failed" nl="De update is mislukt"/>
   <translation tag="The update stopped reporting. Its result is unknown: check the printer before using it." nl="De update meldt niets meer. Het resultaat is onbekend: controleer de printer voordat je hem gebruikt."/>
   <translation tag="The update&apos;s result is unknown" nl="Het resultaat van de update is onbekend"/>
+  <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." nl="De updater kon geen verbinding maken met WiFi. Probeer het opnieuw zodra het terug is."/>
+  <translation tag="The updater stopped. Try the update again." nl="De updater is gestopt. Probeer de update opnieuw."/>
   <translation tag="The {0} motor was not measured: {1}." nl="De {0}-motor is niet gemeten: {1}."/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." nl="De {1}-accelerometer antwoordde niet met de verwachte ID. Waarschijnlijk is hij losgekoppeld, is de kabel beschadigd of zijn de SPI-pins verkeerd."/>
   <translation tag="The {1} macro stopped with this message." nl="De macro {1} stopte met dit bericht."/>
@@ -6328,6 +6330,7 @@
   <translation tag="Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls." nl="Werk de HelixPrint-plug-in bij naar 1.5.0 om oude PRINT_START-aanroepen te verbergen."/>
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." nl="Ook het INDX-verwarmingsmodel bijwerken? {} heeft nu {}: dichtheid {:.2f}, warmtecapaciteit {:.2f}."/>
   <translation tag="Update the helper macros to save per material." nl="Werk de hulpmacro&apos;s bij om per materiaal op te slaan."/>
+  <translation tag="Update to v{} didn&apos;t run" nl="Update naar v{} is niet uitgevoerd"/>
   <translation tag="Update your security PIN" nl="Je beveiligingspincode bijwerken"/>
   <translation tag="Update {} from {} to {}?" nl="{} bijwerken van {} naar {}?"/>
   <translation tag="Update {} system packages?" nl="{} systeempakketten bijwerken?"/>

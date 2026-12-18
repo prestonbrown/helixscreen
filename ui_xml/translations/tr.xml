@@ -5835,6 +5835,8 @@
   <translation tag="The update failed" tr="Güncelleme başarısız oldu"/>
   <translation tag="The update stopped reporting. Its result is unknown: check the printer before using it." tr="Güncellemenin durum bildirmesi durdu. Sonuç bilinmiyor; kullanmadan önce yazıcıyı kontrol edin."/>
   <translation tag="The update&apos;s result is unknown" tr="Güncellemenin sonucu bilinmiyor"/>
+  <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." tr="Güncelleyici Wi-Fi&apos;ye bağlanamadı. Wi-Fi geri geldiğinde tekrar deneyin."/>
+  <translation tag="The updater stopped. Try the update again." tr="Güncelleyici durdu. Güncellemeyi tekrar deneyin."/>
   <translation tag="The {0} motor was not measured: {1}." tr="{0} motoru ölçülemedi: {1}."/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." tr="{1} ivmeölçeri beklenen kimlikle yanıt vermedi. Büyük olasılıkla bağlantısı çıkmış, kablosu hasarlı veya SPI pinleri yanlış."/>
   <translation tag="The {1} macro stopped with this message." tr="{1} makrosu şu mesajla durdu."/>
@@ -6328,6 +6330,7 @@
   <translation tag="Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls." tr="Eski PRINT_START çağrılarını gizlemek için HelixPrint eklentisini 1.5.0 sürümüne güncelleyin."/>
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." tr="INDX ısıtıcı modeli de güncellensin mi? {} artık {} içeriyor: yoğunluk {:.2f}, ısı kapasitesi {:.2f}."/>
   <translation tag="Update the helper macros to save per material." tr="Malzeme başına kayıt yapmak için yardımcı makroları güncelleyin."/>
+  <translation tag="Update to v{} didn&apos;t run" tr="v{} sürümüne güncelleme çalışmadı"/>
   <translation tag="Update your security PIN" tr="Güvenlik PIN’inizi güncelleyin"/>
   <translation tag="Update {} from {} to {}?" tr="{} güncellensin mi: {} → {}?"/>
   <translation tag="Update {} system packages?" tr="{} sistem paketi güncellensin mi?"/>

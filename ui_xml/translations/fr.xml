@@ -5842,6 +5842,8 @@
   <translation tag="The update failed" fr="La mise à jour a échoué"/>
   <translation tag="The update stopped reporting. Its result is unknown: check the printer before using it." fr="La mise à jour ne donne plus de nouvelles. Son résultat est inconnu : vérifiez l&apos;imprimante avant de l&apos;utiliser."/>
   <translation tag="The update&apos;s result is unknown" fr="Le résultat de la mise à jour est inconnu"/>
+  <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." fr="Le programme de mise à jour n&apos;a pas pu se connecter au WiFi. Réessayez quand il sera de retour."/>
+  <translation tag="The updater stopped. Try the update again." fr="Le programme de mise à jour s&apos;est arrêté. Relancez la mise à jour."/>
   <translation tag="The {0} motor was not measured: {1}." fr="Le moteur {0} n&apos;a pas été mesuré : {1}."/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." fr="L&apos;accéléromètre {1} n&apos;a pas répondu avec l&apos;identifiant attendu. Il est très probablement débranché, son câble est endommagé, ou ses broches SPI sont incorrectes."/>
   <translation tag="The {1} macro stopped with this message." fr="La macro {1} s&apos;est arrêtée avec ce message."/>
@@ -6335,6 +6337,7 @@
   <translation tag="Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls." fr="Mettez à jour le plugin HelixPrint vers 1.5.0 pour masquer les anciens appels de PRINT_START."/>
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." fr="Mettre aussi à jour le modèle de chauffage INDX ? {} contient maintenant {} : densité {:.2f}, capacité thermique {:.2f}."/>
   <translation tag="Update the helper macros to save per material." fr="Mettez à jour les macros d&apos;aide pour enregistrer par matériau."/>
+  <translation tag="Update to v{} didn&apos;t run" fr="La mise à jour vers v{} n&apos;a pas eu lieu"/>
   <translation tag="Update your security PIN" fr="Mettez à jour votre PIN de sécurité sur cette installation."/>
   <translation tag="Update {} from {} to {}?" fr="Mettre à jour {} de {} vers {} ?"/>
   <translation tag="Update {} system packages?" fr="Mettre à jour {} paquets système ?"/>

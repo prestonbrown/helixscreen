@@ -5835,6 +5835,8 @@
   <translation tag="The update failed" pt="A atualização falhou"/>
   <translation tag="The update stopped reporting. Its result is unknown: check the printer before using it." pt="A atualização parou de informar. O resultado é desconhecido: verifique a impressora antes de usá-la."/>
   <translation tag="The update&apos;s result is unknown" pt="O resultado da atualização é desconhecido"/>
+  <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." pt="O atualizador não conseguiu se conectar ao WiFi. Tente novamente quando ele voltar."/>
+  <translation tag="The updater stopped. Try the update again." pt="O atualizador parou. Tente a atualização novamente."/>
   <translation tag="The {0} motor was not measured: {1}." pt="O motor {0} não foi medido: {1}."/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." pt="O acelerômetro {1} não respondeu com o ID esperado. Provavelmente está desconectado, o cabo está danificado ou os pinos SPI estão errados."/>
   <translation tag="The {1} macro stopped with this message." pt="A macro {1} parou com esta mensagem."/>
@@ -6328,6 +6330,7 @@
   <translation tag="Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls." pt="Atualize o plugin HelixPrint para 1.5.0 para ocultar as chamadas antigas do PRINT_START."/>
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." pt="Atualizar também o modelo do aquecedor INDX? {} agora contém {}: densidade {:.2f}, capacidade térmica {:.2f}."/>
   <translation tag="Update the helper macros to save per material." pt="Atualize as macros de ajuda para salvar por material."/>
+  <translation tag="Update to v{} didn&apos;t run" pt="A atualização para v{} não foi executada"/>
   <translation tag="Update your security PIN" pt="Atualize seu PIN de segurança nesta instalação."/>
   <translation tag="Update {} from {} to {}?" pt="Atualizar {} de {} para {}?"/>
   <translation tag="Update {} system packages?" pt="Atualizar {} pacotes do sistema?"/>

@@ -5904,6 +5904,8 @@
   <translation tag="The update failed" ru="Обновление не удалось"/>
   <translation tag="The update stopped reporting. Its result is unknown: check the printer before using it." ru="Обновление перестало сообщать о ходе работы. Результат неизвестен: проверьте принтер перед использованием."/>
   <translation tag="The update&apos;s result is unknown" ru="Результат обновления неизвестен"/>
+  <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." ru="Программа обновления не смогла подключиться к WiFi. Повторите попытку, когда сеть появится."/>
+  <translation tag="The updater stopped. Try the update again." ru="Программа обновления остановилась. Повторите обновление."/>
   <translation tag="The {0} motor was not measured: {1}." ru="Мотор {0} не измерен: {1}."/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." ru="Акселерометр {1} не ответил ожидаемым ID. Скорее всего, он отключён, его кабель повреждён или неверно заданы пины SPI."/>
   <translation tag="The {1} macro stopped with this message." ru="Макрос {1} остановился с этим сообщением."/>
@@ -6397,6 +6399,7 @@
   <translation tag="Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls." ru="Обновите плагин HelixPrint до 1.5.0, чтобы скрыть старые вызовы в PRINT_START."/>
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." ru="Обновить и модель нагревателя INDX? В {} теперь {}: плотность {:.2f}, теплоёмкость {:.2f}."/>
   <translation tag="Update the helper macros to save per material." ru="Обновите вспомогательные макросы, чтобы сохранять по материалу."/>
+  <translation tag="Update to v{} didn&apos;t run" ru="Обновление до v{} не выполнено"/>
   <translation tag="Update your security PIN" ru="Обновите ваш PIN-код"/>
   <translation tag="Update {} from {} to {}?" ru="Обновить {} с {} до {}?"/>
   <translation tag="Update {} system packages?" ru="Обновить системные пакеты ({})?"/>

@@ -5835,6 +5835,8 @@
   <translation tag="The update failed" ja="更新に失敗しました"/>
   <translation tag="The update stopped reporting. Its result is unknown: check the printer before using it." ja="更新からの応答がなくなりました。結果は不明です。使用する前にプリンターを確認してください。"/>
   <translation tag="The update&apos;s result is unknown" ja="更新の結果は不明です"/>
+  <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." ja="更新ツールが WiFi に接続できませんでした。WiFi が戻ったら再試行してください。"/>
+  <translation tag="The updater stopped. Try the update again." ja="更新ツールが停止しました。もう一度更新してください。"/>
   <translation tag="The {0} motor was not measured: {1}." ja="{0} モーターは測定されませんでした: {1}。"/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." ja="{1} の加速度センサーが想定した ID で応答しませんでした。未接続、ケーブルの損傷、または SPI ピンの誤りの可能性が高いです。"/>
   <translation tag="The {1} macro stopped with this message." ja="マクロ {1} がこのメッセージで停止しました。"/>
@@ -6328,6 +6330,7 @@
   <translation tag="Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls." ja="PRINT_START の古いコマンドを非表示にするには、HelixPrint プラグインを 1.5.0 に更新してください。"/>
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." ja="INDXヒーターモデルも更新しますか？{}は{}になりました：密度 {:.2f}、熱容量 {:.2f}。"/>
   <translation tag="Update the helper macros to save per material." ja="素材ごとに保存するにはヘルパーマクロを更新してください。"/>
+  <translation tag="Update to v{} didn&apos;t run" ja="v{} への更新は実行されませんでした"/>
   <translation tag="Update your security PIN" ja="セキュリティ PIN を更新"/>
   <translation tag="Update {} from {} to {}?" ja="{} を {} から {} に更新しますか?"/>
   <translation tag="Update {} system packages?" ja="{} 件のシステムパッケージを更新しますか?"/>
