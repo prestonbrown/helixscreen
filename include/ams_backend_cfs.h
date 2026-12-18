@@ -25,6 +25,7 @@ namespace helix::printer {
 #include "ams_spoolman_tag_links.h"
 #include "ams_subscription_backend.h"
 #include "async_lifetime_guard.h"
+#include "cfs_daemon_sync.h"
 #include "cfs_status_parse.h"
 #include "core/observer_guard.h"
 #include "core/timer_guard.h"
@@ -922,6 +923,14 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// and the record's material is what the lane shows. Caller holds mutex_.
     [[nodiscard]] bool
     record_material_stands_locked(const std::optional<helix::ams::Observation>& record) const;
+
+    /// Tells Creality's local daemon what an acknowledged slot-identity write set
+    /// (cfs_daemon_sync.h). Best effort and non-blocking: it queues the notice and
+    /// returns. Virtual so a test can capture the record instead of sending it.
+    virtual void notify_slot_daemon(const helix::cfs::DaemonMaterial& material);
+
+    /// Where notify_slot_daemon() sends; a test points it at its own port.
+    helix::cfs::DaemonEndpoint daemon_endpoint_;
 
   private:
     friend class helix::CfsTestAccess;

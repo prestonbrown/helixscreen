@@ -2679,6 +2679,7 @@ AmsError AmsBackendCfs::push_slot_identity_to_firmware(
     std::string material_data;
     std::string base_material;
     bool tag_seated = false;
+    std::optional<helix::cfs::DaemonMaterial> daemon_record;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         const auto occupied = bay_occupied_.find(global_index);
@@ -2692,6 +2693,20 @@ AmsError AmsBackendCfs::push_slot_identity_to_firmware(
         // untagged remain_len fallback.
         const auto base = rfid_tracker_.baseline(global_index);
         base_material = base ? base->substr(0, base->find('|')) : std::string{};
+        // Creality's daemon hears of a write that sets both a material and a
+        // color; one that empties either is not an edit it has a notice for.
+        if (material_data != "-1" && helix::ams::is_declarable_color(info.color_rgb)) {
+            helix::cfs::SlotWrite write;
+            write.global_index = global_index;
+            write.slot = system_info_.get_slot_global(global_index);
+            write.material = info.material;
+            write.brand = info.brand;
+            write.catalog_id = info.catalog_id;
+            write.written_code = material_data;
+            write.held_code = base_material;
+            write.color_rgb = info.color_rgb;
+            daemon_record = helix::cfs::daemon_material_for(write);
+        }
         if (material_data.empty() || material_data == "-1") {
             pushed_material_codes_.erase(global_index);
         } else if (is_material_code_sentinel(base_material) ||
@@ -2724,6 +2739,17 @@ AmsError AmsBackendCfs::push_slot_identity_to_firmware(
                   global_index, material_data.empty() ? "(record only)" : material_data,
                   color_data);
 
+    // The daemon is told only once Klipper has acknowledged the write: a rejected
+    // or undispatched one changes nothing for it to report.
+    if (daemon_record) {
+        on_written = [this, caller = std::move(on_written), record = *daemon_record]() {
+            if (caller) {
+                caller();
+            }
+            notify_slot_daemon(record);
+        };
+    }
+
     if (auto err = execute_gcode(gcode, on_written, on_rejected, /*silent=*/false);
         !err.success()) {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -2751,6 +2777,11 @@ AmsError AmsBackendCfs::push_slot_identity_to_firmware(
     // Fire-and-forget like the vendor's own call.
     execute_gcode("BOX_UPDATE_SAME_MATERIAL_LIST");
     return AmsErrorHelper::success();
+}
+
+void AmsBackendCfs::notify_slot_daemon(const helix::cfs::DaemonMaterial& material) {
+    helix::cfs::post_daemon_frame(daemon_endpoint_, {material.box_id, material.slot_id},
+                                  helix::cfs::encode_modify_material(material));
 }
 
 AmsError AmsBackendCfs::can_set_tool_mapping(int tool_number, int slot_index) const {

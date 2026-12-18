@@ -478,6 +478,39 @@ unit holds. The user keeps the color,
 weight and Spoolman link and is told which part did not land; returning success
 for a write that never happened is what made this invisible for so long.
 
+### CFS: telling Creality's daemon about an edit
+
+On Creality OS printers a daemon serves a WebSocket on `127.0.0.1:9999`. Creality Print
+and the Creality Cloud app read slot state from it, and it does not watch Klipper's
+`tn_data`, so an edit made with `BOX_MODIFY_TN_DATA` leaves both apps showing the old
+material and color. Once Klipper acknowledges the write, `AmsBackendCfs` sends the
+daemon the one-frame notice Creality Print sends for an edit. The frame's wire example
+and the rules that build it live in `include/cfs_daemon_sync.h`; provenance and the K1C
+captures are in #2048 (from a community contributor).
+
+| Field | Meaning |
+|---|---|
+| `boxId`, `id` | Unit T1..T4 = 1..4 and bay A..D = 0..3; the external holder is 0, 0 |
+| `rfid` | The 5-char catalog code written, `""` when the write carried no known code |
+| `type`, `vendor`, `name` | Material family, brand and product label |
+| `color` | `"#"` + the `0RRGGBB` value written to `color_value`, lower-case |
+| `minTemp`, `maxTemp` | Nozzle range as floats (`190.0`) |
+| `pressure` | Always `"0.04"`; no per-slot pressure advance is kept |
+
+Behavior:
+
+- **Best effort.** The Klipper write stays the source of truth; the notice never
+  delays, fails or changes it.
+- **When.** Only for a write that sets both a material and a color. A write that empties
+  either, a rejected write and a failed dispatch send nothing. A color-only write
+  describes the catalog product of the code the box keeps; a bay holding no known
+  material sends nothing.
+- **How.** One connection per edit on an `HttpExecutor::fast()` worker: 150 ms to
+  connect, 750 ms for the whole exchange, no reply read. Every failure is a debug line.
+- **Last write wins.** Notices for one bay reach the daemon in posting order, and a
+  notice a newer one has overtaken drops itself.
+- **ESP32.** There is no socket transport, so nothing is sent.
+
 ### Gcode Tool Remapper
 
 `helix::GcodeToolRemapper` (`src/rendering/gcode_tool_remapper.cpp`, `include/gcode_tool_remapper.h`) rewrites the tool numbers inside a sliced G-code file when a logical tool must print from a different physical head. It stays generic: pure text in, changed lines out, no `AmsBackend`, Moonraker, or LVGL dependency, because the problem lives at the file level, not the backend level. A slicer bakes tool numbers into several command families, and a remap that moves one but not the others runs the right filament at the wrong temperature, or from a head nothing heated.
