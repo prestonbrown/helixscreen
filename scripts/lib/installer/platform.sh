@@ -704,13 +704,20 @@ detect_ad5m_firmware() {
 # Only called when platform is "k1"
 # Returns: "simple_af", "guilouz", or "stock_klipper"
 #
-# simple_af means the stock Creality stack is already gone, so the installer
-# neither stops S99start_app nor installs S99creality-backend. GuppyScreen is
-# no evidence of it: the Helper Script installs the same /usr/data/guppyscreen
-# and S99guppyscreen while leaving the stock stack in place. Only the Simple
-# AF tree proves Simple AF, and it outranks a helper-script tree on the same
-# box: Simple AF is a full replacement, so a leftover Helper Script directory
-# cannot bring the stock stack back.
+#   simple_af      /usr/data/pellcorp exists. Simple AF replaces the stock
+#                  Creality stack outright, so it outranks every other marker: a
+#                  Helper Script directory left behind cannot bring the stock
+#                  stack back.
+#   guilouz        /usr/data/helper-script exists. The Helper Script adds to the
+#                  stock stack and leaves it running.
+#   stock_klipper  neither: a generic K1.
+#
+# GuppyScreen (/usr/data/guppyscreen and /etc/init.d/S99guppyscreen) is evidence
+# of none of them: Simple AF and the Helper Script install the same paths. Only
+# simple_af means the stock stack is already gone, so only it may skip stopping
+# S99start_app and installing S99creality-backend; reading GuppyScreen as Simple
+# AF would leave master-server, app-server and web-server down after a reboot on
+# a Helper Script printer.
 detect_k1_firmware() {
     if [ -d "/usr/data/pellcorp" ]; then
         echo "simple_af"

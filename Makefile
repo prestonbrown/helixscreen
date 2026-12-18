@@ -557,11 +557,10 @@ else
     APP_SRCS := $(filter-out $(SRC_DIR)/sound/jz_pwm_sound_backend.cpp,$(APP_SRCS))
 endif
 
-# PCM piped to the rootfs player (aplay) for boards whose binary cannot reach
-# libasound (static musl) but whose userland ships alsa-utils and a card: the
-# Creality K1 series. Probed at runtime, after JzPwm: the player must be
-# executable and /dev/snd must list a playback stream, so a FlashForge board
-# without a card falls through to the M300 gate as before.
+# A board with an ALSA playback card and an `aplay` binary whose static musl
+# HelixScreen binary cannot reach libasound (the K1 series): PCM is piped to a
+# child player. Compiled into the unified MIPS build and probed at runtime after
+# jz_pwm, so an AD5X keeps its piezo and a board with neither falls through.
 ifneq (,$(filter mips k1 ad5x,$(PLATFORM_TARGET)))
     PCM_PIPE_CXXFLAGS := -DHELIX_HAS_PCM_PIPE
 else

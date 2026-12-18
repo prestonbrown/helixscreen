@@ -298,6 +298,17 @@ MOCK
     mock_fake_clock
 }
 
+# Copy installer module <src> to <dst> with the absolute paths a device layout
+# hardcodes (/usr/data/, /etc/init.d/, /opt/, /home/) redirected into $MOCK_ROOT,
+# so the real functions run against a fake root.
+redirect_into_mock_root() { # <src> <dst>
+    sed -e "s|/usr/data/|$MOCK_ROOT/usr/data/|g" \
+        -e "s|/etc/init.d/|$MOCK_ROOT/etc/init.d/|g" \
+        -e "s|/opt/|$MOCK_ROOT/opt/|g" \
+        -e "s|/home/|$MOCK_ROOT/home/|g" \
+        "$1" > "$2"
+}
+
 # Create temp directory structure mimicking a Pi system
 setup_mock_pi() {
     export MOCK_ROOT="$BATS_TEST_TMPDIR/root"

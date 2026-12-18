@@ -1284,18 +1284,19 @@ HELIX_PWM_MIN_NOTE_MS=35 ./build/bin/helix-screen
 
 ### `HELIX_PCM_PLAYER`
 
-The player the PCM pipe backend streams through (the unified MIPS build: a static binary that cannot open the K1's ALSA codec itself, so a child `aplay` reads raw S16 mono from a pipe). Unset, the backend takes the first executable of `/usr/bin/aplay`, `/usr/local/bin/aplay`, `/bin/aplay`, `/usr/sbin/aplay` and additionally requires a playback node (`pcmC*D*p`) under `/dev/snd`; a named path skips the `/dev/snd` check. Read once at backend probe (`SoundManager::create_backend()`); relaunch to change it. Set it in the shell that starts the binary: `helixscreen.env` does not reach it, because the launcher's allowlist admits no variable that names a program to run. To turn sound off on a device, use the `disable_sound` setting.
+Names the player the PCM pipe backend (K1 series) runs, or turns the backend off. The player must accept raw signed 16-bit little-endian mono at 44100 Hz on stdin with `aplay`'s flags (`-q -t raw -f S16_LE -c 1 -r 44100 -B <us> -`). A named path skips the `/dev/snd` playback-node check. Read once, when `SoundManager::create_backend()` probes, so relaunch to change it. It does not reach the app through `helixscreen.env`: the launcher's allowlist admits no variable that names a program to run. Set it in the shell that starts the binary.
 
 | Property | Value |
 |----------|-------|
-| **Values** | a path to an `aplay`-compatible player; `0`, `off` or `no` disables the backend |
-| **Default** | unset |
+| **Values** | path to an `aplay`-compatible player, or `0`, `off`, `no` to disable the backend |
+| **Default** | `unset` - the first executable `aplay` in `/usr/bin`, `/usr/local/bin`, `/bin`, `/usr/sbin`, and a playback node under `/dev/snd` |
 | **File** | `src/sound/pcm_pipe_sound_backend.cpp` (`PcmPipeSoundBackend::find_player`) |
 
 ```bash
-# K1: play through a wrapper script instead of the stock aplay
-HELIX_PCM_PLAYER=/usr/data/aplay-wrapper.sh ./helix-screen
-# Keep the Sound row hidden even though aplay exists
+# Use a wrapper script as the player
+HELIX_PCM_PLAYER=/usr/data/bin/my-aplay ./helix-screen
+
+# Keep the backend off
 HELIX_PCM_PLAYER=0 ./helix-screen
 ```
 
