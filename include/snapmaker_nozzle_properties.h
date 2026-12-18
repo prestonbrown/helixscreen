@@ -17,6 +17,7 @@
  * changed. It needs `diameter` in every call, even a flow-type-only change.
  */
 
+#include "core/snapmaker_nozzle_firmware.h"
 #include "json_fwd.h"
 
 #include <array>
@@ -31,12 +32,8 @@ namespace helix::snapmaker::nozzle {
 inline constexpr const char* kMethod = "printer.control.nozzle_properties";
 /// How long a change may go unanswered.
 inline constexpr uint32_t kTimeoutMs = 10000;
-/// The diameters the firmware accepts, mm.
-inline constexpr std::array<double, 4> kDiameters = {0.2, 0.4, 0.6, 0.8};
-inline constexpr const char* kStandard = "standard";
-inline constexpr const char* kHighFlow = "high_flow";
-/// The one diameter the firmware has High Flow parameters for, mm.
-inline constexpr double kHighFlowDiameter = 0.4;
+// kDiameters, kStandard, kHighFlow and kHighFlowDiameter come from
+// core/snapmaker_nozzle_firmware.h.
 
 /// One head's nozzle. Unset: the head has not reported it, or the caller does
 /// not want that field changed.

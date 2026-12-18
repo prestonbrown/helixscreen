@@ -8,6 +8,7 @@
 #include "chamber_heater_backend.h"
 #include "color_utils.h"
 #include "core/gcode_filename.h"
+#include "core/snapmaker_nozzle_firmware.h"
 #include "core/text_io.h"
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
@@ -34,7 +35,6 @@
 #include "runtime_config.h"
 #include "shaper_response.h"
 #include "simulated_clock.h"
-#include "snapmaker_nozzle_properties.h"
 
 #include <spdlog/spdlog.h>
 
