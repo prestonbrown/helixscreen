@@ -3985,6 +3985,7 @@
   <translation tag="Power off the printer." pl="Wyłącz drukarkę."/>
   <translation tag="Power off, let the printer cool, check that nothing blocks the axis, then restart." pl="Wyłącz drukarkę, pozwól jej ostygnąć, sprawdź, czy nic nie blokuje osi, potem uruchom ponownie."/>
   <translation tag="Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing." pl="Wyłącz drukarkę, osadź ponownie głowicę i sprawdź jej złącze. Jeśli to się powtórzy, czujnik hotendu wymaga wymiany."/>
+  <translation tag="Power supply too weak for full brightness" pl="Zasilacz zbyt słaby na pełną jasność"/>
   <translation tag="Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver." pl="Wyłącz i włącz drukarkę oraz podłącz ponownie kabel IFS. IFS_F15 resetuje sterownik."/>
   <translation tag="Power the printer off and on, and check the toolhead cables and their connectors." pl="Wyłącz i włącz drukarkę oraz sprawdź kable głowicy i ich złącza."/>
   <translation tag="Power the printer off and on. Check that every toolhead is seated and its cable is connected." pl="Wyłącz i włącz drukarkę. Sprawdź, czy każda głowica jest osadzona, a jej kabel podłączony."/>

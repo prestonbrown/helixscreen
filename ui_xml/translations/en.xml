@@ -3934,6 +3934,7 @@
   <translation tag="Power off the printer." en="Power off the printer."/>
   <translation tag="Power off, let the printer cool, check that nothing blocks the axis, then restart." en="Power off, let the printer cool, check that nothing blocks the axis, then restart."/>
   <translation tag="Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing." en="Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing."/>
+  <translation tag="Power supply too weak for full brightness" en="Power supply too weak for full brightness"/>
   <translation tag="Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver." en="Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver."/>
   <translation tag="Power the printer off and on, and check the toolhead cables and their connectors." en="Power the printer off and on, and check the toolhead cables and their connectors."/>
   <translation tag="Power the printer off and on. Check that every toolhead is seated and its cable is connected." en="Power the printer off and on. Check that every toolhead is seated and its cable is connected."/>

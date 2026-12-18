@@ -4081,6 +4081,7 @@ translations:
   Power off the printer.: "Spegni la stampante."
   Power off, let the printer cool, check that nothing blocks the axis, then restart.: 'Spegni, lascia raffreddare la stampante, verifica che nulla blocchi l''asse, poi riavvia.'
   Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.: 'Spegni, riposiziona la testina e controllane il connettore. Se si ripete, il sensore dell''hotend va sostituito.'
+  Power supply too weak for full brightness: Alimentatore troppo debole per la luminosità massima
   Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.: Spegni e riaccendi la stampante e reinserisci il cavo dell'IFS. IFS_F15 reimposta il driver.
   Power the printer off and on, and check the toolhead cables and their connectors.: 'Spegni e riaccendi la stampante, e controlla i cavi delle testine e i loro connettori.'
   Power the printer off and on. Check that every toolhead is seated and its cable is connected.: 'Spegni e riaccendi la stampante. Verifica che ogni testina sia in posizione e che il suo cavo sia collegato.'

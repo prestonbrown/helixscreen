@@ -4021,6 +4021,7 @@ translations:
   "Power off the printer.": "Yazıcıyı kapatın."
   "Power off, let the printer cool, check that nothing blocks the axis, then restart.": "Yazıcıyı kapatıp soğumasını bekleyin, ekseni engelleyen bir şey olmadığını kontrol edin ve yeniden başlatın."
   "Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.": "Gücü kapatın, baskı kafasını yeniden oturtup bağlantısını kontrol edin. Sorun tekrarlanırsa hotend sensörünün değiştirilmesi gerekir."
+  "Power supply too weak for full brightness": "Güç kaynağı tam parlaklık için çok zayıf"
   "Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.": "Yazıcıyı kapatıp açın ve IFS kablosunu yeniden takın. IFS_F15 sürücüyü sıfırlar."
   "Power the printer off and on, and check the toolhead cables and their connectors.": "Yazıcıyı kapatıp açın; baskı kafası kablolarını ve konnektörlerini kontrol edin."
   "Power the printer off and on. Check that every toolhead is seated and its cable is connected.": "Yazıcıyı kapatıp açın. Her baskı kafasının tam oturduğunu ve kablosunun bağlı olduğunu kontrol edin."

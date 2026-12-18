@@ -4081,6 +4081,7 @@ translations:
   Power off the printer.: "关闭打印机。"
   Power off, let the printer cool, check that nothing blocks the axis, then restart.: '请断电，待打印机冷却，检查轴没有被阻挡，然后重启。'
   Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.: '请断电，重新安装工具头并检查其接口。如再次出现，需要更换热端传感器。'
+  Power supply too weak for full brightness: 电源太弱，无法使用最高亮度
   Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.: 请将打印机断电重启并重新插好 IFS 线缆。IFS_F15 可重置驱动。
   Power the printer off and on, and check the toolhead cables and their connectors.: '请重新为打印机上电，并检查工具头线缆及接口。'
   Power the printer off and on. Check that every toolhead is seated and its cable is connected.: '请重新为打印机上电。检查每个工具头都已安装到位且线缆已连接。'

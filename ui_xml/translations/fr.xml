@@ -3941,6 +3941,7 @@
   <translation tag="Power off the printer." fr="Éteignez l&apos;imprimante."/>
   <translation tag="Power off, let the printer cool, check that nothing blocks the axis, then restart." fr="Éteignez, laissez l&apos;imprimante refroidir, vérifiez que rien ne bloque l&apos;axe, puis redémarrez."/>
   <translation tag="Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing." fr="Éteignez, remettez la tête d&apos;outil en place et vérifiez son connecteur. Si cela se reproduit, le capteur de la hotend doit être remplacé."/>
+  <translation tag="Power supply too weak for full brightness" fr="Alimentation trop faible pour la luminosité maximale"/>
   <translation tag="Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver." fr="Éteignez et rallumez l&apos;imprimante et rebranchez le câble de l&apos;IFS. IFS_F15 réinitialise le pilote."/>
   <translation tag="Power the printer off and on, and check the toolhead cables and their connectors." fr="Éteignez puis rallumez l&apos;imprimante, et vérifiez les câbles des têtes d&apos;outil et leurs connecteurs."/>
   <translation tag="Power the printer off and on. Check that every toolhead is seated and its cable is connected." fr="Éteignez puis rallumez l&apos;imprimante. Vérifiez que chaque tête d&apos;outil est en place et que son câble est branché."/>

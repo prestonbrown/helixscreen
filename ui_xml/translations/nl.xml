@@ -3934,6 +3934,7 @@
   <translation tag="Power off the printer." nl="Schakel de printer uit."/>
   <translation tag="Power off, let the printer cool, check that nothing blocks the axis, then restart." nl="Schakel uit, laat de printer afkoelen, controleer dat niets de as blokkeert en start dan opnieuw."/>
   <translation tag="Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing." nl="Schakel uit, plaats de printkop opnieuw en controleer de connector. Gebeurt het weer, dan moet de hotendsensor vervangen worden."/>
+  <translation tag="Power supply too weak for full brightness" nl="Voeding te zwak voor volledige helderheid"/>
   <translation tag="Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver." nl="Zet de printer uit en weer aan en sluit de IFS-kabel opnieuw aan. IFS_F15 reset de driver."/>
   <translation tag="Power the printer off and on, and check the toolhead cables and their connectors." nl="Zet de printer uit en weer aan en controleer de printkopkabels en hun connectors."/>
   <translation tag="Power the printer off and on. Check that every toolhead is seated and its cable is connected." nl="Zet de printer uit en weer aan. Controleer dat elke printkop goed zit en de kabel aangesloten is."/>

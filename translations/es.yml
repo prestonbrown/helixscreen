@@ -4081,6 +4081,7 @@ translations:
   Power off the printer.: "Apaga la impresora."
   Power off, let the printer cool, check that nothing blocks the axis, then restart.: 'Apaga, deja enfriar la impresora, comprueba que nada bloquee el eje y reinicia.'
   Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.: 'Apaga, vuelve a asentar el cabezal y revisa su conector. Si se repite, hay que sustituir el sensor del hotend.'
+  Power supply too weak for full brightness: Fuente de alimentación demasiado débil para el brillo máximo
   Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.: Apaga y enciende la impresora y vuelve a conectar el cable del IFS. IFS_F15 reinicia el driver.
   Power the printer off and on, and check the toolhead cables and their connectors.: 'Apaga y enciende la impresora, y revisa los cables de los cabezales y sus conectores.'
   Power the printer off and on. Check that every toolhead is seated and its cable is connected.: 'Apaga y enciende la impresora. Comprueba que cada cabezal esté asentado y su cable conectado.'
