@@ -243,19 +243,6 @@ bool sent_any(const std::vector<std::string>& scripts, const std::string& needle
                        [&](const std::string& s) { return s.find(needle) != std::string::npos; });
 }
 
-/// The scripts after ACCEPT: what the save wrote.
-std::vector<std::string> after_accept(const std::vector<std::string>& scripts) {
-    auto it = std::find(scripts.begin(), scripts.end(), "ACCEPT");
-    return it == scripts.end() ? std::vector<std::string>{}
-                               : std::vector<std::string>(std::next(it), scripts.end());
-}
-
-void discover_eddy() {
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(json::array({"probe_eddy_current btt_eddy"}));
-    helix::sensors::ProbeSensorManager::instance().discover(hw);
-}
-
 } // namespace
 
 TEST_CASE_METHOD(CalibrationSendFixture,
@@ -265,26 +252,6 @@ TEST_CASE_METHOD(CalibrationSendFixture,
     CHECK(sent_any(sent, "ACCEPT"));
     CHECK_FALSE(sent_any(sent, "Z_OFFSET_APPLY"));
     CHECK_FALSE(sent_any(sent, "SAVE_CONFIG"));
-}
-
-// ACCEPT has staged the result; Z_OFFSET_APPLY_PROBE would replace it with the
-// loaded z_offset minus the live gcode offset, so the save only commits (#1994).
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration accept: a live gcode offset does not reach the saved result",
-                 "[ui_integration][zoffset][save-toggle]") {
-    state().update_from_status(json{{"gcode_move", {{"homing_origin", {0.0, 0.0, -0.2, 0.0}}}}});
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE(lv_subject_get_int(state().motion_state().get_gcode_z_offset_subject()) == -200);
-
-    SECTION("probe") {
-        const auto sent = probe_accept_scripts(helix::zoffset::SaveMode::Show);
-        CHECK(after_accept(sent) == std::vector<std::string>{"SAVE_CONFIG"});
-    }
-    SECTION("endstop") {
-        const auto sent = probe_accept_scripts(helix::zoffset::SaveMode::Show,
-                                               ZOffsetCalibrationStrategy::ENDSTOP);
-        CHECK(after_accept(sent) == std::vector<std::string>{"SAVE_CONFIG"});
-    }
 }
 
 TEST_CASE_METHOD(CalibrationSendFixture,
@@ -336,13 +303,6 @@ TEST_CASE_METHOD(CalibrationSendFixture,
         CHECK(client.call_count("printer.restart") == restarts + 1);
     }
     settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Auto));
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture, "Calibration accept: an eddy probe saves its sweep",
-                 "[ui_integration][zoffset][save-toggle][eddy]") {
-    discover_eddy();
-    const auto sent = probe_accept_scripts(helix::zoffset::SaveMode::Show);
-    CHECK(after_accept(sent) == std::vector<std::string>{"SAVE_CONFIG"});
 }
 
 // Deactivation: only walking away abandons a run
@@ -420,85 +380,6 @@ TEST_CASE_METHOD(CalibrationSendFixture,
     panel.on_activate();
 
     CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::COMPLETE);
-}
-
-// A failed run does not leave Klipper in a manual probe session
-
-namespace {
-
-/// Holds Klipper's manual_probe state for one case, on the process-wide subject.
-class ManualProbeActive {
-  public:
-    explicit ManualProbeActive(bool active) {
-        set(active ? 1 : 0);
-    }
-    ~ManualProbeActive() {
-        set(0);
-    }
-
-  private:
-    static void set(int value) {
-        lv_subject_set_int(
-            get_printer_state().calibration_state().get_manual_probe_active_subject(), value);
-    }
-};
-
-} // namespace
-
-TEST_CASE_METHOD(
-    CalibrationSendFixture,
-    "Calibration failure: only an open manual probe session is aborted, the error stays",
-    "[ui_integration][zoffset]") {
-    // Klipper registers ABORT only during a session, so a stray one logs Unknown command.
-    const bool open = GENERATE(true, false);
-    CAPTURE(open);
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, state());
-    ZOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.set_api(&api);
-    ManualProbeActive session(open);
-
-    panel.on_calibration_result(false, "test failure");
-
-    CHECK(client.last_send_script() == (open ? "ABORT" : ""));
-    // The user still has to read why the run failed.
-    CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::ERROR);
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture, "Calibration retry: an open session is aborted first",
-                 "[ui_integration][zoffset]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, state());
-    auto& panel = get_global_zoffset_cal_panel();
-    panel.init_subjects();
-    panel.set_api(&api);
-    ManualProbeActive session(true);
-
-    lv_event_cb_t retry = lv_xml_get_event_cb(nullptr, "on_zoffset_retry_clicked");
-    REQUIRE(retry != nullptr);
-    retry(nullptr);
-
-    CHECK(client.last_send_script() == "ABORT");
-    CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::IDLE);
-    panel.set_api(nullptr);
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration leave: an idle panel leaves another client's session alone",
-                 "[ui_integration][zoffset]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, state());
-    ZOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.set_api(&api);
-    // A session Mainsail or Fluidd opened while this panel sat idle is not ours to end.
-    ManualProbeActive session(true);
-    REQUIRE(panel.get_state() == ZOffsetCalibrationPanel::State::IDLE);
-
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-
-    CHECK(client.last_send_script().empty());
 }
 
 // Start: the head goes over the plate centre before the calibrate command
@@ -598,31 +479,6 @@ TEST_CASE_METHOD(CalibrationSendFixture,
 }
 
 TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration start: an eddy probe calibrates its discovered chip",
-                 "[ui_integration][zoffset][zoffset_center][eddy]") {
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(json::array({"probe_eddy_current btt_eddy"}));
-    helix::sensors::ProbeSensorManager::instance().discover(hw);
-    // The paper test reads at the nozzle, so the probe offset moves nothing.
-    hw.parse_probe_xy_offset(
-        json{{"probe_eddy_current btt_eddy", {{"x_offset", -40.0}, {"y_offset", 10.0}}}});
-    CHECK(start_script(ZOffsetCalibrationStrategy::PROBE_CALIBRATE, "PROBE_EDDY_CURRENT_CALIBRATE",
-                       std::move(hw)) ==
-          "G90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\nPROBE_EDDY_CURRENT_CALIBRATE CHIP=btt_eddy");
-}
-
-// A Helper-Script or Z-Mod SET_GCODE_OFFSET wrapper makes the printer
-// FIRMWARE_MANAGED; an eddy there still needs its paper test and coil sweep (#1994).
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration start: an eddy probe on a firmware-managed printer runs its sweep",
-                 "[ui_integration][zoffset][zoffset_center][eddy][1994]") {
-    discover_eddy();
-    CHECK(start_script(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED,
-                       "PROBE_EDDY_CURRENT_CALIBRATE") ==
-          "G90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\nPROBE_EDDY_CURRENT_CALIBRATE CHIP=btt_eddy");
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture,
                  "Calibration start: a contact probe on a firmware-managed printer keeps the "
                  "manual gcode offset",
                  "[ui_integration][zoffset][zoffset_center][1994]") {
@@ -668,7 +524,6 @@ TEST_CASE_METHOD(CalibrationSendFixture,
                                            ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
     CHECK_FALSE(sent_any(sent, "SET_GCODE_OFFSET"));
     CHECK_FALSE(sent_any(sent, "Z_OFFSET_APPLY"));
-    CHECK(after_accept(sent) == std::vector<std::string>{"SAVE_CONFIG"});
 }
 
 // The strategy is fixed when the run starts: a rediscovery that drops the eddy

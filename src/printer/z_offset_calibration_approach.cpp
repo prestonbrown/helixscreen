@@ -49,30 +49,6 @@ ZOffsetCalibrationStrategy run_strategy(ZOffsetCalibrationStrategy strategy,
     return strategy;
 }
 
-CalibrationCommand calibration_command(ZOffsetCalibrationStrategy strategy,
-                                       sensors::ProbeSensorType probe_type, std::string_view chip) {
-    switch (strategy) {
-    case ZOffsetCalibrationStrategy::FIRMWARE_MANAGED:
-        return {"", ReadingPoint::Nozzle};
-    case ZOffsetCalibrationStrategy::ENDSTOP:
-        return {"Z_ENDSTOP_CALIBRATE", ReadingPoint::Nozzle};
-    case ZOffsetCalibrationStrategy::PROBE_CALIBRATE:
-        break;
-    }
-    // Scan-probe calibrations start with a paper test at the nozzle, then
-    // move the sensor over that point themselves.
-    switch (probe_type) {
-    case sensors::ProbeSensorType::CARTOGRAPHER:
-        return {"CARTOGRAPHER_SCAN_CALIBRATE", ReadingPoint::Nozzle};
-    case sensors::ProbeSensorType::BEACON:
-        return {"BEACON_CALIBRATE", ReadingPoint::Nozzle};
-    case sensors::ProbeSensorType::EDDY_CURRENT:
-        return {fmt::format("PROBE_EDDY_CURRENT_CALIBRATE CHIP={}", chip), ReadingPoint::Nozzle};
-    default:
-        return {"PROBE_CALIBRATE", ReadingPoint::Probe};
-    }
-}
-
 namespace {
 
 /// Keeps the approach lift strictly inside a short Z axis at one decimal.

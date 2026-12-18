@@ -527,10 +527,6 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// hard limit either way. Refused while a print owns the machine.
     AmsError jog_chute_y(float delta_mm) override;
 
-    /// Jog X the same way. The stock screen never moves X in this flow, so the
-    /// caller's ChuteJogGuard keeps it near the park and out of the rear zone.
-    AmsError jog_chute_x(float delta_mm) override;
-
     /// Chute save: COORDINATES_ADJUST_SAVE_POS (the firmware reads the LIVE
     /// toolhead position and rewrites extrude_pos_x/y in box.cfg; HelixScreen
     /// sends no coordinate) followed by Y_SAFE to re-park. Refused while a print

@@ -34,12 +34,6 @@ enum class ReadingPoint {
     Probe,  ///< Automatic probe at the probe's XY, then the nozzle moves over it
 };
 
-/// The command a strategy and probe run, and where it reads.
-struct CalibrationCommand {
-    std::string gcode; ///< Empty for FIRMWARE_MANAGED, which runs no calibrate command
-    ReadingPoint point;
-};
-
 /// Whether @p probe_type is a scanning probe whose calibrate command builds its
 /// own height model (Cartographer, Beacon, Klipper's probe_eddy_current).
 bool is_scanning_probe(sensors::ProbeSensorType probe_type);
@@ -56,12 +50,6 @@ bool is_scanning_probe(sensors::ProbeSensorType probe_type);
  */
 ZOffsetCalibrationStrategy run_strategy(ZOffsetCalibrationStrategy strategy,
                                         sensors::ProbeSensorType probe_type);
-
-/// @param chip the probe's sensor name (ProbeSensorConfig::sensor_name), which
-///             names the chip for a probe whose calibrate command takes one
-CalibrationCommand calibration_command(ZOffsetCalibrationStrategy strategy,
-                                       sensors::ProbeSensorType probe_type,
-                                       std::string_view chip = {});
 
 /// Whether a calibration may start with the tool on the carriage.
 enum class ToolGate {

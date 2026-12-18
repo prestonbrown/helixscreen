@@ -41,8 +41,6 @@ namespace helix::ui {
 // bindings resolve it by name from the current scope, and SubjectManager
 // deinit on the singleton keeps observers disconnected across rebuilds.
 static helix::Subject s_cfs_chute_state;
-static helix::Subject s_cfs_chute_x_text;
-static char s_cfs_chute_x_buf[16];
 static helix::Subject s_cfs_chute_y_text;
 static char s_cfs_chute_y_buf[16];
 static helix::Subject s_cfs_chute_saved_text;
@@ -72,8 +70,6 @@ CfsChuteCalibrationOverlay::~CfsChuteCalibrationOverlay() {
 void CfsChuteCalibrationOverlay::init_subjects() {
     init_subjects_guarded([this]() {
         UI_MANAGED_SUBJECT_INT(s_cfs_chute_state, 0, "cfs_chute_state", subjects_);
-        UI_MANAGED_SUBJECT_STRING(s_cfs_chute_x_text, s_cfs_chute_x_buf, "0.00 mm",
-                                  "cfs_chute_x_display", subjects_);
         UI_MANAGED_SUBJECT_STRING(s_cfs_chute_y_text, s_cfs_chute_y_buf, "0.00 mm",
                                   "cfs_chute_y_display", subjects_);
         UI_MANAGED_SUBJECT_STRING(s_cfs_chute_saved_text, s_cfs_chute_saved_buf, "",
@@ -133,10 +129,6 @@ lv_obj_t* CfsChuteCalibrationOverlay::create(lv_obj_t* parent) {
     y_observer_ = observe<int>(
         ps.motion_state().get_position_y_subject(), this,
         [](CfsChuteCalibrationOverlay* self, int centimm) { self->update_y_display(centimm); },
-        ps.get_subjects_lifetime());
-    x_observer_ = observe<int>(
-        ps.motion_state().get_position_x_subject(), this,
-        [](CfsChuteCalibrationOverlay* self, int centimm) { self->update_x_display(centimm); },
         ps.get_subjects_lifetime());
 
     // The Motion panel's jog pad, with no home button and no diagonals: the flow
@@ -368,13 +360,6 @@ void CfsChuteCalibrationOverlay::save_position() {
         set_state(State::IDLE);
         notify_ams_error(err);
     }
-}
-
-void CfsChuteCalibrationOverlay::update_x_display(int centimm) {
-    current_x_mm_ = helix::units::from_centimm(centimm);
-    x_known_ = true;
-    helix::ui::position::format_position(centimm, s_cfs_chute_x_buf, sizeof(s_cfs_chute_x_buf));
-    lv_subject_set_string(&s_cfs_chute_x_text, s_cfs_chute_x_buf);
 }
 
 void CfsChuteCalibrationOverlay::report_step_failure(const MoonrakerError& failure,

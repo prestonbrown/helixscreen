@@ -140,43 +140,6 @@ bool adjust_tool_offset(IMoonrakerAPI* api, PrinterState* ps, int tool, double d
 
 namespace {
 
-/// Wraps @p on_success so a completed save also clears @p ps's pending Z-offset
-/// delta, on every success path, firmware-managed printers included: there the
-/// offset is persisted even though HelixScreen sent nothing.
-helix::SharedCallback<void()> clearing_pending_delta(PrinterState* ps,
-                                                     helix::SharedCallback<void()> on_success) {
-    return [ps, on_success = std::move(on_success)]() {
-        if (ps) {
-            ps->motion_state().clear_pending_z_offset_delta();
-        }
-        if (on_success) {
-            on_success();
-        }
-    };
-}
-
-/// SAVE_CONFIG through @p save_watch, from the WebSocket thread.
-///
-/// The watch owns the whole SAVE_CONFIG contract: it arms the expected-restart
-/// suppressions, sends the save, absorbs the rpc the restart drops, and reports
-/// success only once Klipper is back READY (prestonbrown/helixscreen#1359).
-/// begin() installs an observer, hence the _from_background form.
-void begin_save_config(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watch,
-                       helix::SharedCallback<void()> on_saved,
-                       helix::SharedCallback<void(const std::string& error)> on_error) {
-    save_watch.begin_from_background(
-        api, "Saving config... Klipper will restart.", std::move(on_saved),
-        [on_error = std::move(on_error)](const std::string& err) {
-            // English in the log for developers, a translated copy for the user.
-            spdlog::error("[ZOffsetUtils] SAVE_CONFIG failed: {}", err);
-            if (on_error)
-                on_error(fmt::format(
-                    lv_tr("SAVE_CONFIG failed: {}. Z-offset was applied but not saved. "
-                          "Run SAVE_CONFIG manually or the offset will be lost on restart."),
-                    err));
-        });
-}
-
 /// apply_and_save(), with what happens when the firmware never registered the
 /// apply command left to the caller: @p on_apply_missing runs on the main thread
 /// with the user-facing reason, and when it is empty that reason goes to
@@ -188,8 +151,6 @@ void apply_and_save_or(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watc
                        PrinterState* ps,
                        helix::SharedCallback<void(const std::string& reason)> on_apply_missing,
                        std::string pre_apply = {}) {
-    auto on_saved = clearing_pending_delta(ps, std::move(on_success));
-
     if (!api) {
         spdlog::error("[ZOffsetUtils] apply_and_save called with null API");
         if (on_error)
@@ -238,7 +199,6 @@ void apply_and_save_or(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watc
                         ps->motion_state().clear_pending_z_offset_delta();
                     });
                 }
-                begin_save_config(api, save_watch, on_saved, on_error);
             },
             [apply_cmd, on_error](const MoonrakerError& err) {
                 spdlog::error("[ZOffsetUtils] {} failed: {}", apply_cmd, err.message);
@@ -297,23 +257,6 @@ void apply_and_save(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watch,
                     PrinterState* ps) {
     apply_and_save_or(api, save_watch, strategy, std::move(on_success), std::move(on_error), ps,
                       nullptr);
-}
-
-void save_accepted_calibration(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watch,
-                               ZOffsetCalibrationStrategy strategy,
-                               helix::SharedCallback<void()> on_success,
-                               helix::SharedCallback<void(const std::string& error)> on_error,
-                               PrinterState* ps) {
-    if (!api || strategy == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED) {
-        apply_and_save(api, save_watch, strategy, std::move(on_success), std::move(on_error), ps);
-        return;
-    }
-    // ACCEPT has already staged the calibrated value. Z_OFFSET_APPLY_* would
-    // overwrite it with the value Klipper loaded at start minus any live gcode
-    // Z offset, so the save only commits.
-    spdlog::info("[ZOffsetUtils] Saving the accepted calibration with SAVE_CONFIG");
-    begin_save_config(api, save_watch, clearing_pending_delta(ps, std::move(on_success)),
-                      std::move(on_error));
 }
 
 namespace {

@@ -60,10 +60,6 @@ class ICfsCalibration {
     /// Jog the toolhead's Y by @p delta_mm during chute calibration.
     virtual AmsError jog_chute_y(float delta_mm) = 0;
 
-    /// Jog the toolhead's X by @p delta_mm during chute calibration. Sent only
-    /// after the caller's ChuteJogGuard has allowed the move.
-    virtual AmsError jog_chute_x(float delta_mm) = 0;
-
     /// Save the current toolhead position as the chute's extrude position.
     virtual AmsError save_chute_position(std::function<void()> on_saved = nullptr,
                                          ChuteSaveFailed on_failed = nullptr) = 0;

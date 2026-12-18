@@ -954,9 +954,6 @@ void ZOffsetCalibrationPanel::begin_probe_sequence() {
 
         const auto probe = helix::sensors::ProbeSensorManager::instance().active_probe();
         const auto probe_type = probe ? probe->type : helix::sensors::ProbeSensorType::STANDARD;
-        const auto command = zoffset_cal::calibration_command(
-            strategy, probe_type, probe ? std::string_view(probe->sensor_name) : "");
-        const std::string& calibrate_cmd = command.gcode;
         estimate_source_ = ztape::estimate_source_for(calibrate_cmd);
 
         // Every calibrate command reads at the current XY, so the head goes
@@ -1157,8 +1154,6 @@ void ZOffsetCalibrationPanel::send_accept() {
                                                        err.localized_message()));
                             });
             },
-            // A scan-probe ACCEPT replies only after its post-test sweep (an
-            // eddy coil sweep), which can outlast the default timeout.
             IAdvancedAPI::kProbingTimeoutMs);
     }
 }
@@ -1194,31 +1189,9 @@ void ZOffsetCalibrationPanel::send_abort() {
             },
             /*timeout_ms=*/0, /*silent=*/false, /*on_queued=*/nullptr,
             /*caller_surfaces_errors=*/false);
-    } else {
-        send_manual_probe_abort();
     }
 
     set_state(State::IDLE);
-}
-
-void ZOffsetCalibrationPanel::send_manual_probe_abort() {
-    spdlog::info("[ZOffsetCal] Sending ABORT");
-    api_->execute_gcode(
-        "ABORT", []() { spdlog::info("[ZOffsetCal] Aborted"); },
-        [](const MoonrakerError& err) {
-            spdlog::warn("[ZOffsetCal] ABORT failed: {}", err.message);
-        },
-        /*timeout_ms=*/0, /*silent=*/false, /*on_queued=*/nullptr,
-        /*caller_surfaces_errors=*/false);
-}
-
-void ZOffsetCalibrationPanel::abort_manual_probe_if_active() {
-    if (!api_ ||
-        lv_subject_get_int(
-            get_printer_state().calibration_state().get_manual_probe_active_subject()) == 0) {
-        return;
-    }
-    send_manual_probe_abort();
 }
 
 // EVENT HANDLERS
@@ -1379,17 +1352,6 @@ void ZOffsetCalibrationPanel::handle_result_save() {
 
 void ZOffsetCalibrationPanel::save_staged_result() {
     auto token = lifetime_.token();
-    helix::zoffset::save_accepted_calibration(
-        api_, save_config_watch_, run_strategy(),
-        [this, token]() {
-            token.defer("ZOffsetCalibrationPanel::on_calibration_result(save_ok)",
-                        [this]() { on_calibration_result(true, ""); });
-        },
-        [this, token](const std::string& error) {
-            token.defer("ZOffsetCalibrationPanel::on_calibration_result(save_fail)",
-                        [this, error]() { on_calibration_result(false, error); });
-        },
-        &get_printer_state());
 }
 
 void ZOffsetCalibrationPanel::handle_result_keep() {
@@ -1429,7 +1391,6 @@ void ZOffsetCalibrationPanel::handle_done_clicked() {
 
 void ZOffsetCalibrationPanel::handle_retry_clicked() {
     spdlog::debug("[ZOffsetCal] Retry clicked");
-    abort_manual_probe_if_active();
     set_state(State::IDLE);
     // A run has no intro to return to: Retry starts over at once.
     if (run_done_) {
@@ -1502,8 +1463,6 @@ void ZOffsetCalibrationPanel::on_calibration_result(bool success, const std::str
     } else {
         set_readout(error_text_subject_, message.c_str());
         set_state(State::ERROR);
-        // An open session keeps the manual probe dialog up in Mainsail and Fluidd.
-        abort_manual_probe_if_active();
     }
 }
 

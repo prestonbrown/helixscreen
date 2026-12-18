@@ -23,7 +23,6 @@
                 height="content" style_bg_color="#section_bg_color" style_radius="#border_radius"
                 style_pad_all="#space_lg" flex_flow="column" style_pad_gap="#space_xs">
           <text_small width="100%" text="1. Printer homes all axes (~1 minute)"/>
-          <text_small width="100%" text="2. Jog X and Y until the nozzle is centered over the chute opening"/>
           <text_small width="100%" text="3. Save the position"/>
           <text_small width="100%" text="Keep hands clear. The printer moves on its own." style_text_color="#text_muted"/>
         </lv_obj>
@@ -62,28 +61,10 @@
         <lv_obj name="chute_controls"
                 width="40%" height="100%" style_pad_all="0" flex_flow="column" style_pad_gap="#space_sm"
                 scrollable="false">
-          <!-- Live toolhead position: the values Save writes -->
-          <lv_obj width="100%"
-                  height="content" style_bg_color="#section_bg_color" style_radius="#border_radius"
-                  style_pad_hor="#space_md" style_pad_ver="#space_xs" flex_flow="row"
-                  style_flex_main_place="space_between" style_flex_cross_place="center" scrollable="false">
-            <text_small text="Toolhead X" style_text_color="#text_muted"/>
-            <text_body name="chute_x_display" bind_text="cfs_chute_x_display"/>
-          </lv_obj>
-          <lv_obj width="100%"
-                  height="content" style_bg_color="#section_bg_color" style_radius="#border_radius"
-                  style_pad_hor="#space_md" style_pad_ver="#space_xs" flex_flow="row"
-                  style_flex_main_place="space_between" style_flex_cross_place="center" scrollable="false">
-            <text_small text="Toolhead Y" style_text_color="#text_muted"/>
-            <text_body name="chute_y_display" bind_text="cfs_chute_y_display"/>
-          </lv_obj>
           <motion_jog_modes name="chute_jog_modes"
                             fine_active="cfs_chute_mode_fine_active" coarse_active="cfs_chute_mode_coarse_active"
                             fine_callback="on_chute_mode_fine" coarse_callback="on_chute_mode_coarse"
                             turbo_hidden="true"/>
-          <lv_obj width="100%"
-                  height="0" flex_grow="1" style_pad_all="0" style_border_opa="0" style_bg_opa="0" scrollable="false"
-                  clickable="false"/>
           <lv_obj width="100%"
                   height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm" scrollable="false">
             <ui_button name="btn_chute_cancel_adjust" width="0" flex_grow="1" text="Cancel" variant="danger">

@@ -373,8 +373,7 @@ the same way mainline does: `probe_calibrate_finalize` writes the new `z_offset`
 "Nothing to do: Z Offset is 0" guard is commented out, so the command always overwrites the
 staged value with the `z_offset` loaded at startup minus `gcode_move.homing_origin.z`. Sent
 after ACCEPT, it undoes the calibration. HelixScreen therefore saves an accepted calibration
-with `SAVE_CONFIG` alone on every printer
-(`src/ui/calibration/z_offset_utils.cpp#save_accepted_calibration`), and sends
+with `SAVE_CONFIG` alone on every printer, and sends
 `Z_OFFSET_APPLY_PROBE` only when saving a babystep from Controls or Print Tune
 ([#1994](https://github.com/prestonbrown/helixscreen/issues/1994)).
 

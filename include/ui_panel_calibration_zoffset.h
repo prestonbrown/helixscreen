@@ -253,11 +253,6 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     [[nodiscard]] bool mounted_tool_question_due() const;
     void send_abort();
     void send_bed_off();
-    /// Puts ABORT on the wire and leaves the panel state alone.
-    void send_manual_probe_abort();
-    /// Ends a manual probe session this panel's run left open. Klipper registers
-    /// ABORT only during a session, so without one nothing is sent.
-    void abort_manual_probe_if_active();
 
     // Event handlers
     void handle_start_clicked();
