@@ -22,6 +22,7 @@
 #include "core/update_queue.h"
 #include "device_display_name.h"
 #include "enclosure_top.h"
+#include "firmware_activity.h"
 #include "hardware_validator.h"
 #include "heater_type.h"
 #include "i_moonraker_client.h" // for helix::kCachedSnapshotMarker
@@ -471,6 +472,9 @@ void PrinterState::update_from_status(const json& state, double eventtime,
         capabilities_state().set_enclosure_top_fitted(*fitted);
     }
     const auto motor_comp = helix::stepper_resonance_cal::report_from_status(discovery(), state);
+    if (auto activity = helix::firmware_activity::from_status(discovery(), state)) {
+        print_state().set_firmware_activity(activity->label, activity->holds_motion);
+    }
     capabilities_state().set_motor_compensation(motor_comp.saved_on, motor_comp.calibrated);
     chamber_air_state_.apply(helix::chamber_air::read_status(discovery(), state));
 
@@ -694,6 +698,8 @@ void PrinterState::set_hardware(helix::PrinterDiscovery hardware) {
         set_printer_type_internal(profile_state().printer_type());
     }
     chamber_air_state_.set_hardware(discovery());
+    // A new printer's state arrives in its first status frame.
+    print_state().set_firmware_activity(nullptr, false);
     versions_state().set_firmware_name_internal(discovery().firmware_name());
     print_state().set_layer_pause_state_object(helix::layer_pause::state_object(discovery()));
     {

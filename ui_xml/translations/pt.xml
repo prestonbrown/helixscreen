@@ -399,6 +399,7 @@
   <translation tag="Adjust the dock position again and rerun the check." pt="Ajuste a posição da doca novamente e refaça a verificação."/>
   <translation tag="Adjust the other belt" pt="Ajustar a outra"/>
   <translation tag="Adjust the tensioners until both belts match." pt="Ajuste os tensores até as duas correias ficarem iguais."/>
+  <translation tag="Adjusting bed screws" pt="Ajustando os parafusos da mesa"/>
   <translation tag="Adjustments stay active until restart. Save after print completes." pt="Ajustes permanecem ativos até reiniciar. Salve após a impressão terminar."/>
   <translation tag="Adjusts individual characteristics of your heaters for optimal control" pt="Ajusta características individuais dos seus aquecedores para controle ideal"/>
   <translation tag="Advanced" pt="Avançado"/>
@@ -817,6 +818,7 @@
   <translation tag="Calibrate X" pt="Calibrar X"/>
   <translation tag="Calibrate Y" pt="Calibrar Y"/>
   <translation tag="Calibrate a motor the firmware reports as uncalibrated" pt="Calibrar um motor que o firmware indica como não calibrado"/>
+  <translation tag="Calibrate again" pt="Calibrar novamente"/>
   <translation tag="Calibrate at" pt="Calibrar a"/>
   <translation tag="Calibrate bed" pt="Calibrar mesa"/>
   <translation tag="Calibrate heater" pt="Calibrar aquecedor"/>
@@ -842,10 +844,16 @@
   <translation tag="Calibrating" pt="Calibrando"/>
   <translation tag="Calibrating Probe..." pt="Calibrando a Sonda..."/>
   <translation tag="Calibrating bed mesh..." pt="Calibrando malha da mesa..."/>
+  <translation tag="Calibrating extrusion flow" pt="Calibrando o fluxo de extrusão"/>
+  <translation tag="Calibrating homing" pt="Calibrando o homing"/>
+  <translation tag="Calibrating input shaper" pt="Calibrando o input shaper"/>
+  <translation tag="Calibrating motor vibration compensation" pt="Calibrando a compensação de vibração dos motores"/>
   <translation tag="Calibrating the extruder encoder" pt="Calibrando o encoder do extrusor"/>
   <translation tag="Calibrating the extruder offset" pt="Calibrando o deslocamento do extrusor"/>
   <translation tag="Calibrating the motor" pt="Calibrando o motor"/>
   <translation tag="Calibrating the probe" pt="Calibrando a sonda"/>
+  <translation tag="Calibrating toolhead offsets" pt="Calibrando os offsets dos cabeçotes"/>
+  <translation tag="Calibrating toolhead park positions" pt="Calibrando as posições de estacionamento dos cabeçotes"/>
   <translation tag="Calibrating {} axis..." pt="Calibrando o eixo {}..."/>
   <translation tag="Calibrating..." pt="Calibrando..."/>
   <translation tag="Calibrating... (about 1 minute)" pt="Calibrando... (cerca de 1 minuto)"/>
@@ -1203,6 +1211,9 @@
   <translation tag="Compare belts" pt="Comparar correias"/>
   <translation tag="Compare your belt paths" pt="Compare os caminhos das correias"/>
   <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." pt="Compara os dois caminhos de correia de uma impressora CoreXY com o acelerômetro, para igualar a tensão. Execute na tela Tensão da correia."/>
+  <translation tag="Compensation" pt="Compensação"/>
+  <translation tag="Compensation off" pt="Compensação desligada"/>
+  <translation tag="Compensation on" pt="Compensação ligada"/>
   <translation tag="Complete" pt="Concluído"/>
   <translation tag="Complete!" pt="Concluído!"/>
   <translation tag="Completed" pt="Concluído"/>
@@ -1971,6 +1982,7 @@
   <translation tag="Failed to set temperature: {}" pt="Falha ao definir temperatura: {}"/>
   <translation tag="Failed to set {} temp: {}" pt="Falha ao definir temp. de {}: {}"/>
   <translation tag="Failed to show confirmation dialog" pt="Falha ao exibir diálogo de confirmação"/>
+  <translation tag="Failed to show dialog" pt="Não foi possível mostrar o diálogo"/>
   <translation tag="Failed to start Z offset calibration" pt="Falha ao iniciar a calibração do offset Z"/>
   <translation tag="Failed to start bed heating" pt="Falha ao iniciar o aquecimento da mesa"/>
   <translation tag="Failed to start installer: " pt="Falha ao iniciar o instalador: "/>
@@ -2919,6 +2931,7 @@
   <translation tag="Level the bed with the manual leveling procedure." pt="Nivele a mesa com o procedimento de nivelamento manual."/>
   <translation tag="Leveling Gantry..." pt="Nivelando pórtico..."/>
   <translation tag="Leveling made things worse" pt="O nivelamento piorou as coisas"/>
+  <translation tag="Leveling the bed" pt="Nivelando a mesa"/>
   <translation tag="Library" pt="Biblioteca"/>
   <translation tag="Lifting the nozzle clear of the print" pt="Afastando o bico da impressão"/>
   <translation tag="Light" pt="Claro"/>
@@ -5738,6 +5751,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" pt="O firmware da impressora escolhe para onde trocar ao acabar"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" pt="O firmware da impressora define este tamanho de bico"/>
   <translation tag="The printer&apos;s map changed" pt="O mapa da impressora mudou"/>
+  <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." pt="Os motores da impressora estão calibrados. O interruptor é salvo na impressora."/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run." pt="Não foi mais possível ler o estado da impressora, então as etapas restantes não foram executadas."/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running." pt="O estado da impressora ainda não é conhecido, então pode haver uma impressão em andamento."/>
   <translation tag="The printer&apos;s tools changed. Reopen the Tool Map." pt="As ferramentas da impressora mudaram. Abra o mapa de ferramentas novamente."/>
@@ -6321,6 +6335,7 @@
   <translation tag="Updates" pt="Atualizações"/>
   <translation tag="Updates &amp; Data" pt="Atualizações e dados"/>
   <translation tag="Updating Configuration..." pt="Atualizando Configuração..."/>
+  <translation tag="Updating firmware" pt="Atualizando o firmware"/>
   <translation tag="Updating the main board" pt="Atualizando a placa principal"/>
   <translation tag="Updating the system" pt="Atualizando o sistema"/>
   <translation tag="Updating toolhead {}" pt="Atualizando o cabeçote {}"/>

@@ -430,6 +430,7 @@ translations:
   Adjust the dock position again and rerun the check.: 'Снова настройте положение дока и повторите проверку.'
   Adjust the other belt: "Другой ремень"
   Adjust the tensioners until both belts match.: "Отрегулируйте натяжители, чтобы ремни совпали."
+  Adjusting bed screws: 'Регулировка винтов стола'
   Adjustments stay active until restart. Save after print completes.: Настройки активны до перезагрузки. Сохраните после завершения печати.
   Adjusts individual characteristics of your heaters for optimal control: Настраивает индивидуальные характеристики нагревателей для оптимального контроля
   Advanced: Дополнительно
@@ -858,6 +859,7 @@ translations:
   Calibrate Y: Калибровать Y
   Calibrate All Tools: Калибровать все инструменты
   Calibrate a motor the firmware reports as uncalibrated: "Калибровка мотора, который прошивка считает некалиброванным"
+  Calibrate again: 'Откалибровать снова'
   Calibrate at: Калибровать при
   Calibrate bed: Калибровать стол
   Calibrate heater: Калибровать нагреватель
@@ -882,10 +884,16 @@ translations:
   Calibrating: Калибровка
   Calibrating Probe...: Калибровка зонда...
   Calibrating bed mesh...: Калибровка сетки стола...
+  Calibrating extrusion flow: 'Калибровка потока экструзии'
+  Calibrating homing: 'Калибровка парковки осей'
+  Calibrating input shaper: 'Калибровка input shaper'
+  Calibrating motor vibration compensation: 'Калибровка компенсации вибраций моторов'
   Calibrating the extruder encoder: "Калибровка энкодера экструдера"
   Calibrating the extruder offset: "Калибровка смещения экструдера"
   Calibrating the motor: "Калибровка мотора"
   Calibrating the probe: "Калибровка датчика"
+  Calibrating toolhead offsets: 'Калибровка смещений печатающих головок'
+  Calibrating toolhead park positions: 'Калибровка мест парковки печатающих головок'
   Calibrating {} axis...: 'Калибровка оси {}...'
   Calibrating...: Калибровка...
   Calibrating... (about 1 minute): 'Калибровка... (около 1 минуты)'
@@ -1259,6 +1267,9 @@ translations:
   Compare your belt paths: Сравните пути ремней
   ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
   : 'Сравнивает два контура ремней принтера CoreXY с помощью акселерометра, чтобы выровнять их натяжение. Запускается на экране «Натяжение ремня».'
+  Compensation: 'Компенсация'
+  Compensation off: 'Компенсация выключена'
+  Compensation on: 'Компенсация включена'
   Complete: Завершено
   Complete!: Готово!
   Completed: Завершено
@@ -2081,6 +2092,7 @@ translations:
   'Failed to set temperature: {}': 'Не удалось задать температуру: {}'
   'Failed to set {} temp: {}': 'Не удалось задать темп. {}: {}'
   Failed to show confirmation dialog: Не удалось показать диалог подтверждения
+  Failed to show dialog: 'Не удалось показать окно'
   Failed to start Z offset calibration: 'Не удалось запустить калибровку Z-смещения'
   Failed to start bed heating: 'Не удалось запустить нагрев стола'
   'Failed to start installer: ': 'Не удалось запустить установщик: '
@@ -3062,6 +3074,7 @@ translations:
   Level the bed with the manual leveling procedure.: 'Выровняйте стол с помощью процедуры ручного выравнивания.'
   Leveling Gantry...: Выравнивание портала...
   Leveling made things worse: Выравнивание сделало только хуже
+  Leveling the bed: 'Выравнивание стола'
   Library: Библиотека
   Lifting the nozzle clear of the print: Подъём сопла над печатью
   Light: Подсветка
@@ -6057,6 +6070,7 @@ translations:
   The probe was already triggered before the move started.: 'Зонд уже сработал до начала перемещения.'
   The printer's firmware sets this nozzle size: "Размер этого сопла задаёт прошивка принтера"
   The printer's map changed: "Карта на принтере изменилась"
+  The printer's motors are calibrated. The switch is saved on the printer.: 'Моторы принтера откалиброваны. Переключатель сохраняется на принтере.'
   The printer's state could no longer be read, so the remaining steps did not run.: "Состояние принтера больше не удавалось прочитать, поэтому остальные шаги не выполнялись."
   The printer's status isn't known yet, so a print may be running.: 'Состояние принтера ещё неизвестно, возможно, идёт печать.'
   The probe was used before the printer was homed.: Зонд использован до парковки принтера.
@@ -6563,6 +6577,7 @@ translations:
   Updates: Обновления
   Updates & Data: 'Обновления и данные'
   Updating Configuration...: Обновление конфигурации...
+  Updating firmware: 'Обновление прошивки'
   Updating the main board: 'Обновление основной платы'
   Updating the system: 'Обновление системы'
   Updating toolhead {}: 'Обновление печатающей головки {}'

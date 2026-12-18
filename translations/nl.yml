@@ -432,6 +432,7 @@ translations:
   Adjust the dock position again and rerun the check.: Stel de dockpositie opnieuw af en voer de controle nogmaals uit.
   Adjust the other belt: Stel de andere riem af
   Adjust the tensioners until both belts match.: Stel de spanners af tot beide riemen gelijk zijn.
+  Adjusting bed screws: 'Bedschroeven afstellen'
   Adjustments stay active until restart. Save after print completes.: Aanpassingen blijven actief tot herstart. Sla op als de print klaar is.
   Adjusts individual characteristics of your heaters for optimal control: Past afzonderlijke eigenschappen van je verwarmingen aan voor optimale regeling
   Advanced: Geavanceerd
@@ -859,6 +860,7 @@ translations:
   Calibrate Y: Y kalibreren
   Calibrate All Tools: Alle tools kalibreren
   Calibrate a motor the firmware reports as uncalibrated: Een motor kalibreren die de firmware als niet-gekalibreerd meldt
+  Calibrate again: 'Opnieuw kalibreren'
   Calibrate at: Kalibreren bij
   Calibrate bed: Bed kalibreren
   Calibrate heater: Verwarming kalibreren
@@ -883,10 +885,16 @@ translations:
   Calibrating: Kalibreren
   Calibrating Probe...: Probe kalibreren...
   Calibrating bed mesh...: Bed mesh kalibreren...
+  Calibrating extrusion flow: 'Extrusiedebiet kalibreren'
+  Calibrating homing: 'Homing kalibreren'
+  Calibrating input shaper: 'Input shaper kalibreren'
+  Calibrating motor vibration compensation: 'Compensatie van motortrillingen kalibreren'
   Calibrating the extruder encoder: Extruderencoder kalibreren
   Calibrating the extruder offset: Extruderoffset kalibreren
   Calibrating the motor: Motor kalibreren
   Calibrating the probe: Probe kalibreren
+  Calibrating toolhead offsets: 'Printkop-offsets kalibreren'
+  Calibrating toolhead park positions: 'Parkeerposities van printkoppen kalibreren'
   Calibrating {} axis...: '{}-as kalibreren...'
   Calibrating...: Kalibreren...
   Calibrating... (about 1 minute): Kalibreren... (ongeveer 1 minuut)
@@ -1258,6 +1266,9 @@ translations:
   Compare your belt paths: Vergelijk je riempaden
   ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
   : Vergelijkt de twee riempaden van een CoreXY-printer met de accelerometer, zodat je de spanning gelijk kunt maken. Voer het uit op het scherm Riemspanning.
+  Compensation: 'Compensatie'
+  Compensation off: 'Compensatie uit'
+  Compensation on: 'Compensatie aan'
   Complete: Voltooid
   Complete!: Voltooid!
   Completed: Voltooid
@@ -2082,6 +2093,7 @@ translations:
   'Failed to set temperature: {}': 'Temperatuur instellen mislukt: {}'
   'Failed to set {} temp: {}': '{}-temperatuur instellen mislukt: {}'
   Failed to show confirmation dialog: Bevestigingsvenster tonen mislukt
+  Failed to show dialog: 'Dialoog kon niet worden getoond'
   Failed to start Z offset calibration: Z-offsetkalibratie starten mislukt
   Failed to start bed heating: Bed verwarmen starten mislukt
   'Failed to start installer: ': 'Installatieprogramma starten mislukt: '
@@ -3093,6 +3105,7 @@ translations:
   Level the bed with the manual leveling procedure.: Level het bed met de handmatige levelingprocedure.
   Leveling Gantry...: Gantry levelen...
   Leveling made things worse: Leveling heeft het erger gemaakt
+  Leveling the bed: 'Bed nivelleren'
   Library: Bibliotheek
   Lifting the nozzle clear of the print: Nozzle wordt van de print getild
   Light: Licht
@@ -6148,6 +6161,7 @@ translations:
   The probe was already triggered before the move started.: De probe was al geactiveerd voordat de beweging begon.
   The printer's firmware sets this nozzle size: De firmware van de printer bepaalt deze nozzlediameter
   The printer's map changed: "De tabel op de printer is gewijzigd"
+  The printer's motors are calibrated. The switch is saved on the printer.: 'De motoren van de printer zijn gekalibreerd. De schakelaar wordt op de printer opgeslagen.'
   The printer's state could no longer be read, so the remaining steps did not run.: De status van de printer kon niet meer worden gelezen, dus de overige stappen zijn niet uitgevoerd.
   The printer's status isn't known yet, so a print may be running.: De status van de printer is nog onbekend, dus er kan een print lopen.
   The probe was used before the printer was homed.: De probe werd gebruikt voordat de printer gehomed was.
@@ -6680,6 +6694,7 @@ translations:
   Updates: Updates
   Updates & Data: Updates & data
   Updating Configuration...: Configuratie bijwerken...
+  Updating firmware: 'Firmware bijwerken'
   Updating the main board: Hoofdbord bijwerken
   Updating the system: Systeem bijwerken
   Updating toolhead {}: Printkop {} bijwerken

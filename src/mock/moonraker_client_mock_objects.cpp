@@ -7,7 +7,6 @@
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock_internal.h"
 #include "printer_discovery.h"
-#include "snapmaker_nozzle_offset.h"
 
 #include <spdlog/spdlog.h>
 
@@ -841,9 +840,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (self->impl().get_printer_type() == MoonrakerClientMock::PrinterType::SNAPMAKER_U1) {
                 if (objects.contains("machine_state_manager")) {
                     status_obj["machine_state_manager"]["main_state"] =
-                        self->impl().nozzle_calibration_active()
-                            ? helix::snapmaker::nozzle_offset::kMainStateXyzOffsetCalibrate
-                            : 0;
+                        self->impl().u1_main_state();
                 }
                 for (int head = 0; head < 4; ++head) {
                     const std::string name =

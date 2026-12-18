@@ -430,6 +430,7 @@ translations:
   Adjust the dock position again and rerun the check.: 'Ajuste a posição da doca novamente e refaça a verificação.'
   Adjust the other belt: "Ajustar a outra"
   Adjust the tensioners until both belts match.: "Ajuste os tensores até as duas correias ficarem iguais."
+  Adjusting bed screws: 'Ajustando os parafusos da mesa'
   Adjustments stay active until restart. Save after print completes.: Ajustes permanecem ativos até reiniciar. Salve após a impressão terminar.
   Adjusts individual characteristics of your heaters for optimal control: Ajusta características individuais dos seus aquecedores para controle ideal
   Advanced: Avançado
@@ -858,6 +859,7 @@ translations:
   Calibrate Y: Calibrar Y
   Calibrate All Tools: Calibrar todas as ferramentas
   Calibrate a motor the firmware reports as uncalibrated: "Calibrar um motor que o firmware indica como não calibrado"
+  Calibrate again: 'Calibrar novamente'
   Calibrate at: Calibrar a
   Calibrate bed: Calibrar mesa
   Calibrate heater: Calibrar aquecedor
@@ -882,10 +884,16 @@ translations:
   Calibrating: Calibrando
   Calibrating Probe...: Calibrando a Sonda...
   Calibrating bed mesh...: Calibrando malha da mesa...
+  Calibrating extrusion flow: 'Calibrando o fluxo de extrusão'
+  Calibrating homing: 'Calibrando o homing'
+  Calibrating input shaper: 'Calibrando o input shaper'
+  Calibrating motor vibration compensation: 'Calibrando a compensação de vibração dos motores'
   Calibrating the extruder encoder: "Calibrando o encoder do extrusor"
   Calibrating the extruder offset: "Calibrando o deslocamento do extrusor"
   Calibrating the motor: "Calibrando o motor"
   Calibrating the probe: "Calibrando a sonda"
+  Calibrating toolhead offsets: 'Calibrando os offsets dos cabeçotes'
+  Calibrating toolhead park positions: 'Calibrando as posições de estacionamento dos cabeçotes'
   Calibrating {} axis...: 'Calibrando o eixo {}...'
   Calibrating...: Calibrando...
   Calibrating... (about 1 minute): 'Calibrando... (cerca de 1 minuto)'
@@ -1259,6 +1267,9 @@ translations:
   Compare your belt paths: Compare os caminhos das correias
   ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
   : 'Compara os dois caminhos de correia de uma impressora CoreXY com o acelerômetro, para igualar a tensão. Execute na tela Tensão da correia.'
+  Compensation: 'Compensação'
+  Compensation off: 'Compensação desligada'
+  Compensation on: 'Compensação ligada'
   Complete: Concluído
   Complete!: Concluído!
   Completed: Concluído
@@ -2081,6 +2092,7 @@ translations:
   'Failed to set temperature: {}': 'Falha ao definir temperatura: {}'
   'Failed to set {} temp: {}': 'Falha ao definir temp. de {}: {}'
   Failed to show confirmation dialog: Falha ao exibir diálogo de confirmação
+  Failed to show dialog: 'Não foi possível mostrar o diálogo'
   Failed to start Z offset calibration: 'Falha ao iniciar a calibração do offset Z'
   Failed to start bed heating: 'Falha ao iniciar o aquecimento da mesa'
   'Failed to start installer: ': 'Falha ao iniciar o instalador: '
@@ -3062,6 +3074,7 @@ translations:
   Level the bed with the manual leveling procedure.: 'Nivele a mesa com o procedimento de nivelamento manual.'
   Leveling Gantry...: Nivelando pórtico...
   Leveling made things worse: O nivelamento piorou as coisas
+  Leveling the bed: 'Nivelando a mesa'
   Library: Biblioteca
   Lifting the nozzle clear of the print: Afastando o bico da impressão
   Light: Claro
@@ -6057,6 +6070,7 @@ translations:
   The probe was already triggered before the move started.: 'A sonda já estava acionada antes do movimento começar.'
   The printer's firmware sets this nozzle size: "O firmware da impressora define este tamanho de bico"
   The printer's map changed: "O mapa da impressora mudou"
+  The printer's motors are calibrated. The switch is saved on the printer.: 'Os motores da impressora estão calibrados. O interruptor é salvo na impressora.'
   The printer's state could no longer be read, so the remaining steps did not run.: "Não foi mais possível ler o estado da impressora, então as etapas restantes não foram executadas."
   The printer's status isn't known yet, so a print may be running.: 'O estado da impressora ainda não é conhecido, então pode haver uma impressão em andamento.'
   The probe was used before the printer was homed.: A sonda foi usada antes de a impressora fazer home.
@@ -6563,6 +6577,7 @@ translations:
   Updates: Atualizações
   Updates & Data: 'Atualizações e dados'
   Updating Configuration...: Atualizando Configuração...
+  Updating firmware: 'Atualizando o firmware'
   Updating the main board: 'Atualizando a placa principal'
   Updating the system: 'Atualizando o sistema'
   Updating toolhead {}: 'Atualizando o cabeçote {}'

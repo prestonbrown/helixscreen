@@ -2145,9 +2145,12 @@ compensation compare run against it.
 |----------|-------|
 | **Values** | `calibrated` (tables installed, saved switch on), anything else or unset (uncalibrated, as after the firmware update) |
 | **Default** | unset |
-| **File** | `src/mock/moonraker_client_mock_u1_phase_stepping.cpp` |
+| **File** | `src/mock/moonraker_client_mock_u1_machine_state.cpp` |
 
 The calibration completes at once in the mock; on the printer it takes about 8 minutes.
+The same file answers `SET_MAIN_STATE MAIN_STATE=<name>` and `EXIT_TO_IDLE` from the
+Console, which is how to see the firmware busy banner a calibration started from another
+client raises.
 
 ```bash
 HELIX_MOCK_PRINTER=snapmaker_u1 HELIX_MOCK_PHASE_STEPPING=calibrated ./build/bin/helix-screen --test -vv

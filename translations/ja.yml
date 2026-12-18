@@ -430,6 +430,7 @@ translations:
   Adjust the dock position again and rerun the check.: 'ドック位置を再調整し、もう一度確認してください。'
   Adjust the other belt: "もう一方を調整"
   Adjust the tensioners until both belts match.: "両方のベルトがそろうようテンショナーを調整します。"
+  Adjusting bed screws: 'ベッドネジを調整中'
   Adjustments stay active until restart. Save after print completes.: 調整は再起動まで有効です。印刷完了後に保存してください。
   Adjusts individual characteristics of your heaters for optimal control: ヒーターの個別特性を調整して最適な制御を実現します
   Advanced: 詳細設定
@@ -858,6 +859,7 @@ translations:
   Calibrate Y: Y軸をキャリブレート
   Calibrate All Tools: すべてのツールをキャリブレート
   Calibrate a motor the firmware reports as uncalibrated: "ファームウェアが未キャリブレーションと報告したモーターをキャリブレート"
+  Calibrate again: '再キャリブレーション'
   Calibrate at: キャリブレーション温度
   Calibrate bed: ベッドをキャリブレート
   Calibrate heater: ヒーターを校正
@@ -882,10 +884,16 @@ translations:
   Calibrating: キャリブレーション中
   Calibrating Probe...: プローブをキャリブレーション中...
   Calibrating bed mesh...: ベッドメッシュをキャリブレーション中...
+  Calibrating extrusion flow: '押出フローをキャリブレーション中'
+  Calibrating homing: 'ホーミングをキャリブレーション中'
+  Calibrating input shaper: 'インプットシェーパーをキャリブレーション中'
+  Calibrating motor vibration compensation: 'モーター振動補正をキャリブレーション中'
   Calibrating the extruder encoder: "エクストルーダーのエンコーダーをキャリブレート中"
   Calibrating the extruder offset: "エクストルーダーのオフセットをキャリブレート中"
   Calibrating the motor: "モーターをキャリブレート中"
   Calibrating the probe: "プローブをキャリブレート中"
+  Calibrating toolhead offsets: 'ツールヘッドオフセットをキャリブレーション中'
+  Calibrating toolhead park positions: 'ツールヘッドの駐機位置をキャリブレーション中'
   Calibrating {} axis...: '{} 軸をキャリブレーション中...'
   Calibrating...: キャリブレーション中...
   Calibrating... (about 1 minute): キャリブレーション中...（約1分）
@@ -1259,6 +1267,9 @@ translations:
   Compare your belt paths: ベルト経路を比較
   ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
   : 'CoreXYプリンターの2本のベルト経路を加速度センサーで比較し、張力を揃えられるようにします。ベルトテンション画面で実行できます。'
+  Compensation: '補正'
+  Compensation off: '補正オフ'
+  Compensation on: '補正オン'
   Complete: 完了
   Complete!: 完了！
   Completed: 完了
@@ -2081,6 +2092,7 @@ translations:
   'Failed to set temperature: {}': '温度の設定に失敗しました: {}'
   'Failed to set {} temp: {}': '{} 温度の設定に失敗しました: {}'
   Failed to show confirmation dialog: 確認ダイアログの表示に失敗しました
+  Failed to show dialog: 'ダイアログを表示できませんでした'
   Failed to start Z offset calibration: 'Zオフセットのキャリブレーションを開始できませんでした'
   Failed to start bed heating: 'ベッドの加熱を開始できませんでした'
   'Failed to start installer: ': 'インストーラーの起動に失敗しました: '
@@ -3062,6 +3074,7 @@ translations:
   Level the bed with the manual leveling procedure.: '手動レベリングの手順でベッドを水平にしてください。'
   Leveling Gantry...: ガントリーレベリング中...
   Leveling made things worse: レベリングで状態が悪化しました
+  Leveling the bed: 'ベッドをレベリング中'
   Library: ライブラリ
   Lifting the nozzle clear of the print: ノズルを印刷物から持ち上げています
   Light: ライト
@@ -6057,6 +6070,7 @@ translations:
   The probe was already triggered before the move started.: '移動開始前からプローブが反応していました。'
   The printer's firmware sets this nozzle size: "このノズルサイズはプリンターのファームウェアが設定します"
   The printer's map changed: "プリンターのマップが変わりました"
+  The printer's motors are calibrated. The switch is saved on the printer.: 'プリンターのモーターはキャリブレーション済みです。スイッチはプリンターに保存されます。'
   The printer's state could no longer be read, so the remaining steps did not run.: "プリンターの状態を読み取れなくなったため、残りのステップは実行されませんでした。"
   The printer's status isn't known yet, so a print may be running.: 'プリンターの状態がまだわかりません。印刷中の可能性があります。'
   The probe was used before the printer was homed.: プリンターのホーミング前にプローブが使用されました。
@@ -6563,6 +6577,7 @@ translations:
   Updates: 更新
   Updates & Data: '更新とデータ'
   Updating Configuration...: 設定を更新中...
+  Updating firmware: 'ファームウェアを更新中'
   Updating the main board: 'メインボードを更新しています'
   Updating the system: 'システムを更新しています'
   Updating toolhead {}: 'ツールヘッド {} を更新しています'

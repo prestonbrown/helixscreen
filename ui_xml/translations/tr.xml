@@ -399,6 +399,7 @@
   <translation tag="Adjust the dock position again and rerun the check." tr="Kafa yuvasının konumunu yeniden ayarlayın ve kontrolü tekrar çalıştırın."/>
   <translation tag="Adjust the other belt" tr="Diğer kayışı ayarlayın"/>
   <translation tag="Adjust the tensioners until both belts match." tr="İki kayış eşit olana kadar gergileri ayarlayın."/>
+  <translation tag="Adjusting bed screws" tr="Tabla vidaları ayarlanıyor"/>
   <translation tag="Adjustments stay active until restart. Save after print completes." tr="Ayarlar yeniden başlatılana kadar geçerli. Baskı bitince kaydedin."/>
   <translation tag="Adjusts individual characteristics of your heaters for optimal control" tr="Isıtıcıların özelliklerini en uygun kontrol için ayrı ayrı ayarlar"/>
   <translation tag="Advanced" tr="Gelişmiş"/>
@@ -817,6 +818,7 @@
   <translation tag="Calibrate X" tr="X&apos;i Kalibre Et"/>
   <translation tag="Calibrate Y" tr="Y&apos;yi Kalibre Et"/>
   <translation tag="Calibrate a motor the firmware reports as uncalibrated" tr="Donanım yazılımının kalibre edilmemiş olarak bildirdiği motoru kalibre edin"/>
+  <translation tag="Calibrate again" tr="Yeniden kalibre et"/>
   <translation tag="Calibrate at" tr="Kalibrasyon sıcaklığı"/>
   <translation tag="Calibrate bed" tr="Tablayı kalibre et"/>
   <translation tag="Calibrate heater" tr="Isıtıcıyı kalibre et"/>
@@ -842,10 +844,16 @@
   <translation tag="Calibrating" tr="Kalibre Ediliyor"/>
   <translation tag="Calibrating Probe..." tr="Prob kalibre ediliyor..."/>
   <translation tag="Calibrating bed mesh..." tr="Tabla yüzey haritası kalibre ediliyor..."/>
+  <translation tag="Calibrating extrusion flow" tr="Ekstrüzyon akışı kalibre ediliyor"/>
+  <translation tag="Calibrating homing" tr="Homing kalibre ediliyor"/>
+  <translation tag="Calibrating input shaper" tr="Input shaper kalibre ediliyor"/>
+  <translation tag="Calibrating motor vibration compensation" tr="Motor titreşim telafisi kalibre ediliyor"/>
   <translation tag="Calibrating the extruder encoder" tr="Ekstrüder enkoderi kalibre ediliyor"/>
   <translation tag="Calibrating the extruder offset" tr="Ekstrüder ofseti kalibre ediliyor"/>
   <translation tag="Calibrating the motor" tr="Motor kalibre ediliyor"/>
   <translation tag="Calibrating the probe" tr="Prob kalibre ediliyor"/>
+  <translation tag="Calibrating toolhead offsets" tr="Baskı Kafası ofsetleri kalibre ediliyor"/>
+  <translation tag="Calibrating toolhead park positions" tr="Baskı Kafası park konumları kalibre ediliyor"/>
   <translation tag="Calibrating {} axis..." tr="{} ekseni kalibre ediliyor..."/>
   <translation tag="Calibrating..." tr="Kalibre ediliyor..."/>
   <translation tag="Calibrating... (about 1 minute)" tr="Kalibre ediliyor... (yaklaşık 1 dakika)"/>
@@ -1203,6 +1211,9 @@
   <translation tag="Compare belts" tr="Kayışları karşılaştır"/>
   <translation tag="Compare your belt paths" tr="Kayış yollarını karşılaştır"/>
   <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." tr="CoreXY yazıcının iki kayış yolunu ivmeölçerle karşılaştırır; böylece gerginliklerini eşitleyebilirsiniz. Kayış Gerginliği ekranından çalıştırın."/>
+  <translation tag="Compensation" tr="Telafi"/>
+  <translation tag="Compensation off" tr="Telafi kapalı"/>
+  <translation tag="Compensation on" tr="Telafi açık"/>
   <translation tag="Complete" tr="Tamamlandı"/>
   <translation tag="Complete!" tr="Tamamlandı!"/>
   <translation tag="Completed" tr="Tamamlandı"/>
@@ -1971,6 +1982,7 @@
   <translation tag="Failed to set temperature: {}" tr="Sıcaklık ayarlanamadı: {}"/>
   <translation tag="Failed to set {} temp: {}" tr="{} sıcaklığı ayarlanamadı: {}"/>
   <translation tag="Failed to show confirmation dialog" tr="Onay penceresi gösterilemedi"/>
+  <translation tag="Failed to show dialog" tr="İletişim kutusu gösterilemedi"/>
   <translation tag="Failed to start Z offset calibration" tr="Z ofset kalibrasyonu başlatılamadı"/>
   <translation tag="Failed to start bed heating" tr="Tabla ısıtması başlatılamadı"/>
   <translation tag="Failed to start installer: " tr="Kurulum başlatılamadı: "/>
@@ -2919,6 +2931,7 @@
   <translation tag="Level the bed with the manual leveling procedure." tr="Tablayı elle seviyeleme işlemiyle ayarlayın."/>
   <translation tag="Leveling Gantry..." tr="Taşıyıcı seviyesi ayarlanıyor..."/>
   <translation tag="Leveling made things worse" tr="Seviyeleme sonucu kötüleştirdi"/>
+  <translation tag="Leveling the bed" tr="Tabla seviyeleniyor"/>
   <translation tag="Library" tr="Kitaplık"/>
   <translation tag="Lifting the nozzle clear of the print" tr="Nozul baskıdan uzaklaştırılarak kaldırılıyor"/>
   <translation tag="Light" tr="Açık"/>
@@ -5738,6 +5751,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" tr="Filament bittiğinde geçişin nerede yapılacağını yazıcının ürün yazılımı belirler"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" tr="Bu nozul boyutunu yazıcının ürün yazılımı belirler"/>
   <translation tag="The printer&apos;s map changed" tr="Yazıcının haritası değişti"/>
+  <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." tr="Yazıcının motorları kalibre edildi. Anahtar yazıcıda kaydedilir."/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run." tr="Yazıcının durumu artık okunamadığından kalan adımlar çalıştırılmadı."/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running." tr="Yazıcının durumu henüz bilinmiyor; devam eden bir baskı olabilir."/>
   <translation tag="The printer&apos;s tools changed. Reopen the Tool Map." tr="Yazıcının araçları değişti. Araç Haritasını yeniden açın."/>
@@ -6321,6 +6335,7 @@
   <translation tag="Updates" tr="Güncellemeler"/>
   <translation tag="Updates &amp; Data" tr="Güncellemeler ve Veriler"/>
   <translation tag="Updating Configuration..." tr="Yapılandırma güncelleniyor..."/>
+  <translation tag="Updating firmware" tr="Yazılım güncelleniyor"/>
   <translation tag="Updating the main board" tr="Ana kart güncelleniyor"/>
   <translation tag="Updating the system" tr="Sistem güncelleniyor"/>
   <translation tag="Updating toolhead {}" tr="Baskı kafası {} güncelleniyor"/>

@@ -264,6 +264,15 @@ TEST_CASE_METHOD(XMLTestFixture, "moves_machine installs the toolhead guard by c
     REQUIRE(lv_obj_has_state(control, LV_STATE_DISABLED));
     state().print_state().set_spool_latch(false);
     REQUIRE_FALSE(lv_obj_has_state(control, LV_STATE_DISABLED));
+
+    // So does a firmware routine that moves the machine by itself; one a
+    // screen steps through holds nothing.
+    state().print_state().set_firmware_activity("Leveling the bed", true);
+    REQUIRE(lv_obj_has_state(control, LV_STATE_DISABLED));
+    state().print_state().set_firmware_activity("Adjusting bed screws", false);
+    REQUIRE_FALSE(lv_obj_has_state(control, LV_STATE_DISABLED));
+    state().print_state().set_firmware_activity(nullptr, false);
+    REQUIRE_FALSE(lv_obj_has_state(control, LV_STATE_DISABLED));
 }
 
 // The census
@@ -354,6 +363,7 @@ constexpr GuardedFile kGuardedFiles[] = {
     {"ui_xml/cfs_chute_calibration_overlay.xml", 2},
     {"ui_xml/snapmaker_nozzle_offset_overlay.xml", 3},
     {"ui_xml/stepper_resonance_cal_modal.xml", 1},
+    {"ui_xml/motor_compensation_modal.xml", 2},
     {"ui_xml/components/ams_sidebar.xml", 3},
     {"ui_xml/components/chamber_dryer_row.xml", 1},
     {"ui_xml/components/filament_operations_group.xml", 2},

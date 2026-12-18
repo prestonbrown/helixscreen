@@ -1148,6 +1148,8 @@ class MoonrakerClientMock::Impl {
     /// U1 `stepper_resonance_calibrate` status (phase stepping, firmware 2.2.0).
     /// Empty object for every persona but the U1.
     nlohmann::json phase_stepping_status() const;
+    /// U1 machine_state_manager.main_state.
+    int u1_main_state() const;
     /// Reads HELIX_MOCK_PHASE_STEPPING into the starting state.
     void init_phase_stepping();
     struct MockPhaseStepping {
@@ -2728,6 +2730,8 @@ class MoonrakerClientMock::Impl {
     GcodeResult gcode_u1_purifier(const std::string& gcode);
     /// STEPPER_RESONANCE_FACTORY_CALIBRATE and the PHASE_STEPPING_* switches. U1 only.
     GcodeResult gcode_u1_phase_stepping(const std::string& gcode);
+    /// SET_MAIN_STATE MAIN_STATE=<name> and EXIT_TO_IDLE. U1 only.
+    GcodeResult gcode_u1_machine_state(const std::string& gcode);
 
   public:
     /// The Flashforge VDS as the ff-vds Klipper module reports it, selected by
@@ -2795,6 +2799,8 @@ class MoonrakerClientMock::Impl {
     void publish_purifier();
     mutable std::mutex purifier_mutex_;
     MockPurifier purifier_;
+    /// The main state SET_MAIN_STATE left; 0 defers to the offset calibration.
+    std::atomic<int> mock_main_state_{0};
     mutable std::mutex phase_stepping_mutex_;
     MockPhaseStepping phase_stepping_;
     GcodeResult gcode_heater_temperature(const std::string& gcode);

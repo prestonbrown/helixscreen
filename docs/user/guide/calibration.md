@@ -425,7 +425,9 @@ The printer measures with its own built-in accelerometer; you do not need to add
 4. If the printer is not homed, it homes first. It then measures its X and Y motors.
 5. When it finishes, the printer saves the result. On FlashForge printers it then restarts Klipper, and the screen briefly shows the printer reconnecting; this is expected. The Snapmaker U1 needs no restart.
 
-There is nothing to turn off: on printers without the calibration, the row never appears.
+On the Snapmaker U1, once the calibration has run, tapping the row opens a dialog instead: the **Compensation** switch turns it on or off (the printer keeps the setting), and **Calibrate again** runs the calibration again.
+
+On printers without the calibration, the row never appears.
 
 Afterwards, run the **Vertical Artifact Check** below to see how much the compensation helped.
 

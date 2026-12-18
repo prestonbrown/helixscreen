@@ -435,6 +435,7 @@ translations:
   Adjust the dock position again and rerun the check.: Adjust the dock position again and rerun the check.
   Adjust the other belt: Adjust the other belt
   Adjust the tensioners until both belts match.: Adjust the tensioners until both belts match.
+  Adjusting bed screws: Adjusting bed screws
   Adjustments stay active until restart. Save after print completes.: Adjustments stay active until restart. Save after print completes.
   Adjusts individual characteristics of your heaters for optimal control: Adjusts individual characteristics of your heaters for optimal control
   Advanced: Advanced
@@ -863,6 +864,7 @@ translations:
   Calibrate Y: Calibrate Y
   Calibrate All Tools: Calibrate All Tools
   Calibrate a motor the firmware reports as uncalibrated: Calibrate a motor the firmware reports as uncalibrated
+  Calibrate again: Calibrate again
   Calibrate at: Calibrate at
   Calibrate bed: Calibrate bed
   Calibrate heater: Calibrate heater
@@ -887,10 +889,16 @@ translations:
   Calibrating: Calibrating
   'Calibrating Probe...': 'Calibrating Probe...'
   'Calibrating bed mesh...': 'Calibrating bed mesh...'
+  Calibrating extrusion flow: Calibrating extrusion flow
+  Calibrating homing: Calibrating homing
+  Calibrating input shaper: Calibrating input shaper
+  Calibrating motor vibration compensation: Calibrating motor vibration compensation
   Calibrating the extruder encoder: Calibrating the extruder encoder
   Calibrating the extruder offset: Calibrating the extruder offset
   Calibrating the motor: Calibrating the motor
   Calibrating the probe: Calibrating the probe
+  Calibrating toolhead offsets: Calibrating toolhead offsets
+  Calibrating toolhead park positions: Calibrating toolhead park positions
   Calibrating {} axis...: Calibrating {} axis...
   Calibrating...: Calibrating...
   Calibrating... (about 1 minute): Calibrating... (about 1 minute)
@@ -1262,6 +1270,9 @@ translations:
   Compare your belt paths: Compare your belt paths
   ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
   : Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
+  Compensation: Compensation
+  Compensation off: Compensation off
+  Compensation on: Compensation on
   Complete: Complete
   Complete!: Complete!
   Completed: Completed
@@ -2074,6 +2085,7 @@ translations:
   'Failed to set temperature: {}': 'Failed to set temperature: {}'
   'Failed to set {} temp: {}': 'Failed to set {} temp: {}'
   Failed to show confirmation dialog: Failed to show confirmation dialog
+  Failed to show dialog: Failed to show dialog
   Failed to start Z offset calibration: Failed to start Z offset calibration
   Failed to start bed heating: Failed to start bed heating
   'Failed to start installer: ': 'Failed to start installer: '
@@ -3040,6 +3052,7 @@ translations:
   Level the bed with the manual leveling procedure.: Level the bed with the manual leveling procedure.
   Leveling Gantry...: Leveling Gantry...
   Leveling made things worse: Leveling made things worse
+  Leveling the bed: Leveling the bed
   Library: Library
   Lifting the nozzle clear of the print: Lifting the nozzle clear of the print
   Light: Light
@@ -6022,6 +6035,7 @@ translations:
   The probe was already triggered before the move started.: The probe was already triggered before the move started.
   The printer's firmware sets this nozzle size: The printer's firmware sets this nozzle size
   The printer's map changed: The printer's map changed
+  The printer's motors are calibrated. The switch is saved on the printer.: The printer's motors are calibrated. The switch is saved on the printer.
   The printer's state could no longer be read, so the remaining steps did not run.: The printer's state could no longer be read, so the remaining steps did not run.
   The printer's status isn't known yet, so a print may be running.: The printer's status isn't known yet, so a print may be running.
   The probe was used before the printer was homed.: The probe was used before the printer was homed.
@@ -6530,6 +6544,7 @@ translations:
   Updates: Updates
   Updates & Data: Updates & Data
   Updating Configuration...: Updating Configuration...
+  Updating firmware: Updating firmware
   Updating the main board: Updating the main board
   Updating the system: Updating the system
   Updating toolhead {}: Updating toolhead {}
