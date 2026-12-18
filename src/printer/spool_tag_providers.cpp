@@ -50,7 +50,7 @@ bool has_object(const PrinterDiscovery& hw, const char* name) {
     return std::find(objects.begin(), objects.end(), name) != objects.end();
 }
 
-std::string text_of(const nlohmann::json* v) {
+std::string tag_text(const nlohmann::json* v) {
     return v != nullptr && v->is_string() ? clean_text(v->get_ref<const std::string&>()) : "";
 }
 
@@ -102,14 +102,14 @@ ScanFilament read_filament(const nlohmann::json& f) {
     using settings::kMaterialNozzleMaxC;
     using settings::kMaterialNozzleMinC;
     ScanFilament out;
-    out.brand = text_of(json_util::find_member(f, "brand"));
-    out.name = text_of(json_util::find_member(f, "name"));
+    out.brand = tag_text(json_util::find_member(f, "brand"));
+    out.name = tag_text(json_util::find_member(f, "name"));
     if (const auto* mods = json_util::find_member(f, "modifiers"); mods && mods->is_array()) {
         for (const auto& m : *mods) {
             if (out.modifiers.size() == kMaxListItems) {
                 break;
             }
-            if (std::string t = text_of(&m); !t.empty()) {
+            if (std::string t = tag_text(&m); !t.empty()) {
                 out.modifiers.push_back(std::move(t));
             }
         }
@@ -144,10 +144,10 @@ std::optional<Scan> read_scan(const nlohmann::json& v) {
     }
     Scan s;
     s.uid = uid_of(json_util::find_member(v, "uid"));
-    s.tag_kind = text_of(json_util::find_member(v, "tag"));
-    s.format = text_of(json_util::find_member(v, "format"));
-    s.title = text_of(json_util::find_member(v, "title"));
-    s.material = text_of(json_util::find_member(v, "material"));
+    s.tag_kind = tag_text(json_util::find_member(v, "tag"));
+    s.format = tag_text(json_util::find_member(v, "format"));
+    s.title = tag_text(json_util::find_member(v, "title"));
+    s.material = tag_text(json_util::find_member(v, "material"));
     s.color_rgb = color_of(json_util::find_member(v, "color"));
     s.spoolman_id = int_in(json_util::find_member(v, "spool_id"), 1, INT32_MAX);
     if (const auto* t = json_util::find_member(v, "time"); t && t->is_number()) {
@@ -165,7 +165,7 @@ std::optional<Choices> read_choices(const nlohmann::json& v) {
         return std::nullopt;
     }
     Choices c;
-    c.hint = text_of(json_util::find_member(v, "hint"));
+    c.hint = tag_text(json_util::find_member(v, "hint"));
     c.create_spool = bool_of(json_util::find_member(v, "create_spool"));
     if (const auto* slots = json_util::find_member(v, "slots"); slots && slots->is_array()) {
         for (const auto& item : *slots) {
@@ -186,8 +186,8 @@ std::optional<Choices> read_choices(const nlohmann::json& v) {
                 lane_status::is_lane_name(lane->get_ref<const std::string&>())) {
                 ch.lane = lane->get<std::string>();
             }
-            ch.label = text_of(json_util::find_member(item, "label"));
-            ch.material = text_of(json_util::find_member(item, "material"));
+            ch.label = tag_text(json_util::find_member(item, "label"));
+            ch.material = tag_text(json_util::find_member(item, "material"));
             ch.color_rgb = color_of(json_util::find_member(item, "color"));
             ch.loaded = bool_of(json_util::find_member(item, "loaded"));
             c.slots.push_back(std::move(ch));
@@ -215,9 +215,9 @@ std::optional<WriteJob> read_write(const nlohmann::json& v) {
     } else {
         return std::nullopt;
     }
-    w.title = text_of(json_util::find_member(v, "title"));
-    w.format = text_of(json_util::find_member(v, "format"));
-    w.message = text_of(json_util::find_member(v, "message"));
+    w.title = tag_text(json_util::find_member(v, "title"));
+    w.format = tag_text(json_util::find_member(v, "format"));
+    w.message = tag_text(json_util::find_member(v, "message"));
     return w;
 }
 
@@ -230,13 +230,13 @@ void fold(ScanState& s, const nlohmann::json& d) {
         s.enabled = bool_of(v);
     }
     if (const auto* v = json_util::find_member(d, "reader")) {
-        s.reader = text_of(v);
+        s.reader = tag_text(v);
     }
     if (const auto* v = json_util::find_member(d, "state")) {
-        s.reader_state = text_of(v);
+        s.reader_state = tag_text(v);
     }
     if (const auto* v = json_util::find_member(d, "error")) {
-        s.reader_error = text_of(v);
+        s.reader_error = tag_text(v);
     }
     if (const auto* v = json_util::find_member(d, "pending")) {
         s.pending = bool_of(v);
@@ -245,7 +245,7 @@ void fold(ScanState& s, const nlohmann::json& d) {
         s.last = read_scan(*v);
     }
     if (const auto* v = json_util::find_member(d, "screen")) {
-        s.screen = text_of(v);
+        s.screen = tag_text(v);
     }
     if (const auto* v = json_util::find_member(d, "choices")) {
         s.choices = read_choices(*v);
