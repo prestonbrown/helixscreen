@@ -278,8 +278,10 @@ to drop the USB serial bridge.
 At boot the backlight stays dark until the presenter puts the first frame on the panel
 (`firmware/helixscreen-esp32/main/board_display.c#board_display_reveal`). On a supply too weak for the backlight at
 full, the board resets each time it gets there. Two brownout or RTC-watchdog resets in a row cap the backlight at
-40% for the session and raise a "Power supply too weak for full brightness" notice; a minute up clears the count
+40% for the session and raise a "Power supply too weak for full brightness" notice. A minute up uncapped clears
+the count; a capped board stays capped until a power-on
 (`firmware/helixscreen-esp32/components/helixapp/supply_reset_guard.h`, applied in `LedcBacklight::set_brightness`).
+The asset-recovery screen reads no settings, so it caps after any supply reset (`board_display_set_ceiling`).
 
 The sdkconfig choices that keep rendering alive are measured and commented in place: 80MHz octal PSRAM (at 40MHz
 the bounce refill misses continuously), 64-byte data cache lines, a 32KB instruction cache, QIO flash, and

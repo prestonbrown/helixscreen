@@ -257,6 +257,9 @@ bool reset_was_crash() {
     return boot_reset_kind() == helix::esp::ResetKind::Crash;
 }
 
+// This session's supply guard, for the healthy-minute check in app_boot_tick().
+helix::esp::SupplyGuardChoice g_supply_session;
+
 // The backlight ceiling and warning for this session, from the run of supply resets before it
 // (prestonbrown/helixscreen#2356). Runs before the DisplayManager exists, so the first level the
 // panel lights at is already held to it.
@@ -821,6 +824,10 @@ extern "C" void helix_boot_yield(void) {
 // than warning about touch it never checked.
 static bool s_touch_available = true;
 
+extern "C" uint8_t app_boot_supply_ceiling_without_streak(void) {
+    return static_cast<uint8_t>(helix::esp::supply_ceiling_without_streak(boot_reset_kind()));
+}
+
 extern "C" void app_boot_set_touch_available(bool available) {
     s_touch_available = available;
 }
@@ -877,6 +884,7 @@ extern "C" void app_boot_ui(void) {
     helix::AmsBackend::init_persistent_state("/config");
     apply_boot_crash_guard(config);
     const helix::esp::SupplyGuardChoice supply = apply_supply_reset_guard(config);
+    g_supply_session = supply;
 
     // Before the settings subjects, which read whether the backlight can be driven.
     helix::esp::start_display_manager(supply.max_brightness_pct);
@@ -1134,13 +1142,14 @@ extern "C" void app_boot_tick(void) {
         }
     }
 
-    // A minute up ends the run of supply resets. The cap holds for the rest of this session.
-    static bool supply_streak_cleared = false;
-    if (!supply_streak_cleared && esp_timer_get_time() > helix::esp::kSupplyHealthyUptimeUs) {
-        supply_streak_cleared = true;
+    // A minute up uncapped ends the run of supply resets; a capped session keeps it.
+    static bool supply_streak_settled = false;
+    if (!supply_streak_settled && esp_timer_get_time() > helix::esp::kSupplyHealthyUptimeUs) {
+        supply_streak_settled = true;
+        const int keep = helix::esp::supply_streak_after_healthy_minute(g_supply_session);
         helix::Config* cfg = helix::Config::get_instance();
-        if (cfg->get<int>(helix::esp::kSupplyResetStreakKey, 0) != 0) {
-            cfg->set<int>(helix::esp::kSupplyResetStreakKey, 0);
+        if (cfg->get<int>(helix::esp::kSupplyResetStreakKey, 0) != keep) {
+            cfg->set<int>(helix::esp::kSupplyResetStreakKey, keep);
             cfg->save();
         }
     }

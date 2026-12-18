@@ -53,3 +53,33 @@ TEST_CASE("a crash or deliberate restart leaves the streak and its cap as they a
         CHECK(capped.warn);
     }
 }
+
+TEST_CASE("a capped session that stays up keeps its streak, so a restart after it stays capped",
+          "[esp32][supply_guard]") {
+    const auto session = choose_supply_guard(ResetKind::SupplySag, 1);
+    REQUIRE(session.max_brightness_pct == 40);
+
+    const int kept = helix::esp::supply_streak_after_healthy_minute(session);
+    CHECK(kept == 2);
+    const auto after_restart = choose_supply_guard(ResetKind::Other, kept);
+    CHECK(after_restart.max_brightness_pct == 40);
+    CHECK(after_restart.warn);
+}
+
+TEST_CASE("an uncapped session that stays up a minute ends the run", "[esp32][supply_guard]") {
+    const auto session = choose_supply_guard(ResetKind::SupplySag, 0);
+    REQUIRE(session.max_brightness_pct == 100);
+    REQUIRE(session.streak == 1);
+
+    const int kept = helix::esp::supply_streak_after_healthy_minute(session);
+    CHECK(kept == 0);
+    CHECK(choose_supply_guard(ResetKind::SupplySag, kept).max_brightness_pct == 100);
+}
+
+TEST_CASE("a boot with no streak to read caps after any supply reset", "[esp32][supply_guard]") {
+    using helix::esp::supply_ceiling_without_streak;
+    CHECK(supply_ceiling_without_streak(ResetKind::SupplySag) == 40);
+    CHECK(supply_ceiling_without_streak(ResetKind::PowerOn) == 100);
+    CHECK(supply_ceiling_without_streak(ResetKind::Crash) == 100);
+    CHECK(supply_ceiling_without_streak(ResetKind::Other) == 100);
+}
