@@ -394,8 +394,8 @@ void send_json(httpd_req_t* req, const std::string& body) {
 
 // A join that did not come up. connect_network() persisted these credentials before the result
 // was known, and the station keeps retrying them in memory; left alone, the next boot retries a
-// known-bad password forever with no portal. The "wifi" namespace was empty before this portal
-// session wrote it, so erasing it rolls back this session's own unverified write. The radio goes
+// known-bad password forever with no portal. The namespace goes back to what the portal session
+// opened over: the saved network, or empty when there was none. The radio goes
 // idle so the SoftAP stays on one channel while the user tries again. LVGL thread only: the
 // callers drop the WiFi manager's pending connect first.
 void fail_join() {

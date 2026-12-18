@@ -42,8 +42,9 @@ void wifi_backend_esp_allow_hardware_bringup();
 // flow rolls back.
 void wifi_backend_esp_clear_stored_credentials();
 
-// A portal join that failed: erases the stored credentials (above) and makes the live station
-// stop retrying the network, so the SoftAP stays on one channel while the user tries again.
+// A portal join that failed: puts back the network the portal opened over (erasing the stored
+// credentials when there was none) and makes the live station stop retrying the network, so the
+// SoftAP stays on one channel while the user tries again.
 void wifi_backend_esp_abandon_join();
 
 // The portal's join window. begin() arms it with the credentials the page just sent: until

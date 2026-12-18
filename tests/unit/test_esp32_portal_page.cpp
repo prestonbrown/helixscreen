@@ -269,6 +269,28 @@ TEST_CASE("a confirmed network never reopens the portal and a missing one always
     }
 }
 
+TEST_CASE("a failed portal join restores a network the portal opened over and erases none",
+          "[esp32][portal_page]") {
+    using helix::esp::join_confirm::Rollback;
+    using helix::esp::join_confirm::rollback_for;
+    CHECK(rollback_for(true) == Rollback::Restore);
+    CHECK(rollback_for(false) == Rollback::Erase);
+}
+
+TEST_CASE("an unreadable joined flag counts as confirmed, so the boot is not counted",
+          "[esp32][portal_page]") {
+    using helix::esp::join_confirm::confirmed_from_flag_read;
+    using helix::esp::join_confirm::decide_boot;
+    using helix::esp::join_confirm::FlagRead;
+    CHECK(confirmed_from_flag_read(FlagRead::Value, 1));
+    CHECK_FALSE(confirmed_from_flag_read(FlagRead::Value, 0));
+    CHECK_FALSE(confirmed_from_flag_read(FlagRead::NotFound, 0));
+    const bool confirmed = confirmed_from_flag_read(FlagRead::Error, 0);
+    const auto d = decide_boot(true, confirmed, 7);
+    CHECK_FALSE(d.open_portal);
+    CHECK(d.boots_without_join == 0);
+}
+
 TEST_CASE("portal page prefills the saved network name, escaped", "[esp32][portal_page]") {
     CHECK(has(render_form_page("HelixScreen-AB12", {}, "", 7125, "Home\"><b>"),
               "autocomplete=off value=\"Home&quot;&gt;&lt;b&gt;\">"));
