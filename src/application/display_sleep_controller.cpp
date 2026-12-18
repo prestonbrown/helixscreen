@@ -226,7 +226,7 @@ void DisplaySleepController::enter_sleep(int timeout_sec) {
     }
     // Instant: a fade that was still running (animations switched off meanwhile) ends here.
     stop_fade_timer();
-    m_fade_phase = FadePhase::None;
+    m_fade_phase = FadePhase::Idle;
     finish_sleep_entry(mechanism, timeout_sec);
 }
 
@@ -394,7 +394,7 @@ void DisplaySleepController::begin_fade_out(SleepFadeMode mode, SleepMechanism m
     }
     if (mode == SleepFadeMode::BacklightLevels && from <= 0) {
         stop_fade_timer();
-        m_fade_phase = FadePhase::None;
+        m_fade_phase = FadePhase::Idle;
         finish_sleep_entry(mechanism, timeout_sec);
         return;
     }
@@ -441,7 +441,7 @@ void DisplaySleepController::begin_fade_in(SleepFadeMode mode, int user_percent)
 }
 
 void DisplaySleepController::fade_step() {
-    if (m_fade_phase == FadePhase::None) {
+    if (m_fade_phase == FadePhase::Idle) {
         stop_fade_timer();
         return;
     }
@@ -456,7 +456,7 @@ void DisplaySleepController::finish_fade() {
     apply_fade_level(m_fade.target());
     stop_fade_timer();
     const FadePhase phase = m_fade_phase;
-    m_fade_phase = FadePhase::None;
+    m_fade_phase = FadePhase::Idle;
     if (phase == FadePhase::Out) {
         finish_sleep_entry(m_fade_pending_mechanism, m_fade_pending_timeout_sec);
     } else if (m_fade_mode == SleepFadeMode::Overlay) {
@@ -1147,7 +1147,7 @@ void DisplaySleepController::preview_screensaver(int type) {
 void DisplaySleepController::ensure_on() {
     // Force display awake at startup regardless of previous state
     stop_fade_timer();
-    m_fade_phase = FadePhase::None;
+    m_fade_phase = FadePhase::Idle;
     restore_flush_after_sleep(); // defensive: never start up with flush suppressed
     set_keep_screen_on(true);    // #1245: never inherit a released host sleep lock
     m_display_sleeping = false;
@@ -1171,7 +1171,7 @@ void DisplaySleepController::restore_on_shutdown() {
     DisplayBackend* backend = m_host.backend.get();
 
     stop_fade_timer();
-    m_fade_phase = FadePhase::None;
+    m_fade_phase = FadePhase::Idle;
     destroy_sleep_overlay();
     show_screen_after_dark_panel();
     set_window_dim(false);
@@ -1216,7 +1216,7 @@ void DisplaySleepController::abandon_lvgl_state() {
         m_overlay_holds_screen = false;
     }
     m_fade_timer = nullptr; // freed with the rest of LVGL's timers
-    m_fade_phase = FadePhase::None;
+    m_fade_phase = FadePhase::Idle;
     if (m_screen_hidden_for_dark_panel) {
         helix::active_screen_hide_hold().release();
         m_screen_hidden_for_dark_panel = false;

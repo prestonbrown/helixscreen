@@ -133,13 +133,13 @@ class DisplaySleepController {
 
     /// True while a fade into sleep or out of it is running.
     bool is_fading() const {
-        return m_fade_phase != FadePhase::None;
+        return m_fade_phase != FadePhase::Idle;
     }
 
   private:
     friend class ::DisplayManagerTestAccess;
 
-    enum class FadePhase { None, Out, In };
+    enum class FadePhase { Idle, Out, In };
 
     void enter_sleep(int timeout_sec);
 
@@ -237,7 +237,7 @@ class DisplaySleepController {
     bool m_overlay_holds_screen = false;
 
     bool m_fade_enabled = false;
-    FadePhase m_fade_phase = FadePhase::None;
+    FadePhase m_fade_phase = FadePhase::Idle;
     SleepFadeMode m_fade_mode = SleepFadeMode::Instant;
     LevelFade m_fade;
     lv_timer_t* m_fade_timer = nullptr;
