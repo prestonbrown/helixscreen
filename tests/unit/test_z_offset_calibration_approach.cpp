@@ -225,3 +225,25 @@ TEST_CASE("Z-offset tool gate: a probe on the reference tool's head refuses othe
     CHECK(reference_tool_gate(S::PROBE_CALIBRATE, 0, -1, true) == ToolGate::Refuse);
     CHECK(reference_tool_gate(S::FIRMWARE_MANAGED, 0, 1, true) == ToolGate::Proceed);
 }
+
+TEST_CASE("Z-offset calibration command: strategy and probe pick the command and reading point",
+          "[zoffset_center]") {
+    const auto check = [](ZOffsetCalibrationStrategy strategy, ProbeSensorType type,
+                          const std::string& gcode, ReadingPoint point,
+                          const std::string& chip = "btt") {
+        const auto cmd = calibration_command(strategy, type, chip);
+        CHECK(cmd.gcode == gcode);
+        CHECK(cmd.point == point);
+    };
+    using S = ZOffsetCalibrationStrategy;
+    check(S::PROBE_CALIBRATE, ProbeSensorType::STANDARD, "PROBE_CALIBRATE", ReadingPoint::Probe);
+    check(S::PROBE_CALIBRATE, ProbeSensorType::BLTOUCH, "PROBE_CALIBRATE", ReadingPoint::Probe);
+    check(S::PROBE_CALIBRATE, ProbeSensorType::CARTOGRAPHER, "CARTOGRAPHER_SCAN_CALIBRATE",
+          ReadingPoint::Nozzle);
+    check(S::PROBE_CALIBRATE, ProbeSensorType::BEACON, "BEACON_CALIBRATE", ReadingPoint::Nozzle);
+    check(S::PROBE_CALIBRATE, ProbeSensorType::EDDY_CURRENT,
+          "PROBE_EDDY_CURRENT_CALIBRATE CHIP=btt_eddy", ReadingPoint::Nozzle, "btt_eddy");
+    check(S::ENDSTOP, ProbeSensorType::EDDY_CURRENT, "Z_ENDSTOP_CALIBRATE", ReadingPoint::Nozzle);
+    check(S::ENDSTOP, ProbeSensorType::BLTOUCH, "Z_ENDSTOP_CALIBRATE", ReadingPoint::Nozzle);
+    check(S::FIRMWARE_MANAGED, ProbeSensorType::STANDARD, "", ReadingPoint::Nozzle);
+}

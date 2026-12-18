@@ -208,6 +208,19 @@ void apply_and_save(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watch,
                     helix::SharedCallback<void(const std::string& error)> on_error,
                     PrinterState* ps = nullptr);
 
+/// Save a calibration whose ACCEPT already staged the result in the printer
+/// config (PROBE_CALIBRATE, Z_ENDSTOP_CALIBRATE and every scan-probe calibration):
+/// SAVE_CONFIG alone. It never sends Z_OFFSET_APPLY_*, which would overwrite the
+/// staged value with "loaded at start minus the live gcode offset", and never
+/// SET_GCODE_OFFSET. A null @p api or a FIRMWARE_MANAGED @p strategy behaves as
+/// apply_and_save() does. Callable from the WebSocket thread; @p ps is cleared
+/// as in apply_and_save().
+void save_accepted_calibration(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watch,
+                               ZOffsetCalibrationStrategy strategy,
+                               helix::SharedCallback<void()> on_success,
+                               helix::SharedCallback<void(const std::string& error)> on_error,
+                               PrinterState* ps = nullptr);
+
 /// The facts the "is there an offset worth saving" decision is made from.
 struct SaveAvailability {
     /// The firmware does not persist the offset on its own, so a manual save is

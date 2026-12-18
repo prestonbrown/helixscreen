@@ -51,6 +51,24 @@ bool is_scanning_probe(sensors::ProbeSensorType probe_type);
 ZOffsetCalibrationStrategy run_strategy(ZOffsetCalibrationStrategy strategy,
                                         sensors::ProbeSensorType probe_type);
 
+/// The gcode that opens a calibration's manual probe session, and where it reads.
+struct CalibrationCommand {
+    std::string gcode; ///< Empty when the run sends no calibrate command
+    ReadingPoint point = ReadingPoint::Nozzle;
+};
+
+/**
+ * @brief The calibrate command for @p strategy with the active probe
+ *
+ * Scanning probes and endstops start with a paper test at the nozzle
+ * (ReadingPoint::Nozzle); a contact probe probes at its own XY first. FIRMWARE_MANAGED
+ * sends nothing. @p chip is the probe_eddy_current section suffix, used only for
+ * an Eddy probe.
+ */
+CalibrationCommand calibration_command(ZOffsetCalibrationStrategy strategy,
+                                       sensors::ProbeSensorType probe_type,
+                                       std::string_view chip = {});
+
 /// Whether a calibration may start with the tool on the carriage.
 enum class ToolGate {
     Proceed,
