@@ -100,6 +100,7 @@ VENDOR_OWNERS = (
     r"^(?:src/update|include)/firmware_update(?:_check)?\.(?:cpp|h)$",
     r"^(?:src/printer|include)/calibration_routines\.(?:cpp|h)$",
     r"^(?:src/printer|include)/stepper_resonance_calibration\.(?:cpp|h)$",
+    r"^(?:src/printer|include)/toolchanger_addon\.(?:cpp|h)$",
     r"^(?:src/printer|include)/filament_macro_profiles\.(?:cpp|h)$",
     r"^(?:src/printer|include)/plr_(?:backend|profile)\.(?:cpp|h)$",
     r"^(?:src/printer|include)/pause_descriptor\.(?:cpp|h)$",
