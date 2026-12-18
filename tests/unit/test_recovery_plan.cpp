@@ -582,3 +582,23 @@ TEST_CASE("Recovery plan: an update recovery gave back is reported once, with it
     CHECK(unserved_request(encode_request_note(UpdateNotice::NoWifi, ""), none).notice ==
           UpdateNotice::None);
 }
+
+TEST_CASE("Recovery plan: each reason for an unserved update has its own explanation",
+          "[recovery_plan]") {
+    const UnservedText none = unserved_text(UpdateNotice::None);
+    CHECK(none.message == nullptr);
+    CHECK(none.detail == nullptr);
+
+    const UnservedText wifi = unserved_text(UpdateNotice::NoWifi);
+    const UnservedText stopped = unserved_text(UpdateNotice::Stopped);
+    REQUIRE(wifi.message != nullptr);
+    REQUIRE(stopped.message != nullptr);
+    REQUIRE(wifi.detail != nullptr);
+    REQUIRE(stopped.detail != nullptr);
+    // One headline naming the version; the reason is the detail.
+    CHECK(std::string(wifi.message) == stopped.message);
+    CHECK(std::string(wifi.message).find("{}") != std::string::npos);
+    // The WiFi reason names the network; the generic one does not blame it.
+    CHECK(std::string(wifi.detail).find("WiFi") != std::string::npos);
+    CHECK(std::string(stopped.detail).find("WiFi") == std::string::npos);
+}

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "system/request_note.h"
 
+#include "translation_loader.h"
+
 namespace helix::recovery {
 
 namespace {
@@ -49,6 +51,17 @@ UnservedRequest unserved_request(std::string_view note,
         out.notice = UpdateNotice::Stopped;
         out.version = *request_version;
     }
+    return out;
+}
+
+UnservedText unserved_text(UpdateNotice notice) {
+    UnservedText out;
+    if (notice == UpdateNotice::None)
+        return out;
+    out.message = TR_NOOP("Update to v{} didn't run");
+    out.detail = notice == UpdateNotice::NoWifi
+                     ? TR_NOOP("The updater couldn't join WiFi. Try again when it's back.")
+                     : TR_NOOP("The updater stopped. Try the update again.");
     return out;
 }
 

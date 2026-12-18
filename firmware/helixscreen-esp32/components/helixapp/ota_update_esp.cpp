@@ -253,8 +253,8 @@ extern "C" void ota_update_request(int channel_index) {
 
 namespace {
 std::mutex s_unserved_mutex;
-std::string s_unserved_message;
-std::string s_unserved_detail;
+std::string s_unserved_version;
+helix::recovery::UnservedText s_unserved_text;
 } // namespace
 
 extern "C" void ota_update_take_unserved(void) {
@@ -269,19 +269,20 @@ extern "C" void ota_update_take_unserved(void) {
     const bool no_wifi = unserved.notice == UpdateNotice::NoWifi;
     spdlog::warn("[OTA] the update to {} did not run: {}", unserved.version,
                  no_wifi ? "recovery could not join WiFi" : "recovery stopped");
+    const helix::recovery::UnservedText text = helix::recovery::unserved_text(unserved.notice);
     std::lock_guard<std::mutex> lock(s_unserved_mutex);
-    s_unserved_message = "Update to v" + unserved.version + " didn't run";
-    s_unserved_detail = no_wifi ? "The updater couldn't join WiFi. Try again when it's back."
-                                : "The updater stopped. Try the update again.";
+    s_unserved_version = unserved.version;
+    s_unserved_text = text;
 }
 
 extern "C" void ota_update_poll(void) {
     {
         std::lock_guard<std::mutex> lock(s_unserved_mutex);
-        if (!s_unserved_message.empty()) {
-            ui_notification_warning_sticky(s_unserved_message.c_str(), s_unserved_detail.c_str());
-            s_unserved_message.clear();
-            s_unserved_detail.clear();
+        if (s_unserved_text.message) {
+            const std::string message =
+                fmt::format(fmt::runtime(lv_tr(s_unserved_text.message)), s_unserved_version);
+            ui_notification_warning_sticky(message.c_str(), lv_tr(s_unserved_text.detail));
+            s_unserved_text = {};
         }
     }
     if (s_installing.load()) {

@@ -3,7 +3,7 @@
 
 // The K-Touch app hands an update to the recovery app as a request in NVS. When recovery gives
 // the request up without installing it, it leaves a note for the app, which tells the user once
-// and clears both. Both apps compile this; neither touches LVGL here.
+// and clears both. Both apps compile this; nothing here touches LVGL.
 
 #include <optional>
 #include <string>
@@ -30,5 +30,13 @@ struct UnservedRequest {
 /// request still stored (@p request_version) that recovery left without a note, else nothing.
 UnservedRequest unserved_request(std::string_view note,
                                  const std::optional<std::string>& request_version);
+
+/// What the app shows for @p notice, as translation keys: pass each through lv_tr(). @c message
+/// holds one `{}` for the version. Both null for UpdateNotice::None.
+struct UnservedText {
+    const char* message = nullptr;
+    const char* detail = nullptr;
+};
+UnservedText unserved_text(UpdateNotice notice);
 
 } // namespace helix::recovery
