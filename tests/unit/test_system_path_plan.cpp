@@ -10,6 +10,7 @@
 #include "ui_toolhead_badge.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "filament_path_test_helpers.h"
 #include "settings_manager.h"
 #include "src/ui/filament/ui_system_path_plan.h"
@@ -1313,6 +1314,8 @@ std::vector<Rig> mock_rigs() {
                                   {at(1), 1, 1, 0}},
                                  4, micro),
                         area});
+        rigs.push_back(
+            {micro ? "single micro" : "single", mock_rig({{at(1), 1, 1, 0}}, 1, micro), area});
     }
     return rigs;
 }
@@ -1440,37 +1443,52 @@ TEST_CASE("Overview plan: routes on the mock rigs keep apart outside their boxes
     }
 }
 
+// Every head shape: a taller or squatter head leaves the boxes over it a different room.
 TEST_CASE("Overview plan: every labelled box on the mock rigs is tall enough for its label",
           "[system_path][route_spacing]") {
-    for (const Rig& rig : mock_rigs()) {
-        CAPTURE(rig.name);
-        SystemPathData& d = *rig.data;
-        // A buffer on the last unit and on the trunk, so buffer boxes are judged too.
-        d.has_buffer = true;
-        d.unit_has_buffer[d.unit_count - 1] = true;
-        const SysLayout L = compute_sys_layout(d, rig.area);
-        PathPlan plan;
-        OverviewBoxes boxes;
-        plan_overview(d, L, plan, boxes);
-        for (const HubInfo& h : boxes.hubs) {
-            // Each rig has the room to label its boxes.
-            CHECK(h.labeled);
-            if (h.valid)
-                CHECK(h.mini_hub_h >= d.label_line_h);
-            if (h.buffer_h > 0)
-                CHECK(h.buffer_h >= d.label_line_h);
-        }
-        if (boxes.combiner) {
-            CHECK(boxes.combiner_labeled);
-            CHECK(L.hub_h >= d.label_line_h);
-        }
-        if (!L.multi_tool) {
-            // The hub stands high, so even at micro the trunk below it holds a full-height box.
-            const TrunkBuffer b = trunk_buffer(d, L);
-            CHECK(b.labeled);
-            CHECK(b.h >= d.label_line_h);
+    helix::test::SampleChecks samples;
+    size_t checks = 0;
+    for (int style = 0; style <= helix::kLastToolheadStyle; ++style) {
+        for (const Rig& rig : mock_rigs()) {
+            SystemPathData& d = *rig.data;
+            d.toolhead_style = static_cast<helix::ToolheadStyle>(style);
+            // A buffer on the last unit and on the trunk, so buffer boxes are judged too.
+            d.has_buffer = true;
+            d.unit_has_buffer[d.unit_count - 1] = true;
+            const SysLayout L = compute_sys_layout(d, rig.area);
+            PathPlan plan;
+            OverviewBoxes boxes;
+            plan_overview(d, L, plan, boxes);
+            const std::string label = std::string(rig.name) + " style " + std::to_string(style);
+            for (const HubInfo& h : boxes.hubs) {
+                // Each rig has the room to label its boxes.
+                SAMPLE_CHECK(samples, h.labeled, label);
+                ++checks;
+                if (h.valid) {
+                    SAMPLE_CHECK(samples, h.mini_hub_h >= d.label_line_h, label);
+                    ++checks;
+                }
+                if (h.buffer_h > 0) {
+                    SAMPLE_CHECK(samples, h.buffer_h >= d.label_line_h, label);
+                    ++checks;
+                }
+            }
+            if (boxes.combiner) {
+                SAMPLE_CHECK(samples, boxes.combiner_labeled, label);
+                SAMPLE_CHECK(samples, L.hub_h >= d.label_line_h, label);
+                checks += 2;
+            }
+            // The trunk carries its own box only where no combiner carries the buffer.
+            if (!L.multi_tool && !boxes.combiner_buffer) {
+                const TrunkBuffer b = trunk_buffer(d, L);
+                SAMPLE_CHECK(samples, b.labeled, label);
+                SAMPLE_CHECK(samples, b.h >= d.label_line_h, label);
+                checks += 2;
+            }
         }
     }
+    REQUIRE(checks > 0);
+    samples.done(checks);
 }
 
 TEST_CASE("Overview plan: a box too short for its label and without room to grow has none",

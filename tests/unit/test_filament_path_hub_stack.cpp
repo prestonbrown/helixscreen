@@ -12,6 +12,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/sample_checks.h"
+#include "../test_helpers/scoped_toolhead_style.h"
 #include "lvgl/lvgl.h"
 #include "path_view_scale.h"
 #include "settings_manager.h"
@@ -209,24 +210,7 @@ TEST_CASE_METHOD(HubStackFixture, "HUB output run with a buffer reaches the tool
     CHECK(seg_end(r.path.segs[r.path.count - 1]).y == Catch::Approx(inlet_y(c)).margin(0.01));
 }
 
-namespace {
-/// Sets the toolhead style for one case and restores the previous one.
-struct ScopedToolheadStyle {
-    helix::ToolheadStyle previous;
-    explicit ScopedToolheadStyle(helix::ToolheadStyle style)
-        : previous(prepared().get_toolhead_style()) {
-        helix::SettingsManager::instance().set_toolhead_style(style);
-    }
-    // The style lives in a subject; without one, set_toolhead_style() stores nothing.
-    static helix::SettingsManager& prepared() {
-        helix::SettingsManager::instance().init_subjects();
-        return helix::SettingsManager::instance();
-    }
-    ~ScopedToolheadStyle() {
-        helix::SettingsManager::instance().set_toolhead_style(previous);
-    }
-};
-} // namespace
+using helix::test::ScopedToolheadStyle;
 
 TEST_CASE_METHOD(HubStackFixture,
                  "HUB without a bypass stacks a hub with no buffer onto the toolhead",
