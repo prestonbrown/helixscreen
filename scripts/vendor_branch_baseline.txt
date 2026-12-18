@@ -1,6 +1,5 @@
 # Vendor branches in generic code, per file and shape. Ratchet: may fall, never rise.
 # Lower one by asking the owning module instead, then re-run with --write-baseline.
-4 include/capability_overrides.h:vendor-name
 1 include/demo_prompt_lines.h:vendor-name
 3 include/error_event.h:vendor-name
 5 include/nozzle_renderer_dispatch.h:vendor-name
@@ -32,6 +31,7 @@
 35 src/printer/toolchanger_addon.cpp:vendor-name
 5 src/rendering/gcode_parser.cpp:vendor-name
 1 src/rendering/nozzle_renderer_anthead.cpp:vendor-name
+2 src/settings/capability_overrides.cpp:vendor-name
 3 src/settings/config_migrations.cpp:vendor-name
 7 src/settings/config_migrations.cpp:vendor-string
 3 src/ui/calibration/ui_panel_input_shaper.cpp:vendor-name
