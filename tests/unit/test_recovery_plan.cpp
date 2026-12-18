@@ -690,6 +690,14 @@ TEST_CASE("Recovery plan: with NVS failing nothing waits: an intact app starts, 
     intact.interrupted = kInterruptedLimit;
     intact.store_failed = true;
     CHECK(plan(intact).action == Action::BootMain);
+
+    // A request whose attempts cannot be counted would be tried every minute: the intact app
+    // that asked starts instead.
+    intact.request_present = true;
+    intact.request_attempts = 0;
+    const Plan asked = plan(intact);
+    CHECK(asked.action == Action::BootMain);
+    CHECK(asked.drop_request);
 }
 
 TEST_CASE("Recovery plan: a start that confirmed clears the retries", "[recovery_plan]") {

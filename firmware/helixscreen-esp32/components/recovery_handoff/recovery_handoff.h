@@ -67,6 +67,10 @@ void write_request_note(const std::string& note);
 std::string read_request_note();
 void clear_request_note();
 
+/// A write above (clearing the request, the note, counting an attempt) failed since start; each
+/// is logged.
+bool write_failed();
+
 /// The channel the last request named, or empty.
 std::string saved_channel();
 

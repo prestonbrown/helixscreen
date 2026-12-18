@@ -370,7 +370,7 @@ bool record_running(const std::string& running_version) {
 }
 
 bool write_failed() {
-    return s_write_failed;
+    return s_write_failed || esp::handoff::write_failed();
 }
 
 int interrupted() {

@@ -148,7 +148,8 @@ Plan plan(const BootFacts& facts) {
         return out;
     }
     out.portal_allowed = !(facts.request_present && intact);
-    if (facts.request_present && facts.request_attempts < kRequestAttempts) {
+    // An attempt is counted in NVS; with writes failing the count never grows.
+    if (facts.request_present && facts.request_attempts < kRequestAttempts && !facts.store_failed) {
         out.action = Action::InstallRequested;
     } else {
         out.drop_request = facts.request_present;
