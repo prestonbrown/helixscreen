@@ -1525,7 +1525,8 @@ $(OBJ_DIR)/ui/ui_tap_audit.o: $(XML_NAMES_INC)
 
 # Refresh CONTRIBUTORS.txt from git history (respects .mailmap).
 # Unions primary authors (%aN) with Co-authored-by trailer names so pair- and
-# co-authored work is credited too. Run before release to pick up new
+# co-authored work is credited too, minus the names in .contributors-exclude
+# (authors none of whose code ships any more). Run before release to pick up new
 # contributors, then commit the result.
 .PHONY: update-contributors
 update-contributors:
@@ -1540,7 +1541,9 @@ update-contributors:
 			| sed -E 's/ *<[^>]*>//'; \
 	} | sort -u \
 		| grep -ivE 'bot\b|\[bot\]|dependabot|github-actions|claude' \
-		| awk 'length >= 2' > CONTRIBUTORS.txt
+		| awk 'length >= 2' \
+		| awk 'NR == FNR { if ($$0 !~ /^#/ && $$0 != "") skip[$$0] = 1; next } !($$0 in skip)' \
+			.contributors-exclude - > CONTRIBUTORS.txt
 	@if [ -s $(BUILD_DIR)/.contrib-extras ]; then cat $(BUILD_DIR)/.contrib-extras >> CONTRIBUTORS.txt; fi
 	@rm -f $(BUILD_DIR)/.contrib-extras
 	@echo "$(GREEN)✓ CONTRIBUTORS.txt updated ($$(wc -l < CONTRIBUTORS.txt) contributors)$(RESET)"
