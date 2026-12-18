@@ -35,6 +35,7 @@
 #include "ui_wifi_setup_hint.h"
 
 #include "portal_common.h"
+#include "portal_page.h"
 #include "recovery_handoff.h"
 #include "sdkconfig.h"
 #include "setup_hint_policy.h"
@@ -149,7 +150,7 @@ httpd_handle_t s_httpd = nullptr;
 // read-only for the rest of the portal session — see scan_networks_bounded().
 // No mutex needed: the write happens-before httpd (and therefore any reader)
 // exists.
-std::vector<std::string> s_scan_results;
+std::vector<helix::esp::portal_page::Network> s_scan_results;
 
 // Whether a phone is on the setup network, polled by the portal loop; the hint
 // shows the step that follows.
@@ -265,15 +266,16 @@ void hide_instructions_modal() {
 // the user's own browser GET), and a fresh multi-second scan on each would
 // make the form feel like it hangs. Best-effort: an empty result just means
 // the portal's SSID field falls back to typed entry (still works — see
-// render_form_page()'s <datalist>).
+// the network list).
 // ---------------------------------------------------------------------------
 
-std::vector<std::string> scan_networks_bounded(std::shared_ptr<helix::WiFiManager> wifi) {
+std::vector<helix::esp::portal_page::Network>
+scan_networks_bounded(std::shared_ptr<helix::WiFiManager> wifi) {
     constexpr int kScanWaitMs = 3000;
     constexpr int kScanPollMs = 200;
     constexpr int kStopScanWaitMs = 3000;
 
-    auto results = std::make_shared<std::vector<std::string>>();
+    auto results = std::make_shared<std::vector<helix::esp::portal_page::Network>>();
     auto done = std::make_shared<std::atomic<bool>>(false);
 
     // start_scan()/stop_scan() create and delete an lv_timer and are therefore
@@ -282,7 +284,7 @@ std::vector<std::string> scan_networks_bounded(std::shared_ptr<helix::WiFiManage
         wifi->start_scan([results, done](const std::vector<WiFiNetwork>& networks) {
             results->clear();
             for (const auto& n : networks) {
-                results->push_back(n.ssid);
+                results->push_back({n.ssid, n.signal_strength, n.is_secured});
             }
             done->store(true);
         });
@@ -327,112 +329,6 @@ std::vector<std::string> scan_networks_bounded(std::shared_ptr<helix::WiFiManage
 // a literal in the HTML template).
 // ---------------------------------------------------------------------------
 
-std::string html_escape(const std::string& s) {
-    std::string out;
-    out.reserve(s.size());
-    for (char c : s) {
-        switch (c) {
-        case '&':
-            out += "&amp;";
-            break;
-        case '<':
-            out += "&lt;";
-            break;
-        case '>':
-            out += "&gt;";
-            break;
-        case '"':
-            out += "&quot;";
-            break;
-        default:
-            out += c;
-        }
-    }
-    return out;
-}
-
-std::string render_form_page(const std::string& ap_ssid, const std::vector<std::string>& scanned,
-                             const std::string& error_msg, const std::string& cur_host,
-                             int cur_port) {
-    // One tappable button per distinct, non-empty SSID. The name travels in a
-    // data- attribute (HTML-escaped) and is read by the page script, so an SSID
-    // never lands inside inline JS.
-    std::string netlist;
-    std::vector<std::string> seen;
-    for (const auto& s : scanned) {
-        if (s.empty() || std::find(seen.begin(), seen.end(), s) != seen.end()) {
-            continue;
-        }
-        seen.push_back(s);
-        const std::string esc = html_escape(s);
-        netlist +=
-            "<button type=\"button\" class=\"net\" data-ssid=\"" + esc + "\">" + esc + "</button>";
-    }
-    if (netlist.empty()) {
-        netlist = "<p class=\"hint\">No networks found. Type the name below.</p>";
-    }
-    std::string error_html;
-    if (!error_msg.empty()) {
-        error_html = "<p class=\"err\">" + html_escape(error_msg) + "</p>";
-    }
-
-    std::string html;
-    html += std::string() +
-            "<!doctype html><html><head><meta charset=\"utf-8\">"
-            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-            "<title>HelixScreen Setup</title><style>"
-            "body{font-family:sans-serif;max-width:420px;margin:24px auto;padding:0 16px;"
-            "color:#222}h1{font-size:1.3em}label{display:block;margin-top:14px;"
-            "font-weight:bold}input{width:100%;box-sizing:border-box;padding:8px;"
-            "font-size:1em;margin-top:4px}button{margin-top:20px;width:100%;padding:12px;"
-            "font-size:1.05em;background:#2b7a3f;color:#fff;border:0;border-radius:4px}"
-            ".err{color:#b00020;font-weight:bold}.hint{color:#666;font-size:0.85em}"
-            ".net{margin-top:6px;background:#eef2f6;color:#222;border:1px solid #ccd;"
-            "text-align:left}.pw{display:flex;gap:8px}.pw button{width:auto;margin-top:4px;"
-            "padding:8px 14px;font-size:1em}"
-            "</style></head><body>" +
-            "<h1>Set up " + html_escape(ap_ssid) + "</h1>" + error_html +
-            "<form method=\"POST\" action=\"/save\">"
-            "<label>Nearby networks</label><div id=\"nets\">" +
-            netlist +
-            "</div>"
-            "<label for=\"ssid\">WiFi network</label>"
-            "<input id=\"ssid\" name=\"ssid\" required autocomplete=\"off\" "
-            "autocapitalize=\"off\">"
-            "<label for=\"password\">WiFi password</label>"
-            "<div class=\"pw\"><input type=\"password\" id=\"password\" name=\"password\" "
-            "autocomplete=\"off\"><button type=\"button\" id=\"pwtoggle\">Show</button></div>"
-            "<label for=\"host\">Moonraker host (optional)</label>"
-            "<input id=\"host\" name=\"host\" value=\"" +
-            html_escape(cur_host) +
-            "\" placeholder=\"e.g. 192.168.1.50\">"
-            "<label for=\"port\">Moonraker port</label>"
-            "<input id=\"port\" name=\"port\" value=\"" +
-            std::to_string(cur_port) +
-            "\">"
-            "<p class=\"hint\">Leave host blank to keep the current setting.</p>"
-            "<input type=\"hidden\" id=\"tz\" name=\"tz\">"
-            "<input type=\"hidden\" id=\"tz_jan\" name=\"tz_jan\">"
-            "<input type=\"hidden\" id=\"tz_jul\" name=\"tz_jul\">"
-            "<button type=\"submit\">Connect</button>"
-            "</form>"
-            // The board has no timezone of its own; the phone's sets it. The
-            // offsets (minutes east of UTC) match a zone the list does not name.
-            "<script>var d=document;d.getElementById('nets').onclick=function(e){"
-            "var s=e.target.getAttribute('data-ssid');if(s!==null){"
-            "d.getElementById('ssid').value=s;d.getElementById('password').focus();}};"
-            "d.getElementById('pwtoggle').onclick=function(){"
-            "var p=d.getElementById('password'),h=p.type=='password';"
-            "p.type=h?'text':'password';this.textContent=h?'Hide':'Show';};</script>"
-            "<script>try{var y=new Date().getFullYear();"
-            "d.getElementById('tz_jan').value=-new Date(y,0,1).getTimezoneOffset();"
-            "d.getElementById('tz_jul').value=-new Date(y,6,1).getTimezoneOffset();"
-            "d.getElementById('tz').value=Intl.DateTimeFormat().resolvedOptions().timeZone||'';"
-            "}catch(e){}</script>"
-            "</body></html>";
-    return html;
-}
-
 constexpr const char kSuccessPage[] =
     "<!doctype html><html><head><meta charset=\"utf-8\"><title>Connected</title></head>"
     "<body style=\"font-family:sans-serif;text-align:center;margin-top:80px\">"
@@ -476,8 +372,8 @@ esp_err_t root_get_handler(httpd_req_t* req) {
     // Also the catch-all target for OS captive-portal probes
     // (/generate_204, /hotspot-detect.html, /ncsi.txt, ...) registered below
     // via the "/*" wildcard — every unmatched GET opens straight to the form.
-    std::string page = render_form_page(s_ap_ssid, s_scan_results, "", current_moonraker_host(),
-                                        current_moonraker_port());
+    std::string page = helix::esp::portal_page::render_form_page(
+        s_scan_results, "", current_moonraker_host(), current_moonraker_port());
     httpd_resp_set_type(req, "text/html");
     httpd_resp_send(req, page.c_str(), static_cast<ssize_t>(page.size()));
     return ESP_OK;
@@ -504,8 +400,8 @@ esp_err_t save_post_handler(httpd_req_t* req) {
     std::string body(buf.data(), received);
 
     auto respond_with_error = [&](const std::string& err, const std::string& host_prefill) {
-        std::string page = render_form_page(s_ap_ssid, s_scan_results, err, host_prefill,
-                                            current_moonraker_port());
+        std::string page = helix::esp::portal_page::render_form_page(
+            s_scan_results, err, host_prefill, current_moonraker_port());
         httpd_resp_set_type(req, "text/html");
         httpd_resp_send(req, page.c_str(), static_cast<ssize_t>(page.size()));
     };
@@ -535,6 +431,12 @@ esp_err_t save_post_handler(httpd_req_t* req) {
         return ESP_OK;
     }
 
+    if (host.empty() && helix::esp::portal_page::is_loopback_host(current_moonraker_host()) &&
+        !current_moonraker_host().empty()) {
+        // A saved loopback host points at this display, which runs no Moonraker.
+        helix::Config* config = helix::Config::get_instance();
+        config->set<std::string>(config->df() + "moonraker_host", "");
+    }
     if (!host.empty()) {
         helix::Config* config = helix::Config::get_instance();
         config->set(config->df() + "moonraker_host", host);
