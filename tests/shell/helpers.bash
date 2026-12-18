@@ -61,6 +61,12 @@ export BATS_TEST_TMPDIR
 # test that needs a session id sets it on the command.
 unset HELIX_SESSION_ID CLAUDE_CODE_SESSION_ID
 
+# setup-worktree.sh links each fixture worktree's build/ into $HELIX_BUILD_ROOT
+# by worktree name. Inherited from a developer's shell, every fixture would write
+# into the real build drive, and two fixtures sharing a name would refuse each
+# other's target. A test that needs it sets it on the command.
+unset HELIX_BUILD_ROOT
+
 # Where the installer writes systemd drop-ins. A test run as root (the CI and
 # zeus containers) would otherwise write into the real /etc/systemd/system.
 export HELIX_SYSTEMD_UNIT_DIR="$BATS_TEST_TMPDIR/etc/systemd/system"
