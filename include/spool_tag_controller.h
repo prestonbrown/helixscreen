@@ -64,6 +64,10 @@ class SpoolTagController {
     [[nodiscard]] bool available() const {
         return attached_ && active(state_);
     }
+    /// This screen does the job of the source whose Klipper object is @p object.
+    [[nodiscard]] bool handled_natively(std::string_view object) const {
+        return attached_ && handles_object(state_, object);
+    }
     /// A scan waits and this screen holds the prompt: it draws the picker.
     [[nodiscard]] bool draws_picker() const;
 

@@ -166,6 +166,10 @@ enum class Call {
 /// the contract it publishes is supported. Anything else leaves the source to its own UI.
 [[nodiscard]] bool active(const ScanState& state);
 
+/// Whether @p object is the Klipper object of the source @p state is active for: this
+/// screen then does that source's job, and a plugin for it stands down.
+[[nodiscard]] bool handles_object(const ScanState& state, std::string_view object);
+
 /// {object: null} for every row this printer's object list matches; empty on the rest.
 [[nodiscard]] nlohmann::json required_status_objects(const PrinterDiscovery& hw);
 

@@ -40,7 +40,7 @@ bool widget_hardware_gated(const PanelWidgetDef& def);
 
 /// True when @p def names a Klipper object (hidden_when_native) that the app reads natively:
 /// the catalog leaves the widget out and home does not draw it. The rule is
-/// `helix.dryer.native`'s. Saved placements are untouched. Main thread.
+/// `helix.printer.native`'s. Saved placements are untouched. Main thread.
 bool widget_hidden_when_native(const PanelWidgetDef& def);
 
 /// Map of widget ID → reusable PanelWidget instance, passed into populate_widgets

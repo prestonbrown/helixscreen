@@ -286,6 +286,10 @@ bool active(const ScanState& state) {
     return row(state) != nullptr && contract_supported(state.contract);
 }
 
+bool handles_object(const ScanState& state, std::string_view object) {
+    return active(state) && object == row(state)->object;
+}
+
 nlohmann::json required_status_objects(const PrinterDiscovery& hw) {
     nlohmann::json out = nlohmann::json::object();
     for (const auto& p : kProviders) {
