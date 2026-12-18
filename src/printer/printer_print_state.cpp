@@ -106,6 +106,8 @@ void PrinterPrintState::init_subjects(bool register_xml) {
     INIT_SUBJECT_INT(machine_motion_blocked, spool_latch_active_.load() ? 1 : 0, subjects_,
                      register_xml);
     INIT_SUBJECT_INT(spool_latch, spool_latch_active_.load() ? 1 : 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(firmware_activity_shown, 0, subjects_, register_xml);
+    INIT_SUBJECT_STRING(firmware_activity_text, "", subjects_, register_xml);
     INIT_SUBJECT_INT(preparing_epoch, 0, subjects_, false);
     INIT_SUBJECT_INT(preparing_start, static_cast<int>(PreparingStart::None), subjects_, false);
     INIT_SUBJECT_INT(print_identity_epoch, 0, subjects_, false);
@@ -1191,9 +1193,25 @@ void PrinterPrintState::publish_lifecycle_state() {
 }
 
 void PrinterPrintState::publish_machine_motion_blocked() {
-    const int blocked =
-        (lv_subject_get_int(&job_holds_machine_) != 0 || spool_latch_active_.load()) ? 1 : 0;
+    const bool job = lv_subject_get_int(&job_holds_machine_) != 0;
+    const int blocked = (job || spool_latch_active_.load() || firmware_activity_holds_) ? 1 : 0;
     lv_subject_set_int(&machine_motion_blocked_, blocked);
+    const int shown = firmware_activity_label_ != nullptr && !job ? 1 : 0;
+    if (lv_subject_get_int(&firmware_activity_shown_) != shown) {
+        lv_subject_set_int(&firmware_activity_shown_, shown);
+    }
+}
+
+void PrinterPrintState::set_firmware_activity(const char* label, bool holds_motion) {
+    if (label == firmware_activity_label_ && holds_motion == firmware_activity_holds_) {
+        return;
+    }
+    spdlog::info("[PrinterPrintState] Firmware activity: {} (holds motion: {})",
+                 label ? label : "idle", holds_motion);
+    firmware_activity_label_ = label;
+    firmware_activity_holds_ = label != nullptr && holds_motion;
+    lv_subject_set_string(&firmware_activity_text_, label ? lv_tr(label) : "");
+    publish_machine_motion_blocked();
 }
 
 void PrinterPrintState::set_spool_latch(bool on, std::vector<std::string> extra_tokens) {

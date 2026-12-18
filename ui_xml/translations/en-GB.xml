@@ -87,6 +87,7 @@
   <translation tag="Last print canceled" en-GB="Last print cancelled"/>
   <translation tag="Left side: the two edges of the slow middle, 5 mm either side of center." en-GB="Left side: the two edges of the slow middle, 5 mm either side of centre."/>
   <translation tag="Leveling Gantry..." en-GB="Levelling Gantry..."/>
+  <translation tag="Leveling the bed" en-GB="Levelling the bed"/>
   <translation tag="Link to a {}" en-GB="Link to a {}"/>
   <translation tag="Load canceled: nozzle target dropped" en-GB="Load cancelled: nozzle target dropped"/>
   <translation tag="Load canceled: the active tool changed" en-GB="Load cancelled: the active tool changed"/>

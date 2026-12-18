@@ -17,6 +17,7 @@
 #include "core/update_queue.h"
 #include "enclosure_top.h"
 #include "fan_tachometers.h"
+#include "firmware_activity.h"
 #include "firmware_fault_codes.h"
 #include "helix_version.h"
 #include "host_identity.h"
@@ -61,6 +62,7 @@
 #include "sensor_state.h"
 #include "signal_macro_names.h"
 #include "standalone_dryer_providers.h"
+#include "stepper_resonance_calibration.h"
 #include "system/platform_tls.h"
 #include "tool_offsets.h"
 #include "toolchanger_addon.h"
@@ -1660,6 +1662,8 @@ const SubscriptionContributor kSubscriptionContributors[] = {
      }},
     // Tool-changer add-ons (dock sensors, feeder).
     {"toolchanger_addon", &helix::toolchanger_addon::required_status_objects},
+    // Motor compensation's saved switch and whether a calibration backs it.
+    {"motor_compensation", &helix::stepper_resonance_cal::required_status_objects},
 };
 
 } // namespace
@@ -1800,6 +1804,9 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
     // See include/enclosure_top.h and include/chamber_air_modes.h.
     subscription_objects = helix::merge_subscription_objects(
         subscription_objects, helix::enclosure_top::required_status_objects(hw));
+    // What the firmware says the printer is busy with (include/firmware_activity.h).
+    subscription_objects = helix::merge_subscription_objects(
+        subscription_objects, helix::firmware_activity::required_status_objects(hw));
     subscription_objects = helix::merge_subscription_objects(
         subscription_objects, helix::chamber_air::required_status_objects(hw));
 

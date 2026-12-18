@@ -413,6 +413,7 @@ The **Vertical Artifact Compensation** row appears only on printers whose firmwa
 
 - **FlashForge Creator 5 / 5 Pro running Z-Mod**: uses Z-Mod's `CALIBRATE_VFA` macro and runs with one head you choose.
 - **FlashForge printers on their stock Klipper with the motor resonance tester** (the `[stepper_resonance_tester]` section FlashForge ships in `printer.vibration.cfg`): calibrates the whole machine at once.
+- **Snapmaker U1 on firmware 2.2.0 or later**: runs the stock screen's **Motor Vibration Compensation** calibration. It takes about 8 minutes, uses toolhead 1 and turns the compensation on when it finishes.
 
 The printer measures with its own built-in accelerometer; you do not need to add one.
 
@@ -422,9 +423,11 @@ The printer measures with its own built-in accelerometer; you do not need to add
 2. Navigate to **Advanced > Calibration > Vertical artifact compensation**.
 3. On a Creator 5 with several heads, choose the **Tool** to run it with, then tap **Start**. Otherwise, confirm the dialog.
 4. If the printer is not homed, it homes first. It then measures its X and Y motors.
-5. When it finishes, the printer saves the result and restarts Klipper. The screen briefly shows the printer reconnecting; this is expected.
+5. When it finishes, the printer saves the result. On FlashForge printers it then restarts Klipper, and the screen briefly shows the printer reconnecting; this is expected. The Snapmaker U1 needs no restart.
 
-There is nothing to turn off: on printers without the calibration, the row never appears.
+On the Snapmaker U1, once the calibration has run, tapping the row opens a dialog instead: the **Compensation** switch turns it on or off (the printer keeps the setting), and **Calibrate again** runs the calibration again.
+
+On printers without the calibration, the row never appears.
 
 Afterwards, run the **Vertical Artifact Check** below to see how much the compensation helped.
 

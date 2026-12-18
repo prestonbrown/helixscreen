@@ -80,12 +80,21 @@ saved bands come from the compensation-on sweep, because prints run with compens
 
 ## Motor compensation
 
-FlashForge's MCLib boards add a correcting current inside their own current loop, with a
-free phase per ripple. Prints enable it at start (`STEPPER_RESONANCE_DAMP_ENABLE`) and
-disable it at the end, so an idle sweep runs uncompensated. Compare mode sends
-`_DISABLE`, sweeps, `_ENABLE`, sweeps, and `_DISABLE` again. On stock firmware
-`_ENABLE` applies fixed factory numbers, and the screen says the "after" curve is
-compensation as the printer applies it.
+Two firmwares can switch a motor compensation on and off, and the check runs twice on
+them, with it off and then on (`src/printer/stepper_resonance_calibration.cpp#compensation_toggle`).
+At the end it puts the compensation back as the printer keeps it while idle.
+
+- **FlashForge MCLib** boards add a correcting current inside their own current loop, with
+  a free phase per ripple. Prints enable it at start (`STEPPER_RESONANCE_DAMP_ENABLE`) and
+  disable it at the end, so idle is off and the check ends with `_DISABLE`. On stock
+  firmware `_ENABLE` applies fixed factory numbers, and the screen says the "after" curve
+  is compensation as the printer applies it.
+- **Snapmaker U1 phase stepping** (firmware 2.2.0) corrects each motor's current waveform
+  in the MCU from tables its calibration installs. `PHASE_STEPPING_ENABLE` and `_DISABLE`
+  switch it until the next `G28`, which applies the saved switch
+  (`stepper_resonance_calibrate.auto_enable`). The compare is offered only once
+  `calibration_valid` is true, and the check ends by sending whichever of the two matches
+  the saved switch.
 
 **Ordinary printers get no compensation.** On TMC2240 drivers (Voron and QIDI Q2, 2026-11)
 reshaping the driver's microstep table (`driver_mslut*`, `offset_sin90`, `start_sin90`)

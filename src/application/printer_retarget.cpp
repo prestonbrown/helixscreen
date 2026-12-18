@@ -14,7 +14,9 @@
 #include "lap_log.h"
 #include "moonraker_manager.h"
 #include "print_history_manager.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "sound_manager.h"
@@ -99,6 +101,9 @@ void forget_previous_printer() {
     ps.update_from_status(neutral);
     // Chamber air controls follow a provider the new printer may not have.
     ps.chamber_air().set_hardware(PrinterDiscovery{});
+    // A routine the previous printer was running is not the next one's.
+    ps.print_state().set_firmware_activity(nullptr, false);
+    ps.capabilities_state().set_motor_compensation(false, false);
 
     if (PrintHistoryManager* history = get_print_history_manager()) {
         history->forget_printer();

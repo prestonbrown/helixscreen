@@ -438,6 +438,7 @@
   <translation tag="Adjust the dock position again and rerun the check." ru="Снова настройте положение дока и повторите проверку."/>
   <translation tag="Adjust the other belt" ru="Другой ремень"/>
   <translation tag="Adjust the tensioners until both belts match." ru="Отрегулируйте натяжители, чтобы ремни совпали."/>
+  <translation tag="Adjusting bed screws" ru="Регулировка винтов стола"/>
   <translation tag="Adjustments stay active until restart. Save after print completes." ru="Настройки активны до перезагрузки. Сохраните после завершения печати."/>
   <translation tag="Adjusts individual characteristics of your heaters for optimal control" ru="Настраивает индивидуальные характеристики нагревателей для оптимального контроля"/>
   <translation tag="Advanced" ru="Дополнительно"/>
@@ -862,6 +863,7 @@
   <translation tag="Calibrate X" ru="Калибровать X"/>
   <translation tag="Calibrate Y" ru="Калибровать Y"/>
   <translation tag="Calibrate a motor the firmware reports as uncalibrated" ru="Калибровка мотора, который прошивка считает некалиброванным"/>
+  <translation tag="Calibrate again" ru="Откалибровать снова"/>
   <translation tag="Calibrate at" ru="Калибровать при"/>
   <translation tag="Calibrate bed" ru="Калибровать стол"/>
   <translation tag="Calibrate heater" ru="Калибровать нагреватель"/>
@@ -887,10 +889,16 @@
   <translation tag="Calibrating" ru="Калибровка"/>
   <translation tag="Calibrating Probe..." ru="Калибровка зонда..."/>
   <translation tag="Calibrating bed mesh..." ru="Калибровка сетки стола..."/>
+  <translation tag="Calibrating extrusion flow" ru="Калибровка потока экструзии"/>
+  <translation tag="Calibrating homing" ru="Калибровка парковки осей"/>
+  <translation tag="Calibrating input shaper" ru="Калибровка input shaper"/>
+  <translation tag="Calibrating motor vibration compensation" ru="Калибровка компенсации вибраций моторов"/>
   <translation tag="Calibrating the extruder encoder" ru="Калибровка энкодера экструдера"/>
   <translation tag="Calibrating the extruder offset" ru="Калибровка смещения экструдера"/>
   <translation tag="Calibrating the motor" ru="Калибровка мотора"/>
   <translation tag="Calibrating the probe" ru="Калибровка датчика"/>
+  <translation tag="Calibrating toolhead offsets" ru="Калибровка смещений печатающих головок"/>
+  <translation tag="Calibrating toolhead park positions" ru="Калибровка мест парковки печатающих головок"/>
   <translation tag="Calibrating {} axis..." ru="Калибровка оси {}..."/>
   <translation tag="Calibrating..." ru="Калибровка..."/>
   <translation tag="Calibrating... (about 1 minute)" ru="Калибровка... (около 1 минуты)"/>
@@ -1248,6 +1256,9 @@
   <translation tag="Compare belts" ru="Сравнить ремни"/>
   <translation tag="Compare your belt paths" ru="Сравните пути ремней"/>
   <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." ru="Сравнивает два контура ремней принтера CoreXY с помощью акселерометра, чтобы выровнять их натяжение. Запускается на экране «Натяжение ремня»."/>
+  <translation tag="Compensation" ru="Компенсация"/>
+  <translation tag="Compensation off" ru="Компенсация выключена"/>
+  <translation tag="Compensation on" ru="Компенсация включена"/>
   <translation tag="Complete" ru="Завершено"/>
   <translation tag="Complete!" ru="Готово!"/>
   <translation tag="Completed" ru="Завершено"/>
@@ -2019,6 +2030,7 @@
   <translation tag="Failed to set temperature: {}" ru="Не удалось задать температуру: {}"/>
   <translation tag="Failed to set {} temp: {}" ru="Не удалось задать темп. {}: {}"/>
   <translation tag="Failed to show confirmation dialog" ru="Не удалось показать диалог подтверждения"/>
+  <translation tag="Failed to show dialog" ru="Не удалось показать окно"/>
   <translation tag="Failed to start Z offset calibration" ru="Не удалось запустить калибровку Z-смещения"/>
   <translation tag="Failed to start bed heating" ru="Не удалось запустить нагрев стола"/>
   <translation tag="Failed to start installer: " ru="Не удалось запустить установщик: "/>
@@ -2970,6 +2982,7 @@
   <translation tag="Level the bed with the manual leveling procedure." ru="Выровняйте стол с помощью процедуры ручного выравнивания."/>
   <translation tag="Leveling Gantry..." ru="Выравнивание портала..."/>
   <translation tag="Leveling made things worse" ru="Выравнивание сделало только хуже"/>
+  <translation tag="Leveling the bed" ru="Выравнивание стола"/>
   <translation tag="Library" ru="Библиотека"/>
   <translation tag="Lifting the nozzle clear of the print" ru="Подъём сопла над печатью"/>
   <translation tag="Light" ru="Подсветка"/>
@@ -5807,6 +5820,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" ru="Прошивка принтера сама выбирает, на что переключиться при обрыве"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" ru="Размер этого сопла задаёт прошивка принтера"/>
   <translation tag="The printer&apos;s map changed" ru="Карта на принтере изменилась"/>
+  <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." ru="Моторы принтера откалиброваны. Переключатель сохраняется на принтере."/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run." ru="Состояние принтера больше не удавалось прочитать, поэтому остальные шаги не выполнялись."/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running." ru="Состояние принтера ещё неизвестно, возможно, идёт печать."/>
   <translation tag="The printer&apos;s tools changed. Reopen the Tool Map." ru="Инструменты принтера изменились. Откройте карту инструментов снова."/>
@@ -6390,6 +6404,7 @@
   <translation tag="Updates" ru="Обновления"/>
   <translation tag="Updates &amp; Data" ru="Обновления и данные"/>
   <translation tag="Updating Configuration..." ru="Обновление конфигурации..."/>
+  <translation tag="Updating firmware" ru="Обновление прошивки"/>
   <translation tag="Updating the main board" ru="Обновление основной платы"/>
   <translation tag="Updating the system" ru="Обновление системы"/>
   <translation tag="Updating toolhead {}" ru="Обновление печатающей головки {}"/>

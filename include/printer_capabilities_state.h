@@ -72,6 +72,8 @@ enum class Capability : uint8_t {
     HasLedObject,                ///< Klipper reports a light object, whatever the override
     EnclosureTopFitted,          ///< 1 = firmware reports a removable enclosure top fitted;
                                  ///< 0 = removed, not reported yet, or no such report
+    MotorCompensationOn,         ///< 1 = the firmware's saved motor compensation switch is on
+    MotorCompensationCalibrated, ///< 1 = a completed calibration backs motor compensation
     HardwareGeneration,          ///< bumped whenever discovery or kinematics changes
     Count
 };
@@ -254,6 +256,19 @@ class PrinterCapabilitiesState {
     /// The last enclosure-top report; false before any.
     [[nodiscard]] bool enclosure_top_fitted() const {
         return capability_value(Capability::EnclosureTopFitted) != 0;
+    }
+
+    /// The firmware's motor compensation report, from a status frame
+    /// (include/stepper_resonance_calibration.h). A field the frame leaves out
+    /// keeps its last value; set_hardware() clears both. Main thread only.
+    void set_motor_compensation(std::optional<bool> saved_on, std::optional<bool> calibrated);
+
+    /// The last motor compensation report; false before any.
+    [[nodiscard]] bool motor_compensation_on() const {
+        return capability_value(Capability::MotorCompensationOn) != 0;
+    }
+    [[nodiscard]] bool motor_compensation_calibrated() const {
+        return capability_value(Capability::MotorCompensationCalibrated) != 0;
     }
 
     /** @brief Override chamber sensor capability after manual assignment resolution */

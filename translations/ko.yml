@@ -432,6 +432,7 @@ translations:
   Adjust the dock position again and rerun the check.: 도크 위치를 다시 조정하고 점검을 재실행하세요.
   Adjust the other belt: 반대쪽 벨트 조절
   Adjust the tensioners until both belts match.: 양쪽 벨트가 일치할 때까지 텐셔너를 조절하세요.
+  Adjusting bed screws: '베드 나사 조정 중'
   Adjustments stay active until restart. Save after print completes.: 조정된 값은 재시작 전까지 유지됩니다. 출력 완료 후 저장하세요.
   Adjusts individual characteristics of your heaters for optimal control: 최적의 온도 제어를 위해 각 히터의 개별 특성을 보정합니다
   Advanced: 고급
@@ -859,6 +860,7 @@ translations:
   Calibrate Y: Y축 보정
   Calibrate All Tools: 모든 툴 보정
   Calibrate a motor the firmware reports as uncalibrated: 펌웨어에서 미보정으로 보고된 모터를 보정합니다
+  Calibrate again: '다시 보정'
   Calibrate at: 보정 온도
   Calibrate bed: 베드 보정
   Calibrate heater: 히터 보정
@@ -883,10 +885,16 @@ translations:
   Calibrating: 보정 중
   'Calibrating Probe...': '프로브 보정 중...'
   'Calibrating bed mesh...': '베드 메시 보정 중...'
+  Calibrating extrusion flow: '압출 유량 보정 중'
+  Calibrating homing: '호밍 보정 중'
+  Calibrating input shaper: '인풋 셰이퍼 보정 중'
+  Calibrating motor vibration compensation: '모터 진동 보정 캘리브레이션 중'
   Calibrating the extruder encoder: 익스트루더 엔코더 보정 중
   Calibrating the extruder offset: 익스트루더 오프셋 보정 중
   Calibrating the motor: 모터 보정 중
   Calibrating the probe: 프로브 보정 중
+  Calibrating toolhead offsets: '툴헤드 오프셋 보정 중'
+  Calibrating toolhead park positions: '툴헤드 주차 위치 보정 중'
   Calibrating {} axis...: '{}축 보정 중...'
   Calibrating...: 보정 중...
   Calibrating... (about 1 minute): 보정 중... (약 1분)
@@ -1258,6 +1266,9 @@ translations:
   Compare your belt paths: '벨트 경로 비교'
   ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
   : '가속도계로 CoreXY 프린터의 두 벨트 경로를 비교하여 장력을 균일하게 맞출 수 있습니다. 벨트 장력 화면에서 실행하세요.'
+  Compensation: '보정'
+  Compensation off: '보정 끔'
+  Compensation on: '보정 켬'
   Complete: '완료'
   Complete!: '완료!'
   Completed: '완료됨'
@@ -2070,6 +2081,7 @@ translations:
   'Failed to set temperature: {}': '온도 설정 실패: {}'
   'Failed to set {} temp: {}': '{} 온도 설정 실패: {}'
   Failed to show confirmation dialog: '확인 대화 상자 표시 실패'
+  Failed to show dialog: '대화 상자를 표시하지 못했습니다'
   Failed to start Z offset calibration: 'Z 오프셋 보정 시작 실패'
   Failed to start bed heating: '베드 가열 시작 실패'
   'Failed to start installer: ': '설치 프로그램 시작 실패: '
@@ -3036,6 +3048,7 @@ translations:
   Level the bed with the manual leveling procedure.: '수동 수평 보정 절차로 베드 수평을 맞춥니다.'
   Leveling Gantry...: '갠트리 수평 보정 중...'
   Leveling made things worse: '수평 보정 후 편차가 더 커졌습니다'
+  Leveling the bed: '베드 레벨링 중'
   Library: '라이브러리'
   Lifting the nozzle clear of the print: '출력물에 닿지 않도록 노즐 들어 올리는 중'
   Light: '조명'
@@ -6021,6 +6034,7 @@ translations:
   The probe was already triggered before the move started.: '이동을 시작하기 전에 프로브가 이미 트리거되어 있었습니다.'
   The printer's firmware sets this nozzle size: '프린터 펌웨어에서 이 노즐 크기를 설정합니다'
   The printer's map changed: "프린터의 맵이 변경되었습니다"
+  The printer's motors are calibrated. The switch is saved on the printer.: '프린터의 모터가 보정되었습니다. 스위치는 프린터에 저장됩니다.'
   The printer's state could no longer be read, so the remaining steps did not run.: '프린터 상태를 더 이상 읽을 수 없어 나머지 단계가 실행되지 않았습니다.'
   The printer's status isn't known yet, so a print may be running.: '프린터 상태가 아직 확인되지 않아 출력이 진행 중일 수 있습니다.'
   The probe was used before the printer was homed.: '프린터가 원점 복귀되기 전에 프로브가 사용되었습니다.'
@@ -6529,6 +6543,7 @@ translations:
   Updates: '업데이트'
   Updates & Data: '업데이트 및 데이터'
   Updating Configuration...: '구성 업데이트 중...'
+  Updating firmware: '펌웨어 업데이트 중'
   Updating the main board: '메인보드 업데이트 중'
   Updating the system: '시스템 업데이트 중'
   Updating toolhead {}: '툴헤드 {} 업데이트 중'
