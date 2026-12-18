@@ -7,6 +7,7 @@
 #include "ui_nav_manager.h"
 
 #include "app_globals.h"
+#include "core/timer_guard.h"
 #include "core/update_queue.h"
 #include "display/lv_display_private.h" // flush_cb access
 #include "display_awake_hold.h"
@@ -27,6 +28,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 #ifdef __ANDROID__
@@ -177,6 +179,7 @@ DisplaySleepController::DisplaySleepController(DisplaySleepHost host) : m_host(s
 // full-screen black overlay on the top layer and a hold that hides the active screen.
 DisplaySleepController::~DisplaySleepController() {
     if (lv_is_initialized()) {
+        stop_fade_timer();
         destroy_sleep_overlay();
         show_screen_after_dark_panel();
     }
@@ -188,13 +191,16 @@ void DisplaySleepController::configure(const DisplaySleepConfig& config) {
     m_sleep_backlight_off = config.sleep_backlight_off;
     m_dim_timeout_sec = config.dim_timeout_sec;
     m_dim_brightness_percent = config.dim_brightness_percent;
+    m_fade_enabled = config.fade_enabled;
 }
 
 // Sleep entry
 
 void DisplaySleepController::enter_sleep(int timeout_sec) {
     DisplayBackend* backend = m_host.backend.get();
-    BacklightBackend* backlight = m_host.backlight.get();
+    if (m_fade_phase == FadePhase::Out) {
+        return;
+    }
 #if HELIX_ENABLE_SCREENSAVER
     // Stop screensaver before entering full sleep
     if (m_screensaver_active) {
@@ -213,6 +219,24 @@ void DisplaySleepController::enter_sleep(int timeout_sec) {
         helix::select_sleep_mechanism(helix::platform_host_owns_panel(), m_use_hardware_blank,
                                       m_use_power_off && backend != nullptr, timeout_sec, kiosk);
 
+    const SleepFadeMode fade_mode = fade_mode_for(mechanism);
+    if (fade_mode != SleepFadeMode::Instant) {
+        begin_fade_out(fade_mode, mechanism, timeout_sec);
+        return;
+    }
+    // Instant: a fade that was still running (animations switched off meanwhile) ends here.
+    stop_fade_timer();
+    m_fade_phase = FadePhase::None;
+    finish_sleep_entry(mechanism, timeout_sec);
+}
+
+void DisplaySleepController::finish_sleep_entry(SleepMechanism mechanism, int timeout_sec) {
+    DisplayBackend* backend = m_host.backend.get();
+    BacklightBackend* backlight = m_host.backlight.get();
+    bool kiosk = false;
+#ifdef __ANDROID__
+    kiosk = android_is_kiosk_mode();
+#endif
     switch (mechanism) {
     case SleepMechanism::HardwareBlank:
         if (backend) {
@@ -285,6 +309,161 @@ void DisplaySleepController::enter_sleep(int timeout_sec) {
     }
 }
 
+// Fade into sleep and out on wake
+
+uint32_t DisplaySleepController::fade_now() const {
+    return m_fade_clock ? m_fade_clock() : lv_tick_get();
+}
+
+int DisplaySleepController::current_brightness_percent() const {
+    if (const BacklightBackend* backlight = m_host.backlight.get()) {
+        const int percent = backlight->get_brightness();
+        if (percent >= 0) {
+            return percent;
+        }
+    }
+    return DisplaySettingsManager::instance().user_brightness();
+}
+
+SleepFadeMode DisplaySleepController::fade_mode_for(SleepMechanism mechanism) const {
+    const BacklightBackend* backlight = m_host.backlight.get();
+    const DisplayBackend* backend = m_host.backend.get();
+    SleepFadeInputs in;
+    in.animations_enabled =
+        m_fade_enabled && DisplaySettingsManager::instance().get_animations_enabled();
+    in.host_owns_sleep = mechanism == SleepMechanism::HostSleep;
+    in.backlight_has_levels =
+        backlight && backlight->is_available() && backlight->supports_smooth_fade();
+    in.backlight_off_in_sleep = m_sleep_backlight_off;
+    in.full_redraw_cheap = backend && backend->full_redraw_is_cheap();
+    return select_sleep_fade(in);
+}
+
+void DisplaySleepController::start_fade_timer() {
+    if (m_fade_timer) {
+        return;
+    }
+    m_fade_timer = lv_timer_create(
+        [](lv_timer_t* timer) {
+            static_cast<DisplaySleepController*>(lv_timer_get_user_data(timer))->fade_step();
+        },
+        kSleepFadeStepMs, this);
+}
+
+void DisplaySleepController::stop_fade_timer() {
+    if (m_fade_timer) {
+        helix::ui::lv_timer_cancel_safe(m_fade_timer);
+        m_fade_timer = nullptr;
+    }
+}
+
+void DisplaySleepController::apply_fade_level(double level) {
+    if (m_fade_mode == SleepFadeMode::BacklightLevels) {
+        const int percent = std::clamp(static_cast<int>(std::lround(level)), 0, 100);
+        if (percent == m_fade_last_percent) {
+            return;
+        }
+        m_fade_last_percent = percent;
+        if (BacklightBackend* backlight = m_host.backlight.get()) {
+            backlight->set_brightness(percent);
+        }
+        spdlog::trace("[DisplaySleep] fade level {}%", percent);
+    } else if (m_fade_mode == SleepFadeMode::Overlay && m_sleep_overlay) {
+        const auto opa = static_cast<lv_opa_t>(
+            std::clamp(static_cast<int>(std::lround((100.0 - level) * 2.55)), 0, 255));
+        if (opa == m_fade_last_opa) {
+            return;
+        }
+        m_fade_last_opa = opa;
+        lv_obj_set_style_bg_opa(m_sleep_overlay, opa, 0);
+        spdlog::trace("[DisplaySleep] fade overlay opacity {}", static_cast<int>(opa));
+    }
+}
+
+void DisplaySleepController::begin_fade_out(SleepFadeMode mode, SleepMechanism mechanism,
+                                            int timeout_sec) {
+    const uint32_t now = fade_now();
+    const bool from_fade_in = m_fade_phase == FadePhase::In && m_fade_mode == mode;
+    if (m_fade_phase == FadePhase::In && !from_fade_in) {
+        stop_fade_timer();
+        destroy_sleep_overlay();
+    }
+    double from = mode == SleepFadeMode::BacklightLevels ? current_brightness_percent() : 100.0;
+    if (from_fade_in) {
+        from = m_fade.level(now);
+    }
+    if (mode == SleepFadeMode::BacklightLevels && from <= 0) {
+        stop_fade_timer();
+        m_fade_phase = FadePhase::None;
+        finish_sleep_entry(mechanism, timeout_sec);
+        return;
+    }
+
+    m_fade_mode = mode;
+    m_fade_pending_mechanism = mechanism;
+    m_fade_pending_timeout_sec = timeout_sec;
+    if (from_fade_in) {
+        m_fade.retarget(0, kSleepFadeOutMs, false, now, m_fade_target_percent);
+    } else {
+        m_fade.start(from, 0, kSleepFadeOutMs, false, now);
+        m_fade_target_percent = static_cast<int>(std::lround(from));
+    }
+    m_fade_phase = FadePhase::Out;
+    if (mode == SleepFadeMode::Overlay) {
+        const auto opa = static_cast<lv_opa_t>(std::lround((100.0 - from) * 2.55));
+        create_sleep_overlay(/*hold_screen=*/false, opa);
+    }
+    m_fade_last_percent = -1;
+    start_fade_timer();
+    spdlog::info("[DisplaySleep] Fading out ({}) from {:.0f}%", sleep_fade_mode_name(mode), from);
+}
+
+void DisplaySleepController::reverse_fade_out() {
+    const uint32_t now = fade_now();
+    const bool levels = m_fade_mode == SleepFadeMode::BacklightLevels;
+    const int target = levels ? DisplaySettingsManager::instance().user_brightness() : 100;
+    m_fade_phase = FadePhase::In;
+    m_fade_target_percent = target;
+    m_fade.retarget(target, kSleepFadeInMs, true, now, target);
+    start_fade_timer();
+}
+
+void DisplaySleepController::begin_fade_in(SleepFadeMode mode, int user_percent) {
+    const bool levels = mode == SleepFadeMode::BacklightLevels;
+    m_fade_mode = mode;
+    m_fade_phase = FadePhase::In;
+    m_fade_target_percent = levels ? user_percent : 100;
+    m_fade_last_percent = 0;
+    m_fade_last_opa = LV_OPA_COVER;
+    m_fade.start(0, m_fade_target_percent, kSleepFadeInMs, true, fade_now());
+    start_fade_timer();
+    spdlog::info("[DisplaySleep] Fading in ({})", sleep_fade_mode_name(mode));
+}
+
+void DisplaySleepController::fade_step() {
+    if (m_fade_phase == FadePhase::None) {
+        stop_fade_timer();
+        return;
+    }
+    const uint32_t now = fade_now();
+    apply_fade_level(m_fade.level(now));
+    if (m_fade.finished(now)) {
+        finish_fade();
+    }
+}
+
+void DisplaySleepController::finish_fade() {
+    apply_fade_level(m_fade.target());
+    stop_fade_timer();
+    const FadePhase phase = m_fade_phase;
+    m_fade_phase = FadePhase::None;
+    if (phase == FadePhase::Out) {
+        finish_sleep_entry(m_fade_pending_mechanism, m_fade_pending_timeout_sec);
+    } else if (m_fade_mode == SleepFadeMode::Overlay) {
+        destroy_sleep_overlay();
+    }
+}
+
 // Host keep-screen-on (Android, #1245)
 
 void DisplaySleepController::set_keep_screen_on(bool keep_on) {
@@ -330,19 +509,29 @@ void DisplaySleepController::set_window_dim(bool dim) {
 
 // Software sleep overlay
 
-void DisplaySleepController::create_sleep_overlay() {
-    if (m_sleep_overlay) {
-        return;
+void DisplaySleepController::create_sleep_overlay(bool hold_screen, lv_opa_t opa) {
+    if (!m_sleep_overlay) {
+        m_sleep_overlay = lv_obj_create(lv_layer_top());
+        lv_obj_set_size(m_sleep_overlay, lv_pct(100), lv_pct(100));
+        lv_obj_set_style_bg_color(m_sleep_overlay, lv_color_black(), 0);
+        lv_obj_set_style_bg_opa(m_sleep_overlay, opa, 0);
+        lv_obj_set_style_border_width(m_sleep_overlay, 0, 0);
+        lv_obj_set_style_pad_all(m_sleep_overlay, 0, 0);
+        lv_obj_set_clickable(m_sleep_overlay, false);
+        m_fade_last_opa = opa;
+        spdlog::debug("[DisplaySleep] Software sleep overlay created");
     }
-    m_sleep_overlay = lv_obj_create(lv_layer_top());
-    lv_obj_set_size(m_sleep_overlay, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(m_sleep_overlay, lv_color_black(), 0);
-    lv_obj_set_style_bg_opa(m_sleep_overlay, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(m_sleep_overlay, 0, 0);
-    lv_obj_set_style_pad_all(m_sleep_overlay, 0, 0);
-    lv_obj_set_clickable(m_sleep_overlay, false);
-    helix::active_screen_hide_hold().acquire(lv_screen_active());
-    spdlog::debug("[DisplaySleep] Software sleep overlay created");
+    if (hold_screen && !m_overlay_holds_screen) {
+        helix::active_screen_hide_hold().acquire(lv_screen_active());
+        m_overlay_holds_screen = true;
+    }
+}
+
+void DisplaySleepController::release_overlay_hold() {
+    if (m_overlay_holds_screen) {
+        m_overlay_holds_screen = false;
+        helix::active_screen_hide_hold().release();
+    }
 }
 
 void DisplaySleepController::destroy_sleep_overlay() {
@@ -351,7 +540,7 @@ void DisplaySleepController::destroy_sleep_overlay() {
     }
     lv_obj_delete(m_sleep_overlay);
     m_sleep_overlay = nullptr;
-    helix::active_screen_hide_hold().release();
+    release_overlay_hold();
     spdlog::debug("[DisplaySleep] Software sleep overlay destroyed");
 }
 
@@ -666,8 +855,16 @@ void DisplaySleepController::tick_decide_and_act() {
     }
 }
 
-void DisplaySleepController::restore_display_output() {
+void DisplaySleepController::restore_display_output(bool keep_overlay) {
     DisplayBackend* backend = m_host.backend.get();
+
+    // A fade in starts from black: the overlay covers the screen before anything is
+    // unblanked, so the first frame shows no picture.
+    if (keep_overlay) {
+        create_sleep_overlay(/*hold_screen=*/false, LV_OPA_COVER);
+        lv_obj_set_style_bg_opa(m_sleep_overlay, LV_OPA_COVER, 0);
+        m_fade_last_opa = LV_OPA_COVER;
+    }
 
     // Re-assert the host's keep-screen-on request first (#1245). Unconditional and
     // transition-guarded: if enter_sleep() handed the panel to Android we take it
@@ -700,9 +897,12 @@ void DisplaySleepController::restore_display_output() {
         // suppression was never engaged (overlay fallback).
         restore_flush_after_sleep();
         backend->power_on();
-        destroy_sleep_overlay();
+    }
+    // Overlay mechanism, or a fallback or fade overlay beside another one: it goes, unless
+    // a fade in is about to lift it. Its hold on the screen ends either way.
+    if (keep_overlay) {
+        release_overlay_hold();
     } else {
-        // Software path: remove the black overlay (no FBIOBLANK to undo).
         destroy_sleep_overlay();
     }
     show_screen_after_dark_panel();
@@ -768,11 +968,21 @@ void DisplaySleepController::wake() {
     // display would wake and dim or sleep again on the next tick.
     lv_display_trigger_activity(lv_display_get_default());
 
+    // A wake that lands while the fade out is still running finds the panel lit: the fade
+    // turns around from its current level and no panel output needs restoring.
+    const bool fade_out_pending = was_sleeping && m_fade_phase == FadePhase::Out;
+    if (was_sleeping && !fade_out_pending) {
+        m_wake_fade_mode = fade_mode_for(m_last_sleep_mechanism);
+    }
+
     const bool in_batch = helix::ui::UpdateQueue::instance().is_draining();
     // A release of the widget hold is refused inside a subject notification, so a frame
     // painted from in here would show held values and leave the hold on.
     const bool in_notification = lv_subject_notifying();
-    if (was_sleeping && (in_batch || in_notification)) {
+    if (fade_out_pending) {
+        reverse_fade_out();
+        spdlog::info("[DisplaySleep] Display woken during the fade out; fading back in");
+    } else if (was_sleeping && (in_batch || in_notification)) {
         // The rest of this batch and status are not applied in here, so the first frame
         // waits for the loop; the panel stays dark until then.
         m_wake_frame_owed = true;
@@ -782,7 +992,7 @@ void DisplaySleepController::wake() {
         if (was_sleeping) {
             render_first_wake_frame();
         }
-        const int brightness = restore_user_brightness();
+        const int brightness = restore_user_brightness(was_sleeping);
         spdlog::info("[DisplaySleep] Display woken from {}, brightness restored to {}%",
                      was_sleeping ? "sleep" : "dim", brightness);
     }
@@ -798,9 +1008,12 @@ void DisplaySleepController::wake() {
         helix::ui::LockScreenOverlay::instance().show();
     }
 
-    // Notify subscribers (camera stream, etc.) to resume background work
-    for (auto& cb : m_callbacks) {
-        cb(false);
+    // Notify subscribers (camera stream, etc.) to resume background work. A sleep that never
+    // finished its fade out never told them it began.
+    if (!fade_out_pending) {
+        for (auto& cb : m_callbacks) {
+            cb(false);
+        }
     }
 }
 
@@ -814,7 +1027,7 @@ void DisplaySleepController::render_first_wake_frame() {
     // Restore the panel output (unblank / power-on / remove overlay) BEFORE
     // the synchronous render below so the framebuffer is ready when LVGL
     // paints — honoring the #303 black-screen-on-wake race.
-    restore_display_output();
+    restore_display_output(m_wake_fade_mode == SleepFadeMode::Overlay);
 
     // Force immediate full render after wake. lv_obj_invalidate() alone only
     // marks dirty regions — the actual render happens on the next timer tick,
@@ -824,10 +1037,21 @@ void DisplaySleepController::render_first_wake_frame() {
     lv_refr_now(nullptr);
 }
 
-int DisplaySleepController::restore_user_brightness() {
+int DisplaySleepController::restore_user_brightness(bool fade) {
     const int brightness = DisplaySettingsManager::instance().user_brightness();
-    if (BacklightBackend* backlight = m_host.backlight.get()) {
+    BacklightBackend* backlight = m_host.backlight.get();
+    const SleepFadeMode mode = fade ? m_wake_fade_mode : SleepFadeMode::Instant;
+    m_wake_fade_mode = SleepFadeMode::Instant;
+    if (mode == SleepFadeMode::BacklightLevels) {
+        begin_fade_in(mode, brightness);
+        return brightness;
+    }
+    if (backlight) {
         backlight->set_brightness(brightness);
+    }
+    // The backlight is already up behind the black overlay, which lifts over the fade.
+    if (mode == SleepFadeMode::Overlay) {
+        begin_fade_in(mode, brightness);
     }
     return brightness;
 }
@@ -841,7 +1065,7 @@ void DisplaySleepController::finish_owed_wake_frame() {
         return;
     }
     render_first_wake_frame();
-    const int brightness = restore_user_brightness();
+    const int brightness = restore_user_brightness(/*fade=*/true);
     spdlog::info("[DisplaySleep] Display woken from sleep, brightness restored to {}%", brightness);
 }
 
@@ -922,6 +1146,8 @@ void DisplaySleepController::preview_screensaver(int type) {
 
 void DisplaySleepController::ensure_on() {
     // Force display awake at startup regardless of previous state
+    stop_fade_timer();
+    m_fade_phase = FadePhase::None;
     restore_flush_after_sleep(); // defensive: never start up with flush suppressed
     set_keep_screen_on(true);    // #1245: never inherit a released host sleep lock
     m_display_sleeping = false;
@@ -944,6 +1170,8 @@ void DisplaySleepController::set_dim_timeout(int seconds) {
 void DisplaySleepController::restore_on_shutdown() {
     DisplayBackend* backend = m_host.backend.get();
 
+    stop_fade_timer();
+    m_fade_phase = FadePhase::None;
     destroy_sleep_overlay();
     show_screen_after_dark_panel();
     set_window_dim(false);
@@ -983,9 +1211,12 @@ void DisplaySleepController::abandon_lvgl_state() {
     // cleared: lv_obj_delete() ordering relative to the rest of LVGL teardown is fragile.
     // The screen holds the overlay and the power-off flush suppression took are released
     // here; a hold a running screensaver has taken is not.
-    if (m_sleep_overlay) {
+    if (m_overlay_holds_screen) {
         helix::active_screen_hide_hold().release();
+        m_overlay_holds_screen = false;
     }
+    m_fade_timer = nullptr; // freed with the rest of LVGL's timers
+    m_fade_phase = FadePhase::None;
     if (m_screen_hidden_for_dark_panel) {
         helix::active_screen_hide_hold().release();
         m_screen_hidden_for_dark_panel = false;

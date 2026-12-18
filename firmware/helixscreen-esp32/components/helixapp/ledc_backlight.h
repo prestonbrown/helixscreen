@@ -54,6 +54,12 @@ class LedcBacklight : public BacklightBackend {
         return "LEDC";
     }
 
+    /// Decreases and small rises reach the channel at once (backlight_ramp_set), so a fade's
+    /// steps never start the board's surge ramp.
+    bool supports_smooth_fade() const override {
+        return true;
+    }
+
   private:
     BoardBacklightFn m_set_percent;
     int m_max_percent;

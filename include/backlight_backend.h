@@ -119,6 +119,17 @@ class BacklightBackend {
     }
 
     /**
+     * @brief Whether the backlight can be stepped through levels every ~20 ms
+     *
+     * Gates the fade into sleep and out on wake (helix::select_sleep_fade). False where a
+     * write is costly or untested at that rate (a shelled-out helper, a vendor ioctl),
+     * leaving those boards to the overlay fade or an instant switch.
+     */
+    virtual bool supports_smooth_fade() const {
+        return false;
+    }
+
+    /**
      * @brief Factory: create best available backend with auto-detection
      *
      * Detection order:
