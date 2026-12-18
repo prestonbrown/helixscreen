@@ -983,6 +983,10 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
     if (ff_vds_enabled()) {
         mock_objects.push_back("ff_vds");
     }
+    // HELIX_MOCK_LANETAG: lanetag-klipper's status object.
+    if (lanetag_enabled()) {
+        mock_objects.push_back("lanetag_klipper");
+    }
 
     append_skip_wrapper_objects(mock_objects);
     const std::vector<std::string> all_objects = first_listed(mock_objects);
@@ -1142,6 +1146,9 @@ void MoonrakerClientMock::Impl::rebuild_hardware_from_lists() {
     // The ff-vds module is not part of any discovery list, so a rebuild keeps it here.
     if (ff_vds_enabled()) {
         objects.push_back("ff_vds");
+    }
+    if (lanetag_enabled()) {
+        objects.push_back("lanetag_klipper");
     }
 
     // Chamber-backend surfaces (bare diagnostics object, filter-fan pin) are

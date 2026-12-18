@@ -6,6 +6,7 @@
 
 #include "../test_helpers/golden_json.h"
 #include "../test_helpers/sample_checks.h"
+#include "mock/lanetag_mock_producer.h"
 #include "printer_discovery.h"
 #include "spool_tag_providers.h"
 
@@ -109,6 +110,30 @@ PrinterDiscovery discovery_with(std::vector<std::string> objects) {
     PrinterDiscovery hw;
     hw.set_printer_objects(std::move(objects));
     return hw;
+}
+
+/// Whether every key of @p want's lanetag_klipper object has that value in @p have.
+bool holds(const json& have, const json& want) {
+    const auto it = want.find(kObject);
+    if (it == want.end()) {
+        return true;
+    }
+    for (auto kv = it->begin(); kv != it->end(); ++kv) {
+        if (!have.contains(kv.key()) || have[kv.key()] != kv.value()) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// Whether every key of @p want has that value in @p have.
+bool has_all(const json& have, const json& want) {
+    for (auto kv = want.begin(); kv != want.end(); ++kv) {
+        if (!have.contains(kv.key()) || have[kv.key()] != kv.value()) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /// A source state after one frame of @p fields.
@@ -325,4 +350,40 @@ TEST_CASE("Spool tags: tag text is cut, cleaned and range-checked before anythin
         CHECK(c->slots[0].lane.empty());
         CHECK(c->slots[0].color_rgb == 0xFF0000u);
     }
+}
+
+TEST_CASE("Spool tags: the mock producer answers every contract vector as lanetag-klipper does",
+          "[spool_tags]") {
+    helix::test::SampleChecks samples;
+    std::size_t checks = 0;
+    for (const auto& v : contract_vectors()) {
+        helix::mock::LanetagMockProducer producer;
+        producer.seed(v.body["status"][kObject]);
+        for (const auto& call : v.body["calls"]) {
+            if (call.contains("advance")) {
+                producer.advance(call["advance"].get<double>());
+                if (call.contains("status")) {
+                    SAMPLE_CHECK(samples, holds(producer.status(), call["status"]),
+                                 v.name + " after advance");
+                    ++checks;
+                }
+                continue;
+            }
+            const std::string method = call["method"].get<std::string>();
+            const auto reply = producer.call(method.substr(method.rfind('.') + 1), call["params"]);
+            if (call.contains("error")) {
+                SAMPLE_CHECK(samples, !reply.ok, v.name + " refuses " + call["params"].dump());
+            } else {
+                SAMPLE_CHECK(samples, (reply.ok && has_all(reply.result, call["result"])),
+                             v.name + " " + call["params"].dump() + " -> " + reply.result.dump());
+            }
+            ++checks;
+        }
+        SAMPLE_CHECK(samples, holds(producer.status(), v.body["after"]), v.name + " after");
+        SAMPLE_CHECK(samples,
+                     producer.lane_data_written() == v.body["lane_data_written"].get<bool>(),
+                     v.name + " lane_data");
+        checks += 2;
+    }
+    samples.done(checks);
 }
