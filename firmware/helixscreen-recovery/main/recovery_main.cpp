@@ -482,9 +482,11 @@ extern "C" void app_main(void) {
         esp::handoff::note_request_attempt();
     if (!ensure_network(plan.provision_first, plan.portal_allowed)) {
         // The app that asked is still whole: back to it, which tells the user the update did not
-        // run and clears the request.
+        // run. The note names the version, so the request goes now: a start of that app cut
+        // short is then a cut start, retried, not a request to install.
         if (!plan.portal_allowed) {
             give_back(*request, recovery::UpdateNotice::NoWifi);
+            esp::handoff::clear_request();
             show("Recovery", "The saved WiFi network did not answer. Starting HelixScreen...",
                  RECOVERY_INK_ERROR);
             boot_app();
