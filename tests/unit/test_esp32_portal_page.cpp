@@ -66,10 +66,11 @@ TEST_CASE("portal page with no networks still takes a typed name", "[esp32][port
     CHECK(has(page, "<input id=ssid name=ssid required"));
 }
 
-TEST_CASE("portal page has a show password checkbox for the password field",
+TEST_CASE("portal page has a show password button inside the password field",
           "[esp32][portal_page]") {
     const auto page = render_form_page("HelixScreen-AB12", {}, "", 7125);
-    CHECK(has(page, "<label class=chk><input type=checkbox id=showpw>Show password</label>"));
+    // A type=button: a plain <button> in the form would submit it.
+    CHECK(has(page, "<button type=button class=eye id=showpw aria-label=\"Show password\""));
     CHECK(has(page, "name=password type=password"));
 }
 
