@@ -200,8 +200,9 @@ bool apply(ScanState& state, const nlohmann::json& status);
 /// Params for the calls that take none (Cancel, Prompt, CreateSpool).
 [[nodiscard]] nlohmann::json empty_params();
 
-/// @p text as kept from a tag: empty unless valid UTF-8, control characters dropped, cut
-/// to kMaxTextBytes at a character boundary.
+/// @p text as kept from a tag: cut to kMaxTextBytes at a character boundary, control
+/// characters dropped, and empty when that kept part holds an ill-formed UTF-8 sequence
+/// (bytes past the cut are not read).
 [[nodiscard]] std::string clean_text(std::string_view text);
 
 /// 0xRRGGBB for exactly six hex digits, else nullopt.

@@ -334,6 +334,12 @@ TEST_CASE("Spool tags: tag text is cut, cleaned and range-checked before anythin
         CHECK(s.filament->weight_g == 1000.0f);
         CHECK(s.filament->extra_colors == std::vector<uint32_t>{0x00FF00});
         CHECK(scan_of({{"uid", "04:A1:B2"}}).uid.empty());
+        // Integers past an int read as unstated, never wrapped to a small value.
+        const st::Scan huge = scan_of({{"spool_id", json::parse("4294967297")},
+                                       {"filament", {{"nozzle_min", json::parse("4294967496")}}}});
+        CHECK_FALSE(huge.spoolman_id);
+        REQUIRE(huge.filament);
+        CHECK_FALSE(huge.filament->nozzle_min_c);
     }
     SECTION("an offered slot") {
         const auto c = state_of({{"contract", "1.0"},
@@ -341,6 +347,7 @@ TEST_CASE("Spool tags: tag text is cut, cleaned and range-checked before anythin
                                   {{"slots",
                                     {{{"slot", 1}, {"lane", "lane 1"}, {"color", "FF0000"}},
                                      {{"slot", -1}, {"lane", "lane2"}},
+                                     {{"slot", json::parse("4294967299")}, {"lane", "lane4"}},
                                      {{"lane", "lane3"}}}}}}})
                            .choices;
         REQUIRE(c);
