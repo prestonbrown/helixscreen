@@ -25,12 +25,32 @@ on:
       release_tag:
         type: string
         default: ""
+  # A bench build, by hand: the app and the recovery app trust a throwaway minisign key and read a
+  # LAN mirror, so a K-Touch bench test can install a release no real channel serves. Refused on
+  # main, release/ and tags; the CMake bench guard refuses it on any release build besides. The
+  # inputs show in the public run log: put only the test PUBLIC key and the mirror URL here.
+  workflow_dispatch:
+    inputs:
+      bench_pubkey:
+        description: "Test minisign public key (the RW... line), trusted on every channel"
+        type: string
+        required: true
+      bench_mirror:
+        description: "Bench mirror, plain HTTP (http://host:port)"
+        type: string
+        required: true
+      bench_abort_before_confirm:
+        description: "The app aborts before confirming a newly installed image"
+        type: boolean
+        default: false
 
 # A ~25 min job. Superseded pushes to the same PR/branch are cancelled rather
 # than queued behind each other. main keys on the ref too and never cancels: the
 # in-flight run finishes and queued runs collapse to the newest.
 concurrency:
-  group: esp32-build-${{ github.workflow }}-${{ github.event.pull_request.number || (startsWith(github.ref, 'refs/heads/release/') && github.sha || github.ref) }}
+  # A bench dispatch keys on its own run: two bench builds of one branch, or a push to it, never
+  # cancel each other.
+  group: esp32-build-${{ github.workflow }}-${{ inputs.bench_pubkey != '' && github.run_id || github.event.pull_request.number || (startsWith(github.ref, 'refs/heads/release/') && github.sha || github.ref) }}
   # main does not cancel: at ~28 minutes a run is superseded before it finishes
   # on a busy day, so cancelling leaves main with no firmware result at all
   # rather than a slightly stale one. Queued runs still collapse to the newest.
@@ -62,6 +82,39 @@ jobs:
           submodules: recursive
       - name: Apply submodule patches
         run: make apply-patches
+      # A bench dispatch only: a release calls this workflow from its own dispatch, so the event
+      # name cannot tell them apart, and an input the caller does not have reads as empty. The
+      # settings go into git-ignored sdkconfig.local files on this runner and nowhere else. The
+      # tags make the app's version a `git describe` the update check can compare, not a bare sha.
+      - name: Bench settings
+        if: inputs.bench_pubkey != ''
+        env:
+          BENCH_PUBKEY: ${{ inputs.bench_pubkey }}
+          BENCH_MIRROR: ${{ inputs.bench_mirror }}
+          BENCH_ABORT: ${{ inputs.bench_abort_before_confirm }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ -n "$RELEASE_TAG" ] || [ "$REF" = refs/heads/main ] ||
+             [[ "$REF" == refs/heads/release/* ]] || [[ "$REF" == refs/tags/* ]]; then
+            echo "::error::a bench build never runs for a release, main, release/ or a tag ($REF)"; exit 1
+          fi
+          [[ "$BENCH_PUBKEY" =~ ^RW[A-Za-z0-9+/]{50,60}={0,2}$ ]] || { echo "::error::bench_pubkey is not a minisign public key line"; exit 1; }
+          [[ "$BENCH_MIRROR" =~ ^http://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]] || { echo "::error::bench_mirror must be http://host[:port]"; exit 1; }
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+            git fetch --quiet --unshallow --tags --no-recurse-submodules origin
+          else
+            git fetch --quiet --tags --no-recurse-submodules origin
+          fi
+          git describe --tags
+          for d in firmware/helixscreen-esp32 firmware/helixscreen-recovery; do
+            printf 'CONFIG_HELIX_OTA_TEST_PUBKEY="%s"\nCONFIG_HELIX_OTA_MIRROR_URL="%s"\n' \
+              "$BENCH_PUBKEY" "$BENCH_MIRROR" > "$d/sdkconfig.local"
+          done
+          if [ "$BENCH_ABORT" = true ]; then
+            echo "CONFIG_HELIX_BENCH_ABORT_BEFORE_CONFIRM=y" >> firmware/helixscreen-esp32/sdkconfig.local
+          fi
+          cat firmware/helixscreen-esp32/sdkconfig.local
       # The IDF image compiles through ccache already, but into the container's
       # own home, which is gone when the build step ends. The build step points
       # CCACHE_DIR into the workspace instead, so the cache outlives the
@@ -264,10 +317,11 @@ jobs:
         if: inputs.release_tag == ''
         uses: actions/upload-artifact@v7
         with:
-          name: esp32-flash-set
+          # A bench build trusts a test key: its name says so, and it is gone in a day.
+          name: ${{ inputs.bench_pubkey != '' && 'esp32-flash-set-BENCH' || 'esp32-flash-set' }}
           path: /tmp/esp32-flash-set
           if-no-files-found: error
-          retention-days: 3
+          retention-days: ${{ inputs.bench_pubkey != '' && 1 || 3 }}
 
       # The recovery app fills the factory partition the app's flash set writes it to.
       - name: Recovery app size budget gate

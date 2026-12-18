@@ -164,8 +164,16 @@ bench-only values there, never in a committed file:
 | `CONFIG_HELIX_NET_HIL` / `CONFIG_HELIX_HTTP_HIL` | Test-only transport and HTTP-lane probes |
 | `CONFIG_HELIX_ASSET_CHECK=n` | Mount whatever the asset partition holds instead of checking it against the app's built-in asset hash (section "Flashing") |
 | `CONFIG_HELIX_OTA_MIRROR_URL` / `CONFIG_HELIX_OTA_TEST_PUBKEY` | Point over-the-air updates at a local mirror and trust a throwaway minisign key, for a bench test (section "Over-the-air updates") |
+| `CONFIG_HELIX_BENCH_ABORT_BEFORE_CONFIRM=y` | A newly installed image aborts instead of confirming itself, so the recovery app's fallback runs on the bench |
 
 `HELIX_SDKCONFIG_OVERLAY=<file>` layers one more file last; the debug-heap build uses it.
+
+A bench build without a local toolchain comes from the esp32-build workflow by hand, on any branch but `main` and
+`release/`: `gh workflow run esp32-build.yml --ref <branch> -f bench_pubkey=<RW... line> -f
+bench_mirror=http://<host>:<port> [-f bench_abort_before_confirm=true]`. It writes those three settings into both
+apps' `sdkconfig.local` on the runner, fetches the tags so the version is a release-like `git describe`, and uploads
+`esp32-flash-set-BENCH`, kept one day. The inputs show in the public run log: only the test public key and the
+mirror URL go there.
 
 ## Flashing
 
@@ -197,9 +205,9 @@ and shows that message, unless `sdkconfig.local` sets `CONFIG_HELIX_ASSET_CHECK=
 (`<mirror>/releases/v<VERSION.txt>/helixscreen-esp32-ktouch-storage-v<VERSION.txt>.bin`), so the whole update and
 recovery path runs against a local mirror. Such a build also sets `CONFIG_HELIX_OTA_MIRROR_URL`: against the
 production mirror it fetches the published storage image, which hashes wrong, and stops at "Reflash over USB". A
-configure with `HELIX_RELEASE_TAG` set (every build the release workflow packages, dry runs included) fails when
-`CONFIG_HELIX_ASSET_CHECK` is off, `CONFIG_HELIX_OTA_TEST_PUBKEY` is set or `CONFIG_HELIX_OTA_MIRROR_URL` is not the
-default, and packaging refuses a storage image whose hash is not the one the app was built with.
+configure with `HELIX_RELEASE_TAG` set (every build the release workflow packages, dry runs included) fails on
+any bench setting from the table above (`bench_guard.cmake` names each one it finds), and packaging refuses a
+storage image whose hash is not the one the app was built with.
 
 Without a dev setup, the same images install from a browser through the helixscreen.org/flash web flasher, or from
 a release zip with esptool; [`../user/guide/install-esp32.md`](../user/guide/install-esp32.md) has both.

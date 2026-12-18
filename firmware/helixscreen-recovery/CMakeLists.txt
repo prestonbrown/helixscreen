@@ -35,11 +35,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${HELIX_VERSION_
 project(helixscreen_recovery)
 
 # A build the release workflow packages trusts only the release keys and the release mirror.
+include(${HELIX_APP_DIR}/bench_guard.cmake)
 if(NOT "$ENV{HELIX_RELEASE_TAG}" STREQUAL "")
-    if(NOT "${CONFIG_HELIX_OTA_TEST_PUBKEY}" STREQUAL "" OR
-       NOT "${CONFIG_HELIX_OTA_MIRROR_URL}" STREQUAL "http://dl.helixscreen.org")
-        message(FATAL_ERROR "A release build of the recovery app carries no bench settings; "
-                            "remove CONFIG_HELIX_OTA_TEST_PUBKEY / CONFIG_HELIX_OTA_MIRROR_URL "
-                            "from sdkconfig.local")
-    endif()
+    helix_refuse_bench_settings("the recovery app")
 endif()

@@ -6,6 +6,9 @@
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "recovery_handoff_c.h"
+#include "sdkconfig.h"
+
+#include <stdlib.h>
 
 static const char* TAG = "ota";
 
@@ -36,6 +39,12 @@ void ota_health_confirm(void) {
     if (!running_image_pending()) {
         return;
     }
+#if CONFIG_HELIX_BENCH_ABORT_BEFORE_CONFIRM
+    // A bench build that stands in for one that fails to start: the bootloader marks the
+    // still-pending image aborted at the reset and falls back to the recovery app.
+    ESP_LOGE(TAG, "bench: aborting before the confirm");
+    abort();
+#endif
     if (!s_assets_ready) {
         ESP_LOGW(TAG, "OTA image left pending: its assets are not mounted yet");
         return;

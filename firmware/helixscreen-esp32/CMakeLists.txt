@@ -66,36 +66,10 @@ include(${CMAKE_CURRENT_LIST_DIR}/flash_images.cmake)
 # What the packaging step checks: 1 for a release build, 0 otherwise.
 file(WRITE ${CMAKE_BINARY_DIR}/helix_release_build "${HELIX_IS_RELEASE_BUILD}\n")
 # A build the release workflow packages carries none of the bench switches, whether or not its tag
-# matches VERSION.txt. sdkconfig.local is git-ignored, so a clean tree can still hold a test key a
-# release would then trust, an asset check turned off, a bench mirror, the HIL WiFi credentials
-# (which the image would publish), a mock printer, a test probe or fault injection; and an overlay
-# named in the environment layers on top of all of it.
+# matches VERSION.txt.
+include(${CMAKE_CURRENT_LIST_DIR}/bench_guard.cmake)
 if(HELIX_IS_RELEASE_BUILD OR NOT "$ENV{HELIX_RELEASE_TAG}" STREQUAL "")
-    set(helix_bench_settings "")
-    if(NOT CONFIG_HELIX_ASSET_CHECK)
-        list(APPEND helix_bench_settings CONFIG_HELIX_ASSET_CHECK=n)
-    endif()
-    foreach(option CONFIG_HELIX_OTA_TEST_PUBKEY CONFIG_HELIX_HIL_WIFI_SSID CONFIG_HELIX_HIL_WIFI_PASS
-                   CONFIG_HELIX_HIL_MOONRAKER_URL CONFIG_HELIX_FAULT_CRASH_HOST)
-        if(NOT "${${option}}" STREQUAL "")
-            list(APPEND helix_bench_settings ${option})
-        endif()
-    endforeach()
-    foreach(option CONFIG_HELIX_NET_HIL CONFIG_HELIX_HTTP_HIL CONFIG_HELIX_MOCK_PRINTER)
-        if(${option})
-            list(APPEND helix_bench_settings ${option})
-        endif()
-    endforeach()
-    if(NOT "${CONFIG_HELIX_OTA_MIRROR_URL}" STREQUAL "http://dl.helixscreen.org")
-        list(APPEND helix_bench_settings CONFIG_HELIX_OTA_MIRROR_URL)
-    endif()
-    if(DEFINED ENV{HELIX_SDKCONFIG_OVERLAY})
-        list(APPEND helix_bench_settings HELIX_SDKCONFIG_OVERLAY)
-    endif()
-    if(helix_bench_settings)
-        message(FATAL_ERROR "A release build carries no bench settings; remove: "
-                            "${helix_bench_settings} (sdkconfig.local or the environment)")
-    endif()
+    helix_refuse_bench_settings("the app")
 endif()
 
 # The ELF's SHA256 beside the image. A crash prints the first nine hex digits of the

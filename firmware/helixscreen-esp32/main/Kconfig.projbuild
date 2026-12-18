@@ -72,6 +72,17 @@ config HELIX_FAULT_CRASH_HOST
         guard (prestonbrown/helixscreen#1750). Supply it via a git-ignored
         sdkconfig.local; empty in every committed config, so it never ships.
 
+config HELIX_BENCH_ABORT_BEFORE_CONFIRM
+    bool "Abort before confirming a newly installed image (test only)"
+    default n
+    help
+        Test-only. A newly installed image aborts in ota_health_confirm()
+        instead of confirming itself, the way an update that fails to start
+        would: the bootloader marks it aborted and the recovery app reinstalls
+        a working release. Set by the esp32-build workflow's bench dispatch or
+        a git-ignored sdkconfig.local; a release build refuses it
+        (bench_guard.cmake).
+
 endmenu
 
 menu "HelixScreen App Core"
