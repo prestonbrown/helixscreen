@@ -73,6 +73,26 @@ std::string compensation_build(const PrinterDiscovery& /*hw*/, int /*tool*/) {
     return "VFA_COMPENSATION";
 }
 
+// --- Snapmaker's stepper_resonance_calibrate extra ----------------------------
+//
+// U1 boards with a GD32H757 main MCU load printer_v2.cfg, which drives the same
+// tester through [stepper_resonance_calibrate]. Its native
+// STEPPER_RESONANCE_FACTORY_CALIBRATE homes, mounts T0, zeroes the damping,
+// searches both motors and writes the results to its own JSON file, which mclib
+// loads at start: SAVE_CONFIG has nothing to save, and the restart it triggers
+// only interrupts.
+constexpr const char* kSnapmakerCalibrateObject = "stepper_resonance_calibrate";
+
+bool snapmaker_detect(const PrinterDiscovery& hw) {
+    const auto& objects = hw.printer_objects();
+    return std::find(objects.begin(), objects.end(), kSnapmakerCalibrateObject) != objects.end() &&
+           tester_detect(hw);
+}
+
+std::string native_factory_build(const PrinterDiscovery& /*hw*/, int /*tool*/) {
+    return kFactoryMacro;
+}
+
 /// Most specific first: a wrapper that knows the machine outranks the bare
 /// extra it drives.
 const Row kRows[] = {
@@ -82,6 +102,9 @@ const Row kRows[] = {
     {{"OpenCreator VFA_COMPENSATION", /*per_tool=*/false, /*needs_home=*/false,
       /*restarts_klipper=*/true, compensation_build},
      compensation_detect},
+    {{"stepper_resonance_calibrate", /*per_tool=*/false, /*needs_home=*/false,
+      /*restarts_klipper=*/false, native_factory_build},
+     snapmaker_detect},
     {{"stepper_resonance_tester", /*per_tool=*/false, /*needs_home=*/true,
       /*restarts_klipper=*/true, tester_build},
      tester_detect},
