@@ -3,8 +3,8 @@
 // The K-Touch recovery app, in the `factory` partition. The bootloader starts it when otadata is
 // blank (a fresh USB flash, or the HelixScreen app handing off an update) and when the app in
 // ota_0 failed to start or gave up on itself. It decides what to do with the shared rules in
-// include/system/recovery_plan.h, sets up WiFi when there is none, installs a release into ota_0
-// from the signed channel manifest, and restarts into it.
+// include/system/recovery_plan.h, sets up WiFi when a download needs it and there is none, installs
+// a release into ota_0 from the signed channel manifest, and restarts into it.
 
 #include "esp_app_desc.h"
 #include "esp_flash_partitions.h"
@@ -307,11 +307,9 @@ extern "C" void app_main(void) {
              facts.wifi_saved, static_cast<int>(plan.action),
              plan.provision_first ? ", WiFi setup first" : "");
 
-    if (plan.action == Action::BootMain && !plan.provision_first)
-        boot_app();
-    ensure_network(plan.provision_first);
     if (plan.action == Action::BootMain)
         boot_app();
+    ensure_network(plan.provision_first);
     if (plan.action == Action::InstallRequested) {
         install_requested(*request, app, facts.image_verifies);
         if (facts.image_verifies && facts.state != SlotState::Aborted &&

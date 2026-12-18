@@ -58,10 +58,10 @@ host-tested):
 | yes | any | any | Install the requested release |
 | no | does not verify | any | Reinstall |
 | no | verifies | ABORTED or INVALID | Reinstall (the image failed to start) |
-| no | verifies | no entry (blank otadata) | First boot after USB: set up WiFi if none is saved, then boot ota_0 |
+| no | verifies | no entry (blank otadata) | First boot after USB: boot ota_0, whose own setup asks for WiFi and the printer |
 | no | verifies | NEW, PENDING_VERIFY or VALID | Boot ota_0 (recovery was started by hand) |
 
-WiFi comes before any download: with no saved network, recovery runs the setup portal first.
+WiFi comes before any download: with no saved network, recovery runs its WiFi-only setup portal first. It never runs it just to boot the app: a fresh install starts the app, whose combined setup asks for the WiFi network and the printer address (D4).
 
 **Reinstall** picks, in order: the last release recovery installed that the main app then
 confirmed (its signed-manifest entry is kept in NVS), unless that is the version that just failed;
@@ -171,17 +171,17 @@ deploys before the first release that lists `main`.
 
 `docs/user/guide/install-esp32.md` gets a "Moving to 1.2" section: the update to 1.2.0-beta.1 must be
 done over USB like every update so far, with the web flasher (Erase device unticked) or the easy
-installer; WiFi and settings are kept. After a factory-image flash or an erase, the panel opens the
-WiFi setup screen on first boot: join `HelixScreen-XXXX` and enter the network. From 1.2 on, updates
+installer; WiFi and settings are kept. After a factory-image flash or an erase, the app opens its
+own setup on first boot: join `HelixScreen-XXXX` and enter the network and the printer address. From 1.2 on, updates
 can come over WiFi.
 
 ## Bench test list (Preston's K-Touch, in order)
 
 1. **Flash**: USB flash the zip with `@flash_args` over a 1.1/alpha install. Expect recovery to show
    briefly, then HelixScreen with the old WiFi network and settings.
-2. **First boot, no WiFi**: `erase_flash`, then flash the factory image. Expect the recovery screen
-   with `HelixScreen-XXXX`; join it from a phone, enter the network; expect the app to start and stay
-   connected.
+2. **First boot, no WiFi**: `erase_flash`, then flash the factory image. Expect recovery to show
+   briefly, then the app's own setup with `HelixScreen-XXXX`; join it from a phone, enter the network
+   and the printer address; expect the app to connect to both.
 3. **Update**: serial console `ota <channel>` (or the on-screen check) on a dev-channel build with a
    newer release served. Expect the restart into recovery, progress to 100%, a restart into the new
    version, and `OTA image confirmed valid` in the log.
@@ -251,3 +251,6 @@ Recovery talks to the network in two places: the download over plain HTTP, and t
 - **D3. Recovery partition 1.5 MB.** CI measured the recovery image at 875,184 B and the app at
   6,705,040 B of its 11,956,224 B budget. Recommend keeping 1.5 MB: the app slot has 5 MB spare,
   and the layout can only change over USB, so recovery keeps room to grow (TLS alone is ~0.6 MB).
+- **D4 (decided). First-boot setup is the app's.** A fresh install boots the app, whose combined
+  setup asks for the WiFi network and the printer address; recovery's WiFi-only page runs only when
+  recovery itself needs a network to download from.

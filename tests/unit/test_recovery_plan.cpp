@@ -51,13 +51,11 @@ TEST_CASE("Recovery plan: a missing or failed app is reinstalled", "[recovery_pl
     CHECK_FALSE(plan(facts(false, true, SlotState::Aborted, true)).provision_first);
 }
 
-TEST_CASE("Recovery plan: a working app is booted, after WiFi setup on a first boot",
-          "[recovery_plan]") {
+TEST_CASE("Recovery plan: a working app is booted, and sets up its own WiFi", "[recovery_plan]") {
+    // A first boot after a fresh install: the app's setup asks for WiFi and the printer together.
     const Plan first = plan(facts(false, true, SlotState::NoEntry, false));
     CHECK(first.action == Action::BootMain);
-    CHECK(first.provision_first);
-
-    CHECK_FALSE(plan(facts(false, true, SlotState::NoEntry, true)).provision_first);
+    CHECK_FALSE(first.provision_first);
 
     // Started by hand with the app already selected: no setup, just go back to it.
     for (SlotState s :

@@ -229,7 +229,8 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   cannot roll the board back.
 - Recovery joins the WiFi network the app saved (NVS `wifi`, `ssid`/`psk`). With none, it opens the
   `HelixScreen-XXXX` access point and a form at `http://192.168.4.1`, saves the network the board joins, and the app
-  then starts with it. The first boot after a fresh install does this before the app starts.
+  then starts with it. It does this only before a download: a fresh install boots the app, whose own setup asks for
+  the network and the printer address.
 - Its screen is a 1-bit canvas in internal RAM fed from the panel's bounce interrupt, so it stays steady through
   flash writes; no LVGL, no touch.
 - The asset partition has no twin. The first boot of the new app finds the old assets, shows the recovery screen

@@ -19,10 +19,9 @@ Plan plan(const BootFacts& facts) {
     } else {
         out.action = Action::BootMain;
     }
-    // A download needs a network. A first boot after a flash (blank otadata, no request) sets one
-    // up too, since the main app would start without any.
-    const bool first_boot = out.action == Action::BootMain && facts.state == SlotState::NoEntry;
-    out.provision_first = !facts.wifi_saved && (out.action != Action::BootMain || first_boot);
+    // Only a download needs recovery's WiFi setup. Booting the app needs none: on a fresh install
+    // the app runs its own setup, which asks for the printer's address as well.
+    out.provision_first = !facts.wifi_saved && out.action != Action::BootMain;
     return out;
 }
 

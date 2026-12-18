@@ -42,8 +42,8 @@ enum class Action {
 
 struct Plan {
     Action action = Action::BootMain;
-    /// Run the WiFi setup portal before anything else: there is no network to download from, or
-    /// this is the first boot after a flash and the main app would have none either.
+    /// Run the WiFi setup portal before anything else: there is a download to make and no network
+    /// to make it on. Never when booting the app, which has its own setup.
     bool provision_first = false;
 };
 
