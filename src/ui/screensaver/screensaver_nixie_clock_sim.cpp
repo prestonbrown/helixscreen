@@ -16,7 +16,7 @@ namespace helix::ui {
 
 namespace {
 
-// ---------- The tube's parts, in glyph units ----------
+// The tube's parts, in glyph units
 
 /// The glass and socket's inset from the card's sides.
 constexpr float kInset = 0.05f;
@@ -293,7 +293,7 @@ NixieFadeAmounts nixie_fade_amounts(float p) {
     return {1.0f - t, 1.0f - (1.0f - warm) * (1.0f - warm)};
 }
 
-// ---------- NixieTubeArt ----------
+// NixieTubeArt
 
 void NixieTubeArt::build(const FlipRowMetrics& row, int32_t card_w, int32_t card_h,
                          Rgb backdrop_in) {
@@ -471,7 +471,7 @@ void NixieTubeArt::clear() {
     h = 0;
 }
 
-// ---------- NixieColonArt ----------
+// NixieColonArt
 
 void NixieColonArt::build(const FlipRowMetrics& row, int32_t gap_w, int32_t gap_h, int32_t socket_y,
                           Rgb backdrop_in) {
@@ -556,7 +556,7 @@ void NixieColonArt::clear() {
     h = 0;
 }
 
-// ---------- NixieClockSim ----------
+// NixieClockSim
 
 void NixieClockSim::init(FrameTarget& frame, size_t level, const FlipFace& face) {
     level_ = std::min(level, kNixieClockLevelCount - 1);

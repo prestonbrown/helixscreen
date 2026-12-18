@@ -76,7 +76,7 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     /// supported hardware, but the stub only advertises a single box.
     static constexpr int kNumSlots = 4;
 
-    // --- AmsBackend interface ---
+    // AmsBackend interface
     [[nodiscard]] AmsType get_type() const override {
         return AmsType::QIDI_BOX;
     }
@@ -232,7 +232,7 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     AmsError enable_bypass() override;
     AmsError disable_bypass() override;
 
-    // --- Dryer / box-heater control (issue #1019) ---
+    // Dryer / box-heater control (issue #1019)
     [[nodiscard]] DryerInfo get_dryer_info(int unit = 0) const override;
     AmsError start_drying(float temp_c, int duration_min, int fan_pct = -1, int unit = 0) override;
     AmsError stop_drying(int unit = 0) override;
@@ -406,7 +406,7 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     /// vendor_list id → vendor name, populated by apply_filas_list().
     std::map<int, std::string> vendor_names_;
 
-    // --- Reverse lookups for apply_user_edit() (pure, no member access) ---
+    // Reverse lookups for apply_user_edit() (pure, no member access)
     //
     // Map a SlotInfo back onto the three stock RFID indices written to
     // save_variables. Static + parameterised by the parsed maps so they

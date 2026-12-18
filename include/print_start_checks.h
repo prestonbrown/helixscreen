@@ -119,7 +119,7 @@ inline constexpr size_t kPrinterStopScanBytes = 200 * 1024;
 /// Everything a gate may read. Gathered fresh by the controller per pipeline
 /// (re-)entry; gates never fetch singleton state themselves.
 struct PrintStartContext {
-    // ---- file (from PrintSelectDetailView or FileStartFacts; valid only when has_file_facts) ----
+    // file (from PrintSelectDetailView or FileStartFacts; valid only when has_file_facts)
     bool has_file_facts = false;
     std::optional<FileMetadata> metadata;
     std::vector<ToolMapping> mappings;
@@ -146,7 +146,7 @@ struct PrintStartContext {
     FitFile fit_file;
     std::optional<FitMachine> fit_machine;
 
-    // ---- environment (from AmsState / FilamentSensorManager) ----
+    // environment (from AmsState / FilamentSensorManager)
     bool ams_available = false;           ///< AmsState::is_available()
     bool ams_manages_filament = false;    ///< any backend presents a filament system
     bool has_active_backend = false;      ///< AmsState::get_backend() != nullptr
@@ -184,19 +184,19 @@ struct PrintStartContext {
     /// separate nozzles rather than taking turns in one.
     bool multiple_toolheads = false;
 
-    // ---- non-AMS aggregate runout fallback ----
+    // non-AMS aggregate runout fallback
     bool runout_enabled = false;
     bool runout_available = false;
     bool runout_detected = false;
 
-    // ---- enclosure doors (InputSensorManager) ----
+    // enclosure doors (InputSensorManager)
     bool door_check_enabled = false;     ///< the user's door check, default on with a Door input
     std::vector<std::string> open_doors; ///< names of Door inputs reading open
-    // ---- motor ripple sweep (RippleResultCache, the file's footer) ----
+    // motor ripple sweep (RippleResultCache, the file's footer)
     /// The last sweep's bands of speed to avoid, every motor; empty without one.
     std::vector<calibration::ripple::RippleBand> ripple_bands;
     std::optional<float> outer_wall_speed_mm_s; ///< from the footer; unset when unknown
-    // ---- timelapse (pre-print option, moonraker-timelapse mode, the file scan) ----
+    // timelapse (pre-print option, moonraker-timelapse mode, the file scan)
     /// The plugin records this print: its pre-print option is on.
     bool timelapse_on = false;
     /// The plugin's mode is Layer ("layermacro"), which takes frames only when
@@ -286,7 +286,7 @@ struct MaterialMismatchDetail {
     int loaded_bed_temp = 0;
 };
 
-// ---- pure rules (each is the testable half of one gate) ----
+// pure rules (each is the testable half of one gate)
 
 /// Two of the file's tools that would print from one lane: each tool's lane is
 /// the one its mapping row sends (print_start_lane_sent()), or the lane the

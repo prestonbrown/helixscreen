@@ -72,7 +72,7 @@ class BedMeshPanel : public OverlayBase {
         api_ = api;
     }
 
-    // === OverlayBase interface ===
+    // OverlayBase interface
     void init_subjects() override;
     void deinit_subjects();
     void register_callbacks() override;
@@ -99,7 +99,7 @@ class BedMeshPanel : public OverlayBase {
         return "bed_mesh_panel";
     }
 
-    // === Lifecycle hooks ===
+    // Lifecycle hooks
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
     void on_ui_destroyed() override;
@@ -249,14 +249,14 @@ class BedMeshPanel : public OverlayBase {
                          std::function<void(const std::string&)> on_failed);
 
     void launch_calibration(helix::IMoonrakerAPI* api, int expected_probes, int probe_samples = 1);
-    // ========== Subject Manager (RAII cleanup) ==========
+    // Subject Manager (RAII cleanup)
     SubjectManager subjects_;
 
     // The current-mesh stats subjects (bed_mesh_available, _profile_name, _dimensions,
     // _max_value, _min_value, _variance and their coordinates, _profile_count) belong to
     // helix::BedMeshState, which exists from connect; the panel's XML binds them there.
 
-    // ========== Profile List Subjects (5 profiles max) ==========
+    // Profile List Subjects (5 profiles max)
     std::array<helix::Subject, BED_MESH_MAX_PROFILES> profile_name_subjects_{};
     std::array<helix::Subject, BED_MESH_MAX_PROFILES> profile_range_subjects_{};
     std::array<helix::Subject, BED_MESH_MAX_PROFILES> profile_active_subjects_{};
@@ -267,12 +267,12 @@ class BedMeshPanel : public OverlayBase {
     // Profile names stored for operations
     std::array<std::string, BED_MESH_MAX_PROFILES> profile_names_;
 
-    // ========== Modal State Subjects (NOT visibility - internal state) ==========
+    // Modal State Subjects (NOT visibility - internal state)
     helix::Subject bed_mesh_rename_old_name_{}; // Display the old name in rename modal
 
     char rename_old_name_buf_[64];
 
-    // ========== Calibration Progress Subjects ==========
+    // Calibration Progress Subjects
     helix::Subject bed_mesh_calibrate_state_{}; ///< CalibrationState enum value
     helix::Subject bed_mesh_probe_progress_{};  ///< 0-100 percentage
     helix::Subject bed_mesh_probe_text_{};      ///< "Probing point 5 of 25"
@@ -308,13 +308,13 @@ class BedMeshPanel : public OverlayBase {
     /// Fills the caption and points badge from the shown mesh and history.
     void refresh_intro_caption(const helix::MeshStats& stats);
 
-    // ========== Modal Widget Pointers (ComponentModal dialogs) ==========
+    // Modal Widget Pointers (ComponentModal dialogs)
     helix::ui::WidgetRef calibrate_modal_widget_;
     helix::ui::WidgetRef rename_modal_widget_;
     helix::ui::WidgetRef save_config_modal_widget_;
     helix::ui::WidgetRef delete_modal_widget_;
 
-    // ========== UI Widget Pointers ==========
+    // UI Widget Pointers
     helix::ui::WidgetRef canvas_;
     // The overlay_content wire_canvas_and_content() last registered
     // on_content_size_changed on. Tracked rather than re-derived from
@@ -325,7 +325,7 @@ class BedMeshPanel : public OverlayBase {
     lv_obj_t* profile_dropdown_ = nullptr;
     lv_obj_t* rename_name_input_ = nullptr;
 
-    // ========== State ==========
+    // State
     std::string pending_delete_profile_;
     std::string pending_rename_old_;
     std::string pending_rename_new_;
@@ -408,7 +408,7 @@ class BedMeshPanel : public OverlayBase {
     // self-preparing sequence turns them on; cooldown_after_probing() turns them off.
     helix::CalibrationOwnedHeat heat_{"BedMeshPanel", &BedMeshPanel::send_heater_off};
 
-    // ========== Private Methods ==========
+    // Private Methods
     /// Record which heaters are off now, for cooldown_after_probing() to restore.
     /// @param nozzle_c, bed_c The targets probing sets; 0 when a sequence chooses them
     void remember_heaters_probing_turns_on(int nozzle_c, int bed_c);
@@ -420,7 +420,7 @@ class BedMeshPanel : public OverlayBase {
     void setup_build_volume_observer();
     void refresh_bed_bounds();
 
-    // ========== Canvas / content wiring (create(), and rebuild survival) ==========
+    // Canvas / content wiring (create(), and rebuild survival)
     // Finds bed_mesh_canvas under overlay_content, guards canvas_ against
     // dangling by nulling it on the widget's own LV_EVENT_DELETE (fires
     // whether the deletion is full panel teardown or an XML <if> rebuild

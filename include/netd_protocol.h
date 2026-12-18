@@ -138,7 +138,7 @@ class LineAssembler {
     std::string partial_;
 };
 
-// --- client -> daemon commands. Each returns the command WITHOUT a trailing
+// client -> daemon commands. Each returns the command WITHOUT a trailing
 // newline; callers append it. -------------------------------------------------
 
 std::string encode_get();
@@ -165,7 +165,7 @@ bool is_auth_failure_reason(const std::string& reason);
  */
 std::string encode_connect_wifi(const std::string& ssid, const std::string& psk);
 
-// --- deployment probing. ------------------------------------------------------
+// deployment probing.
 
 /// netd control socket path: $HELIX_NETD_SOCKET if set and non-empty, else
 /// "/run/netd.sock". Read from the environment PER CALL, never cached.
@@ -201,7 +201,7 @@ bool available();
 /// another supplicant to take.
 bool binary_present();
 
-// --- one-shot query. ----------------------------------------------------------
+// one-shot query.
 
 /**
  * @brief Put @p fd into (or out of) non-blocking mode.

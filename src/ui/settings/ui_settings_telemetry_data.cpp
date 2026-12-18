@@ -34,9 +34,7 @@ TelemetryDataOverlay::~TelemetryDataOverlay() {
     }
 }
 
-// ============================================================================
 // INITIALIZATION
-// ============================================================================
 
 void TelemetryDataOverlay::init_subjects() {
     init_subjects_guarded([this]() {
@@ -67,9 +65,7 @@ void TelemetryDataOverlay::on_activate() {
     populate_events();
 }
 
-// ============================================================================
 // INTERNAL METHODS
-// ============================================================================
 
 void TelemetryDataOverlay::update_status() {
     auto& telemetry = TelemetryManager::instance();
@@ -626,9 +622,7 @@ void TelemetryDataOverlay::populate_events() {
     spdlog::debug("[{}] Populated {} event cards", get_name(), snapshot.size());
 }
 
-// ============================================================================
 // EVENT HANDLERS
-// ============================================================================
 
 void TelemetryDataOverlay::handle_clear_queue() {
     auto& telemetry = TelemetryManager::instance();

@@ -41,17 +41,13 @@ namespace helix::settings {
 namespace hfs = fs;
 using helix::ui::find_required;
 
-// ============================================================================
 // DESTRUCTOR
-// ============================================================================
 
 PrinterImageOverlay::~PrinterImageOverlay() {
     deinit_subjects_base(subjects_);
 }
 
-// ============================================================================
 // INITIALIZATION
-// ============================================================================
 
 void PrinterImageOverlay::init_subjects() {
     // USB section visibility subject (0=hidden, 1=visible)
@@ -94,9 +90,7 @@ void PrinterImageOverlay::register_callbacks() {
     });
 }
 
-// ============================================================================
 // LIFECYCLE
-// ============================================================================
 
 void PrinterImageOverlay::set_usb_manager(UsbManager* manager) {
     usb_manager_ = manager;
@@ -134,9 +128,7 @@ void PrinterImageOverlay::on_activate() {
     }
 }
 
-// ============================================================================
 // LIST ROW CREATION
-// ============================================================================
 
 lv_obj_t* PrinterImageOverlay::create_list_row(lv_obj_t* parent, const std::string& image_id,
                                                const std::string& display_name,
@@ -159,9 +151,7 @@ lv_obj_t* PrinterImageOverlay::create_list_row(lv_obj_t* parent, const std::stri
     return row;
 }
 
-// ============================================================================
 // PREVIEW
-// ============================================================================
 
 void PrinterImageOverlay::update_preview(const std::string& /*image_id*/,
                                          const std::string& display_name,
@@ -251,9 +241,7 @@ std::string PrinterImageOverlay::get_preview_path_for_id(const std::string& imag
     return "";
 }
 
-// ============================================================================
 // LIST POPULATION
-// ============================================================================
 
 void PrinterImageOverlay::populate_shipped_images() {
     if (!overlay_root_) {
@@ -346,9 +334,7 @@ void PrinterImageOverlay::update_selection_indicator(const std::string& active_i
     update_list("custom_images_list");
 }
 
-// ============================================================================
 // USB IMPORT
-// ============================================================================
 
 void PrinterImageOverlay::scan_usb_drives() {
     if (!usb_manager_ || !usb_manager_->is_running()) {
@@ -429,9 +415,7 @@ void PrinterImageOverlay::handle_usb_import(const std::string& source_path) {
         });
 }
 
-// ============================================================================
 // EVENT HANDLERS
-// ============================================================================
 
 void PrinterImageOverlay::handle_auto_detect() {
     spdlog::info("[{}] Auto-detect selected", get_name());

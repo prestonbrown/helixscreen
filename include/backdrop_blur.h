@@ -44,7 +44,7 @@ lv_obj_t* create_dim_layer(lv_obj_t* parent, lv_opa_t dim_opacity);
 /// Call on shutdown or display resize.
 void backdrop_blur_cleanup();
 
-// ---- Internal helpers exposed for testing ----
+// Internal helpers exposed for testing
 
 namespace detail {
 

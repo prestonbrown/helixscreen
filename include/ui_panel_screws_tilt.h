@@ -56,7 +56,7 @@ class ScrewsTiltPanel : public OverlayBase {
     ~ScrewsTiltPanel() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -113,7 +113,7 @@ class ScrewsTiltPanel : public OverlayBase {
     void cleanup() override;
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -148,7 +148,7 @@ class ScrewsTiltPanel : public OverlayBase {
     void on_screws_tilt_error(const std::string& message);
 
     //
-    // === Event Handlers (public for XML event_cb callbacks) ===
+    // Event Handlers (public for XML event_cb callbacks)
     //
 
     void handle_start_clicked();

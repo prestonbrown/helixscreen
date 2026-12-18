@@ -296,7 +296,7 @@ class IHistoryAPI {
  */
 class IAdvancedAPI {
   public:
-    // ========== Timeout constants for long-running G-code commands ==========
+    // Timeout constants for long-running G-code commands
     static constexpr uint32_t kCalibrationTimeoutMs =
         300000; // 5 min - BED_MESH_CALIBRATE, SCREWS_TILT_CALCULATE
     /// A printer-shipped calibration sequence does its own heating, homing and

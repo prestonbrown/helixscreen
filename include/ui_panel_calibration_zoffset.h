@@ -74,7 +74,7 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     ~ZOffsetCalibrationPanel() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -138,7 +138,7 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     }
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**

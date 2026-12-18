@@ -146,7 +146,7 @@ struct Provider {
     bool feed_mounts_head;
 };
 
-// --- MedusaHC ---------------------------------------------------------------
+// MedusaHC
 //
 // A budget hotend changer (Irbis3D/MedusaHC). Its pin_watch extra reads the
 // dock sensors, and the swap is always the machine's own: `T<n>` macros
@@ -215,7 +215,7 @@ std::string medusa_close_gcode(const PrinterDiscovery& /*hw*/) {
     return "CLOSE";
 }
 
-// --- Z-Mod on the FlashForge Creator 5 Pro -----------------------------------
+// Z-Mod on the FlashForge Creator 5 Pro
 //
 // Z-Mod runs FlashForge's own Klipper, which has no klipper-toolchanger. Its
 // zmod_color extra mounts a head with `_T_IN T=<n>`, parks it with `_T_OUT`, and
@@ -292,7 +292,7 @@ std::string zmod_c5_feed_gcode(const PrinterDiscovery& hw, int head) {
     return "CHANGE_TOOL LANE=" + lane;
 }
 
-// --- Reforge on the FlashForge Creator 5 Pro --------------------------------
+// Reforge on the FlashForge Creator 5 Pro
 //
 // Reforge (Klipper4FlashForge) swaps heads with its own [ff_toolchange] extra,
 // which publishes `toolchanger` and `tool T<n>` as read-only views shaped like
@@ -310,7 +310,7 @@ std::string reforge_unselect_gcode(const PrinterDiscovery& /*hw*/) {
     return "UNSELECT_TOOL";
 }
 
-// --- WonderMaker ZR Ultra / ZR Ultra-S ----------------------------------------
+// WonderMaker ZR Ultra / ZR Ultra-S
 //
 // A four-head changer on Makerbase's Klipper, no klipper-toolchanger. Its own
 // macros swap heads: T<n> (slot n, through the spare-tool remap
@@ -956,7 +956,7 @@ ToolCommands resolve_tool_commands(const PrinterDiscovery& hw) {
     return c;
 }
 
-// --- Macro packages over klipper-toolchanger ---------------------------------
+// Macro packages over klipper-toolchanger
 //
 // VRTX (Slimohan/VRTX) defines T0..T9 over `_VRTX_T`, which wraps SELECT_TOOL in
 // the tool's offsets, standby handling and a guard that refuses the next change

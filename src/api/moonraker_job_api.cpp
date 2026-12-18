@@ -17,9 +17,7 @@ using namespace moonraker_internal;
 static_assert(helix::gcode::kPrintEditedStartMarginMs >= MoonrakerJobAPI::kPrintStartTimeoutMs,
               "print_edited must wait for the start as long as a direct start does");
 
-// ============================================================================
 // MoonrakerJobAPI Implementation
-// ============================================================================
 
 MoonrakerJobAPI::MoonrakerJobAPI(helix::IMoonrakerClient& client, const helix::PrinterState* state)
     : client_(client), state_(state) {}
@@ -29,9 +27,7 @@ bool MoonrakerJobAPI::refused_by_spool_latch(const char* method,
     return helix::api::reject_job_while_spools_on_bed(state_, method, on_error);
 }
 
-// ============================================================================
 // Job Control Operations
-// ============================================================================
 
 void MoonrakerJobAPI::start_print(const std::string& filename, SuccessCallback on_success,
                                   ErrorCallback on_error,
@@ -138,9 +134,7 @@ void MoonrakerJobAPI::cancel_print(SuccessCallback on_success, ErrorCallback on_
         on_error, timeout_ms > 0 ? timeout_ms : kCancelTimeoutMs);
 }
 
-// ============================================================================
 // HelixPrint Plugin Operations
-// ============================================================================
 
 void MoonrakerJobAPI::check_helix_plugin(PluginInfoCallback on_result, ErrorCallback on_error) {
     spdlog::debug("[Moonraker API] Checking for helix_print plugin");

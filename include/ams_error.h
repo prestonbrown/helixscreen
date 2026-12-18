@@ -674,9 +674,7 @@ class AmsErrorHelper {
 
 } // namespace helix
 
-// ============================================================================
 // AMS errors — the one place an AmsError becomes user-visible
-// ============================================================================
 
 namespace helix::ui {
 

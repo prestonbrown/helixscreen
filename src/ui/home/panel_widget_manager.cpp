@@ -840,7 +840,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
         return {};
     }
 
-    // --- Grid layout: compute placements first, then build minimal grid ---
+    // Grid layout: compute placements first, then build minimal grid
 
     // Get current breakpoint for column count
     lv_subject_t* bp_subj = theme_manager_get_breakpoint_subject();
@@ -1234,7 +1234,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
         ui_notification_warning(fmt::format("'{}' removed — {}", name, why).c_str());
     };
 
-    // ---- Auto-placement -----------------------------------------------------
+    // Auto-placement
     //
     // Two span policies, tried in order.
     //

@@ -143,7 +143,7 @@ class PaNonlinearOverlay : public OverlayBase {
     }
 
     //
-    // === Test seams ===
+    // Test seams
     //
     /// begin() without showing the screen.
     void start_for_test(const helix::pa::TestPrintParams& params, helix::pa::ExtruderKind kind) {

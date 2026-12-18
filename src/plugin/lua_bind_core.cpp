@@ -341,7 +341,7 @@ json to_json(lua_State* L, int index) {
     return to_json_impl(L, index, 0, seen);
 }
 
-// ---- helix.i18n ----
+// helix.i18n
 
 // Per-plugin i18n state: on_change handler refs plus one language listener
 // that fans each change out to them. t() needs no state: it resolves through

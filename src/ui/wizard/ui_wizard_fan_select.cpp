@@ -34,17 +34,13 @@ using namespace helix;
 // Global wizard subject for Next button state (defined in ui_wizard.cpp)
 extern helix::Subject connection_test_passed;
 
-// ============================================================================
 // Global Instance
-// ============================================================================
 
 WizardFanSelectStep* get_wizard_fan_select_step() {
     return &helix::lazy_global<WizardFanSelectStep>("WizardFanSelectStep");
 }
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 WizardFanSelectStep::WizardFanSelectStep() {
     spdlog::debug("[{}] Instance created", get_name());
@@ -57,11 +53,7 @@ WizardFanSelectStep::~WizardFanSelectStep() {
     screen_root_ = nullptr;
 }
 
-// ============================================================================
-
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void WizardFanSelectStep::init_subjects() {
     spdlog::debug("[{}] Initializing subjects", get_name());
@@ -84,9 +76,7 @@ void WizardFanSelectStep::init_subjects() {
     spdlog::debug("[{}] Subjects initialized", get_name());
 }
 
-// ============================================================================
 // Static Callbacks (XML event_cb pattern)
-// ============================================================================
 
 /// Updates the Next button state and error message based on current validation (no duplicates)
 static void update_next_button_state() {
@@ -147,9 +137,7 @@ static void on_exhaust_fan_dropdown_changed(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void WizardFanSelectStep::register_callbacks() {
     lv_xml_register_event_cb(nullptr, "on_hotend_fan_dropdown_changed",
@@ -162,9 +150,7 @@ void WizardFanSelectStep::register_callbacks() {
     spdlog::debug("[{}] Registered dropdown callbacks", get_name());
 }
 
-// ============================================================================
 // Screen Creation
-// ============================================================================
 
 lv_obj_t* WizardFanSelectStep::create(lv_obj_t* parent) {
     spdlog::debug("[{}] Creating fan select screen", get_name());
@@ -317,9 +303,7 @@ lv_obj_t* WizardFanSelectStep::create(lv_obj_t* parent) {
     return screen_root_;
 }
 
-// ============================================================================
 // Cleanup
-// ============================================================================
 
 void WizardFanSelectStep::cleanup() {
     spdlog::debug("[{}] Cleaning up resources", get_name());
@@ -356,9 +340,7 @@ void WizardFanSelectStep::cleanup() {
     spdlog::debug("[{}] Cleanup complete", get_name());
 }
 
-// ============================================================================
 // Validation
-// ============================================================================
 
 bool WizardFanSelectStep::is_validated() const {
     // Check for duplicate selections across all 4 fans

@@ -718,7 +718,7 @@ class PanelWidgetConfig {
     build_default_grid_with_seed(int grid_cols, int grid_rows, std::string* signature,
                                  const std::string& template_name = {}) const;
 
-    /// One-shot migration for installs stuck in the pre-ef580203d state where
+    /// One-shot migration for installs stuck in the state where
     /// the filament widget captured a grid cell before ams_slot_count reported
     /// live, leaving the ams widget enabled but at (-1,-1) with no way to
     /// surface it. If that exact pattern is detected on any page, swap ams

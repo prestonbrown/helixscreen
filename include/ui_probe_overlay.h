@@ -49,7 +49,7 @@ class ProbeOverlay : public OverlayBase {
     ~ProbeOverlay() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     void init_subjects() override;
@@ -68,13 +68,13 @@ class ProbeOverlay : public OverlayBase {
     void on_activate() override;
 
     //
-    // === Public API ===
+    // Public API
     //
 
     void set_api(helix::IMoonrakerAPI* api);
 
     //
-    // === Event Handlers (public for XML event_cb callbacks) ===
+    // Event Handlers (public for XML event_cb callbacks)
     //
 
     void handle_probe_accuracy();

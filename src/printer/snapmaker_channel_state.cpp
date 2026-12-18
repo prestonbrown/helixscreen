@@ -23,17 +23,17 @@ namespace helix::snapmaker {
         constexpr auto IDLE = AmsAction::IDLE;
         constexpr auto ERR = AmsAction::ERROR;
         // {action, phase, is_terminal, is_fail, sets_loaded, clears_loaded, ignore}
-        // --- idle / init ---
+        // idle / init
         add("none", {IDLE, -1, false, false, false, false, false});
         add("inited", {IDLE, -1, false, false, false, false, false});
         add("wait_insert", {IDLE, -1, false, false, false, /*clear=*/true, false});
         add("test", {IDLE, -1, false, false, false, false, /*ignore=*/true});
-        // --- preload (stage insert -> gear, NOT to nozzle) ---
+        // preload (stage insert -> gear, NOT to nozzle)
         add("preload_prepare", {LOAD, 0, false, false, false, false, false});
         add("preload_feeding", {LOAD, 2, false, false, false, false, false});
         add("preload_finish", {IDLE, -1, false, false, false, /*clear=*/true, false});
         add("preload_fail", {ERR, -1, false, /*fail=*/true, false, false, false});
-        // --- load (feed to nozzle) ---
+        // load (feed to nozzle)
         add("load_prepare", {LOAD, 0, false, false, false, false, false});
         add("load_homing", {LOAD, 0, false, false, false, false, false});
         add("load_picking", {LOAD, 1, false, false, false, false, false});
@@ -43,7 +43,7 @@ namespace helix::snapmaker {
         add("load_flushing", {LOAD, 5, false, false, false, false, false});
         add("load_finish", {IDLE, -1, /*terminal=*/true, false, /*set=*/true, false, false});
         add("load_fail", {ERR, -1, false, /*fail=*/true, false, false, false});
-        // --- unload (retract from nozzle) ---
+        // unload (retract from nozzle)
         add("unload_prepare", {UNLOAD, 0, false, false, false, false, false});
         add("unload_homing", {UNLOAD, 0, false, false, false, false, false});
         add("unload_picking", {UNLOAD, 1, false, false, false, false, false});
@@ -52,7 +52,7 @@ namespace helix::snapmaker {
         add("unload_doing", {UNLOAD, 3, false, false, false, false, false});
         add("unload_finish", {IDLE, -1, /*terminal=*/true, false, false, /*clear=*/true, false});
         add("unload_fail", {ERR, -1, false, /*fail=*/true, false, false, false});
-        // --- manual feed (MANUAL_FEEDING) ---
+        // manual feed (MANUAL_FEEDING)
         add("manual_sta_prepare", {LOAD, 0, false, false, false, false, false});
         add("manual_sta_homing", {LOAD, 0, false, false, false, false, false});
         add("manual_sta_picking", {LOAD, 1, false, false, false, false, false});

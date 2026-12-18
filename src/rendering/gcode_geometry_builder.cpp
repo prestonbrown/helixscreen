@@ -1209,7 +1209,7 @@ GeometryBuilder::generate_ribbon_vertices(const ToolpathSegment& segment, Ribbon
     // Declared out here because the start-cap *strips* below need the same color.
     uint8_t start_cap_color_idx = 0;
 
-    // ========== START CAP VERTICES (first segment only) ==========
+    // START CAP VERTICES (first segment only)
     if (is_first_segment) {
         start_cap_color_idx = debug_face_colors_
                                   ? add_to_color_palette(geometry, debug_colors::kStartCap)
@@ -1225,7 +1225,7 @@ GeometryBuilder::generate_ribbon_vertices(const ToolpathSegment& segment, Ribbon
         idx_start += static_cast<uint32_t>(N);
     }
 
-    // ========== PREV SIDE FACE VERTICES ==========
+    // PREV SIDE FACE VERTICES
     // Generate 2N prev vertices (2 vertices per face, N faces)
     // Each face connects vertex (i+1)%N to vertex i (going backwards around circle for correct
     // winding). Per-vertex radial normals for smooth shading.
@@ -1242,7 +1242,7 @@ GeometryBuilder::generate_ribbon_vertices(const ToolpathSegment& segment, Ribbon
     }
     idx_start += static_cast<uint32_t>(2 * N);
 
-    // ========== CURR SIDE FACE VERTICES ==========
+    // CURR SIDE FACE VERTICES
     // Generate 2N curr vertices (2 vertices per face, N faces)
     // Each face connects vertex (i+1)%N to vertex i (going backwards around circle for correct
     // winding). Per-vertex radial normals for smooth shading.
@@ -1259,7 +1259,7 @@ GeometryBuilder::generate_ribbon_vertices(const ToolpathSegment& segment, Ribbon
     }
     idx_start += static_cast<uint32_t>(2 * N);
 
-    // ========== END CAP TRACKING ==========
+    // END CAP TRACKING
     // Track end cap edge positions (first vertex of each face in curr ring)
     TubeCap end_cap(static_cast<size_t>(N));
     uint32_t end_cap_base = idx_start - static_cast<uint32_t>(2 * N);
@@ -1316,7 +1316,7 @@ GeometryBuilder::generate_ribbon_vertices(const ToolpathSegment& segment, Ribbon
         }
     }
 
-    // ========== END CAP VERTICES ==========
+    // END CAP VERTICES
     // Create N new vertices at the SAME POSITIONS as end_cap vertices but with axial normals
     uint8_t end_cap_color_idx =
         debug_face_colors_ ? add_to_color_palette(geometry, debug_colors::kEndCap) : face_colors[0];
@@ -1335,7 +1335,7 @@ GeometryBuilder::generate_ribbon_vertices(const ToolpathSegment& segment, Ribbon
     }
     idx_start += static_cast<uint32_t>(N);
 
-    // ========== END CAP STRIPS ==========
+    // END CAP STRIPS
     // Triangle fan with REVERSED winding (CW instead of CCW) for opposite-facing cap
     for (int i = 1; i < N - 1; i++) {
         geometry.strips.push_back({
@@ -1347,7 +1347,7 @@ GeometryBuilder::generate_ribbon_vertices(const ToolpathSegment& segment, Ribbon
         geometry.strip_color_index.push_back(end_cap_color_idx);
     }
 
-    // ========== TRIANGLE COUNT VALIDATION ==========
+    // TRIANGLE COUNT VALIDATION
     // Side faces: 2 triangles per face, N faces
     // Start cap: N-2 triangles (triangle fan)
     // End cap: N-2 triangles (triangle fan)

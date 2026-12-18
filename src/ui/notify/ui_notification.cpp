@@ -120,9 +120,7 @@ static bool try_defer_to_startup_queue(ToastSeverity severity, const char* displ
     return ToastManager::instance().defer_until_initialized(severity, display_msg, duration_ms);
 }
 
-// ============================================================================
 // Helper structures and callbacks for background thread marshaling
-// ============================================================================
 
 // Fixed-size async data structs - eliminates malloc+strdup overhead
 // Sizes match NotificationHistoryEntry for consistency
@@ -279,9 +277,7 @@ static void async_error_callback(void* user_data) {
     delete data;
 }
 
-// ============================================================================
 // Public API functions (thread-safe with auto-detection)
-// ============================================================================
 
 void ui_notification_init() {
     g_main_thread_id = std::this_thread::get_id();
@@ -300,10 +296,8 @@ void ui_notification_deinit() {
     spdlog::debug("[Notification] Notification observer released");
 }
 
-// ============================================================================
 // Titled / untitled variants (display "Title: message" in toast when titled,
 // store title in history)
-// ============================================================================
 
 void ui_notification_info(const char* message) {
     show_notification(nullptr, message, ToastSeverity::INFO,
@@ -674,9 +668,7 @@ void helix::ui::present_notification_notice(const Notice& notice) {
     }
 }
 
-// ============================================================================
 // Subject observer and modal callbacks
-// ============================================================================
 
 // Subject observer callback - routes notifications to appropriate display
 static void notification_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {

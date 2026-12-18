@@ -163,16 +163,16 @@ class ActionPromptModal : public Modal {
     // Grants white-box access to button widgets / containers for layout tests.
     friend struct ::ActionPromptModalTestAccess;
 
-    // === State ===
+    // State
     PromptData prompt_data_;
     GcodeCallback gcode_callback_;
     DismissCallback dismiss_callback_;
     bool button_sent_gcode_ = false;
 
-    // === Dynamic button tracking ===
+    // Dynamic button tracking
     std::vector<helix::ui::WeakWidget> created_buttons_;
 
-    // === Internal Methods ===
+    // Internal Methods
     void populate_content();
     void create_text_lines();
     void create_buttons();
@@ -216,7 +216,7 @@ class ActionPromptModal : public Modal {
     lv_color_t get_button_color(const std::string& color_name);
     void clear_dynamic_content();
 
-    // === Event Handler ===
+    // Event Handler
     void handle_button_click(const std::string& gcode);
 };
 

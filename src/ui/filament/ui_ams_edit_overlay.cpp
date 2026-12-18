@@ -230,9 +230,7 @@ std::vector<std::string> hoist_recents(const std::vector<std::string>& base,
 
 } // namespace
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 AmsEditOverlay::AmsEditOverlay()
     : picker_search_debounce_(
@@ -247,9 +245,7 @@ lv_obj_t* AmsEditOverlay::find_widget(const char* name) const {
     return overlay_root_ ? lv_obj_find_by_name(overlay_root_, name) : nullptr;
 }
 
-// ============================================================================
 // Pure selection decisions
-// ============================================================================
 
 AmsEditOverlay::SpoolEditSelection AmsEditOverlay::selection_from_slot(const SlotInfo& info) {
     SpoolEditSelection sel;
@@ -294,9 +290,7 @@ std::string AmsEditOverlay::selected_type(const SpoolEditSelection& sel,
     return filament::compose_family_type(sel.family, sel.variant);
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 bool AmsEditOverlay::show_for_target(lv_obj_t* parent, SpoolTarget target, IMoonrakerAPI* api,
                                      bool open_on_picker) {
@@ -673,9 +667,7 @@ void AmsEditOverlay::load_swapped_spool() {
     fetch_linked_spool();
 }
 
-// ============================================================================
 // OverlayBase Hooks
-// ============================================================================
 
 lv_obj_t* AmsEditOverlay::create(lv_obj_t* parent) {
     if (!OverlayBase::create(parent)) {
@@ -754,9 +746,7 @@ void AmsEditOverlay::on_deactivating(DeactivateReason reason) {
     spdlog::debug("[AmsEditOverlay] on_deactivating()");
 }
 
-// ============================================================================
 // Subject Management
-// ============================================================================
 
 void AmsEditOverlay::init_subjects() {
     init_subjects_guarded([this]() {
@@ -909,9 +899,7 @@ void AmsEditOverlay::deinit_subjects() {
     deinit_subjects_base(subjects_);
 }
 
-// ============================================================================
 // Identity dropdowns
-// ============================================================================
 
 void AmsEditOverlay::fill_dropdown(const char* name, const std::vector<Option>& options_list,
                                    const std::string& selected_payload) {
@@ -1183,9 +1171,7 @@ void AmsEditOverlay::handle_option_selected(int row, int index) {
     update_sync_button_state();
 }
 
-// ============================================================================
 // View Switching
-// ============================================================================
 
 void AmsEditOverlay::set_view(int view) {
     lv_subject_set_int(&view_mode_subject_, view);
@@ -2489,9 +2475,7 @@ void AmsEditOverlay::repopulate() {
     spdlog::debug("[AmsEditOverlay] Repopulated view {}", view);
 }
 
-// ============================================================================
 // Summary / temps / weight
-// ============================================================================
 
 void AmsEditOverlay::update_summary() {
     update_spool_disagreement();
@@ -2618,9 +2602,7 @@ void AmsEditOverlay::update_temp_display() {
     update_tag_badges();
 }
 
-// ============================================================================
 // Internal Methods
-// ============================================================================
 
 void AmsEditOverlay::update_ui() {
     if (!overlay_root_) {
@@ -2723,9 +2705,7 @@ bool AmsEditOverlay::save_is_disabled(int view, bool save_in_flight, bool dirty)
     return (view == kViewEditor) ? !dirty : false;
 }
 
-// ============================================================================
 // Lane settings: Assigned Tool and Endless Spool backup
-// ============================================================================
 
 void AmsEditOverlay::load_lane_settings() {
     lane_original_ = {};
@@ -2868,9 +2848,7 @@ bool AmsEditOverlay::commit_lane_settings() {
     return all_written;
 }
 
-// ============================================================================
 // Colour staging (shared by the grid, the HSV view and Reset to tag)
-// ============================================================================
 
 uint32_t AmsEditOverlay::pending_color() const {
     return details_color_set_ ? details_color_ : working_info_.color_rgb;
@@ -3237,9 +3215,7 @@ void AmsEditOverlay::handle_reset_to_tag() {
     update_sync_button_state();
 }
 
-// ============================================================================
 // More section / weight / logistics
-// ============================================================================
 
 AmsEditOverlay::ShownWeight AmsEditOverlay::shown_spool_weight() const {
     // A spool going in reads the size it is being given. An unknown size is a
@@ -3338,9 +3314,7 @@ void AmsEditOverlay::read_detail_fields() {
     detail_working_.comment = text_of("detail_field_comment");
 }
 
-// ============================================================================
 // Scan QR / label printing
-// ============================================================================
 
 void AmsEditOverlay::handle_scan_qr() {
 #if !defined(HELIX_PLATFORM_ESP32)
@@ -3458,9 +3432,7 @@ void AmsEditOverlay::release_new_spool_label() {
 }
 #endif
 
-// ============================================================================
 // Save Orchestration
-// ============================================================================
 
 void AmsEditOverlay::apply_material_defaults(const std::string& material) {
     // No product: temperatures follow the material's database range.
@@ -3537,9 +3509,7 @@ void AmsEditOverlay::close_editor(bool saved) {
     helix::nav::go_back();
 }
 
-// ============================================================================
 // Event Handlers
-// ============================================================================
 
 bool AmsEditOverlay::handle_clear_spool() {
     // A target is no lane: its owner clears it, never the backend.
@@ -4720,9 +4690,7 @@ void AmsEditOverlay::offer_similar_filament(
     }
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void AmsEditOverlay::register_callbacks() {
     register_xml_callbacks({

@@ -184,7 +184,7 @@ class MoonrakerDiscoverySequence {
         bed_mesh_callback_ = std::move(cb);
     }
 
-    // ======== Callback invocation (for mock to trigger discovery callbacks) ========
+    // Callback invocation (for mock to trigger discovery callbacks)
 
     /** @brief Invoke the on_hardware_discovered callback with current hardware */
     void invoke_hardware_discovered();
@@ -192,7 +192,7 @@ class MoonrakerDiscoverySequence {
     /** @brief Invoke the on_discovery_complete callback with current hardware (mock use) */
     void invoke_discovery_complete();
 
-    // ======== Mock-owned hardware lists (real discovery reads PrinterDiscovery) ========
+    // Mock-owned hardware lists (real discovery reads PrinterDiscovery)
     // Thread safety: mutable accessors must only be called before start() or
     // from the same thread as discovery callbacks. Not safe for concurrent use.
 

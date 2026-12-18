@@ -86,7 +86,7 @@ std::vector<std::string> preheat_macro_choices();
  */
 class MaterialTempsOverlay : public OverlayBase {
   public:
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
 
     void init_subjects() override;
     void register_callbacks() override;
@@ -104,7 +104,7 @@ class MaterialTempsOverlay : public OverlayBase {
 
     void on_activate() override;
 
-    // === Event Handlers ===
+    // Event Handlers
 
     void handle_material_row_clicked(const std::string& material_name);
     void handle_save();
@@ -182,7 +182,7 @@ class MaterialTempsOverlay : public OverlayBase {
     void populate_macro_dropdown();
     void handle_macro_dropdown_changed(int index);
 
-    // === Static Callbacks ===
+    // Static Callbacks
 
     static void on_material_row_clicked(lv_event_t* e);
     static void on_back_clicked(lv_event_t* e);

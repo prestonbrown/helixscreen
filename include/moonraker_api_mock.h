@@ -158,9 +158,7 @@ class MoonrakerAdvancedAPIMock : public MoonrakerAdvancedAPI {
     MoonrakerAdvancedAPIMock(helix::MoonrakerClient& client, MoonrakerAPI& api);
     ~MoonrakerAdvancedAPIMock() override = default;
 
-    // ========================================================================
     // Overridden Calibration Methods (simulate realistic behavior)
-    // ========================================================================
 
     /**
      * @brief Mock bed mesh calibration with progress simulation
@@ -208,26 +206,20 @@ class MoonrakerRestAPIMock : public MoonrakerRestAPI {
     explicit MoonrakerRestAPIMock(helix::MoonrakerClient& client, const std::string& http_base_url);
     ~MoonrakerRestAPIMock() override = default;
 
-    // ========================================================================
     // Overridden REST Methods (return mock responses)
-    // ========================================================================
 
     void call_rest_get(const std::string& endpoint, RestCallback on_complete) override;
     void call_rest_post(const std::string& endpoint, const nlohmann::json& params,
                         RestCallback on_complete) override;
 
-    // ========================================================================
     // Overridden WLED Methods (return mock data with tracked state)
-    // ========================================================================
 
     void wled_get_strips(RestCallback on_success, ErrorCallback on_error) override;
     void wled_set_strip(const std::string& strip, const std::string& action, int brightness,
                         int preset, SuccessCallback on_success, ErrorCallback on_error) override;
     void get_server_config(RestCallback on_success, ErrorCallback on_error) override;
 
-    // ========================================================================
     // Test Spies — record outbound POSTs so unit tests can assert on payloads
-    // ========================================================================
 
     /// Recorded POST: endpoint and body. Tests use mock_get_post_history()
     /// to verify a backend issued the expected request.
@@ -310,9 +302,7 @@ class MoonrakerFileTransferAPIMock : public MoonrakerFileTransferAPI {
                                           const std::string& http_base_url);
     ~MoonrakerFileTransferAPIMock() override = default;
 
-    // ========================================================================
     // In-memory config root (test injection)
-    // ========================================================================
 
     /**
      * @brief Seed an in-memory "config" root keyed by FULL relative path
@@ -367,9 +357,7 @@ class MoonrakerFileTransferAPIMock : public MoonrakerFileTransferAPI {
         return config_uploads_;
     }
 
-    // ========================================================================
     // Overridden HTTP File Transfer Methods (use local files instead of HTTP)
-    // ========================================================================
 
     void download_file(const std::string& root, const std::string& path, StringCallback on_success,
                        ErrorCallback on_error) override;
@@ -425,9 +413,7 @@ class MoonrakerFileTransferAPIMock : public MoonrakerFileTransferAPI {
     void download_thumbnail(const std::string& thumbnail_path, const std::string& cache_path,
                             StringCallback on_success, ErrorCallback on_error) override;
 
-    // ========================================================================
     // upload_file_from_path spy (test injection)
-    // ========================================================================
 
     /// One recorded upload_file_from_path() call. @a content is what was on
     /// disk at @a local_path when the call was made — the producer deletes that
@@ -744,12 +730,10 @@ class MoonrakerAPIMock : public MoonrakerAPI {
 
     ~MoonrakerAPIMock() override = default;
 
-    // ========================================================================
     // Overridden Connection/Subscription Proxies: subscriptions forward to
     // MoonrakerAPI (the mock client dispatches notifications itself),
     // suppress_disconnect_modal() only records, get_gcode_store() answers
     // canned entries
-    // ========================================================================
 
     helix::SubscriptionId
     subscribe_notifications(helix::SharedCallback<void(const json&)> callback) override;
@@ -777,9 +761,7 @@ class MoonrakerAPIMock : public MoonrakerAPI {
         return gcode_store_calls_;
     }
 
-    // ========================================================================
     // Overridden Power Device Methods (return mock data)
-    // ========================================================================
 
     /**
      * @brief Get mock power devices for testing
@@ -806,15 +788,11 @@ class MoonrakerAPIMock : public MoonrakerAPI {
     void set_device_power(const std::string& device, const std::string& action,
                           SuccessCallback on_success, ErrorCallback on_error) override;
 
-    // ========================================================================
     // Overridden Sensor Methods (return mock data)
-    // ========================================================================
 
     void get_sensors(SensorsCallback on_success, ErrorCallback on_error) override;
 
-    // ========================================================================
     // Shared State Methods
-    // ========================================================================
 
     /**
      * @brief Set shared mock state for coordination with MoonrakerClientMock
@@ -856,9 +834,7 @@ class MoonrakerAPIMock : public MoonrakerAPI {
      */
     std::vector<std::string> get_available_objects_from_mock() const;
 
-    // ========================================================================
     // Advanced Mock Access
-    // ========================================================================
 
     /**
      * @brief Get the Advanced mock sub-API for mock-specific helpers
@@ -869,9 +845,7 @@ class MoonrakerAPIMock : public MoonrakerAPI {
      */
     MoonrakerAdvancedAPIMock& advanced_mock();
 
-    // ========================================================================
     // File Transfer Mock Access
-    // ========================================================================
 
     /**
      * @brief Get the File Transfer mock sub-API for mock-specific access
@@ -925,9 +899,7 @@ class MoonrakerAPIMock : public MoonrakerAPI {
      */
     MoonrakerTimelapseAPIMock& timelapse_mock();
 
-    // ========================================================================
     // REST Mock Access
-    // ========================================================================
 
     /**
      * @brief Get the REST mock sub-API for mock-specific helpers

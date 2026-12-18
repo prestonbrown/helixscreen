@@ -17,15 +17,11 @@
 
 #include <lvgl.h>
 
-// =============================================================================
 // Static Members
-// =============================================================================
 
 bool CrashReportModal::callbacks_registered_ = false;
 
-// =============================================================================
 // Constructor / Destructor
-// =============================================================================
 
 CrashReportModal::CrashReportModal(CrashReporter& reporter) : reporter_(reporter) {
     spdlog::debug("[CrashReportModal] Constructed");
@@ -36,9 +32,7 @@ CrashReportModal::~CrashReportModal() {
     spdlog::trace("[CrashReportModal] Destroyed");
 }
 
-// =============================================================================
 // Public API
-// =============================================================================
 
 void CrashReportModal::set_report(const CrashReporter::CrashReport& report) {
     report_ = report;
@@ -81,9 +75,7 @@ bool CrashReportModal::show_owned(CrashReporter& reporter,
     return true;
 }
 
-// =============================================================================
 // Lifecycle Hooks
-// =============================================================================
 
 void CrashReportModal::on_show() {
     spdlog::debug("[CrashReportModal] on_show");
@@ -111,9 +103,7 @@ void CrashReportModal::on_hide() {
     // entry goes (#1382).
 }
 
-// =============================================================================
 // Subject Management
-// =============================================================================
 
 void CrashReportModal::init_subjects() {
     if (subjects_initialized_) {
@@ -141,9 +131,7 @@ void CrashReportModal::deinit_subjects() {
     subjects_initialized_ = false;
 }
 
-// =============================================================================
 // Callback Registration
-// =============================================================================
 
 void CrashReportModal::register_callbacks() {
     if (callbacks_registered_) {
@@ -156,9 +144,7 @@ void CrashReportModal::register_callbacks() {
     callbacks_registered_ = true;
 }
 
-// =============================================================================
 // Static Event Callbacks
-// =============================================================================
 
 void CrashReportModal::on_send_cb(lv_event_t* e) {
     if (auto* self = Modal::from_event<CrashReportModal>(e)) {
@@ -172,9 +158,7 @@ void CrashReportModal::on_dismiss_cb(lv_event_t* e) {
     }
 }
 
-// =============================================================================
 // Instance Event Handlers
-// =============================================================================
 
 void CrashReportModal::handle_send() {
     spdlog::info("[CrashReportModal] User clicked Send Report");
@@ -190,9 +174,7 @@ void CrashReportModal::handle_dismiss() {
     hide();
 }
 
-// =============================================================================
 // Delivery Logic
-// =============================================================================
 
 void CrashReportModal::attempt_delivery() {
     if (sending_) {

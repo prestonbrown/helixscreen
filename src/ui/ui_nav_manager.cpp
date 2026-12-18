@@ -59,9 +59,7 @@ using helix::nav::NavTransitionScrim;
 using helix::nav::reset_overlay_transform;
 using helix::nav::SwitchTrace;
 
-// ============================================================================
 // SINGLETON INSTANCE
-// ============================================================================
 
 // Flag set by NavigationManager destructor to detect static destruction.
 // Using namespace-scope static ensures it's initialized before main() and
@@ -114,9 +112,7 @@ bool NavigationManager::is_destroyed() {
     return g_nav_manager_destroyed;
 }
 
-// ============================================================================
 // HELPER METHODS
-// ============================================================================
 
 const char* NavigationManager::panel_id_to_name(PanelId id) {
     static const char* names[] = {"home_panel",     "print_select_panel", "controls_panel",
@@ -287,9 +283,7 @@ void NavigationManager::activate_restored_target() {
     }
 }
 
-// ============================================================================
 // OBSERVER HANDLERS (used by factory-created observers)
-// ============================================================================
 
 void NavigationManager::handle_active_panel_change(int32_t new_active_panel) {
 #if defined(HELIX_PLATFORM_ESP32)
@@ -369,9 +363,7 @@ void NavigationManager::handle_klippy_state_change(int state) {
     previous_klippy_state_ = state;
 }
 
-// ============================================================================
 // EVENT CALLBACKS
-// ============================================================================
 
 void NavigationManager::backdrop_click_event_cb(lv_event_t* e) {
     lv_obj_t* target = static_cast<lv_obj_t*>(lv_event_get_target(e));
@@ -621,9 +613,7 @@ void NavigationManager::switch_to_panel_impl(int panel_id) {
     SoundManager::instance().play("nav_forward");
 }
 
-// ============================================================================
 // NAVIGATION MANAGER IMPLEMENTATION
-// ============================================================================
 
 void NavigationManager::init() {
     if (subjects_initialized_) {
@@ -2003,9 +1993,7 @@ void NavigationManager::deinit_subjects() {
     spdlog::trace("[NavigationManager] Subjects deinitialized");
 }
 
-// ============================================================================
 // helix::nav FORWARDS
-// ============================================================================
 
 namespace helix::nav {
 

@@ -66,7 +66,7 @@ bool allowed(std::string_view key, std::string_view extra) {
     });
 }
 
-// --- _START_PRINT_VARS (K2 Kalico and hand-made copies) ---------------------
+// _START_PRINT_VARS (K2 Kalico and hand-made copies)
 //
 // The start macro reads `printer["gcode_macro _START_PRINT_VARS"]
 // .get("offset_" + MATERIAL|lower, ...offset_default)` and applies it with an
@@ -126,7 +126,7 @@ std::optional<WritePlan> vars_write(const Table& table, const std::string& key, 
     return plan;
 }
 
-// --- HelixScreen's macro -----------------------------------------------------
+// HelixScreen's macro
 //
 // HELIX_MATERIAL_OFFSET (assets/config/helix_macros.cfg) reads
 // helix_zoffset_<key> from [save_variables], else helix_zoffset_default, and
@@ -220,7 +220,7 @@ std::optional<WritePlan> helix_write(const Table&, const std::string& key, int m
     return plan;
 }
 
-// --- The table ---------------------------------------------------------------
+// The table
 
 struct Provider {
     const char* name;

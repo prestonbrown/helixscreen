@@ -107,7 +107,7 @@ class ColorPickerView {
     /// Re-read the strip's colors (a Custom strip whose source changed).
     void refresh_strip();
 
-    // --- Interactions, called by the XML callbacks; public so tests can drive them.
+    // Interactions, called by the XML callbacks; public so tests can drive them.
     void pick_cell(int index);
     void pick_chip(int index);
     void hold_chip(int index);

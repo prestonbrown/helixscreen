@@ -156,7 +156,7 @@ LabelBitmap LabelRenderer::render(const SpoolInfo& spool, LabelPreset preset,
 
     const std::string id_text = spool_id_text(spool);
 
-    // --- MINIMAL: QR plus the spool number, nothing else ---
+    // MINIMAL: QR plus the spool number, nothing else
     if (preset == LabelPreset::MINIMAL) {
         // No extra margin for die-cut labels (QR spec includes its own quiet zone).
         // Use small margin for continuous tape to avoid printing to the edge.
@@ -189,7 +189,7 @@ LabelBitmap LabelRenderer::render(const SpoolInfo& spool, LabelPreset preset,
     // specific string on the record and what a user scans the label for.
     std::string color = helix::text_io::to_upper(spool.filament_name);
 
-    // --- NARROW labels (< 150px wide): render landscape, rotate 90° CW ---
+    // NARROW labels (< 150px wide): render landscape, rotate 90° CW
     // Narrow labels like Niimbot D110 (96px wide × 307px tall) have the
     // printhead along the short edge. Render content in landscape orientation
     // (height_px wide × width_px tall) with QR left + text right, then rotate
@@ -266,7 +266,7 @@ LabelBitmap LabelRenderer::render(const SpoolInfo& spool, LabelPreset preset,
         return label.rotate_90_cw();
     }
 
-    // --- STANDARD / COMPACT: QR left, text right (wide labels) ---
+    // STANDARD / COMPACT: QR left, text right (wide labels)
     // Narrow labels (≤62mm tape, ≤500px) get tighter margins and a smaller
     // QR to maximize text area — applies to both die-cut AND narrow continuous
     // tape (29mm/38mm Brother QL), where horizontal width is the tight axis.

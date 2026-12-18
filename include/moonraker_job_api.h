@@ -81,9 +81,7 @@ class MoonrakerJobAPI : public helix::IJobAPI {
                              const helix::PrinterState* state = nullptr);
     virtual ~MoonrakerJobAPI() = default;
 
-    // ========================================================================
     // Job Control Operations
-    // ========================================================================
 
     /**
      * @brief Start printing a file

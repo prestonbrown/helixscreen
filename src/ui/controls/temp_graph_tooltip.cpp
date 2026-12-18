@@ -275,7 +275,7 @@ void temp_graph_tooltip_draw_cb(lv_event_t* e) {
                  helix::units::to_display_temp(pin->deci_target / 10.0));
     }
 
-    // ---- measure ----
+    // measure
     const lv_font_t* font = theme_manager_get_font("font_xs");
     const int32_t font_h = theme_manager_get_font_height(font);
     const int32_t pad = theme_manager_get_spacing("space_xs");
@@ -293,7 +293,7 @@ void temp_graph_tooltip_draw_cb(lv_event_t* e) {
 
     const lv_area_t box = temp_graph_tooltip_box_area(geo, px, py, box_w, box_h);
 
-    // ---- marker dot on the sampled point ----
+    // marker dot on the sampled point
     lv_draw_rect_dsc_t dot;
     lv_draw_rect_dsc_init(&dot);
     dot.bg_color = meta->color;
@@ -306,7 +306,7 @@ void temp_graph_tooltip_draw_cb(lv_event_t* e) {
     lv_area_t dot_area = {px - kDotR, py - kDotR, px + kDotR, py + kDotR};
     lv_draw_rect(layer, &dot, &dot_area);
 
-    // ---- tail, only when the clamped box still spans the point ----
+    // tail, only when the clamped box still spans the point
     const lv_color_t box_bg = theme_manager_get_color("card_bg");
     constexpr int32_t kTailW = 6;
     const bool box_above = box.y2 <= py;
@@ -326,7 +326,7 @@ void temp_graph_tooltip_draw_cb(lv_event_t* e) {
         lv_draw_triangle(layer, &tail);
     }
 
-    // ---- box ----
+    // box
     lv_draw_rect_dsc_t r;
     lv_draw_rect_dsc_init(&r);
     r.bg_color = box_bg;
@@ -337,7 +337,7 @@ void temp_graph_tooltip_draw_cb(lv_event_t* e) {
     r.border_opa = LV_OPA_COVER;
     lv_draw_rect(layer, &r, &box);
 
-    // ---- text ----
+    // text
     lv_draw_label_dsc_t ld;
     lv_draw_label_dsc_init(&ld);
     ld.font = font;

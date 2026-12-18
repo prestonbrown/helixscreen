@@ -55,9 +55,7 @@ using namespace helix::gcode_viewer;
 #include <thread>
 #include <unordered_set>
 
-// ==============================================
 // Rendering Pause Control
-// ==============================================
 
 void helix::ui::gcode_viewer_set_paused(lv_obj_t* obj, bool paused) {
     gcode_viewer_state_t* st = get_state(obj);
@@ -111,9 +109,7 @@ void helix::ui::gcode_viewer_force_redraw(lv_obj_t* obj) {
     spdlog::debug("[GCode Viewer] force_redraw issued");
 }
 
-// ==============================================
 // Render Mode Control
-// ==============================================
 
 void helix::ui::gcode_viewer_set_render_mode(lv_obj_t* obj, GcodeViewerRenderMode mode) {
     gcode_viewer_state_t* st = get_state(obj);
@@ -161,9 +157,7 @@ void helix::ui::gcode_viewer_disable_streaming(lv_obj_t* obj) {
     }
 }
 
-// ==============================================
 // Camera Controls
-// ==============================================
 
 void helix::ui::gcode_viewer_reset_camera(lv_obj_t* obj) {
     gcode_viewer_state_t* st = get_state(obj);
@@ -180,9 +174,7 @@ void helix::ui::gcode_viewer_reset_camera(lv_obj_t* obj) {
     lv_obj_invalidate(obj);
 }
 
-// ==============================================
 // Rendering Options
-// ==============================================
 
 void helix::ui::gcode_viewer_set_highlighted_objects(
     lv_obj_t* obj, const std::unordered_set<std::string>& object_names) {
@@ -263,9 +255,7 @@ void helix::ui::gcode_viewer_set_object_long_press_callback(
     spdlog::debug("[GCode Viewer] Long-press callback {}", callback ? "registered" : "cleared");
 }
 
-// ==============================================
 // Color & Rendering Control
-// ==============================================
 
 void helix::ui::gcode_viewer_set_tool_colors(lv_obj_t* obj, const std::vector<uint32_t>& colors) {
     gcode_viewer_state_t* st = get_state(obj);
@@ -335,9 +325,7 @@ bool helix::ui::gcode_viewer_apply_ams_tool_colors(lv_obj_t* obj) {
     return true;
 }
 
-// ==============================================
 // Print Progress / Ghost Layer Visualization
-// ==============================================
 
 void helix::ui::gcode_viewer_set_print_progress(lv_obj_t* obj, int current_layer) {
     gcode_viewer_state_t* st = get_state(obj);
@@ -504,9 +492,7 @@ int helix::ui::gcode_viewer_get_max_layer(lv_obj_t* obj) {
 #endif
 }
 
-// ==============================================
 // Parsed Data Access
-// ==============================================
 
 const helix::gcode::ParsedGCodeFile* helix::ui::gcode_viewer_get_parsed_file(lv_obj_t* obj) {
     gcode_viewer_state_t* st = get_state(obj);
@@ -799,9 +785,7 @@ bool helix::ui::gcode_viewer_apply_pending_fallback(lv_obj_t* obj) {
 #endif
 }
 
-// ==============================================
 // Statistics
-// ==============================================
 
 const char* helix::ui::gcode_viewer_get_filename(lv_obj_t* obj) {
     gcode_viewer_state_t* st = get_state(obj);

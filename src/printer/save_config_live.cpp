@@ -36,7 +36,7 @@ bool only_options(const nlohmann::json& options, std::initializer_list<std::stri
     return true;
 }
 
-// --- Bed mesh profiles --------------------------------------------------------
+// Bed mesh profiles
 // bed_mesh.py ProfileManager.save_profile() copies the mesh into self.profiles
 // as it stages [bed_mesh <name>], and remove_profile() drops it from
 // self.profiles as it stages the removal (null). BED_MESH_CALIBRATE calls
@@ -47,7 +47,7 @@ bool bed_mesh_profile_live(std::string_view section, const nlohmann::json& optio
     return starts_with(section, "bed_mesh ") && (options.is_null() || options.is_object());
 }
 
-// --- Heater PID ---------------------------------------------------------------
+// Heater PID
 // pid_calibrate.py PIDCalibrate.cmd_PID_CALIBRATE switches the heater to the
 // tuned control (set_control(heater.lookup_control(profile, True))) and then
 // heaters.py ProfileManager.save_profile() stages the ACTIVE control's values
@@ -81,7 +81,7 @@ bool heater_pid_live(std::string_view section, const nlohmann::json& options,
             one_of(control->get<std::string>(), {"pid", "pid_v", "dual_loop_pid", "watermark"}));
 }
 
-// --- Input shaper -------------------------------------------------------------
+// Input shaper
 // resonance_tester.py ResonanceTester.cmd_SHAPER_CALIBRATE calls
 // shaper_calibrate.py ShaperCalibrate.apply_params() (SET_INPUT_SHAPER) before
 // save_params() stages [input_shaper] shaper_type_<axis>/shaper_freq_<axis>,
@@ -97,7 +97,7 @@ bool input_shaper_live(std::string_view section, const nlohmann::json& options,
     return std::find(objects.begin(), objects.end(), "input_shaper") != objects.end();
 }
 
-// --- Tool offsets (klipper-toolchanger) ---------------------------------------
+// Tool offsets (klipper-toolchanger)
 // klipper/extras/tool.py Tool.set_parameter() applies gcode_{x,y,z}_offset to
 // the tool object (_apply_param) when SET_TOOL_PARAMETER runs;
 // SAVE_TOOL_PARAMETER's save_parameter() only stages that same value into

@@ -39,9 +39,7 @@ class PrinterState;
 
 namespace helix::ui {
 
-// ============================================================================
 // Live-state half of the decision
-// ============================================================================
 //
 // filament_op_dispatch.h states the tier rules over plain values, so they stay
 // testable with no printer and no display. Getting from a live AmsBackend and
@@ -155,9 +153,7 @@ struct OpNozzle {
  */
 [[nodiscard]] bool load_is_by_hand(AmsBackend* backend, int slot, PrinterState& state);
 
-// ============================================================================
 // Preheat
-// ============================================================================
 
 /**
  * @brief Why heating the hotend ourselves before a filament op would be redundant.
@@ -193,9 +189,7 @@ enum class PreheatSkip {
 /// Short name for @p reason, for log lines. Never null.
 [[nodiscard]] const char* preheat_skip_name(PreheatSkip reason);
 
-// ============================================================================
 // Homing
-// ============================================================================
 
 /**
  * @brief The homing decision, from facts already gathered.
@@ -235,9 +229,7 @@ enum class PreheatSkip {
 [[nodiscard]] bool needs_prerequisite_home(const FilamentOpPlan& plan, StandardMacroSlot slot,
                                            AmsBackend* backend, bool toolhead_homed);
 
-// ============================================================================
 // The surface half of a dispatch
-// ============================================================================
 
 /**
  * @brief What one surface does around a filament op, so every surface can share

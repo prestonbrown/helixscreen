@@ -196,9 +196,7 @@ constexpr bool http_poll_ams_backends_supported() {
 #endif
 } // namespace
 
-// ============================================================================
 // Endless Spool - shared validation, reset loop and eligibility rule
-// ============================================================================
 
 namespace {
 
@@ -330,9 +328,7 @@ AmsError AmsBackend::reset_endless_spool() {
 }
 
 #if HELIX_HAS_TOOL_MAP_EDITOR
-// ============================================================================
 // Whole-map editing
-// ============================================================================
 
 bool AmsBackend::tool_map_tools_editable() const {
     if (!owns_tool_mapping_table()) {
@@ -872,9 +868,7 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
                       "current_tool will stay at default (not simulator-driven)");
     }
 
-    // ========================================================================
     // HELIX_MOCK_AMS — topology/type selection
-    // ========================================================================
     if (!ams_type.empty()) {
         // A Happy Hare unit reaches here only on a persona that publishes no `mmu`.
         if (const helix::mock::HappyHareMockUnit* unit =
@@ -887,9 +881,7 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
         }
     }
 
-    // ========================================================================
     // HELIX_MOCK_REMAP_READY — declared remap route, not usable yet
-    // ========================================================================
     // The AD5X-IFS-before-`_IFS_VARS` shape: RemapStrategy::Native declared,
     // remap_ready() false, so every "can this printer remap" gate answers no.
     // It is the state all three readiness-gated UI surfaces act on (the
@@ -905,20 +897,16 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
         }
     }
 
-    // ========================================================================
     // HELIX_MOCK_REMAP — seed per-tool→slot mapping (test-only)
     // CSV of "tool:slot" pairs, e.g. "0:3,2:1". Sets each named slot's
     // firmware tool mapping so FilamentMapper::compute_defaults() resolves the
     // tool to that slot — lets the two-tone swatch show a non-identity remap.
-    // ========================================================================
     if (const char* remap_env = std::getenv("HELIX_MOCK_REMAP")) {
         mock->apply_remap_overrides(remap_env);
         spdlog::info("[AMS Backend] Mock remap overrides applied: '{}'", remap_env);
     }
 
-    // ========================================================================
     // HELIX_MOCK_AMS_STATE — visual scenario
-    // ========================================================================
     const char* mock_state_env = std::getenv("HELIX_MOCK_AMS_STATE");
     std::string state_scenario;
 
@@ -934,9 +922,7 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
         spdlog::info("[AMS Backend] Mock state scenario: {}", state_scenario);
     }
 
-    // ========================================================================
     // Orthogonal features (kept separate)
-    // ========================================================================
 
     // Enable mock dryer by default (disable with HELIX_MOCK_DRYER=0)
     const char* dryer_env = std::getenv("HELIX_MOCK_DRYER");
@@ -1052,9 +1038,7 @@ static std::unique_ptr<AmsBackend> try_create_mock(IMoonrakerClient* mock_client
 }
 #endif
 
-// ============================================================================
 // One row per backend
-// ============================================================================
 
 namespace {
 
@@ -1249,9 +1233,7 @@ std::unique_ptr<AmsBackend> AmsBackend::create(AmsType detected_type, IMoonraker
     return row.construct(api, client, hw);
 }
 
-// ============================================================================
 // Routing provenance
-// ============================================================================
 
 AmsError AmsBackend::set_tool_mapping(int tool_number, int slot_index) {
     AmsError result = set_tool_mapping_impl(tool_number, slot_index);

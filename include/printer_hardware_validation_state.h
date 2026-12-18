@@ -51,9 +51,7 @@ class PrinterHardwareValidationState {
         hardware_validation_result_ = HardwareValidationResult{};
     }
 
-    // ========================================================================
     // Setters
-    // ========================================================================
 
     /**
      * @brief Set hardware validation result and update all subjects
@@ -68,9 +66,7 @@ class PrinterHardwareValidationState {
     /// Re-format the status texts in the current language.
     void refresh_texts();
 
-    // ========================================================================
     // Subject accessors
-    // ========================================================================
 
     /**
      * @brief Get the headline badge level subject for UI binding
@@ -123,9 +119,7 @@ class PrinterHardwareValidationState {
         return &hardware_issues_label_;
     }
 
-    // ========================================================================
     // Query methods
-    // ========================================================================
 
     /**
      * @brief Check if hardware validation has any issues

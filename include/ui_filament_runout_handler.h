@@ -120,7 +120,7 @@ class FilamentRunoutHandler {
     }
 
     //
-    // === Testing API ===
+    // Testing API
     //
 
     /**
@@ -146,14 +146,14 @@ class FilamentRunoutHandler {
     bool backend_runout_fault_overdue();
 
     //
-    // === Dependencies ===
+    // Dependencies
     //
 
     IMoonrakerAPI* api_;
     WakeFn wake_;
 
     //
-    // === State ===
+    // State
     //
 
     /// Runout guidance modal (RAII - auto-hides when destroyed)
@@ -240,7 +240,7 @@ class FilamentRunoutHandler {
     helix::AsyncLifetimeGuard lifetime_;
 
     //
-    // === Internal Methods ===
+    // Internal Methods
     //
 
     /**

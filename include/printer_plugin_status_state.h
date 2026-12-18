@@ -110,9 +110,7 @@ class PrinterPluginStatusState {
      */
     void deinit_subjects();
 
-    // ========================================================================
     // Setters
-    // ========================================================================
 
     /**
      * @brief Set helix plugin installed status
@@ -217,9 +215,7 @@ class PrinterPluginStatusState {
      */
     void set_helix_macros_restart_pending(bool pending);
 
-    // ========================================================================
     // Subject accessors
-    // ========================================================================
 
     /// -1 unknown, else a kHelixPlugin* value (0 absent, 1 installed and enabled)
     lv_subject_t* get_helix_plugin_installed_subject() {
@@ -304,9 +300,7 @@ class PrinterPluginStatusState {
         return &plr_saving_enabled_;
     }
 
-    // ========================================================================
     // Query methods
-    // ========================================================================
 
     /**
      * @brief Plugin presence as published, without collapsing the unknown
