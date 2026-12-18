@@ -675,6 +675,33 @@ TEST_CASE("for_each_element visits an array in order and skips objects", "[json_
     CHECK(calls == 0);
 }
 
+TEST_CASE("for_each_member on a mutable object changes each value in place",
+          "[json_utils][for_each]") {
+    json obj = {{"a", 1}, {"b", {{"n", 2}}}};
+    std::string keys;
+    helix::json_util::for_each_member(obj, [&](const std::string& key, json& value) {
+        keys += key;
+        value = key + "!";
+    });
+    CHECK(keys == "ab");
+    CHECK(obj == json{{"a", "a!"}, {"b", "b!"}});
+
+    json not_object = json::array({1});
+    helix::json_util::for_each_member(not_object, [&](const std::string&, json& v) { v = 0; });
+    CHECK(not_object == json::array({1}));
+}
+
+TEST_CASE("for_each_element on a mutable array changes each element in place",
+          "[json_utils][for_each]") {
+    json arr = json::array({1, "x", nullptr});
+    helix::json_util::for_each_element(arr, [](json& e) { e = json::array({e}); });
+    CHECK(arr == json::array({json::array({1}), json::array({"x"}), json::array({nullptr})}));
+
+    json not_array = {{"a", 1}};
+    helix::json_util::for_each_element(not_array, [](json& e) { e = 0; });
+    CHECK(not_array == json{{"a", 1}});
+}
+
 TEST_CASE("null_object builds the object a brace-init list of nulls builds",
           "[json_utils][null_object]") {
     const json built =
