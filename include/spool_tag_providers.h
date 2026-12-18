@@ -218,8 +218,9 @@ struct PickPlan {
 /// Spoolman id is the source's lookup, not a field the slot shows.
 [[nodiscard]] ams::TagReading tag_reading_from(const Scan& scan);
 
-/// @p text as kept from a tag: empty unless valid UTF-8, control characters dropped, cut
-/// to kMaxTextBytes at a character boundary.
+/// @p text as kept from a tag: cut to kMaxTextBytes at a character boundary, control
+/// characters dropped, and empty when that kept part holds an ill-formed UTF-8 sequence
+/// (bytes past the cut are not read).
 [[nodiscard]] std::string clean_text(std::string_view text);
 
 /// 0xRRGGBB for exactly six hex digits, else nullopt.
