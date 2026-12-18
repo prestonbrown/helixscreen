@@ -435,12 +435,12 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     lv_obj_t* step = lv_obj_find_by_name(overlay.get_panel(), "btn_pa_plus_1");
     REQUIRE(owner != nullptr);
     REQUIRE(step != nullptr);
-    CHECK_FALSE(lv_obj_has_flag(owner, LV_OBJ_FLAG_HIDDEN));
+    CHECK_FALSE(lv_obj_is_hidden(owner));
     CHECK(lv_obj_has_state(step, LV_STATE_DISABLED));
 
     tags.update_from_status({{"lanetag_klipper", {{"pa_override", false}}}});
     helix::ui::UpdateQueue::instance().drain();
-    const bool owner_hidden = lv_obj_has_flag(owner, LV_OBJ_FLAG_HIDDEN);
+    const bool owner_hidden = lv_obj_is_hidden(owner);
     const bool step_disabled = lv_obj_has_state(step, LV_STATE_DISABLED);
     tags.detach();
     helix::ui::UpdateQueue::instance().drain();
