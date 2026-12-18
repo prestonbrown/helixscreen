@@ -294,8 +294,12 @@ bool run_portal(const std::function<void(const PortalStatus&)>& show, int timeou
     } else {
         ESP_LOGE(kTag, "httpd_start failed");
     }
-    if (!esp::portal::put_ap_at(s_ap_netif, esp::portal::kSetupIpHostOrder)) {
-        ESP_LOGW(kTag, "the access point keeps its default address");
+    const esp::portal::ApAddress where =
+        esp::portal::put_ap_at(s_ap_netif, esp::portal::kSetupIpHostOrder);
+    if (where == esp::portal::ApAddress::Moved) {
+        ESP_LOGI(kTag, "access point %s", esp::portal::ap_address_name(where));
+    } else {
+        ESP_LOGW(kTag, "access point %s", esp::portal::ap_address_name(where));
     }
     esp_netif_ip_info_t ip = {};
     esp_netif_get_ip_info(s_ap_netif, &ip);
