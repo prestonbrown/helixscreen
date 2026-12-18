@@ -3766,14 +3766,10 @@ translations:
   Nozzle changed: "ノズルを変更しました"
   Nozzle clean complete: ノズル清掃完了
   Nozzle clog detected: ノズルの詰まりを検出しました
-  Nozzle diameter: "ノズル径"
   Nozzle did not reach {} — {} canceled: ノズルが{}に達しませんでした — {}を中止しました
-  Nozzle flow: "ノズルフロー"
   "Nozzle heater tuned": "ノズルヒーターを調整しました"
   Nozzle interval: 'ノズルの間隔'
   Nozzle min cannot exceed max: ノズル温度の最小値は最大値を超えられません
-  'Nozzle not changed: the printer did not confirm it': "ノズルは変更されていません: プリンターが確認しませんでした"
-  'Nozzle not changed: {}': "ノズルは変更されていません: {}"
   Nozzle not reported: 'ノズルが報告されていません'
   Nozzle offset calibration: ノズルオフセット キャリブレーション
   Nozzle offset calibration complete: ノズルオフセットのキャリブレーションが完了しました
@@ -3782,7 +3778,6 @@ translations:
   Nozzle offset calibration started...: ノズルオフセットのキャリブレーションを開始しました...
   Nozzle offset calibration timed out: ノズルオフセットのキャリブレーションがタイムアウトしました
   Nozzle size: "ノズルサイズ"
-  Nozzle size and flow type per head: "ツールヘッドごとのノズルサイズとフロータイプ"
   Nozzle target set to {}: ノズル目標温度を {} に設定しました
   Nozzle temp must be %d-%s: ノズル温度は %d〜%s にしてください
   Nozzle tip to block top: 'ノズル先端からヒーターブロック上面まで'

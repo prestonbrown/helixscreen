@@ -16,7 +16,6 @@
 #include "lane_observation.h"
 #include "snapmaker_channel_state.h"
 #include "snapmaker_feed_mode.h"
-#include "snapmaker_nozzle_properties.h"
 #include "snapmaker_print_preferences.h"
 #include "snapmaker_status_parse.h"
 
@@ -642,9 +641,6 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     runout_other_head_facts(int runout_head) const override;
 
     /// The Print Behavior section shown on the AMS device-operations
-    /// overlay, and the Toolhead section with each head's nozzle. Each is
-    /// absent until the firmware has reported what it shows, so the overlay
-    /// never offers a setting whose state it does not know.
     [[nodiscard]] std::vector<helix::printer::DeviceSection> get_device_sections() const override;
 
     /// One DeviceAction per reported preference: toggles, a sensitivity
@@ -1512,7 +1508,6 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
 
     /// Main thread: hands @p error to @p on_done, or shows it when there is none,
     /// then re-announces the backend's state, so a row showing the refused pick
-    /// goes back to the reported value.
     void nozzle_change_failed(const AmsError& error, const DeviceActionDone& on_done);
 
     /// Apply this frame's print_stats.state; a print that ends forgets the
