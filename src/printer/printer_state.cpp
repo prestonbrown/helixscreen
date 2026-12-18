@@ -54,6 +54,7 @@
 #include "runtime_config.h"
 #include "settings_manager.h"
 #include "state/subject_macros.h"
+#include "stepper_resonance_calibration.h"
 #include "system/crash_handler.h"
 #include "timelapse_state.h"
 #include "unit_conversions.h"
@@ -469,6 +470,8 @@ void PrinterState::update_from_status(const json& state, double eventtime,
     if (auto fitted = helix::enclosure_top::fitted_from_status(discovery(), state)) {
         capabilities_state().set_enclosure_top_fitted(*fitted);
     }
+    const auto motor_comp = helix::stepper_resonance_cal::report_from_status(discovery(), state);
+    capabilities_state().set_motor_compensation(motor_comp.saved_on, motor_comp.calibrated);
     chamber_air_state_.apply(helix::chamber_air::read_status(discovery(), state));
 
     // Delegate print updates to print state component, stamping the frame that

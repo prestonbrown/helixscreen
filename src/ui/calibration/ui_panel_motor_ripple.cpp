@@ -18,6 +18,7 @@
 #include "motor_ripple_store.h"
 #include "motor_ripple_view.h"
 #include "platform_capabilities.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -45,6 +46,13 @@ namespace ripple = calibration::ripple;
 using json = nlohmann::json;
 
 namespace {
+
+/// The printer's motor compensation toggle as of its last status report.
+stepper_resonance_cal::CompensationToggle current_compensation_toggle(const PrinterDiscovery& hw) {
+    const auto& caps = get_printer_state().capabilities_state();
+    return stepper_resonance_cal::compensation_toggle(
+        hw, {caps.motor_compensation_on(), caps.motor_compensation_calibrated()});
+}
 
 constexpr const char* kSeriesTokens[3] = {"info", "warning", "success"};
 constexpr size_t kChartPoints = 151; ///< 2 mm/s apart over 0-300 mm/s
@@ -151,7 +159,7 @@ void MotorRipplePanel::before_show() {
         return;
     }
     const auto& hw = api->hardware();
-    const auto toggle = stepper_resonance_cal::compensation_toggle(hw);
+    const auto toggle = current_compensation_toggle(hw);
     compare_mode_ = toggle.present();
     lv_subject_set_int(&compare_, compare_mode_ ? 1 : 0);
     const auto kin = ripple::ripple_kinematics(hw.kinematics());
@@ -289,7 +297,7 @@ void MotorRipplePanel::begin_with_facts(const calibration::LiveSweepFacts& facts
     ripple::MotorRippleRunner::Request req;
     req.mode = compare_mode_ ? ripple::MotorRippleRunner::Mode::CompensationCompare
                              : ripple::MotorRippleRunner::Mode::Sweep;
-    req.toggle = stepper_resonance_cal::compensation_toggle(hw);
+    req.toggle = current_compensation_toggle(hw);
     req.klippy_socket = facts.socket_path;
     // A print started from another client between two steps owns the printer.
     req.motion_blocked = []() {
@@ -471,7 +479,7 @@ void MotorRipplePanel::on_done(const ripple::SweepResult& result) {
     }
     set_text(summary_text_, summary);
     IMoonrakerAPI* api = get_moonraker_api();
-    const auto toggle = api ? stepper_resonance_cal::compensation_toggle(api->hardware())
+    const auto toggle = api ? current_compensation_toggle(api->hardware())
                             : stepper_resonance_cal::CompensationToggle{};
     set_text(reduction_text_,
              result.compensated_sweeps.empty()

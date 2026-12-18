@@ -754,6 +754,11 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     status_obj["purifier"] = purifier;
                 }
             }
+            if (objects.contains("stepper_resonance_calibrate")) {
+                if (auto ps = self->impl().phase_stepping_status(); !ps.empty()) {
+                    status_obj["stepper_resonance_calibrate"] = ps;
+                }
+            }
             for (auto it = objects.begin(); it != objects.end(); ++it) {
                 if (it.key() != "pin_watch" && it.key().rfind("pin_watch ", 0) != 0) {
                     continue;
@@ -1149,6 +1154,11 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (objects.contains("purifier")) {
                 if (auto purifier = self->impl().purifier_status(); !purifier.empty()) {
                     status_obj["purifier"] = purifier;
+                }
+            }
+            if (objects.contains("stepper_resonance_calibrate")) {
+                if (auto ps = self->impl().phase_stepping_status(); !ps.empty()) {
+                    status_obj["stepper_resonance_calibrate"] = ps;
                 }
             }
             for (auto it = objects.begin(); it != objects.end(); ++it) {

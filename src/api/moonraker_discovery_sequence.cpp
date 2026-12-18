@@ -61,6 +61,7 @@
 #include "sensor_state.h"
 #include "signal_macro_names.h"
 #include "standalone_dryer_providers.h"
+#include "stepper_resonance_calibration.h"
 #include "system/platform_tls.h"
 #include "tool_offsets.h"
 #include "toolchanger_addon.h"
@@ -1660,6 +1661,8 @@ const SubscriptionContributor kSubscriptionContributors[] = {
      }},
     // Tool-changer add-ons (dock sensors, feeder).
     {"toolchanger_addon", &helix::toolchanger_addon::required_status_objects},
+    // Motor compensation's saved switch and whether a calibration backs it.
+    {"motor_compensation", &helix::stepper_resonance_cal::required_status_objects},
 };
 
 } // namespace

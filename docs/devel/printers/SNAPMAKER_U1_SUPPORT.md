@@ -418,6 +418,27 @@ Verified against two real slices: a single-color file with `enable_pressure_adva
 
 K is set through the extruder stepper directly, so no `SET_PRESSURE_ADVANCE` echo reaches the console. HelixScreen drives this from its Pressure Advance screen: its `SNAPMAKER_U1` provider row in `src/printer/pa_calibration.cpp` holds the command and patterns, and `src/printer/pa_calibration.cpp#procedure_for` turns it into a run.
 
+## Motor Vibration Compensation (phase stepping)
+
+Firmware 2.2.0 adds phase stepping: the MCU reshapes each XY motor's current waveform from
+correction tables, which removes the fine vertical lines motor ripple prints into walls
+(klippy/extras/phase_stepping*.py, src/stm32/phase_stepping/ in Snapmaker/u1-klipper). The
+stock screen calls it **Motor Vibration Compensation**.
+
+| Piece | What it is |
+|---|---|
+| `STEPPER_RESONANCE_FACTORY_CALIBRATE` | Native command (no macro). Sets main state 14 (`STEPPER_RESONANCE_CALIBRATE`) and action code 896, homes, mounts T0, sweeps both motors through T0's accelerometer, installs the tables and turns the saved switch on. About 8 minutes; no `SAVE_CONFIG` |
+| `stepper_resonance_calibrate` | Status object: `state` (idle, homing, calibrating, completed, failed), `error`, `auto_enable`, `calibration_valid` |
+| `PHASE_STEPPING_AUTO_ENABLE ENABLE=0/1` | The saved switch; the stock screen's on/off toggle |
+| `PHASE_STEPPING_ENABLE` / `_DISABLE` | Switches it until the next `G28`, which applies the saved switch again |
+
+HelixScreen runs the calibration from **Vertical Artifact Compensation**
+(`src/printer/stepper_resonance_calibration.cpp`, the `phase_stepping_calibrate` row) and
+compares off against on in the Vertical Artifact Check once `calibration_valid` is true
+(`../MOTOR_RIPPLE_CHECK.md`). The firmware lists two accelerometer chips per head
+(`lis2dw`, `sc7a20`), and only `lis2dw` is in HelixScreen's accelerometer table, so the
+check on an `sc7a20` head is unverified.
+
 ## Error codes
 
 The firmware reports every fault it raises through `exception_manager` as
