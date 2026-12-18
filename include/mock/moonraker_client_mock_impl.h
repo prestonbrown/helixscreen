@@ -13,6 +13,7 @@
 #include "async_lifetime_guard.h"
 #include "axis.h"
 #include "helix_shared_callback.h"
+#include "mock/lanetag_mock_producer.h"
 #include "mock_persona.h"
 #include "moonraker_client.h"
 #include "moonraker_client_mock.h"
@@ -2773,6 +2774,32 @@ class MoonrakerClientMock::Impl {
     FfVdsMode ff_vds_mode_ = FfVdsMode::Off;
     std::array<MockFfVdsChamber, 2> ff_vds_chambers_;
     nlohmann::json ff_vds_published_;
+
+  public:
+    /// lanetag-klipper's screen contract, selected by HELIX_MOCK_LANETAG: unset or 0 is
+    /// off (no `lanetag_klipper` object), 1 is on, "pa" also sets pressure advance itself,
+    /// "scan" starts with a tag waiting for a slot.
+    [[nodiscard]] bool lanetag_enabled() const {
+        return lanetag_on_;
+    }
+    /// The `lanetag_klipper` status object; empty when off.
+    nlohmann::json lanetag_status() const;
+    /// Moves the lanetag clock on by @p dt simulated seconds and publishes what changed.
+    void service_lanetag(double dt);
+    /// printer.lanetag_klipper.<endpoint>, publishing what it changed.
+    helix::mock::LanetagMockProducer::Reply call_lanetag(std::string_view endpoint,
+                                                         const nlohmann::json& params);
+
+  private:
+    void init_lanetag_from_env();
+    /// NFC_TEST_SCAN [UID=] [MATERIAL=] [COLOR=] [TITLE=] [SPOOL=]: a tag read.
+    GcodeResult gcode_lanetag(const std::string& gcode);
+    /// Sends the top-level keys of lanetag_status() that differ from the last push.
+    void publish_lanetag();
+    mutable std::mutex lanetag_mutex_;
+    bool lanetag_on_ = false;
+    helix::mock::LanetagMockProducer lanetag_;
+    nlohmann::json lanetag_published_;
 
   public:
     enum class MaterialZOffsetMock { None, StartPrintVars, HelixMacro };

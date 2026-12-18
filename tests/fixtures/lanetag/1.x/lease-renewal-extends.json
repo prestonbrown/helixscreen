@@ -1,0 +1,26 @@
+{
+  "contract": "1.0",
+  "case": "Renewing a lease before it lapses restarts it from the renewal",
+  "status": {
+    "lanetag_klipper": {"contract": "1.0", "pending": false, "screen": ""}
+  },
+  "calls": [
+    {
+      "method": "printer.lanetag_klipper.screen",
+      "params": {"client": "helixscreen-native", "lease": 90},
+      "result": {"screen": "helixscreen-native"}
+    },
+    {"advance": 60},
+    {
+      "method": "printer.lanetag_klipper.screen",
+      "params": {"client": "helixscreen-native", "lease": 90},
+      "result": {"screen": "helixscreen-native"}
+    },
+    {"advance": 89, "status": {"lanetag_klipper": {"screen": "helixscreen-native"}}},
+    {"advance": 1, "status": {"lanetag_klipper": {"screen": ""}}}
+  ],
+  "after": {
+    "lanetag_klipper": {"screen": ""}
+  },
+  "lane_data_written": false
+}

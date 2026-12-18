@@ -1490,6 +1490,27 @@ HELIX_MOCK_FF_VDS=1 ./build/bin/helix-screen --test
 HELIX_MOCK_AMS=none HELIX_MOCK_FF_VDS=1 ./build/bin/helix-screen --test
 ```
 
+### `HELIX_MOCK_LANETAG`
+
+lanetag-klipper's screen contract (contract 1.0): the `lanetag_klipper` status object, the
+`printer.lanetag_klipper.*` endpoints a screen calls (`screen`, `assign`, `consumed`, `cancel`,
+`rescan`, `prompt`, `create_spool`) and the per-client screen lease, on the simulation clock.
+It offers a pending scan to four slots, `lane1` to `lane4`.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `1` on; `pa` also publishes `pa_override: true`; `scan` starts with a tag waiting for a slot |
+| **Default** | Unset: no `lanetag_klipper` object, and the endpoints answer "Method not found" |
+| **File** | `src/mock/moonraker_client_mock_lanetag.cpp`, the producer in `src/mock/lanetag_mock_producer.cpp` |
+
+`NFC_TEST_SCAN [UID=] [MATERIAL=] [COLOR=] [TITLE=] [SPOOL=]` is a mock-only command that reads
+a tag (a generic PETG by default) and offers it. The contract vectors in
+`tests/fixtures/lanetag/1.x/` replay against the same producer.
+
+```bash
+HELIX_MOCK_LANETAG=scan ./build/bin/helix-screen --test
+```
+
 ### `HELIX_MOCK_DRYER`
 
 Enable filament dryer simulation in mock mode.

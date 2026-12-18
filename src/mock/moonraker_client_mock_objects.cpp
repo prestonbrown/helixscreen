@@ -747,6 +747,12 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     status_obj["ff_vds"] = vds;
                 }
             }
+            // lanetag-klipper (HELIX_MOCK_LANETAG).
+            if (objects.contains("lanetag_klipper")) {
+                if (auto tags = self->impl().lanetag_status(); !tags.empty()) {
+                    status_obj["lanetag_klipper"] = tags;
+                }
+            }
             // The U1 top module's purifier, which reports the top fitted.
             if (objects.contains("purifier")) {
                 if (auto purifier = self->impl().purifier_status(); !purifier.empty()) {
@@ -1149,6 +1155,12 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (objects.contains("ff_vds")) {
                 if (auto vds = self->impl().ff_vds_status(); !vds.empty()) {
                     status_obj["ff_vds"] = vds;
+                }
+            }
+            // lanetag-klipper (HELIX_MOCK_LANETAG).
+            if (objects.contains("lanetag_klipper")) {
+                if (auto tags = self->impl().lanetag_status(); !tags.empty()) {
+                    status_obj["lanetag_klipper"] = tags;
                 }
             }
             // The U1 top module's purifier, which reports the top fitted.

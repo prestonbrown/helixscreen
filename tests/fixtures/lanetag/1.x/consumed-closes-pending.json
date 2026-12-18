@@ -1,0 +1,30 @@
+{
+  "contract": "1.0",
+  "case": "A screen applies a pending scan to a lane itself and reports it consumed",
+  "status": {
+    "lanetag_klipper": {
+      "contract": "1.0",
+      "pending": true,
+      "screen": "helixscreen-native",
+      "choices": {
+        "hint": "",
+        "create_spool": false,
+        "slots": [
+          {"slot": 1, "lane": "lane1", "label": "Slot 1", "material": "PLA", "color": "FF0000", "loaded": true},
+          {"slot": 2, "lane": "lane2", "label": "Slot 2", "material": "", "color": "000000", "loaded": false}
+        ]
+      }
+    }
+  },
+  "calls": [
+    {
+      "method": "printer.lanetag_klipper.consumed",
+      "params": {"lane": "lane2", "uid": "04A1B2C3D4E5F6", "spool": {"tracker": "spoolman", "id": "12"}},
+      "result": {"uid": "04A1B2C3D4E5F6", "bind": true}
+    }
+  ],
+  "after": {
+    "lanetag_klipper": {"pending": false, "choices": null}
+  },
+  "lane_data_written": false
+}

@@ -217,6 +217,7 @@ void MoonrakerClientMock::Impl::init(PrinterType type, double speedup_factor) {
         purifier_.present = !(top && std::string(top) == "0");
     }
     init_ff_vds_from_env();
+    init_lanetag_from_env();
     init_phase_stepping();
     panda_breath_auto_ = helix::env_flag("HELIX_MOCK_PANDA_BREATH_AUTO");
     if (const char* chamber = std::getenv("HELIX_MOCK_CHAMBER_TARGET"); chamber && *chamber) {
@@ -288,6 +289,7 @@ void MoonrakerClientMock::Impl::init(PrinterType type, double speedup_factor) {
     mock_internal::register_server_handlers(method_handlers_);
     mock_internal::register_queue_handlers(method_handlers_);
     mock_internal::register_plr_handlers(method_handlers_);
+    mock_internal::register_lanetag_handlers(method_handlers_);
     spdlog::debug("[MoonrakerClientMock] Registered {} RPC method handlers",
                   method_handlers_.size());
 
