@@ -313,9 +313,7 @@ class PrinterDetector {
      */
     static int get_unknown_list_index();
 
-    // =========================================================================
     // Kinematics-Filtered List API
-    // =========================================================================
 
     /**
      * @brief Get list options filtered by kinematics type
@@ -531,9 +529,7 @@ class PrinterDetector {
      */
     static std::map<std::string, float> get_thermal_rates(const std::string& printer_name);
 
-    // =========================================================================
     // User Extensions API
-    // =========================================================================
 
     /**
      * @brief Load status for debugging and settings UI

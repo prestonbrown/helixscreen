@@ -59,9 +59,7 @@ void store_active_printer_address(const std::string& host, int port) {
 
 bool ChangeHostModal::callbacks_registered_ = false;
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 ChangeHostModal::ChangeHostModal() {
     spdlog::debug("[ChangeHostModal] Constructed");
@@ -72,9 +70,7 @@ ChangeHostModal::~ChangeHostModal() {
     spdlog::trace("[ChangeHostModal] Destroyed");
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void ChangeHostModal::set_completion_callback(CompletionCallback callback) {
     completion_callback_ = std::move(callback);
@@ -143,9 +139,7 @@ bool ChangeHostModal::show_modal(lv_obj_t* parent, AddCallback on_add) {
     return result;
 }
 
-// ============================================================================
 // Modal Hooks
-// ============================================================================
 
 void ChangeHostModal::on_show() {
     spdlog::debug("[ChangeHostModal] on_show");
@@ -166,9 +160,7 @@ void ChangeHostModal::on_hide() {
     spdlog::debug("[ChangeHostModal] on_hide");
 }
 
-// ============================================================================
 // Subject Management
-// ============================================================================
 
 void ChangeHostModal::init_subjects() {
     if (subjects_initialized_)
@@ -217,9 +209,7 @@ void ChangeHostModal::deinit_subjects() {
     spdlog::trace("[ChangeHostModal] Subjects deinitialized");
 }
 
-// ============================================================================
 // Event Handlers
-// ============================================================================
 
 void ChangeHostModal::handle_test_connection() {
     const char* ip = lv_subject_get_string(&host_ip_subject_);
@@ -395,9 +385,7 @@ void ChangeHostModal::handle_cancel() {
     }
 }
 
-// ============================================================================
 // Status Display
-// ============================================================================
 
 void ChangeHostModal::set_status(StatusKind kind, const char* text) {
     if (!subjects_initialized_) {
@@ -408,9 +396,7 @@ void ChangeHostModal::set_status(StatusKind kind, const char* text) {
     lv_subject_set_string(&status_text_subject_, text ? text : "");
 }
 
-// ============================================================================
 // Input Change Observer
-// ============================================================================
 
 // Synchronous, and on_hide() and the destructor drop the guards, so `self` is alive here.
 void ChangeHostModal::on_input_changed_cb(lv_observer_t* observer, lv_subject_t* subject) {
@@ -432,9 +418,7 @@ void ChangeHostModal::on_input_changed_cb(lv_observer_t* observer, lv_subject_t*
     }
 }
 
-// ============================================================================
 // Static Callback Registration
-// ============================================================================
 
 void ChangeHostModal::register_callbacks() {
     if (callbacks_registered_)
@@ -481,9 +465,7 @@ void ChangeHostModal::on_dropdown_closed_cb(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // Printer Discovery
-// ============================================================================
 
 void ChangeHostModal::start_discovery() {
     stop_discovery();
@@ -538,9 +520,7 @@ void ChangeHostModal::handle_printer_picked(lv_obj_t* dropdown) {
     port_origin_ = helix::PortOrigin::Discovered;
 }
 
-// ============================================================================
 // Free entry points
-// ============================================================================
 
 namespace helix::ui {
 
@@ -892,11 +872,9 @@ void route_connection_failed(const std::string& title, const std::string& messag
     present_connection_failed(title, message, moved);
 }
 
-// ----------------------------------------------------------------------------
 // Rediscovery: an mDNS browse for the printer at a new address. The firmware has no
 // mDNS (its MdnsDiscovery is inert) and no inet_pton, so there it is compiled out and
 // the prompt always shows the address it has.
-// ----------------------------------------------------------------------------
 
 } // namespace
 

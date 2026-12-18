@@ -116,9 +116,7 @@ class EthernetBackend : public helix::net::Ipv4Configurable {
   public:
     virtual ~EthernetBackend() = default;
 
-    // ========================================================================
     // Status Queries
-    // ========================================================================
 
     /**
      * @brief Check if any Ethernet interface exists
@@ -150,9 +148,7 @@ class EthernetBackend : public helix::net::Ipv4Configurable {
         return nullptr;
     }
 
-    // ========================================================================
     // Factory Methods
-    // ========================================================================
 
     /**
      * @brief Create appropriate backend for current platform

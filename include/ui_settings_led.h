@@ -95,7 +95,7 @@ class LedSettingsOverlay : public OverlayBase {
     ~LedSettingsOverlay() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     void init_subjects() override;
@@ -129,7 +129,7 @@ class LedSettingsOverlay : public OverlayBase {
     }
 
     //
-    // === Event Handlers (called by the XML callback lambdas) ===
+    // Event Handlers (called by the XML callback lambdas)
     //
 
     void handle_led_on_at_start_changed(bool enabled);
@@ -145,7 +145,7 @@ class LedSettingsOverlay : public OverlayBase {
 
   private:
     //
-    // === Internal Methods ===
+    // Internal Methods
     //
 
     void init_led_on_at_start_toggle();

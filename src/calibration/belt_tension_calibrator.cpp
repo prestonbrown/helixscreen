@@ -19,9 +19,7 @@
 
 namespace helix::calibration {
 
-// ============================================================================
 // Constructors / Destructor
-// ============================================================================
 
 BeltTensionCalibrator::BeltTensionCalibrator() : api_(nullptr) {
     spdlog::debug("[BeltTension] Created without API (test mode)");
@@ -35,9 +33,7 @@ BeltTensionCalibrator::~BeltTensionCalibrator() {
     cancel();
 }
 
-// ============================================================================
 // Path names
-// ============================================================================
 
 const char* BeltTensionCalibrator::axis_param(BeltPath p) {
     return p == BeltPath::PATH_A ? "1,-1" : "1,1";
@@ -47,9 +43,7 @@ const char* BeltTensionCalibrator::output_name(BeltPath p) {
     return p == BeltPath::PATH_A ? "helix_belt_a" : "helix_belt_b";
 }
 
-// ============================================================================
 // detect_hardware() — thin wrapper around API
-// ============================================================================
 
 void BeltTensionCalibrator::detect_hardware(BeltHardwareDetectCallback on_complete,
                                             BeltErrorCallback on_error) {
@@ -92,9 +86,7 @@ struct MotionEnd {
 
 } // namespace
 
-// ============================================================================
 // measure_path() — home, then sweep one belt diagonal
-// ============================================================================
 
 void BeltTensionCalibrator::measure_path(
     BeltPath path, std::function<void(int percent, float freq_hz)> on_progress,
@@ -169,9 +161,7 @@ void BeltTensionCalibrator::measure_path(
         });
 }
 
-// ============================================================================
 // settle() - home, then run the settling laps
-// ============================================================================
 
 void BeltTensionCalibrator::motion_begin() {
     motion_in_flight_.fetch_add(1);
@@ -260,9 +250,7 @@ void BeltTensionCalibrator::settle(const BeltSettleInputs& inputs, std::function
         });
 }
 
-// ============================================================================
 // buzz_path() - identify a path's motor
-// ============================================================================
 
 void BeltTensionCalibrator::buzz_path(BeltPath path, std::function<void()> on_done,
                                       BeltErrorCallback on_error) {
@@ -305,9 +293,7 @@ void BeltTensionCalibrator::buzz_path(BeltPath path, std::function<void()> on_do
                         /*caller_surfaces_errors=*/true);
 }
 
-// ============================================================================
 // cancel() / emergency_abort() / reset()
-// ============================================================================
 
 void BeltTensionCalibrator::cancel() {
     spdlog::info("[BeltTension] Cancelling (was state={})", static_cast<int>(state_.load()));

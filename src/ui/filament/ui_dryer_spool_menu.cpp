@@ -69,9 +69,7 @@ void paint_row_spool(lv_obj_t* row, const std::optional<SlotInfo>& spool) {
 
 } // namespace
 
-// ============================================================================
 // DryerSpoolMenu
-// ============================================================================
 
 void DryerSpoolMenu::init() {
     s_subjects.ensure_init([] {
@@ -180,9 +178,7 @@ void DryerSpoolMenu::pick_action(PlaceAction action) {
     }
 }
 
-// ============================================================================
 // DryerSpoolPlaces
-// ============================================================================
 
 std::string dryer_place_name(int index_in_zone, int places_in_zone) {
     if (places_in_zone == 2) {

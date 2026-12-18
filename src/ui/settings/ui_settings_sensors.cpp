@@ -294,7 +294,7 @@ void SensorSettingsOverlay::populate_chamber_assignment() {
     auto& settings = helix::SettingsManager::instance();
     auto& discovery = get_printer_state().get_discovery();
 
-    // --- Chamber Heater Dropdown ---
+    // Chamber Heater Dropdown
     lv_obj_t* heater_dd = find_required(overlay_root_, "chamber_heater_dropdown", get_name());
     if (heater_dd) {
         std::vector<std::string> assignable;
@@ -316,7 +316,7 @@ void SensorSettingsOverlay::populate_chamber_assignment() {
         chamber_heater_names_ = std::move(built.names);
     }
 
-    // --- Chamber Sensor Dropdown ---
+    // Chamber Sensor Dropdown
     lv_obj_t* sensor_dd = find_required(overlay_root_, "chamber_sensor_dropdown", get_name());
     if (sensor_dd) {
         // A chamber heater measures its own chamber, so discovery leaves the

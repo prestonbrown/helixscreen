@@ -39,9 +39,7 @@
 
 using namespace helix;
 
-// =============================================================================
 // Destructor
-// =============================================================================
 
 PrinterManagerOverlay::~PrinterManagerOverlay() {
     if (lv_is_initialized()) {
@@ -49,9 +47,7 @@ PrinterManagerOverlay::~PrinterManagerOverlay() {
     }
 }
 
-// =============================================================================
 // Subject Initialization
-// =============================================================================
 
 void PrinterManagerOverlay::init_subjects() {
     init_subjects_guarded([this]() {
@@ -75,9 +71,7 @@ void PrinterManagerOverlay::init_subjects() {
     });
 }
 
-// =============================================================================
 // Create
-// =============================================================================
 
 lv_obj_t* PrinterManagerOverlay::create(lv_obj_t* parent) {
     if (!create_overlay_from_xml(parent, xml_component())) {
@@ -103,9 +97,7 @@ lv_obj_t* PrinterManagerOverlay::create(lv_obj_t* parent) {
     return overlay_root_;
 }
 
-// =============================================================================
 // Callbacks
-// =============================================================================
 
 void PrinterManagerOverlay::register_callbacks() {
     register_xml_callbacks({
@@ -157,9 +149,7 @@ void PrinterManagerOverlay::register_callbacks() {
     });
 }
 
-// =============================================================================
 // Printer Name Editing
-// =============================================================================
 
 void PrinterManagerOverlay::start_name_edit() {
     if (lv_subject_get_int(&name_editing_) != 0 || !name_input_)
@@ -229,9 +219,7 @@ void PrinterManagerOverlay::cancel_name_edit() {
     spdlog::debug("[{}] Name edit cancelled", get_name());
 }
 
-// =============================================================================
 // Lifecycle
-// =============================================================================
 
 void PrinterManagerOverlay::on_activate() {
     OverlayBase::on_activate();
@@ -261,9 +249,7 @@ void PrinterManagerOverlay::on_ui_destroyed() {
     name_input_ = nullptr;
 }
 
-// =============================================================================
 // Refresh Printer Info
-// =============================================================================
 
 void PrinterManagerOverlay::refresh_printer_info() {
     Config* config = Config::get_instance();
@@ -310,9 +296,7 @@ void PrinterManagerOverlay::refresh_printer_info() {
     }
 }
 
-// =============================================================================
 // Capability Chips
-// =============================================================================
 
 void PrinterManagerOverlay::refresh_capability_chips() {
     chip_refresh_pending_ = false;

@@ -343,9 +343,7 @@ static std::shared_ptr<helix_bt_context::BleConnection> ble_find_connection(heli
     return ctx->ble_connections[index];
 }
 
-// ---------------------------------------------------------------------------
 // Public API: BLE Connect
-// ---------------------------------------------------------------------------
 
 extern "C" int helix_bt_connect_ble(helix_bt_context* ctx, const char* mac,
                                     const char* write_uuid) {
@@ -531,9 +529,7 @@ extern "C" int helix_bt_connect_ble(helix_bt_context* ctx, const char* mac,
     return handle;
 }
 
-// ---------------------------------------------------------------------------
 // Public API: BLE Write
-// ---------------------------------------------------------------------------
 
 extern "C" int helix_bt_ble_write(helix_bt_context* ctx, int handle, const uint8_t* data, int len) {
     if (!ctx)
@@ -654,9 +650,7 @@ extern "C" int helix_bt_ble_write(helix_bt_context* ctx, int handle, const uint8
     return 0;
 }
 
-// ---------------------------------------------------------------------------
 // Public API: BLE Read (via notify fd OR PropertiesChanged signal queue)
-// ---------------------------------------------------------------------------
 
 extern "C" int helix_bt_ble_read(helix_bt_context* ctx, int handle, uint8_t* buf, int buf_len,
                                  int timeout_ms) {
@@ -716,9 +710,7 @@ extern "C" int helix_bt_ble_read(helix_bt_context* ctx, int handle, uint8_t* buf
     return 0; // timeout, no data
 }
 
-// ---------------------------------------------------------------------------
 // Public API: Disconnect (unified for RFCOMM and BLE)
-// ---------------------------------------------------------------------------
 
 extern "C" void helix_bt_disconnect(helix_bt_context* ctx, int handle) {
     if (!ctx)

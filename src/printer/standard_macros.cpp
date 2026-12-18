@@ -26,9 +26,7 @@ const char* StandardMacroInfo::translated_name() const {
     return lv_tr(display_name.c_str());
 }
 
-// ============================================================================
 // Slot Definition Data
-// ============================================================================
 
 namespace {
 
@@ -132,9 +130,7 @@ const std::map<StandardMacroSlot, SlotMeta> kSlotMetadata = {
 
 } // namespace
 
-// ============================================================================
 // StandardMacros Implementation
-// ============================================================================
 
 StandardMacros& StandardMacros::instance() {
     static StandardMacros instance;

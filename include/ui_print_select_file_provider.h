@@ -73,7 +73,7 @@ class PrintSelectFileProvider {
     PrintSelectFileProvider(PrintSelectFileProvider&&) = delete;
     PrintSelectFileProvider& operator=(PrintSelectFileProvider&&) = delete;
 
-    // === Setup ===
+    // Setup
 
     /**
      * @brief Set IMoonrakerAPI dependency
@@ -82,7 +82,7 @@ class PrintSelectFileProvider {
         api_ = api;
     }
 
-    // === Callbacks ===
+    // Callbacks
 
     /**
      * @brief Set callback for when file list is ready
@@ -98,7 +98,7 @@ class PrintSelectFileProvider {
         on_error_ = std::move(callback);
     }
 
-    // === File Operations ===
+    // File Operations
 
     /**
      * @brief Refresh file list from Moonraker
@@ -119,14 +119,14 @@ class PrintSelectFileProvider {
     [[nodiscard]] bool is_ready() const;
 
   private:
-    // === Dependencies ===
+    // Dependencies
     IMoonrakerAPI* api_ = nullptr;
 
-    // === Callbacks ===
+    // Callbacks
     FilesReadyCallback on_files_ready_;
     FileErrorCallback on_error_;
 
-    // === Internal State ===
+    // Internal State
     std::string current_path_; ///< Path for current refresh operation
 
     /// Per-request generation counter. Each refresh_files() bumps this and captures
@@ -137,7 +137,7 @@ class PrintSelectFileProvider {
     /// flicker). Mirrors ThumbnailLoadContext / GCodeViewer::load_generation_ (#912).
     std::atomic<uint32_t> refresh_generation_{0};
 
-    // === Constants ===
+    // Constants
     static constexpr const char* kFolderUpIcon = "A:assets/images/folder-up.png";
 };
 

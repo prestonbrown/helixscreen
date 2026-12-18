@@ -22,17 +22,13 @@
 char WizardAmsIdentifyStep::ams_type_buffer_[64] = {};
 char WizardAmsIdentifyStep::ams_details_buffer_[128] = {};
 
-// ============================================================================
 // Global Instance
-// ============================================================================
 
 WizardAmsIdentifyStep* get_wizard_ams_identify_step() {
     return &helix::lazy_global<WizardAmsIdentifyStep>("WizardAmsIdentifyStep");
 }
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 WizardAmsIdentifyStep::WizardAmsIdentifyStep() {
     spdlog::debug("[{}] Instance created", get_name());
@@ -50,11 +46,7 @@ WizardAmsIdentifyStep::~WizardAmsIdentifyStep() {
     screen_root_ = nullptr;
 }
 
-// ============================================================================
-
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void WizardAmsIdentifyStep::init_subjects() {
     spdlog::debug("[{}] Initializing subjects", get_name());
@@ -76,18 +68,14 @@ void WizardAmsIdentifyStep::init_subjects() {
     spdlog::debug("[{}] Subjects initialized", get_name());
 }
 
-// ============================================================================
 // Callback Registration (no-op for this step)
-// ============================================================================
 
 void WizardAmsIdentifyStep::register_callbacks() {
     spdlog::debug("[{}] Register callbacks (no-op)", get_name());
     // No callbacks needed - this is a display-only step
 }
 
-// ============================================================================
 // Screen Creation
-// ============================================================================
 
 lv_obj_t* WizardAmsIdentifyStep::create(lv_obj_t* parent) {
     spdlog::debug("[{}] Creating AMS identify screen", get_name());
@@ -111,9 +99,7 @@ lv_obj_t* WizardAmsIdentifyStep::create(lv_obj_t* parent) {
     return screen_root_;
 }
 
-// ============================================================================
 // Display Update
-// ============================================================================
 
 void WizardAmsIdentifyStep::update_display() {
     if (!screen_root_) {
@@ -192,9 +178,7 @@ std::string WizardAmsIdentifyStep::get_ams_details() const {
     return details.empty() ? std::string(lv_tr("System detected")) : details;
 }
 
-// ============================================================================
 // Cleanup
-// ============================================================================
 
 void WizardAmsIdentifyStep::cleanup() {
     spdlog::debug("[{}] Cleaning up resources", get_name());
@@ -208,18 +192,14 @@ void WizardAmsIdentifyStep::cleanup() {
     spdlog::debug("[{}] Cleanup complete", get_name());
 }
 
-// ============================================================================
 // Validation
-// ============================================================================
 
 bool WizardAmsIdentifyStep::is_validated() const {
     // Always return true - this is a display-only step
     return true;
 }
 
-// ============================================================================
 // Skip Logic
-// ============================================================================
 
 bool WizardAmsIdentifyStep::should_skip() const {
     auto& ams = helix::AmsState::instance();

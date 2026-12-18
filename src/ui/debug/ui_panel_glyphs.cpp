@@ -20,9 +20,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // CONSTRUCTOR
-// ============================================================================
 
 GlyphsPanel::GlyphsPanel(PrinterState& printer_state, IMoonrakerAPI* api)
     : PanelBase(printer_state, api) {
@@ -30,9 +28,7 @@ GlyphsPanel::GlyphsPanel(PrinterState& printer_state, IMoonrakerAPI* api)
     // them for interface consistency with other panels
 }
 
-// ============================================================================
 // PANELBASE IMPLEMENTATION
-// ============================================================================
 
 void GlyphsPanel::init_subjects() {
     if (subjects_initialized_) {
@@ -58,9 +54,7 @@ void GlyphsPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     populate_glyphs();
 }
 
-// ============================================================================
 // PRIVATE HELPERS
-// ============================================================================
 
 void GlyphsPanel::populate_glyphs() {
     lv_obj_t* glyph_list = lv_xml_component_get_slot(panel_, "glyph_list");
@@ -88,9 +82,7 @@ void GlyphsPanel::populate_glyphs() {
                  helix::ui::icon::kIconMapSize);
 }
 
-// ============================================================================
 // GLOBAL INSTANCE (needed by main.cpp)
-// ============================================================================
 
 GlyphsPanel& get_global_glyphs_panel() {
     return helix::lazy_global<GlyphsPanel>("GlyphsPanel", get_printer_state(), nullptr);

@@ -50,7 +50,7 @@ class PrinterImageOverlay : public OverlayBase {
     void on_activate() override;
 
     //
-    // === Event Handlers (public for the callback table) ===
+    // Event Handlers (public for the callback table)
     //
 
     void handle_auto_detect();

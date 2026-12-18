@@ -451,7 +451,7 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      */
     void set_chamber_target(double target);
 
-    // ========== Test Helpers ==========
+    // Test Helpers
 
     /**
      * @brief Dispatch a method callback to registered handlers
@@ -682,7 +682,7 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     /// The Spoolman server behind server.spoolman.*, for tests to seed and inspect
     MockSpoolmanServer& spoolman_mock();
 
-    // ========== Internal API (for use by method handler modules) ==========
+    // Internal API (for use by method handler modules)
 
     /**
      * @brief Start a print job (internal implementation)
@@ -735,7 +735,7 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      */
     void set_simulation_paused(bool paused);
 
-    // ========== Bed Mesh Accessors (Mock-specific) ==========
+    // Bed Mesh Accessors (Mock-specific)
     // MoonrakerClient keeps no bed mesh (MoonrakerAPI does); the mock keeps
     // its own, and these accessors expose it for test validation.
 
@@ -759,9 +759,7 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      */
     void set_config_bed_mesh_probe_count(int first, int second);
 
-    // ========================================================================
     // Test Helpers - Public dispatch for test injection
-    // ========================================================================
 
     /**
      * @brief Dispatch a gcode response line to all registered callbacks
@@ -920,9 +918,7 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     CompanionRelay companion_relay_;
 };
 
-// ============================================================================
 // Test Utility Functions
-// ============================================================================
 
 /**
  * @brief Simulate USB symlink presence for testing

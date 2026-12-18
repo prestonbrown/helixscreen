@@ -72,11 +72,9 @@ bool content_box(lv_obj_t* obj, lv_area_t& coords, float& w, float& h) {
     return w > 0.0f && h > 0.0f;
 }
 
-// ---------------------------------------------------------------------------
 // <tip_shape_sketch shape="0..3">: the end of an unloaded strand, lying left to
 // right: 0 a clean taper, 1 a taper trailing a long hair, 2 a fat ribbed end,
 // 3 a blob.
-// ---------------------------------------------------------------------------
 
 void draw_tip(lv_event_t* e) {
     auto* obj = lv_event_get_current_target_obj(e);
@@ -166,12 +164,10 @@ void tip_apply(lv_xml_parser_state_t* state, const char** attrs) {
     }
 }
 
-// ---------------------------------------------------------------------------
 // <hotend_side_view bind_block=... bind_sink_bottom=... bind_sink_top=...
 //                   bind_span_low=... bind_span_high=...>: a hotend drawn to scale,
 // nozzle at the bottom, with the band the tip's cooling strokes run in. Every
 // bound value is tenths of a mm above the nozzle tip.
-// ---------------------------------------------------------------------------
 
 struct SideView {
     int block = 0;

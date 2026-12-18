@@ -27,9 +27,7 @@
 
 namespace helix::theme::detail {
 
-// ============================================================================
 // LVGL Theme Infrastructure
-// ============================================================================
 
 // Static theme instance - persists for lifetime of app
 static lv_theme_t helix_theme;
@@ -172,9 +170,7 @@ const helix::ModePalette& get_current_mode_palette() {
     }
 }
 
-// ============================================================================
 // LVGL Theme Infrastructure - Apply Callbacks & Style Initialization
-// ============================================================================
 
 /**
  * @brief Update handle/knob styles from current theme properties

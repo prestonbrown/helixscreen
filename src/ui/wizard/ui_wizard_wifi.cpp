@@ -34,17 +34,13 @@
 
 using namespace helix;
 
-// ============================================================================
 // Global Instance
-// ============================================================================
 
 WizardWifiStep* get_wizard_wifi_step() {
     return &helix::lazy_global<WizardWifiStep>("WizardWifiStep");
 }
 
-// ============================================================================
 // Helper Types (per-instance network item data)
-// ============================================================================
 
 /**
  * @brief Per-instance network item data for reactive UI updates
@@ -89,9 +85,7 @@ struct WifiWizardNetworkItemData {
     }
 };
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 WizardWifiStep::WizardWifiStep() {
     std::memset(wifi_status_buffer_, 0, sizeof(wifi_status_buffer_));
@@ -134,10 +128,7 @@ WizardWifiStep::~WizardWifiStep() {
     network_list_container_ = nullptr;
 }
 
-// ============================================================================
-// ============================================================================
 // Static Helper Functions
-// ============================================================================
 
 const char* WizardWifiStep::get_status_text(const char* status_name) {
     static char enum_key[64];
@@ -168,9 +159,7 @@ const char* WizardWifiStep::get_wifi_signal_icon(int signal_strength, bool is_se
     }
 }
 
-// ============================================================================
 // Helper Functions
-// ============================================================================
 
 void WizardWifiStep::update_wifi_status(const char* status) {
     if (!status)
@@ -440,9 +429,7 @@ void WizardWifiStep::clear_network_list() {
     spdlog::debug("[{}] Network list cleared", get_name());
 }
 
-// ============================================================================
 // Static Trampolines for LVGL Callbacks
-// ============================================================================
 
 void WizardWifiStep::network_item_delete_cb(lv_event_t* e) {
     lv_obj_t* obj = static_cast<lv_obj_t*>(lv_event_get_target(e));
@@ -474,9 +461,7 @@ void WizardWifiStep::on_network_item_clicked_static(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // Event Handler Implementations
-// ============================================================================
 
 void WizardWifiStep::handle_wifi_toggle_changed(lv_event_t* e) {
     lv_obj_t* toggle = static_cast<lv_obj_t*>(lv_event_get_target(e));
@@ -789,9 +774,7 @@ void WizardWifiStep::handle_modal_connect_clicked() {
     }
 }
 
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void WizardWifiStep::init_subjects() {
     if (subjects_initialized_) {
@@ -838,9 +821,7 @@ void WizardWifiStep::init_subjects() {
     spdlog::debug("[{}] Subjects initialized", get_name());
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void WizardWifiStep::register_callbacks() {
     spdlog::debug("[{}] Registering event callbacks", get_name());
@@ -887,9 +868,7 @@ void WizardWifiStep::register_callbacks() {
     spdlog::debug("[{}] Event callbacks registered", get_name());
 }
 
-// ============================================================================
 // Screen Creation
-// ============================================================================
 
 lv_obj_t* WizardWifiStep::create(lv_obj_t* parent) {
     spdlog::debug("[{}] Creating WiFi setup screen", get_name());
@@ -938,9 +917,7 @@ lv_obj_t* WizardWifiStep::create(lv_obj_t* parent) {
     return screen_root_;
 }
 
-// ============================================================================
 // WiFi Manager Initialization
-// ============================================================================
 
 void WizardWifiStep::publish_wifi_capabilities() {
     lv_subject_set_int(&wifi_can_toggle_radio_,
@@ -1099,9 +1076,7 @@ void WizardWifiStep::apply_wifi_backend_state() {
     }
 }
 
-// ============================================================================
 // Password Modal
-// ============================================================================
 
 void WizardWifiStep::show_password_modal(const char* ssid) {
     if (!ssid) {
@@ -1177,9 +1152,7 @@ void WizardWifiStep::hide_password_modal() {
     lv_subject_set_int(&wifi_connecting_, 0);
 }
 
-// ============================================================================
 // Cleanup
-// ============================================================================
 
 void WizardWifiStep::cleanup() {
     spdlog::debug("[{}] Cleaning up WiFi screen", get_name());

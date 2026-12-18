@@ -111,7 +111,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
     // name it as MoonrakerClient::GcodeStoreEntry
     using GcodeStoreEntry = ::GcodeStoreEntry;
 
-    // ========== Connection Lifecycle ==========
+    // Connection Lifecycle
 
     /**
      * @brief Connect to Moonraker WebSocket server
@@ -196,7 +196,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
         return last_connect_failure_.load(std::memory_order_relaxed);
     }
 
-    // ========== Subscription Management ==========
+    // Subscription Management
 
     /**
      * @brief Register callback for status update notifications
@@ -246,7 +246,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
     bool unregister_method_callback(const std::string& method,
                                     const std::string& handler_name) override;
 
-    // ========== JSON-RPC Protocol ==========
+    // JSON-RPC Protocol
 
     /**
      * @brief Send JSON-RPC request without parameters
@@ -374,7 +374,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      */
     static TemperatureStore parse_temperature_store(const nlohmann::json& result);
 
-    // ========== Discovery (delegates to MoonrakerDiscoverySequence) ==========
+    // Discovery (delegates to MoonrakerDiscoverySequence)
 
     /**
      * @brief Perform printer auto-discovery sequence
@@ -546,7 +546,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      */
     bool remove_connected_observer(const std::string& handler_name) override;
 
-    // ========== Events ==========
+    // Events
 
     /**
      * @brief Register callback for transport events
@@ -576,7 +576,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      */
     [[nodiscard]] bool is_disconnect_modal_suppressed() const override;
 
-    // ========== Configuration ==========
+    // Configuration
 
     /**
      * @brief Set connection timeout in milliseconds
@@ -642,7 +642,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
         tracker_.check_timeouts([this](const MoonrakerEvent& evt) { emit_event(evt); });
     }
 
-    // ========== Simulation Methods (for testing) ==========
+    // Simulation Methods (for testing)
 
     /**
      * @brief Toggle filament runout simulation (for testing)
@@ -673,7 +673,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
         return destruction_guard_;
     }
 
-    // ========== Methods used by composed classes ==========
+    // Methods used by composed classes
 
     /**
      * @brief Emit event to registered handler
@@ -751,7 +751,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      */
     void invoke_connected_callback(const helix::SharedCallback<void()>& cb, const char* cause);
 
-    // ========== WebSocket callback trampolines (install-once) ==========
+    // WebSocket callback trampolines (install-once)
     // The inherited libhv std::function callbacks (onopen/onmessage/onclose) are
     // installed exactly ONCE via install_ws_callbacks() and never reassigned per
     // connect(). Reassigning them while the libhv event-loop thread is mid-invoke

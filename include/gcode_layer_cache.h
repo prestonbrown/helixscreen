@@ -253,9 +253,7 @@ class GCodeLayerCache {
      */
     void set_memory_budget(size_t budget_bytes);
 
-    // =========================================================================
     // Adaptive Memory Management
-    // =========================================================================
 
     /**
      * @brief Enable/disable adaptive memory management

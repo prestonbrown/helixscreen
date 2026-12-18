@@ -26,9 +26,7 @@
 #include <SDL.h>
 #endif
 
-// ============================================================================
 // Configuration
-// ============================================================================
 
 void PluginInstallModal::set_installer(helix::HelixPluginInstaller* installer) {
     installer_ = installer;
@@ -151,9 +149,7 @@ void set_copy_result(CopyResult result) {
 
 } // namespace
 
-// ============================================================================
 // Constructor
-// ============================================================================
 
 PluginInstallModal::PluginInstallModal() {
     // Register callbacks and the dialog's subjects once before any modal is shown
@@ -161,9 +157,7 @@ PluginInstallModal::PluginInstallModal() {
     init_install_subjects();
 }
 
-// ============================================================================
 // Static Callback Registration
-// ============================================================================
 
 void PluginInstallModal::register_callbacks() {
     if (callbacks_registered_) {
@@ -177,9 +171,7 @@ void PluginInstallModal::register_callbacks() {
     spdlog::trace("[PluginInstallModal] Event callbacks registered");
 }
 
-// ============================================================================
 // Lifecycle Hooks
-// ============================================================================
 
 void PluginInstallModal::on_show() {
     dont_ask_checkbox_ = find_widget("dont_ask_checkbox");
@@ -246,9 +238,7 @@ void PluginInstallModal::on_dismissed() {
     }
 }
 
-// ============================================================================
 // UI State Management
-// ============================================================================
 
 void PluginInstallModal::show_installing_state() {
     set_phase(Phase::Installing);
@@ -259,9 +249,7 @@ void PluginInstallModal::show_result_state(bool success, const std::string& mess
     set_phase(success ? Phase::Succeeded : Phase::Failed);
 }
 
-// ============================================================================
 // Button Handlers
-// ============================================================================
 
 void PluginInstallModal::on_install_clicked() {
     if (install_running_) {
@@ -377,9 +365,7 @@ void PluginInstallModal::on_copy_clicked() {
     set_copy_result(CopyResult::Hidden);
 }
 
-// ============================================================================
 // Static Event Handlers
-// ============================================================================
 
 void PluginInstallModal::install_clicked_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[PluginInstallModal] install_clicked_cb");

@@ -83,9 +83,7 @@ class PrinterVersionsState {
      */
     void deinit_subjects();
 
-    // ========================================================================
     // Setters (synchronous, must be called from UI thread)
-    // ========================================================================
 
     /**
      * @brief Set Klipper version string (synchronous, must be on UI thread)
@@ -123,9 +121,7 @@ class PrinterVersionsState {
      */
     void set_firmware_name_internal(const std::string& name);
 
-    // ========================================================================
     // Subject accessors
-    // ========================================================================
 
     lv_subject_t* get_klipper_version_subject() {
         return &klipper_version_;

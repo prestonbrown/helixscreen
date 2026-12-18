@@ -6,9 +6,7 @@
 #include "wifi_backend.h"
 
 #ifndef __APPLE__
-// ============================================================================
 // Linux Implementation: netd line-protocol client
-// ============================================================================
 
 #include "hv/EventLoop.h"
 #include "hv/EventLoopThread.h"
@@ -92,9 +90,7 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
      */
     ~WifiBackendNetd() override;
 
-    // ========================================================================
     // WifiBackend Interface Implementation
-    // ========================================================================
 
     WiFiError start() override;
     void start_async() override;
@@ -123,9 +119,7 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
     bool join_displaces_wired_link() override;
 
   private:
-    // ========================================================================
     // Connection lifecycle (loop thread unless noted)
-    // ========================================================================
 
     /// First-time init: open the daemon connection, subscribe, seed. Runs on
     /// the loop thread (as the EventLoopThread pre-functor or a runInLoop
@@ -152,9 +146,7 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
     void try_reconnect();
     void arm_reconnect_timer();
 
-    // ========================================================================
     // Read path (loop thread)
-    // ========================================================================
 
     static void _on_read(hio_t* io, void* data, int nbyte);
     void on_read(void* data, int nbyte);
@@ -197,9 +189,7 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
     /// Safe from any thread (hops to the loop).
     void flush_deferred_scan();
 
-    // ========================================================================
     // Write path (any thread)
-    // ========================================================================
 
     /// True while a daemon connection is actually open. is_running() is
     /// deliberately blind to socket loss (the reconnect timer owns that), so
@@ -234,9 +224,7 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
     /// Kill a pending probe/give-up chain. Loop thread.
     void cancel_liveness_probe();
 
-    // ========================================================================
     // Helpers
-    // ========================================================================
 
     /// Read the station MAC through mac_reader_ (sysfs probe in production,
     /// never a hardcoded netdev name); no-op once non-empty. Called at init
@@ -264,9 +252,7 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
     /// manager.
     void emit_init_failed_once(const std::string& error);
 
-    // ========================================================================
     // State
-    // ========================================================================
 
     const int reconnect_ms_;
     const int scan_watchdog_ms_;

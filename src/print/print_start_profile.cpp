@@ -22,9 +22,7 @@ using namespace helix;
 
 using json = nlohmann::json;
 
-// ============================================================================
 // STATIC HELPERS: Status-signal predicate evaluation
-// ============================================================================
 
 /// Resolve a dot-path into an object's status frame as a double, optionally
 /// selecting one array element. False when any segment is missing, the path
@@ -88,9 +86,7 @@ static bool compare_values(PrintStartProfile::StatusPredicate::Op op, double lhs
     return false;
 }
 
-// ============================================================================
 // FACTORY METHODS
-// ============================================================================
 
 std::shared_ptr<PrintStartProfile> PrintStartProfile::load(const std::string& profile_name) {
     std::string path = helix::find_readable("print_start_profiles/" + profile_name + ".json");
@@ -152,9 +148,7 @@ std::shared_ptr<PrintStartProfile> PrintStartProfile::load_default() {
     return profile;
 }
 
-// ============================================================================
 // MATCHING METHODS
-// ============================================================================
 
 bool PrintStartProfile::try_match_signal(const std::string& line, MatchResult& result) const {
     for (const auto& fmt : signal_formats_) {
@@ -334,9 +328,7 @@ bool PrintStartProfile::evaluate_status_signal(const json& object_status,
     return true;
 }
 
-// ============================================================================
 // JSON PARSING
-// ============================================================================
 
 bool PrintStartProfile::parse_json(const json& j, const std::string& source_path) {
     // Name (required)

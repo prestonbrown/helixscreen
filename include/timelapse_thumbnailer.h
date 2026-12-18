@@ -12,7 +12,7 @@
 
 namespace helix::timelapse {
 
-// --- Thumbnail utilities ---
+// Thumbnail utilities
 
 /**
  * @brief The preview image beside @p video_filename in a timelapse listing
@@ -65,7 +65,7 @@ struct ThumbnailExtractInputs {
 
 bool is_video_file(const std::string& filename);
 
-// --- Playback utilities ---
+// Playback utilities
 
 /**
  * @brief The URL a phone on the LAN downloads @p filename from

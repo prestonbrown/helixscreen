@@ -184,7 +184,7 @@ void draw_text(lv_obj_t* obj, lv_layer_t* layer, const std::string& text, lv_are
     lv_draw_label(layer, &d, &area);
 }
 
-// ---------------------------------------------------------------- banded
+// banded
 
 void draw_banded(lv_obj_t* obj, lv_layer_t* layer, const PaTowerModel& m, const Layout& l) {
     const lv_color_t border = theme_manager_get_color("border");
@@ -294,7 +294,7 @@ void draw_banded(lv_obj_t* obj, lv_layer_t* layer, const PaTowerModel& m, const 
     }
 }
 
-// ---------------------------------------------------------------- continuous
+// continuous
 
 const char* speed_word(SpeedKind s) {
     switch (s) {

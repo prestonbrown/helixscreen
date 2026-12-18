@@ -375,7 +375,7 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// bypass — accounted there (the gate layer also silences under bypass).
     [[nodiscard]] std::optional<bool> toolhead_filament_unaccounted() const override;
 
-    // === Endless Spool ===
+    // Endless Spool
     //
     // Group-based and settable at RUNTIME - not a config-file read. `mmu.
     // endless_spool_groups` gives one group id per gate and `MMU_ENDLESS_SPOOL
@@ -539,7 +539,7 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
 
     friend class HappyHareTestAccess;
 
-    // --- AmsSubscriptionBackend hooks ---
+    // AmsSubscriptionBackend hooks
     void on_started() override;
     void on_stopping() override;
     /// The gate map holds the name on every version, the vendor on v4 and
@@ -591,7 +591,7 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     void prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) override;
 
   private:
-    // === User-attached slot identity (FilamentSlotOverrideStore) =============
+    // User-attached slot identity (FilamentSlotOverrideStore)
     //
     // Happy Hare's gate map carries spool_id / material / colour, but not brand,
     // spool_name, total_weight_g, colour name or the Spoolman filament+vendor
@@ -1088,7 +1088,7 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     bool apply_save_variables(const nlohmann::json& status);
 #endif
 
-    // --- Config defaults from configfile.settings ---
+    // Config defaults from configfile.settings
 
     /// Cached config defaults parsed from configfile.settings
     struct ConfigDefaults {

@@ -494,9 +494,7 @@ inline float file_weight_g(double stated_g, double length_mm, std::string_view m
     return length_to_weight_g(static_cast<float>(length_mm), mat->density_g_cm3, diameter_mm);
 }
 
-// ============================================================================
 // Material Comfort Ranges (humidity thresholds for storage quality indicators)
-// ============================================================================
 
 /**
  * @brief Humidity thresholds for a given material type
@@ -633,9 +631,7 @@ inline std::optional<MaterialComfortRange> get_comfort_range(const std::string& 
     return result;
 }
 
-// ============================================================================
 // Picker reachability
-// ============================================================================
 
 /**
  * @brief Material types that intentionally have NO catalog product

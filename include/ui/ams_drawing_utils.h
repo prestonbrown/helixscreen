@@ -37,9 +37,7 @@ struct HubGroup {
 
 namespace ams_draw {
 
-// ============================================================================
 // Color Utilities
-// ============================================================================
 
 /** Lighten a color by adding amount to each channel (clamped to 255) */
 lv_color_t lighten_color(lv_color_t c, uint8_t amount);
@@ -50,9 +48,7 @@ lv_color_t darken_color(lv_color_t c, uint8_t amount);
 /** Blend two colors: factor=0 -> c1, factor=1 -> c2 (clamped to [0,1]) */
 lv_color_t blend_color(lv_color_t c1, lv_color_t c2, float factor);
 
-// ============================================================================
 // Severity & Error Helpers
-// ============================================================================
 
 /** Map error severity to theme color (danger/warning/text_muted) */
 lv_color_t severity_color(helix::SlotError::Severity severity);
@@ -60,9 +56,7 @@ lv_color_t severity_color(helix::SlotError::Severity severity);
 /** Get worst error severity across all slots in a unit */
 helix::SlotError::Severity worst_unit_severity(const helix::AmsUnit& unit);
 
-// ============================================================================
 // Data Helpers
-// ============================================================================
 
 /**
  * Floor a display_fill_pct-encoded value for BAR rendering: -1 propagates
@@ -83,20 +77,14 @@ int fill_percent_from_slot(const helix::SlotInfo& slot, int min_pct = 5);
 int32_t calc_bar_width(int32_t container_width, int slot_count, int32_t gap, int32_t min_width,
                        int32_t max_width, int container_pct = 100);
 
-// ============================================================================
 // Presentation Helpers
-// ============================================================================
 
-// ============================================================================
 // LVGL Widget Factories
-// ============================================================================
 
 /** Create a transparent container (no bg, no border, no padding, no scroll, event bubble) */
 lv_obj_t* create_transparent_container(lv_obj_t* parent);
 
-// ============================================================================
 // Spool-Family Presentation
-// ============================================================================
 
 /// Opacity of a spool visual and its labels on a lane that is assigned but not
 /// physically present. Shared by the AMS slot widget and the mini status strip
@@ -124,9 +112,7 @@ void set_lane_badge_number(lv_obj_t* badge, int lane_number); // NAMESPACE_OK: i
 // Shared dashed-circle draw callback for the empty-slot placeholder (moved here from
 // ui_ams_slot.cpp so both the overlay and the home widget share it).
 
-// ============================================================================
 // Pulse Animation
-// ============================================================================
 
 /// Pulse animation constants (shared by error badges and error dots)
 constexpr int32_t kPulseScaleMin = 180; ///< ~70% scale
@@ -163,9 +149,7 @@ void stop_pulse(lv_obj_t* dot);
  */
 void set_active_ring(lv_obj_t* target, bool active);
 
-// ============================================================================
 // Error Badge
-// ============================================================================
 
 /** Create a circular error badge (hidden by default, caller positions it) */
 lv_obj_t* create_error_badge(lv_obj_t* parent, int32_t size);
@@ -174,9 +158,7 @@ lv_obj_t* create_error_badge(lv_obj_t* parent, int32_t size);
 void update_error_badge(lv_obj_t* badge, bool has_error, helix::SlotError::Severity severity,
                         bool animate);
 
-// ============================================================================
 // Slot Bar Column (mini bar with fill + status line)
-// ============================================================================
 
 /** Return type for create_slot_column */
 struct SlotColumn {
@@ -194,9 +176,7 @@ constexpr int32_t kStatusLineGapPx = 2;
 SlotColumn create_slot_column(lv_obj_t* parent, int32_t bar_width, int32_t bar_height,
                               int32_t bar_radius);
 
-// ============================================================================
 // Logo Helpers
-// ============================================================================
 
 /** Apply logo to image widget: try unit name -> type name -> hide */
 void apply_logo(lv_obj_t* image, const helix::AmsUnit& unit, const helix::AmsSystemInfo& info);
@@ -204,9 +184,7 @@ void apply_logo(lv_obj_t* image, const helix::AmsUnit& unit, const helix::AmsSys
 /** Apply logo to image widget: try type name -> hide */
 void apply_logo(lv_obj_t* image, const std::string& type_name);
 
-// ============================================================================
 // System Tool Layout (physical nozzle mapping for mixed topologies)
-// ============================================================================
 
 /**
  * @brief Per-unit tool layout result

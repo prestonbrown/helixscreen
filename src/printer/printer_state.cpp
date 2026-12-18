@@ -63,9 +63,7 @@
 #include <cctype>
 #include <cstring>
 
-// ============================================================================
 // PrintJobState Free Functions
-// ============================================================================
 
 namespace helix {
 
@@ -120,9 +118,7 @@ const char* print_job_state_to_string(PrintJobState state) {
 
 using namespace helix;
 
-// ============================================================================
 // PrinterState Implementation
-// ============================================================================
 
 PrinterState::PrinterState()
     : temperature_state_(std::make_unique<helix::PrinterTemperatureState>()),
@@ -1039,9 +1035,7 @@ void PrinterState::apply_effective_bed_moves() {
                   static_cast<int>(style), auto_detected_bed_moves_, effective);
 }
 
-// ============================================================================
 // PRINTER TYPE
-// ============================================================================
 
 void PrinterState::set_printer_type_sync(const std::string& type) {
     // Direct call for main-thread use (testing, or when already on main thread)
@@ -1150,9 +1144,7 @@ bool PrinterState::timelapse_available() {
     return lv_subject_get_int(capabilities_state().subject(Capability::HasTimelapse)) == 1;
 }
 
-// ============================================================================
 // MULTI-PRINTER STATE
-// ============================================================================
 
 void PrinterState::set_active_printer_name(const std::string& name) {
     lv_subject_set_string(&active_printer_name_, name.c_str());

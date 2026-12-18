@@ -13,9 +13,7 @@
 #import <CoreWLAN/CoreWLAN.h>
 #import <Foundation/Foundation.h>
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 WifiBackendMacOS::WifiBackendMacOS()
     : running_(false), wifi_client_(nullptr), interface_(nullptr), scan_timer_(nullptr),
@@ -40,9 +38,7 @@ WifiBackendMacOS::~WifiBackendMacOS() {
     fprintf(stderr, "[WiFiMacOS] Backend destroyed\n");
 }
 
-// ============================================================================
 // Lifecycle Management
-// ============================================================================
 
 WiFiError WifiBackendMacOS::start() {
     if (running_) {
@@ -126,9 +122,7 @@ bool WifiBackendMacOS::is_running() const {
     return running_;
 }
 
-// ============================================================================
 // Network Scanning
-// ============================================================================
 
 WiFiError WifiBackendMacOS::trigger_scan() {
     if (!running_) {
@@ -251,9 +245,7 @@ WiFiError WifiBackendMacOS::get_scan_results(std::vector<WiFiNetwork>& networks)
     return WiFiErrorHelper::success();
 }
 
-// ============================================================================
 // Connection Management
-// ============================================================================
 
 WiFiError WifiBackendMacOS::connect_network(const std::string& ssid, const std::string& password,
                                             bool) {
@@ -371,9 +363,7 @@ WiFiError WifiBackendMacOS::disconnect_network() {
     return WiFiErrorHelper::success();
 }
 
-// ============================================================================
 // Radio Power
-// ============================================================================
 
 WiFiError WifiBackendMacOS::set_radio_enabled(bool on) {
     if (!running_) {
@@ -419,9 +409,7 @@ bool WifiBackendMacOS::is_radio_enabled() const {
     }
 }
 
-// ============================================================================
 // Status Queries
-// ============================================================================
 
 WifiBackend::ConnectionStatus WifiBackendMacOS::get_status() {
     ConnectionStatus status;
@@ -500,9 +488,7 @@ void WifiBackendMacOS::resolve_5ghz_support() {
     }
 }
 
-// ============================================================================
 // System Validation
-// ============================================================================
 
 WiFiError WifiBackendMacOS::check_system_prerequisites() {
     // Check WiFi hardware
@@ -574,9 +560,7 @@ WiFiError WifiBackendMacOS::check_location_permission() {
     }
 }
 
-// ============================================================================
 // Helper Functions
-// ============================================================================
 
 std::string WifiBackendMacOS::extract_security_type(void* network_ptr, bool& is_secured) {
     @autoreleasepool {

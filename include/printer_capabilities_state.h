@@ -113,9 +113,7 @@ class PrinterCapabilitiesState {
     /// each of them gave. PrinterState::clear_printer_data() runs it.
     void clear_data();
 
-    // ========================================================================
     // Hardware update methods
-    // ========================================================================
 
     /**
      * @brief Update capabilities from hardware discovery with overrides applied
@@ -322,9 +320,7 @@ class PrinterCapabilitiesState {
      */
     void set_sensor_count(int count);
 
-    // ========================================================================
     // Subject accessors
-    // ========================================================================
 
     /// Announce that discovered hardware changed (a new discovery, new kinematics).
     void bump_hardware_generation();
@@ -386,9 +382,7 @@ class PrinterCapabilitiesState {
         return webcam_target_fps_;
     }
 
-    // ========================================================================
     // Convenience methods
-    // ========================================================================
 
     /**
      * @brief Check if printer has a probe

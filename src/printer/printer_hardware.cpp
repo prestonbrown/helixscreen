@@ -18,9 +18,7 @@ PrinterHardware::PrinterHardware(const std::vector<std::string>& heaters,
                                  const std::vector<std::string>& leds)
     : heaters_(heaters), sensors_(sensors), fans_(fans), leds_(leds) {}
 
-// ============================================================================
 // Static Helpers
-// ============================================================================
 
 bool PrinterHardware::has_exact(const std::vector<std::string>& vec, const std::string& name) {
     return std::find(vec.begin(), vec.end(), name) != vec.end();
@@ -74,9 +72,7 @@ std::vector<std::string> candidates_for(helix::HardwareRoleId role,
 
 } // namespace
 
-// ============================================================================
 // Heater Guessing
-// ============================================================================
 
 std::string PrinterHardware::guess_bed_heater() const {
     const auto heaters = candidates_for(helix::HardwareRoleId::BedHeater, heaters_);
@@ -152,9 +148,7 @@ std::string PrinterHardware::guess_hotend_heater() const {
     return "";
 }
 
-// ============================================================================
 // Sensor Guessing
-// ============================================================================
 
 std::string PrinterHardware::guess_bed_sensor() const {
     // First check heaters - heaters have built-in sensors
@@ -207,9 +201,7 @@ std::string PrinterHardware::guess_hotend_sensor() const {
     return "";
 }
 
-// ============================================================================
 // Fan Guessing
-// ============================================================================
 
 std::string PrinterHardware::guess_hotend_fan() const {
     const auto fans = candidates_for(helix::HardwareRoleId::HotendFan, fans_);
@@ -421,9 +413,7 @@ std::string PrinterHardware::guess_aux_fan() const {
     return "";
 }
 
-// ============================================================================
 // LED Guessing
-// ============================================================================
 
 std::string PrinterHardware::guess_main_led_strip() const {
     if (leds_.empty()) {
@@ -481,9 +471,7 @@ std::string PrinterHardware::guess_main_led_strip() const {
     return leds_[0];
 }
 
-// ============================================================================
 // Filament Sensor Guessing
-// ============================================================================
 
 std::string PrinterHardware::guess_runout_sensor(const std::vector<std::string>& filament_sensors) {
     if (filament_sensors.empty()) {
@@ -540,9 +528,7 @@ std::string PrinterHardware::guess_runout_sensor(const std::vector<std::string>&
     return "";
 }
 
-// ============================================================================
 // AMS Sensor Detection
-// ============================================================================
 
 bool PrinterHardware::is_ams_sensor_substring(const std::string& sensor_name) {
     std::string lower_name = sensor_name;

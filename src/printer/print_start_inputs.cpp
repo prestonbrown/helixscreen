@@ -239,9 +239,7 @@ PreflightResult preflight_for(const FileStartFacts& facts, bool material_needed)
                           material_needed);
 }
 
-// ============================================================================
 // FileStartFactsLoader
-// ============================================================================
 
 FileStartFactsLoader::FileStartFactsLoader(IMoonrakerAPI* api) : api_(api) {}
 
@@ -490,7 +488,7 @@ void FileStartFactsLoader::start_tail_read(uint32_t generation, ScanRequest req,
                   });
     };
 
-    // === Runs on a background thread: pure parse over a local ===
+    // Runs on a background thread: pure parse over a local
     auto on_tail = [this, tok, generation, shared_req, shared_hooks, fall_back,
                     need](const std::string& tail) mutable {
         const gcode::GcodeFooterSummary summary = gcode::parse_gcode_footer_summary(tail);
@@ -553,7 +551,7 @@ void FileStartFactsLoader::start_tail_read(uint32_t generation, ScanRequest req,
     api_->transfers().download_file_tail(
         "gcodes", file_path, window, [on_tail](const std::string& tail) mutable { on_tail(tail); },
         [fall_back](const MoonrakerError& error) mutable {
-            // === BG THREAD: fall_back marshals before touching `this` ===
+            // BG THREAD: fall_back marshals before touching `this`
             spdlog::debug("[FileStartFacts] Footer read failed: {}", error.message);
             fall_back("transport error");
         });

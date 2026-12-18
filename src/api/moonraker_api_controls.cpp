@@ -30,9 +30,7 @@
 
 using namespace moonraker_internal;
 
-// ============================================================================
 // Temperature Control Operations
-// ============================================================================
 
 void MoonrakerAPI::set_temperature(const std::string& heater, double temperature,
                                    SuccessCallback on_success, ErrorCallback on_error,
@@ -115,9 +113,7 @@ void MoonrakerAPI::set_fan_speed(const std::string& fan, double speed, SuccessCa
     execute_gcode(gcode, on_success, on_error);
 }
 
-// ============================================================================
 // Sensor Operations
-// ============================================================================
 
 void MoonrakerAPI::get_sensors(SensorsCallback on_success, ErrorCallback on_error) {
     client_.send_jsonrpc(
@@ -175,9 +171,7 @@ void MoonrakerAPI::get_sensors(SensorsCallback on_success, ErrorCallback on_erro
         true); // silent — sensors are optional
 }
 
-// ============================================================================
 // System Control Operations
-// ============================================================================
 
 void MoonrakerAPI::execute_gcode(const std::string& gcode, SuccessCallback on_success,
                                  ErrorCallback on_error, uint32_t timeout_ms, bool silent,
@@ -446,9 +440,7 @@ void MoonrakerAPI::execute_gcode(const std::string& gcode, SuccessCallback on_su
 // split out before this file itself became HTTP-free (the two device_power REST
 // calls now live in moonraker_api_power.cpp), so both TUs compile for ESP32.
 
-// ============================================================================
 // Object Exclusion Operations
-// ============================================================================
 
 void MoonrakerAPI::exclude_object(const std::string& object_name, SuccessCallback on_success,
                                   ErrorCallback on_error) {
@@ -588,9 +580,7 @@ void MoonrakerAPI::machine_reboot(SuccessCallback on_success, ErrorCallback on_e
         on_error);
 }
 
-// ============================================================================
 // Safety Limits Configuration
-// ============================================================================
 
 void MoonrakerAPI::update_safety_limits_from_printer(SuccessCallback on_success,
                                                      ErrorCallback on_error) {

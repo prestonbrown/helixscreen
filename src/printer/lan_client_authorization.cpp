@@ -35,7 +35,7 @@ std::string string_member(const nlohmann::json& obj, const char* key) {
     return helix::json_util::safe_string(obj, key, "", /*accept_number=*/true);
 }
 
-// --- Snapmaker (U1 and siblings running Moonraker's client_manager) ---------
+// Snapmaker (U1 and siblings running Moonraker's client_manager)
 //
 // Snapmaker ships a `client_manager` Moonraker component that owns the whole
 // pairing protocol: the client talks JSON-RPC to it over MQTT, and the only

@@ -55,9 +55,7 @@ inline constexpr float tube_half_diagonal(float width) {
  */
 inline constexpr float kQuantBoundsSlack = 2.12132f; // 1.5 / (0.5 * sqrt(2))
 
-// ============================================================================
 // Quantized Vertex Representation
-// ============================================================================
 
 /**
  * @brief 16-bit quantized vertex for memory efficiency
@@ -122,9 +120,7 @@ struct QuantizationParams {
     glm::vec3 dequantize_vec3(const QuantizedVertex& qv) const;
 };
 
-// ============================================================================
 // Packed Vertex Layout (for GPU upload)
-// ============================================================================
 
 /**
  * @brief Compact interleaved vertex format for GPU upload.
@@ -189,9 +185,7 @@ struct PackedVertex {
     static void encode_color(uint32_t rgb, uint8_t out[4]);
 };
 
-// ============================================================================
 // Ribbon Geometry
-// ============================================================================
 
 /**
  * @brief Single ribbon segment (flat quad, 4 vertices, 2 triangles)
@@ -228,9 +222,7 @@ using TriangleIndices = std::array<uint32_t, 3>;
  */
 using TriangleStrip = std::array<uint32_t, 4>;
 
-// ============================================================================
 // Palette Cache Types
-// ============================================================================
 
 /// Type alias for color palette cache (O(1) lookup)
 using ColorCache = std::unordered_map<uint32_t, uint8_t>;
@@ -467,9 +459,7 @@ struct RibbonGeometry {
     RibbonGeometry& operator=(RibbonGeometry&& other) noexcept;
 };
 
-// ============================================================================
 // Simplification Options
-// ============================================================================
 
 /**
  * @brief Segment simplification configuration
@@ -493,9 +483,7 @@ struct SimplificationOptions {
     }
 };
 
-// ============================================================================
 // Geometry Builder
-// ============================================================================
 
 /**
  * @brief Index of the first layer holding a printed (non-auxiliary) extrusion

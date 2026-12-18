@@ -74,7 +74,7 @@ bool same_secret(std::string_view a, std::string_view b) {
 
 } // namespace
 
-// --- StreamedVideo ---
+// StreamedVideo
 
 StreamedVideo::StreamedVideo(std::unique_ptr<IFileRangeReader> reader, std::string name)
     : reader_(std::move(reader)), name_(std::move(name)) {
@@ -220,7 +220,7 @@ std::string StreamedVideo::loopback_url() {
     return server_ ? server_->url() : std::string{};
 }
 
-// --- Request rules ---
+// Request rules
 
 std::string_view header_value(std::string_view head, std::string_view name) {
     size_t pos = head.find("\r\n");

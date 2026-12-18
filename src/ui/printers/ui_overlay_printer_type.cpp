@@ -34,9 +34,7 @@ namespace helix::settings {
 
 using helix::ui::find_required;
 
-// ============================================================================
 // OVERLAY BASE INTERFACE
-// ============================================================================
 
 void PrinterTypeOverlay::register_callbacks() {
     register_xml_callbacks({
@@ -66,9 +64,7 @@ void PrinterTypeOverlay::on_activate() {
     populate_type_list();
 }
 
-// ============================================================================
 // LIST
-// ============================================================================
 
 void PrinterTypeOverlay::populate_type_list() {
     if (!overlay_root_) {
@@ -149,9 +145,7 @@ void PrinterTypeOverlay::update_selection_indicator(const std::string& active_ty
     }
 }
 
-// ============================================================================
 // SELECTION
-// ============================================================================
 
 void PrinterTypeOverlay::handle_type_selected(const std::string& type_name) {
     if (type_name.empty()) {

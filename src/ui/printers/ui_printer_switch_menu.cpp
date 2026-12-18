@@ -25,9 +25,7 @@ namespace helix::ui {
 
 bool PrinterSwitchMenu::s_callbacks_registered_ = false;
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void PrinterSwitchMenu::show(lv_obj_t* parent, lv_obj_t* near_widget) {
     register_callbacks();
@@ -45,9 +43,7 @@ void PrinterSwitchMenu::show(lv_obj_t* parent, lv_obj_t* near_widget) {
     spdlog::debug("[PrinterSwitchMenu] Shown");
 }
 
-// ============================================================================
 // ContextMenu overrides
-// ============================================================================
 
 void PrinterSwitchMenu::on_created(lv_obj_t* /*menu_obj*/) {
     populate_printer_list();
@@ -57,9 +53,7 @@ void PrinterSwitchMenu::on_backdrop_clicked() {
     dispatch_switch_action(MenuAction::CANCELLED);
 }
 
-// ============================================================================
 // Printer list population
-// ============================================================================
 
 void PrinterSwitchMenu::populate_printer_list() {
     auto* cfg = Config::get_instance();
@@ -140,9 +134,7 @@ void PrinterSwitchMenu::measure_rows(lv_obj_t* printer_list,
     }
 }
 
-// ============================================================================
 // Action handlers
-// ============================================================================
 
 void PrinterSwitchMenu::handle_printer_selected(const std::string& printer_id) {
     spdlog::info("[PrinterSwitchMenu] Printer selected: {}", printer_id);
@@ -168,9 +160,7 @@ void PrinterSwitchMenu::dispatch_switch_action(MenuAction action, const std::str
     }
 }
 
-// ============================================================================
 // Static callback registration
-// ============================================================================
 
 void PrinterSwitchMenu::register_callbacks() {
     if (s_callbacks_registered_) {
@@ -185,9 +175,7 @@ void PrinterSwitchMenu::register_callbacks() {
     spdlog::debug("[PrinterSwitchMenu] Callbacks registered");
 }
 
-// ============================================================================
 // Static callbacks
-// ============================================================================
 
 PrinterSwitchMenu* PrinterSwitchMenu::get_active_instance() {
     auto* self = ContextMenu::active_as<PrinterSwitchMenu>();

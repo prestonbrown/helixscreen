@@ -139,9 +139,7 @@ PrinterDashboardOverlay::~PrinterDashboardOverlay() {
     }
 }
 
-// =============================================================================
 // Subjects and callbacks
-// =============================================================================
 
 void PrinterDashboardOverlay::init_subjects() {
     if (are_subjects_initialized()) {
@@ -171,9 +169,7 @@ void PrinterDashboardOverlay::register_callbacks() {
     });
 }
 
-// =============================================================================
 // Lifecycle
-// =============================================================================
 
 void PrinterDashboardOverlay::on_activate() {
     OverlayBase::on_activate();
@@ -245,9 +241,7 @@ void PrinterDashboardOverlay::stop_watching() {
     order_.clear();
 }
 
-// =============================================================================
 // Cells
-// =============================================================================
 
 lv_obj_t* PrinterDashboardOverlay::grid() const {
     return overlay_root_ ? lv_obj_find_by_name(overlay_root_, "dash_grid") : nullptr;
@@ -322,9 +316,7 @@ void PrinterDashboardOverlay::layout_cells() {
                   box_h, fit.cols, w, h);
 }
 
-// =============================================================================
 // Data
-// =============================================================================
 
 void PrinterDashboardOverlay::refresh() {
     if (entries_.empty() || s_name.size() < entries_.size()) {
@@ -381,9 +373,7 @@ void PrinterDashboardOverlay::tick() {
     update_cameras();
 }
 
-// =============================================================================
 // Cameras
-// =============================================================================
 
 int PrinterDashboardOverlay::slot_of(size_t entry_index) const {
     for (size_t slot = 0; slot < order_.size(); ++slot) {
@@ -485,9 +475,7 @@ void PrinterDashboardOverlay::update_cameras() {
 #endif
 }
 
-// =============================================================================
 // Actions
-// =============================================================================
 
 void PrinterDashboardOverlay::handle_tile_clicked(int slot) {
     if (slot < 0 || static_cast<size_t>(slot) >= order_.size()) {

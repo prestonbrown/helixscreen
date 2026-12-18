@@ -288,9 +288,7 @@ void gcode_viewer_set_clear_callback(lv_obj_t* obj, gcode_viewer_clear_cb_t cb, 
  */
 bool gcode_viewer_has_content(lv_obj_t* obj);
 
-// ==============================================
 // Rendering Pause Control
-// ==============================================
 
 /**
  * @brief Pause or resume rendering
@@ -322,9 +320,7 @@ bool gcode_viewer_is_paused(lv_obj_t* obj);
  */
 void gcode_viewer_force_redraw(lv_obj_t* obj);
 
-// ==============================================
 // Render Mode Control
-// ==============================================
 
 /**
  * @brief Set render mode (AUTO, 3D, or 2D Layer view)
@@ -364,9 +360,7 @@ bool gcode_viewer_load_skipped_for_cost(lv_obj_t* obj);
  */
 void gcode_viewer_disable_streaming(lv_obj_t* obj);
 
-// ==============================================
 // Camera Controls
-// ==============================================
 
 /**
  * @brief Reset camera to default view
@@ -374,9 +368,7 @@ void gcode_viewer_disable_streaming(lv_obj_t* obj);
  */
 void gcode_viewer_reset_camera(lv_obj_t* obj);
 
-// ==============================================
 // Print Progress / Ghost Layer Visualization
-// ==============================================
 
 /**
  * @brief Set print progress layer for ghost visualization
@@ -420,9 +412,7 @@ void gcode_viewer_set_bottom_occluder(lv_obj_t* obj, lv_obj_t* occluder);
  */
 int gcode_viewer_get_max_layer(lv_obj_t* obj);
 
-// ==============================================
 // Statistics
-// ==============================================
 
 /**
  * @brief Get loaded filename
@@ -441,9 +431,7 @@ const char* gcode_viewer_get_filename(lv_obj_t* obj);
  */
 int gcode_viewer_get_layer_count(lv_obj_t* obj);
 
-// ==============================================
 // LVGL XML Component Registration
-// ==============================================
 
 /**
  * @brief Register gcode_viewer widget with LVGL XML system
@@ -462,9 +450,7 @@ void gcode_viewer_register(void);
 
 #ifdef __cplusplus
 
-// ==============================================
 // C++ API Extensions
-// ==============================================
 
 #include <cstdint>
 #include <set>
@@ -597,9 +583,7 @@ void gcode_viewer_set_object_long_press_callback(lv_obj_t* obj,
                                                  gcode_viewer_object_long_press_callback_t callback,
                                                  void* user_data);
 
-// ==============================================
 // Parsed Data Access
-// ==============================================
 
 } // namespace helix::ui
 
@@ -798,9 +782,7 @@ bool gcode_viewer_shares_frames(lv_obj_t* obj);
 /// @return true when the viewer's 3D renderer has failed.
 bool gcode_viewer_apply_pending_fallback(lv_obj_t* obj);
 
-// ==============================================
 // Test Seam
-// ==============================================
 
 } // namespace helix::ui
 

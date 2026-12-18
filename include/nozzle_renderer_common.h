@@ -10,9 +10,7 @@
 #include <cstddef>
 #include <optional>
 
-// ============================================================================
 // Color Manipulation Helpers
-// ============================================================================
 
 /// @brief Darken a color by reducing RGB components
 /// @param c Base color
@@ -45,9 +43,7 @@ inline lv_color_t nr_blend(lv_color_t c1, lv_color_t c2, float factor) {
                          (uint8_t)(c1.blue + (c2.blue - c1.blue) * factor));
 }
 
-// ============================================================================
 // Drawing Primitives
-// ============================================================================
 
 /// @brief Draw a rectangle with vertical gradient
 /// @param layer Draw layer

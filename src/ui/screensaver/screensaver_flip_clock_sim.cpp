@@ -16,7 +16,7 @@ namespace helix::ui {
 
 namespace {
 
-// ---------- Faces ----------
+// Faces
 
 /// Appends a group of `width` cards showing `value`, a blank card for each missing leading
 /// digit unless `leading_zero`.
@@ -60,7 +60,7 @@ void add_sub_time(FlipFace& face, const ClockTime& t, bool use_24h) {
     face.sub_meridiem = t.meridiem;
 }
 
-// ---------- Layout ----------
+// Layout
 //
 // Sizes in glyph units: a card holds one glyph box, inset by the geometry's pads.
 
@@ -255,7 +255,7 @@ FlipFace countdown_face(int32_t seconds) {
     return face;
 }
 
-// ---------- The drum ----------
+// The drum
 
 namespace {
 
@@ -295,7 +295,7 @@ uint32_t flip_step_ms(int steps) {
     return std::min(kFlipRunStepMs, share);
 }
 
-// ---------- FlipClockState ----------
+// FlipClockState
 
 FlipFace flip_face(const ClockReading& reading) {
     FlipFace face;
@@ -349,7 +349,7 @@ void FlipClockState::step(uint32_t dt_ms, const ClockInput& in) {
     face_ = flip_face(state_.reading());
 }
 
-// ---------- Layout ----------
+// Layout
 
 DirtyRect FlipLayout::bounds() const {
     DirtyRect box;
@@ -479,7 +479,7 @@ DirtyRect flip_centred_bounds(int32_t w, int32_t h, const FlipShape& shape,
     return {x1, y1, x1 + a.content_w - 1, y1 + a.content_h - 1};
 }
 
-// ---------- FlipClockSim ----------
+// FlipClockSim
 
 namespace {
 

@@ -84,9 +84,7 @@ class GCodeLayerRenderer {
     GCodeLayerRenderer();
     ~GCodeLayerRenderer();
 
-    // =========================================================================
     // Data Source
-    // =========================================================================
 
     /**
      * @brief Set G-code data source (full file mode)
@@ -135,9 +133,7 @@ class GCodeLayerRenderer {
         return streaming_controller_;
     }
 
-    // =========================================================================
     // Layer Selection
-    // =========================================================================
 
     /**
      * @brief Set current layer to render
@@ -159,9 +155,7 @@ class GCodeLayerRenderer {
      */
     int get_layer_count() const;
 
-    // =========================================================================
     // Rendering
-    // =========================================================================
 
     /**
      * @brief Render current layer to LVGL draw layer
@@ -258,9 +252,7 @@ class GCodeLayerRenderer {
     /// Changing it re-fits and rebuilds the caches on the next render.
     void set_framing(FitFraming framing);
 
-    // =========================================================================
     // Display Options
-    // =========================================================================
 
     /**
      * @brief Show/hide travel moves (default: OFF)
@@ -474,9 +466,7 @@ class GCodeLayerRenderer {
         return static_cast<ViewMode>(view_mode_.load(std::memory_order_relaxed));
     }
 
-    // =========================================================================
     // Colors
-    // =========================================================================
 
     /**
      * @brief Set extrusion color (overrides theme)
@@ -509,9 +499,7 @@ class GCodeLayerRenderer {
     /// the same color, so both renderers agree on an uncolored file.
     static lv_color_t default_extrusion_color();
 
-    // =========================================================================
     // Object Selection & Exclusion
-    // =========================================================================
 
     /**
      * @brief Set excluded objects (rendered with strikethrough style)
@@ -541,9 +529,7 @@ class GCodeLayerRenderer {
     /// Z height of the topmost layer drawn (current_layer), 0 with no data.
     float current_layer_z() const;
 
-    // =========================================================================
     // Viewport Control
-    // =========================================================================
 
     /**
      * @brief Auto-fit all layers to canvas
@@ -566,9 +552,7 @@ class GCodeLayerRenderer {
      */
     void set_offset(float x, float y);
 
-    // =========================================================================
     // Layer Information
-    // =========================================================================
 
     /**
      * @brief Information about the current layer
@@ -607,9 +591,7 @@ class GCodeLayerRenderer {
     lv_color_t get_segment_color(const ToolpathSegment& seg) const;
 
   private:
-    // =========================================================================
     // Internal Rendering
-    // =========================================================================
 
     /**
      * @brief Render L-shaped corner brackets around highlighted objects' bounding boxes
@@ -629,9 +611,7 @@ class GCodeLayerRenderer {
      */
     glm::ivec2 world_to_screen(float x, float y, float z = 0.0f) const;
 
-    // =========================================================================
     // Transformation Parameters (for thread-safe coordinate conversion)
-    // =========================================================================
 
     /// Transform params alias — uses shared struct from gcode_projection.h
     using TransformParams = helix::gcode::ProjectionParams;
@@ -993,9 +973,7 @@ class GCodeLayerRenderer {
     void blit_ghost_cache(lv_layer_t* target);
     void destroy_ghost_cache();
 
-    // =========================================================================
     // Background Thread Ghost Rendering
-    // =========================================================================
     // LVGL is not thread-safe, so background thread renders to a raw pixel
     // buffer using software Bresenham line drawing, then copies to LVGL buffer
     // on main thread when complete.

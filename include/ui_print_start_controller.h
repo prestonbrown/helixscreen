@@ -199,7 +199,7 @@ class PrintStartController {
      */
     [[nodiscard]] bool is_ready() const;
 
-    // === Callbacks ===
+    // Callbacks
 
     void set_on_print_started(PrintStartedCallback cb) {
         on_print_started_ = std::move(cb);
@@ -386,7 +386,7 @@ class PrintStartController {
     /// The key this file's scan is kept under: set_scan_key()'s, else its path.
     [[nodiscard]] std::string file_scan_key() const;
 
-    // === Dependencies ===
+    // Dependencies
     PrinterState& printer_state_;
     IMoonrakerAPI* api_ = nullptr;
     PrintSelectDetailView* detail_view_ = nullptr;
@@ -399,7 +399,7 @@ class PrintStartController {
     // then tok.defer(...). See async_lifetime_guard.h.
     helix::AsyncLifetimeGuard lifetime_;
 
-    // === File State ===
+    // File State
     std::string filename_;
     std::string path_;
     std::vector<std::string> filament_colors_;
@@ -408,7 +408,7 @@ class PrintStartController {
     std::string scan_key_;
     helix::SharedCallback<void()> on_file_unchecked_;
 
-    // === Gate Pipeline State ===
+    // Gate Pipeline State
     std::vector<helix::PrintStartGate> gate_list_; ///< ctor-seeded; overridable in tests
     size_t gate_resume_index_ = 0;                 ///< gate the open modal belongs to
     helix::ui::WidgetRef print_gate_modal_;        ///< the ONE gate dialog handle
@@ -431,7 +431,7 @@ class PrintStartController {
     };
     std::optional<ReprintGateRun> reprint_gates_;
 
-    // === Callbacks ===
+    // Callbacks
     PrintStartedCallback on_print_started_;
     PrintCancelledCallback on_print_cancelled_;
     UpdatePrintButtonCallback update_print_button_;
@@ -439,7 +439,7 @@ class PrintStartController {
     ShowDetailViewCallback show_detail_view_;
     NavigateToPrintStatusCallback navigate_to_print_status_;
 
-    // === Filament Remap State ===
+    // Filament Remap State
     // The firmware mapping a remap displaced lives in
     // AmsState::pending_tool_map_restore(), shared by every controller: the
     // next print start keeps it, and the seed reads it as the printer's own.
@@ -474,7 +474,7 @@ class PrintStartController {
     bool awaiting_restore_confirmation_ = false;
     uint64_t restore_generation_at_send_ = 0;
 
-    // === Filament Remap Methods ===
+    // Filament Remap Methods
     /// Snapshot current firmware mapping, send remap commands, return true if remaps were sent
     bool apply_filament_remaps();
 
@@ -566,7 +566,7 @@ class PrintStartController {
      */
     void check_restore_confirmed();
 
-    // === Crash Recovery Persistence ===
+    // Crash Recovery Persistence
     /// Save the active printer's pending record so it survives app restart.
     static void persist_remap_state();
 

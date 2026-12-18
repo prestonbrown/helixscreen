@@ -56,18 +56,14 @@
 
 namespace helix::ui {
 
-// ============================================================================
 // DESTRUCTOR
-// ============================================================================
 
 AmsDeviceOperationsOverlay::~AmsDeviceOperationsOverlay() {
     // subjects_ tears the subjects down, withdrawing each XML-scope name before
     // the storage it resolves to goes away.
 }
 
-// ============================================================================
 // INITIALIZATION
-// ============================================================================
 
 void AmsDeviceOperationsOverlay::init_subjects() {
     init_subjects_guarded([this]() {
@@ -383,9 +379,7 @@ void AmsDeviceOperationsOverlay::register_callbacks() {
     });
 }
 
-// ============================================================================
 // UI CREATION
-// ============================================================================
 
 lv_obj_t* AmsDeviceOperationsOverlay::create(lv_obj_t* parent) {
     if (!OverlayBase::create(parent)) {
@@ -747,9 +741,7 @@ void AmsDeviceOperationsOverlay::refresh_path_sensors_summary() {
 }
 #endif
 
-// ============================================================================
 // BACKEND QUERIES
-// ============================================================================
 
 void AmsDeviceOperationsOverlay::update_abort_available() {
     if (!subjects_initialized_) {
@@ -913,9 +905,7 @@ void AmsDeviceOperationsOverlay::update_statistics_row() {
     }
 }
 
-// ============================================================================
 // SECTION LIST
-// ============================================================================
 
 void AmsDeviceOperationsOverlay::populate_section_list() {
     if (!section_list_container_) {

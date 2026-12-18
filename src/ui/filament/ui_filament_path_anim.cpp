@@ -55,7 +55,7 @@ bool animations_enabled() {
     return DisplaySettingsManager::instance().get_animations_enabled();
 }
 
-// --- exec callbacks (distinct function pointers — lv_anim_delete keys on them) ---
+// exec callbacks (distinct function pointers — lv_anim_delete keys on them)
 
 void segment_anim_cb(void* var, int32_t value) {
     lv_obj_t* obj = static_cast<lv_obj_t*>(var);

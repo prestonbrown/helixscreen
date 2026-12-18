@@ -12,7 +12,7 @@
 
 namespace helix::label {
 
-// --- Paper dimensions ---
+// Paper dimensions
 
 // Letter: 215.9mm x 279.4mm (8.5" x 11")
 static constexpr float kLetterWidthMm = 215.9f;
@@ -50,7 +50,7 @@ const char* get_pwg_media_keyword(PaperSize paper) {
     return "na_letter_8.5x11in";
 }
 
-// --- Sheet templates ---
+// Sheet templates
 
 // clang-format off
 static const std::vector<SheetTemplate> s_templates = {

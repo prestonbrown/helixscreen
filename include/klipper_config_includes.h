@@ -19,9 +19,7 @@ struct MoonrakerError;
 
 namespace helix::system {
 
-// ============================================================================
 // Pure path/glob utilities (extracted from KlipperConfigEditor)
-// ============================================================================
 
 /// Get the directory portion of a file path (everything before the last '/')
 [[nodiscard]] std::string config_get_directory(const std::string& path);
@@ -40,9 +38,7 @@ namespace helix::system {
 config_match_glob(const std::map<std::string, std::string>& files, const std::string& current_file,
                   const std::string& include_pattern);
 
-// ============================================================================
 // Include resolution
-// ============================================================================
 
 /// Extract [include ...] directives from config file content.
 /// Returns a list of include paths/patterns (e.g., "macros.cfg", "conf.d/*.cfg").
@@ -69,9 +65,7 @@ struct ConfigSegment {
 resolve_active_files(const std::map<std::string, std::string>& files, const std::string& root_file,
                      int max_depth = 5, std::vector<ConfigSegment>* read_order = nullptr);
 
-// ============================================================================
 // Async Moonraker integration
-// ============================================================================
 
 using ActiveFilesCallback = helix::SharedCallback<void(const std::set<std::string>&)>;
 using ErrorCallback = helix::SharedCallback<void(const std::string&)>;

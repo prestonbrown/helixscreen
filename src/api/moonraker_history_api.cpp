@@ -110,9 +110,7 @@ PrintHistoryJob helix::parse_history_job(const nlohmann::json& job_json) {
     return job;
 }
 
-// ============================================================================
 // MoonrakerHistoryAPI Implementation
-// ============================================================================
 
 MoonrakerHistoryAPI::MoonrakerHistoryAPI(IMoonrakerClient& client) : client_(client) {}
 

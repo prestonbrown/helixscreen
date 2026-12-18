@@ -93,7 +93,7 @@ using S = Severity;
 // The generic rows: every Klipper and Kalico printer. Order matters where two
 // rows share a prefix: the more specific comes first.
 constexpr Row kKlipperRows[] = {
-    // ---- MCU and communications ----
+    // MCU and communications
     {"MCU-1", "Timer too close", nullptr, nullptr, false, C::Mcu, S::FollowPrint,
      TR_NOOP("The printer's computer fell behind"),
      TR_NOOP("The host computer did not send moves to the controller board in time, usually "
@@ -147,7 +147,7 @@ constexpr Row kKlipperRows[] = {
              "is older. Klipper's message below lists the boards."),
      TR_NOOP("Build and flash the firmware for each board listed, then restart the firmware.")},
 
-    // ---- Heaters ----
+    // Heaters
     {"HT-1", "Heater ", " not heating at expected rate",
      "^Heater (.+) not heating at expected rate", false, C::Heater, S::FollowPrint,
      TR_NOOP("Heater {1} is not heating as expected"),
@@ -183,7 +183,7 @@ constexpr Row kKlipperRows[] = {
     {"HT-K1", "Target calibration temperature of ", nullptr, nullptr, false, C::Heater, S::Warning,
      nullptr, nullptr, nullptr},
 
-    // ---- Stepper drivers: the worst flag in the line decides the wording ----
+    // Stepper drivers: the worst flag in the line decides the wording
     {"TMC-1-short", "TMC '", "(ShortTo", "^TMC '([^']+)' reports error: ", false, C::Driver,
      S::FollowPrint, TR_NOOP("Stepper driver {1} detected a short"),
      TR_NOOP("The driver for {1} saw a short in the motor wiring: a damaged motor cable, "
@@ -214,7 +214,7 @@ constexpr Row kKlipperRows[] = {
      TR_NOOP("Make sure motor power is on, reseat the driver and check its pin in the printer's "
              "configuration, then restart the firmware.")},
 
-    // ---- Extrusion and moves ----
+    // Extrusion and moves
     {"EX-1", "Extrude below minimum temp", nullptr, nullptr, false, C::Move, S::FollowPrint,
      TR_NOOP("Nozzle too cold to extrude"),
      TR_NOOP("Filament can only move through the nozzle above its minimum extrusion temperature, "
@@ -244,7 +244,7 @@ constexpr Row kKlipperRows[] = {
     {"MV-2", "Move out of range", nullptr, nullptr, false, C::Move, S::FollowPrint,
      kMoveRangeSummary, TR_NOOP("A move went outside the printer's travel."), kMoveRangeFix},
 
-    // ---- Homing and probing ----
+    // Homing and probing
     {"MV-1", "Must home axis first", nullptr, nullptr, false, C::Homing, S::FollowPrint,
      kHomeSummary, kHomeCause, kHomeFix},
     {"MV-1", "Must home first", nullptr, nullptr, false, C::Homing, S::FollowPrint, kHomeSummary,
@@ -329,7 +329,7 @@ constexpr Row kKlipperRows[] = {
      TR_NOOP("Run a bed mesh calibration and save it, or fix the profile name in the start "
              "G-code.")},
 
-    // ---- Configuration (startup) ----
+    // Configuration (startup)
     {"CF-1", "Option '", "' must be specified",
      "^Option '([^']+)' in section '([^']+)' must be specified", false, C::Config, S::FollowPrint,
      TR_NOOP("A required setting is missing"),
@@ -411,7 +411,7 @@ constexpr Row kKlipperRows[] = {
     {"AFC-1", "Error getting data from moonraker", nullptr, nullptr, false, C::Filament, S::Quiet,
      nullptr, nullptr, nullptr},
 
-    // ---- Macros and G-code ----
+    // Macros and G-code
     // Classify-only, for the journal: an unknown command answers on a `//`
     // info line, a malformed one as a console error the generic rule presents.
     {"GC-1", "Unknown command:\"", nullptr, nullptr, false, C::Command, S::Warning, nullptr,

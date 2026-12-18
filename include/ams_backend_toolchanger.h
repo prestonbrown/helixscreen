@@ -665,7 +665,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     friend class ToolChangerCharHelper;
     friend class ToolChangerTestAccess;
 
-    // --- AmsSubscriptionBackend hooks ---
+    // AmsSubscriptionBackend hooks
     AmsError additional_start_checks() override;
 
     /// Post-start work. Loads the slot-override store here and NOT in
@@ -706,7 +706,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
                                 uint32_t timeout_ms = IMoonrakerAPI::kAmsOperationTimeoutMs);
 
   private:
-    // --- Mount-to-feed (mount_feed_sequence.h) ---------------------------------
+    // Mount-to-feed (mount_feed_sequence.h)
     /// Start a Load (@p load) or Unload of @p heads' filament through the
     /// mounted tool, one head or several. Main thread.
     AmsError start_mount_feed(const std::vector<int>& heads, bool load);
@@ -1253,7 +1253,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// @note Must be called while holding mutex_.
     void seat_tool_number_locked(int tool_number);
 
-    // === Optimistic dispatch + macro-ack resolution =========================
+    // Optimistic dispatch + macro-ack resolution
     //
     // The only thing that can move the action off the value a dispatch sets is
     // a `toolchanger.status` frame, and Moonraker only pushes fields whose value

@@ -64,7 +64,7 @@ class MotionSettingsOverlay : public OverlayBase {
     void set_api(IMoonrakerAPI* api);
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     void init_subjects() override;
@@ -85,7 +85,7 @@ class MotionSettingsOverlay : public OverlayBase {
     void on_deactivating(DeactivateReason reason) override;
 
     //
-    // === Event Handlers (public for static callbacks) ===
+    // Event Handlers (public for static callbacks)
     //
 
     /// Slider drag or typed speed, in mm/s. is_z picks the axis.
@@ -131,13 +131,13 @@ class MotionSettingsOverlay : public OverlayBase {
     void deinit_subjects();
 
     //
-    // === Dependencies ===
+    // Dependencies
     //
 
     IMoonrakerAPI* api_{nullptr};
 
     //
-    // === State Tracking ===
+    // State Tracking
     //
 
     /// Set while our own numeric keypad is open: returning from it
@@ -157,7 +157,7 @@ class MotionSettingsOverlay : public OverlayBase {
     int pending_mm_min_[2]{0, 0};
 
     //
-    // === Subject Management ===
+    // Subject Management
     //
 
     SubjectManager subjects_;
@@ -171,7 +171,7 @@ class MotionSettingsOverlay : public OverlayBase {
     char jog_speed_max_buf_[16]{};
 
     //
-    // === Static Callbacks ===
+    // Static Callbacks
     //
 
     /// ui_keypad_callback_t; user_data carries the overlay.

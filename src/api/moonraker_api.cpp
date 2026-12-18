@@ -20,9 +20,7 @@ using namespace helix;
 
 using namespace moonraker_internal;
 
-// ============================================================================
 // MoonrakerAPI Implementation
-// ============================================================================
 
 const PrinterDiscovery& MoonrakerAPI::hardware() const {
     return state_.get_discovery();
@@ -134,9 +132,7 @@ void MoonrakerAPI::notify_build_volume_changed() {
     spdlog::debug("[MoonrakerAPI] Build volume changed, version={}", new_version);
 }
 
-// ============================================================================
 // Connection and Subscription Proxies
-// ============================================================================
 
 bool MoonrakerAPI::is_connected() const {
     return client_.get_connection_state() == ConnectionState::CONNECTED;
@@ -182,9 +178,7 @@ void MoonrakerAPI::get_gcode_store(
     client_.get_gcode_store(count, std::move(on_success), std::move(on_error));
 }
 
-// ============================================================================
 // Database Operations
-// ============================================================================
 
 void MoonrakerAPI::database_get_item(const std::string& namespace_name, const std::string& key,
                                      helix::SharedCallback<void(const json&)> on_success,
