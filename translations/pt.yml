@@ -5968,6 +5968,7 @@ translations:
   The saved password was not accepted. Enter the password.: 'A senha salva não foi aceita. Digite a senha.'
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: A posição salva é mantida. Reconecte ou reinicie a tela para que a retomada seja oferecida de novo.
   The scanning probe calibrates against it and saves the result: "A sonda de varredura se calibra por ele e salva o resultado"
+  The screen lost power each time it started. Use a stronger power supply before trying it again.: 'A tela perdeu energia a cada inicialização. Use uma fonte de alimentação mais forte antes de tentar novamente.'
   The screen will lose its connection to the printer for a few seconds.: "A tela perderá a conexão com a impressora por alguns segundos."
   The second run calibrates the motor: "A segunda execução calibra o motor"
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: Não é possível ler o sensor desta unidade CFS. Verifique a conexão, ou a unidade pode precisar de manutenção
@@ -6573,6 +6574,7 @@ translations:
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'Atualizar também o modelo do aquecedor INDX? {} agora contém {}: densidade {:.2f}, capacidade térmica {:.2f}.'
   Update the helper macros to save per material.: 'Atualize as macros de ajuda para salvar por material.'
   Update to v{} didn't run: 'A atualização para v{} não foi executada'
+  Update to v{} was rolled back: 'A atualização para v{} foi revertida'
   Update your security PIN: Atualize seu PIN de segurança nesta instalação.
   Update {} from {} to {}?: 'Atualizar {} de {} para {}?'
   Update {} system packages?: 'Atualizar {} pacotes do sistema?'

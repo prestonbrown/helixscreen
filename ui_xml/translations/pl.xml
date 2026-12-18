@@ -5845,6 +5845,7 @@
   <translation tag="The saved password was not accepted. Enter the password." pl="Zapisane hasło nie zostało zaakceptowane. Wprowadź hasło."/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." pl="Zapisana pozycja zostaje zachowana. Połącz ponownie lub zrestartuj ekran, aby ponownie zobaczyć propozycję wznowienia."/>
   <translation tag="The scanning probe calibrates against it and saves the result" pl="Sonda skanująca kalibruje się względem niego i zapisuje wynik"/>
+  <translation tag="The screen lost power each time it started. Use a stronger power supply before trying it again." pl="Ekran tracił zasilanie przy każdym uruchomieniu. Użyj mocniejszego zasilacza, zanim spróbujesz ponownie."/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." pl="Ekran straci połączenie z drukarką na kilka sekund."/>
   <translation tag="The second run calibrates the motor" pl="Drugie uruchomienie kalibruje silnik"/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" pl="Nie można odczytać czujnika w tej jednostce CFS. Sprawdź jego połączenie; jednostka może wymagać serwisu"/>
@@ -6400,6 +6401,7 @@
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." pl="Zaktualizować też model grzałki INDX? {} ma teraz {}: gęstość {:.2f}, pojemność cieplna {:.2f}."/>
   <translation tag="Update the helper macros to save per material." pl="Zaktualizuj makra pomocnicze, aby zapisywać według materiału."/>
   <translation tag="Update to v{} didn&apos;t run" pl="Aktualizacja do v{} nie została wykonana"/>
+  <translation tag="Update to v{} was rolled back" pl="Aktualizacja do v{} została wycofana"/>
   <translation tag="Update your security PIN" pl="Zmień PIN zabezpieczający"/>
   <translation tag="Update {} from {} to {}?" pl="Zaktualizować {} z {} do {}?"/>
   <translation tag="Update {} system packages?" pl="Zaktualizować pakiety systemowe: {}?"/>

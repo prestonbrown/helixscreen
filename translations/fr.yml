@@ -5968,6 +5968,7 @@ translations:
   The saved password was not accepted. Enter the password.: 'Le mot de passe enregistré n''a pas été accepté. Saisissez le mot de passe.'
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: La position enregistrée est conservée. Reconnectez ou redémarrez l'écran pour que la reprise soit à nouveau proposée.
   The scanning probe calibrates against it and saves the result: "La sonde de balayage se calibre dessus et enregistre le résultat"
+  The screen lost power each time it started. Use a stronger power supply before trying it again.: 'L''écran a perdu l''alimentation à chaque démarrage. Utilisez une alimentation plus puissante avant de réessayer.'
   The screen will lose its connection to the printer for a few seconds.: "L'écran perdra la connexion à l'imprimante pendant quelques secondes."
   The second run calibrates the motor: "Le second passage calibre le moteur"
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: Le capteur de cette unité CFS ne peut pas être lu. Vérifiez son raccordement, sinon l'unité nécessite une intervention
@@ -6573,6 +6574,7 @@ translations:
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'Mettre aussi à jour le modèle de chauffage INDX ? {} contient maintenant {} : densité {:.2f}, capacité thermique {:.2f}.'
   Update the helper macros to save per material.: 'Mettez à jour les macros d''aide pour enregistrer par matériau.'
   Update to v{} didn't run: 'La mise à jour vers v{} n''a pas eu lieu'
+  Update to v{} was rolled back: 'La mise à jour vers v{} a été annulée'
   Update your security PIN: Mettez à jour votre PIN de sécurité sur cette installation.
   Update {} from {} to {}?: 'Mettre à jour {} de {} vers {} ?'
   Update {} system packages?: 'Mettre à jour {} paquets système ?'

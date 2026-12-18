@@ -5776,6 +5776,7 @@
   <translation tag="The saved password was not accepted. Enter the password." ko="저장된 비밀번호가 거부되었습니다. 비밀번호를 다시 입력하세요."/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." ko="저장된 위치가 유지됩니다. 다시 연결하거나 화면을 재시작하면 재개 안내가 다시 표시됩니다."/>
   <translation tag="The scanning probe calibrates against it and saves the result" ko="스캔 프로브가 이를 기준으로 보정하고 결과를 저장합니다"/>
+  <translation tag="The screen lost power each time it started. Use a stronger power supply before trying it again." ko="화면이 시작할 때마다 전원이 끊겼습니다. 더 강한 전원 공급 장치를 사용한 후 다시 시도하세요."/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." ko="몇 초 동안 화면과 프린터 간의 연결이 끊어집니다."/>
   <translation tag="The second run calibrates the motor" ko="두 번째 실행에서 모터를 보정합니다"/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" ko="이 CFS 유닛의 센서를 읽을 수 없습니다. 연결 상태를 확인하거나 유닛 점검을 받으세요"/>
@@ -6331,6 +6332,7 @@
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." ko="INDX 히터 모델도 함께 업데이트할까요? 현재 {0}에 {1}이(가) 장착되어 있습니다: 밀도 {2:.2f}, 열용량 {3:.2f}."/>
   <translation tag="Update the helper macros to save per material." ko="재질별로 저장하려면 보조 매크로를 업데이트하세요."/>
   <translation tag="Update to v{} didn&apos;t run" ko="v{}(으)로의 업데이트가 실행되지 않았습니다"/>
+  <translation tag="Update to v{} was rolled back" ko="v{}(으)로의 업데이트가 되돌려졌습니다"/>
   <translation tag="Update your security PIN" ko="보안 PIN 변경"/>
   <translation tag="Update {} from {} to {}?" ko="{0}을(를) {1}에서 {2}(으)로 업데이트할까요?"/>
   <translation tag="Update {} system packages?" ko="시스템 패키지 {}개를 업데이트할까요?"/>

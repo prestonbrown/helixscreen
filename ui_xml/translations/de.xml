@@ -5776,6 +5776,7 @@
   <translation tag="The saved password was not accepted. Enter the password." de="Das gespeicherte Passwort wurde nicht akzeptiert. Passwort eingeben."/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." de="Die gespeicherte Position bleibt erhalten. Verbinden Sie neu oder starten Sie den Bildschirm neu, damit das Fortsetzen erneut angeboten wird."/>
   <translation tag="The scanning probe calibrates against it and saves the result" de="Der Scan-Sensor kalibriert sich darauf und speichert das Ergebnis"/>
+  <translation tag="The screen lost power each time it started. Use a stronger power supply before trying it again." de="Der Bildschirm hat bei jedem Start die Stromversorgung verloren. Verwende ein stärkeres Netzteil, bevor du es erneut versuchst."/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." de="Der Bildschirm verliert für einige Sekunden die Verbindung zum Drucker."/>
   <translation tag="The second run calibrates the motor" de="Der zweite Lauf kalibriert den Motor"/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" de="Der Sensor dieser CFS-Einheit lässt sich nicht auslesen. Anschluss prüfen, andernfalls muss die Einheit gewartet werden"/>
@@ -6331,6 +6332,7 @@
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." de="Auch das INDX-Heizungsmodell aktualisieren? {} enthält jetzt {}: Dichte {:.2f}, Wärmekapazität {:.2f}."/>
   <translation tag="Update the helper macros to save per material." de="Aktualisiere die Hilfsmakros, um pro Material zu speichern."/>
   <translation tag="Update to v{} didn&apos;t run" de="Update auf v{} wurde nicht ausgeführt"/>
+  <translation tag="Update to v{} was rolled back" de="Update auf v{} wurde zurückgesetzt"/>
   <translation tag="Update your security PIN" de="Sicherheits-PIN aktualisieren nicht verfügbar."/>
   <translation tag="Update {} from {} to {}?" de="{} von {} auf {} aktualisieren?"/>
   <translation tag="Update {} system packages?" de="{} Systempakete aktualisieren?"/>

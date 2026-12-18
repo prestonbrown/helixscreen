@@ -143,7 +143,7 @@ void show_progress(int percent) {
              RECOVERY_INK_ERROR);
         restart_after(kRetryMs);
     }
-    recovery_install::set_app_starting();
+    recovery_install::set_doing(recovery::Doing::StartingApp);
     show("Starting HelixScreen", "");
     restart_after(500);
 }
@@ -298,7 +298,10 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
     esp::handoff::clear_request();
 }
 
-[[noreturn]] void reinstall(const esp_partition_t* app, const recovery::BootFacts& facts) {
+// @p rollback: the release in ota_0 is an update whose starts kept browning out
+// (recovery::Plan::rollback); once the last good one is back, the app is told why.
+[[noreturn]] void reinstall(const esp_partition_t* app, const recovery::BootFacts& facts,
+                            bool rollback) {
     // A version that started and failed is not offered again unless nothing else is. An image
     // that does not verify (a cut mid-install, or bad flash) failed nothing.
     const bool failed_start =
@@ -369,8 +372,13 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
         recovery_install::note_good_try();
     int http_status = 0;
     const ota::ApplyResult result = install_release(release, http_status);
-    if (result == ota::ApplyResult::Activated)
+    if (result == ota::ApplyResult::Activated) {
+        if (rollback && !failed.empty())
+            esp::handoff::write_request_note(
+                recovery::encode_request_note(recovery::UpdateNotice::RolledBack,
+                                              recovery::release_version(failed).value_or(failed)));
         boot_app();
+    }
     // A mirror that is down says nothing about the recorded image; bytes that are not it, or a
     // mirror without it, do.
     if (choice.source == recovery::ReinstallSource::GoodRecord &&
@@ -382,10 +390,10 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
 // Every try is another sag, and an install another erase: no WiFi and a dim screen until the wait
 // runs out, then one more attempt. There is no wall clock (no RTC battery, no network time), so
 // the notice counts down. A power cycle during an install's wait starts the wait again; one
-// during a start's wait starts the app once more (recovery::BootFacts::start_wait).
+// during a start's wait starts the app once more (recovery::Doing::WaitingToStart).
 [[noreturn]] void wait_for_power_retry(int wait_s, bool starting) {
     if (starting)
-        recovery_install::set_start_wait();
+        recovery_install::set_doing(recovery::Doing::WaitingToStart);
     recovery_display_backlight(kPowerNoticeBacklight);
     const int64_t until_us = esp_timer_get_time() + static_cast<int64_t>(wait_s) * 1000000;
     while (true) {
@@ -437,8 +445,7 @@ extern "C" void app_main(void) {
     recovery_install::store_interrupted(facts.interrupted);
     recovery_install::set_attempt_running(false);
     facts.retry_granted = recovery_install::take_retry_grant();
-    facts.start_wait = recovery_install::take_start_wait();
-    facts.app_starting = recovery_install::take_app_starting();
+    facts.doing = recovery_install::take_doing();
     facts.reset = reset_cause(esp_reset_reason());
     facts.unconfirmed = recovery_install::unconfirmed();
     const std::optional<recovery::InstallRecord> good = recovery_install::good_record();
@@ -483,6 +490,8 @@ extern "C" void app_main(void) {
     // dies in counts as well, whatever the reset reason. clear_request() ends the request's count
     // once the install activates.
     recovery_install::set_attempt_running(true);
+    if (plan.rollback)
+        recovery_install::set_doing(recovery::Doing::RollingBack);
     if (plan.action == Action::InstallRequested)
         esp::handoff::note_request_attempt();
     if (!ensure_network(plan.provision_first, plan.portal_allowed)) {
@@ -504,5 +513,5 @@ extern "C" void app_main(void) {
         if (recovery::slot_intact(facts))
             boot_app();
     }
-    reinstall(app, facts);
+    reinstall(app, facts, plan.rollback);
 }

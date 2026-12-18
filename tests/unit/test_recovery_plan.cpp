@@ -474,7 +474,7 @@ namespace {
 // A whole app whose start never confirmed: the bootloader marked it aborted at a reset.
 BootFacts aborted_start(ResetCause reset, int unconfirmed) {
     BootFacts f = facts(false, true, SlotState::Aborted, true);
-    f.app_starting = true;
+    f.doing = Doing::StartingApp;
     f.reset = reset;
     f.unconfirmed = unconfirmed;
     return f;
@@ -508,7 +508,7 @@ TEST_CASE("Recovery plan: recovery's own cut attempt is never taken for a cut st
     // erased: ota_0 still verifies and is still aborted, but no start was cut.
     for (ResetCause reset : {ResetCause::PowerOn, ResetCause::Brownout}) {
         BootFacts f = aborted_start(reset, 0);
-        f.app_starting = false;
+        f.doing = Doing::Nothing;
         f.interrupted = 1;
         const Plan p = plan(f);
         CHECK(p.action == Action::Reinstall);
@@ -542,7 +542,7 @@ TEST_CASE("Recovery plan: a start that keeps browning out waits, then starts aga
 
     // The wait ran out (the restart after it is a software reset): start the app once more.
     BootFacts granted = aborted_start(ResetCause::Other, kUnconfirmedRetries + 1);
-    granted.start_wait = true;
+    granted.doing = Doing::WaitingToStart;
     granted.retry_granted = true;
     const Plan again = plan(granted);
     CHECK(again.action == Action::BootMain);
@@ -567,6 +567,7 @@ TEST_CASE("Recovery plan: an update whose own start browns out goes back to the 
     f.other_good_release = true;
     const Plan back = plan(f);
     CHECK(back.action == Action::Reinstall);
+    CHECK(back.rollback);
     CHECK_FALSE(back.retry_start);
     f.wifi_saved = false;
     CHECK(plan(f).provision_first);
@@ -582,18 +583,46 @@ TEST_CASE("Recovery plan: an update whose own start browns out goes back to the 
     CHECK(plan(f).action == Action::PowerTooWeak);
 }
 
+TEST_CASE("Recovery plan: a rollback that cannot finish waits, then starts the update again",
+          "[recovery_plan]") {
+    BootFacts f = aborted_start(ResetCause::Brownout, kUnconfirmedRetries);
+    f.other_good_release = true;
+    REQUIRE(plan(f).rollback);
+
+    // The rollback stopped short (no WiFi, the mirror down) with the update still whole: no
+    // reinstall every minute, but the weak-supply wait, then one more start.
+    f.doing = Doing::RollingBack;
+    for (ResetCause reset : {ResetCause::Other, ResetCause::Brownout}) {
+        f.reset = reset;
+        const Plan wait = plan(f);
+        CHECK(wait.action == Action::PowerTooWeak);
+        CHECK(wait.retry_start);
+        CHECK_FALSE(wait.rollback);
+    }
+    // A stronger supply plugged in meanwhile: start the update.
+    f.reset = ResetCause::PowerOn;
+    const Plan start = plan(f);
+    CHECK(start.action == Action::BootMain);
+    CHECK(start.retry_start);
+
+    // A rollback that erased the update has nothing to start: install as usual.
+    f.image_verifies = false;
+    f.reset = ResetCause::Other;
+    CHECK(plan(f).action == Action::Reinstall);
+}
+
 TEST_CASE("Recovery plan: a power cycle during the weak-supply wait starts the app once more",
           "[recovery_plan]") {
     // The notice asks for a stronger supply; plugging one in is a power-on mid-wait.
     BootFacts f = aborted_start(ResetCause::PowerOn, kUnconfirmedRetries + 1);
-    f.start_wait = true;
+    f.doing = Doing::WaitingToStart;
     const Plan p = plan(f);
     CHECK(p.action == Action::BootMain);
     CHECK(p.retry_start);
     CHECK(p.unconfirmed == kUnconfirmedRetries + 2);
 
     // Past the retries, a power-on with no wait running is a start that failed.
-    f.start_wait = false;
+    f.doing = Doing::StartingApp;
     CHECK(plan(f).action == Action::Reinstall);
 }
 
@@ -609,7 +638,7 @@ TEST_CASE("Recovery plan: a cut start is not retried when NVS will not store the
     CHECK(plan(f).action == Action::PowerTooWeak);
     // A grant that cannot be cleared would grant every start.
     f.reset = ResetCause::Other;
-    f.start_wait = true;
+    f.doing = Doing::WaitingToStart;
     f.retry_granted = true;
     CHECK(plan(f).action != Action::BootMain);
 }
@@ -640,6 +669,10 @@ TEST_CASE("Recovery plan: an update recovery gave back is reported once, with it
     CHECK(r.version == "1.2.0-beta.2");
     r = unserved_request(encode_request_note(UpdateNotice::Stopped, "1.2.0"), none, "1.1.9");
     CHECK(r.notice == UpdateNotice::Stopped);
+    CHECK(r.version == "1.2.0");
+
+    r = unserved_request(encode_request_note(UpdateNotice::RolledBack, "1.2.0"), none, "1.1.9");
+    CHECK(r.notice == UpdateNotice::RolledBack);
     CHECK(r.version == "1.2.0");
 
     // A request still there with no note: recovery stopped without saying why.
@@ -688,4 +721,12 @@ TEST_CASE("Recovery plan: each reason for an unserved update has its own explana
     // The WiFi reason names the network; the generic one does not blame it.
     CHECK(std::string(wifi.detail).find("WiFi") != std::string::npos);
     CHECK(std::string(stopped.detail).find("WiFi") == std::string::npos);
+
+    // A rollback says the update was taken back, and that the supply is why.
+    const UnservedText rolled = unserved_text(UpdateNotice::RolledBack);
+    REQUIRE(rolled.message != nullptr);
+    REQUIRE(rolled.detail != nullptr);
+    CHECK(std::string(rolled.message) != wifi.message);
+    CHECK(std::string(rolled.message).find("{}") != std::string::npos);
+    CHECK(std::string(rolled.detail).find("power") != std::string::npos);
 }

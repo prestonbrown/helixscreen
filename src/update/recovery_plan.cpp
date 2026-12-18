@@ -75,15 +75,27 @@ Plan plan(const BootFacts& facts) {
     // good release or waits like an install that keeps dying, and one the power cut otherwise
     // counts as failed.
     const bool start_cut = !facts.request_present && facts.image_verifies &&
-                           facts.state == SlotState::Aborted &&
-                           (facts.app_starting || facts.start_wait);
+                           facts.state == SlotState::Aborted && facts.doing != Doing::Nothing;
     if (start_cut) {
         const bool power_cut =
             facts.reset == ResetCause::PowerOn || facts.reset == ResetCause::Brownout;
+        bool retry = false;
+        switch (facts.doing) {
+        case Doing::StartingApp:
+            retry = power_cut && facts.unconfirmed < kUnconfirmedRetries;
+            break;
         // The wait ran out, or the power was cycled during it (the notice asks for a stronger
         // supply): the remedy gets one more start, not a reinstall.
-        const bool waited = facts.start_wait && (facts.retry_granted || power_cut);
-        const bool retry = (power_cut && facts.unconfirmed < kUnconfirmedRetries) || waited;
+        case Doing::WaitingToStart:
+            retry = facts.retry_granted || power_cut;
+            break;
+        // A power cycle while the rollback ran: a stronger supply gets the update's start.
+        case Doing::RollingBack:
+            retry = facts.reset == ResetCause::PowerOn;
+            break;
+        case Doing::Nothing:
+            break;
+        }
         if (retry && !facts.store_failed) {
             out.action = Action::BootMain;
             out.retry_start = true;
@@ -92,12 +104,16 @@ Plan plan(const BootFacts& facts) {
         }
         // An update whose own start draws more than this supply carries goes back to the release
         // that ran on it; only the last good release browning out too waits for the supply.
-        if (facts.reset == ResetCause::Brownout && facts.other_good_release) {
+        if (facts.doing != Doing::RollingBack && facts.reset == ResetCause::Brownout &&
+            facts.other_good_release) {
             out.action = Action::Reinstall;
+            out.rollback = true;
             out.provision_first = !facts.wifi_saved;
             return out;
         }
-        if (facts.reset == ResetCause::Brownout) {
+        // A rollback that stopped short (no network, no mirror) left the update whole: wait like
+        // any start that browns out, then start it again, rather than retry the download.
+        if (facts.doing == Doing::RollingBack || facts.reset == ResetCause::Brownout) {
             out.action = Action::PowerTooWeak;
             out.retry_start = true;
             out.portal_allowed = false;

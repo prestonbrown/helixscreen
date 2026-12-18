@@ -268,9 +268,11 @@ extern "C" void ota_update_take_unserved(void) {
     helix::esp::handoff::clear_request_note();
     if (unserved.notice == UpdateNotice::None)
         return;
-    const bool no_wifi = unserved.notice == UpdateNotice::NoWifi;
-    spdlog::warn("[OTA] the update to {} did not run: {}", unserved.version,
-                 no_wifi ? "recovery could not join WiFi" : "recovery stopped");
+    const char* why = unserved.notice == UpdateNotice::NoWifi ? "recovery could not join WiFi"
+                      : unserved.notice == UpdateNotice::RolledBack
+                          ? "recovery rolled it back: its starts kept browning out"
+                          : "recovery stopped";
+    spdlog::warn("[OTA] the update to {} did not stay: {}", unserved.version, why);
     const helix::recovery::UnservedText text = helix::recovery::unserved_text(unserved.notice);
     std::lock_guard<std::mutex> lock(s_unserved_mutex);
     s_unserved_version = unserved.version;

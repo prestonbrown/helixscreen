@@ -5783,6 +5783,7 @@
   <translation tag="The saved password was not accepted. Enter the password." fr="Le mot de passe enregistré n&apos;a pas été accepté. Saisissez le mot de passe."/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." fr="La position enregistrée est conservée. Reconnectez ou redémarrez l&apos;écran pour que la reprise soit à nouveau proposée."/>
   <translation tag="The scanning probe calibrates against it and saves the result" fr="La sonde de balayage se calibre dessus et enregistre le résultat"/>
+  <translation tag="The screen lost power each time it started. Use a stronger power supply before trying it again." fr="L&apos;écran a perdu l&apos;alimentation à chaque démarrage. Utilisez une alimentation plus puissante avant de réessayer."/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." fr="L&apos;écran perdra la connexion à l&apos;imprimante pendant quelques secondes."/>
   <translation tag="The second run calibrates the motor" fr="Le second passage calibre le moteur"/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" fr="Le capteur de cette unité CFS ne peut pas être lu. Vérifiez son raccordement, sinon l&apos;unité nécessite une intervention"/>
@@ -6338,6 +6339,7 @@
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." fr="Mettre aussi à jour le modèle de chauffage INDX ? {} contient maintenant {} : densité {:.2f}, capacité thermique {:.2f}."/>
   <translation tag="Update the helper macros to save per material." fr="Mettez à jour les macros d&apos;aide pour enregistrer par matériau."/>
   <translation tag="Update to v{} didn&apos;t run" fr="La mise à jour vers v{} n&apos;a pas eu lieu"/>
+  <translation tag="Update to v{} was rolled back" fr="La mise à jour vers v{} a été annulée"/>
   <translation tag="Update your security PIN" fr="Mettez à jour votre PIN de sécurité sur cette installation."/>
   <translation tag="Update {} from {} to {}?" fr="Mettre à jour {} de {} vers {} ?"/>
   <translation tag="Update {} system packages?" fr="Mettre à jour {} paquets système ?"/>

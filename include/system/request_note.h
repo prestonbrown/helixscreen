@@ -13,9 +13,10 @@ namespace helix::recovery {
 
 /// Why an update the user asked for did not run.
 enum class UpdateNotice {
-    None,    ///< nothing to report
-    NoWifi,  ///< recovery could not join the saved network and started the app again
-    Stopped, ///< recovery gave the request up for another reason, or said nothing
+    None,       ///< nothing to report
+    NoWifi,     ///< recovery could not join the saved network and started the app again
+    Stopped,    ///< recovery gave the request up for another reason, or said nothing
+    RolledBack, ///< the update's starts kept browning out: recovery put the last good release back
 };
 
 /// The note recovery stores for @p notice about the request for @p version.

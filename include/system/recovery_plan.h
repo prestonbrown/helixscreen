@@ -56,6 +56,17 @@ enum class ResetCause {
     Brownout, ///< the supply sagged below the brownout detector
 };
 
+/// What recovery last set out to do, as it stood when the board reset. Only an aborted ota_0
+/// that recovery was starting, or waiting to start, is a start that was cut; one cut in the
+/// middle of an install attempt of recovery's own is not.
+enum class Doing {
+    Nothing,        ///< an install attempt, or nothing an aborted ota_0 could come from
+    StartingApp,    ///< it started the app
+    WaitingToStart, ///< it was waiting out a weak supply before starting the app again
+    RollingBack,    ///< it was putting the last good release back over an update whose starts
+                    ///< browned out
+};
+
 struct BootFacts {
     bool request_present = false; ///< the main app asked for an install
     int request_attempts = 0;     ///< attempts started at the current request and not finished
@@ -65,12 +76,8 @@ struct BootFacts {
     int crashes = 0;            ///< recovery's own crash restarts in a row
     int interrupted = 0;        ///< attempts cut short and brownouts since the app last ran
     bool retry_granted = false; ///< a PowerTooWeak wait ran out: one more attempt is allowed
-    /// The last thing recovery did was start the app: the marker boot_app() sets was still set.
-    /// Only then is an aborted ota_0 a start that was cut, not an install attempt of recovery's.
-    bool app_starting = false;
-    /// Recovery was waiting out a weak supply before starting the app again (PowerTooWeak with
-    /// retry_start) when this start began: the wait ran out, or the power was cycled during it.
-    bool start_wait = false;
+    /// What recovery last set out to do before this start.
+    Doing doing = Doing::Nothing;
     ResetCause reset = ResetCause::Other;
     /// An NVS write this start failed: counts and one-shot flags may not stick, so nothing is
     /// retried on their strength.
@@ -123,6 +130,9 @@ struct Plan {
     int unconfirmed = 0;
     /// How long PowerTooWeak waits, in seconds.
     int power_wait_s = 0;
+    /// The Reinstall puts the last good release back over an update whose starts browned out
+    /// (Doing::RollingBack); once it activates, the app is told why (UpdateNotice::RolledBack).
+    bool rollback = false;
 };
 
 Plan plan(const BootFacts& facts);

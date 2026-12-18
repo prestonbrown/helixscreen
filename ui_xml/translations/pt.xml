@@ -5776,6 +5776,7 @@
   <translation tag="The saved password was not accepted. Enter the password." pt="A senha salva não foi aceita. Digite a senha."/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." pt="A posição salva é mantida. Reconecte ou reinicie a tela para que a retomada seja oferecida de novo."/>
   <translation tag="The scanning probe calibrates against it and saves the result" pt="A sonda de varredura se calibra por ele e salva o resultado"/>
+  <translation tag="The screen lost power each time it started. Use a stronger power supply before trying it again." pt="A tela perdeu energia a cada inicialização. Use uma fonte de alimentação mais forte antes de tentar novamente."/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." pt="A tela perderá a conexão com a impressora por alguns segundos."/>
   <translation tag="The second run calibrates the motor" pt="A segunda execução calibra o motor"/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" pt="Não é possível ler o sensor desta unidade CFS. Verifique a conexão, ou a unidade pode precisar de manutenção"/>
@@ -6331,6 +6332,7 @@
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." pt="Atualizar também o modelo do aquecedor INDX? {} agora contém {}: densidade {:.2f}, capacidade térmica {:.2f}."/>
   <translation tag="Update the helper macros to save per material." pt="Atualize as macros de ajuda para salvar por material."/>
   <translation tag="Update to v{} didn&apos;t run" pt="A atualização para v{} não foi executada"/>
+  <translation tag="Update to v{} was rolled back" pt="A atualização para v{} foi revertida"/>
   <translation tag="Update your security PIN" pt="Atualize seu PIN de segurança nesta instalação."/>
   <translation tag="Update {} from {} to {}?" pt="Atualizar {} de {} para {}?"/>
   <translation tag="Update {} system packages?" pt="Atualizar {} pacotes do sistema?"/>

@@ -55,15 +55,9 @@ void set_attempt_running(bool running);
 void grant_retry();
 bool take_retry_grant();
 
-/// Recovery is starting the app (recovery::BootFacts::app_starting). take_app_starting() reads
-/// and clears it.
-void set_app_starting();
-bool take_app_starting();
-
-/// Recovery is waiting out a weak supply before starting the app again
-/// (recovery::BootFacts::start_wait). take_start_wait() reads and clears it.
-void set_start_wait();
-bool take_start_wait();
+/// What recovery set out to do (recovery::BootFacts::doing). take_doing() reads and clears it.
+recovery::Doing take_doing();
+void set_doing(recovery::Doing doing);
 
 /// Selects ota_0 as the only boot entry, so a start that fails lands back in recovery.
 bool select_app();

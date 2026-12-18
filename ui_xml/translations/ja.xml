@@ -5776,6 +5776,7 @@
   <translation tag="The saved password was not accepted. Enter the password." ja="保存されたパスワードは受け入れられませんでした。パスワードを入力してください。"/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." ja="保存された位置は残ります。再接続するか画面を再起動すると、再開が再び提示されます。"/>
   <translation tag="The scanning probe calibrates against it and saves the result" ja="スキャンプローブがそれに合わせてキャリブレートし、結果を保存します"/>
+  <translation tag="The screen lost power each time it started. Use a stronger power supply before trying it again." ja="画面が起動するたびに電源が落ちました。より強力な電源を使ってから再試行してください。"/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." ja="画面とプリンターの接続が数秒間切断されます。"/>
   <translation tag="The second run calibrates the motor" ja="2回目の実行でモーターをキャリブレートします"/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" ja="この CFS ユニットのセンサーを読み取れません。接続を確認してください。改善しない場合は修理が必要です"/>
@@ -6331,6 +6332,7 @@
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." ja="INDXヒーターモデルも更新しますか？{}は{}になりました：密度 {:.2f}、熱容量 {:.2f}。"/>
   <translation tag="Update the helper macros to save per material." ja="素材ごとに保存するにはヘルパーマクロを更新してください。"/>
   <translation tag="Update to v{} didn&apos;t run" ja="v{} への更新は実行されませんでした"/>
+  <translation tag="Update to v{} was rolled back" ja="v{} への更新は元に戻されました"/>
   <translation tag="Update your security PIN" ja="セキュリティ PIN を更新"/>
   <translation tag="Update {} from {} to {}?" ja="{} を {} から {} に更新しますか?"/>
   <translation tag="Update {} system packages?" ja="{} 件のシステムパッケージを更新しますか?"/>

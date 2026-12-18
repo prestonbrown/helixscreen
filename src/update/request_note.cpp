@@ -11,7 +11,14 @@ namespace {
 constexpr std::string_view kNotePrefix = "n1 ";
 
 char code_of(UpdateNotice notice) {
-    return notice == UpdateNotice::NoWifi ? 'w' : 's';
+    switch (notice) {
+    case UpdateNotice::NoWifi:
+        return 'w';
+    case UpdateNotice::RolledBack:
+        return 'r';
+    default:
+        return 's';
+    }
 }
 
 std::optional<UnservedRequest> decode(std::string_view note) {
@@ -23,6 +30,8 @@ std::optional<UnservedRequest> decode(std::string_view note) {
         out.notice = UpdateNotice::NoWifi;
     else if (note[0] == 's')
         out.notice = UpdateNotice::Stopped;
+    else if (note[0] == 'r')
+        out.notice = UpdateNotice::RolledBack;
     else
         return std::nullopt;
     if (note[1] != ' ')
@@ -67,11 +76,21 @@ UnservedText unserved_text(UpdateNotice notice) {
     UnservedText out;
     if (notice == UpdateNotice::None)
         return out;
-    out.message = TR_NOOP("Update to v{} didn't run");
-    out.detail = notice == UpdateNotice::NoWifi
-                     ? TR_NOOP("The updater couldn't join WiFi. Try again when it's back.")
-                     : TR_NOOP("The updater stopped. Try the update again.");
-    return out;
+    switch (notice) {
+    case UpdateNotice::RolledBack:
+        out.message = TR_NOOP("Update to v{} was rolled back");
+        out.detail = TR_NOOP("The screen lost power each time it started. Use a stronger power "
+                             "supply before trying it again.");
+        return out;
+    case UpdateNotice::NoWifi:
+        out.message = TR_NOOP("Update to v{} didn't run");
+        out.detail = TR_NOOP("The updater couldn't join WiFi. Try again when it's back.");
+        return out;
+    default:
+        out.message = TR_NOOP("Update to v{} didn't run");
+        out.detail = TR_NOOP("The updater stopped. Try the update again.");
+        return out;
+    }
 }
 
 } // namespace helix::recovery

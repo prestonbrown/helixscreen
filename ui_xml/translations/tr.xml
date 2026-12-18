@@ -5776,6 +5776,7 @@
   <translation tag="The saved password was not accepted. Enter the password." tr="Kayıtlı parola kabul edilmedi. Parolayı girin."/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." tr="Kaydedilen konum korunur. Tekrar devam etme seçeneği için ekrana yeniden bağlanın veya ekranı yeniden başlatın."/>
   <translation tag="The scanning probe calibrates against it and saves the result" tr="Tarama probu buna göre kalibre edilir ve sonucu kaydeder"/>
+  <translation tag="The screen lost power each time it started. Use a stronger power supply before trying it again." tr="Ekran her başlatmada gücünü kaybetti. Tekrar denemeden önce daha güçlü bir güç kaynağı kullanın."/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." tr="Ekranın yazıcıyla bağlantısı birkaç saniyeliğine kesilecek."/>
   <translation tag="The second run calibrates the motor" tr="İkinci çalıştırma motoru kalibre eder"/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" tr="Bu CFS ünitesindeki sensör okunamıyor. Bağlantısını kontrol edin; ünitenin servise ihtiyacı olabilir"/>
@@ -6331,6 +6332,7 @@
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." tr="INDX ısıtıcı modeli de güncellensin mi? {} artık {} içeriyor: yoğunluk {:.2f}, ısı kapasitesi {:.2f}."/>
   <translation tag="Update the helper macros to save per material." tr="Malzeme başına kayıt yapmak için yardımcı makroları güncelleyin."/>
   <translation tag="Update to v{} didn&apos;t run" tr="v{} sürümüne güncelleme çalışmadı"/>
+  <translation tag="Update to v{} was rolled back" tr="v{} sürümüne güncelleme geri alındı"/>
   <translation tag="Update your security PIN" tr="Güvenlik PIN’inizi güncelleyin"/>
   <translation tag="Update {} from {} to {}?" tr="{} güncellensin mi: {} → {}?"/>
   <translation tag="Update {} system packages?" tr="{} sistem paketi güncellensin mi?"/>

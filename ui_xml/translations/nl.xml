@@ -5776,6 +5776,7 @@
   <translation tag="The saved password was not accepted. Enter the password." nl="Het opgeslagen wachtwoord werd niet geaccepteerd. Voer het wachtwoord in."/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." nl="De opgeslagen positie blijft bewaard. Maak opnieuw verbinding of herstart het scherm om hervatten opnieuw aangeboden te krijgen."/>
   <translation tag="The scanning probe calibrates against it and saves the result" nl="De scanprobe kalibreert zich daarop en slaat het resultaat op"/>
+  <translation tag="The screen lost power each time it started. Use a stronger power supply before trying it again." nl="Het scherm verloor bij elke start de stroom. Gebruik een sterkere voeding voordat je het opnieuw probeert."/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." nl="Het scherm verliest een paar seconden de verbinding met de printer."/>
   <translation tag="The second run calibrates the motor" nl="De tweede run kalibreert de motor"/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" nl="De sensor in deze CFS-unit kan niet worden uitgelezen. Controleer de aansluiting, anders heeft de unit mogelijk onderhoud nodig"/>
@@ -6331,6 +6332,7 @@
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." nl="Ook het INDX-verwarmingsmodel bijwerken? {} heeft nu {}: dichtheid {:.2f}, warmtecapaciteit {:.2f}."/>
   <translation tag="Update the helper macros to save per material." nl="Werk de hulpmacro&apos;s bij om per materiaal op te slaan."/>
   <translation tag="Update to v{} didn&apos;t run" nl="Update naar v{} is niet uitgevoerd"/>
+  <translation tag="Update to v{} was rolled back" nl="Update naar v{} is teruggedraaid"/>
   <translation tag="Update your security PIN" nl="Je beveiligingspincode bijwerken"/>
   <translation tag="Update {} from {} to {}?" nl="{} bijwerken van {} naar {}?"/>
   <translation tag="Update {} system packages?" nl="{} systeempakketten bijwerken?"/>

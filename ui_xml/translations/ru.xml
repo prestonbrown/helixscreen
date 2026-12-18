@@ -5845,6 +5845,7 @@
   <translation tag="The saved password was not accepted. Enter the password." ru="Сохранённый пароль не принят. Введите пароль."/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." ru="Сохранённая позиция остаётся. Переподключитесь или перезапустите экран, чтобы снова получить предложение продолжить."/>
   <translation tag="The scanning probe calibrates against it and saves the result" ru="Сканирующий датчик калибруется по нему и сохраняет результат"/>
+  <translation tag="The screen lost power each time it started. Use a stronger power supply before trying it again." ru="Экран терял питание при каждом запуске. Используйте более мощный блок питания, прежде чем пробовать снова."/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." ru="Экран потеряет связь с принтером на несколько секунд."/>
   <translation tag="The second run calibrates the motor" ru="Второй запуск калибрует мотор"/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" ru="Не удаётся считать датчик этого блока CFS. Проверьте подключение, иначе блоку требуется обслуживание"/>
@@ -6400,6 +6401,7 @@
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." ru="Обновить и модель нагревателя INDX? В {} теперь {}: плотность {:.2f}, теплоёмкость {:.2f}."/>
   <translation tag="Update the helper macros to save per material." ru="Обновите вспомогательные макросы, чтобы сохранять по материалу."/>
   <translation tag="Update to v{} didn&apos;t run" ru="Обновление до v{} не выполнено"/>
+  <translation tag="Update to v{} was rolled back" ru="Обновление до v{} отменено"/>
   <translation tag="Update your security PIN" ru="Обновите ваш PIN-код"/>
   <translation tag="Update {} from {} to {}?" ru="Обновить {} с {} до {}?"/>
   <translation tag="Update {} system packages?" ru="Обновить системные пакеты ({})?"/>

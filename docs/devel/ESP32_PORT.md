@@ -249,15 +249,17 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   reason once it confirms, then clears the note and any request left in NVS. Recovery clears the note when an install
   activates, and the app never reports its own version as unserved.
 - Every start recovery hands to the app must confirm (about 7 s in), or the bootloader marks it aborted. Recovery
-  sets an NVS marker (`app_starting`) as it starts the app, so an aborted ota_0 is a cut start only when the marker
-  is still set; a cut install attempt of recovery's own counts as an interrupted attempt. A start
+  records in NVS what it set out to do (`doing`, `recovery::Doing`): an aborted ota_0 is a cut start only when it
+  was starting the app or waiting to; a cut install attempt of recovery's own counts as an interrupted attempt. A start
   cut by a power-on or brownout reset did not fail: recovery starts the same image again, with no download, up to
   twice (`recovery::kUnconfirmedRetries`). Past that a brownout reinstalls the last good release when it is
-  another version (an update whose own start draws more than the supply carries), else waits on the "too weak to start HelixScreen"
-  notice (1, 4, then 24 hours, then one more start; a power cycle during the wait, NVS `start_wait`, starts it once
-  more at once), and any other reset counts as a failed start. A panic or
-  watchdog reset is always a failed start. A failed NVS write is logged, and while one has failed no start is
-  retried on a count or flag that may not have stuck. The count clears when an install activates or the app hands off.
+  another version (an update whose own start draws more than the supply carries; the app then says "Update to vX was
+  rolled back"), else waits on the "too weak to start HelixScreen" notice (1, 4, then 24 hours, then one more start;
+  a power cycle during the wait starts it once more at once). A rollback that cannot finish (no network, no mirror)
+  leaves the update whole and takes the same wait; a power cycle during it starts the update. Any other reset counts
+  as a failed start. A panic or watchdog reset is always a failed start. A failed NVS write is logged, and while one
+  has failed no start is retried on a count or flag that may not have stuck. The count clears when an install
+  activates or the app hands off.
 - Recovery reads a manifest of at most 32 KB (`ota::kMaxRecoveryManifestBytes`, checked for every release by
   `check-esp32-manifest.sh`), only with a declared length and when the heap can hold it while it is parsed.
 - Recovery joins the WiFi network the app saved (NVS `wifi`, `ssid`/`psk`). With none, it opens the

@@ -5776,6 +5776,7 @@
   <translation tag="The saved password was not accepted. Enter the password." en="The saved password was not accepted. Enter the password."/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." en="The saved position is kept. Reconnect or restart the screen to be offered the resume again."/>
   <translation tag="The scanning probe calibrates against it and saves the result" en="The scanning probe calibrates against it and saves the result"/>
+  <translation tag="The screen lost power each time it started. Use a stronger power supply before trying it again." en="The screen lost power each time it started. Use a stronger power supply before trying it again."/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." en="The screen will lose its connection to the printer for a few seconds."/>
   <translation tag="The second run calibrates the motor" en="The second run calibrates the motor"/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" en="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service"/>
@@ -6331,6 +6332,7 @@
   <translation tag="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}." en="Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}."/>
   <translation tag="Update the helper macros to save per material." en="Update the helper macros to save per material."/>
   <translation tag="Update to v{} didn&apos;t run" en="Update to v{} didn&apos;t run"/>
+  <translation tag="Update to v{} was rolled back" en="Update to v{} was rolled back"/>
   <translation tag="Update your security PIN" en="Update your security PIN"/>
   <translation tag="Update {} from {} to {}?" en="Update {} from {} to {}?"/>
   <translation tag="Update {} system packages?" en="Update {} system packages?"/>

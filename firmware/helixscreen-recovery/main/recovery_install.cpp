@@ -44,8 +44,7 @@ constexpr char kKeyInterrupted[] = "interrupted";
 constexpr char kKeyRunning[] = "running";
 constexpr char kKeyRetryGrant[] = "retry_ok";
 constexpr char kKeyUnconfirmed[] = "unconfirmed";
-constexpr char kKeyStartWait[] = "start_wait";
-constexpr char kKeyAppStarting[] = "app_starting";
+constexpr char kKeyDoing[] = "doing";
 
 bool fetch_small(const std::string& url, std::size_t cap, std::string& body, std::string& error) {
     esp::EspHttpSource source;
@@ -405,20 +404,16 @@ bool take_retry_grant() {
     return take_flag(kKeyRetryGrant);
 }
 
-void set_app_starting() {
-    write_u8(kKeyAppStarting, 1);
+recovery::Doing take_doing() {
+    const int n = read_u8(kKeyDoing);
+    if (n != 0)
+        write_u8(kKeyDoing, 0);
+    return n <= static_cast<int>(recovery::Doing::RollingBack) ? static_cast<recovery::Doing>(n)
+                                                               : recovery::Doing::Nothing;
 }
 
-bool take_app_starting() {
-    return take_flag(kKeyAppStarting);
-}
-
-void set_start_wait() {
-    write_u8(kKeyStartWait, 1);
-}
-
-bool take_start_wait() {
-    return take_flag(kKeyStartWait);
+void set_doing(recovery::Doing doing) {
+    write_u8(kKeyDoing, static_cast<int>(doing));
 }
 
 int good_tries() {
