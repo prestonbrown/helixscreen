@@ -1173,8 +1173,20 @@ void AmsBackendAce::end_own_op_locked() {
 }
 
 SlotInfo* AmsBackendAce::mutable_slot_locked(int slot_index) {
-    // Caller holds mutex_.
-    return slot_index < 0 ? nullptr : system_info_.get_slot_global(slot_index);
+    // Caller holds mutex_. Walks each unit's slots as stored, not its
+    // slot_count: a stale count must never hide a slot that writes reach.
+    if (slot_index < 0) {
+        return nullptr;
+    }
+    int remaining = slot_index;
+    for (auto& unit : system_info_.units) {
+        const int stored = static_cast<int>(unit.slots.size());
+        if (remaining < stored) {
+            return &unit.slots[static_cast<size_t>(remaining)];
+        }
+        remaining -= stored;
+    }
+    return nullptr;
 }
 
 AmsUnit& AmsBackendAce::unit_locked(int unit) {
