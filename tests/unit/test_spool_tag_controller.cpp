@@ -180,6 +180,8 @@ TEST_CASE("Spool tag controller: the source assigns a pick in its offer, this sc
         CHECK(rig.applied_slots.empty());
         CHECK_FALSE(rig.producer.lane_data_written());
         CHECK_FALSE(rig.controller.draws_picker());
+        REQUIRE(rig.controller.assigned_scan(5));
+        CHECK(rig.controller.assigned_scan(5)->uid == "04A1B2C3D4E5F6");
     }
     SECTION("the lane is not in the offer") {
         rig.apply_result = std::optional<helix::lane_tags::SpoolRef>({"spoolman", "12"});
@@ -191,6 +193,9 @@ TEST_CASE("Spool tag controller: the source assigns a pick in its offer, this sc
                                          {"uid", "04A1B2C3D4E5F6"},
                                          {"spool", {{"tracker", "spoolman"}, {"id", "12"}}}}}});
         CHECK_FALSE(rig.controller.state().pending);
+        REQUIRE(rig.controller.assigned_scan(5));
+        CHECK(rig.controller.assigned_scan(5)->material == "PETG");
+        CHECK_FALSE(rig.controller.assigned_scan(2));
     }
     SECTION("an apply that ends after its session reports nothing to the next one") {
         CHECK(rig.controller.pick(5, "hh_gate_5"));
@@ -202,6 +207,7 @@ TEST_CASE("Spool tag controller: the source assigns a pick in its offer, this sc
         const auto sent = rig.calls.size();
         rig.held_done(std::nullopt);
         CHECK(rig.calls.size() == sent);
+        CHECK_FALSE(rig.controller.assigned_scan(5));
     }
 }
 
@@ -229,6 +235,28 @@ TEST_CASE("Spool tags: a scan reads as the tag reading a slot resets to", "[spoo
     st::Scan bare;
     bare.uid = "04AA";
     CHECK(st::tag_reading_from(bare).empty());
+}
+
+TEST_CASE("Spool tags: a slot shows its assigned scan as its tag only while it holds that spool",
+          "[spool_tags]") {
+    st::Scan scan;
+    scan.material = "PETG";
+    scan.spoolman_id = 12;
+    helix::SlotInfo slot;
+    slot.status = helix::SlotStatus::AVAILABLE;
+    slot.spoolman_id = 12;
+    REQUIRE(st::assigned_tag_reading(slot, scan));
+    CHECK(st::assigned_tag_reading(slot, scan)->material == std::optional<std::string>("PETG"));
+    CHECK_FALSE(st::assigned_tag_reading(slot, std::nullopt));
+
+    slot.spoolman_id = 13; // linked to another spool since
+    CHECK_FALSE(st::assigned_tag_reading(slot, scan));
+    scan.spoolman_id.reset(); // a tag naming no spool, in a slot that now has a link
+    CHECK_FALSE(st::assigned_tag_reading(slot, scan));
+    slot.spoolman_id = 0;
+    CHECK(st::assigned_tag_reading(slot, scan));
+    slot.status = helix::SlotStatus::EMPTY;
+    CHECK_FALSE(st::assigned_tag_reading(slot, scan));
 }
 
 TEST_CASE("Spool tag controller: an armed slot takes the next tag read, and only that one",

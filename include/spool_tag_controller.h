@@ -12,6 +12,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 
 namespace helix::spool_tags {
 
@@ -87,6 +88,9 @@ class SpoolTagController {
     [[nodiscard]] bool armed() const;
     /// A pick went out for the scan waiting now: nothing should offer it again.
     [[nodiscard]] bool picked() const;
+    /// The scan last assigned to backend slot @p slot_index this session, on this screen
+    /// or by the source; nullopt for a slot no scan went to.
+    [[nodiscard]] std::optional<Scan> assigned_scan(int slot_index) const;
     void cancel();
     void create_spool();
     void rescan(std::optional<int> source_slot = std::nullopt);
@@ -126,6 +130,7 @@ class SpoolTagController {
     };
     std::optional<Armed> armed_;
     std::string picked_key_;
+    std::unordered_map<int, Scan> assigned_;
     std::function<void()> on_change_;
 };
 

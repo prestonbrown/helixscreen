@@ -222,6 +222,12 @@ struct PickPlan {
 /// Spoolman id is the source's lookup, not a field the slot shows.
 [[nodiscard]] ams::TagReading tag_reading_from(const Scan& scan);
 
+/// The tag reading a slot's editor shows for @p scan, the scan last assigned to it, while
+/// the slot still holds that spool: nullopt when no scan went there, the slot is empty, or
+/// its Spoolman link names another spool than the scan's.
+[[nodiscard]] std::optional<ams::TagReading> assigned_tag_reading(const SlotInfo& slot,
+                                                                  const std::optional<Scan>& scan);
+
 /// @p text as kept from a tag: cut to kMaxTextBytes at a character boundary, control
 /// characters dropped, and empty when that kept part holds an ill-formed UTF-8 sequence
 /// (bytes past the cut are not read).

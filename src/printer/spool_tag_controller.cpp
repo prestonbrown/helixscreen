@@ -52,6 +52,7 @@ void SpoolTagController::detach() {
     session_.reset();
     holding_ = false;
     armed_.reset();
+    assigned_.clear();
     picked_key_.clear();
     state_ = ScanState{};
     if (was) {
@@ -105,7 +106,11 @@ bool SpoolTagController::pick(int slot_index, const std::string& lane) {
     if (plan.source_assigns) {
         spdlog::info("[SpoolTags] slot {} ({}): the tag source assigns its slot {}", slot_index,
                      lane, plan.slot);
-        send(Call::Assign, assign_params(plan.slot));
+        send(Call::Assign, assign_params(plan.slot),
+             [this, slot_index, scan = *state_.last](const nlohmann::json&) {
+                 assigned_[slot_index] = scan;
+                 changed();
+             });
         return true;
     }
     if (!apply_) {
@@ -113,13 +118,15 @@ bool SpoolTagController::pick(int slot_index, const std::string& lane) {
     }
     spdlog::info("[SpoolTags] slot {} ({}): applied on this screen", slot_index, lane);
     const std::weak_ptr<int> session = session_;
-    const std::string uid = state_.last->uid;
-    apply_(slot_index, *state_.last,
-           [this, session, lane, uid](std::optional<lane_tags::SpoolRef> spool) {
+    const Scan scan = *state_.last;
+    apply_(slot_index, scan,
+           [this, session, slot_index, lane, scan](std::optional<lane_tags::SpoolRef> spool) {
                if (session.expired()) {
                    return;
                }
-               send(Call::Consumed, consumed_params(lane, uid, spool));
+               assigned_[slot_index] = scan;
+               changed();
+               send(Call::Consumed, consumed_params(lane, scan.uid, spool));
            });
     return true;
 }
@@ -147,6 +154,14 @@ void SpoolTagController::disarm() {
 
 bool SpoolTagController::armed() const {
     return armed_ && clock_() < armed_->until;
+}
+
+std::optional<Scan> SpoolTagController::assigned_scan(int slot_index) const {
+    const auto it = assigned_.find(slot_index);
+    if (it == assigned_.end()) {
+        return std::nullopt;
+    }
+    return it->second;
 }
 
 bool SpoolTagController::picked() const {

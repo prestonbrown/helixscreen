@@ -49,6 +49,7 @@
 #include "printer_print_state.h"
 #include "spool_assign.h"
 #include "spool_remaining_format.h"
+#include "spool_tag_controller.h"
 #include "spoolman_manager.h"
 #include "system/usage_actions.h"
 #include "ui/ui_widget_helpers.h"
@@ -2265,6 +2266,11 @@ void AmsEditOverlay::refresh_tag_state() {
     auto* backend = AmsState::instance().get_backend();
     if (backend && slot_index_ >= 0) {
         tag_ = backend->tag_reading(slot_index_);
+        if (!tag_) {
+            tag_ = spool_tags::assigned_tag_reading(
+                backend->get_slot_info(slot_index_),
+                spool_tags::controller().assigned_scan(slot_index_));
+        }
     }
     update_tag_reset();
     update_tag_badges();

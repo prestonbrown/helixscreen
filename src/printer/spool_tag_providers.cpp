@@ -410,6 +410,17 @@ ams::TagReading tag_reading_from(const Scan& scan) {
     return r;
 }
 
+std::optional<ams::TagReading> assigned_tag_reading(const SlotInfo& slot,
+                                                    const std::optional<Scan>& scan) {
+    if (!scan || slot.status == SlotStatus::EMPTY) {
+        return std::nullopt;
+    }
+    if (slot.spoolman_id != scan->spoolman_id.value_or(0)) {
+        return std::nullopt;
+    }
+    return tag_reading_from(*scan);
+}
+
 std::string clean_text(std::string_view text) {
     std::string out;
     out.reserve(std::min(text.size(), kMaxTextBytes));
