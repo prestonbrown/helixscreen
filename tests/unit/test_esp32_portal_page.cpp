@@ -277,6 +277,26 @@ TEST_CASE("a failed portal join restores a network the portal opened over and er
     CHECK(rollback_for(false) == Rollback::Erase);
 }
 
+TEST_CASE("closing the portal under a pending join rolls the namespace back; otherwise leaves it",
+          "[esp32][portal_page]") {
+    using helix::esp::join_confirm::close_action_for;
+    using helix::esp::join_confirm::CloseAction;
+    CHECK(close_action_for(true, true, true) == CloseAction::Restore);
+    CHECK(close_action_for(true, true, false) == CloseAction::Erase);
+    CHECK(close_action_for(true, false, false) == CloseAction::Erase);
+    CHECK(close_action_for(false, true, true) == CloseAction::None);
+    CHECK(close_action_for(false, false, false) == CloseAction::None);
+}
+
+TEST_CASE("a restore leaves an unreadable joined flag unwritten", "[esp32][portal_page]") {
+    using helix::esp::join_confirm::flag_write_for;
+    using helix::esp::join_confirm::FlagWrite;
+    CHECK(flag_write_for(true, true) == FlagWrite::Set);
+    CHECK(flag_write_for(false, true) == FlagWrite::Erase);
+    CHECK(flag_write_for(true, false) == FlagWrite::Leave);
+    CHECK(flag_write_for(false, false) == FlagWrite::Leave);
+}
+
 TEST_CASE("an unreadable joined flag counts as confirmed, so the boot is not counted",
           "[esp32][portal_page]") {
     using helix::esp::join_confirm::confirmed_from_flag_read;

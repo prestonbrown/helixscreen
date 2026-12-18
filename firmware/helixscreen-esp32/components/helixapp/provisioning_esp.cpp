@@ -739,7 +739,20 @@ bool provisioning_run_portal() {
     s_portal_running.store(false);
     close(dns_sock);
     stop_httpd();
-    helix::wifi_backend_esp_portal_join_end();
+    // A join still pending resolves against credentials the portal no longer guards: its result
+    // is made stale, the namespace goes back to what the portal opened over, and the station
+    // stops retrying the attempt.
+    const bool join_pending = s_connect_state.load() == JoinPhase::Pending;
+    if (join_pending) {
+        ++s_join_generation;
+    }
+    helix::wifi_backend_esp_portal_join_end(join_pending);
+    if (join_pending) {
+        helix::ui::queue_update("provisioning::close_pending", [wifi]() {
+            wifi->disconnect();
+            helix::wifi_backend_esp_stop_join_retries();
+        });
+    }
     // Drop back to STA-only. STA's own config/connect state (owned by
     // WifiBackendEsp) is untouched — mode is the only thing provisioning
     // changes on top of it.
