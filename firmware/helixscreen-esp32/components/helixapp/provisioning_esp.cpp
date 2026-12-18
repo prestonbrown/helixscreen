@@ -34,6 +34,7 @@
 
 #include "ui_wifi_setup_hint.h"
 
+#include "join_confirm_policy.h"
 #include "portal_common.h"
 #include "portal_page.h"
 #include "recovery_handoff.h"
@@ -376,8 +377,10 @@ esp_err_t root_get_handler(httpd_req_t* req) {
     // Also the catch-all target for OS captive-portal probes
     // (/generate_204, /hotspot-detect.html, /ncsi.txt, ...) registered below
     // via the "/*" wildcard — every unmatched GET opens straight to the form.
+    std::string saved_ssid, saved_psk;
+    helix::wifi_backend_esp_read_stored_credentials(saved_ssid, saved_psk);
     std::string page = helix::esp::portal_page::render_form_page(
-        s_ap_ssid, s_scan_results, current_moonraker_host(), current_moonraker_port());
+        s_ap_ssid, s_scan_results, current_moonraker_host(), current_moonraker_port(), saved_ssid);
     httpd_resp_set_type(req, "text/html");
     httpd_resp_send(req, page.c_str(), static_cast<ssize_t>(page.size()));
     return ESP_OK;
@@ -576,7 +579,15 @@ void stop_httpd() {
 namespace helix {
 
 bool provisioning_needed() {
-    return !read_stored_ssid_present();
+    bool confirmed = false;
+    uint32_t boots_without_join = 0;
+    wifi_backend_esp_read_join_state(confirmed, boots_without_join);
+    const auto decision = helix::esp::join_confirm::decide_boot(read_stored_ssid_present(),
+                                                                confirmed, boots_without_join);
+    if (!confirmed && decision.boots_without_join != 0) {
+        wifi_backend_esp_store_boots_without_join(decision.boots_without_join);
+    }
+    return decision.open_portal;
 }
 
 bool provisioning_run_portal() {

@@ -6,6 +6,7 @@
 // Under test: the K-Touch setup portal's page, as a phone receives it
 //             (firmware/helixscreen-esp32/components/helixapp/portal_page.h).
 
+#include "firmware/helixscreen-esp32/components/helixapp/join_confirm_policy.h"
 #include "firmware/helixscreen-esp32/components/helixapp/portal_page.h"
 
 #include "../catch_amalgamated.hpp"
@@ -237,4 +238,40 @@ TEST_CASE("a connect request is taken only while the portal's join still stands"
     CHECK_FALSE(join_request_allowed(true, true, "Home", "pw", "Other", "pw"));
     // After a rollback cleared the credentials, even the same pair is refused.
     CHECK_FALSE(join_request_allowed(true, false, "Home", "pw", "Home", "pw"));
+}
+
+TEST_CASE("a saved network that never joins brings the portal back after three boots",
+          "[esp32][portal_page]") {
+    using helix::esp::join_confirm::decide_boot;
+    // The first three boots on a new, unconfirmed network retry quietly and are counted.
+    for (uint32_t before : {0u, 1u, 2u}) {
+        INFO(before);
+        const auto d = decide_boot(true, false, before);
+        CHECK_FALSE(d.open_portal);
+        CHECK(d.boots_without_join == before + 1);
+    }
+    // The fourth boot follows three that ended without a join.
+    CHECK(decide_boot(true, false, 3).open_portal);
+    CHECK(decide_boot(true, false, 40).open_portal);
+    CHECK(decide_boot(true, false, UINT32_MAX).boots_without_join == UINT32_MAX);
+}
+
+TEST_CASE("a confirmed network never reopens the portal and a missing one always does",
+          "[esp32][portal_page]") {
+    using helix::esp::join_confirm::decide_boot;
+    for (uint32_t boots : {0u, 3u, 100u}) {
+        INFO(boots);
+        const auto d = decide_boot(true, true, boots);
+        CHECK_FALSE(d.open_portal);
+        CHECK(d.boots_without_join == 0);
+        CHECK(decide_boot(false, false, boots).open_portal);
+        CHECK(decide_boot(false, true, boots).open_portal);
+    }
+}
+
+TEST_CASE("portal page prefills the saved network name, escaped", "[esp32][portal_page]") {
+    CHECK(has(render_form_page("HelixScreen-AB12", {}, "", 7125, "Home\"><b>"),
+              "autocomplete=off value=\"Home&quot;&gt;&lt;b&gt;\">"));
+    CHECK_FALSE(has(render_form_page("HelixScreen-AB12", {}, "", 7125),
+                    "id=ssid name=ssid required autocapitalize=off autocomplete=off value="));
 }

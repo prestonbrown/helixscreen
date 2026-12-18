@@ -255,7 +255,8 @@ inline LoopStep portal_loop_step(JoinPhase phase, bool station_connected, uint64
 }
 
 inline std::string render_form_page(const std::string& ap_ssid, const std::vector<Network>& scanned,
-                                    const std::string& saved_host, int port) {
+                                    const std::string& saved_host, int port,
+                                    const std::string& saved_ssid = "") {
     std::string rows;
     const auto nets = tidy_scan(scanned);
     for (const auto& n : nets) {
@@ -322,7 +323,9 @@ inline std::string render_form_page(const std::string& ap_ssid, const std::vecto
         wmsg + "</div><div id=nets class=list>" + rows +
         "</div>"
         "<label for=ssid>Network name</label>"
-        "<input id=ssid name=ssid required autocapitalize=off autocomplete=off>"
+        "<input id=ssid name=ssid required autocapitalize=off autocomplete=off" +
+        (saved_ssid.empty() ? std::string() : " value=\"" + html_escape(saved_ssid) + "\"") +
+        ">"
         "<label for=password>Password</label>"
         "<div class=pw><input id=password name=password type=password autocapitalize=off "
         "autocomplete=off><button type=button class=eye id=showpw aria-label=\"Show password\" "

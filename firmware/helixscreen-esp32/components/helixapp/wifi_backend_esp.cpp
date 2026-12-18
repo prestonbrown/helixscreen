@@ -73,6 +73,10 @@ using helix::esp::handoff::nvs_read_string;
 constexpr const char* kNvsNamespace = helix::esp::handoff::kWifiNamespace;
 constexpr const char* kNvsKeySsid = helix::esp::handoff::kWifiKeySsid;
 constexpr const char* kNvsKeyPsk = helix::esp::handoff::kWifiKeyPsk;
+// Beside the credentials in the same namespace: whether a join with them has worked, and how many
+// boots ended without one (join_confirm_policy.h). Both die with the credentials.
+constexpr const char* kNvsKeyConfirmed = "joined";
+constexpr const char* kNvsKeyBootsWithoutJoin = "nojoin_boots";
 // Access points steering abandoned (helix::ApAvoidRecord). A namespace of its
 // own keeps "wifi" written only by the credential paths.
 constexpr char kNvsApNamespace[] = "wifi_ap";
@@ -194,6 +198,8 @@ void wifi_backend_esp_clear_stored_credentials() {
     // separate check needed, nvs_commit() below is what actually matters.
     nvs_erase_key(h, kNvsKeySsid);
     nvs_erase_key(h, kNvsKeyPsk);
+    nvs_erase_key(h, kNvsKeyConfirmed);
+    nvs_erase_key(h, kNvsKeyBootsWithoutJoin);
     esp_err_t crc = nvs_commit(h);
     if (crc != ESP_OK) {
         spdlog::warn("[WifiBackend] esp32: nvs_commit failed clearing credentials: {}",
@@ -201,6 +207,48 @@ void wifi_backend_esp_clear_stored_credentials() {
     }
     nvs_close(h);
     spdlog::info("[WifiBackend] esp32: cleared stored WiFi credentials (provisioning rollback)");
+}
+
+void wifi_backend_esp_read_join_state(bool& confirmed, uint32_t& boots_without_join) {
+    confirmed = false;
+    boots_without_join = 0;
+    nvs_handle_t h;
+    if (nvs_open(kNvsNamespace, NVS_READONLY, &h) != ESP_OK) {
+        return;
+    }
+    uint8_t flag = 0;
+    if (nvs_get_u8(h, kNvsKeyConfirmed, &flag) == ESP_OK) {
+        confirmed = flag != 0;
+    }
+    nvs_get_u32(h, kNvsKeyBootsWithoutJoin, &boots_without_join);
+    nvs_close(h);
+}
+
+void wifi_backend_esp_store_boots_without_join(uint32_t boots) {
+    nvs_handle_t h;
+    if (nvs_open(kNvsNamespace, NVS_READWRITE, &h) != ESP_OK) {
+        return;
+    }
+    nvs_set_u32(h, kNvsKeyBootsWithoutJoin, boots);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+void wifi_backend_esp_mark_join_confirmed() {
+    bool confirmed = false;
+    uint32_t boots = 0;
+    wifi_backend_esp_read_join_state(confirmed, boots);
+    if (confirmed && boots == 0) {
+        return;
+    }
+    nvs_handle_t h;
+    if (nvs_open(kNvsNamespace, NVS_READWRITE, &h) != ESP_OK) {
+        return;
+    }
+    nvs_set_u8(h, kNvsKeyConfirmed, 1);
+    nvs_erase_key(h, kNvsKeyBootsWithoutJoin);
+    nvs_commit(h);
+    nvs_close(h);
 }
 
 bool wifi_backend_esp_station_config(wifi_config_t& config, const std::string& ssid,
@@ -677,6 +725,8 @@ class WifiBackendEsp : public WifiBackend {
         }
         nvs_set_str(h, kNvsKeySsid, ssid.c_str());
         nvs_set_str(h, kNvsKeyPsk, password.c_str());
+        nvs_erase_key(h, kNvsKeyConfirmed);
+        nvs_erase_key(h, kNvsKeyBootsWithoutJoin);
         esp_err_t crc = nvs_commit(h);
         if (crc != ESP_OK) {
             spdlog::warn("[WifiBackend] esp32: nvs_commit failed persisting credentials: {}",
@@ -875,6 +925,7 @@ class WifiBackendEsp : public WifiBackend {
             std::lock_guard<std::mutex> lock(cfg_mutex_);
             pinned_join_failures_ = 0;
         }
+        helix::wifi_backend_esp_mark_join_confirmed();
 
         char ip_str[16] = {};
         if (event) {
