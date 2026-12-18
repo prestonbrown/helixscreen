@@ -214,9 +214,13 @@ endif
 # The project is C++17. GCC rejects some C++20 features outright (a defaulted
 # operator==; older GCC also a structured binding captured by a lambda) where
 # clang only warns, so clang refuses them too and a native build catches what
-# every cross build would. Designated initializers stay a warning: GCC takes them.
+# every cross build would. What GCC takes stays a warning: designated initializers,
+# and (clang 21 and later) a variadic macro called with no variadic argument.
 ifneq ($(findstring clang,$(shell $(CXX) --version 2>/dev/null | head -n 1)),)
     CXXFLAGS += -Werror=c++20-extensions -Wno-error=c++20-designator
+    ifneq ($(shell $(CXX) -Werror=unknown-warning-option -Wno-error=variadic-macro-arguments-omitted -x c++ -fsyntax-only /dev/null 2>/dev/null && echo yes),)
+        CXXFLAGS += -Wno-error=variadic-macro-arguments-omitted
+    endif
 endif
 
 # Version information (read from VERSION.txt file)
