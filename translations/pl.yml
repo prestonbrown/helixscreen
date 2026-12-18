@@ -709,10 +709,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Pasek A brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz'
   Belt B: 'Pasek B'
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Pasek B brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz'
-  Belt Tension: Napięcie pasków
+  Belt Balance: 'Balans pasków'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'Balans pasków wymaga drukarki CoreXY. Ta jest {}.'
   Belt Tension Check: Sprawdzenie napięcia pasków
-  Belt Tension needs a CoreXY printer. This one is {}.: Napięcie pasków wymaga drukarki CoreXY. Ta jest {}.
-  Belt compare: Porównanie pasków
+  Belt balance: 'Balans pasków'
   Belt tension: Napięcie pasków
   Belt tension and cutter calibration: Napięcie pasków i kalibracja obcinaka
   Belt tensioning completed: Napinanie pasków zakończone
@@ -1266,9 +1266,10 @@ translations:
   Compare: 'Porównaj'
   Compare belt paths with a resonance sweep: Porównaj ścieżki pasków przemiataniem rezonansu
   Compare belts: Porównaj paski
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'Porównaj paski narzędziem Balans pasków albo zmierz napięcie zgodnie z instrukcją.'
   Compare your belt paths: Porównaj ścieżki pasków
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : Porównuje akcelerometrem obie ścieżki pasków drukarki CoreXY, aby wyrównać ich napięcie. Uruchom na ekranie Napięcie pasków.
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'Porównuje akcelerometrem obie ścieżki pasków drukarki CoreXY, aby wyrównać ich napięcie. Uruchom na ekranie Balans pasków.'
   Compensation: 'Kompensacja'
   Compensation off: 'Kompensacja wyłączona'
   Compensation on: 'Kompensacja włączona'
@@ -3403,7 +3404,6 @@ translations:
   Measure pressure advance: Zmierz pressure advance
   Measure pressure advance automatically: Automatycznie zmierz pressure advance
   Measure resonances: Zmierz rezonanse
-  Measure the tension with the Belt Tension tool, or as your manual shows.: Zmierz napięcie narzędziem Napięcie pasków albo zgodnie z instrukcją.
   Measure this zone first: Najpierw zmierz tę strefę
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Mierz od płyty w górę. Ostre narożniki bez wybrzuszeń i szczelin oznaczają właściwe K. Każdy wiersz to zakres wysokości i K zgłaszane przez drukarkę w trakcie druku.

@@ -706,10 +706,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Ремень A звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать'
   Belt B: 'Ремень B'
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Ремень B звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать'
-  Belt Tension: Натяжение ремня
+  Belt Balance: 'Баланс ремней'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'Для баланса ремней нужен принтер CoreXY. Этот принтер: {}.'
   Belt Tension Check: Проверка натяжения ремня
-  Belt Tension needs a CoreXY printer. This one is {}.: 'Для натяжения ремня нужен принтер CoreXY. Этот принтер: {}.'
-  Belt compare: 'Сравнение ремней'
+  Belt balance: 'Баланс ремней'
   Belt tension: "Натяжение ремня"
   Belt tension and cutter calibration: "Натяжение ремней и калибровка резака"
   Belt tensioning completed: "Натяжение ремней завершено"
@@ -1264,9 +1264,10 @@ translations:
   Compare: 'Сравнить'
   Compare belt paths with a resonance sweep: "Сравнение путей ремней резонансным свипом"
   Compare belts: Сравнить ремни
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'Сравните ремни инструментом «Баланс ремней» или измерьте натяжение по руководству.'
   Compare your belt paths: Сравните пути ремней
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : 'Сравнивает два контура ремней принтера CoreXY с помощью акселерометра, чтобы выровнять их натяжение. Запускается на экране «Натяжение ремня».'
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'Сравнивает два контура ремней принтера CoreXY с помощью акселерометра, чтобы выровнять их натяжение. Запускается на экране «Баланс ремней».'
   Compensation: 'Компенсация'
   Compensation off: 'Компенсация выключена'
   Compensation on: 'Компенсация включена'
@@ -3340,7 +3341,6 @@ translations:
   Measure pressure advance: Измерить Pressure Advance
   Measure pressure advance automatically: 'Автоматически измеряет Pressure Advance'
   Measure resonances: Измерить резонансы
-  Measure the tension with the Belt Tension tool, or as your manual shows.: "Измерьте натяжение инструментом «Натяжение ремня» или по руководству."
   Measure this zone first: "Сначала измерьте эту зону"
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Отсчитывайте высоту от стола. Острые углы без наплывов и пропусков означают верный K. Каждая строка - диапазон высот и K, который принтер сообщал во время его печати.

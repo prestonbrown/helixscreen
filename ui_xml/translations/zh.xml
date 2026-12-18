@@ -668,10 +668,10 @@
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" zh="皮带A的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认"/>
   <translation tag="Belt B" zh="皮带 B"/>
   <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" zh="皮带B的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认"/>
-  <translation tag="Belt Tension" zh="皮带张力"/>
+  <translation tag="Belt Balance" zh="皮带平衡"/>
+  <translation tag="Belt Balance needs a CoreXY printer. This one is {}." zh="皮带平衡需要 CoreXY 打印机。此打印机为{}。"/>
   <translation tag="Belt Tension Check" zh="皮带张力检查"/>
-  <translation tag="Belt Tension needs a CoreXY printer. This one is {}." zh="皮带张力需要 CoreXY 打印机。此打印机为{}。"/>
-  <translation tag="Belt compare" zh="皮带对比"/>
+  <translation tag="Belt balance" zh="皮带平衡"/>
   <translation tag="Belt tension" zh="皮带张力"/>
   <translation tag="Belt tension and cutter calibration" zh="皮带张紧与切刀校准"/>
   <translation tag="Belt tensioning completed" zh="皮带张紧完成"/>
@@ -1209,8 +1209,9 @@
   <translation tag="Compare" zh="对比"/>
   <translation tag="Compare belt paths with a resonance sweep" zh="用共振扫频比较皮带路径"/>
   <translation tag="Compare belts" zh="比较皮带"/>
+  <translation tag="Compare the belts with the Belt Balance tool, or measure the tension as your manual shows." zh="使用皮带平衡工具比较皮带,或按手册测量张力。"/>
   <translation tag="Compare your belt paths" zh="比较皮带路径"/>
-  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." zh="用加速度计比较 CoreXY 打印机两条皮带的路径,帮助你调平它们的张力。在皮带张力界面运行。"/>
+  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen." zh="用加速度计比较 CoreXY 打印机两条皮带的路径,帮助你调平它们的张力。在皮带平衡界面运行。"/>
   <translation tag="Compensation" zh="补偿"/>
   <translation tag="Compensation off" zh="补偿已关闭"/>
   <translation tag="Compensation on" zh="补偿已开启"/>
@@ -3201,7 +3202,6 @@
   <translation tag="Measure pressure advance" zh="测量压力提前"/>
   <translation tag="Measure pressure advance automatically" zh="自动测量压力提前"/>
   <translation tag="Measure resonances" zh="测量共振"/>
-  <translation tag="Measure the tension with the Belt Tension tool, or as your manual shows." zh="使用皮带张力工具或按手册测量张力。"/>
   <translation tag="Measure this zone first" zh="请先测量此区间"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." zh="从热床开始测量高度。边角干净、没有多余也没有缺口的位置对应正确的K值。每一行是一个高度范围,以及打印时打印机报告的K值。"/>
   <translation tag="Measure your own" zh="自行测量"/>

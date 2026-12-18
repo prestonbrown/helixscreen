@@ -706,10 +706,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Riemen A klingt deutlich tiefer. Beide Riemen an derselben Stelle erneut zupfen, um es zu bestätigen, bevor du etwas verstellst'
   Belt B: 'Riemen B'
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Riemen B klingt deutlich tiefer. Beide Riemen an derselben Stelle erneut zupfen, um es zu bestätigen, bevor du etwas verstellst'
-  Belt Tension: Riemenspannung
+  Belt Balance: 'Riemenabgleich'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'Der Riemenabgleich benötigt einen CoreXY-Drucker. Dieser Drucker ist {}.'
   Belt Tension Check: Riemenspannungsprüfung
-  Belt Tension needs a CoreXY printer. This one is {}.: 'Die Riemenspannung benötigt einen CoreXY-Drucker. Dieser Drucker ist {}.'
-  Belt compare: 'Riemenvergleich'
+  Belt balance: 'Riemenabgleich'
   Belt tension: "Riemenspannung"
   Belt tension and cutter calibration: "Riemenspannung und Schneider-Kalibrierung"
   Belt tensioning completed: "Riemenspannung abgeschlossen"
@@ -1264,9 +1264,10 @@ translations:
   Compare: 'Vergleichen'
   Compare belt paths with a resonance sweep: "Riemenpfade mit einem Resonanz-Sweep vergleichen"
   Compare belts: Riemen vergleichen
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'Vergleiche die Riemen mit dem Werkzeug Riemenabgleich oder miss die Spannung wie im Handbuch gezeigt.'
   Compare your belt paths: Riemenpfade vergleichen
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : 'Vergleicht die beiden Riemenwege eines CoreXY-Druckers mit dem Beschleunigungssensor, damit du ihre Spannung angleichen kannst. Starte es im Riemenspannung-Bildschirm.'
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'Vergleicht die beiden Riemenwege eines CoreXY-Druckers mit dem Beschleunigungssensor, damit du ihre Spannung angleichen kannst. Starte es im Bildschirm Riemenabgleich.'
   Compensation: 'Kompensation'
   Compensation off: 'Kompensation aus'
   Compensation on: 'Kompensation ein'
@@ -3340,7 +3341,6 @@ translations:
   Measure pressure advance: Pressure Advance messen
   Measure pressure advance automatically: 'Misst Pressure Advance automatisch'
   Measure resonances: Resonanzen messen
-  Measure the tension with the Belt Tension tool, or as your manual shows.: "Spannung mit dem Riemenspannungs-Werkzeug messen oder wie im Handbuch gezeigt."
   Measure this zone first: "Erst diese Zone messen"
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Von der Platte aus messen. Scharfe Ecken ohne Wulst und ohne Lücke zeigen das richtige K. Jede Zeile ist ein Höhenbereich mit dem K, das der Drucker dabei gemeldet hat.

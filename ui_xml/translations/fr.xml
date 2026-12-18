@@ -675,10 +675,10 @@
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" fr="La courroie A sonne bien plus grave. Pincez à nouveau les deux courroies au même endroit pour confirmer avant de toucher quoi que ce soit"/>
   <translation tag="Belt B" fr="Courroie B"/>
   <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" fr="La courroie B sonne bien plus grave. Pincez à nouveau les deux courroies au même endroit pour confirmer avant de toucher quoi que ce soit"/>
-  <translation tag="Belt Tension" fr="Tension de courroie"/>
+  <translation tag="Belt Balance" fr="Équilibre des courroies"/>
+  <translation tag="Belt Balance needs a CoreXY printer. This one is {}." fr="L&apos;équilibre des courroies nécessite une imprimante CoreXY. Celle-ci est {}."/>
   <translation tag="Belt Tension Check" fr="Vérification de tension de courroie"/>
-  <translation tag="Belt Tension needs a CoreXY printer. This one is {}." fr="La tension de courroie nécessite une imprimante CoreXY. Celle-ci est {}."/>
-  <translation tag="Belt compare" fr="Comparaison des courroies"/>
+  <translation tag="Belt balance" fr="Équilibre des courroies"/>
   <translation tag="Belt tension" fr="Tension de courroie"/>
   <translation tag="Belt tension and cutter calibration" fr="Tension des courroies et calibration du coupeur"/>
   <translation tag="Belt tensioning completed" fr="Tension des courroies terminée"/>
@@ -1216,8 +1216,9 @@
   <translation tag="Compare" fr="Comparer"/>
   <translation tag="Compare belt paths with a resonance sweep" fr="Comparer les chemins de courroie par un balayage de résonance"/>
   <translation tag="Compare belts" fr="Comparer les courroies"/>
+  <translation tag="Compare the belts with the Belt Balance tool, or measure the tension as your manual shows." fr="Comparez les courroies avec l&apos;outil Équilibre des courroies ou mesurez la tension selon le manuel."/>
   <translation tag="Compare your belt paths" fr="Comparez vos chemins de courroie"/>
-  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." fr="Compare les deux trajets de courroie d&apos;une imprimante CoreXY avec l&apos;accéléromètre, pour égaliser leur tension. Lancez-le sur l&apos;écran Tension de courroie."/>
+  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen." fr="Compare les deux trajets de courroie d&apos;une imprimante CoreXY avec l&apos;accéléromètre, pour égaliser leur tension. Lancez-le sur l&apos;écran Équilibre des courroies."/>
   <translation tag="Compensation" fr="Compensation"/>
   <translation tag="Compensation off" fr="Compensation désactivée"/>
   <translation tag="Compensation on" fr="Compensation activée"/>
@@ -3208,7 +3209,6 @@
   <translation tag="Measure pressure advance" fr="Mesurer le pressure advance"/>
   <translation tag="Measure pressure advance automatically" fr="Mesure automatiquement le Pressure Advance"/>
   <translation tag="Measure resonances" fr="Mesurer les résonances"/>
-  <translation tag="Measure the tension with the Belt Tension tool, or as your manual shows." fr="Mesurez la tension avec l&apos;outil Tension de courroie ou selon le manuel."/>
   <translation tag="Measure this zone first" fr="Mesurez d&apos;abord cette zone"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." fr="Mesurez depuis le plateau. Des angles nets sans renflement ni trou indiquent le bon K. Chaque ligne est une plage de hauteur et le K signalé par l&apos;imprimante pendant son impression."/>
   <translation tag="Measure your own" fr="Mesurer le vôtre"/>

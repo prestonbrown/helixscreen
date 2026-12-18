@@ -2098,7 +2098,7 @@ Unrecognized values are not rejected — they land in the generic `probe` bucket
 
 ### `HELIX_MOCK_KINEMATICS`
 
-Override the kinematics string the mock reports in `configfile.config.printer.kinematics`. Bed-moves detection (which drives bed-slinger vs. CoreXY UI decisions) and the Belt Tension Start gate (which requires CoreXY) read this.
+Override the kinematics string the mock reports in `configfile.config.printer.kinematics`. Bed-moves detection (which drives bed-slinger vs. CoreXY UI decisions) and the Belt Balance Start gate (which requires CoreXY) read this.
 
 | Property | Value |
 |----------|-------|
@@ -2670,7 +2670,7 @@ HELIX_MOCK_BELT_TUNE_SCRIPT="B:flat,104" ./build/bin/helix-screen --test --sim-s
 ### Live sweep preview under `--test`
 
 No variable switches this on: under `--test` the live sweep charts (Input Shaper panel and
-wizard step, Belt Tension) are fed by the mock printer's own accelerometer stream, so the
+wizard step, Belt Balance) are fed by the mock printer's own accelerometer stream, so the
 whole path from the loop thread to the chart runs without hardware.
 
 - **The stream.** `MockAccelBatchSource` (`include/accel_batch_source_mock.h`) plays a synthetic

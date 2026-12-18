@@ -1,10 +1,10 @@
-# Belt Tension (resonance comparison)
+# Belt Balance (resonance comparison)
 
-Developer guide for the belt tension check: two Klipper resonance sweeps, one per CoreXY
-diagonal, compared as curves. The predecessor tool (hand-plucked belts on a live
+Developer guide for the Belt Balance check (internally `belt_tension`): two Klipper
+resonance sweeps, one per CoreXY diagonal, compared as curves. The predecessor tool (hand-plucked belts on a live
 accelerometer stream) is `BELT_TUNER.md`.
 
-**User guide**: `../user/guide/calibration.md` § Belt Tension
+**User guide**: `../user/guide/calibration.md` § Belt Balance
 
 ---
 
@@ -267,7 +267,7 @@ until it lands.
   be mistaken for a result (`BeltResonanceCollector::on_gcode_response`).
 - The CSV's `psd_xyz` column is the combined response. Per-chip columns instead of
   `psd_xyz` mean more than one accelerometer reported; that is `ResonanceCsvError::MULTI_CHIP`,
-  surfaced as "More than one accelerometer reported. Belt Tension supports one."
+  surfaced as "More than one accelerometer reported. Belt Balance supports one."
 - `TEST_RESONANCES` cannot sweep Z at all, and a toolhead accelerometer barely sees a Z
   belt; see `include/belt_tension_types.h`.
 - Klipper defaults for `[resonance_tester]` are 5-135 Hz at 1 Hz/s: two sweeps of about

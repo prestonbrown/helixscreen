@@ -706,10 +706,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Riem A meet veel lager. Tokkel beide riemen nogmaals op dezelfde plek om het te bevestigen voordat je iets verdraait
   Belt B: Riem B
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Riem B meet veel lager. Tokkel beide riemen nogmaals op dezelfde plek om het te bevestigen voordat je iets verdraait
-  Belt Tension: Riemspanning
+  Belt Balance: 'Riembalans'
+  Belt Balance needs a CoreXY printer. This one is {}.: 'Riembalans vereist een CoreXY-printer. Deze is {}.'
   Belt Tension Check: Riemspanning controleren
-  Belt Tension needs a CoreXY printer. This one is {}.: Riemspanning vereist een CoreXY-printer. Deze is {}.
-  Belt compare: Riemen vergelijken
+  Belt balance: 'Riembalans'
   Belt tension: Riemspanning
   Belt tension and cutter calibration: Riemspanning en snijderkalibratie
   Belt tensioning completed: Riemspanning afgerond
@@ -1263,9 +1263,10 @@ translations:
   Compare: Vergelijken
   Compare belt paths with a resonance sweep: Riempaden vergelijken met een resonantiesweep
   Compare belts: Riemen vergelijken
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: 'Vergelijk de riemen met de tool Riembalans, of meet de spanning zoals je handleiding aangeeft.'
   Compare your belt paths: Vergelijk je riempaden
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : Vergelijkt de twee riempaden van een CoreXY-printer met de accelerometer, zodat je de spanning gelijk kunt maken. Voer het uit op het scherm Riemspanning.
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : 'Vergelijkt de twee riempaden van een CoreXY-printer met de accelerometer, zodat je de spanning gelijk kunt maken. Voer het uit op het scherm Riembalans.'
   Compensation: 'Compensatie'
   Compensation off: 'Compensatie uit'
   Compensation on: 'Compensatie aan'
@@ -3409,7 +3410,6 @@ translations:
   Measure pressure advance: Pressure advance meten
   Measure pressure advance automatically: Pressure advance automatisch meten
   Measure resonances: Resonanties meten
-  Measure the tension with the Belt Tension tool, or as your manual shows.: Meet de spanning met de tool Riemspanning, of zoals je handleiding aangeeft.
   Measure this zone first: Meet eerst deze zone
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Meet vanaf de plaat omhoog. Scherpe hoeken zonder bolling en zonder gat geven de juiste K aan. Elke rij is een hoogtebereik met de K die de printer tijdens het printen meldde.

@@ -668,10 +668,10 @@
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" nl="Riem A meet veel lager. Tokkel beide riemen nogmaals op dezelfde plek om het te bevestigen voordat je iets verdraait"/>
   <translation tag="Belt B" nl="Riem B"/>
   <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" nl="Riem B meet veel lager. Tokkel beide riemen nogmaals op dezelfde plek om het te bevestigen voordat je iets verdraait"/>
-  <translation tag="Belt Tension" nl="Riemspanning"/>
+  <translation tag="Belt Balance" nl="Riembalans"/>
+  <translation tag="Belt Balance needs a CoreXY printer. This one is {}." nl="Riembalans vereist een CoreXY-printer. Deze is {}."/>
   <translation tag="Belt Tension Check" nl="Riemspanning controleren"/>
-  <translation tag="Belt Tension needs a CoreXY printer. This one is {}." nl="Riemspanning vereist een CoreXY-printer. Deze is {}."/>
-  <translation tag="Belt compare" nl="Riemen vergelijken"/>
+  <translation tag="Belt balance" nl="Riembalans"/>
   <translation tag="Belt tension" nl="Riemspanning"/>
   <translation tag="Belt tension and cutter calibration" nl="Riemspanning en snijderkalibratie"/>
   <translation tag="Belt tensioning completed" nl="Riemspanning afgerond"/>
@@ -1209,8 +1209,9 @@
   <translation tag="Compare" nl="Vergelijken"/>
   <translation tag="Compare belt paths with a resonance sweep" nl="Riempaden vergelijken met een resonantiesweep"/>
   <translation tag="Compare belts" nl="Riemen vergelijken"/>
+  <translation tag="Compare the belts with the Belt Balance tool, or measure the tension as your manual shows." nl="Vergelijk de riemen met de tool Riembalans, of meet de spanning zoals je handleiding aangeeft."/>
   <translation tag="Compare your belt paths" nl="Vergelijk je riempaden"/>
-  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." nl="Vergelijkt de twee riempaden van een CoreXY-printer met de accelerometer, zodat je de spanning gelijk kunt maken. Voer het uit op het scherm Riemspanning."/>
+  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen." nl="Vergelijkt de twee riempaden van een CoreXY-printer met de accelerometer, zodat je de spanning gelijk kunt maken. Voer het uit op het scherm Riembalans."/>
   <translation tag="Compensation" nl="Compensatie"/>
   <translation tag="Compensation off" nl="Compensatie uit"/>
   <translation tag="Compensation on" nl="Compensatie aan"/>
@@ -3201,7 +3202,6 @@
   <translation tag="Measure pressure advance" nl="Pressure advance meten"/>
   <translation tag="Measure pressure advance automatically" nl="Pressure advance automatisch meten"/>
   <translation tag="Measure resonances" nl="Resonanties meten"/>
-  <translation tag="Measure the tension with the Belt Tension tool, or as your manual shows." nl="Meet de spanning met de tool Riemspanning, of zoals je handleiding aangeeft."/>
   <translation tag="Measure this zone first" nl="Meet eerst deze zone"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." nl="Meet vanaf de plaat omhoog. Scherpe hoeken zonder bolling en zonder gat geven de juiste K aan. Elke rij is een hoogtebereik met de K die de printer tijdens het printen meldde."/>
   <translation tag="Measure your own" nl="Zelf meten"/>

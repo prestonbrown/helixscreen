@@ -713,10 +713,10 @@
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" pl="Pasek A brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz"/>
   <translation tag="Belt B" pl="Pasek B"/>
   <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" pl="Pasek B brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz"/>
-  <translation tag="Belt Tension" pl="Napięcie pasków"/>
+  <translation tag="Belt Balance" pl="Balans pasków"/>
+  <translation tag="Belt Balance needs a CoreXY printer. This one is {}." pl="Balans pasków wymaga drukarki CoreXY. Ta jest {}."/>
   <translation tag="Belt Tension Check" pl="Sprawdzenie napięcia pasków"/>
-  <translation tag="Belt Tension needs a CoreXY printer. This one is {}." pl="Napięcie pasków wymaga drukarki CoreXY. Ta jest {}."/>
-  <translation tag="Belt compare" pl="Porównanie pasków"/>
+  <translation tag="Belt balance" pl="Balans pasków"/>
   <translation tag="Belt tension" pl="Napięcie pasków"/>
   <translation tag="Belt tension and cutter calibration" pl="Napięcie pasków i kalibracja obcinaka"/>
   <translation tag="Belt tensioning completed" pl="Napinanie pasków zakończone"/>
@@ -1254,8 +1254,9 @@
   <translation tag="Compare" pl="Porównaj"/>
   <translation tag="Compare belt paths with a resonance sweep" pl="Porównaj ścieżki pasków przemiataniem rezonansu"/>
   <translation tag="Compare belts" pl="Porównaj paski"/>
+  <translation tag="Compare the belts with the Belt Balance tool, or measure the tension as your manual shows." pl="Porównaj paski narzędziem Balans pasków albo zmierz napięcie zgodnie z instrukcją."/>
   <translation tag="Compare your belt paths" pl="Porównaj ścieżki pasków"/>
-  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." pl="Porównuje akcelerometrem obie ścieżki pasków drukarki CoreXY, aby wyrównać ich napięcie. Uruchom na ekranie Napięcie pasków."/>
+  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen." pl="Porównuje akcelerometrem obie ścieżki pasków drukarki CoreXY, aby wyrównać ich napięcie. Uruchom na ekranie Balans pasków."/>
   <translation tag="Compensation" pl="Kompensacja"/>
   <translation tag="Compensation off" pl="Kompensacja wyłączona"/>
   <translation tag="Compensation on" pl="Kompensacja włączona"/>
@@ -3252,7 +3253,6 @@
   <translation tag="Measure pressure advance" pl="Zmierz pressure advance"/>
   <translation tag="Measure pressure advance automatically" pl="Automatycznie zmierz pressure advance"/>
   <translation tag="Measure resonances" pl="Zmierz rezonanse"/>
-  <translation tag="Measure the tension with the Belt Tension tool, or as your manual shows." pl="Zmierz napięcie narzędziem Napięcie pasków albo zgodnie z instrukcją."/>
   <translation tag="Measure this zone first" pl="Najpierw zmierz tę strefę"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." pl="Mierz od płyty w górę. Ostre narożniki bez wybrzuszeń i szczelin oznaczają właściwe K. Każdy wiersz to zakres wysokości i K zgłaszane przez drukarkę w trakcie druku."/>
   <translation tag="Measure your own" pl="Zmierz własny"/>

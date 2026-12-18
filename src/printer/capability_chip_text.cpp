@@ -75,7 +75,7 @@ std::string base_text(CapChip chip, const CapabilityChipFacts& f) {
     case CapChip::Accelerometer:
         return with_detail(TR_NOOP("Accelerometer"), count_detail(f.accel_count, 2));
     case CapChip::BeltTension:
-        return lv_tr("Belt Tension");
+        return lv_tr("Belt Balance");
     case CapChip::ShakeTune:
         return lv_tr("Shake&Tune");
     case CapChip::HeatedBed:

@@ -668,10 +668,10 @@
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" it="La cinghia A suona molto più bassa. Pizzica di nuovo entrambe le cinghie nello stesso punto per confermare prima di regolare qualcosa"/>
   <translation tag="Belt B" it="Cinghia B"/>
   <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" it="La cinghia B suona molto più bassa. Pizzica di nuovo entrambe le cinghie nello stesso punto per confermare prima di regolare qualcosa"/>
-  <translation tag="Belt Tension" it="Tensione cinghia"/>
+  <translation tag="Belt Balance" it="Bilanciamento cinghie"/>
+  <translation tag="Belt Balance needs a CoreXY printer. This one is {}." it="Il bilanciamento cinghie richiede una stampante CoreXY. Questa è {}."/>
   <translation tag="Belt Tension Check" it="Controllo tensione cinghia"/>
-  <translation tag="Belt Tension needs a CoreXY printer. This one is {}." it="La tensione cinghia richiede una stampante CoreXY. Questa è {}."/>
-  <translation tag="Belt compare" it="Confronto cinghie"/>
+  <translation tag="Belt balance" it="Bilanciamento cinghie"/>
   <translation tag="Belt tension" it="Tensione cinghia"/>
   <translation tag="Belt tension and cutter calibration" it="Tensione cinghie e calibrazione taglierina"/>
   <translation tag="Belt tensioning completed" it="Tensionamento cinghie completato"/>
@@ -1209,8 +1209,9 @@
   <translation tag="Compare" it="Confronta"/>
   <translation tag="Compare belt paths with a resonance sweep" it="Confronta i percorsi delle cinghie con una scansione di risonanza"/>
   <translation tag="Compare belts" it="Confronta cinghie"/>
+  <translation tag="Compare the belts with the Belt Balance tool, or measure the tension as your manual shows." it="Confronta le cinghie con lo strumento Bilanciamento cinghie o misura la tensione come da manuale."/>
   <translation tag="Compare your belt paths" it="Confronta i percorsi delle cinghie"/>
-  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." it="Confronta i due percorsi della cinghia di una stampante CoreXY con l&apos;accelerometro, per uniformarne la tensione. Eseguilo nella schermata Tensione cinghia."/>
+  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen." it="Confronta i due percorsi della cinghia di una stampante CoreXY con l&apos;accelerometro, per uniformarne la tensione. Eseguilo nella schermata Bilanciamento cinghie."/>
   <translation tag="Compensation" it="Compensazione"/>
   <translation tag="Compensation off" it="Compensazione disattivata"/>
   <translation tag="Compensation on" it="Compensazione attivata"/>
@@ -3201,7 +3202,6 @@
   <translation tag="Measure pressure advance" it="Misura pressure advance"/>
   <translation tag="Measure pressure advance automatically" it="Misura automaticamente il Pressure Advance"/>
   <translation tag="Measure resonances" it="Misura risonanze"/>
-  <translation tag="Measure the tension with the Belt Tension tool, or as your manual shows." it="Misura la tensione con lo strumento Tensione cinghia o come da manuale."/>
   <translation tag="Measure this zone first" it="Misura prima questa zona"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." it="Misura dal piano. Angoli netti senza rigonfiamenti né vuoti indicano il K giusto. Ogni riga è un intervallo di altezza con il K riportato dalla stampante durante la stampa."/>
   <translation tag="Measure your own" it="Misura il tuo"/>

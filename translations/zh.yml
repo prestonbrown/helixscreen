@@ -706,10 +706,10 @@ translations:
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: '皮带A的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认'
   Belt B: '皮带 B'
   Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: '皮带B的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认'
-  Belt Tension: 皮带张力
+  Belt Balance: '皮带平衡'
+  Belt Balance needs a CoreXY printer. This one is {}.: '皮带平衡需要 CoreXY 打印机。此打印机为{}。'
   Belt Tension Check: 皮带张力检查
-  Belt Tension needs a CoreXY printer. This one is {}.: '皮带张力需要 CoreXY 打印机。此打印机为{}。'
-  Belt compare: '皮带对比'
+  Belt balance: '皮带平衡'
   Belt tension: "皮带张力"
   Belt tension and cutter calibration: "皮带张紧与切刀校准"
   Belt tensioning completed: "皮带张紧完成"
@@ -1264,9 +1264,10 @@ translations:
   Compare: '对比'
   Compare belt paths with a resonance sweep: "用共振扫频比较皮带路径"
   Compare belts: 比较皮带
+  Compare the belts with the Belt Balance tool, or measure the tension as your manual shows.: '使用皮带平衡工具比较皮带,或按手册测量张力。'
   Compare your belt paths: 比较皮带路径
-  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
-  : '用加速度计比较 CoreXY 打印机两条皮带的路径,帮助你调平它们的张力。在皮带张力界面运行。'
+  ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen.
+  : '用加速度计比较 CoreXY 打印机两条皮带的路径,帮助你调平它们的张力。在皮带平衡界面运行。'
   Compensation: '补偿'
   Compensation off: '补偿已关闭'
   Compensation on: '补偿已开启'
@@ -3340,7 +3341,6 @@ translations:
   Measure pressure advance: 测量压力提前
   Measure pressure advance automatically: '自动测量压力提前'
   Measure resonances: 测量共振
-  Measure the tension with the Belt Tension tool, or as your manual shows.: "使用皮带张力工具或按手册测量张力。"
   Measure this zone first: "请先测量此区间"
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : 从热床开始测量高度。边角干净、没有多余也没有缺口的位置对应正确的K值。每一行是一个高度范围,以及打印时打印机报告的K值。

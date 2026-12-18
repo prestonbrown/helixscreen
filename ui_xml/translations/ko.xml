@@ -668,10 +668,10 @@
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ko="벨트 A 측정값이 훨씬 낮습니다. 나사를 돌리기 전에 양쪽 벨트의 같은 위치를 다시 튕겨 확인하세요"/>
   <translation tag="Belt B" ko="벨트 B"/>
   <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ko="벨트 B 측정값이 훨씬 낮습니다. 나사를 돌리기 전에 양쪽 벨트의 같은 위치를 다시 튕겨 확인하세요"/>
-  <translation tag="Belt Tension" ko="벨트 장력"/>
+  <translation tag="Belt Balance" ko="벨트 균형"/>
+  <translation tag="Belt Balance needs a CoreXY printer. This one is {}." ko="벨트 균형 측정은 CoreXY 프린터가 필요합니다. 현재 프린터는 {}입니다."/>
   <translation tag="Belt Tension Check" ko="벨트 장력 점검"/>
-  <translation tag="Belt Tension needs a CoreXY printer. This one is {}." ko="벨트 장력 측정은 CoreXY 프린터가 필요합니다. 현재 프린터는 {}입니다."/>
-  <translation tag="Belt compare" ko="벨트 비교"/>
+  <translation tag="Belt balance" ko="벨트 균형"/>
   <translation tag="Belt tension" ko="벨트 장력"/>
   <translation tag="Belt tension and cutter calibration" ko="벨트 장력 및 커터 보정"/>
   <translation tag="Belt tensioning completed" ko="벨트 장력 조절 완료"/>
@@ -1209,8 +1209,9 @@
   <translation tag="Compare" ko="비교"/>
   <translation tag="Compare belt paths with a resonance sweep" ko="공진 스윕으로 벨트 경로 비교"/>
   <translation tag="Compare belts" ko="벨트 비교"/>
+  <translation tag="Compare the belts with the Belt Balance tool, or measure the tension as your manual shows." ko="벨트 균형 도구로 벨트를 비교하거나 설명서의 안내에 따라 장력을 측정하세요."/>
   <translation tag="Compare your belt paths" ko="벨트 경로 비교"/>
-  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." ko="가속도계로 CoreXY 프린터의 두 벨트 경로를 비교하여 장력을 균일하게 맞출 수 있습니다. 벨트 장력 화면에서 실행하세요."/>
+  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen." ko="가속도계로 CoreXY 프린터의 두 벨트 경로를 비교하여 장력을 균일하게 맞출 수 있습니다. 벨트 균형 화면에서 실행하세요."/>
   <translation tag="Compensation" ko="보정"/>
   <translation tag="Compensation off" ko="보정 끔"/>
   <translation tag="Compensation on" ko="보정 켬"/>
@@ -3201,7 +3202,6 @@
   <translation tag="Measure pressure advance" ko="압력 선행(Pressure Advance) 측정"/>
   <translation tag="Measure pressure advance automatically" ko="압력 선행(Pressure Advance) 자동 측정"/>
   <translation tag="Measure resonances" ko="공진 측정"/>
-  <translation tag="Measure the tension with the Belt Tension tool, or as your manual shows." ko="벨트 장력 도구 또는 설명서의 안내에 따라 장력을 측정하세요."/>
   <translation tag="Measure this zone first" ko="이 영역을 먼저 측정하세요"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." ko="플레이트에서 위쪽으로 높이를 측정하세요. 부풀어 오르거나 벌어짐 없이 모서리가 날카로운 지점이 적정 K 값입니다. 각 행은 높이 범위와 출력 중 프린터가 보고한 K 값입니다."/>
   <translation tag="Measure your own" ko="직접 측정하기"/>

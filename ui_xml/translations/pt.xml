@@ -668,10 +668,10 @@
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" pt="A correia A soa bem mais grave. Toque as duas correias de novo no mesmo ponto para confirmar antes de ajustar qualquer coisa"/>
   <translation tag="Belt B" pt="Correia B"/>
   <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" pt="A correia B soa bem mais grave. Toque as duas correias de novo no mesmo ponto para confirmar antes de ajustar qualquer coisa"/>
-  <translation tag="Belt Tension" pt="Tensão da correia"/>
+  <translation tag="Belt Balance" pt="Equilíbrio das correias"/>
+  <translation tag="Belt Balance needs a CoreXY printer. This one is {}." pt="O equilíbrio das correias precisa de uma impressora CoreXY. Esta é {}."/>
   <translation tag="Belt Tension Check" pt="Verificação de tensão da correia"/>
-  <translation tag="Belt Tension needs a CoreXY printer. This one is {}." pt="A tensão da correia precisa de uma impressora CoreXY. Esta é {}."/>
-  <translation tag="Belt compare" pt="Comparar correias"/>
+  <translation tag="Belt balance" pt="Equilíbrio das correias"/>
   <translation tag="Belt tension" pt="Tensão da correia"/>
   <translation tag="Belt tension and cutter calibration" pt="Tensão das correias e calibração do cortador"/>
   <translation tag="Belt tensioning completed" pt="Tensionamento das correias concluído"/>
@@ -1209,8 +1209,9 @@
   <translation tag="Compare" pt="Comparar"/>
   <translation tag="Compare belt paths with a resonance sweep" pt="Compare os caminhos das correias com uma varredura de ressonância"/>
   <translation tag="Compare belts" pt="Comparar correias"/>
+  <translation tag="Compare the belts with the Belt Balance tool, or measure the tension as your manual shows." pt="Compare as correias com a ferramenta Equilíbrio das correias ou meça a tensão conforme o manual."/>
   <translation tag="Compare your belt paths" pt="Compare os caminhos das correias"/>
-  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." pt="Compara os dois caminhos de correia de uma impressora CoreXY com o acelerômetro, para igualar a tensão. Execute na tela Tensão da correia."/>
+  <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Balance screen." pt="Compara os dois caminhos de correia de uma impressora CoreXY com o acelerômetro, para igualar a tensão. Execute na tela Equilíbrio das correias."/>
   <translation tag="Compensation" pt="Compensação"/>
   <translation tag="Compensation off" pt="Compensação desligada"/>
   <translation tag="Compensation on" pt="Compensação ligada"/>
@@ -3201,7 +3202,6 @@
   <translation tag="Measure pressure advance" pt="Medir pressure advance"/>
   <translation tag="Measure pressure advance automatically" pt="Mede o Pressure Advance automaticamente"/>
   <translation tag="Measure resonances" pt="Medir ressonâncias"/>
-  <translation tag="Measure the tension with the Belt Tension tool, or as your manual shows." pt="Meça a tensão com a ferramenta Tensão da correia ou conforme o manual."/>
   <translation tag="Measure this zone first" pt="Meça esta zona primeiro"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." pt="Meça a partir da mesa. Cantos nítidos, sem bojo e sem falhas, indicam o K certo. Cada linha é uma faixa de altura e o K que a impressora informou enquanto a imprimia."/>
   <translation tag="Measure your own" pt="Medir o seu"/>
