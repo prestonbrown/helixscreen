@@ -1282,6 +1282,24 @@ Audible floor for one theme note on the PWM sysfs buzzer backend (ad5m/ad5m-br, 
 HELIX_PWM_MIN_NOTE_MS=35 ./build/bin/helix-screen
 ```
 
+### `HELIX_PCM_PLAYER`
+
+Names the player the PCM pipe backend (K1 series) runs, or turns the backend off. The player must accept raw signed 16-bit little-endian mono at 44100 Hz on stdin with `aplay`'s flags (`-q -t raw -f S16_LE -c 1 -r 44100 -B <us> -`). A named path skips the `/dev/snd` playback-node check. Read once, when `SoundManager::create_backend()` probes, so relaunch to change it. It does not reach the app through `helixscreen.env`: the launcher's allowlist admits no variable that names a program to run. Set it in the shell that starts the binary.
+
+| Property | Value |
+|----------|-------|
+| **Values** | path to an `aplay`-compatible player, or `0`, `off`, `no` to disable the backend |
+| **Default** | `unset` - the first executable `aplay` in `/usr/bin`, `/usr/local/bin`, `/bin`, `/usr/sbin`, and a playback node under `/dev/snd` |
+| **File** | `src/sound/pcm_pipe_sound_backend.cpp` (`PcmPipeSoundBackend::find_player`) |
+
+```bash
+# Use a wrapper script as the player
+HELIX_PCM_PLAYER=/usr/data/bin/my-aplay ./helix-screen
+
+# Keep the backend off
+HELIX_PCM_PLAYER=0 ./helix-screen
+```
+
 ### `HELIX_ALSA_KEEPALIVE`
 
 Overrides the ALSA backend's idle-clock detection. Detection keeps the card clock running while idle on HDMI, iec958 and S/PDIF devices, because those hand the clock to a receiver that has to re-acquire it before emitting anything; every other device parks the clock when idle. Set `1` to force keep-alive, `0` to force parking, on a device the detection classifies wrong.

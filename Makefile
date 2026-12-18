@@ -557,6 +557,16 @@ else
     APP_SRCS := $(filter-out $(SRC_DIR)/sound/jz_pwm_sound_backend.cpp,$(APP_SRCS))
 endif
 
+# A board with an ALSA playback card and an `aplay` binary whose static musl
+# HelixScreen binary cannot reach libasound (the K1 series): PCM is piped to a
+# child player. Compiled into the unified MIPS build and probed at runtime after
+# jz_pwm, so an AD5X keeps its piezo and a board with neither falls through.
+ifneq (,$(filter mips k1 ad5x,$(PLATFORM_TARGET)))
+    PCM_PIPE_CXXFLAGS := -DHELIX_HAS_PCM_PIPE
+else
+    APP_SRCS := $(filter-out $(SRC_DIR)/sound/pcm_pipe_sound_backend.cpp,$(APP_SRCS))
+endif
+
 ifneq ($(ENABLE_MOCKS),yes)
     APP_SRCS := $(filter-out $(wildcard $(SRC_DIR)/mock/*_mock*.cpp $(SRC_DIR)/network/*_mock*.cpp $(SRC_DIR)/platform/usb/*_mock*.cpp),$(APP_SRCS))
     APP_SRCS := $(filter-out $(wildcard $(SRC_DIR)/printer/ams_backend_mock*.cpp),$(APP_SRCS))

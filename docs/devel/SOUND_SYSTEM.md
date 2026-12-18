@@ -82,8 +82,18 @@ The sequencer thread sleeps on a condition variable when idle (no sound playing,
 | 2 | ALSA | `#ifdef HELIX_HAS_ALSA` + ALSA PCM device opens (saved/env device, then `default`) | Linux SBCs with audio hardware |
 | 3 | JzPwm | `#ifdef HELIX_HAS_JZ_PWM` (unified MIPS build) + the board row says it has the piezo (AD5X, Creator 5, Creator 5 Pro) + `/dev/jz_pwm` exists and fx-pwm is executable | FlashForge MIPS boards' piezo (on-rig install) |
 | 4 | PWM | ad5m/ad5m-br builds only, unnamed: `pwmchip0/pwm6`, auto-exported by `initialize()` | AD5M hardware buzzer |
+| 5 | PcmPipe | `#ifdef HELIX_HAS_PCM_PIPE` (unified MIPS build) + an executable `aplay` (or `HELIX_PCM_PLAYER`) + a playback node `pcmC*D*p` under `/dev/snd` | Boards with a card and `aplay` whose static musl binary cannot open ALSA; the K1 series has the card but no speaker |
 | 6 | M300 | Printer answers M300 gcode: a beeper `output_pin` or an M300 macro in objects/list, or the `speaker` capability override forced on, plus a `MoonrakerClient` set via `set_moonraker_client()` | Klipper printers with a gcode beeper (no local audio) |
 | 7 | None | All above failed | Sounds silently disabled |
+
+PcmPipe runs the same in-process synthesis as SDL and ALSA and replaces only the
+sink: a child `aplay -t raw -f S16_LE -c 1 -r 44100 -` fed over a pipe, one child
+per sound burst. The player stays up for a 1.5 s idle grace so a run of sounds
+reuses it. The render thread stays 60 ms ahead of the clock at most, the pipe holds
+4 KiB and the player buffers 80 ms. Three failed bursts in a row disable the
+backend for the run. It sits after JzPwm so the AD5X piezo wins. Not yet measured
+on a device: end-to-end latency, underruns on two cores, and the tracker's PCM cost
+while printing.
 
 On the AD5X rig both JzPwm and M300 can reach the same transducer; JzPwm wins
 the eager ladder (its probe succeeds first), which is the desired shape: the
@@ -130,6 +140,7 @@ The sequencer adapts to what the backend can do. Features not supported by the b
 | ALSA    | yes       | yes       | yes    | yes       | 1.0         | Same synthesis as SDL, hardware-negotiated buffer size |
 | PWM     | no*       | yes       | no     | no        | 20.0        | Tone mode: waveform approximation via duty cycle ratios, sequencer per-tick. 20 ms is the audible floor (HELIX_PWM_MIN_NOTE_MS, clamped 10-100) - every theme step sounds at least that long. Tones only: [buzzers play no music](#buzzers-play-no-music-pwm-m300) |
 | M300    | no        | no        | no     | no        | 50.0        | Frequency only, 100-10000 Hz, deduplicates commands; sequencer drives per-tick |
+| PcmPipe | yes       | yes       | yes    | yes       | 1.0         | Same synthesis as ALSA, written to a child `aplay` over a pipe (no libasound) |
 | JzPwm   | no**      | yes       | yes    | yes       | 20.0        | AD5X piezo: full per-sample synthesis (ADSR/sweep/LFO/filter/waveforms via VoiceSlot at the carrier rate), 4-voice chords, one duty-encoded buffer per theme step; tracker PC-speaker mode drives it through set_voice (mods on the piezo) |
 
 *PWM `supports_waveforms()` returns `false`, but `set_waveform()` stores the waveform internally to adjust the duty cycle ratio: Square=50%, Saw=25%, Triangle=35%, Sine=40%. This gives perceptually different timbres even on a single-pin buzzer.
@@ -652,6 +663,8 @@ if (SoundManager::instance().is_available()) {
 | `include/alsa_sound_backend.h` | ALSA PCM audio backend; owns `VoiceSlot voice_slots_[kMaxVoices]` (Linux SBCs, `#ifdef HELIX_HAS_ALSA`) |
 | `include/sound_synthesis.h` | Shared synthesis: waveform generation, biquad filter, `BiquadFilter` struct |
 | `include/render_source_slot.h` | `RenderSourceSlot`: the render source a backend's render loop and its owner share (`set`, `clear` that waits out the call in flight, `call` on a copy) |
+| `include/voice_mixer.h` | `VoiceMixer`: four voice slots, render source with its shared filter, and the mix to S16 (PcmPipe) |
+| `include/pcm_pipe_sound_backend.h` | PCM pipe backend (child `aplay`, K1 series) and `BurstFailureLedger` |
 | `include/jz_pwm_sound_backend.h` | AD5X jz_pwm DMA backend (one-shot duty-encoded buffers) |
 | `include/pwm_sound_backend.h` | PWM sysfs backend (AD5M buzzer) |
 | `include/m300_sound_backend.h` | M300 G-code backend (Klipper via Moonraker) |
@@ -662,6 +675,8 @@ if (SoundManager::instance().is_available()) {
 | `src/sound/sound_manager.cpp` | Manager singleton, backend auto-detection, theme loading |
 | `src/sound/sdl_sound_backend.cpp` | SDL audio callback, per-sample envelope, biquad filter |
 | `src/sound/alsa_sound_backend.cpp` | ALSA render thread, per-sample envelope, biquad filter |
+| `src/sound/pcm_pipe_sound_backend.cpp` | PCM pipe backend: render thread, player spawn, paced pipe writes, bounded reap |
+| `tests/unit/test_pcm_pipe_sound_backend.cpp` | PcmPipe against fake player scripts (`[sound][pcmpipe]`) |
 | `src/sound/jz_pwm_sound_backend.cpp` | AD5X piezo backend: NoteEvent render → duty-encoded words → `fx-pwm serve` daemon socket |
 | `src/sound/pwm_sound_backend.cpp` | PWM sysfs writes (period, duty_cycle, enable) + PCM render thread (SCHED_IDLE pacing, silence auto-park, channel auto-export) |
 | `src/sound/m300_sound_backend.cpp` | M300 G-code formatting, frequency deduplication |

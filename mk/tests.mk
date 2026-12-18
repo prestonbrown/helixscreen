@@ -464,6 +464,9 @@ TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/sound/pwm_sound_backend.o)
 # the host. The gate decides what SHIPS, not what is testable - same
 # treatment as the sysfs PWM backend above.
 TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/sound/jz_pwm_sound_backend.o)
+# The PCM pipe backend ships on MIPS only, but its unit test drives it on the
+# host against a fake player: the platform gate decides what ships, not what is testable.
+TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/sound/pcm_pipe_sound_backend.o)
 # The timelapse player's YUV converter ships in the Android app only (it needs
 # libyuv); tests/unit/test_timelapse_yuv.cpp converts real images with it.
 TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/print/timelapse_yuv.o)

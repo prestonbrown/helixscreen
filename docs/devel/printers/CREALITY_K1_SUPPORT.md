@@ -395,6 +395,12 @@ option that clamps ordinary G-code travel while macros and service moves reach
 public CrealityOfficial source does not contain it, and we have not checked its behaviour.
 
 
+## Sound
+
+The board has an ALSA codec (`card 0: icodecsoundcard`, node `/dev/snd/pcmC0D0p`). ALSA accepts samples but nothing is audible, because the K1 has no speaker (#1895).
+
+The MIPS and K1 builds link no ALSA backend: the binary is static musl and cannot load libasound. The only sound path is the PCM pipe backend, which runs a child `aplay` per sound burst (see Backend Auto-Detection in [SOUND_SYSTEM.md](../SOUND_SYSTEM.md)). It probes for an executable `aplay` and a playback node, so on a board with neither it stays off. `HELIX_PCM_PLAYER` names another player or disables it ([ENVIRONMENT_VARIABLES.md](../ENVIRONMENT_VARIABLES.md)).
+
 ## Known Limitations
 
 ### Memory
