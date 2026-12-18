@@ -74,7 +74,7 @@ class AceTestAccess {
         b.system_info_.total_slots += slot_count;
     }
 
-    /// Seed a running dry cycle so an update has elapsed time to preserve.
+    /// Put a running dryer cycle on unit 0.
     static void set_dryer_run(AmsBackendAce& b, float target_c, int duration_min,
                               int remaining_min) {
         std::lock_guard<std::mutex> lock(b.mutex_);
@@ -84,6 +84,7 @@ class AceTestAccess {
         dryer.duration_min = duration_min;
         dryer.remaining_min = remaining_min;
     }
+
     static std::optional<helix::ams::FilamentSlotOverride> get_override(const AmsBackendAce& b,
                                                                         int slot_index) {
         std::lock_guard<std::mutex> lock(b.mutex_);

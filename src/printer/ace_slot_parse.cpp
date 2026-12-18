@@ -28,12 +28,14 @@ SlotStatus slot_status_from_string(const std::string& status_str) {
     // Native Anycubic GoKlipper uses empty/ready/preload/running/runout;
     // community ValgACE uses available/loaded/ready. "runout" means the slot
     // ran dry mid-print - present-but-empty; map to EMPTY since SlotStatus has
-    // no dedicated RUNOUT value. The ACEPRO driver reports the ACE's slot state
-    // machine, whose motion states (an ACE 2 slot under feed assist reads
-    // "shifting" throughout) and tag read all have the spool in the slot.
+    // no dedicated RUNOUT value.
     if (status_str == "empty" || status_str == "runout") {
         return SlotStatus::EMPTY;
     }
+    // The ACEPRO driver's slot state machine adds the motion words (an ACE 2
+    // slot under feed assist reads "shifting" throughout, and the tag read is
+    // "identifying"). Each has the spool in the slot, so none may flip a bay
+    // to empty.
     if (status_str == "available" || status_str == "loaded" || status_str == "ready" ||
         status_str == "preload" || status_str == "running" || status_str == "feeding" ||
         status_str == "unwinding" || status_str == "shifting" || status_str == "identifying") {
