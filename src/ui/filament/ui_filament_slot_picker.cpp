@@ -160,7 +160,6 @@ void FilamentSlotPicker::show_impl(lv_obj_t* parent, lv_obj_t* trigger,
     expected_material_ = expected_material;
     current_selection_ = current;
     on_select_ = std::move(on_select);
-    on_dismiss_ = options.on_dismiss;
 
     rows_.clear();
     std::vector<std::string> reasons;
@@ -241,7 +240,6 @@ void FilamentSlotPicker::publish(const Options& options, const std::vector<std::
 }
 
 void FilamentSlotPicker::hide() {
-    on_dismiss_ = nullptr;
     if (s_shown == this) {
         s_shown = nullptr;
     }
@@ -272,14 +270,14 @@ void FilamentSlotPicker::row_cb(lv_event_t* e) {
 
 void FilamentSlotPicker::backdrop_cb(lv_event_t* /*e*/) {
     if (s_shown) {
-        s_shown->dismiss();
+        s_shown->hide();
     }
 }
 
 void FilamentSlotPicker::on_row(const char* choice) {
     Selection sel;
     if (std::strcmp(choice, "cancel") == 0) {
-        dismiss();
+        hide();
         return;
     }
     if (std::strcmp(choice, "auto") == 0) {
@@ -304,14 +302,6 @@ void FilamentSlotPicker::select(const Selection& sel) {
     hide();
     if (cb) {
         cb(sel);
-    }
-}
-
-void FilamentSlotPicker::dismiss() {
-    std::function<void()> cb = std::move(on_dismiss_);
-    hide();
-    if (cb) {
-        cb();
     }
 }
 

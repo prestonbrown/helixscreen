@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui_spool_tag_prompt.h"
 
-#include "ui_filament_slot_picker.h"
+#include "ui_spool_tag_pick_modal.h"
 #include "ui_toast_manager.h"
 
 #include "ams_backend.h"
@@ -26,11 +26,15 @@ int s_anchor = 0;
 std::string s_offered;
 bool s_offered_picker = false;
 
-FilamentSlotPicker& picker() {
-    // Never destroyed: its destructor deletes LVGL objects, and a static's destructor
-    // runs after lv_deinit(), which already freed the screen holding them.
-    static FilamentSlotPicker* p = new FilamentSlotPicker();
-    return *p;
+/// The pick modal this prompt opened, while it is up; ModalStack owns it.
+SpoolTagPickModal* s_modal = nullptr;
+/// Which opening s_modal is, so a late close of an older one leaves it alone.
+int s_modal_opening = 0;
+
+void close_modal() {
+    if (s_modal != nullptr) {
+        s_modal->withdraw();
+    }
 }
 
 /// What a read is called in a heading: its title, else its UID.
@@ -58,9 +62,7 @@ void refresh() {
         if (key.empty()) {
             s_offered.clear();
         }
-        if (picker().is_visible()) {
-            picker().hide();
-        }
+        close_modal();
         ToastManager::instance().hide(toast_pick_cb, nullptr);
         return;
     case TagPromptAction::Keep:
@@ -81,25 +83,6 @@ void refresh() {
         return;
     }
     }
-}
-
-/// The source's own slots as picker rows, for a printer with no filament system here.
-std::vector<AvailableSlot> source_rows(const spool_tags::Choices& choices) {
-    std::vector<AvailableSlot> rows;
-    for (std::size_t i = 0; i < choices.slots.size(); ++i) {
-        const auto& ch = choices.slots[i];
-        AvailableSlot row{};
-        row.slot_index = static_cast<int>(i);
-        row.backend_index = 0;
-        row.color_rgb = ch.color_rgb.value_or(0);
-        row.material = ch.material;
-        row.is_empty = !ch.loaded;
-        row.current_tool_mapping = -1;
-        row.local_slot_index = static_cast<int>(i);
-        row.unit_display_name = ch.label;
-        rows.push_back(std::move(row));
-    }
-    return rows;
 }
 
 } // namespace
@@ -129,52 +112,43 @@ void open_spool_tag_picker() {
     if (!c.available() || !s.pending || !s.last || c.picked()) {
         return;
     }
-    AmsBackend* backend = AmsState::instance().get_backend();
-    std::vector<AvailableSlot> rows;
-    const bool ours = backend != nullptr;
-    if (ours) {
-        rows = AmsState::instance().collect_available_slots();
-    } else if (s.choices) {
-        rows = source_rows(*s.choices);
+    std::vector<int> lanes;
+    for (const AvailableSlot& row : AmsState::instance().collect_available_slots()) {
+        lanes.push_back(row.slot_index);
     }
-    if (rows.empty()) {
+    const spool_tags::Choices offer = s.choices.value_or(spool_tags::Choices{});
+    if (lanes.empty() && offer.slots.empty()) {
         spdlog::info("[SpoolTagPrompt] A tag was read but there is no lane to offer");
         return;
     }
-    FilamentSlotPicker::Options options;
-    options.title = fmt::format(fmt::runtime(lv_tr("Spool detected: {}")), read_name(*s.last));
-    options.highlight_trigger = false;
-    if (s.choices && s.choices->create_spool) {
-        options.extra_choice = lv_tr("Add to Spoolman");
+    close_modal();
+    SpoolTagPickModal::Handlers handlers;
+    handlers.on_pick = [has_lanes = !lanes.empty(), offer](int answer) {
+        auto& ctl = spool_tags::controller();
+        if (!has_lanes) {
+            const auto i = static_cast<std::size_t>(answer);
+            if (i < offer.slots.size()) {
+                ctl.assign_source_slot(offer.slots[i].slot);
+            }
+            return;
+        }
+        if (AmsBackend* b = AmsState::instance().get_backend()) {
+            ctl.pick(answer, b->tag_lane_name(answer));
+        }
+    };
+    handlers.on_create = [] { spool_tags::controller().create_spool(); };
+    handlers.on_dismiss = [] { spool_tags::controller().cancel(); };
+    const int opening = ++s_modal_opening;
+    handlers.on_closed = [opening] {
+        if (s_modal_opening == opening) {
+            s_modal = nullptr;
+        }
+    };
+    auto modal = std::make_unique<SpoolTagPickModal>(*s.last, std::move(lanes), offer, handlers);
+    SpoolTagPickModal* shown = modal.get();
+    if (Modal::show_owned(std::move(modal), lv_screen_active())) {
+        s_modal = shown;
     }
-    options.cancel_choice = lv_tr("Cancel");
-    options.on_dismiss = [] { spool_tags::controller().cancel(); };
-    // The source's slots, read when the picker opens, answer a no-backend pick.
-    const spool_tags::Choices offer = s.choices.value_or(spool_tags::Choices{});
-    picker().show(
-        lv_screen_active(), lv_screen_active(), rows, FilamentSlotPicker::Selection{},
-        [ours, offer](const FilamentSlotPicker::Selection& sel) {
-            auto& ctl = spool_tags::controller();
-            if (sel.is_extra) {
-                ctl.create_spool();
-                return;
-            }
-            if (sel.slot_index < 0) {
-                return;
-            }
-            if (!ours) {
-                const auto i = static_cast<std::size_t>(sel.slot_index);
-                if (i < offer.slots.size()) {
-                    ctl.assign_source_slot(offer.slots[i].slot);
-                }
-                return;
-            }
-            AmsBackend* b = AmsState::instance().get_backend();
-            if (b != nullptr) {
-                ctl.pick(sel.slot_index, b->tag_lane_name(sel.slot_index));
-            }
-        },
-        options);
 }
 
 } // namespace helix::ui
