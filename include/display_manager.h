@@ -264,8 +264,8 @@ class DisplayManager : public helix::ICalibrationSink {
      * @brief Force display ON at startup, at the saved brightness
      *
      * Clears any sleep or dim state a previous instance left behind and applies
-     * DisplaySettingsManager's brightness, so it must run after that manager's
-     * subjects exist (after PrinterSession::init_core_subjects()).
+     * the saved brightness. Must run after DisplaySettingsManager's subjects
+     * exist; before that only the 100% init_display() forces is known.
      */
     void ensure_display_on();
 

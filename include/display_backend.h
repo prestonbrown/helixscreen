@@ -984,7 +984,7 @@ class DisplayBackend {
  *
  *  - `--rotate` / HELIX_DISPLAY_ROTATION with no `/display/rotate` key: the
  *    display is rotated and the key reads 0.
- *  - A DRM→fbdev rotation fallback that fails on a non-EGL build, or any rotation
+ *  - A DRM→fbdev rotation fallback that fails (a non-EGL build), or any rotation
  *    asked for on SDL: the key is non-zero and the display is NOT rotated -
  *    DisplayManager logs "Continuing without rotation" and leaves it at 0.
  *

@@ -8,7 +8,7 @@
  * helix-watchdog itself is never built (mk/watchdog.mk only produces the
  * binary for DISPLAY_BACKEND=drm/fbdev, i.e. never on macOS/SDL).
  *
- * Two questions live here:
+ * Three questions live here:
  *
  *  1. When exec/fork fails, is the failure PERMANENT (a broken or missing
  *     install; retrying reproduces it forever) or TRANSIENT (the machine was
@@ -311,26 +311,6 @@ inline bool hand_clean_exit_to_service_manager(bool was_update_restart,
 }
 
 // =============================================================================
-// Rotation
-// =============================================================================
-
-/**
- * @brief Rotation in degrees for one launch of helix-screen and its splash.
- *
- * An explicit `-r` holds for the watchdog's whole lifetime. Without one, the
- * saved setting is read again for every launch: changing the rotation in
- * Settings restarts helix-screen through this supervisor, not the supervisor
- * itself, and helix-screen's `--rotate` outranks its own settings.json.
- *
- * @param cli_rotation  The watchdog's `-r` value, 0 when none was given.
- * @param read_saved    Returns the saved /display/rotate (read_config_rotation()).
- */
-template <typename ReadSaved>
-inline int rotation_for_launch(int cli_rotation, ReadSaved read_saved) {
-    return cli_rotation != 0 ? cli_rotation : read_saved();
-}
-
-// =============================================================================
 // Crash-loop dialog deadline
 // =============================================================================
 
@@ -399,6 +379,24 @@ class OomEpisode {
     long last_kill_sec_ = 0;
     long long later_kills_ = 0;
 };
+
+// =============================================================================
+// Rotation
+// =============================================================================
+
+/// The rotation, in degrees, for one launch of helix-screen or the splash.
+///
+/// An explicit `-r` wins and the saved setting is never consulted. Otherwise the
+/// saved value is read afresh, because changing rotation in Settings restarts
+/// helix-screen through this long-running supervisor and the new angle has to
+/// reach the next launch. 0 means "not given": `-r 0` reads the saved value.
+///
+/// @param cli_rotation  the `-r` value, 0 when absent
+/// @param read_saved    nullary callable returning the saved rotation
+template <typename ReadSaved>
+[[nodiscard]] int rotation_for_launch(int cli_rotation, ReadSaved read_saved) {
+    return cli_rotation != 0 ? cli_rotation : read_saved();
+}
 
 } // namespace helix::watchdog
 

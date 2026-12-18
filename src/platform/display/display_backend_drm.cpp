@@ -1293,16 +1293,17 @@ void DisplayBackendDRM::set_display_rotation(lv_display_t* disp, lv_display_rota
         break;
     }
 
-    // Query plane capabilities and choose the cheapest available strategy.
+    // Plane capabilities are queried and the cheapest available strategy chosen.
     // EGL rotates the completed display texture in its OpenGL ES presentation
-    // pass, so it does not need the plane's rotation property.
+    // pass, so it does not need the plane's rotation property (the plane entry
+    // points compile only under the dumb-buffer driver).
+    constexpr bool kEglPresentation = LV_LINUX_DRM_USE_EGL != 0;
 #if LV_LINUX_DRM_USE_EGL
-    uint64_t supported_mask = 0;
+    const uint64_t supported_mask = 0;
 #else
-    uint64_t supported_mask = lv_linux_drm_get_plane_rotation_mask(disp);
+    const uint64_t supported_mask = lv_linux_drm_get_plane_rotation_mask(disp);
 #endif
-    auto strategy =
-        choose_drm_rotation_strategy(drm_rot, supported_mask, LV_LINUX_DRM_USE_EGL != 0);
+    auto strategy = choose_drm_rotation_strategy(drm_rot, supported_mask, kEglPresentation);
 
     if (drm_rotation_needs_full_render(strategy)) {
         lv_display_set_render_mode(disp, LV_DISPLAY_RENDER_MODE_FULL);
@@ -1318,7 +1319,7 @@ void DisplayBackendDRM::set_display_rotation(lv_display_t* disp, lv_display_rota
     }
 
     // Only the plane path leaves a non-zero angle here: on every other path
-    // LVGL carries the rotation and transforms pointer input itself.
+    // (GPU included) LVGL carries the rotation and transforms pointer input itself.
     plane_rotation_degrees_ = 0;
     if (strategy == DrmRotationStrategy::HARDWARE) {
 #if !LV_LINUX_DRM_USE_EGL
@@ -1371,14 +1372,12 @@ bool DisplayBackendDRM::supports_hardware_rotation(lv_display_rotation_t rot) co
     }
 
 #if LV_LINUX_DRM_USE_EGL
-    // The OpenGL ES presentation pass rotates the completed display texture,
-    // including 90°/270°, without depending on a KMS plane rotation property.
     return choose_drm_rotation_strategy(drm_rot, 0, true) == DrmRotationStrategy::GPU;
 #else
     if (!plane_may_own_rotation() || display_ == nullptr) {
         return false;
     }
-    uint64_t supported_mask =
+    const uint64_t supported_mask =
         lv_linux_drm_get_plane_rotation_mask(const_cast<lv_display_t*>(display_));
     return choose_drm_rotation_strategy(drm_rot, supported_mask) == DrmRotationStrategy::HARDWARE;
 #endif
