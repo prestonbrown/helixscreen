@@ -78,8 +78,8 @@ own apply on spool activation steps aside (decision P8).
 
 - Reader drivers, decoders, Spoolman binding, network readers: lanetag-klipper's.
 - A second codec in C++. HelixScreen never parses tag bytes; it consumes decoded summaries.
-- LaneTag Station Wi-Fi talked to directly, the scale, pressure advance per spool: these stay
-  in Dave's plugin and lanetag-klipper.
+- LaneTag Station Wi-Fi talked to directly, pressure advance per spool: these stay in Dave's
+  plugin and lanetag-klipper. The scale is a phase 4 item (see Phases).
 - IFS empty-blink, plugin swatch colors, slot-menu cap (fixed separately).
 
 ## Architecture
@@ -352,7 +352,7 @@ registry schema; then he builds the registry.
 | 1. Read | Provider row, status parse, lease as `helixscreen-native`, picker, who-assigns rule, consumed call, slot-menu "Scan tag for this slot", reader row, toast, mock mode, PA step-aside under lanetag's override (P8) | Contract 1.0; the step-aside needs `pa_override` (a 1.x minor; missing reads as off) | 1.2 |
 | 2. Remember | Registry spools in the renamed spool views, lanes linked by tracker ref, remaining weight shown, export button | Registry schema (joint), registry + deduction + endpoints | 1.2 if Dave's lands by the 1.2 cut |
 | 3. Write | "Write tag" in slot menu and lane editor, progress from `write` | `write` RPC (agreed) | 1.2 if it fits |
-| 4. Later | Box readers (CFS, ACE, U1) feed UIDs to the registry; multi-record format; per-lane LaneTag readers via `tags.lanes` | Format work | after 1.2 |
+| 4. Later | Box readers (CFS, ACE, U1) feed UIDs to the registry; multi-record format; per-lane LaneTag readers via `tags.lanes`; scale weight shown whenever a scale is attached, read from `lanetag_klipper.scale` | Format work; the `scale` field in a tagged release (reported over USB through a lanetag-bridge, no Station Wi-Fi; tested so far only with a Bluetooth scale on the bridge) | after 1.2 |
 
 Each phase is useful alone: phase 1 already beats the plugin on non-AFC backends and colors.
 
