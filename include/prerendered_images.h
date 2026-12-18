@@ -63,9 +63,7 @@ namespace helix {
  */
 [[nodiscard]] bool prerendered_exists(const std::string& path);
 
-// =========================================================================
 // Persistent printer image cache (exact widget dimensions)
-// =========================================================================
 
 /**
  * @brief Get the directory for cached printer images at exact widget sizes

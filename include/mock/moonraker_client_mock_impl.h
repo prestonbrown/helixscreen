@@ -540,7 +540,7 @@ class MoonrakerClientMock::Impl {
         return extra_config_settings_;
     }
 
-    // --- HELIX_MOCK_SKIP_WRAPPERS: helix_skips.cfg is loaded (moonraker_client_mock_skips.cpp)
+    // HELIX_MOCK_SKIP_WRAPPERS: helix_skips.cfg is loaded (moonraker_client_mock_skips.cpp)
 
     /// The env knob is set.
     [[nodiscard]] static bool skip_wrappers_loaded();
@@ -1153,6 +1153,19 @@ class MoonrakerClientMock::Impl {
      */
     nlohmann::json purifier_status() const;
 
+    /// U1 `stepper_resonance_calibrate` status (phase stepping, firmware 2.2.0).
+    /// Empty object for every persona but the U1.
+    nlohmann::json phase_stepping_status() const;
+    /// U1 machine_state_manager.main_state.
+    int u1_main_state() const;
+    /// Reads HELIX_MOCK_PHASE_STEPPING into the starting state.
+    void init_phase_stepping();
+    struct MockPhaseStepping {
+        bool calibrated = false;
+        bool auto_enable = true;
+        std::string state = "idle";
+    };
+
     /// The U1 top module's purifier as firmware 2.x keeps it: presence, mode and
     /// the two fans' speeds, with the inner fan's work time accruing in the
     /// recirculating modes (2 and 3).
@@ -1350,7 +1363,7 @@ class MoonrakerClientMock::Impl {
      */
     std::string get_print_state_string() const;
 
-    // ========== Simulation Helpers ==========
+    // Simulation Helpers
 
     /**
      * @brief Check if temperature has reached target within tolerance
@@ -2282,7 +2295,7 @@ class MoonrakerClientMock::Impl {
     bool happy_hare_drives() const;        ///< The sim answers G-code: production Happy Hare runs
     std::atomic<int> toolchanger_tool_{0}; ///< toolchanger.tool_number (plain toolchanger mode)
 
-    // --- MedusaHC swap simulation -------------------------------------------
+    // MedusaHC swap simulation
     // Driven from gcode_script() (the swap, unmount and feeder commands) and
     // advanced by temperature_simulation_loop(), so an operation moves through
     // the phases the real controller reports instead of snapping to its end.
@@ -2344,7 +2357,7 @@ class MoonrakerClientMock::Impl {
     int medusa_swap_fail_tool_ = -1;       ///< HELIX_MOCK_MEDUSA_SWAP_FAIL, set in the ctor
     int medusa_redock_notifications_ = -1; ///< HELIX_MOCK_MEDUSA_REDOCK_S, set in the ctor
 
-    // --- Z-Mod (Creator 5 Pro) mock hardware ----------------------------------
+    // Z-Mod (Creator 5 Pro) mock hardware
     // Same shape as the MedusaHC block above: gcode_script() writes on the
     // caller's thread, the RPC object handlers read from any thread, so the
     // tool id is atomic and the slot registry sits behind its own mutex.
@@ -2386,7 +2399,7 @@ class MoonrakerClientMock::Impl {
     void complete_medusa_reply(MedusaReply reply, bool failed, bool print_active,
                                const std::string& message);
 
-    // --- AFC rigs: their state and commands live in AfcRig ---
+    // AFC rigs: their state and commands live in AfcRig
     /// Defined in src/mock/moonraker_client_mock_afc.h, which only src/mock includes.
     struct AfcRig;
     std::unique_ptr<AfcRig> afc_;
@@ -2395,7 +2408,7 @@ class MoonrakerClientMock::Impl {
     void init_afc_rig(int lanes);
     void append_afc_rig_objects(nlohmann::json& objects) const;
 
-    // --- Reforge AFC (moonraker_client_mock_reforge.cpp), behind reforge_afc_mutex_ ---
+    // Reforge AFC (moonraker_client_mock_reforge.cpp), behind reforge_afc_mutex_
     mutable std::mutex reforge_afc_mutex_;
     /// Per lane e<n>: the T number AFC maps to it.
     std::array<int, 4> reforge_lane_map_{0, 1, 2, 3};
@@ -2404,7 +2417,7 @@ class MoonrakerClientMock::Impl {
     /// Mount @p head as AFC_SELECT_TOOL does and publish what moved.
     void reforge_mount(int head);
 
-    // --- Bondtech INDX mock hardware: its state and commands live in IndxRig ---
+    // Bondtech INDX mock hardware: its state and commands live in IndxRig
     /// Defined in src/mock/moonraker_client_mock_indx.h, which only src/mock includes.
     struct IndxRig;
     std::unique_ptr<IndxRig> indx_rig_;
@@ -2417,7 +2430,7 @@ class MoonrakerClientMock::Impl {
     /// Advance the armed swap by one notification interval. No-op when idle.
     void advance_medusa_swap();
 
-    // --- Snapmaker U1 feeder simulation --------------------------------------
+    // Snapmaker U1 feeder simulation
     // AUTO_FEEDING (and AUTO_FEEDING_BATCH ACTION=DOING) lines name a channel
     // with EXTRUDER=n; gcode_script() answers each by publishing the
     // channel_state sequence the feeder firmware reports, one full
@@ -2490,7 +2503,7 @@ class MoonrakerClientMock::Impl {
     /// delta parse would otherwise carry forward.
     void publish_u1_channel_frame(int ext);
 
-    // --- Standalone IFS module mock -----------------------------------------
+    // Standalone IFS module mock
     // HELIX_MOCK_AMS=ifs-module: pushes the module's objects (ifs /
     // ifs_materials plus its stock-named lane/toolhead sensors) so real
     // discovery sets AmsType::AD5X_IFS and the PRODUCTION AmsBackendAd5xIfs
@@ -2541,7 +2554,7 @@ class MoonrakerClientMock::Impl {
     /// USE_TRASH_ON_PRINT and REMOVE_FILAMENT settings, as SAVE_ZMOD_DATA keeps them.
     [[nodiscard]] nlohmann::json zmod_settings_vars_json() const;
 
-    // --- multiACE mock hardware: its state and commands live in MultiAceRig ---
+    // multiACE mock hardware: its state and commands live in MultiAceRig
     /// Defined in src/mock/moonraker_client_mock_multiace.h, which only src/mock includes.
     struct MultiAceRig;
     std::unique_ptr<MultiAceRig> multiace_;
@@ -2550,7 +2563,7 @@ class MoonrakerClientMock::Impl {
     /// Read the HELIX_MOCK_MULTIACE_* knobs into the members (idempotent).
     void read_multiace_knobs();
 
-    // --- CFS mock (K1 stock dialect) ----------------------------------------
+    // CFS mock (K1 stock dialect)
     // HELIX_MOCK_AMS=cfs: pushes the `box` object so real discovery sets
     // AmsType::CFS and the PRODUCTION AmsBackendCfs runs; try_create_mock()
     // declines this value, same rule as the MedusaHC / IFS-module modes. Pair
@@ -2560,7 +2573,7 @@ class MoonrakerClientMock::Impl {
     bool is_mock_cfs() const;
     /// The K2 Plus's `motor_control` and `fan_feedback` frames.
     void append_k2_status(json& status) const;
-    // --- OpenAMS mock ---------------------------------------------------------
+    // OpenAMS mock
     // HELIX_MOCK_AMS=openams: pushes `oams_manager` so real discovery claims
     // OpenAMS and the PRODUCTION AmsBackendOpenAms runs (mock hardware, real
     // backend). Slot identity is seeded into the lane_data namespace.
@@ -2588,7 +2601,7 @@ class MoonrakerClientMock::Impl {
     void service_openams_dryers(double dt_s);
     [[nodiscard]] nlohmann::json openams_device_json(int unit) const;
 
-    // --- ACEPRO mock hardware: its state and commands live in AceProUnit ---
+    // ACEPRO mock hardware: its state and commands live in AceProUnit
     /// Defined in src/mock/moonraker_client_mock_ace.h, which only src/mock includes.
     struct AceProUnit;
     std::unique_ptr<AceProUnit> ace_;
@@ -2617,7 +2630,7 @@ class MoonrakerClientMock::Impl {
         return cfs_loaded_slot_.load() >= 0;
     }
 
-    // --- multiACE mock hardware (public: the frame builder is what the
+    // multiACE mock hardware (public: the frame builder is what the
     // parity test reads, beside the sibling mock-hardware builders above). ---
     bool is_mock_multiace() const;
     /// The `ace` object frame, the engine's get_status() shape.
@@ -2626,14 +2639,14 @@ class MoonrakerClientMock::Impl {
     /// routed bay's filament, and a side-feeder head its own spool's.
     [[nodiscard]] nlohmann::json multiace_print_task_config_json() const;
 
-    // --- Reforge AFC over ff_toolchange (creator5_afc persona; public for the mock tests) ---
+    // Reforge AFC over ff_toolchange (creator5_afc persona; public for the mock tests)
     bool is_mock_reforge_afc() const;
     /// Every AFC object Reforge's ff-afc.cfg makes AFC publish, keyed as Klipper names them.
     [[nodiscard]] nlohmann::json reforge_afc_status_json() const;
     /// The configfile sections ff-afc.cfg and ff-print-macros.cfg declare.
     [[nodiscard]] nlohmann::json reforge_afc_config_sections() const;
 
-    // --- A stock U1's SnapSwap (HELIX_MOCK_AMS=snapmaker; public for the mock tests) ---
+    // A stock U1's SnapSwap (HELIX_MOCK_AMS=snapmaker; public for the mock tests)
     bool is_mock_u1_snapswap() const;
     /// filament_detect, print_task_config, each head's pins and both feeder sides.
     [[nodiscard]] nlohmann::json u1_snapswap_status_json() const;
@@ -2644,7 +2657,7 @@ class MoonrakerClientMock::Impl {
     void merge_mock_ams_hardware_status(nlohmann::json& into,
                                         const nlohmann::json* only = nullptr) const;
 
-    // --- AFC rigs (HELIX_MOCK_AMS=afc and the multi-unit modes; public for the mock tests) ---
+    // AFC rigs (HELIX_MOCK_AMS=afc and the multi-unit modes; public for the mock tests)
     bool is_mock_afc_rig() const;
     /// Every AFC object the rig publishes, keyed as Klipper names them.
     [[nodiscard]] nlohmann::json afc_rig_status_json() const;
@@ -2657,7 +2670,7 @@ class MoonrakerClientMock::Impl {
     /// `[AFC_extruder <name>]` with its pins, distances and extruder_name; {} when no rig runs.
     [[nodiscard]] nlohmann::json afc_rig_config_sections() const;
 
-    // --- Bondtech INDX mock hardware (public for the mock tests) ---
+    // Bondtech INDX mock hardware (public for the mock tests)
     bool is_mock_indx() const;
     [[nodiscard]] double extruder_target() const {
         return extruder_target_.load();
@@ -2674,7 +2687,7 @@ class MoonrakerClientMock::Impl {
     static const char* print_start_display_message(uint8_t simulated_phase);
 
   private:
-    // --- gcode_script() handlers (moonraker_client_mock_gcode*.cpp) -----------
+    // gcode_script() handlers (moonraker_client_mock_gcode*.cpp)
     // One handler per command family. A handler returns a code to end the
     // script, or std::nullopt to let the checks after it see the same line.
     using GcodeResult = std::optional<int>;
@@ -2722,6 +2735,10 @@ class MoonrakerClientMock::Impl {
     /// SET_PURIFIER_MODE, SET_PURIFIER and the mock-only HELIX_MOCK_TOP_COVER
     /// PRESENT=0|1, which lifts the top off or puts it back. U1 only.
     GcodeResult gcode_u1_purifier(const std::string& gcode);
+    /// STEPPER_RESONANCE_FACTORY_CALIBRATE and the PHASE_STEPPING_* switches. U1 only.
+    GcodeResult gcode_u1_phase_stepping(const std::string& gcode);
+    /// SET_MAIN_STATE MAIN_STATE=<name> and EXIT_TO_IDLE. U1 only.
+    GcodeResult gcode_u1_machine_state(const std::string& gcode);
 
   public:
     /// The Flashforge VDS as the ff-vds Klipper module reports it, selected by
@@ -2789,6 +2806,10 @@ class MoonrakerClientMock::Impl {
     void publish_purifier();
     mutable std::mutex purifier_mutex_;
     MockPurifier purifier_;
+    /// The main state SET_MAIN_STATE left; 0 defers to the offset calibration.
+    std::atomic<int> mock_main_state_{0};
+    mutable std::mutex phase_stepping_mutex_;
+    MockPhaseStepping phase_stepping_;
     GcodeResult gcode_heater_temperature(const std::string& gcode);
     GcodeResult gcode_temperature_fan_target(const std::string& gcode);
     GcodeResult gcode_panda_dry_start(const std::string& gcode);

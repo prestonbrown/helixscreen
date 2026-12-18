@@ -166,6 +166,8 @@ A true four-toolhead changer, running on the U1's built-in 3.5" screen. Each hea
 - **A spool with no material set is caught before the print starts**, instead of the printer heating and homing and then reporting a runout
 - **Faults in plain language**: the U1's numeric fault codes are shown as a sentence saying what went wrong
 - **Screws-tilt calibration** run through the firmware, with a check first that asks you to take the PEI sheet off the bed, because probing through it gives wrong results
+- **Motor vibration compensation** (firmware 2.2.0 and newer): runs from the **Vertical Artifact Compensation** tile under **Advanced > Calibration**, and once calibrated the same tile turns it on or off. See [Calibration](calibration.md)
+- **Calibrations started elsewhere**: when Fluidd or the Snapmaker app starts a calibration, a banner at the top of the screen names it, and the move and home controls are grayed out while the printer moves itself
 - **Print-start tracking** and near-certain recognition. Z-offset baby steps are temporary: the firmware re-applies each head's own stored offset at every tool change. See [Printing: Z-Offset](printing.md#z-offset--baby-steps)
 
 **Requirements:** SSH access, through either stock firmware 1.2 or newer (its **Root access** option) or PAXX Extended Firmware (SSH on by default). Reinstall after any firmware update. See [Installing on the Snapmaker U1](install-u1.md).

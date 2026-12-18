@@ -74,7 +74,7 @@ std::optional<PrePrintOption> parse_pre_print_option(const nlohmann::json& j) {
 
     PrePrintOption opt;
 
-    // --- id (required) ---
+    // id (required)
     auto id = helix::json_util::read_field<std::string>(j, "id");
     if (!id || id->empty()) {
         spdlog::warn("[PrePrintOption] Skipping option: missing or empty 'id' field");
@@ -82,7 +82,7 @@ std::optional<PrePrintOption> parse_pre_print_option(const nlohmann::json& j) {
     }
     opt.id = std::move(*id);
 
-    // --- strategy (required) ---
+    // strategy (required)
     const auto strategy = helix::json_util::read_field<std::string>(j, "strategy");
     if (!strategy) {
         spdlog::warn("[PrePrintOption] Skipping option '{}': missing 'strategy' field", opt.id);
@@ -96,7 +96,7 @@ std::optional<PrePrintOption> parse_pre_print_option(const nlohmann::json& j) {
     }
     opt.strategy_kind = *kind;
 
-    // --- optional metadata ---
+    // optional metadata
     //
     // safe_* rather than .value() throughout this function: .value() throws
     // type_error.302 on a key that is PRESENT with a null value (a missing key
@@ -128,7 +128,7 @@ std::optional<PrePrintOption> parse_pre_print_option(const nlohmann::json& j) {
         }
     }
 
-    // --- strategy payload ---
+    // strategy payload
     switch (opt.strategy_kind) {
     case PrePrintStrategyKind::MacroParam: {
         PrePrintStrategyMacroParam p;

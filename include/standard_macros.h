@@ -313,9 +313,7 @@ class StandardMacros {
      */
     void init(const helix::PrinterDiscovery& hardware, const std::string& printer_type = "");
 
-    // ========================================================================
     // Observability
-    // ========================================================================
 
     /**
      * @brief Initialize the subjects this registry publishes
@@ -371,9 +369,7 @@ class StandardMacros {
         return initialized_;
     }
 
-    // ========================================================================
     // Slot Access
-    // ========================================================================
 
     /**
      * @brief Get info for a specific slot
@@ -439,9 +435,7 @@ class StandardMacros {
      */
     [[nodiscard]] static std::string slot_to_name(StandardMacroSlot slot);
 
-    // ========================================================================
     // Configuration
-    // ========================================================================
 
     /**
      * @brief Set user-configured macro for a slot
@@ -464,9 +458,7 @@ class StandardMacros {
      */
     void save_to_config();
 
-    // ========================================================================
     // Execution
-    // ========================================================================
 
     /**
      * @brief Execute the macro for a slot

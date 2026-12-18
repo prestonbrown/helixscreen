@@ -311,9 +311,7 @@ done:
     sd_bus_error_free(&error);
 }
 
-// ---------------------------------------------------------------------------
 // Public API
-// ---------------------------------------------------------------------------
 
 extern "C" int helix_bt_discover(helix_bt_context* ctx, int timeout_ms, helix_bt_discover_cb cb,
                                  void* user_data, const int* cancel) {

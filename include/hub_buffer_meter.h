@@ -6,7 +6,9 @@
  * @file hub_buffer_meter.h
  * @brief The buffer's mini meter inside a hub box, shared by the unit view's path and the
  * overview's: a short track on its side, filled from the left up to a thumb at the buffer's
- * place on its travel, in the color its state calls for.
+ * place on its travel, in the color its state calls for. Fully compressed puts the thumb at
+ * the left end and fully expanded at the right, as the buffer control's capsule reads, so the
+ * fill grows as the buffer expands.
  */
 
 #include "lvgl/lvgl.h"
@@ -35,6 +37,10 @@ inline bool buffer_meter_faulted(int severity) {
 
 /// Positions further than this from center read as compressed or expanded.
 inline constexpr float kBufferMeterOffCenter = 0.4f;
+
+/// The thumb's x on a meter @p len long centered at @p cx: compressed (+1) left of center,
+/// expanded (-1) right of it, neutral on @p cx.
+int32_t buffer_meter_thumb_x(int32_t cx, int32_t len, float position);
 
 /// The meter's length in a box @p box_h tall.
 int32_t buffer_meter_length(int32_t box_h);

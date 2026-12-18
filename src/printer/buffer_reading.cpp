@@ -177,7 +177,7 @@ const char* buffer_lean_text(const BufferReading& r) {
 
 const char* buffer_trace_caption(const BufferReading& r) {
     return r.is_fill() ? lv_tr("last 60 s · pressure, target dashed")
-                       : lv_tr("last 60 s · LOOSE up, TIGHT down");
+                       : lv_tr("last 60 s · TENSION up, COMPRESSION down");
 }
 
 int64_t buffer_clock_ms() {

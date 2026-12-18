@@ -777,9 +777,7 @@ class PrinterState {
     /// does not save to stepper_z's position_endstop.
     bool z_offset_reference_is_probe();
 
-    // ========================================================================
     // PRINTER TYPE
-    // ========================================================================
 
     /**
      * @brief Set the printer type synchronously (main-thread only)
@@ -827,9 +825,7 @@ class PrinterState {
     /// Main-thread body; tests reach it directly.
     void set_z_position_endstop_known_internal(bool numeric);
 
-    // ========================================================================
     // MULTI-PRINTER SUBJECTS
-    // ========================================================================
 
     /**
      * @brief Get the active printer display name subject
@@ -960,9 +956,7 @@ class PrinterState {
     /// Klipper pause_resume.is_paused: true when the print is paused via PAUSE gcode
     bool is_paused_ = false;
 
-    // ============================================================================
     // Main-thread internal methods (run from queued callbacks)
-    // ============================================================================
     // These methods contain the actual LVGL subject updates and must only be called
     // from the main thread. Public setters such as set_klipper_version() reach them
     // through async_lifetime_.defer(), ensuring thread safety.

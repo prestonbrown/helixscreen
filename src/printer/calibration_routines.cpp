@@ -82,7 +82,7 @@ struct Provider {
     std::vector<RoutineRow> rows;
 };
 
-// --- Kalico port of the Creality K2 (Jacob10383/k2-plus-custom-firmware) ------
+// Kalico port of the Creality K2 (Jacob10383/k2-plus-custom-firmware)
 //
 // Sequences follow the port's calibration guide
 // (https://jacob10383.github.io/k2-plus-custom-firmware/calibration/) and the

@@ -628,14 +628,12 @@ bool SpoolmanManager::file_spool_on_lane(helix::ams::LaneId lane, const SpoolInf
     return before.has_value() && before->fields() != after->fields();
 }
 
-// ============================================================================
 // Spoolman identity side channel
 //
 // Every entry point below is static and checks s_shutdown_flag BEFORE touching
 // the singleton: the flag has its own storage and stays readable after the
 // instance is gone, which is what makes these callable from an HTTP-thread
 // completion during teardown. None of them calls into LVGL.
-// ============================================================================
 
 std::optional<helix::SpoolIdentity> SpoolmanManager::find_identity(int spool_id) {
     if (spool_id <= 0 || s_shutdown_flag.load(std::memory_order_acquire)) {

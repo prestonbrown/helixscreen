@@ -60,7 +60,7 @@ class AmsDeviceSectionDetailOverlay : public OverlayBase {
     ~AmsDeviceSectionDetailOverlay() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -88,7 +88,7 @@ class AmsDeviceSectionDetailOverlay : public OverlayBase {
     lv_obj_t* create(lv_obj_t* parent) override;
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -130,7 +130,7 @@ class AmsDeviceSectionDetailOverlay : public OverlayBase {
     static constexpr const char* kUnknownDropdownText = "-";
 
     //
-    // === Internal Methods ===
+    // Internal Methods
     //
 
     /**
@@ -166,7 +166,7 @@ class AmsDeviceSectionDetailOverlay : public OverlayBase {
     void apply_slider_value(const helix::printer::DeviceAction& action, double value);
 
     //
-    // === Static Callbacks ===
+    // Static Callbacks
     //
 
     static void on_action_clicked(lv_event_t* e);
@@ -181,7 +181,7 @@ class AmsDeviceSectionDetailOverlay : public OverlayBase {
     static void on_dropdown_changed(lv_event_t* e);
 
     //
-    // === State ===
+    // State
     //
 
     /// Alias for overlay_root_ to match existing pattern

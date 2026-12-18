@@ -112,6 +112,21 @@ touch), an evdev USB mouse beside the touchscreen on the DRM and fbdev backends,
 scroll, though the widget under it still sees PRESSED and PRESSING. Every wake counts as
 activity, so the swallowed touch does not leave the display to dim again on the next tick.
 
+## Fading into sleep and out on wake
+
+Sleep fades the screen to dark over 350 ms and wake fades it back over 450 ms (ease-out).
+`helix::select_sleep_fade` (`include/display_fade.h`) is the one place that picks the style:
+
+| Style | When | How |
+|---|---|---|
+| Backlight levels | `BacklightBackend::supports_smooth_fade()` and sleep turns the backlight off (sysfs with levels, the K-Touch PWM, the mock) | Steps the backlight every 20 ms; the panel blanks or the overlay appears only once it reaches 0 |
+| Overlay | No levels (or the backlight stays lit in sleep) and `DisplayBackend::full_redraw_is_cheap()` | Fades the opacity of a full-screen black overlay; wake paints the first frame under it |
+| Instant | Animations off, an `fbdev` (CPU-blitted) framebuffer with no backlight levels (the AD5M and CC1 class: their vendor backlights have none), Android host sleep | Switches straight between on and off |
+
+A touch during the fade out wakes at once and the fade reverses from its current level. The
+sleep callbacks (camera stream) fire only when the fade out finishes. A K-Touch fade-in step
+is far below the backlight ramp's surge threshold, so the board's own ramp never starts.
+
 ## The 3D maze
 
 A port of the Windows 95 OpenGL "3D Maze", drawn Wolfenstein-style: one ray per column through

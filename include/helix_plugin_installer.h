@@ -87,7 +87,7 @@ class HelixPluginInstaller {
     HelixPluginInstaller(HelixPluginInstaller&&) = delete;
     HelixPluginInstaller& operator=(HelixPluginInstaller&&) = delete;
 
-    // === Configuration ===
+    // Configuration
 
     /**
      * @brief Where the installer reads the Moonraker WebSocket URL, each time it decides
@@ -138,7 +138,7 @@ class HelixPluginInstaller {
      */
     void set_service_definition_root(const std::string& root);
 
-    // === Detection ===
+    // Detection
 
     /**
      * @brief Check if Moonraker is running on localhost
@@ -165,7 +165,7 @@ class HelixPluginInstaller {
      */
     [[nodiscard]] bool firmware_owns_plugin() const;
 
-    // === Installation ===
+    // Installation
 
     struct SyncInstallResult {
         bool success = false;
@@ -268,7 +268,7 @@ class HelixPluginInstaller {
      */
     [[nodiscard]] std::string get_install_script_path() const;
 
-    // === Preference Management ===
+    // Preference Management
 
     /**
      * @brief Check if we should prompt for plugin installation
@@ -321,7 +321,7 @@ class HelixPluginInstaller {
     using AddonCheck = bool (*)();
     static void set_addon_check(AddonCheck check);
 
-    // === State ===
+    // State
 
     [[nodiscard]] PluginInstallState get_state() const;
 

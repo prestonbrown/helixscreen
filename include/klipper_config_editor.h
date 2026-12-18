@@ -242,9 +242,7 @@ class KlipperConfigEditor {
     std::optional<std::string> remove_key(const std::string& content, const std::string& section,
                                           const std::string& key) const;
 
-    // ========================================================================
     // Moonraker Integration — Async file operations
-    // ========================================================================
 
     /// Load all config files from printer via Moonraker and resolve includes.
     /// Downloads printer.cfg + all included files, builds section map.

@@ -106,7 +106,6 @@ void on_progress_bar_draw_sweep(lv_event_t* e) {
                    static_cast<int32_t>(helix::ui::kProgressSweepPeriodMs));
 }
 
-// ---------------------------------------------------------------------------
 // progress_bar_core: an lv_bar wearing the theme's progress_style.
 
 /// A sheen="true" bar's draw callback carries this address as its user data.

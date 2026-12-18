@@ -969,9 +969,7 @@ HappyHareReply HappyHareSim::command(const std::string& gcode) {
 
 } // namespace helix::mock
 
-// ============================================================================
 // MoonrakerClientMock glue
-// ============================================================================
 
 bool MoonrakerClientMock::Impl::is_mock_happy_hare() const {
     return mmu_enabled_ && !is_mock_medusahc() && !is_mock_ifs_module() && !is_mock_zmod_ifs() &&

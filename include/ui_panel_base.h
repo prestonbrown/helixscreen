@@ -101,7 +101,7 @@ class PanelBase : public ViewLifecycleBase, public helix::FullPageContent {
     PanelBase& operator=(PanelBase&& other) noexcept;
 
     //
-    // === Core Lifecycle (must implement) ===
+    // Core Lifecycle (must implement)
     //
 
     /**
@@ -144,7 +144,7 @@ class PanelBase : public ViewLifecycleBase, public helix::FullPageContent {
     virtual const char* get_xml_component_name() const = 0;
 
     //
-    // === Optional Lifecycle Hooks ===
+    // Optional Lifecycle Hooks
     //
 
     /**
@@ -171,7 +171,7 @@ class PanelBase : public ViewLifecycleBase, public helix::FullPageContent {
     bool rebuild() override;
 
     //
-    // === Full page (prestonbrown/helixscreen#1931) ===
+    // Full page (prestonbrown/helixscreen#1931)
     //
     // A home full page shows this panel's one tree, lent by NavigationManager: the
     // tree moves into the page and back, and is never built twice or freed by it.
@@ -194,7 +194,7 @@ class PanelBase : public ViewLifecycleBase, public helix::FullPageContent {
     }
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -229,14 +229,14 @@ class PanelBase : public ViewLifecycleBase, public helix::FullPageContent {
 
   protected:
     //
-    // === Injected Dependencies ===
+    // Injected Dependencies
     //
 
     helix::PrinterState& printer_state_;
     helix::IMoonrakerAPI* api_;
 
     //
-    // === Panel State ===
+    // Panel State
     //
 
     helix::ui::WidgetRef panel_;
@@ -244,7 +244,7 @@ class PanelBase : public ViewLifecycleBase, public helix::FullPageContent {
     bool subjects_initialized_ = false;
 
     //
-    // === Subject Init/Deinit Guards ===
+    // Subject Init/Deinit Guards
     //
 
     /**
@@ -302,7 +302,7 @@ class PanelBase : public ViewLifecycleBase, public helix::FullPageContent {
     }
 
     //
-    // === Observer Management ===
+    // Observer Management
     //
 
     /**

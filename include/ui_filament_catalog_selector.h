@@ -120,7 +120,7 @@ class FilamentCatalogSelector {
         show_edit_affordances_ = v;
     }
 
-    // === Introspection (tests + hosts) ===
+    // Introspection (tests + hosts)
     /// Whether @p vendor is the Favorites pseudo-vendor entry (the flat
     /// starred-products view that bypasses the Type dropdown). The sentinel
     /// string never matches a catalog or Spoolman brand.
@@ -141,7 +141,7 @@ class FilamentCatalogSelector {
     [[nodiscard]] std::string current_type() const;
     [[nodiscard]] std::string type_options() const;
 
-    // === Test drivers (mirror the XML event paths) ===
+    // Test drivers (mirror the XML event paths)
     void select_first_product_for_test();
     /// Highlight a specific product by id, mirroring a row tap.
     void select_product_for_test(const std::string& product_id);

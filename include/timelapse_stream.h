@@ -102,7 +102,7 @@ class StreamedVideo {
     bool server_tried_ = false;
 };
 
-// --- The loopback server's request rules, pure for tests ---
+// The loopback server's request rules, pure for tests
 
 /// The [first, last] bytes a Range header asks of a file of @p size bytes:
 /// "bytes=a-", "bytes=a-b" (b clipped to the end) or "bytes=-n" (the last n).

@@ -85,9 +85,7 @@ std::string validate_presets(const std::vector<DryingPreset>& presets) {
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // Validation
-// ---------------------------------------------------------------------------
 
 std::string validate_spec(const DryerSpec& spec) {
     if (!valid_id(spec.id)) {
@@ -201,9 +199,7 @@ std::string plugin_owner(const std::string& plugin_id) {
     return "plugin:" + plugin_id;
 }
 
-// ---------------------------------------------------------------------------
 // State
-// ---------------------------------------------------------------------------
 
 struct StandaloneDryerRegistry::Zone {
     ZoneSpec spec;
@@ -616,9 +612,7 @@ void StandaloneDryerRegistry::reset_printer_scope() {
     }
 }
 
-// ---------------------------------------------------------------------------
 // Reading side
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -751,9 +745,7 @@ std::vector<DryingPreset> StandaloneDryerRegistry::drying_presets(int unit) cons
     return get_default_drying_presets();
 }
 
-// ---------------------------------------------------------------------------
 // Command side
-// ---------------------------------------------------------------------------
 
 AmsError StandaloneDryerRegistry::start_drying(float temp_c, int duration_min, int /*fan_pct*/,
                                                int unit) {

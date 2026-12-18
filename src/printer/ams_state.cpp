@@ -2673,9 +2673,7 @@ void AmsState::sync_current_loaded_from_backend(const AmsSystemInfo& primary_inf
                   lv_subject_get_int(&current_has_weight_));
 }
 
-// ============================================================================
 // Slot edit commit (single authority for spool assignment changes)
-// ============================================================================
 
 void AmsState::clear_active_spool_if(int spool_id) {
     if (api_ == nullptr || spool_id <= 0) {
@@ -2812,9 +2810,7 @@ AmsState::SpoolLink AmsState::link_spool_to_slot(int slot_index, const SpoolInfo
     return link;
 }
 
-// ============================================================================
 // Tag-declared Spoolman links
-// ============================================================================
 
 void AmsState::sync_tag_spool_link(AmsBackend& backend, int slot_index, const SlotInfo& slot) {
     // A lane whose occupancy is unknown says nothing about an insert.

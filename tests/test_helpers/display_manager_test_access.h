@@ -6,6 +6,7 @@
 #include "display_backend.h"
 #include "display_manager.h"
 
+#include <functional>
 #include <memory>
 
 // Test-only seam (#1049). DisplayManager declares this class as a friend, so the
@@ -223,6 +224,21 @@ class DisplayManagerTestAccess {
     // Refresh pacing as init() would have read it from the environment.
     static void set_refresh_timing(DisplayManager& dm, const helix::RefreshTiming& timing) {
         dm.m_refresh_timing = timing;
+    }
+
+    // Turns on the fade into sleep and out on wake and replaces the clock it reads, so a test
+    // steps a fade by hand with fade_step() instead of waiting on LVGL's timer.
+    static void enable_sleep_fade(DisplayManager& dm, std::function<uint32_t()> clock) {
+        dm.m_sleep.m_fade_enabled = true;
+        dm.m_sleep.m_fade_clock = std::move(clock);
+    }
+
+    static void fade_step(DisplayManager& dm) {
+        dm.m_sleep.fade_step();
+    }
+
+    static bool is_fading(DisplayManager& dm) {
+        return dm.m_sleep.is_fading();
     }
 
     static void set_display_sleeping(DisplayManager& dm, bool sleeping) {

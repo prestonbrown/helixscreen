@@ -774,7 +774,7 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
         }
     }
 
-    // --- Touch calibration detection ---
+    // Touch calibration detection
     if (pointer_ && touch_path) {
         pointer_path_ = touch_path;
         // Parse event number from path like "/dev/input/event0"
@@ -1168,7 +1168,7 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
 }
 
 void DisplayBackendDRM::open_mouse_device() {
-    // --- Mouse detection (independent of touch) ---
+    // Mouse detection (independent of touch)
     // A USB HID mouse can coexist with the touchscreen as a separate input device.
     std::string mouse_override;
     const char* env_mouse = std::getenv("HELIX_MOUSE_DEVICE");

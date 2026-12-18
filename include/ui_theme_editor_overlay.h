@@ -54,7 +54,7 @@ class ThemeEditorOverlay : public OverlayBase {
     ~ThemeEditorOverlay() override;
 
     //
-    // === OverlayBase Implementation ===
+    // OverlayBase Implementation
     //
 
     void init_subjects() override;
@@ -100,7 +100,7 @@ class ThemeEditorOverlay : public OverlayBase {
     void on_ui_destroyed() override;
 
     //
-    // === Theme Editor API ===
+    // Theme Editor API
     //
 
     /**

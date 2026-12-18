@@ -44,9 +44,7 @@ class LabelPrinterSettingsManager {
     /** @brief Deinitialize LVGL subjects (called by StaticSubjectRegistry) */
     void deinit_subjects();
 
-    // =========================================================================
     // GETTERS / SETTERS
-    // =========================================================================
 
     /** @brief Get printer type ("network", "usb", or "bluetooth") */
     std::string get_printer_type() const;
@@ -141,9 +139,7 @@ class LabelPrinterSettingsManager {
      * address non-empty) */
     bool is_configured() const;
 
-    // =========================================================================
     // SUBJECT ACCESSORS (for XML binding)
-    // =========================================================================
 
     /** @brief Printer configured subject (integer: 0=not configured, 1=configured) */
     lv_subject_t* subject_printer_configured() {

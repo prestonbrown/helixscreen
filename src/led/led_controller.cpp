@@ -394,7 +394,7 @@ void LedController::discover_wled_strips() {
     auto token = lifetime_.token();
     api_->rest().wled_get_strips(
         [this, token, gen](const RestResponse& resp) {
-            // === BG THREAD: parse, validate, build local strip list ===
+            // BG THREAD: parse, validate, build local strip list
             // Response format: {"result": {"strips": {strip_name: {details...}, ...}}}
             if (!resp.data.is_object()) {
                 spdlog::warn("[LedController] WLED strips response is not a JSON object");
@@ -435,7 +435,7 @@ void LedController::discover_wled_strips() {
                 return;
             }
 
-            // === MAIN THREAD: apply discovered strips, then chain server config fetch ===
+            // MAIN THREAD: apply discovered strips, then chain server config fetch
             token.defer("LedController::wled_strips_apply",
                         [this, gen, discovered = std::move(discovered)]() mutable {
                             spdlog::info("[LedController] Discovered {} WLED strip(s)",

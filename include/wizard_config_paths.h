@@ -23,7 +23,7 @@
 namespace helix {
 namespace wizard {
 
-// ---- Per-printer settings (suffixes — prepend config->df() for full path) ----
+// Per-printer settings (suffixes — prepend config->df() for full path)
 // Example: config->get<T>(config->df() + wizard::BED_HEATER, default_val)
 //          resolves to e.g. "/printers/voron/heaters/bed"
 
@@ -99,7 +99,7 @@ constexpr const char* LED_SELECTED = "leds/selected";
 constexpr const char* MOONRAKER_HOST = "moonraker_host";
 constexpr const char* MOONRAKER_PORT = "moonraker_port";
 
-// ---- Device-level settings (absolute paths — do NOT prepend df()) ----
+// Device-level settings (absolute paths — do NOT prepend df())
 constexpr const char* WIFI_SSID = "/wifi/ssid";
 constexpr const char* WIFI_PASSWORD = "/wifi/password";
 } // namespace wizard

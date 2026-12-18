@@ -257,9 +257,7 @@ class FilamentSlotOverrideStore {
     [[nodiscard]] std::string write_gate(int slot_index) const;
 };
 
-// =============================================================================
 // Shared persist tail
-// =============================================================================
 
 /// Schedule @p store's save of @p record for @p slot_index. A failure is
 /// logged (naming @p noun) and withdraws @p lane's pending edit, so the lane
@@ -276,9 +274,7 @@ void persist_staged_override(FilamentSlotOverrideStore* store, std::mutex& mutex
                              int slot_index, const std::string& tag, const char* noun,
                              LaneId lane = kInvalidLaneId);
 
-// =============================================================================
 // Shared firmware -> lane_data mirror helper
-// =============================================================================
 //
 // AFC and Happy Hare publish lane_data themselves (their Klipper plugins write
 // directly to the Moonraker DB), so OrcaSlicer's MoonrakerPrinterAgent can
@@ -350,9 +346,7 @@ bool persist_override_external_identity(FilamentSlotOverrideStore* store,
                                         int slot_index, const Observation& spoolman,
                                         const std::string& log_tag);
 
-// =============================================================================
 // The bypass spool's record
-// =============================================================================
 //
 // The bypass (external) spool is a lane record like any other, told apart by
 // its lane_name rather than by its index: the index is the lane one past the
@@ -387,9 +381,7 @@ find_bypass_record(const std::unordered_map<int, LaneDataRecord>& records);
 /// the read found none. Main thread.
 void file_bypass_record(const FilamentSlotOverride* record);
 
-// =============================================================================
 // Shared per-slot firmware-observation baseline tracker
-// =============================================================================
 
 /// Classification of one firmware observation against the per-slot baseline.
 enum class FingerprintEvent {

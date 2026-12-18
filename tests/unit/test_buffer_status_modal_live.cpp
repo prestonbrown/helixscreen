@@ -214,7 +214,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(modal.show(test_screen()));
     ui::UpdateQueue::instance().drain();
 
-    CHECK(subject_text("buf_trace_caption") == "last 60 s · LOOSE up, TIGHT down");
+    CHECK(subject_text("buf_trace_caption") == "last 60 s · TENSION up, COMPRESSION down");
     CHECK(subject_text("buf_description") == "Running tight");
     REQUIRE(modal.slider() != nullptr);
     CHECK(modal.slider()->gauge() == BufferGauge::Bias);

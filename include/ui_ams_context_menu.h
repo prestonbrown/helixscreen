@@ -187,7 +187,7 @@ class AmsContextMenu : public ContextMenu {
     bool show_anchored(lv_obj_t* parent, int item_index, lv_obj_t* anchor,
                        std::optional<lv_point_t> tap);
 
-    // === AMS-specific state ===
+    // AMS-specific state
     ActionCallback action_callback_;
 
     /**
@@ -195,7 +195,7 @@ class AmsContextMenu : public ContextMenu {
      */
     void dispatch_ams_action(MenuAction action);
 
-    // === Subjects for button enable/disable states ===
+    // Subjects for button enable/disable states
     //
     // Static, like BufferStatusModal's, and for the same two reasons. The XML
     // registry is keyed by name for the whole process, so per-instance storage
@@ -271,10 +271,10 @@ class AmsContextMenu : public ContextMenu {
     /// Sets the Spoolman row subjects from printer_has_spoolman.
     static void publish_spoolman_rows();
 
-    // === Backend the menu's actions are gated on ===
+    // Backend the menu's actions are gated on
     AmsBackend* backend_ = nullptr;
 
-    // === Pending state for on_created ===
+    // Pending state for on_created
     // True when the slot is loaded/active per backend->can_unload_from_toolhead().
     // Gates BOTH the Unload action (enabled) and the Load action (suppressed) —
     // a slot the firmware considers seated should not offer Load.
@@ -294,7 +294,7 @@ class AmsContextMenu : public ContextMenu {
     bool external_spool_mode_ = false;  ///< True when showing menu for external spool (bypass)
     bool external_offer_toggle_ = true; ///< show_for_external_spool()'s offer_toggle
 
-    // === Event Handlers ===
+    // Event Handlers
     void handle_load();
     void handle_unload();
     void handle_eject();
@@ -321,7 +321,7 @@ class AmsContextMenu : public ContextMenu {
     /// lane menu only: the external spool takes no plugin items.
     void append_slot_plugin_rows(lv_obj_t* menu_obj, int slot_index);
 
-    // === Static Callback Registration ===
+    // Static Callback Registration
     static void register_callbacks();
 
     /// One slot's Load/Unload decision, in the terms the menu renders from.
@@ -438,7 +438,7 @@ class AmsContextMenu : public ContextMenu {
 
     static bool callbacks_registered_;
 
-    // === Static Callbacks ===
+    // Static Callbacks
     /// The menu on screen as an AmsContextMenu, or nullptr. Thin wrapper over
     /// ContextMenu::active_as() that also logs the unexpected empty case.
     static AmsContextMenu* get_active_instance();

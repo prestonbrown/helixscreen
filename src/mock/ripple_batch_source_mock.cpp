@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <mutex>
+#include <utility>
 #include <vector>
 
 namespace helix::calibration::ripple {
@@ -17,8 +18,11 @@ namespace {
 
 constexpr float kTwoPi = 6.2831853f;
 constexpr const char* kStepMarker = "G4 P250";
-constexpr const char* kEnable = "STEPPER_RESONANCE_DAMP_ENABLE";
-constexpr const char* kDisable = "STEPPER_RESONANCE_DAMP_DISABLE";
+/// Each firmware's compensation switch, as {enable, disable}.
+constexpr std::pair<const char*, const char*> kSwitches[] = {
+    {"STEPPER_RESONANCE_DAMP_ENABLE", "STEPPER_RESONANCE_DAMP_DISABLE"},
+    {"PHASE_STEPPING_ENABLE", "PHASE_STEPPING_DISABLE"},
+};
 
 std::mutex g_mutex;
 std::vector<MockRippleBatchSource*> g_sources;
@@ -105,10 +109,12 @@ void MockRippleBatchSource::emit(float belt_speed, bool compensated) {
 
 void mock_ripple_on_script(const std::string& script) {
     std::lock_guard<std::mutex> lock(g_mutex);
-    const auto on = script.rfind(kEnable);
-    const auto off = script.rfind(kDisable);
-    if (on != std::string::npos || off != std::string::npos) {
-        g_compensated = on != std::string::npos && (off == std::string::npos || on > off);
+    for (const auto& [enable, disable] : kSwitches) {
+        const auto on = script.rfind(enable);
+        const auto off = script.rfind(disable);
+        if (on != std::string::npos || off != std::string::npos) {
+            g_compensated = on != std::string::npos && (off == std::string::npos || on > off);
+        }
     }
     if (g_sources.empty() || script.find(kStepMarker) == std::string::npos) {
         return;

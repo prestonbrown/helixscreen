@@ -399,6 +399,7 @@
   <translation tag="Adjust the dock position again and rerun the check." ko="도크 위치를 다시 조정하고 점검을 재실행하세요."/>
   <translation tag="Adjust the other belt" ko="반대쪽 벨트 조절"/>
   <translation tag="Adjust the tensioners until both belts match." ko="양쪽 벨트가 일치할 때까지 텐셔너를 조절하세요."/>
+  <translation tag="Adjusting bed screws" ko="베드 나사 조정 중"/>
   <translation tag="Adjustments stay active until restart. Save after print completes." ko="조정된 값은 재시작 전까지 유지됩니다. 출력 완료 후 저장하세요."/>
   <translation tag="Adjusts individual characteristics of your heaters for optimal control" ko="최적의 온도 제어를 위해 각 히터의 개별 특성을 보정합니다"/>
   <translation tag="Advanced" ko="고급"/>
@@ -817,6 +818,7 @@
   <translation tag="Calibrate X" ko="X축 보정"/>
   <translation tag="Calibrate Y" ko="Y축 보정"/>
   <translation tag="Calibrate a motor the firmware reports as uncalibrated" ko="펌웨어에서 미보정으로 보고된 모터를 보정합니다"/>
+  <translation tag="Calibrate again" ko="다시 보정"/>
   <translation tag="Calibrate at" ko="보정 온도"/>
   <translation tag="Calibrate bed" ko="베드 보정"/>
   <translation tag="Calibrate heater" ko="히터 보정"/>
@@ -842,10 +844,16 @@
   <translation tag="Calibrating" ko="보정 중"/>
   <translation tag="Calibrating Probe..." ko="프로브 보정 중..."/>
   <translation tag="Calibrating bed mesh..." ko="베드 메시 보정 중..."/>
+  <translation tag="Calibrating extrusion flow" ko="압출 유량 보정 중"/>
+  <translation tag="Calibrating homing" ko="호밍 보정 중"/>
+  <translation tag="Calibrating input shaper" ko="인풋 셰이퍼 보정 중"/>
+  <translation tag="Calibrating motor vibration compensation" ko="모터 진동 보정 캘리브레이션 중"/>
   <translation tag="Calibrating the extruder encoder" ko="익스트루더 엔코더 보정 중"/>
   <translation tag="Calibrating the extruder offset" ko="익스트루더 오프셋 보정 중"/>
   <translation tag="Calibrating the motor" ko="모터 보정 중"/>
   <translation tag="Calibrating the probe" ko="프로브 보정 중"/>
+  <translation tag="Calibrating toolhead offsets" ko="툴헤드 오프셋 보정 중"/>
+  <translation tag="Calibrating toolhead park positions" ko="툴헤드 주차 위치 보정 중"/>
   <translation tag="Calibrating {} axis..." ko="{}축 보정 중..."/>
   <translation tag="Calibrating..." ko="보정 중..."/>
   <translation tag="Calibrating... (about 1 minute)" ko="보정 중... (약 1분)"/>
@@ -1203,6 +1211,9 @@
   <translation tag="Compare belts" ko="벨트 비교"/>
   <translation tag="Compare your belt paths" ko="벨트 경로 비교"/>
   <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." ko="가속도계로 CoreXY 프린터의 두 벨트 경로를 비교하여 장력을 균일하게 맞출 수 있습니다. 벨트 장력 화면에서 실행하세요."/>
+  <translation tag="Compensation" ko="보정"/>
+  <translation tag="Compensation off" ko="보정 끔"/>
+  <translation tag="Compensation on" ko="보정 켬"/>
   <translation tag="Complete" ko="완료"/>
   <translation tag="Complete!" ko="완료!"/>
   <translation tag="Completed" ko="완료됨"/>
@@ -1971,6 +1982,7 @@
   <translation tag="Failed to set temperature: {}" ko="온도 설정 실패: {}"/>
   <translation tag="Failed to set {} temp: {}" ko="{} 온도 설정 실패: {}"/>
   <translation tag="Failed to show confirmation dialog" ko="확인 대화 상자 표시 실패"/>
+  <translation tag="Failed to show dialog" ko="대화 상자를 표시하지 못했습니다"/>
   <translation tag="Failed to start Z offset calibration" ko="Z 오프셋 보정 시작 실패"/>
   <translation tag="Failed to start bed heating" ko="베드 가열 시작 실패"/>
   <translation tag="Failed to start installer: " ko="설치 프로그램 시작 실패: "/>
@@ -2919,6 +2931,7 @@
   <translation tag="Level the bed with the manual leveling procedure." ko="수동 수평 보정 절차로 베드 수평을 맞춥니다."/>
   <translation tag="Leveling Gantry..." ko="갠트리 수평 보정 중..."/>
   <translation tag="Leveling made things worse" ko="수평 보정 후 편차가 더 커졌습니다"/>
+  <translation tag="Leveling the bed" ko="베드 레벨링 중"/>
   <translation tag="Library" ko="라이브러리"/>
   <translation tag="Lifting the nozzle clear of the print" ko="출력물에 닿지 않도록 노즐 들어 올리는 중"/>
   <translation tag="Light" ko="조명"/>
@@ -3934,6 +3947,7 @@
   <translation tag="Power off the printer." ko="프린터 전원을 끄세요."/>
   <translation tag="Power off, let the printer cool, check that nothing blocks the axis, then restart." ko="전원을 끄고 프린터를 식힌 다음 축 이동을 방해하는 요소가 없는지 확인하고 다시 시작하세요."/>
   <translation tag="Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing." ko="전원을 끄고 툴헤드를 다시 장착한 뒤 커넥터를 확인하세요. 증상이 반복되면 핫엔드 센서를 교체해야 합니다."/>
+  <translation tag="Power supply too weak for full brightness" ko="전원 공급이 약해 최대 밝기를 사용할 수 없습니다"/>
   <translation tag="Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver." ko="프린터 전원을 껐다 켜고 IFS 케이블을 다시 연결하세요. IFS_F15 명령으로 드라이버를 초기화할 수 있습니다."/>
   <translation tag="Power the printer off and on, and check the toolhead cables and their connectors." ko="프린터 전원을 껐다 켜고 툴헤드 케이블과 커넥터를 확인하세요."/>
   <translation tag="Power the printer off and on. Check that every toolhead is seated and its cable is connected." ko="프린터 전원을 껐다 켜고 모든 툴헤드가 제대로 장착되었는지와 케이블 연결 상태를 확인하세요."/>
@@ -5738,6 +5752,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" ko="소진 시 전환할 슬롯은 프린터 펌웨어에서 자동으로 결정합니다"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" ko="프린터 펌웨어에서 이 노즐 크기를 설정합니다"/>
   <translation tag="The printer&apos;s map changed" ko="프린터의 맵이 변경되었습니다"/>
+  <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." ko="프린터의 모터가 보정되었습니다. 스위치는 프린터에 저장됩니다."/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run." ko="프린터 상태를 더 이상 읽을 수 없어 나머지 단계가 실행되지 않았습니다."/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running." ko="프린터 상태가 아직 확인되지 않아 출력이 진행 중일 수 있습니다."/>
   <translation tag="The printer&apos;s tools changed. Reopen the Tool Map." ko="프린터의 툴이 변경되었습니다. 툴 맵을 다시 여세요."/>
@@ -6321,6 +6336,7 @@
   <translation tag="Updates" ko="업데이트"/>
   <translation tag="Updates &amp; Data" ko="업데이트 및 데이터"/>
   <translation tag="Updating Configuration..." ko="구성 업데이트 중..."/>
+  <translation tag="Updating firmware" ko="펌웨어 업데이트 중"/>
   <translation tag="Updating the main board" ko="메인보드 업데이트 중"/>
   <translation tag="Updating the system" ko="시스템 업데이트 중"/>
   <translation tag="Updating toolhead {}" ko="툴헤드 {} 업데이트 중"/>
@@ -6766,6 +6782,7 @@
   <translation tag="just now" ko="방금 전"/>
   <translation tag="knock" ko="두드리기"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" ko="최근 60초 · 위쪽: 느슨함, 아래쪽: 팽팽함"/>
+  <translation tag="last 60 s · TENSION up, COMPRESSION down" ko="최근 60초 · 위쪽: 장력, 아래쪽: 압축"/>
   <translation tag="last 60 s · pressure, target dashed" ko="최근 60초 · 압력(실선), 목표(점선)"/>
   <translation tag="last K {}" ko="이전 K {}"/>
   <translation tag="last measured {}" ko="마지막 측정 {}"/>

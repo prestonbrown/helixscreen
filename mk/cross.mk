@@ -61,9 +61,7 @@ MUSL_THREAD_STACK_LDFLAGS := -Wl,-z,stack-size=1048576
 PLATFORM_TARGET ?= native
 
 ifeq ($(PLATFORM_TARGET),pi)
-    # -------------------------------------------------------------------------
     # Raspberry Pi (Mainsail OS) - aarch64 / ARM64
-    # -------------------------------------------------------------------------
     CROSS_COMPILE ?= aarch64-linux-gnu-
     TARGET_ARCH := aarch64
     TARGET_TRIPLE := aarch64-linux-gnu
@@ -99,10 +97,8 @@ ifeq ($(PLATFORM_TARGET),pi)
     ENABLE_EGL_RUNG := yes
 
 else ifeq ($(PLATFORM_TARGET),pi-fbdev)
-    # -------------------------------------------------------------------------
     # Raspberry Pi (aarch64) - fbdev only, no GL dependencies
     # Fallback for systems without EGL/GLES2/GBM libraries.
-    # -------------------------------------------------------------------------
     CROSS_COMPILE ?= aarch64-linux-gnu-
     TARGET_ARCH := aarch64
     TARGET_TRIPLE := aarch64-linux-gnu
@@ -123,11 +119,9 @@ else ifeq ($(PLATFORM_TARGET),pi-fbdev)
     FONT_TIERS := all
 
 else ifeq ($(PLATFORM_TARGET),pi-both)
-    # -------------------------------------------------------------------------
     # Raspberry Pi (aarch64) - Dual-link mode: compile once, link DRM + fbdev
     # Produces both build/pi/bin/helix-screen (DRM) and build/pi-fbdev/bin/helix-screen (fbdev)
     # in a single compilation pass. Used by CI to cut build time in half.
-    # -------------------------------------------------------------------------
     CROSS_COMPILE ?= aarch64-linux-gnu-
     TARGET_ARCH := aarch64
     TARGET_TRIPLE := aarch64-linux-gnu
@@ -147,9 +141,7 @@ else ifeq ($(PLATFORM_TARGET),pi-both)
     ENABLE_EGL_RUNG := yes
 
 else ifeq ($(PLATFORM_TARGET),pi32)
-    # -------------------------------------------------------------------------
     # Raspberry Pi 32-bit (MainsailOS armhf) - armv7-a hard-float
-    # -------------------------------------------------------------------------
     # For 32-bit Raspberry Pi OS / MainsailOS (armv7l).
     # Covers Pi 2/3/4/5 running 32-bit userland.
     # Same strategy as 64-bit Pi: dynamic linking, static OpenSSL, DRM display.
@@ -179,10 +171,8 @@ else ifeq ($(PLATFORM_TARGET),pi32)
     ENABLE_EGL_RUNG := yes
 
 else ifeq ($(PLATFORM_TARGET),pi32-fbdev)
-    # -------------------------------------------------------------------------
     # Raspberry Pi 32-bit (armhf) - fbdev only, no GL dependencies
     # Fallback for systems without EGL/GLES2/GBM libraries.
-    # -------------------------------------------------------------------------
     CROSS_COMPILE ?= arm-linux-gnueabihf-
     TARGET_ARCH := armv7-a
     TARGET_TRIPLE := arm-linux-gnueabihf
@@ -203,11 +193,9 @@ else ifeq ($(PLATFORM_TARGET),pi32-fbdev)
     FONT_TIERS := all
 
 else ifeq ($(PLATFORM_TARGET),pi32-both)
-    # -------------------------------------------------------------------------
     # Raspberry Pi 32-bit (armhf) - Dual-link mode: compile once, link DRM + fbdev
     # Produces both build/pi32/bin/helix-screen (DRM) and build/pi32-fbdev/bin/helix-screen (fbdev)
     # in a single compilation pass. Used by CI to cut build time in half.
-    # -------------------------------------------------------------------------
     CROSS_COMPILE ?= arm-linux-gnueabihf-
     TARGET_ARCH := armv7-a
     TARGET_TRIPLE := arm-linux-gnueabihf
@@ -229,14 +217,12 @@ else ifeq ($(PLATFORM_TARGET),pi32-both)
     ENABLE_EGL_RUNG := yes
 
 else ifneq ($(filter armv7 ad5m cc1,$(PLATFORM_TARGET)),)
-    # -------------------------------------------------------------------------
     # Unified armv7 build - ONE binary for the Flashforge Adventurer 5M and the
     # Elegoo Centauri Carbon 1 (both Cortex-A7, armv7-a hard-float, fbdev, evdev
     # touch). `armv7`, `ad5m` and `cc1` are three spellings of this one target;
     # the board is told apart at runtime (helix::board::resolve: an OpenCentauri
     # COSMOS host is the CC1), never at compile time.
     # Specs: AD5M 800x480, 110MB RAM, glibc 2.25; CC1 480x272, 112MB RAM, glibc 2.23.
-    # -------------------------------------------------------------------------
     # FULLY STATIC BUILD: Link everything statically to avoid glibc version
     # conflicts. The ARM toolchain's sysroot has glibc 2.33 symbols, and the boards
     # ship 2.25 (AD5M) and 2.23 (CC1). Static linking makes both irrelevant.
@@ -331,7 +317,6 @@ else ifneq ($(filter armv7 ad5m cc1,$(PLATFORM_TARGET)),)
     # English compiled-in + all others on disk and get the ~500 KB win back.
 
 else ifeq ($(PLATFORM_TARGET),ad5m-br)
-    # -------------------------------------------------------------------------
     # Flashforge Adventurer 5M - buildroot-compat variant for AD5M Klipper Mod
     # integration. Parallels `armv7` but:
     #   - Builds for the AD5M alone, so it keeps the compile-time "ad5m" platform
@@ -344,7 +329,6 @@ else ifeq ($(PLATFORM_TARGET),ad5m-br)
     #   - Dynamic OpenSSL (buildroot ships libssl; no static-link needed)
     # All other CPU tuning, size optimizations, and asset gates match `armv7`;
     # it keeps the AD5M's own font tiers and no label printer.
-    # -------------------------------------------------------------------------
     # CROSS_COMPILE is NOT defaulted here. Buildroot's TARGET_CONFIGURE_OPTS hands
     # over CC/CXX and never CROSS_COMPILE, so a cross CC (…-gcc) supplies the
     # prefix; without one the build would take the host branch (host include
@@ -380,7 +364,6 @@ else ifeq ($(PLATFORM_TARGET),ad5m-br)
     FONT_TIERS := medium large
 
 else ifneq ($(filter mips k1 ad5x,$(PLATFORM_TARGET)),)
-    # -------------------------------------------------------------------------
     # Unified MIPS32 build - ONE binary for the Creality K1 series, the
     # FlashForge AD5X and the FlashForge Creator 5 Pro (Ingenic XBurst2: X2000E
     # on the K1 series, X2600 on the AD5X and Creator 5 Pro; fbdev, evdev touch). `mips`, `k1`
@@ -470,10 +453,8 @@ else ifneq ($(filter mips k1 ad5x,$(PLATFORM_TARGET)),)
     FONT_TIERS := small medium large
 
 else ifeq ($(PLATFORM_TARGET),k2)
-    # -------------------------------------------------------------------------
     # Creality K2 Series - Allwinner T113 / sun8iw20p1 (ARM Cortex-A7, dual-core)
     # Specs: 480x800 display (portrait), ~512MB RAM, glibc 2.29 rootfs (Tina Linux)
-    # -------------------------------------------------------------------------
     # FULLY STATIC BUILD with musl: Same proven strategy as K1 target.
     # Uses Bootlin's armv7-eabihf musl toolchain (32-bit ARM hard-float).
     #
@@ -520,10 +501,8 @@ else ifeq ($(PLATFORM_TARGET),k2)
     FONT_TIERS := large xlarge
 
 else ifeq ($(PLATFORM_TARGET),snapmaker-u1)
-    # -------------------------------------------------------------------------
     # Snapmaker U1 - Rockchip RK3562 ARM64 (aarch64)
     # Specs: 3.5" 480x320 32bpp display, 961MB RAM, Debian Trixie, glibc
-    # -------------------------------------------------------------------------
     # DRM backend with DRM keepalive: Platform hooks hold /dev/dri/card0 open
     # before killing the stock UI, preventing CRTC teardown. HelixScreen then
     # takes over as DRM master for proper double-buffered page flipping.
@@ -556,9 +535,7 @@ else ifeq ($(PLATFORM_TARGET),snapmaker-u1)
     FONT_TIERS := tiny small
 
 else ifeq ($(PLATFORM_TARGET),x86)
-    # -------------------------------------------------------------------------
     # x86_64 Debian SBCs - DRM/KMS display
-    # -------------------------------------------------------------------------
     # Native x86_64 build inside a Bullseye Docker container for glibc 2.31
     # compatibility. Same dynamic-linking strategy as Pi: system glibc,
     # static OpenSSL. Runs on both Debian Bullseye and Bookworm x86_64.
@@ -581,10 +558,8 @@ else ifeq ($(PLATFORM_TARGET),x86)
     FONT_TIERS := all
 
 else ifeq ($(PLATFORM_TARGET),x86-fbdev)
-    # -------------------------------------------------------------------------
     # x86_64 Debian SBCs - fbdev only, no GL dependencies
     # Fallback for systems without EGL/GLES2/GBM libraries.
-    # -------------------------------------------------------------------------
     CROSS_COMPILE :=
     TARGET_ARCH := x86_64
     TARGET_TRIPLE := x86_64-linux-gnu
@@ -604,11 +579,9 @@ else ifeq ($(PLATFORM_TARGET),x86-fbdev)
     FONT_TIERS := all
 
 else ifeq ($(PLATFORM_TARGET),x86-both)
-    # -------------------------------------------------------------------------
     # x86_64 Debian SBCs - Dual-link mode: compile once, link DRM + fbdev
     # Produces both build/x86/bin/helix-screen (DRM) and build/x86-fbdev/bin/helix-screen (fbdev)
     # in a single compilation pass. Used by CI to cut build time in half.
-    # -------------------------------------------------------------------------
     CROSS_COMPILE :=
     TARGET_ARCH := x86_64
     TARGET_TRIPLE := x86_64-linux-gnu
@@ -627,9 +600,7 @@ else ifeq ($(PLATFORM_TARGET),x86-both)
     PI_DUAL_LINK := yes
 
 else ifeq ($(PLATFORM_TARGET),x86-desktop)
-    # -------------------------------------------------------------------------
     # x86_64 Linux desktops - the app in an SDL window beside the user's desktop
-    # -------------------------------------------------------------------------
     # Its own compile, never a relink of x86-both: HELIX_DISPLAY_SDL selects
     # LV_USE_SDL in lv_conf.h, so every LVGL object differs from the DRM build.
     # Built in the same Bullseye container as x86. SDL2 comes from lib/sdl2 and
@@ -653,7 +624,6 @@ else ifeq ($(PLATFORM_TARGET),x86-desktop)
     FONT_TIERS := all
 
 else ifeq ($(PLATFORM_TARGET),yocto)
-    # -------------------------------------------------------------------------
     # Yocto / BitBake cross-build (OpenCentauri COSMOS → Centauri Carbon 1 today;
     # generic enough for any future Yocto machine/BSP).
     #
@@ -663,7 +633,6 @@ else ifeq ($(PLATFORM_TARGET),yocto)
     # conflict — the recipe's DEPENDS supplies every vendored library we'd
     # otherwise build from submodule (libhv, spdlog, fmt, alsa-lib, libdrm,
     # libusb, libnl, wpa-supplicant, etc.). See docs/devel/printers/ELEGOO_CENTAURI_CARBON_YOCTO.md.
-    # -------------------------------------------------------------------------
     # Bitbake passes CROSS_COMPILE=yocto- as a sentinel; clear it so the
     # prefix-based CC/CXX override below does not run (bitbake's CC already
     # has the full path + machine flags baked in).
@@ -689,9 +658,7 @@ else ifeq ($(PLATFORM_TARGET),yocto)
     YOCTO_BUILD := yes
 
 else ifeq ($(PLATFORM_TARGET),native)
-    # -------------------------------------------------------------------------
     # Native desktop build (macOS / Linux)
-    # -------------------------------------------------------------------------
     CROSS_COMPILE :=
     TARGET_ARCH := $(shell uname -m)
     TARGET_TRIPLE :=

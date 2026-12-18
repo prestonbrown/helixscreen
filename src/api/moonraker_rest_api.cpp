@@ -59,9 +59,7 @@ bool is_safe_endpoint(const std::string& endpoint) {
 
 } // namespace
 
-// ============================================================================
 // MoonrakerRestAPI Implementation
-// ============================================================================
 
 MoonrakerRestAPI::MoonrakerRestAPI(helix::IMoonrakerClient& client,
                                    const std::string& http_base_url)
@@ -69,9 +67,7 @@ MoonrakerRestAPI::MoonrakerRestAPI(helix::IMoonrakerClient& client,
 
 MoonrakerRestAPI::~MoonrakerRestAPI() = default;
 
-// ============================================================================
 // Generic REST Endpoint Operations
-// ============================================================================
 
 void MoonrakerRestAPI::call_rest_get(const std::string& endpoint, RestCallback on_complete) {
     // Validate endpoint for injection attacks
@@ -295,9 +291,7 @@ void MoonrakerRestAPI::call_rest_post(const std::string& endpoint, const json& p
     });
 }
 
-// ============================================================================
 // WLED Control Operations
-// ============================================================================
 
 void MoonrakerRestAPI::wled_get_strips(RestCallback on_success, ErrorCallback on_error) {
     spdlog::debug("[MoonrakerRestAPI] Fetching WLED strips");

@@ -57,7 +57,7 @@ struct Table {
     std::optional<bool> pa_enabled;
 };
 
-// --- Detection -------------------------------------------------------------
+// Detection
 
 /// Whether a row matches this printer. False wherever a z_offset_persistence
 /// provider matches: that firmware already owns the gcode offset.
@@ -115,7 +115,7 @@ SetupSteps setup_steps(bool supported, const std::string& helper_call,
 /// where the row has none.
 std::string enable_gcode(const PrinterDiscovery& hw, bool on);
 
-// --- Reading ---------------------------------------------------------------
+// Reading
 
 /// Fold this status frame's news into @p table. The storing objects are
 /// delta-only, so a key missing from a frame is "no news", never "cleared".
@@ -140,7 +140,7 @@ std::string display_name(std::string_view key);
 std::optional<int> applied_offset(const PrinterDiscovery& hw, const Table& table,
                                   std::string_view material);
 
-// --- Writing ---------------------------------------------------------------
+// Writing
 
 /// What persisting one material's offset takes.
 struct WritePlan {
@@ -178,7 +178,7 @@ bool stores_mesh(const PrinterDiscovery& hw);
 /// mesh or cannot store that material.
 std::string mesh_profile_name(const PrinterDiscovery& hw, std::string_view material);
 
-// --- The config file edit (pure) -------------------------------------------
+// The config file edit (pure)
 
 /// The result of editing a config file's text.
 struct ConfigEdit {
@@ -209,7 +209,7 @@ std::vector<std::string> include_targets(std::string_view content);
 /// of a class (ranges, `!` to negate).
 bool include_matches(std::string_view pattern, std::string_view path);
 
-// --- The primary material (pure) -------------------------------------------
+// The primary material (pure)
 
 /// One tool's share of a file.
 struct ToolMaterial {

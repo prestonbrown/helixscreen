@@ -1522,6 +1522,12 @@ int MoonrakerClientMock::Impl::gcode_script_body(const std::string& raw_gcode) {
     if ((r = gcode_u1_purifier(g))) {
         return *r;
     }
+    if ((r = gcode_u1_phase_stepping(g))) {
+        return *r;
+    }
+    if ((r = gcode_u1_machine_state(g))) {
+        return *r;
+    }
     if ((r = gcode_ff_vds(g))) {
         return *r;
     }

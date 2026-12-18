@@ -240,7 +240,7 @@ std::string plr_parse_creality_sidecar(const std::string& json_text);
 /// possible without a filename). Never writes to the sidecar.
 std::string plr_read_probe_recovery_filename();
 
-// --- Wire constants -------------------------------------------------------
+// Wire constants
 
 /// HelixPrint plugin `plr` feature: the feature name in its status `features`
 /// map, the contract version this app speaks, and its endpoints. Moonraker

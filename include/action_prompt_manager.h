@@ -137,9 +137,7 @@ class ActionPromptManager {
     /// on every connected client. Sent when the user closes it here.
     static constexpr const char* kPromptEndGcode = "RESPOND TYPE=command MSG=\"action:prompt_end\"";
 
-    // ========================================================================
     // Static Instance Access
-    // ========================================================================
 
     /**
      * @brief Set the global instance pointer for static accessors
@@ -205,9 +203,7 @@ class ActionPromptManager {
     ActionPromptManager(ActionPromptManager&&) = delete;
     ActionPromptManager& operator=(ActionPromptManager&&) = delete;
 
-    // ========================================================================
     // Static Parsing Functions (can be tested without instance)
-    // ========================================================================
 
     /**
      * @brief Parse an action line and extract command + payload
@@ -236,9 +232,7 @@ class ActionPromptManager {
      */
     [[nodiscard]] static PromptButton parse_button_spec(const std::string& spec);
 
-    // ========================================================================
     // State Machine
-    // ========================================================================
 
     /**
      * @brief Get the current state machine state
@@ -262,9 +256,7 @@ class ActionPromptManager {
      */
     [[nodiscard]] const PromptData* get_current_prompt() const;
 
-    // ========================================================================
     // Processing
-    // ========================================================================
 
     /**
      * @brief Process a single line from notify_gcode_response
@@ -299,9 +291,7 @@ class ActionPromptManager {
      */
     bool closed_on_screen(PromptCloseKind kind);
 
-    // ========================================================================
     // Callbacks
-    // ========================================================================
 
     /**
      * @brief Set callback for when a prompt should be shown
@@ -327,9 +317,7 @@ class ActionPromptManager {
         m_on_notify = std::move(callback);
     }
 
-    // ========================================================================
     // Test/Development Helpers
-    // ========================================================================
 
     /**
      * @brief Trigger a test prompt for development/testing
@@ -384,9 +372,7 @@ class ActionPromptManager {
     CloseCallback m_on_close;
     NotifyCallback m_on_notify;
 
-    // ========================================================================
     // Command Handlers
-    // ========================================================================
 
     void set_state(State state);
     void publish_title() const;

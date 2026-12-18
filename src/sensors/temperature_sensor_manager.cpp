@@ -195,9 +195,7 @@ TemperatureSensorManager& TemperatureSensorManager::instance() {
 
 TemperatureSensorManager::TemperatureSensorManager() : SensorManager(make_options()) {}
 
-// ============================================================================
 // Discovery hooks
-// ============================================================================
 
 void TemperatureSensorManager::on_discovered(const PrinterDiscovery& hw) {
     for (auto& e : entries_locked()) {
@@ -266,9 +264,7 @@ void TemperatureSensorManager::on_deinit_subjects() {
 
 void TemperatureSensorManager::register_subjects(SubjectManager& /*subjects*/) {}
 
-// ============================================================================
 // Status
-// ============================================================================
 
 bool TemperatureSensorManager::parse_status(const nlohmann::json& status) {
     bool changed = false;
@@ -386,9 +382,7 @@ void TemperatureSensorManager::publish_driver_overtemp_notice(const DriverOverte
     }
 }
 
-// ============================================================================
 // Stepper driver overtemperature
-// ============================================================================
 
 DriverOvertemp classify_drv_status(const nlohmann::json& drv_status) {
     if (!drv_status.is_object()) {
@@ -424,9 +418,7 @@ driver_overtemp_rises(const std::map<std::string, DriverOvertemp>& before,
     return rises;
 }
 
-// ============================================================================
 // Reads
-// ============================================================================
 
 std::vector<TemperatureSensorConfig> TemperatureSensorManager::get_sensors() const {
     std::vector<TemperatureSensorConfig> out;
@@ -449,9 +441,7 @@ TemperatureSensorManager::get_sensor_state(const std::string& klipper_name) cons
     return it != readings_.end() ? std::optional(it->second) : std::nullopt;
 }
 
-// ============================================================================
 // Chamber override
-// ============================================================================
 
 void TemperatureSensorManager::apply_chamber_sensor_override(const std::string& klipper_name,
                                                              const std::string& heater_name) {
@@ -527,9 +517,7 @@ void TemperatureSensorManager::apply_chamber_sensor_override(const std::string& 
     publish();
 }
 
-// ============================================================================
 // Subjects
-// ============================================================================
 
 lv_subject_t* TemperatureSensorManager::get_temp_subject(const std::string& klipper_name,
                                                          SubjectLifetime& lifetime) {

@@ -903,9 +903,7 @@ void ActivePrintMediaManager::load_thumbnail_for_file(const std::string& filenam
     );
 }
 
-// ============================================================================
 // Bounded thumbnail retry
-// ============================================================================
 
 uint32_t ActivePrintMediaManager::retry_delay_ms(int retry_number) {
     switch (retry_number) {
@@ -1055,9 +1053,7 @@ void ActivePrintMediaManager::on_retry_timer_fired() {
     load_thumbnail_for_file(retry_filename_);
 }
 
-// ============================================================================
 // Moonraker notification re-triggers
-// ============================================================================
 
 void ActivePrintMediaManager::register_moonraker_listeners() {
     if (!api_ || listener_api_ == api_) {

@@ -453,9 +453,7 @@ class MdnsDiscovery::Impl {
     std::map<std::string, std::string> address_cache_; // hostname -> IP
 };
 
-// ============================================================================
 // MdnsDiscovery public interface
-// ============================================================================
 
 MdnsDiscovery::MdnsDiscovery(std::string service_type)
     : impl_(std::make_unique<Impl>(std::move(service_type))) {}

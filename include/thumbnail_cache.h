@@ -542,9 +542,7 @@ class ThumbnailCache {
      */
     [[nodiscard]] std::vector<CacheEntry> scan_locked(size_t* total_out) const;
 
-    // =========================================================================
     // In-memory index (prestonbrown/helixscreen#1207)
-    // =========================================================================
     //
     // Without it, every fetch()/fetch_optimized()/save_raw_png() would walk the
     // whole cache directory with a stat per file, whether or not anything gets

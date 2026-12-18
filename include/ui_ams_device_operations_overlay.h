@@ -84,7 +84,7 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     ~AmsDeviceOperationsOverlay() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -121,7 +121,7 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     }
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -151,7 +151,7 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
 
   private:
     //
-    // === Internal Methods ===
+    // Internal Methods
     //
 
     /// Update subjects from backend state
@@ -190,7 +190,7 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     void create_section_row(lv_obj_t* parent, const helix::printer::DeviceSection& section);
 
     //
-    // === State ===
+    // State
     //
 
     /// Alias for overlay_root_ to match existing pattern

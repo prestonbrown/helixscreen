@@ -435,6 +435,7 @@ translations:
   Adjust the dock position again and rerun the check.: Wyreguluj ponownie pozycję doku i powtórz sprawdzenie.
   Adjust the other belt: Wyreguluj drugi pasek
   Adjust the tensioners until both belts match.: Reguluj napinacze, aż oba paski będą takie same.
+  Adjusting bed screws: 'Regulacja śrub stołu'
   Adjustments stay active until restart. Save after print completes.: Zmiany działają do restartu. Zapisz po zakończeniu druku.
   Adjusts individual characteristics of your heaters for optimal control: Dostraja indywidualne charakterystyki grzałek dla optymalnej regulacji
   Advanced: Zaawansowane
@@ -862,6 +863,7 @@ translations:
   Calibrate Y: Kalibruj Y
   Calibrate All Tools: Kalibruj wszystkie narzędzia
   Calibrate a motor the firmware reports as uncalibrated: "Kalibruj silnik, który firmware zgłasza jako nieskalibrowany"
+  Calibrate again: 'Skalibruj ponownie'
   Calibrate at: Kalibruj w
   Calibrate bed: Kalibruj stół
   Calibrate heater: Kalibruj grzałkę
@@ -886,10 +888,16 @@ translations:
   Calibrating: Kalibracja
   Calibrating Probe...: Kalibracja sondy...
   Calibrating bed mesh...: Kalibracja siatki stołu...
+  Calibrating extrusion flow: 'Kalibracja przepływu ekstruzji'
+  Calibrating homing: 'Kalibracja bazowania'
+  Calibrating input shaper: 'Kalibracja input shapera'
+  Calibrating motor vibration compensation: 'Kalibracja kompensacji drgań silników'
   Calibrating the extruder encoder: "Kalibracja enkodera ekstrudera"
   Calibrating the extruder offset: "Kalibracja przesunięcia ekstrudera"
   Calibrating the motor: "Kalibracja silnika"
   Calibrating the probe: "Kalibracja sondy"
+  Calibrating toolhead offsets: 'Kalibracja przesunięć głowic'
+  Calibrating toolhead park positions: 'Kalibracja pozycji parkowania głowic'
   Calibrating {} axis...: Kalibracja osi {}...
   Calibrating...: Kalibracja...
   Calibrating... (about 1 minute): Kalibracja... (ok. 1 minuty)
@@ -1261,6 +1269,9 @@ translations:
   Compare your belt paths: Porównaj ścieżki pasków
   ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
   : Porównuje akcelerometrem obie ścieżki pasków drukarki CoreXY, aby wyrównać ich napięcie. Uruchom na ekranie Napięcie pasków.
+  Compensation: 'Kompensacja'
+  Compensation off: 'Kompensacja wyłączona'
+  Compensation on: 'Kompensacja włączona'
   Complete: Gotowe
   Complete!: Gotowe!
   Completed: Zakończony
@@ -2086,6 +2097,7 @@ translations:
   'Failed to set temperature: {}': 'Nie udało się ustawić temperatury: {}'
   'Failed to set {} temp: {}': 'Nie udało się ustawić temp. {}: {}'
   Failed to show confirmation dialog: Nie udało się pokazać okna potwierdzenia
+  Failed to show dialog: 'Nie udało się wyświetlić okna'
   Failed to start Z offset calibration: Nie udało się uruchomić kalibracji offsetu Z
   Failed to start bed heating: Nie udało się uruchomić grzania stołu
   'Failed to start installer: ': 'Nie udało się uruchomić instalatora: '
@@ -3089,6 +3101,7 @@ translations:
   Level the bed with the manual leveling procedure.: Wypoziomuj stół ręczną procedurą poziomowania.
   Leveling Gantry...: Poziomowanie bramy...
   Leveling made things worse: Poziomowanie pogorszyło sytuację
+  Leveling the bed: 'Poziomowanie stołu'
   Library: Biblioteka
   Lifting the nozzle clear of the print: Unoszenie dyszy nad wydruk
   Light: Jasny
@@ -4164,6 +4177,7 @@ translations:
   Power off the printer.: Wyłącz drukarkę.
   Power off, let the printer cool, check that nothing blocks the axis, then restart.: Wyłącz drukarkę, pozwól jej ostygnąć, sprawdź, czy nic nie blokuje osi, potem uruchom ponownie.
   Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.: Wyłącz drukarkę, osadź ponownie głowicę i sprawdź jej złącze. Jeśli to się powtórzy, czujnik hotendu wymaga wymiany.
+  Power supply too weak for full brightness: Zasilacz zbyt słaby na pełną jasność
   Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.: Wyłącz i włącz drukarkę oraz podłącz ponownie kabel IFS. IFS_F15 resetuje sterownik.
   Power the printer off and on, and check the toolhead cables and their connectors.: Wyłącz i włącz drukarkę oraz sprawdź kable głowicy i ich złącza.
   Power the printer off and on. Check that every toolhead is seated and its cable is connected.: Wyłącz i włącz drukarkę. Sprawdź, czy każda głowica jest osadzona, a jej kabel podłączony.
@@ -6140,6 +6154,7 @@ translations:
   The probe was already triggered before the move started.: Sonda była już wyzwolona przed rozpoczęciem ruchu.
   The printer's firmware sets this nozzle size: "Rozmiar tej dyszy ustawia oprogramowanie drukarki"
   The printer's map changed: "Mapa w drukarce się zmieniła"
+  The printer's motors are calibrated. The switch is saved on the printer.: 'Silniki drukarki są skalibrowane. Przełącznik jest zapisany w drukarce.'
   The printer's state could no longer be read, so the remaining steps did not run.: Nie można już odczytać stanu drukarki, więc pozostałe kroki się nie wykonały.
   The printer's status isn't known yet, so a print may be running.: Stan drukarki nie jest jeszcze znany, więc może trwać wydruk.
   The probe was used before the printer was homed.: Sondy użyto przed zbazowaniem drukarki.
@@ -6668,6 +6683,7 @@ translations:
   Updates: Aktualizacje
   Updates & Data: Aktualizacje i dane
   Updating Configuration...: Aktualizowanie konfiguracji...
+  Updating firmware: 'Aktualizacja oprogramowania'
   Updating the main board: Aktualizowanie płyty głównej
   Updating the system: Aktualizowanie systemu
   Updating toolhead {}: Aktualizowanie głowicy {}
@@ -7116,6 +7132,7 @@ translations:
   just now: przed chwilą
   knock: 'stuk'
   last 60 s · LOOSE up, TIGHT down: ostatnie 60 s · LUŹNO w górę, CIASNO w dół
+  last 60 s · TENSION up, COMPRESSION down: 'ostatnie 60 s · NAPRĘŻENIE u góry, ŚCISKANIE na dole'
   last 60 s · pressure, target dashed: ostatnie 60 s · nacisk, cel przerywaną linią
   last K {}: ostatnie K {}
   last measured {}: ostatni pomiar {}

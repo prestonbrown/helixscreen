@@ -24,9 +24,7 @@
  * Used by the Spoolman panel, AMS integration, and filament tracking features.
  */
 
-// ============================================================================
 // Spoolman Data Types
-// ============================================================================
 
 /// Spoolman filament extra field that carries a pressure advance K. One per
 /// filament: K belongs to the material and the extruder, not to one spool.
@@ -234,9 +232,7 @@ struct FilamentUsageRecord {
     double timestamp = 0; ///< Unix timestamp
 };
 
-// ============================================================================
 // Spool Filtering
-// ============================================================================
 
 /**
  * @brief Filter spools by a multi-term search query
@@ -364,9 +360,7 @@ std::string format_price_with_currency(double price, const std::string& currency
                                        bool zero_is_amount = false);
 } // namespace helix
 
-// ============================================================================
 // SpoolInfo → SlotInfo Conversion
-// ============================================================================
 
 // Spoolman keeps an 8-digit RRGGBBAA color as written.
 inline bool SpoolInfo::is_translucent() const {
@@ -483,9 +477,7 @@ inline helix::ams::Observation spool_identity_observation(const SpoolInfo& spool
  */
 void apply_spool_to_slot(helix::SlotInfo& info, const SpoolInfo& spool);
 
-// ============================================================================
 // Spoolman Callback Types
-// ============================================================================
 
 namespace helix {
 /// Spool list callback

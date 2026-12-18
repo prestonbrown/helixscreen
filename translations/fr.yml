@@ -472,6 +472,7 @@ translations:
   Adjust the dock position again and rerun the check.: 'Réajustez la position du dock et relancez la vérification.'
   Adjust the other belt: "Régler l'autre"
   Adjust the tensioners until both belts match.: "Réglez les tendeurs jusqu'à égaliser les courroies."
+  Adjusting bed screws: 'Réglage des vis du plateau'
   Adjustments stay active until restart. Save after print completes.: Les ajustements restent actifs jusqu'au redémarrage. Enregistrez après la fin de l'impression.
   Adjusts individual characteristics of your heaters for optimal control: Ajuste les caractéristiques individuelles de vos chauffages pour un contrôle optimal
   Advanced: Avancé
@@ -893,6 +894,7 @@ translations:
   Calibrate Y: Calibrer Y
   Calibrate All Tools: Calibrer tous les outils
   Calibrate a motor the firmware reports as uncalibrated: "Calibrer un moteur que le firmware signale comme non calibré"
+  Calibrate again: 'Recalibrer'
   Calibrate at: Calibrer à
   Calibrate bed: Calibrer le plateau
   Calibrate heater: Calibrer le chauffage
@@ -917,10 +919,16 @@ translations:
   Calibrating: Étalonnage en cours
   Calibrating Probe...: Calibration de la sonde...
   Calibrating bed mesh...: Calibration du maillage du plateau...
+  Calibrating extrusion flow: 'Calibration du débit d''extrusion'
+  Calibrating homing: 'Calibration du homing'
+  Calibrating input shaper: 'Calibration de l''input shaper'
+  Calibrating motor vibration compensation: 'Calibration de la compensation des vibrations moteur'
   Calibrating the extruder encoder: "Calibration de l'encodeur de l'extrudeur"
   Calibrating the extruder offset: "Calibration du décalage de l'extrudeur"
   Calibrating the motor: "Calibration du moteur"
   Calibrating the probe: "Calibration de la sonde"
+  Calibrating toolhead offsets: 'Calibration des décalages des têtes d''outil'
+  Calibrating toolhead park positions: 'Calibration des positions de parking des têtes d''outil'
   Calibrating {} axis...: 'Calibration de l''axe {}...'
   Calibrating...: Calibration...
   Calibrating... (about 1 minute): 'Calibrage... (environ 1 minute)'
@@ -1290,6 +1298,9 @@ translations:
   Compare your belt paths: Comparez vos chemins de courroie
   ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
   : 'Compare les deux trajets de courroie d''une imprimante CoreXY avec l''accéléromètre, pour égaliser leur tension. Lancez-le sur l''écran Tension de courroie.'
+  Compensation: 'Compensation'
+  Compensation off: 'Compensation désactivée'
+  Compensation on: 'Compensation activée'
   Complete: Terminé
   Complete!: Terminé !
   Completed: Terminé
@@ -2107,6 +2118,7 @@ translations:
   'Failed to set temperature: {}': 'Échec du réglage de la température : {}'
   'Failed to set {} temp: {}': 'Échec du réglage de la temp. {} : {}'
   Failed to show confirmation dialog: Échec de l'affichage du dialogue de confirmation
+  Failed to show dialog: 'Impossible d''afficher la boîte de dialogue'
   Failed to start Z offset calibration: 'Impossible de démarrer la calibration de l''offset Z'
   Failed to start bed heating: 'Impossible de démarrer la chauffe du plateau'
   'Failed to start installer: ': 'Échec du démarrage de l''installateur : '
@@ -3083,6 +3095,7 @@ translations:
   Level the bed with the manual leveling procedure.: 'Mettez le plateau à niveau avec la procédure manuelle.'
   Leveling Gantry...: Nivellement du portique...
   Leveling made things worse: Le nivellement a aggravé la situation
+  Leveling the bed: 'Nivellement du plateau'
   Library: Bibliothèque
   Lifting the nozzle clear of the print: Levée de la buse au-dessus de l'impression
   Light: Clair
@@ -4090,6 +4103,7 @@ translations:
   Power off the printer.: "Éteignez l'imprimante."
   Power off, let the printer cool, check that nothing blocks the axis, then restart.: 'Éteignez, laissez l''imprimante refroidir, vérifiez que rien ne bloque l''axe, puis redémarrez.'
   Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.: 'Éteignez, remettez la tête d''outil en place et vérifiez son connecteur. Si cela se reproduit, le capteur de la hotend doit être remplacé.'
+  Power supply too weak for full brightness: Alimentation trop faible pour la luminosité maximale
   Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.: Éteignez et rallumez l'imprimante et rebranchez le câble de l'IFS. IFS_F15 réinitialise le pilote.
   Power the printer off and on, and check the toolhead cables and their connectors.: 'Éteignez puis rallumez l''imprimante, et vérifiez les câbles des têtes d''outil et leurs connecteurs.'
   Power the printer off and on. Check that every toolhead is seated and its cable is connected.: 'Éteignez puis rallumez l''imprimante. Vérifiez que chaque tête d''outil est en place et que son câble est branché.'
@@ -6057,6 +6071,7 @@ translations:
   The probe was already triggered before the move started.: 'La sonde était déjà déclenchée avant le début du déplacement.'
   The printer's firmware sets this nozzle size: "Le firmware de l'imprimante définit cette taille de buse"
   The printer's map changed: "La table de l'imprimante a changé"
+  The printer's motors are calibrated. The switch is saved on the printer.: 'Les moteurs de l''imprimante sont calibrés. L''interrupteur est enregistré sur l''imprimante.'
   The printer's state could no longer be read, so the remaining steps did not run.: "L'état de l'imprimante ne pouvait plus être lu, les étapes restantes n'ont donc pas été lancées."
   The printer's status isn't known yet, so a print may be running.: 'L''état de l''imprimante n''est pas encore connu, une impression est peut-être en cours.'
   The probe was used before the printer was homed.: La sonde a été utilisée avant la prise d'origine de l'imprimante.
@@ -6562,6 +6577,7 @@ translations:
   Updates: Mises à jour
   Updates & Data: 'Mises à jour et données'
   Updating Configuration...: Mise à jour de la configuration...
+  Updating firmware: 'Mise à jour du firmware'
   Updating the main board: 'Mise à jour de la carte mère'
   Updating the system: 'Mise à jour du système'
   Updating toolhead {}: 'Mise à jour de la tête d''outil {}'
@@ -6998,6 +7014,7 @@ translations:
   just now: à l'instant
   knock: 'coup'
   last 60 s · LOOSE up, TIGHT down: '60 dernières s · DÉTENDU en haut, TENDU en bas'
+  last 60 s · TENSION up, COMPRESSION down: '60 dernières s · TENSION en haut, COMPRESSION en bas'
   last 60 s · pressure, target dashed: 60 dernières s · pression, cible en pointillés
   last K {}: dernier K {}
   last measured {}: dernière mesure {}

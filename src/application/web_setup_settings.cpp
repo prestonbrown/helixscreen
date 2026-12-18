@@ -44,9 +44,7 @@ namespace helix::web_setup {
 
 namespace {
 
-// ---------------------------------------------------------------------------
 // The C++ half: what each row's callback runs, and what stays off the browser
-// ---------------------------------------------------------------------------
 
 DisplaySettingsManager& display() {
     return DisplaySettingsManager::instance();
@@ -424,9 +422,7 @@ const std::vector<SubPage> kSubPages = {
 
 constexpr const char* kHub = "settings_panel";
 
-// ---------------------------------------------------------------------------
 // The XML half: a page parsed into a small tree with expat
-// ---------------------------------------------------------------------------
 
 struct Node {
     std::string tag;
@@ -1050,9 +1046,7 @@ xml_node_text(const std::function<std::optional<std::string>(const std::string& 
     return std::nullopt;
 }
 
-// ---------------------------------------------------------------------------
 // SettingsEndpoint
-// ---------------------------------------------------------------------------
 
 namespace {
 

@@ -42,7 +42,7 @@ class CfsChuteCalibrationOverlay : public OverlayBase {
   public:
     ~CfsChuteCalibrationOverlay() override;
 
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
 
     void init_subjects() override;
     void register_callbacks() override;

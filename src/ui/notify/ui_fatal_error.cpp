@@ -15,9 +15,7 @@
 
 #include <lvgl.h>
 
-// =============================================================================
 // Bootstrap Color Constants
-// =============================================================================
 // These colors are used before the theme system is available. They are named
 // to match theme token semantics for documentation purposes. When the theme
 // system is initialized, these same semantic names (danger, warning, etc.)
@@ -31,7 +29,6 @@
 //   kBootstrapTextMuted   -> "text_muted" (message text)
 //   kBootstrapWarning     -> "warning" (troubleshooting header)
 //   kBootstrapTextSubtle  -> "text_subtle" (suggestion text)
-// =============================================================================
 namespace {
 constexpr uint32_t kBootstrapDangerDark = 0x8B0000; // Dark red for error screen background
 constexpr uint32_t kBootstrapCardBg = 0x2D2D2D;     // Dark gray card background

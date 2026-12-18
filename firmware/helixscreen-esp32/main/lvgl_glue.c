@@ -111,6 +111,8 @@ static volatile uint32_t s_writer_waits;
 static volatile uint32_t s_writer_wait_ms;
 static volatile uint32_t s_tears;
 static volatile uint32_t s_presents;
+// The presenter has lit the backlight (board_display_reveal). Presenter task only.
+static bool s_lit;
 
 // vsync semaphore: given by the on_vsync ISR every frame, taken by the presenter
 // to align each blit to a fresh frame top.
@@ -612,6 +614,11 @@ static void present_task(void* arg) {
         if (y2 >= y1) {
             present_blit(y1, y2);
             s_presents++;
+            // The first frame is on the panel: light it. Once only; it ramps.
+            if (!s_lit) {
+                s_lit = true;
+                board_display_reveal();
+            }
         }
         // Only under the shadow lock: ending an update screen frees the band
         // while holding it.

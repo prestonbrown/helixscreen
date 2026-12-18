@@ -161,7 +161,8 @@ void ams_lane_spool_notify(lv_obj_t* spool);
  *   otherwise -> the material name (not translated)
  *
  * Callers own their own truncation, ellipsizing and ghost opacity; a caller with
- * room for it says "Set material" for the unset case (lane_material_kind()).
+ * room for it says "Set material" for the unset case (lane_material_kind()), or "?"
+ * where that text does not fit the label's width.
  */
 const char* lane_material_text(helix::ui::LaneState state, const char* material);
 

@@ -68,7 +68,7 @@ class IMoonrakerAPI {
     using SensorsCallback =
         std::function<void(const std::vector<helix::SensorInfo>&, const nlohmann::json&)>;
 
-    // ========== G-code execute_gcode timeout constants ==========
+    // G-code execute_gcode timeout constants
     // Default (timeout_ms = 0) is MoonrakerRequestTracker's 60s. These are for
     // long-running commands.
     static constexpr uint32_t kHomingTimeoutMs = 300000;       // 5 min — G28 on large printers
@@ -93,9 +93,7 @@ class IMoonrakerAPI {
 
     virtual ~IMoonrakerAPI() = default;
 
-    // ========================================================================
     // Power Device Control
-    // ========================================================================
 
     /// @brief Get list of all configured power devices
     virtual void get_power_devices(PowerDevicesCallback on_success, ErrorCallback on_error) = 0;
@@ -104,16 +102,12 @@ class IMoonrakerAPI {
     virtual void set_device_power(const std::string& device, const std::string& action,
                                   SuccessCallback on_success, ErrorCallback on_error) = 0;
 
-    // ========================================================================
     // Sensor Operations
-    // ========================================================================
 
     /// @brief Get list of all configured Moonraker sensors
     virtual void get_sensors(SensorsCallback on_success, ErrorCallback on_error = nullptr) = 0;
 
-    // ========================================================================
     // Connection State
-    // ========================================================================
 
     /// @brief Check if the client is currently connected to Moonraker
     virtual bool is_connected() const = 0;
@@ -124,9 +118,7 @@ class IMoonrakerAPI {
     /// @brief Get the WebSocket URL used for the current connection
     virtual std::string get_websocket_url() const = 0;
 
-    // ========================================================================
     // Subscriptions and Method Callbacks
-    // ========================================================================
 
     /// @brief Subscribe to status update notifications
     virtual helix::SubscriptionId
@@ -150,9 +142,7 @@ class IMoonrakerAPI {
     get_gcode_store(int count, std::function<void(const std::vector<GcodeStoreEntry>&)> on_success,
                     helix::SharedCallback<void(const MoonrakerError&)> on_error) = 0;
 
-    // ========================================================================
     // Moonraker Database
-    // ========================================================================
 
     /// @brief Get a value from Moonraker's database
     virtual void database_get_item(const std::string& namespace_name, const std::string& key,
@@ -179,9 +169,7 @@ class IMoonrakerAPI {
                                       helix::SharedCallback<void()> on_success = nullptr,
                                       ErrorCallback on_error = nullptr) = 0;
 
-    // ========================================================================
     // Temperature / Fan / LED Control
-    // ========================================================================
 
     /// @brief Set target temperature for a heater
     /// @param caller_surfaces_errors Whether @p on_error actually shows the user
@@ -210,9 +198,7 @@ class IMoonrakerAPI {
                          SuccessCallback on_queued = nullptr, bool caller_surfaces_errors = true,
                          bool silent = false) = 0;
 
-    // ========================================================================
     // System Control
-    // ========================================================================
 
     /// @brief Execute custom G-code command
     /// @param on_queued Optional third disposition, fired when a discretionary
@@ -285,9 +271,7 @@ class IMoonrakerAPI {
     /// @brief Reboot the host machine
     virtual void machine_reboot(SuccessCallback on_success, ErrorCallback on_error) = 0;
 
-    // ========================================================================
     // Query Operations
-    // ========================================================================
 
     /// @brief Query Klippy's state and state message (printer.info)
     virtual void get_klippy_status(KlippyStatusCallback on_result, ErrorCallback on_error) = 0;
@@ -295,9 +279,7 @@ class IMoonrakerAPI {
     /// @brief Get current print state
     virtual void get_print_state(StringCallback on_result, ErrorCallback on_error) = 0;
 
-    // ========================================================================
     // Safety Limits Configuration
-    // ========================================================================
 
     /// @brief Set safety limits explicitly (overrides auto-detection)
     virtual void set_safety_limits(const SafetyLimits& limits) = 0;
@@ -312,9 +294,7 @@ class IMoonrakerAPI {
     /// @brief Query the printer's configfile object
     virtual void query_configfile(JsonCallback on_success, ErrorCallback on_error) = 0;
 
-    // ========================================================================
     // HTTP Base URL Configuration
-    // ========================================================================
 
     /// @brief Set the HTTP base URL for file transfers and REST operations
     virtual void set_http_base_url(const std::string& base_url) = 0;
@@ -328,9 +308,7 @@ class IMoonrakerAPI {
     /// @brief Ensure HTTP base URL is set, auto-deriving from WebSocket if needed
     virtual bool ensure_http_base_url() = 0;
 
-    // ========================================================================
     // Connection Proxies (client lifetime)
-    // ========================================================================
 
     /// @brief Get client lifetime guard (for SubscriptionGuard safety)
     virtual std::weak_ptr<bool> client_lifetime_weak() const = 0;
@@ -341,9 +319,7 @@ class IMoonrakerAPI {
     /// there before touching the API never reaches a freed one.
     virtual LifetimeToken lifetime_token() const = 0;
 
-    // ========================================================================
     // Internal Access
-    // ========================================================================
 
     /// @brief Get reference to underlying Moonraker client (transport layer)
     virtual helix::IMoonrakerClient& get_client() = 0;
@@ -361,10 +337,8 @@ class IMoonrakerAPI {
     /// @brief Access the PrinterState this API reads/writes
     virtual helix::PrinterState& printer_state() = 0;
 
-    // ========================================================================
     // Sub-API Accessors (Delegated) — return interface references; concrete
     // MoonrakerAPI covariantly overrides these to return the concrete sub-APIs.
-    // ========================================================================
 
     virtual IAdvancedAPI& advanced() = 0;
     virtual ITransfersAPI& transfers() = 0;

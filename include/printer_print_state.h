@@ -698,7 +698,8 @@ class PrinterPrintState {
 
     /**
      * @brief Whether anything may move the toolhead: a job holds the machine,
-     *        or spools lie on the bed (prestonbrown/helixscreen#1730)
+     *        spools lie on the bed (prestonbrown/helixscreen#1730), or the
+     *        firmware runs a routine that moves it by itself
      *
      * What `moves_machine="true"` controls bind to. job_holds_machine keeps its
      * own meaning, "a print owns the machine", for the C++ readers that ask it.
@@ -713,6 +714,22 @@ class PrinterPrintState {
     }
     lv_subject_t* get_spool_latch_subject() {
         return &spool_latch_;
+    }
+
+    /// What the firmware says the printer is busy with outside a print
+    /// (include/firmware_activity.h). @p label is untranslated; nullptr is idle.
+    /// @p holds_motion joins machine_motion_blocked. Main thread.
+    void set_firmware_activity(const char* label, bool holds_motion);
+    /// Re-renders the pre-translated banner text in the new language. Main thread.
+    void on_language_changed();
+    /// 1 while a firmware activity is shown: busy, and no job holds the
+    /// machine (the print screens show a print's own steps).
+    lv_subject_t* get_firmware_activity_shown_subject() {
+        return &firmware_activity_shown_;
+    }
+    /// The shown activity's text, translated.
+    lv_subject_t* get_firmware_activity_text_subject() {
+        return &firmware_activity_text_;
     }
 
     /// Set or clear the spools-on-the-bed latch. @p extra_tokens are commands a
@@ -1504,12 +1521,18 @@ class PrinterPrintState {
     void create_extruder_filament_entry(int extruder_idx);
 
     // Print start progress subjects
-    helix::Subject print_start_phase_{};      // Integer: PrintStartPhase enum
-    helix::Subject print_lifecycle_{};        // Integer: PrintState enum (derived)
-    helix::Subject print_lifecycle_prev_{};   // Integer: PrintState enum, value before the current
-    helix::Subject job_holds_machine_{};      // Integer 0/1: job_holds_machine(print_lifecycle)
-    helix::Subject machine_motion_blocked_{}; // Integer 0/1: job_holds_machine_ || spool_latch_
-    helix::Subject spool_latch_{};            // Integer 0/1: spools lie on the bed
+    helix::Subject print_start_phase_{};       // Integer: PrintStartPhase enum
+    helix::Subject print_lifecycle_{};         // Integer: PrintState enum (derived)
+    helix::Subject print_lifecycle_prev_{};    // Integer: PrintState enum, value before the current
+    helix::Subject job_holds_machine_{};       // Integer 0/1: job_holds_machine(print_lifecycle)
+    helix::Subject machine_motion_blocked_{};  // Integer 0/1: job_holds_machine_ || spool_latch_
+                                               // || firmware_activity_holds_
+    helix::Subject firmware_activity_shown_{}; // Integer 0/1
+    helix::Subject firmware_activity_text_{};  // String
+    char firmware_activity_text_buf_[128] = {};
+    const char* firmware_activity_label_ = nullptr;
+    bool firmware_activity_holds_ = false;
+    helix::Subject spool_latch_{}; // Integer 0/1: spools lie on the bed
     std::atomic<bool> spool_latch_active_{false};
     mutable std::mutex spool_latch_mutex_;
     std::vector<std::string> spool_latch_tokens_;

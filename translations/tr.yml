@@ -434,6 +434,7 @@ translations:
   "Adjust the dock position again and rerun the check.": "Kafa yuvasının konumunu yeniden ayarlayın ve kontrolü tekrar çalıştırın."
   "Adjust the other belt": "Diğer kayışı ayarlayın"
   "Adjust the tensioners until both belts match.": "İki kayış eşit olana kadar gergileri ayarlayın."
+  Adjusting bed screws: 'Tabla vidaları ayarlanıyor'
   "Adjustments stay active until restart. Save after print completes.": "Ayarlar yeniden başlatılana kadar geçerli. Baskı bitince kaydedin."
   "Adjusts individual characteristics of your heaters for optimal control": "Isıtıcıların özelliklerini en uygun kontrol için ayrı ayrı ayarlar"
   "Advanced": "Gelişmiş"
@@ -857,6 +858,7 @@ translations:
   "Calibrate Y": "Y'yi Kalibre Et"
   "Calibrate All Tools": "Tüm Baskı Kafalarını Kalibre Et"
   "Calibrate a motor the firmware reports as uncalibrated": "Donanım yazılımının kalibre edilmemiş olarak bildirdiği motoru kalibre edin"
+  Calibrate again: 'Yeniden kalibre et'
   "Calibrate at": "Kalibrasyon sıcaklığı"
   "Calibrate bed": "Tablayı kalibre et"
   "Calibrate heater": "Isıtıcıyı kalibre et"
@@ -881,10 +883,16 @@ translations:
   "Calibrating": "Kalibre Ediliyor"
   "Calibrating Probe...": "Prob kalibre ediliyor..."
   "Calibrating bed mesh...": "Tabla yüzey haritası kalibre ediliyor..."
+  Calibrating extrusion flow: 'Ekstrüzyon akışı kalibre ediliyor'
+  Calibrating homing: 'Homing kalibre ediliyor'
+  Calibrating input shaper: 'Input shaper kalibre ediliyor'
+  Calibrating motor vibration compensation: 'Motor titreşim telafisi kalibre ediliyor'
   "Calibrating the extruder encoder": "Ekstrüder enkoderi kalibre ediliyor"
   "Calibrating the extruder offset": "Ekstrüder ofseti kalibre ediliyor"
   "Calibrating the motor": "Motor kalibre ediliyor"
   "Calibrating the probe": "Prob kalibre ediliyor"
+  Calibrating toolhead offsets: 'Baskı Kafası ofsetleri kalibre ediliyor'
+  Calibrating toolhead park positions: 'Baskı Kafası park konumları kalibre ediliyor'
   "Calibrating {} axis...": "{} ekseni kalibre ediliyor..."
   "Calibrating...": "Kalibre ediliyor..."
   "Calibrating... (about 1 minute)": "Kalibre ediliyor... (yaklaşık 1 dakika)"
@@ -1253,6 +1261,9 @@ translations:
   "Compare your belt paths": "Kayış yollarını karşılaştır"
   ? "Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen."
   : "CoreXY yazıcının iki kayış yolunu ivmeölçerle karşılaştırır; böylece gerginliklerini eşitleyebilirsiniz. Kayış Gerginliği ekranından çalıştırın."
+  Compensation: 'Telafi'
+  Compensation off: 'Telafi kapalı'
+  Compensation on: 'Telafi açık'
   "Complete": "Tamamlandı"
   "Complete!": "Tamamlandı!"
   "Completed": "Tamamlandı"
@@ -2061,6 +2072,7 @@ translations:
   "Failed to set temperature: {}": "Sıcaklık ayarlanamadı: {}"
   "Failed to set {} temp: {}": "{} sıcaklığı ayarlanamadı: {}"
   "Failed to show confirmation dialog": "Onay penceresi gösterilemedi"
+  Failed to show dialog: 'İletişim kutusu gösterilemedi'
   "Failed to start Z offset calibration": "Z ofset kalibrasyonu başlatılamadı"
   "Failed to start bed heating": "Tabla ısıtması başlatılamadı"
   "Failed to start installer: ": "Kurulum başlatılamadı: "
@@ -3012,6 +3024,7 @@ translations:
   "Level the bed with the manual leveling procedure.": "Tablayı elle seviyeleme işlemiyle ayarlayın."
   "Leveling Gantry...": "Taşıyıcı seviyesi ayarlanıyor..."
   "Leveling made things worse": "Seviyeleme sonucu kötüleştirdi"
+  Leveling the bed: 'Tabla seviyeleniyor'
   "Library": "Kitaplık"
   "Lifting the nozzle clear of the print": "Nozul baskıdan uzaklaştırılarak kaldırılıyor"
   "Light": "Açık"
@@ -4021,6 +4034,7 @@ translations:
   "Power off the printer.": "Yazıcıyı kapatın."
   "Power off, let the printer cool, check that nothing blocks the axis, then restart.": "Yazıcıyı kapatıp soğumasını bekleyin, ekseni engelleyen bir şey olmadığını kontrol edin ve yeniden başlatın."
   "Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.": "Gücü kapatın, baskı kafasını yeniden oturtup bağlantısını kontrol edin. Sorun tekrarlanırsa hotend sensörünün değiştirilmesi gerekir."
+  "Power supply too weak for full brightness": "Güç kaynağı tam parlaklık için çok zayıf"
   "Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.": "Yazıcıyı kapatıp açın ve IFS kablosunu yeniden takın. IFS_F15 sürücüyü sıfırlar."
   "Power the printer off and on, and check the toolhead cables and their connectors.": "Yazıcıyı kapatıp açın; baskı kafası kablolarını ve konnektörlerini kontrol edin."
   "Power the printer off and on. Check that every toolhead is seated and its cable is connected.": "Yazıcıyı kapatıp açın. Her baskı kafasının tam oturduğunu ve kablosunun bağlı olduğunu kontrol edin."
@@ -5963,6 +5977,7 @@ translations:
   "The probe was already triggered before the move started.": "Hareket başlamadan önce prob zaten tetiklenmişti."
   "The printer's firmware sets this nozzle size": "Bu nozul boyutunu yazıcının ürün yazılımı belirler"
   The printer's map changed: "Yazıcının haritası değişti"
+  The printer's motors are calibrated. The switch is saved on the printer.: 'Yazıcının motorları kalibre edildi. Anahtar yazıcıda kaydedilir.'
   "The printer's state could no longer be read, so the remaining steps did not run.": "Yazıcının durumu artık okunamadığından kalan adımlar çalıştırılmadı."
   "The printer's status isn't known yet, so a print may be running.": "Yazıcının durumu henüz bilinmiyor; devam eden bir baskı olabilir."
   "The probe was used before the printer was homed.": "Prob, yazıcının eksenleri referanslanmadan kullanıldı."
@@ -6455,6 +6470,7 @@ translations:
   "Updates": "Güncellemeler"
   "Updates & Data": "Güncellemeler ve Veriler"
   "Updating Configuration...": "Yapılandırma güncelleniyor..."
+  Updating firmware: 'Yazılım güncelleniyor'
   "Updating the main board": "Ana kart güncelleniyor"
   "Updating the system": "Sistem güncelleniyor"
   "Updating toolhead {}": "Baskı kafası {} güncelleniyor"
@@ -6892,6 +6908,7 @@ translations:
   "just now": "az önce"
   "knock": "hafif vuruş"
   "last 60 s · LOOSE up, TIGHT down": "son 60 sn · GEVŞEK yukarıda, GERGİN aşağıda"
+  last 60 s · TENSION up, COMPRESSION down: 'son 60 sn · GERGİNLİK yukarıda, SIKIŞMA aşağıda'
   "last 60 s · pressure, target dashed": "son 60 sn · basınç, hedef kesikli çizgi"
   "last K {}": "son K {}"
   "last measured {}": "son ölçülen {}"

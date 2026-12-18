@@ -476,7 +476,7 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     [[nodiscard]] std::vector<helix::printer::DeviceAction> get_device_actions() const override;
     AmsError do_execute_device_action(const std::string& action_id, const std::any& value) override;
 
-    // --- Cutter / purge-chute calibration and K2 belt tensioning ---
+    // Cutter / purge-chute calibration and K2 belt tensioning
     //
     // K1 choreography verified against a K1 Max klippy.log, fw 2.3.5.33
     // (prestonbrown/helixscreen#1282); the chute flow is K1-only. A K2 has

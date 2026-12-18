@@ -4766,9 +4766,7 @@ AmsError AmsBackendCfs::do_execute_device_action(const std::string& action_id,
     return AmsErrorHelper::not_supported("Unknown action: " + action_id);
 }
 
-// ============================================================================
 // Cutter / purge-chute calibration and K2 belt tensioning
-// ============================================================================
 //
 // The K1 flows are the stock screen's verified choreography for a K1 Max
 // + CFS on fw 2.3.5.33 (prestonbrown/helixscreen#1282); the chute flow gates on

@@ -30,9 +30,7 @@
 
 namespace helix::watchdog {
 
-// =============================================================================
 // Failure classification
-// =============================================================================
 
 /// How a failed execv()/fork() should be treated by the supervisor.
 enum class ExecFailureClass {
@@ -131,9 +129,7 @@ inline const char* exec_failure_class_name(ExecFailureClass cls) {
     }
 }
 
-// =============================================================================
 // Restart pacing
-// =============================================================================
 
 /// First retry delay. Doubles on each consecutive failure.
 inline constexpr int kRestartBackoffBaseSec = 3;
@@ -273,9 +269,7 @@ inline RestartDecision decide_restart_action(ExecFailureClass cls, int consecuti
     return decision;
 }
 
-// =============================================================================
 // Clean exits
-// =============================================================================
 
 /**
  * @brief Whether a clean child exit should end the watchdog instead of respawning.
@@ -310,9 +304,7 @@ inline bool hand_clean_exit_to_service_manager(bool was_update_restart,
     return rollback_armed || (service_restarts != nullptr && service_restarts[0] != '\0');
 }
 
-// =============================================================================
 // Crash-loop dialog deadline
-// =============================================================================
 
 /// How long the crash-loop dialog waits before starting Safe Mode by itself. A
 /// tap does not extend it: the panel may be showing a screen nobody can use.
@@ -325,9 +317,7 @@ inline bool crash_loop_deadline_passed(bool crash_loop_detected, unsigned shown_
     return crash_loop_detected && now_ms - shown_at_ms >= kCrashLoopDialogDeadlineMs;
 }
 
-// =============================================================================
 // Waiting out an OOM episode
-// =============================================================================
 
 /// Seconds with no new OOM kill on the machine before the app is relaunched after
 /// the OOM killer took it. Kills come in bursts tens of seconds apart, because the
@@ -380,9 +370,7 @@ class OomEpisode {
     long long later_kills_ = 0;
 };
 
-// =============================================================================
 // Rotation
-// =============================================================================
 
 /// The rotation, in degrees, for one launch of helix-screen or the splash.
 ///

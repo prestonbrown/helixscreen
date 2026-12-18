@@ -615,7 +615,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     /// operation-timeout backstop also produces.
     [[nodiscard]] bool runout_active() const;
 
-    // === Endless spool ===
+    // Endless spool
     //
     // The cross-backend view of what get_plugin() / plugin_backup_enabled()
     // already know, and the ONLY path this state takes to the UI. There are no
@@ -1203,7 +1203,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     void detect_local_adventurer_json_path();
     void detect_load_unload_completion(bool head_detected);
 
-    // === Unattended runout detection (#1250) ===
+    // Unattended runout detection (#1250)
     //
     // The hole this fills: detect_load_unload_completion() only reacts to a head
     // transition while action is LOADING or UNLOADING, and check_action_timeout()
@@ -1596,7 +1596,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     bool head_switch_seen_ = false;
     bool head_switch_present_ = false;
 
-    // --- Unattended runout detection (#1250) ---
+    // Unattended runout detection (#1250)
     // Set on a genuine head-switch present->absent EDGE; nullopt otherwise. An
     // edge, not a level, on purpose: a printer that boots already paused with an
     // empty toolhead has no runout to report, and a level test would invent one.

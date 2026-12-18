@@ -140,9 +140,7 @@ inline void report_parse_error(const MoonrakerAPI::ErrorCallback& on_error, std:
     report_error(on_error, MoonrakerErrorType::PARSE_ERROR, method, message);
 }
 
-// ============================================================================
 // HTTP RESPONSE HANDLING
-// ============================================================================
 // Consolidates the repeated HTTP response validation pattern:
 // 1. Check for null response (connection lost)
 // 2. Map HTTP status codes to error types
@@ -238,9 +236,7 @@ inline bool handle_http_response(const std::shared_ptr<HttpResponse>& resp, std:
 }
 #endif // !HELIX_PLATFORM_ESP32
 
-// ============================================================================
 // JSON EXTRACTION HELPERS
-// ============================================================================
 // Null-safe JSON field extraction. Unlike json::value(), handles fields that
 // exist but are null, returning the default value in both cases. Plain numbers
 // go through helix::json_util (json_utils.h), which also coerces the JSON strings

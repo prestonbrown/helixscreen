@@ -60,7 +60,7 @@ class FrameSource {
     virtual void close(bool interrupted) = 0;
 };
 
-// --- The build's backend: exactly one source file defines these ---
+// The build's backend: exactly one source file defines these
 
 /// Whether this host can decode timelapse videos at all. Cheap after the
 /// first call.

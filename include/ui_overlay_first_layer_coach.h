@@ -119,7 +119,7 @@ class FirstLayerCoachOverlay : public OverlayBase {
     static std::string judge_note(const helix::coach::Session::StripResult& strip, bool lowest);
 
     //
-    // === Test seams ===
+    // Test seams
     //
     helix::coach::Session& session_for_test() {
         return session_;
@@ -175,7 +175,7 @@ class FirstLayerCoachOverlay : public OverlayBase {
     }
 
   private:
-    // --- setup ---
+    // setup
     void select_answer(int answer);
     void refresh_setup();
     /// Why a run cannot start now, from the printer's state.
@@ -190,7 +190,7 @@ class FirstLayerCoachOverlay : public OverlayBase {
     void fail_start(const std::string& message);
     void delete_test_file();
 
-    // --- run ---
+    // run
     void begin_observing();
     void stop_observing();
     void on_print_state(PrintJobState state);
@@ -213,7 +213,7 @@ class FirstLayerCoachOverlay : public OverlayBase {
     void refresh_running();
     void refresh_map();
 
-    // --- judging / result ---
+    // judging / result
     void open_judging();
     void judge_step(int direction);
     void refresh_judging();

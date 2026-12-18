@@ -35,9 +35,7 @@ namespace helix {
 
 class IMoonrakerClient;
 
-// ============================================================================
 // Configuration types
-// ============================================================================
 
 /**
  * @brief Describes a single temperature series to display
@@ -80,9 +78,7 @@ struct TempGraphControllerConfig {
     std::function<int64_t()> now_ms;
 };
 
-// ============================================================================
 // Controller
-// ============================================================================
 
 /**
  * @brief Manages a temperature graph's full lifecycle

@@ -161,7 +161,7 @@ class RecoveryModalPresenter {
     /// The whole fault last presented, for shown_fault().
     helix::ErrorEvent shown_fault_;
 
-    // === The user's answer to the fault currently being shown ===
+    // The user's answer to the fault currently being shown
     //
     // A dismiss-only event carries one {"OK", ""} action; RecoveryFaultModal
     // treats an empty gcode as "close and send nothing", so the tap never

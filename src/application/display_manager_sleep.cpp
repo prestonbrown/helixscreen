@@ -206,5 +206,8 @@ DisplaySleepConfig DisplayManager::read_idle_config(helix::Config& cfg) {
     if (!sleep_config.sleep_backlight_off) {
         spdlog::info("[DisplayManager] Backlight will stay on during sleep (config override)");
     }
+    // The idle tick runs on the live LVGL loop here; helix::select_sleep_fade decides per
+    // board and animation setting whether sleep and wake actually fade.
+    sleep_config.fade_enabled = true;
     return sleep_config;
 }

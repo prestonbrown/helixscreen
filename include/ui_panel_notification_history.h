@@ -58,7 +58,7 @@ class NotificationHistoryPanel : public PanelBase {
     ~NotificationHistoryPanel() override;
 
     //
-    // === PanelBase Implementation ===
+    // PanelBase Implementation
     //
 
     void init_subjects() override;
@@ -86,7 +86,7 @@ class NotificationHistoryPanel : public PanelBase {
     }
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -108,13 +108,13 @@ class NotificationHistoryPanel : public PanelBase {
 
   private:
     //
-    // === Injected Dependencies ===
+    // Injected Dependencies
     //
 
     NotificationHistory& history_;
 
     //
-    // === Subjects ===
+    // Subjects
     //
 
     /// RAII subject manager for automatic cleanup
@@ -150,7 +150,7 @@ class NotificationHistoryPanel : public PanelBase {
     int32_t last_applied_history_version_ = 0;
 
     //
-    // === Private Helpers ===
+    // Private Helpers
     //
 
     /**

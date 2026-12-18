@@ -430,6 +430,7 @@ translations:
   Adjust the dock position again and rerun the check.: '请重新调整停靠位置，然后再次检查。'
   Adjust the other belt: "调整另一条"
   Adjust the tensioners until both belts match.: "调节张紧器，直到两条皮带一致。"
+  Adjusting bed screws: '正在调整热床螺丝'
   Adjustments stay active until restart. Save after print completes.: 调整在重启前保持有效。打印完成后保存。
   Adjusts individual characteristics of your heaters for optimal control: 调整加热器的各项参数以实现最佳控制
   Advanced: 高级
@@ -858,6 +859,7 @@ translations:
   Calibrate Y: 校准 Y 轴
   Calibrate All Tools: 校准所有工具
   Calibrate a motor the firmware reports as uncalibrated: "校准固件报告未校准的电机"
+  Calibrate again: '重新校准'
   Calibrate at: 校准温度
   Calibrate bed: 校准热床
   Calibrate heater: 校准加热器
@@ -882,10 +884,16 @@ translations:
   Calibrating: 正在校准
   Calibrating Probe...: 正在校准探针...
   Calibrating bed mesh...: 正在校准热床网格...
+  Calibrating extrusion flow: '正在校准挤出流量'
+  Calibrating homing: '正在校准归零'
+  Calibrating input shaper: '正在校准输入整形'
+  Calibrating motor vibration compensation: '正在校准电机振动补偿'
   Calibrating the extruder encoder: "正在校准挤出机编码器"
   Calibrating the extruder offset: "正在校准挤出机偏移"
   Calibrating the motor: "正在校准电机"
   Calibrating the probe: "正在校准探针"
+  Calibrating toolhead offsets: '正在校准工具头偏移'
+  Calibrating toolhead park positions: '正在校准工具头停放位置'
   Calibrating {} axis...: '正在校准 {} 轴...'
   Calibrating...: 正在校准...
   Calibrating... (about 1 minute): 校准中...（约1分钟）
@@ -1259,6 +1267,9 @@ translations:
   Compare your belt paths: 比较皮带路径
   ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
   : '用加速度计比较 CoreXY 打印机两条皮带的路径,帮助你调平它们的张力。在皮带张力界面运行。'
+  Compensation: '补偿'
+  Compensation off: '补偿已关闭'
+  Compensation on: '补偿已开启'
   Complete: 完成
   Complete!: 完成！
   Completed: 已完成
@@ -2081,6 +2092,7 @@ translations:
   'Failed to set temperature: {}': '设置温度失败: {}'
   'Failed to set {} temp: {}': '设置 {} 温度失败: {}'
   Failed to show confirmation dialog: 显示确认对话框失败
+  Failed to show dialog: '无法显示对话框'
   Failed to start Z offset calibration: '无法开始 Z 偏移校准'
   Failed to start bed heating: '无法开始加热热床'
   'Failed to start installer: ': '启动安装程序失败: '
@@ -3062,6 +3074,7 @@ translations:
   Level the bed with the manual leveling procedure.: '请按手动调平流程调平热床。'
   Leveling Gantry...: 正在调平龙门...
   Leveling made things worse: 调平后情况更糟
+  Leveling the bed: '正在调平热床'
   Library: 库
   Lifting the nozzle clear of the print: 正在将喷嘴抬离打印件
   Light: 浅色
@@ -4078,6 +4091,7 @@ translations:
   Power off the printer.: "关闭打印机。"
   Power off, let the printer cool, check that nothing blocks the axis, then restart.: '请断电，待打印机冷却，检查轴没有被阻挡，然后重启。'
   Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.: '请断电，重新安装工具头并检查其接口。如再次出现，需要更换热端传感器。'
+  Power supply too weak for full brightness: 电源太弱，无法使用最高亮度
   Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.: 请将打印机断电重启并重新插好 IFS 线缆。IFS_F15 可重置驱动。
   Power the printer off and on, and check the toolhead cables and their connectors.: '请重新为打印机上电，并检查工具头线缆及接口。'
   Power the printer off and on. Check that every toolhead is seated and its cable is connected.: '请重新为打印机上电。检查每个工具头都已安装到位且线缆已连接。'
@@ -6054,6 +6068,7 @@ translations:
   The probe was already triggered before the move started.: '移动开始前探针已处于触发状态。'
   The printer's firmware sets this nozzle size: "此喷嘴尺寸由打印机固件设定"
   The printer's map changed: "打印机的映射已更改"
+  The printer's motors are calibrated. The switch is saved on the printer.: '打印机的电机已校准。开关保存在打印机上。'
   The printer's state could no longer be read, so the remaining steps did not run.: "无法再读取打印机状态，因此其余步骤没有运行。"
   The printer's status isn't known yet, so a print may be running.: '打印机状态尚未确定，可能正在打印。'
   The probe was used before the printer was homed.: 在打印机归位前使用了探针。
@@ -6560,6 +6575,7 @@ translations:
   Updates: 更新
   Updates & Data: '更新与数据'
   Updating Configuration...: 正在更新配置...
+  Updating firmware: '正在更新固件'
   Updating the main board: '正在更新主板'
   Updating the system: '正在更新系统'
   Updating toolhead {}: '正在更新工具头 {}'
@@ -6998,6 +7014,7 @@ translations:
   just now: 刚刚
   knock: '轻敲'
   last 60 s · LOOSE up, TIGHT down: '最近 60 秒 · 上松下紧'
+  last 60 s · TENSION up, COMPRESSION down: '最近 60 秒 · 上为张力，下为压缩'
   last 60 s · pressure, target dashed: 最近 60 秒 · 压力，目标为虚线
   last K {}: 上次 K {}
   last measured {}: 上次测量 {}

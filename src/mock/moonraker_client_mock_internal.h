@@ -29,9 +29,7 @@
 
 namespace mock_internal {
 
-// ============================================================================
 // Mock Printer Configuration Constants
-// ============================================================================
 
 // Probe margins - typical probes can't reach bed edges
 constexpr double kMockProbeMargin = 15.0;

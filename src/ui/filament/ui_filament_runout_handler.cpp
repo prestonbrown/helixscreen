@@ -48,9 +48,7 @@ std::optional<helix::runout_other_head::RunoutFacts> printer_facts(int runout_he
 
 } // namespace
 
-// ============================================================================
 // FilamentRunoutHandler Implementation
-// ============================================================================
 
 FilamentRunoutHandler::FilamentRunoutHandler(IMoonrakerAPI* api) : api_(api) {
     // A pause's other cause can arrive after the pause did, by which time the
@@ -75,9 +73,7 @@ FilamentRunoutHandler::~FilamentRunoutHandler() {
     spdlog::trace("[FilamentRunoutHandler] Destroyed");
 }
 
-// ============================================================================
 // State Transition Handler
-// ============================================================================
 
 void FilamentRunoutHandler::on_print_state_changed(::PrintState old_state, ::PrintState new_state) {
     (void)old_state;
@@ -141,9 +137,7 @@ void FilamentRunoutHandler::stop_watching_for_runout() {
     pause_cause_observer_.reset();
 }
 
-// ============================================================================
 // Runout Detection and Modal Display
-// ============================================================================
 
 void FilamentRunoutHandler::check_and_show_runout_guidance() {
     // Only show once per pause event
@@ -490,9 +484,7 @@ void FilamentRunoutHandler::show_runout_guidance_modal() {
         helix::FilamentSensorManager::instance().subjects_lifetime());
 }
 
-// ============================================================================
 // Load Dispatch
-// ============================================================================
 
 void FilamentRunoutHandler::dispatch_load() {
     spdlog::info("[FilamentRunoutHandler] User chose to load filament after runout");
@@ -507,9 +499,7 @@ void FilamentRunoutHandler::dispatch_load() {
     helix::ui::execute_filament_load(backend, slot, "[FilamentRunoutHandler]");
 }
 
-// ============================================================================
 // Unload Dispatch
-// ============================================================================
 
 void FilamentRunoutHandler::dispatch_unload() {
     spdlog::info("[FilamentRunoutHandler] User chose to unload filament after runout");
@@ -548,9 +538,7 @@ void FilamentRunoutHandler::dispatch_unload() {
     helix::ui::execute_filament_unload(backend, slot, loaded, "[FilamentRunoutHandler]");
 }
 
-// ============================================================================
 // Purge Dispatch
-// ============================================================================
 
 void FilamentRunoutHandler::dispatch_purge() {
     spdlog::info("[FilamentRunoutHandler] User chose to purge after runout");

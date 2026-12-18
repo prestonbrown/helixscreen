@@ -162,7 +162,7 @@ class PACalibrationPanel : public OverlayBase {
     static bool printer_supports_calibration();
 
     //
-    // === Test seams ===
+    // Test seams
     //
 
     /// Drive the state machine directly, without a printer.
@@ -215,7 +215,7 @@ class PACalibrationPanel : public OverlayBase {
     /// Past the firmware command's own limit, so a late result still lands.
     static constexpr uint32_t kMeasureDeadlineGraceMs = 60000;
 
-    // --- run control ---
+    // run control
     void confirm_and_start();
     /// confirm_and_start() once the bed is known clear.
     void confirm_once_bed_clear();
@@ -236,7 +236,7 @@ class PACalibrationPanel : public OverlayBase {
     /// Stop the run in progress, if any, and forget it.
     void stop_measurement();
 
-    // --- state / display ---
+    // state / display
     void set_state(State s);
     /// Repaint the tool chips. `adopt_active` seeds the selection from the
     /// tool currently on the carriage - true only when the screen opens. On a
@@ -262,7 +262,7 @@ class PACalibrationPanel : public OverlayBase {
     /// it appears, so it is never truncated into a title.
     void show_error(const std::string& message);
 
-    // --- heating ---
+    // heating
     void start_heat_tracking();
     void stop_heat_tracking();
     void on_nozzle_temp(int temp_deci);

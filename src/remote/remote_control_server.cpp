@@ -368,9 +368,7 @@ void RemoteControlServer::wake_and_await_screen() {
 static lv_obj_t* resolve_widget(const nlohmann::json& params,
                                 std::vector<lv_obj_t*>* name_matches = nullptr);
 
-// =============================================================================
 // Built-in handlers
-// =============================================================================
 
 void RemoteControlServer::register_builtin_handlers() {
     handlers_["ping"] = [this](const nlohmann::json& p) { return handle_ping(p); };
@@ -863,9 +861,7 @@ nlohmann::json RemoteControlServer::handle_status(const nlohmann::json& /*params
     });
 }
 
-// =============================================================================
 // Phase 2: Subject handlers
-// =============================================================================
 
 static const char* subject_type_name(lv_subject_type_t type) {
     switch (type) {
@@ -1172,13 +1168,9 @@ nlohmann::json RemoteControlServer::handle_wait_for(const nlohmann::json& params
     }
 }
 
-// =============================================================================
 // Phase 3: Widget interaction + scenario handlers
-// =============================================================================
 
-// ---------------------------------------------------------------------------
 // Name globbing
-// ---------------------------------------------------------------------------
 
 static bool is_glob(const std::string& s) {
     return s.find('*') != std::string::npos || s.find('?') != std::string::npos;

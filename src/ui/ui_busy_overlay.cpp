@@ -23,9 +23,7 @@
 
 namespace helix {
 
-// ============================================================================
 // STATIC STATE (namespace-level for internal use)
-// ============================================================================
 namespace {
 
 helix::ui::WidgetRef g_overlay;      // Full-screen backdrop
@@ -81,9 +79,7 @@ void set_text(std::string_view text) {
 void create_overlay_internal();
 void destroy_overlay_internal();
 
-// ============================================================================
 // INTERNAL HELPERS (namespace-level)
-// ============================================================================
 
 void create_overlay_internal() {
     if (g_overlay) {
@@ -149,9 +145,7 @@ void grace_timer_cb(lv_timer_t* timer) {
 
 } // namespace
 
-// ============================================================================
 // PUBLIC API
-// ============================================================================
 
 void BusyOverlay::show(const std::string& initial_text, uint32_t grace_period_ms) {
     // Bound by the label, and held for the overlay if it is still pending

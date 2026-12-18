@@ -38,7 +38,7 @@
 namespace helix {
 namespace ui {
 
-// ---- pure helpers (unit tested; no LVGL) ----
+// pure helpers (unit tested; no LVGL)
 
 PluckPoint pluck_iso_project(float x, float y, float z, float ox, float oy, float scale) {
     constexpr float kCos30 = 0.8660254f;
@@ -90,7 +90,7 @@ float pluck_deflection_at_ms(uint32_t t) {
 } // namespace ui
 } // namespace helix
 
-// ---- widget ----
+// widget
 
 namespace {
 
@@ -163,7 +163,7 @@ lv_point_precise_t to_lv(const PluckPoint& p) {
     return {static_cast<lv_value_precise_t>(p.x), static_cast<lv_value_precise_t>(p.y)};
 }
 
-// ---- draw primitives ----
+// draw primitives
 
 void fill_tri(lv_layer_t* layer, const PluckPoint& a, const PluckPoint& b, const PluckPoint& c,
               lv_color_t color) {
@@ -302,7 +302,7 @@ void fill_box(lv_layer_t* layer, const ProjCtx& c, float x0, float x1, float y0,
     stroke_path(layer, {top[0], top[1], top[2], top[3], top[0]}, outline, 1, LV_OPA_40);
 }
 
-// ---- outer (plucked) run: pull and twist are one motion, driven by k ----
+// outer (plucked) run: pull and twist are one motion, driven by k
 
 // 0..1 bell profile along the span: zero at the window ends, 1 at the
 // finger's position (kYc) - so deflection tapers to nothing away from where
@@ -480,7 +480,7 @@ void draw_ring_hint(lv_layer_t* layer, const ProjCtx& c, float k, lv_color_t col
     stroke_path(layer, arc, color, 2, opa);
 }
 
-// ---- the finger: a single tapered fingertip, not a pinch (three attempts
+// the finger: a single tapered fingertip, not a pinch (three attempts
 // at a pinch failed to read at this size, per the design doc) ----
 
 void finger_pose(uint32_t phase_ms, float k, Vec3& tip, Vec3& base) {
@@ -538,7 +538,7 @@ void draw_finger(lv_layer_t* layer, const ProjCtx& c, const Vec3& tip_world, con
     stroke_line(layer, t1, b1, outline, 1, LV_OPA_50);
 }
 
-// ---- the widget itself ----
+// the widget itself
 
 class PluckAnimation {
   public:

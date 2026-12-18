@@ -399,6 +399,7 @@
   <translation tag="Adjust the dock position again and rerun the check." nl="Stel de dockpositie opnieuw af en voer de controle nogmaals uit."/>
   <translation tag="Adjust the other belt" nl="Stel de andere riem af"/>
   <translation tag="Adjust the tensioners until both belts match." nl="Stel de spanners af tot beide riemen gelijk zijn."/>
+  <translation tag="Adjusting bed screws" nl="Bedschroeven afstellen"/>
   <translation tag="Adjustments stay active until restart. Save after print completes." nl="Aanpassingen blijven actief tot herstart. Sla op als de print klaar is."/>
   <translation tag="Adjusts individual characteristics of your heaters for optimal control" nl="Past afzonderlijke eigenschappen van je verwarmingen aan voor optimale regeling"/>
   <translation tag="Advanced" nl="Geavanceerd"/>
@@ -817,6 +818,7 @@
   <translation tag="Calibrate X" nl="X kalibreren"/>
   <translation tag="Calibrate Y" nl="Y kalibreren"/>
   <translation tag="Calibrate a motor the firmware reports as uncalibrated" nl="Een motor kalibreren die de firmware als niet-gekalibreerd meldt"/>
+  <translation tag="Calibrate again" nl="Opnieuw kalibreren"/>
   <translation tag="Calibrate at" nl="Kalibreren bij"/>
   <translation tag="Calibrate bed" nl="Bed kalibreren"/>
   <translation tag="Calibrate heater" nl="Verwarming kalibreren"/>
@@ -842,10 +844,16 @@
   <translation tag="Calibrating" nl="Kalibreren"/>
   <translation tag="Calibrating Probe..." nl="Probe kalibreren..."/>
   <translation tag="Calibrating bed mesh..." nl="Bed mesh kalibreren..."/>
+  <translation tag="Calibrating extrusion flow" nl="Extrusiedebiet kalibreren"/>
+  <translation tag="Calibrating homing" nl="Homing kalibreren"/>
+  <translation tag="Calibrating input shaper" nl="Input shaper kalibreren"/>
+  <translation tag="Calibrating motor vibration compensation" nl="Compensatie van motortrillingen kalibreren"/>
   <translation tag="Calibrating the extruder encoder" nl="Extruderencoder kalibreren"/>
   <translation tag="Calibrating the extruder offset" nl="Extruderoffset kalibreren"/>
   <translation tag="Calibrating the motor" nl="Motor kalibreren"/>
   <translation tag="Calibrating the probe" nl="Probe kalibreren"/>
+  <translation tag="Calibrating toolhead offsets" nl="Printkop-offsets kalibreren"/>
+  <translation tag="Calibrating toolhead park positions" nl="Parkeerposities van printkoppen kalibreren"/>
   <translation tag="Calibrating {} axis..." nl="{}-as kalibreren..."/>
   <translation tag="Calibrating..." nl="Kalibreren..."/>
   <translation tag="Calibrating... (about 1 minute)" nl="Kalibreren... (ongeveer 1 minuut)"/>
@@ -1203,6 +1211,9 @@
   <translation tag="Compare belts" nl="Riemen vergelijken"/>
   <translation tag="Compare your belt paths" nl="Vergelijk je riempaden"/>
   <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." nl="Vergelijkt de twee riempaden van een CoreXY-printer met de accelerometer, zodat je de spanning gelijk kunt maken. Voer het uit op het scherm Riemspanning."/>
+  <translation tag="Compensation" nl="Compensatie"/>
+  <translation tag="Compensation off" nl="Compensatie uit"/>
+  <translation tag="Compensation on" nl="Compensatie aan"/>
   <translation tag="Complete" nl="Voltooid"/>
   <translation tag="Complete!" nl="Voltooid!"/>
   <translation tag="Completed" nl="Voltooid"/>
@@ -1971,6 +1982,7 @@
   <translation tag="Failed to set temperature: {}" nl="Temperatuur instellen mislukt: {}"/>
   <translation tag="Failed to set {} temp: {}" nl="{}-temperatuur instellen mislukt: {}"/>
   <translation tag="Failed to show confirmation dialog" nl="Bevestigingsvenster tonen mislukt"/>
+  <translation tag="Failed to show dialog" nl="Dialoog kon niet worden getoond"/>
   <translation tag="Failed to start Z offset calibration" nl="Z-offsetkalibratie starten mislukt"/>
   <translation tag="Failed to start bed heating" nl="Bed verwarmen starten mislukt"/>
   <translation tag="Failed to start installer: " nl="Installatieprogramma starten mislukt: "/>
@@ -2919,6 +2931,7 @@
   <translation tag="Level the bed with the manual leveling procedure." nl="Level het bed met de handmatige levelingprocedure."/>
   <translation tag="Leveling Gantry..." nl="Gantry levelen..."/>
   <translation tag="Leveling made things worse" nl="Leveling heeft het erger gemaakt"/>
+  <translation tag="Leveling the bed" nl="Bed nivelleren"/>
   <translation tag="Library" nl="Bibliotheek"/>
   <translation tag="Lifting the nozzle clear of the print" nl="Nozzle wordt van de print getild"/>
   <translation tag="Light" nl="Licht"/>
@@ -3934,6 +3947,7 @@
   <translation tag="Power off the printer." nl="Schakel de printer uit."/>
   <translation tag="Power off, let the printer cool, check that nothing blocks the axis, then restart." nl="Schakel uit, laat de printer afkoelen, controleer dat niets de as blokkeert en start dan opnieuw."/>
   <translation tag="Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing." nl="Schakel uit, plaats de printkop opnieuw en controleer de connector. Gebeurt het weer, dan moet de hotendsensor vervangen worden."/>
+  <translation tag="Power supply too weak for full brightness" nl="Voeding te zwak voor volledige helderheid"/>
   <translation tag="Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver." nl="Zet de printer uit en weer aan en sluit de IFS-kabel opnieuw aan. IFS_F15 reset de driver."/>
   <translation tag="Power the printer off and on, and check the toolhead cables and their connectors." nl="Zet de printer uit en weer aan en controleer de printkopkabels en hun connectors."/>
   <translation tag="Power the printer off and on. Check that every toolhead is seated and its cable is connected." nl="Zet de printer uit en weer aan. Controleer dat elke printkop goed zit en de kabel aangesloten is."/>
@@ -5738,6 +5752,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" nl="De firmware van de printer kiest waarheen bij runout gewisseld wordt"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" nl="De firmware van de printer bepaalt deze nozzlediameter"/>
   <translation tag="The printer&apos;s map changed" nl="De tabel op de printer is gewijzigd"/>
+  <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." nl="De motoren van de printer zijn gekalibreerd. De schakelaar wordt op de printer opgeslagen."/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run." nl="De status van de printer kon niet meer worden gelezen, dus de overige stappen zijn niet uitgevoerd."/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running." nl="De status van de printer is nog onbekend, dus er kan een print lopen."/>
   <translation tag="The printer&apos;s tools changed. Reopen the Tool Map." nl="De tools van de printer zijn gewijzigd. Open de tooltabel opnieuw."/>
@@ -6321,6 +6336,7 @@
   <translation tag="Updates" nl="Updates"/>
   <translation tag="Updates &amp; Data" nl="Updates &amp; data"/>
   <translation tag="Updating Configuration..." nl="Configuratie bijwerken..."/>
+  <translation tag="Updating firmware" nl="Firmware bijwerken"/>
   <translation tag="Updating the main board" nl="Hoofdbord bijwerken"/>
   <translation tag="Updating the system" nl="Systeem bijwerken"/>
   <translation tag="Updating toolhead {}" nl="Printkop {} bijwerken"/>
@@ -6766,6 +6782,7 @@
   <translation tag="just now" nl="zojuist"/>
   <translation tag="knock" nl="klop"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" nl="laatste 60 s · LOS boven, STRAK onder"/>
+  <translation tag="last 60 s · TENSION up, COMPRESSION down" nl="laatste 60 s · SPANNING boven, COMPRESSIE onder"/>
   <translation tag="last 60 s · pressure, target dashed" nl="laatste 60 s · druk, doel gestippeld"/>
   <translation tag="last K {}" nl="laatste K {}"/>
   <translation tag="last measured {}" nl="laatst gemeten {}"/>

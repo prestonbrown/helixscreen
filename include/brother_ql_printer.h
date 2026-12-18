@@ -29,13 +29,13 @@ class BrotherQLPrinter : public ILabelPrinter {
     BrotherQLPrinter(const BrotherQLPrinter&) = delete;
     BrotherQLPrinter& operator=(const BrotherQLPrinter&) = delete;
 
-    // === ILabelPrinter interface ===
+    // ILabelPrinter interface
 
     [[nodiscard]] std::string name() const override;
     void print(const LabelBitmap& bitmap, const LabelSize& size, PrintCallback callback) override;
     [[nodiscard]] std::vector<LabelSize> supported_sizes() const override;
 
-    // === Brother QL-specific API ===
+    // Brother QL-specific API
 
     /// Print a label bitmap to a specific host:port. Connects, sends, disconnects.
     /// Callback fires on UI thread via queue_update().
