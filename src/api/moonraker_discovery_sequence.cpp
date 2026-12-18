@@ -1720,8 +1720,8 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
     // what is in effect, and the nozzle fitted to it (nozzle_diameter,
     // nozzle_volume_type): the fit check prefers those to the config's, which
     // keeps one value whatever is fitted. A firmware that has no such field
-    // answers null or leaves it out. Probes are subscribed below through the sensor managers, whose
-    // fields vary per probe type.
+    // answers null or leaves it out. Probe objects are subscribed further
+    // down by the sensor managers, since each probe type reports its own fields.
     for (const auto& [name, kind] : hw.object_kinds()) {
         const auto fields = kind == helix::hw::ObjectKind::Heater && is_extruder_name(name)
                                 ? helix::hw::extruder_status_fields()

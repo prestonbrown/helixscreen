@@ -3897,8 +3897,8 @@ std::vector<bool> end_unload_list(const snapmaker::PrintPreferences& p,
 
 constexpr std::string_view kEndUnloadPrefix = "snapmaker_end_unload_t";
 
-/// The tool a per-tool action id (@p prefix, then the tool number) names, or
-/// nullopt for an id that is not one.
+/// The tool number at the end of an action id that starts with @p prefix;
+/// nullopt when the id has another prefix or no number.
 std::optional<size_t> tool_from_action_id(std::string_view prefix, const std::string& action_id) {
     if (action_id.rfind(prefix, 0) != 0) {
         return std::nullopt;

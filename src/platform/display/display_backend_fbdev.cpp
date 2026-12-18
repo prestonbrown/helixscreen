@@ -163,7 +163,8 @@ lv_display_t* DisplayBackendFbdev::create_display(int width, int height) {
         return nullptr;
     }
 
-    // Skip FBIOBLANK when splash process owns the framebuffer, if LVGL provides the hook.
+    // A blank while the splash still owns the framebuffer would flash it off. An LVGL
+    // without the skip hook blanks as usual.
     if (splash_active_) {
         if (lv_linux_fbdev_set_skip_unblank != nullptr) {
             lv_linux_fbdev_set_skip_unblank(display_, true);
