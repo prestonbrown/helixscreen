@@ -693,6 +693,23 @@ TEST_CASE("any_element stops at the first element the predicate accepts",
     CHECK_FALSE(helix::json_util::any_element(json(2), stop_at_two));
 }
 
+TEST_CASE("any_member stops at the first member the predicate accepts, in key order",
+          "[json_utils][for_each]") {
+    std::string seen;
+    const auto stop_at_b = [&](const std::string& key, const json&) {
+        seen += key;
+        return key == "b";
+    };
+    CHECK(helix::json_util::any_member(json{{"c", 3}, {"a", 1}, {"b", 2}}, stop_at_b));
+    CHECK(seen == "ab");
+
+    seen.clear();
+    CHECK_FALSE(helix::json_util::any_member(json{{"c", 3}, {"a", 1}}, stop_at_b));
+    CHECK(seen == "ac");
+
+    CHECK_FALSE(helix::json_util::any_member(json::array({"b"}), stop_at_b));
+}
+
 TEST_CASE("for_each_member on a mutable object changes each value in place",
           "[json_utils][for_each]") {
     json obj = {{"a", 1}, {"b", {{"n", 2}}}};

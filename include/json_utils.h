@@ -524,6 +524,11 @@ void for_each_element(const nlohmann::json& j, detail::FunctionRef<void(const nl
 /// out-of-line counterpart of a range-for that returns or breaks at a match.
 bool any_element(const nlohmann::json& j, detail::FunctionRef<bool(const nlohmann::json&)> pred);
 
+/// any_element over the members of an object: @p pred(key, value) in key order
+/// until it returns true. False when none did or @p j is not an object.
+bool any_member(const nlohmann::json& j,
+                detail::FunctionRef<bool(const std::string&, const nlohmann::json&)> pred);
+
 /// for_each_member over a mutable object: @p fn may change each value in place.
 /// Adding or erasing members of @p j inside @p fn is not allowed.
 void for_each_member(nlohmann::json& j,
