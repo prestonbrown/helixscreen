@@ -150,7 +150,7 @@ BayOrder& bay_order(size_t slot) {
     return table[slot];
 }
 
-double elapsed_ms(std::chrono::steady_clock::time_point since) {
+double ms_since(std::chrono::steady_clock::time_point since) {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - since)
         .count();
 }
@@ -160,7 +160,7 @@ void send_and_log(const DaemonEndpoint& endpoint, const std::string& payload,
     const auto start = std::chrono::steady_clock::now();
     const DaemonSendResult result = send(endpoint, payload);
     spdlog::debug("{} daemon slot notice to {}:{}: {} ({:.0f} ms)", kLogTag, endpoint.host,
-                  endpoint.port, to_string(result), elapsed_ms(start));
+                  endpoint.port, to_string(result), ms_since(start));
 }
 
 #if !defined(HELIX_PLATFORM_ESP32)
@@ -194,7 +194,7 @@ class Socket {
 };
 
 /// True when @p fd reported @p events before the deadline.
-bool wait_for(int fd, short events, const Deadline& deadline) {
+bool wait_for_socket(int fd, short events, const Deadline& deadline) {
     while (true) {
         const int left = deadline.remaining_ms();
         if (left == 0) {
@@ -231,7 +231,7 @@ bool send_all(int fd, std::string_view data, const Deadline& deadline) {
         } else if (n < 0 && errno == EINTR) {
             continue;
         } else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
-            if (!wait_for(fd, POLLOUT, deadline)) {
+            if (!wait_for_socket(fd, POLLOUT, deadline)) {
                 return false;
             }
         } else {
@@ -244,7 +244,7 @@ bool send_all(int fd, std::string_view data, const Deadline& deadline) {
 enum class ReadOutcome { Data, Closed, TimedOut, Failed };
 
 ReadOutcome read_some(int fd, std::string& into, const Deadline& deadline) {
-    if (!wait_for(fd, POLLIN, deadline)) {
+    if (!wait_for_socket(fd, POLLIN, deadline)) {
         return ReadOutcome::TimedOut;
     }
     char buf[1024];
