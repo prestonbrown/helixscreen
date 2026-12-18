@@ -21,6 +21,7 @@
 #include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/sample_checks.h"
 #include "../test_helpers/scoped_geometry.h"
+#include "../test_helpers/scoped_toolhead_style.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
@@ -886,29 +887,41 @@ bool routes_descend(const PathPlan& plan, int lanes) {
 
 } // namespace
 
+// Every head shape: the hub's room under the bus ends at the head's top, which each shape puts
+// at its own height.
 TEST_CASE("FilamentPath plan: a short HUB canvas lowers its hub under the lanes' bus",
           "[filament-path][plan][bus]") {
-    auto d = make_data(helix::PathTopology::HUB);
-    load_active(*d, 0, PathSegment::NOZZLE);
-    BaseGeometry g = geometry();
-    g.height = kShortRatioCanvas;
-    const int32_t glyph_top = toolhead_top_y(linear_hub_nozzle_y(*d, g), canvas_head_scale(*d, g));
-    const LinearHubFrame f = compute_linear_hub_frame(*d, g, glyph_top);
-    // Its ratio place (a quarter down) stands over the bus; the hub moves down onto it.
-    pg::MergeLaneIn starts[4];
-    for (int i = 0; i < 4; ++i)
-        starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
-    const int32_t bus_top = (int32_t)std::ceil(hub_bus_top(*d, f, starts, 4));
-    REQUIRE(bus_top > g.y_off + (int32_t)(g.height * 0.25f));
-    CHECK(f.hub_y - f.hub_h / 2 == bus_top);
-    CHECK(hub_bus_fits(*d, f));
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        CHECK(f.hub_bus[i].pts[1].y - f.hub_bus[i].pts[0].y >= hub_bus_min_drop(*d) - 0.5f);
+    helix::test::SampleChecks samples;
+    int styles = 0;
+    for (int style = 0; style <= helix::kLastToolheadStyle; ++style) {
+        const helix::test::ScopedToolheadStyle scoped(static_cast<helix::ToolheadStyle>(style));
+        auto d = make_data(helix::PathTopology::HUB);
+        load_active(*d, 0, PathSegment::NOZZLE);
+        BaseGeometry g = geometry();
+        g.height = kShortRatioCanvas;
+        const int32_t glyph_top =
+            toolhead_top_y(linear_hub_nozzle_y(*d, g), canvas_head_scale(*d, g));
+        const LinearHubFrame f = compute_linear_hub_frame(*d, g, glyph_top);
+        // Its ratio place (a quarter down) stands over the bus; the hub moves down onto it.
+        pg::MergeLaneIn starts[4];
+        for (int i = 0; i < 4; ++i)
+            starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
+        const int32_t bus_top = (int32_t)std::ceil(hub_bus_top(*d, f, starts, 4));
+        SAMPLE_REQUIRE(samples, bus_top > g.y_off + (int32_t)(g.height * 0.25f), style);
+        SAMPLE_CHECK(samples, f.hub_y - f.hub_h / 2 == bus_top, style);
+        SAMPLE_CHECK(samples, hub_bus_fits(*d, f), style);
+        for (int i = 0; i < 4; ++i)
+            SAMPLE_CHECK(samples,
+                         f.hub_bus[i].pts[1].y - f.hub_bus[i].pts[0].y >=
+                             hub_bus_min_drop(*d) - 0.5f,
+                         style);
+        static PathPlan plan;
+        plan_linear_hub(f, *d, g, plan);
+        SAMPLE_CHECK(samples, routes_descend(plan, 4), style);
+        ++styles;
     }
-    static PathPlan plan;
-    plan_linear_hub(f, *d, g, plan);
-    CHECK(routes_descend(plan, 4));
+    REQUIRE(styles == helix::kLastToolheadStyle + 1);
+    samples.done(8 * (size_t)styles);
 }
 
 TEST_CASE("FilamentPath plan: a HUB canvas too short for its bus asks for the height it needs",

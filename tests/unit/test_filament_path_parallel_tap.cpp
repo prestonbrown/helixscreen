@@ -14,6 +14,7 @@
 #include "ui_filament_path_canvas.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/scoped_toolhead_style.h"
 #include "../ui_test_utils.h"
 #include "ams_types.h"
 #include "lvgl/lvgl.h"
@@ -40,23 +41,6 @@ void on_toolhead(int slot, void* user_data) {
 void on_slot(int slot, void* user_data) {
     static_cast<Taps*>(user_data)->slots.push_back(slot);
 }
-
-/// Sets the toolhead style for one case and restores the previous one.
-struct ScopedToolheadStyle {
-    helix::ToolheadStyle previous;
-    explicit ScopedToolheadStyle(helix::ToolheadStyle style)
-        : previous(prepared().get_toolhead_style()) {
-        helix::SettingsManager::instance().set_toolhead_style(style);
-    }
-    // The style lives in a subject; without one, set_toolhead_style() stores nothing.
-    static helix::SettingsManager& prepared() {
-        helix::SettingsManager::instance().init_subjects();
-        return helix::SettingsManager::instance();
-    }
-    ~ScopedToolheadStyle() {
-        helix::SettingsManager::instance().set_toolhead_style(previous);
-    }
-};
 
 struct ParallelTapFixture : public LVGLTestFixture {
     ParallelTapFixture() {
@@ -88,6 +72,8 @@ struct ParallelTapFixture : public LVGLTestFixture {
 };
 
 } // namespace
+
+using helix::test::ScopedToolheadStyle;
 
 TEST_CASE_METHOD(ParallelTapFixture, "PARALLEL canvas: a head tap reaches the toolhead callback",
                  "[filament-path][hit_test][toolhead_tap]") {
