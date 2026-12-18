@@ -11,7 +11,9 @@
  * absent.
  */
 
+#include "ui_nav_manager.h"
 #include "ui_panel_advanced.h"
+#include "ui_spoolman_overlay.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "config.h"
@@ -211,4 +213,31 @@ TEST_CASE_METHOD(NotificationRowFixture,
     // The tile lives on the calibration hub, whose XML names this callback;
     // the Advanced panel registers it.
     CHECK(lv_xml_get_event_cb(nullptr, "on_first_layer_coach_clicked") != nullptr);
+}
+
+TEST_CASE_METHOD(NotificationRowFixture,
+                 "Advanced Spoolman Not configured row opens the Spoolman setup",
+                 "[advanced][spoolman]") {
+    lv_subject_t* has = lv_xml_get_subject(nullptr, "printer_has_spoolman");
+    REQUIRE(has != nullptr);
+    const int before = lv_subject_get_int(has);
+    lv_subject_set_int(has, 0);
+    process_lvgl(10);
+
+    lv_obj_t* row = lv_obj_find_by_name(root, "row_no_spoolman");
+    REQUIRE(row != nullptr);
+    get_global_advanced_panel().setup(root, lv_screen_active());
+    CHECK_FALSE(helix::ui::get_spoolman_overlay().is_visible());
+
+    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
+    process_lvgl(10);
+
+    CHECK(helix::ui::get_spoolman_overlay().is_visible());
+    lv_obj_t* card = lv_obj_find_by_name(lv_screen_active(), "setup_card");
+    REQUIRE(card != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(card));
+
+    NavigationManager::instance().go_back();
+    process_lvgl(10);
+    lv_subject_set_int(has, before);
 }
