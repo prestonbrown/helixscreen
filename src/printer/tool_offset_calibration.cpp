@@ -124,10 +124,10 @@ ProgressSink& progress_sink() {
 
 /// One line of a changer firmware's calibration narration, classified by the
 /// module that owns the dialect.
-using ChangerStep = toolchanger_addon::ZmodCalibrationStep;
+using ChangerStep = toolchanger_addon::ChangerCalibrationStep;
 
 std::optional<ChangerStep> changer_step(const std::string& line) {
-    return toolchanger_addon::parse_zmod_calibration_line(line);
+    return toolchanger_addon::parse_changer_calibration_line(line);
 }
 
 /// A run is in progress from its first tagged line until its completion line.
@@ -158,7 +158,7 @@ constexpr std::chrono::seconds kSummaryWindow{30};
 /// The Results event for a finished summary, or nullopt when the summary does
 /// not hold every head: wrong numbers are worse than none.
 std::optional<ProgressEvent> summary_results(const RunState& run) {
-    const auto offsets = toolchanger_addon::zmod_calibration_offsets(run.stored);
+    const auto offsets = toolchanger_addon::changer_calibration_offsets(run.stored);
     if (!offsets) {
         return std::nullopt;
     }

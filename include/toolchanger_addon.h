@@ -293,9 +293,10 @@ std::optional<ToolReading> parse_zmod_marker(const std::string& line);
 /// `home` and none said HEAD. nullopt for every other console line.
 std::optional<ToolReading> parse_zmod_tinfo_line(const std::string& line, bool& block_ended_out);
 
-/// One step of Z-Mod's Creator 5 extruder calibration (`_T_CALIBRATE_EXTRUDERS`,
-/// run by `CALIBRATE_EXTRUDERS`), as its `[CALIB]` console lines report it.
-struct ZmodCalibrationStep {
+/// One step of a changer firmware's extruder calibration, as its console lines report it.
+/// Z-Mod's Creator 5 calibration (`_T_CALIBRATE_EXTRUDERS`, run by `CALIBRATE_EXTRUDERS`)
+/// and its `[CALIB]` lines are the one dialect read today.
+struct ChangerCalibrationStep {
     enum class Kind {
         Started,  ///< "[CALIB] T1: ...": measuring has begun on this target
         Skipped,  ///< "[CALIB] T1: Skipped (parameter T1=0)": left out by the T<n>=0 flag
@@ -328,10 +329,10 @@ struct ZmodCalibrationStep {
 /// The Russian-language build words Skipped and Complete differently, so those
 /// two key on the parts that are the same in both: the `T<n>=0)` tail, and the
 /// English or Russian completion sentence. nullopt for every other console line.
-std::optional<ZmodCalibrationStep> parse_zmod_calibration_line(const std::string& line);
+std::optional<ChangerCalibrationStep> parse_changer_calibration_line(const std::string& line);
 
 /// One head's offset from Z-Mod's stored summary, relative to T0, in microns.
-struct ZmodHeadOffset {
+struct ChangerHeadOffset {
     int tool = -1;
     int x_um = 0;
     int y_um = 0;
@@ -345,8 +346,8 @@ struct ZmodHeadOffset {
 /// Z on the same footing. T0 first. Nullopt unless every head the summary
 /// carries (T0..T3) is there exactly once: a summary with a garbled or missing
 /// line shows nothing rather than a partial or shifted table.
-std::optional<std::vector<ZmodHeadOffset>>
-zmod_calibration_offsets(const std::vector<ZmodCalibrationStep>& stored);
+std::optional<std::vector<ChangerHeadOffset>>
+changer_calibration_offsets(const std::vector<ChangerCalibrationStep>& stored);
 
 /// What Z-Mod's afclite shim said in one status frame. The object is the
 /// firmware's own AFC compat surface; the fields read here are the ones whose
