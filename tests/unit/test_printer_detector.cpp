@@ -2213,29 +2213,21 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
 // ============================================================================
 
 TEST_CASE_METHOD(PrinterDetectorFixture,
-                 "PrinterDetector: a Q2 that reports no model string is ambiguous, not a Plus 4",
+                 "PrinterDetector: a Q2 that reports no model string is a Q2, not a Plus 4",
                  "[printer][real_world][qidi][q2]") {
-    // Every enclosed QIDI fingerprints the same stock firmware - chamber heater,
-    // M141/M191/CLEAR_NOZZLE, corexy - and nothing in this snapshot names a
-    // model. Five entries therefore land on one score, and which of them is
-    // called the winner comes down to how many heuristics each was written
-    // with. The honest verdict is that we cannot tell.
+    // Nothing in this snapshot names a model, and every enclosed QIDI shares the
+    // stock firmware's chamber heater and macros. Its probe_air names the newer
+    // QIDI generation, which rules out the Plus 4 (prestonbrown/helixscreen#2351).
     auto result = PrinterDetector::detect(qidi_q2_hardware());
+    CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
+            result.runner_up_confidence, result.margin(), result.tied_count);
 
-    REQUIRE(result.detected());
-    CHECK(result.margin() == 0);
-    CHECK(result.tied_count > 1);
+    REQUIRE(result.type_name == "Qidi Q2");
+    REQUIRE(result.margin() >= PrinterDetector::kDetectMinMargin);
 
-    // Nothing is written into the config. A saved printer type short-circuits
-    // every later detection attempt, so a coin flip persisted here is permanent.
-    CHECK_FALSE(PrinterDetector::meets_autosave_threshold(result));
-
-    // And nobody is told their printer is a different model. Naming one of
-    // several equally-matched candidates sends the owner to correct a setting
-    // that was already right (prestonbrown/helixscreen#1431).
-    CHECK(PrinterDetector::classify_type_mismatch("Qidi Q2", result.type_name, result.confidence,
-                                                  {}, result.margin()) ==
-          PrinterDetector::MismatchDecision::Ambiguous);
+    // An owner who saved Q2 is told nothing (prestonbrown/helixscreen#1431).
+    CHECK(PrinterDetector::classify_type_mismatch("Qidi Q2", result, {}) ==
+          PrinterDetector::MismatchDecision::MatchesSavedType);
 }
 
 TEST_CASE_METHOD(PrinterDetectorFixture,
@@ -2245,8 +2237,9 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     // The overload the running app calls. It reads the margin off the result
     // rather than being handed one, so a tie reaches the decision as a tie: a
     // caller that lost the value would otherwise warn on evidence that fits
-    // five models equally (prestonbrown/helixscreen#1431).
-    const auto tied = PrinterDetector::detect(qidi_q2_hardware());
+    // five models equally (prestonbrown/helixscreen#1431). A Q2 on 1.1.1
+    // firmware carries nothing that separates it from the older QIDIs.
+    const auto tied = PrinterDetector::detect(stock_q2_hardware(/*with_m4029=*/false));
     REQUIRE(tied.detected());
     REQUIRE(tied.margin() == 0);
     CHECK(PrinterDetector::classify_type_mismatch("Qidi Max 4", tied, {}) ==
@@ -2487,6 +2480,40 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
         CAPTURE(kinematics, result.type_name, result.confidence, result.runner_up_type_name);
         CHECK(result.type_name.find("k2-improvements") == std::string::npos);
         CHECK(result.runner_up_type_name.find("k2-improvements") == std::string::npos);
+    }
+}
+
+// QIDI's two probe generations name a Q2 or a Plus 4 when nothing else does
+// (prestonbrown/helixscreen#2351): the factory hostname names no model, and the
+// installer sees only the object list. The Q2 probes with probe_air, the Plus 4
+// with qdprobe and smart_effector.
+TEST_CASE("PrinterDetector: a stock Q2 and a stock Plus 4 are each named from their objects",
+          "[printer][qidi][q2][2351]") {
+    const auto detect_capture = [](const char* name) {
+        const auto cap = helix::test::load_printer_capture(name);
+        helix::PrinterDiscovery discovery;
+        discovery.parse_objects(cap.at("printer_objects"));
+        discovery.set_hostname(cap.at("hostname").get<std::string>());
+        if (cap.contains("kinematics")) {
+            discovery.set_kinematics(cap.at("kinematics").get<std::string>());
+        }
+        return PrinterDetector::auto_detect(discovery);
+    };
+
+    SECTION("the Q2 on its factory hostname") {
+        const auto result = detect_capture("qidi_q2_fleet");
+        CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
+                result.runner_up_confidence, result.margin(), result.tied_count);
+        REQUIRE(result.type_name == "Qidi Q2");
+        REQUIRE(result.margin() >= PrinterDetector::kDetectMinMargin);
+    }
+
+    SECTION("the Plus 4 from QIDI's own config") {
+        const auto result = detect_capture("qidi_plus_4_stock");
+        CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
+                result.runner_up_confidence, result.margin(), result.tied_count);
+        REQUIRE(result.type_name == "Qidi Plus 4");
+        REQUIRE(result.margin() >= PrinterDetector::kDetectMinMargin);
     }
 }
 

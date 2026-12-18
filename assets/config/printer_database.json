@@ -4333,6 +4333,13 @@
           "reason": "Hostname contains 'plus-4'"
         },
         {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "probe_air",
+          "confidence": 0,
+          "reason": "Exclude the newer QIDI generation (Q2, Max 4, Plus 5): their probe_air probe; the Plus 4 probes with qdprobe and smart_effector"
+        },
+        {
           "type": "mcu_match",
           "field": "mcu",
           "pattern": "STM32F402",
@@ -4818,6 +4825,13 @@
           "pattern": "q2",
           "confidence": 90,
           "reason": "Hostname contains 'q2'"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "smart_effector",
+          "confidence": 0,
+          "reason": "Exclude the older QIDI generation (Plus 4, Q1 Pro): their smart_effector probe; the Q2 probes with probe_air"
         },
         {
           "type": "macro_match",
@@ -6057,6 +6071,13 @@
       "note": "Distinct SKU from the plain Sovol SV06 but shares the i3 Cartesian platform and 220x220x250 build volume. The load-cell fingerprint is smart_effector + hx711 + lis2dw: mainline 'smart_effector' is the reliable signal, while 'hx711' is a Sovol fork extra whose object-list enumeration is unconfirmed. ACE vs Plus-ACE is distinguished only by build volume (<=240 vs >=280). Hosts without an 'ace' token may still resolve to 'Sovol SV06' if the load-cell objects are absent.",
       "heuristics": [
         {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "qdprobe",
+          "confidence": 0,
+          "reason": "Exclude QIDI (Plus 4, Q1 Pro): their qdprobe; the SV06 ACE probes with smart_effector on an hx711 load cell, with no qdprobe"
+        },
+        {
           "type": "kinematics_match",
           "field": "kinematics",
           "pattern": "cartesian",
@@ -6187,6 +6208,13 @@
       },
       "note": "Distinct SKU from the plain Sovol SV06 Plus but shares its 300x300x350 Cartesian platform. The load-cell fingerprint is smart_effector + hx711 + lis2dw: mainline 'smart_effector' is the reliable signal, while 'hx711' is a Sovol fork extra whose object-list enumeration is unconfirmed. ACE vs Plus-ACE is distinguished only by build volume (<=240 vs >=280). Hosts without an 'ace' token may still resolve to 'Sovol SV06 Plus' if the load-cell objects are absent.",
       "heuristics": [
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "qdprobe",
+          "confidence": 0,
+          "reason": "Exclude QIDI (Plus 4, Q1 Pro): their qdprobe; the SV06 ACE probes with smart_effector on an hx711 load cell, with no qdprobe"
+        },
         {
           "type": "kinematics_match",
           "field": "kinematics",
