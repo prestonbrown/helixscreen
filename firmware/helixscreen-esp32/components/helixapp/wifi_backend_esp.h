@@ -41,6 +41,10 @@ void wifi_backend_esp_allow_hardware_bringup();
 // flow rolls back.
 void wifi_backend_esp_clear_stored_credentials();
 
+// A portal join that failed: erases the stored credentials (above) and makes the live station
+// stop retrying the network, so the SoftAP stays on one channel while the user tries again.
+void wifi_backend_esp_abandon_join();
+
 // Reads the persisted "wifi" NVS creds without bringing anything up, for the asset recovery
 // screen, which joins the network before the app (and its WiFiManager) can start. False when
 // no SSID is stored. NVS must already be initialized.

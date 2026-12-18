@@ -84,9 +84,53 @@ inline std::string host_prefill(const std::string& saved_host) {
     return is_loopback_host(saved_host) ? std::string() : saved_host;
 }
 
-inline std::string render_form_page(const std::vector<Network>& scanned,
-                                    const std::string& error_msg, const std::string& saved_host,
-                                    int port) {
+/// Where the join the page started stands. Idle: none started since the portal opened.
+enum class JoinPhase { Idle, Pending, Connected, Failed };
+
+/// Why a join failed, as far as the radio can tell.
+enum class JoinFailure { BadCredentials, NetworkNotFound, Other };
+
+/// A join that is still pending after this long failed: the WiFi manager's own watchdog is 45 s,
+/// so this only catches a join whose result never arrived.
+constexpr int kJoinGiveUpMs = 60000;
+
+inline bool join_gave_up(JoinPhase phase, int pending_ms) {
+    return phase == JoinPhase::Pending && pending_ms >= kJoinGiveUpMs;
+}
+
+/// What the page says about a failed join. A timeout and a handshake failure read the same: on a
+/// network that answers, both mean the name or password is wrong.
+inline const char* failure_message(JoinFailure why) {
+    return why == JoinFailure::NetworkNotFound ? "Could not find that network. Check the name."
+                                               : "Could not connect. Check the name and password.";
+}
+
+inline std::string json_string(const std::string& s) {
+    std::string out = "\"";
+    for (char c : s) {
+        if (c == '"' || c == '\\') {
+            out += '\\';
+            out += c;
+        } else if (static_cast<unsigned char>(c) < 0x20) {
+            out += ' ';
+        } else {
+            out += c;
+        }
+    }
+    return out + "\"";
+}
+
+/// The body of GET /state and of a refused /save: {"state":..., "error":...}.
+inline std::string state_json(JoinPhase phase, const std::string& error = "") {
+    const char* name = phase == JoinPhase::Pending     ? "pending"
+                       : phase == JoinPhase::Connected ? "connected"
+                       : phase == JoinPhase::Failed    ? "failed"
+                                                       : "idle";
+    return std::string("{\"state\":\"") + name + "\",\"error\":" + json_string(error) + "}";
+}
+
+inline std::string render_form_page(const std::string& ap_ssid, const std::vector<Network>& scanned,
+                                    const std::string& saved_host, int port) {
     std::string rows;
     const auto nets = tidy_scan(scanned);
     for (const auto& n : nets) {
@@ -97,8 +141,6 @@ inline std::string render_form_page(const std::vector<Network>& scanned,
     }
     const std::string wmsg =
         nets.empty() ? "No networks found. Type the name below." : "Tap your network:";
-    const std::string err =
-        error_msg.empty() ? "" : "<p class=\"msg err\">" + html_escape(error_msg) + "</p>";
 
     std::string html;
     html +=
@@ -138,9 +180,10 @@ inline std::string render_form_page(const std::vector<Network>& scanned,
         ".pick small{color:var(--muted);font-size:.85em;white-space:nowrap}"
         ".pick.sel{border-color:var(--accent);background:var(--sel)}"
         ".list{max-height:320px;overflow:auto}"
-        "</style></head><body><main class=wrap><h1>Set up your display</h1>" +
-        err +
-        "<form method=\"POST\" action=\"/save\">"
+        "</style></head><body><main class=wrap data-ap=\"" +
+        html_escape(ap_ssid) +
+        "\"><h1>Set up your display</h1>"
+        "<form id=f method=\"POST\" action=\"/save\">"
         "<section class=card><h2>WiFi</h2>"
         "<p class=lead>Pick the network your printer is on.</p>"
         "<div id=wmsg class=msg>" +
@@ -164,7 +207,7 @@ inline std::string render_form_page(const std::vector<Network>& scanned,
         "\"></div></div></section>"
         "<input type=hidden id=tz name=tz><input type=hidden id=tz_jan name=tz_jan>"
         "<input type=hidden id=tz_jul name=tz_jul>"
-        "<button type=submit>Connect</button></form></main>"
+        "<div id=cmsg class=msg></div><button type=submit id=go>Connect</button></form></main>"
         // Tapping a network fills the name and moves to the password. The board has no
         // timezone of its own; the phone's sets it, as offsets in minutes east of UTC.
         "<script>var d=document;"
@@ -175,6 +218,26 @@ inline std::string render_form_page(const std::vector<Network>& scanned,
         "d.getElementById('password').focus();};"
         "d.getElementById('showpw').onclick=function(){"
         "d.getElementById('password').type=this.checked?'text':'password';};"
+        // Submit by fetch: the page says "Connecting..." at once and polls /state, because
+        // the join moves the SoftAP's channel and can drop the phone for a few seconds.
+        "var m=d.getElementById('cmsg'),go=d.getElementById('go'),f=d.getElementById('f');"
+        "function say(t,bad){m.textContent=t;m.className='msg'+(bad?' err':'')}"
+        "function fail(t){say(t,1);go.disabled=false}"
+        "function poll(n,lost){fetch('/state').then(function(r){return r.json()})"
+        ".then(function(s){if(s.state=='connected'){say('Connected. The panel is on your "
+        "network now. Reconnect your phone to your WiFi.');return}"
+        "if(s.state=='failed'||s.state=='idle'){fail(s.error||'The panel did not get that. "
+        "Try again.');return}setTimeout(function(){poll(n+1,0)},1000)})"
+        ".catch(function(){if(lost>=15){fail('Lost the panel. Rejoin '+"
+        "d.querySelector('main').getAttribute('data-ap')+' and reload.');return}"
+        "setTimeout(function(){poll(n+1,lost+1)},2000)})}"
+        "f.onsubmit=function(e){e.preventDefault();go.disabled=true;say('Connecting...');"
+        "fetch('/save',{method:'POST',headers:{'Content-Type':"
+        "'application/x-www-form-urlencoded','X-Portal':'1'},"
+        "body:new URLSearchParams(new FormData(f)).toString()})"
+        ".then(function(r){return r.json()}).then(function(s){"
+        "if(s.state=='failed'){fail(s.error)}else poll(0,0)})"
+        ".catch(function(){poll(0,0)})};"
         "try{var y=new Date().getFullYear();"
         "d.getElementById('tz_jan').value=-new Date(y,0,1).getTimezoneOffset();"
         "d.getElementById('tz_jul').value=-new Date(y,6,1).getTimezoneOffset();"

@@ -109,8 +109,11 @@ constexpr int kDnsRecvTimeoutMs = 250; // bounds how often the poll loop re-chec
 // (backoff floor) + 15s (retry attempt) = 32s worst case for the common
 // slow-but-successful case; 40s leaves comfortable margin so in-window
 // resolution is the normal case, not the exception (review MEDIUM-1).
-constexpr int kSaveJoinTimeoutMs = 40000;
-constexpr int kSavePollMs = 200;
+// After a join succeeds the portal stays up this long so the phone's next /state poll can
+// say so; the SoftAP going away first would read as a lost panel. It leaves once the page has
+// been told (kToldLingerMs later) or at the cap.
+constexpr uint64_t kConnectedShowCapUs = 8ULL * 1'000'000;
+constexpr uint64_t kToldLingerUs = 1'500'000;
 
 // How often an unused portal asks whether to give up (setup_hint_policy.h#on_portal_cap).
 // With a saved network (one Settings > Network stored while the portal was up, but that
@@ -134,11 +137,15 @@ std::atomic<bool> s_dismiss_requested{false};
 std::atomic<bool> s_portal_running{false};
 std::atomic<bool> s_join_succeeded{false};
 
-enum class JoinState { PENDING, CONNECTED, FAILED };
-std::atomic<JoinState> s_connect_state{JoinState::PENDING};
-// Written once by the WiFiManager::connect() completion callback BEFORE
-// s_connect_state flips off PENDING, read only by the /save handler AFTER it
-// observes that flip — the atomic provides the happens-before edge, so this
+using helix::esp::portal_page::JoinPhase;
+std::atomic<JoinPhase> s_connect_state{JoinPhase::Idle};
+// When the page was told the join succeeded (esp_timer us; 0 = not yet).
+std::atomic<uint64_t> s_connected_told_us{0};
+// When the current join started (esp_timer us).
+std::atomic<uint64_t> s_join_started_us{0};
+// Written once, BEFORE s_connect_state flips to Failed (by the WiFiManager::connect()
+// completion callback or the portal loop's give-up), read only by the /state handler AFTER
+// it observes that flip — the atomic provides the happens-before edge, so this
 // plain std::string has no concurrent-access race despite crossing threads.
 std::string s_connect_error;
 
@@ -329,12 +336,6 @@ scan_networks_bounded(std::shared_ptr<helix::WiFiManager> wifi) {
 // a literal in the HTML template).
 // ---------------------------------------------------------------------------
 
-constexpr const char kSuccessPage[] =
-    "<!doctype html><html><head><meta charset=\"utf-8\"><title>Connected</title></head>"
-    "<body style=\"font-family:sans-serif;text-align:center;margin-top:80px\">"
-    "<h1>Connected!</h1><p>HelixScreen is joining your network. You can close this page.</p>"
-    "</body></html>";
-
 std::string current_moonraker_host() {
     helix::Config* config = helix::Config::get_instance();
     return config->get<std::string>(config->df() + "moonraker_host", "");
@@ -373,10 +374,27 @@ esp_err_t root_get_handler(httpd_req_t* req) {
     // (/generate_204, /hotspot-detect.html, /ncsi.txt, ...) registered below
     // via the "/*" wildcard — every unmatched GET opens straight to the form.
     std::string page = helix::esp::portal_page::render_form_page(
-        s_scan_results, "", current_moonraker_host(), current_moonraker_port());
+        s_ap_ssid, s_scan_results, current_moonraker_host(), current_moonraker_port());
     httpd_resp_set_type(req, "text/html");
     httpd_resp_send(req, page.c_str(), static_cast<ssize_t>(page.size()));
     return ESP_OK;
+}
+
+void send_json(httpd_req_t* req, const std::string& body) {
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    httpd_resp_send(req, body.c_str(), static_cast<ssize_t>(body.size()));
+}
+
+// A join that did not come up. connect_network() persisted these credentials before the result
+// was known, and the station keeps retrying them in memory; left alone, the next boot retries a
+// known-bad password forever with no portal. The "wifi" namespace was empty before this portal
+// session wrote it, so erasing it rolls back this session's own unverified write. The radio goes
+// idle so the SoftAP stays on one channel while the user tries again.
+void fail_join(helix::esp::portal_page::JoinFailure why) {
+    helix::wifi_backend_esp_abandon_join();
+    s_connect_error = helix::esp::portal_page::failure_message(why);
+    s_connect_state.store(JoinPhase::Failed);
 }
 
 esp_err_t save_post_handler(httpd_req_t* req) {
@@ -399,11 +417,9 @@ esp_err_t save_post_handler(httpd_req_t* req) {
     }
     std::string body(buf.data(), received);
 
-    auto respond_with_error = [&](const std::string& err, const std::string& host_prefill) {
-        std::string page = helix::esp::portal_page::render_form_page(
-            s_scan_results, err, host_prefill, current_moonraker_port());
-        httpd_resp_set_type(req, "text/html");
-        httpd_resp_send(req, page.c_str(), static_cast<ssize_t>(page.size()));
+    // Every answer is JSON for the page's fetch; /state carries the join's progress.
+    auto respond_with_error = [&](const std::string& err, const std::string&) {
+        send_json(req, helix::esp::portal_page::state_json(JoinPhase::Failed, err));
     };
 
     // The form always sends all four fields, empty or not. One that is missing or refused (too
@@ -453,55 +469,41 @@ esp_err_t save_post_handler(httpd_req_t* req) {
     spdlog::info("[provisioning] portal: attempting join to '{}' (password {})",
                  helix::redact::ssid(ssid), password.empty() ? "none" : "provided");
 
-    s_connect_state.store(JoinState::PENDING);
+    if (s_connect_state.load() == JoinPhase::Pending) {
+        respond_with_error("Still connecting. Wait a moment.", "");
+        return ESP_OK;
+    }
+    s_connected_told_us.store(0);
+    s_join_started_us.store(static_cast<uint64_t>(esp_timer_get_time()));
+    s_connect_state.store(JoinPhase::Pending);
     auto wifi = helix::get_wifi_manager();
     // We are on an esp_http_server task; connect() deletes the auth-fail grace
     // lv_timer (wifi_manager.cpp cancel_auth_fail_grace), so it has to run on
-    // the LVGL thread. The poll below is unchanged — s_connect_state is already
-    // PENDING, so a not-yet-drained hop just reads as "still connecting".
+    // the LVGL thread. The answer below does not wait for it: the join moves the
+    // SoftAP's channel and can drop the phone, so the page polls /state instead.
     helix::ui::queue_update("provisioning::connect", [wifi, ssid, password]() {
-        wifi->connect(ssid, password, [](bool success, const std::string& error, WiFiResult) {
-            s_connect_error = error;
-            s_connect_state.store(success ? JoinState::CONNECTED : JoinState::FAILED);
+        wifi->connect(ssid, password, [](bool success, const std::string&, WiFiResult result) {
+            if (success) {
+                s_join_succeeded.store(true);
+                s_connect_state.store(JoinPhase::Connected);
+                return;
+            }
+            fail_join(result == WiFiResult::NETWORK_NOT_FOUND
+                          ? helix::esp::portal_page::JoinFailure::NetworkNotFound
+                          : helix::esp::portal_page::JoinFailure::BadCredentials);
         });
     });
+    send_json(req, helix::esp::portal_page::state_json(JoinPhase::Pending));
+    return ESP_OK;
+}
 
-    int waited = 0;
-    while (waited < kSaveJoinTimeoutMs && s_connect_state.load() == JoinState::PENDING) {
-        vTaskDelay(pdMS_TO_TICKS(kSavePollMs));
-        waited += kSavePollMs;
+esp_err_t state_get_handler(httpd_req_t* req) {
+    const JoinPhase phase = s_connect_state.load();
+    if (phase == JoinPhase::Connected) {
+        s_connected_told_us.store(static_cast<uint64_t>(esp_timer_get_time()));
     }
-
-    JoinState result = s_connect_state.load();
-    if (result == JoinState::CONNECTED) {
-        s_join_succeeded.store(true); // unblocks provisioning_run_portal()'s poll loop -> teardown
-        httpd_resp_set_type(req, "text/html");
-        httpd_resp_send(req, kSuccessPage, HTTPD_RESP_USE_STRLEN);
-    } else {
-        std::string reason;
-        if (result == JoinState::FAILED) {
-            reason = s_connect_error;
-            // Self-healing rollback (review item 2): connect_network() already
-            // persisted these creds to NVS before the assoc result was known
-            // (Task 13's design — the NVS write is unconditional, the join
-            // attempt follows). A DEFINITIVE failure (wrong password, etc.)
-            // here means bad creds are now sitting in NVS; left alone, the
-            // next reboot sees a stored SSID and never re-triggers the portal,
-            // silently retrying a known-bad password forever in the
-            // background. The "wifi" namespace was empty before this portal
-            // session wrote it, so erasing it is rolling back this session's
-            // own unverified write, not destroying prior user data. A bare
-            // timeout (PENDING, not FAILED) is NOT rolled back — the backend
-            // may still resolve it on a later background retry, which the
-            // outer teardown loop's wifi->is_connected() check already
-            // catches correctly.
-            helix::wifi_backend_esp_clear_stored_credentials();
-        } else {
-            reason = "Timed out waiting for a connection.";
-        }
-        respond_with_error("Could not join \"" + ssid + "\": " + reason,
-                           host.empty() ? current_moonraker_host() : host);
-    }
+    send_json(req, helix::esp::portal_page::state_json(
+                       phase, phase == JoinPhase::Failed ? s_connect_error : std::string()));
     return ESP_OK;
 }
 
@@ -524,11 +526,16 @@ bool start_httpd() {
     save_uri.uri = "/save";
     save_uri.method = HTTP_POST;
     save_uri.handler = save_post_handler;
+    httpd_uri_t state_uri{};
+    state_uri.uri = "/state";
+    state_uri.method = HTTP_GET;
+    state_uri.handler = state_get_handler;
     httpd_uri_t root_uri{};
     root_uri.uri = "/*";
     root_uri.method = HTTP_GET;
     root_uri.handler = root_get_handler;
     httpd_register_uri_handler(s_httpd, &save_uri);
+    httpd_register_uri_handler(s_httpd, &state_uri);
     httpd_register_uri_handler(s_httpd, &root_uri);
     return true;
 }
@@ -551,6 +558,8 @@ bool provisioning_needed() {
 bool provisioning_run_portal() {
     s_dismiss_requested.store(false);
     s_join_succeeded.store(false);
+    s_connect_state.store(JoinPhase::Idle);
+    s_connected_told_us.store(0);
     s_portal_running.store(false);
     s_ap_ssid = helix::esp::portal::ap_ssid();
 
@@ -641,8 +650,31 @@ bool provisioning_run_portal() {
     // that most needs the full window.
     uint64_t portal_deadline_us = static_cast<uint64_t>(esp_timer_get_time()) + kPortalMaxUs;
     bool portal_expired = false;
-    while (!s_dismiss_requested.load() && !s_join_succeeded.load() && !wifi->is_connected()) {
-        if (static_cast<uint64_t>(esp_timer_get_time()) >= portal_deadline_us) {
+    uint64_t joined_seen_us = 0;
+    while (!s_dismiss_requested.load()) {
+        const uint64_t now_us = static_cast<uint64_t>(esp_timer_get_time());
+        if (s_join_succeeded.load() || wifi->is_connected()) {
+            // A join the page started stays up until the page has heard it worked; any other
+            // join (Settings > Network) ends the portal at once.
+            if (s_connect_state.load() != JoinPhase::Connected) {
+                break;
+            }
+            if (joined_seen_us == 0) {
+                joined_seen_us = now_us;
+            }
+            const uint64_t told_us = s_connected_told_us.load();
+            if ((told_us != 0 && now_us - told_us >= kToldLingerUs) ||
+                now_us - joined_seen_us >= kConnectedShowCapUs) {
+                break;
+            }
+        }
+        if (helix::esp::portal_page::join_gave_up(
+                s_connect_state.load(),
+                static_cast<int>((now_us - s_join_started_us.load()) / 1000))) {
+            ESP_LOGW(TAG, "portal: join result never arrived — giving up on it");
+            fail_join(helix::esp::portal_page::JoinFailure::Other);
+        }
+        if (now_us >= portal_deadline_us) {
             if (helix::esp::on_portal_cap(read_stored_ssid_present()) ==
                 helix::esp::PortalCapAction::Close) {
                 portal_expired = true;

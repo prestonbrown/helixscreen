@@ -518,6 +518,23 @@ class WifiBackendEsp : public WifiBackend {
         return false; // S3 radio is 2.4GHz-only
     }
 
+    // Forgets the network the station is trying: the in-memory config, the retry timer and
+    // the association itself, so nothing keeps retrying it behind a portal that is still up.
+    void abandon_join() {
+        {
+            std::lock_guard<std::mutex> lock(cfg_mutex_);
+            current_ssid_.clear();
+            current_psk_.clear();
+            pinned_bssid_.reset();
+        }
+        explicit_connect_pending_.store(false);
+        cancel_assoc_timeout();
+        if (retry_timer_) {
+            esp_timer_stop(retry_timer_);
+        }
+        esp_wifi_disconnect();
+    }
+
   private:
     std::atomic<bool> running_{false};
     std::mutex start_mutex_;
@@ -1245,6 +1262,13 @@ class WifiBackendEsp : public WifiBackend {
 } // namespace
 
 namespace helix {
+
+void wifi_backend_esp_abandon_join() {
+    wifi_backend_esp_clear_stored_credentials();
+    if (WifiBackendEsp* backend = s_steering_backend.load()) {
+        backend->abandon_join();
+    }
+}
 
 std::unique_ptr<WifiBackend> create_platform_wifi_backend(bool silent) {
     auto backend = std::make_unique<WifiBackendEsp>();
