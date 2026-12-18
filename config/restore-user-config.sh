@@ -49,29 +49,22 @@ zmod_user_config_dir() {
     printf '%s' "$HELIX_ZMOD_USER_CONFIG_DIR"
 }
 
-# Locate printer_data/config/helixscreen/.
-#
-# The installer records the directory it resolved (HELIX_PD_HELIX_DIR, from the
-# init script or the systemd unit), and that record is the answer. The scan
-# below only serves an install that predates the record; it lists the roots
-# the installer can resolve a Klipper home to, most specific first. /root is
-# last because the K2 and AD5M roots (/mnt/UDISK, /usr/data) sit beside a
-# /root that is not where their config lives.
-# Echoes the path, or nothing when none is found.
-discover_pd_helix() {
-    local user_home="" candidate
-
-    if [ -n "${HELIX_PD_HELIX_DIR:-}" ] && [ -d "$HELIX_PD_HELIX_DIR" ]; then
-        printf '%s' "$HELIX_PD_HELIX_DIR"
+# The roots the installer can resolve a Klipper home to, most specific first.
+# /root is last because the K2 and AD5M roots (/mnt/UDISK, /usr/data) sit beside
+# a /root that is not where their config lives. HELIX_PD_HELIX_CANDIDATES
+# replaces the list for the test suite only.
+pd_helix_candidates() {
+    local user_home=""
+    if [ -n "${HELIX_PD_HELIX_CANDIDATES:-}" ]; then
+        # shellcheck disable=SC2086  # a space-separated list of paths
+        printf '%s\n' $HELIX_PD_HELIX_CANDIDATES
         return 0
     fi
-
     if [ -n "$USER_VAL" ] && [ "$USER_VAL" != "root" ]; then
         user_home=$(eval echo "~${USER_VAL}" 2>/dev/null || echo "")
     fi
-
-    for candidate in \
-        "${user_home}/printer_data/config/helixscreen" \
+    [ -n "$user_home" ] && printf '%s\n' "${user_home}/printer_data/config/helixscreen"
+    printf '%s\n' \
         /home/pi/printer_data/config/helixscreen \
         /home/biqu/printer_data/config/helixscreen \
         /home/mks/printer_data/config/helixscreen \
@@ -80,14 +73,74 @@ discover_pd_helix() {
         /usr/data/printer_data/config/helixscreen \
         /mnt/UDISK/printer_data/config/helixscreen \
         /etc/klipper/config/helixscreen \
-        /root/printer_data/config/helixscreen; do
-        [ -z "$candidate" ] && continue
-        if [ -d "$candidate" ]; then
+        /root/printer_data/config/helixscreen
+}
+
+# True when a file in the install's config/ is a symlink into DIR.
+install_config_links_into() {
+    local dir="$1" f target
+    for f in "${IDIR}/config"/* "${IDIR}/config"/.[!.]*; do
+        [ -L "$f" ] || continue
+        target=$(readlink "$f" 2>/dev/null) || continue
+        case "$target" in
+            "${dir}"/*) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+# True when the install's config/ holds a settings.json the app wrote: a real
+# file newer than the release it shipped in. One a release zip just laid down is
+# no newer than release_info.json. Without release_info.json its age says
+# nothing, and a real settings.json is taken as the app's.
+install_config_has_own_settings() {
+    local settings="${IDIR}/config/settings.json"
+    [ -f "$settings" ] && [ ! -L "$settings" ] || return 1
+    [ -f "${IDIR}/release_info.json" ] || return 0
+    [ -n "$(find "$settings" -newer "${IDIR}/release_info.json" 2>/dev/null)" ]
+}
+
+# Locate this install's printer_data/config/helixscreen/.
+#
+# The installer records the directory it resolved (HELIX_PD_HELIX_DIR, from the
+# init script or the systemd unit), and only that directory is used: a missing
+# one is not replaced by another install's. Without a record (an install older
+# than the record, or one a firmware image set up), a scanned directory is
+# adopted when the install's config/ already links into it, or when config/
+# holds only a release's defaults, as a Moonraker update leaves it. An install
+# running on its own settings.json keeps it. Each decision is logged to stderr.
+# Echoes the path, or nothing.
+discover_pd_helix() {
+    local candidate first=""
+
+    if [ -n "${HELIX_PD_HELIX_DIR:-}" ]; then
+        if [ -d "$HELIX_PD_HELIX_DIR" ]; then
+            printf '%s' "$HELIX_PD_HELIX_DIR"
+        else
+            restore_log "the recorded $HELIX_PD_HELIX_DIR does not exist; config left as it is" >&2
+        fi
+        return 0
+    fi
+
+    while IFS= read -r candidate; do
+        [ -n "$candidate" ] && [ -d "$candidate" ] || continue
+        if install_config_links_into "$candidate"; then
+            restore_log "no recorded config dir; using $candidate, which config/ already links into" >&2
             printf '%s' "$candidate"
             return 0
         fi
-    done
-    return 0
+        [ -n "$first" ] || first="$candidate"
+    done <<CANDIDATES
+$(pd_helix_candidates)
+CANDIDATES
+
+    [ -n "$first" ] || return 0
+    if install_config_has_own_settings; then
+        restore_log "no recorded config dir; config/ has its own settings.json, so $first is not adopted" >&2
+        return 0
+    fi
+    restore_log "no recorded config dir; config/ holds only release defaults, so using $first" >&2
+    printf '%s' "$first"
 }
 
 # Copy every entry under SRC missing from DST, never overwriting. Sorted so a
