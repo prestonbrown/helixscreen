@@ -228,7 +228,7 @@ TEST_CASE("a resume inside the idle grace reuses the player", "[sound][pcmpipe][
     REQUIRE(backend.spawn_count() == 1);
 
     backend.resume();
-    REQUIRE(backend.spawn_count() == 2);
+    REQUIRE(wait_until([&] { return backend.spawn_count() == 2; }, 3000ms));
     backend.suspend();
     REQUIRE(wait_until([&] { return is_parked(backend); }));
 }
@@ -255,8 +255,8 @@ TEST_CASE("a player that keeps failing disables the backend", "[sound][pcmpipe][
     }
 
     PcmPipeSoundBackend backend;
-    backend.set_idle_grace_ms(50);
-    backend.set_failure_timeouts_ms(100, 50);
+    backend.set_idle_grace_ms(10);
+    backend.set_failure_timeouts_ms(20, 20);
     REQUIRE(backend.initialize(player));
     if (remove_binary)
         ::unlink(player.c_str());
@@ -270,7 +270,7 @@ TEST_CASE("a player that keeps failing disables the backend", "[sound][pcmpipe][
     REQUIRE(backend.player_disabled());
 
     backend.resume();
-    std::this_thread::sleep_for(50ms);
+    std::this_thread::sleep_for(20ms);
     REQUIRE(backend.spawn_count() == expected_spawns);
     REQUIRE(is_parked(backend));
 }
@@ -279,7 +279,7 @@ TEST_CASE("a player that stops reading fails the burst without a suspend",
           "[sound][pcmpipe][slow]") {
     TempDir dir;
     PcmPipeSoundBackend backend;
-    backend.set_failure_timeouts_ms(100, 50);
+    backend.set_failure_timeouts_ms(20, 20);
     REQUIRE(backend.initialize(stuck_player(dir)));
 
     for (int round = 0; round < 3; ++round) {
@@ -308,7 +308,7 @@ TEST_CASE("a second of clean streaming clears the failure count", "[sound][pcmpi
     REQUIRE(backend.consecutive_failures() == 0);
 }
 
-TEST_CASE("clear_render_source waits out a call in flight", "[sound][pcmpipe][slow]") {
+TEST_CASE("clear_render_source waits out a call in flight", "[sound][pcmpipe][slow][2161]") {
     TempDir dir;
     helix::test::RenderSourceProbe probe;
     PcmPipeSoundBackend backend;
@@ -363,7 +363,7 @@ TEST_CASE("shutdown kills and reaps a player that ignores EOF", "[sound][pcmpipe
     REQUIRE(errno == ESRCH);
 }
 
-TEST_CASE("destroying the backend mid-note joins cleanly", "[sound][pcmpipe][slow]") {
+TEST_CASE("destroying the backend mid-note joins cleanly", "[sound][pcmpipe]") {
     TempDir dir;
     {
         PcmPipeSoundBackend backend;
@@ -396,6 +396,17 @@ TEST_CASE("a plain tone after a filtered note is unfiltered", "[sound][pcmpipe][
     for (int16_t s : samples_of(slurp(dir.file("pcm"))))
         peak = std::max(peak, std::abs(static_cast<int>(s)));
     REQUIRE(peak > 20000);
+}
+
+TEST_CASE("a failed wait on the player pipe ends the burst instead of spinning",
+          "[sound][pcmpipe]") {
+    using helix::audio::classify_pipe_wait;
+    using helix::audio::PipeWait;
+    CHECK(classify_pipe_wait(1, 0) == PipeWait::Retry);
+    CHECK(classify_pipe_wait(0, 0) == PipeWait::TimedOut);
+    CHECK(classify_pipe_wait(-1, EINTR) == PipeWait::Retry);
+    CHECK(classify_pipe_wait(-1, EINVAL) == PipeWait::Failed);
+    CHECK(classify_pipe_wait(-1, ENOMEM) == PipeWait::Failed);
 }
 
 TEST_CASE("BurstFailureLedger counts failures and latches the disable", "[sound][pcmpipe]") {

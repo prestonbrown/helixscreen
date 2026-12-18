@@ -5,6 +5,7 @@
 #include "voice_mixer.h"
 
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
@@ -23,6 +24,22 @@ enum class BurstEnd {
     WriteFailed, ///< the pipe broke or the player stopped reading
     BadExit,     ///< the stream was clean but the player exited nonzero or was killed
 };
+
+/// What the writer does after waiting on a full pipe.
+enum class PipeWait {
+    Retry,    ///< writable, or interrupted by a signal: write again
+    TimedOut, ///< nothing drained in the slice: count it toward the stall limit
+    Failed,   ///< poll() itself failed: the burst cannot go on
+};
+
+/// Classifies poll()'s return value @p rc, with @p err its errno when rc < 0.
+[[nodiscard]] constexpr PipeWait classify_pipe_wait(int rc, int err) {
+    if (rc > 0)
+        return PipeWait::Retry;
+    if (rc == 0)
+        return PipeWait::TimedOut;
+    return err == EINTR ? PipeWait::Retry : PipeWait::Failed;
+}
 
 /// The rule for when repeated player failures turn the backend off. Pure
 /// bookkeeping with no threads, so the policy is testable on its own.
