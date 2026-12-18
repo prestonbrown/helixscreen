@@ -22,11 +22,15 @@ extern "C" {
 /// a supply that sags (#2356).
 #define RECOVERY_BACKLIGHT_PERCENT 40
 
-/// Brings up the panel, with a blank screen, and the backlight at RECOVERY_BACKLIGHT_PERCENT.
+/// Brings up the panel, with a blank screen, dark until recovery_display_reveal() lights it at
+/// RECOVERY_BACKLIGHT_PERCENT.
 void recovery_display_init(void);
 
 /// Sets the backlight, 0-100.
 void recovery_display_backlight(uint8_t percent);
+/// Lights the panel once the canvas drawn so far has been scanned out. Call after the first
+/// screen is drawn; later calls do nothing.
+void recovery_display_reveal(void);
 
 /// Blanks rows [y, y + h).
 void recovery_display_clear_rows(int y, int h);

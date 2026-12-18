@@ -4,6 +4,8 @@
 #include "board_display.h"
 #include "esp_attr.h"
 #include "esp_lcd_panel_rgb.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "ktouch.h"
 #include "recovery_font.h"
 
@@ -69,6 +71,13 @@ void recovery_display_init(void) {
 
 void recovery_display_backlight(uint8_t percent) {
     board_display_backlight(percent);
+}
+
+// The panel refills from the canvas on every frame; one frame period after a draw, the
+// canvas is what it shows.
+void recovery_display_reveal(void) {
+    vTaskDelay(pdMS_TO_TICKS(50));
+    board_display_reveal();
 }
 
 void recovery_display_clear_rows(int y, int h) {

@@ -19,6 +19,12 @@ void board_display_backlight(uint8_t percent);
 // board_display_init(): it takes no lock.
 void board_display_set_ceiling(uint8_t percent);
 
+// Lights the panel no brighter than @p percent until board_display_release_hold(); levels
+// set meanwhile are recorded and lit in full at the release. Any task, before or after
+// board_display_init().
+void board_display_hold(uint8_t percent);
+void board_display_release_hold(void);
+
 // Lights the backlight at the last level set (100 if none), once the first frame is
 // on the panel. Later calls do nothing. Any task.
 void board_display_reveal(void);

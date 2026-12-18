@@ -34,6 +34,13 @@ static bool s_revealed;
 static uint8_t s_level = 100;
 // No level ever goes past this (board_display_set_ceiling).
 static uint8_t s_ceiling = 100;
+// What the panel lights at goes no higher than this until the hold is released
+// (board_display_hold); s_level keeps the level asked for.
+static uint8_t s_hold = 100;
+
+static uint8_t held(uint8_t percent) {
+    return percent < s_hold ? percent : s_hold;
+}
 
 static void write_duty(uint32_t duty) {
     ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty);
@@ -200,7 +207,7 @@ void board_display_backlight(uint8_t percent) {
     xSemaphoreTake(s_backlight_lock, portMAX_DELAY);
     s_level = percent;
     if (s_revealed) {
-        apply_level_locked(percent);
+        apply_level_locked(held(percent));
     }
     xSemaphoreGive(s_backlight_lock);
 }
@@ -211,9 +218,32 @@ void board_display_reveal(void) {
     xSemaphoreTake(s_backlight_lock, portMAX_DELAY);
     if (!s_revealed) {
         s_revealed = true;
-        apply_level_locked(s_level);
+        apply_level_locked(held(s_level));
     }
     xSemaphoreGive(s_backlight_lock);
+}
+
+static void set_hold(uint8_t percent) {
+    if (percent > 100)
+        percent = 100;
+    if (!s_backlight_ok) {
+        s_hold = percent;
+        return;
+    }
+    xSemaphoreTake(s_backlight_lock, portMAX_DELAY);
+    s_hold = percent;
+    if (s_revealed) {
+        apply_level_locked(held(s_level));
+    }
+    xSemaphoreGive(s_backlight_lock);
+}
+
+void board_display_hold(uint8_t percent) {
+    set_hold(percent);
+}
+
+void board_display_release_hold(void) {
+    set_hold(100);
 }
 
 bool board_display_backlight_available(void) {

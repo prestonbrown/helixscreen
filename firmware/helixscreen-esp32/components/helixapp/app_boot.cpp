@@ -824,6 +824,10 @@ extern "C" void helix_boot_yield(void) {
 // than warning about touch it never checked.
 static bool s_touch_available = true;
 
+extern "C" uint8_t app_boot_supply_cap_percent(void) {
+    return static_cast<uint8_t>(helix::esp::kSupplyCapPercent);
+}
+
 extern "C" uint8_t app_boot_supply_ceiling_without_streak(void) {
     return static_cast<uint8_t>(helix::esp::supply_ceiling_without_streak(boot_reset_kind()));
 }

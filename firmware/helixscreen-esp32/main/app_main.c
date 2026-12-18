@@ -102,6 +102,7 @@ void app_main(void) {
     }
 
     mount_storage();
+    ota_health_hold_backlight_until_confirmed();
 
     // Create the UI pthread FIRST — its thread body brings up the panel + LVGL +
     // the real shell. This precedes the network task spawn below so the boot's

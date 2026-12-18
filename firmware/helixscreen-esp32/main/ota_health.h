@@ -17,6 +17,12 @@ void ota_health_set_assets_ready(bool ready);
 // aborted on the next boot.
 void ota_health_confirm(void);
 
+// Call before the UI starts. A start the bootloader has not seen confirmed lights the panel no
+// brighter than the supply-reset cap until ota_health_confirm() confirms it: a sag as the panel
+// lights would reset the board with the image still pending, and the recovery app would take
+// the update for one that failed to start (prestonbrown/helixscreen#2356).
+void ota_health_hold_backlight_until_confirmed(void);
+
 // The assets hash right but do not mount. A pending image rolls back at once; a confirmed one
 // has no slot to return to and only logs.
 void ota_health_assets_unusable(void);

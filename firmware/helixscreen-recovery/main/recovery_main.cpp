@@ -408,6 +408,7 @@ extern "C" void app_main(void) {
     esp::start_nvs();
     recovery_display_init();
     show("HelixScreen recovery", "Starting...");
+    recovery_display_reveal();
 
     const esp_partition_t* app = esp::handoff::app_partition();
     if (!app || !esp::handoff::recovery_partition()) {

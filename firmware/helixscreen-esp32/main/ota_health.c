@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ota_health.h"
 
+#include "app_boot.h"
 #include "asset_recovery_esp.h"
+#include "board_display.h"
 #include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
@@ -23,6 +25,14 @@ static bool running_image_pending(void) {
     esp_ota_img_states_t state;
     return esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&
            state == ESP_OTA_IMG_PENDING_VERIFY;
+}
+
+void ota_health_hold_backlight_until_confirmed(void) {
+    if (running_image_pending()) {
+        ESP_LOGI(TAG, "unconfirmed start: backlight held to %u%% until the confirm",
+                 (unsigned)app_boot_supply_cap_percent());
+        board_display_hold(app_boot_supply_cap_percent());
+    }
 }
 
 void ota_health_confirm(void) {
@@ -54,6 +64,7 @@ void ota_health_confirm(void) {
     }
     ESP_ERROR_CHECK(esp_ota_mark_app_valid_cancel_rollback());
     ESP_LOGI(TAG, "OTA image confirmed valid (rollback cancelled)");
+    board_display_release_hold();
 }
 
 void ota_health_assets_unusable(void) {
