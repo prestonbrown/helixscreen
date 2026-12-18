@@ -140,6 +140,9 @@ std::atomic<uint64_t> s_join_started_us{0};
 // Bumped by every /save; a join result carries the number it started under, and one from an
 // earlier attempt is ignored.
 std::atomic<uint32_t> s_join_generation{0};
+// What the page adds to "Connected" about the saved printer address. Written before the state
+// becomes Connected and read only after it has, so the state's ordering covers it.
+std::string s_join_warning;
 // Set once the loop has queued the give-up for the current join.
 std::atomic<bool> s_give_up_queued{false};
 
@@ -397,6 +400,18 @@ void fail_join() {
     s_connect_state.store(JoinPhase::Failed);
 }
 
+// The warning for the saved Moonraker host against the station's address and netmask; "" when
+// the host is a name, is on the network, or the station has no address yet.
+std::string station_host_warning() {
+    esp_netif_t* sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+    esp_netif_ip_info_t info{};
+    if (!sta || esp_netif_get_ip_info(sta, &info) != ESP_OK) {
+        return "";
+    }
+    return helix::esp::portal_page::host_subnet_warning(
+        current_moonraker_host(), ntohl(info.ip.addr), ntohl(info.netmask.addr));
+}
+
 esp_err_t save_post_handler(httpd_req_t* req) {
     // A join already running, or done, is not restarted: a second tab would otherwise tear down
     // a join in progress or the portal while the first page is still being told.
@@ -479,6 +494,7 @@ esp_err_t save_post_handler(httpd_req_t* req) {
     helix::wifi_backend_esp_portal_join_begin(ssid, password);
     s_connected_told_us.store(0);
     s_give_up_queued.store(false);
+    s_join_warning.clear();
     s_join_started_us.store(static_cast<uint64_t>(esp_timer_get_time()));
     s_connect_state.store(JoinPhase::Pending);
     auto wifi = helix::get_wifi_manager();
@@ -493,6 +509,7 @@ esp_err_t save_post_handler(httpd_req_t* req) {
                 return; // a result from an attempt the portal has since abandoned
             }
             if (success) {
+                s_join_warning = station_host_warning();
                 s_join_succeeded.store(true);
                 s_connect_state.store(JoinPhase::Connected);
             } else {
@@ -509,7 +526,8 @@ esp_err_t state_get_handler(httpd_req_t* req) {
     if (phase == JoinPhase::Connected) {
         s_connected_told_us.store(static_cast<uint64_t>(esp_timer_get_time()));
     }
-    send_json(req, helix::esp::portal_page::join_state_json(phase));
+    send_json(req, helix::esp::portal_page::join_state_json(
+                       phase, phase == JoinPhase::Connected ? s_join_warning : ""));
     return ESP_OK;
 }
 

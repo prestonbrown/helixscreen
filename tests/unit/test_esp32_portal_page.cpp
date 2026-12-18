@@ -124,6 +124,47 @@ TEST_CASE("the join state the page polls", "[esp32][portal_page]") {
           "{\"state\":\"failed\",\"error\":\"bad \\\"x\\\" \\\\\"}");
 }
 
+TEST_CASE("a printer address off the station's network is reported", "[esp32][portal_page]") {
+    constexpr uint32_t kIp = (192u << 24) | (168u << 16) | (1u << 8) | 77u;
+    constexpr uint32_t kMask24 = 0xFFFFFF00u;
+    CHECK(host_outside_subnet("193.168.1.112", kIp, kMask24));
+    CHECK(host_outside_subnet("192.168.2.112", kIp, kMask24));
+    CHECK_FALSE(host_outside_subnet("192.168.1.112", kIp, kMask24));
+    // A wider mask takes the same address in.
+    CHECK_FALSE(host_outside_subnet("192.168.2.112", kIp, 0xFFFF0000u));
+    // Names, blanks, malformed literals and a station with nothing to compare are left alone.
+    for (const char* host : {"", "voron.local", "192.168.1", "192.168.1.256", "256.168.1.5",
+                             "192.168.1.1.1", "192.168.1.5x", "1.2.3.4:7125", "::1"}) {
+        INFO(host);
+        CHECK_FALSE(host_outside_subnet(host, kIp, kMask24));
+    }
+    CHECK_FALSE(host_outside_subnet("10.0.0.1", 0, kMask24));
+    CHECK_FALSE(host_outside_subnet("10.0.0.1", kIp, 0));
+}
+
+TEST_CASE("the subnet warning names the network and says what to do", "[esp32][portal_page]") {
+    constexpr uint32_t kIp = (192u << 24) | (168u << 16) | (1u << 8) | 77u;
+    CHECK(host_subnet_warning("193.168.1.112", kIp, 0xFFFFFF00u) ==
+          "The printer address 193.168.1.112 is not on this network (192.168.1.x); check it.");
+    CHECK(host_subnet_warning("10.1.1.1", kIp, 0xFFFF0000u) ==
+          "The printer address 10.1.1.1 is not on this network (192.168.x.x); check it.");
+    CHECK(host_subnet_warning("10.1.1.1", kIp, 0xFFFFFC00u) ==
+          "The printer address 10.1.1.1 is not on this network (192.168.0.0/22); check it.");
+    CHECK(host_subnet_warning("192.168.1.9", kIp, 0xFFFFFF00u).empty());
+    CHECK(host_subnet_warning("voron.local", kIp, 0xFFFFFF00u).empty());
+}
+
+TEST_CASE("the connected state carries the address warning and the page shows it",
+          "[esp32][portal_page]") {
+    CHECK(join_state_json(JoinPhase::Connected, "check it") ==
+          "{\"state\":\"connected\",\"error\":\"\",\"warning\":\"check it\"}");
+    CHECK(join_state_json(JoinPhase::Connected) == state_json(JoinPhase::Connected));
+    // Only a successful join has a warning to give.
+    CHECK(join_state_json(JoinPhase::Pending, "x") == state_json(JoinPhase::Pending));
+    CHECK(join_state_json(JoinPhase::Failed, "x") == join_state_json(JoinPhase::Failed));
+    CHECK(has(render_form_page("HelixScreen-AB12", {}, "", 7125), "(s.warning?' '+s.warning:'')"));
+}
+
 TEST_CASE("only a failed join carries text for the page", "[esp32][portal_page]") {
     CHECK(join_state_json(JoinPhase::Failed) != state_json(JoinPhase::Failed));
     CHECK(join_state_json(JoinPhase::Pending) == state_json(JoinPhase::Pending));
