@@ -521,6 +521,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
                             ChuteStepFailed on_failed = nullptr,
                             std::shared_ptr<std::atomic<bool>> cancel_requested = nullptr) override;
 
+    /// Jog X by @p delta_mm with the same script form as jog_chute_y.
+    AmsError jog_chute_x(float delta_mm) override;
+
     /// Jog Y by @p delta_mm using the stock screen's exact script form
     /// (SAVE_GCODE_STATE/G91/G0/M400/RESTORE_GCODE_STATE). The caller clamps
     /// the delta (ChuteJogGuard); the stepper's own position_min/max is the

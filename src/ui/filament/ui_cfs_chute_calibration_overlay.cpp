@@ -41,6 +41,8 @@ namespace helix::ui {
 // bindings resolve it by name from the current scope, and SubjectManager
 // deinit on the singleton keeps observers disconnected across rebuilds.
 static helix::Subject s_cfs_chute_state;
+static helix::Subject s_cfs_chute_x_text;
+static char s_cfs_chute_x_buf[16];
 static helix::Subject s_cfs_chute_y_text;
 static char s_cfs_chute_y_buf[16];
 static helix::Subject s_cfs_chute_saved_text;
@@ -70,6 +72,8 @@ CfsChuteCalibrationOverlay::~CfsChuteCalibrationOverlay() {
 void CfsChuteCalibrationOverlay::init_subjects() {
     init_subjects_guarded([this]() {
         UI_MANAGED_SUBJECT_INT(s_cfs_chute_state, 0, "cfs_chute_state", subjects_);
+        UI_MANAGED_SUBJECT_STRING(s_cfs_chute_x_text, s_cfs_chute_x_buf, "0.00 mm",
+                                  "cfs_chute_x_display", subjects_);
         UI_MANAGED_SUBJECT_STRING(s_cfs_chute_y_text, s_cfs_chute_y_buf, "0.00 mm",
                                   "cfs_chute_y_display", subjects_);
         UI_MANAGED_SUBJECT_STRING(s_cfs_chute_saved_text, s_cfs_chute_saved_buf, "",
@@ -126,9 +130,17 @@ lv_obj_t* CfsChuteCalibrationOverlay::create(lv_obj_t* parent) {
             }
         },
         ps.get_subjects_lifetime());
-    y_observer_ = observe<int>(
+    readout(Axis::X).observer = observe<int>(
+        ps.motion_state().get_position_x_subject(), this,
+        [](CfsChuteCalibrationOverlay* self, int centimm) {
+            self->update_axis_display(Axis::X, centimm);
+        },
+        ps.get_subjects_lifetime());
+    readout(Axis::Y).observer = observe<int>(
         ps.motion_state().get_position_y_subject(), this,
-        [](CfsChuteCalibrationOverlay* self, int centimm) { self->update_y_display(centimm); },
+        [](CfsChuteCalibrationOverlay* self, int centimm) {
+            self->update_axis_display(Axis::Y, centimm);
+        },
         ps.get_subjects_lifetime());
 
     // The Motion panel's jog pad, with no home button and no diagonals: the flow
@@ -287,7 +299,7 @@ bool CfsChuteCalibrationOverlay::jog(Axis axis, double delta_mm, bool is_repeat)
     // service zone, so its jogs take the kinematic limits.
     const auto bounds = get_printer_state().motion_state().get_kinematic_axis_bounds();
     if (helix::jog_refused_for_unknown_position(bounds.has_x && bounds.has_y,
-                                                x_known_ && y_known_)) {
+                                                readout(Axis::X).known && readout(Axis::Y).known)) {
         NOTIFY_INFO(lv_tr("Toolhead position unknown"));
         return false;
     }
@@ -295,9 +307,9 @@ bool CfsChuteCalibrationOverlay::jog(Axis axis, double delta_mm, bool is_repeat)
     const uint32_t now = lv_tick_get();
     const auto decision =
         axis == Axis::X
-            ? jog_guard_.jog_x(delta_mm, is_repeat, now, current_x_mm_, current_y_mm_,
+            ? jog_guard_.jog_x(delta_mm, is_repeat, now, readout(Axis::X).mm, readout(Axis::Y).mm,
                                static_cast<double>(bounds.x_min), static_cast<double>(bounds.x_max))
-            : jog_guard_.jog_y(delta_mm, now, current_x_mm_, current_y_mm_,
+            : jog_guard_.jog_y(delta_mm, now, readout(Axis::X).mm, readout(Axis::Y).mm,
                                static_cast<double>(bounds.y_min),
                                static_cast<double>(bounds.y_max));
 
@@ -391,11 +403,14 @@ void CfsChuteCalibrationOverlay::show_saved(const ICfsCalibration& backend, bool
     lv_subject_set_string(&s_cfs_chute_saved_text, text.c_str());
 }
 
-void CfsChuteCalibrationOverlay::update_y_display(int centimm) {
-    current_y_mm_ = helix::units::from_centimm(centimm);
-    y_known_ = true;
-    helix::ui::position::format_position(centimm, s_cfs_chute_y_buf, sizeof(s_cfs_chute_y_buf));
-    lv_subject_set_string(&s_cfs_chute_y_text, s_cfs_chute_y_buf);
+void CfsChuteCalibrationOverlay::update_axis_display(Axis axis, int centimm) {
+    auto& r = readout(axis);
+    r.mm = helix::units::from_centimm(centimm);
+    r.known = true;
+    const bool is_x = axis == Axis::X;
+    char* buf = is_x ? s_cfs_chute_x_buf : s_cfs_chute_y_buf;
+    helix::ui::position::format_position(centimm, buf, sizeof(s_cfs_chute_x_buf));
+    lv_subject_set_string(is_x ? &s_cfs_chute_x_text : &s_cfs_chute_y_text, buf);
 }
 
 } // namespace helix::ui

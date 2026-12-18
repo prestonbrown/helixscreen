@@ -99,12 +99,21 @@ class CfsChuteCalibrationOverlay : public OverlayBase {
     void report_step_failure(const MoonrakerError& failure, bool position_saved = false);
     /// Fill the done screen; @p parked false adds that the head may be at the chute.
     void show_saved(const helix::ICfsCalibration& backend, bool parked);
-    void update_y_display(int centimm);
+    /// Store @p axis's live position (centimm from the position subject) and
+    /// refresh its readout. Main thread only.
+    void update_axis_display(Axis axis, int centimm);
 
     /// Live toolhead X/Y in mm, from the position subjects; drives the readouts
     /// and the jog limits.
-    double current_y_mm_ = 0.0;
-    bool y_known_ = false;
+    struct AxisReadout {
+        double mm = 0.0;
+        bool known = false; ///< False until the first position update arrives.
+        ObserverGuard observer;
+    };
+    AxisReadout readouts_[2];
+    [[nodiscard]] AxisReadout& readout(Axis axis) {
+        return readouts_[axis == Axis::X ? 0 : 1];
+    }
 
     helix::ChuteJogGuard jog_guard_;
     /// Child of the overlay tree; on_ui_destroyed() clears it.
@@ -117,7 +126,6 @@ class CfsChuteCalibrationOverlay : public OverlayBase {
     std::shared_ptr<std::atomic<bool>> cancel_requested_ =
         std::make_shared<std::atomic<bool>>(false);
 
-    ObserverGuard y_observer_;
     ObserverGuard motion_blocked_observer_;
     SubjectManager subjects_;
 };

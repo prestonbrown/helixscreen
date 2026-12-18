@@ -57,6 +57,11 @@ class ICfsCalibration {
                             ChuteStepFailed on_failed = nullptr,
                             std::shared_ptr<std::atomic<bool>> cancel_requested = nullptr) = 0;
 
+    /// Jog the toolhead's X by @p delta_mm during chute calibration, the same way
+    /// as Y. The stock screen never moves X in this flow, so the caller's
+    /// ChuteJogGuard keeps it near the park and out of the rear zone.
+    virtual AmsError jog_chute_x(float delta_mm) = 0;
+
     /// Jog the toolhead's Y by @p delta_mm during chute calibration.
     virtual AmsError jog_chute_y(float delta_mm) = 0;
 
