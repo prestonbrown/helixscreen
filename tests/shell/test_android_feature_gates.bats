@@ -99,6 +99,9 @@ keeps_gate() {
   # source does not compile. This runs CMake's own HELIX_SOURCES selection.
   command -v cmake >/dev/null || { echo "cmake is not installed"; return 1; }
   local d="$BATS_TEST_TMPDIR" root="$PWD"
+  # uutils' sort and comm disagree on order under a UTF-8 locale; byte order is the same for both.
+  local LC_ALL=C
+  export LC_ALL
   srcs() { scratch_make -s OBJ_DIR="$d/obj" ENABLE_MOCKS="$1" print-var-APP_SRCS | tr ' ' '\n' | sort; }
   srcs yes >"$d/on"
   srcs no >"$d/off"
