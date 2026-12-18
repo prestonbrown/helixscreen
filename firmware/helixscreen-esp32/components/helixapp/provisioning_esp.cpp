@@ -470,6 +470,7 @@ esp_err_t save_post_handler(httpd_req_t* req) {
                  helix::redact::ssid(ssid), password.empty() ? "none" : "provided");
 
     const uint32_t generation = ++s_join_generation;
+    helix::wifi_backend_esp_portal_join_begin(ssid, password);
     s_connected_told_us.store(0);
     s_give_up_queued.store(false);
     s_join_started_us.store(static_cast<uint64_t>(esp_timer_get_time()));
@@ -481,7 +482,8 @@ esp_err_t save_post_handler(httpd_req_t* req) {
     // SoftAP's channel and can drop the phone, so the page polls /state instead.
     helix::ui::queue_update("provisioning::connect", [wifi, ssid, password, generation]() {
         wifi->connect(ssid, password, [generation](bool success, const std::string&, WiFiResult) {
-            if (generation != s_join_generation.load()) {
+            if (!helix::esp::portal_page::join_result_is_current(generation,
+                                                                 s_join_generation.load())) {
                 return; // a result from an attempt the portal has since abandoned
             }
             if (success) {
@@ -666,9 +668,12 @@ bool provisioning_run_portal() {
             spdlog::warn("[provisioning] portal: join result never arrived, giving up on it");
             // On the LVGL thread: disconnect() drops the manager's pending connect, so a late
             // success cannot reach the portal after its credentials are gone.
-            helix::ui::queue_update("provisioning::give_up", [wifi]() {
-                if (s_connect_state.load() != JoinPhase::Pending) {
-                    return; // the result arrived while this was queued
+            const uint32_t generation = s_join_generation.load();
+            helix::ui::queue_update("provisioning::give_up", [wifi, generation]() {
+                if (s_connect_state.load() != JoinPhase::Pending ||
+                    !helix::esp::portal_page::join_result_is_current(generation,
+                                                                     s_join_generation.load())) {
+                    return; // the result arrived, or a newer attempt began, while this was queued
                 }
                 wifi->disconnect();
                 ++s_join_generation;
@@ -699,6 +704,7 @@ bool provisioning_run_portal() {
     s_portal_running.store(false);
     close(dns_sock);
     stop_httpd();
+    helix::wifi_backend_esp_portal_join_end();
     // Drop back to STA-only. STA's own config/connect state (owned by
     // WifiBackendEsp) is untouched — mode is the only thing provisioning
     // changes on top of it.

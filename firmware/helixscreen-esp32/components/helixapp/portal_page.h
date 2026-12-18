@@ -121,6 +121,20 @@ inline std::string join_state_json(JoinPhase phase) {
     return state_json(phase, phase == JoinPhase::Failed ? kJoinFailedText : "");
 }
 
+/// A join result belongs to the attempt that started it; one from an earlier attempt is dropped.
+inline bool join_result_is_current(uint32_t started_generation, uint32_t current_generation) {
+    return started_generation == current_generation;
+}
+
+/// Whether the station may take a connect request. While a portal join is armed, only the
+/// credentials the page last sent are taken, and none once a rollback has cleared them: a
+/// request still queued from an abandoned attempt must not rewrite what the rollback erased.
+inline bool join_request_allowed(bool portal_armed, bool armed_has_credentials,
+                                 const std::string& armed_ssid, const std::string& armed_psk,
+                                 const std::string& ssid, const std::string& psk) {
+    return !portal_armed || (armed_has_credentials && ssid == armed_ssid && psk == armed_psk);
+}
+
 /// What the portal loop does about the join, each pass.
 enum class LoopStep { Continue, Close, GiveUp };
 
