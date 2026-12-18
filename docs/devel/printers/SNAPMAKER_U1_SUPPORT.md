@@ -448,9 +448,12 @@ the saved switch (`printer_motor_compensation_on`) and **Calibrate again**.
 calibration started from Fluidd or the Snapmaker app sets it with no print job, so
 HelixScreen reads it through `helix::firmware_activity` (`src/printer/firmware_activity.cpp`,
 the U1 row): a banner above every panel names the routine, and the routines the firmware
-runs by itself (bed leveling, flow, input shaper, firmware update, motor compensation)
-also hold `machine_motion_blocked`. The offset, screws, park point and homing calibrations
-are stepped through by a screen, so they show the banner and hold nothing. PRINTING, the
+runs by itself and always ends (input shaper, firmware update, motor compensation) also
+hold `machine_motion_blocked`. Bed leveling and flow calibration show the banner and hold
+nothing: the firmware leaves BED_LEVELING (from `BED_MESH_CALIBRATE_PREPARE`) and
+FLOW_CALIBRATION only when a screen sends `EXIT_TO_IDLE`, so a hold there could stick.
+The offset, screws, park point and homing calibrations are stepped through by a screen,
+so they show the banner and hold nothing. PRINTING, the
 filament states (9-11) and ABNORMAL are shown by the print, filament and fault screens.
 
 ## Error codes

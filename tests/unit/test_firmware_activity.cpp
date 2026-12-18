@@ -83,10 +83,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "firmware activity: the banner shows only outs
     helix::PrinterState state;
     state.init_subjects(false);
     auto& ps = state.print_state();
-    ps.set_firmware_activity("Leveling the bed", true);
+    ps.set_firmware_activity("Calibrating input shaper", true);
     CHECK(lv_subject_get_int(ps.get_firmware_activity_shown_subject()) == 1);
     CHECK(std::string(lv_subject_get_string(ps.get_firmware_activity_text_subject())) ==
-          "Leveling the bed");
+          "Calibrating input shaper");
 
     // A print shows its own steps.
     state.update_from_status(json{{"print_stats", {{"state", "printing"}}}});
@@ -98,7 +98,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "firmware activity: the banner shows only outs
     helix::ui::UpdateQueue::instance().drain_until_empty();
     CHECK(lv_subject_get_int(ps.get_firmware_activity_shown_subject()) == 1);
 
-    ps.set_firmware_activity(nullptr, false);
+    // Discovering the next printer forgets the previous one's routine.
+    state.set_hardware(helix::PrinterDiscovery{});
     CHECK(lv_subject_get_int(ps.get_firmware_activity_shown_subject()) == 0);
+    CHECK(lv_subject_get_int(ps.get_machine_motion_blocked_subject()) == 0);
     CHECK(std::string(lv_subject_get_string(ps.get_firmware_activity_text_subject())).empty());
 }

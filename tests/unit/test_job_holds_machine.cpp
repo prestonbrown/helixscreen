@@ -267,7 +267,7 @@ TEST_CASE_METHOD(XMLTestFixture, "moves_machine installs the toolhead guard by c
 
     // So does a firmware routine that moves the machine by itself; one a
     // screen steps through holds nothing.
-    state().print_state().set_firmware_activity("Leveling the bed", true);
+    state().print_state().set_firmware_activity("Calibrating input shaper", true);
     REQUIRE(lv_obj_has_state(control, LV_STATE_DISABLED));
     state().print_state().set_firmware_activity("Adjusting bed screws", false);
     REQUIRE_FALSE(lv_obj_has_state(control, LV_STATE_DISABLED));

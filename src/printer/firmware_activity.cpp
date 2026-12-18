@@ -39,6 +39,10 @@ struct Provider {
 // (9-11) are the filament system's, which shows its own progress; ABNORMAL (7)
 // is reported through its fault codes. The offset, screws, park point and
 // homing calibrations are stepped through by a screen, so they hold nothing.
+// A state holds motion only when the firmware itself returns to IDLE at the
+// end. BED_LEVELING (set by BED_MESH_CALIBRATE_PREPARE) and FLOW_CALIBRATION
+// wait for a screen to send EXIT_TO_IDLE, and a client that never sends it
+// would leave every motion control disabled.
 const std::vector<Provider>& providers() {
     static const std::vector<Provider> kProviders = {
         {"Snapmaker U1",
@@ -47,8 +51,8 @@ const std::vector<Provider>& providers() {
          {"fm175xx_reader", "defect_detection", "filament_entangle_detect"},
          {
              {2, {TR_NOOP("Calibrating toolhead offsets"), false}},
-             {3, {TR_NOOP("Leveling the bed"), true}},
-             {4, {TR_NOOP("Calibrating extrusion flow"), true}},
+             {3, {TR_NOOP("Leveling the bed"), false}},
+             {4, {TR_NOOP("Calibrating extrusion flow"), false}},
              {5, {TR_NOOP("Calibrating input shaper"), true}},
              {6, {TR_NOOP("Updating firmware"), true}},
              {8, {TR_NOOP("Adjusting bed screws"), false}},
