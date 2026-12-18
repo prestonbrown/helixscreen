@@ -246,8 +246,8 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   leaves a bootable image; the setup portal retries the saved network every 3 minutes and gives up
   after 20. A request recovery gives up without installing (no WiFi, dropped after its attempts, or no longer
   served) leaves a note (`req_note`, `system/request_note.h`) and clears the request; the app shows "Update to vX didn't run" with the
-  reason once it confirms, then clears the note and any request left in NVS. Recovery clears the note when an install
-  activates, and the app never reports its own version as unserved.
+  reason once it confirms, then clears the note and any request left in NVS. The app never reports its own version, so
+  a note naming the release that did install says nothing. A rollback leaves its note before its download starts.
 - Every start recovery hands to the app must confirm (about 7 s in), or the bootloader marks it aborted. Recovery
   records in NVS what it set out to do (`doing`, `recovery::Doing`): an aborted ota_0 is a cut start only when it
   was starting the app or waiting to; a cut install attempt of recovery's own counts as an interrupted attempt. A start
@@ -255,8 +255,10 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   twice (`recovery::kUnconfirmedRetries`). Past that a brownout reinstalls the last good release when it is
   another version (an update whose own start draws more than the supply carries; the app then says "Update to vX was
   rolled back"), else waits on the "too weak to start HelixScreen" notice (1, 4, then 24 hours, then one more start;
-  a power-on during the wait starts it once more at once). A rollback that cannot finish (no network, no mirror)
-  leaves the update whole and takes the same wait; a power cycle during it starts the update. Any other reset counts
+  a power-on during the wait starts it once more at once). A rollback that recovery gives up (no network, no mirror)
+  leaves the update whole: it says the download failed and starts the update again after 10 minutes
+  (`recovery::kRollbackRetryWaitS`); a brownout during the rollback takes the supply's wait; a power cycle during
+  it starts the update. Any other reset counts
   as a failed start. A panic or watchdog reset is always a failed start. A failed NVS write is logged, and while one
   has failed no start is retried on a count or flag that may not have stuck and nothing waits on a grant that may not
   be stored: an intact app starts, anything else is installed. The count clears when an install

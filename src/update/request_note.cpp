@@ -21,7 +21,7 @@ char code_of(UpdateNotice notice) {
     }
 }
 
-std::optional<UnservedRequest> decode(std::string_view note) {
+std::optional<UnservedRequest> decode_request_note(std::string_view note) {
     if (note.size() < kNotePrefix.size() + 3 || note.substr(0, kNotePrefix.size()) != kNotePrefix)
         return std::nullopt;
     note.remove_prefix(kNotePrefix.size());
@@ -63,7 +63,7 @@ UnservedRequest unserved_request(std::string_view note,
                                  const std::optional<std::string>& request_version,
                                  std::string_view running_version) {
     UnservedRequest out;
-    if (auto decoded = decode(note))
+    if (auto decoded = decode_request_note(note))
         out = *decoded;
     else if (request_version && !request_version->empty())
         out = {UpdateNotice::Stopped, *request_version};

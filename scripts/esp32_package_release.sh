@@ -120,12 +120,13 @@ Run the commands from inside this folder. If a write fails, retry with -b 115200
 
 Fresh install (also wipes saved WiFi; settings are kept):
   python3 -m esptool --chip esp32s3 -p PORT -b 460800 write_flash 0x0 ${FACTORY}
+After it the screen opens WiFi setup: join the HelixScreen-XXXX network from a
+phone and choose your WiFi.
 
 Update an existing HelixScreen install (keeps WiFi and settings):
   python3 -m esptool --chip esp32s3 -p PORT -b 460800 write_flash @flash_args
 This also moves a screen from HelixScreen 1.1 to the 1.2 flash layout, whose
-recovery app installs later updates over WiFi. After the fresh install the screen
-opens WiFi setup: join the HelixScreen-XXXX network from a phone and choose your WiFi.
+recovery app installs later updates over WiFi.
 
 The serial console prints most log lines as "$..." records. To read a capture:
   python3 scripts/detokenize_log.py ${LOGTOK} serial.log

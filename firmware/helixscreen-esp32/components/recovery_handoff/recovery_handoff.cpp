@@ -23,7 +23,35 @@ constexpr char kKeyAttempts[] = "req_try";
 constexpr char kKeySavedChannel[] = "channel";
 constexpr char kKeyNote[] = "req_note";
 
+bool s_write_failed = false;
+
+// An erase of a key that is not there is no failure.
+esp_err_t erased(esp_err_t err) {
+    return err == ESP_ERR_NVS_NOT_FOUND ? ESP_OK : err;
+}
+
+// Opens the namespace, runs @p change on it, commits, and logs and remembers a failure
+// (write_failed()).
+template <class Change> void write_nvs(const char* what, Change&& change) {
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(kNamespace, NVS_READWRITE, &h);
+    if (err == ESP_OK) {
+        err = change(h);
+        if (err == ESP_OK)
+            err = nvs_commit(h);
+        nvs_close(h);
+    }
+    if (err != ESP_OK) {
+        s_write_failed = true;
+        ESP_LOGE(kTag, "%s: %s", what, esp_err_to_name(err));
+    }
+}
+
 } // namespace
+
+bool write_failed() {
+    return s_write_failed;
+}
 
 esp_err_t nvs_read_string(nvs_handle_t h, const char* key, std::string& out) {
     size_t len = 0;
@@ -102,26 +130,21 @@ std::optional<Request> read_request() {
 }
 
 void clear_request() {
-    nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK)
-        return;
-    nvs_erase_key(h, kKeyChannel);
-    nvs_erase_key(h, kKeyVersion);
-    nvs_erase_key(h, kKeySha256);
-    nvs_erase_key(h, kKeySize);
-    nvs_erase_key(h, kKeyDowngrade);
-    nvs_erase_key(h, kKeyAttempts);
-    nvs_commit(h);
-    nvs_close(h);
+    write_nvs("clearing the install request", [](nvs_handle_t h) {
+        esp_err_t err = ESP_OK;
+        for (const char* key :
+             {kKeyChannel, kKeyVersion, kKeySha256, kKeySize, kKeyDowngrade, kKeyAttempts}) {
+            const esp_err_t e = erased(nvs_erase_key(h, key));
+            if (err == ESP_OK)
+                err = e;
+        }
+        return err;
+    });
 }
 
 void write_request_note(const std::string& note) {
-    nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK)
-        return;
-    if (nvs_set_str(h, kKeyNote, note.c_str()) == ESP_OK)
-        nvs_commit(h);
-    nvs_close(h);
+    write_nvs("writing the request note",
+              [&note](nvs_handle_t h) { return nvs_set_str(h, kKeyNote, note.c_str()); });
 }
 
 std::string read_request_note() {
@@ -135,12 +158,8 @@ std::string read_request_note() {
 }
 
 void clear_request_note() {
-    nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK)
-        return;
-    if (nvs_erase_key(h, kKeyNote) == ESP_OK)
-        nvs_commit(h);
-    nvs_close(h);
+    write_nvs("clearing the request note",
+              [](nvs_handle_t h) { return erased(nvs_erase_key(h, kKeyNote)); });
 }
 
 int request_attempts() {
@@ -155,12 +174,9 @@ int request_attempts() {
 
 void note_request_attempt() {
     const int n = request_attempts() + 1;
-    nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK)
-        return;
-    nvs_set_u8(h, kKeyAttempts, static_cast<uint8_t>(n > 255 ? 255 : n));
-    nvs_commit(h);
-    nvs_close(h);
+    write_nvs("counting a request attempt", [n](nvs_handle_t h) {
+        return nvs_set_u8(h, kKeyAttempts, static_cast<uint8_t>(n > 255 ? 255 : n));
+    });
 }
 
 std::string saved_channel() {

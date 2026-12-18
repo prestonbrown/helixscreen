@@ -611,6 +611,17 @@ TEST_CASE("Recovery plan: a rollback that cannot finish waits, then starts the u
         CHECK(wait.retry_start);
         CHECK_FALSE(wait.rollback);
     }
+    // Recovery itself gave the download up (no network, no mirror): it says so, and waits
+    // minutes, not the supply's hours.
+    f.reset = ResetCause::Other;
+    const Plan unreachable = plan(f);
+    CHECK(unreachable.wait_reason == WaitReason::Download);
+    CHECK(unreachable.power_wait_s == kRollbackRetryWaitS);
+    // A brownout during the rollback is the supply.
+    f.reset = ResetCause::Brownout;
+    const Plan sag = plan(f);
+    CHECK(sag.wait_reason == WaitReason::Power);
+    CHECK(sag.power_wait_s == 60 * 60);
     // A stronger supply plugged in meanwhile: start the update.
     f.reset = ResetCause::PowerOn;
     const Plan start = plan(f);
@@ -679,6 +690,14 @@ TEST_CASE("Recovery plan: with NVS failing nothing waits: an intact app starts, 
     intact.interrupted = kInterruptedLimit;
     intact.store_failed = true;
     CHECK(plan(intact).action == Action::BootMain);
+
+    // A request whose attempts cannot be counted would be tried every minute: the intact app
+    // that asked starts instead.
+    intact.request_present = true;
+    intact.request_attempts = 0;
+    const Plan asked = plan(intact);
+    CHECK(asked.action == Action::BootMain);
+    CHECK(asked.drop_request);
 }
 
 TEST_CASE("Recovery plan: a start that confirmed clears the retries", "[recovery_plan]") {
@@ -739,6 +758,27 @@ TEST_CASE("Recovery plan: an update that did install is never reported as unserv
     // A build between releases is not the release it asked for.
     CHECK(unserved_request("", std::string("1.2.0"), "v1.1.9-4-gabc1234").notice ==
           UpdateNotice::Stopped);
+}
+
+TEST_CASE("Recovery plan: a notice names an app's version without its git-describe v",
+          "[recovery_plan]") {
+    // The notice reads "Update to v{}": the version must not bring its own v.
+    CHECK(notice_version("v1.2.0") == "1.2.0");
+    CHECK(notice_version("v1.2.0-beta.1-5-gabc1234") == "1.2.0-beta.1-5-gabc1234");
+    CHECK(notice_version("v1.2.0-dirty") == "1.2.0-dirty");
+    CHECK(notice_version("b864c75") == "b864c75");
+}
+
+TEST_CASE("Recovery plan: a rollback's note reaches the release put back, not the update",
+          "[recovery_plan]") {
+    // Recovery leaves the note before the rollback's download starts.
+    const std::string note = encode_request_note(UpdateNotice::RolledBack, "1.2.0");
+    // The rollback finished (now or on a later start): the good release reports it.
+    const UnservedRequest done = unserved_request(note, std::nullopt, "v1.1.0");
+    CHECK(done.notice == UpdateNotice::RolledBack);
+    CHECK(done.version == "1.2.0");
+    // It never got that far and the update itself started again: nothing to say.
+    CHECK(unserved_request(note, std::nullopt, "v1.2.0").notice == UpdateNotice::None);
 }
 
 TEST_CASE("Recovery plan: each reason for an unserved update has its own explanation",

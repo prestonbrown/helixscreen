@@ -241,7 +241,6 @@ ota::ApplyResult install_release(const ota::Release& release, int& http_status) 
         recovery_install::install(release, show_progress, error, http_status);
     if (result == ota::ApplyResult::Activated) {
         recovery_install::store_unconfirmed(0);
-        esp::handoff::clear_request_note();
         return result;
     }
     ESP_LOGE(kTag, "install %s: %s", release.version.c_str(), error.c_str());
@@ -373,15 +372,17 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
     // Counted before it starts, so an attempt the board dies in counts too.
     if (choice.source == recovery::ReinstallSource::GoodRecord)
         recovery_install::note_good_try();
+    // Before the download, whose first write erases the update: a rollback cut after that still
+    // installs the good release on a later start, and the note must outlive it. One that never
+    // gets that far leaves the update to start again, and the app drops a note naming its own
+    // version.
+    if (rollback && !failed.empty())
+        esp::handoff::write_request_note(recovery::encode_request_note(
+            recovery::UpdateNotice::RolledBack, recovery::notice_version(failed)));
     int http_status = 0;
     const ota::ApplyResult result = install_release(release, http_status);
-    if (result == ota::ApplyResult::Activated) {
-        if (rollback && !failed.empty())
-            esp::handoff::write_request_note(
-                recovery::encode_request_note(recovery::UpdateNotice::RolledBack,
-                                              recovery::release_version(failed).value_or(failed)));
+    if (result == ota::ApplyResult::Activated)
         boot_app();
-    }
     // A mirror that is down says nothing about the recorded image; bytes that are not it, or a
     // mirror without it, do.
     if (choice.source == recovery::ReinstallSource::GoodRecord &&
@@ -394,7 +395,7 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
 // runs out, then one more attempt. There is no wall clock (no RTC battery, no network time), so
 // the notice counts down. A power cycle during an install's wait starts the wait again; one
 // during a start's wait starts the app once more (recovery::Doing::WaitingToStart).
-[[noreturn]] void wait_for_power_retry(int wait_s, bool starting) {
+[[noreturn]] void wait_for_power_retry(int wait_s, bool starting, recovery::WaitReason why) {
     recovery_install::set_doing(starting ? recovery::Doing::WaitingToStart
                                          : recovery::Doing::Nothing);
     recovery_display_backlight(kPowerNoticeBacklight);
@@ -406,11 +407,15 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
         const std::string left = left_min >= 60 ? std::to_string(left_min / 60) + " h " +
                                                       std::to_string(left_min % 60) + " min"
                                                 : std::to_string(left_min) + " min";
-        show("Recovery",
-             std::string(starting ? "The power supply is too weak to start HelixScreen. "
-                                  : "The power supply is too weak to install an update. ") +
-                 "Use a stronger supply, or reinstall over USB.\n\nNext try in " + left + ".",
-             RECOVERY_INK_ERROR);
+        const std::string text =
+            why == recovery::WaitReason::Download
+                ? "The release to go back to could not be downloaded. Check the WiFi network.\n\n"
+                  "Starting HelixScreen again in " +
+                      left + "."
+                : std::string(starting ? "The power supply is too weak to start HelixScreen. "
+                                       : "The power supply is too weak to install an update. ") +
+                      "Use a stronger supply, or reinstall over USB.\n\nNext try in " + left + ".";
+        show("Recovery", text, RECOVERY_INK_ERROR);
         vTaskDelay(pdMS_TO_TICKS(60 * 1000));
     }
     recovery_install::grant_retry();
@@ -489,7 +494,7 @@ extern "C" void app_main(void) {
         boot_app();
     }
     if (plan.action == Action::PowerTooWeak)
-        wait_for_power_retry(plan.power_wait_s, plan.retry_start);
+        wait_for_power_retry(plan.power_wait_s, plan.retry_start, plan.wait_reason);
     // Marked and counted before WiFi and the download, the two biggest loads: an attempt the board
     // dies in counts as well, whatever the reset reason. clear_request() ends the request's count
     // once the install activates.

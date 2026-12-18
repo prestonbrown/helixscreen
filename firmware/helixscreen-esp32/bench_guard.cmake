@@ -4,7 +4,8 @@
 # git-ignored, so a clean tree can still hold a test key a release would then trust, a bench
 # mirror, an asset check turned off, the HIL WiFi credentials (which the image would publish), a
 # mock printer, a test probe, fault injection or an abort before the confirm; and the environment
-# can name an overlay that layers on top of all of it, or a version that is not VERSION.txt's. Both the app and the recovery app call it; an
+# can name an overlay that layers on top of all of it, a version that is not VERSION.txt's, or a
+# recovery image built elsewhere. Both the app and the recovery app call it; an
 # option a project does not define is not a setting it carries.
 function(helix_refuse_bench_settings what)
     set(found "")
@@ -32,6 +33,10 @@ function(helix_refuse_bench_settings what)
     endif()
     if(NOT "$ENV{HELIX_BENCH_VERSION}" STREQUAL "")
         list(APPEND found HELIX_BENCH_VERSION)
+    endif()
+    # A release ships the recovery app its own workflow built, never one named from outside.
+    if(NOT "$ENV{HELIX_RECOVERY_BIN}" STREQUAL "")
+        list(APPEND found HELIX_RECOVERY_BIN)
     endif()
     if(found)
         message(FATAL_ERROR "A release build of ${what} carries no bench settings; remove: "

@@ -31,8 +31,8 @@ select_requested(const std::string& channel, const recovery::RequestPin& pin, st
 ota::ApplyResult install(const ota::Release& release, const std::function<void(int)>& progress,
                          std::string& error, int& http_status);
 
-/// An NVS write failed since recovery started (each is logged): a count or one-shot flag may not
-/// have stuck (recovery::BootFacts::store_failed).
+/// An NVS write failed since recovery started, here or in the handoff's request records (each is
+/// logged): a count or flag may not have stuck (recovery::BootFacts::store_failed).
 bool write_failed();
 
 /// Attempts cut short and brownouts (recovery::next_interrupted()), kept in NVS: RTC memory does
