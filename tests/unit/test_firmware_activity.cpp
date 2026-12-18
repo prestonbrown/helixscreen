@@ -12,6 +12,7 @@
 #include "printer_discovery.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "translation_loader.h"
 
 #include <string>
 
@@ -103,4 +104,21 @@ TEST_CASE_METHOD(LVGLTestFixture, "firmware activity: the banner shows only outs
     CHECK(lv_subject_get_int(ps.get_firmware_activity_shown_subject()) == 0);
     CHECK(lv_subject_get_int(ps.get_machine_motion_blocked_subject()) == 0);
     CHECK(std::string(lv_subject_get_string(ps.get_firmware_activity_text_subject())).empty());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "firmware activity: the banner text follows a language change",
+                 "[firmware_activity][i18n]") {
+    helix::PrinterState state;
+    state.init_subjects(false);
+    auto& ps = state.print_state();
+    ps.set_firmware_activity("Calibrating input shaper", true);
+
+    helix::ui::ensure_translation_loaded("ru");
+    lv_translation_set_language("ru");
+    ps.on_language_changed();
+    const std::string shown(lv_subject_get_string(ps.get_firmware_activity_text_subject()));
+    lv_translation_set_language(helix::ui::kIdentityLocale);
+
+    CHECK(shown != "Calibrating input shaper");
+    CHECK(shown == "Калибровка input shaper");
 }

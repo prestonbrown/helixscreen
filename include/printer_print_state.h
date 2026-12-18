@@ -720,6 +720,8 @@ class PrinterPrintState {
     /// (include/firmware_activity.h). @p label is untranslated; nullptr is idle.
     /// @p holds_motion joins machine_motion_blocked. Main thread.
     void set_firmware_activity(const char* label, bool holds_motion);
+    /// Re-renders the pre-translated banner text in the new language. Main thread.
+    void on_language_changed();
     /// 1 while a firmware activity is shown: busy, and no job holds the
     /// machine (the print screens show a print's own steps).
     lv_subject_t* get_firmware_activity_shown_subject() {

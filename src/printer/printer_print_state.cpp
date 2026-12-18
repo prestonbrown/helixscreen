@@ -1214,6 +1214,14 @@ void PrinterPrintState::set_firmware_activity(const char* label, bool holds_moti
     publish_machine_motion_blocked();
 }
 
+void PrinterPrintState::on_language_changed() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    lv_subject_set_string(&firmware_activity_text_,
+                          firmware_activity_label_ ? lv_tr(firmware_activity_label_) : "");
+}
+
 void PrinterPrintState::set_spool_latch(bool on, std::vector<std::string> extra_tokens) {
     {
         std::lock_guard<std::mutex> lock(spool_latch_mutex_);
