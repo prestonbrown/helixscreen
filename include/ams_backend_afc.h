@@ -1341,8 +1341,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      *        the lane it holds when it is the active tool
      *
      * @param ext_name Klipper extruder name (e.g. "extruder", "extruder1")
+     * @param swap_in_flight A toolchange is under way: no lane is elected from the head
      */
-    void apply_extruder_object(const std::string& ext_name, const afc::ExtruderObjectDelta& data);
+    void apply_extruder_object(const std::string& ext_name, bool swap_in_flight,
+                               const afc::ExtruderObjectDelta& data);
 
     /**
      * @brief Apply a unit-level Klipper object (AFC_BoxTurtle, AFC_OpenAMS)
