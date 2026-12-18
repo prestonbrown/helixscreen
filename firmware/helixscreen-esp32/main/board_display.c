@@ -32,6 +32,8 @@ static backlight_ramp s_ramp;
 // lights at.
 static bool s_revealed;
 static uint8_t s_level = 100;
+// No level ever goes past this (board_display_set_ceiling).
+static uint8_t s_ceiling = 100;
 
 static void write_duty(uint32_t duty) {
     ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty);
@@ -184,11 +186,17 @@ static void apply_level_locked(uint8_t percent) {
     }
 }
 
+void board_display_set_ceiling(uint8_t percent) {
+    s_ceiling = percent > 100 ? 100 : percent;
+    if (s_level > s_ceiling)
+        s_level = s_ceiling;
+}
+
 void board_display_backlight(uint8_t percent) {
     if (!s_backlight_ok)
         return;
-    if (percent > 100)
-        percent = 100;
+    if (percent > s_ceiling)
+        percent = s_ceiling;
     xSemaphoreTake(s_backlight_lock, portMAX_DELAY);
     s_level = percent;
     if (s_revealed) {

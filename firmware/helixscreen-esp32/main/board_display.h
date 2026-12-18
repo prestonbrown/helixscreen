@@ -15,6 +15,10 @@ esp_lcd_panel_handle_t board_display_init(void);
 // reveal it only records the level the reveal lights at. Any task.
 void board_display_backlight(uint8_t percent);
 
+// Holds every later level, the reveal's included, to at most this percent. Call before
+// board_display_init(): it takes no lock.
+void board_display_set_ceiling(uint8_t percent);
+
 // Lights the backlight at the last level set (100 if none), once the first frame is
 // on the panel. Later calls do nothing. Any task.
 void board_display_reveal(void);

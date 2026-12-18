@@ -52,4 +52,17 @@ inline SupplyGuardChoice choose_supply_guard(ResetKind kind, int streak) {
     return {streak, capped ? kSupplyCapPercent : 100, capped};
 }
 
+/// The streak to keep once a session has stayed up a healthy minute. An uncapped minute ends
+/// the run. A capped one shows only that the cap holds, so the streak stays, and the next
+/// boot that is not a power-on is capped too.
+inline int supply_streak_after_healthy_minute(const SupplyGuardChoice& session) {
+    return session.max_brightness_pct < 100 ? session.streak : 0;
+}
+
+/// The ceiling for a boot with no settings to keep a streak in (the asset-recovery screen):
+/// it cannot count a run, so any supply reset caps it.
+inline int supply_ceiling_without_streak(ResetKind kind) {
+    return kind == ResetKind::SupplySag ? kSupplyCapPercent : 100;
+}
+
 } // namespace helix::esp

@@ -12,6 +12,7 @@
 #include "app_boot.h"
 #include "asset_image_id.h"
 #include "asset_recovery_esp.h"
+#include "board_display.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "esp_system.h"
@@ -93,6 +94,9 @@ void app_main(void) {
         ota_health_set_assets_ready(false);
         asset_recovery_set_image(HELIX_ASSET_SHA256, HELIX_ASSET_SIZE);
         asset_recovery_set_continue(continue_boot_after_assets);
+        // No settings are read here to keep a run of supply resets in, so any supply reset
+        // caps the screen that brings WiFi up for the download.
+        board_display_set_ceiling(app_boot_supply_ceiling_without_streak());
         lvgl_glue_start(asset_recovery_ui, asset_recovery_tick);
         return;
     }
