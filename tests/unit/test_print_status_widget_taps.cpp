@@ -12,6 +12,7 @@
  * DISABLED only on the object the finger landed on.
  */
 
+#include "ui_nav.h"
 #include "ui_nav_manager.h"
 #include "ui_utils.h"
 
@@ -23,7 +24,6 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/lvgl.h"
 #include "printer_network_state.h"
-#include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
 #include "src/ui/panel_widgets/tip_line.h"
