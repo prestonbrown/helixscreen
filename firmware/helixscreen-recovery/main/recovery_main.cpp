@@ -14,6 +14,7 @@
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "esp_system.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "nvs_init.h"
@@ -125,25 +126,17 @@ void show_progress(int percent) {
     recovery_display_bar(kBarY, kBarH, percent, RECOVERY_INK_ACCENT);
 }
 
+// Every outcome recovery handles ends here or in boot_app(): the attempt did not die.
 [[noreturn]] void restart_after(int ms) {
+    recovery_install::set_attempt_running(false);
     vTaskDelay(pdMS_TO_TICKS(ms));
     esp_restart();
 }
 
-recovery::ResetCause reset_cause() {
-    switch (esp_reset_reason()) {
-    case ESP_RST_POWERON:
-        return recovery::ResetCause::PowerOn;
-    case ESP_RST_BROWNOUT:
-        return recovery::ResetCause::Brownout;
-    default:
-        return recovery::ResetCause::Other;
-    }
-}
-
 [[noreturn]] void boot_app() {
     s_crash_count = 0;
-    recovery_install::store_brownouts(0);
+    recovery_install::store_interrupted(0);
+    recovery_install::set_attempt_running(false);
     if (!recovery_install::select_app()) {
         show("Recovery", "Could not select the HelixScreen app. Retrying in a minute.",
              RECOVERY_INK_ERROR);
@@ -210,15 +203,21 @@ bool ensure_network(bool provision_first, bool portal_allowed) {
     }
     if (!portal_allowed)
         return false;
-    return recovery_wifi::run_portal(show_portal, kPortalTimeoutMs, kSavedRetryMs);
+    // Waiting on a person is not an attempt the supply has to carry: a power cycle while the
+    // portal is up does not count as one cut short.
+    recovery_install::set_attempt_running(false);
+    const bool joined = recovery_wifi::run_portal(show_portal, kPortalTimeoutMs, kSavedRetryMs);
+    recovery_install::set_attempt_running(joined);
+    return joined;
 }
 
-ota::ApplyResult install_release(const ota::Release& release) {
+ota::ApplyResult install_release(const ota::Release& release, int& http_status) {
     show("Installing HelixScreen",
          "Installing v" + release.version + ". Do not power off the screen.");
     show_progress(0);
     std::string error;
-    const ota::ApplyResult result = recovery_install::install(release, show_progress, error);
+    const ota::ApplyResult result =
+        recovery_install::install(release, show_progress, error, http_status);
     if (result == ota::ApplyResult::Activated)
         return result;
     ESP_LOGE(kTag, "install %s: %s", release.version.c_str(), error.c_str());
@@ -265,7 +264,8 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
                 served.app.sha256.substr(0, 12) + "), not the requested v" + request.version +
                 " (" + request.sha256.substr(0, 12) + ")";
     } else if (sel->check == recovery::RequestCheck::Install) {
-        if (install_release(served) == ota::ApplyResult::Activated) {
+        int http_status = 0;
+        if (install_release(served, http_status) == ota::ApplyResult::Activated) {
             esp::handoff::clear_request();
             boot_app();
         }
@@ -341,14 +341,44 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
     }
     if (!failed.empty() && recovery::same_version(release.version, failed))
         recovery_install::note_retry(failed);
-    const ota::ApplyResult result = install_release(release);
+    // Counted before it starts, so an attempt the board dies in counts too.
+    if (choice.source == recovery::ReinstallSource::GoodRecord)
+        recovery_install::note_good_try();
+    int http_status = 0;
+    const ota::ApplyResult result = install_release(release, http_status);
     if (result == ota::ApplyResult::Activated)
         boot_app();
-    // A mirror that is down says nothing about the recorded image; bytes that are not it do.
+    // A mirror that is down says nothing about the recorded image; bytes that are not it, or a
+    // mirror without it, do.
     if (choice.source == recovery::ReinstallSource::GoodRecord &&
-        recovery::is_content_failure(result))
+        recovery::is_content_failure(result, http_status))
         recovery_install::note_good_failure();
     restart_after(kRetryMs);
+}
+
+// Every try is another erase and another sag: no WiFi and a dim screen until the wait runs out,
+// then one more attempt. There is no wall clock (no RTC battery, no network time), so the notice
+// counts down, and a power cycle starts the wait again.
+[[noreturn]] void wait_for_power_retry(int interrupted) {
+    recovery_display_backlight(kPowerNoticeBacklight);
+    const int64_t wait_s = recovery::power_retry_delay_s(interrupted);
+    const int64_t until_us = esp_timer_get_time() + wait_s * 1000000;
+    while (true) {
+        const int64_t left_min = (until_us - esp_timer_get_time()) / 60000000;
+        if (left_min < 0)
+            break;
+        const std::string left = left_min >= 60 ? std::to_string(left_min / 60) + " h " +
+                                                      std::to_string(left_min % 60) + " min"
+                                                : std::to_string(left_min) + " min";
+        show("Recovery",
+             "The power supply is too weak to install an update. Use a stronger supply, or "
+             "reinstall over USB.\n\nNext try in " +
+                 left + ".",
+             RECOVERY_INK_ERROR);
+        vTaskDelay(pdMS_TO_TICKS(60 * 1000));
+    }
+    recovery_install::grant_retry();
+    esp_restart();
 }
 
 } // namespace
@@ -375,16 +405,21 @@ extern "C" void app_main(void) {
     facts.state = slot_state(app);
     facts.wifi_saved = recovery_wifi::saved();
     facts.crashes = crashes;
-    facts.brownouts = recovery::next_brownouts(recovery_install::brownouts(), reset_cause());
-    recovery_install::store_brownouts(facts.brownouts);
+    facts.interrupted = recovery::next_interrupted(recovery_install::interrupted(),
+                                                   recovery_install::attempt_running(),
+                                                   esp_reset_reason() == ESP_RST_BROWNOUT);
+    recovery_install::store_interrupted(facts.interrupted);
+    recovery_install::set_attempt_running(false);
+    facts.retry_granted = recovery_install::take_retry_grant();
     const recovery::Plan plan = recovery::plan(facts);
     ESP_LOGI(kTag,
-             "request %d (attempts %d), image %s, state %d, wifi %d, crashes %d, brownouts %d: "
+             "request %d (attempts %d), image %s, state %d, wifi %d, crashes %d, interrupted %d%s: "
              "action %d%s%s; "
              "heap %u free, %u largest",
              facts.request_present, facts.request_attempts,
              facts.image_verifies ? "verifies" : "does not verify", static_cast<int>(facts.state),
-             facts.wifi_saved, facts.crashes, facts.brownouts, static_cast<int>(plan.action),
+             facts.wifi_saved, facts.crashes, facts.interrupted,
+             facts.retry_granted ? " (retry granted)" : "", static_cast<int>(plan.action),
              plan.provision_first ? ", WiFi setup first" : "",
              plan.drop_request ? ", request dropped" : "",
              static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
@@ -394,19 +429,12 @@ extern "C" void app_main(void) {
         esp::handoff::clear_request();
     if (plan.action == Action::BootMain)
         boot_app();
-    if (plan.action == Action::PowerTooWeak) {
-        // Every try is another erase and another sag: no WiFi, a dim screen, and nothing more
-        // until the board is switched off and on.
-        recovery_display_backlight(kPowerNoticeBacklight);
-        show("Recovery",
-             "The power supply is too weak to install an update. Use a stronger supply, or "
-             "reinstall over USB.",
-             RECOVERY_INK_ERROR);
-        while (true)
-            vTaskDelay(portMAX_DELAY);
-    }
-    // Counted before WiFi and the download, the two biggest loads: an attempt the board dies in
-    // counts as well. clear_request() ends the count once the install activates.
+    if (plan.action == Action::PowerTooWeak)
+        wait_for_power_retry(facts.interrupted);
+    // Marked and counted before WiFi and the download, the two biggest loads: an attempt the board
+    // dies in counts as well, whatever the reset reason. clear_request() ends the request's count
+    // once the install activates.
+    recovery_install::set_attempt_running(true);
     if (plan.action == Action::InstallRequested)
         esp::handoff::note_request_attempt();
     if (!ensure_network(plan.provision_first, plan.portal_allowed)) {

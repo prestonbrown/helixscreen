@@ -26,13 +26,25 @@ std::optional<recovery::RequestSelection>
 select_requested(const std::string& channel, const recovery::RequestPin& pin, std::string& error);
 
 /// Streams @p release's image into ota_0 header-last, checking its size and sha256, records it as
-/// installed and selects ota_0 for the next boot. @p progress gets 0-100. Activated on success.
+/// installed and selects ota_0 for the next boot. @p progress gets 0-100. Activated on success;
+/// @p http_status is the mirror's answer to the GET, 0 when none came.
 ota::ApplyResult install(const ota::Release& release, const std::function<void(int)>& progress,
-                         std::string& error);
+                         std::string& error, int& http_status);
 
-/// Brownout resets counted in NVS (recovery::next_brownouts()); RTC memory may not survive a sag.
-int brownouts();
-void store_brownouts(int n);
+/// Attempts cut short and brownouts (recovery::next_interrupted()), kept in NVS: RTC memory does
+/// not survive a supply that cuts out.
+int interrupted();
+void store_interrupted(int n);
+
+/// Set while an attempt (WiFi join and download) runs and cleared on every outcome recovery
+/// handles, so one still set at the next start was cut short.
+bool attempt_running();
+void set_attempt_running(bool running);
+
+/// A PowerTooWeak wait ran out: the next start may make one more attempt. take_retry_grant()
+/// reads and clears it.
+void grant_retry();
+bool take_retry_grant();
 
 /// Selects ota_0 as the only boot entry, so a start that fails lands back in recovery.
 bool select_app();
@@ -48,6 +60,10 @@ bool record_running(const std::string& running_version);
 /// Failed installs of the good record since it was recorded.
 int good_failures();
 void note_good_failure();
+
+/// Attempts at the good record of any outcome since it was recorded.
+int good_tries();
+void note_good_try();
 
 /// How many times @p version has been reinstalled after failing to start.
 int retries_for(const std::string& version);

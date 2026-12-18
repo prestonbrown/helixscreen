@@ -33,10 +33,11 @@ InstallRecord record(const std::string& version) {
 
 ReinstallChoice choose(std::optional<InstallRecord> good, std::string failed,
                        std::vector<ChannelHead> heads, int retries, int good_failures = 0,
-                       std::string floor = "") {
+                       std::string floor = "", int good_tries = 0) {
     ReinstallFacts f;
     f.good = std::move(good);
     f.good_failures = good_failures;
+    f.good_tries = good_tries;
     f.failed_version = std::move(failed);
     f.floor_version = std::move(floor);
     f.heads = std::move(heads);
@@ -393,34 +394,55 @@ TEST_CASE("Recovery plan: only bad bytes count against a good record", "[recover
     using helix::ota::ApplyResult;
     for (ApplyResult r :
          {ApplyResult::HashMismatch, ApplyResult::LengthMismatch, ApplyResult::TooLong})
-        CHECK(is_content_failure(r));
+        CHECK(is_content_failure(r, 200));
+    // The mirror has no such image: the release was removed or renamed.
+    CHECK(is_content_failure(ApplyResult::OpenFailed, 404));
+    CHECK(is_content_failure(ApplyResult::OpenFailed, 410));
+    // A server error or no answer at all says nothing about the image.
+    CHECK_FALSE(is_content_failure(ApplyResult::OpenFailed, 503));
+    CHECK_FALSE(is_content_failure(ApplyResult::OpenFailed, 0));
     for (ApplyResult r :
-         {ApplyResult::Truncated, ApplyResult::OpenFailed, ApplyResult::ReadFailed,
-          ApplyResult::BeginFailed, ApplyResult::WriteFailed, ApplyResult::FinishFailed,
-          ApplyResult::ActivateFailed, ApplyResult::Cancelled, ApplyResult::Activated})
-        CHECK_FALSE(is_content_failure(r));
+         {ApplyResult::Truncated, ApplyResult::ReadFailed, ApplyResult::BeginFailed,
+          ApplyResult::WriteFailed, ApplyResult::FinishFailed, ApplyResult::ActivateFailed,
+          ApplyResult::Cancelled, ApplyResult::Activated})
+        CHECK_FALSE(is_content_failure(r, 200));
 }
 
-TEST_CASE("Recovery plan: a supply that browns out with no app to boot stops the installs",
+TEST_CASE("Recovery plan: a good record that never installs falls through to the channels",
+          "[recovery_plan]") {
+    // Every attempt dies on transport (a proxy cutting at the same byte): none counts as content,
+    // and the record is still given up after kGoodRecordTries.
+    const std::vector<ChannelHead> heads = {{"stable", "1.3.1"}};
+    CHECK(choose(record("1.2.0"), "", heads, 0, 0, "", kGoodRecordTries - 1).source ==
+          ReinstallSource::GoodRecord);
+    const ReinstallChoice next = choose(record("1.2.0"), "", heads, 0, 0, "", kGoodRecordTries);
+    CHECK(next.source == ReinstallSource::Channel);
+    CHECK(next.channel == "stable");
+}
+
+TEST_CASE("Recovery plan: attempts that keep dying with no app to boot stop the installs",
           "[recovery_plan]") {
     for (bool request : {false, true}) {
         BootFacts f = facts(request, false, SlotState::NoEntry, true);
-        f.brownouts = kBrownoutLimit - 1;
+        f.interrupted = kInterruptedLimit - 1;
         CHECK(plan(f).action != Action::PowerTooWeak);
-        f.brownouts = kBrownoutLimit;
+        f.interrupted = kInterruptedLimit;
         const Plan stop = plan(f);
         CHECK(stop.action == Action::PowerTooWeak);
         CHECK_FALSE(stop.provision_first);
         CHECK_FALSE(stop.portal_allowed);
+        // The wait ran out: one more attempt.
+        f.retry_granted = true;
+        CHECK(plan(f).action != Action::PowerTooWeak);
     }
     // A failed start is no app to boot either.
     BootFacts aborted = facts(false, true, SlotState::Aborted, true);
-    aborted.brownouts = kBrownoutLimit;
+    aborted.interrupted = kInterruptedLimit;
     CHECK(plan(aborted).action == Action::PowerTooWeak);
 
     // An intact app boots whatever the supply did; a request on it drops after its attempts.
     BootFacts intact = facts(false, true, SlotState::NoEntry, true);
-    intact.brownouts = kBrownoutLimit;
+    intact.interrupted = kInterruptedLimit;
     CHECK(plan(intact).action == Action::BootMain);
     intact.request_present = true;
     intact.request_attempts = kRequestAttempts;
@@ -428,10 +450,20 @@ TEST_CASE("Recovery plan: a supply that browns out with no app to boot stops the
     CHECK(plan(intact).drop_request);
 }
 
-TEST_CASE("Recovery plan: brownouts count up until the board is switched on again",
+TEST_CASE("Recovery plan: an attempt cut short counts whatever the reset reason",
           "[recovery_plan]") {
-    CHECK(next_brownouts(0, ResetCause::Brownout) == 1);
-    CHECK(next_brownouts(2, ResetCause::Brownout) == 3);
-    CHECK(next_brownouts(2, ResetCause::Other) == 2);
-    CHECK(next_brownouts(kBrownoutLimit, ResetCause::PowerOn) == 0);
+    // A supply that cuts out entirely reads as a power-on: the marker still counts it.
+    CHECK(next_interrupted(0, true, false) == 1);
+    CHECK(next_interrupted(2, true, false) == 3);
+    CHECK(next_interrupted(2, false, true) == 3);
+    CHECK(next_interrupted(2, true, true) == 3);
+    // A plain restart or power cycle between attempts neither counts nor clears.
+    CHECK(next_interrupted(kInterruptedLimit, false, false) == kInterruptedLimit);
+}
+
+TEST_CASE("Recovery plan: the wait before another attempt grows to a day", "[recovery_plan]") {
+    CHECK(power_retry_delay_s(kInterruptedLimit) == 60 * 60);
+    CHECK(power_retry_delay_s(kInterruptedLimit + 1) == 4 * 60 * 60);
+    CHECK(power_retry_delay_s(kInterruptedLimit + 2) == 24 * 60 * 60);
+    CHECK(power_retry_delay_s(kInterruptedLimit + 9) == 24 * 60 * 60);
 }

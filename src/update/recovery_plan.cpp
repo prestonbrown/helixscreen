@@ -49,16 +49,20 @@ bool slot_intact(const BootFacts& facts) {
     return facts.image_verifies && !failed_start(facts.state);
 }
 
-int next_brownouts(int stored, ResetCause cause) {
-    switch (cause) {
-    case ResetCause::PowerOn:
-        return 0;
-    case ResetCause::Brownout:
-        return stored + 1;
-    case ResetCause::Other:
-        break;
+int next_interrupted(int stored, bool attempt_was_running, bool brownout_reset) {
+    return attempt_was_running || brownout_reset ? stored + 1 : stored;
+}
+
+int power_retry_delay_s(int interrupted) {
+    constexpr int kHour = 60 * 60;
+    switch (interrupted - kInterruptedLimit) {
+    case 0:
+        return kHour;
+    case 1:
+        return 4 * kHour;
+    default:
+        return 24 * kHour;
     }
-    return stored;
 }
 
 Plan plan(const BootFacts& facts) {
@@ -68,7 +72,7 @@ Plan plan(const BootFacts& facts) {
         out.action = Action::BootMain;
         return out;
     }
-    if (facts.brownouts >= kBrownoutLimit && !intact) {
+    if (facts.interrupted >= kInterruptedLimit && !intact && !facts.retry_granted) {
         out.action = Action::PowerTooWeak;
         out.portal_allowed = false;
         return out;
@@ -187,7 +191,7 @@ ReinstallChoice choose_reinstall(const ReinstallFacts& facts) {
     ReinstallChoice out;
     const std::string_view failed = facts.failed_version;
     if (facts.good && !same_version(facts.good->version, failed) &&
-        facts.good_failures < kGoodRecordAttempts) {
+        facts.good_failures < kGoodRecordAttempts && facts.good_tries < kGoodRecordTries) {
         out.source = ReinstallSource::GoodRecord;
         return out;
     }
@@ -243,8 +247,10 @@ RequestSelection select_requested(std::string_view manifest, std::string_view mi
     return out;
 }
 
-bool is_content_failure(ota::ApplyResult result) {
+bool is_content_failure(ota::ApplyResult result, int http_status) {
     switch (result) {
+    case ota::ApplyResult::OpenFailed:
+        return http_status >= 400 && http_status < 500;
     case ota::ApplyResult::LengthMismatch:
     case ota::ApplyResult::TooLong:
     case ota::ApplyResult::HashMismatch:

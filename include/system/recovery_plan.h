@@ -33,31 +33,38 @@ enum class SlotState {
 inline constexpr int kRequestAttempts = 3;
 /// Recovery's own crash restarts in a row before it boots an intact app without doing anything.
 inline constexpr int kCrashLimit = 3;
-/// Failed installs of the last good release before a reinstall stops offering it.
+/// Installs of the last good release that failed on its bytes (is_content_failure()) before a
+/// reinstall stops offering it.
 inline constexpr int kGoodRecordAttempts = 2;
-/// Brownout resets in a row, with no app to boot, before recovery stops trying to install: each
-/// try is another erase and another sag on a supply that cannot carry the board.
-inline constexpr int kBrownoutLimit = 3;
+/// Attempts at the last good release of any outcome before a reinstall stops offering it, so a
+/// transport that always fails on it (a proxy cutting at the same byte) falls through to the
+/// channels.
+inline constexpr int kGoodRecordTries = 5;
+/// Install attempts in a row that never finished (the board reset mid-attempt, whatever the reset
+/// reason) or brownout resets, with no app to boot, before recovery stops trying: each try is
+/// another erase and another sag on a supply that cannot carry the board.
+inline constexpr int kInterruptedLimit = 3;
 
 struct BootFacts {
     bool request_present = false; ///< the main app asked for an install
     int request_attempts = 0;     ///< attempts started at the current request and not finished
     bool image_verifies = false;  ///< ota_0 holds an app image that passes esp_image_verify
     SlotState state = SlotState::NoEntry;
-    bool wifi_saved = false; ///< NVS holds a network to join
-    int crashes = 0;         ///< recovery's own crash restarts in a row
-    int brownouts = 0;       ///< brownout resets since the app last ran or the board was powered on
+    bool wifi_saved = false;    ///< NVS holds a network to join
+    int crashes = 0;            ///< recovery's own crash restarts in a row
+    int interrupted = 0;        ///< attempts cut short and brownouts since the app last ran
+    bool retry_granted = false; ///< a PowerTooWeak wait ran out: one more attempt is allowed
 };
 
-enum class ResetCause {
-    PowerOn,  ///< the board was switched on: the supply may have been changed
-    Brownout, ///< the supply sagged below the brownout threshold
-    Other,    ///< a restart, a panic, a watchdog
-};
+/// The stored interrupted count at a start: one more when an attempt was still marked running (the
+/// board reset in the middle of it: a supply that cuts out entirely reads as a power-on) or the
+/// reset was a brownout, else unchanged. Never cleared by a reset of any kind; recovery clears it
+/// when it hands off to the app.
+int next_interrupted(int stored, bool attempt_was_running, bool brownout_reset);
 
-/// The stored brownout count after a start for @p cause: one more for a brownout, none after a
-/// power-on, unchanged otherwise. Recovery clears it whenever it hands off to the app.
-int next_brownouts(int stored, ResetCause cause);
+/// How long PowerTooWeak waits before one more attempt, in seconds: 1 hour after the limit is
+/// first reached, then 4 hours, then 24 hours for every later one.
+int power_retry_delay_s(int interrupted);
 
 /// ota_0 holds a whole app that has not failed to start. Recovery writes ota_0 header-last
 /// (ota::HeaderLastWriter): the first sector is erased before anything else and written only
@@ -69,8 +76,7 @@ enum class Action {
     InstallRequested, ///< install the release the main app asked for
     Reinstall,        ///< ota_0 is missing, broken or failed to start: put a working release back
     BootMain,         ///< ota_0 is fine: select it and restart into it
-    PowerTooWeak,     ///< no app to boot and the supply browns out: stop, dim, and wait for a power
-                      ///< cycle
+    PowerTooWeak,     ///< no app to boot and attempts keep dying: dim, wait power_retry_delay_s()
 };
 
 struct Plan {
@@ -151,7 +157,8 @@ struct ReinstallChoice {
 
 struct ReinstallFacts {
     std::optional<InstallRecord> good;
-    int good_failures = 0;      ///< failed installs of @p good since it was recorded
+    int good_failures = 0; ///< installs of @p good that failed on content since it was recorded
+    int good_tries = 0;    ///< attempts at @p good of any outcome since it was recorded
     std::string failed_version; ///< the version in ota_0 that failed to start; empty when none
     std::string floor_version;  ///< recovery's own version: a channel release below it is refused
     std::vector<ChannelHead> heads;
@@ -159,10 +166,11 @@ struct ReinstallFacts {
 };
 
 /// What to install after the version in ota_0 failed to start, or when ota_0 holds no image.
-/// The good record comes first unless it is the version that failed or its install failed
-/// kGoodRecordAttempts times, then the first channel serving another version. With nothing else
-/// to offer, the failed version itself is installed once more (a hash-checked rewrite repairs
-/// flash that went bad), and only while same_version_retries is 0.
+/// The good record comes first unless it is the version that failed, its install failed on
+/// content kGoodRecordAttempts times, or it was tried kGoodRecordTries times, then the first
+/// channel serving another version. With nothing else to offer, the failed version itself is
+/// installed once more (a hash-checked rewrite repairs flash that went bad), and only while
+/// same_version_retries is 0.
 ///
 /// A channel's release is taken only at or above the floor: the newest of the good record's
 /// version, the failed version and floor_version, where each parses. Over plain HTTP a replayed
@@ -207,8 +215,9 @@ RequestSelection select_requested(std::string_view manifest, std::string_view mi
 
 /// Whether a failed install says something about the image itself (the mirror served bytes that
 /// are not the release) rather than about the network. Only these count against a good record;
-/// a body that ends early (Truncated) is a dropped connection as often as anything.
-bool is_content_failure(ota::ApplyResult result);
+/// a body that ends early (Truncated) is a dropped connection as often as anything. A 4xx answer
+/// to the GET (@p http_status, 0 when no response came) says the mirror has no such image.
+bool is_content_failure(ota::ApplyResult result, int http_status);
 
 /// The channels a reinstall asks, in order: @p saved first, then stable, then beta, each once.
 std::vector<std::string> reinstall_channels(std::string_view saved);

@@ -39,7 +39,10 @@ constexpr char kKeyGood[] = "good";
 constexpr char kKeyRetryVersion[] = "retry_ver";
 constexpr char kKeyRetries[] = "retries";
 constexpr char kKeyGoodFailures[] = "good_fail";
-constexpr char kKeyBrownouts[] = "brownout";
+constexpr char kKeyGoodTries[] = "good_try";
+constexpr char kKeyInterrupted[] = "interrupted";
+constexpr char kKeyRunning[] = "running";
+constexpr char kKeyRetryGrant[] = "retry_ok";
 
 bool fetch_small(const std::string& url, std::size_t cap, std::string& body, std::string& error) {
     esp::EspHttpSource source;
@@ -234,7 +237,8 @@ select_requested(const std::string& channel, const recovery::RequestPin& pin, st
 }
 
 ota::ApplyResult install(const ota::Release& release, const std::function<void(int)>& progress,
-                         std::string& error) {
+                         std::string& error, int& http_status) {
+    http_status = 0;
     const esp_partition_t* slot = esp::handoff::app_partition();
     if (!slot) {
         error = "the flash has no app slot";
@@ -269,6 +273,7 @@ ota::ApplyResult install(const ota::Release& release, const std::function<void(i
     write_string(kKeyInstalled, recovery::encode_record(record));
     const ota::ApplyResult result = ota::apply_image(release.app, url, source, writer, buf.get(),
                                                      kChunkBytes, on_progress, options, error);
+    http_status = source.status();
     if (result != ota::ApplyResult::Activated)
         error = ota::describe(result) + (error.empty() ? "" : ": " + error);
     return result;
@@ -302,6 +307,7 @@ void promote_installed() {
     if (read_string(kKeyInstalled, text)) {
         write_string(kKeyGood, text);
         write_u8(kKeyGoodFailures, 0);
+        write_u8(kKeyGoodTries, 0);
     }
 }
 
@@ -330,15 +336,44 @@ bool record_running(const std::string& running_version) {
              record->version.c_str(), static_cast<unsigned long>(data.image_len));
     write_string(kKeyGood, recovery::encode_record(*record));
     write_u8(kKeyGoodFailures, 0);
+    write_u8(kKeyGoodTries, 0);
     return true;
 }
 
-int brownouts() {
-    return read_u8(kKeyBrownouts);
+int interrupted() {
+    return read_u8(kKeyInterrupted);
 }
 
-void store_brownouts(int n) {
-    write_u8(kKeyBrownouts, n);
+void store_interrupted(int n) {
+    write_u8(kKeyInterrupted, n);
+}
+
+bool attempt_running() {
+    return read_u8(kKeyRunning) != 0;
+}
+
+void set_attempt_running(bool running) {
+    if (attempt_running() != running)
+        write_u8(kKeyRunning, running ? 1 : 0);
+}
+
+void grant_retry() {
+    write_u8(kKeyRetryGrant, 1);
+}
+
+bool take_retry_grant() {
+    const bool granted = read_u8(kKeyRetryGrant) != 0;
+    if (granted)
+        write_u8(kKeyRetryGrant, 0);
+    return granted;
+}
+
+int good_tries() {
+    return read_u8(kKeyGoodTries);
+}
+
+void note_good_try() {
+    write_u8(kKeyGoodTries, good_tries() + 1);
 }
 
 int good_failures() {

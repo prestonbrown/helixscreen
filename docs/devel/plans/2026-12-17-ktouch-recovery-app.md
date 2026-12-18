@@ -84,12 +84,16 @@ supply:
 - **The setup portal has a deadline.** While it is up it tries the saved network every 3
   minutes (a router slower to start than the screen comes back on its own); after 20 minutes
   recovery restarts and decides again, the miss counted against any request.
-- **A supply that browns out stops the installs.** Brownout resets count in NVS
-  `recovery`/`brownout` (RTC memory may not survive a sag), cleared by every hand-off to the app
-  and by a power-on reset. At 3 with no intact app, recovery stops: WiFi stays off, the screen
-  dims and says "The power supply is too weak to install an update. Use a stronger supply, or
-  reinstall over USB.", and it waits for a power cycle. Each further try would be another erase
-  and another sag. With an intact app, the request's attempt count drops it and the app boots.
+- **Attempts that keep dying stop the installs.** An attempt is marked running in NVS
+  (`recovery`/`running`) before WiFi and the download and cleared on every outcome recovery
+  handles. A marker still set at the next start, or a brownout reset, counts in
+  `recovery`/`interrupted`, whatever the reset reason: a supply that cuts out entirely reads as a
+  power-on. Only a hand-off to the app clears the count. At 3 with no intact app, recovery stops:
+  WiFi stays off, the screen dims and says "The power supply is too weak to install an update.
+  Use a stronger supply, or reinstall over USB." with a countdown, and after 1 hour (then 4, then
+  24) it makes one more attempt. There is no wall clock, so a power cycle starts the wait again;
+  USB is the immediate way out. A power cycle while the setup portal waits on a person is not
+  counted. With an intact app, the request's attempt count drops it and the app boots.
 
 A confirmed app clears any install request it finds (`ota_health_confirm()`), so a request that
 outlived its install (a cut between writing it and restarting) never runs later over a release
@@ -98,8 +102,9 @@ flashed since.
 WiFi comes before any download: with no saved network, recovery runs its WiFi-only setup portal first. It never runs it just to boot the app: a fresh install starts the app, whose combined setup asks for the WiFi network and the printer address (D4).
 
 **Reinstall** picks, in order: the last good release (kept in NVS), unless that is the version
-that just failed or the mirror served wrong bytes for it twice (a hash, length or too-long failure;
-a body cut short or an unreachable mirror is a network failure and does not count); else the
+that just failed, the mirror served wrong bytes for it twice (a hash, length or too-long failure,
+or a 4xx answer: the mirror no longer has it; a body cut short or an unreachable mirror is a
+network failure and does not count), or it was tried 5 times whatever the outcome; else the
 newest release on the saved channel, unless it is the version that failed; else the newest on `stable`. A channel's release is taken only at or
 above the floor, the newest of the last good, the failed and recovery's own version (see Threats).
 Versions compare through `version::parse_version`, the updater's parser
