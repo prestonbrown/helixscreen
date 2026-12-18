@@ -448,3 +448,22 @@ def test_a_corrupt_cache_file_reads_as_empty(tmp_path):
     path = tmp_path / "helix_pa_gauge.json"
     path.write_text("{not json")
     assert gauge.PaCache(str(path)).get("PLA|white", 220) is None
+
+
+# --- the fit subprocess -----------------------------------------------------
+
+def test_the_fit_runs_beside_an_extras_module_named_like_the_stdlib(tmp_path):
+    # Kalico's extras directory has its own statistics.py, which a plain
+    # `python helix_pa_fit.py` imports in place of the standard library's.
+    import shutil
+    import subprocess
+    extras = tmp_path / "extras"
+    extras.mkdir()
+    fit = extras / "helix_pa_fit.py"
+    shutil.copy(gauge.FIT, fit)
+    (extras / "statistics.py").write_text("raise ImportError('extras shadow')\n")
+    out = tmp_path / "out"
+    out.mkdir()
+    proc = subprocess.run(gauge.fit_argv(str(fit), str(out), "missing"),
+                          capture_output=True, text=True)
+    assert "extras shadow" not in proc.stderr

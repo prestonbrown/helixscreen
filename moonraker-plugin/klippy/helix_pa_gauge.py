@@ -170,6 +170,13 @@ def feed_start_gcode(profile, status_of):
     return [line.format(slot=slot) for line in profile["feed_start"]]
 
 
+def fit_argv(fit, out_dir, name):
+    """The fit runs from Klipper's extras directory, which holds modules named
+    like the standard library's (statistics.py); -I keeps the script's own
+    directory off the import path."""
+    return [sys.executable, "-I", fit, out_dir, name]
+
+
 def warmup_gcode(profile, slow=2.0, fast=12.0):
     """Prime and settle the melt before anything is logged."""
     xa, xb = profile["wiggle"]
@@ -523,7 +530,7 @@ class HelixPaGauge:
             self.gcode.run_script_from_command("\n".join(lines))
 
     def _fit(self, name):
-        proc = subprocess.Popen([sys.executable, FIT, self.out_dir, name],
+        proc = subprocess.Popen(fit_argv(FIT, self.out_dir, name),
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         while proc.poll() is None:
             self.reactor.pause(self.reactor.monotonic() + 0.2)
