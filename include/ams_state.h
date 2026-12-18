@@ -3082,7 +3082,7 @@ class AmsState {
 
     helix::Subject buffer_present_{};    // 0/1: a proportional reading exists (widget gate)
     helix::Subject buffer_slider_{};     // 0/1: it has a set point, so the slider draws
-    helix::Subject buffer_bias_pct_{};   // -100 tight .. +100 loose; 0 for a fill gauge
+    helix::Subject buffer_bias_pct_{};   // -100 expanded .. +100 compressed; 0 for a fill gauge
     helix::Subject buffer_status_{};     // ClogMeterStatus of the reading
     helix::Subject buffer_gauge_{};      // BufferGauge: 0 bias, 1 fill
     helix::Subject buffer_value_pct_{};  // fill gauge: the pressure, 0..100
