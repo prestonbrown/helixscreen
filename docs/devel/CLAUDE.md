@@ -25,7 +25,7 @@ All developer documentation lives here. When working on features, look up the re
 | `RELEASE_PROCESS.md` | Release workflow, versioning |
 | `RELEASE_SIGNING.md` | Signed channel manifests: the `release-signing` environment and secrets, what the installer and update checker verify, rollout order |
 | `CHANGELOG_STYLE.md` | How `CHANGELOG.md` entries are written: user-facing voice, hyphen separator, bare `(#N)` links, daily vs milestone shapes. Read before drafting a release's changelog section |
-| `CHANGELOG_1_1_DRAFT.md` | Running draft of the release notes for work landing on `main` (still under its 1.1 name; 1.1.0 itself shipped from `release/1.1`). Add user-visible changes here |
+| `CHANGELOG_1_2_DRAFT.md` | Running 1.2 release notes for `main`; becomes the `## [1.2.0]` entry at release, then is deleted. User-visible changes landing on `main` add an entry here |
 | `CI_CD_GUIDE.md` | CI pipeline, GitHub Actions |
 | `ANDROID_PLAY_STORE.md` | Play Store publishing pipeline, one-time setup, promotion flow |
 | `IOS.md` | The iOS app: simulator build, bundle layout, platform model, signing secrets and the TestFlight job, what it leaves out |

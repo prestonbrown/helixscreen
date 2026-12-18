@@ -227,5 +227,5 @@ Measured on the reference machine, so these do not need re-testing first:
 
 ## Where it is tracked
 
-#2212 (milestone 1.2), and the plan above. `CHANGELOG_1_1_DRAFT.md` § Internal lists the
+#2212 (milestone 1.2), and the plan above. `CHANGELOG_1_2_DRAFT.md` § Internal lists the
 libraries with no user entry.
