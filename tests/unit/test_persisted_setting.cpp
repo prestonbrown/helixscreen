@@ -405,6 +405,9 @@ const std::vector<Row>& rows() {
         {"host_terminal_warning_seen", Mgr::Settings, false, "/host_terminal/warning_seen", true, 0,
          0, 1, "host_terminal_warning_seen", true, SETB(sm().set_host_terminal_warning_seen),
          GET(sm().get_host_terminal_warning_seen), NOSUBJ},
+        {"spool_tag_pick_here", Mgr::Settings, true, "spool_tags/pick_here", true, 1, 0, 1,
+         "spool_tag_pick_here", true, SETB(sm().set_spool_tag_pick_here),
+         GET(sm().get_spool_tag_pick_here), SUBJ(sm().subject_spool_tag_pick_here)},
     };
     return r;
 }

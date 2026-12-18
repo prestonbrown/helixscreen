@@ -206,7 +206,8 @@ static constexpr settings::PersistedSetting SETTINGS[] = {
     {"host_terminal_warning_seen", "/host_terminal/warning_seen", Scope::Global, true, 0, 0, 1,
      "host_terminal_warning_seen"},
     // On: a tag read opens the lane picker here; off leaves it to another screen.
-    {"spool_tag_pick_here", "spool_tags/pick_here", Scope::PerPrinter, true, 1, 0, 1, nullptr},
+    {"spool_tag_pick_here", "spool_tags/pick_here", Scope::PerPrinter, true, 1, 0, 1,
+     "spool_tag_pick_here"},
 };
 
 namespace {
