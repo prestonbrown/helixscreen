@@ -2296,6 +2296,13 @@
     "autosave": true
   },
   {
+    "name": "Qidi Plus 5 stock capture",
+    "note": "Stock firmware reports machine_name 'QIDI', so only the ~325mm stepper travel, gated by the QIDI-only chamber protection sensor, can name the model.",
+    "capture": "qidi_plus5",
+    "autosave": true,
+    "expect": "Qidi Plus 5"
+  },
+  {
     "name": "unambiguous Voron 2.4 is auto-saved",
     "note": "QGL + 4 independent Z steppers is the signature that should have won on the reported rig. Guards the gate against being so strict that a clearly identified printer still falls through to the picker.",
     "hardware": {

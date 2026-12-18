@@ -127,6 +127,8 @@ Runs on the K2's built-in screen and, unlike the K1, **works with stock firmware
 ---
 
 
+### QIDI Plus 4 / Q2 / Plus 5 / Max 4
+
 The 4-series QIDI printers use the **QIDI Box** filament changer. The Q2, Plus 5 and Max 4 can run HelixScreen on the printer's screen. The Plus 4, and the 3-series X-Smart 3, X-Plus 3, X-Max 3 and Q1 Pro, have a serial display that HelixScreen cannot drive, so on those it is **remote only**: run HelixScreen on a separate device pointed at the printer's Moonraker.
 
 **What works:**

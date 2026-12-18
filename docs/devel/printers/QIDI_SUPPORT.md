@@ -13,7 +13,7 @@ If your QIDI is running Klipper + Moonraker -- whether that's stock firmware, [F
 
 **On-device install (replace the built-in UI)**
 
-This mode requires a Linux framebuffer display. Most older QIDI models use TJC HMI displays (the Chinese Nextion OEM) connected over serial UART -- standalone MCU-driven screens that HelixScreen cannot drive without a physical screen swap. FreeDi targets that serial display from the mainboard side with its own firmware; HelixScreen can't.
+This mode requires a Linux framebuffer display. The Q2, Max 4 and Plus 5 ship one, so HelixScreen can replace the stock UI on the printer itself. Most older QIDI models use TJC HMI displays (the Chinese Nextion OEM) connected over serial UART -- standalone MCU-driven screens that HelixScreen cannot drive without a physical screen swap. FreeDi targets that serial display from the mainboard side with its own firmware; HelixScreen can't.
 
 
 ## Display Compatibility
@@ -38,12 +38,14 @@ The only way to run HelixScreen on-device on a Plus 4 or 3-series printer is to 
 QIDI uses two generations of mainboard:
 
 - **Older models (X-Smart 3, X-Plus 3, X-Max 3, Q1 Pro, Plus 4):** MKSPI boards with Rockchip RK3328, ARM Cortex-A53 (aarch64), 1 GB RAM. These all use TJC HMI serial displays.
+- **Newer models (Q2, Max 4, Plus 5):** quad-core Cortex-A35 (aarch64) boards with about 498 MB of RAM (the Plus 5 uses a Rockchip RK3308) that drive the display straight from the SoC as a Linux framebuffer.
 
 
 | Model | Display Type | Resolution | On-Device Install? | Notes |
 |-------|-------------|------------|--------------------|-------|
 | Max 4 | Linux framebuffer (5" capacitive) | 800x480 | **Yes** (community-tested) | Same new-gen mainboard as Q2, with a larger framebuffer display. QIDI Box eject is unverified on hardware ([#1067](https://github.com/prestonbrown/helixscreen/issues/1067)). |
 | Q2 | Linux framebuffer (4.3" IPS capacitive) | 480x272 | **Yes** (confirmed) | Goodix touch controller. User-confirmed working install. WiFi requires wpa_supplicant backend (see below). |
+| Plus 5 | Linux framebuffer (portrait 480x800 panel mounted sideways) | 480x800 | **Yes** (community-tested) | Same board as the Q2 and Max 4 (STM32F407 main MCU). The preset rotates the panel to landscape. The RK3308 host has no virtual terminals, so the stock LVGL app `qidi-client` is what HelixScreen replaces. Compatible with the QIDI Box. |
 | Plus 4 | TJC HMI (serial) | 800x480 | **No** | Panel identified: `TJC8048X250_011C_I_Z03`, firmware V1.65, CST3240 touch, driven by `xindi` daemon over `/dev/ttyS1 @ 115200`. Requires screen replacement. Auto-detected as remote target. |
 | Q1 Pro | TJC HMI (serial) | 480x272 | **No** | Requires screen replacement. TJC model TJC4827X243_011. Auto-detected as remote target. |
 | X-Max 3 | TJC HMI (serial) | 800x480 | **No** | Requires screen replacement (HDMI/DSI touchscreen). Auto-detected as remote target. |
@@ -51,6 +53,8 @@ QIDI uses two generations of mainboard:
 | X-Smart 3 | TJC HMI (serial) | 480x272 | **No** | Requires screen replacement. Smallest of the 3-series (175x180x170, passive enclosure, no active chamber heater). Auto-detected as remote target. |
 
 ## Remote Control (Network Client)
+
+All eight models (X-Smart 3, X-Plus 3, X-Max 3, Q1 Pro, Plus 4, Q2, Max 4, Plus 5) are auto-detected as remote targets: point HelixScreen at the printer's hostname or IP and the matching profile loads. They work as remote targets whichever display column value they have above.
 
 No QIDI-side install is needed. Run HelixScreen on a Raspberry Pi, repurposed Android tablet, or any other supported device, and add the QIDI printer by hostname or IP. Auto-detection identifies the model from Klipper objects, macros, hostname, and build volume. The right print start profile and capabilities load automatically.
 

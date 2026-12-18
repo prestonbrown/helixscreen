@@ -3471,6 +3471,20 @@
         {
           "type": "hostname_match",
           "field": "hostname",
+          "pattern": "ender3-v3-ke",
+          "confidence": 95,
+          "reason": "Hostname contains 'ender3-v3-ke'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "ender_3_v3_ke",
+          "confidence": 95,
+          "reason": "Hostname contains 'ender_3_v3_ke'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
           "pattern": "nebula",
           "confidence": 50,
           "reason": "Creality Nebula Pad host (hostname 'Nebula'). The pad drives the Ender-3 V3 SE/KE and retrofits onto an Ender-3 / Pro / V2, so it names the family, never the model"
@@ -5154,6 +5168,141 @@
           "pattern": "M4029",
           "confidence": 45,
           "reason": "M4029 calibration macro (QIDI stock firmware, shared across the range)"
+        },
+        {
+          "type": "mcu_match",
+          "field": "mcu",
+          "pattern": "STM32F407",
+          "confidence": 35,
+          "reason": "STM32F407 main MCU (QIDI new-generation board)",
+          "corroborating": true
+        }
+      ]
+    },
+    {
+      "id": "qidi_plus_5",
+      "name": "Qidi Plus 5",
+      "manufacturer": "Qidi",
+      "image": "qidi-plus-5.png",
+      "enclosed": true,
+      "preset": "qidi_plus5",
+      "toolhead_style": "qidi",
+      "print_start_profile": "qidi",
+      "ams_type": "qidi_box",
+      "notes": "RK3308 host with an STM32F407 main MCU. The 480x800 Linux framebuffer display lets HelixScreen run on the printer itself. Same hardware generation as the Q2 and Max 4. Compatible with the QIDI Box filament changer (4-slot, chainable to 16). The panel is portrait, mounted sideways; the preset sets the rotation.",
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
+      "heuristics": [
+        {
+          "type": "kinematics_exclude",
+          "field": "kinematics",
+          "pattern": "cartesian",
+          "reason": "A cartesian printer is never a Qidi (telemetry: 100% of Qidi report corexy)"
+        },
+        {
+          "type": "kinematics_match",
+          "field": "kinematics",
+          "pattern": "corexy",
+          "confidence": 40,
+          "reason": "CoreXY kinematics"
+        },
+        {
+          "type": "sensor_required",
+          "field": "sensors",
+          "pattern": "Chamber_Thermal_Protection",
+          "reason": "Only QIDI firmware ships this sensor; without it a corexy machine of this bed size is not a Plus 5"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "plus5",
+          "confidence": 95,
+          "reason": "Hostname contains 'plus5'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "plus-5",
+          "confidence": 95,
+          "reason": "Hostname contains 'plus-5'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "qidi",
+          "confidence": 50,
+          "reason": "Hostname contains 'qidi'"
+        },
+        {
+          "type": "build_volume_range",
+          "field": "bed_mesh",
+          "min_x": 324,
+          "max_x": 342,
+          "min_y": 336,
+          "max_y": 354,
+          "confidence": 92,
+          "reason": "Bed mesh spans about 333x345 mm, the Plus 5 size; stock firmware reports the same machine name for every QIDI, so size is what names the model",
+          "identifying": true
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "heater_generic chamber",
+          "confidence": 80,
+          "reason": "Active chamber heater (QIDI enclosed printer)",
+          "corroborating": true
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "multi_color_controller",
+          "confidence": 45,
+          "reason": "QIDI Box host object, shared across the range",
+          "corroborating": true
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "probe_air",
+          "confidence": 40,
+          "reason": "probe_air object, shared across QIDI stock firmware",
+          "corroborating": true
+        },
+        {
+          "type": "sensor_match",
+          "field": "sensors",
+          "pattern": "Chamber_Thermal_Protection",
+          "confidence": 50,
+          "reason": "Chamber thermal protection sensor (QIDI stock config)",
+          "corroborating": true
+        },
+        {
+          "type": "fan_match",
+          "field": "fans",
+          "pattern": "auxiliary_cooling_fan",
+          "confidence": 80,
+          "reason": "Single auxiliary cooling fan (the Max 4 has two)",
+          "corroborating": true
+        },
+        {
+          "type": "macro_match",
+          "field": "macros",
+          "pattern": "M4029",
+          "confidence": 65,
+          "reason": "M4029 calibration macro (QIDI stock firmware)",
+          "corroborating": true
+        },
+        {
+          "type": "macro_match",
+          "field": "macros",
+          "pattern": "CLEAR_NOZZLE",
+          "confidence": 60,
+          "reason": "CLEAR_NOZZLE macro (common on QIDI printers)",
+          "corroborating": true
         },
         {
           "type": "mcu_match",

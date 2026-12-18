@@ -14,6 +14,7 @@ whose overview matrix lists every printer's target and status. Build targets are
 | [FLASHFORGE_CREATOR5_PRO_SUPPORT.md](FLASHFORGE_CREATOR5_PRO_SUPPORT.md) | FlashForge Creator 5 and 5 Pro (Z-Mod, Reforge), the Z-Mod tool changer | `mips` |
 | [CREALITY_K1_SUPPORT.md](CREALITY_K1_SUPPORT.md) | Creality K1, K1C, K1 Max, K1 SE | `mips` |
 | [CREALITY_K2_SUPPORT.md](CREALITY_K2_SUPPORT.md) | Creality K2, K2 Plus, K2 Pro | `k2` |
+| [QIDI_SUPPORT.md](QIDI_SUPPORT.md) | QIDI Q2, Max 4 and Plus 5 on-device; Plus 4 and 3-series as remote targets | `pi` |
 | [SNAPMAKER_U1_SUPPORT.md](SNAPMAKER_U1_SUPPORT.md) | Snapmaker U1 (stock 1.2+ and PAXX) | `snapmaker-u1` |
 | [ELEGOO_CENTAURI_CARBON_YOCTO.md](ELEGOO_CENTAURI_CARBON_YOCTO.md) | Elegoo Centauri Carbon 1 on OpenCentauri COSMOS: the two targets and the Yocto dev loop | `cc1`, `yocto` |
 

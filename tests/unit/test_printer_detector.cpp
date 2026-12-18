@@ -1406,6 +1406,31 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
 }
 
 TEST_CASE_METHOD(PrinterDetectorFixture,
+                 "PrinterDetector: a nameless corexy of Plus 5 size is not saved as a Plus 5",
+                 "[printer][qidi][plus5][regression]") {
+    // The bed window alone is identifying, so the QIDI-only chamber protection
+    // sensor is what keeps another corexy of the same size from being persisted
+    // as a Plus 5.
+    PrinterHardwareData hardware;
+    hardware.heaters = {"extruder", "heater_bed"};
+    hardware.hostname = "";
+    hardware.steppers = {"stepper_x", "stepper_y", "stepper_z", "stepper_z1"};
+    hardware.kinematics = "corexy";
+    hardware.build_volume.x_min = -7;
+    hardware.build_volume.x_max = 326;
+    hardware.build_volume.y_min = -5;
+    hardware.build_volume.y_max = 340;
+    hardware.build_volume.z_max = 300;
+    hardware.objects_reported = true;
+
+    auto result = PrinterDetector::detect(hardware);
+    CAPTURE(result.type_name, result.confidence);
+
+    CHECK(result.type_name != "Qidi Plus 5");
+    CHECK_FALSE(PrinterDetector::meets_autosave_threshold(result));
+}
+
+TEST_CASE_METHOD(PrinterDetectorFixture,
                  "PrinterDetector: a detection result carries its own margin into the warning "
                  "decision",
                  "[printer][detector][qidi][q2][mismatch]") {
