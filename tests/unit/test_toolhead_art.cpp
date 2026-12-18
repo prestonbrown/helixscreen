@@ -213,8 +213,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
-TEST_CASE("toolhead art: a style without art keeps its renderer", "[toolhead-art]") {
-    CHECK(toolhead_art_for(ToolheadStyle::DEFAULT) == nullptr);
+TEST_CASE("toolhead art: the default style draws art, auto has none of its own", "[toolhead-art]") {
+    CHECK(toolhead_art_for(ToolheadStyle::DEFAULT) != nullptr);
     CHECK(toolhead_art_for(ToolheadStyle::AUTO) == nullptr);
 }
 

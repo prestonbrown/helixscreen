@@ -13,7 +13,7 @@ const ToolheadArt kToolheadArt[] = {
     {ToolheadStyle::A4T, "a4t", 0.6192f, 0.4110f, 0.9589f, 0.9310f, 0.4542f, 0.0161f, 0x03, {0x4d4e53, 0xe2ca53, 0x000000}},
     {ToolheadStyle::ANTHEAD, "anthead", 0.5389f, 0.3964f, 0.9392f, 1.0422f, 0.5033f, 0.0038f, 0x07, {0xd147e9, 0x727880, 0x575c63}},
     {ToolheadStyle::JABBERWOCKY, "jabberwocky", 0.4592f, 0.3736f, 0.9809f, 1.2387f, 0.4547f, 0.2839f, 0x07, {0xffad42, 0xd1d5d9, 0x339ce3}},
-    {ToolheadStyle::BAMBU, "bambu", 0.6543f, 0.3375f, 0.9714f, 0.9623f, 0.5203f, 0.1067f},
+    {ToolheadStyle::BAMBU, "bambu", 0.6543f, 0.3863f, 0.9682f, 0.9623f, 0.5203f, 0.1067f},
     {ToolheadStyle::CREALITY_K1, "creality_k1", 0.7671f, 0.4345f, 0.9469f, 0.8272f, 0.6149f, 0.0799f},
     {ToolheadStyle::CREALITY_K2, "creality_k2", 0.5569f, 0.3320f, 0.9939f, 1.1305f, 0.4347f, 0.1035f},
     {ToolheadStyle::ENDER3, "ender3", 0.7796f, 0.4345f, 0.9623f, 0.8140f, 0.5479f, 0.0872f},
@@ -30,7 +30,7 @@ const ToolheadArt kToolheadArt[] = {
     {ToolheadStyle::ANYCUBIC_KOBRA_S1, "anycubic_kobra_s1", 0.6230f, 0.4145f, 0.9937f, 0.9066f, 0.4894f, 0.0533f},
     {ToolheadStyle::EVA, "eva", 0.6661f, 0.3875f, 0.9941f, 1.0725f, 0.3875f, 0.1104f, 0x01, {0x70d912, 0x000000, 0x000000}},
     {ToolheadStyle::QIDI_X3, "qidi_x3", 0.6954f, 0.3926f, 0.9920f, 1.2844f, 0.4882f, 0.1126f},
-    {ToolheadStyle::DEFAULT, "generic", 0.5608f, 0.4245f, 0.9880f, 0.9172f, 0.3735f, 0.1345f},
+    {ToolheadStyle::DEFAULT, "default", 0.6612f, 0.3890f, 0.9935f, 0.9224f, 0.4962f, 0.0739f},
 };
 const int kToolheadArtCount = 24;
 
