@@ -216,3 +216,30 @@ TEST_CASE("Snapmaker rgb_from_rgba_hex reads the colour the lane grammar names",
     CHECK_FALSE(snapmaker::rgb_from_rgba_hex(""));
     CHECK_FALSE(snapmaker::rgb_from_rgba_hex("#"));
 }
+
+TEST_CASE("Snapmaker status parse reads an extruder's fitted nozzle",
+          "[snapmaker][status_parse][nozzle]") {
+    const auto d = snapmaker::parse_extruder_delta(
+        json{{"nozzle_diameter", 0.6}, {"nozzle_volume_type", "high_flow"}});
+    CHECK(d.nozzle_diameter == std::optional<double>(0.6));
+    CHECK(d.nozzle_volume_type == std::optional<std::string>("high_flow"));
+
+    ExtruderToolState state;
+    state.apply(d);
+    CHECK(state.nozzle_diameter == std::optional<double>(0.6));
+    // A frame that leaves the nozzle out says nothing about it.
+    state.apply(snapmaker::parse_extruder_delta(json{{"park_pin", true}}));
+    CHECK(state.nozzle_diameter == std::optional<double>(0.6));
+    CHECK(state.nozzle_volume_type == std::optional<std::string>("high_flow"));
+}
+
+TEST_CASE("Snapmaker status parse ignores a diameter that is no measurement",
+          "[snapmaker][status_parse][nozzle]") {
+    for (const json& reading : {json(0.0), json(-0.4), json("0.4"), json(nullptr)}) {
+        CAPTURE(reading.dump());
+        const auto d = snapmaker::parse_extruder_delta(json{{"nozzle_diameter", reading}});
+        CHECK_FALSE(d.nozzle_diameter.has_value());
+    }
+    CHECK_FALSE(snapmaker::parse_extruder_delta(json{{"nozzle_volume_type", 1}})
+                    .nozzle_volume_type.has_value());
+}

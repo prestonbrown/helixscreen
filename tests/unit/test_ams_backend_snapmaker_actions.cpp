@@ -610,3 +610,25 @@ TEST_CASE("a load refused because auto loading is off names the setting",
     CHECK((backend.head_filament_ops(1).load_reason.find("Auto loading") != std::string::npos) ==
           module);
 }
+
+TEST_CASE("nozzle size and flow type are not Multi-Filament device rows",
+          "[ams][snapmaker][actions][nozzle]") {
+    // The Toolhead settings overlay owns them, through change_nozzle().
+    HelixTestFixture fixture;
+    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
+    backend.fire_status(
+        {{"extruder", {{"nozzle_diameter", 0.4}, {"nozzle_volume_type", "standard"}}}});
+    for (const auto& a : backend.get_device_actions()) {
+        CHECK(a.section != "toolhead");
+    }
+    for (const auto& s : backend.get_device_sections()) {
+        CHECK(s.id != "toolhead");
+    }
+}
+
+TEST_CASE("a nozzle change with no printer connection fails", "[ams][snapmaker][nozzle]") {
+    HelixTestFixture fixture;
+    AmsBackendSnapmaker backend(nullptr, nullptr);
+    CHECK_FALSE(backend.change_nozzle(nlohmann::json{{"extruder", 1}, {"diameter", 0.6}}, nullptr)
+                    .success());
+}
