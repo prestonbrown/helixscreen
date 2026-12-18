@@ -1042,8 +1042,8 @@ TEST_CASE_METHOD(HubStackFixture, "toolhead_top_y matches each renderer's top ed
         int32_t top;
     };
     const Case c = GENERATE(
-        // Bambu body: 40 tall, cap 4 over a 4 bevel, iso depth 6 -> 300 - 20 - 8 - 3
-        Case{helix::ToolheadStyle::DEFAULT, 269},
+        // The baked head's top edge
+        Case{helix::ToolheadStyle::DEFAULT, 263},
         // The baked head's top edge
         Case{helix::ToolheadStyle::A4T, 256},
         // The baked head's top edge
@@ -1096,7 +1096,7 @@ TEST_CASE_METHOD(HubStackFixture,
     const helix::ui::tray::RailFaceArt* art = helix::ui::tray::unit_shell_face_art(*htlf, 4);
     REQUIRE(art != nullptr);
     ui_filament_path_canvas_set_selector_rail(c.obj, htlf->id, art, false);
-    lv_obj_set_height(c.obj, 268);
+    lv_obj_set_height(c.obj, 312);
     render(c);
     c.data->theme.extruder_scale = 18;
 
